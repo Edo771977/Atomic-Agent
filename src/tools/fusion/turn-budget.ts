@@ -1,4 +1,5 @@
 import type { BreakerTrip } from "./failure-breaker.js";
+import { addSpeedSample, legSpeeds, type LegSpeed, type LegSpeedSample } from "./leg-speed.js";
 import { TurnBudgetExhaustedError } from "../../llm/reliability/turn-budget-error.js";
 
 /**
@@ -82,6 +83,8 @@ interface TurnState {
    * what the checkpoint gained since.
    */
   runSpend: Map<string, number>;
+  /** Observed throughput only; independent of spend/request accounting. */
+  speeds: Map<string, LegSpeedSample>;
 }
 
 /**
@@ -170,6 +173,7 @@ export class FusionTurnBudget {
       orchestratorTasks: 0,
       trips: [],
       runSpend: new Map(),
+      speeds: new Map(),
     });
   }
 
@@ -193,6 +197,7 @@ export class FusionTurnBudget {
         orchestratorTasks: 0,
         trips: [],
         runSpend: new Map(),
+        speeds: new Map(),
       };
       this.turns.set(sessionId, state);
     }
@@ -487,6 +492,16 @@ export class FusionTurnBudget {
 
   trips(sessionId: string): readonly BreakerTrip[] {
     return this.turns.get(sessionId)?.trips ?? [];
+  }
+
+  noteSpeed(sessionId: string, label: string, sample: LegSpeedSample): void {
+    const speeds = this.turn(sessionId).speeds;
+    speeds.set(label, addSpeedSample(speeds.get(label), sample));
+  }
+
+  speeds(sessionId: string): LegSpeed[] {
+    const state = this.turns.get(sessionId);
+    return state === undefined ? [] : legSpeeds(state.speeds);
   }
 
   workerSpend(sessionId: string): number {

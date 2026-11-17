@@ -106,7 +106,8 @@ import {
   renderSplitInstructions,
 } from "./task-tree.js";
 import { newFusionRunId, type FusionRunRecorder, type FusionRunStore } from "./run-checkpoint.js";
-import { outcomeRowFor, type FusionOutcomeJournal } from "./outcome-journal.js";
+import { cleanModelLabel, outcomeRowFor, type FusionOutcomeJournal } from "./outcome-journal.js";
+import { renderLegSpeedLine, workerSpeedSample } from "./leg-speed.js";
 import {
   outcomeLogPath,
   rowCostUsd,
@@ -2110,6 +2111,10 @@ export function buildFusionDelegateTool(
             }
             checkpoint.onTaskFinished?.(result);
             logOutcome(result);
+            const sample = awaitsExpansion(result) ? null : workerSpeedSample(result);
+            if (sample !== null) {
+              turnBudget.noteSpeed(ctx.sessionId, `${leg} ${cleanModelLabel(result.model ?? model)}`, sample);
+            }
           },
         };
       };
@@ -3942,7 +3947,7 @@ export function buildFusionDelegateTool(
               noReviewVerdict.length === 0
                 ? ""
                 : `\n\nno review verdict: ${noReviewVerdict.map((n) => `${n.taskId} (${n.reason})`).join("; ")}. To get one, re-delegate each with its own task id (the plan row's): a fix under another id does not count.`
-            }${treeNote}${replan === undefined ? "" : renderReplanBlock(replan)}${renderMergeBlock(merges)}${resumeNote}${checkpointNote}${budgetNote}${breakerNote}${
+            }${renderLegSpeedLine(turnBudget.speeds(ctx.sessionId))}${treeNote}${replan === undefined ? "" : renderReplanBlock(replan)}${renderMergeBlock(merges)}${resumeNote}${checkpointNote}${budgetNote}${breakerNote}${
               sizeWarnings.length === 0
                 ? ""
                 : `\n\nWarning: ${sizeWarnings.join("; ")}.`
