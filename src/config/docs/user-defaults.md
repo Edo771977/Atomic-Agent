@@ -269,6 +269,7 @@ Checked snapshot of primitive USER_CONFIG_DEFAULTS values for config version 81.
 - `tui.mouse` (default `true`).
 - `tui.nextStepSuggestions` (default `false`).
 - `tui.vimMode` (default `false`).
+- `tui.language` (default `"auto"`).
 - `tui.verboseSteps` (default `false`).
 - `tui.pet` (default `false`).
 - `tui.notify.enabled` (default `true`).

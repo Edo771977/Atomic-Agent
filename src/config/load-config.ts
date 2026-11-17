@@ -807,6 +807,7 @@ export function loadConfig(options: LoadConfigOptions = {}): AtomicAgentConfig {
       showSteps: user.tui.showSteps,
       nextStepSuggestions: user.tui.nextStepSuggestions,
       vimMode: user.tui.vimMode,
+      language: user.tui.language,
       verboseSteps: user.tui.verboseSteps,
       pet: user.tui.pet,
       notify: { ...user.tui.notify },
