@@ -105,6 +105,7 @@ import {
   hasSplitProposal,
   renderSplitInstructions,
 } from "./task-tree.js";
+import { fanoutPathReport, renderPathLine } from "./critical-path.js";
 import { newFusionRunId, type FusionRunRecorder, type FusionRunStore } from "./run-checkpoint.js";
 import { cleanModelLabel, outcomeRowFor, type FusionOutcomeJournal } from "./outcome-journal.js";
 import { measuredLegIdentity } from "./measurement-identity.js";
@@ -3772,6 +3773,13 @@ export function buildFusionDelegateTool(
           localTokensPerSecond,
           maxWorkers,
         );
+        const pathReport = fanoutPathReport({
+          tasks: results.filter(r => !carriedIds.has(r.id)),
+          dependencies: plan.dependencies,
+          wallMs: Date.now() - fanoutStartedAt,
+          localSlots: Number.isFinite(poolSize) ? Math.min(maxWorkers, poolSize) : null,
+          isLocal: id => taskLegs.get(id)?.isWorkerLeg !== false,
+        });
         const estimateNote = renderEstimateBlock(estimates);
 
         // Where each task ran (ATO-943): the model and role on the row, and
@@ -3994,7 +4002,7 @@ export function buildFusionDelegateTool(
               noReviewVerdict.length === 0
                 ? ""
                 : `\n\nno review verdict: ${noReviewVerdict.map((n) => `${n.taskId} (${n.reason})`).join("; ")}. To get one, re-delegate each with its own task id (the plan row's): a fix under another id does not count.`
-            }${renderLegSpeedLine(speedMeasurements.speeds())}${treeNote}${replan === undefined ? "" : renderReplanBlock(replan)}${renderMergeBlock(merges)}${resumeNote}${checkpointNote}${budgetNote}${breakerNote}${
+            }${renderLegSpeedLine(speedMeasurements.speeds())}${renderPathLine(pathReport)}${treeNote}${replan === undefined ? "" : renderReplanBlock(replan)}${renderMergeBlock(merges)}${resumeNote}${checkpointNote}${budgetNote}${breakerNote}${
               sizeWarnings.length === 0
                 ? ""
                 : `\n\nWarning: ${sizeWarnings.join("; ")}.`
@@ -4015,6 +4023,10 @@ export function buildFusionDelegateTool(
               ...(escalationSpendUsd > 0 ? { escalationSpendUsd } : {}),
               ...(judgeSpendUsd > 0 ? { judgeSpendUsd } : {}),
               ...(roleSpendUsd > 0 ? { roleSpendUsd } : {}),
+              ...(pathReport.critical.path.length === 0 ? {} : { criticalPath: {
+                tasks: pathReport.critical.path, ms: pathReport.critical.ms, totalWorkMs: pathReport.totalWorkMs,
+                ...(pathReport.idleLocalSlotMs === null ? {} : { idleLocalSlotMs: pathReport.idleLocalSlotMs }),
+              } }),
               ...(estimates.length === 0 ? {} : { estimates }),
             ...(costEstimates.length === 0 ? {} : { costEstimates }),
               ...(fit.oversized.length === 0
