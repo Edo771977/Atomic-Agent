@@ -243,6 +243,8 @@ export interface WorkerTaskResult {
   /** At least one completion ran without its requested grammar. */
   grammarSkipped?: true;
   usage?: CompletionUsage;
+  /** Observed output tokens/time per completion, separate from usage and billing. */
+  generation?: { tokens: number; ms: number };
   /**
    * Token counts of the completions that reported no `usage` (a
    * llama-server worker reports only its `timing` and `cacheHitTokens`),
@@ -463,6 +465,10 @@ export class WorkerRunCollector {
   private writes = 0;
   private readonly byTool: Record<string, number> = {};
   private usage: CompletionUsage | undefined;
+  private genTokens = 0;
+  private genMs = 0;
+  private requestSentAt: number | undefined;
+  private readonly now: () => number;
   /** Σ timing tokens of the completions without `usage` (issue #30). */
   private localTokens: WorkerLocalTokens | undefined;
   /**
@@ -488,9 +494,10 @@ export class WorkerRunCollector {
    * `workingDir` is the worker's own (its workspace under isolation):
    * changed paths inside it are recorded relative to it.
    */
-  constructor(options: { workingDir?: string; pricing?: WorkerPricing } = {}) {
+  constructor(options: { workingDir?: string; pricing?: WorkerPricing; now?: () => number } = {}) {
     this.changes = new FileChangeLog(options.workingDir);
     this.pricing = options.pricing;
+    this.now = options.now ?? Date.now;
   }
 
   /** Feed one `AgentLoopEvent` from the worker turn's hook. */
@@ -558,6 +565,11 @@ export class WorkerRunCollector {
       if (this.recent.length > FINDINGS_KEPT) this.recent.shift();
       return;
     }
+    if (inner.type === "prompt_built") {
+      this.requestSentAt = this.now();
+      return;
+    }
+    if (inner.type === "llm_completed") this.noteGeneration(inner.completion);
     if (inner.type === "llm_completed" && inner.completion.grammarSkipped === true) {
       this.grammarSkipped = true;
     }
@@ -587,6 +599,22 @@ export class WorkerRunCollector {
         this.unbilled = addCompletionUsage(this.unbilled, next);
       }
     }
+  }
+
+  private noteGeneration(completion: {
+    usage?: CompletionUsage;
+    timing?: { predictedMs: number; predictedTokens: number };
+  }): void {
+    const sentAt = this.requestSentAt;
+    this.requestSentAt = undefined;
+    const tokens = completion.usage?.completionTokens ?? completion.timing?.predictedTokens ?? 0;
+    if (!Number.isFinite(tokens) || tokens <= 0) return;
+    const decodeMs = completion.timing?.predictedMs ?? 0;
+    const ms = Number.isFinite(decodeMs) && decodeMs > 0
+      ? decodeMs : sentAt === undefined ? 0 : this.now() - sentAt;
+    if (!Number.isFinite(ms) || ms <= 0) return;
+    this.genTokens += tokens;
+    this.genMs += ms;
   }
 
   /**
@@ -711,6 +739,7 @@ export class WorkerRunCollector {
       },
       ...(this.grammarSkipped ? { grammarSkipped: true as const } : {}),
       ...(this.usage ? { usage: this.usage } : {}),
+      ...(this.genTokens > 0 && this.genMs > 0 ? { generation: { tokens: this.genTokens, ms: this.genMs } } : {}),
       ...(this.localTokens ? { localTokens: { ...this.localTokens } } : {}),
       // A sum that still carries the whole bill (`usage.costUsd`) needs
       // no split.
