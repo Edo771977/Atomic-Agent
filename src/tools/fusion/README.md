@@ -264,3 +264,5 @@ Profile parsing and tool-admission failures reserve the rejected name across low
 The fork's shared core also carries original-project approval rules, request-budget ownership, workspace trust, declared-input and taint hooks. The core keeps model (the fork per-turn field) and unbounded worker reasoning; the extraction does not replace them with upstream turnModel or remove verification/candidate extensions.
 
 B7b3 defers the external llama.cpp served-label import (#1562/#1563 and 81cd5a040). No new authenticated `/props` callback is wired. The candidate changes fusion-delegate and runtime catalog assembly, which overlap Fusion/C1 integration seams; the deferral changes no runner or subagent source. [Evidence](../../../docs/reviews/b7b3-external-llama.md).
+
+Worker write/edit counts describe observations, including changes made in place before a failed attempt. They do not prove delivery, review acceptance or candidate promotion. The HTTP stream does not expose a path list from tool-result JSON.
