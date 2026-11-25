@@ -125,6 +125,7 @@ import {
   type OutcomeLeg,
 } from "./outcome-log.js";
 import type { FusionTurnLedger } from "./turn-receipt.js";
+import { sumDiffStats } from "./worker-diffstats.js";
 import { workerInheritsWorkspace } from "./worker-workspace.js";
 import {
   planResume,
@@ -3925,6 +3926,7 @@ export function buildFusionDelegateTool(
         }
         terminalTaskCount = results.length;
         const outcome = delegateOutcome(results);
+        const changedFiles = sumDiffStats(results);
         // The outcome log and the turn receipt (counts only, never the
         // brief, the reply or an error's words). A task kept from
         // starting never ran on its model and is left out.
@@ -4039,6 +4041,7 @@ export function buildFusionDelegateTool(
               ...(escalationSpendUsd > 0 ? { escalationSpendUsd } : {}),
               ...(judgeSpendUsd > 0 ? { judgeSpendUsd } : {}),
               ...(roleSpendUsd > 0 ? { roleSpendUsd } : {}),
+              ...(changedFiles.length === 0 ? {} : { diffstats: changedFiles }),
               ...(pathReport.critical.path.length === 0 ? {} : { criticalPath: {
                 tasks: pathReport.critical.path, ms: pathReport.critical.ms, totalWorkMs: pathReport.totalWorkMs,
                 ...(pathReport.idleLocalSlotMs === null ? {} : { idleLocalSlotMs: pathReport.idleLocalSlotMs }),

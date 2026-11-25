@@ -62,6 +62,7 @@ import { resolveContractInputs } from "./contract-inputs.js";
 import { inputPathIdentity } from "../os/fs/fs-input-path-identity.js";
 import type { ContractProvide } from "./contract.js";
 import type { DelegateTask } from "./delegate-args.js";
+import { rebaseDiffStats } from "./worker-diffstats.js";
 import type { WorkerTaskResult, WorkerTaskStatus } from "./worker-result.js";
 import { comparableScopePath } from "./scope-path.js";
 
@@ -681,9 +682,11 @@ export async function runIsolatedWave(
       }
       const ws = branch.workspace;
       // The planner reads the folder's paths, not a workspace that is
-      // about to be removed.
-      let row: WorkerTaskResult = {
-        ...raw,
+      // about to be removed. The changed-files list (ATO-1700) is set
+      // again below from what the merge actually wrote.
+      const { diffstats: workspaceStats, ...rest } = raw;
+      const row: WorkerTaskResult = {
+        ...rest,
         reply: rebaseText(raw.reply, [ws.dir], input.realDir),
         ...(raw.error === undefined
           ? {}
@@ -788,7 +791,9 @@ export async function runIsolatedWave(
       // Green now: an earlier attempt's held-back patch is stale.
       if (input.gate !== undefined) await removeTaskPatch(realDir, row.id);
       const task = input.tasks.find((t) => t.id === row.id);
-      out.push(applyMergeOutcome(row, outcome, declaredPaths(task, input.provides, [input.realDir, realDir])));
+      const merged = applyMergeOutcome(row, outcome, declaredPaths(task, input.provides, [input.realDir, realDir]));
+      const diffstats = rebaseDiffStats(workspaceStats ?? [], ws.dir, input.realDir, outcome.applied);
+      out.push(diffstats.length ? { ...merged, diffstats } : merged);
       const suggestion =
         task === undefined ? undefined : mergeTaskSuggestion(task, outcome);
       if (suggestion !== undefined) merges.push(suggestion);
