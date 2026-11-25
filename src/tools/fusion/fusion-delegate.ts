@@ -3415,9 +3415,12 @@ export function buildFusionDelegateTool(
                 true,
               ),
             );
-            const merged = results.map(
-              (r) => retried.find((x) => x.id === r.id) ?? r,
-            );
+            const merged = results.map((original) => {
+              const again = retried.find((r) => r.id === original.id);
+              if (!again) return original;
+              const diffstats = sumDiffStats([original, again]);
+              return diffstats.length ? { ...again, diffstats } : again;
+            });
             // The retried rows, and any task the retry's merges made stale.
             const evaluated = await syntaxPass(
               await evaluateContract(
