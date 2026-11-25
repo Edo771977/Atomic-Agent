@@ -121,9 +121,12 @@ export function createRuntimeLifecycle(resources: RuntimeLifecycleResources) {
     }
   };
   let shutdownCalled = false;
+  let stopping = false;
+  const beginShutdown = (): void => { stopping = true; };
   const shutdown = async (options: RuntimeShutdownOptions = {}): Promise<void> => {
     if (shutdownCalled) return;
     shutdownCalled = true;
+    stopping = true;
     const step = phaseMarker(options.onPhase);
     let done = step("compaction");
     resources.compaction?.shutdown();
@@ -407,5 +410,10 @@ export function createRuntimeLifecycle(resources: RuntimeLifecycleResources) {
     done();
   };
 
-  return { shutdown, isShutdown: () => shutdownCalled };
+  return {
+    shutdown,
+    beginShutdown,
+    isShutdown: () => shutdownCalled,
+    isStopping: () => stopping,
+  };
 }

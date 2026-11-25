@@ -1460,6 +1460,7 @@ export async function createAgentRuntime(
     setPlanMode: (on: boolean) => {
       planMode = on;
     },
+    beginShutdown: () => lifecycle.beginShutdown(),
     shutdown,
   } as AgentRuntime & {
     telegramChannel: TelegramChannel | null;
