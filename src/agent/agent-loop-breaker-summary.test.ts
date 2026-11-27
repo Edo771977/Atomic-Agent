@@ -15,7 +15,7 @@ import type {
   CapabilitiesSummary,
   ToolDescriptor,
 } from "../prompt/stable-prefix.js";
-const LOOP_FINAL_STEP_NOTICE = "The loop guard stopped further tool calls for this turn.";
+import { LOOP_FINAL_STEP_NOTICE } from "./progress/loop-final-step.js";
 
 /**
  * ATO-2004 (issue #828): when the loop breaker trips, the model gets one
