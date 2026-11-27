@@ -51,7 +51,7 @@ export const BLOCKED_BOARD_TASK = `
     SELECT 1 FROM task_board_execution AS plan
     WHERE plan.task_id = tasks.id AND (
       plan.session_id IS NOT tasks.session_id OR plan.task_created_at IS NOT tasks.created_at
-      OR tasks.incognito != 0
+      OR tasks.incognito != 0 OR plan.birth_id IS NOT board_session_birth(plan.session_id)
       OR NOT EXISTS (SELECT 1 FROM task_board_deps WHERE task_id = tasks.id)
       OR EXISTS (
         SELECT 1 FROM task_board_deps AS edge

@@ -296,6 +296,7 @@ export class TaskStore {
       this.dbIdentity = databaseIdentity(options.dbFile);
       this.runLog = new TaskRunLog(this.db);
       this.board = new TaskBoard(this.db);
+      this.db.function("board_session_birth", (id: string) => this.ordinaryBoardBirth(id));
       this.boardDeps = new TaskBoardDeps(this.db);
       this.boardClaims = new TaskBoardClaims(this.db);
       this.boardComments = new TaskBoardComments(this.db, options.boardAttemptsEnabled === true);
@@ -1011,10 +1012,18 @@ export class TaskStore {
     if (task === null || task.incognito === true || task.sessionId === null) return null;
     try {
       if (allows !== undefined && !allows(task)) return null;
-      const identity = this.options.boardSessionIdentity?.(task.sessionId);
+      const birthId = this.ordinaryBoardBirth(task.sessionId);
+      if (birthId === null) return null;
+      return { taskId: task.id, taskCreatedAt: task.createdAt, sessionId: task.sessionId, birthId };
+    } catch { return null; }
+  }
+
+  private ordinaryBoardBirth(sessionId: string): string | null {
+    try {
+      const identity = this.options.boardSessionIdentity?.(sessionId);
       if (identity?.incognito !== false || !identity.birthId || identity.birthId === "legacy" ||
           identity.birthId.length > 128) return null;
-      return {taskId: task.id, taskCreatedAt: task.createdAt, sessionId: task.sessionId, birthId: identity.birthId};
+      return identity.birthId;
     } catch { return null; }
   }
 

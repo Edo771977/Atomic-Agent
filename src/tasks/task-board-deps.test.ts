@@ -118,6 +118,22 @@ describe("TaskStore card dependencies", () => {
     expect(store.boardDependencies(next.id, allow)).toEqual({ dependsOn: [], waiting: true });
   });
 
+  it("gives eligible cards the scheduler and drain slots ahead of waiting and stale-birth cards", () => {
+    const first = create("waiting-chat");
+    const finished = create("finished-chat");
+    store.markRunning(finished.id);
+    store.markCompleted(finished.id);
+    const waiting = [create("waiting-chat"), create("waiting-chat")];
+    const stale = [create("finished-chat"), create("finished-chat")];
+    for (const card of waiting) depends(card.id, [first.id]);
+    for (const card of stale) depends(card.id, [finished.id]);
+    birthId = "birth-new";
+    const ready = create("ready-chat");
+    expect(store.listDue(Date.now(), 2).map(row => row.id)).toEqual([first.id, ready.id]);
+    expect(store.listPending({ limit: 2 }).map(row => row.id)).toEqual([first.id, ready.id]);
+    expect(store.listPending({ sessionId: "finished-chat", limit: 2 })).toEqual([]);
+  });
+
   it("lets a previous writer claim ordinary tasks and denies it even a ready guarded card", () => {
     const first = create();
     const next = create();
