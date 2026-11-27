@@ -5,6 +5,7 @@ import {
 } from "../../../sandbox/command-runner.js";
 import { buildCommandEnv } from "../../../sandbox/command-env.js";
 import { resolveUserPath } from "../expand-home.js";
+import { refuseOptionLike } from "./git-arg-guard.js";
 
 /**
  * Result of running `git <subcommand> …` with a structured failure mode.
@@ -39,11 +40,7 @@ export interface GitRunOptions {
  * read of history into a read (or write) of any file on disk.
  */
 export function revisionArg(tool: string, field: string, value: string): string {
-  if (value.startsWith("-")) {
-    throw new Error(
-      `${tool}: \`${field}\` must not start with "-" (got ${JSON.stringify(value)}); pass a revision, not an option`,
-    );
-  }
+  refuseOptionLike(tool, field, value);
   return value;
 }
 
