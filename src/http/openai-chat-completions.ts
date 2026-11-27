@@ -61,6 +61,7 @@ import { claimTurnProgress } from "../agent/step/turn-progress-opt-in.js";
 import { claimScreenOverlay } from "../tools/os/screen/screen-overlay-hosts.js";
 import { buildSlowFirstTokenHint } from "./slow-first-token-hint.js";
 import { turnBudgetStopLine } from "../llm/reliability/turn-budget-error.js";
+import { officeFileFrame } from "./office-file-frame.js";
 import type { UndeliveredSteer } from "./undelivered-steers.js";
 import {
   buildFinalAssistantPayload,
@@ -814,6 +815,8 @@ export function buildStreamEventHook(
           // ATO-1137: the canvas an ok `canvas.render` wrote, for the chat to show.
           ...canvasFrame(inner.result),
           ...diffstatFrame(inner.result),
+          // ATO-2518: the file an ok Office writer made or changed.
+          ...officeFileFrame(inner.result),
           // ATO-1145: the call's approval records, as the transcript keeps
           // them (`tool_result.approvals`), so a live turn summary can list
           // what was auto-approved (`verdict: "auto-approved"`, `via`,
