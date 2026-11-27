@@ -5,6 +5,7 @@ import { isAbsolute, resolve } from "node:path";
 import { approvalRequestPayload, resolveApprovalResponse } from "./approval-payload.js";
 import { MessageRouter } from "./message-router.js";
 import { StdioProtocol } from "./stdio-protocol.js";
+import { TurnCancelScope } from "./turn-cancel-scope.js";
 import { getConfig } from "../config/index.js";
 import { checkLlamaServer } from "../llm/llama-server-health.js";
 import { activeTextProviderIsLlamaServer } from "../llm/provider/registry/active-text-provider.js";
@@ -59,12 +60,8 @@ import { canvasRecordOf } from "../tools/canvas/index.js";
 interface ActiveSession {
   session: SessionState;
   runtime: AgentRuntime;
-  /**
-   * Aborts the `send_message` turns submitted since the last `cancel`:
-   * the running one and those queued behind it. `cancel` replaces it,
-   * so a message sent afterwards runs on a live signal.
-   */
-  controller: AbortController;
+  /** Fresh signal per cancel, so a turn after a cancel can run (ATO-1645). */
+  cancelScope: TurnCancelScope;
   eventSink: (event: AgentLoopEvent) => void;
   /**
    * Issue #39: the host declared `capabilities.project` on
@@ -102,7 +99,7 @@ export async function bootstrapSidecar(): Promise<{
 
   const disposeActive = async (): Promise<void> => {
     if (!active) return;
-    active.controller.abort();
+    active.cancelScope.dispose();
     try {
       await active.runtime.shutdown();
     } catch {
@@ -356,11 +353,10 @@ export async function bootstrapSidecar(): Promise<{
           ? { metadata: request.payload.metadata }
           : {}),
       });
-      const controller = new AbortController();
       active = {
         runtime,
         session,
-        controller,
+        cancelScope: new TurnCancelScope(),
         eventSink: forwardAgentEvent(session.id),
         projectGates: request.payload.capabilities?.project === true,
       };
@@ -381,6 +377,9 @@ export async function bootstrapSidecar(): Promise<{
     }
     const { runtime } = active;
     const sessionId = request.payload.sessionId;
+    // Taken once, at arrival: a `cancel` aborts this signal and arms a
+    // new one for later messages (ATO-1645).
+    const signal = active.cancelScope.signal;
     // Route through the per-session turn controller so two rapid
     // `send_message` requests on the same NDJSON stream serialise
     // FIFO. Re-reading `active.session` inside the run callback is
@@ -391,7 +390,6 @@ export async function bootstrapSidecar(): Promise<{
     // Captured now: a `cancel` aborts this signal and installs a fresh
     // controller, so this turn (running or still queued) stops while a
     // message sent after the cancel runs normally.
-    const { signal } = active.controller;
     const result = await runtime.turnController.enqueue({
       sessionId,
       origin: "sidecar",
@@ -474,12 +472,7 @@ export async function bootstrapSidecar(): Promise<{
       if (!active) return { cancelled: false };
       const compacting = active.runtime.cancelSessionCompaction(request.payload.sessionId);
       if (active.session.id !== request.payload.sessionId) return { cancelled: compacting };
-      // Stops the running turn and the ones queued behind it (as the
-      // TUI's Esc drops its parked messages), then re-arms the session.
-      // Reusing the aborted controller made every later `send_message`
-      // reject before it ran.
-      active.controller.abort();
-      active.controller = new AbortController();
+      active.cancelScope.cancel();
       return { cancelled: true };
     },
   );
