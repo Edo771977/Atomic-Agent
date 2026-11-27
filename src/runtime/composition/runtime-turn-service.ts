@@ -8,6 +8,7 @@ import type { AgentLoop } from "../../agent/agent-loop.js";
 import type { AgentLoopEvent, RunTurnResult } from "../../agent/agent-contract.js";
 import type { LlmStreamParams } from "../../agent/step/step-contract.js";
 import { memoryReadOnlyToolFilter } from "../../agent/tool-resource-class.js";
+import { promptOnlyToolFilter } from "../../agent/step/prompt-only-tool-filter.js";
 import type { CompletionResult } from "../../llm/llama-server-client.js";
 import type { ReasoningEffort } from "../../llm/provider/completion-types.js";
 import type { SlotManager } from "../../llm/slot-manager.js";
@@ -1035,10 +1036,12 @@ export function createRuntimeTurnService(
         if (deps.projectStore !== undefined && readFusionWorkerMeta(session.metadata) === null) {
           session = deps.projectStore.prepareTurn(session, projectGates);
         }
-        const toolFilter = withProjectToolVisibility(
-          withBoardCardVisibility(withAskUserVisibility(runOptions.toolFilter, showsQuestions), runOptions.checkpoint?.taskId !== undefined),
-          projectGates,
+        const baseFilter = withProjectToolVisibility(
+          withAskUserVisibility(runOptions.toolFilter, showsQuestions), projectGates,
         );
+        const boardFilter = withBoardCardVisibility(baseFilter, runOptions.checkpoint?.taskId !== undefined);
+        const toolFilter = baseFilter === undefined && boardFilter !== undefined
+          ? promptOnlyToolFilter(boardFilter) : boardFilter;
         // A model that calls the hidden tool anyway gets an answer at
         // once rather than a question nobody can see (ask-user.ts).
         if (!showsQuestions) turnsWithoutQuestions?.add(session.id);
