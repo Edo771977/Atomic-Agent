@@ -56,6 +56,7 @@ import { fusionPolicyDegradation, withoutFusionDelegate } from "../fusion-policy
 import { answerChannelForOrigin, type AnswerChannel } from "../../prompt/answer-style.js";
 import type { RequestBudgetNotices } from "../request-budget-notices.js";
 import { surfaceShowsQuestions, withAskUserVisibility } from "../../tools/conversation/ask-user-surface.js";
+import { withBoardCardVisibility } from "../../tools/tasks/board-card-visibility.js";
 
 export function prepareRuntimeTurnState() {
   /**
@@ -1035,7 +1036,7 @@ export function createRuntimeTurnService(
           session = deps.projectStore.prepareTurn(session, projectGates);
         }
         const toolFilter = withProjectToolVisibility(
-          withAskUserVisibility(runOptions.toolFilter, showsQuestions),
+          withBoardCardVisibility(withAskUserVisibility(runOptions.toolFilter, showsQuestions), runOptions.checkpoint?.taskId !== undefined),
           projectGates,
         );
         // A model that calls the hidden tool anyway gets an answer at

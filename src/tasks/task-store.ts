@@ -34,6 +34,11 @@ import {
 import { TaskRunLog, type TaskRunRecord } from "./task-run-log.js";
 import { BOARD_CARD_LIMIT, TaskBoard, type BoardTarget } from "./task-board.js";
 import {
+  TaskBoardComments,
+  type BoardComment,
+  type BoardCommentInput,
+} from "./task-board-comments.js";
+import {
   buildBoardCards,
   validateBoardPatch,
   type BoardCard,
@@ -228,6 +233,8 @@ export class TaskStore {
   private readonly runLog: TaskRunLog;
   /** Lane, note and assignee of each card on the task board (ATO-2257). */
   private readonly board: TaskBoard;
+  /** Each card's comment history (ATO-2497). */
+  private readonly boardComments: TaskBoardComments;
   /**
    * Why this database has no budget columns (see `ensureBudgetColumns`),
    * or `null`. Without them a task asking for a budget is refused.
@@ -271,6 +278,7 @@ export class TaskStore {
       this.dbIdentity = databaseIdentity(options.dbFile);
       this.runLog = new TaskRunLog(this.db);
       this.board = new TaskBoard(this.db);
+      this.boardComments = new TaskBoardComments(this.db);
       ensureFileTriggerSchema(this.db);
       this.pruneFileTriggerClaims();
 
@@ -926,6 +934,41 @@ export class TaskStore {
     return this.board.unavailable;
   }
 
+  /** What the board stores for one task, or `null` (no row, board off). */
+  boardEntry(id: string): BoardEntry | null {
+    const target = this.boardIdentity(this.get(id));
+    return target ? this.board.get(target) : null;
+  }
+
+  /**
+   * Add a comment to a card (ATO-2497), its text checked by
+   * `validateBoardComment`. Returns the comment, or `null` for an
+   * unknown task or when comments are off for this open.
+   */
+  addBoardComment(
+    id: string,
+    input: BoardCommentInput,
+    now: number = Date.now(),
+  ): BoardComment | null {
+    if (!this.get(id)) return null;
+    return this.boardComments.add(id, input, now);
+  }
+
+  /** A card's comments, newest first (empty when comments are off). */
+  listBoardComments(id: string, limit = 50): BoardComment[] {
+    return this.boardComments.list(id, limit);
+  }
+
+  /** How many comments each card has, keyed by task id. */
+  boardCommentCounts(): Map<string, number> {
+    return this.boardComments.counts();
+  }
+
+  /** Why this open keeps no card comments, or `null`. */
+  get boardCommentsUnavailable(): string | null {
+    return this.boardComments.unavailable;
+  }
+
   /** Remove a claimed incognito task whose session is missing, including its run log. */
   purgeMissingIncognitoTask(id: string, sessionId: string | null): void {
     this.db.transaction(() => {
@@ -1045,7 +1088,9 @@ export class TaskStore {
         "DELETE FROM task_runs WHERE session_id = ? OR task_id IN (SELECT id FROM tasks WHERE session_id = ?)",
       ).run(sessionId, sessionId);
     }
-    return this.db.prepare("DELETE FROM tasks WHERE session_id = ?").run(sessionId).changes;
+    const count = this.db.prepare("DELETE FROM tasks WHERE session_id = ?").run(sessionId).changes;
+    this.boardComments.pruneOrphans();
+    return count;
   }
 
   /**

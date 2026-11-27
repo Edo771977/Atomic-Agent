@@ -5,6 +5,7 @@ import { resourceClassFor } from "../agent/tool-resource-class.js";
 import { wouldRefuse } from "../agent/policies/fusion-orchestrator-mode.js";
 import { PROJECT_LESSON_PROPOSE_TOOL } from "./fusion/project-tools.js";
 import { WORKER_EXCLUDED_TOOLS } from "./fusion/worker-tool-policy.js";
+import { BOARD_CARD_TOOLS } from "./tasks/board-card-visibility.js";
 import {
   TOOL_ROLES,
   descriptorsForRole,
@@ -78,6 +79,10 @@ describe("tool roles", () => {
       "fusion.delegate",
       "tool.view",
       "tool.search",
+      // ATO-2497: a task's orchestrator moves its own card.
+      "tasks.request_review",
+      "tasks.block",
+      "tasks.comment",
       "memory.profile.list",
       "memory.profile.history",
       "memory.notes.recall",
@@ -127,6 +132,13 @@ describe("tool roles", () => {
       // Only the person's approval of the active file's fingerprint enables it.
       if (d.name === PROJECT_LESSON_PROPOSE_TOOL) {
         expect(resourceClassFor(d.name)).toBe("approval_gated");
+        continue;
+      }
+      // ATO-2497: the board card tools write only the running task's card
+      // (a serialised `tasks_write`), and the gate admits them as
+      // `readonly`, like `plan.update` (pinned in tasks-board-card.test.ts).
+      if (BOARD_CARD_TOOLS.has(d.name)) {
+        expect(resourceClassFor(d.name), d.name).toBe("tasks_write");
         continue;
       }
       expect(resourceClassFor(d.name), d.name).toMatch(/^(pure_read|terminal)$/);
