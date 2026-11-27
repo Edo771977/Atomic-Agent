@@ -23,6 +23,7 @@ import { getConfig, resetConfigCache } from "../config/index.js";
 import * as localLlm from "../local-llm/index.js";
 import { PortTakenError, resolvePidFilePath } from "../local-llm/index.js";
 import { runLocalModelsStart } from "./models-handlers.js";
+import { clearChatPortForStart } from "./models-start-port-clearance.js";
 
 const MODEL = "qwen-3.5-4b";
 
@@ -118,4 +119,21 @@ describe("models start port clearance", () => {
     expect(reclaimCalls().every((req) => req.move === false)).toBe(true);
   });
 
+  it("asks nothing when our daemon is already recorded: the start's own refusal stays", async () => {
+    const cfg = getConfig();
+    const pidPath = resolvePidFilePath(cfg.paths.localModelsDataDir);
+    mkdirSync(dirname(pidPath), { recursive: true });
+    writeFileSync(pidPath, String(process.pid), "utf-8");
+    const reclaim = vi.fn(async () => ({ kind: "free" }) as const);
+
+    expect(await clearChatPortForStart(cfg, MODEL, reclaim)).toBeNull();
+    expect(reclaim).not.toHaveBeenCalled();
+  });
+
+  it("a reclaim that throws leaves the launch to report the port", async () => {
+    const reclaim = vi.fn(async () => {
+      throw new Error("lsof failed");
+    });
+    expect(await clearChatPortForStart(getConfig(), MODEL, reclaim)).toBeNull();
+  });
 });

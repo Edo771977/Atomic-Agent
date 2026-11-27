@@ -14,6 +14,9 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  // W4.3b: fixed-port CLI startup and fork ownership regressions.
+  'src/cli/models-start-port-clearance.test.ts',
+  'src/local-llm/server/port-reclaim.test.ts',
   // W33.1: upstream guard, complete operand inventory and resolved transports.
   'src/tools/os/git/git-network-barrier.test.ts',
   'src/tools/os/git/git-local-scope.test.ts',
