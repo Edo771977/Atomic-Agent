@@ -838,18 +838,20 @@ export class TaskStore {
    * Purge an orphan incognito chat's tasks in one immediate transaction.
    * Return null if a running claim still has a live or potentially live
    * owner, so the caller leaves the session available to that runner.
+   * A genuinely ownerless row is gone at any age (ATO-1654). Unreadable
+   * or malformed owner metadata is never evidence that its process died.
    */
   removeForSessionAtBoot(
     sessionId: string,
     options: { staleAfterMs: number; now?: number; isOwnerGone?: (owner: string) => boolean },
   ): number | null {
-    const now = options.now ?? Date.now();
     const probe = this.ownerProbe;
     const dbIdentity = this.dbIdentity;
     const isOwnerGone =
       options.isOwnerGone ??
       ((owner: string) => isTurnOwnerGone(owner, probe, dbIdentity));
-    const ownerColumn = this.runOwnersUnavailable === null ? "run_owner" : "NULL AS run_owner";
+    const ownersReadable = this.runOwnersUnavailable === null;
+    const ownerColumn = ownersReadable ? "run_owner" : "NULL AS run_owner";
     const remove = this.db.transaction((): number | null => {
       const running = this.db
         .prepare(
@@ -863,7 +865,7 @@ export class TaskStore {
           owner !== null && row.started_at !== null && owner.at === row.started_at;
         const gone = ownsThisRun
           ? isOwnerGone(row.run_owner as string)
-          : row.started_at !== null && row.started_at < now - options.staleAfterMs;
+          : ownersReadable && row.run_owner === null;
         if (!gone) return null;
       }
       return this.purgeSessionTasks(sessionId);

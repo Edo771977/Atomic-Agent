@@ -1,3 +1,4 @@
+import { Database } from "../native/load-better-sqlite3.js";
 import { seedLegacyRetry } from "../tasks/idea-legacy-fixture.js";
 import { IdeaStore } from "../tasks/idea-store.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -280,6 +281,37 @@ describe("incognito sessions in the runtime", () => {
     expect(await sweep()).toEqual({ deleted: ["s-dead"], retained: [] });
     expect(boot.isIncognito("s-dead")).toBe(false);
     expect(liveRunner.get(killed)).toBeNull();
+    expect(liveRunner.get(held)).toBeNull();
+    liveRunner.close();
+  });
+
+  it("deletes a fresh running task that names no owner, prompt and all (ATO-1654)", async () => {
+    alive.add(10).add(20);
+    save(open(10), "s-dead", true);
+    const tasksDbFile = join(dir, "tasks.sqlite");
+    const runner = new TaskStore({ dbFile: tasksDbFile, ownerProbe: probe(10, alive) });
+    const crashed = runner.create({ sessionId: "s-dead", userMessage: "secret for s-dead", origin: "cli", maxAttempts: 1 }).id;
+    // Started a moment ago, well inside the staleness window.
+    expect(runner.markRunning(crashed)?.status).toBe("running");
+    const held = runner.create({ sessionId: "s-dead", userMessage: "held by a live runner", origin: "cli", maxAttempts: 1 }).id;
+    const liveRunner = new TaskStore({ dbFile: tasksDbFile, ownerProbe: probe(20, alive) });
+    expect(liveRunner.markRunning(held)?.status).toBe("running");
+    runner.close();
+    // Claimed by a binary that records no owner.
+    const raw = new Database(tasksDbFile);
+    raw.prepare(`UPDATE tasks SET run_owner = NULL WHERE id = ?`).run(crashed);
+    raw.close();
+    alive.delete(10);
+
+    const boot = open(30);
+    const sweep = () => sweepOrphanIncognitoSessions(boot, tracesDir, logger, tasksDbFile, { ownerProbe: probe(30, alive) });
+    expect(await sweep()).toEqual({ deleted: [], retained: ["s-dead"] });
+    expect(liveRunner.get(crashed)?.status).toBe("running");
+    expect(liveRunner.get(held)?.status).toBe("running");
+    alive.delete(20);
+    expect(await sweep()).toEqual({ deleted: ["s-dead"], retained: [] });
+    expect(await sweep()).toEqual({ deleted: [], retained: [] });
+    expect(liveRunner.get(crashed)).toBeNull();
     expect(liveRunner.get(held)).toBeNull();
     liveRunner.close();
   });
