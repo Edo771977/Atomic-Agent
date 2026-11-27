@@ -1248,6 +1248,7 @@ export function createRuntimeTurnService(
     userMessage: string,
     runOptions: Parameters<typeof executeTurnInPolicy>[2],
     attempt?: TaskBoardAttempt,
+    requireBoardAttempt = false,
   ): Promise<RunTurnResult> => {
     const worker = readFusionWorkerMeta(session.metadata);
     if (worker) linkPrivacyVault(session.id, worker.parentSessionId);
@@ -1258,8 +1259,13 @@ export function createRuntimeTurnService(
           const run = () => executeTurnInPolicy(session, userMessage, runOptions);
           const boardAttempt = runOptions?.origin === "scheduler" && !worker &&
             !isIncognitoSession(session) ? attempt : undefined;
-          return withTaskBoardAttempt(boardAttempt, session.id, sessionBirthId(session), () =>
-            deps.experienceReview?.withTurn(session, run) ?? run());
+          const birthId = sessionBirthId(session);
+          return withTaskBoardAttempt(boardAttempt, session.id, birthId, async () => {
+            if (requireBoardAttempt && currentTaskBoardAttempt(session.id, birthId) === undefined) {
+              throw new Error("task board claim is no longer current");
+            }
+            return deps.experienceReview?.withTurn(session, run) ?? run();
+          });
         }));
     } finally {
       if (worker) unlinkPrivacyVault(session.id);
@@ -1309,6 +1315,7 @@ export function createRuntimeTurnService(
       taskMaxDurationMs?: number;
       taskMaxCostUsd?: number;
       boardAttempt?: TaskBoardAttempt;
+      requireBoardAttempt?: boolean;
       toolFilter?: (name: string) => boolean;
       officePublicationScope?: import("../../tools/os/office/office-publication.js").OfficePublicationScope;
       /** See `RunTurnOptions.memoryReadOnly` (a `skill eval` run). */
@@ -1395,8 +1402,8 @@ export function createRuntimeTurnService(
           if (fresh === null || fresh === undefined) throw new Error("chat unavailable");
           // ATO-42: on the copy the turn runs and saves, never before the lock.
           applySessionProject(fresh, runOptions.project);
-          const { boardAttempt, ...turnOptions } = runOptions;
-          return executeTurnWithBoardAttempt(fresh, userMessage, turnOptions, boardAttempt);
+          const { boardAttempt, requireBoardAttempt, ...turnOptions } = runOptions;
+          return executeTurnWithBoardAttempt(fresh, userMessage, turnOptions, boardAttempt, requireBoardAttempt);
         }),
       ...(runOptions.eventHook ? { eventHook: runOptions.eventHook } : {}),
       ...(runOptions.signal ? { signal: runOptions.signal } : {}),

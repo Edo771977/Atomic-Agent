@@ -34,6 +34,9 @@ import {
 import { TaskRunLog, type TaskRunRecord } from "./task-run-log.js";
 import { currentTaskBoardAttempt, issueTaskBoardAttempt, type TaskBoardAttempt } from "./task-board-attempt.js";
 import { TaskBoardClaims } from "./task-board-claims.js";
+import {
+  BLOCKED_BOARD_TASK, BoardDependencyError, TaskBoardDeps, checkDependencies, type BoardDependency,
+} from "./task-board-deps.js";
 import { BOARD_CARD_LIMIT, TaskBoard, type BoardTarget } from "./task-board.js";
 import {
   TaskBoardComments,
@@ -243,9 +246,11 @@ export class TaskStore {
   private readonly runLog: TaskRunLog;
   /** Lane, note and assignee of each card on the task board (ATO-2257). */
   private readonly board: TaskBoard;
+  private readonly boardDeps: TaskBoardDeps;
   /** Each card's comment history (ATO-2497). */
   private readonly boardComments: TaskBoardComments;
-  private readonly boardClaims?: TaskBoardClaims;
+  private readonly boardClaims: TaskBoardClaims;
+  private readonly guardedBoardClaims = new WeakSet<TaskRecord>();
   private readonly boardClaimRecords = new WeakMap<TaskRecord, { target: BoardTarget; runId: string }>();
   private readonly boardAttempts = new WeakMap<TaskBoardAttempt, { target: BoardTarget; runId: string }>();
   /**
@@ -291,7 +296,8 @@ export class TaskStore {
       this.dbIdentity = databaseIdentity(options.dbFile);
       this.runLog = new TaskRunLog(this.db);
       this.board = new TaskBoard(this.db);
-      if (options.boardAttemptsEnabled === true) this.boardClaims = new TaskBoardClaims(this.db);
+      this.boardDeps = new TaskBoardDeps(this.db);
+      this.boardClaims = new TaskBoardClaims(this.db);
       this.boardComments = new TaskBoardComments(this.db, options.boardAttemptsEnabled === true);
       ensureFileTriggerSchema(this.db);
       this.pruneFileTriggerClaims();
@@ -335,11 +341,11 @@ export class TaskStore {
         `SELECT * FROM tasks WHERE session_id = ? ORDER BY created_at DESC LIMIT ?`,
       );
       this.listPendingStmt = this.db.prepare(
-        `SELECT * FROM tasks WHERE status = 'pending' ORDER BY created_at ASC LIMIT ?`,
+        `SELECT * FROM tasks WHERE status = 'pending' AND NOT (${BLOCKED_BOARD_TASK}) ORDER BY created_at ASC LIMIT ?`,
       );
       this.listPendingBySessionStmt = this.db.prepare(
         `SELECT * FROM tasks
-           WHERE status = 'pending' AND session_id = ?
+           WHERE status = 'pending' AND session_id = ? AND NOT (${BLOCKED_BOARD_TASK})
            ORDER BY created_at ASC LIMIT ?`,
       );
       if (options.skipSession !== undefined) {
@@ -351,6 +357,7 @@ export class TaskStore {
         `SELECT * FROM tasks
            WHERE status = 'pending'
              AND (scheduled_for IS NULL OR scheduled_for <= ?)${eligibleSession}
+             AND NOT (${BLOCKED_BOARD_TASK})
            ORDER BY scheduled_for ASC, created_at ASC
            LIMIT ?`,
       );
@@ -730,15 +737,31 @@ export class TaskStore {
       ? this.markRunningPausedStmt
       : this.markRunningStmt;
     const claim = () => {
-      const result = stmt.run(owner === null ? { id, now } : { id, now, owner });
+      const plan = this.boardDeps.target(id);
+      const transition = () => stmt.run(owner === null ? { id, now } : { id, now, owner });
+      let result: Database.RunResult;
+      if (plan === null) {
+        result = transition();
+      } else {
+        const before = this.get(id);
+        if (!before || owner === null || !this.boardClaims.available ||
+            !sameBoardTarget(plan, this.boardIdentity(before)) ||
+            !this.boardDeps.ready(id)) return { claimed: null };
+        result = this.boardDeps.claim(id, now, before.attempts + 1, transition);
+      }
       if (result.changes === 0) return { claimed: null };
       const claimed = this.get(id);
-      const target = owner !== null && this.boardClaims?.available ? this.boardIdentity(claimed) : null;
-      const runId = target === null ? undefined : this.boardClaims?.record(id);
-      return { claimed, target, runId };
+      const guarded = plan !== null;
+      const target = owner !== null && (guarded || this.options.boardAttemptsEnabled === true)
+        && this.boardClaims.available ? this.boardIdentity(claimed) : null;
+      const runId = target === null ? undefined : this.boardClaims.record(id);
+      if (guarded && (!target || !runId || !sameBoardTarget(plan, target))) {
+        throw new Error("task board claim attestation unavailable");
+      }
+      return { claimed, target, runId, guarded };
     };
-    const { claimed, target, runId } =
-      owner !== null && this.boardClaims?.available ? this.db.transaction(claim).immediate() : claim();
+    const { claimed, target, runId, guarded } = this.db.transaction(claim).immediate();
+    if (claimed && guarded) this.guardedBoardClaims.add(claimed);
     if (claimed && target && runId) this.boardClaimRecords.set(claimed, { target, runId });
     if (claimed) this.runLog.open(id, claimed.attempts, claimed.sessionId, now);
     return claimed;
@@ -923,7 +946,7 @@ export class TaskStore {
     id: string,
     patch: BoardPatch,
     now: number = Date.now(),
-    scope?: { expected: BoardTarget; allows: (task: TaskRecord) => boolean },
+    scope?: { expected: BoardTarget; allows: (task: TaskRecord) => boolean; dependencies?: { value: unknown } },
   ): BoardCard | null {
     return this.db.transaction(() => {
       const task = this.get(id);
@@ -931,9 +954,57 @@ export class TaskStore {
       if (task === null || target === null) return null;
       const expected = scope?.expected;
       if (expected !== undefined && !sameBoardTarget(expected, target)) return null;
+      if (scope?.dependencies) this.replaceDependencies(task, target, scope.dependencies.value, scope.allows);
       const entry = this.board.set(target, validateBoardPatch(patch), now);
       return buildBoardCards([task], new Map(entry ? [[id, entry]] : []))[0] ?? null;
     }).immediate();
+  }
+
+  /** A closed plan stays closed when a dependency is no longer visible. */
+  boardDependencies(id: string, allows: (task: TaskRecord) => boolean): {
+    dependsOn: string[]; waiting: boolean;
+  } | null {
+    return this.db.transaction(() => {
+      const task = this.get(id);
+      const current = this.boardIdentity(task, allows);
+      if (current === null) return null;
+      const plan = this.boardDeps.target(id);
+      if (plan === null) return { dependsOn: [], waiting: false };
+      if (!sameBoardTarget(plan, current)) return { dependsOn: [], waiting: true };
+      const edges = this.boardDeps.edges(id);
+      const dependsOn = edges.flatMap(({ id, createdAt }) => {
+        const dependency = this.get(id);
+        return dependency?.createdAt === createdAt &&
+          this.scopedDependency(dependency, current, allows) ? [id] : [];
+      });
+      if (!sameBoardTarget(current, this.boardIdentity(task, allows))) return null;
+      return { dependsOn, waiting: dependsOn.length !== edges.length || !this.boardDeps.ready(id) };
+    })();
+  }
+
+  private replaceDependencies(
+    task: TaskRecord, target: BoardTarget, raw: unknown, allows: (task: TaskRecord) => boolean,
+  ): void {
+    if (task.status === "running") throw new BoardDependencyError("cannot change dependencies during a claim");
+    const dependencies = new Map<string, BoardDependency>();
+    const checked = checkDependencies(task.id, raw, id => {
+      const dependency = this.get(id);
+      if (!dependency || !this.scopedDependency(dependency, target, allows)) return false;
+      dependencies.set(id, { id, createdAt: dependency.createdAt });
+      return true;
+    }, this.boardDeps.graph());
+    if ("error" in checked) throw new BoardDependencyError(checked.error);
+    if (!sameBoardTarget(target, this.boardIdentity(task, allows))) {
+      throw new BoardDependencyError("card unavailable");
+    }
+    this.boardDeps.replace(target, checked.dependsOn.map(id => dependencies.get(id)!));
+  }
+
+  private scopedDependency(
+    task: TaskRecord, target: BoardTarget, allows: (task: TaskRecord) => boolean,
+  ): boolean {
+    if (task.recurring || task.sessionId !== target.sessionId) return false;
+    return this.boardIdentity(task, allows)?.birthId === target.birthId;
   }
 
   private boardIdentity(task: TaskRecord | null, allows?: (task: TaskRecord) => boolean): BoardTarget | null {
@@ -950,6 +1021,10 @@ export class TaskStore {
   /** Why this open keeps no task board, or `null` (see `TaskBoard`). */
   get boardUnavailable(): string | null {
     return this.board.unavailable;
+  }
+
+  requiresBoardAttempt(claimed: TaskRecord): boolean {
+    return this.guardedBoardClaims.has(claimed);
   }
 
   createBoardAttempt(
@@ -969,11 +1044,10 @@ export class TaskStore {
   private isBoardClaimCurrent(claim: { target: BoardTarget; runId: string }): boolean {
     const { target, runId } = claim;
     try {
-      if (!this.boardClaims?.isCurrent(target.taskId, runId)) return false;
+      if (!this.boardClaims.isCurrent(target.taskId, runId)) return false;
       const task = this.get(target.taskId);
       const current = this.boardIdentity(task);
-      return task?.status === "running" && current?.taskCreatedAt === target.taskCreatedAt &&
-        current.sessionId === target.sessionId && current.birthId === target.birthId;
+      return task?.status === "running" && sameBoardTarget(target, current) && this.boardDeps.ready(target.taskId);
     } catch { return false; }
   }
 

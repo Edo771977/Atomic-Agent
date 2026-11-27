@@ -71,6 +71,7 @@ export interface TaskRunnerRuntime {
       /** What the task may still spend, USD (`TaskRecord.maxCostUsd`). */
       taskMaxCostUsd?: number;
       boardAttempt?: TaskBoardAttempt;
+      requireBoardAttempt?: boolean;
     },
   ): Promise<RunTurnResult>;
 }
@@ -748,9 +749,11 @@ export class TaskRunner {
         if (run.signal.aborted) throw new Error("stopped before resuming");
         turnStarted = true;
         runStartedAt = Date.now();
+        const requireBoardAttempt = this.options.store.requiresBoardAttempt(claimed);
         const boardAttempt = this.options.store.createBoardAttempt(
           claimed, session.id, sessionBirthId(session), run.signal,
         );
+        if (requireBoardAttempt && !boardAttempt) throw new Error("task board claim is no longer current");
         result = await this.options.runtime.runTurn(
           session,
           plan.kind === "resume"
@@ -763,6 +766,7 @@ export class TaskRunner {
             origin: "scheduler",
             signal: run.signal,
             ...(boardAttempt ? { boardAttempt } : {}),
+            ...(requireBoardAttempt ? { requireBoardAttempt: true } : {}),
             ...(eventHook ? { eventHook } : {}),
             ...(timeLeft !== undefined ? { taskMaxDurationMs: timeLeft } : {}),
             ...(costLeft !== undefined ? { taskMaxCostUsd: costLeft } : {}),

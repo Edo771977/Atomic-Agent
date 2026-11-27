@@ -19,6 +19,7 @@ export {
   laneForStatus,
   validateBoardPatch,
 } from "./task-board-lanes.js";
+export { BoardDependencyError } from "./task-board-deps.js";
 export type { BoardCard, BoardEntry, BoardLane, BoardPatch } from "./task-board-lanes.js";
 export {
   BOARD_COMMENT_MAX_LENGTH,

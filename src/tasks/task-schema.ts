@@ -1,3 +1,5 @@
+import { TASK_BOARD_EXECUTION_SCHEMA } from "./task-board-deps.js";
+
 /**
  * SQLite schema for the durable task queue. Lives in its own file
  * (`<stateDir>/tasks.sqlite`) — separate from `sessions.sqlite` and
@@ -11,7 +13,7 @@
  * `applyMigrations` with a new step. The `schema_meta` table records
  * the version actually present on disk so upgrades are idempotent.
  */
-export const TASK_SCHEMA_VERSION = 4 as const;
+export const TASK_SCHEMA_VERSION = 5 as const;
 
 const BASE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -107,6 +109,9 @@ export function applyMigrations(db: TaskDatabaseLike): void {
   }
   if (current < 4) {
     db.exec(V4_MIGRATION);
+  }
+  if (current < 5) {
+    db.exec(TASK_BOARD_EXECUTION_SCHEMA);
   }
   if (current === TASK_SCHEMA_VERSION) return;
   db.prepare(

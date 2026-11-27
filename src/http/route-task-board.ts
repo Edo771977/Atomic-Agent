@@ -6,6 +6,7 @@ import {
   BOARD_CARD_LIMIT,
   BOARD_LANES,
   BoardCapacityError,
+  BoardDependencyError,
   BoardValidationError,
   groupCardsByLane,
   validateBoardPatch,
@@ -14,7 +15,7 @@ import {
 } from "../tasks/index.js";
 
 const BOARD_COMMENT_READ_LIMIT = 50;
-const BOARD_PATCH_FIELDS: ReadonlySet<string> = new Set(["lane", "note", "assignee"]);
+const BOARD_PATCH_FIELDS: ReadonlySet<string> = new Set(["lane", "note", "assignee", "dependsOn"]);
 
 function owner(ctx: HandlerContext): boolean {
   return typeof ctx.apiKey === "string" && ctx.caller?.role === "owner" && !ctx.caller.launch;
@@ -106,6 +107,33 @@ export function createTaskBoardCommentsHandler(): HttpHandler {
   };
 }
 
+/** Read the scoped policy for one card, without presenting it in the model catalog. */
+export function createTaskBoardDependenciesHandler(): HttpHandler {
+  return async (_req, res, ctx) => {
+    if (!mayAccessCard(ctx)) {
+      sendError(res, 403, noScope());
+      return;
+    }
+    const id = ctx.params.id;
+    if (!ctx.runtime.config.tasks.enabled || !id) {
+      sendError(res, 404, notFound());
+      return;
+    }
+    const allows = (task: TaskRecord) => !res.destroyed && mayAccessCard(ctx) && mayExpose(ctx, task);
+    const plan = ctx.runtime.taskStore.boardDependencies(id, allows);
+    if (res.destroyed) return;
+    if (!mayAccessCard(ctx)) {
+      sendError(res, 403, noScope());
+      return;
+    }
+    if (plan === null) {
+      sendError(res, 404, notFound());
+      return;
+    }
+    sendJson(res, 200, plan, { "cache-control": "no-store" });
+  };
+}
+
 /** A lane, plain-text note or display assignee update. The queue stays untouched. */
 export function createUpdateTaskBoardCardHandler(): HttpHandler {
   return async (req, res, ctx) => {
@@ -142,7 +170,7 @@ export function createUpdateTaskBoardCardHandler(): HttpHandler {
     }
     if (body === null || typeof body !== "object" || Array.isArray(body) ||
         Object.keys(body).some(key => !BOARD_PATCH_FIELDS.has(key))) {
-      sendError(res, 400, openaiError("body must contain only lane, note or assignee"));
+      sendError(res, 400, openaiError("body must contain only lane, note, assignee or dependsOn"));
       return;
     }
     if (res.destroyed) return;
@@ -152,7 +180,9 @@ export function createUpdateTaskBoardCardHandler(): HttpHandler {
     }
     try {
       const patch = validateBoardPatch(body);
-      const card = store.updateBoardCard(id, patch, Date.now(), { expected, allows });
+      const card = store.updateBoardCard(id, patch, Date.now(), {
+        expected, allows, ...(Object.hasOwn(body, "dependsOn") ? { dependencies: { value: body.dependsOn } } : {}),
+      });
       if (card === null) {
         sendError(res, 404, notFound());
         return;
@@ -161,6 +191,10 @@ export function createUpdateTaskBoardCardHandler(): HttpHandler {
     } catch (err) {
       if (err instanceof BoardValidationError) {
         sendError(res, 400, openaiError(err.message, "invalid_request_error", err.field));
+        return;
+      }
+      if (err instanceof BoardDependencyError) {
+        sendError(res, 400, openaiError(err.message, "invalid_request_error", "dependsOn"));
         return;
       }
       if (err instanceof BoardCapacityError) {
