@@ -1,5 +1,6 @@
 import { isBrokenPipeError } from "./broken-pipe.js";
 import { isFusionStopError } from "./fusion-stop.js";
+import { isPersonRefusal } from "./person-refusal.js";
 import { scrubError } from "./error-scrubber.js";
 import type { LlmFailureContext } from "./llm-failure-tags.js";
 import type { SentryClient } from "./sentry-client.js";
@@ -64,6 +65,7 @@ export function captureError(
         });
   const scrubbed = scrubError(error, opts);
   if (scrubbed.category === "cancelled") return;
+  if (isPersonRefusal(err, scrubbed)) return;
   client.capture(scrubbed);
 }
 
