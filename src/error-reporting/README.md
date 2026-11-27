@@ -12,6 +12,8 @@ B7a3 adds provider-refusal reason, structural request path and code tags. Reason
 Prompt-budget and truncation tags report numeric token counts for the failed request (ATO-1678).
 
 Checks: `npx vitest run src/error-reporting` when tests are present; `npm run lint`; `npm run docs:check`.
+
+The serve key joins the same exact-value masker through the in-memory [process registry](process-secrets.ts), including keys from `--api-key-file` or `--api-key-stdin`. The fork keeps independent, releasable registrations for each server rather than replacing a global label; runtime export/report consumers and low-level output masking share those registrations. Removing `ATOMIC_AGENT_API_KEY` from `process.env` prevents subsequent child inheritance. `unsetenv` does not erase the original operating-system environment block, readable for example via `/proc/<pid>/environ` or `ps eww`. Prefer stdin or an owner-only file with the environment variable absent. This does not resolve the inherited-owner credential boundary documented in [fork #235](https://github.com/Edo771977/Atomic-Agent/pull/235).
 Expected Fusion budget and worker stops are excluded from crash reports by their named cause; unrelated failures still report (`fusion-stop.ts`, ATO-1677).
 `cli_reason` is a fixed word derived locally for subscription CLI failures (ATO-1679); raw CLI output is never included in that tag.
 
