@@ -14,6 +14,14 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  // W17.1: shared rewind guards and terminal choice contracts, whole-file checks.
+  'src/runtime/session-rewind-service.test.ts',
+  'src/runtime/session-rewind-contract.test.ts',
+  'src/tui/rewind/rewind-choice-state.test.ts',
+  'src/tui/chat-orchestrator-rewind.test.ts',
+  'src/http/route-session-rewind.test.ts',
+  'src/http/route-session-rewind-lock.test.ts',
+  'src/http/route-session-rewind-io.test.ts',
   // W33.1: upstream guard, complete operand inventory and resolved transports.
   'src/tools/os/git/git-network-barrier.test.ts',
   'src/tools/os/git/git-local-scope.test.ts',
