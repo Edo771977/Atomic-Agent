@@ -257,6 +257,32 @@ describe("runtime provider/context/fallback/reload phases", () => {
     expect(fixture.costAccumulator.snapshot().sessionUsd).toBeCloseTo(0.00002);
   });
 
+  it.each([false, true])("tags the loaded handle rather than the selected id (stream=%s)", async streaming => {
+    const fixture = fallback();
+    const actual = await providers.providerRegistry.swapActive("local");
+    const answer = { ...completion(), servedServerKind: "ollama" as const };
+    vi.spyOn(actual, "complete").mockImplementation(async request => {
+      expect(request).not.toHaveProperty("servedServerKind");
+      return answer;
+    });
+    vi.spyOn(actual, "completeStream").mockImplementation(async function* (request) {
+      expect(request).not.toHaveProperty("servedServerKind");
+      yield { delta: "answer", reasoningDelta: "", done: false };
+      return answer;
+    });
+    const wired = connectRuntimeFallback({}, { ...fixture.deps, providerRegistry: providers.providerRegistry });
+    // The pinned id disappeared; the existing resolver chose the loaded active handle.
+    const request = { ...params, providerId: "missing" };
+    if (streaming) {
+      const stream = wired.llmCompleteStream!(request);
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+      expect(next.value.servedServerKind).toBe("llama_server");
+    } else {
+      expect((await wired.llmComplete(request)).servedServerKind).toBe("llama_server");
+    }
+  });
+
   // ATO-277: message_sent reads the served link from the meter.
   it("a fallover records the link that actually served, and counts it as a fallback", async () => {
     const fixture = fallback();
