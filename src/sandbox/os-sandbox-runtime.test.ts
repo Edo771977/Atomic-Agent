@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawnWithFilter } from "./command-job-spawn.js";
 import { createSocket } from "node:dgram";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
@@ -16,7 +16,7 @@ function fixtureCommand(source: string, args: string[], network: boolean, worksp
   }), { bwrap });
   if (!launch.ok) throw new Error(launch.reason);
   return new Promise((resolve, reject) => {
-    const child = spawn(launch.command, launch.args, { cwd, env: buildOsSandboxEnv(process.env, network), timeout: 5000 });
+    const child = spawnWithFilter(launch.command, launch.args, { fd3Input: launch.fd3Input, cwd, env: buildOsSandboxEnv(process.env, network), timeout: 5000 });
     let output = "";
     child.stdout.on("data", chunk => { output += String(chunk); });
     child.stderr.on("data", chunk => { output += String(chunk); });

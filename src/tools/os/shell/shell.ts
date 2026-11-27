@@ -468,6 +468,7 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
     const sandbox = (options.sandbox ?? (() => readOsSandboxSettings()))();
     let spawnCommand = spawnSpec.command;
     let spawnArgs = spawnSpec.args;
+    let fd3Input: Buffer | undefined;
     let sandboxNotice: string | null = null;
     const network = rawArgs.network === true;
     if (sandbox.mode === "workspace") {
@@ -505,6 +506,7 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
           output: formatSandboxUnavailable(wrapped.reason),
         });
       }
+      fd3Input = wrapped.fd3Input;
       spawnCommand = wrapped.command;
       spawnArgs = wrapped.args;
       sandboxNotice = network
@@ -523,6 +525,7 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
     );
     const commandEnv = pinned === undefined ? baseEnv : withOnlyPath(baseEnv, pinned.path);
     const job = startCommandJob(spawnCommand, spawnArgs, {
+      fd3Input,
       cwd: pinned?.cwd ?? cwd,
       // A pinned run gets only the pin's filtered PATH (issue #95).
       env: markAgentToolChild(sandbox.mode === "workspace" ? buildOsSandboxEnv(commandEnv, network) : commandEnv),

@@ -10,6 +10,8 @@ import { writeToolRunnerPayload } from "./tool-runner-payload.js";
 import { WINDOWS_JSON_API } from "./tool-windows-json.js";
 
 export interface ToolRunnerOptions {
+  /** Filter bytes from the host sandbox, delivered through the authenticated bootstrap. */
+  seccompFilter?: string;
   cwd: string;
   env: NodeJS.ProcessEnv;
   stateDir: string;

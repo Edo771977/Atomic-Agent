@@ -174,6 +174,7 @@ export function spawnVerifyProcess(
     ...(options.network ? {} : networkBlockEnv()),
   }, options.env ?? {});
   const child = spawnAttestedCommand(wrapped.command, wrapped.args, {
+    fd3Input: wrapped.fd3Input,
     cwd,
     env: markAgentToolChild(sandboxed ? buildOsSandboxEnv(env) : env),
     detached,
