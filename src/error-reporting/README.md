@@ -15,6 +15,8 @@ Prompt-budget and truncation tags report numeric token counts for the failed req
 
 [Grammar failure tags](grammar-failure-tag.ts) add `grammar_path` (`server_refused_grammar`, `server_refused_request`, `parse_failed`, `repair_failed`) to a `GrammarError` and, for `repair_failed`, `grammar_skipped` (`yes` / `no`), outside the fingerprint (ATO-2422).
 
+[Failure owner](failure-owner.ts) adds `failure_owner` to an `llm_failure` with an HTTP error status: `person` (cloud 401/403, 402, 404, 413, 429, or `key_refused`, `out_of_credit`, `model_not_found`, `request_too_large`), `ours` (a reason naming a part of the request we built), `provider` (5xx, 408) or `unknown` (anything else, and a 401/403 from a local server); read from the status and `upstream_reason` on the machine, a tag only, nothing stops being reported (ATO-2419).
+
 Checks: `npx vitest run src/error-reporting` when tests are present; `npm run lint`; `npm run docs:check`.
 
 The serve key joins the same exact-value masker through the in-memory [process registry](process-secrets.ts), including keys from `--api-key-file` or `--api-key-stdin`. The fork keeps independent, releasable registrations for each server rather than replacing a global label; runtime export/report consumers and low-level output masking share those registrations. Removing `ATOMIC_AGENT_API_KEY` from `process.env` prevents subsequent child inheritance. `unsetenv` does not erase the original operating-system environment block, readable for example via `/proc/<pid>/environ` or `ps eww`. Prefer stdin or an owner-only file with the environment variable absent. This does not resolve the inherited-owner credential boundary documented in [fork #235](https://github.com/Edo771977/Atomic-Agent/pull/235).
