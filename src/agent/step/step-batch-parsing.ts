@@ -97,6 +97,8 @@ export function finishStepBatchRepair(
   );
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
+  // Repair prose uses the same admission rule before the fork continuation rewriter.
+  parsed = admitProseWithoutGrammar(args, completion, parsed);
   parsed = rewriteParsedBatch(args, parsed);
   if (parsed.ok) {
     const taken = policy.takeProgressNote(parsed.batch, completion);
@@ -145,7 +147,12 @@ export function finishStepBatchRepair(
       throw new GrammarError(
         parsed.error.message,
         rawPreview(completion.content),
-        { cause: parsed.error },
+        {
+          cause: parsed.error,
+          path: "repair_failed",
+          transport: retryParseDeps.toolTransport,
+          grammarSkipped: completion.grammarSkipped === true,
+        },
       );
     }
     deps.logger?.warn("degrading unparseable completion to a reply", {
