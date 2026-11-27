@@ -30,11 +30,15 @@ export function createTelegramChannelHandler(): HttpHandler {
       sendJson(res, 200, { available: false, state: null, lastError: null, otherPoller: null });
       return;
     }
+    const state = channel.state();
+    const username = state === "up" && ctx.caller?.role === "owner" && !ctx.caller.launch
+      ? channel.getBotIdentity()?.username : null;
     const lastError = channel.lastError();
     const otherPoller = otherPollerOf(lastError);
     sendJson(res, 200, {
       available: true,
-      state: channel.state(),
+      state,
+      ...(typeof username === "string" && /^[A-Za-z0-9_]{5,32}$/.test(username) && { bot: { username } }),
       lastError: isChannelLockConflict(lastError) ? "channel_locked" : lastError ? "channel_error" : null,
       otherPoller: isNamedCaller(ctx) && otherPoller?.where === "this_computer" ? { where: "this_computer" } : otherPoller,
     });
