@@ -9,6 +9,7 @@ import { discardResponseBody } from "./discard-response-body.js";
 import { parseProviderErrorBody } from "./provider/openai/parse-provider-error-body.js";
 import { safeProviderErrorType } from "../error-reporting/provider-error-type.js";
 import { readContextOverflowCounts, type ContextOverflowCounts } from "./reliability/context-overflow-counts.js";
+import { markCommittedContextOverflow, streamContextOverflowEvidence } from "./reliability/request-size-evidence.js";
 import { createStreamRepetitionWatcher } from "./reliability/stream-repetition-watcher.js";
 import { drySamplerFields } from "./dry-sampler.js";
 import { takePromptProgress } from "./llama-prompt-progress.js";
@@ -1484,7 +1485,7 @@ export class LlamaServerClient {
           // instead of letting the stream end as an empty reply.
           const streamError = parseSseErrorEvent(rawEvent);
           if (streamError !== null) {
-            throw new LlamaServerError(
+            const error = new LlamaServerError(
               `llama-server reported an error mid-stream (http ${streamError.status})` +
                 (streamError.detail ? `: ${streamError.detail}` : ""),
               streamError.status,
@@ -1492,10 +1493,20 @@ export class LlamaServerClient {
               false,
               undefined,
               {
-                ...(streamError.type !== undefined ? { body: { type: streamError.type } } : {}),
+                // The overflow counts ride along (ATO-2420): without them
+                // the overflow compaction cannot scale the window by the
+                // server's own count of the refused prompt.
+                ...(streamError.type !== undefined || streamError.counts !== undefined
+                  ? { body: { type: streamError.type ?? "exceed_context_size_error", ...streamError.counts } }
+                  : {}),
                 midStream: true,
               },
             );
+            if ((accumulated.length > 0 || accumulatedReasoning.length > 0) &&
+                (streamError.type === "exceed_context_size_error" || streamError.counts !== undefined)) {
+              markCommittedContextOverflow(error);
+            }
+            throw error;
           }
           const parsed = parseSseEvent(rawEvent);
           if (parsed && takePromptProgress(parsed, request.onPromptProgress)) {
@@ -2318,11 +2329,12 @@ export class LlamaServerClient {
  * shapes: an `error:` event line carrying `{code, message, type}`, and a
  * `data:` payload whose `error` is an object or a string. The status is
  * the event's numeric `code`, else 500. The detail is capped like an
- * HTTP error body's.
+ * HTTP error body's. `counts`: an `exceed_context_size_error`'s `n_ctx` /
+ * `n_prompt_tokens`, when the event carries them (ATO-2420).
  */
 export function parseSseErrorEvent(
   rawEvent: string,
-): { status: number; detail: string; type?: string } | null {
+): { status: number; detail: string; type?: string; counts?: ContextOverflowCounts } | null {
   for (const line of rawEvent.split(SSE_LINE_BREAK)) {
     let payload: unknown;
     if (line.startsWith("error:")) {
@@ -2350,7 +2362,9 @@ export function parseSseErrorEvent(
       typeof code === "number" && Number.isInteger(code) && code >= 400 && code < 600 ? code : 500;
     const type = typeof record["type"] === "string" ? record["type"] : undefined;
     const detail = extractLlamaErrorDetail(JSON.stringify({ error: record }));
-    return { status, detail, ...(type !== undefined ? { type } : {}) };
+    const counts = streamContextOverflowEvidence(status, record, detail)?.counts;
+    const hasCounts = counts?.contextWindow !== undefined || counts?.promptTokens !== undefined;
+    return { status, detail, ...(type !== undefined ? { type } : {}), ...(hasCounts ? { counts } : {}) };
   }
   return null;
 }

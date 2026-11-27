@@ -38,7 +38,8 @@ import {
 } from "./openai-build-body.js";
 import { isNativeShapeRejection } from "./openai-native-messages.js";
 import { temperatureLessonFromError } from "./allowed-temperature.js";
-import { httpErrorClassification } from "./http-error-classification.js";
+import { httpErrorClassification, setHttpErrorClassification } from "./http-error-classification.js";
+import { markCommittedContextOverflow } from "../../reliability/request-size-evidence.js";
 import {
   rememberAllowedTemperature,
   rememberTemperatureForbidden,
@@ -1166,7 +1167,7 @@ export class OpenAiProvider implements LlmProvider {
         // loop classifies, carrying the generation id for the trace.
         const original = !committed ? schemaError : undefined;
         if (err instanceof OpenAiSseError) {
-          throw original ?? this.httpErrorFromSse(err, path);
+          throw original ?? this.httpErrorFromSse(err, path, committed);
         }
         if (!canReopenStream(err, committed, budget)) throw original ?? err;
         // Nothing to release here: the dead attempt's transport went
@@ -1257,8 +1258,8 @@ export class OpenAiProvider implements LlmProvider {
    * failure the rest of the runtime knows: a 5xx parks the turn like a
    * 5xx on the open would, and the generation id stays on it.
    */
-  private httpErrorFromSse(err: OpenAiSseError, path: string): OpenAiHttpError {
-    return new OpenAiHttpError(
+  private httpErrorFromSse(err: OpenAiSseError, path: string, committed: boolean): OpenAiHttpError {
+    const error = new OpenAiHttpError(
       `openai provider ${err.status ?? "stream"}: ${err.message}`,
       err.status,
       `${this.http.baseUrl}${path}`,
@@ -1274,6 +1275,14 @@ export class OpenAiProvider implements LlmProvider {
           : {}),
       },
     );
+    if (err.overflow !== undefined) {
+      if (committed) markCommittedContextOverflow(error);
+      setHttpErrorClassification(error, {
+        size: err.overflow, structuredOutput: false, toolSchema: null,
+        invalidSampling: null, nativeShape: false, localKind: null,
+      });
+    }
+    return error;
   }
 
   async health(): Promise<ProviderHealthResult> {

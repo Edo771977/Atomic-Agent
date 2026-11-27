@@ -22,6 +22,7 @@ import {
 } from "../../local-llm/index.js";
 import { resolveTurnLocalEngine } from "./runtime-turn-service.js";
 import { readCompletionFacts } from "./model-failure-facts.js";
+import { readContextOverflow } from "./llm-failure-overflow.js";
 
 export interface LlmFailureContextDeps {
   readConfig: () => AtomicAgentConfig;
@@ -96,6 +97,8 @@ export function describeLlmFailure(
     context.completionFacts = completionFacts;
     if (completionFacts.serverKind !== undefined) context.serverKind = completionFacts.serverKind;
   }
+  const overflow = readContextOverflow(event.error);
+  if (overflow !== undefined) context.contextOverflow = overflow;
   if (event.outage) {
     context.outageWaitedMs = event.outage.waitedMs;
     context.outageAttempts = event.outage.attempts;

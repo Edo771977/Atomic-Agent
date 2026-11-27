@@ -1,4 +1,5 @@
 import type { ToolCallTransport } from "../../llm/provider/completion-types.js";
+import { isCommittedContextOverflow } from "../../llm/reliability/request-size-evidence.js";
 import {
   isRequestSizeRejection,
   readContextLengthFromRejection,
@@ -56,7 +57,7 @@ export interface PlanSizeRejectionRepackInput {
 export function planSizeRejectionRepack(
   input: PlanSizeRejectionRepackInput,
 ): SizeRejectionRepack | null {
-  if (input.alreadyRetried || input.raisedCapRefused || !input.canFitWindow) {
+  if (input.alreadyRetried || input.raisedCapRefused || !input.canFitWindow || isCommittedContextOverflow(input.error)) {
     return null;
   }
   if (input.transport !== "native_tools") return null;

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LlamaServerClient, LlamaServerError, parseSseErrorEvent } from "./llama-server-client.js";
+import { readServerContextCounts } from "./reliability/request-size-rejection.js";
+import { isCommittedContextOverflow } from "./reliability/request-size-evidence.js";
 
 /**
  * ATO-1279: a stream the server cuts after answering is marked
@@ -47,6 +49,20 @@ describe("parseSseErrorEvent", () => {
     expect(
       parseSseErrorEvent('data: {"error":{"code":400,"message":"too long","type":"exceed_context_size_error"}}'),
     ).toEqual({ status: 400, detail: "too long", type: "exceed_context_size_error" });
+  });
+
+  it("keeps an overflow's n_ctx and n_prompt_tokens (ATO-2420)", () => {
+    expect(
+      parseSseErrorEvent(
+        'error: {"code":400,"message":"the request exceeds the available context size, try increasing it",' +
+          '"type":"exceed_context_size_error","n_prompt_tokens":40123,"n_ctx":32768}',
+      ),
+    ).toEqual({
+      status: 400,
+      detail: "the request exceeds the available context size, try increasing it",
+      type: "exceed_context_size_error",
+      counts: { contextWindow: 32_768, promptTokens: 40_123 },
+    });
   });
 
   it("is null for ordinary events", () => {
@@ -148,6 +164,37 @@ describe("LlamaServerClient.completeStream: a cut stream (ATO-1279)", () => {
     expect(failure.midStream).toBe(true);
     expect(failure.timedOut).toBe(false);
     expect(failure.body?.type).toBe("server_error");
+  });
+
+  it.each([true, false])("keeps a mid-stream overflow's counts for compaction (typed=%s)", async typed => {
+    const client = new LlamaServerClient({
+      baseUrl: "http://127.0.0.1:9999",
+      progressWatch: false,
+      fetchImpl: fetchReturning(() =>
+        streamOf([
+          'error: {"code":400,"message":"the request exceeds the available context size, try increasing it",' +
+            (typed ? '"type":"exceed_context_size_error",' : "") + '"n_prompt_tokens":40123,"n_ctx":32768}\n\n',
+        ]),
+      ),
+    });
+    const err = (await drain(client)) as LlamaServerError;
+    expect(err).toBeInstanceOf(LlamaServerError);
+    expect(err.status).toBe(400);
+    expect(err.body).toEqual({ type: "exceed_context_size_error", contextWindow: 32_768, promptTokens: 40_123 });
+    expect(readServerContextCounts(err)).toEqual({ contextWindow: 32_768, promptTokens: 40_123 });
+  });
+
+  it("keeps typed overflow counts after output and marks the failure as committed", async () => {
+    const client = new LlamaServerClient({
+      baseUrl: "http://127.0.0.1:9999", progressWatch: false,
+      fetchImpl: fetchReturning(() => streamOf([
+        'data: {"content":"seen","stop":false}\r', '\n\r\n',
+        'error: {"code":400,"type":"exceed_context_size_error","n_prompt_tokens":9134,"n_ctx":8192}\r\n\r\n',
+      ])),
+    });
+    const error = await drain(client);
+    expect(readServerContextCounts(error)).toEqual({ contextWindow: 8192, promptTokens: 9134 });
+    expect(isCommittedContextOverflow(error)).toBe(true);
   });
 
   it("marks a connection that breaks while the body is read", async () => {

@@ -6,6 +6,26 @@ export interface RequestSizeEvidence {
   contextLength: number | null;
   counts: ContextOverflowCounts;
 }
+
+const committedOverflows = new WeakSet<Error>();
+
+export function markCommittedContextOverflow(error: Error): void {
+  committedOverflows.add(error);
+}
+
+/** Once a stream yielded output, context evidence is diagnostic only. */
+export function isCommittedContextOverflow(error: unknown): boolean {
+  let current = error;
+  try {
+    for (let depth = 0; depth < 5 && current instanceof Error; depth += 1) {
+      if (committedOverflows.has(current)) return true;
+      current = Object.getOwnPropertyDescriptor(current, "cause")?.value;
+    }
+  } catch {
+    // Leave the existing handling of an unreadable error intact.
+  }
+  return false;
+}
 const SIZE_FIELD = /max_tokens|max_completion_tokens|context[ _-]?(?:length|window|size)|tokens/i;
 const SIZE_VERDICT = /too large|too long|too many|exceed|maximum|at most|greater than|limit|reduce/i;
 const CONTEXT_LENGTH = [
@@ -29,4 +49,30 @@ export function requestSizeEvidence(status: number | null | undefined, text: str
     contextLength: contextLength ?? counts.contextWindow ?? null,
     counts,
   };
+}
+
+/** Project only context-size evidence from an already parsed stream error. */
+export function streamContextOverflowEvidence(
+  status: number | null,
+  record: Record<string, unknown>,
+  message: string,
+): RequestSizeEvidence | undefined {
+  if (status !== 400 && status !== 413) return undefined;
+  const wording = requestSizeEvidence(status, message.slice(0, 16_384));
+  if (record.type !== "exceed_context_size_error" && !(wording.rejected && wording.namesContext)) return undefined;
+  const contextWindow = positiveSafeInteger(record.n_ctx);
+  const promptTokens = positiveSafeInteger(record.n_prompt_tokens);
+  return {
+    rejected: true,
+    namesContext: true,
+    contextLength: contextWindow ?? positiveSafeInteger(wording.contextLength) ?? null,
+    counts: {
+      ...(contextWindow !== undefined ? { contextWindow } : {}),
+      ...(promptTokens !== undefined ? { promptTokens } : {}),
+    },
+  };
+}
+
+function positiveSafeInteger(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 }

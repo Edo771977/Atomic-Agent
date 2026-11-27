@@ -101,6 +101,27 @@ export interface LlmFailureContext {
   completionFacts?: LlmCompletionFacts;
   /** `ollama` / `llama_server` / `other` for the failing link. Sent as `server_kind`. */
   serverKind?: ServerKind;
+  /**
+   * A context-size refusal on the error chain (ATO-2420): the server's
+   * window and prompt count, and how far the overflow compaction got.
+   * Sent as `overflow_*` tags.
+   */
+  contextOverflow?: LlmContextOverflow;
+}
+
+/** {@link LlmFailureContext.contextOverflow}. */
+export interface LlmContextOverflow {
+  /** The window the refusal named (`n_ctx` or the sentence); `null` when none. */
+  serverWindow: number | null;
+  /** The server's count of the refused prompt (`n_prompt_tokens`); `null` when not sent. */
+  serverPromptTokens: number | null;
+  /**
+   * `not_attempted`: the turn failed on the refusal itself (no compaction
+   * wired, committed output, stopped, or out of time); `could_not_free_room`: the one
+   * overflow compaction ran and freed nothing; `compacted_still_too_large`:
+   * it freed room and the retry was refused again.
+   */
+  compaction: "not_attempted" | "could_not_free_room" | "compacted_still_too_large";
 }
 
 /** {@link LlmFailureContext.promptBudget}. Every field a token count. */
@@ -185,6 +206,11 @@ const ENGINE_LOCK_STATES: ReadonlySet<string> = new Set([
   "stale_no_owner",
   "stale_too_old",
   "probe_failed",
+]);
+const OVERFLOW_COMPACTION: ReadonlySet<string> = new Set([
+  "not_attempted",
+  "could_not_free_room",
+  "compacted_still_too_large",
 ]);
 const LOCAL_FAULTS: ReadonlySet<string> = new Set([
   "out_of_memory",
@@ -294,6 +320,11 @@ function safeCount(value: number): string {
   return Number.isFinite(value) && value >= 0 ? String(Math.round(value)) : UNKNOWN;
 }
 
+function overflowCount(value: number | null): string {
+  if (value === null) return "none";
+  return Number.isSafeInteger(value) && value > 0 ? String(value) : UNKNOWN;
+}
+
 /** A count where `0` means the provider did not report one. */
 function reportedCount(value: number): string {
   return Number.isFinite(value) && value > 0 ? String(Math.round(value)) : UNKNOWN;
@@ -327,6 +358,8 @@ function reportedCount(value: number): string {
  * `prompt_prefix_tokens`, `prompt_tools_tokens`, `prompt_history_tokens`,
  * `prompt_window` and `prompt_reply_reserve`; a truncated reply adds
  * `cut_prompt_tokens`, `cut_reply_tokens` and `cut_reply_cap` (ATO-1678).
+ * A context-size refusal adds `overflow_server_window`,
+ * `overflow_server_prompt_tokens` and `overflow_compaction` (ATO-2420).
  * Counts only, for every engine: no prompt text is read here.
  * A model failure adds its completion's shape and the server kind
  * (`completion-facts-tags.ts`, ATO-2421).
@@ -415,6 +448,17 @@ export function sanitizeLlmFailureTags(
   }
   try {
     Object.assign(tags, completionFactsTags(context.completionFacts, context.serverKind));
+  } catch {
+    // A malformed optional diagnostic must not discard the rest of the report.
+  }
+  try {
+    const overflow = context.contextOverflow;
+    if (overflow !== undefined) {
+      const { serverWindow, serverPromptTokens, compaction } = overflow;
+      tags.overflow_server_window = overflowCount(serverWindow);
+      tags.overflow_server_prompt_tokens = overflowCount(serverPromptTokens);
+      tags.overflow_compaction = fromVocabulary(compaction, OVERFLOW_COMPACTION);
+    }
   } catch {
     // A malformed optional diagnostic must not discard the rest of the report.
   }

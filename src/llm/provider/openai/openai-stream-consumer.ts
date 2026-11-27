@@ -16,6 +16,7 @@ import {
 } from "./parse-sse-chunk.js";
 import { extractPartialReplyTextFromToolArguments } from "./tool-arguments-stream-parser.js";
 import { attachGenerationId } from "./generation-id.js";
+import type { RequestSizeEvidence } from "../../reliability/request-size-evidence.js";
 
 /**
  * A provider reported an error inside the SSE stream itself. Thrown by
@@ -27,6 +28,10 @@ export class OpenAiSseError extends Error {
     readonly status: number | null,
     message: string,
     readonly generationId: string | null,
+    /**
+     * Closed evidence for the existing overflow compaction (ATO-2420).
+     */
+    readonly overflow?: RequestSizeEvidence,
   ) {
     super(message);
     this.name = "OpenAiSseError";
@@ -193,6 +198,7 @@ export function createOpenAiStreamConsumer(
                 chunk.error.status,
                 chunk.error.message,
                 generationId,
+                chunk.error.overflow,
               );
             }
             // A service can abandon its own generation with a finish reason
