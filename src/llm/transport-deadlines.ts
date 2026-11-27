@@ -8,6 +8,7 @@ import {
 
 import { ENV_DEFAULTS } from "../config/config-schema.js";
 import type { AtomicAgentConfig } from "../config/index.js";
+import { withLoopbackMark } from "./loopback-socket-mark.js";
 import {
   offlineNetworkInterceptor,
   setOfflineNetwork,
@@ -257,13 +258,14 @@ function buildPool(deadlines: {
 }): Dispatcher {
   if (!proxyConfigured(process.env)) {
     directPool = null;
-    return new Agent(deadlines).compose(offlineNetworkInterceptor());
+    // ATO-2767: sockets to this machine mark their errors (loopback-socket-mark.ts).
+    return new Agent(withLoopbackMark(deadlines)).compose(offlineNetworkInterceptor());
   }
   // With a proxy in the environment, loopback requests made while
   // offline go on a plain Agent: `EnvHttpProxyAgent` would hand them to
   // the (remote) proxy unless `no_proxy` names them. See
   // `offlineNetworkInterceptor`.
-  directPool = new Agent(deadlines);
+  directPool = new Agent(withLoopbackMark(deadlines));
   return new EnvHttpProxyAgent(deadlines).compose(
     offlineNetworkInterceptor(directPool),
   );
