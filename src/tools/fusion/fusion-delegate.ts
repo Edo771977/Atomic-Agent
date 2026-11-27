@@ -2046,11 +2046,12 @@ export function buildFusionDelegateTool(
       // already running finish. Fed by every finished row, consulted
       // with the turn's caps before each task starts.
       const breakers = new Map<string, FanoutFailureBreaker>();
-      const breakerFor = (providerId: string): FanoutFailureBreaker => {
-        let breaker = breakers.get(providerId);
+      const breakerFor = (providerId: string, model: string): FanoutFailureBreaker => {
+        const key = JSON.stringify([providerId, model]);
+        let breaker = breakers.get(key);
         if (breaker === undefined) {
           breaker = new FanoutFailureBreaker(providerId);
-          breakers.set(providerId, breaker);
+          breakers.set(key, breaker);
         }
         return breaker;
       };
@@ -2072,7 +2073,7 @@ export function buildFusionDelegateTool(
           "shouldStart" | "onWorkerUsage"
         > = budgetOptionsFor(pricing);
         const checkpoint = checkpointOptionsFor(pricing);
-        const breaker = breakerFor(providerId);
+        const breaker = breakerFor(providerId, model);
         // The outcome journal (ATO-949): one row per finished task, counts
         // and labels only. A split's proposal is not an outcome.
         const briefs = new Map(tasks.map((t) => [t.id, t]));
