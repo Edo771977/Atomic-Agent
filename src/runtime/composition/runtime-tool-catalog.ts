@@ -1,3 +1,4 @@
+import type { ToolProgressSlide } from "../../agent/agent-contract.js";
 import { join } from "node:path";
 import { isWorkerVisibleTool } from "../../tools/fusion/worker-tool-policy.js";
 import type { AtomicAgentConfig } from "../../config/index.js";
@@ -233,12 +234,13 @@ export function registerRuntimeCoreTools(input: {
   browserBackend?: BrowserBackend;
   /** Per-folder constraints across chats for `memory.sessions.search` (issue #33). */
   crossSession?: CrossSessionGuard;
+  emitAgentLoopEventFor?: FusionDelegateDeps["emitEvent"];
   /** Per-folder egress for `os.web.fetch`'s ladder steps (issue #33). */
   webFetchEgressRefusal?: (sessionId: string, cls: EgressClass) => string | null;
 } & Pick<RegisterMemoryToolsOptions, "profileStore" | "notesStore" | "lessonStore" | "procedureStore">): RegisteredOsTools {
   const { config, toolRegistry, dangerous, sessionStore, resolveOriginalRequest, resolvePreviousReply, declaredInputs,
     shellJobs, skillRegistry, profileStore, notesStore, lessonStore, procedureStore, logger,
-    webSearchKeyHelp, canAskUser, crossSession, webFetchEgressRefusal } = input;
+    webSearchKeyHelp, canAskUser, crossSession, webFetchEgressRefusal, emitAgentLoopEventFor } = input;
 
   const osTools = registerOsTools(toolRegistry, {
     ...dangerous,
@@ -279,6 +281,10 @@ export function registerRuntimeCoreTools(input: {
     // language servers without a question
     // (ATO-503). Read live, like the skill gate.
     isTrustedProject: (dir) => isProjectFolderTrusted(config.paths.userConfigFile, config.skills.projectTrust, dir),
+    ...(emitAgentLoopEventFor === undefined ? {} : {
+      onPptxProgress: (sessionId: string, update: { fraction: number; elapsedMs: number; label: string; slide: ToolProgressSlide }) =>
+        emitAgentLoopEventFor(sessionId, { type: "tool_progress", tool: "os.fs.write_pptx", ...update }),
+    }),
     // A Fusion worker edits in its own worktree: a server each would be
     // N servers for one fan-out, so workers get none (ATO-503).
     skipLspSession: isFusionWorkerTurn,

@@ -16,7 +16,7 @@ import {
   slideMasterXml,
 } from "./pptx-parts.js";
 import type { PptxImageInfo } from "./pptx-image.js";
-import { layoutSlide, type PptxLayout } from "./pptx-layout.js";
+import { layoutSlide, type LaidOutSlide, type PptxLayout } from "./pptx-layout.js";
 import { isTitleSlide, notesSlideXml, slideXml, type PlacedImage } from "./pptx-slide.js";
 import type { PptxDeckSpec } from "./pptx-spec.js";
 import { resolvePalette, themeXml } from "./pptx-theme.js";
@@ -45,6 +45,7 @@ export interface BuildPptxInput {
   images?: ReadonlyMap<number, PptxImageInput>;
   now?: Date;
   signal?: AbortSignal;
+  onSlide?: (laid: LaidOutSlide, index: number) => void;
 }
 
 export interface BuildPptxResult {
@@ -130,6 +131,7 @@ export async function buildPptx(input: BuildPptxInput): Promise<BuildPptxResult>
     const laid = layoutSlide(asked);
     const slide = laid.slide;
     layouts.push({ layout: laid.layout, moved: laid.moved });
+    input.onSlide?.(laid, index);
     const rels = [{ id: "rId1", type: "slideLayout", target: "../slideLayouts/slideLayout1.xml" }];
     if (slide.notes !== undefined) {
       notesSlides.push(n);

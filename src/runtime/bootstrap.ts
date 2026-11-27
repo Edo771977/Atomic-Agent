@@ -537,6 +537,7 @@ export async function createAgentRuntime(
     config, toolRegistry, dangerous, sessionStore, logger, resolveOriginalRequest: (id) => turnRequests.get(id),
     resolvePreviousReply: (id) => turnPreviousReplies.get(id),
     canAskUser: (id) => !turnsWithoutQuestions.has(id),
+    emitAgentLoopEventFor,
     declaredInputs, shellJobs, skillRegistry, profileStore, notesStore, lessonStore, procedureStore, browserBackend, crossSession,
     // os.web.fetch's bot-wall steps (browser, reader services) ask the folder's egress again (issue #33).
     webFetchEgressRefusal: (sessionId, cls) => egressRefusal(sessionProviderPolicy, sessionId, cls),
