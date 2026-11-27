@@ -182,6 +182,9 @@ it("removes socket addresses and agent hints from an offline sandbox", () => {
   const child = buildOsSandboxEnv({ ...hints, LANG: "C" });
   for (const name of Object.keys(hints)) expect(child).not.toHaveProperty(name);
   expect(child.LANG).toBe("C");
+  const permitted = buildOsSandboxEnv({ ...hints, SSH_AUTH_SOCK: "/fixture/ssh.sock" }, true);
+  expect(permitted).toMatchObject(hints);
+  expect(permitted).not.toHaveProperty("SSH_AUTH_SOCK");
 });
 
 it("ignores a Bubblewrap executable supplied by the command PATH", () => {
