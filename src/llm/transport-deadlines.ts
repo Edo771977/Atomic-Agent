@@ -261,9 +261,10 @@ function buildPool(deadlines: {
     // ATO-2767: sockets to this machine mark their errors (loopback-socket-mark.ts).
     return new Agent(withLoopbackMark(deadlines)).compose(offlineNetworkInterceptor());
   }
-  // With a proxy in the environment, loopback requests made while
-  // offline go on a plain Agent: `EnvHttpProxyAgent` would hand them to
-  // the (remote) proxy unless `no_proxy` names them. See
+  // With a proxy in the environment, loopback requests go on a plain,
+  // marked Agent, online or offline: `EnvHttpProxyAgent` would hand them
+  // to the (remote) proxy unless `no_proxy` names them, and its own inner
+  // pool does not mark socket errors (ATO-2767). See
   // `offlineNetworkInterceptor`.
   directPool = new Agent(withLoopbackMark(deadlines));
   return new EnvHttpProxyAgent(deadlines).compose(
