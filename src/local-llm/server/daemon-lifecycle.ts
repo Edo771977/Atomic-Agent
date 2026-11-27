@@ -107,6 +107,7 @@ import {
   moeShapeFromMetadata,
   type CpuMoePreference,
 } from "./cpu-moe.js";
+import { cpuMoeContextRefit } from "./cpu-moe-context.js";
 import {
   getEmbeddingModelDef,
   getLocalModelDef,
@@ -1416,16 +1417,7 @@ async function startDaemonNow(
   const completionMaxTokens =
     opts.completionMaxTokens ?? readConfiguredCompletionMaxTokens();
   const expertShape = header ? moeShapeFromMetadata(header, model.fileSizeGb * 1e9) : null;
-  const {
-    contextSize,
-    autoContextCeiling,
-    autoSlotsCap,
-    kvBudgetBytes,
-    deviceBudgetBytes,
-    sharesSystemMemory,
-    note: contextNote,
-    reserveNote,
-  } = await resolveEffectiveContextSize(device, model, {
+  const contextFitOpts = {
     configured: opts.contextSize ?? 0,
     measurePlacementMemory: placementIdentity !== null && expertShape !== null && opts.cpuMoe === "auto",
     hasMmproj: Boolean(opts.mmprojFile),
@@ -1443,7 +1435,47 @@ async function startDaemonNow(
       ...(completionMaxTokens === undefined ? {} : { completionMaxTokens }),
     },
     ...(opts.offloadShrink ? { autoContextAtMost: opts.offloadShrink.to } : {}),
+  };
+  const firstFit = await resolveEffectiveContextSize(device, model, contextFitOpts);
+  // ATO-2455: experts that `"auto"` moves to RAM free GPU memory for the
+  // window, so it is fitted again with them off the GPU
+  // (`cpu-moe-context.ts`). The free figures, the swa-full budget and the
+  // experts decision below keep the first fit's whole-model view.
+  const cpuMoeRefit = cpuMoeContextRefit({
+    preference: placementIdentity ? opts.cpuMoe ?? "off" : "off",
+    shape: expertShape,
+    firstPassLayers: decideCpuMoeLayers({
+      preference: placementIdentity ? opts.cpuMoe ?? "off" : "off",
+      shape: expertShape,
+      device,
+      sharesSystemMemory: firstFit.sharesSystemMemory,
+      deviceBudgetBytes: firstFit.deviceBudgetBytes,
+      kvBytes: estimateLaunchKvBytes({
+        kvLayout: kvLayout ? buildKvLayout(kvLayout) : null,
+        modelSizeGb: model.fileSizeGb,
+        contextSize: firstFit.contextSize,
+        swaFull: false,
+      }),
+    }).layers,
+    configuredContext: opts.contextSize ?? 0,
+    contextSize: firstFit.contextSize,
   });
+  const refit = cpuMoeRefit
+    ? await resolveEffectiveContextSize(
+        device,
+        { ...model, fileSizeGb: Math.max(0, model.fileSizeGb - cpuMoeRefit.offDeviceGb) },
+        {
+          ...contextFitOpts,
+          autoContextAtMost: Math.min(cpuMoeRefit.atMost, opts.offloadShrink?.to ?? cpuMoeRefit.atMost),
+        },
+      )
+    : null;
+  const { kvBudgetBytes, deviceBudgetBytes, sharesSystemMemory } = firstFit;
+  const { contextSize, autoContextCeiling, autoSlotsCap, reserveNote } = refit ?? firstFit;
+  const contextNote =
+    refit && cpuMoeRefit
+      ? `fitted with experts in RAM (cpu-moe), at most ${cpuMoeRefit.atMost}` + (refit.note ? `, ${refit.note}` : "")
+      : firstFit.note;
   const swaFull =
     opts.swaFullFlag !== undefined
       ? {
