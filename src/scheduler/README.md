@@ -9,6 +9,8 @@ Processes sharing one state dir (the desktop's `atag serve` and the TUI, ATO-416
 
 File triggers (ATO-441): each `fileTriggers` entry in config.json watches one file or folder while this process leads (`onLeadershipChange`; leadership loss and `stop` close the watchers) and files a task with `triggerSource: "file"`, never calling `runTurn` itself. [Manager](file-trigger-manager.ts) caps watchers at 16 and refuses a filesystem root, the home directory and its parents ([guard](file-trigger-guard.ts)); a [watcher](file-trigger-watcher.ts) skips `node_modules`/`.git`, never fires for files already there at start, debounces per file, dedupes by path+mtime+size, and stops with a warning past `maxFiles` or on a watcher error. With `contains`, only bytes appended since the last look are read ([tail](file-trigger-tail.ts)). Production seams (chokidar, `node:fs`, timers) live in [file-trigger-chokidar.ts](file-trigger-chokidar.ts). Definitions are read at startup; edits apply on restart, like webhooks. Matched log lines go into the task prompt as data from the file.
 
+Hand-over (ATO-2508): the process that takes the lock starts its watchers on that tick, while the former leader closes its own only on its next tick, so for up to `tickMs` both watch. Each hit therefore re-asks leadership right before filing (`Scheduler.confirmLeadership`; a `false` answer also stands that process by at once) and takes a shared run record under `<stateDir>/file-trigger-claims/` keyed by trigger, path, mtime and size ([claims](file-trigger-claims.ts), exclusive create, pruned after a day, fails open). Watchers still start on the tick that gains leadership, so no hit is missed.
+
 Example entry:
 
 ```json
