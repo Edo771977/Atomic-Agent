@@ -32,6 +32,13 @@ import {
   serializeScheduleValue,
 } from "./task-schedule.js";
 import { TaskRunLog, type TaskRunRecord } from "./task-run-log.js";
+import { TaskBoard } from "./task-board.js";
+import {
+  buildBoardCards,
+  type BoardCard,
+  type BoardEntry,
+  type BoardPatch,
+} from "./task-board-lanes.js";
 import {
   TASK_LAST_ERROR_MAX_LENGTH,
   TASK_NOTIFY_TARGETS,
@@ -216,6 +223,8 @@ export class TaskStore {
   private readonly resumeStmt: Database.Statement;
   /** One row per run, for the schedule's history (ATO-590). */
   private readonly runLog: TaskRunLog;
+  /** Lane, note and assignee of each card on the task board (ATO-2257). */
+  private readonly board: TaskBoard;
   /**
    * Why this database has no budget columns (see `ensureBudgetColumns`),
    * or `null`. Without them a task asking for a budget is refused.
@@ -258,6 +267,7 @@ export class TaskStore {
       this.ownerProbe = options.ownerProbe ?? currentTurnOwnerProbe();
       this.dbIdentity = databaseIdentity(options.dbFile);
       this.runLog = new TaskRunLog(this.db);
+      this.board = new TaskBoard(this.db);
       ensureFileTriggerSchema(this.db);
       this.pruneFileTriggerClaims();
 
@@ -856,6 +866,34 @@ export class TaskStore {
     return this.runLog.unavailable;
   }
 
+  /**
+   * The tasks `list` gives, as cards on the task board (ATO-2257): each
+   * with its lane (set by someone or derived from the status), note and
+   * assignee. The board is a view; it never changes a task's status.
+   */
+  boardCards(options: TaskListOptions = {}): BoardCard[] {
+    return buildBoardCards(this.list(options), this.board.all());
+  }
+
+  /**
+   * Move a card, or change its note or assignee, with a patch checked by
+   * `validateBoardPatch`. Returns the card after the write, or `null`
+   * for an unknown task. The task's status is left as it is.
+   */
+  updateBoardCard(id: string, patch: BoardPatch, now: number = Date.now()): BoardCard | null {
+    const task = this.get(id);
+    if (!task) return null;
+    const entry = this.board.set(id, patch, now);
+    const entries = new Map<string, BoardEntry>();
+    if (entry) entries.set(id, entry);
+    return buildBoardCards([task], entries)[0] ?? null;
+  }
+
+  /** Why this open keeps no task board, or `null` (see `TaskBoard`). */
+  get boardUnavailable(): string | null {
+    return this.board.unavailable;
+  }
+
   /** Remove a claimed incognito task whose session is missing, including its run log. */
   purgeMissingIncognitoTask(id: string, sessionId: string | null): void {
     this.db.transaction(() => {
@@ -975,7 +1013,9 @@ export class TaskStore {
         "DELETE FROM task_runs WHERE session_id = ? OR task_id IN (SELECT id FROM tasks WHERE session_id = ?)",
       ).run(sessionId, sessionId);
     }
-    return this.db.prepare("DELETE FROM tasks WHERE session_id = ?").run(sessionId).changes;
+    const removed = this.db.prepare("DELETE FROM tasks WHERE session_id = ?").run(sessionId).changes;
+    this.board.pruneOrphans();
+    return removed;
   }
 
   /**
