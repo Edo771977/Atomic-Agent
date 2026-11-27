@@ -17,7 +17,13 @@ import {
   withArchivedMetadata,
   withSessionArchived,
 } from "./session-archived.js";
-import { withSessionTrashed } from "./session-trashed.js";
+import {
+  SESSION_TRASHED_METADATA_KEY,
+  SESSION_TRASHED_SET_AT_KEY,
+  withSessionTrashed,
+  withStoredTrashed,
+  type StoredTrashed,
+} from "./session-trashed.js";
 import { LIVE_SESSION_STATUSES } from "./session-retention.js";
 import type { SessionSummary } from "./session-summary.js";
 import {
@@ -217,8 +223,8 @@ function endingParams(ending: TurnEnding): {
   };
 }
 
-/** What a write needs to know about the row it is about to replace. */
-interface StoredRow {
+/** What a write needs to know about the row it is about to replace. ATO-2332: and its Trash flag. */
+interface StoredRow extends StoredTrashed {
   /** The generated title, `null` when there is none. */
   title: string | null;
   /** When the operator set that title, `null` for a generated one. */
@@ -505,6 +511,8 @@ export class SessionStore {
               json_extract(payload, '$.${ARCHIVED_TURNS_KEY}.count') AS archivedCount,
               json_extract(payload, '$.metadata.${SESSION_ARCHIVED_METADATA_KEY}') AS chatArchived,
               json_extract(payload, '$.metadata.${SESSION_ARCHIVED_SET_AT_KEY}') AS chatArchivedSetAt,
+              json_extract(payload, '$.metadata.${SESSION_TRASHED_METADATA_KEY}') AS chatTrashed,
+              json_extract(payload, '$.metadata.${SESSION_TRASHED_SET_AT_KEY}') AS chatTrashedSetAt,
               payload -> '$.metadata.${READ_TAINT_METADATA_KEY}' AS readTaint
        FROM sessions WHERE id = ?`,
     );
@@ -705,7 +713,7 @@ export class SessionStore {
         warnArchivedWriteSkipped(state.id);
         throw ROLLBACK;
       }
-      const row = this.serialize(withStoredReadTaint(withStoredArchive(withStoredTitle(state, stored), stored), stored), archive);
+      const row = this.serialize(withStoredReadTaint(withStoredTrashed(withStoredArchive(withStoredTitle(state, stored), stored), stored), stored), archive);
       const result = progressStatements.checkpoint.run({
         id: state.id,
         owner,
@@ -935,7 +943,7 @@ export class SessionStore {
         this.invalidateSessionSearch(next.id);
         return true;
       }
-      next = withStoredReadTaint(withStoredArchive(withStoredTitle(next, stored), stored), stored);
+      next = withStoredReadTaint(withStoredTrashed(withStoredArchive(withStoredTitle(next, stored), stored), stored), stored);
       const update = endsTurn ? this.finishTurnStmt : this.updateStmt;
       update.run(this.serialize(next, archive));
       this.invalidateSessionSearch(next.id);
@@ -1004,6 +1012,8 @@ export class SessionStore {
           chatArchived?: unknown;
           chatArchivedSetAt?: unknown;
           readTaint?: unknown;
+          chatTrashed?: unknown;
+          chatTrashedSetAt?: unknown;
         }
       | undefined;
     try {
@@ -1038,6 +1048,13 @@ export class SessionStore {
           ? row.chatArchivedSetAt
           : null,
       readTaint: parseStoredReadTaint(row.readTaint),
+      // ATO-2332: the same two for the desktop's Trash (session-trashed.ts withStoredTrashed).
+      chatTrashed: row.chatTrashed === 1 || row.chatTrashed === true,
+      chatTrashedSetAt:
+        typeof row.chatTrashedSetAt === "number" &&
+        Number.isFinite(row.chatTrashedSetAt)
+          ? row.chatTrashedSetAt
+          : null,
     };
   }
 
