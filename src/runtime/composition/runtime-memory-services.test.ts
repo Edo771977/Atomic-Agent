@@ -57,6 +57,19 @@ function dependencies(llmComplete: SubcallComplete = async () => unexpected()) {
 }
 
 describe("runtime memory services composition", () => {
+  it("sizes the runtime cluster lease for a 120 second distill", async () => {
+    config.memory.lessons.enabled = true;
+    config.memory.consolidation.enabled = true;
+    config.memory.consolidation.distillTimeoutMs = 120_000;
+    config.memory.consolidation.cooldownMs = 0;
+    const notes = ["Save database backups before deployment", "Review migration rollback instructions", "Validate application health after restart"]
+      .map((content) => stores.notesStore.store({ content, tags: ["deploy"] }, 1000));
+    const acquire = vi.spyOn(stores.notesStore, "acquireConsolidationLease");
+    job = createRuntimeMemoryConsolidator({ ...dependencies(async () => completion()), traceBus: null });
+    await job?.runOnce();
+    expect(acquire).toHaveBeenCalledWith(notes[0]!.id, 135_000, expect.any(Number));
+  });
+
   it("never constructs a tag consolidator when notes are disabled even if lessons and consolidation are enabled", () => {
     config.memory.notes.enabled = false;
     config.memory.lessons.enabled = true;

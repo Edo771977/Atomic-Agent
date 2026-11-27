@@ -93,6 +93,19 @@ describe("ConsolidationStateStore", () => {
     expect(memoryStore.list().map((e) => e.id)).toContain(a.id);
   });
 
+  it("clears the backoff when a note's content or tags change", () => {
+    const [a, b] = ["A", "B"].map((n) =>
+      memoryStore.store({ content: `note ${n}`, source: "agent", tags: ["x"] }),
+    );
+    state.deferAbstained([a!.id, b!.id], 1_000, policy);
+
+    memoryStore.updateContent(a!.id, "note A, edited");
+    memoryStore.evolveTags(b!.id, ["z"], { leaseMs: 0 });
+
+    expect(state.getBackoff(a!.id)).toBeNull();
+    expect(state.getBackoff(b!.id)).toBeNull();
+  });
+
   it("stores, reads back and clears the page cursor", () => {
     expect(state.readCursor()).toBeNull();
     state.writeCursor({ updatedAt: 1_234, id: 7 });

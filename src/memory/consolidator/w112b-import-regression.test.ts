@@ -8,6 +8,7 @@ import { LessonStore } from "../lessons/lesson-store.js";
 import { LinkStore } from "../links/link-store.js";
 import { ConsolidatorJob } from "./consolidator-job.js";
 import { DistillRunner } from "./distill-runner.js";
+import { ConsolidationStateStore } from "./consolidation-state-store.js";
 
 const ABSTAIN = 'LESSON activation="(no consensus)"; principle="(no durable advice)"\n';
 const LESSON = 'LESSON activation="When deploying"; principle="Keep a backup before deployment."\n';
@@ -89,5 +90,14 @@ describe("W11.2b import contracts", () => {
   it("adds nullable backoff columns without changing the existing schema version", () => {
     const columns = memory.getDatabaseHandleForEmbeddings().prepare("PRAGMA table_info(memories)").all() as Array<{ name: string }>;
     expect(columns.map((c) => c.name)).toEqual(expect.arrayContaining(["consolidation_abstains", "consolidation_retry_at"]));
+  });
+
+  it.each(["content", "tags"])("clears a persisted abstain when %s changes", (kind) => {
+    const note = memory.store({ content: "original deploy advice", tags: ["deploy"] }, 1000);
+    const state = new ConsolidationStateStore({ db: memory.getDatabaseHandleForEmbeddings() });
+    state.deferAbstained([note.id], clock, { baseMs: INTERVAL, maxMs: 7 * INTERVAL });
+    if (kind === "content") memory.updateContent(note.id, "revised deploy advice", clock);
+    else memory.evolveTags(note.id, ["revised"], { leaseMs: 0, now: clock });
+    expect(state.getBackoff(note.id)).toBeNull();
   });
 });
