@@ -236,6 +236,8 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/tools/os/web/web-fetch-ssrf-guard-embedded.test.ts',
+  'src/tools/os/web/web-guest-browser.test.ts',
   'src/config/state-credential-paths.test.ts',
   'src/tools/read-scope/secret-directories.test.ts',
   'src/tools/read-scope/recursive-readers.test.ts',
