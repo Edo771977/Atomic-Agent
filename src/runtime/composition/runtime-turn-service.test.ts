@@ -308,6 +308,73 @@ describe("runtime turn ownership recipes", () => {
     } finally { store.close(); }
   });
 
+  it("keeps a display assignee from changing the provider, tool ceiling or task budget", async () => {
+    const chat = session("display-assignee");
+    fixture.rows.set(chat.id, chat);
+    const birthId = sessionBirthId(chat);
+    const store = new TaskStore({
+      dbFile: join(dir, "assignee.sqlite"),
+      boardSessionIdentity: () => ({ birthId, incognito: false }),
+    });
+    try {
+      const runner = new TaskRunner({
+        store, runtime: fixture.service, sessionLoader: fixture.sessionStore,
+        defaultMaxSteps: 3, enabled: true, runOnCreate: false,
+        backoff: { initialMs: 1, maxMs: 5 },
+      });
+      const card = store.create({
+        sessionId: chat.id, origin: "cli", userMessage: "summarize the fixture",
+        maxAttempts: 1, maxCostUsd: 0.1, maxDurationMs: 60_000,
+      });
+      store.updateBoardCard(card.id, { assignee: "review" });
+      expect((await runner.runOne(card.id))?.status).toBe("completed");
+      const options = fixture.loop.runTurn.mock.calls.at(-1)?.[1];
+      expect(options?.providerId).toBeUndefined();
+      expect(options?.userMessage).toBe("summarize the fixture");
+      expect(options?.taskMaxCostUsd).toBe(0.1);
+      expect(options?.taskMaxDurationMs).toBe(60_000);
+      expect(options?.toolFilter?.("tasks.request_review")).toBe(false);
+    } finally { store.close(); }
+  });
+
+  it("refuses a guarded queued turn if its session birth changes before FIFO hand-over", async () => {
+    const chat = session("guarded-queued-birth");
+    fixture.rows.set(chat.id, chat);
+    const birthId = sessionBirthId(chat);
+    const store = new TaskStore({
+      dbFile: join(dir, "guarded-birth.sqlite"),
+      boardSessionIdentity: () => ({ birthId, incognito: false }),
+    });
+    try {
+      const dependency = store.create({ sessionId: chat.id, origin: "cli", userMessage: "first", maxAttempts: 1 });
+      const card = store.create({ sessionId: chat.id, origin: "cli", userMessage: "dependent", maxAttempts: 1 });
+      const expected = store.boardTarget(card.id, () => true)!;
+      store.updateBoardCard(card.id, {}, Date.now(), { expected, allows: () => true, dependencies: { value: [dependency.id] } });
+      store.markRunning(dependency.id);
+      store.markCompleted(dependency.id);
+      const claim = store.markRunning(card.id)!;
+      const signal = new AbortController().signal;
+      const attempt = store.createBoardAttempt(claim, chat.id, birthId, signal)!;
+      const entered = deferred<void>();
+      const leave = deferred<void>();
+      fixture.loop.runTurn.mockImplementationOnce(async (value, options) => {
+        entered.resolve();
+        await leave.promise;
+        return result({ ...value, birthId: "replacement" }, options);
+      });
+      const human = fixture.service.runTurn(chat, "ordinary", { origin: "tui" });
+      await entered.promise;
+      const guarded = fixture.service.runTurn(chat, "dependent", {
+        origin: "scheduler", signal, boardAttempt: attempt, requireBoardAttempt: true,
+      });
+      const refused = expect(guarded).rejects.toThrow("task board claim is no longer current");
+      leave.resolve();
+      await human;
+      await refused;
+      expect(fixture.loop.runTurn).toHaveBeenCalledTimes(1);
+    } finally { store.close(); }
+  });
+
   it("writes the running card through the real runner and FIFO tool handler", async () => {
     const chat = session("runner-board");
     fixture.rows.set(chat.id, chat);
