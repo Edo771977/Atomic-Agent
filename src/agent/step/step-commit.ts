@@ -9,6 +9,7 @@ import type { ToolCallPayload } from "../../llm/grammar/tool-call-grammar.js";
 import type { CompressedToolResult } from "../../compressor/result-compressor.js";
 import { compressToolResult, fullToolResult } from "../../compressor/result-compressor.js";
 import { knownSecretsFromEnv, maskSecretsDeep } from "../../error-reporting/secret-detector.js";
+import { processSecrets } from "../../error-reporting/process-secrets.js";
 import { evidenceMarks } from "./step-evidence.js";
 import type { SessionState } from "../../session/session-state.js";
 import { rememberConversationPackStart, recordLoadedTool, recordLatestResult, recordTurn, recordLoadedSkill, recordWorldSnapshot, recordPlan } from "../../session/session-state.js";
@@ -170,7 +171,7 @@ export function commitStepBatch(args: StepCommitArgs): StepOutcome {
       // so the rest is masked here (ATO-1176). The state effects below
       // still read the result as the tool wrote it.
       ...(result.details !== undefined
-        ? { details: maskSecretsDeep(result.details, knownSecretsFromEnv()) }
+        ? { details: maskSecretsDeep(result.details, [...knownSecretsFromEnv(), ...processSecrets()]) }
         : {}),
     });
     nextSession = applyStateEffects(nextSession, result, modelMode);

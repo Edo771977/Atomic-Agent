@@ -136,6 +136,7 @@ export async function serveCommand(args: string[]): Promise<number> {
   let orphanWatch: OrphanWatch | null = null;
   let memoryGuard: ServeMemoryGuard | null = null;
   let tunnel: WebhookTunnel | null = null;
+  // ATO-1705: reuse the fork's scoped registration in the shared process masker.
   const releaseKey = registerServeKeyForRedaction(apiKey.key);
   try {
     runtime = await createAgentRuntime({
