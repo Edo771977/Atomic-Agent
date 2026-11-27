@@ -1,5 +1,7 @@
 # Error reporting
 
+
+Subscription CLI sign-in, exhausted account limits and ineligible plans are reported to the person in chat. The reporter suppresses these account states before capturing an event. Other invocation failures retain their fixed diagnostic categories.
 Status: current
 Owner: src/error-reporting/
 
