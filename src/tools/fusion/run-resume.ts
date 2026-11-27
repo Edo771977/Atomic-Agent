@@ -1,3 +1,4 @@
+import { readDiffStats } from "./worker-diffstats.js";
 import {
   checkpointHasFileMutations,
   type CheckpointTask,
@@ -129,6 +130,7 @@ export function planResume(
 
 function carriedResult(task: CheckpointTask): WorkerTaskResult {
   const r = task.result!;
+  const diffstats = readDiffStats(r.diffstats);
   // Older rows kept tool names but not the shell-coverage flag. An old
   // verify.run also cannot prove that its execution was isolated.
   const legacyWrites = checkpointHasFileMutations(r.tools) || r.shellRan === true ||
@@ -148,6 +150,7 @@ function carriedResult(task: CheckpointTask): WorkerTaskResult {
     queueWaitMs: null,
     tools: r.tools,
     ...((coverageError ?? r.error) === undefined ? {} : { error: coverageError ?? r.error }),
+    ...(diffstats.length ? { diffstats } : {}),
     ...(r.changes === undefined ? {} : { changes: r.changes }),
     ...(r.shellRan === true ? { shellRan: true } : {}),
     ...(r.artifactManifest === undefined ? {} : { artifactManifest: r.artifactManifest }),

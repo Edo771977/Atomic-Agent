@@ -1,3 +1,4 @@
+import { readDiffStats, type FileDiffStat } from "./worker-diffstats.js";
 import {
   chmodSync,
   existsSync,
@@ -147,6 +148,7 @@ export interface CheckpointTaskResult {
   /** The worker leg's priced spend for this task, `0` when unpriced. */
   costUsd: number;
   changes?: FileChange[];
+  diffstats?: FileDiffStat[];
   shellRan?: true;
   /** Absent in older v1 files. Incomplete coverage must never resume green. */
   artifactMetadata?: "complete" | "incomplete";
@@ -502,6 +504,7 @@ export class FusionRunStore {
         for (const task of durable.tasks) {
           if (task.result === undefined) continue;
           task.result.changes = [];
+          delete task.result.diffstats;
           task.result.notes = ["checkpoint detail omitted to stay within its storage budget"];
           task.result.reply = "";
           task.result.tools.byTool = {};
@@ -660,6 +663,7 @@ export class FusionRunRecorder {
       return;
     }
     const changes = result.changes ?? [];
+    const diffstats = readDiffStats(result.diffstats);
     const artifactManifest = result.artifactManifest === undefined ? undefined : storedArtifactManifest(result.artifactManifest);
     const shellRan = result.shellRan === true ||
       Object.keys(result.tools.byTool).some((tool) => UNTRACKED_WRITE_TOOLS.has(tool));
@@ -677,6 +681,7 @@ export class FusionRunRecorder {
       ...(result.notes === undefined ? {} : { notes: result.notes.slice(0, 64).map((n) => n.slice(0, CHECKPOINT_REPLY_CHARS)) }),
       ...(result.question === undefined ? {} : { question: result.question.slice(0, MAX_WORKER_QUESTION_CHARS) }),
       costUsd: spend,
+      ...(diffstats.length ? { diffstats } : {}),
       changes: changes.filter(validChange).slice(0, CHECKPOINT_MAX_CHANGES),
       ...(shellRan ? { shellRan: true } : {}),
       artifactMetadata: complete ? "complete" : "incomplete",
