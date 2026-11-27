@@ -162,6 +162,7 @@ export function createRewindHandler(preview: boolean): HttpHandler {
         incomplete: files.incomplete,
         skipped: files.skipped,
         uncovered: uncoveredToolCalls(removed),
+        filesOnly: true,
         planHash: hashOf(files, session),
         transcriptRev: transcriptRev(session, turnIndex),
       });
