@@ -858,6 +858,8 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
       // what to do; the transport wording around it would not.
       const chatError = constraint !== null
         ? `Turn stopped. ${formatConstraintRefusal(constraint, { localModelConfigured: state.session.localBackendConfigured })}`
+        : event.failure?.cause === "context_window_too_small"
+        ? event.error.message
         : spendLimit !== null
         ? spendLimit.message
         : isLocalOutOfMemory(event.error)
