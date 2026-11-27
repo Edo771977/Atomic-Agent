@@ -385,7 +385,7 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
           sessionId: ctx.sessionId,
           tool: "os.shell.run",
           category: dangerous ? "shell_dangerous" : "shell",
-          ...(guardVerdict.requireExplicitDecision ? { runtimeCredentialConsent: true as const } : {}),
+          ...(guardVerdict.requireExplicitDecision && !guardVerdict.askEveryLevel ? { runtimeCredentialConsent: true as const } : {}),
           reason:
             `${guardVerdict.reason} in ${cwd}` +
             // The user approves the lifetime too: a background command
@@ -416,6 +416,7 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
             : {}),
           workdir: ctx.workingDir,
           targetPaths,
+          ...(guardVerdict.askEveryLevel === true ? { askEveryLevel: true as const } : {}),
         },
         ctx.signal,
         organizationAsk || guardVerdict.requireExplicitDecision ? true : undefined,

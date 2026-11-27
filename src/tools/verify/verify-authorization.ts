@@ -240,7 +240,8 @@ export async function authorizeVerifyBatch(
     const commandUnreadable = !ui && (stdinScript?.unreadable === true || commands.some(c => shellRunsUnreadableScript(c.cmd, c.args, c.dialect !== undefined || needsShellInterpretation(c.cmd, c.args), c.dialect, cwd)));
     const targetPaths = ui ? [] : commands.flatMap(c => needsShellInterpretation(c.cmd, c.args) ? shellWriteTargets([c.cmd, ...c.args].join(" "), cwd) : execWriteTargets(c.cmd, c.args, cwd));
     const dangerous = guard.dangerous.length > 0 || uiVerdicts.some(verdict => verdict.action === "approval_required" && (verdict.rule.startsWith("dangerous.") || verdict.requireExplicitDecision));
-    const credentialConsent = guard.dangerous.some(command => command.verdict.requireExplicitDecision) || uiVerdicts.some(verdict => verdict.requireExplicitDecision);
+    const scanHold = guard.dangerous.some(command => command.verdict.askEveryLevel) || uiVerdicts.some(verdict => verdict.askEveryLevel);
+    const credentialConsent = guard.dangerous.some(command => command.verdict.requireExplicitDecision && !command.verdict.askEveryLevel) || uiVerdicts.some(verdict => verdict.requireExplicitDecision && !verdict.askEveryLevel);
     // A script fed on stdin is not what a grant for the program approved.
     const first = commands.length === 1 && stdinScript === null ? commands[0] : undefined;
     const shape = first === undefined || dangerous || ui ? undefined : shellGrantShape(first.cmd, [first.cmd, ...first.args].join(" "), needsShellInterpretation(first.cmd, first.args));
@@ -275,6 +276,7 @@ export async function authorizeVerifyBatch(
     const prompt = {
       sessionId: ctx.sessionId, tool: "verify.run",
       category: dangerous ? "shell_dangerous" as const : ui ? "verify_ui_detector" as const : isLocalPageProbe(logical, cwd, project) ? "verify_page_local" as const : "shell" as const,
+      ...(scanHold ? { askEveryLevel: true as const } : {}),
       ...(credentialConsent ? { runtimeCredentialConsent: true as const } : {}),
       reason: logical.kind === "files" ? `verify file names and types in ${maskVerificationSecrets(cwd, previewKnown)}`
         : ui
