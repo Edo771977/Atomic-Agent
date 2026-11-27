@@ -5,12 +5,12 @@ import type { DelegateTask } from "./delegate-args.js";
 import { allowedModels, legKey, resolveTaskLegs } from "./role-models.js";
 
 // The worker leg and two roles all on one cloud entry, a model each.
-const worker = { providerId: "openrouter", model: "qwen/qwen3.8-27b", turnModel: "qwen/qwen3.8-27b" };
+const worker = { providerId: "openrouter", model: "qwen/qwen3.8-27b", pinModel: "qwen/qwen3.8-27b" };
 const roles: FusionRoleModels = {
   byRole: {
-    review: { providerId: "openrouter", model: "deepseek/deepseek-v4.1", turnModel: "deepseek/deepseek-v4.1", local: false },
-    plan: { providerId: "openrouter", model: "anthropic/claude-opus-5.5", turnModel: "anthropic/claude-opus-5.5", local: false },
-    explore: { providerId: "openrouter", model: "qwen/qwen3.8-27b", turnModel: "qwen/qwen3.8-27b", local: false },
+    review: { providerId: "openrouter", model: "deepseek/deepseek-v4.1", pinModel: "deepseek/deepseek-v4.1", local: false },
+    plan: { providerId: "openrouter", model: "anthropic/claude-opus-5.5", pinModel: "anthropic/claude-opus-5.5", local: false },
+    explore: { providerId: "openrouter", model: "qwen/qwen3.8-27b", pinModel: "qwen/qwen3.8-27b", local: false },
   },
   mixLocalModels: false,
   localLegProviderIds: [],
@@ -38,11 +38,11 @@ describe("role models on one shared provider entry", () => {
     expect(legs.get("r")).toEqual({
       providerId: "openrouter",
       model: "deepseek/deepseek-v4.1",
-      turnModel: "deepseek/deepseek-v4.1",
+      pinModel: "deepseek/deepseek-v4.1",
       isWorkerLeg: false,
       role: "review",
     });
-    expect(legs.get("p")?.turnModel).toBe("anthropic/claude-opus-5.5");
+    expect(legs.get("p")?.pinModel).toBe("anthropic/claude-opus-5.5");
     expect(legs.get("p")?.isWorkerLeg).toBe(false);
     // The same provider and model as the workers is the worker leg.
     expect(legs.get("e")?.isWorkerLeg).toBe(true);
@@ -50,8 +50,8 @@ describe("role models on one shared provider entry", () => {
   });
 
   it("keys two models of one provider as two legs", () => {
-    expect(legKey({ providerId: "openrouter", turnModel: "a" })).not.toBe(
-      legKey({ providerId: "openrouter", turnModel: "b" }),
+    expect(legKey({ providerId: "openrouter", pinModel: "a" })).not.toBe(
+      legKey({ providerId: "openrouter", pinModel: "b" }),
     );
     expect(legKey({ providerId: "openrouter" })).toBe(legKey({ providerId: "openrouter" }));
   });

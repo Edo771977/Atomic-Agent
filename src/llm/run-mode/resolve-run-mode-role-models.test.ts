@@ -34,10 +34,10 @@ describe("resolveRunMode: roles sharing one provider entry (roleModels)", () => 
     expect(rm.roles?.byRole.review).toEqual({
       providerId: "openrouter",
       model: "deepseek/deepseek-v4.1",
-      turnModel: "deepseek/deepseek-v4.1",
+      pinModel: "deepseek/deepseek-v4.1",
       local: false,
     });
-    expect(rm.roles?.byRole.build?.turnModel).toBe("qwen/qwen3.8-27b");
+    expect(rm.roles?.byRole.build?.pinModel).toBe("qwen/qwen3.8-27b");
     // A role with no model of its own reads the entry as before.
     expect(rm.roles?.byRole.plan).toEqual({
       providerId: "openrouter",
@@ -58,7 +58,7 @@ describe("resolveRunMode: roles sharing one provider entry (roleModels)", () => 
       }),
     );
     // Unnamed, the request would take the orchestrator's model.
-    expect(rm.roles?.byRole.review?.turnModel).toBe("anthropic/claude-opus-5.5");
+    expect(rm.roles?.byRole.review?.pinModel).toBe("anthropic/claude-opus-5.5");
   });
 
   it("ignores a role model on a llama-server entry, which serves what it loaded", () => {
@@ -90,7 +90,7 @@ describe("resolveRunMode: roles sharing one provider entry (roleModels)", () => 
     expect(rm.judge).toEqual({
       providerId: "openrouter",
       model: "deepseek/deepseek-v4.1",
-      turnModel: "deepseek/deepseek-v4.1",
+      pinModel: "deepseek/deepseek-v4.1",
     });
   });
 });

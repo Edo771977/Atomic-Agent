@@ -85,8 +85,8 @@ export interface TeamTaskRouting {
 }
 
 /** Which leg a task runs on: the member when it is one, else the provider. */
-export function legKey(leg: { providerId: string; member?: string }): string {
-  return leg.member ?? leg.providerId;
+export function legKey(leg: { providerId: string; member?: string; pinModel?: string }): string {
+  return JSON.stringify([leg.providerId, leg.pinModel ?? null, leg.member ?? null]);
 }
 
 /** The team worker a task's `model` names: by member, then model, then provider. */
@@ -170,11 +170,10 @@ export function allowedModels(
   const out = [{ providerId: workerLeg.providerId, model: workerLeg.model }];
   for (const entry of Object.values(roles?.byRole ?? {})) {
     if (entry === undefined) continue;
-    if (out.some((o) => o.providerId === entry.providerId)) continue;
-    out.push({
-      providerId: entry.providerId,
-      model: entry.model ?? entry.providerId,
-    });
+    const model = entry.model ?? entry.providerId;
+    // Two roles on one entry with a model each are two names (roleModels).
+    if (out.some((o) => o.providerId === entry.providerId && o.model === model)) continue;
+    out.push({ providerId: entry.providerId, model });
   }
   return out;
 }
@@ -318,7 +317,12 @@ export function resolveTaskLegs(
       legs.set(task.id, workerDefault());
       continue;
     }
-    if (picked.providerId === workerLeg.providerId) {
+    // The worker leg's own provider AND model: the worker leg. The same
+    // provider asked for another model (roleModels) is a leg of its own.
+    if (
+      picked.providerId === workerLeg.providerId &&
+      picked.model === workerLeg.model && picked.pinModel === workerLeg.pinModel
+    ) {
       legs.set(task.id, {
         ...workerDefault(),
         ...(picked.role === undefined ? {} : { role: picked.role }),
