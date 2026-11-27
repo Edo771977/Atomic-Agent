@@ -57,6 +57,36 @@ function dependencies(llmComplete: SubcallComplete = async () => unexpected()) {
 }
 
 describe("runtime memory services composition", () => {
+  it("keeps runtime reconciliation off a note 70 seconds into a 120 second distill", async () => {
+    config.memory.notes.reconcile = true;
+    config.memory.consolidation.distillTimeoutMs = 120_000;
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const note = stores.notesStore.store({ content: "The deployment checklist and backups live in the old wiki", tags: ["deploy"] }, now - 100_000);
+    expect(stores.notesStore.acquireConsolidationLease(note.id, 135_000, now - 70_000)).toBe(true);
+    const mark = vi.spyOn(stores.notesStore, "markSuperseded");
+    services = createRuntimeMemoryServices({ ...dependencies(async (params) => completion(
+      params.sessionId?.startsWith("reflection:")
+        ? "NOTE The deployment checklist and backups moved to the ops handbook\n"
+        : `SUPERSEDE ${note.id}\n`,
+    )) });
+    await services.reflectionRunner?.reflect({ sessionId: "lease-owner", userMessage: "Remember: deployment checklist and backups moved to the ops handbook", assistantReply: "Understood" });
+    expect(mark).toHaveBeenCalled();
+    expect(stores.notesStore.get(note.id)?.tags).not.toContain("superseded");
+  });
+
+  it("keeps runtime EVOLVE off a note 70 seconds into a 120 second distill", async () => {
+    config.memory.evolution.enabled = true;
+    config.memory.consolidation.distillTimeoutMs = 120_000;
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const note = stores.notesStore.store({ content: "Keep the deployment backup checklist", tags: ["deploy"] }, now - 100_000);
+    expect(stores.notesStore.acquireConsolidationLease(note.id, 135_000, now - 70_000)).toBe(true);
+    services = createRuntimeMemoryServices({ ...dependencies(async () => completion(`EVOLVE #${note.id} [tags=revised]\n`)), memoryHealth: { observe: () => {} } });
+    await services.reflectionRunner?.reflect({ sessionId: "lease-owner", userMessage: "Remember the deployment backup checklist", assistantReply: "Understood", recalledMemoryIds: [note.id] });
+    expect(stores.notesStore.get(note.id)?.tags).not.toContain("revised");
+  });
+
   it("sizes the runtime cluster lease for a 120 second distill", async () => {
     config.memory.lessons.enabled = true;
     config.memory.consolidation.enabled = true;
