@@ -1,5 +1,6 @@
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
-import { statSync } from "node:fs";
+
+import { statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import {
@@ -63,8 +64,24 @@ import { editProjectStatuses, PROJECT_GATE_EXIT, settleProjectGate } from "./run
 import { normalizeCriterionId } from "../session/project-criterion-id.js";
 import { PROJECT_LIMITS } from "../session/project-limits.js";
 import { parsePlanTaskLessons, withProject, type PersonBacklogStatus, type PersonDecisionStatus, type PersonLessonStatus } from "../session/session-project.js";
+import {
+  emptyHeadlessArgs,
+  headlessArgsConflict,
+  readHeadlessFlag,
+  type RunHeadlessArgs,
+} from "./run-headless-args.js";
+import { resolveRunModel, type RunModelPin } from "./run-model-pin.js";
+import { loadResumeSession } from "./run-resume-session.js";
+import {
+  createRunJsonCursor,
+  runFatalResultEvent,
+  runJsonEvent,
+  runResultEvent,
+  runStartEvent,
+  type RunJsonEvent,
+} from "./run-json-events.js";
 
-interface RunArgs {
+interface RunArgs extends RunHeadlessArgs {
   workingDir: string;
   maxSteps: number | null;
   noApproval: boolean;
@@ -100,6 +117,7 @@ const HELP =
     "  atomic-agent run [options]           interactive: one message per line",
     '  echo "<goal>" | atomic-agent run     one-shot: answer on stdout, logs on stderr',
     "                                       (each piped line is a separate turn)",
+    '  atomic-agent run [options] "<goal>"  one turn with this message; stdin only answers approvals',
     "",
     "Options:",
     "  --cwd <dir>          Working directory for OS tools (default: current directory)",
@@ -141,6 +159,12 @@ const HELP =
     "                       \"ask\" rule for that command. A test runner (node --test, npm test)",
     "                       runs whatever test files it finds, so allowing one allows any code the",
     "                       model can write into --cwd",
+    "  --output-format <f>  text (default) | json (one result object) | stream-json (JSONL events)",
+    "  --json               Alias for --output-format stream-json",
+    "  -m, --model <m>      Model for every turn: <model> on the active provider, <provider> or <provider>:<model>",
+    "  --resume <id>        Continue a saved chat (an id or a unique id prefix)",
+    "  -c, --continue       Continue the newest saved chat in this folder",
+    "  -o, --output-last-message <file>  Write the last reply to this file",
     "",
     "In-session:  /quit exits · /abort cancels the current turn",
     "Exit codes:  0 replied · 1 failed · 2 usage error · 3 waiting at a project gate (session id printed)",
@@ -164,6 +188,7 @@ export function parseRunArgs(
   const backlogStatus = new Map<string, PersonBacklogStatus>();
   const lessonStatus = new Map<string, PersonLessonStatus>();
   const allowCommands: AllowedCommand[] = [];
+  const headless = emptyHeadlessArgs();
   for (let i = 0; i < args.length; i += 1) {
     const flag = args[i];
     switch (flag) {
@@ -308,10 +333,15 @@ export function parseRunArgs(
         else worker = value;
         break;
       }
-      default:
-        return { error: `unknown flag: ${flag}` };
+      default: {
+        const read = readHeadlessFlag(args, i, headless);
+        if (read === null) return { error: `unknown flag: ${flag}` };
+        if (typeof read === "object") return read;
+        i = read;
+      }
     }
   }
+
   if (approve || autoApproveProject || decisionStatus.size > 0 || backlogStatus.size > 0 || lessonStatus.size > 0) {
     const refusal = projectDecisionOriginRefusal();
     if (refusal !== undefined) return { error: refusal };
@@ -333,6 +363,8 @@ export function parseRunArgs(
   }
   if (approve && session === null) return { error: "--approve needs --session <id>" };
   if (session !== null && incognito) return { error: "--session and --incognito cannot be combined" };
+  const conflict = headlessArgsConflict(headless, incognito);
+  if (conflict !== null) return { error: conflict };
   return {
     workingDir: workingDir ?? process.cwd(),
     maxSteps,
@@ -349,6 +381,7 @@ export function parseRunArgs(
     ...(lessonStatus.size === 0 ? {} : { lessonStatus: Object.fromEntries(lessonStatus) }),
     autoApproveProject,
     allowCommands,
+    ...headless,
   };
 }
 
@@ -688,6 +721,16 @@ interface ChatLoopOptions {
   lines: StdinLineQueue;
   /** Whether turns are offered `ask_user` (`cliShowsQuestions`). */
   questions: boolean;
+  /** The prompt argument (ATO-2307): one turn with it, no message read from stdin. */
+  prompt?: string;
+  /** `--model`: the provider (and model) every turn is pinned to. */
+  modelPin?: RunModelPin;
+  /** Sees every event of each turn (the JSON stream). */
+  eventHook?: (event: AgentLoopEvent) => void;
+  /** Gets each turn's closing reply, null when the turn ended without one. */
+  onReply?: (reply: string | null) => void;
+  /** False in the JSON formats: stdout carries JSON only, not the reply lines. */
+  textOutput: boolean;
   /**
    * Stdin is piped, not a terminal. A piped multi-line prompt still runs
    * one turn per line, so the first time a second line becomes its own
@@ -769,10 +812,16 @@ async function runChatLoop(opts: ChatLoopOptions): Promise<ChatLoopResult> {
       signal: opts.controller.signal,
       origin: "cli",
       questions: opts.questions,
-      eventHook: collector.onEvent,
+      ...(opts.modelPin ?? {}),
+      eventHook: (event) => {
+        collector.onEvent(event);
+        opts.eventHook?.(event);
+      },
     });
     session = result.session;
     const reply = collector.getReply();
+    opts.onReply?.(reply);
+    if (!opts.textOutput) return;
     if (reply !== null) {
       // Collapse embedded newlines into spaces so the "exactly one
       // stdout line per turn" invariant holds even when the model
@@ -872,6 +921,11 @@ async function runChatLoop(opts: ChatLoopOptions): Promise<ChatLoopResult> {
       }
       if (!(await settleGates({ version }))) return { session, ...(stoppedAt ? { projectGate: stoppedAt } : {}) };
     }
+    if (opts.prompt !== undefined) {
+      await driveTurn(opts.prompt);
+      await settleGates(gate.auto ? "approve" : "stop");
+      return { session, ...(stoppedAt ? { projectGate: stoppedAt } : {}) };
+    }
     while (true) {
       if (opts.controller.signal.aborted) break;
       // Issue #100: the run ends here (the chat finished, or stdin ended).
@@ -938,6 +992,21 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     parsed.noApproval,
     config.agent.approvalLevel,
   );
+  let modelPin: RunModelPin | undefined;
+  if (parsed.model !== null) {
+    const pin = resolveRunModel(parsed.model, resolveLlmConfig(config));
+    if ("error" in pin) {
+      process.stderr.write(`${pin.error}\n`);
+      return 2;
+    }
+    modelPin = pin;
+  }
+  // ATO-2307: in the JSON formats stdout carries JSON lines only.
+  const json = parsed.outputFormat !== "text";
+  const writeJson = (event: RunJsonEvent): void => {
+    process.stdout.write(`${JSON.stringify(event)}\n`);
+  };
+  const startedAt = Date.now();
 
   let approvalChain: Promise<unknown> = Promise.resolve();
   // Created once the runtime is up (a failed boot must not leave stdin
@@ -1057,14 +1126,19 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
   let exitCode = 0;
   let incognitoSessionId: string | null = null;
   try {
-    const stored = parsed.session === null ? null : runtime.sessionStore.load(parsed.session);
-    if (parsed.session !== null && stored === null) {
-      process.stderr.write(`no stored session ${parsed.session}\n`);
-      return 1;
+    const resumed =
+      (parsed.resume ?? parsed.session) === null
+        ? null
+        : loadResumeSession(runtime.sessionStore, (parsed.resume ?? parsed.session)!, parsed.workingDir);
+    if (resumed !== null && "error" in resumed) throw new Error(resumed.error);
+    const session =
+      resumed ??
+      runtime.createSession(parsed.incognito ? { incognito: true } : undefined);
+    if (parsed.outputFormat === "stream-json") {
+      writeJson(runStartEvent({ session, resumed: resumed !== null, ...modelPin }));
     }
-    const session = stored ?? runtime.createSession(
-      parsed.incognito ? { incognito: true } : undefined,
-    );
+    const cursor = createRunJsonCursor();
+    let lastReply: string | null = null;
     incognitoSessionId = parsed.incognito ? session.id : null;
     const { decisionStatus, backlogStatus, lessonStatus } = parsed;
     if (decisionStatus !== undefined || backlogStatus !== undefined || lessonStatus !== undefined) {
@@ -1100,9 +1174,26 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       }),
       projectGate: { approveFirst: parsed.approve, approveVersion: parsed.approveVersion, auto: parsed.autoApproveProject },
       trace,
+      ...(parsed.prompt === null ? {} : { prompt: parsed.prompt }),
+      ...(modelPin === undefined ? {} : { modelPin }),
+      ...(parsed.outputFormat === "stream-json"
+        ? {
+            eventHook: (event: AgentLoopEvent) => {
+              const line = runJsonEvent(event, cursor);
+              if (line !== null) writeJson(line);
+            },
+          }
+        : {}),
+      onReply: (reply) => {
+        if (reply !== null) lastReply = reply;
+      },
+      textOutput: !json,
     });
     const finalSession = loop.session;
     if (!parsed.incognito) inPhase(trace, "session-save", () => runtime.sessionStore.save(finalSession));
+    if (parsed.outputLastMessage !== null) {
+      writeFileSync(resolve(parsed.outputLastMessage), lastReply ?? "", "utf8");
+    }
     inPhase(trace, "result-print", () => process.stderr.write(
       `${JSON.stringify(
         {
@@ -1125,9 +1216,20 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     } else if (loop.projectGate === "waiting") {
       exitCode = PROJECT_GATE_EXIT;
     }
+    if (json) {
+      writeJson(
+        runResultEvent({
+          session: finalSession,
+          reply: lastReply,
+          durationMs: Date.now() - startedAt,
+          isError: exitCode !== 0,
+        }),
+      );
+    }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     process.stderr.write(`fatal: ${msg}\n`);
+    if (json) writeJson(runFatalResultEvent(msg, Date.now() - startedAt));
     exitCode = 1;
   } finally {
     // Issue #104: from here the process ends within the hard deadline
