@@ -11,7 +11,7 @@ Entry point: [error-scrubber.ts](error-scrubber.ts). [Secret detector](secret-de
 
 A local context window too small for the fixed prompt produces actionable local guidance and is excluded from error reports.
 
-B7a3 adds provider-refusal reason, structural request path and code tags. Reasons and codes use closed literal vocabularies; unknown codes are dropped, never merely checked for identifier shape. Parameter paths retain only known structural words and strip indices/user-map keys. Raw provider text stays local. Offline, opt-out and incognito gates remain in force. [Review](../../docs/reviews/b7a3-provider-refusals.md).
+B7a3 adds provider-refusal reason, structural request path and code tags. Reasons and codes use closed literal vocabularies; unknown codes are dropped, never merely checked for identifier shape. Parameter paths retain only known structural words and strip indices/user-map keys. The send limiter and Sentry group by the same fingerprint. A recognized refusal reason follows the upstream error type in that fingerprint. Parameter paths and error codes remain tags. Raw provider text stays local. Offline, opt-out and incognito gates remain in force. [Review](../../docs/reviews/b7a3-provider-refusals.md).
 
 Prompt-budget and truncation tags report numeric token counts for the failed request (ATO-1678). Cut metadata adds only closed enums: cut_part (reasoning/tool_call/text) and cut_repeated (cut/loop); cutTool and raw response text never enter the envelope. Runtime excludes a model loop repeated after its truncation retry from capture, while trace, events and metrics remain; ordinary cuts still report. This #1981 filter is separate from the #1947 repeated-empty suppression still deferred to W31.
 
