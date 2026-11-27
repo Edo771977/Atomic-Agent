@@ -78,8 +78,9 @@ export interface ContextUsageState {
   /** Per-section breakdown, for the detail view. Empty before the first prompt. */
   sections: readonly ContextUsageSection[];
   /**
-   * What `prompt scaffold` and `loaded tools` are made of: prefix
-   * sections, built-in tools, one row per MCP server (ATO-2355). The
+   * What `prompt scaffold`, `loaded tools` and `tool schemas` are made
+   * of: prefix sections, built-in tools, one row per MCP server
+   * (ATO-2355; tool schemas and per-tool rows ATO-2453). The
    * parts of one parent sum to that parent's tokens. Absent on
    * snapshots saved before the field existed.
    */
@@ -98,6 +99,12 @@ export interface ContextUsagePart extends ContextUsageSection {
   parent: string;
   /** Set when the part is one MCP server's tool entries. */
   mcpServer?: string;
+  /**
+   * That server's tools, largest first, summing to `tokens` (ATO-2453):
+   * what `/context detail` and the desktop's expanded row list. Absent on
+   * other parts and on snapshots saved before the field existed.
+   */
+  tools?: readonly ContextUsageSection[];
 }
 
 /** A window nothing has been built against yet. */
@@ -131,6 +138,7 @@ export const CONVERSATION_SECTION_LABEL = "conversation";
 export const PROMPT_SCAFFOLD_SECTION_LABEL = "prompt scaffold";
 export const LOADED_TOOLS_SECTION_LABEL = "loaded tools";
 export const PROJECT_INSTRUCTIONS_SECTION_LABEL = "project instructions";
+export const TOOL_SCHEMA_SECTION_LABEL = "tool schemas";
 
 /**
  * Order the sections are shown in: the fixed cost first, then the
@@ -154,7 +162,7 @@ const SECTIONS: readonly {
   { key: "loadedTools", label: LOADED_TOOLS_SECTION_LABEL },
   // The native `tools` payload: counted in `total`, so it gets a row,
   // or the rows would not add up to the title.
-  { key: "toolSchema", label: "tool schemas" },
+  { key: "toolSchema", label: TOOL_SCHEMA_SECTION_LABEL },
   { key: "loadedSkills", label: "loaded skills" },
   { key: "sessionFacts", label: "session facts" },
   { key: "profile", label: "profile" },
@@ -171,19 +179,25 @@ const SECTIONS: readonly {
 export function contextUsageFromPrompt(prompt: BuiltPrompt): ContextUsageState {
   // Never promote names found only in arbitrary prompt/skill/tool text.
   const allowedServers = new Set(prompt.contextMcpServers ?? []);
+  const allowedTools = prompt.contextMcpTools === undefined ? undefined : new Set(prompt.contextMcpTools);
+  const textParts = (parts: ReturnType<typeof stablePrefixParts>, parent: string): ContextUsagePart[] =>
+    parts.map(({ tools, ...part }) => ({ ...part, parent,
+      // Older snapshots authorized servers only: keep their coarse rows.
+      ...(allowedTools !== undefined && tools ? { tools } : {}),
+    }));
   const sections: ContextUsageSection[] = [];
   for (const { key, label } of SECTIONS) {
     const tokens = prompt.tokens[key] ?? 0;
     if (tokens > 0) sections.push({ label, tokens });
   }
   const parts: ContextUsagePart[] = [
-    ...stablePrefixParts(prompt.stablePrefix, prompt.tokens.stablePrefix, allowedServers).map(
-      (part) => ({ ...part, parent: PROMPT_SCAFFOLD_SECTION_LABEL }),
+    ...textParts(stablePrefixParts(prompt.stablePrefix, prompt.tokens.stablePrefix, allowedServers, allowedTools), PROMPT_SCAFFOLD_SECTION_LABEL),
+    ...textParts(loadedToolsParts(prompt.tail, prompt.tokens.loadedTools, allowedServers, allowedTools), LOADED_TOOLS_SECTION_LABEL),
+    // The native `tools` array by MCP server (ATO-2453), measured where
+    // the array is built; only while it is counted in `total`.
+    ...((prompt.tokens.toolSchema ?? 0) > 0 ? prompt.toolSchemaParts ?? [] : []).map(
+      (part) => ({ ...part, parent: TOOL_SCHEMA_SECTION_LABEL }),
     ),
-    ...loadedToolsParts(prompt.tail, prompt.tokens.loadedTools, allowedServers).map((part) => ({
-      ...part,
-      parent: LOADED_TOOLS_SECTION_LABEL,
-    })),
   ];
   return {
     tokens: prompt.tokens.total,
