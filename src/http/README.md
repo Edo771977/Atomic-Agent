@@ -231,6 +231,8 @@ B7a4 keeps upstream #1576 deferred: no local-fallback question, answer file or H
 
 ## Named HTTP tokens
 
+The state credential inventory protects named and launch token digests, the serve key and sign-in folders including MCP OAuth. The paths for HTTP devices, model sharing, subscription OAuth and WhatsApp are reserved even when those facilities are absent. Direct reads ask for `state_secret` and mutations ask for `trust_config`.
+
 W15.1 launch tokens use the same named-token registry with a PID/start-time and target-server binding. Only the six fixed compatibility route entries in [http-launch-binding.ts](http-launch-binding.ts) are allowed; future member routes cannot expand them. The stored launch digest includes its binding, so an older server sharing the registry cannot accept the bearer by dropping metadata. Process identity is checked on authentication and continuing authorization, independently of the cached registry. `/api/capabilities` advertises `httpLaunchTokens: 1`; launch refuses to reuse a server without that enforcement. These tokens preserve named-caller visibility and incognito rules, without operator decisions or administration. A SIGKILL cannot run cleanup: its leftover digest is unusable when the launch process is gone and can be removed by name from the person's terminal.
 
 

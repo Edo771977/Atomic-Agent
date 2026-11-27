@@ -12,6 +12,7 @@ import { coerceShellArgs, needsShellInterpretation } from "../os/shell/shell-int
 import { processSecretCommand } from "./process-secret-commands.js";
 import { resolveUserPath } from "../os/expand-home.js";
 import type { ToolContext } from "../tool-registry.js";
+import { secretDirectoryHolding } from "./secret-directories.js";
 import { canonical } from "./read-scope.js";
 import { shellCommandLine, type ShellScopeEnv } from "./read-scope-shell.js";
 import { READ_TOOL_TARGETS, isShellHttpUrl, localFileOfUrl, readTargetPaths } from "./read-scope-targets.js";
@@ -62,6 +63,8 @@ export interface StateSecrets {
    * to be read).
    */
   files: readonly string[];
+  /** Every descendant of a sign-in folder requires approval to read. */
+  secretDirectories?: readonly string[];
   /** Installed skill directories protected on recognized shell writes. */
   skillWritePaths?: readonly string[];
   /** Trust paths used to detect deletion of a containing folder. */
@@ -171,7 +174,8 @@ export function findStateSecretReads(
     for (const path of readTargetPaths(target, ctx.workingDir)) {
       for (const envPath of [...processSecretPaths(path), ...processSecretPaths(canonical(path))]) hits.add(envPath);
       if (tool === "os.fs.grep" && isProcProcessDirectory(canonical(path))) hits.add(path);
-      const hit = secretNamedBy(path, known, RECURSIVE_READ_TOOLS.has(tool));
+      const hit = secretNamedBy(path, known, RECURSIVE_READ_TOOLS.has(tool)) ??
+        secretDirectoryHolding(path, secrets.secretDirectories ?? []);
       if (hit !== null) hits.add(hit);
     }
   }

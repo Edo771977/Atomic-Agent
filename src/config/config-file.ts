@@ -29,6 +29,11 @@ export function getDotenvPath(stateDir: string): string {
   return join(stateDir, ".env");
 }
 
+/** Folders reserved for sign-in data. Their descendants are protected on reads and writes. */
+export function getStateSecretDirectories(stateDir: string): readonly string[] {
+  return ["auth", "mcp-oauth", "whatsapp-auth"].map(name => join(stateDir, name) + sep);
+}
+
 /** Installed skill roots are write-protected, without secret-read classification. */
 export function getSkillWriteProtectionPaths(paths: {
   stateDir: string;
@@ -75,6 +80,9 @@ export function getTrustConfigPaths(paths: {
     join(paths.localModelsDataDir, "llama-server.key"),
     join(paths.stateDir, "serve-api.key"),
     join(paths.stateDir, "http-tokens.json"),
+    join(paths.stateDir, "http-devices.json"),
+    join(paths.stateDir, "model-share.key"),
+    ...getStateSecretDirectories(paths.stateDir),
     ...orgPolicyPaths(paths.stateDir),
     getDotenvPath(paths.stateDir),
     // Opt-in OS keychain switch and the names it holds (ATO-474).
