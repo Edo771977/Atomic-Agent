@@ -3419,6 +3419,7 @@ export function buildFusionDelegateTool(
               const again = retried.find((r) => r.id === original.id);
               if (!again) return original;
               const diffstats = sumDiffStats([original, again]);
+              run?.recordFiles(again.id, diffstats);
               return diffstats.length ? { ...again, diffstats } : again;
             });
             // The retried rows, and any task the retry's merges made stale.

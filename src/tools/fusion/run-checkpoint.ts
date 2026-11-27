@@ -691,6 +691,17 @@ export class FusionRunRecorder {
     this.flush();
   }
 
+  /** Report metadata on a settled row; the individual attempts were already charged. */
+  recordFiles(taskId: string, observations: readonly FileDiffStat[]): void {
+    if (this.ended) return;
+    const result = this.checkpoint.tasks.find(task => task.id === taskId)?.result;
+    if (result === undefined) return;
+    const diffstats = readDiffStats(observations);
+    if (diffstats.length) result.diffstats = diffstats;
+    else delete result.diffstats;
+    this.flush();
+  }
+
   /** Final evidence augments an existing row without charging its spend twice. */
   recordArtifactManifest(taskId: string, manifest: ArtifactManifest): void {
     if (this.ended) return;

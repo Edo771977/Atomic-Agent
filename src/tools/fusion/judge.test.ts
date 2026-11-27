@@ -503,7 +503,7 @@ describe("a node closes only on a green list (ATO-944)", () => {
     let judged = 0;
     const d = deps(dir, async () => {
       judged += 1;
-      return { content: JSON.stringify({ items: [{ id: "a2", pass: judged > 1, why: "x" }] }) };
+      return { content: judged > 1 ? ACCEPT : reject("a2", "missing score") };
     });
     const plain = d.runTurn;
     let attempt = 0;
