@@ -20,6 +20,7 @@ import {
   isOverDailyLimit,
   type DailySpendStore,
 } from "../../session/daily-spend.js";
+import type { UsageHistoryStore } from "../../session/usage-history.js";
 import { DailySpendLimitError } from "../../llm/reliability/spend-limit-error.js";
 import { isLocalServerUrl } from "../../llm/provider/openai/local-server-url.js";
 import { linkSpendBilling, verifiedAdmissionPricing } from "../link-spend-billing.js";
@@ -440,6 +441,8 @@ export function connectRuntimeFallback(
     sessionUsage?: SessionUsageLedger;
     /** Today's spend over every session, and the daily ceiling's source (ATO-649). */
     dailySpend?: DailySpendStore;
+    /** Tokens and spend per day and model, for `atomic-agent usage` (ATO-2352). */
+    usageHistory?: Pick<UsageHistoryStore, "record">;
     resolveModelPricing: RuntimeModelContext["resolveModelPricing"];
     resolveCatalogContextWindow?: RuntimeModelContext["resolveCatalogContextWindow"];
     turnBudget?: FusionTurnBudget;
@@ -462,6 +465,7 @@ export function connectRuntimeFallback(
     resolveModelPricing,
     sessionUsage,
     dailySpend,
+    usageHistory,
   } = deps;
   const observeScope = (providerId: string, request: CompletionRequest, scope: RequestBudgetScope | undefined) =>
     deps.budgetNotices?.observeScope(providerId, request, scope) ?? scope;
@@ -485,6 +489,24 @@ export function connectRuntimeFallback(
     const billing = linkSpendBilling(entry, entry === undefined ? undefined
       : verifiedAdmissionPricing(resolveModelPricing(entry.defaultChatModel ?? entry.model ?? null, providerId)));
     return { local: billing === "local", plan: billing === "plan" };
+  };
+  // ATO-2352: every metered completion's tokens into the per-day
+  // history, local ones included (their tokens come from the timings).
+  const recordUsageHistory = (
+    result: CompletionResult,
+    servedProviderId: string,
+    metered: NonNullable<ReturnType<typeof completionUsageForTurn>>,
+    model: ResolvedModel | undefined,
+  ): void => {
+    if (!usageHistory) return;
+    const billing = linkBilling(servedProviderId);
+    usageHistory.record({
+      providerId: servedProviderId,
+      modelId: result.modelId,
+      usage: metered,
+      ...billing,
+      price: priceCompletion({ ...(result.usage ? { usage: result.usage } : {}), ...(model ? { model } : {}), ...billing }),
+    });
   };
   // ATO-649: today's total is a second ledger of the per-send request
   // budget (`request-budget.ts`), next to the turn budget: each send holds
@@ -573,6 +595,7 @@ export function connectRuntimeFallback(
       return;
     }
     const model = result.usage ? resolveModelPricing(result.modelId, servedProviderId) : undefined;
+    recordUsageHistory(result, servedProviderId, metered, model);
     recordSessionUsage(params.sessionId, result, servedProviderId, true, model);
     if (costAccumulator && result.usage) {
       costAccumulator.recordTurn({
@@ -607,6 +630,7 @@ export function connectRuntimeFallback(
       return;
     }
     const model = result.usage ? resolveModelPricing(result.modelId, servedProviderId) : undefined;
+    recordUsageHistory(result, servedProviderId, metered, model);
     // ATO-1289: most chat turns stream, so the cost accumulator must see
     // a streamed completion exactly as it sees a unary one (same gate,
     // no session required) — otherwise `costTracking` only ever counts
