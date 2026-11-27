@@ -186,6 +186,17 @@ export interface MemoryListOptions {
   sessionId?: string;
   /** ATO-672. Only rows created at or after this time (epoch ms). Applied in SQL before `LIMIT`. */
   createdSince?: number;
+  /**
+   * ATO-2506. Leave out notes the consolidator put off until after this
+   * time (epoch ms) because the model abstained from their cluster.
+   * Applied in SQL before `LIMIT`.
+   */
+  consolidationDueAt?: number;
+  /**
+   * ATO-2506. Keyset page: only rows that come after this one in the
+   * `updated_at DESC, id DESC` order. Applied in SQL before `LIMIT`.
+   */
+  after?: { updatedAt: number; id: number };
 }
 
 /**
@@ -1078,6 +1089,15 @@ export class MemoryStore {
       where.push(`updated_at <= ?`);
       params.push(opts.updatedBefore);
     }
+    if (opts.consolidationDueAt !== undefined) {
+      where.push(`(consolidation_retry_at IS NULL OR consolidation_retry_at <= ?)`);
+      params.push(requireFinite(opts.consolidationDueAt, "consolidationDueAt"));
+    }
+    if (opts.after !== undefined) {
+      const updatedAt = requireFinite(opts.after.updatedAt, "after.updatedAt");
+      where.push(`(updated_at < ? OR (updated_at = ? AND id < ?))`);
+      params.push(updatedAt, updatedAt, validateId(opts.after.id));
+    }
     const whereClause = where.length > 0 ? `WHERE ${where.join(" AND ")}` : "";
     const sql = `
       SELECT id, content, created_at, updated_at,
@@ -1822,6 +1842,13 @@ function validateId(raw: unknown): number {
     );
   }
   return raw;
+}
+
+function requireFinite(value: number, name: string): number {
+  if (!Number.isFinite(value)) {
+    throw new Error(`MemoryStore.list: ${name} must be a finite number, got ${value}`);
+  }
+  return value;
 }
 
 function clampPositiveInt(
