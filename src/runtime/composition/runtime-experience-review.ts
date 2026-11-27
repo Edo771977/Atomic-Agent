@@ -15,6 +15,7 @@ import { isIncognitoSession, type SessionState } from "../../session/index.js";
 import { SkillChangeRecorder, skillCuratorPaths } from "../../skills/curator/index.js";
 import {
   collectTurnExperience,
+  localContentSources,
   EXPERIENCE_REVIEW_LIMITS,
   EXPERIENCE_REVIEW_SCHEMA,
   EXPERIENCE_REVIEW_SYSTEM,
@@ -232,7 +233,7 @@ export function createExperienceReviewer(deps: ExperienceReviewerDeps) {
       if (!enabled || info.result.stepCount < minSteps) return false;
       const experience = collectTurnExperience(state.turns);
       // Read now: the taint is cleared when the session's next turn starts.
-      const outsideSources = [...deps.outsideContentSources(state.id)];
+      const outsideSources = [...new Set([...deps.outsideContentSources(state.id), ...localContentSources(experience)])];
       const verdict = shouldReviewTurn({
         enabled,
         stepCount: info.result.stepCount,

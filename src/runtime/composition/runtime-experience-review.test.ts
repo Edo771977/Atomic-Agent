@@ -89,8 +89,8 @@ describe("createExperienceReviewer", () => {
   it.each([
     ["os.fs.read", "a local file"],
     ["os.shell.run", "shell command output"],
-    ["os.code.search", "local source code"],
-    ["os.fs.code_map", "local source code"],
+    ["os.code.search", "local file contents"],
+    ["os.fs.code_map", "local code symbols"],
   ])("W8.1 records %s as outside content without changing dispatch taint", async (tool, label) => {
     const outside = ["a web page"];
     const { reviewer } = rig(undefined, { outsideContentSources: () => outside });
