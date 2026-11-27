@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import * as memoryTools from "./index.js";
 import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
@@ -13,4 +14,11 @@ it("classifies current-conversation history as a pure read", () => {
 });
 it("points the compacted conversation tail at its exact-history reader", () => {
   expect(renderCompactionContext("Fixture summary", "")).toContain("conversation.history");
+});
+
+it("admits history in the production array grammar", () => {
+  const grammar = readFileSync(new URL("../../../grammars/tool-call.gbnf", import.meta.url), "utf8");
+  expect(grammar).toMatch(/tool-name ::=[^\n]*conversation-tool/);
+  expect(grammar).toContain('conversation-tool ::= "\\"conversation.history\\""');
+  expect(grammar).toMatch(/root ::=[^\n]*tool-call-array/);
 });
