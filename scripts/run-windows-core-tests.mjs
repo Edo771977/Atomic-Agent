@@ -236,6 +236,10 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  // W16.1: current-chat history and bounded untrusted transcript reads.
+  'src/tools/memory/conversation-history.test.ts',
+  'src/tools/memory/conversation-history-contract.test.ts',
+  'src/tools/memory/conversation-history-security.test.ts',
   'src/atomic-mail/agent-email-address.test.ts',
   'src/cli/trace-command.test.ts',
   'src/llm/provider/subscription-cli/vendor-node-options.test.ts',

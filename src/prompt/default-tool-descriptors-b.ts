@@ -178,6 +178,13 @@ export const DEFAULT_TOOL_DESCRIPTORS_B: readonly ToolDescriptor[] = [
     tier: "rare",
   },
   {
+    name: "conversation.history",
+    summary: "Search or reread compacted records of this chat: exact numbers, paths, tool calls and output the summary left out. Only this chat, only what the summary replaced.",
+    argsSchema: "{ query?: string, limit?: number /* 1..20 */, from?: number /* record from a hit */, count?: number /* 1..40 */ }",
+    examples: ['{"query":"invoice total"}', '{"from":12}'],
+    tier: "rare",
+  },
+  {
     name: "tasks.schedule",
     summary: "Schedule a one-shot task; current session or newSession.",
     argsSchema:

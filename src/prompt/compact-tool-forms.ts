@@ -213,6 +213,10 @@ const FORMS: Record<string, CompactToolForm> = {
   "memory.procedures.recall": {
     summary: "Read a procedure's steps by id from `### procedures`, or search.",
   },
+  "conversation.history": {
+    summary: "Find exact details this chat's summary dropped: `query`, then `from` to read.",
+    tier: RARE,
+  },
   "memory.sessions.search": {
     summary: "Search past chats by their words, then read around a hit.",
     tier: RARE,

@@ -43,7 +43,7 @@ import { planUpdateTool } from "./plan/index.js";
 import { buildCanvasRenderTool } from "./canvas/index.js";
 import { buildAskUserTool } from "./conversation/index.js";
 import { buildToolSearchTool } from "./tool-search/index.js";
-import { buildSessionsSearchTool, registerMemoryTools } from "./memory/index.js";
+import { buildConversationHistoryTool, buildSessionsSearchTool, registerMemoryTools } from "./memory/index.js";
 import { registerTaskTools } from "./tasks/index.js";
 import { registerSessionTools } from "./sessions/index.js";
 import { registerVisionTools } from "./vision/index.js";
@@ -311,6 +311,7 @@ beforeAll(() => {
   registerMemoryTools(registry, memoryOptions(true));
   // Runtime registers it beside the memory tools, always on (runtime-tool-catalog).
   registry.register(buildSessionsSearchTool({ source: { searchTranscripts: unexpected, listSearchableChatLines: unexpected } }));
+  registry.register(buildConversationHistoryTool({ source: { load: unexpected } }));
   registerTaskTools(registry, taskOptions(true));
   registerSessionTools(registry, sessionOptions(true));
   registerVisionTools(registry, { enabled: true, provider: () => undefined, maxImagesPerCall: 1, maxImageBytes: 1024 });
