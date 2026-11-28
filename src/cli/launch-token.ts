@@ -11,6 +11,7 @@ export function issueLaunchToken(stateDir: string, serverPid: number): LaunchTok
   const name = `launch-${process.pid}-${randomBytes(8).toString("hex")}`;
   const result = addHttpToken(stateDir, name, "member", () => new Date(), {
     pid: process.pid, pidStartTimeMs: identity.pidStartTimeMs, serverPid,
+    ...(identity.pidStartId ? { pidStartId: identity.pidStartId } : {}),
   });
   if (!result.ok) return result;
   let released = false;

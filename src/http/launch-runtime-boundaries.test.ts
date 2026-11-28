@@ -6,7 +6,7 @@ import { startTestHarness, type Harness } from "./test-harness.js";
 import { installPolicy } from "../policy/policy-active.js";
 import { refuseApproval } from "../cli/serve-refuse-approvals.js";
 import { maskSecrets, maskSecretsDeep } from "../error-reporting/secret-detector.js";
-vi.mock("../local-llm/core/core-process-identity.js", () => ({ coreProcessIdentityState: () => "same" }));
+vi.mock("../local-llm/core/core-process-identity.js", () => ({ readCoreProcessIdentityAsync: async () => ({ pidStartTimeMs: 1234 }) }));
 
 const token = "atag_" + "B".repeat(43);
 const binding = { pid: process.pid, pidStartTimeMs: 1234, serverPid: process.pid };

@@ -20,25 +20,29 @@ it("a real client and its descendant inherit no owner/provider key; the stored t
   const dir = mkdtempSync(join(tmpdir(), "launch-real-child-")); dirs.push(dir);
   vi.stubEnv("ATOMIC_AGENT_STATE_DIR", dir);
   const file = join(dir, "child-result.json");
+  const admitted = join(dir, "admitted");
   const owner = "launch-owner-fixture-never-in-child";
   const source = createHttpTokenSource(dir); let issued = "";
+  let admission: ReturnType<typeof identifyCaller> | undefined;
   const probe = `const e=process.env; process.stdout.write(JSON.stringify({owner:!!e.ATOMIC_AGENT_API_KEY,provider:!!e.OPENAI_API_KEY,token:/^atag_/.test(e.ATOMIC_AGENT_TOKEN||'')}))`;
-  const script = `const {spawnSync}=require('node:child_process');const {writeFileSync}=require('node:fs');const r=spawnSync(process.execPath,['-e',${JSON.stringify(probe)}],{encoding:'utf8'});writeFileSync(process.argv[1],r.stdout);`;
+  const script = `const {spawnSync}=require('node:child_process');const {existsSync,writeFileSync}=require('node:fs');const timer=setInterval(()=>{if(!existsSync(${JSON.stringify(admitted)}))return;clearInterval(timer);const r=spawnSync(process.execPath,['-e',${JSON.stringify(probe)}],{encoding:'utf8'});writeFileSync(process.argv[1],r.stdout);},10);`;
   const status = await launchCommand(["opencode", "--", "-e", script, file], {
     stateDir: () => dir, cwd: () => dir, env: { ...process.env, ATOMIC_AGENT_API_KEY: owner, OPENAI_API_KEY: "provider-secret" },
     findBinary: () => process.execPath, resolveKey: () => ({ key: owner }),
     findServe: async () => ({ baseUrl: "http://127.0.0.1:4", port: 4, pid: process.pid, started: false }), checkKey: async () => true,
     issueToken: (state, pid) => { const result = issueLaunchToken(state, pid); if (result.ok) issued = result.token; return result; },
     spawn: ((cmd: string, args: readonly string[], options: SpawnOptions) => {
-      expect(identifyCaller(issued, owner, source)).toMatchObject({ role: "member", launch: true });
+      admission = identifyCaller(issued, owner, source);
+      void admission.then(() => writeFileSync(admitted, "ready"));
       expect(options?.env?.ATOMIC_AGENT_API_KEY).toBeUndefined();
       return nodeSpawn(cmd, args, options);
     }) as unknown as typeof nodeSpawn,
     writeErr: () => {},
   });
   expect(status).toBe(0);
+  expect(await admission).toMatchObject({ role: "member", launch: true });
   expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ owner: false, provider: false, token: true });
-  expect(source()).toEqual([]); expect(identifyCaller(issued, owner, source)).toBeNull();
+  expect(source()).toEqual([]); expect(await identifyCaller(issued, owner, source)).toBeNull();
 });
 
 it("a token's real launch process cannot be resurrected after it exits", async () => {
@@ -47,7 +51,7 @@ it("a token's real launch process cannot be resurrected after it exits", async (
   const source = () => [{ name: "dead-launch", role: "member" as const, sha256: "", createdAt: "", launch: { pid: child.pid, pidStartTimeMs: 1, serverPid: process.pid } }];
   // A matching digest still cannot authenticate a dead process.
   const { hashHttpToken } = await import("../http/http-token-store.js");
-  expect(identifyCaller("atag_" + "D".repeat(43), "owner", () => source().map(t => ({ ...t, sha256: hashHttpToken("atag_" + "D".repeat(43), t.launch) })))).toBeNull();
+  expect(await identifyCaller("atag_" + "D".repeat(43), "owner", () => source().map(t => ({ ...t, sha256: hashHttpToken("atag_" + "D".repeat(43), t.launch) })))).toBeNull();
 });
 
 it("ATOMIC_AGENT_TOKEN is internal and never selects the owner key", () => {
