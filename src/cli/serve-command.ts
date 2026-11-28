@@ -280,6 +280,8 @@ export async function serveCommand(args: string[]): Promise<number> {
     try {
       memoryGuard?.stop();
       orphanWatch?.stop();
+      // Mark the quit before closing connections aborts their turns.
+      runtime?.beginShutdown?.();
       // The public address goes first, before the API it fronts.
       if (tunnel) await tunnel.stop().catch(() => {});
       if (handle) await handle.close();

@@ -58,3 +58,24 @@ it("compares case according to the host's workspace platform", () => {
   expect(sameLessonProjectFolder("/Projects/Example", "/projects/example", "darwin")).toBe(true);
   expect(sameLessonProjectFolder("/Projects/Example", "/projects/example", "linux")).toBe(false);
 });
+
+it("W8.1 preserves incognito and project scope before any lesson proposal or approval", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "w81-lesson-"));
+  try {
+    const request = vi.fn(async () => ({ approved: true }));
+    const tool = buildProjectLessonTool({ approvalRequired: true, approvals: { request, fanoutScopes: { allows: () => false } } as never });
+    const args = { id: "no-deps", title: "No new dependencies", source: "correction", from: "milestone m1, run r1", touches: ["package.json"], always: false, decided: "Use the existing dependencies.", triedAndRuledOut: "", watchOut: "" };
+    const ctx = { workingDir: folder, sessionId: "private", projectRef: { folder, id: "p" }, project: { milestones: [{ id: "m1", runIds: ["r1"] }] } };
+    const privateResult = await tool.run(args, { ...ctx, incognito: true } as never);
+    expect(privateResult.status).toBe("error");
+    expect(privateResult.summary).toContain("non-incognito");
+    expect(readProjectLessons(folder).lessons).toEqual([]);
+    expect(request).not.toHaveBeenCalled();
+    const outside = await tool.run(args, { ...ctx, workingDir: join(folder, "other") } as never);
+    expect(outside.status).toBe("error");
+    expect(readProjectLessons(folder).lessons).toEqual([]);
+    expect(request).not.toHaveBeenCalled();
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});

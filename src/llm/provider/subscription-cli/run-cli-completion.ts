@@ -24,10 +24,12 @@ export interface CliRunOptions {
   /** What the not-installed message calls the CLI ("Claude Code"). */
   productName?: string;
   /**
-   * Variables to leave out of the child's environment
-   * (`CliAdapterDescriptor.billingEnvKeys`); absent inherits it whole.
+   * Adapter billing overrides to exclude (`CliAdapterDescriptor.billingEnvKeys`).
+   * The shared credential filter still applies when this list is absent.
    */
   stripEnv?: readonly string[];
+  /** Trusted adapter identity; never inferred from an executable path. */
+  subscriptionCli?: "claude" | "codex";
 }
 
 export interface CliRunOutcome {
@@ -69,7 +71,7 @@ export const runCliCommand: CliRunner = async (options) => {
       // subscription — the agent's own provider keys among it
       // (`cliChildEnv`). Nothing is ever set: the CLI authenticates
       // from its own session.
-      env: withBinaryDirOnPath(cliChildEnv(options.stripEnv), options.binary, hostPlatform()),
+      env: withBinaryDirOnPath(cliChildEnv(options.stripEnv, process.env, options.subscriptionCli), options.binary, hostPlatform()),
       ...(options.input === undefined ? {} : { input: options.input }),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(invocation.windowsVerbatimArguments

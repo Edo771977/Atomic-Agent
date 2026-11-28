@@ -26,7 +26,7 @@ describe("mapOhMyPiMcpServer", () => {
       kind: "server",
       server: {
         name: "files",
-        enabled: true,
+        enabled: false,
         transport: {
           kind: "stdio",
           command: "npx",

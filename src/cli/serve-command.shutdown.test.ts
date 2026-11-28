@@ -13,6 +13,7 @@ const edges = vi.hoisted(() => ({
   shutdown: [] as unknown[],
   exhaust: null as (() => void) | null,
   orphan: null as (() => void) | null,
+  lifecycle: [] as string[],
 }));
 
 vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
@@ -22,7 +23,9 @@ vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
     createAgentRuntime: async () => ({
       turnController: { busySessionIds: () => [] },
       approvals: { isPending: () => false },
+      beginShutdown: () => { edges.lifecycle.push("begin"); },
       shutdown: async (options?: unknown) => {
+        edges.lifecycle.push("shutdown");
         edges.shutdown.push(options);
       },
     }),
@@ -34,7 +37,7 @@ vi.mock("../http/index.js", async (importOriginal) => {
   return {
     ...actual,
     buildRouteTable: () => [],
-    createHttpServer: async () => ({ host: "127.0.0.1", port: 1, close: async () => {} }),
+    createHttpServer: async () => ({ host: "127.0.0.1", port: 1, close: async () => { edges.lifecycle.push("connections.close"); } }),
   };
 });
 
@@ -73,7 +76,7 @@ async function serveEndedBy(end: "memory" | "orphaned"): Promise<number> {
   // Object.assign, not plain assignments: `edges.exhaust = null` would narrow
   // the field to null for the rest of this function, and the calls below
   // would not type-check.
-  Object.assign(edges, { shutdown: [], exhaust: null, orphan: null });
+  Object.assign(edges, { shutdown: [], exhaust: null, orphan: null, lifecycle: [] });
   vi.spyOn(process.stderr, "write").mockImplementation(() => true);
   const running = serveCommand(["--parent-pid", "4242"]);
   await vi.waitFor(() => {
@@ -93,10 +96,12 @@ describe("serve's own end decides how its task runs are left (ATO-1419)", () => 
   it("the memory guard's exit shuts the runtime down as crashed, with exit code 86", async () => {
     expect(await serveEndedBy("memory")).toBe(86);
     expect(edges.shutdown).toEqual([{ crashed: true }]);
+    expect(edges.lifecycle).toEqual(["begin", "connections.close", "shutdown"]);
   });
 
   it("a parent that went away is a clean stop: not crashed, exit code 0", async () => {
     expect(await serveEndedBy("orphaned")).toBe(0);
     expect(edges.shutdown).toEqual([undefined]);
+    expect(edges.lifecycle).toEqual(["begin", "connections.close", "shutdown"]);
   });
 });

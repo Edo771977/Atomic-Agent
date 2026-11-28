@@ -36,6 +36,43 @@ describe("profile files fail closed", () => {
     });
   }
 
+  for (const source of ["user", "plugin"] as const) {
+    function writeProfile(content: string) {
+      if (source === "user") {
+        writeFileSync(join(state, "agents", "auditor.md"), content);
+      } else {
+        const plugin = writeClaudePlugin(join(root, "plugin"));
+        writeFileSync(join(plugin, "agents", "auditor.md"), content);
+        installPluginFromDir(state, plugin);
+      }
+    }
+    const name = source === "plugin" ? "demo:auditor" : "auditor";
+
+    it.each([
+      { kind: "opening spaces", open: "--- ", close: "---" },
+      { kind: "closing spaces", open: "---", close: "--- \t" },
+      { kind: "both fences with tabs", open: "---\t ", close: "---\t " },
+    ])(`${source}: preserves tools with $kind`, ({ open, close }) => {
+      writeProfile(`${open}\r\ntools: os.fs.read\r\n${close}\r\nBody`);
+      const profile = load().get(name);
+      expect(profile).toMatchObject({ source, prompt: "Body", tools: ["os.fs.read"] });
+      expect(workerToolFilterFor(profile?.tools)("os.shell.run")).toBe(false);
+    });
+
+    it.each([
+      { kind: "leading blank line", prefix: "\n", reason: "blank lines before frontmatter" },
+      { kind: "leading whitespace line", prefix: " \t\r\n", reason: "blank lines before frontmatter" },
+      { kind: "double BOM", prefix: "\uFEFF\uFEFF", reason: "more than one BOM" },
+    ])(`${source}: rejects $kind without unrestricted fallback`, ({ prefix, reason }) => {
+      writeProfile(`${prefix}---\ntools: os.fs.read\n---\nBody`);
+      const profiles = load();
+      expect(profiles.get(name)).toBeUndefined();
+      expect(profiles.rejections).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name, source, reason: expect.stringContaining(reason) }),
+      ]));
+    });
+  }
+
   for (const source of ["user", "project", "plugin"] as const) {
     it(`${source}: reserves declared name and basename after field validation fails`, () => {
       const content = "---\nname: AuDiToR\ntools: 5\n---\nBody";

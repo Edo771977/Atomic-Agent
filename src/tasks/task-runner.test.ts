@@ -14,6 +14,7 @@ import type { TaskRunnerRuntime } from "./task-runner.js";
 import type { TaskReport } from "./task-report.js";
 import { TASK_INTERRUPTED_ERROR, TASK_OWNER_GONE_ERROR, TaskStore } from "./task-store.js";
 import { planTaskResume } from "./task-resume.js";
+import { interruptedChatTurn } from "../session/interrupted-chat-turn.js";
 
 interface RuntimeCall {
   sessionId: string;
@@ -1485,6 +1486,14 @@ describe("TaskRunner", () => {
       expect(await runner.drainPending()).toMatchObject({ drained: 0 });
       expect(turn.entered()).toBe(1);
       expect(store.get(id)?.status).toBe("pending");
+      // W2.1: restart continues the durable task, without offering a
+      // separate Continue on its chat or consuming the crash budget.
+      const progress = { request: "task", startedAt: 1, updatedAt: 2, lastStepIndex: 3,
+        stepsDone: 4, resumes: 2, options: { taskId: id } };
+      expect(planTaskResume(store.get(id)!, progress, { enabled: true, maxResumes: 2 })).toMatchObject({
+        kind: "resume", resumes: 2, crashed: false,
+      });
+      expect(interruptedChatTurn({ ...session, status: "cancelled", lastError: null }, progress)).toBeNull();
     });
 
     it("stop({ crashed }) puts an interrupted one-shot task back as a crash, so its resume is counted (ATO-1419)", async () => {

@@ -1,4 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createServer } from "node:http";
+import { buildOsShellTool } from "../os/shell/shell.js";
+import { ApprovalGate } from "../../approval/approval-gate.js";
+import { isProcessRunning } from "../../../test/helpers/process-liveness.js";
 import { installPolicy } from "../../policy/policy-active.js";
 import { ToolRegistry } from "../tool-registry.js";
 import { compressToolResult } from "../../compressor/result-compressor.js";
@@ -94,6 +101,75 @@ function coreOptions(
 }
 
 describe("runWorkerTasksCore (ATO-1669)", () => {
+  it.each(["fusion", "subagent"] as const)("W2.1 cancel reaches %s dispatch, its process tree and network request", async (origin) => {
+    const dir = mkdtempSync(join(tmpdir(), "w21-worker-cancel-"));
+    const pidFile = join(dir, "pids.json");
+    const server = createServer((_req, res) => {
+      networkStarted = true;
+      res.on("close", () => { networkClosed = true; });
+      // Keep the HTTP request pending until cancellation closes it.
+    });
+    let networkStarted = false;
+    let networkClosed = false;
+    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as { port: number }).port;
+    const abort = new AbortController();
+    const registry = new ToolRegistry();
+    const approvals = new ApprovalGate({ emit: req => approvals.resolve({ approvalId: req.approvalId, approved: true }) });
+    registry.register(buildOsShellTool({ approvals, approvalRequired: true }));
+    registry.register({ name: "os.http.request", description: "loopback cancellation fixture", readonly: true,
+      run: async (_args, ctx) => {
+        await fetch(`http://127.0.0.1:${port}`, { signal: ctx.signal });
+        return compressToolResult({ tool: "os.http.request", status: "ok", output: "unexpected" });
+      } });
+    const { deps, policies } = coreHarness("done");
+    let childSignal: AbortSignal | undefined;
+    let dispatchSettled = false;
+    let turns = 0;
+    deps.workingDir = dir;
+    const code = `const {spawn}=require('node:child_process');const c=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore',windowsHide:true});require('node:fs').writeFileSync(${JSON.stringify(pidFile)},JSON.stringify([process.pid,c.pid]));setInterval(()=>{},1000)`;
+    deps.runTurn = async (session, _message, options) => {
+      turns++;
+      childSignal = options.signal;
+      const ctx = { workingDir: dir, sessionId: session.id, stepIndex: 0, signal: options.signal! };
+      await Promise.allSettled([
+        registry.invoke("os.shell.run", { cmd: process.execPath, args: ["-e", code] }, ctx),
+        registry.invoke("os.http.request", {}, ctx),
+      ]);
+      dispatchSettled = true;
+      return { session: { ...session, status: "cancelled" }, reason: "cancelled", stepCount: 1 };
+    };
+    let pids: number[] = [];
+    const running = runWorkerTasksCore(deps, coreOptions({ origin, signal: abort.signal }));
+    try {
+      await vi.waitFor(() => {
+        expect(networkStarted).toBe(true);
+        pids = JSON.parse(readFileSync(pidFile, "utf8"));
+        expect(pids).toHaveLength(2);
+        expect(pids.every(pid => isProcessRunning(pid))).toBe(true);
+      }, { timeout: 5_000 });
+      abort.abort();
+      expect(childSignal?.aborted).toBe(true);
+      const rows = await running;
+      expect(childSignal?.aborted).toBe(true);
+      expect(dispatchSettled).toBe(true);
+      expect(turns).toBe(1);
+      expect(rows[0]?.status).toBe("cancelled");
+      await vi.waitFor(() => {
+        expect(networkClosed).toBe(true);
+        expect(pids.some(pid => isProcessRunning(pid))).toBe(false);
+      });
+      expect(policies.map(p => p.op)).toEqual(["set", "clear"]);
+    } finally {
+      abort.abort();
+      await running;
+      server.closeAllConnections();
+      await new Promise<void>(resolve => server.close(() => resolve()));
+      for (const pid of pids) if (isProcessRunning(pid)) process.kill(pid, "SIGKILL");
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("keeps the parent's organization deny on the child's actual registry dispatch", async () => {
     let executed = 0;
     const registry = new ToolRegistry();

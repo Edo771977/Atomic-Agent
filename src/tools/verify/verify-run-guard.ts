@@ -113,7 +113,13 @@ export function guardVerifyRun(
     // example GIT_CONFIG_* can turn an innocent git verb into arbitrary code).
     const assignments = Object.entries(args.env ?? {}).map(([name, value]) => `${name}=${value}`);
     const environment = assignments.length === 0 ? direct : guardVerifyCommand("env", [...assignments, command.cmd, ...command.args], cwd, policy);
+    // The environment probe above wraps argv. A shell command is one string,
+    // so retain its code boundary when judging a requested marker removal.
+    const markerRemoved = Object.entries(args.env ?? {}).some(([name, value]) => name.toUpperCase() === "ATOMIC_AGENT_TOOL_CHILD" && value === "");
+    const markerReset = markerRemoved ? guardVerifyCommand(`env -u ATOMIC_AGENT_TOOL_CHILD ${command.cmd}`, command.args, cwd, policy, true) : null;
     const verdict = direct.action === "block" ? direct : environment.action === "block" ? environment :
+      markerReset?.action === "block" ? markerReset : markerReset?.rule.startsWith("dangerous.secrets_") ? markerReset :
+      direct.rule.startsWith("dangerous.secrets_") ? direct :
       environment.action === "approval_required" && isDangerousGuardRule(environment.rule) ? environment : direct;
     const guarded = { ...command, verdict };
     if (verdict.action === "block") return { blocked: guarded, dangerous };

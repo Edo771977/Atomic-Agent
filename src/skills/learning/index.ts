@@ -67,3 +67,5 @@ export {
   savePendingDraft,
 } from "./pending-drafts.js";
 export type { PendingDraft, SavePendingDraftInput } from "./pending-drafts.js";
+
+export { localContentSources, isLocalContentTool } from "./local-content-sources.js";

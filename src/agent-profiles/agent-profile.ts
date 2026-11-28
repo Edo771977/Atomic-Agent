@@ -57,15 +57,19 @@ export type ParsedProfileFile =
   | { ok: true; profile: Omit<AgentProfile, "source" | "file"> }
   | { ok: false; error: string };
 
-function splitFrontmatter(text: string): { meta: string | null; body: string } | null {
+function splitFrontmatter(text: string): { meta: string | null; body: string } | { error: string } {
   if (text.startsWith("\uFEFF")) text = text.slice(1);
-  if (!text.startsWith("---\n")) return { meta: null, body: text };
-  const end = text.indexOf("\n---", 3);
-  if (end === -1) return null;
-  const after = text.slice(end + 4);
-  // The closing fence must end its line: `---x` is not a fence.
-  if (after.length > 0 && !after.startsWith("\n")) return null;
-  return { meta: text.slice(4, end), body: after.replace(/^\n+/, "") };
+  if (text.startsWith("\uFEFF")) return { error: "profile has more than one BOM" };
+  if (/^(?:[ \t]*\n)+---[ \t]*(?:\n|$)/.test(text)) {
+    return { error: "blank lines before frontmatter are not allowed" };
+  }
+  const opening = /^---[ \t]*(?:\n|$)/.exec(text);
+  if (opening === null) return { meta: null, body: text };
+  const rest = text.slice(opening[0].length);
+  // Only a complete line is a fence: `---x` remains YAML or prompt text.
+  const closing = /^---[ \t]*$/m.exec(rest);
+  if (closing === null) return { error: "frontmatter is not closed with ---" };
+  return { meta: rest.slice(0, closing.index), body: rest.slice(closing.index + closing[0].length).replace(/^\n+/, "") };
 }
 
 /** Names a failed file would claim; invalid YAML can reserve only its basename. */
@@ -75,7 +79,7 @@ export function profileFileRejectionNames(content: string | undefined, fallbackN
   if (fallback !== null) names.add(fallback);
   if (content !== undefined) {
     const split = splitFrontmatter(content.replace(/\r\n/g, "\n"));
-    if (split?.meta != null) {
+    if ("meta" in split && split.meta !== null) {
       try {
         const meta: unknown = parseYaml(split.meta);
         if (meta !== null && typeof meta === "object" && !Array.isArray(meta) && "name" in meta && typeof meta.name === "string") {
@@ -110,7 +114,7 @@ export function parseProfileFrontmatter(content: string):
   | { ok: true; meta: Record<string, unknown>; body: string }
   | { ok: false; error: string } {
   const split = splitFrontmatter(content.replace(/\r\n/g, "\n"));
-  if (split === null) return { ok: false, error: "frontmatter is not closed with ---" };
+  if ("error" in split) return { ok: false, error: split.error };
   let meta: Record<string, unknown> = {};
   if (split.meta !== null) {
     let parsed: unknown;
