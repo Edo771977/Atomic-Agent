@@ -18,6 +18,7 @@
  * static rule covers the ids we know, this covers the next one.
  */
 
+import { httpErrorClassification } from "./http-error-classification.js";
 const ONLY_ALLOWED_RE = /only\s+([0-9]+(?:\.[0-9]+)?)\s+is\s+allowed/i;
 
 /** How far from the "only N is allowed" phrase "temperature" may be. */
@@ -107,6 +108,8 @@ export type TemperatureLesson =
 export function temperatureLessonFromError(
   err: unknown,
 ): TemperatureLesson | undefined {
+  const classified = httpErrorClassification(err);
+  if (classified !== undefined) return classified.temperature;
   if (!(err instanceof Error)) return undefined;
   const status = (err as { status?: unknown }).status;
   return temperatureLessonFromResponse(

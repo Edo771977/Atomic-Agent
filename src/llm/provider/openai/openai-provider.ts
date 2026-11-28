@@ -37,6 +37,7 @@ import {
 } from "./openai-build-body.js";
 import { isNativeShapeRejection } from "./openai-native-messages.js";
 import { temperatureLessonFromError } from "./allowed-temperature.js";
+import { httpErrorClassification } from "./http-error-classification.js";
 import {
   rememberAllowedTemperature,
   rememberTemperatureForbidden,
@@ -685,22 +686,23 @@ export class OpenAiProvider implements LlmProvider {
     if (!tools || tools.length === 0) return null;
     const text = [err.message, err.body?.message ?? ""].join("\n");
     const culprit = findToolBehindSchemaError(
-      text,
+      httpErrorClassification(err)?.toolSchema ?? text,
       normalizeToolSchemaBooleans(tools),
       tools,
     );
     if (!culprit) return null;
+    const pointer = httpErrorClassification(err)?.toolSchema?.displayPointer ?? culprit.pointer;
     this.rememberRejectedTool(request, tools[culprit.index]!, culprit.name);
     const tool = this.toolCallAdapter.nameUnescape(culprit.name);
     this.http.logger?.warn(
-      `llm: "${this.id}" could not use the JSON schema of tool "${tool}" (at ${culprit.pointer}); resending this request without that tool`,
+      `llm: "${this.id}" could not use the JSON schema of tool "${tool}" (at ${pointer}); resending this request without that tool`,
       {
         provider: this.id,
         model: this.defaultChatModel,
         sessionId: request.sessionId ?? null,
         status: err.status,
         tool,
-        pointer: culprit.pointer,
+        pointer,
         detail: err.message.slice(0, 240),
       },
     );

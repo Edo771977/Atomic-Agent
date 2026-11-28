@@ -1,3 +1,5 @@
+import { httpErrorClassification, httpErrorClassificationInChain } from "../provider/openai/http-error-classification.js";
+import { requestSizeEvidence } from "./request-size-evidence.js";
 import { LlamaServerError } from "../llama-server-client.js";
 import { OpenAiHttpError } from "../provider/openai/openai-http.js";
 import { TransportError } from "./llm-failures.js";
@@ -27,20 +29,8 @@ import { readContextOverflowCounts, type ContextOverflowCounts } from "./context
 export function isRequestSizeRejection(error: unknown): boolean {
   const status = statusOf(error);
   if (status !== 400 && status !== 413) return false;
-  const text = messageChain(error);
-  return SIZE_FIELD_WORDING.test(text) && SIZE_VERDICT_WORDING.test(text);
+  return httpErrorClassificationInChain(error)?.size.rejected ?? requestSizeEvidence(status, messageChain(error)).rejected;
 }
-
-/**
- * Both halves must match. The field name alone is not enough: OpenAI's
- * o-series answers `Unsupported parameter: 'max_tokens' is not supported
- * with this model. Use 'max_completion_tokens' instead.` — a body-shape
- * rejection another link may well accept, which must keep falling over.
- */
-const SIZE_FIELD_WORDING =
-  /max_tokens|max_completion_tokens|context[ _-]?(?:length|window|size)|tokens/i;
-const SIZE_VERDICT_WORDING =
-  /too large|too long|too many|exceed|maximum|at most|greater than|limit|reduce/i;
 
 /**
  * Whether the rejection talks about the context window at all, as
@@ -49,10 +39,8 @@ const SIZE_VERDICT_WORDING =
  * is not fixed by a smaller prompt.
  */
 export function requestSizeRejectionNamesContext(error: unknown): boolean {
-  return CONTEXT_WORDING.test(messageChain(error));
+  return httpErrorClassificationInChain(error)?.size.namesContext ?? requestSizeEvidence(statusOf(error), messageChain(error)).namesContext;
 }
-
-const CONTEXT_WORDING = /context[ _-]?(?:length|window|size)|\bcontext\b/i;
 
 /**
  * The context window the rejection names, in tokens, or null.
@@ -64,17 +52,9 @@ const CONTEXT_WORDING = /context[ _-]?(?:length|window|size)|\bcontext\b/i;
  * context window". The number after "requested" is never the window.
  */
 export function readContextLengthFromRejection(error: unknown): number | null {
-  const text = messageChain(error);
-  for (const pattern of CONTEXT_LENGTH_PATTERNS) {
-    const match = pattern.exec(text);
-    if (match === null) continue;
-    const value = Number.parseInt(match[1]!.replace(/[,_]/g, ""), 10);
-    if (Number.isFinite(value) && value > 0) return value;
-  }
-  // Current llama.cpp builds keep the numbers out of the sentence
-  // ("the request exceeds the available context size, try increasing
-  // it") and put them in the body's `n_ctx` instead.
-  return readServerContextCounts(error).contextWindow ?? null;
+  const classified = httpErrorClassificationInChain(error);
+  if (classified !== undefined) return classified.size.contextLength;
+  return requestSizeEvidence(statusOf(error), messageChain(error)).contextLength ?? readServerContextCounts(error).contextWindow ?? null;
 }
 
 /**
@@ -91,12 +71,12 @@ export function readServerContextCounts(error: unknown): ContextOverflowCounts {
     depth < MAX_CAUSE_DEPTH && current !== undefined && current !== null;
     depth += 1
   ) {
-    const counts =
+    const counts = httpErrorClassification(current)?.size.counts ?? (
       current instanceof LlamaServerError
         ? pickCounts(current.body)
         : current instanceof OpenAiHttpError && current.body !== undefined
           ? readContextOverflowCounts(current.body.text)
-          : {};
+          : {});
     if (counts.contextWindow !== undefined || counts.promptTokens !== undefined) {
       return counts;
     }
@@ -112,13 +92,6 @@ function pickCounts(body: ContextOverflowCounts | undefined): ContextOverflowCou
     ...(body.promptTokens !== undefined ? { promptTokens: body.promptTokens } : {}),
   };
 }
-
-const CONTEXT_LENGTH_PATTERNS: readonly RegExp[] = [
-  /maximum context length (?:is|of) (\d[\d,_]*) tokens/i,
-  /context (?:length|window|size) (?:is|of|:)?\s*(?:only\s+)?(\d[\d,_]*)\s*tokens?/i,
-  /(\d[\d,_]*)[- ]token context/i,
-  /context (?:length|window|size)[^.\d]{0,40}?(\d[\d,_]*)/i,
-];
 
 function statusOf(error: unknown): number | null | undefined {
   if (error instanceof OpenAiHttpError) return error.status;

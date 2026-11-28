@@ -35,7 +35,12 @@ export function redactProviderDetail(
   maxLen: number = PROVIDER_DETAIL_MAX_LEN,
 ): string {
   // A known credential is confidential even when the operator supplied a short one.
-  let out = apiKey.length > 0 ? detail.split(apiKey).join("***") : detail;
+  let out = detail;
+  if (apiKey.length >= 8) out = out.split(apiKey).join("***");
+  else if (apiKey.length > 0) {
+    const literal = apiKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(`(?<![A-Za-z0-9._~+/-])${literal}(?![A-Za-z0-9._~+/-])`, "g"), "***");
+  }
   for (const pattern of KEY_SHAPED) out = out.replace(pattern, "***");
   return out.slice(0, maxLen);
 }

@@ -32,7 +32,11 @@ import {
   localBadRequestAdvice,
   localBadRequestKind,
 } from "./local-bad-request.js";
-import { isToolSchemaErrorText } from "./tool-schema-rejection.js";
+import { isToolSchemaErrorText, readToolSchemaError } from "./tool-schema-rejection.js";
+import { httpErrorClassification, setHttpErrorClassification } from "./http-error-classification.js";
+import { temperatureLessonFromResponse } from "./allowed-temperature.js";
+import { requestSizeEvidence } from "../../reliability/request-size-evidence.js";
+import { structuredOutputRefused } from "./structured-output-evidence.js";
 import { OFFLINE_ERROR_CODE, offlineRefusal } from "../../offline-network.js";
 import { redactProviderDetail, redactProviderError } from "../verify/redact-provider-detail.js";
 import { invalidSamplingParameter } from "./invalid-parameter.js";
@@ -1125,8 +1129,18 @@ async function httpErrorFromResponse(
     text = `(error body read timed out after ${timeoutMs}ms)`;
   }
   finally { clearTimeout(timer); }
-  // An auxiliary resend must never expose an echoed credential in either message or parsed body.
-  text = redactProviderDetail(text, deps.apiKey, text.length);
+  // Decide recovery from the original response, then discard all raw prose.
+  // A short local key can also be a temperature value or a schema keyword.
+  const size = requestSizeEvidence(res.status, text);
+  const toolSchema = readToolSchemaError(text);
+  if (toolSchema?.pointer) toolSchema.displayPointer = redactProviderDetail(toolSchema.pointer, deps.apiKey);
+  const classification = {
+    temperature: temperatureLessonFromResponse(res.status, text),
+    size,
+    structuredOutput: structuredOutputRefused(res.status, text, size.rejected),
+    toolSchema,
+  };
+  const body = redactProviderError(parseProviderErrorBody(text), deps.apiKey) as ProviderErrorBody;
   // The standard `retry-after` header wins; some providers advertise
   // their cooldown only inside the error JSON (Gemini's OpenAI-compat
   // endpoint sends `google.rpc.RetryInfo` and no header), so fall back
@@ -1138,8 +1152,8 @@ async function httpErrorFromResponse(
       : null);
   const keyMissing =
     (res.status === 401 || res.status === 403) && !sentCredential(deps);
-  return new OpenAiHttpError(
-    `openai provider ${res.status}: ${text.slice(0, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
+  const error = new OpenAiHttpError(
+    `openai provider ${res.status}: ${redactProviderDetail(text, deps.apiKey, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
     res.status,
     `${deps.baseUrl}${path}`,
     false,
@@ -1147,10 +1161,12 @@ async function httpErrorFromResponse(
     deps.label,
     undefined,
     {
-      body: parseProviderErrorBody(text),
+      body,
       ...(keyMissing ? { keyProblem: "missing" as const } : {}),
     },
   );
+  setHttpErrorClassification(error, classification);
+  return error;
 }
 
 /** Diagnostic data is bounded and remains cancellable after fetch headers arrived. */
@@ -1237,7 +1253,8 @@ function isRetryableOpenAiError(err: unknown): boolean {
   // A server that cannot use a tool's JSON Schema (llama.cpp, LM Studio)
   // answers it with a 500, and the same body gets the same 500. The
   // provider drops the tool and resends instead (ATO-1399).
-  if (isToolSchemaErrorText(err.message)) return false;
+  const classified = httpErrorClassification(err);
+  if (classified !== undefined ? classified.toolSchema !== null : isToolSchemaErrorText(err.message)) return false;
   return err.status >= 500 || err.status === 429 || err.status === 408;
 }
 
