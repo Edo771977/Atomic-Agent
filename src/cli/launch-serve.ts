@@ -28,6 +28,7 @@ import { isAlive } from "./serve-orphan-guard.js";
 export interface LaunchServe {
   readonly baseUrl: string;
   readonly port: number;
+  readonly pid: number;
   /** Whether this run started it (and it stops when the CLI exits). */
   readonly started: boolean;
 }
@@ -39,6 +40,8 @@ interface HealthBody {
 }
 
 export interface LaunchServeDeps {
+  readonly env?: NodeJS.ProcessEnv;
+  readonly apiKey?: string;
   readonly fetch?: typeof fetch;
   readonly isAlive?: (pid: number) => boolean;
   readonly records?: (stateDir: string) => readonly ServeRecord[];
@@ -49,7 +52,7 @@ export interface LaunchServeDeps {
   readonly readyTimeoutMs?: number;
 }
 
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "0.0.0.0"]);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 const PROBE_TIMEOUT_MS = 3_000;
 const READY_TIMEOUT_MS = 90_000;
 
@@ -57,14 +60,25 @@ export function loopbackBaseUrl(port: number): string {
   return `http://127.0.0.1:${port}`;
 }
 
+/** Literal loopback only: no DNS, credentials, path, query, fragment or redirect. */
+export function isLaunchLoopbackUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(url.hostname) &&
+      !url.username && !url.password && url.pathname === "/" && !url.search && !url.hash;
+  } catch { return false; }
+}
+
 /** `/health` without the llama probe; null when nothing answered in time. */
 export async function readServeHealth(
   baseUrl: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<HealthBody | null> {
+  if (!isLaunchLoopbackUrl(baseUrl)) return null;
   try {
     const res = await fetchImpl(`${baseUrl}/health?llama=0`, {
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      redirect: "error",
     });
     if (!res.ok) return null;
     return (await res.json()) as HealthBody;
@@ -88,7 +102,7 @@ export async function findReusableServe(
     const health = await readServeHealth(baseUrl, deps.fetch);
     if (health?.runtime !== "atomic-agent" || health.pid !== record.pid) continue;
     if (typeof health.workingDir !== "string" || resolve(health.workingDir) !== folder) continue;
-    return { baseUrl, port: record.port, started: false };
+    return { baseUrl, port: record.port, pid: record.pid, started: false };
   }
   return null;
 }
@@ -138,13 +152,16 @@ export async function startLaunchServe(
         resolve(cwd),
         // Claude Code, Codex and OpenCode never see an approval prompt.
         "--refuse-approvals",
+        ...(deps.apiKey ? ["--api-key-stdin"] : []),
       ],
       {
         cwd: resolve(cwd),
-        stdio: ["ignore", logFd, logFd],
+        stdio: [deps.apiKey ? "pipe" : "ignore", logFd, logFd],
         detached: true,
         ...(process.platform === "win32" ? { windowsHide: true } : {}),
-        env: { ...process.env },
+        env: Object.fromEntries(Object.entries({ ...(deps.env ?? process.env), ATOMIC_AGENT_STATE_DIR: stateDir })
+          .filter(([name, value]) => !["ATOMIC_AGENT_API_KEY", "ATOMIC_AGENT_TOKEN"].includes(name.toUpperCase()) &&
+            (!deps.apiKey || value !== deps.apiKey))),
       },
     );
   } finally {
@@ -154,6 +171,11 @@ export async function startLaunchServe(
   child.on("error", () => { exited = true; });
   child.on("exit", () => { exited = true; });
   child.unref();
+  if (deps.apiKey) {
+    if (!child.stdin) { child.kill(); return { error: "could not deliver the serve credential through stdin" }; }
+    child.stdin.on("error", () => { exited = true; });
+    child.stdin.end(`${deps.apiKey}\n`);
+  }
   if (child.pid == null) return { error: `could not start atag serve (log: ${logPath})` };
 
   const baseUrl = loopbackBaseUrl(port);
@@ -163,7 +185,7 @@ export async function startLaunchServe(
     if (exited) return { error: `atag serve stopped while starting (log: ${logPath})` };
     const health = await readServeHealth(baseUrl, deps.fetch);
     if (health?.runtime === "atomic-agent" && health.pid === child.pid) {
-      return { baseUrl, port, started: true };
+      return { baseUrl, port, pid: child.pid, started: true };
     }
     await sleep(300);
   }
@@ -185,12 +207,14 @@ export async function serveAcceptsKey(
   token: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<boolean> {
+  if (!isLaunchLoopbackUrl(baseUrl)) return false;
   try {
     const res = await fetchImpl(`${baseUrl}/api/capabilities`, {
       headers: { authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+      redirect: "error",
     });
-    return res.status !== 401 && res.status !== 403;
+    return res.ok && (await res.json() as { httpLaunchTokens?: unknown }).httpLaunchTokens === 1;
   } catch {
     return false;
   }

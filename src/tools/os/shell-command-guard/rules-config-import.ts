@@ -42,7 +42,7 @@ export const configImportRule: Rule = {
       if (i < 0 || !["node", "nodejs"].includes(program) && !cliName(target[i] ?? "")) continue;
       const verb = target.slice(i + 1).find(word => !word.startsWith("-"));
       const list = words.some(word => ["xargs", "parallel"].includes(programName(word)));
-      if (reset || verb === "import" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) return {
+      if (reset || verb === "import" || verb === "launch" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) return {
         action: "approval_required", rule: "dangerous.secrets_config_import",
         reason: reset ? "invoke the agent CLI after removing its child boundary" : "import or dynamically choose an agent CLI operation",
       };

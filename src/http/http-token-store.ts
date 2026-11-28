@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { renameWithRetrySync, syncDirectoryBestEffort, writeFileSyncedSync } from "../config/durable-write.js";
 import { hasOwnerOnlyWindowsAcl, restrictWindowsAcl } from "../config/windows-acl.js";
 import { isHttpRole, type HttpRole } from "./http-scopes.js";
+import { isHttpLaunchBinding, type HttpLaunchBinding } from "./http-launch-binding.js";
 
 /**
  * ATO-583: `<stateDir>/http-tokens.json`, the named API tokens of
@@ -27,6 +28,8 @@ export interface StoredHttpToken {
   /** Hex SHA-256 of the token. */
   sha256: string;
   createdAt: string;
+  /** Restricted, process-bound token made by the person's launch command. */
+  launch?: HttpLaunchBinding;
 }
 
 export type HttpTokensRead =
@@ -37,8 +40,11 @@ export function httpTokensPath(stateDir: string): string {
   return join(stateDir, HTTP_TOKENS_FILE);
 }
 
-export function hashHttpToken(token: string): string {
-  return createHash("sha256").update(token, "utf8").digest("hex");
+export function hashHttpToken(token: string, launch?: HttpLaunchBinding): string {
+  // Domain separation means an older serve sharing this registry cannot
+  // ignore the metadata and accept this bearer as an ordinary member.
+  const input = launch ? `atag-launch-v1:${launch.serverPid}:${launch.pid}:${launch.pidStartTimeMs}:${token}` : token;
+  return createHash("sha256").update(input, "utf8").digest("hex");
 }
 
 export function isValidHttpTokenName(name: string): boolean {
@@ -53,7 +59,9 @@ function parseToken(raw: unknown): StoredHttpToken | null {
   if (typeof r.sha256 !== "string" || !/^[0-9a-f]{64}$/.test(r.sha256)) return null;
   if (typeof r.createdAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(r.createdAt)) return null;
   const createdAt = r.createdAt;
-  return { name: r.name, role: r.role, sha256: r.sha256, createdAt };
+  if (r.launch !== undefined && (!isHttpLaunchBinding(r.launch) || r.role !== "member")) return null;
+  return { name: r.name, role: r.role, sha256: r.sha256, createdAt,
+    ...(r.launch === undefined ? {} : { launch: r.launch as HttpLaunchBinding }) };
 }
 
 function isPrivateFile(st: Stats): boolean {
@@ -163,7 +171,11 @@ export function addHttpToken(
   name: string,
   role: HttpRole,
   now: () => Date = () => new Date(),
+  launch?: HttpLaunchBinding,
 ): AddHttpTokenResult {
+  if (launch !== undefined && (!isHttpLaunchBinding(launch) || role !== "member")) {
+    return { ok: false, error: "invalid launch token binding" };
+  }
   if (!isValidHttpTokenName(name)) {
     return { ok: false, error: `invalid token name "${name}": use letters, digits, ".", "_" or "-" (up to 64)` };
   }
@@ -172,7 +184,7 @@ export function addHttpToken(
       return { ok: false, error: `a token named "${name}" already exists; remove it first` };
     }
     const token = `${HTTP_TOKEN_PREFIX}${randomBytes(32).toString("base64url")}`;
-    const entry: StoredHttpToken = { name, role, sha256: hashHttpToken(token), createdAt: now().toISOString() };
+    const entry: StoredHttpToken = { name, role, sha256: hashHttpToken(token, launch), createdAt: now().toISOString(), ...(launch ? { launch } : {}) };
     writeHttpTokens(stateDir, [...tokens, entry]);
     return { ok: true, token, entry };
   });

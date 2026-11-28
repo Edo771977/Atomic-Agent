@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,6 +15,15 @@ import { LAUNCH_APPROVAL_REFUSAL, refuseApproval } from "./serve-refuse-approval
  * so a prompt there must be refused at once, not wait forever.
  */
 describe("serve --refuse-approvals", () => {
+  it("a later always decision cannot turn the automatic refusal into approval or persist a rule", async () => {
+    const add = vi.fn();
+    const gate: ApprovalGate = new ApprovalGate({ level: 1, emit: request => refuseApproval(gate, request) });
+    gate.setRules({ list: () => [], add, remove: () => false });
+    const decision = await gate.request({ sessionId: "launch", tool: "os.shell.run", category: "shell", reason: "fixture" });
+    expect(decision).toMatchObject({ approved: false, automatic: true });
+    gate.resolve({ approvalId: decision.approvalId, approved: true, grant: "always" });
+    expect(add).not.toHaveBeenCalled(); expect(gate.isPending(decision.approvalId)).toBe(false);
+  });
   it("parses the flag; off by default", () => {
     const on = parseArgs(["--refuse-approvals"]);
     const off = parseArgs([]);

@@ -1,4 +1,7 @@
 import { EventEmitter } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { getConfig } from "../config/index.js";
 vi.mock("../config/index.js", () => ({ resolveStateDir: () => "/fixture", getConfig: vi.fn(() => ({})) }));
@@ -59,9 +62,35 @@ it("print-env masks by name, creates no token and starts nothing", async () => {
 });
 it("never sends the key to a remote, userinfo or redirect URL", async () => {
   const path = "./launch-serve.js"; const mod = await import(path).catch(() => null); expect(mod).not.toBeNull();
-  const fetcher = vi.fn(async () => new Response(null, { status: 200 }));
+  const fetcher = vi.fn(async (_url: string, _options?: RequestInit) => new Response('{"httpLaunchTokens":1}', { status: 200 }));
   for (const url of ["https://example.com", "http://127.0.0.1.evil", "http://user:pass@127.0.0.1:4", "http://127.0.0.1:4/path"]) expect(await mod!.serveAcceptsKey(url, owner, fetcher)).toBe(false);
   expect(fetcher).not.toHaveBeenCalled();
   expect(await mod!.serveAcceptsKey("http://127.0.0.1:4", owner, fetcher)).toBe(true);
   expect(fetcher.mock.calls[0]?.[1]).toMatchObject({ redirect: "error" });
+});
+it("refuses a legacy serve that cannot enforce process-bound launch tokens", async () => {
+  const path = "./launch-serve.js"; const mod = await import(path);
+  expect(await mod.serveAcceptsKey("http://127.0.0.1:4", owner, async () => new Response("{}"))).toBe(false);
+});
+it("revokes immediately on a parent signal, before an uncooperative child exits", async () => {
+  const { launchCommand } = await command(); const f = fixture();
+  const child = new EventEmitter();
+  Object.assign(child, { kill: vi.fn(() => { expect(f.release).toHaveBeenCalledTimes(1); setImmediate(() => child.emit("exit", null, "SIGTERM")); return true; }) });
+  f.deps.spawn = vi.fn(() => { setImmediate(() => process.emit("SIGTERM", "SIGTERM")); return child; });
+  expect(await launchCommand(["codex"], f.deps)).toBe(143);
+  expect(f.release).toHaveBeenCalledTimes(1);
+});
+it("starts its server with the owner credential only on stdin, without owner aliases or approval bypass flags", async () => {
+  const path = "./launch-serve.js"; const { startLaunchServe } = await import(path);
+  const dir = mkdtempSync(join(tmpdir(), "launch-server-env-"));
+  try {
+    let received: NodeJS.ProcessEnv = {}; let argv: string[] = [];
+    const end = vi.fn(); const stdin = Object.assign(new EventEmitter(), { end });
+    await startLaunchServe(dir, dir, { apiKey: owner, env: { PATH: "/bin", ATOMIC_AGENT_API_KEY: owner, OWNER_ALIAS: owner }, freePort: async () => 41999,
+      spawn: ((_file: string, args: string[], options: { env: NodeJS.ProcessEnv }) => { received = options.env; argv = args; return { pid: undefined, stdin, on: () => {}, unref: () => {} }; }) as never });
+    expect(Object.values(received)).not.toContain(owner);
+    expect(argv.join(" ")).not.toContain(owner); expect(argv).toContain("--api-key-stdin");
+    expect(argv).toContain("--refuse-approvals"); expect(argv).not.toContain("--no-approval");
+    expect(end).toHaveBeenCalledWith(owner + "\n");
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

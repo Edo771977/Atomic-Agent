@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { launchCommand, MASKED, parseLaunchArgs, type LaunchCommandDeps } from "./launch-command.js";
 import type { LaunchServe } from "./launch-serve.js";
 
-const SERVE: LaunchServe = { baseUrl: "http://127.0.0.1:41234", port: 41234, started: false };
+const SERVE: LaunchServe = { baseUrl: "http://127.0.0.1:41234", port: 41234, pid: 4242, started: false };
 
 function fakeSpawn(exitCode: number | null, signal: NodeJS.Signals | null = null) {
   const calls: { cmd: string; args: readonly string[]; env: NodeJS.ProcessEnv | undefined }[] = [];
@@ -32,6 +32,7 @@ async function run(args: string[], over: LaunchCommandDeps = {}) {
     resolveKey: () => ({ key: "the-serve-key" }),
     findServe: async () => SERVE,
     checkKey: async () => true,
+    issueToken: () => ({ ok: true, token: "dedicated-launch-token", release: () => {} }),
     ...over,
   };
   const code = await launchCommand(args, deps);
@@ -88,7 +89,7 @@ describe("atag launch (ATO-2172)", () => {
     expect(calls[0]?.env).toMatchObject({
       PATH: "/bin",
       ANTHROPIC_BASE_URL: "http://127.0.0.1:41234",
-      ANTHROPIC_AUTH_TOKEN: "the-serve-key",
+      ANTHROPIC_AUTH_TOKEN: "dedicated-launch-token",
     });
     expect(r.err).not.toContain("the-serve-key");
   });

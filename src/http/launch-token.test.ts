@@ -2,8 +2,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { addHttpToken, createHttpTokenSource, httpTokensPath, removeHttpToken } from "./http-token-store.js";
+import { addHttpToken, createHttpTokenSource, hashHttpToken, httpTokensPath, removeHttpToken } from "./http-token-store.js";
 import { authorizeRequest, identifyCaller } from "./scoped-auth.js";
+
+// ACL application is covered by the existing Windows credential-store tests.
+vi.mock("../config/windows-acl.js", () => ({ hasOwnerOnlyWindowsAcl: () => true, restrictWindowsAcl: () => {} }));
 
 vi.mock("../local-llm/core/core-process-identity.js", () => ({
   coreProcessIdentityState: vi.fn(() => "same"),
@@ -29,6 +32,12 @@ it("persists only a digest with the launch process and target server binding, an
   expect(readFileSync(httpTokensPath(f.dir), "utf8")).not.toContain(f.token);
   expect(removeHttpToken(f.dir, f.entry.name)).toEqual({ ok: true });
   expect(identifyCaller(f.token, "owner", f.source)).toBeNull();
+});
+it("a legacy server sharing the registry cannot authenticate the launch bearer as an ordinary member", () => {
+  const f = fixture();
+  expect(f.entry.sha256).not.toBe(hashHttpToken(f.token));
+  const stripped = f.source().map(({ launch: _ignored, ...entry }) => entry);
+  expect(identifyCaller(f.token, "owner", () => stripped)).toBeNull();
 });
 
 it.each(["different", "unknown"] as const)("rejects a dead/reused/unverifiable launch process (%s), even with a cached registry", state => {

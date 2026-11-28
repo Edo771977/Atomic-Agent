@@ -25,7 +25,7 @@ describe("launch serve reuse (ATO-2172)", () => {
       isAlive: () => true,
       fetch: healthFetch({ runtime: "atomic-agent", pid: 4242, workingDir: "/work" }),
     });
-    expect(serve).toEqual({ baseUrl: "http://127.0.0.1:41234", port: 41234, started: false });
+    expect(serve).toEqual({ baseUrl: "http://127.0.0.1:41234", port: 41234, pid: 4242, started: false });
   });
 
   it("skips a serve working in another folder", async () => {
@@ -62,7 +62,7 @@ describe("launch serve reuse (ATO-2172)", () => {
   });
 
   it("serveAcceptsKey is false on 401 and true on 200", async () => {
-    const status = (s: number) => (async () => new Response("{}", { status: s })) as unknown as typeof fetch;
+    const status = (s: number) => (async () => new Response('{"httpLaunchTokens":1}', { status: s })) as unknown as typeof fetch;
     expect(await serveAcceptsKey("http://127.0.0.1:1", "k", status(401))).toBe(false);
     expect(await serveAcceptsKey("http://127.0.0.1:1", "k", status(200))).toBe(true);
   });

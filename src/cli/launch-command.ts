@@ -3,9 +3,9 @@
  *
  * Starts another coding CLI pointed at this machine's `atag serve`, the way
  * `ollama launch claude` points Claude Code at Ollama: find the binary on
- * PATH, reuse or start a serve (launch-serve.ts), take the serve API key
- * the same way serve does (`ATOMIC_AGENT_API_KEY`, else
- * `<stateDir>/serve-api.key`), build the CLI's env and args
+ * PATH, reuse or start a serve (launch-serve.ts), authenticate locally
+ * with the owner credential, issue a restricted named launch token,
+ * build the CLI's filtered env and args
  * (launch-integrations.ts), run it with the terminal attached and exit
  * with its exit code. Nothing is written to the CLI's own config files.
  *
@@ -34,6 +34,10 @@ import {
   type LaunchServeDeps,
 } from "./launch-serve.js";
 import { resolveServeApiKey } from "./serve-api-key.js";
+import { issueLaunchToken, type LaunchTokenResult } from "./launch-token.js";
+import { launchChildEnv } from "./launch-child-env.js";
+import { AGENT_TOOL_CHILD_ENV, isSecretEnvName } from "../sandbox/command-env.js";
+import { resolveWindowsCliInvocation } from "../llm/provider/subscription-cli/windows-cli-shim.js";
 
 export const LAUNCH_HELP = [
   "Usage: atomic-agent launch <agent> [--model <id>] [--print-env] [-- <agent args>]",
@@ -57,7 +61,7 @@ export const LAUNCH_HELP = [
   "so the turn answers in text; a reused serve asks in http://127.0.0.1:<port>/panel.",
 ].join("\n");
 
-export const MASKED = "<hidden: atag serve --print-api-key>";
+export const MASKED = "<hidden: dedicated launch token>";
 
 /**
  * Where approvals go (ATO-2172 review): the launched CLI never shows
@@ -112,7 +116,7 @@ export function parseLaunchArgs(args: readonly string[]): LaunchArgs | { error: 
 export function formatPrintEnv(binary: string, plan: LaunchPlan): string {
   const quote = (v: string): string => (/^[\w@%+=:,./-]*$/.test(v) && v !== "" ? v : `'${v.replace(/'/g, `'\\''`)}'`);
   const lines = Object.entries(plan.env).map(([name, value]) =>
-    plan.secretEnv.includes(name) ? `export ${name}=${quote(MASKED)}` : `export ${name}=${quote(value)}`,
+    isSecretEnvName(name) || plan.secretEnv.includes(name) ? `export ${name}=${quote(MASKED)}` : `export ${name}=${quote(value)}`,
   );
   lines.push([binary, ...plan.args].map(quote).join(" "));
   return `${lines.join("\n")}\n`;
@@ -131,11 +135,17 @@ export interface LaunchCommandDeps {
   readonly resolveKey?: (given: string | null, stateDir: string) => { key: string } | { error: string };
   readonly spawn?: typeof nodeSpawn;
   readonly serveDeps?: LaunchServeDeps;
+  readonly issueToken?: (stateDir: string, serverPid: number) => LaunchTokenResult;
 }
 
 export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}): Promise<number> {
   const write = deps.write ?? ((t: string) => void process.stdout.write(t));
   const writeErr = deps.writeErr ?? ((t: string) => void process.stderr.write(t));
+  const env = deps.env ?? process.env;
+  if (Object.entries(env).some(([name, value]) => name.toUpperCase() === AGENT_TOOL_CHILD_ENV && !!value)) {
+    writeErr("launch: only the person at the terminal can launch a coding client; agent tool children are refused\n");
+    return 1;
+  }
   const parsed = parseLaunchArgs(args);
   if (parsed === "help") {
     write(`${LAUNCH_HELP}\n`);
@@ -146,7 +156,6 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     return 2;
   }
   const { integration } = parsed;
-  const env = deps.env ?? process.env;
   const binaryPath = (deps.findBinary ?? ((b: string) => findOnPath(b, env)))(integration.binary);
   if (!binaryPath && !parsed.printEnv) {
     writeErr(
@@ -158,13 +167,6 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
 
   const stateDir = (deps.stateDir ?? resolveStateDir)();
   const cwd = (deps.cwd ?? (() => process.cwd()))();
-  const given = env.ATOMIC_AGENT_API_KEY?.trim() ? env.ATOMIC_AGENT_API_KEY.trim() : null;
-  const key = (deps.resolveKey ?? resolveServeApiKey)(given, stateDir);
-  if ("error" in key) {
-    writeErr(`launch: ${key.error}\n`);
-    return 1;
-  }
-
   const findServe = deps.findServe ?? ((s: string, c: string) => findReusableServe(s, c, deps.serveDeps));
   let serve = await findServe(stateDir, cwd);
   if (parsed.printEnv) {
@@ -172,12 +174,18 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     // this process exits.
     const baseUrl = serve?.baseUrl ?? loopbackBaseUrl(8787);
     if (!serve) writeErr(`launch: no atag serve runs in ${cwd}; start one with: atag serve --cwd .\n`);
-    write(formatPrintEnv(binaryPath ?? integration.binary, buildPlan(parsed, baseUrl, key.key)));
+    write(formatPrintEnv(binaryPath ?? integration.binary, buildPlan(parsed, baseUrl, MASKED)));
     return 0;
+  }
+  const given = env.ATOMIC_AGENT_API_KEY?.trim() || null;
+  const key = (deps.resolveKey ?? resolveServeApiKey)(given, stateDir);
+  if ("error" in key) {
+    writeErr("launch: could not resolve the serve owner credential\n");
+    return 1;
   }
   if (!serve) {
     writeErr(`launch: starting atag serve for ${cwd} ...\n`);
-    const started = await (deps.startServe ?? ((s: string, c: string) => startLaunchServe(s, c, deps.serveDeps)))(stateDir, cwd);
+    const started = await (deps.startServe ?? ((s: string, c: string) => startLaunchServe(s, c, { ...deps.serveDeps, env, apiKey: key.key })))(stateDir, cwd);
     if ("error" in started) {
       writeErr(`launch: ${started.error}\n`);
       return 1;
@@ -186,16 +194,40 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   }
   if (!(await (deps.checkKey ?? serveAcceptsKey)(serve.baseUrl, key.key))) {
     writeErr(
-      `launch: the atag serve on port ${serve.port} does not accept the key from ATOMIC_AGENT_API_KEY or ` +
-        "<stateDir>/serve-api.key (it was started with another --api-key). Set ATOMIC_AGENT_API_KEY to that key.\n",
+      `launch: the atag serve on port ${serve.port} does not accept the key or cannot enforce launch tokens. ` +
+        "Use a current serve with the owner credential from ATOMIC_AGENT_API_KEY or <stateDir>/serve-api.key.\n",
     );
     return 1;
   }
 
-  const plan = buildPlan(parsed, serve.baseUrl, key.key);
-  writeErr(`launch: ${integration.displayName} on Atomic Agent at ${serve.baseUrl}\n`);
-  writeErr(launchApprovalNote(serve));
-  return runChild(binaryPath as string, plan, env, deps.spawn ?? nodeSpawn, writeErr);
+  if (!Number.isSafeInteger(serve.pid) || serve.pid <= 0) {
+    writeErr("launch: cannot verify the target serve process\n");
+    return 1;
+  }
+  const credential = (deps.issueToken ?? issueLaunchToken)(stateDir, serve.pid);
+  if (!credential.ok) {
+    writeErr("launch: could not create a process-bound client token\n");
+    return 1;
+  }
+  let released = false;
+  const release = (): void => { if (!released) { credential.release(); released = true; } };
+  // Revoke before waiting for a client that might ignore the forwarded signal.
+  const revokeOnSignal = (): void => { try { release(); } catch { writeErr("launch: could not revoke client token; exit launch to invalidate it\n"); } };
+  process.once("SIGTERM", revokeOnSignal);
+  process.once("SIGHUP", revokeOnSignal);
+  try {
+    const plan = buildPlan(parsed, serve.baseUrl, credential.token);
+    writeErr(`launch: ${integration.displayName} on Atomic Agent at ${serve.baseUrl}\n`);
+    writeErr(launchApprovalNote(serve));
+    return await runChild(binaryPath as string, plan, launchChildEnv(env, key.key), deps.spawn ?? nodeSpawn, writeErr);
+  } catch {
+    writeErr("launch: could not run the coding client\n");
+    return 1;
+  } finally {
+    process.off("SIGTERM", revokeOnSignal);
+    process.off("SIGHUP", revokeOnSignal);
+    release();
+  }
 }
 
 function buildPlan(parsed: LaunchArgs, baseUrl: string, token: string): LaunchPlan {
@@ -206,11 +238,6 @@ function buildPlan(parsed: LaunchArgs, baseUrl: string, token: string): LaunchPl
     modelGiven: parsed.model !== null,
     extraArgs: parsed.extraArgs,
   });
-}
-
-/** cmd.exe quoting for a Windows `.cmd` / `.bat` shim, which only runs through a shell. */
-function winQuote(arg: string): string {
-  return /^[\w@%+=:,./\\-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '""')}"`;
 }
 
 /**
@@ -227,10 +254,12 @@ export function runChild(
   writeErr: (text: string) => void,
 ): Promise<number> {
   const viaShell = process.platform === "win32" && /\.(cmd|bat)$/i.test(binaryPath);
-  const options: SpawnOptions = { stdio: "inherit", env: { ...baseEnv, ...plan.env }, ...(viaShell ? { shell: true } : {}) };
-  const child = viaShell
-    ? spawn(winQuote(binaryPath), plan.args.map(winQuote), options)
-    : spawn(binaryPath, [...plan.args], options);
+  const env = { ...launchChildEnv(baseEnv), ...plan.env };
+  const invocation = viaShell ? resolveWindowsCliInvocation({ binary: binaryPath, args: plan.args, env })
+    : { command: binaryPath, args: [...plan.args], windowsVerbatimArguments: false };
+  const options: SpawnOptions = { stdio: "inherit", env, shell: false,
+    ...(invocation.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}) };
+  const child = spawn(invocation.command, invocation.args, options);
   const ignore = (): void => undefined;
   const forward = (sig: NodeJS.Signals) => (): void => {
     try {
@@ -250,9 +279,9 @@ export function runChild(
     process.off("SIGHUP", onHup);
   };
   return new Promise((resolveCode) => {
-    child.once("error", (err) => {
+    child.once("error", () => {
       cleanup();
-      writeErr(`launch: could not run ${binaryPath}: ${err.message}\n`);
+      writeErr("launch: could not run the coding client\n");
       resolveCode(1);
     });
     child.once("exit", (code, signal) => {

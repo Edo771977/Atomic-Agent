@@ -13,7 +13,7 @@
 export interface LaunchTarget {
   /** `http://127.0.0.1:<port>`, no trailing slash. */
   readonly baseUrl: string;
-  /** The serve API key. */
+  /** The restricted, process-bound launch token; never the owner key. */
   readonly token: string;
   /** The model name the CLI sends; the active agent model answers whatever it is. */
   readonly model: string;
