@@ -1,6 +1,7 @@
 import { GLOBAL_SKILL_MUTATIONS } from "../../../sandbox/project-decision-origin.js";
 import type { GuardInput, GuardVerdict, NormalisedCommand } from "./guard-types.js";
 import { credentialCommandSegments } from "./credential-command-segments.js";
+import { INDETERMINATE_CREDENTIAL_SCRIPT } from "./credential-xargs-input.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import {
   invocationsOf,
@@ -882,7 +883,8 @@ function matchSecretsAccess(
       if (verbComputed || isPlaceholderVerb(verb, fedByXargs)) return SECRETS_LINE_CHOSEN;
     }
   }
-  return null;
+  return segments.some(words => words[0] === INDETERMINATE_CREDENTIAL_SCRIPT)
+    ? { id: "dangerous.secrets_script_input", reason: "script input cannot be determined before execution" } : null;
 }
 
 /**

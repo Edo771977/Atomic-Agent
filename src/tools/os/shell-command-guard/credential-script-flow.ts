@@ -3,6 +3,8 @@ import { maskHeredocBodies } from "./heredoc-bodies.js";
 import { lexShellLine, type ShellToken } from "./shell-line-lexer.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
+import { credentialPrintfOutput } from "./credential-printf-output.js";
+import { INDETERMINATE_CREDENTIAL_SCRIPT, xargsShellInput } from "./credential-xargs-input.js";
 
 const unwrap = (words: readonly string[]) => shellWrapperSegments(words).at(-1) ?? [...words];
 
@@ -62,11 +64,7 @@ function printed(words: readonly string[], input: readonly string[]): string | u
   if (name === "cat" && args.every(arg => arg === "-")) return input.join("\n");
   if (name === "echo") return args.filter((arg, i) => i !== 0 || !/^-[neE]+$/.test(arg)).join(" ");
   if (name !== "printf") return undefined;
-  const values = [...args];
-  if (values[0] === "--") values.shift();
-  const format = values.shift() ?? "";
-  let index = 0;
-  return format.replace(/%%|%[-+0-9.]*[sb]/g, spec => spec === "%%" ? "%" : values[index++] ?? "") + (index === 0 ? "" : values.slice(index).join(" "));
+  return credentialPrintfOutput(args);
 }
 
 function consumesCode(words: readonly string[]): boolean {
@@ -107,32 +105,42 @@ export function credentialScriptFlow(line: string, depth = 0): { line: string; s
     if (!placement.process && output !== undefined) resolved = resolved.slice(0, placement.start) + output + resolved.slice(placement.end);
   }
   const tokens = lexShellLine(masked.restore(resolved), "posix", undefined, true, false, true);
-  let stages: Array<{ words: string[]; input: string[] }> = [];
-  let stage = { words: [] as string[], input: [] as string[] };
+  let stages: Array<{ words: string[]; input: string[]; unknown: boolean }> = [];
+  let stage = { words: [] as string[], input: [] as string[], unknown: false };
   let output: string | undefined;
   const flush = () => {
     if (stages.length === 0 && stage.words.length === 0 && stage.input.length === 0) return;
     stages.push(stage);
     let incoming: string[] = [];
+    let bytes: string | undefined;
     for (const current of stages) {
       const input = [...incoming, ...current.input];
-      if (consumesCode(current.words)) scripts.push(...input);
-      const value = printed(current.words, input);
+      const literal = current.unknown ? undefined : current.input.length ? current.input.join("") : bytes;
+      const xargs = xargsShellInput(current.words, literal);
+      if (xargs) {
+        scripts.push(...xargs.scripts);
+        if (xargs.uncertain) scripts.push(INDETERMINATE_CREDENTIAL_SCRIPT);
+        // Preserve the established conservative hold on visible CLI fragments.
+        if (!xargs.fixed) scripts.push(...input.map(text => text.replaceAll("\0", "\n")));
+      } else if (consumesCode(current.words)) scripts.push(...input);
+      const value = current.unknown ? undefined : printed(current.words, input);
       incoming = value === undefined ? input : [...input, value];
+      bytes = value;
       output = value;
     }
-    stages = []; stage = { words: [], input: [] };
+    stages = []; stage = { words: [], input: [], unknown: false };
   };
   for (let i = 0; tokens && i < tokens.length; i++) {
     const token = tokens[i]!;
-    if (token.kind === "word") stage.words.push(token.text);
+    if (token.kind === "word") { stage.words.push(token.text); stage.unknown ||= token.dynamic; }
     else if (token.kind === "redirect") {
       const value = tokens[++i];
       if (token.writes === "here-string" && value?.kind === "word" && (token.inputFd ?? 0) === 0) {
         stage.input.push(value.text);
+        stage.unknown ||= value.dynamic;
         if (value.expandHeredoc) scripts.push(...(liftSubstitutions(value.text, false, true)?.inner ?? []));
       }
-    } else if (token.kind === "separator" && token.pipe) { stages.push(stage); stage = { words: [], input: [] }; }
+    } else if (token.kind === "separator" && token.pipe) { stages.push(stage); stage = { words: [], input: [], unknown: false }; }
     else flush();
   }
   flush();

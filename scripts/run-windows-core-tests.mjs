@@ -13,10 +13,23 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 /** Directories whose test files must each be classified below. */
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
-export const externalCriticalFiles = ['src/runtime/composition/runtime-tool-catalog.test.ts'];
+export const externalCriticalFiles = [
+  'src/runtime/composition/runtime-tool-catalog.test.ts',
+  'src/tools/os/shell-command-guard/credential-coverage-doc.test.ts',
+  'src/tools/os/shell-command-guard/credential-list-print.test.ts',
+  'src/tools/os/shell-command-guard/credential-text-data.test.ts',
+  'src/tools/os/shell/shell-credential-extra-consumers.test.ts',
+  'src/tools/os/shell/shell-credential-text-flow.test.ts',
+  'src/tools/os/shell/shell-credential-wrappers.test.ts',
+  'src/tools/os/shell/shell-secrets-approval.test.ts',
+  'src/tools/os/shell/shell-credential-xargs-input.test.ts',
+];
 /** Whole files the native Windows gate runs. */
 export const criticalFiles = [
   'src/tools/fusion/plan-checks.test.ts',
+  // W5.1a: inert credential classifiers and approval seams, portable on Windows.
+  ...externalCriticalFiles.filter(file => file.startsWith('src/tools/os/')),
+  'src/tools/verify/verify-credential-consent.test.ts',
   'src/tools/fusion/plan-references.test.ts',
   'src/tools/fusion/plan-references-gate.test.ts',
   'src/tools/fusion/plan-reviewer.test.ts',
