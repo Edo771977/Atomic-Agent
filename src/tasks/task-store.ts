@@ -843,7 +843,10 @@ export class TaskStore {
    */
   removeForSessionAtBoot(
     sessionId: string,
-    options: { staleAfterMs: number; now?: number; isOwnerGone?: (owner: string) => boolean },
+    options: {
+      staleAfterMs: number; now?: number; isOwnerGone?: (owner: string) => boolean;
+      onCompactionError?: (error: unknown) => void;
+    },
   ): number | null {
     const probe = this.ownerProbe;
     const dbIdentity = this.dbIdentity;
@@ -852,6 +855,7 @@ export class TaskStore {
       ((owner: string) => isTurnOwnerGone(owner, probe, dbIdentity));
     const ownersReadable = this.runOwnersUnavailable === null;
     const ownerColumn = ownersReadable ? "run_owner" : "NULL AS run_owner";
+    let changed = false;
     const remove = this.db.transaction((): number | null => {
       const running = this.db
         .prepare(
@@ -868,7 +872,16 @@ export class TaskStore {
           : ownersReadable && row.run_owner === null;
         if (!gone) return null;
       }
-      return this.purgeSessionTasks(sessionId);
+      const before = this.db.prepare("SELECT total_changes() AS n").get() as { n: number };
+      const deleted = this.purgeSessionTasks(sessionId);
+      const after = this.db.prepare("SELECT total_changes() AS n").get() as { n: number };
+      if (after.n > before.n) {
+        // A content-free retry survives deletion of the last private chat.
+        this.db.exec("CREATE TABLE IF NOT EXISTS task_private_cleanup (id INTEGER PRIMARY KEY CHECK (id = 1))");
+        this.db.prepare("INSERT OR IGNORE INTO task_private_cleanup (id) VALUES (1)").run();
+        changed = true;
+      }
+      return deleted;
     });
     // Private prompts and run errors must leave freed database pages too.
     // Keep the fork's ownership check and purge in the same write transaction.
@@ -876,18 +889,26 @@ export class TaskStore {
     this.db.pragma("secure_delete = ON");
     try {
       const deleted = remove.immediate();
-      if (deleted !== null) {
-        // Legacy writes may have left older copies in page slack before
-        // secure_delete was enabled. Rebuild once before dropping the chat.
-        this.db.exec("VACUUM");
-        const checkpoint = this.db.pragma("wal_checkpoint(TRUNCATE)") as Array<{ busy: number }>;
-        if (checkpoint.some(row => row.busy !== 0)) {
-          throw new Error("private task cleanup is waiting for a database reader");
-        }
-      }
+      if (changed) this.compactIncognitoTasks(options.onCompactionError);
       return deleted;
     } finally {
       this.db.pragma(`secure_delete = ${Number(secureDelete)}`);
+    }
+  }
+
+  /** Best-effort page cleanup, once after the boot sweep, including saved retries. */
+  compactIncognitoTasks(onError?: (error: unknown) => void): void {
+    try {
+      if (!this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'task_private_cleanup'").get()) return;
+      if (!this.db.prepare("SELECT 1 FROM task_private_cleanup WHERE id = 1").get()) return;
+      // Older writes may have left private copies in unused page space.
+      this.db.exec("VACUUM");
+      const checkpoint = this.db.pragma("wal_checkpoint(TRUNCATE)") as Array<{ busy: number }>;
+      if (checkpoint.some(row => row.busy !== 0)) throw new Error("private task cleanup is waiting for a database reader");
+      this.db.prepare("DELETE FROM task_private_cleanup WHERE id = 1").run();
+    } catch (error) {
+      // The marker stays, but the transcript must not stay with it.
+      onError?.(error);
     }
   }
 

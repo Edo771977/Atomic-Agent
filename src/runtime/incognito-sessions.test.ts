@@ -19,6 +19,8 @@ import {
   sweepOrphanIncognitoSessions,
 } from "./incognito-sessions.js";
 
+type Sqlite = InstanceType<typeof Database>;
+
 /** ATO-586: closing an incognito chat deletes its row and trace file. */
 
 function probe(pid: number, alive: Set<number>): TurnOwnerProbe {
@@ -57,9 +59,69 @@ describe("incognito sessions in the runtime", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     for (const store of stores.splice(0)) store.close();
     rmSync(dir, { recursive: true, force: true });
   });
+
+  it.each(["vacuum", "checkpoint", "busy"] as const)("deletes the orphan transcript despite a %s failure and retries compaction without the chat", async (failure) => {
+    alive.add(10);
+    save(open(10), "private-compaction", true);
+    const dbFile = join(dir, "tasks.sqlite");
+    const tasks = new TaskStore({ dbFile });
+    const task = tasks.create({ sessionId: "private-compaction", userMessage: "PRIVATE_COMPACTION_SENTINEL", origin: "cli", maxAttempts: 1 });
+    tasks.close();
+    alive.delete(10);
+    const execute = Database.prototype.exec;
+    const pragma = Database.prototype.pragma;
+    let fail = true;
+    const vacuum = vi.spyOn(Database.prototype, "exec").mockImplementation(function (this: Sqlite, sql: string) {
+      if (this.name === dbFile && sql === "VACUUM" && fail && failure === "vacuum") throw new Error("database or disk is full");
+      return execute.call(this, sql);
+    });
+    vi.spyOn(Database.prototype, "pragma").mockImplementation(function (this: Sqlite, source, options) {
+      if (this.name === dbFile && source === "wal_checkpoint(TRUNCATE)" && fail && failure !== "vacuum") {
+        if (failure === "checkpoint") throw new Error("database or disk is full");
+        return [{ busy: 1, log: 1, checkpointed: 0 }];
+      }
+      return pragma.call(this, source, options);
+    });
+    const first = open(30);
+    expect(await sweepOrphanIncognitoSessions(first, tracesDir, logger, dbFile)).toEqual({ deleted: ["private-compaction"], retained: [] });
+    expect(first.load("private-compaction")).toBeNull();
+    expect(existsSync(trace("private-compaction"))).toBe(false);
+    const after = new TaskStore({ dbFile });
+    expect(after.get(task.id)).toBeNull();
+    after.close();
+    expect(records.some(record => record.level === "warn" && record.message.includes("compact"))).toBe(true);
+    fail = false;
+    vacuum.mockClear();
+    expect(await sweepOrphanIncognitoSessions(open(40), tracesDir, logger, dbFile)).toEqual({ deleted: [], retained: [] });
+    expect(vacuum.mock.calls.filter(([sql]) => sql === "VACUUM")).toHaveLength(1);
+    vacuum.mockClear();
+    await sweepOrphanIncognitoSessions(open(50), tracesDir, logger, dbFile);
+    expect(vacuum.mock.calls.filter(([sql]) => sql === "VACUUM")).toHaveLength(0);
+  });
+
+  it("skips compaction for an orphan with no tasks, even when VACUUM would fail", async () => {
+    alive.add(10);
+    save(open(10), "private-empty", true);
+    const dbFile = join(dir, "tasks.sqlite");
+    new TaskStore({ dbFile }).close();
+    alive.delete(10);
+    const execute = Database.prototype.exec;
+    const vacuum = vi.spyOn(Database.prototype, "exec").mockImplementation(function (this: Sqlite, sql: string) {
+      if (sql === "VACUUM") throw new Error("database or disk is full");
+      return execute.call(this, sql);
+    });
+    const pragma = vi.spyOn(Database.prototype, "pragma");
+    const boot = open(30);
+    expect(await sweepOrphanIncognitoSessions(boot, tracesDir, logger, dbFile)).toEqual({ deleted: ["private-empty"], retained: [] });
+    expect(boot.load("private-empty")).toBeNull();
+    expect(vacuum.mock.calls.filter(([sql]) => sql === "VACUUM")).toHaveLength(0);
+    expect(pragma.mock.contexts.filter((db, index) => (db as Sqlite).name === dbFile && pragma.mock.calls[index]?.[0] === "wal_checkpoint(TRUNCATE)")).toHaveLength(0);
+  });
+
 
   it.each(["close", "boot"] as const)("purges legacy retry ideas together with private tasks on %s", async (mode) => {
     alive.add(10);

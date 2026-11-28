@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -88,11 +88,15 @@ describe("incognito boot purge (W11.1)", () => {
     f.db.prepare("UPDATE tasks SET run_owner = NULL").run();
     f.db.exec("BEGIN");
     f.db.prepare("SELECT user_message FROM tasks").all();
+    const onError = vi.fn();
     try {
-      expect(f.purge).toThrow(/reader|locked/);
+      expect(f.boot.removeForSessionAtBoot("private", { staleAfterMs: 300_000, onCompactionError: onError })).toBe(1);
+      expect(onError).toHaveBeenCalledOnce();
     } finally {
       f.db.exec("ROLLBACK");
     }
+    f.boot.compactIncognitoTasks(onError);
+    expect(onError).toHaveBeenCalledOnce();
     expect(f.purge()).toBe(0);
     for (const file of readdirSync(f.dir)) {
       expect(readFileSync(join(f.dir, file)).includes(Buffer.from("W11_PRIVATE_PROMPT_SENTINEL")), file).toBe(false);
