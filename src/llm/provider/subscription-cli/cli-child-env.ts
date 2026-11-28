@@ -2,16 +2,27 @@ import { posix, win32 } from "node:path";
 import { getConfig } from "../../../config/index.js";
 import { apiKeyCommandCredentials } from "../openai/api-key-command-credentials.js";
 import { isSecretEnvName, markAgentToolChild } from "../../../sandbox/command-env.js";
+import { MCP_INHERITED_ENV_VARS } from "../../../mcp/mcp-stdio-env.js";
 
 // Vendor processes do not receive key-helper cloud/password-manager sign-ins.
 // Keep the finite operating set separate from buildApiKeyCommandEnv passthrough.
 const CLI_OPERATING_ENV = new Set([
+  ...MCP_INHERITED_ENV_VARS,
   "PATH", "PATHEXT", "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
   "SYSTEMROOT", "WINDIR", "COMSPEC", "APPDATA", "LOCALAPPDATA", "TMP", "TEMP", "TMPDIR",
   "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME",
   "LANG", "LANGUAGE", "LC_ALL", "LC_ADDRESS", "LC_COLLATE", "LC_CTYPE", "LC_IDENTIFICATION",
   "LC_MEASUREMENT", "LC_MESSAGES", "LC_MONETARY", "LC_NAME", "LC_NUMERIC", "LC_PAPER", "LC_TELEPHONE", "LC_TIME", "TZ",
   "TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "NO_COLOR", "FORCE_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "COLUMNS", "LINES",
+  "REQUESTS_CA_BUNDLE", "DBUS_SESSION_BUS_ADDRESS", "XDG_CONFIG_DIRS", "XDG_DATA_DIRS", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "XDG_SESSION_DESKTOP",
+  // Explicit non-secret configuration from the vendor environment references.
+  // No CLAUDE_*, CODEX_* or authentication-prefix passthrough.
+  "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_TMPDIR", "CLAUDE_CODE_SHELL", "CLAUDE_CODE_SHELL_PREFIX",
+  "CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_DEBUG_LOGS_DIR", "CLAUDE_CODE_DEBUG_LOG_LEVEL", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+  "ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL",
+  "API_TIMEOUT_MS", "API_FORCE_IDLE_TIMEOUT", "BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS", "BASH_MAX_OUTPUT_LENGTH", "MAX_STRUCTURED_OUTPUT_RETRIES",
+  "DISABLE_AUTOUPDATER", "DISABLE_UPDATES", "DISABLE_TELEMETRY", "DISABLE_ERROR_REPORTING", "DO_NOT_TRACK",
+  "CODEX_HOME", "CODEX_SQLITE_HOME", "CODEX_CA_CERTIFICATE", "RUST_LOG",
 ]);
 const CLI_PROXY_ENV = new Set(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"]);
 
@@ -57,7 +68,7 @@ export function cliChildEnv(
   }
   for (const [key, value] of Object.entries(base)) {
     const name = key.toUpperCase();
-    if (value === undefined || drop.has(name) || excluded.has(name) || blockedValues.has(value)) continue;
+    if (value === undefined || value.startsWith("()") || drop.has(name) || excluded.has(name) || blockedValues.has(value)) continue;
     if (!CLI_OPERATING_ENV.has(name) && !CLI_PROXY_ENV.has(name) && name !== ownToken) continue;
     if (!CLI_PROXY_ENV.has(name) && hasUrlCredentials(value)) continue;
     env[name === ownToken ? ownToken : key] = value;
