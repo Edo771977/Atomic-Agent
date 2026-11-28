@@ -698,7 +698,11 @@ export function buildFusionDelegateTool(
             diagnostics: profiles.diagnostics,
           });
         }
-        profileWarnings = (profiles.rejections ?? []).map(formatVisibleProfileRejection);
+        const requestedProfiles = new Set(parsed.tasks.flatMap(task =>
+          task.profile === undefined ? [] : [task.profile.trim().toLowerCase()]));
+        profileWarnings = (profiles.rejections ?? [])
+          .filter(rejection => requestedProfiles.has(rejection.name))
+          .map(formatVisibleProfileRejection);
         const profiled = applyTaskProfiles(
           parsed.tasks,
           profiles,

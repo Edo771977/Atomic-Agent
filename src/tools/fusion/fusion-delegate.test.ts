@@ -166,7 +166,7 @@ describe("C1 fourth review: parse failures reserve basenames", () => {
         }
         const profiles = loadAgentProfiles({ workingDir: work, stateDir: state, configFile: join(root, "config.json"),
           startupTrust: [{ workingDir: realpathSync.native(work), trustedSkills: [], declinedSkills: [], trustedInstructions: [".atomic-agent/agents/AUDITOR.md"], declinedInstructions: [] }],
-          settingsProfiles: () => source === "plugin" ? {} : { auditor: { prompt: "UNRESTRICTED FALLBACK" } },
+          settingsProfiles: () => source === "plugin" ? undefined : { auditor: { prompt: "UNRESTRICTED FALLBACK" } },
           pluginProfiles: () => {
             const listing = listPluginSubagents(state);
             const mapped = listing.profiles.map(p => ({ name: p.name, description: p.description, prompt: p.prompt,
@@ -288,18 +288,49 @@ describe("C1 second review: rejected profile names", () => {
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 
-  it("shows a rejected profile diagnostic even when a different valid profile runs", async () => {
+  it("keeps unrelated parse, rejection and shadowing diagnostics only in the log", async () => {
     const root = mkdtempSync(join(tmpdir(), "c1-profile-warning-"));
     try {
+      mkdirSync(join(root, "agents"));
+      writeFileSync(join(root, "agents", "broken.md"), "---\ntools: 5\n---\nBad");
+      writeFileSync(join(root, "agents", "valid.md"), "---\ntools: os.fs.read\n---\nValid user profile");
       const profiles = loadAgentProfiles({ workingDir: root, stateDir: root, configFile: join(root, "config.json"), startupTrust: [],
         settingsProfiles: () => ({ invalid: { prompt: "Bad", tools: ["no.such.tool"] }, valid: { prompt: "Read", tools: ["os.fs.read"] } }),
         toolPolicy: { names: DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name), allows: isWorkerVisibleTool } });
-      const result = await buildFusionDelegateTool(deps({ resolveAgentProfiles: () => profiles })).run(
+      const logger = new StructuredLogger({ level: "error", sinks: [] });
+      const warn = vi.spyOn(logger, "warn");
+      const result = await buildFusionDelegateTool(deps({ resolveAgentProfiles: () => profiles, logger })).run(
         { tasks: [{ id: "r", instructions: "Read", profile: "valid" }] }, ctx({ workingDir: root }));
       expect(result.status).toBe("ok");
-      expect(result.summary).toContain("Warning:");
-      expect(result.summary).toContain("llm.runMode.agentProfiles.invalid");
-      expect(result.summary).toContain("no.such.tool");
+      expect(result.summary).not.toContain("Warning:");
+      expect(result.summary).not.toContain("invalid");
+      expect(result.summary).not.toContain("broken.md");
+      expect(result.summary).not.toContain("is shadowed by");
+      expect(result.details.profileWarnings).toBeUndefined();
+      expect(warn).toHaveBeenCalledWith("fusion: agent profile problems", { diagnostics: profiles.diagnostics });
+      expect(profiles.diagnostics.join("\n")).toContain("no.such.tool");
+      expect(profiles.diagnostics.join("\n")).toContain("broken.md");
+      expect(profiles.diagnostics.join("\n")).toContain("is shadowed by");
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
+
+describe("C1 fourth review: requested rejection warnings", () => {
+  it("only exposes requested rejections, matching normalized names exactly", async () => {
+    const root = mkdtempSync(join(tmpdir(), "c1-requested-warning-"));
+    try {
+      mkdirSync(join(root, "agents"));
+      writeFileSync(join(root, "agents", "auditor.md"), "---\ntools: 5\n---\nBad");
+      writeFileSync(join(root, "agents", "auditor-extra.md"), "---\ntools: [1]\n---\nOther bad");
+      const profiles = loadAgentProfiles({ workingDir: root, stateDir: root, configFile: join(root, "config.json"), startupTrust: [] });
+      const runTurn = vi.fn(async () => turnResult());
+      const result = await buildFusionDelegateTool(deps({ resolveAgentProfiles: () => profiles, runTurn })).run(
+        { tasks: [{ id: "r", instructions: "Read", profile: " AUDITOR " }, { id: "v", instructions: "Read", profile: "review" }] }, ctx({ workingDir: root }));
+      expect(result.details.reason).toBe("unknown-profile");
+      expect(runTurn).not.toHaveBeenCalled();
+      expect(result.details.profileWarnings).toEqual([expect.stringContaining("user:agents/auditor.md")]);
+      expect(result.summary).not.toContain("auditor-extra");
+      expect(profiles.diagnostics.join("\n")).toContain("auditor-extra");
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });

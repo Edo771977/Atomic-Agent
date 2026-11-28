@@ -37,7 +37,7 @@ Worker creation and escalation replacements currently stamp `FUSION_WORKER_DEFAU
 
 ## Validation
 
-Model-visible rejection warnings identify a file relative to its source, such as `user:agents/auditor.md`, `project:.atomic-agent/agents/review.md` or `plugin:demo:agents/explore.md`. Absolute discovery paths remain in operator diagnostics.
+Model-visible rejection warnings identify a file relative to its source, such as `user:agents/auditor.md`, `project:.atomic-agent/agents/review.md` or `plugin:demo:agents/explore.md`. Only rejections for requested profile names enter the delegate result. Absolute discovery paths, unrelated parsing failures and shadowing notices remain in operator diagnostics.
 
 A file rejected during parsing reserves its normalized basename, even when the parser cannot construct a profile object. This applies to trusted project files, user files and installed plugin files. Plugin readers return explicit rejection records alongside valid profiles; the runtime forwards both in one load, so an omitted invalid entry cannot expose a wider same-name copy.
 

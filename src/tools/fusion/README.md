@@ -243,7 +243,7 @@ An ancestor outside the selected project may be a junction or NTFS short name. A
 
 C1a stamps ordinary Fusion workers and escalation replacements at depth 1. Their original-input and provider-policy guards remain unchanged.
 
-Profile tool-admission failures reserve the rejected name across lower-priority sources. A task cannot silently substitute a wider settings, plugin or built-in profile: it fails with unknown-profile before any worker starts. The result visibly reports the rejected profile's source/file and offending tool, also in details.profileWarnings and the existing operator log. Rejections discovered while loading a different valid profile remain visible in that successful result too.
+Profile parsing and tool-admission failures reserve the rejected name across lower-priority sources. A task cannot silently substitute a wider settings, plugin or built-in profile: it fails with unknown-profile before any worker starts. The result reports only rejections for requested profile names, using source-relative file labels and the reason, also in details.profileWarnings. All discovery diagnostics, including unrelated rejections and shadowed copies, remain in the operator log.
 
 The fork's shared core also carries original-project approval rules, request-budget ownership, workspace trust, declared-input and taint hooks. The core keeps model (the fork per-turn field) and unbounded worker reasoning; the extraction does not replace them with upstream turnModel or remove verification/candidate extensions.
 
