@@ -18,6 +18,16 @@ function chat(text: string) {
   return state;
 }
 
+it.each([false, true])("charges harmless lines to the rendered parser budget (pre-exhausted=%s)", exhausted => {
+  const line = "*safe* ".repeat(100) + "\n\n";
+  const prefix = exhausted ? "[ordinary](https://example.invalid)\n\n".repeat(1_100) : "";
+  const output = maskChatExportText(prefix + line.repeat(100), options);
+  const tokens = Lexer.lex(output);
+  const live = tokens.filter(token => token.type !== "code" && token.type !== "space");
+  expect(live.reduce((sum, token) => sum + token.raw.length, 0)).toBeLessThanOrEqual(32_768);
+  expect(tokens.some(token => token.type === "code" && token.text.includes("*safe*"))).toBe(true);
+});
+
 for (const format of ["html", "pdf"] as const) {
   it.skipIf(!main).each(["hello *x*\n\n", "[a](\n\n"])(`${format} keeps a million short syntax paragraphs within 1.3 times main: %s`, async pattern => {
     const state = chat(pattern.repeat(Math.ceil(1_000_000 / pattern.length)).slice(0, 1_000_000));

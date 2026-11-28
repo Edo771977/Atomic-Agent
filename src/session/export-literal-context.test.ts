@@ -41,7 +41,7 @@ for (const format of ["markdown", "html", "pdf"] as const) {
 
 // A regression must fail on time rather than trap the test runner in a
 // synchronous Markdown parser. Startup is excluded from the rendering budget.
-async function workerRender(format: "html" | "pdf", text: string): Promise<number> {
+async function workerRender(format: "html" | "docx" | "pdf", text: string): Promise<number> {
   const worker = new Worker(`
     const { parentPort, workerData } = require("node:worker_threads");
     (async () => {
@@ -66,6 +66,20 @@ async function workerRender(format: "html" | "pdf", text: string): Promise<numbe
       worker.once("error", reject);
     });
   } finally { clearTimeout(timer); await worker.terminate(); }
+}
+
+for (const format of ["html", "docx", "pdf"] as const) {
+  it.each([
+    ["asterisk", "*x ".repeat(600) + "\n\n"],
+    ["underscore", "_x ".repeat(600) + "\n\n"],
+    ["tilde", "~~x ".repeat(450) + "\n\n"],
+    ["incomplete image", "![a](".repeat(180) + "\n\n"],
+  ])(`${format} bounds one million harmless syntax characters: %s`, async (family, pattern) => {
+    const text = pattern.repeat(Math.ceil(1_000_000 / pattern.length)).slice(0, 1_000_000);
+    const elapsedMs = await workerRender(format, text);
+    console.info("EXPORT_HARMLESS_MILLION " + JSON.stringify({ format, family, elapsedMs }));
+    expect(elapsedMs).toBeLessThan(3_000);
+  });
 }
 
 const openContexts = [

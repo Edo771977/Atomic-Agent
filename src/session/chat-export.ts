@@ -247,15 +247,22 @@ export function maskChatExportText(text: string, options: ChatExportOptions = {}
   // One proven harmless line, local to this document and its fixed known values.
   // Blank separator blocks do not evict it; storage remains bounded to 2K.
   let lastHarmlessLine: string | undefined;
-  return exportMarkdownBlocks(text).map(block => {
+  const maskBlock = (block: string): string | null => {
     if (!EXPORT_PROJECTION_SYNTAX.test(block)) return block;
-    if (block === lastHarmlessLine) return block;
+    const withinBudget = block.length <= 2_048 && block.length <= parserWorkLeft;
+    if (block === lastHarmlessLine) {
+      if (!withinBudget) return null;
+      parserWorkLeft -= block.length;
+      return block;
+    }
     const detectorText = projectPresentationText(block, false);
     const projected = detectorText.replace(/[*_`~\\]/g, "");
-    // Only a small standalone line can bypass the parser budget. Multiline
-    // joins, opaque HTML/fence contexts and large blocks keep the full path.
+    // Avoid redundant redaction lexing, but charge syntax passed to a renderer
+    // against the same document budget, including a repeated harmless line.
     if (standaloneExportLine(block) && harmless(projected)) {
       lastHarmlessLine = block;
+      if (!withinBudget) return null;
+      parserWorkLeft -= block.length;
       return block;
     }
     // Encoding can drop controls/ignorables even without a configured key.
@@ -268,11 +275,11 @@ export function maskChatExportText(text: string, options: ChatExportOptions = {}
       const labels = projected.replace(/\]\[[^\]\r\n]*\]/g, "]").replace(/[\[\]]/g, "");
       if (possibleKey() || maskSecrets(labels, known) !== labels) return redactedMarker("complex-markdown");
     }
-    if (block.length > 2_048 || block.length > parserWorkLeft) {
+    if (!withinBudget) {
       if (possibleKey()) return redactedMarker("complex-markdown");
       // Literal code cannot join inline nodes, and keeps adversarial markup out
       // of the document renderer's inline parser as well as our own parser.
-      return literalMarkdownBlock(block);
+      return null;
     }
     // Source projection already handles delimiter/entity-only known values.
     // Code spans trim boundary spaces; breaks and cells can join visible text.
@@ -286,7 +293,23 @@ export function maskChatExportText(text: string, options: ChatExportOptions = {}
       const masked = maskPresentationText(shown, known);
       return masked === shown ? token.raw : masked + token.raw.slice(trailingLineFeedStart(token.raw));
     }).join("");
-  }).join("");
+  };
+  const out: string[] = [];
+  let literal: string[] = [];
+  const flushLiteral = (): void => {
+    if (literal.length === 0) return;
+    out.push(literalMarkdownBlock(literal.join("")));
+    literal = [];
+  };
+  for (const block of exportMarkdownBlocks(text)) {
+    const masked = maskBlock(block);
+    // Adjacent exhausted blocks share one fence. Preserve their separators,
+    // without making each short paragraph a new renderer token/page operation.
+    if (masked === null || (literal.length > 0 && /^[\t \n]*$/.test(block))) literal.push(block);
+    else { flushLiteral(); out.push(masked); }
+  }
+  flushLiteral();
+  return out.join("");
 }
 
 /** The chat's name: its title, else its first prompt cut short, else its id. */
