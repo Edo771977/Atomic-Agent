@@ -1,5 +1,6 @@
 import { GLOBAL_SKILL_MUTATIONS } from "../../../sandbox/project-decision-origin.js";
-import type { GuardVerdict, NormalisedCommand } from "./guard-types.js";
+import type { GuardInput, GuardVerdict, NormalisedCommand } from "./guard-types.js";
+import { credentialCommandSegments } from "./credential-command-segments.js";
 import {
   invocationsOf,
   isLongOption,
@@ -61,10 +62,11 @@ interface ArgvCheck {
  */
 export function matchDangerousArgv(
   input: NormalisedCommand,
+  raw?: GuardInput,
 ): GuardVerdict | null {
   const segments = splitCommandSegments(input.joined);
   const hit =
-    matchSecretsAccess(segments) ??
+    matchSecretsAccess(raw ? [...credentialCommandSegments(raw), ...segments] : segments) ??
     matchGit(segments) ??
     matchFind(segments) ??
     matchXargsRm(segments) ??
@@ -844,7 +846,7 @@ function matchSecretsAccess(
       if (secrets.word.toLowerCase() !== "secrets" && !secretsComputed) continue;
       const fedByXargs = words
         .slice(0, i)
-        .some((word) => programName(word) === "xargs");
+        .some((word) => ["xargs", "parallel"].includes(programName(word)));
       const verb = nextNonOption(words, secrets.index + 1)?.word;
       if (verb === undefined) {
         if (fedByXargs && !configComputed && !secretsComputed) return SECRETS_LINE_CHOSEN;

@@ -143,8 +143,8 @@ const DANGEROUS_PATTERNS: readonly PatternRule[] = [
 export const dangerousRule: Rule = {
   id: "dangerous",
   layer: "dangerous",
-  match(input) {
-    const argv = matchDangerousArgv(input);
+  match(input, raw) {
+    const argv = matchDangerousArgv(input, raw);
     // The credential decision must survive generic eval/nested-shell matches.
     if (argv?.rule.startsWith("dangerous.secrets_")) return argv;
     for (const pattern of DANGEROUS_PATTERNS) {

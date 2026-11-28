@@ -20,7 +20,7 @@ const variants = [
 afterEach(() => { installPolicy(null); vi.restoreAllMocks(); });
 beforeEach(() => { vi.spyOn(jobs, "startCommandJob").mockImplementation(() => { throw new Error("fixture reached execution"); }); });
 
-describe.each([1, 5] as const)("credential moves at level %s", level => {
+describe.each([1, 3, 5] as const)("credential moves at level %s", level => {
   it.each(variants)("asks before any execution: %s", async cmd => {
     const emit = vi.fn((req: ApprovalRequest) => { gate.resolve({ approvalId: req.approvalId, approved: false }); });
     const gate = new ApprovalGate({ level, emit });
