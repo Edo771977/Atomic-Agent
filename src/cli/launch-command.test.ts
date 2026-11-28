@@ -42,6 +42,12 @@ async function run(args: string[], over: LaunchCommandDeps = {}) {
 }
 
 describe("atag launch (ATO-2172)", () => {
+  it("keeps the launch triage in Italian and avoids duplicate blank lines in fork differences", () => {
+    const triage = readFileSync(new URL("../../docs/user/upstream-2026-11-triage.md", import.meta.url), "utf8");
+    const row = triage.split("\n").find(line => line.startsWith("| [#1796]"));
+    expect(row).toContain("W15.1 importato"); expect(row).not.toContain("three separate cherry-picks");
+    expect(readFileSync(new URL("../../docs/user/fork-differences.md", import.meta.url), "utf8")).not.toMatch(/\r?\n(?:[\t ]*\r?\n){2}/);
+  });
   it("rechecks reused serve identity and port ownership before sending the owner key", async () => {
     const { spawn, calls } = fakeSpawn(0);
     const checkKey = vi.fn(async () => true);
@@ -85,6 +91,7 @@ describe("atag launch (ATO-2172)", () => {
     expect(r.code).toBe(0);
     expect(r.out).toContain("export ANTHROPIC_BASE_URL=http://127.0.0.1:41234");
     expect(r.out).toContain(`export ANTHROPIC_AUTH_TOKEN='${MASKED}'`);
+    expect(r.out).toContain("export ANTHROPIC_API_KEY=''");
     expect(r.out).not.toContain("the-serve-key");
     expect(r.err).not.toContain("the-serve-key");
     expect(calls).toHaveLength(0);

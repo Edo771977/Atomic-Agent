@@ -122,7 +122,7 @@ export function parseLaunchArgs(args: readonly string[]): LaunchArgs | { error: 
 export function formatPrintEnv(binary: string, plan: LaunchPlan): string {
   const quote = (v: string): string => (/^[\w@%+=:,./-]*$/.test(v) && v !== "" ? v : `'${v.replace(/'/g, `'\\''`)}'`);
   const lines = Object.entries(plan.env).map(([name, value]) =>
-    isSecretEnvName(name) || plan.secretEnv.includes(name) ? `export ${name}=${quote(MASKED)}` : `export ${name}=${quote(value)}`,
+    value !== "" && (isSecretEnvName(name) || plan.secretEnv.includes(name)) ? `export ${name}=${quote(MASKED)}` : `export ${name}=${quote(value)}`,
   );
   lines.push([binary, ...plan.args].map(quote).join(" "));
   return `${lines.join("\n")}\n`;
