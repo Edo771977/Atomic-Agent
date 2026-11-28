@@ -1,34 +1,31 @@
 {
   "base": "3afbbc85bfc2ad5e67fb7f9435cecf492e238f3a",
-  "testedCodeCommit": "e7228631b04f76fa60878e5a420470fd54c4ccbd",
+  "testedCodeCommit": "acbb4b1d0a51490877ba6371e0a88da32b8ef031",
   "checks": [
     {
-      "exit": 0,
-      "command": "npm run lint"
+      "command": "npm run lint",
+      "exit": 0
     },
     {
-      "exit": 0,
-      "command": "npm run imports:check"
+      "command": "npm run imports:check",
+      "exit": 0
     },
     {
-      "exit": 0,
-      "command": "npm run typecheck:tests"
+      "command": "npm run typecheck:tests",
+      "exit": 0
     },
     {
-      "exit": 0,
-      "command": "npm run docs:check"
+      "command": "npm run docs:check",
+      "exit": 0
     }
   ],
   "requiredCommand": "npx vitest run src/cli src/http src/config src/compressor src/tracing src/tools/os src/mcp src/runtime scripts/run-windows-core-tests.test.ts",
   "requiredSuite": {
-    "passed": 8861,
-    "failed": 28,
+    "passed": 8923,
+    "failed": 27,
     "skipped": 193,
+    "failedSuites": 19,
     "failures": [
-      {
-        "file": "src/cli/composio-accounts-deferred.test.ts",
-        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
-      },
       {
         "file": "src/cli/http-command.test.ts",
         "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
@@ -140,9 +137,10 @@
     ]
   },
   "mainKnownFailureFiles": {
-    "passed": 146,
+    "passed": 207,
     "failed": 29,
     "skipped": 6,
+    "failedSuites": 21,
     "failures": [
       {
         "file": "src/cli/http-command.test.ts",
@@ -372,12 +370,7 @@
       "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
     }
   ],
-  "fullRunOnlyFailures": [
-    {
-      "file": "src/cli/composio-accounts-deferred.test.ts",
-      "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
-    }
-  ],
+  "fullRunOnlyFailures": [],
   "isolatedComposioReruns": {
     "branch": {
       "passed": 1,
@@ -505,8 +498,36 @@
     }
   ],
   "notes": [
-    "The exact required selection completed without exclusions. It is not green.",
-    "27 failure names reproduced on the same main; the remaining Composio spawn case passes unchanged in isolated branch/main reruns.",
-    "Six real serve startup modes passed in the focused selection, with a fake OS keychain for the legacy-entry path."
-  ]
+    "The exact required selection completed again after integrating launch from main. It is not green.",
+    "All 27 final failure names reproduce on the same main. No unclassified additional failure remains.",
+    "The prior Composio spawn failure passes unchanged in isolated branch/main reruns and in the final full run.",
+    "No exclusions, timeout changes or new skip annotations were introduced."
+  ],
+  "initialBeforeLaunchMerge": {
+    "base": "3afbbc85bfc2ad5e67fb7f9435cecf492e238f3a",
+    "testedCodeCommit": "e7228631b04f76fa60878e5a420470fd54c4ccbd",
+    "passed": 8861,
+    "failed": 28,
+    "skipped": 193,
+    "fullRunOnlyFailures": [
+      {
+        "file": "src/cli/composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      }
+    ],
+    "isolatedComposioReruns": {
+      "branch": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "main": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    }
+  }
 }
