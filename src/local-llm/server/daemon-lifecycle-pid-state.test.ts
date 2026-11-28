@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { resolvePidFilePath } from "../backend-paths.js";
 import { coreSessionPath } from "../core/core-state.js";
 import { readChatDaemonPidState } from "./daemon-lifecycle.js";
+import { readManagedEngineLiveness, readManagedModelProcess } from "./engine-liveness.js";
 
 /** A pid that existed a moment ago and is gone now. */
 function exitedPid(): number {
@@ -36,6 +37,8 @@ describe("readChatDaemonPidState", () => {
     expect(readChatDaemonPidState(dir)).toBe("alive");
     writeFileSync(resolvePidFilePath(dir), String(exitedPid()));
     expect(readChatDaemonPidState(dir)).toBe("dead");
+    expect(readManagedEngineLiveness(dir)).toBe("dead");
+    expect(readManagedModelProcess(dir)).toBe("none");
   });
 
   it("prefers the Core session record's pid over the pid file", () => {
@@ -45,6 +48,8 @@ describe("readChatDaemonPidState", () => {
     writeFileSync(record, JSON.stringify({ pid: exitedPid(), port: 1 }));
     writeFileSync(resolvePidFilePath(dir), String(process.pid));
     expect(readChatDaemonPidState(dir)).toBe("dead");
+    expect(readManagedEngineLiveness(dir)).toBe("dead");
+    expect(readManagedModelProcess(dir)).toBe("none");
   });
 
   it("does not report an unloaded awaitingExit Core server as alive, even with its old pid mirror", () => {
@@ -54,6 +59,8 @@ describe("readChatDaemonPidState", () => {
     writeFileSync(record, JSON.stringify({ pid: process.pid, awaitingExit: true }));
     writeFileSync(resolvePidFilePath(dir), String(process.pid));
     expect(readChatDaemonPidState(dir)).toBe("no_pid");
+    expect(readManagedEngineLiveness(dir)).toBe("no_pid");
+    expect(readManagedModelProcess(dir)).toBe("none");
   });
 
   it("never deletes a stale pid file, unlike readRunningPid", () => {
