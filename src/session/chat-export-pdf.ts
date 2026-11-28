@@ -221,6 +221,22 @@ class PageWriter {
     this.atTop = false;
   }
 
+  /** Preserve every empty line/page, coalescing only contiguous drawing ops. */
+  blankCodeLines(count: number, size: number, options: LineOptions): void {
+    const lead = size * 1.4;
+    const x = MARGIN + (options.indent ?? 0);
+    while (count > 0) {
+      if (this.y - lead < BOTTOM) this.newPage();
+      const top = this.y;
+      // Use the same arithmetic/page boundary as line(), without per-line
+      // formatting, secret scans or duplicate background/quote-bar commands.
+      do { this.y -= lead; count -= 1; } while (count > 0 && this.y - lead >= BOTTOM);
+      if (options.shade) this.ops.push(`0.95 g ${num(x - 4)} ${num(this.y)} ${num(CONTENT_W - (options.indent ?? 0) + 8)} ${num(top - this.y)} re f`);
+      if (options.bar) this.ops.push(`0.75 G 1.5 w ${num(x - 9)} ${num(top)} m ${num(x - 9)} ${num(this.y)} l S`);
+      this.atTop = false;
+    }
+  }
+
   rule(): void {
     if (this.y - 12 < BOTTOM) this.newPage();
     const y = this.y - 6;
@@ -387,7 +403,21 @@ class PdfLayout {
         const indent = (options.indent ?? 0) + 8;
         const perLine = Math.max(1, Math.floor((CONTENT_W - indent) / (CODE_SIZE * 0.6)));
         let marker = options.marker;
-        for (const raw of (token as Tokens.Code).text.split("\n")) {
+        const rows = (token as Tokens.Code).text.split("\n");
+        for (let i = 0; i < rows.length; i += 1) {
+          const raw = rows[i]!;
+          if (raw.length === 0) {
+            let end = i + 1;
+            while (end < rows.length && rows[end] === "") end += 1;
+            let count = end - i;
+            if (marker) {
+              this.writer.line([], CODE_SIZE, { ...options, indent, shade: true, marker });
+              marker = undefined; count -= 1;
+            }
+            this.writer.blankCodeLines(count, CODE_SIZE, { ...options, indent, shade: true });
+            i = end - 1;
+            continue;
+          }
           const text = maskChatExportText(this.enc.encode(raw), this.options);
           const chunks = text.length === 0 ? [""] : (text.match(new RegExp(`.{1,${perLine}}`, "g")) ?? [""]);
           for (const chunk of chunks) {

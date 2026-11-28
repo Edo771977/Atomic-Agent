@@ -4,7 +4,8 @@ import { createRuntimeTaskStores } from "./runtime-task-services.js";
 import { traceFilePath } from "../../tracing/trace/trace-sink.js";
 import { privacyVaultFor, forgetPrivacyVault } from "../../privacy/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { Database } from "../../native/load-better-sqlite3.js";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,6 +46,49 @@ describe("runtime session phases", () => {
     await rm(dir, { recursive: true, force: true });
   });
   async function open() { const store = await prepareRuntimeSessionStore(config, logger); stores.push(store); return store; }
+
+  it("purges a fresh ownerless task, Fusion, spill and all private sentinel bytes on boot", async () => {
+    const id = "w11-private";
+    const secret = "W11_ALL_STATE_SECRET_SENTINEL";
+    const checkpoints = new FileCheckpointStore(join(dir, "checkpoints"));
+    const spill = new ToolOutputSpill({ baseDir: join(dir, "spill") });
+    const fusion = new FusionRunStore({ dir: join(dir, FUSION_RUNS_DIR_NAME) });
+    const run = fusion.start({ sessionId: id, workingDir: dir, args: { tasks: [], context: secret }, tasks: [], waveCount: 1 });
+    run.finish("interrupted");
+    await spill.spill("os.shell.run", id, compressToolResult({ tool: "os.shell.run", status: "ok", output: (secret + "\n").repeat(5000) }));
+    const seeded = new SessionStore({ dbFile: config.paths.sessionsDbFile });
+    seeded.save(recordTurn(sessions.createEmptySessionState({ id, workingDir: dir, incognito: seeded.newIncognitoMark() }), userTurn(secret)));
+    seeded.close();
+    await mkdir(config.paths.tracesDir, { recursive: true });
+    await writeFile(traceFilePath(config.paths.tracesDir, id), secret);
+    const tasks = new TaskStore({ dbFile: config.paths.tasksDbFile });
+    const task = tasks.create({ sessionId: id, userMessage: secret, origin: "cli", maxAttempts: 1 });
+    tasks.markRunning(task.id);
+    tasks.close();
+    const raw = new Database(config.paths.tasksDbFile);
+    raw.prepare("UPDATE tasks SET run_owner = NULL").run();
+    raw.close();
+    const first = await prepareRuntimeSessionStore(config, logger, checkpoints, spill);
+    stores.push(first);
+    expect(first.load(id)).toBeNull();
+    expect(fusion.load(run.runId)).toBeNull();
+    expect(existsSync(spill.dirFor(id))).toBe(false);
+    first.close();
+    stores.splice(stores.indexOf(first), 1);
+    const second = await prepareRuntimeSessionStore(config, logger, checkpoints, spill);
+    stores.push(second);
+    expect(second.listRecent()).toEqual([]);
+    second.close();
+    stores.splice(stores.indexOf(second), 1);
+    const scan = (root: string): void => {
+      for (const entry of readdirSync(root, { withFileTypes: true })) {
+        const path = join(root, entry.name);
+        if (entry.isDirectory()) scan(path);
+        else expect(readFileSync(path).includes(Buffer.from(secret)), path).toBe(false);
+      }
+    };
+    scan(dir);
+  });
 
   it("forgets the vault when a regular or incognito chat is deleted", async () => {
     const store = await open();

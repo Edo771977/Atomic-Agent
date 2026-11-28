@@ -31,7 +31,7 @@ Selective imports for offline use and chat data cleanup:
 - `fix/ato-1085-offline-telemetry` (`1ab6b946dbaa8e458aca8e7c675bd930e9b84b72`): drop telemetry, feature flag lookups and update checks in offline mode.
 - `fix/ato-1501-delete-file-checkpoints-with-chat` (`7fb250af1a6fd7334ee3f0f553fb046669ba5f08`): delete file checkpoints when a chat is deleted. The test conflict was resolved by keeping both the fork's `TaskStore` import and the upstream `FileCheckpointStore` import.
 
-- `fix/ato-1547-incognito-tasks-after-crash` ([#1595](https://github.com/AtomicBot-ai/atomic-agent/pull/1595)): the boot sweep removes the abandoned chat’s tasks before task recovery and keeps failed cleanups eligible for retry, including when file checkpoints cannot be removed. Fusion checkpoints and spilled outputs use the fork’s existing cleanup.
+- `fix/ato-1547-incognito-tasks-after-crash` ([#1595](https://github.com/AtomicBot-ai/atomic-agent/pull/1595)): the boot sweep removes the abandoned chat’s tasks before task recovery and keeps failed cleanups eligible for retry, including when file checkpoints cannot be removed. Fusion checkpoints and spilled outputs use the fork’s existing cleanup. W11.1 ([fork #309](https://github.com/Edo771977/Atomic-Agent/pull/309)) imports #1780 (`74396137`) for running tasks with no recorded owner, at any age. A null owner means unknown ownership; it is not evidence of a dead task owner. This rule applies after the incognito chat itself is proved orphaned. The fork retains every row when any claim has a live, unreadable or malformed owner, irrespective of age; upstream’s cancellation/age fallback is not used. Ownership and task/run/idea deletion share one immediate transaction. Secure deletion, a database rebuild and WAL truncation remove legacy page remnants; compaction runs once after the sweep, only with changed data or a pending retry. Disk-full or pinned-reader failures are warned and leave a content-free database marker for the next boot, without retaining the chat or transcript. Sentinel tests scan state files and exercise Fusion/spill removal and a second boot.
 - Fusion model routing ([#1560](https://github.com/AtomicBot-ai/atomic-agent/pull/1560) and [#1561](https://github.com/AtomicBot-ai/atomic-agent/pull/1561)): legacy legs now send their configured models, and workers can escalate to a different model on the same provider. The fork retains team member selection, reviewer independence and signed receipt attribution.
 
 Selective Privacy Shield imports:
@@ -255,6 +255,8 @@ The B4c Composio account CLI/TUI import (#1687/#1688) is deferred: connected acc
 
 The upstream #1639 Python-to-MCP bridge remains deferred in B6a. CLI trust strings do not provide the fork's TUI confirmation, content identity or child write protection; changed plugin code executes without renewed trust. No bridge or shim is shipped. [Review and reproducible tests](../reviews/b6a-hermes-bridge.md).
 
+W9.1 keeps upstream #1814 project/profile slash commands deferred: trusting an unrelated skill admits unseen commands, changed bytes remain active, project names override profile names, and linked command roots escape containment. No folder-command loader is shipped. Existing plugin commands remain available. [Evidence and reopening requirements](../reviews/w91-persona-commands.md).
+
 ## MCP over HTTP
 
 The HTTP MCP endpoint from upstream #1705 remains deferred in B3. Its transport registry is shared across credentials and idle sessions only expire when another initialize runs. No /mcp routes or permissions are added. Import requires token ownership, bounded admission and timed stream closure, alongside the existing memory scope and skill-confirmation rules. [HTTP review](../../src/http/README.md)
@@ -283,7 +285,19 @@ The B4a import of upstream #1671 is deferred: a marked child can read/delete a s
 
 ## B7a follow-up hardening
 
-The follow-up to #273/#274/#277 shares guarded export writes, masks presentation-equivalent keys in PDF/HTML/Word, bounds HTTP rendering and refuses tool-child CLI exports. Refusal types use eight fixed literals and params come only from structured fields. TUI startup markers are managed-only, with the existing 90-second pending/no-process ceiling pinned by a regression. [Review and validation](../reviews/b7a-followup-hardening.md).
+The follow-up to #273/#274/#277 shares guarded export writes, masks presentation-equivalent keys in PDF/HTML/Word, bounds HTTP rendering and refuses tool-child CLI exports. Refusal types use twelve fixed literals and params come only from structured fields. TUI startup markers are managed-only, with the existing 90-second pending/no-process ceiling pinned by a regression. [Review and validation](../reviews/b7a-followup-hardening.md).
+
+The next [export/report follow-up](../reviews/b7a-export-followup2.md) decodes HTML references and checks joined Markdown labels, budgets only included export text, uses effective protected roots, documents replacement permissions/concurrency and advisory CLI marking, tightens TUI path syntax, adds four reviewed report types and skips projection for plain printable ASCII.
+
+The [PR 281 review](../reviews/b7a-281-review.md) bounds redaction parsing, shares instruction-loader protection names across nested/ancestor project paths, caps HTTP exports at 20,000 stored turns and rejects Unicode dash/minus path words. Backslash and `<` retain projection. Linked candidate blocks may be conservatively redacted. External Markdown viewers hiding raw HTML tags/comments can still rejoin a key; this pre-existing presentation limit is explicitly documented, and the built-in HTML/PDF/Word formats keep raw HTML inert.
+
+The [second PR 281 review](../reviews/b7a-281-review2.md) retains inline checks where code-span trimming, forced breaks or adjacent cells can join visible text. Literal fallback closes list context with a fence longer than internal runs. NBSP entity projection is covered; the pre-existing extreme-nesting stack/work limit remains documented. Flat and bounded-list-context million-character controls retain a two-second rendering budget.
+
+The [third PR 281 review](../reviews/b7a-281-review3.md) keeps open HTML block contexts and backtick/tilde fences together through closing or end of transcript before choosing fallback. The same limits apply across turns and after the parser budget is exhausted. Detector projection also covers small invisible/control/XML-filtered forms without known keys, and CRLF is normalized before grouping. All previous controls remain alongside million-character HTML/PDF cases for every modeled context.
+
+The [fifth PR 281 review](../reviews/b7a-281-review5.md) removes quadratic suffix trimming inside open contexts, batches blank PDF drawing without changing pagination, and admits harmless short paragraphs without redundant redaction parsing. Million-blank-line HTML/PDF controls and comparisons against main supplement the previous masking, path and parser guarantees.
+
+The [sixth PR 281 review](../reviews/b7a-281-review6.md) charges harmless and reused syntax lines to the same renderer budget. Exhausted adjacent blocks share literal fallback, keeping million-character emphasis/image fixtures bounded in HTML, Word and PDF. Reference-label projection also preserves structural underscores in detector prefixes, including definitions outside the current block.
 
 ## Provider refusal reports
 

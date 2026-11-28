@@ -1,0 +1,836 @@
+{
+  "base": "6a3106eb7d1650c93b2e754c26f96ef18724897e",
+  "integration": "595a0a1c0",
+  "beforeCorrections": "595a0a1c0",
+  "sourceTree": "b65244a3503a060cfe2fefe4ec54a9a605453a5e",
+  "origin": "https://github.com/Edo771977/Atomic-Agent.git",
+  "upstream": "https://github.com/AtomicBot-ai/atomic-agent.git",
+  "node": "v26.13.1",
+  "platform": "win32",
+  "checks": {
+    "lint": 0,
+    "importsCheck": 0,
+    "typecheckTests": 0,
+    "docsCheck": 0,
+    "existingTypeDebt": 669,
+    "newTypeErrors": 0
+  },
+  "suite": "npx vitest run src/session src/tui src/cli src/http",
+  "main": {
+    "passed": 8630,
+    "failed": 30,
+    "skipped": 42,
+    "files": 795
+  },
+  "final": {
+    "passed": 9233,
+    "failed": 29,
+    "skipped": 42,
+    "files": 800
+  },
+  "mainFailures": [
+    "src/cli/http-command.test.ts :: atag http tokens (ATO-583) accepts --role=<role>",
+    "src/cli/http-command.test.ts :: atag http tokens (ATO-583) add prints the token once on stdout; list never shows it",
+    "src/cli/http-command.test.ts :: atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error",
+    "src/cli/http-command.test.ts :: refuses token management from an agent tool child",
+    "src/cli/memory-backup.test.ts :: atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir",
+    "src/cli/memory-backup.test.ts :: atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL",
+    "src/cli/serve-auth-process.test.ts :: rejects closed stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects empty stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects invalid stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects oversized stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects short stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects unterminated stdin before starting serve",
+    "src/cli/serve-command.test.ts :: registers the active serve key for masking (undefined)",
+    "src/cli/serve-command.test.ts :: serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime",
+    "src/cli/skill-history-command.test.ts :: skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)",
+    "src/http/http-token-store.test.ts :: does not store a bearer token accidentally supplied as a name",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) add returns the token once and stores only its hash, owner-only",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) never writes over a broken file",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) refuses a duplicate name and a bad name",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) remove drops one token and reports an unknown name",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) two tokens never come out the same",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for admin until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for member until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for operator until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for owner until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced",
+    "src/http/scoped-auth.test.ts :: scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request",
+    "src/session/project-decisions.test.ts :: record writes are serialised beside the record (issue #109 review b3w) two processes writing without the folder lock lose no update: each ok is one seq"
+  ],
+  "finalFailures": [
+    "src/cli/http-command.test.ts :: atag http tokens (ATO-583) accepts --role=<role>",
+    "src/cli/http-command.test.ts :: atag http tokens (ATO-583) add prints the token once on stdout; list never shows it",
+    "src/cli/http-command.test.ts :: atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error",
+    "src/cli/http-command.test.ts :: refuses token management from an agent tool child",
+    "src/cli/memory-backup.test.ts :: atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir",
+    "src/cli/memory-backup.test.ts :: atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL",
+    "src/cli/serve-auth-process.test.ts :: rejects closed stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects empty stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects invalid stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects oversized stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects short stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects unterminated stdin before starting serve",
+    "src/cli/serve-command.test.ts :: registers the active serve key for masking (undefined)",
+    "src/cli/serve-command.test.ts :: serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime",
+    "src/cli/skill-history-command.test.ts :: skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)",
+    "src/http/http-token-store.test.ts :: does not store a bearer token accidentally supplied as a name",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) add returns the token once and stores only its hash, owner-only",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) never writes over a broken file",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) refuses a duplicate name and a bad name",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) remove drops one token and reports an unknown name",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) two tokens never come out the same",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for admin until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for member until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for operator until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for owner until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced",
+    "src/http/scoped-auth.test.ts :: scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+  ],
+  "mainSuiteErrors": [],
+  "finalSuiteErrors": [],
+  "mainUnhandledErrors": [],
+  "finalUnhandledErrors": [],
+  "addedFailures": [],
+  "removedFailures": [
+    "src/session/project-decisions.test.ts :: record writes are serialised beside the record (issue #109 review b3w) two processes writing without the folder lock lose no update: each ok is one seq"
+  ],
+  "concurrencyRerun": {
+    "file": "src/session/project-decisions.test.ts",
+    "main": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "files": 1
+    },
+    "final": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "files": 1
+    },
+    "productionAndTestIdentical": true
+  },
+  "redBefore": {
+    "blankLines": {
+      "passed": 0,
+      "failed": 6,
+      "skipped": 276,
+      "files": 1,
+      "failures": [
+        "src/session/export-literal-context.test.ts :: html handles a million blank lines in an unclosed <!-- within two seconds",
+        "src/session/export-literal-context.test.ts :: html handles a million blank lines in an unclosed <pre> within two seconds",
+        "src/session/export-literal-context.test.ts :: html handles a million blank lines in an unclosed ~~~ within two seconds",
+        "src/session/export-literal-context.test.ts :: pdf handles a million blank lines in an unclosed <!-- within two seconds",
+        "src/session/export-literal-context.test.ts :: pdf handles a million blank lines in an unclosed <pre> within two seconds",
+        "src/session/export-literal-context.test.ts :: pdf handles a million blank lines in an unclosed ~~~ within two seconds"
+      ]
+    },
+    "shortParagraphs": {
+      "passed": 0,
+      "failed": 4,
+      "skipped": 22,
+      "files": 1,
+      "failures": [
+        "src/session/export-work-budget.test.ts :: html keeps a million short syntax paragraphs within 1.3 times main: [a](\n\n",
+        "src/session/export-work-budget.test.ts :: html keeps a million short syntax paragraphs within 1.3 times main: hello *x*\n\n",
+        "src/session/export-work-budget.test.ts :: pdf keeps a million short syntax paragraphs within 1.3 times main: [a](\n\n",
+        "src/session/export-work-budget.test.ts :: pdf keeps a million short syntax paragraphs within 1.3 times main: hello *x*\n\n"
+      ]
+    },
+    "splitPrefixIntermediate": {
+      "passed": 0,
+      "failed": 4,
+      "skipped": 206,
+      "files": 1,
+      "failures": [
+        "src/session/export-render-redaction.test.ts :: docx retains detector admission for a prefix split by a link",
+        "src/session/export-render-redaction.test.ts :: html retains detector admission for a prefix split by a link",
+        "src/session/export-render-redaction.test.ts :: markdown retains detector admission for a prefix split by a link",
+        "src/session/export-render-redaction.test.ts :: pdf retains detector admission for a prefix split by a link"
+      ]
+    }
+  },
+  "focused": {
+    "passed": 968,
+    "failed": 0,
+    "skipped": 0,
+    "files": 27
+  },
+  "focusedMeasurements": [
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "comment",
+      "elapsedMs": 78.53719999999998
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "pre",
+      "elapsedMs": 70.4047999999998
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "script",
+      "elapsedMs": 60.8753999999999
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "style",
+      "elapsedMs": 69.36969999999974
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "textarea",
+      "elapsedMs": 66.81970000000001
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "html",
+      "pattern": "hello *x*\n\n",
+      "elapsedMs": 292.4168000000002,
+      "mainMs": 391.25480000000016,
+      "ratio": 0.7473820129491066
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "CDATA",
+      "elapsedMs": 75.10899999999992
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "processing instruction",
+      "elapsedMs": 97.90499999999975
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "declaration",
+      "elapsedMs": 100.82150000000001
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "backtick fence",
+      "elapsedMs": 87.83260000000018
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "tilde fence",
+      "elapsedMs": 88.31079999999974
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "comment",
+      "elapsedMs": 205.23549999999977
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "pre",
+      "elapsedMs": 227.42119999999977
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "script",
+      "elapsedMs": 225.15599999999995
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "style",
+      "elapsedMs": 241.52190000000064
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "textarea",
+      "elapsedMs": 220.08569999999963
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "html",
+      "pattern": "[a](\n\n",
+      "elapsedMs": 554.3013999999998,
+      "mainMs": 585.0549999999998,
+      "ratio": 0.9474346856278469
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "CDATA",
+      "elapsedMs": 226.78390000000036
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "processing instruction",
+      "elapsedMs": 187.02919999999995
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "declaration",
+      "elapsedMs": 220.13830000000053
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "backtick fence",
+      "elapsedMs": 235.70640000000003
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "tilde fence",
+      "elapsedMs": 226.73390000000018
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "html",
+      "opening": "<!--",
+      "elapsedMs": 266.39320000000043
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "html",
+      "opening": "~~~",
+      "elapsedMs": 264.14609999999993
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "html",
+      "opening": "<pre>",
+      "elapsedMs": 247.20060000000012
+    },
+    {
+      "type": "LITERAL_MILLION",
+      "format": "html",
+      "context": "bulleted",
+      "elapsedMs": 103.02210000000014
+    },
+    {
+      "type": "LITERAL_MILLION",
+      "format": "html",
+      "context": "ordered",
+      "elapsedMs": 98.10130000000026
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "pdf",
+      "opening": "<!--",
+      "elapsedMs": 769.6646000000001
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "pdf",
+      "opening": "~~~",
+      "elapsedMs": 753.3143999999993
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "pdf",
+      "pattern": "hello *x*\n\n",
+      "elapsedMs": 767.396999999999,
+      "mainMs": 1016.8892000000005,
+      "ratio": 0.7546515392237411
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "pdf",
+      "opening": "<pre>",
+      "elapsedMs": 784.3723000000009
+    },
+    {
+      "type": "LITERAL_MILLION",
+      "format": "pdf",
+      "context": "bulleted",
+      "elapsedMs": 242.42799999999988
+    },
+    {
+      "type": "LITERAL_MILLION",
+      "format": "pdf",
+      "context": "ordered",
+      "elapsedMs": 231.35759999999937
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "pdf",
+      "pattern": "[a](\n\n",
+      "elapsedMs": 1174.2439000000013,
+      "mainMs": 1124.4133000000002,
+      "ratio": 1.0443169784633473
+    },
+    {
+      "type": "MILLION",
+      "format": "markdown",
+      "pattern": "ordinary words ",
+      "elapsedMs": 17.96059999999852
+    },
+    {
+      "type": "MILLION",
+      "format": "markdown",
+      "pattern": "[x](",
+      "elapsedMs": 29.51550000000134
+    },
+    {
+      "type": "MILLION",
+      "format": "markdown",
+      "pattern": "*_`~",
+      "elapsedMs": 37.981400000000576
+    },
+    {
+      "type": "MILLION",
+      "format": "markdown",
+      "pattern": "before ` code ` after ",
+      "elapsedMs": 28.842200000002777
+    },
+    {
+      "type": "PERF",
+      "format": "markdown",
+      "kind": "links",
+      "elapsedMs": 1.3353000000024622,
+      "mainMs": 5.027400000002672
+    },
+    {
+      "type": "PERF",
+      "format": "markdown",
+      "kind": "delimiters",
+      "elapsedMs": 1.7302999999992608,
+      "mainMs": 4.003199999999197
+    },
+    {
+      "type": "MILLION",
+      "format": "html",
+      "pattern": "ordinary words ",
+      "elapsedMs": 54.59309999999823
+    },
+    {
+      "type": "MILLION",
+      "format": "html",
+      "pattern": "[x](",
+      "elapsedMs": 67.41170000000056
+    },
+    {
+      "type": "MILLION",
+      "format": "html",
+      "pattern": "*_`~",
+      "elapsedMs": 74.3611000000019
+    },
+    {
+      "type": "MILLION",
+      "format": "html",
+      "pattern": "before ` code ` after ",
+      "elapsedMs": 68.3192999999992
+    },
+    {
+      "type": "PERF",
+      "format": "html",
+      "kind": "links",
+      "elapsedMs": 3.4593000000022585,
+      "mainMs": 570.9831999999988
+    },
+    {
+      "type": "PERF",
+      "format": "html",
+      "kind": "delimiters",
+      "elapsedMs": 4.172199999997247,
+      "mainMs": 53.93159999999989
+    },
+    {
+      "type": "MILLION",
+      "format": "pdf",
+      "pattern": "ordinary words ",
+      "elapsedMs": 143.24759999999878
+    },
+    {
+      "type": "MILLION",
+      "format": "pdf",
+      "pattern": "[x](",
+      "elapsedMs": 151.35499999999956
+    },
+    {
+      "type": "MILLION",
+      "format": "pdf",
+      "pattern": "*_`~",
+      "elapsedMs": 155.8804999999993
+    },
+    {
+      "type": "MILLION",
+      "format": "pdf",
+      "pattern": "before ` code ` after ",
+      "elapsedMs": 162.17349999999715
+    },
+    {
+      "type": "PERF",
+      "format": "pdf",
+      "kind": "links",
+      "elapsedMs": 8.34150000000227,
+      "mainMs": 797.6383999999998
+    },
+    {
+      "type": "PERF",
+      "format": "pdf",
+      "kind": "delimiters",
+      "elapsedMs": 13.357700000000477,
+      "mainMs": 75.59050000000207
+    },
+    {
+      "type": "PERF",
+      "format": "markdown",
+      "kind": "ordinary-1000-pairs",
+      "elapsedMs": 5.787400000001071,
+      "mainMs": 17.152299999997922,
+      "ratio": 0.3374124752949617
+    }
+  ],
+  "suiteMeasurements": [
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "comment",
+      "elapsedMs": 76.16550000000007
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "pre",
+      "elapsedMs": 76.39280000000008
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "script",
+      "elapsedMs": 72.06200000000013
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "style",
+      "elapsedMs": 66.24130000000014
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "textarea",
+      "elapsedMs": 63.98810000000003
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "CDATA",
+      "elapsedMs": 80.85179999999991
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "processing instruction",
+      "elapsedMs": 100.71549999999979
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "html",
+      "pattern": "hello *x*\n\n",
+      "elapsedMs": 313.80060000000003,
+      "mainMs": 444.53780000000006,
+      "ratio": 0.7059030750590838
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "declaration",
+      "elapsedMs": 98.49429999999984
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "backtick fence",
+      "elapsedMs": 107.37390000000005
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "html",
+      "context": "tilde fence",
+      "elapsedMs": 97.20370000000003
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "comment",
+      "elapsedMs": 245.35230000000047
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "pre",
+      "elapsedMs": 222.54019999999946
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "script",
+      "elapsedMs": 205.4310999999998
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "style",
+      "elapsedMs": 226.58590000000004
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "textarea",
+      "elapsedMs": 222.46930000000066
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "CDATA",
+      "elapsedMs": 244.04289999999946
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "processing instruction",
+      "elapsedMs": 214.3801999999996
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "html",
+      "pattern": "[a](\n\n",
+      "elapsedMs": 555.0895,
+      "mainMs": 598.5045,
+      "ratio": 0.9274608628673636
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "declaration",
+      "elapsedMs": 230.4938000000002
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "backtick fence",
+      "elapsedMs": 217.14149999999972
+    },
+    {
+      "type": "CONTEXT_MILLION",
+      "format": "pdf",
+      "context": "tilde fence",
+      "elapsedMs": 229.95959999999923
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "html",
+      "opening": "<!--",
+      "elapsedMs": 260.77610000000004
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "html",
+      "opening": "~~~",
+      "elapsedMs": 269.39509999999973
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "html",
+      "opening": "<pre>",
+      "elapsedMs": 260.95520000000033
+    },
+    {
+      "type": "LITERAL_MILLION",
+      "format": "html",
+      "context": "bulleted",
+      "elapsedMs": 96.5023999999994
+    },
+    {
+      "type": "LITERAL_MILLION",
+      "format": "html",
+      "context": "ordered",
+      "elapsedMs": 104.74309999999969
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "pdf",
+      "opening": "<!--",
+      "elapsedMs": 742.288199999999
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "pdf",
+      "opening": "~~~",
+      "elapsedMs": 793.065700000001
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "pdf",
+      "pattern": "hello *x*\n\n",
+      "elapsedMs": 751.5020000000004,
+      "mainMs": 1019.6480999999985,
+      "ratio": 0.7370209388905854
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "pdf",
+      "opening": "<pre>",
+      "elapsedMs": 824.7061999999987
+    },
+    {
+      "type": "LITERAL_MILLION",
+      "format": "pdf",
+      "context": "bulleted",
+      "elapsedMs": 245.47530000000006
+    },
+    {
+      "type": "LITERAL_MILLION",
+      "format": "pdf",
+      "context": "ordered",
+      "elapsedMs": 233.64519999999902
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "pdf",
+      "pattern": "[a](\n\n",
+      "elapsedMs": 1261.8781999999992,
+      "mainMs": 1307.6171000000013,
+      "ratio": 0.9650211824241194
+    },
+    {
+      "type": "MILLION",
+      "format": "markdown",
+      "pattern": "ordinary words ",
+      "elapsedMs": 21.04239999999845
+    },
+    {
+      "type": "MILLION",
+      "format": "markdown",
+      "pattern": "[x](",
+      "elapsedMs": 38.17789999999877
+    },
+    {
+      "type": "MILLION",
+      "format": "markdown",
+      "pattern": "*_`~",
+      "elapsedMs": 39.48199999999997
+    },
+    {
+      "type": "MILLION",
+      "format": "markdown",
+      "pattern": "before ` code ` after ",
+      "elapsedMs": 32.71589999999924
+    },
+    {
+      "type": "PERF",
+      "format": "markdown",
+      "kind": "links",
+      "elapsedMs": 1.5635999999976775,
+      "mainMs": 4.361899999999878
+    },
+    {
+      "type": "PERF",
+      "format": "markdown",
+      "kind": "delimiters",
+      "elapsedMs": 1.9170999999987544,
+      "mainMs": 4.6274000000012165
+    },
+    {
+      "type": "MILLION",
+      "format": "html",
+      "pattern": "ordinary words ",
+      "elapsedMs": 47.976699999999255
+    },
+    {
+      "type": "MILLION",
+      "format": "html",
+      "pattern": "[x](",
+      "elapsedMs": 54.608000000000175
+    },
+    {
+      "type": "MILLION",
+      "format": "html",
+      "pattern": "*_`~",
+      "elapsedMs": 73.23909999999887
+    },
+    {
+      "type": "MILLION",
+      "format": "html",
+      "pattern": "before ` code ` after ",
+      "elapsedMs": 75.39419999999882
+    },
+    {
+      "type": "PERF",
+      "format": "html",
+      "kind": "links",
+      "elapsedMs": 4.3149000000012165,
+      "mainMs": 753.3834000000024
+    },
+    {
+      "type": "PERF",
+      "format": "html",
+      "kind": "delimiters",
+      "elapsedMs": 5.012800000000425,
+      "mainMs": 64.73570000000109
+    },
+    {
+      "type": "MILLION",
+      "format": "pdf",
+      "pattern": "ordinary words ",
+      "elapsedMs": 225.5072
+    },
+    {
+      "type": "MILLION",
+      "format": "pdf",
+      "pattern": "[x](",
+      "elapsedMs": 163.6395999999986
+    },
+    {
+      "type": "MILLION",
+      "format": "pdf",
+      "pattern": "*_`~",
+      "elapsedMs": 188.39620000000286
+    },
+    {
+      "type": "MILLION",
+      "format": "pdf",
+      "pattern": "before ` code ` after ",
+      "elapsedMs": 165.69580000000133
+    },
+    {
+      "type": "PERF",
+      "format": "pdf",
+      "kind": "links",
+      "elapsedMs": 8.574599999999919,
+      "mainMs": 779.3034000000007
+    },
+    {
+      "type": "PERF",
+      "format": "pdf",
+      "kind": "delimiters",
+      "elapsedMs": 14.410400000000664,
+      "mainMs": 83.41110000000117
+    },
+    {
+      "type": "PERF",
+      "format": "markdown",
+      "kind": "ordinary-1000-pairs",
+      "elapsedMs": 6.380799999998999,
+      "mainMs": 16.899999999997817,
+      "ratio": 0.37756213017750434
+    }
+  ]
+}

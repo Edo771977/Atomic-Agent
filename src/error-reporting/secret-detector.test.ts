@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as detector from "./secret-detector.js";
 
 import {
   knownSecretsFromEnv,
@@ -28,6 +29,23 @@ const TELEGRAM = "123456789" + ":" + "AAH" + "x9Kd2Lm8Pq4Rs7Tu1Vw5Xy3Za6Bc0Def";
 const JWT =
   "eyJ" + "hbGciOiJIUzI1NiJ9" + ".eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0" + ".dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U";
 const PEM_BODY = "MIIEpAIBAAKCAQEA1234567890abcdefABCDEF+/xyz\nQWERTYuiop0987654321asdfghjklZXCVBNM==";
+
+it.each([
+  OPENAI, OPENAI_CLASSIC, ANTHROPIC, OPENROUTER, GITHUB_PAT, GITHUB_OAUTH, GITHUB_FINE,
+  SLACK_BOT, SLACK_USER, AWS, GOOGLE, HF, STRIPE_LIVE, STRIPE_RESTRICTED, TELEGRAM, JWT,
+  "atag_" + "Aa0_-".repeat(8) + "Bcd",
+  "Authorization: Basic dXNlcjpwYXNzd29yZA==", "Bearer abcDEF123456ghiJKL789xyz",
+  "Cookie: sid=abc123def456", "postgres://user:password123@host", 'API_KEY="abcd1234EFGH5678"',
+  "-----BEGIN PRIVATE KEY-----\n" + PEM_BODY + "\n-----END PRIVATE KEY-----",
+])("projected admission remains a superset of the detector: %#", sample => {
+  expect(maskSecrets(sample)).not.toBe(sample);
+  const compact = sample.replace(/[_*`~\\\s]/g, "");
+  expect(detector.mayContainProjectedSecret(compact)).toBe(true);
+  expect(detector.mayContainProjectedSecret([...compact].join("](/label)["))).toBe(true);
+});
+it.each(["hello*x*", "[a]("])("projected admission excludes benign short syntax: %s", text => {
+  expect(detector.mayContainProjectedSecret(text)).toBe(false);
+});
 
 it("redacts a named HTTP token without needing its plaintext in the registry", () => {
   const token = "atag_" + "Aa0_-".repeat(8) + "Bcd";
