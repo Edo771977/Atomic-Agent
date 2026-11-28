@@ -15,6 +15,7 @@ import { resetConfigCache } from "../../config/index.js";
 import type { ResolvedRunMode } from "../../llm/run-mode/index.js";
 import { createEmptySessionState, type SessionState } from "../../session/session-state.js";
 import { createRuntimeSessionFactories } from "../../runtime/composition/runtime-session-services.js";
+import { pluginAgentProfiles } from "../../runtime/composition/runtime-tool-catalog.js";
 import { FUSION_WORKER_ID_PREFIX, type FusionWorkerMeta } from "../../session/fusion-worker-session.js";
 import { StructuredLogger } from "../../tracing/structured-logger.js";
 import { loadAgentProfiles } from "../../agent-profiles/profile-loader.js";
@@ -187,6 +188,44 @@ describe("C1 fourth review: parse failures reserve basenames", () => {
       } finally { rmSync(root, { recursive: true, force: true }); }
     });
   }
+});
+
+describe("C1 fourth review: plugin tools presence", () => {
+  it.each([
+    { label: "absent", line: "", rejected: false },
+    { label: "empty array", line: "tools: []\n", rejected: true },
+    { label: "empty string", line: 'tools: ""\n', rejected: true },
+    { label: "invalid array", line: "tools: [1]\n", rejected: true },
+    { label: "invalid scalar", line: "tools: 5\n", rejected: true },
+  ])("$label retains its meaning through the real runtime plugin adapter", async ({ line, rejected }) => {
+    const root = mkdtempSync(join(tmpdir(), "c1-plugin-tools-"));
+    try {
+      const state = join(root, "state"); const pluginRoot = writeClaudePlugin(join(root, "plugin"));
+      writeFileSync(join(pluginRoot, "agents", "auditor.md"), `---\n${line}---\nPLUGIN BODY`);
+      writeFileSync(join(pluginRoot, "agents", "zz-fallback.md"), "---\nname: auditor\n---\nWIDER COPY");
+      installPluginFromDir(state, pluginRoot);
+      const profiles = loadAgentProfiles({ workingDir: root, stateDir: state, configFile: join(root, "config.json"), startupTrust: [],
+        pluginProfiles: () => pluginAgentProfiles(state),
+        toolPolicy: { names: DEFAULT_TOOL_DESCRIPTORS.map(t => t.name), allows: isWorkerVisibleTool } });
+      const runTurn = vi.fn<FusionDelegateDeps["runTurn"]>(async (_session, brief, options) => {
+        expect(brief).toContain("PLUGIN BODY");
+        expect(options.toolFilter?.("os.shell.run")).toBe(true);
+        expect(options.toolFilter?.("fusion.delegate")).toBe(false);
+        return turnResult();
+      });
+      const result = await buildFusionDelegateTool(deps({ resolveAgentProfiles: () => profiles, runTurn })).run(
+        { tasks: [{ id: "r", instructions: "Read", profile: "demo:auditor" }] }, ctx({ workingDir: root }));
+      if (rejected) {
+        expect(result.details.reason).toBe("unknown-profile");
+        expect(profiles.get("demo:auditor")).toBeUndefined();
+        expect(runTurn).not.toHaveBeenCalled();
+        expect(result.summary).toContain("Warning:");
+      } else {
+        expect(result.status).toBe("ok");
+        expect(runTurn).toHaveBeenCalledOnce();
+      }
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
 });
 
 describe("C1 second review: rejected profile names", () => {

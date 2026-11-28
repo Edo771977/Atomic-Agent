@@ -137,7 +137,7 @@ export function pluginAgentProfiles(stateDir: string): AgentProfileBatch {
       description: p.description,
       prompt: p.prompt.trim(),
       ...(p.model === undefined ? {} : { model: p.model }),
-      ...(p.tools.length === 0 ? {} : { tools: p.tools }),
+      ...(p.toolsSpecified === false ? {} : { tools: p.tools }),
       source: "plugin",
       file: p.file,
     });
