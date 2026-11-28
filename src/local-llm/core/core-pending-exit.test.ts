@@ -139,6 +139,7 @@ describe("a Core model server that has not exited after its stop (ATO-1748)", ()
 
   it("keeps ownership when a cancelled load unloads a server that has not exited", async () => {
     const { pid, port } = await lingeringSession();
+    vi.spyOn(process, "platform", "get").mockReturnValue("win32");
     const abort = new AbortController();
     fake.snapshot.mockResolvedValueOnce({ sessions: [] }).mockResolvedValue({ sessions: [{ ...base, pid, port }] });
     fake.call.mockImplementation(async (path: string) => {
