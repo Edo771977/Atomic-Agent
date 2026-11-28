@@ -43,7 +43,7 @@ export const configImportRule: Rule = {
       if (i < 0 || !["node", "nodejs"].includes(program) && !cliName(target[i] ?? "")) continue;
       const verb = target.slice(i + 1).find(word => !word.startsWith("-"));
       const list = words.some(word => ["xargs", "parallel"].includes(programName(word)));
-      if (reset || verb === "import" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) {
+      if (reset || verb === "import" || verb === "launch" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) {
         // A calculated top-level verb may still identify a credential operation.
         // Keep that precise reason; unrelated indeterminate/import calls retain
         // this rule's explicit-consent classification.

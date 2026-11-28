@@ -26,12 +26,21 @@ export const externalCriticalFiles = [
   'src/tools/os/shell/shell-credential-xargs-semantics.test.ts',
   'src/tools/os/shell/shell-credential-compounds.test.ts',
   'src/tools/os/shell/shell-credential-groups.test.ts',
+  // W15.1: every launch regression is a whole-file critical check.
+  'src/cli/launch-command.test.ts',
+  'src/cli/launch-integrations.test.ts',
+  'src/cli/launch-serve.test.ts',
+  'src/cli/serve-refuse-approvals.test.ts',
+  'src/cli/launch-security.test.ts',
+  'src/cli/launch-consent.test.ts',
+  'src/cli/launch-process.test.ts',
+  'src/http/launch-token.test.ts',
+  'src/http/launch-runtime-boundaries.test.ts',
 ];
 /** Whole files the native Windows gate runs. */
 export const criticalFiles = [
   'src/tools/fusion/plan-checks.test.ts',
-  // W5.1a: inert credential classifiers and approval seams, portable on Windows.
-  ...externalCriticalFiles.filter(file => file.startsWith('src/tools/os/')),
+  // W5.1a: the credential verification seam is portable on Windows.
   'src/tools/verify/verify-credential-consent.test.ts',
   'src/tools/fusion/plan-references.test.ts',
   'src/tools/fusion/plan-references-gate.test.ts',
