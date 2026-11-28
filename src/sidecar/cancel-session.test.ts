@@ -43,6 +43,8 @@ it("a cancel stops the running and queued turns without bricking the session", a
     },
   } });
   vi.spyOn(bootstrap, "createAgentRuntime").mockResolvedValue(runtime);
+  const execute = vi.spyOn(runtime, "executeTurn");
+  const enqueue = vi.spyOn(runtime.turnController, "enqueue");
   vi.stubGlobal("fetch", async () => new Response('{"status":"ok"}'));
   vi.spyOn(process.stdout, "write").mockImplementation(() => true);
   const kept = [process.stdin.listeners("data"), process.stdin.listeners("end"), process.stdout.listeners("error"), process.stdout.listeners("close")];
@@ -65,13 +67,26 @@ it("a cancel stops the running and queued turns without bricking the session", a
     send("running", "send_message", { sessionId, text: "first" });
     await vi.waitFor(() => expect(calls).toBe(1));
     send("queued", "send_message", { sessionId, text: "second" });
+    const firstSignal = execute.mock.calls[0]?.[2]?.signal;
+    expect(firstSignal).toBeDefined();
+    // A host callback may send immediately while abort listeners unwind.
+    // It must already see the newly armed cancellation scope.
+    firstSignal!.addEventListener("abort", () => {
+      send("during", "send_message", { sessionId, text: "from abort listener" });
+    }, { once: true });
     send("cancel", "cancel", { sessionId });
     expect(await response("cancel")).toEqual({ ok: true, payload: { cancelled: true } });
     expect(await response("running")).toMatchObject({ ok: true, payload: { reason: "cancelled" } });
     expect((await response("queued")).ok).toBe(false);
+    expect(await response("during")).toMatchObject({ ok: true, payload: { reason: "reply" } });
 
     send("after", "send_message", { sessionId, text: "third" });
     expect(await response("after")).toMatchObject({ ok: true, payload: { reason: "reply" } });
+    expect(calls).toBe(3);
+    expect(execute).toHaveBeenCalledTimes(3);
+    expect(enqueue).toHaveBeenCalledTimes(4);
+    expect(execute.mock.calls[1]?.[2]?.signal).not.toBe(firstSignal);
+    expect(execute.mock.calls[1]?.[2]?.signal?.aborted).toBe(false);
   } finally {
     const streams = [process.stdin, process.stdin, process.stdout, process.stdout];
     ["data", "end", "error", "close"].forEach((event, i) => {
