@@ -26,6 +26,8 @@ Removing `ATOMIC_AGENT_TOOL_CHILD` on the command line before an agent CLI invoc
 
 The existing [shell-command-guard](../shell-command-guard/index.ts) owns command classification, normalization and policy rules. It is shared with agent verification command classification and remains a separate owner. Approval owns grants and interaction; sandbox owns process execution. This directory does not own runtime shutdown ordering or configuration defaults.
 
+Shell declarations `declare`, `typeset` and `local` with `+x` or `-n` on `ATOMIC_AGENT_TOOL_CHILD` count as marker removal too, including declarations inside a literal function body. Unrelated variable declarations and ordinary `-x` export retain their existing classification. These decisions use inert syntax inspection, without executing a declaration or a function.
+
 The network command classifier also reads explicit HTTP(S) URLs passed to recognized clients such as curl, wget and Invoke-WebRequest. Offline refusal and URL data approval apply before spawn. The check sees the command arguments and the shell segments it can classify. Redirects handled inside the network client and URLs computed by another program are outside that dispatch check.
 
 Dot segments in HTTP(S) shell operands still go through the local-path guards, including percent-encoded forms that URL parsing would remove. A shell argument can be passed to a filesystem command verbatim, so the guards check the original spelling. For a genuine network destination, use its canonical URL without parent-directory segments.

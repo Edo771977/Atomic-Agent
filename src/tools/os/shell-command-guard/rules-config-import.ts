@@ -29,11 +29,19 @@ function literalScripts(words: readonly string[]): string[] {
   return [];
 }
 function persistentMarkerReset(words: readonly string[]): boolean {
+  // A declaration may be the first command in a literal function body.
+  if (words[0] === "{") words = words.slice(1);
   const name = programName(words[0] ?? ""), args = words.slice(1);
   if (name === "unset") return args.includes("ATOMIC_AGENT_TOOL_CHILD");
   if (name === "set") return args.some(arg => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(arg));
   if (name === "exec" && args.includes("-c")) return true;
   if (name === "export" && args.includes("-n") && args.includes("ATOMIC_AGENT_TOOL_CHILD")) return true;
+  if (["declare", "typeset", "local"].includes(name)) {
+    const optionsEnd = args.indexOf("--");
+    const options = optionsEnd < 0 ? args : args.slice(0, optionsEnd);
+    const removes = options.some(arg => /^\+[A-Za-z]*x[A-Za-z]*$/.test(arg) || /^-[A-Za-z]*n[A-Za-z]*$/.test(arg));
+    return removes && args.some(arg => /^ATOMIC_AGENT_TOOL_CHILD(?:=|$)/.test(arg));
+  }
   if (name === "remove-item" && args.some(arg => /^env:ATOMIC_AGENT_TOOL_CHILD$/i.test(arg))) return true;
   return words.every(word => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) && words.some(word => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word));
 }
