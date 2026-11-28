@@ -75,3 +75,13 @@ describe("keyRefusedError with our engine gone (ATO-1732)", () => {
     }
   });
 });
+
+it("preserves the closed provider code for a foreign 401 without copying its body or cause", () => {
+  const refused = new LlamaServerError("private foreign text", 401, "http://127.0.0.1:9931/completion", false, "authentication_error", { body: { type: "private_body" }, cause: new Error("private cause") });
+  const error = keyRefusedError(refused, false, "gone");
+  expect(error.code).toBe("authentication_error");
+  expect(error.status).toBe(401);
+  expect(error.body).toBeUndefined();
+  expect(error.cause).toBeUndefined();
+  expect(error.message).not.toContain("private");
+});
