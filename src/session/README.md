@@ -164,6 +164,10 @@ Blank lines split export blocks only outside HTML blocks of types 1–5 and back
 
 CRLF is normalized to LF before source matching, block grouping and bounded parsing. Exported Markdown and parser inputs therefore use the same line boundaries for Windows and LF transcripts.
 
+End trimming walks backward over trailing line feeds (and over the bounded filename suffix) instead of using an unanchored end-quantified search. Long interior runs of blank lines therefore remain linear, including inside an unclosed HTML/fence context. Empty text takes a direct return, including blank PDF code lines. Million-blank-line controls for comments, tilde fences and pre blocks enforce two-second HTML/PDF rendering with independent worker deadlines.
+
+PDF code runs coalesce contiguous empty-line shading and quote bars per page. Every empty line and page remains represented, with the same positions for following text and the same drawn coverage; tests compare against equivalent space-only code lines in plain, quoted and list contexts.
+
 Markdown viewers can hide raw HTML tags and comments and rejoin pieces of a known secret split around that markup. The export projection does not interpret raw HTML; this is a pre-existing limitation of Markdown presentation masking. When sharing chat text containing raw HTML, prefer the built-in HTML, PDF or Word export: raw HTML is displayed as inert text there. The Markdown file itself is not a guarantee about how an external viewer will hide or execute HTML.
 
 Export protection shares instruction/profile names with their loaders. It covers those names at any depth inside the project and cwd ancestors through the Git top level, all PROJECT_AGENT_DIRS, and case-equivalent names on Darwin/Windows. Ordinary Policies and skills folders remain writable.

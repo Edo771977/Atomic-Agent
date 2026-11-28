@@ -139,9 +139,16 @@ function inlineText(tokens: readonly Token[]): string {
   }).join("");
 }
 
+/** End-anchored quantified searches can rescan long interior newline runs. */
+function trailingLineFeedStart(text: string): number {
+  let end = text.length;
+  while (end > 0 && text.charCodeAt(end - 1) === 10) end -= 1;
+  return end;
+}
+
 /** Column-zero fences close list context; inner runs cannot close this fence. */
 function literalMarkdownBlock(block: string): string {
-  const closed = block.replace(/\n+$/, "");
+  const closed = block.slice(0, trailingLineFeedStart(block));
   const firstBreak = closed.indexOf("\n"), lastBreak = closed.lastIndexOf("\n");
   const opening = closed.slice(0, firstBreak);
   if (firstBreak >= 3 && lastBreak > firstBreak && /^`+$/.test(opening)
@@ -207,6 +214,7 @@ const EXPORT_PROJECTION_SYNTAX = /[*_`~&\[\\<|]| {2}\r?\n|[^\x20-\x7e\r\n]/u;
 
 /** Mask both source forms and the inline presentation of each parsed block. */
 export function maskChatExportText(text: string, options: ChatExportOptions = {}): string {
+  if (text.length === 0) return text;
   text = text.replace(/\r\n/g, "\n");
   const known = options.knownSecrets ?? knownSecretsFromEnv();
   // Plain printable ASCII has no presentation transform to project. Controls
@@ -248,9 +256,9 @@ export function maskChatExportText(text: string, options: ChatExportOptions = {}
     return Lexer.lex(block).map(token => {
       const shown = inlineText([token]);
       const detectorShown = projectPresentationText(shown, false);
-      if (maskSecrets(detectorShown, known) !== detectorShown) return redactedMarker("secret") + (/\n*$/.exec(token.raw)?.[0] ?? "");
+      if (maskSecrets(detectorShown, known) !== detectorShown) return redactedMarker("secret") + token.raw.slice(trailingLineFeedStart(token.raw));
       const masked = maskPresentationText(shown, known);
-      return masked === shown ? token.raw : masked + (/\n*$/.exec(token.raw)?.[0] ?? "");
+      return masked === shown ? token.raw : masked + token.raw.slice(trailingLineFeedStart(token.raw));
     }).join("");
   }).join("");
 }
@@ -292,7 +300,10 @@ export function chatExportFilename(
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^\.+/, "");
-  const cut = Array.from(base).slice(0, 80).join("").replace(/[\s.]+$/, "");
+  const stem = Array.from(base).slice(0, 80).join("");
+  let end = stem.length;
+  while (end > 0 && (stem[end - 1] === "." || stem[end - 1]!.trim() === "")) end -= 1;
+  const cut = stem.slice(0, end);
   const name = WINDOWS_DEVICE_NAME.test(cut) ? `chat-${cut}` : cut;
   return `${name || `chat-${state.id}`}.${EXTENSION[format]}`;
 }

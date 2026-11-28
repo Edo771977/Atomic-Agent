@@ -132,6 +132,11 @@ for (const format of ["html", "pdf"] as const) {
   });
 }
 for (const format of ["html", "pdf"] as const) {
+  it.each(["<!--", "~~~", "<pre>"])(`${format} handles a million blank lines in an unclosed %s within two seconds`, async opening => {
+    const elapsedMs = await workerRender(format, opening + "\n" + "\n".repeat(1_000_000) + "x");
+    console.info("EXPORT_BLANK_MILLION " + JSON.stringify({ format, opening, elapsedMs }));
+    expect(elapsedMs).toBeLessThan(2_000);
+  });
   it.each(contexts)(`${format} renders one million literal characters after %s lists within two seconds`, async (name, prefix) => {
     const elapsedMs = await workerRender(format, prefix + "[x](".repeat(250_000) + " **INERT**");
     console.info("EXPORT_LITERAL_MILLION " + JSON.stringify({ format, context: name, elapsedMs }));

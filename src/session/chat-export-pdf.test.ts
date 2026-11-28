@@ -24,6 +24,23 @@ function shownText(stream: string): string {
 }
 
 describe("chat export to PDF (ATO-1054)", () => {
+  it.each(["plain", "quote", "list"])("keeps blank-code pagination, text positions and coverage in %s context", context => {
+    const document = (blank: string) => {
+      const rows = ["```", "FIRST", ...Array.from({ length: 130 }, () => blank), "LAST", "```"];
+      if (context === "quote") return rows.map(line => "> " + line).join("\n");
+      if (context === "list") return rows.map((line, i) => (i ? "   " : "1. ") + line).join("\n");
+      return rows.join("\n");
+    };
+    const geometry = (blank: string) => pageStreams(renderMarkdownPdf(document(blank), "Fixture", 1, { knownSecrets: [] })).map(stream => ({
+      text: stream.split("\n").filter(line => /\((?:FIRST|LAST)\) Tj/.test(line)),
+      shade: Number([...stream.matchAll(/0\.95 g [-\d.]+ [-\d.]+ [-\d.]+ ([-\d.]+) re f/g)].reduce((sum, m) => sum + Number(m[1]), 0).toFixed(2)),
+      bars: Number([...stream.matchAll(/0\.75 G 1\.5 w [-\d.]+ ([-\d.]+) m [-\d.]+ ([-\d.]+) l S/g)].reduce((sum, m) => sum + Number(m[1]) - Number(m[2]), 0).toFixed(2)),
+    }));
+    const blank = geometry(""), reference = geometry(" ");
+    expect(blank.length).toBeGreaterThan(2);
+    expect(blank).toEqual(reference);
+    expect(blank.flatMap(page => page.text)).toHaveLength(2);
+  });
   it("writes a header, objects at the offsets the xref lists, and a trailer", () => {
     const pdf = renderMarkdownPdf("# Hello\n\nWorld", "My chat", Date.UTC(2026, 10, 12));
     const text = pdf.toString("latin1");
