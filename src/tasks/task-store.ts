@@ -838,18 +838,25 @@ export class TaskStore {
    * Purge an orphan incognito chat's tasks in one immediate transaction.
    * Return null if a running claim still has a live or potentially live
    * owner, so the caller leaves the session available to that runner.
+   * A genuinely ownerless row is gone at any age (ATO-1654). Unreadable
+   * or malformed owner metadata is never evidence that its process died.
    */
   removeForSessionAtBoot(
     sessionId: string,
-    options: { staleAfterMs: number; now?: number; isOwnerGone?: (owner: string) => boolean },
+    options: {
+      staleAfterMs: number; now?: number; isOwnerGone?: (owner: string) => boolean;
+      deferCompaction?: boolean;
+      onCompactionError?: (error: unknown) => void;
+    },
   ): number | null {
-    const now = options.now ?? Date.now();
     const probe = this.ownerProbe;
     const dbIdentity = this.dbIdentity;
     const isOwnerGone =
       options.isOwnerGone ??
       ((owner: string) => isTurnOwnerGone(owner, probe, dbIdentity));
-    const ownerColumn = this.runOwnersUnavailable === null ? "run_owner" : "NULL AS run_owner";
+    const ownersReadable = this.runOwnersUnavailable === null;
+    const ownerColumn = ownersReadable ? "run_owner" : "NULL AS run_owner";
+    let changed = false;
     const remove = this.db.transaction((): number | null => {
       const running = this.db
         .prepare(
@@ -863,17 +870,61 @@ export class TaskStore {
           owner !== null && row.started_at !== null && owner.at === row.started_at;
         const gone = ownsThisRun
           ? isOwnerGone(row.run_owner as string)
-          : row.started_at !== null && row.started_at < now - options.staleAfterMs;
+          : ownersReadable && row.run_owner === null;
         if (!gone) return null;
       }
-      return this.purgeSessionTasks(sessionId);
+      const before = this.db.prepare("SELECT total_changes() AS n").get() as { n: number };
+      const deleted = this.purgeSessionTasks(sessionId);
+      const after = this.db.prepare("SELECT total_changes() AS n").get() as { n: number };
+      if (after.n > before.n) {
+        // A content-free retry survives deletion of the last private chat.
+        this.markPrivateCompactionPending();
+        changed = true;
+      }
+      return deleted;
     });
-    return remove.immediate();
+    // Private prompts and run errors must leave freed database pages too.
+    // Keep the fork's ownership check and purge in the same write transaction.
+    const secureDelete = this.db.pragma("secure_delete", { simple: true });
+    this.db.pragma("secure_delete = ON");
+    try {
+      const deleted = remove.immediate();
+      if (changed && !options.deferCompaction) this.compactIncognitoTasks(options.onCompactionError);
+      return deleted;
+    } finally {
+      const previousMode = Number(secureDelete) === 2 ? "FAST" : Number(secureDelete) === 0 ? "OFF" : "ON";
+      this.db.pragma(`secure_delete = ${previousMode}`);
+    }
+  }
+
+  /** Best-effort page cleanup, once after the boot sweep, including saved retries. */
+  compactIncognitoTasks(onError?: (error: unknown) => void): void {
+    try {
+      if (!this.db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'task_private_cleanup'").get()) return;
+      if (!this.db.prepare("SELECT 1 FROM task_private_cleanup WHERE id = 1").get()) return;
+      // Older writes may have left private copies in unused page space.
+      this.db.exec("VACUUM");
+      const checkpoint = this.db.pragma("wal_checkpoint(TRUNCATE)") as Array<{ busy: number }>;
+      if (checkpoint.some(row => row.busy !== 0)) throw new Error("private task cleanup is waiting for a database reader");
+      this.db.prepare("DELETE FROM task_private_cleanup WHERE id = 1").run();
+    } catch (error) {
+      // The marker stays, but the transcript must not stay with it.
+      onError?.(error);
+    }
   }
 
   /** Startup migration for retained Retry cards, including accepted and dismissed history. */
   removeUnsafeIdeas(sessionPrivacy: (id: string) => boolean | null): number {
-    return this.db.transaction(() => removeUnsafeIdeas(this.db, sessionPrivacy)).immediate();
+    return this.db.transaction(() => {
+      const removed = removeUnsafeIdeas(this.db, sessionPrivacy);
+      if (removed > 0) this.markPrivateCompactionPending();
+      return removed;
+    }).immediate();
+  }
+
+  private markPrivateCompactionPending(): void {
+    this.db.exec("CREATE TABLE IF NOT EXISTS task_private_cleanup (id INTEGER PRIMARY KEY CHECK (id = 1))");
+    this.db.prepare("INSERT OR IGNORE INTO task_private_cleanup (id) VALUES (1)").run();
   }
 
   private purgeSessionTasks(sessionId: string): number {

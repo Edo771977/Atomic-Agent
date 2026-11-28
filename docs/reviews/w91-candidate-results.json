@@ -1,0 +1,141 @@
+{
+  "before": {
+    "total": 0,
+    "passed": 0,
+    "failed": 0,
+    "pending": 0,
+    "tests": []
+  },
+  "candidate": {
+    "total": 25,
+    "passed": 19,
+    "failed": 6,
+    "pending": 0,
+    "tests": [
+      {
+        "name": "listUserCommands loads profile and project commands, nested folders as name:sub",
+        "status": "passed"
+      },
+      {
+        "name": "listUserCommands hides project commands while the folder is not trusted",
+        "status": "passed"
+      },
+      {
+        "name": "listUserCommands lets a project command win over a profile command with the same name",
+        "status": "passed"
+      },
+      {
+        "name": "listUserCommands reports a file whose name cannot be a command instead of loading it",
+        "status": "passed"
+      },
+      {
+        "name": "listUserCommands does not list the profile folder twice when the working folder is the home of the state folder",
+        "status": "passed"
+      },
+      {
+        "name": "renderUserCommand fills $ARGUMENTS and $1..$9 and turns @{path} into @path",
+        "status": "passed"
+      },
+      {
+        "name": "renderUserCommand appends the arguments when the body has no placeholder",
+        "status": "passed"
+      },
+      {
+        "name": "renderUserCommand returns null for a name no user command has, so plugin commands get their turn",
+        "status": "passed"
+      },
+      {
+        "name": "W9.1 candidate trust boundaries control: a project without trust contributes neither a row nor rendered text",
+        "status": "passed"
+      },
+      {
+        "name": "W9.1 candidate trust boundaries trusting an unrelated skill must not load any unreviewed command or alter the palette",
+        "status": "failed"
+      },
+      {
+        "name": "W9.1 candidate trust boundaries changed project bytes need a new confirmation before invocation",
+        "status": "failed"
+      },
+      {
+        "name": "W9.1 candidate trust boundaries changed project bytes must disappear from the command list pending confirmation",
+        "status": "failed"
+      },
+      {
+        "name": "W9.1 candidate trust boundaries a project command cannot replace the profile command with the same name",
+        "status": "failed"
+      },
+      {
+        "name": "W9.1 candidate trust boundaries the project commands root cannot be a link to another folder",
+        "status": "failed"
+      },
+      {
+        "name": "W9.1 candidate trust boundaries the profile commands root cannot be a link to another folder",
+        "status": "failed"
+      },
+      {
+        "name": "W9.1 candidate trust boundaries control: a nested linked directory is not traversed",
+        "status": "passed"
+      },
+      {
+        "name": "W9.1 candidate trust boundaries control: profile size, count and names are bounded",
+        "status": "passed"
+      },
+      {
+        "name": "W9.1 candidate trust boundaries control: builtins and builtin aliases retain their identity",
+        "status": "passed"
+      },
+      {
+        "name": "W9.1 candidate trust boundaries control: shell syntax and allowed-tools are text, never executed or granted by rendering",
+        "status": "passed"
+      },
+      {
+        "name": "W9.1 candidate trust boundaries control: included files cannot escape by .. or an absolute path",
+        "status": "passed"
+      },
+      {
+        "name": "the operator's own commands in the slash palette (ATO-2229) lists them by name with their folder, and keeps the bare name from a plugin",
+        "status": "passed"
+      },
+      {
+        "name": "the operator's own commands in the slash palette (ATO-2229) shows only the first row of a name: project, then profile, then plugin",
+        "status": "passed"
+      },
+      {
+        "name": "the operator's own commands in the slash palette (ATO-2229) never shadows a built-in command",
+        "status": "passed"
+      },
+      {
+        "name": "SkillsOrchestrator.preparePluginCommand for own commands renders a profile command and inlines the files it names from the working folder",
+        "status": "passed"
+      },
+      {
+        "name": "SkillsOrchestrator.preparePluginCommand for own commands does not run a project command in a folder that is not trusted",
+        "status": "passed"
+      }
+    ]
+  },
+  "absence-candidate": {
+    "total": 4,
+    "passed": 1,
+    "failed": 3,
+    "pending": 0,
+    "tests": [
+      {
+        "name": "W9.1 stays deferred until command content is approved does not add project or profile files to the command list",
+        "status": "failed"
+      },
+      {
+        "name": "W9.1 stays deferred until command content is approved cannot render an own command even with an unrelated trusted skill",
+        "status": "failed"
+      },
+      {
+        "name": "W9.1 stays deferred until command content is approved keeps the candidate loader out of the shipped source tree",
+        "status": "failed"
+      },
+      {
+        "name": "W9.1 stays deferred until command content is approved refreshing command folders preserves the existing runtime catalog",
+        "status": "passed"
+      }
+    ]
+  }
+}

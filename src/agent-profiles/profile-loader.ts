@@ -39,7 +39,8 @@ import { compileToolAllowlist } from "./profile-tools.js";
  * the other sources. Discovery problems are diagnostics, never errors.
  */
 export const USER_AGENT_DIR_NAME = "agents";
-export const PROJECT_AGENT_DIRS: readonly string[] = [".atomic-agent/agents", ".claude/agents"];
+import { PROJECT_AGENT_DIRS } from "../config/project-instruction-paths.js";
+export { PROJECT_AGENT_DIRS } from "../config/project-instruction-paths.js";
 /** Files read per folder; a folder with more is cut there with a diagnostic. */
 export const MAX_PROFILES_PER_DIR = 128;
 /** Where a settings profile lives, for diagnostics: it has no file. */

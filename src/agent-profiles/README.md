@@ -47,4 +47,6 @@ Read failures (including oversized files, escaping symlinks and non-regular file
 
 `npx vitest run src/agent-profiles src/tools/fusion/task-profiles.test.ts src/runtime/project-trust.test.ts`.
 
+`PROJECT_AGENT_DIRS` is re-exported from [the shared instruction path definitions](../config/project-instruction-paths.ts), also used by export write protection. Directory discovery behavior and profile consent are unchanged.
+
 C1d checks profile tool selections against the live runtime catalog and worker ceiling before offering them to Fusion. Unknown names in person-authored profiles, malformed aliases or patterns selecting forbidden tools reject that candidate and reserve its name. No lower-priority settings, plugin or built-in copy may replace it: a task naming it fails with unknown-profile. The diagnostic identifies the source/file and offending tool; fusion.delegate includes it as a visible warning in its result and profileWarnings details, as well as logging it. A valid higher-priority profile still wins normally. Data-only loader callers may omit the runtime catalog, but do not execute profiles. Reloading settings changes future briefs, never the stable prefix of an open session.
