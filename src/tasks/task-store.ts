@@ -845,6 +845,7 @@ export class TaskStore {
     sessionId: string,
     options: {
       staleAfterMs: number; now?: number; isOwnerGone?: (owner: string) => boolean;
+      deferCompaction?: boolean;
       onCompactionError?: (error: unknown) => void;
     },
   ): number | null {
@@ -889,7 +890,7 @@ export class TaskStore {
     this.db.pragma("secure_delete = ON");
     try {
       const deleted = remove.immediate();
-      if (changed) this.compactIncognitoTasks(options.onCompactionError);
+      if (changed && !options.deferCompaction) this.compactIncognitoTasks(options.onCompactionError);
       return deleted;
     } finally {
       this.db.pragma(`secure_delete = ${Number(secureDelete)}`);

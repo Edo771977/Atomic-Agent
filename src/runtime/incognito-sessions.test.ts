@@ -122,6 +122,21 @@ describe("incognito sessions in the runtime", () => {
     expect(pragma.mock.contexts.filter((db, index) => (db as Sqlite).name === dbFile && pragma.mock.calls[index]?.[0] === "wal_checkpoint(TRUNCATE)")).toHaveLength(0);
   });
 
+  it("compacts once after removing all orphan chats in a sweep", async () => {
+    alive.add(10);
+    const seeded = open(10);
+    const dbFile = join(dir, "tasks.sqlite");
+    const tasks = new TaskStore({ dbFile });
+    for (const id of ["private-one", "private-two"]) {
+      save(seeded, id, true);
+      tasks.create({ sessionId: id, userMessage: "private", origin: "cli", maxAttempts: 1 });
+    }
+    tasks.close();
+    alive.delete(10);
+    const vacuum = vi.spyOn(Database.prototype, "exec");
+    expect((await sweepOrphanIncognitoSessions(open(30), tracesDir, logger, dbFile)).deleted).toHaveLength(2);
+    expect(vacuum.mock.calls.filter(([sql]) => sql === "VACUUM")).toHaveLength(1);
+  });
 
   it.each(["close", "boot"] as const)("purges legacy retry ideas together with private tasks on %s", async (mode) => {
     alive.add(10);

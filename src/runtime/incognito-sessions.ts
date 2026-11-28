@@ -54,18 +54,9 @@ function createIncognitoTaskSweeper(
   logger?: Pick<StructuredLogger, "warn">,
 ): { removeTasks: (sessionId: string) => boolean; cleanupIdeas: (privacy: (id: string) => boolean | null) => void; close: () => void } {
   let store: TaskStore | null = null;
-  const reportCompactionError = (error: unknown): void => {
-    logger?.warn("could not compact private task data; the next start will retry", {
-      error: error instanceof Error ? error.message : String(error),
-    });
-  };
   const open = (): TaskStore | null => {
     if (!tasksDbFile || !existsSync(tasksDbFile)) return null;
-    if (store === null) {
-      store = new TaskStore({ dbFile: tasksDbFile, ...(options.ownerProbe ? { ownerProbe: options.ownerProbe } : {}) });
-      store.compactIncognitoTasks(reportCompactionError);
-    }
-    return store;
+    return store ??= new TaskStore({ dbFile: tasksDbFile, ...(options.ownerProbe ? { ownerProbe: options.ownerProbe } : {}) });
   };
   return {
     cleanupIdeas: (privacy) => { open()?.removeUnsafeIdeas(privacy); },
@@ -74,16 +65,22 @@ function createIncognitoTaskSweeper(
       if (!tasks) return true;
       return tasks.removeForSessionAtBoot(sessionId, {
         staleAfterMs: options.staleAfterMs ?? DEFAULT_STALE_AFTER_MS,
-        onCompactionError: reportCompactionError,
+        deferCompaction: true,
       }) !== null;
     },
     close: () => {
       try {
-        store?.close();
-      } catch {
-        // Nothing to do with a handle that will not close.
+        store?.compactIncognitoTasks(error => logger?.warn("could not compact private task data; the next start will retry", {
+          error: error instanceof Error ? error.message : String(error),
+        }));
+      } finally {
+        try {
+          store?.close();
+        } catch {
+          // Nothing to do with a handle that will not close.
+        }
+        store = null;
       }
-      store = null;
     },
   };
 }
