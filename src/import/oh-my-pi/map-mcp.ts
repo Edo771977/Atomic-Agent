@@ -44,6 +44,7 @@ export function mapOhMyPiMcpServer(entry: OhMyPiMcpServer): MapMcpResult {
   const candidate: Record<string, unknown> = {
     name: entry.name,
     transport,
+    ...(transport.kind === "stdio" ? { enabled: false } : {}),
   };
   if (raw.env && typeof raw.env === "object" && !Array.isArray(raw.env)) {
     candidate.env = raw.env;
