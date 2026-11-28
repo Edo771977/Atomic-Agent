@@ -20,7 +20,8 @@ describe("W8.1 preserves the #201 TUI decision", () => {
       const content = "---\nname: review-report\ndescription: Review a report using the release checklist.\n---\nCompare the report headings with the release checklist and record each missing heading.\n";
       const draft = await savePendingDraft(scope.stateDir, { kind: "create", name: "review-report", reason: "release checklist", sources: ["a local file"], content });
       const config = { paths: { stateDir: root, globalSkillsDir: join(root, "global"), projectSkillsDirName: ".atomic-agent/skills" }, llm: { providers: [] as Array<{ id: string; apiKey: string }> } };
-      const runtime = { config, turnController: { isBusy: () => false }, sessionStore: { liveFolderTurn: () => false }, skillRegistry: { listAll: () => [] }, refreshSkills: vi.fn(async () => {}) } as unknown as AgentRuntime;
+      const runtime = { config, capabilities: { workingDir: root }, getSessionWorkspace: () => null,
+        skillCatalog: [], skillCatalogDropped: 0, turnController: { isBusy: () => false }, sessionStore: { liveFolderTurn: () => false }, skillRegistry: { listAll: () => [] }, refreshSkills: vi.fn(async () => {}) } as unknown as AgentRuntime;
       const emit = vi.fn();
       const bus = makeTuiEventBus();
       bus.subscribe(emit);

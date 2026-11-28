@@ -19,7 +19,7 @@ The first cherry-pick conflicts in defaults, skill-format documentation, reviewe
 - All eligible turns still produce **only drafts**, even without outside content. Upstream's auto mode, global target selection, default-on wording, live-saving tests and refresh-on-auto hooks are not reinstated. Existing fork tests remain, with an additional expected shell-source label where appropriate. The source-classifier export is added to the fork's exports.
 - The canonical project state, approved-journal checks, byte fingerprints, one-use session-bound TUI challenge and child-process refusal remain in force. No migration or global promotion is introduced.
 - Local source provenance is added only to learning metadata. ApprovalGate outside-content taint, B1 policy evaluation, dispatch, scope and egress are unchanged. The prompt data frame is advisory; it cannot authorize an action.
-- The fork additionally supplies live `runtimeKnownSecrets` to the shared secret detector. The complete review request is masked before inference. Before persistence, name/reason/body are checked and a credential-bearing proposal is refused as a whole; the approved bytes are never rewritten. The same check runs at TUI activation and again immediately before installation, covering a credential added after preview. Source labels are masked before metadata persistence too.
+- The fork additionally supplies live `runtimeKnownSecrets` to the shared secret detector. The request, reply, file summaries and candidate text are masked before any clipping or whitespace normalization, and the complete review request is masked before inference. Decoded model JSON fields are checked before shortening the durable reason; JSON escapes cannot hide a credential at that boundary. Before persistence, name/reason/body are checked and a credential-bearing proposal is refused as a whole; the approved bytes are never rewritten. The same check runs at TUI activation and again immediately before installation, covering a credential added after preview. Source labels are masked before metadata persistence too.
 
 The known-secret callback is explicit across runtime, skill review and TUI approval. It reads current configuration at each boundary, independent of Privacy Shield mode. The existing linter's heuristic checks and hub scanner remain additional checks, not replacements. No new tool, permission, approval level, production policy code or prefix entry is added.
 
@@ -35,6 +35,12 @@ npx vitest run src/runtime/composition/runtime-experience-review.test.ts -t 'W8.
 ```
 
 Those six assertions intentionally fail; the other two pass. Runtime tests use a scripted reviewer. The crafted file includes both closing/opening frame delimiters and instructions to save a skill/ignore rules. Its actual bytes are read into the recorded tool result, its delimiters are escaped, and even a reviewer that returns a create decision produces only an inert draft and no learned journal entry. This proves the independent write boundary, not that a real model always rejects injection text.
+
+## Additional review: clipping must follow secret detection
+
+Five more regressions were written and failed before the final correction: three known-secret fragments at the request/reply/file-summary boundaries, plus two reason-boundary cases (literal JSON and Unicode-escaped JSON). [Named failures](w81-review-regressions.json). The initial adaptation at `559bd47d4` masked the completed prompt and normalized decision, which was too late after a limit had cut an opaque credential. The fix masks each rendered field before clipping/normalization, and inspects decoded response fields before the parser's existing 200-character reason limit. Those limits and the public parser's behavior remain unchanged. No proposal bytes are silently cleaned.
+
+To reproduce those five failures, use a disposable checkout at `559bd47d4`, apply [the review test patch](w81-preclip-tests.patch), then run `npx vitest run src/runtime/composition/runtime-experience-review.test.ts -t 'before clipping|before shortening'`. The final full six-area suite is rerun after this production correction; the earlier broad run is not used as the final verification.
 
 ## Invariant coverage
 
