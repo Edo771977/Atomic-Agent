@@ -2,6 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
+import { inflateSync } from "node:zlib";
+import JSZip from "jszip";
 import { afterEach, expect, it, vi } from "vitest";
 import { registerServeKeyForRedaction, runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
 import { compressToolResult, fullToolResult } from "../compressor/result-compressor.js";
@@ -112,10 +114,10 @@ for (const mode of ["env", "file", "stdin"] as const) {
       }, {
         registry, slotManager: new SlotManager(1), profile: PLAIN_INSTRUCT_PROFILE,
         grammar: 'root ::= "fixture"', toolTransport: "grammar", toolCallAdapter: null, supportsSlotAffinity: false,
-        llmComplete: async () => ({ content: '[{"tool":"os.fs.read","args":{"path":"/fixture/file"}}]', reasoningContent: "", stop: true, truncated: false, cacheHitTokens: 0, slotId: -1, modelId: "fixture" }),
+        llmComplete: async () => ({ content: '[{"tool":"os.fs.read","args":{"path":"/fixture/file"}}]', reasoningContent: "", stop: true, truncated: false, timing: { promptMs: 0, predictedMs: 0, promptTokens: 1, predictedTokens: 1 }, cacheHitTokens: 0, slotId: -1, modelId: "fixture" }),
       });
-      expect(JSON.stringify(outcome.session.latestResult)).not.toContain(key);
-      expect(JSON.stringify(outcome.session.turns)).not.toContain(key);
+      expect(JSON.stringify(outcome.nextSession.latestResult)).not.toContain(key);
+      expect(JSON.stringify(outcome.nextSession.turns)).not.toContain(key);
     });
   });
 
@@ -127,7 +129,7 @@ for (const mode of ["env", "file", "stdin"] as const) {
       rec.onAgentEvent({ type: "turn_started", turnIndex: 0 } as AgentLoopEvent);
       rec.onAgentEvent({ type: "step_started", stepIndex: 0 } as AgentLoopEvent);
       step({ type: "prompt_captured", stepIndex: 0, tail: key, stablePrefixHash: "stable", tokens: { total: 1, stablePrefix: 0, tail: 1 }, slotId: -1, cacheReused: false });
-      step({ type: "llm_raw_completion", stepIndex: 0, attempt: 0, completion: { content: key, reasoningContent: key, stop: true, truncated: false, cacheHitTokens: 0, slotId: -1, modelId: "fixture" } });
+      step({ type: "llm_raw_completion", stepIndex: 0, attempt: 1, completion: { content: key, reasoningContent: key, stop: true, truncated: false, timing: { promptMs: 0, predictedMs: 0, promptTokens: 1, predictedTokens: 1 }, cacheHitTokens: 0, slotId: -1, modelId: "fixture" } });
       step({ type: "tool_call_executed", batchIndex: 0, batchSize: 1, result: compressToolResult({ tool: "os.shell.run", status: "ok", output: key, details: { nested: { stdout: key } } }) });
       expect(records.length).toBeGreaterThan(2);
       expect(JSON.stringify(records)).not.toContain(key);
@@ -141,7 +143,15 @@ for (const mode of ["env", "file", "stdin"] as const) {
       state.turns.push({ kind: "user", text: key, at: 1 });
       for (const format of ["markdown", "html", "docx", "pdf"] as const) {
         const file = await exportChat(state, format, { knownSecrets: runtimeKnownSecrets({}) });
-        expect(typeof file.body === "string" ? file.body : file.body.toString()).not.toContain(key);
+        let visible = typeof file.body === "string" ? file.body : file.body.toString();
+        if (format === "docx") visible = await (await JSZip.loadAsync(file.body)).file("word/document.xml")!.async("string");
+        if (format === "pdf" && Buffer.isBuffer(file.body)) {
+          const pdf = file.body;
+          visible = [...pdf.toString("latin1").matchAll(/<< \/Length (\d+) \/Filter \/FlateDecode >>\nstream\n/g)]
+            .map(match => { const start = match.index! + match[0].length; return inflateSync(pdf.subarray(start, start + Number(match[1]))).toString("latin1"); }).join("\n");
+        }
+        expect(visible).not.toContain(key);
+        expect(visible).toContain("redacted");
       }
     });
   });
@@ -150,7 +160,7 @@ for (const mode of ["env", "file", "stdin"] as const) {
     await duringServe(() => {
       const result = maskResultSecrets(compressToolResult({ tool: "os.shell.run", status: "ok", output: key }), runtimeKnownSecrets({}));
       const state = createEmptySessionState({ id: "w52", workingDir: "/fixture" });
-      const input = { session: state, profile: PLAIN_INSTRUCT_PROFILE, toolDescriptors: [], skillCatalog: [], capabilities: { platform: "win32", arch: "x64", browserChannel: "chrome", workingDir: "/fixture", hasClipboard: false, hasWmctrl: false, hasNotifications: false } };
+      const input: import("../prompt/build-prompt.js").BuildPromptInput = { session: state, profile: PLAIN_INSTRUCT_PROFILE, toolDescriptors: [], skillCatalog: [], capabilities: { platform: "win32", arch: "x64", browserChannel: "chrome", workingDir: "/fixture", hasClipboard: false, hasWmctrl: false, hasNotifications: false } };
       const before = buildPrompt(input);
       state.turns.push({ kind: "tool_result", tool: result.tool, status: result.status, summary: result.summary, at: 1 });
       const after = buildPrompt(input);
@@ -167,5 +177,3 @@ it("keeps overlapping serve registrations independent", () => {
   b();
   expect(runtimeKnownSecrets({}).some(s => s.value === key)).toBe(false);
 });
-
-

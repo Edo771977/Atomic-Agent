@@ -1,4 +1,6 @@
 import type { LogLevel } from "../config/index.js";
+import { maskSecretsDeep } from "../error-reporting/secret-detector.js";
+import { processSecrets } from "../error-reporting/process-secrets.js";
 
 export type LogContext = Record<string, unknown>;
 
@@ -45,12 +47,14 @@ export class StructuredLogger {
 
   private emit(level: LogLevel, message: string, context?: LogContext): void {
     if (LEVEL_ORDER[level] < LEVEL_ORDER[this.options.level]) return;
-    const record: LogRecord = {
+    const raw: LogRecord = {
       level,
       message,
       ...(context ? { context } : {}),
       timestamp: Date.now(),
     };
+    const held = processSecrets();
+    const record = held.length > 0 ? maskSecretsDeep(raw, held) : raw;
     for (const sink of this.options.sinks) {
       try {
         sink(record);
