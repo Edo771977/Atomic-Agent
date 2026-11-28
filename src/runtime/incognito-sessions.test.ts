@@ -2,7 +2,7 @@ import { Database } from "../native/load-better-sqlite3.js";
 import { seedLegacyRetry } from "../tasks/idea-legacy-fixture.js";
 import { IdeaStore } from "../tasks/idea-store.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -135,6 +135,29 @@ describe("incognito sessions in the runtime", () => {
     alive.delete(10);
     const vacuum = vi.spyOn(Database.prototype, "exec");
     expect((await sweepOrphanIncognitoSessions(open(30), tracesDir, logger, dbFile)).deleted).toHaveLength(2);
+    expect(vacuum.mock.calls.filter(([sql]) => sql === "VACUUM")).toHaveLength(1);
+  });
+
+  it("removes private idea bytes even when the orphan chat has no tasks", async () => {
+    alive.add(10);
+    save(open(10), "idea-only", true);
+    const dbFile = join(dir, "tasks.sqlite");
+    new TaskStore({ dbFile }).close();
+    const ideas = new IdeaStore({ dbFile });
+    const sentinel = "PRIVATE_IDEA_ONLY_SENTINEL";
+    ideas.sync([{ kind: "resume_goal", sourceKey: "goal:idea-only:1", title: "private", reason: "private",
+      evidence: { source: "goal", ref: "idea-only", excerpt: sentinel, at: null },
+      prompt: sentinel.repeat(500), sessionId: "idea-only" }]);
+    ideas.close();
+    expect(readFileSync(dbFile).includes(Buffer.from(sentinel))).toBe(true);
+    alive.delete(10);
+    const vacuum = vi.spyOn(Database.prototype, "exec");
+    const boot = open(30);
+    expect((await sweepOrphanIncognitoSessions(boot, tracesDir, logger, dbFile)).deleted).toEqual(["idea-only"]);
+    expect(boot.load("idea-only")).toBeNull();
+    for (const file of readdirSync(dir).filter(name => name.startsWith("tasks.sqlite"))) {
+      expect(readFileSync(join(dir, file)).includes(Buffer.from(sentinel)), file).toBe(false);
+    }
     expect(vacuum.mock.calls.filter(([sql]) => sql === "VACUUM")).toHaveLength(1);
   });
 

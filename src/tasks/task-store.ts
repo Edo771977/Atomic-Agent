@@ -878,8 +878,7 @@ export class TaskStore {
       const after = this.db.prepare("SELECT total_changes() AS n").get() as { n: number };
       if (after.n > before.n) {
         // A content-free retry survives deletion of the last private chat.
-        this.db.exec("CREATE TABLE IF NOT EXISTS task_private_cleanup (id INTEGER PRIMARY KEY CHECK (id = 1))");
-        this.db.prepare("INSERT OR IGNORE INTO task_private_cleanup (id) VALUES (1)").run();
+        this.markPrivateCompactionPending();
         changed = true;
       }
       return deleted;
@@ -916,7 +915,16 @@ export class TaskStore {
 
   /** Startup migration for retained Retry cards, including accepted and dismissed history. */
   removeUnsafeIdeas(sessionPrivacy: (id: string) => boolean | null): number {
-    return this.db.transaction(() => removeUnsafeIdeas(this.db, sessionPrivacy)).immediate();
+    return this.db.transaction(() => {
+      const removed = removeUnsafeIdeas(this.db, sessionPrivacy);
+      if (removed > 0) this.markPrivateCompactionPending();
+      return removed;
+    }).immediate();
+  }
+
+  private markPrivateCompactionPending(): void {
+    this.db.exec("CREATE TABLE IF NOT EXISTS task_private_cleanup (id INTEGER PRIMARY KEY CHECK (id = 1))");
+    this.db.prepare("INSERT OR IGNORE INTO task_private_cleanup (id) VALUES (1)").run();
   }
 
   private purgeSessionTasks(sessionId: string): number {
