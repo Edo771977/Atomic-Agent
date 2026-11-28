@@ -11,6 +11,13 @@ describe("credential detail redaction", () => {
     expect(redactProviderDetail("echo Bearer abcdefghijklmnopqrstuvwxyzABCDEF"))
       .not.toContain("abcdefghijklmnopqrstuvwxyzABCDEF");
   });
+  it.each([
+    "BEARER abcdefghijklmnopqrstuvwxyzABCDEF",
+    "Bearer abcdefgh12+mnopqr/stuvwx==",
+    "bEaReR abcdefgh12+mnopqr/stuvwx==",
+  ])("masks the complete case-insensitive/base64 header %s", header => {
+    expect(redactProviderDetail(`echo ${header}`)).toBe("echo ***");
+  });
   it.each(["abc", "x"])("always masks a known key, including %s", key => {
     expect(redactProviderDetail(`key=${key}`, key)).not.toContain(key);
   });
