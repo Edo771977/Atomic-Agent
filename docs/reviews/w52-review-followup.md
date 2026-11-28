@@ -22,3 +22,15 @@ Both tests in `secret-detector-boundaries.test.ts` failed before the correction:
 ## 5. Empty-registry trace path
 
 The trace emitter already obtains the registered set and calls `maskSecretsDeep` only when that set is nonempty. Prompt/completion traversal is skipped without any registration; this fast path is retained. No additional production change is needed.
+
+## Final verification against main
+
+Merged `origin/main` at `31b37ca77` before publication. Lint, imports, test typecheck and docs checks pass. The final focused run passes all 485 tests, including the real five-mode startup matrix and shared masking boundaries. The exact required suite reports 7,439 passed, 25 failed and 192 skipped. Rerunning its failing files on main reproduces 23 failure names; the two remaining failures (global skill install and completed HTTP response) pass on both branch and main when their files are rerun with one worker (41 tests each). The complete suite is therefore not green; no skips or exclusions were added. Machine-readable details are in [w52-review-verification.json](w52-review-verification.json).
+
+| Review point | Commit | Red-first evidence |
+| --- | --- | --- |
+| 1. Dotenv | `0fe8eaedb` | Both dotenv startup sentinels leaked into parent and children |
+| 2. URL encoding and limits | `2c06dfec1` | Canonical URL sentinel leaked |
+| 3. Deep boundaries | `c1a2ed810` | Key names and over-depth values leaked |
+| 4. Production registration | `c507d9012` | Registration API returned no release function |
+| 5. Empty trace fast path | Existing implementation | No additional change required |
