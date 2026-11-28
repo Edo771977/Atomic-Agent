@@ -18,6 +18,7 @@ export {
   USER_AGENT_DIR_NAME,
   builtinAgentProfileSet,
   formatProfileRejection,
+  formatVisibleProfileRejection,
   listProjectAgentProfilePaths,
   loadAgentProfiles,
 } from "./profile-loader.js";

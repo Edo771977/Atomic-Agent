@@ -34,6 +34,8 @@ export interface AgentProfile {
   source: AgentProfileSource;
   /** The file it came from; absent for a built-in or a settings entry. */
   file?: string;
+  /** Source-relative label for model-visible rejection warnings. */
+  sourceLabel?: string;
 }
 
 /** Bounds a profile file: a brief, not a document. */

@@ -140,10 +140,11 @@ export function pluginAgentProfiles(stateDir: string): AgentProfileBatch {
       ...(p.toolsSpecified === false ? {} : { tools: p.tools }),
       source: "plugin",
       file: p.file,
+      sourceLabel: p.sourceLabel,
     });
   }
   return { profiles: out, rejections: listing.rejections.map(rejection => ({ name: rejection.name,
-    source: "plugin", origin: rejection.file, reason: rejection.reason })) };
+    source: "plugin", origin: rejection.file, sourceLabel: rejection.sourceLabel, reason: rejection.reason })) };
 }
 
 export function createRuntimeToolRegistry(

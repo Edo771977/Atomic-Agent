@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
 import { loadEnabledPlugins } from "./plugin-runtime.js";
 import { isPartDisabled } from "./plugin-store.js";
-import { basename } from "node:path";
+import { basename, relative } from "node:path";
 import { normaliseProfileName, parseSettingsAgentProfile } from "../agent-profiles/agent-profile.js";
 
 /**
@@ -23,6 +23,7 @@ export interface PluginSubagentProfile {
   model?: string;
   prompt: string;
   file: string;
+  sourceLabel?: string;
 }
 
 const MAX_AGENT_BYTES = 128 * 1024;
@@ -52,23 +53,24 @@ export function parseSubagentFile(content: string, fallbackName: string): Omit<P
   };
 }
 
-export function listPluginSubagents(stateDir: string): { profiles: PluginSubagentProfile[]; diagnostics: string[]; rejections: Array<{ name: string; file: string; reason: string }> } {
+export function listPluginSubagents(stateDir: string): { profiles: PluginSubagentProfile[]; diagnostics: string[]; rejections: Array<{ name: string; file: string; sourceLabel: string; reason: string }> } {
   const profiles: PluginSubagentProfile[] = [];
   const diagnostics: string[] = [];
-  const rejections: Array<{ name: string; file: string; reason: string }> = [];
+  const rejections: Array<{ name: string; file: string; sourceLabel: string; reason: string }> = [];
   for (const { record, bundle } of loadEnabledPlugins(stateDir).plugins) {
     for (const agent of bundle.agents) {
       if (isPartDisabled(record, `agent:${agent.name}`)) continue;
+      const sourceLabel = `plugin:${bundle.name}:${relative(bundle.root, agent.file).replaceAll("\\", "/")}`;
       try {
         if (statSync(agent.file).size > MAX_AGENT_BYTES) throw new Error("larger than 128 KiB");
         const parsed = parseSubagentFile(readFileSync(agent.file, "utf8"), agent.name);
-        profiles.push({ ...parsed, name: `${bundle.name}:${parsed.name}`, plugin: bundle.name, file: agent.file });
+        profiles.push({ ...parsed, name: `${bundle.name}:${parsed.name}`, plugin: bundle.name, file: agent.file, sourceLabel });
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
         diagnostics.push(`plugin ${bundle.name} agent ${agent.name}: ${reason}`);
         const name = normaliseProfileName(basename(agent.file, ".md"));
         const plugin = normaliseProfileName(bundle.name);
-        if (name !== null && plugin !== null) rejections.push({ name: `${plugin}:${name}`, file: agent.file, reason });
+        if (name !== null && plugin !== null) rejections.push({ name: `${plugin}:${name}`, file: agent.file, sourceLabel, reason });
       }
     }
   }

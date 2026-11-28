@@ -69,6 +69,7 @@ export interface AgentProfileRejection {
   name: string;
   source: AgentProfileSource;
   origin: string;
+  sourceLabel?: string;
   reason: string;
 }
 
@@ -79,6 +80,14 @@ export interface AgentProfileBatch {
 
 export function formatProfileRejection(rejection: AgentProfileRejection): string {
   return `agent profile ${rejection.name} from ${rejection.origin} was rejected: ${rejection.reason}`;
+}
+
+/** Keep absolute discovery paths in the log, outside model-visible output. */
+export function formatVisibleProfileRejection(rejection: AgentProfileRejection): string {
+  const label = rejection.sourceLabel ?? `${rejection.source}:${basename(rejection.origin)}`;
+  const reason = rejection.reason.replaceAll(rejection.origin, label)
+    .replaceAll(rejection.origin.replaceAll("\\", "/"), label);
+  return formatProfileRejection({ ...rejection, origin: label, reason });
 }
 
 export interface AgentProfileSet {
@@ -165,17 +174,18 @@ function readProfile(
   diagnostics: string[],
   reject: (rejection: AgentProfileRejection) => void,
 ): AgentProfile | null {
+  const sourceLabel = `${source}:${source === "user" ? `${USER_AGENT_DIR_NAME}/` : ""}${label}`;
   try {
     const file = readWorkspaceFile(root, path, MAX_PROFILE_FILE_BYTES);
     if (file === null) return null;
     const parsed = parseAgentProfileFile(file.content, basename(path, ".md"));
     if (!parsed.ok) {
       const name = normaliseProfileName(basename(path, ".md"));
-      if (name !== null) reject({ name, source, origin: path, reason: parsed.error });
+      if (name !== null) reject({ name, source, origin: path, sourceLabel, reason: parsed.error });
       else diagnostics.push(`agent profile ${label}: ${parsed.error}`);
       return null;
     }
-    return { ...parsed.profile, source, file: file.path };
+    return { ...parsed.profile, source, file: file.path, sourceLabel };
   } catch (err) {
     diagnostics.push(`agent profile ${label}: ${err instanceof Error ? err.message : String(err)}`);
     return null;
@@ -214,7 +224,7 @@ export function loadAgentProfiles(options: AgentProfileLoadOptions): AgentProfil
     const existing = byName.get(profile.name);
     if (existing === undefined) {
       if (profile.tools?.length === 0) {
-        reject({ name: profile.name, source: profile.source, origin: origin(profile), reason: "empty tools list []" });
+        reject({ name: profile.name, source: profile.source, origin: origin(profile), sourceLabel: profile.sourceLabel, reason: "empty tools list []" });
         return;
       }
       if (options.toolPolicy !== undefined && profile.tools !== undefined) {
@@ -230,7 +240,7 @@ export function loadAgentProfiles(options: AgentProfileLoadOptions): AgentProfil
           || matching.some(name => !allows(name))).map(selection => selection.pattern);
         const invalidTools = [...compiled.unknown, ...invalidPatterns];
         if (invalidTools.length > 0) {
-          reject({ name: profile.name, source: profile.source, origin: origin(profile),
+          reject({ name: profile.name, source: profile.source, origin: origin(profile), sourceLabel: profile.sourceLabel,
             reason: `unknown or forbidden tool ${invalidTools.map(name => JSON.stringify(name)).join(", ")}` });
           return;
         }

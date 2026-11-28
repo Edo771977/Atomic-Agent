@@ -161,6 +161,7 @@ import { completionCostUsd, estimateUsageCostUsd } from "../../llm/provider/usag
 import { applyTaskProfiles, shadowedBuiltinNote, type AppliedProfileReport } from "./task-profiles.js";
 import {
   builtinAgentProfileSet,
+  formatVisibleProfileRejection,
   type AgentProfileSet,
 } from "../../agent-profiles/index.js";
 import {
@@ -693,11 +694,11 @@ export function buildFusionDelegateTool(
           profiles = builtinAgentProfileSet();
         }
         if (profiles.diagnostics.length > 0) {
-          profileWarnings = [...profiles.diagnostics];
           deps.logger.warn("fusion: agent profile problems", {
             diagnostics: profiles.diagnostics,
           });
         }
+        profileWarnings = (profiles.rejections ?? []).map(formatVisibleProfileRejection);
         const profiled = applyTaskProfiles(
           parsed.tasks,
           profiles,

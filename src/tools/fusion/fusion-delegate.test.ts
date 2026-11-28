@@ -165,7 +165,7 @@ describe("C1 fourth review: parse failures reserve basenames", () => {
           mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, "AUDITOR.md"), content);
         }
         const profiles = loadAgentProfiles({ workingDir: work, stateDir: state, configFile: join(root, "config.json"),
-          startupTrust: [{ workingDir: work, trustedSkills: [], declinedSkills: [], trustedInstructions: [".atomic-agent/agents/AUDITOR.md"], declinedInstructions: [] }],
+          startupTrust: [{ workingDir: realpathSync.native(work), trustedSkills: [], declinedSkills: [], trustedInstructions: [".atomic-agent/agents/AUDITOR.md"], declinedInstructions: [] }],
           settingsProfiles: () => source === "plugin" ? {} : { auditor: { prompt: "UNRESTRICTED FALLBACK" } },
           pluginProfiles: () => {
             const listing = listPluginSubagents(state);
@@ -173,7 +173,7 @@ describe("C1 fourth review: parse failures reserve basenames", () => {
               ...(p.tools.length === 0 ? {} : { tools: p.tools }), source: "plugin" as const, file: p.file }));
             // Compatible with the pre-fix reader when reproducing the red tests.
             return "rejections" in listing ? { profiles: mapped, rejections: listing.rejections.map(r => ({ name: r.name,
-              source: "plugin" as const, origin: r.file, reason: r.reason })) } : mapped;
+              source: "plugin" as const, origin: r.file, sourceLabel: r.sourceLabel, reason: r.reason })) } : mapped;
           },
           toolPolicy: { names: [...DEFAULT_TOOL_DESCRIPTORS.map(t => t.name), "a", ...Array.from({ length: 65 }, (_, i) => `t${i}`)], allows: isWorkerVisibleTool },
         });
@@ -185,6 +185,11 @@ describe("C1 fourth review: parse failures reserve basenames", () => {
         expect(profiles.get(name)).toBeUndefined();
         expect(result.summary).toContain("Warning:");
         expect(result.summary).toContain("AUDITOR.md");
+        const label = source === "user" ? "user:agents/AUDITOR.md"
+          : source === "project" ? "project:.atomic-agent/agents/AUDITOR.md" : "plugin:demo:agents/AUDITOR.md";
+        expect(result.summary).toContain(label);
+        expect(result.summary).not.toContain(root);
+        expect(JSON.stringify(result.details.profileWarnings)).not.toContain(root);
       } finally { rmSync(root, { recursive: true, force: true }); }
     });
   }
@@ -252,7 +257,9 @@ describe("C1 second review: rejected profile names", () => {
       expect(runTurn).not.toHaveBeenCalled();
       expect(profiles.get(name)).toBeUndefined();
       expect(result.summary).toContain("Warning:");
-      expect(result.summary).toContain(file);
+      expect(result.summary).toContain(`user:agents/${name}.md`);
+      expect(result.summary).not.toContain(root);
+      expect(profiles.diagnostics.join("\n")).toContain(file);
       expect(result.summary).toContain(bad);
       expect(result.details.profileWarnings).toEqual(expect.arrayContaining([expect.stringContaining(bad)]));
     } finally { rmSync(root, { recursive: true, force: true }); }
