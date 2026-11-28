@@ -4,7 +4,7 @@ import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 
 export const INDETERMINATE_CREDENTIAL_SCRIPT = "__atomic_indeterminate_script_input__";
 
-function inputItems(input: string, nul: boolean): string[] | undefined {
+function inputItems(input: string, nul: boolean, lines = false): string[] | undefined {
   if (nul) { const items = input.split("\0"); if (items.at(-1) === "") items.pop(); return items; }
   const items: string[] = [];
   let word = "", quote = "", started = false;
@@ -13,7 +13,7 @@ function inputItems(input: string, nul: boolean): string[] | undefined {
     if (quote) { if (char === quote) quote = ""; else word += char; }
     else if (char === "'" || char === '"') { quote = char; started = true; }
     else if (char === "\\") { if (++i === input.length) return undefined; word += input[i]; started = true; }
-    else if (/\s/.test(char)) { if (started) items.push(word); word = ""; started = false; }
+    else if (/\s/.test(char) && (!lines || char === "\n")) { if (started) items.push(word); word = ""; started = false; }
     else { if (char === "\0") return undefined; word += char; started = true; }
   }
   if (quote) return undefined;
@@ -26,13 +26,39 @@ export function xargsShellInput(words: readonly string[], input: string | undefi
   const variants = shellWrapperSegments(words);
   const executor = variants.find(segment => programName(segment[0] ?? "") === "xargs");
   const target = variants.at(-1) ?? words;
-  if (!executor || !NESTED_SHELL_PROGRAMS.includes(programName(target[0] ?? ""))) return null;
-  const shell = scanNestedShellOptions(target.slice(1), programName(target[0]!));
-  if (!shell.runsCommand) return null;
-  const dynamic = (script: string) => credentialScriptUsesInput(script);
-  if (shell.scripts.length) return { scripts: shell.scripts, uncertain: shell.scripts.some(dynamic), fixed: true };
+  if (!executor) return null;
+  const child = variants[variants.indexOf(executor) + 1] ?? target;
+  const options = executor.slice(1, executor.length - child.length);
+  let placeholder = "", unknownPlaceholder = false;
+  for (let i = 0; i < options.length; i++) {
+    const option = options[i]!;
+    if (option === "-I") placeholder = options[++i] ?? "";
+    else if (option.startsWith("-I")) placeholder = option.slice(2);
+    else if (option === "-i" || option === "--replace") placeholder = "{}";
+    else if (option.startsWith("-i")) placeholder = option.slice(2);
+    else if (option.startsWith("--replace=")) placeholder = option.slice(10);
+    else continue;
+    unknownPlaceholder ||= !placeholder || /[$`\\]/.test(placeholder);
+  }
+  const shell = scanNestedShellOptions(target.slice(1), programName(target[0] ?? ""));
+  const isShell = NESTED_SHELL_PROGRAMS.includes(programName(target[0] ?? "")) && shell.runsCommand;
+  const direct = placeholder.length > 0 && (target[0] ?? "").includes(placeholder);
+  if (!isShell && !direct && !unknownPlaceholder) return null;
+  if (!isShell) {
+    const scripts = input === undefined || !placeholder ? [] : (inputItems(input, false, true) ?? []).map(item => target.map(word => word.replaceAll(placeholder, item)).join(" "));
+    return { scripts, uncertain: true, fixed: false };
+  }
+  const dynamic = (script: string) => credentialScriptUsesInput(script, placeholder);
+  if (shell.scripts.length) {
+    const usesInput = shell.scripts.some(dynamic);
+    const materialized: string[] = [];
+    if (usesInput && placeholder && input !== undefined) {
+      const items = inputItems(input, options.some(option => option === "--null" || /^-[^-]*0/.test(option)), true);
+      for (const item of items ?? []) for (const script of shell.scripts) materialized.push(script.replaceAll(placeholder, item));
+    }
+    return { scripts: [...shell.scripts, ...materialized], uncertain: unknownPlaceholder || usesInput, fixed: !usesInput };
+  }
   let nul = false, maxArgs: number | undefined, uncertain = false;
-  const options = executor.slice(1, executor.length - target.length);
   for (let i = 0; i < options.length; i++) {
     const option = options[i]!;
     if (["-r", "--no-run-if-empty", "--"].includes(option)) continue;

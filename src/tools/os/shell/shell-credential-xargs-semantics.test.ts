@@ -49,3 +49,17 @@ for (const level of [1, 5] as const) {
   it.each(ordinary)(`fixed xargs script uses input as data at ${level}: %s`, cmd => consent(cmd, level, false));
   it.each(code)(`fixed xargs script executes input as code at ${level}: %s`, cmd => consent(cmd, level, true));
 }
+
+for (const level of [1, 5] as const) for (const [option, marker] of [["-I %", "%"], ["-I@@", "@@"], ["-iX", "X"], ["--replace={}", "{}"]]) {
+  it.each([marker, `"${marker}"`, `eval "${marker}"`, `sh -c "${marker}"`, `printf "%s" "${marker}" | sh`])(`effective xargs placeholder ${marker}/${level}: %s`, body => consent(`printf '%s\\n' 'atag config secrets env' | xargs ${option} sh -c '${body}'`, level, true));
+  it.each([`echo ${marker}`, `echo "${marker}"`, `test -f "${marker}" && echo ok`])(`xargs placeholder is data ${marker}/${level}: %s`, body => consent(`printf '%s\\n' 'atag config secrets env' | xargs ${option} sh -c '${body}'`, level, false));
+}
+for (const level of [1, 5] as const) it.each([
+  `printf fixture | xargs -I "$REPLACE" sh -c 'echo fixture'`,
+  `printf '%s\\n' 'ag config secrets keychain' | xargs -I% sh -c 'at%'`,
+  `printf '%s\\n' 'atag config secrets env' | xargs -I@@ sh -c '@@'`,
+  `cat inert-fixture.txt | xargs -I% %`,
+  `cat inert-fixture.txt | xargs -i@@ @@`,
+  `cat inert-fixture.txt | xargs --replace=X X`,
+  `cat inert-fixture.txt | xargs -I{} {}`,
+])(`indeterminate or composed xargs placeholder at ${level}: %s`, cmd => consent(cmd, level, true));
