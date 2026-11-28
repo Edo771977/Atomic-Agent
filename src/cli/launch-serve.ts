@@ -62,6 +62,7 @@ export function loopbackBaseUrl(port: number): string {
 
 /** Literal loopback only: no DNS, credentials, path, query, fragment or redirect. */
 export function isLaunchLoopbackUrl(value: string): boolean {
+  if (!/^http:\/\/(?:127\.0\.0\.1|\[::1\])(?::\d+)?\/?$/.test(value)) return false;
   try {
     const url = new URL(value);
     return url.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(url.hostname) &&
@@ -126,6 +127,10 @@ export async function startLaunchServe(
   cwd: string,
   deps: LaunchServeDeps = {},
 ): Promise<LaunchServe | { readonly error: string }> {
+  // Main's stdin reader reserves POSIX fd 0; it currently fails that check
+  // on Windows. Keep the existing explicit server-env ingress there, without
+  // changing the key handling owned by W5.2. This env is never the client's.
+  const keyOnStdin = !!deps.apiKey && process.platform !== "win32";
   const port = await (deps.freePort ?? pickFreePort)();
   const logDir = join(stateDir, "logs");
   mkdirSync(logDir, { recursive: true });
@@ -152,16 +157,18 @@ export async function startLaunchServe(
         resolve(cwd),
         // Claude Code, Codex and OpenCode never see an approval prompt.
         "--refuse-approvals",
-        ...(deps.apiKey ? ["--api-key-stdin"] : []),
+        ...(keyOnStdin ? ["--api-key-stdin"] : []),
       ],
       {
         cwd: resolve(cwd),
-        stdio: [deps.apiKey ? "pipe" : "ignore", logFd, logFd],
+        stdio: [keyOnStdin ? "pipe" : "ignore", logFd, logFd],
         detached: true,
         ...(process.platform === "win32" ? { windowsHide: true } : {}),
-        env: Object.fromEntries(Object.entries({ ...(deps.env ?? process.env), ATOMIC_AGENT_STATE_DIR: stateDir })
+        env: { ...Object.fromEntries(Object.entries({ ...(deps.env ?? process.env), ATOMIC_AGENT_STATE_DIR: stateDir })
           .filter(([name, value]) => !["ATOMIC_AGENT_API_KEY", "ATOMIC_AGENT_TOKEN"].includes(name.toUpperCase()) &&
             (!deps.apiKey || value !== deps.apiKey))),
+          ...(!keyOnStdin && deps.apiKey ? { ATOMIC_AGENT_API_KEY: deps.apiKey } : {}),
+        },
       },
     );
   } finally {
@@ -171,7 +178,7 @@ export async function startLaunchServe(
   child.on("error", () => { exited = true; });
   child.on("exit", () => { exited = true; });
   child.unref();
-  if (deps.apiKey) {
+  if (keyOnStdin) {
     if (!child.stdin) { child.kill(); return { error: "could not deliver the serve credential through stdin" }; }
     child.stdin.on("error", () => { exited = true; });
     child.stdin.end(`${deps.apiKey}\n`);

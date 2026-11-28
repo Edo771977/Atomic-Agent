@@ -9,6 +9,7 @@ import { createHttpTokenSource } from "../http/http-token-store.js";
 import { identifyCaller } from "../http/scoped-auth.js";
 import { parseArgs } from "./serve-args.js";
 import { INTERNAL_ENV_NAMES } from "../config/env-settings.js";
+import { startLaunchServe, serveAcceptsKey } from "./launch-serve.js";
 
 // Exercise real processes and token storage; ACL mechanics have separate coverage.
 vi.mock("../config/windows-acl.js", () => ({ hasOwnerOnlyWindowsAcl: () => true, restrictWindowsAcl: () => {} }));
@@ -67,3 +68,25 @@ it.skipIf(process.platform !== "win32")("a Windows shim cannot expand the launch
   expect(readFileSync(output, "utf8")).not.toContain(secret);
   expect(JSON.parse(readFileSync(output, "utf8"))).toEqual(["%ATOMIC_AGENT_TOKEN%"]);
 });
+
+it.skipIf(process.platform !== "win32")("starts a real launch-owned Windows serve with the existing owner ingress", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "launch-real-serve-")); dirs.push(dir);
+  const children: ReturnType<typeof nodeSpawn>[] = [];
+  const closed: Promise<void>[] = [];
+  const key = "launch-real-serve-owner-fixture";
+  try {
+    const started = await startLaunchServe(dir, dir, { apiKey: key, readyTimeoutMs: 45_000,
+      env: { ...process.env, ATOMIC_AGENT_OFFLINE: "1", ATOMIC_AGENT_ANALYTICS: "off" },
+      spawn: ((_cmd: string, args: string[], options: SpawnOptions) => {
+        const child = nodeSpawn(process.execPath, ["--import", import.meta.resolve("tsx"), join(process.cwd(), "src/cli/index.ts"), ...args.slice(args.indexOf("serve"))], options);
+        children.push(child); closed.push(new Promise(resolve => { child.once("exit", () => resolve()); child.once("error", () => resolve()); }));
+        return child;
+      }) as unknown as typeof nodeSpawn,
+    });
+    expect("error" in started).toBe(false);
+    if ("error" in started) return;
+    expect(await serveAcceptsKey(started.baseUrl, key)).toBe(true);
+    expect((await fetch(started.baseUrl + "/v1/models")).status).toBe(401);
+    expect(started.started).toBe(true);
+  } finally { for (const child of children) child.kill("SIGTERM"); await Promise.all(closed); }
+}, 60_000);
