@@ -239,6 +239,7 @@ export async function authorizeVerifyBatch(
     const commandUnreadable = !ui && (stdinScript?.unreadable === true || commands.some(c => shellRunsUnreadableScript(c.cmd, c.args, c.dialect !== undefined || needsShellInterpretation(c.cmd, c.args), c.dialect, cwd)));
     const targetPaths = ui ? [] : commands.flatMap(c => needsShellInterpretation(c.cmd, c.args) ? shellWriteTargets([c.cmd, ...c.args].join(" "), cwd) : execWriteTargets(c.cmd, c.args, cwd));
     const dangerous = guard.dangerous.length > 0 || uiVerdicts.some(verdict => verdict.action === "approval_required" && verdict.rule.startsWith("dangerous."));
+    const credentialConsent = guard.dangerous.some(command => command.verdict.rule.startsWith("dangerous.secrets_"));
     // A script fed on stdin is not what a grant for the program approved.
     const first = commands.length === 1 && stdinScript === null ? commands[0] : undefined;
     const shape = first === undefined || dangerous || ui ? undefined : shellGrantShape(first.cmd, [first.cmd, ...first.args].join(" "), needsShellInterpretation(first.cmd, first.args));
@@ -299,16 +300,16 @@ export async function authorizeVerifyBatch(
       const refused = offlineRefusal(url || "unknown curl destination", "verify.run");
       if (refused) throw refused;
     }
-    plans.push({ prompt, logical, cwd, spec, commands, detector, serviceUrl, urls });
+    plans.push({ prompt, logical, cwd, spec, commands, detector, serviceUrl, urls, credentialConsent });
   }
   // A deny for a later command wins before asking about an earlier command.
-  for (const { prompt, logical, spec } of plans) {
+  for (const { prompt, logical, spec, credentialConsent } of plans) {
     if (options.approvalRequired && options.approvals.ruleDecisionFor?.(prompt) === "deny") {
       if (logical.kind === "ui" && options.continueOnUiApprovalDenial === true) {
         markUiUnavailable(spec, "impeccable blocked by a saved approval rule");
         continue;
       }
-      await requireApproval(options, prompt, ctx.signal);
+      await requireApproval(options, prompt, ctx.signal, credentialConsent ? true : undefined);
       throw new ApprovalDeniedError("verify.run", "blocked by a saved rule", { byUser: false });
     }
   }
@@ -353,7 +354,7 @@ export async function authorizeVerifyBatch(
       if (refusal !== undefined && refusal !== null) throw new Error(maskSecrets(refusal.summary, known));
     }
   }
-  for (const { prompt, cwd, logical, spec, detector, serviceUrl, urls } of plans) {
+  for (const { prompt, cwd, logical, spec, detector, serviceUrl, urls, credentialConsent } of plans) {
     ctx.signal.throwIfAborted();
     if (uiVerificationUnavailable(spec) !== undefined) continue;
     if (logical.kind === "ui" && options.continueOnUiApprovalDenial && options.approvalRequired &&
@@ -402,7 +403,7 @@ export async function authorizeVerifyBatch(
       ? options.approvals.offerVerifyPageTurnGrant?.(ctx.sessionId, cwd)
       : undefined;
     try {
-      const outcome = await requireApproval(organizationAsk ? { ...options, approvalRequired: true } : options, prompt, ctx.signal, organizationAsk ? true : undefined);
+      const outcome = await requireApproval(organizationAsk ? { ...options, approvalRequired: true } : options, prompt, ctx.signal, organizationAsk || credentialConsent ? true : undefined);
       const actualArgs = Array.isArray(spec.args) ? spec.args : [];
       const pin = outcome.pinnedExec;
       if (logical.kind === "ui" || pin === undefined || pin.argv.length !== actualArgs.length + 1 ||
