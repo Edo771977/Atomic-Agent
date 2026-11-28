@@ -91,6 +91,10 @@ describe("Codex team models remain distinct from client turn overrides", () => {
   it("accepts the configured team reviewer model", () => {
     expect(perTurnModelRefusal(configured(), "codex", "gpt-5-codex", { fusionWorker: true })).toBeNull();
   });
+  it.each(["", "default"])("refuses client Codex sentinel %j even when a team is configured", model => {
+    expect(perTurnModelRefusal(configured(), "codex", model)).not.toBeNull();
+    expect(perTurnModelRefusal(configured(), "codex", model, { fusionWorker: false })).not.toBeNull();
+  });
   it("still refuses an arbitrary client turn model even if the team knows it", () => {
     expect(perTurnModelRefusal(configured(), "codex", "gpt-5-codex")).toMatch(/Codex CLI/);
     expect(perTurnModelRefusal(configured(), "codex", "other", { fusionWorker: true })).toMatch(/Codex CLI/);

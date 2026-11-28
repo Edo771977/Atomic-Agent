@@ -23,12 +23,12 @@ export function perTurnModelRefusal(
 ): string | null {
   const entry = resolved.providers.find((p) => p.id === providerId);
   const codex = entry?.kind === SUBSCRIPTION_CLI_KIND && entry.subscriptionCli?.cli === "codex";
-  if ((!codex && model.trim().length === 0) || /[\r\n\x00]/.test(model)) {
+  if ((model.trim().length === 0 && !(codex && options.fusionWorker)) || /[\r\n\x00]/.test(model)) {
     return "a per-turn model must be a model id";
   }
   if (entry === undefined) return `cannot pin turn to llm provider "${providerId}": not configured`;
-  if (codex && (model.trim() === "" || model === TEAM_MEMBER_PROVIDER_MODEL ||
-      model.trim() === (entry.defaultChatModel ?? entry.model)?.trim())) {
+  if (codex && options.fusionWorker && (model.trim() === "" || model === TEAM_MEMBER_PROVIDER_MODEL)) return null;
+  if (codex && model !== TEAM_MEMBER_PROVIDER_MODEL && model.trim() === (entry.defaultChatModel ?? entry.model)?.trim()) {
     return null;
   }
   if (entry.kind === "llama-server" ||
