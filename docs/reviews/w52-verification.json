@@ -26,6 +26,10 @@
     "windows_stdin_real_launch": {
       "result": "failed before fix",
       "reason": "could not reserve descriptor 0"
+    },
+    "live_nested_step_results": {
+      "failed": 3,
+      "reason": "the returned toolResults still carried the opaque serve key in nested details"
     }
   },
   "focused": {
@@ -37,6 +41,11 @@
       "passed": 167,
       "skipped": 3,
       "failed": 0
+    },
+    "final_compressor_step_trace_selection": {
+      "numPassedTests": 520,
+      "numFailedTests": 0,
+      "numPendingTests": 3
     }
   },
   "limits": [
@@ -68,7 +77,8 @@
     "numPendingTests": 47,
     "numTotalTests": 10153,
     "workers": 2,
-    "note": "No exclusions. All 23 failing names reproduced on clean main in the same eight files. Windows ACL/PowerShell environment, path spelling and existing deferred-route expectations."
+    "note": "No exclusions. All 23 failing names reproduced on clean main in the same eight files. Windows ACL/PowerShell environment, path spelling and existing deferred-route expectations.",
+    "note_after_final_guard": "The complete-selection figures precede the final nested live-result redaction assertion and fix. The 520 affected compressor/step/trace tests were rerun and pass, with 3 unrelated skips; no second final complete selection is claimed."
   },
   "baseline_failed_file_rerun": {
     "numPassedTests": 90,

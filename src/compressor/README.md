@@ -9,6 +9,6 @@ The compressor also retains the exact obtained output in non-enumerable, transie
 
 Entry point: [result-compressor.ts](result-compressor.ts). Read the root instruction route and the underlying domain instructions before cross-domain changes.
 
-Active serve credentials from the shared in-memory process registry are masked before any summary cut, including terminal-tool summaries. They are also removed from the transient full output so cloud promotion cannot restore the ingress key. Other transient-source and local/cloud retention contracts above remain as documented.
+Active serve credentials from the shared in-memory process registry are masked before any summary cut, including terminal-tool summaries. Nested details in live results are masked too, as well as the transient full output, so neither step output nor cloud promotion can restore the ingress key. Other transient-source and local/cloud retention contracts above remain as documented.
 
 Checks: `npx vitest run src/compressor` when tests are present; `npm run lint`; `npm run docs:check`.

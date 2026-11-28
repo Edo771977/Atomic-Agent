@@ -1,5 +1,5 @@
 import type { ToolApprovalRecord } from "../approval/approval-ledger.js";
-import { knownSecretsFromEnv, maskSecrets } from "../error-reporting/secret-detector.js";
+import { knownSecretsFromEnv, maskSecrets, maskSecretsDeep } from "../error-reporting/secret-detector.js";
 import { processSecrets } from "../error-reporting/process-secrets.js";
 
 export interface RawToolResult {
@@ -89,7 +89,8 @@ export function compressToolResult(
     tool: raw.tool,
     status: raw.status,
     summary,
-    details: raw.details ?? {},
+    // Live step results must not retain the ingress credential either.
+    details: held.length > 0 ? maskSecretsDeep(raw.details ?? {}, held) : raw.details ?? {},
     truncated: tailTruncated || overLength,
   };
   // A cloud promotion must not restore an ingress credential from the transient source.

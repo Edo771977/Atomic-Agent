@@ -118,6 +118,7 @@ for (const mode of ["env", "file", "stdin"] as const) {
       });
       expect(JSON.stringify(outcome.nextSession.latestResult)).not.toContain(key);
       expect(JSON.stringify(outcome.nextSession.turns)).not.toContain(key);
+      expect(JSON.stringify(outcome.toolResults)).not.toContain(key);
     });
   });
 
