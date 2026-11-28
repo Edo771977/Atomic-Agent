@@ -5,7 +5,9 @@ import { apiKeyCommandCredentials } from "../openai/api-key-command-credentials.
 
 /**
  * A vendor CLI receives the credential helper's filtered environment,
- * then loses adapter-specific billing overrides. This does not confine
+ * then loses adapter-specific billing overrides. A trusted adapter may
+ * restore only its own subscription token, subject to those exclusions.
+ * This does not confine
  * files the executable can read with the user's OS permissions.
  *
  * The agent's environment is not the user's shell. It carries the keys

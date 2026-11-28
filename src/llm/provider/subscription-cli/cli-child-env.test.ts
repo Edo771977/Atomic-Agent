@@ -49,7 +49,7 @@ describe("billingEnvKeys", () => {
       expect(claudeCliAdapter.billingEnvKeys).toContain(key);
     }
     // The adapter's billing list is separate from the shared credential
-    // filter, which independently removes inherited subscription tokens.
+    // filter; only a trusted adapter may restore its own subscription token.
     expect(claudeCliAdapter.billingEnvKeys).not.toContain(
       "CLAUDE_CODE_OAUTH_TOKEN",
     );
