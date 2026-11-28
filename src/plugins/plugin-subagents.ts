@@ -3,7 +3,7 @@ import { parse as parseYaml } from "yaml";
 import { loadEnabledPlugins } from "./plugin-runtime.js";
 import { isPartDisabled } from "./plugin-store.js";
 import { basename, relative } from "node:path";
-import { normaliseProfileName, parseSettingsAgentProfile } from "../agent-profiles/agent-profile.js";
+import { normaliseProfileName, parseSettingsAgentProfile, profileFileRejectionNames } from "../agent-profiles/agent-profile.js";
 
 /**
  * A subagent profile from a plugin's `agents/*.md` (Claude format:
@@ -61,16 +61,21 @@ export function listPluginSubagents(stateDir: string): { profiles: PluginSubagen
     for (const agent of bundle.agents) {
       if (isPartDisabled(record, `agent:${agent.name}`)) continue;
       const sourceLabel = `plugin:${bundle.name}:${relative(bundle.root, agent.file).replaceAll("\\", "/")}`;
+      let content: string | undefined;
       try {
         if (statSync(agent.file).size > MAX_AGENT_BYTES) throw new Error("larger than 128 KiB");
-        const parsed = parseSubagentFile(readFileSync(agent.file, "utf8"), agent.name);
+        content = readFileSync(agent.file, "utf8");
+        const parsed = parseSubagentFile(content, agent.name);
         profiles.push({ ...parsed, name: `${bundle.name}:${parsed.name}`, plugin: bundle.name, file: agent.file, sourceLabel });
       } catch (err) {
         const reason = err instanceof Error ? err.message : String(err);
         diagnostics.push(`plugin ${bundle.name} agent ${agent.name}: ${reason}`);
-        const name = normaliseProfileName(basename(agent.file, ".md"));
         const plugin = normaliseProfileName(bundle.name);
-        if (name !== null && plugin !== null) rejections.push({ name: `${plugin}:${name}`, file: agent.file, sourceLabel, reason });
+        if (plugin !== null) {
+          for (const name of profileFileRejectionNames(content, basename(agent.file, ".md"))) {
+            rejections.push({ name: `${plugin}:${name}`, file: agent.file, sourceLabel, reason });
+          }
+        }
       }
     }
   }

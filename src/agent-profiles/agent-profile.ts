@@ -67,6 +67,26 @@ function splitFrontmatter(text: string): { meta: string | null; body: string } |
   return { meta: text.slice(4, end), body: after.replace(/^\n+/, "") };
 }
 
+/** Names a failed file would claim; invalid YAML can reserve only its basename. */
+export function profileFileRejectionNames(content: string | undefined, fallbackName: string): string[] {
+  const names = new Set<string>();
+  const fallback = normaliseProfileName(fallbackName);
+  if (fallback !== null) names.add(fallback);
+  if (content !== undefined) {
+    const split = splitFrontmatter(content.replace(/\r\n/g, "\n"));
+    if (split?.meta != null) {
+      try {
+        const meta: unknown = parseYaml(split.meta);
+        if (meta !== null && typeof meta === "object" && !Array.isArray(meta) && "name" in meta && typeof meta.name === "string") {
+          const name = normaliseProfileName(meta.name);
+          if (name !== null) names.add(name);
+        }
+      } catch { /* A malformed document has no reliable declared name. */ }
+    }
+  }
+  return [...names];
+}
+
 /**
  * Parse and validate one profile file. Never throws: a broken file is a
  * diagnostic for the operator, never a failed turn. `fallbackName` (the

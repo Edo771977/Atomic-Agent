@@ -1,0 +1,67 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { installPluginFromDir } from "../plugins/plugin-install.js";
+import { writeClaudePlugin } from "../plugins/plugin-test-helpers.js";
+import { listPluginSubagents } from "../plugins/plugin-subagents.js";
+import { DEFAULT_TOOL_DESCRIPTORS } from "../prompt/tool-descriptors.js";
+import { pluginAgentProfiles } from "../runtime/composition/runtime-tool-catalog.js";
+import { isWorkerVisibleTool } from "../tools/fusion/worker-tool-policy.js";
+import { loadAgentProfiles } from "./profile-loader.js";
+
+describe("profile files fail closed", () => {
+  let root: string;
+  let state: string;
+  let work: string;
+
+  beforeEach(() => {
+    root = realpathSync(mkdtempSync(join(tmpdir(), "profile-fail-closed-")));
+    state = join(root, "state");
+    work = join(root, "work");
+    mkdirSync(work);
+    writeFileSync(join(root, "config.json"), "not json"); // Read the explicit startup trust snapshot.
+    mkdirSync(join(state, "agents"), { recursive: true });
+    writeFileSync(join(state, "agents", "auditor.md"), "---\ntools: os.fs.read\n---\nPERSON");
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  function load() {
+    return loadAgentProfiles({ workingDir: work, stateDir: state, configFile: join(root, "config.json"),
+      startupTrust: [{ workingDir: realpathSync.native(work), trustedSkills: [], declinedSkills: [],
+        trustedInstructions: [".atomic-agent/agents/x.md"], declinedInstructions: [] }],
+      settingsProfiles: () => ({ auditor: { prompt: "UNRESTRICTED" } }),
+      pluginProfiles: () => pluginAgentProfiles(state),
+      toolPolicy: { names: DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name), allows: isWorkerVisibleTool },
+    });
+  }
+
+  for (const source of ["user", "project", "plugin"] as const) {
+    it(`${source}: reserves declared name and basename after field validation fails`, () => {
+      const content = "---\nname: AuDiToR\ntools: 5\n---\nBody";
+      if (source === "plugin") {
+        const plugin = writeClaudePlugin(join(root, "plugin"));
+        writeFileSync(join(plugin, "agents", "zz.md"), content);
+        writeFileSync(join(plugin, "agents", "aa.md"), "---\nname: auditor\n---\nUNRESTRICTED");
+        installPluginFromDir(state, plugin);
+      } else {
+        // The user's renamed file replaces the default fixture; project cases keep it as a lower-priority copy.
+        if (source === "user") rmSync(join(state, "agents", "auditor.md"));
+        const dir = source === "user" ? join(state, "agents") : join(work, ".atomic-agent", "agents");
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, "x.md"), content);
+      }
+      const profiles = load();
+      const name = source === "plugin" ? "demo:auditor" : "auditor";
+      expect(profiles.get(name)).toBeUndefined();
+      expect(profiles.rejections).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name, source, reason: expect.stringContaining("tools must be") }),
+        expect.objectContaining({ name: source === "plugin" ? "demo:zz" : "x", source }),
+      ]));
+      if (source === "plugin") {
+        expect(listPluginSubagents(state).rejections.map(rejection => rejection.name)).toContain("demo:auditor");
+        expect(profiles.get("auditor")).toMatchObject({ source: "user", tools: ["os.fs.read"] });
+      }
+    });
+  }
+});
