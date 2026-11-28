@@ -14,6 +14,7 @@ import { maskSecrets } from "./secret-detector.js";
 import { extractAnswerFailureTags } from "./answer-failure-tag.js";
 import { extractSubscriptionCliFailureTags } from "./subscription-cli-failure-tag.js";
 import { extractUpstreamErrorDetail } from "./upstream-error-detail.js";
+import { safeProviderErrorType } from "./provider-error-type.js";
 
 /** Neutral, transport-agnostic shape of a scrubbed error report. */
 export interface ScrubbedErrorEvent {
@@ -209,13 +210,6 @@ const MAX_FRAMES = 30;
  * than sent.
  */
 const SAFE_CODE_RE = /^[A-Z][A-Z0-9_]*$/;
-
-/** Only fixed, reviewed provider type literals may leave the machine. */
-const SAFE_UPSTREAM_ERROR_TYPES = new Set([
-  "invalid_request_error", "authentication_error", "permission_error",
-  "not_found_error", "rate_limit_error", "api_error", "overloaded_error", "server_error",
-  "exceed_context_size_error", "unavailable_error", "not_supported_error", "insufficient_quota",
-]);
 
 /** Depth cap on every `cause` walk in this module — longer is a cycle. */
 const MAX_CAUSE_DEPTH = 5;
@@ -416,8 +410,8 @@ export function extractSafeUpstreamErrorType(
     if (typeof current !== "object" || current === null) break;
     const body = (current as { body?: unknown }).body;
     if (body !== null && typeof body === "object") {
-      const type = (body as { type?: unknown }).type;
-      if (typeof type === "string" && SAFE_UPSTREAM_ERROR_TYPES.has(type)) {
+      const type = safeProviderErrorType((body as { type?: unknown }).type);
+      if (type !== undefined) {
         return type;
       }
     }
