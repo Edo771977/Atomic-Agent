@@ -272,8 +272,13 @@ export function maskChatExportText(text: string, options: ChatExportOptions = {}
     // not require document-wide lexing to detect that join: fail closed on a
     // possible key subsequence in linked markup, regardless of reference scope.
     if (block.includes("[")) {
-      const labels = projected.replace(/\]\[[^\]\r\n]*\]/g, "]").replace(/[\[\]]/g, "");
-      if (possibleKey() || maskSecrets(labels, known) !== labels) return redactedMarker("complex-markdown");
+      const referenceLabels = (value: string): string => value.replace(/\]\[[^\]\r\n]*\]/g, "]").replace(/[\[\]]/g, "");
+      const labels = referenceLabels(projected);
+      // Vendor prefixes need their structural underscores even when a reference
+      // definition is outside this block and cannot be resolved by local lexing.
+      const detectorLabels = referenceLabels(detectorText).replace(/[*`~\\]/g, "");
+      if (possibleKey() || maskSecrets(labels, known) !== labels
+        || maskSecrets(detectorLabels, known) !== detectorLabels) return redactedMarker("complex-markdown");
     }
     if (!withinBudget) {
       if (possibleKey()) return redactedMarker("complex-markdown");

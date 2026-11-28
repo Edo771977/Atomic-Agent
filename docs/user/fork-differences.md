@@ -291,6 +291,8 @@ The [third PR 281 review](../reviews/b7a-281-review3.md) keeps open HTML block c
 
 The [fifth PR 281 review](../reviews/b7a-281-review5.md) removes quadratic suffix trimming inside open contexts, batches blank PDF drawing without changing pagination, and admits harmless short paragraphs without redundant redaction parsing. Million-blank-line HTML/PDF controls and comparisons against main supplement the previous masking, path and parser guarantees.
 
+The [sixth PR 281 review](../reviews/b7a-281-review6.md) charges harmless and reused syntax lines to the same renderer budget. Exhausted adjacent blocks share literal fallback, keeping million-character emphasis/image fixtures bounded in HTML, Word and PDF. Reference-label projection also preserves structural underscores in detector prefixes, including definitions outside the current block.
+
 ## Provider refusal reports
 
 B7a3 imports upstream #1727 refusal tags, with a stricter closed vocabulary for provider error codes. Structural paths cannot carry user-chosen names; offline, reporting opt-out and incognito suppress delivery as before. [Review](../reviews/b7a3-provider-refusals.md).

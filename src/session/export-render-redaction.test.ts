@@ -59,6 +59,21 @@ async function visible(format: "markdown" | "html" | "docx" | "pdf", body: strin
 }
 
 for (const format of ["markdown", "pdf", "html", "docx"] as const) {
+  if (format === "markdown" || format === "html") {
+    it.each([
+      ["ghp", "ghp_" + "Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56Qr78"],
+      ["github_pat", "github_pat_" + "11ABCDEFG0_Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56"],
+      ["hf", "hf_" + "Ab12Cd34Ef56Gh78Ij90Kl12Mn34Op56"],
+      ["sk_live", "sk_live_" + "51Ab12Cd34Ef56Gh78Ij90Kl"],
+    ])(`${format} masks detector underscores across reference labels: %s`, async (prefix, value) => {
+      const state = createEmptySessionState({ id: "reference", workingDir: "/fixture", metadata: { title: "Fixture" } });
+      state.turns.push({ kind: "user", text: `[${prefix}][ref]${value.slice(prefix.length)}\n\n[ref]: https://example.invalid`, at: 1 });
+      const file = await exportChat(state, format, { knownSecrets: [] });
+      const shown = decodeHTML(await visible(format, file.body));
+      expect(shown).not.toContain(value);
+      expect(shown).toContain("redacted");
+    });
+  }
   it(`${format} retains detector admission for a prefix split by a link`, async () => {
     const value = "sk-proj-" + "Ab12Cd34Ef56Gh78Ij90Kl12Mn34";
     const state = createEmptySessionState({ id: "fixture", workingDir: "/fixture", metadata: { title: "Fixture" } });
