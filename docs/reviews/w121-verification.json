@@ -1,0 +1,55 @@
+{
+  "baseCommit": "624fef99806dace8ede5d2bad21bdbd46ac884d5",
+  "platform": "Windows",
+  "node": "26.13.1",
+  "setup": "npm ci passed",
+  "checks": {
+    "lint": "passed",
+    "imports:check": "passed",
+    "typecheck:tests": "passed",
+    "docs:check": "passed"
+  },
+  "typeDebt": "One resolved diagnostic: grouped count 2 -> 1; total 666 -> 665. Other metadata and allowances unchanged.",
+  "preImportUpstreamTests": {
+    "failed": 6,
+    "passed": 35
+  },
+  "originalMainAdmissionBehavior": {
+    "failed": 10,
+    "passed": 2,
+    "compatibility": "Original main tool has no request-preparer hook; its absent dependency is represented by undefined. The tool, provider, registry, taint and read-scope production code are unchanged main."
+  },
+  "finalFocusedTests": {
+    "files": 4,
+    "passed": 224
+  },
+  "additionalRedRegressions": [
+    "Built-in provider default image URL must be read from its loaded adapter.",
+    "A same-id reload cannot reclassify an in-flight handle or drop its loaded shield override."
+  ],
+  "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent scripts/run-windows-core-tests.test.ts --maxWorkers=2",
+  "areaResult": {
+    "filesPassed": 509,
+    "filesFailed": 5,
+    "testsPassed": 6608,
+    "testsSkipped": 5,
+    "testsFailed": 6
+  },
+  "failuresReproducedOnMain": [
+    "src/agent-profiles/profile-loader.test.ts > loadAgentProfiles (ATO-566) > does not follow a project profile folder out of the workspace",
+    "src/agent/progress/read-coverage.test.ts > read-coverage detection end to end > sees a symlink and its target as one file",
+    "src/runtime/composition/runtime-egress-guard.test.ts > runtime egress guard (issue #33) > adds the write-out rule, exempting only a fusion worker's own temp copy",
+    "src/runtime/project-instructions.test.ts > cloud project instructions > expands relative imports once, reports cycles and skips external imports/symlinks",
+    "src/runtime/project-instructions.test.ts > cloud project instructions > loads a rule file once when another tool's file links to an own root rule",
+    "src/runtime/project-trust.test.ts > project folder trust (ATO-298 soft trust) > keys the answer by the real folder: a symlink alias or another letter case shares it"
+  ],
+  "newAreaFailures": [],
+  "requirements": {
+    "turnModel": "vision-route.test.ts, describe.test.ts, step-executor.test.ts: model and completion-owned serving identity through dispatch",
+    "beforeRead": "vision-request.test.ts: local, offline, Privacy Shield, provider, host, taint, worker read scope",
+    "beforeSend": "vision-request.test.ts: posture changed after reading; media transport repeats admission",
+    "budget": "vision-request.test.ts: owning turn time and spend, same scope passed to physical media send",
+    "incognito": "vision-request.test.ts: no new file or image copy",
+    "loadedIdentity": "provider-registry.model-variant.test.ts: immutable loaded policy, built-in default endpoint and same-id reload"
+  }
+}

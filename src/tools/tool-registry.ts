@@ -76,6 +76,8 @@ export interface ToolContext {
    * to the provider serving the step, not the one active at boot.
    */
   providerId?: string;
+  /** Model selected for the serving turn, including pinned workers. */
+  model?: string;
   /**
    * What `os.fs.read` last saw of each file this turn, so `os.fs.write`,
    * `os.fs.edit` and `os.fs.patch` can say when their target changed

@@ -294,7 +294,10 @@ async function executeStepInner(
     ...(isIncognitoSession(ctx.session) ? { incognito: true } : {}),
     // A pinned step (fusion worker) runs its model-calling tools on the
     // same provider as its completions — `vision.describe` reads this.
-    ...(deps.providerId !== undefined ? { providerId: deps.providerId } : {}),
+    ...((completion.servedModelMode?.providerId ?? deps.providerId) !== undefined
+      ? { providerId: completion.servedModelMode?.providerId ?? deps.providerId } : {}),
+    ...((completion.servedModelMode?.modelId ?? deps.model) !== undefined
+      ? { model: completion.servedModelMode?.modelId ?? deps.model } : {}),
     // The fusion project's gate is enforced at dispatch (issue #39).
     ...(ctx.session.project !== undefined ? { project: ctx.session.project } : {}),
     ...(projectRef === null ? {} : { projectRef }),

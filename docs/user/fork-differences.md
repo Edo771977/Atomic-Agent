@@ -63,6 +63,8 @@ The B2 import of `GET /api/discord/channel` exposes status with read scope: no b
 
 The installable phone panel has an explicit Public read exception for fixed static files: `/panel`, `/panel/app.js`, `/panel/manifest.webmanifest`, `/panel/icon.svg` and `/panel/icon-180.png`. They contain no key, chat data or configured host/port; manifest navigation stays `/panel` without query or fragment. They use no-store and restrictive security headers, with document restrictions also on the SVG. No service worker or external CDN is added; data APIs still require authentication. The runtime offline switch adds no outbound requests for these resources, and the local listener must remain reachable. [Panel and route matrix](../../src/http/README.md)
 
+W12.1 imports both commits of upstream #1907 with separate `cherry-pick -x` commits. vision.describe follows the turn model through the fork dispatcher and refuses unavailable or text-only routes without remote fallback. Provider/host policy and read taint apply before opening an image; local-only, offline and Privacy Shield turns refuse remote image bytes. The loaded endpoint/protection snapshot is used, and admission repeats before physical sends. Images share the owning turn and daily request budgets and create no disk copies in incognito. [Verification and adaptations](../reviews/w121-vision-routing.md).
+
 Selective imports for provider and scheduler reliability:
 
 - `fix/ato-1575-cloud-body-after-local-turns` (`53fb64392d9f5e20ecd4ac16d523c61d23ce614e`): omit empty assistant replies from native messages.

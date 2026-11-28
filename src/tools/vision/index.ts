@@ -2,11 +2,12 @@ import type { ToolRegistry } from "../tool-registry.js";
 import type { StructuredLogger } from "../../tracing/structured-logger.js";
 import {
   buildVisionDescribeTool,
+  type VisionDescribeToolOptions,
   type VisionDescribeProviderSource,
 } from "./describe.js";
 
 export { buildVisionDescribeTool } from "./describe.js";
-export type { VisionDescribeProviderSource, VisionProviderSource } from "./describe.js";
+export type { VisionDescribeToolOptions, VisionDescribeProviderSource, VisionProviderSource } from "./describe.js";
 export {
   ImageTooLargeError,
   loadImageFile,
@@ -30,6 +31,7 @@ export interface RegisterVisionToolsOptions {
    * The runtime passes the lookup, so the tool follows the live route.
    */
   provider: VisionDescribeProviderSource | undefined;
+  prepareRequest?: VisionDescribeToolOptions["prepareRequest"];
   enabled: boolean;
   maxImagesPerCall: number;
   maxImageBytes: number;
@@ -59,6 +61,7 @@ export function registerVisionTools(
   registry.register(
     buildVisionDescribeTool({
       provider: options.provider,
+      ...(options.prepareRequest ? { prepareRequest: options.prepareRequest } : {}),
       maxImagesPerCall: options.maxImagesPerCall,
       maxImageBytes: options.maxImageBytes,
       ...(options.visionAlternatives

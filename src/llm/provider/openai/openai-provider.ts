@@ -255,6 +255,8 @@ export class OpenAiProvider implements LlmProvider {
   readonly chatModelId: string | undefined;
   readonly supportsRequestBudget = true;
 
+  get imageRequestBaseUrl(): string { return this.http.baseUrl; }
+
   private readonly http: OpenAiHttpDeps;
   private readonly defaultChatModel: string | undefined;
   private readonly apiPathPrefix: string;

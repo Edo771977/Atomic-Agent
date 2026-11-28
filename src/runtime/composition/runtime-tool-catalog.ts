@@ -58,7 +58,7 @@ import { buildSessionsSearchTool, registerMemoryTools, type RegisterMemoryToolsO
 import type { CrossSessionGuard } from "../../tools/sessions/index.js";
 import type { EgressClass } from "../../tools/tool-egress.js";
 import { sessionGroundingSource, verifyProfileNameFacts } from "../../memory/name-grounding.js";
-import { registerVisionTools, type VisionDescribeProviderSource, type VisionProviderSource } from "../../tools/vision/index.js";
+import { registerVisionTools, type VisionDescribeToolOptions, type VisionDescribeProviderSource, type VisionProviderSource } from "../../tools/vision/index.js";
 import { IMAGE_GENERATE_TOOL, openRouterImageKey, registerImageTools } from "../../tools/image/index.js";
 import { registerVideoTools, VIDEO_GENERATE_TOOL, VIDEO_RENDER_HTML_TOOL } from "../../tools/video/index.js";
 import { AUDIO_TRANSCRIBE_TOOL, registerAudioListenTools, registerAudioTools } from "../../tools/audio/index.js";
@@ -411,12 +411,14 @@ export function registerRuntimeVisionTools(input: {
    * own model. Absent: the describe tool uses `resolveCurrentVisionProvider`.
    */
   resolveTurnVisionProvider?: VisionDescribeProviderSource;
+  prepareVisionRequest?: VisionDescribeToolOptions["prepareRequest"];
   logger: StructuredLogger;
 }): void {
-  const { config, toolRegistry, resolveCurrentVisionProvider, resolveTurnVisionProvider, logger } = input;
+  const { config, toolRegistry, resolveCurrentVisionProvider, resolveTurnVisionProvider, prepareVisionRequest, logger } = input;
 
   registerVisionTools(toolRegistry, {
     provider: config.vision.enabled ? (resolveTurnVisionProvider ?? resolveCurrentVisionProvider) : undefined,
+    ...(prepareVisionRequest ? { prepareRequest: prepareVisionRequest } : {}),
     enabled: config.vision.enabled,
     maxImagesPerCall: config.vision.maxImagesPerCall,
     maxImageBytes: config.vision.maxImageBytes,

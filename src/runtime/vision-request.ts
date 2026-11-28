@@ -1,0 +1,55 @@
+import type { AtomicAgentConfig } from "../config/index.js";
+import { isLoopbackHost, isOfflineNetwork } from "../llm/offline-network.js";
+import { assertProviderAllowed, hasProjectConstraints, type ProviderEndpoint } from "../llm/provider-policy.js";
+import type { LlmProvider } from "../llm/provider/llm-provider.js";
+import { resolveLlmConfig } from "../llm/provider/registry/provider-types.js";
+import { isPrivacyShieldEnabledForRequest } from "../privacy/index.js";
+import type { FusionTurnBudget } from "../tools/fusion/turn-budget.js";
+import type { VisionDescribeToolOptions } from "../tools/vision/describe.js";
+import type { DailySpendBudget } from "./daily-spend-budget.js";
+import { createRequestBudgetScope } from "./request-budget.js";
+import { resolveModelPricingFor } from "./resolve-model-pricing.js";
+
+/** Image bytes cannot be text-masked: remote image requests require an
+ * unprotected cloud turn and the same provider/host policy as text. */
+export function createVisionRequestPreparer(deps: {
+  readConfig: () => AtomicAgentConfig;
+  endpoint: (provider: LlmProvider) => (ProviderEndpoint & { privacyShield?: "on" | "off" | "auto" }) | undefined;
+  localOnly?: () => boolean;
+  turnBudget?: FusionTurnBudget;
+  dailyBudget?: () => DailySpendBudget | undefined;
+}): NonNullable<VisionDescribeToolOptions["prepareRequest"]> {
+  return (provider, ctx, prompt) => {
+    const check = (): void => {
+      ctx.signal.throwIfAborted();
+      const config = deps.readConfig();
+      const endpoint = deps.endpoint(provider);
+      if (endpoint?.url === undefined) throw new Error("vision is not available: provider endpoint is unknown");
+      let loopback: boolean;
+      try { loopback = isLoopbackHost(new URL(endpoint.url).hostname); }
+      catch { throw new Error("vision is not available: invalid provider endpoint"); }
+      assertProviderAllowed(provider.id, { constraintsActive: () => hasProjectConstraints(config), endpoint: () => endpoint });
+      if (loopback) return;
+      if (isOfflineNetwork() || config.network?.offline) throw new Error("offline mode refuses remote image requests");
+      if (ctx.modelMode === "local" || deps.localOnly?.()) throw new Error("a local-only turn cannot send images to a remote host");
+      const entry = resolveLlmConfig(config).providers.find(p => p.id === provider.id);
+      if (isPrivacyShieldEnabledForRequest(ctx.sessionId) || endpoint.privacyShield === "on" || entry?.privacy?.shield === "on") {
+        throw new Error("Privacy Shield refuses remote images because image bytes cannot be masked");
+      }
+    };
+    check();
+    const config = deps.readConfig();
+    const resolved = resolveLlmConfig(config);
+    const entry = resolved.providers.find(p => p.id === provider.id);
+    const request = { prompt, sessionId: ctx.sessionId, model: ctx.model ?? provider.chatModelId, maxOutputTokens: 4096, signal: ctx.signal };
+    const scope = createRequestBudgetScope(deps.turnBudget, request, provider, entry,
+      resolveModelPricingFor(resolved, provider.chatModelId ?? ctx.model ?? null, provider.id), deps.dailyBudget?.());
+    return {
+      beforeSend: check,
+      signal: scope?.signal ?? ctx.signal,
+      ...(scope === undefined ? {} : { requestBudget: scope }),
+      finish: (result) => scope?.finish(result === undefined ? undefined : { content: result.text, reasoningContent: "", stop: true, truncated: false, cacheHitTokens: 0, slotId: -1, modelId: provider.chatModelId ?? null,
+        timing: { promptMs: 0, predictedMs: result.durationMs, promptTokens: result.usage?.promptTokens ?? 0, predictedTokens: result.usage?.completionTokens ?? 0 }, ...(result.usage ? { usage: result.usage } : {}) }),
+    };
+  };
+}

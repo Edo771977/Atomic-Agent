@@ -1,3 +1,4 @@
+import { createVisionRequestPreparer } from "./vision-request.js";
 import { readOsSandboxSettings, warmLinuxSystemInventory } from "../sandbox/os-sandbox.js";
 import { SecretKeychain } from "../config/secret-store.js";
 import { writeMilestoneReportReceipt } from "../session/project-milestone-receipt.js";
@@ -629,7 +630,13 @@ export async function createAgentRuntime(
   // ATO-1276: an Ollama route learns its real window (`/api/show`) now,
   // before the first turn sizes a prompt. Silent and non-blocking.
   void modelContext.primeLocalContextWindow();
-  registerRuntimeVisionTools({ config, toolRegistry, resolveCurrentVisionProvider, resolveTurnVisionProvider: modelContext.resolveTurnVisionProvider, logger });
+
+  registerRuntimeVisionTools({ config, toolRegistry, resolveCurrentVisionProvider, resolveTurnVisionProvider: modelContext.resolveTurnVisionProvider,
+    prepareVisionRequest: createVisionRequestPreparer({ readConfig: getConfig, turnBudget: fusionTurnBudget,
+      dailyBudget: () => dailySpendLimit.budget,
+      localOnly: () => resolveSessionRunMode().effective === "local",
+      endpoint: provider => providerRegistry.getImageRequestPolicy(provider),
+    }), logger });
   registerRuntimeImageTools({ toolRegistry, dangerous, getAnalytics: observability.getAnalytics, emitAgentLoopEventFor });
   registerRuntimeVideoTools({ toolRegistry, dangerous, getAnalytics: observability.getAnalytics, emitAgentLoopEventFor });
   registerRuntimeAudioTools({ toolRegistry, dangerous, emitAgentLoopEventFor });
@@ -673,6 +680,7 @@ export async function createAgentRuntime(
         : undefined;
     },
   });
+
   // Smart approval (ATO-465): off unless `agent.smartApproval`, read live.
   installRiskReviewer({
     approvals, readConfig: () => getConfig(), complete: (params) => llmComplete(params),

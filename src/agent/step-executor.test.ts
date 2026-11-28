@@ -132,6 +132,9 @@ describe("executeStep rare tool autoload", () => {
       },
       {
         registry,
+        providerId: "pinned-provider",
+        model: "pinned-vision-model",
+        toolTransport: "grammar", toolCallAdapter: null, supportsSlotAffinity: true,
         slotManager: new SlotManager(2),
         llmComplete: async () => ({
           content: completionBody,
@@ -147,6 +150,7 @@ describe("executeStep rare tool autoload", () => {
           cacheHitTokens: 0,
           slotId: 0,
           modelId: "mock",
+          ...(incognito ? { servedModelMode: { mode: "local" as const, source: "provider" as const, providerId: "served-local", modelId: "served-vision" } } : {}),
         }),
         grammar,
         profile: PLAIN_INSTRUCT_PROFILE,
@@ -154,6 +158,7 @@ describe("executeStep rare tool autoload", () => {
     );
 
     expect(toolContext).toBeDefined();
+    expect(toolContext).toMatchObject(incognito ? { providerId: "served-local", model: "served-vision" } : { providerId: "pinned-provider", model: "pinned-vision-model" });
     expect(toolContext?.projectRef).toEqual(expected);
     expect(toolContext?.incognito === true).toBe(incognito);
     expect(outcome.toolResults).toHaveLength(1);

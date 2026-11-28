@@ -2,13 +2,17 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadConfig, resetConfigCache } from "../config/index.js";
+import { getConfig, resetConfigCache } from "../config/index.js";
 import { setOfflineNetwork } from "../llm/offline-network.js";
 import { makeProviderPolicy, runWithProviderPolicy } from "../llm/provider-policy.js";
 import { setPrivacyShieldEnabled } from "../privacy/index.js";
 import { buildVisionDescribeTool } from "../tools/vision/describe.js";
 import * as imageLoader from "../tools/vision/load-image.js";
 import { OpenAiProvider } from "../llm/provider/openai/openai-provider.js";
+import { ToolRegistry } from "../tools/tool-registry.js";
+import { confineWorkerReads } from "../tools/read-scope/confine-reads.js";
+import { FUSION_WORKER_ID_PREFIX } from "../session/fusion-worker-session.js";
+import { createSessionReadTaint } from "./session-read-taint.js";
 import { FusionTurnBudget } from "../tools/fusion/turn-budget.js";
 import { createVisionRequestPreparer } from "./vision-request.js";
 
@@ -17,9 +21,9 @@ afterEach(() => { vi.restoreAllMocks(); setOfflineNetwork(false); setPrivacyShie
 
 function fixture(url = "https://remote.invalid", turnBudget?: FusionTurnBudget) {
   const root = mkdtempSync(join(tmpdir(), "vision-admission-")); roots.push(root);
-  const config = loadConfig({ stateDir: root, workingDir: root });
+  const config = structuredClone(getConfig());
   const sent = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: "description" } }], usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } }), { headers: { "content-type": "application/json" } }));
-  const provider = new OpenAiProvider({ id: "vision-fixture", baseUrl: url, defaultChatModel: "fixture", fetchImpl: sent as typeof fetch });
+  const provider = new OpenAiProvider({ id: "vision-fixture", baseUrl: url, defaultChatModel: "fixture", apiKey: "", supportsVision: true, fetchImpl: sent as typeof fetch });
   const path = join(root, "image.png"); writeFileSync(path, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   const prepareRequest = createVisionRequestPreparer({ readConfig: () => config, endpoint: () => ({ local: url.includes("127.0.0.1"), url }), ...(turnBudget ? { turnBudget } : {}) });
   const tool = buildVisionDescribeTool({ provider, prepareRequest, maxImageBytes: 1000, maxImagesPerCall: 2 });
@@ -49,6 +53,26 @@ describe("vision preflight before file bytes", () => {
     expect(result.status).toBe("error"); expect(read).not.toHaveBeenCalled(); expect(f.sent).not.toHaveBeenCalled();
   });
 
+  it("the registered image read applies taint before admission and opens no disallowed image", async () => {
+    const f = fixture();
+    f.config.projects.constraints = { [f.root]: { allowedProviders: ["local-llama"] } };
+    const taint = createSessionReadTaint({ readConfig: () => f.config });
+    const registry = new ToolRegistry({ onDispatch: (name, args, ctx) => taint.noteDispatch(name, args, ctx) });
+    registry.register(f.tool);
+    const read = vi.spyOn(imageLoader, "loadImageFile");
+    const result = await runWithProviderPolicy(undefined, () => registry.invoke("vision.describe", { path: f.path, prompt: "describe" }, f.ctx));
+    expect(result.status).toBe("error"); expect(read).not.toHaveBeenCalled(); expect(f.sent).not.toHaveBeenCalled();
+  });
+
+  it("the registered image read refuses a worker's out-of-scope file before reading", async () => {
+    const f = fixture("http://127.0.0.1:9000");
+    const registry = new ToolRegistry(); registry.register(f.tool);
+    confineWorkerReads(registry, { grantedDirs: () => [] });
+    const read = vi.spyOn(imageLoader, "loadImageFile");
+    const result = await registry.invoke("vision.describe", { path: f.path, prompt: "describe" }, { ...f.ctx, sessionId: `${FUSION_WORKER_ID_PREFIX}fixture`, workingDir: join(f.root, "worker") });
+    expect(result.status).toBe("error"); expect(read).not.toHaveBeenCalled(); expect(f.sent).not.toHaveBeenCalled();
+  });
+
   it("rechecks admission after reading and before a send", async () => {
     const f = fixture();
     const original = imageLoader.loadImageFile;
@@ -63,6 +87,27 @@ describe("vision preflight before file bytes", () => {
     const result = await f.tool.run({ path: f.path, prompt: "describe" }, { ...f.ctx, incognito: true, modelMode: "local" });
     expect(result.status).toBe("ok"); expect(f.sent).toHaveBeenCalledOnce();
     expect(readdirSync(f.root, { recursive: true })).toEqual(before);
+  });
+
+  it("the loaded shield override still refuses remote images", async () => {
+    const f = fixture();
+    const prepareRequest = createVisionRequestPreparer({ readConfig: () => f.config, endpoint: () => ({ local: false, url: "https://remote.invalid", privacyShield: "on" }) });
+    const tool = buildVisionDescribeTool({ provider: f.provider, prepareRequest, maxImageBytes: 1000, maxImagesPerCall: 2 });
+    const read = vi.spyOn(imageLoader, "loadImageFile");
+    expect((await tool.run({ path: f.path, prompt: "describe" }, f.ctx)).status).toBe("error");
+    expect(read).not.toHaveBeenCalled(); expect(f.sent).not.toHaveBeenCalled();
+  });
+
+  it("the image send shares and settles the owning turn spend budget", async () => {
+    const budget = new FusionTurnBudget(); budget.begin("owner", 0, { usd: 1 });
+    const f = fixture("https://remote.invalid", budget);
+    f.config.llm = { ...f.config.llm, activeTextProvider: "vision-fixture", activeEmbeddingProvider: "vision-fixture", toolTransport: "auto", providers: [{ id: "vision-fixture", kind: "openai-compatible", baseUrl: "https://remote.invalid", defaultChatModel: "fixture", userModels: [{ id: "fixture", kind: "chat", pricing: { input: 3, output: 15 } }] }] };
+    const first = await f.tool.run({ path: f.path, prompt: "describe" }, f.ctx);
+    expect(first.status).toBe("ok"); expect(f.sent).toHaveBeenCalledOnce();
+    expect(budget.check("owner", { usd: 0 })!.spentUsd).toBeGreaterThan(0);
+    budget.begin("owner", 0, { usd: 0.0000001 }); f.sent.mockClear();
+    const refused = await f.tool.run({ path: f.path, prompt: "describe" }, f.ctx);
+    expect(refused.status).toBe("error"); expect(f.sent).not.toHaveBeenCalled();
   });
 
   it("keeps the owning turn time budget before reading", async () => {

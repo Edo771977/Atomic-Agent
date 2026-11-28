@@ -107,6 +107,8 @@ export interface BatchExecutionContext {
   incognito?: boolean;
   /** The step's provider pin, handed to every call (`ToolContext.providerId`). */
   providerId?: string;
+  /** The same turn model as the completion and tool context. */
+  model?: string;
   /** The session's fusion project at the step's start (`ToolContext.project`, issue #39). */
   project?: import("../../session/session-project.js").ProjectState;
   projectRef?: import("../../tools/tool-registry.js").ToolContext["projectRef"];
