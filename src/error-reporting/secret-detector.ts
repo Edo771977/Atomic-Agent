@@ -465,7 +465,7 @@ export function knownSecretsFromEnv(
   return out;
 }
 
-/** Deepest nesting {@link maskSecretsDeep} walks; anything below is left as is. */
+/** Deepest nesting {@link maskSecretsDeep} walks; deeper containers are withheld. */
 const MAX_MASK_DEPTH = 32;
 
 /**
@@ -475,8 +475,8 @@ const MAX_MASK_DEPTH = 32;
  * gets the same masked copy both times, never the unmasked original; a
  * reference back into its own ancestors (a cycle) becomes the string
  * `"[circular]"`, since the original there would carry the unmasked
- * strings and a trace row cannot hold a cycle anyway. Object keys are not
- * masked. Returns `value` itself when nothing was masked, and copies only
+ * strings and a trace row cannot hold a cycle anyway. Object keys are masked
+ * too, and containers beyond the depth budget become a marker. Returns `value` itself when nothing was masked, and copies only
  * the containers on the path to a masked string otherwise, so the input
  * is never mutated (ATO-1176: a tool result's `details` before the trace
  * writes it to disk).
@@ -489,7 +489,8 @@ export function maskSecretsDeep<T>(value: T, known: readonly KnownSecret[] = [])
   const active = new Set<object>();
   const walk = (node: unknown, depth: number): unknown => {
     if (typeof node === "string") return maskSecrets(node, usable);
-    if (node === null || typeof node !== "object" || depth >= MAX_MASK_DEPTH) return node;
+    if (node === null || typeof node !== "object") return node;
+    if (depth >= MAX_MASK_DEPTH) return "[redacted:depth-limit]";
     if (done.has(node)) return done.get(node);
     if (active.has(node)) return "[circular]";
     active.add(node);
@@ -515,9 +516,16 @@ export function maskSecretsDeep<T>(value: T, known: readonly KnownSecret[] = [])
     let out: Record<string, unknown> | null = null;
     for (const [key, child] of Object.entries(node as Record<string, unknown>)) {
       const next = walk(child, depth + 1);
-      if (next !== child) {
+      const maskedKey = maskSecrets(key, usable);
+      if (next !== child || maskedKey !== key) {
         out ??= { ...(node as Record<string, unknown>) };
-        out[key] = next;
+        let target = maskedKey;
+        if (maskedKey !== key) {
+          delete out[key];
+          let suffix = 1;
+          while (Object.hasOwn(out, target)) target = `${maskedKey}#${suffix++}`;
+        }
+        Object.defineProperty(out, target, { value: next, enumerable: true, configurable: true, writable: true });
       }
     }
     return out ?? node;

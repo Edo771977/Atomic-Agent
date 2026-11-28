@@ -10,3 +10,7 @@ Before the fix, both real startup cases (`env-and-dotenv`, `dotenv-only` in `ser
 ## 2. Encoded values
 
 The canonical URL-encoded sentinel in `process-secret-encoding.test.ts` leaked before the fix. A scoped registration now includes the exact value and its `encodeURIComponent` form, released together. The README explicitly limits the promise to these representations; Base64, hex, split values and arbitrary percent-escape composition are outside that guarantee.
+
+## 3. Deep masking boundaries
+
+Both tests in `secret-detector-boundaries.test.ts` failed before the correction: object property names exposed the known value and a subtree beyond 32 levels was returned unchanged. Property names now use the shared masker, including collision-safe renamed fields, and an over-depth container becomes `[redacted:depth-limit]`. The input remains unmodified.
