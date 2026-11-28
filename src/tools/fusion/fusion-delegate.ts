@@ -161,6 +161,7 @@ import { completionCostUsd, estimateUsageCostUsd } from "../../llm/provider/usag
 import { applyTaskProfiles, shadowedBuiltinNote, type AppliedProfileReport } from "./task-profiles.js";
 import {
   builtinAgentProfileSet,
+  formatVisibleProfileRejection,
   type AgentProfileSet,
 } from "../../agent-profiles/index.js";
 import {
@@ -679,6 +680,7 @@ export function buildFusionDelegateTool(
       // Subagent profiles (ATO-566): applied before the legs are picked,
       // since a profile's model can set the task's role.
       let profileReports: AppliedProfileReport[] = [];
+      let profileWarnings: string[] = [];
       if (parsed.tasks.some((t) => t.profile !== undefined)) {
         let profiles: AgentProfileSet;
         try {
@@ -696,13 +698,21 @@ export function buildFusionDelegateTool(
             diagnostics: profiles.diagnostics,
           });
         }
+        const requestedProfiles = new Set(parsed.tasks.flatMap(task =>
+          task.profile === undefined ? [] : [task.profile.trim().toLowerCase()]));
+        profileWarnings = (profiles.rejections ?? [])
+          .filter(rejection => requestedProfiles.has(rejection.name))
+          .map(formatVisibleProfileRejection);
         const profiled = applyTaskProfiles(
           parsed.tasks,
           profiles,
           allowedModels(workerLegRef, mode.roles, teamTasks),
         );
         if (!profiled.ok) {
-          return error(profiled.error, { field: "tasks", reason: "unknown-profile" });
+          return error([...profileWarnings.map(warning => `Warning: ${warning}`), profiled.error].join("\n"), {
+            field: "tasks", reason: "unknown-profile",
+            ...(profileWarnings.length === 0 ? {} : { profileWarnings }),
+          });
         }
         parsed.tasks.splice(0, parsed.tasks.length, ...profiled.tasks);
         profileReports = profiled.applied;
@@ -3906,7 +3916,7 @@ export function buildFusionDelegateTool(
           {
             tool: FUSION_DELEGATE_TOOL,
             status: outcome === "all_failed" ? "error" : "ok",
-            output: `${formatDelegateOutput(results, deps.outputCharCap, {
+            output: `${profileWarnings.length === 0 ? "" : `${profileWarnings.map(warning => `Warning: ${warning}`).join("\n")}\n\n`}${formatDelegateOutput(results, deps.outputCharCap, {
               ...(contractLine === undefined ? {} : { contractLine }),
               spend,
               ...(ordered ? { waves: plan.waves } : {}),
@@ -3976,6 +3986,7 @@ export function buildFusionDelegateTool(
                   }
                 : {}),
               ...(profileReports.length === 0 ? {} : { profiles: profileReports }),
+              ...(profileWarnings.length === 0 ? {} : { profileWarnings }),
               ...(merges.length === 0 ? {} : { merges }),
               ...(replan === undefined ||
             (replan.pending.length === 0 &&
