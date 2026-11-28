@@ -44,8 +44,8 @@ export class MessageRouter {
       // contain credentials, local paths and provider response bodies.
       const message = err instanceof Error && err.message.startsWith("invalid sessionId:")
         ? "invalid sessionId"
-        : err instanceof Error && err.message === "no active runtime"
-          ? "no active runtime"
+        : err instanceof Error && err.message === "no active runtime — call start_session first"
+          ? "no active runtime — call start_session first"
           : "The request failed.";
       this.protocol.respond(request.id, {}, false, {
         message,

@@ -65,7 +65,7 @@ it("a cancel stops the running and queued turns without bricking the session", a
     expect(started.ok).toBe(true);
     const sessionId = (started.payload as { sessionId: string }).sessionId;
     factory.mock.calls.at(-1)?.[0]?.handlers?.onAgentEvent?.({
-      type: "llm_event", event: { type: "step_error", stepIndex: 0, category: "transport",
+      type: "llm_event", event: { type: "step_error", category: "transport",
         error: new TypeError("fixture-private-token at C:\\private\\account") },
     });
     const errorFrame = forwarded.mock.calls.find(([type]) => type === "error");
