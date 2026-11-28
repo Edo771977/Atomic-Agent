@@ -58,13 +58,34 @@ export type ParsedProfileFile =
   | { ok: false; error: string };
 
 function splitFrontmatter(text: string): { meta: string | null; body: string } | null {
+  if (text.startsWith("\uFEFF")) text = text.slice(1);
   if (!text.startsWith("---\n")) return { meta: null, body: text };
-  const end = text.indexOf("\n---", 4);
+  const end = text.indexOf("\n---", 3);
   if (end === -1) return null;
   const after = text.slice(end + 4);
   // The closing fence must end its line: `---x` is not a fence.
   if (after.length > 0 && !after.startsWith("\n")) return null;
   return { meta: text.slice(4, end), body: after.replace(/^\n+/, "") };
+}
+
+/** Names a failed file would claim; invalid YAML can reserve only its basename. */
+export function profileFileRejectionNames(content: string | undefined, fallbackName: string): string[] {
+  const names = new Set<string>();
+  const fallback = normaliseProfileName(fallbackName);
+  if (fallback !== null) names.add(fallback);
+  if (content !== undefined) {
+    const split = splitFrontmatter(content.replace(/\r\n/g, "\n"));
+    if (split?.meta != null) {
+      try {
+        const meta: unknown = parseYaml(split.meta);
+        if (meta !== null && typeof meta === "object" && !Array.isArray(meta) && "name" in meta && typeof meta.name === "string") {
+          const name = normaliseProfileName(meta.name);
+          if (name !== null) names.add(name);
+        }
+      } catch { /* A malformed document has no reliable declared name. */ }
+    }
+  }
+  return [...names];
 }
 
 /**
@@ -79,6 +100,15 @@ export function parseAgentProfileFile(
   if (Buffer.byteLength(content) > MAX_PROFILE_FILE_BYTES) {
     return { ok: false, error: `larger than ${MAX_PROFILE_FILE_BYTES / 1024} KiB` };
   }
+  const parsed = parseProfileFrontmatter(content);
+  if (!parsed.ok) return parsed;
+  return validateProfileFields(parsed.meta, parsed.body, fallbackName);
+}
+
+/** Shared file format for person and plugin profiles, with caller-owned size limits. */
+export function parseProfileFrontmatter(content: string):
+  | { ok: true; meta: Record<string, unknown>; body: string }
+  | { ok: false; error: string } {
   const split = splitFrontmatter(content.replace(/\r\n/g, "\n"));
   if (split === null) return { ok: false, error: "frontmatter is not closed with ---" };
   let meta: Record<string, unknown> = {};
@@ -96,7 +126,7 @@ export function parseAgentProfileFile(
       meta = parsed as Record<string, unknown>;
     }
   }
-  return validateProfileFields(meta, split.body, fallbackName);
+  return { ok: true, meta, body: split.body };
 }
 
 /**

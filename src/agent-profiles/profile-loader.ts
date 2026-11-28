@@ -7,7 +7,7 @@ import {
   MAX_PROFILE_FILE_BYTES,
   parseAgentProfileFile,
   parseSettingsAgentProfile,
-  normaliseProfileName,
+  profileFileRejectionNames,
   type AgentProfile,
   type AgentProfileSource,
   type SettingsAgentProfileEntry,
@@ -180,14 +180,17 @@ function readProfile(
     if (file === null) return null;
     const parsed = parseAgentProfileFile(file.content, basename(path, ".md"));
     if (!parsed.ok) {
-      const name = normaliseProfileName(basename(path, ".md"));
-      if (name !== null) reject({ name, source, origin: path, sourceLabel, reason: parsed.error });
-      else diagnostics.push(`agent profile ${label}: ${parsed.error}`);
+      const names = profileFileRejectionNames(file.content, basename(path, ".md"));
+      for (const name of names) reject({ name, source, origin: path, sourceLabel, reason: parsed.error });
+      if (names.length === 0) diagnostics.push(`agent profile ${label}: ${parsed.error}`);
       return null;
     }
     return { ...parsed.profile, source, file: file.path, sourceLabel };
   } catch (err) {
-    diagnostics.push(`agent profile ${label}: ${err instanceof Error ? err.message : String(err)}`);
+    const reason = err instanceof Error ? err.message : String(err);
+    const names = profileFileRejectionNames(undefined, basename(path, ".md"));
+    for (const name of names) reject({ name, source, origin: path, sourceLabel, reason });
+    if (names.length === 0) diagnostics.push(`agent profile ${label}: ${reason}`);
     return null;
   }
 }
