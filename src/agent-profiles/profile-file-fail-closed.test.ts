@@ -127,4 +127,31 @@ describe("profile files fail closed", () => {
       expect.objectContaining({ name: "auditor", source: "user", reason: expect.stringContaining("tools must be") }),
     ]));
   });
+
+  it.each([
+    { kind: "unclosed frontmatter", content: "---\ntools: os.fs.read\nBody", reason: "frontmatter is not closed" },
+    { kind: "sequence frontmatter", content: "---\n- tools: os.fs.read\n---\nBody", reason: "frontmatter must be a mapping" },
+    { kind: "invalid closing fence", content: "---\ntools: os.fs.read\n---x\nBody", reason: "frontmatter is not closed" },
+    { kind: "BOM with invalid tools", content: "\uFEFF---\ntools: 5\n---\nBody", reason: "tools must be" },
+  ])("rejects malformed plugin profiles: $kind", ({ content, reason }) => {
+    const plugin = writeClaudePlugin(join(root, "plugin"));
+    writeFileSync(join(plugin, "agents", "auditor.md"), content);
+    writeFileSync(join(plugin, "agents", "fallback.md"), "---\nname: auditor\n---\nUNRESTRICTED");
+    installPluginFromDir(state, plugin);
+    const profiles = load();
+    expect(profiles.get("demo:auditor")).toBeUndefined();
+    expect(profiles.rejections).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "demo:auditor", source: "plugin", reason: expect.stringContaining(reason) }),
+    ]));
+    expect(profiles.get("auditor")).toMatchObject({ source: "user", tools: ["os.fs.read"] });
+  });
+
+  it("applies BOM-prefixed plugin frontmatter through the runtime adapter", () => {
+    const plugin = writeClaudePlugin(join(root, "plugin"));
+    writeFileSync(join(plugin, "agents", "auditor.md"), "\uFEFF---\r\ntools: os.fs.read\r\n---\r\nBody");
+    installPluginFromDir(state, plugin);
+    const profile = load().get("demo:auditor");
+    expect(profile).toMatchObject({ source: "plugin", prompt: "Body", tools: ["os.fs.read"] });
+    expect(workerToolFilterFor(profile?.tools)("os.shell.run")).toBe(false);
+  });
 });

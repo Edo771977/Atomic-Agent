@@ -32,7 +32,7 @@ Skills from plugins are loaded by [../skills/skill-loader.ts](../skills/skill-lo
 
 ## Validation
 
-Plugin agent frontmatter uses the shared profile field validation. Parsing failures retain the qualified plugin name plus the normalized file basename as a rejection record; Fusion reserves that name rather than selecting another same-name profile. Listing or rejecting a profile executes no plugin code.
+Plugin agents use the shared profile frontmatter parser and field validation, including BOM handling. Unclosed fences and non-mapping YAML are rejected. Parsing failures retain the normalized file basename and any valid declared name as rejection records in the plugin namespace; Fusion reserves those names rather than selecting another same-name profile. Listing or rejecting a profile executes no plugin code.
 
 The reader preserves whether tools was absent or explicitly present. Only absence inherits the normal worker ceiling; an explicit empty list/string remains empty through runtime conversion and is rejected by profile admission. Invalid values become named rejection records rather than being filtered into an unrestricted profile.
 

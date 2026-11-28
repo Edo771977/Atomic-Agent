@@ -1,9 +1,8 @@
 import { readFileSync, statSync } from "node:fs";
-import { parse as parseYaml } from "yaml";
 import { loadEnabledPlugins } from "./plugin-runtime.js";
 import { isPartDisabled } from "./plugin-store.js";
 import { basename, relative } from "node:path";
-import { normaliseProfileName, parseSettingsAgentProfile, profileFileRejectionNames } from "../agent-profiles/agent-profile.js";
+import { normaliseProfileName, parseProfileFrontmatter, parseSettingsAgentProfile, profileFileRejectionNames } from "../agent-profiles/agent-profile.js";
 
 /**
  * A subagent profile from a plugin's `agents/*.md` (Claude format:
@@ -29,17 +28,9 @@ export interface PluginSubagentProfile {
 const MAX_AGENT_BYTES = 128 * 1024;
 
 export function parseSubagentFile(content: string, fallbackName: string): Omit<PluginSubagentProfile, "plugin" | "file"> {
-  const text = content.replace(/\r\n/g, "\n");
-  let meta: Record<string, unknown> = {};
-  let body = text;
-  if (text.startsWith("---\n")) {
-    const end = text.indexOf("\n---", 4);
-    if (end !== -1) {
-      const parsed = parseYaml(text.slice(4, end));
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) meta = parsed as Record<string, unknown>;
-      body = text.slice(end + 4).replace(/^\n+/, "");
-    }
-  }
+  const parsed = parseProfileFrontmatter(content);
+  if (!parsed.ok) throw new Error(parsed.error);
+  const { meta, body } = parsed;
   const name = typeof meta.name === "string" && meta.name.trim() ? meta.name.trim() : fallbackName;
   const checked = parseSettingsAgentProfile(name, { ...meta, prompt: body });
   if (!checked.ok) throw new Error(checked.error);

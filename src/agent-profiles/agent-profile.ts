@@ -60,7 +60,7 @@ export type ParsedProfileFile =
 function splitFrontmatter(text: string): { meta: string | null; body: string } | null {
   if (text.startsWith("\uFEFF")) text = text.slice(1);
   if (!text.startsWith("---\n")) return { meta: null, body: text };
-  const end = text.indexOf("\n---", 4);
+  const end = text.indexOf("\n---", 3);
   if (end === -1) return null;
   const after = text.slice(end + 4);
   // The closing fence must end its line: `---x` is not a fence.
@@ -100,6 +100,15 @@ export function parseAgentProfileFile(
   if (Buffer.byteLength(content) > MAX_PROFILE_FILE_BYTES) {
     return { ok: false, error: `larger than ${MAX_PROFILE_FILE_BYTES / 1024} KiB` };
   }
+  const parsed = parseProfileFrontmatter(content);
+  if (!parsed.ok) return parsed;
+  return validateProfileFields(parsed.meta, parsed.body, fallbackName);
+}
+
+/** Shared file format for person and plugin profiles, with caller-owned size limits. */
+export function parseProfileFrontmatter(content: string):
+  | { ok: true; meta: Record<string, unknown>; body: string }
+  | { ok: false; error: string } {
   const split = splitFrontmatter(content.replace(/\r\n/g, "\n"));
   if (split === null) return { ok: false, error: "frontmatter is not closed with ---" };
   let meta: Record<string, unknown> = {};
@@ -117,7 +126,7 @@ export function parseAgentProfileFile(
       meta = parsed as Record<string, unknown>;
     }
   }
-  return validateProfileFields(meta, split.body, fallbackName);
+  return { ok: true, meta, body: split.body };
 }
 
 /**
