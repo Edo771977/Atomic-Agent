@@ -8,6 +8,10 @@ import { credentialEnvCommand } from "./credential-env-command.js";
 const cliName = (word: string) => /^(?:atag|atomic-agent)(?:\.cmd)?(?:@[^\s/]+)?$/.test(programName(word));
 function resetsMarker(words: readonly string[]): boolean {
   const name = programName(words[0] ?? ""), args = words.slice(1);
+  // Privilege tools commonly rebuild the environment even without an explicit
+  // env reset. Generic shell_dangerous is auto-consented at level 5.
+  if (name === "sudo" || name === "doas") return true;
+  if (name === "su" && args.some(arg => /^(?:-[A-Za-z]*c|--command)(?:=|$)/.test(arg))) return true;
   if (name === "unset") return args.includes("ATOMIC_AGENT_TOOL_CHILD");
   if (name === "set") return args.some(arg => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(arg));
   if (name === "exec" && args.includes("-c")) return true;
