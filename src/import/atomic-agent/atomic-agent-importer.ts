@@ -328,7 +328,7 @@ export class AtomicAgentImporter {
         }
         // Do not let deletion of an imported URL activate the kind's implicit
         // default key/endpoint. Re-create this entry manually after review.
-        const withheld = droppedKeySources.includes("baseUrl");
+        const withheld = droppedKeySources.some(field => field === "baseUrl" || field === "url");
         if (!withheld) providers.push(p);
         mine.push({
           kind: "providers",

@@ -45,16 +45,16 @@ export function providerImportReason(
   if (dropped.droppedKeySources.includes("apiKeyCommand")) {
     parts.push(`without its apiKeyCommand, a program the agent would run: ${howToAdd}`);
   }
-  if (dropped.droppedKeySources.includes("baseUrl")) {
+  for (const field of ["baseUrl", "url"]) if (dropped.droppedKeySources.includes(field)) {
     parts.push(
-      "without its baseUrl: it is not a known credential destination for this provider, " +
+      `without its ${field}: it is not a known credential destination for this provider, ` +
         `so the imported address is not used; ${howToAdd}`,
     );
   }
   for (const field of dropped.droppedKeySources.filter(name => name.startsWith("subscriptionCli."))) {
     parts.push(`without ${field}, an imported executable setting; ${howToAdd}`);
   }
-  const names = dropped.droppedKeySources.filter((f) => f !== "apiKeyCommand" && f !== "baseUrl" && !f.startsWith("subscriptionCli."));
+  const names = dropped.droppedKeySources.filter((f) => f !== "apiKeyCommand" && f !== "baseUrl" && f !== "url" && !f.startsWith("subscriptionCli."));
   if (names.length > 0) {
     parts.push(
       `without ${names.join(", ")}: the key variable named there is not the known one for this baseUrl, ` +
