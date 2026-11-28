@@ -25,9 +25,10 @@ const retained = new Set<KnownSecret>();
 /** Independently owned registrations, released only after their server shuts down. */
 export function retainProcessSecret(label: string, value: string): () => void {
   if (value.length === 0) return () => {};
-  const secret: KnownSecret = { label, value, exact: true };
-  retained.add(secret);
-  return () => { retained.delete(secret); };
+  const values = new Set([value, encodeURIComponent(value)]);
+  const secrets: KnownSecret[] = [...values].map(encoded => ({ label, value: encoded, exact: true }));
+  for (const secret of secrets) retained.add(secret);
+  return () => { for (const secret of secrets) retained.delete(secret); };
 }
 
 /** Remember `value` as secret under `label` (one value per label; a new one replaces it). */
