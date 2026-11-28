@@ -130,6 +130,8 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  // Learning source labels are deterministic and portable.
+  'src/skills/learning/local-content-sources.test.ts',
   'src/runtime/ripgrep-resolver.test.ts',
   'src/tools/os/fs/fs-grep.test.ts',
   'src/session/project-receipts.test.ts',
