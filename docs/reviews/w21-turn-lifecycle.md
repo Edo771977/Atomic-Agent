@@ -55,4 +55,10 @@ All 24 selected invariant assertions pass in the broad W2.1 run, including both 
 
 The two timeout reruns do not turn either broad run green. No production changes are made to the candidate/Git fixture areas to explain away timing variance. Historical focused runs before the safe startup label correction are retained and explicitly superseded by the final guard check and the broad run.
 
+## Final alignment with main
+
+While the broad runs completed, main merged #310 and #311 and advanced to `d9a07c0165e970f71e31d9c30573d8fc077af497`. After opening #314, merge `f76504e30` incorporates that main. The only conflict was adjacent triage rows #1841 and #1847: W2.1's row and main's W14.1 row are both retained. The PR diff still changes only the three W2.1 triage rows and its fork-differences paragraph; reserved implementation areas have no diff against main. No W2.1 production change is made in this merge.
+
+After alignment, the focused selection covering every changed test, the full sidecar area, FIFO tests and both real worker process/network cases passes **219 tests, zero failures and zero skips**, including all 24 invariant assertions. Lint, imports and docs checks pass again; test types retain the same two pre-existing TS2345 diagnostics. The broad counts above remain the paired comparison against the initial `9b5e72d43` base, not a claim of a second broad run after the merge. Package and lock files are unchanged.
+
 The docs/user changes are limited to the W2.1 paragraph and the #1761, #1841 and W2.1 triage rows. Reserved export, model, shell, verification, import, setup-share, task-store, profile and plugin implementation files are unchanged.

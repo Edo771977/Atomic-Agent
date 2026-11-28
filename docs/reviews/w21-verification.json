@@ -1,5 +1,7 @@
 {
   "base": "9b5e72d43",
+  "mergedMain": "d9a07c0165e970f71e31d9c30573d8fc077af497",
+  "mainMerge": "f76504e308f8911ec00e2eb56798f0cb01764fba",
   "origin": "https://github.com/Edo771977/Atomic-Agent.git",
   "upstream": "https://github.com/AtomicBot-ai/atomic-agent.git",
   "imports": {
@@ -648,6 +650,14 @@
       "files": 2,
       "failures": [],
       "suiteErrors": []
+    },
+    "post-merge": {
+      "passed": 219,
+      "failed": 0,
+      "skipped": 0,
+      "files": 25,
+      "failures": [],
+      "suiteErrors": []
     }
   },
   "typeDiagnostics": {
@@ -656,6 +666,10 @@
       "RESOLVED src/agent/step-executor.test.ts TS2345 (x2); run typecheck:tests:reduce"
     ],
     "base": [
+      "NEW src/agent/step-executor.test.ts:6487 TS2345 (x2): Argument of type '{ registry: ToolRegistry; slotManager: SlotManager; llmComplete: (params: { slotId: number; cachePrompt?: boolean; }) => Promise<...>; grammar: string; profile: PlainModelProfile; supportsSlotAffinity: boolean; }' is not assignable to parameter of type 'StepDependencies'.   Type '{ registry: ToolRegistry; slotManager: SlotManager; llmComplete: (params: { slotId: number; cachePrompt?: boolean | undefined; }) => Promise<CompletionResult>; grammar: string; profile: PlainModelProfile; supportsSlotAffinity: boolean; }' is missing the following properties from type 'StepDependencies': toolTransport, toolCallAdapter",
+      "RESOLVED src/agent/step-executor.test.ts TS2345 (x2); run typecheck:tests:reduce"
+    ],
+    "postMerge": [
       "NEW src/agent/step-executor.test.ts:6487 TS2345 (x2): Argument of type '{ registry: ToolRegistry; slotManager: SlotManager; llmComplete: (params: { slotId: number; cachePrompt?: boolean; }) => Promise<...>; grammar: string; profile: PlainModelProfile; supportsSlotAffinity: boolean; }' is not assignable to parameter of type 'StepDependencies'.   Type '{ registry: ToolRegistry; slotManager: SlotManager; llmComplete: (params: { slotId: number; cachePrompt?: boolean | undefined; }) => Promise<CompletionResult>; grammar: string; profile: PlainModelProfile; supportsSlotAffinity: boolean; }' is missing the following properties from type 'StepDependencies': toolTransport, toolCallAdapter",
       "RESOLVED src/agent/step-executor.test.ts TS2345 (x2); run typecheck:tests:reduce"
     ]
