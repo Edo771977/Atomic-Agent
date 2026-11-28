@@ -21,6 +21,10 @@ Approvals ([approval-payload.ts](approval-payload.ts)): `approval_request` carri
 
 `cancel` (`{sessionId}`) aborts the running `send_message` turn and the ones queued behind it, as the TUI's Esc drops its parked messages; the session stays usable, and a `send_message` sent after the cancel runs normally. It also cancels that session's compaction.
 
+The cancellation scope installs its next signal before notifying the old signal's listeners. A message submitted by an abort listener already belongs to the next scope. Project resume uses the same scope as a new session. Each message captures its signal at arrival and uses it for its single FIFO submission and its already-locked `executeTurn` call.
+
+Client error frames retain stable codes and categories, but omit raw exception text, causes and stacks. Handler and session failures say `The request failed.`, step failures say `The step failed.`, and parse failures say `Invalid NDJSON request.` without echoing the input line. Fixed validation labels (`invalid sessionId`, `no active runtime`) and provider/network refusal codes remain available; policy advice does not contain local paths. Typed errors stay inside the runtime.
+
 `get_provider_restriction` (`{sessionId}`) answers the session's per-folder provider restriction (`{label, allowedProviders, folder, readFrom, channelsAllowed}`; `channelsAllowed`: its content may go to a chat channel or phone push) or `null` ([provider policy](../llm/docs/provider-policy.md#status)).
 
 A request's `sessionId` on `compact_session`, `get_compaction`, `get_session`, `get_provider_restriction`, `get_project` and `project_decision` must pass the shared session id check (no `/`, `\`, `..`, leading `.` or control characters, at most 256 characters; issue #74, [session-id.ts](../session/session-id.ts)); any other value fails with `invalid sessionId: …` before the handler looks at the active runtime.

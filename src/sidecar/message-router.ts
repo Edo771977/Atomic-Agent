@@ -40,15 +40,20 @@ export class MessageRouter {
       const result = await handler(request);
       this.protocol.respond(request.id, result);
     } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
+      // Keep the thrown value inside the runtime. A transport error may
+      // contain credentials, local paths and provider response bodies.
+      const message = err instanceof Error && err.message.startsWith("invalid sessionId:")
+        ? "invalid sessionId"
+        : err instanceof Error && err.message === "no active runtime"
+          ? "no active runtime"
+          : "The request failed.";
       this.protocol.respond(request.id, {}, false, {
-        message: error.message,
+        message,
         code: "handler_failed",
       });
       this.protocol.emitEvent("error", {
-        message: error.message,
+        message,
         code: "handler_failed",
-        stack: error.stack,
       });
     }
   }

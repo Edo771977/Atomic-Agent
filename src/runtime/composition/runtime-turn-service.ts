@@ -521,9 +521,9 @@ export function createRuntimeTurnService(
    */
   const endedByStop = (
     finished: SessionState,
-    runOptions: { checkpoint?: { taskId?: string } },
+    cutOff: boolean,
   ): SessionState =>
-    finished.status === "cancelled" && cutOffByStop(runOptions)
+    finished.status === "cancelled" && cutOff
       ? { ...finished, lastError: INTERRUPTED_TURN_ENDING.lastError ?? null }
       : finished;
 
@@ -975,6 +975,13 @@ export function createRuntimeTurnService(
       // Registered before the mark and ended after the turn's end is
       // written, so `shutdown` waiting on it waits for the row to be right.
       const inFlight = turnsInFlight.begin(runOptions.signal);
+      // Attribute the abort when it arrives. A person's Stop must not
+      // become a quit merely because serve starts closing while the
+      // cancelled transport is still unwinding.
+      let quitAtAbort = runOptions.signal?.aborted ? cutOffByStop(runOptions) : undefined;
+      const recordAbort = (): void => { quitAtAbort = cutOffByStop(runOptions); };
+      runOptions.signal?.addEventListener("abort", recordAbort, { once: true });
+      const wasCutOff = (): boolean => quitAtAbort ?? cutOffByStop(runOptions);
       // The turn's progress marker: written with the mark, then with the
       // transcript after every completed step (ATO-1109).
       const progress = turnProgressFor(userMessage, runOptions, Date.now());
@@ -1086,7 +1093,7 @@ export function createRuntimeTurnService(
             [SESSION_ROUTE_METADATA_KEY]: servedRoute,
             [PROJECT_GATES_METADATA_KEY]: projectGates,
           },
-        }), runOptions);
+        }), wasCutOff());
         // The turn's end replaces its `running` mark (`beginTurn`).
         sessionStore.finishTurn(finished);
         // A brief, plan or milestone report the turn left for the person.
@@ -1138,9 +1145,10 @@ export function createRuntimeTurnService(
         // reply, finish, max steps, failed, cancelled — so this is a turn
         // that threw, or whose save did. Its row must not go on saying
         // `running`.
-        releaseThrownTurn(session, err, runOptions.signal, cutOffByStop(runOptions));
+        releaseThrownTurn(session, err, runOptions.signal, wasCutOff());
         throw err;
       } finally {
+        runOptions.signal?.removeEventListener("abort", recordAbort);
         closeBudgetNotices?.();
         releaseTeam?.();
         inFlight.end();

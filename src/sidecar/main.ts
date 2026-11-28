@@ -85,11 +85,10 @@ export async function bootstrapSidecar(): Promise<{
   const protocol = new StdioProtocol({
     input: process.stdin,
     output: process.stdout,
-    onParseError: (err, rawLine) => {
+    onParseError: () => {
       protocol.emitEvent("error", {
-        message: `failed to parse NDJSON line: ${err.message}`,
+        message: "Invalid NDJSON request.",
         code: "parse_error",
-        stack: rawLine,
       });
     },
   });
@@ -209,9 +208,8 @@ export async function bootstrapSidecar(): Promise<{
             });
           } else if (inner.type === "step_error") {
             protocol.emitEvent("error", {
-              message: inner.error.message,
+              message: "The step failed.",
               code: `step_error:${inner.category}`,
-              stack: inner.error.stack,
             });
           }
           break;
@@ -612,7 +610,7 @@ export async function bootstrapSidecar(): Promise<{
     active = {
       runtime,
       session,
-      controller: new AbortController(),
+      cancelScope: new TurnCancelScope(),
       eventSink: forwardAgentEvent(session.id),
       // The host asking to resume a project draws its card.
       projectGates: true,
