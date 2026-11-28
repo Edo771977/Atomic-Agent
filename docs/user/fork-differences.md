@@ -255,6 +255,8 @@ The B4c Composio account CLI/TUI import (#1687/#1688) is deferred: connected acc
 
 The upstream #1639 Python-to-MCP bridge remains deferred in B6a. CLI trust strings do not provide the fork's TUI confirmation, content identity or child write protection; changed plugin code executes without renewed trust. No bridge or shim is shipped. [Review and reproducible tests](../reviews/b6a-hermes-bridge.md).
 
+W9.1 keeps upstream #1814 project/profile slash commands deferred: trusting an unrelated skill admits unseen commands, changed bytes remain active, project names override profile names, and linked command roots escape containment. No folder-command loader is shipped. Existing plugin commands remain available. [Evidence and reopening requirements](../reviews/w91-persona-commands.md).
+
 ## MCP over HTTP
 
 The HTTP MCP endpoint from upstream #1705 remains deferred in B3. Its transport registry is shared across credentials and idle sessions only expire when another initialize runs. No /mcp routes or permissions are added. Import requires token ownership, bounded admission and timed stream closure, alongside the existing memory scope and skill-confirmation rules. [HTTP review](../../src/http/README.md)
