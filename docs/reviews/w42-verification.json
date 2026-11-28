@@ -1,69 +1,62 @@
 {
   "series": "w42",
   "date": "2026-11-28",
-  "base": "d9a07c0165e970f71e31d9c30573d8fc077af497",
+  "review_round": 2,
+  "base": "eba996c77301eebe7c9592f6969fc4497566edc9",
   "main_merged": true,
-  "original_import_base": "c9aaeedadad412242b00ed230da369ffb7223f81",
-  "validated_source_commit": "6f9f7287491a015750c26d0b6c872ab7d32ebbf4",
+  "validated_source_commit": "996d71a75a271233e9390578f9513a4aaba72304",
   "author_email": "209531336+Edo771977@users.noreply.github.com",
   "corrections": [
     {
-      "point": "Codex configured/team models",
-      "commit": "6b83a9e7d",
-      "test": "src/runtime/per-turn-model.test.ts",
-      "red_test_log": "306-codex-red.log"
+      "point": "short-key-classification",
+      "commit": "9f83d61d4",
+      "test": "src/llm/provider/openai/short-key-classification.test.ts; structured-output-fallback.test.ts",
+      "fail_before_logs": [
+        "306-short-red.log"
+      ]
     },
     {
-      "point": "Structured temperature refusals",
-      "commit": "65017ad6e",
-      "test": "src/llm/provider/openai/temperature-refusal-formats.test.ts",
-      "red_test_log": "306-formats-red.log"
-    },
-    {
-      "point": "Short known keys / Bearer prose",
-      "commit": "1dec1d71d",
+      "point": "alphabetic-bearer",
+      "commit": "7000a5db5",
       "test": "src/llm/provider/verify/provider-detail-credentials.test.ts",
-      "red_test_log": "306-redaction-red.log"
+      "fail_before_logs": [
+        "306-bearer-red.log"
+      ]
     },
     {
-      "point": "Contract-probe ceiling",
-      "commit": "7b9ae9229",
-      "test": "src/llm/provider/verify/README.md",
-      "red_test_log": null
+      "point": "codex-sentinels",
+      "commit": "fb8e802d6",
+      "test": "src/runtime/per-turn-model.test.ts",
+      "fail_before_logs": [
+        "306-sentinel-red.log"
+      ]
+    },
+    {
+      "point": "vllm-repr",
+      "commit": "996d71a75",
+      "test": "src/llm/provider/openai/temperature-refusal-formats.test.ts",
+      "fail_before_logs": [
+        "306-vllm-red.log"
+      ]
     }
   ],
+  "npm_ci": "passed on Windows and Linux; current main lockfile",
   "static_checks": "lint, imports:check, typecheck:tests and docs:check passed",
   "test_type_debt": 666,
   "new_test_type_errors": 0,
-  "suite_command": "npx vitest run src/llm src/local-llm src/runtime src/agent/turn src/tools/fusion --maxWorkers=4",
+  "runtime_import_cycles": 0,
+  "suite_command": "npx vitest run src/llm src/local-llm src/runtime src/agent/turn src/tools/fusion --maxWorkers=2",
   "suite_platform": "Linux",
   "node": "26.13.1",
   "suite_summary": [
-    "618 passed (618)",
-    "8551 passed | 7 skipped (8558)"
+    "619 passed (619)",
+    "8573 passed | 7 skipped (8580)"
   ],
   "suite_passed": true,
-  "suite_log": "306-linux-final-suite.log",
-  "new_skips_or_quarantine_changes": false,
-  "linux_focused": {
-    "passed": 31,
-    "log": "306-linux-focused.log"
-  },
-  "first_linux_run": {
-    "passed": 8549,
-    "failed": 2,
-    "skipped": 7,
-    "log": "306-linux-suite.log",
-    "resolution": "Both failures were exact-message assertions with the synthetic key k. Replaced that fixture with a realistic distinct credential without changing the assertions or production masking."
-  },
-  "windows_attempts": {
-    "completed": false,
-    "logs": [
-      "306-suite.log",
-      "306-suite-final.log"
-    ],
-    "note": "Default and serial attempts were stopped without a final summary while candidate-workspace tests were slow. Full verification completed on Linux instead. The isolated catalog passed 36 tests; candidate skill trust cases passed on both branch and unchanged main. Earlier baseline Windows failures are documented separately, not treated as a completed current suite."
-  },
+  "suite_log": "306-linux-suite.log",
+  "new_quarantine_or_skip_changes": false,
   "protected_areas_manually_changed": false,
-  "tls_verification": true
+  "tls_verification": true,
+  "windows_full_suite_this_round": "not run; full required scope completed on Linux",
+  "previous_verification": "w42-review-followup.md"
 }

@@ -25,3 +25,5 @@ After merging updated main `d9a07c016`, all four static checks passed: lint, imp
 The default and serial Windows attempts were stopped without a final summary while candidate-workspace tests were slow. These attempts are not reported as a completed green suite. The isolated runtime catalog passed all 36 tests; candidate skill-trust cases also passed on both the branch and unchanged main. The full Linux run supplies the complete post-merge verification.
 
 The first Linux run exposed two exact-message assertions using the one-character credential `k`. Both were corrected by using a realistic distinct fixture key, preserving the fallback assertions. The complete final rerun above includes them. [Machine-readable verification](w42-verification.json).
+
+The [second review follow-up](w42-review2.md) supersedes the affected identity/redaction rules and records current validation.
