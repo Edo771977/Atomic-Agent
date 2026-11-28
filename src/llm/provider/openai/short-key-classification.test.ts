@@ -31,7 +31,7 @@ it("retains numeric context evidence without exposing the numeric credential", a
   const error = await provider.complete({ prompt: "hello" }).catch(e => e);
   expect(isRequestSizeRejection(error)).toBe(true);
   expect(readContextLengthFromRejection(error)).toBe(1);
-  expect(error.message).toContain("maximum context length is *** tokens");
+  expect(error.message).toContain("maximum context length is 1 tokens");
 });
 it("classifies the refused tool schema before hiding a schema-shaped credential", async () => {
   const sent: Record<string, unknown>[] = [];

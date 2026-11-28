@@ -40,7 +40,10 @@ export function redactProviderDetail(
   if (apiKey.length >= 8) out = out.split(apiKey).join("***");
   else if (apiKey.length > 0) {
     const literal = apiKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    out = out.replace(new RegExp(`(?<![A-Za-z0-9._~+/-])${literal}(?![A-Za-z0-9._~+/-])`, "g"), "***");
+    if (apiKey.length <= 2) {
+      const context = `(?:\\bbearer\\s+|\\b(?:api[_-]?key|key|authorization)['"]?\\s*[:=]\\s*['"]?(?:Bearer\\s+)?)`;
+      out = out.replace(new RegExp(`(${context})${literal}(?![A-Za-z0-9._~+/-])`, "gi"), "$1***");
+    } else out = out.replace(new RegExp(`(?<![A-Za-z0-9._~+/-])${literal}(?![A-Za-z0-9._~+/-])`, "g"), "***");
   }
   for (const pattern of KEY_SHAPED) out = out.replace(pattern, "***");
   return out.slice(0, maxLen);
@@ -49,8 +52,14 @@ export function redactProviderDetail(
 /** Preserve transport error types/errno while removing credentials from nested causes and stacks. */
 export function redactProviderError(error: unknown, apiKey: string): unknown {
   const seen = new WeakMap<object, object>();
-  function visit(value: unknown, depth: number): unknown {
-    if (typeof value === "string") return redactProviderDetail(value, apiKey, value.length);
+  function visit(value: unknown, depth: number, field = ""): unknown {
+    if (typeof value === "string") {
+      if (/^(?:api[_-]?key|key|authorization)$/i.test(field)) {
+        const prefix = `${field}=`;
+        return redactProviderDetail(prefix + value, apiKey, Number.POSITIVE_INFINITY).slice(prefix.length);
+      }
+      return redactProviderDetail(value, apiKey, Number.POSITIVE_INFINITY);
+    }
     if (value === null || typeof value !== "object") return value;
     if (depth > 12) return undefined;
     const previous = seen.get(value);
@@ -60,7 +69,7 @@ export function redactProviderError(error: unknown, apiKey: string): unknown {
     for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
       if (!("value" in descriptor)) continue;
       Object.defineProperty(copy, redactProviderDetail(key, apiKey, key.length), {
-        ...descriptor, value: visit(descriptor.value, depth + 1),
+        ...descriptor, value: visit(descriptor.value, depth + 1, key),
       });
     }
     return copy;

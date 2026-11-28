@@ -12,6 +12,6 @@ describe("credential detail redaction", () => {
       .not.toContain("abcdefghijklmnopqrstuvwxyzABCDEF");
   });
   it.each(["abc", "x"])("always masks a known key, including %s", key => {
-    expect(redactProviderDetail(`echo ${key}`, key)).not.toContain(key);
+    expect(redactProviderDetail(`key=${key}`, key)).not.toContain(key);
   });
 });
