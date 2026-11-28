@@ -33,10 +33,12 @@ Tests use disposable state and mocked Core control, without starting a model ser
 
 The branch changes only the two W4.1 triage rows and its proposed-order row. Chat export, worker/profile, scheduler and conversation-packer work are untouched.
 
-## Final checks on 28 November 2026
+## Original import checks on 28 November 2026
 
 `npm ci`, `npm run lint`, `npm run imports:check`, `npm run typecheck:tests` and `npm run docs:check` passed. Test type debt remains 669 diagnostics, with no new error.
 
 The required full-area command completed: **5 failed | 474 passed (479) files; 6 failed | 6249 passed | 20 skipped (6275) tests**. The suite is **not green** on this Windows account. All failing assertions were reproduced on the unchanged `c9aaeedad` main snapshot: missing symbolic-link permission (including Linux archive links), the existing Windows write-out fixture, and, when it occurred, the existing CLI child-start timeout. There are no unexplained failures, no new skipped tests and no quarantine changes. The earlier transient network-timing failure did not repeat in the final W4.1 run.
 
 The separate `next-step-endpoint-deferred.test.ts` run passed all three tests on both branches. [Machine-readable check summary](w41-verification.json).
+
+The [review follow-up](w41-review-followup.md) supersedes the original validation summary and adds expiry, Linux and echoing-401 corrections.

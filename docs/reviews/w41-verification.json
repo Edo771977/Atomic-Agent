@@ -1,41 +1,69 @@
 {
   "series": "w41",
   "date": "2026-11-28",
-  "base": "c9aaeedadad412242b00ed230da369ffb7223f81",
-  "separate_branch_from_main": true,
-  "setup": "npm ci --no-audit --no-fund: exit 0",
-  "static_checks": {
-    "npm run lint": "passed",
-    "npm run imports:check": "passed",
-    "npm run typecheck:tests": "passed",
-    "npm run docs:check": "passed"
-  },
-  "test_type_debt": 669,
+  "original_import_base": "c9aaeedadad412242b00ed230da369ffb7223f81",
+  "base": "9b5e72d43f3bab5b085aa7e6df41dca3203712d2",
+  "main_merged": true,
+  "author_email": "209531336+Edo771977@users.noreply.github.com",
+  "corrections": [
+    {
+      "point": "linux-cancellation",
+      "commit": "0902558f6",
+      "red_test_log": "305-linux-cancel-red.log"
+    },
+    {
+      "point": "pending-exit-expiry",
+      "commit": "a7c6879a0",
+      "red_test_log": "305-expiry-red.log"
+    },
+    {
+      "point": "401-echo",
+      "commit": "79ec25ea3",
+      "red_test_log": "305-echo-red.log"
+    },
+    {
+      "point": "pending-pid-diagnostics",
+      "commit": "727a6b69c",
+      "red_test_log": "305-pid-red.log"
+    },
+    {
+      "point": "managed-server-documentation",
+      "commit": "6202be661",
+      "red_test_log": null
+    }
+  ],
+  "static_checks": "lint, imports:check, typecheck:tests and docs:check passed",
+  "test_type_debt": 667,
   "new_test_type_errors": 0,
   "suite_command": "npx vitest run src/llm src/local-llm src/runtime src/agent/turn",
   "suite_summary": [
-    "5 failed | 474 passed (479)",
-    "6 failed | 6249 passed | 20 skipped (6275)"
+    "6 failed | 475 passed (481)",
+    "7 failed | 6259 passed | 20 skipped (6286)"
   ],
   "suite_passed": false,
-  "existing_skips": 20,
-  "quarantine_or_exclusions_changed": false,
   "baseline_reproduced_failures": [
     "src/runtime/project-instructions.test.ts > cloud project instructions > expands relative imports once, reports cycles and skips external imports/symlinks",
     "src/runtime/project-instructions.test.ts > cloud project instructions > loads a rule file once when another tool's file links to an own root rule",
     "src/runtime/project-trust.test.ts > project folder trust (ATO-298 soft trust) > keys the answer by the real folder: a symlink alias or another letter case shares it",
     "src/local-llm/backend/backend-installer-stable-repo.test.ts > direct engine downloads from the stable turboquant repo (ATO-619) > recreates the shared-library symlinks the stable Linux zips carry",
     "src/local-llm/core/core-contract.test.ts > Core host contract > accepts its own data folder reported through a symlinked path",
-    "src/runtime/composition/runtime-egress-guard.test.ts > runtime egress guard (issue #33) > adds the write-out rule, exempting only a fusion worker's own temp copy"
+    "src/runtime/composition/runtime-egress-guard.test.ts > runtime egress guard (issue #33) > adds the write-out rule, exempting only a fusion worker's own temp copy",
+    "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts > keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state"
   ],
   "unexplained_failures": [],
-  "baseline_reproduction": "Exact c9aaeedad git archive; same locked dependencies, same Windows host; 7 assertions failed, 73 passed, 1 existing skip.",
-  "next_step_endpoint_deferred": "3 passed on each branch",
-  "test_first_evidence": [
-    "w41-cancel-red.log",
-    "w41-guard-red.log",
-    "w41-pending-status-red.log",
-    "w41-red.log"
-  ],
-  "protected_work_areas_changed": false
+  "baseline": {
+    "commit": "9b5e72d43f3bab5b085aa7e6df41dca3203712d2",
+    "summary": [
+      "6 failed (6)",
+      "7 failed | 69 passed | 1 skipped (77)"
+    ]
+  },
+  "linux": {
+    "node": "26.13.1",
+    "passed": 18,
+    "log": "305-linux-final.log",
+    "tls_verification": true
+  },
+  "new_skips_or_quarantine_changes": false,
+  "protected_areas_manually_changed": false
 }
