@@ -44,6 +44,7 @@ export const criticalFiles = [
   'src/tools/verify/verify-import-consent.test.ts',
   'src/tools/verify/verify-marker-removal-consent.test.ts',
   'src/tools/verify/marker-declaration-consent.test.ts',
+  'src/tools/verify/identity-wrapper-consent.test.ts',
   'src/tools/verify/verify-privileged-agent-consent.test.ts',
   'src/tools/verify/safe-regex.test.ts',
   // Issue #113 phase 1: deterministic document and spreadsheet checks.

@@ -5,8 +5,11 @@ import { isComputedWord, liftSubstitutions } from "./command-substitution.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { credentialEnvCommand } from "./credential-env-command.js";
 import { interpreterScript } from "../shell/org-script-operands.js";
+import { credentialIdentityCommand, CREDENTIAL_IDENTITY_PROGRAMS } from "./credential-identity-wrapper.js";
 
 const cliName = (word: string) => /^(?:atag|atomic-agent)(?:\.cmd)?(?:@[^\s/]+)?$/.test(programName(word));
+const cliEntry = (word: string) => cliName(word) || /(?:^|[\\/])dist[\\/]cli[\\/]index\.[cm]?js$/i.test(word);
+
 function outerSegments(line: string): string[][] {
   return splitCommandSegments(liftSubstitutions(line)?.outer ?? line);
 }
@@ -46,17 +49,21 @@ function persistentMarkerReset(words: readonly string[]): boolean {
   return words.every(word => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) && words.some(word => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word));
 }
 
-function invocationTarget(words: readonly string[]): readonly string[] {
+function invocationTarget(words: readonly string[], depth = 0): readonly string[] {
+  if (depth >= 8) return ["atag", "$__computed__"];
   const chain = shellWrapperSegments(words);
   // Use the credential-specific env option boundaries (including -S and -iu).
   const env = chain.find(part => programName(part[0] ?? "") === "env");
   const target = env ? credentialEnvCommand(env.slice(1)).command : words;
-  return shellWrapperSegments(target).at(-1) ?? target;
+  const unwrapped = shellWrapperSegments(target).at(-1) ?? target;
+  const identity = credentialIdentityCommand(unwrapped);
+  return identity === null ? unwrapped : invocationTarget(identity, depth + 1);
 }
 
 /** Scoped resets follow their wrapper's descendants, not unrelated commands. */
-function resetTargets(segments: readonly (readonly string[])[]): { explicit: Set<string>; privileged: Set<string> } {
+function resetTargets(segments: readonly (readonly string[])[]): { explicit: Set<string>; privileged: Set<string>; nested: string[][] } {
   const explicit = new Set<string>(), privileged = new Set<string>();
+  const nested: string[][] = [];
   for (const words of segments) {
     const chain = shellWrapperSegments(words);
     const assignmentEnd = words.findIndex(word => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word));
@@ -64,16 +71,21 @@ function resetTargets(segments: readonly (readonly string[])[]): { explicit: Set
     const clears = assignments.some(word => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word)) ||
       chain.some(part => programName(part[0] ?? "") === "env" && credentialEnvCommand(part.slice(1)).reset) ||
       literalScripts(invocationTarget(words)).some(body => outerSegments(body).some(persistentMarkerReset));
-    const identity = chain.some(part => ["sudo", "doas"].includes(programName(part[0] ?? "")) || programName(part[0] ?? "") === "su" && part.slice(1).some(arg => /^(?:-[A-Za-z]*c|--command)(?:=|$)/.test(arg)));
+    const identity = chain.some(part => (CREDENTIAL_IDENTITY_PROGRAMS as readonly string[]).includes(programName(part[0] ?? "")) || programName(part[0] ?? "") === "su" && part.slice(1).some(arg => /^(?:-[A-Za-z]*c|--command)(?:=|$)/.test(arg)));
     if (!clears && !identity) continue;
-    const descendants = credentialCommandSegments({ cmd: words[0] ?? "", rawArgs: words.slice(1), cwd: "" });
+    const target = invocationTarget(words);
+    const descendants = [
+      ...credentialCommandSegments({ cmd: words[0] ?? "", rawArgs: words.slice(1), cwd: "" }),
+      ...credentialCommandSegments({ cmd: target[0] ?? "", rawArgs: target.slice(1), cwd: "" }),
+    ];
+    nested.push(...descendants);
     for (const descendant of descendants) {
       const key = JSON.stringify(invocationTarget(descendant));
       if (clears) explicit.add(key);
       if (identity) privileged.add(key);
     }
   }
-  return { explicit, privileged };
+  return { explicit, privileged, nested };
 }
 
 /** Import writes protected configuration; the CLI independently refuses children. */
@@ -85,7 +97,7 @@ export const configImportRule: Rule = {
     const segments = [...top, ...credentialCommandSegments(raw)];
     const persistent = top.some(persistentMarkerReset);
     const scoped = resetTargets(segments);
-    for (const words of segments) {
+    for (const words of [...segments, ...scoped.nested]) {
       const target = invocationTarget(words);
       const key = JSON.stringify(target);
       const explicitReset = persistent || scoped.explicit.has(key);
@@ -96,7 +108,7 @@ export const configImportRule: Rule = {
       // resolve variables/assignments or execute substitutions to guess it.
       let indeterminate = explicitReset && isComputedWord(target[0] ?? "");
       if (["npx", "bunx", "npm", "pnpm", "yarn"].includes(program)) {
-        i = target.findIndex((word, index) => cliName(word) && !["-p", "--package"].includes(target[index - 1] ?? ""));
+        i = target.findIndex((word, index) => cliEntry(word) && !["-p", "--package"].includes(target[index - 1] ?? ""));
       } else if (program === "node" || program === "nodejs") {
         const script = interpreterScript(["node", ...target.slice(1)], raw.cwd);
         const entry = script?.kind === "file" ? script.operand : undefined;
@@ -106,7 +118,7 @@ export const configImportRule: Rule = {
         indeterminate ||= reset && !informational && (entry === undefined || isComputedWord(entry));
         if (!knownAgent && !indeterminate) continue;
       }
-      if (!indeterminate && (i < 0 || !["node", "nodejs"].includes(program) && !cliName(target[i] ?? ""))) continue;
+      if (!indeterminate && (i < 0 || !["node", "nodejs"].includes(program) && !cliEntry(target[i] ?? ""))) continue;
       const verb = target.slice(i + 1).find(word => !word.startsWith("-"));
       const list = words.some(word => ["xargs", "parallel"].includes(programName(word)));
       if (indeterminate || reset || verb === "import" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) return {
