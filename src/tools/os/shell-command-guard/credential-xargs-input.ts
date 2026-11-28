@@ -1,5 +1,6 @@
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions } from "./command-segments.js";
 import { credentialScriptUsesInput } from "./credential-script-input-use.js";
+import { credentialXargsOptions } from "./credential-xargs-options.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 
 export const INDETERMINATE_CREDENTIAL_SCRIPT = "__atomic_indeterminate_script_input__";
@@ -29,48 +30,24 @@ export function xargsShellInput(words: readonly string[], input: string | undefi
   if (!executor) return null;
   const child = variants[variants.indexOf(executor) + 1] ?? target;
   const options = executor.slice(1, executor.length - child.length);
-  let placeholder = "", unknownPlaceholder = false;
-  for (let i = 0; i < options.length; i++) {
-    const option = options[i]!;
-    if (option === "-I") placeholder = options[++i] ?? "";
-    else if (option.startsWith("-I")) placeholder = option.slice(2);
-    else if (option === "-i" || option === "--replace") placeholder = "{}";
-    else if (option.startsWith("-i")) placeholder = option.slice(2);
-    else if (option.startsWith("--replace=")) placeholder = option.slice(10);
-    else continue;
-    unknownPlaceholder ||= !placeholder || /[$`\\]/.test(placeholder);
-  }
+  const { placeholder, unknownPlaceholder, unknown, nul, maxArgs, opaqueInput } = credentialXargsOptions(options);
   const shell = scanNestedShellOptions(target.slice(1), programName(target[0] ?? ""));
   const isShell = NESTED_SHELL_PROGRAMS.includes(programName(target[0] ?? "")) && shell.runsCommand;
   const direct = placeholder.length > 0 && (target[0] ?? "").includes(placeholder);
-  if (!isShell && !direct && !unknownPlaceholder) return null;
+  if (!isShell && !direct && !unknownPlaceholder && !unknown) return null;
   if (!isShell) {
-    const scripts = input === undefined || !placeholder ? [] : (inputItems(input, false, true) ?? []).map(item => target.map(word => word.replaceAll(placeholder, item)).join(" "));
+    const scripts = input === undefined || input.length > 32 * 1024 || !placeholder ? [] : (inputItems(input, nul, true) ?? []).slice(0, 128).map(item => target.map(word => word.replaceAll(placeholder, item)).join(" "));
     return { scripts, uncertain: true, fixed: false };
   }
   const dynamic = (script: string) => credentialScriptUsesInput(script, placeholder);
   if (shell.scripts.length) {
     const usesInput = shell.scripts.some(dynamic);
     const materialized: string[] = [];
-    if (usesInput && placeholder && input !== undefined) {
-      const items = inputItems(input, options.some(option => option === "--null" || /^-[^-]*0/.test(option)), true);
-      for (const item of items ?? []) for (const script of shell.scripts) materialized.push(script.replaceAll(placeholder, item));
+    if (usesInput && placeholder && input !== undefined && input.length <= 32 * 1024) {
+      const items = inputItems(input, nul, true);
+      for (const item of (items ?? []).slice(0, 128)) for (const script of shell.scripts) materialized.push(script.replaceAll(placeholder, item));
     }
-    return { scripts: [...shell.scripts, ...materialized], uncertain: unknownPlaceholder || usesInput, fixed: !usesInput };
-  }
-  let nul = false, maxArgs: number | undefined, uncertain = false;
-  for (let i = 0; i < options.length; i++) {
-    const option = options[i]!;
-    if (["-r", "--no-run-if-empty", "--"].includes(option)) continue;
-    if (option === "--null") { nul = true; continue; }
-    if (option === "--max-args" || option.startsWith("--max-args=")) { maxArgs = Number(option.includes("=") ? option.split("=")[1] : options[++i]); continue; }
-    if (!option.startsWith("-") || option.startsWith("--")) { uncertain = true; continue; }
-    for (let j = 1; j < option.length; j++) {
-      const flag = option[j]!;
-      if (flag === "0") nul = true;
-      else if (flag === "n") { maxArgs = Number(option.slice(j + 1) || options[++i]); break; }
-      else if (flag !== "r") uncertain = true;
-    }
+    return { scripts: [...shell.scripts, ...materialized], uncertain: unknownPlaceholder || unknown || usesInput, fixed: !usesInput };
   }
   if (input === undefined || input.length > 32 * 1024 || maxArgs !== undefined && (!Number.isSafeInteger(maxArgs) || maxArgs < 1)) return { scripts: [], uncertain: true, fixed: false };
   const items = inputItems(input, nul);
@@ -78,5 +55,5 @@ export function xargsShellInput(words: readonly string[], input: string | undefi
   const scripts: string[] = [];
   const size = maxArgs ?? Math.max(items.length, 1);
   for (let i = 0; i < items.length; i += size) scripts.push(items[i]!);
-  return { scripts, uncertain: uncertain || scripts.some(dynamic), fixed: false };
+  return { scripts, uncertain: unknown || unknownPlaceholder || opaqueInput || scripts.some(dynamic), fixed: false };
 }

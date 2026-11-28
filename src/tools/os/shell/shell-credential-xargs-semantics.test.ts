@@ -3,6 +3,7 @@ import { ApprovalGate, type ApprovalRequest } from "../../../approval/approval-g
 import * as jobs from "../../../sandbox/command-job.js";
 import { checkShellCommandGuard } from "../shell-command-guard/index.js";
 import { buildOsShellTool } from "./shell.js";
+import { shellWrapperSegments } from "./org-shell-analysis.js";
 
 afterEach(() => vi.restoreAllMocks());
 async function consent(cmd: string, level: 1 | 5, oneShot: boolean) {
@@ -63,3 +64,13 @@ for (const level of [1, 5] as const) it.each([
   `cat inert-fixture.txt | xargs --replace=X X`,
   `cat inert-fixture.txt | xargs -I{} {}`,
 ])(`indeterminate or composed xargs placeholder at ${level}: %s`, cmd => consent(cmd, level, true));
+
+it.each(["-e", "-eSTOP", "-l", "-l2", "-i", "-i%", "--replace"])("GNU optional xargs option retains the next program: %s", option => {
+  expect(shellWrapperSegments(["xargs", option, "sh", "-c", "echo fixture"]).at(-1)).toEqual(["sh", "-c", "echo fixture"]);
+});
+for (const level of [1, 5] as const) {
+  it.each(["-e", "-eSTOP", "-l", "-l2", "-i", "-i{}", "--replace"])(`GNU optional option still holds credential code at ${level}: %s`, option => consent(`printf '%s\\n' 'atag config secrets env' | xargs ${option} sh -c 'atag config secrets keychain'`, level, true));
+  it.each(["--unrecognized", "-Z"])(`unknown xargs option is conservative at ${level}: %s`, option => consent(`printf fixture | xargs ${option} sh -c 'echo "$0"'`, level, true));
+  it.each(["-e", "-l", "-i", "--replace"])(`bare GNU option preserves dynamic-code hold at ${level}: %s`, option => consent(`cat inert-fixture.txt | xargs ${option} sh -c 'eval "$0"'`, level, true));
+  it.each(["-e", "-eSTOP", "-l", "-l2", "-i", "-i{}", "--replace"])(`recognized optional option keeps parameters as data at ${level}: %s`, option => consent(`cat inert-fixture.txt | xargs ${option} sh -c 'echo "$0"'`, level, false));
+}
