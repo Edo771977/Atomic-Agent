@@ -1,11 +1,13 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { afterEach, expect, it, vi } from "vitest";
 import { hashHttpToken } from "./http-token-store.js";
 import { startTestHarness, type Harness } from "./test-harness.js";
 import { installPolicy } from "../policy/policy-active.js";
 import { refuseApproval } from "../cli/serve-refuse-approvals.js";
 import { maskSecrets, maskSecretsDeep } from "../error-reporting/secret-detector.js";
+import * as scratchPaths from "../tools/read-scope/scratch-paths.js";
 vi.mock("../local-llm/core/core-process-identity.js", () => ({ readCoreProcessIdentityAsync: async () => ({ pidStartTimeMs: 1234 }) }));
 
 const token = "atag_" + "B".repeat(43);
@@ -47,9 +49,12 @@ it("a launch HTTP request keeps the server's egress restriction", async () => {
   expect(await f.results()).toMatch(/egress|blocked|not allowed/i);
 });
 it("a launch HTTP request cannot read outside its server read scope without consent", async () => {
-  // OS temp is deliberately scratch in the fork, so use a sibling workspace.
-  const dir = mkdtempSync(join(process.cwd(), "launch-outside-")); dirs.push(dir);
+  // Isolate this fixture's scratch root: checkout and OS temp locations must not
+  // grant consent to the private sibling file being tested.
+  const dir = mkdtempSync(join(tmpdir(), "launch-outside-")); dirs.push(dir);
+  vi.spyOn(scratchPaths, "scratchDirs").mockReturnValue([join(dir, "scratch")]);
   const file = join(dir, "private.txt"); writeFileSync(file, "outside-sentinel");
+  expect(scratchPaths.isUnderAny(file, scratchPaths.scratchDirs())).toBe(false);
   const f = await fixture({ tool: "os.fs.read", args: { path: file } });
   expect((await f.chat()).status).toBe(200);
   expect(f.invoke).toHaveBeenCalledWith("os.fs.read", expect.anything(), expect.anything());
