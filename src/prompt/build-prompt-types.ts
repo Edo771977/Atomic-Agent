@@ -256,6 +256,8 @@ export interface BuiltPrompt {
   compactionBudget?: { cap: number; activeTokens: number; activePairs: number };
   text: string;
   stablePrefix: string;
+  /** Authorized descriptor namespaces for count-only context diagnostics. No config values. */
+  contextMcpServers?: readonly string[];
   tail: string;
   /**
    * The same prompt as structure — stable prefix, the packed turns, and
