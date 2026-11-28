@@ -30,7 +30,7 @@ it("becomes and stays ready with 5000 real sessions and a foreign save every 50 
     });
     controller.search(entries, "sentinel");
     let ticks = 0;
-    while (queue.length && ticks < 500) {
+    while (queue.length && ticks < 2000) {
       queue.shift()!(); ticks++;
       if (ticks % 50 === 0) { foreign.updatedAt++; store.save(foreign); controller.search(entries, "sentinel"); }
     }

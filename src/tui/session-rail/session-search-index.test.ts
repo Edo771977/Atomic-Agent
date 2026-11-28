@@ -75,7 +75,7 @@ describe("createSessionPickerSearchIndex", () => {
     // One sync for the whole list, one transcript read per session, and
     // never a store read inside a query.
     expect(sync).toHaveBeenCalledTimes(1);
-    expect(sync).toHaveBeenCalledWith(SYNC_SESSIONS_PER_TICK);
+    expect(sync).toHaveBeenCalledWith(1);
     expect(source).toHaveBeenCalledTimes(list.length);
     // One FTS5 read per distinct query, none repeated.
     expect(match).toHaveBeenCalledTimes(new Set(queries).size);
@@ -162,13 +162,13 @@ describe("createSessionPickerSearchIndex", () => {
     const index = createSessionPickerSearchIndex({ index: { sync, match: () => [] }, schedule: ticks.schedule });
     index.search(list, "x");
     ticks.flush();
-    expect(sync).toHaveBeenCalledTimes(3);
+    expect(sync).toHaveBeenCalledTimes(60);
 
     const stuck = vi.fn(() => 99);
     const other = createSessionPickerSearchIndex({ index: { sync: stuck, match: () => [] }, schedule: ticks.schedule });
     other.search(list, "x");
     ticks.flush();
-    expect(stuck).toHaveBeenCalledTimes(SYNC_MAX_TICKS);
+    expect(stuck).toHaveBeenCalledTimes(SYNC_MAX_TICKS * SYNC_SESSIONS_PER_TICK);
     expect(other.building(list, "x")).toBe(false);
   });
 

@@ -10,3 +10,7 @@ The real-store test `becomes and stays ready with 5000 real sessions and a forei
 ## 2. Empty-query presentation
 
 Both `shows loading rather than an empty-history message before the first eligible empty-query list` (component) and `keeps the known eligible empty-query list available while a replacement list builds` (controller) failed before this fix. The empty query now returns the known admitted list during a replacement build, or the already admitted portion of a cold list. When no admitted list exists yet, the component shows loading instead of claiming no sessions exist. Store invalidation removes newly private rows from this fallback too.
+
+## 3. Time-bounded build ticks
+
+The fake-clock test `bounds every build tick to 16 ms plus one session using a fake clock` failed on fixed-size batches. Eligibility, FTS synchronization and text preparation now stop between sessions when their 16 ms tick budget is consumed. FTS sync is invoked for one session at a time, retaining the total 500-session backfill budget rather than stopping after a fixed number of ticks. The clock test charges real per-session costs to all three phases and bounds every scheduled task by the budget plus one session.

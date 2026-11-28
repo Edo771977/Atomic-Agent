@@ -54,10 +54,12 @@ export type PickerIndexScheduler = (task: () => void) => void;
 
 /** Sessions synced per tick: the store's own per-transaction round. */
 export const SYNC_SESSIONS_PER_TICK = 25;
-/** Sync ticks per build: 500 sessions, the budget one search used to have. */
+/** Legacy rounds defining the total 500-session budget, not a limit on time-bounded ticks. */
 export const SYNC_MAX_TICKS = 20;
 /** Transcripts read from the store per tick. */
 export const TEXT_READS_PER_TICK = 8;
+/** Stop between individual sessions once this wall-clock budget is used. */
+export const BUILD_TICK_BUDGET_MS = 16;
 
 /** What the picker reads besides the search itself. */
 export interface SessionSearchStatus {
@@ -93,8 +95,10 @@ export function createSessionPickerSearchIndex(options: {
   index: PickerIndexSource;
   source?: SessionTextSource;
   schedule?: PickerIndexScheduler;
+  now?: () => number;
 }): SessionPickerSearchIndex {
   const { index, source } = options;
+  const now = options.now ?? (() => performance.now());
   const schedule: PickerIndexScheduler =
     options.schedule ??
     ((task) => {
@@ -171,11 +175,12 @@ export function createSessionPickerSearchIndex(options: {
         start(entries);
         return;
       }
+      const deadline = now() + BUILD_TICK_BUDGET_MS;
       // Eligibility checks can read SQLite too. Batch those before retaining
       // any private title or requesting its transcript.
       if (checked < entries.length) {
         const end = Math.min(entries.length, checked + SYNC_SESSIONS_PER_TICK);
-        for (; checked < end; checked += 1) {
+        for (; checked < end && now() < deadline; checked += 1) {
           const entry = entries[checked]!;
           if (!eligible(entry.sessionId)) continue;
           visible.push(entry);
@@ -186,9 +191,12 @@ export function createSessionPickerSearchIndex(options: {
       }
       if (!syncDone) {
         try {
-          syncTicks += 1;
-          const left = index.sync(SYNC_SESSIONS_PER_TICK);
-          syncDone = left === 0 || syncTicks >= SYNC_MAX_TICKS;
+          let processed = 0;
+          while (!syncDone && processed < SYNC_SESSIONS_PER_TICK && now() < deadline) {
+            const left = index.sync(1);
+            syncTicks += 1; processed += 1;
+            syncDone = left === 0 || syncTicks >= SYNC_MAX_TICKS * SYNC_SESSIONS_PER_TICK;
+          }
         } catch {
           // No index, a busy lock or a closed store: search what is indexed.
           syncDone = true;
@@ -197,7 +205,7 @@ export function createSessionPickerSearchIndex(options: {
         return;
       }
       let reads = 0;
-      while (next < pending.length && reads < TEXT_READS_PER_TICK) {
+      while (next < pending.length && reads < TEXT_READS_PER_TICK && now() < deadline) {
         const entry = pending[next++];
         if (entry === undefined) break;
         reads += 1;
