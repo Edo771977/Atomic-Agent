@@ -1,5 +1,5 @@
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions } from "./command-segments.js";
-import { lexShellLine } from "./shell-line-lexer.js";
+import { credentialScriptUsesInput } from "./credential-script-input-use.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 
 export const INDETERMINATE_CREDENTIAL_SCRIPT = "__atomic_indeterminate_script_input__";
@@ -29,7 +29,7 @@ export function xargsShellInput(words: readonly string[], input: string | undefi
   if (!executor || !NESTED_SHELL_PROGRAMS.includes(programName(target[0] ?? ""))) return null;
   const shell = scanNestedShellOptions(target.slice(1), programName(target[0]!));
   if (!shell.runsCommand) return null;
-  const dynamic = (script: string) => { const tokens = lexShellLine(script, "posix"); return !tokens || tokens.some(token => token.kind === "word" && token.dynamic); };
+  const dynamic = (script: string) => credentialScriptUsesInput(script);
   if (shell.scripts.length) return { scripts: shell.scripts, uncertain: shell.scripts.some(dynamic), fixed: true };
   let nul = false, maxArgs: number | undefined, uncertain = false;
   const options = executor.slice(1, executor.length - target.length);
