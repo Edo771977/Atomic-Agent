@@ -1,4 +1,7 @@
 import { posix, win32 } from "node:path";
+import { getConfig } from "../../../config/index.js";
+import { buildApiKeyCommandEnv } from "../openai/api-key-command-env.js";
+import { apiKeyCommandCredentials } from "../openai/api-key-command-credentials.js";
 
 /**
  * The environment a vendor CLI is spawned with: the agent's own, minus
@@ -21,10 +24,9 @@ export function cliChildEnv(
   strip: readonly string[] | undefined,
   base: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {
-  if (strip === undefined || strip.length === 0) return base;
-  const drop = new Set(strip.map((key) => key.toUpperCase()));
+  const drop = new Set(strip?.map((key) => key.toUpperCase()));
   const env: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(base)) {
+  for (const [key, value] of Object.entries(buildApiKeyCommandEnv(base, apiKeyCommandCredentials(getConfig())))) {
     if (!drop.has(key.toUpperCase())) env[key] = value;
   }
   return env;

@@ -89,6 +89,14 @@ export function knownProviderEnvVar(entry: Record<string, unknown>): string | un
  */
 export function stripUnknownKeySources(entry: Record<string, unknown>): string[] {
   const dropped: string[] = [];
+  if (entry.subscriptionCli && typeof entry.subscriptionCli === "object" && !Array.isArray(entry.subscriptionCli)) {
+    const subscription = { ...entry.subscriptionCli as Record<string, unknown> };
+    for (const field of ["binPath", "extraArgs"]) if (field in subscription) {
+      delete subscription[field];
+      dropped.push(`subscriptionCli.${field}`);
+    }
+    entry.subscriptionCli = subscription;
+  }
   const kind = typeof entry.kind === "string" ? entry.kind : "";
   const ownOrigin = Object.hasOwn(DEFAULT_KEY_KIND_ORIGINS, kind) ? DEFAULT_KEY_KIND_ORIGINS[kind] : undefined;
   // Judge names against the original endpoint: removing an unsafe URL must

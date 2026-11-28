@@ -51,7 +51,10 @@ export function providerImportReason(
         `so the imported address is not used; ${howToAdd}`,
     );
   }
-  const names = dropped.droppedKeySources.filter((f) => f !== "apiKeyCommand" && f !== "baseUrl");
+  for (const field of dropped.droppedKeySources.filter(name => name.startsWith("subscriptionCli."))) {
+    parts.push(`without ${field}, an imported executable setting; ${howToAdd}`);
+  }
+  const names = dropped.droppedKeySources.filter((f) => f !== "apiKeyCommand" && f !== "baseUrl" && !f.startsWith("subscriptionCli."));
   if (names.length > 0) {
     parts.push(
       `without ${names.join(", ")}: the key variable named there is not the known one for this baseUrl, ` +

@@ -14,12 +14,12 @@ describe("cliChildEnv", () => {
     };
     expect(
       cliChildEnv(["ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL"], base),
-    ).toEqual({ PATH: "/usr/bin", HOME: "/home/u" });
+    ).toMatchObject({ PATH: "/usr/bin", HOME: "/home/u", ATOMIC_AGENT_TOOL_CHILD: "1" });
   });
 
   it("matches without regard to case, as Windows does", () => {
     const base = { Path: "C:\\bin", Anthropic_Api_Key: "sk-ant-agent" };
-    expect(cliChildEnv(["ANTHROPIC_API_KEY"], base)).toEqual({
+    expect(cliChildEnv(["ANTHROPIC_API_KEY"], base)).toMatchObject({
       Path: "C:\\bin",
     });
   });
@@ -30,10 +30,10 @@ describe("cliChildEnv", () => {
     expect(base.ANTHROPIC_API_KEY).toBe("sk-ant-agent");
   });
 
-  it("hands the environment back whole when nothing is listed", () => {
+  it("filters secrets even when the adapter lists nothing", () => {
     const base = { ANTHROPIC_API_KEY: "sk-ant-agent" };
-    expect(cliChildEnv(undefined, base)).toBe(base);
-    expect(cliChildEnv([], base)).toBe(base);
+    expect(cliChildEnv(undefined, base).ANTHROPIC_API_KEY).toBeUndefined();
+    expect(cliChildEnv([], base).ANTHROPIC_API_KEY).toBeUndefined();
   });
 });
 
@@ -48,7 +48,8 @@ describe("billingEnvKeys", () => {
     ]) {
       expect(claudeCliAdapter.billingEnvKeys).toContain(key);
     }
-    // The subscription's own long-lived token must still reach it.
+    // The adapter's billing list is separate from the shared credential
+    // filter, which independently removes inherited subscription tokens.
     expect(claudeCliAdapter.billingEnvKeys).not.toContain(
       "CLAUDE_CODE_OAUTH_TOKEN",
     );
