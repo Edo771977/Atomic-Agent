@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const evidence = dirname(fileURLToPath(import.meta.url));
 const root = process.cwd();
 const scratch = mkdtempSync(join(tmpdir(), 'w51a-parity-'));
-const previous = 'c9aaeedadad412242b00ed230da369ffb7223f81';
+const previous = process.argv[2] ?? 'c9aaeedadad412242b00ed230da369ffb7223f81';
 const sourceHashes = {};
 async function load(label, ref) {
   const outfile = join(scratch, `${label}-personal.mjs`);
@@ -67,6 +67,6 @@ for (const line of lines) for (const dialect of ['posix', 'cmd', 'powershell']) 
 }
 const sourceDifferences = [...new Set([...Object.keys(sourceHashes.main), ...Object.keys(sourceHashes.w51a)])].filter(path => sourceHashes.main[path] !== sourceHashes.w51a[path]);
 const result = { previous, decisions, changes, ruleDecisions, decisionChanges, structuralComparisons, structuralDifferences, sourceHashes, sourceDifferences };
-writeFileSync(join(evidence, 'w51a-personal-parity.json'), JSON.stringify(result, null, 2));
+writeFileSync(join(evidence, process.argv[3] ?? 'w51a-personal-parity.json'), JSON.stringify(result, null, 2));
 console.log(JSON.stringify({ decisions, ruleDecisions, decisionChanges: decisionChanges.length, structuralComparisons, structuralDifferences: structuralDifferences.length, changed: changes.length, examples: changes.slice(0, 3) }));
 process.exitCode = changes.length || decisionChanges.length || structuralDifferences.length ? 1 : 0;

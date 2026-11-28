@@ -279,7 +279,7 @@ B7b1 imports upstream #1714 gzip sitemaps and start redirects. A start move that
   - Memory notes are labelled and kept apart.
   - No phone push is sent.
 
-W5.1a imports upstream #1794 with explicit one-shot consent for credential management in shell and verify.run, including level 5. Literal quoted wrappers and stdin/list executors are inspected without executing them; printed echo/printf text stays data. B1 denies remain prior to prompting, personal parser sources and decisions are unchanged, and inline-language/file limits remain explicit. No secret-value or OAuth API is enabled; #266 stays open. [Correction review](../reviews/w51a-review-corrections.md).
+W5.1a imports upstream #1794 with explicit one-shot credential consent in shell and verify.run. Literal substitutions, pipes and heredocs retain text provenance at code consumers; xargs printers remain data. Additional env/PowerShell/source/at/batch and simple process-substitution forms are inspected within documented limits. B1 denies win and personal parser decisions are unchanged. No deferred API is enabled; #266 remains open. [Correction review](../reviews/w51a-review-corrections.md).
 
 The B4a import of upstream #1671 is deferred: a marked child can read/delete a saved key and the argv guard is not a non-grantable trust decision. Secret value CLI commands and /api/secrets routes remain unavailable. [Review and reopening requirements](../reviews/b4a-1671.md).
 

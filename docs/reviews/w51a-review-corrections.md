@@ -3,7 +3,7 @@
 Status: current
 Owner: docs/reviews/
 
-PR #307 remains independent of #308. Origin is Edo771977/Atomic-Agent and upstream is AtomicBot-ai/atomic-agent. The correction branch merges fork main d9a07c0165e970f71e31d9c30573d8fc077af497. The original upstream cherry-picks retain their individual -x provenance. New commits use the author's GitHub noreply address.
+PR #307 remains independent of #308. Origin is Edo771977/Atomic-Agent and upstream is AtomicBot-ai/atomic-agent. The first correction round merged fork main d9a07c0165e970f71e31d9c30573d8fc077af497. The original upstream cherry-picks retain their individual -x provenance. New commits use the author's GitHub noreply address.
 
 ## Corrections and observed RED evidence
 
@@ -26,8 +26,27 @@ Python, Node, Perl, awk and Git alias languages are not interpreted by this cred
 
 The existing ordinary-command, credential-specific B1 deny and deferred API absence tests remain in place. Secret-value and OAuth APIs from #260/#261 remain absent; no shared masker, chat-export or agent-profiles source is changed relative to merged main.
 
-The reproducible [personal comparison](w51a-personal-parity.mjs) records 348 analyses, 4,176 actual saved-rule decisions without policy and 303 POSIX/cmd/PowerShell comparisons, all unchanged. SHA-256 manifests cover all 31 transitive parser/ApprovalGate source modules and show no differences from the original main reference. The review's 7,287-decision corpus and 143-form corpus were not delivered as repository fixtures; those counts describe the earlier review, not a newly claimed local rerun. Existing integration forms and the added wrapper matrix exercise levels 1/3/5 with inert execution.
+The first-round [personal comparison](w51a-personal-parity.mjs) recorded 348 analyses, 4,176 actual saved-rule decisions without policy and 303 POSIX/cmd/PowerShell comparisons, all unchanged. Its historical SHA-256 manifest covers all 31 transitive parser/ApprovalGate source modules. The review's 7,287-decision corpus and 143-form corpus were not delivered as repository fixtures; those counts describe the earlier review, not a newly claimed local rerun. Existing integration forms and the added wrapper matrix exercise levels 1/3/5 with inert execution.
 
 The [correction verification record](w51a-review-corrections.json) records observed RED assertions, mandatory checks, final suites and the comparison with merged main. The earlier [initial import review](w51a-secrets-approval.md) and its verification record remain historical evidence; their counts are not substituted for the correction run.
 
 Final checks after main d9a07c016: lint, imports:check, typecheck:tests and docs:check pass. Test typing retains main's 666 explicit debt diagnostics with no new errors. The five focused correction/conservation files pass all 222 assertions; deferred-API absence passes all 11. The required suite passes 9,201, fails 15 and skips 202. All 15 failed file/name pairs reproduce on current main's Windows recheck; none are additional. The previous main union run is retained separately, including its transient skill CLI timeout, which passes in the isolated recheck. The broad suite is not wholly green.
+
+## Second correction round
+
+This round merges main eba996c77301eebe7c9592f6969fc4497566edc9. It changes no personal/B1 parser or approval gate source. Main's shared detector update is accepted only through that merge; chat-export, the shared masker and agent-profiles have no branch-owned changes relative to main.
+
+| Point | Commit | Observed RED before correction |
+| --- | --- | --- |
+| 1. Text provenance at code consumers | bc4b9c3a9 | shell-credential-text-flow.test.ts: 30 failed, seven controls passed. The later supplement reproduced four failures for heredoc output inside dollar substitutions. |
+| 2. Additional simple consumers | 2bde62ac3 | shell-credential-extra-consumers.test.ts: 22 failed, six controls passed. |
+| 3. Accurate coverage and limits | 4d2af9bde | credential-coverage-doc.test.ts: one documentation contract failed, six conservation probes passed. |
+| 4. List executors printing data | 0182c5218 | credential-list-print.test.ts: six failed, four controls passed. The supplement reproduced two implicit-xargs-echo false positives. |
+
+The credential-only flow pass retains literal output origins before print segments are filtered. Dollar substitutions and backticks used as commands, eval/shell arguments, pipes into shell/list consumers, and literal heredoc script input are inspected without executing fixtures or reading external files. The visible-origin supplement reproduced eight failures before conservative whole-line scanning was restored at execution sinks, including unresolved intermediate transformations; the same text merely printed or followed by an unrelated shell remains data. Quoted heredoc data remains data unless a consumer interprets it; actual substitutions in expandable heredocs are considered separately. Combined env split-string flags, PowerShell -Command, source reading literal input, at/batch and the tested simple process substitutions are held as one-shot at levels 1/5. Existing level-3 and verify one-shot tests remain conservation checks.
+
+Explicit and implicit echo/printf destinations of xargs, and parallel printer targets, remain data when merely displayed. Their visible literal output is inspected again when a later shell or list consumer interprets it. This is a bounded possible-code analysis, not a shell emulator: SSH remote commands, tmux send-keys, arbitrary descriptor routing, effects of runtime transformations, generated files and arbitrary program output remain outside the claim. Process-substitution consumer paths/wrappers beyond the tested literal forms are not claimed. The CLI README describes the same limits, including heredoc and process substitution.
+
+The [current-main parity record](w51a-review2-personal-parity.json) is reproducible with `node docs/reviews/w51a-personal-parity.mjs eba996c77301eebe7c9592f6969fc4497566edc9 w51a-review2-personal-parity.json`. It compares actual saved-rule decisions using the B1 comparison, with no policy, and records the source manifest against this round's exact main. [Second-round verification](w51a-review2.json) preserves the RED cycles, final checks and named main comparison separately from first-round results.
+
+Second-round final results: npm ci and all four mandatory static/document checks pass, retaining 666 explicit test-type diagnostics without new allowances. Focused: 1,035 passed, 11 platform skips; all 11 deferred-API absence assertions pass. Required suite: 9,293 passed, 15 failed, 202 skipped. Every failed file/name pair reproduces on exact main eba996c77, with zero additional assertions or collection failures. The suite is not wholly green. The current-main personal comparison and all 31 transitive source hashes have zero differences.
