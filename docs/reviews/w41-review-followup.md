@@ -24,3 +24,5 @@ Actual Linux verification used an isolated Debian container with Node 26.13.1, t
 All four static checks passed after merging main. The test-type baseline is now 667 diagnostics from main, with no new error. The required suite completed: **6 failed | 475 passed (481) files; 7 failed | 6259 passed | 20 skipped (6286) tests**. It is not fully green on this Windows host: all failures reproduce on unchanged main `9b5e72d43` (symbolic-link/zip permissions, the write-out fixture and, when present, the CLI start timeout). No test or quarantine exclusions were added.
 
 [Machine-readable verification](w41-verification.json).
+
+The [second review follow-up](w41-review2.md) supersedes the affected identity/redaction rules and records current validation.

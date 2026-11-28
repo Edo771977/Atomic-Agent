@@ -1,69 +1,61 @@
 {
   "series": "w41",
   "date": "2026-11-28",
-  "original_import_base": "c9aaeedadad412242b00ed230da369ffb7223f81",
-  "base": "9b5e72d43f3bab5b085aa7e6df41dca3203712d2",
+  "review_round": 2,
+  "base": "eba996c77301eebe7c9592f6969fc4497566edc9",
   "main_merged": true,
+  "validated_source_commit": "e798cbe9ff155f7084a694837ba188bfd9f9fe3f",
   "author_email": "209531336+Edo771977@users.noreply.github.com",
   "corrections": [
     {
-      "point": "linux-cancellation",
-      "commit": "0902558f6",
-      "red_test_log": "305-linux-cancel-red.log"
+      "point": "identity",
+      "commit": "132a33284",
+      "test": "src/local-llm/core/core-pending-exit-expiry.test.ts",
+      "fail_before_logs": [
+        "305-identity-red.log",
+        "305-verified-age-red.log"
+      ]
     },
     {
-      "point": "pending-exit-expiry",
-      "commit": "a7c6879a0",
-      "red_test_log": "305-expiry-red.log"
+      "point": "shared-readings",
+      "commit": "db52a564e",
+      "test": "src/local-llm/server/daemon-lifecycle-pid-state.test.ts",
+      "fail_before_logs": [
+        "305-readings-red.log"
+      ]
     },
     {
-      "point": "401-echo",
-      "commit": "79ec25ea3",
-      "red_test_log": "305-echo-red.log"
-    },
-    {
-      "point": "pending-pid-diagnostics",
-      "commit": "727a6b69c",
-      "red_test_log": "305-pid-red.log"
-    },
-    {
-      "point": "managed-server-documentation",
-      "commit": "6202be661",
-      "red_test_log": null
+      "point": "401-type",
+      "commit": "e798cbe9f",
+      "test": "src/llm/llama-server-401-echo.test.ts",
+      "fail_before_logs": [
+        "305-type-red.log"
+      ]
     }
   ],
+  "npm_ci": "passed on Windows and Linux; current main lockfile",
   "static_checks": "lint, imports:check, typecheck:tests and docs:check passed",
-  "test_type_debt": 667,
+  "test_type_debt": 666,
   "new_test_type_errors": 0,
-  "suite_command": "npx vitest run src/llm src/local-llm src/runtime src/agent/turn",
+  "runtime_import_cycles": 0,
+  "suite_command": "npx vitest run src/llm src/local-llm src/runtime src/agent/turn --maxWorkers=2",
+  "suite_platform": "Linux",
+  "node": "26.13.1",
   "suite_summary": [
-    "6 failed | 475 passed (481)",
-    "7 failed | 6259 passed | 20 skipped (6286)"
+    "482 passed (482)",
+    "6306 passed | 3 skipped (6309)"
   ],
-  "suite_passed": false,
-  "baseline_reproduced_failures": [
-    "src/runtime/project-instructions.test.ts > cloud project instructions > expands relative imports once, reports cycles and skips external imports/symlinks",
-    "src/runtime/project-instructions.test.ts > cloud project instructions > loads a rule file once when another tool's file links to an own root rule",
-    "src/runtime/project-trust.test.ts > project folder trust (ATO-298 soft trust) > keys the answer by the real folder: a symlink alias or another letter case shares it",
-    "src/local-llm/backend/backend-installer-stable-repo.test.ts > direct engine downloads from the stable turboquant repo (ATO-619) > recreates the shared-library symlinks the stable Linux zips carry",
-    "src/local-llm/core/core-contract.test.ts > Core host contract > accepts its own data folder reported through a symlinked path",
-    "src/runtime/composition/runtime-egress-guard.test.ts > runtime egress guard (issue #33) > adds the write-out rule, exempting only a fusion worker's own temp copy",
-    "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts > keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state"
-  ],
-  "unexplained_failures": [],
-  "baseline": {
-    "commit": "9b5e72d43f3bab5b085aa7e6df41dca3203712d2",
-    "summary": [
-      "6 failed (6)",
-      "7 failed | 69 passed | 1 skipped (77)"
-    ]
-  },
-  "linux": {
-    "node": "26.13.1",
-    "passed": 18,
-    "log": "305-linux-final.log",
-    "tls_verification": true
-  },
-  "new_skips_or_quarantine_changes": false,
-  "protected_areas_manually_changed": false
+  "suite_passed": true,
+  "suite_log": "305-linux-final-suite.log",
+  "new_quarantine_or_skip_changes": false,
+  "protected_areas_manually_changed": false,
+  "tls_verification": true,
+  "windows_full_suite_this_round": "not run; full required scope completed on Linux",
+  "previous_verification": "w41-review-followup.md",
+  "additional_reporting_suite": {
+    "platform": "Windows",
+    "passed": 414,
+    "files": 21,
+    "log": "305-reporting.log"
+  }
 }
