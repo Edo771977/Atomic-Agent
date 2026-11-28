@@ -18,6 +18,7 @@ import {
 } from "./learned-journal.js";
 import { draftFingerprint, hashSkillText, readPendingDraft, removePendingDraft, savePendingDraft, type PendingDraft } from "./pending-drafts.js";
 import { LEARNED_SKILL_LIMITS, lintLearnedSkill } from "./skill-lint.js";
+import { maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
 
 /**
  * Experience review (ATO-67), the agent's self-learning step, done the
@@ -299,8 +300,13 @@ export type CheckReviewResult = { ok: true } | { ok: false; reason: string; issu
  */
 export function checkReviewDecision(
   decision: WriteDecision,
-  ctx: Pick<ApplyReviewContext, "candidates" | "takenNames">,
+  ctx: Pick<ApplyReviewContext, "candidates" | "takenNames"> & { knownSecrets?: readonly KnownSecret[] },
 ): CheckReviewResult {
+  // Refuse the whole proposal, including its durable reason/name. Never
+  // silently change bytes the operator will later fingerprint and approve.
+  if ([decision.name, decision.reason, decision.content].some(text => maskSecrets(text, ctx.knownSecrets) !== text)) {
+    return { ok: false, reason: "the linter refused the skill", issues: ["the secret detector found a credential"] };
+  }
   const { name } = decision;
   if (decision.action === "patch") {
     const candidate = ctx.candidates.find((c) => c.name === name);
@@ -389,6 +395,8 @@ export interface DraftReviewContext {
 }
 
 export interface RunExperienceReviewInput {
+  /** Read live before inference and before persistence, including opaque credentials. */
+  knownSecrets?: () => readonly KnownSecret[];
   experience: TurnExperience;
   candidates: readonly PatchCandidate[];
   takenNames: ReadonlySet<string>;
@@ -406,11 +414,11 @@ export type RunExperienceReviewResult =
 
 /** Ask once, parse, then hold a validated proposal as a draft. Throws only when the model call or a write throws. */
 export async function runExperienceReview(input: RunExperienceReviewInput): Promise<RunExperienceReviewResult> {
-  const prompt = buildExperienceReviewPrompt(input.experience, input.candidates, [...input.takenNames].sort());
+  const prompt = maskSecrets(buildExperienceReviewPrompt(input.experience, input.candidates, [...input.takenNames].sort()), input.knownSecrets?.());
   const raw = await input.ask(prompt);
   const decision = parseReviewDecision(raw);
-  if (decision === null) return { applied: false, reason: "unreadable answer", raw: clip(raw, 400) };
-  const ctx = { candidates: input.candidates, takenNames: input.takenNames };
+  if (decision === null) return { applied: false, reason: "unreadable answer", raw: clip(maskSecrets(raw, input.knownSecrets?.()), 400) };
+  const ctx = { candidates: input.candidates, takenNames: input.takenNames, knownSecrets: input.knownSecrets?.() };
 
 
   if (decision.action === "none") return { applied: false, reason: "nothing to learn" };
@@ -425,7 +433,7 @@ export async function runExperienceReview(input: RunExperienceReviewInput): Prom
     name: decision.name,
     reason: decision.reason,
     content: decision.content,
-    sources: input.draft.sources,
+    sources: input.draft.sources.map(source => maskSecrets(source, ctx.knownSecrets)),
     usedIds: new Set((await readLearnedChanges(journal)).map((e) => e.id)),
     ...(input.draft.origin !== undefined ? { origin: input.draft.origin } : {}),
     ...(input.apply.sessionId !== undefined ? { sessionId: input.apply.sessionId } : {}),
@@ -444,6 +452,7 @@ export class PendingDraftError extends Error {
 }
 
 export interface ApprovePendingDraftContext {
+  knownSecrets?: () => readonly KnownSecret[];
   stateDir: string;
   skillsDir: string;
   /** Every skill name in use now, whatever its source (`takenSkillNames`). */
@@ -501,7 +510,7 @@ async function activateDraft(ctx: ApprovePendingDraftContext, id: string): Promi
   }
   const takenNames = new Set(ctx.takenNames);
   if (draft.kind === "patch") takenNames.add(draft.name);
-  const check = checkReviewDecision(decision, { candidates, takenNames });
+  const check = checkReviewDecision(decision, { candidates, takenNames, knownSecrets: ctx.knownSecrets?.() });
   if (!check.ok) {
     throw new PendingDraftError(`${check.reason}${check.issues?.length ? `: ${check.issues.join("; ")}` : ""}; discard draft ${id}`);
   }
@@ -514,6 +523,8 @@ async function activateDraft(ctx: ApprovePendingDraftContext, id: string): Promi
     id: draft.id,
     draftId: draft.id,
     beforeInstall: async () => {
+      const latestCheck = checkReviewDecision(decision, { candidates, takenNames, knownSecrets: ctx.knownSecrets?.() });
+      if (!latestCheck.ok) throw new PendingDraftError(latestCheck.reason);
       const latest = await readPendingDraft(ctx.stateDir, id);
       if (!latest || JSON.stringify(latest.draft) !== JSON.stringify(draft) || draftFingerprint(latest.draft, latest.content) !== ctx.expectedFingerprint) {
         throw new PendingDraftError("The draft changed since review. Read the current text and fingerprint.");

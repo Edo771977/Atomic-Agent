@@ -1,4 +1,5 @@
 import { sameSideCallProvider, type SideCallProvider } from "./turn-sidecall-provider.js";
+import { runtimeKnownSecrets } from "../runtime-known-secrets.js";
 import { withFreshPrivacyVault } from "../../privacy/index.js";
 import { join } from "node:path";
 import { learnedSkillScope, withLearnedTurn } from "../../skills/learning/learn-scope.js";
@@ -137,6 +138,7 @@ export function createExperienceReviewer(deps: ExperienceReviewerDeps) {
       const providerId = turnProvider?.providerId ?? active?.providerId;
       const transport = deps.resolveTransport(providerId);
       const result = await runExperienceReview({
+        knownSecrets: () => runtimeKnownSecrets(deps.getConfig()),
         experience,
         candidates,
         takenNames,

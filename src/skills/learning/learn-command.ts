@@ -152,6 +152,7 @@ export interface LearnCommandResult {
 }
 
 export interface LearnCommandDirs {
+  knownSecrets?: () => readonly import("../../error-reporting/secret-detector.js").KnownSecret[];
   stateDir: string;
   skillsDir: string;
   activationRefusal?: () => string | undefined;

@@ -288,7 +288,7 @@ describe("createExperienceReviewer", () => {
     expect(await journal()).toEqual([]);
     const drafts = await listPendingDrafts(scope().stateDir);
     expect(drafts).toHaveLength(1);
-    expect(drafts[0]).toMatchObject({ kind: "create", name: "sync-with-delete", sources: ["os.web.fetch"], origin: "tui", sessionId: "s-1" });
+    expect(drafts[0]).toMatchObject({ kind: "create", name: "sync-with-delete", sources: ["os.web.fetch", "shell command output"], origin: "tui", sessionId: "s-1" });
   });
 
   it("chat channels and plain HTTP callers draft, and the desktop and sidecar can only draft", async () => {
