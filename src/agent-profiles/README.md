@@ -7,6 +7,8 @@ A subagent profile is a named role a Fusion task can be handed to (ATO-566): `fu
 
 ## Format
 
+An initial UTF-8 BOM is ignored before recognizing frontmatter; it cannot turn tool restrictions into prompt text.
+
 Markdown with YAML frontmatter, the format of Claude Code's `.claude/agents/*.md` (also Goose and pi): `name` (defaults to the file name; lower-cased; letters, digits, `-`, `_`), `description`, `model`, `tools` (a list or one comma-separated string). The body is the instructions. Other keys are ignored. Limits: 64 KiB per file, 16,000 chars of body. A broken file is a diagnostic in the operator log; a task requesting its reserved basename fails before worker creation ([agent-profile.ts](agent-profile.ts)).
 
 `model`: a fusion role (`plan`, `build`, `review`, `explore`, `utility`) runs the task on that role's model from `llm.runMode.fusion.roles`; a model name or provider id on the allowed list runs it there; `inherit` or any other name (`sonnet` in a file written for Claude Code) leaves the task on its usual model with a note in `details.profiles`. A task's own `model` or `role` always wins.

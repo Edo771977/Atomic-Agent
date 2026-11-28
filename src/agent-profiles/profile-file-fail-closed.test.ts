@@ -7,7 +7,7 @@ import { writeClaudePlugin } from "../plugins/plugin-test-helpers.js";
 import { listPluginSubagents } from "../plugins/plugin-subagents.js";
 import { DEFAULT_TOOL_DESCRIPTORS } from "../prompt/tool-descriptors.js";
 import { pluginAgentProfiles } from "../runtime/composition/runtime-tool-catalog.js";
-import { isWorkerVisibleTool } from "../tools/fusion/worker-tool-policy.js";
+import { isWorkerVisibleTool, workerToolFilterFor } from "../tools/fusion/worker-tool-policy.js";
 import { loadAgentProfiles } from "./profile-loader.js";
 
 describe("profile files fail closed", () => {
@@ -107,5 +107,24 @@ describe("profile files fail closed", () => {
     const profiles = load();
     expect(profiles.get("auditor")).toMatchObject({ source: "settings", prompt: "UNRESTRICTED" });
     expect(profiles.rejections?.filter(rejection => rejection.name === "auditor") ?? []).toEqual([]);
+  });
+
+  it("applies a BOM-prefixed user profile's tool restriction and excludes frontmatter from its prompt", () => {
+    writeFileSync(join(state, "agents", "auditor.md"), "\uFEFF---\r\ntools: os.fs.read\r\n---\r\nBody");
+    const profile = load().get("auditor");
+    expect(profile).toMatchObject({ source: "user", prompt: "Body", tools: ["os.fs.read"] });
+    const filter = workerToolFilterFor(profile?.tools);
+    expect(filter("os.fs.read")).toBe(true);
+    expect(filter("os.shell.run")).toBe(false);
+    expect(filter("fusion.delegate")).toBe(false);
+  });
+
+  it("rejects invalid tools behind a BOM instead of selecting unrestricted settings", () => {
+    writeFileSync(join(state, "agents", "auditor.md"), "\uFEFF---\nname: auditor\ntools: 5\n---\nBody");
+    const profiles = load();
+    expect(profiles.get("auditor")).toBeUndefined();
+    expect(profiles.rejections).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "auditor", source: "user", reason: expect.stringContaining("tools must be") }),
+    ]));
   });
 });

@@ -58,6 +58,7 @@ export type ParsedProfileFile =
   | { ok: false; error: string };
 
 function splitFrontmatter(text: string): { meta: string | null; body: string } | null {
+  if (text.startsWith("\uFEFF")) text = text.slice(1);
   if (!text.startsWith("---\n")) return { meta: null, body: text };
   const end = text.indexOf("\n---", 4);
   if (end === -1) return null;
