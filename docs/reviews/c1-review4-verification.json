@@ -1,0 +1,115 @@
+{
+  "pr": 298,
+  "main": "6a3106eb7d1650c93b2e754c26f96ef18724897e",
+  "mainMerge": "c04a641a7f800af5bc99c2f007f0f5cad8e9b6a5",
+  "finalProduction": "d3df09be5817c19b695fe4bebad7ede99b32a196",
+  "fixes": [
+    "b0ecc7817d36ea1eafeba522e4f5ef9b7a7b0bf7",
+    "d2b4a163fb3b3d017e3f46ac79ae6097de01b48f",
+    "03a172b9204d4f34559c98aaa8ee8e5d446b07b7",
+    "d3df09be5817c19b695fe4bebad7ede99b32a196"
+  ],
+  "checks": {
+    "lint": 0,
+    "imports": 0,
+    "typecheckTests": 0,
+    "docs": 0,
+    "existingTypeDebt": 667,
+    "newAllowances": 0
+  },
+  "requested": {
+    "command": "npx vitest run src/agent-profiles src/agent src/runtime src/config src/tools/fusion",
+    "passed": 6773,
+    "failed": 6,
+    "skipped": 12,
+    "files": 467,
+    "exitCode": 1,
+    "testedSource": "d3df09be5817c19b695fe4bebad7ede99b32a196",
+    "exclusions": false,
+    "timeoutChanged": false
+  },
+  "currentMainPlatformControl": {
+    "passed": 93,
+    "failed": 6,
+    "skipped": 1,
+    "files": 5,
+    "commonFailures": 6
+  },
+  "exactNameRerun": {
+    "selection": "c1-review4-rerun-selection.json",
+    "baseline": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 75,
+      "files": 3
+    },
+    "candidate": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 82,
+      "files": 3
+    },
+    "maxWorkers": 1,
+    "timeoutChanged": false,
+    "note": "Both Git timeout cases pass on main and candidate. The settings shape case is C1-only: it passes on final candidate and is not present on main."
+  },
+  "finalFocused": {
+    "command": "npx vitest run src/tools/fusion/fusion-delegate.test.ts src/agent-profiles/agent-profile.test.ts src/agent-profiles/settings-profiles.test.ts src/tools/fusion/task-profiles.test.ts",
+    "passed": 172,
+    "failed": 0,
+    "skipped": 0,
+    "files": 4
+  },
+  "pluginsAndSkills": {
+    "command": "npx vitest run src/plugins src/skills",
+    "baseline": {
+      "passed": 650,
+      "failed": 13,
+      "skipped": 8,
+      "files": 68
+    },
+    "candidate": {
+      "passed": 650,
+      "failed": 13,
+      "skipped": 8,
+      "files": 68
+    },
+    "commonFailures": 13,
+    "additionalFailures": 0
+  },
+  "c1eAbsence": {
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0,
+    "files": 1
+  },
+  "additionalUnexplainedFailures": 0,
+  "evidence": [
+    "c1-review4-before-after.json",
+    "c1-review4-platform-comparison.json",
+    "c1-review4-rerun-selection.json",
+    "c1-review4-rerun-comparison.json",
+    "c1-review4-plugins-comparison.json",
+    "c1-review4-initial-platform-comparison.json"
+  ],
+  "limitations": [
+    "The required Windows selection exits 1 and is not reported as green.",
+    "6 final failures match current main by file and complete name; 0 additional cases have passing paired reruns.",
+    "The additional plugin/skills suite exits 1 on both candidate and main with 13 matching host-dependent failures."
+  ],
+  "initialRequested": {
+    "command": "npx vitest run src/agent-profiles src/agent src/runtime src/config src/tools/fusion",
+    "passed": 6770,
+    "failed": 9,
+    "skipped": 12,
+    "files": 467,
+    "exitCode": 1,
+    "initialRunSource": "b5c44c1e21bc53ebb0c2e7ef2fcc321a2214cf12",
+    "sourceNote": "Initial run before removing the redundant settings sourceLabel field. The unchanged existing assertion passes after the correction folded into point 3, and the complete command is repeated on finalProduction; see requested."
+  },
+  "finalComparison": {
+    "commonFailures": 6,
+    "additionalFailures": 0,
+    "additionalAlreadyPassingExactRerun": 0
+  }
+}
