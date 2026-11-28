@@ -3,6 +3,8 @@
 Status: current
 Owner: docs/reviews/
 
+This records the initial import. The subsequent [review corrections](w51b-review-corrections.md) cover executable fields, operator-only import, MCP and environment URL credentials, with current verification results.
+
 Base: fork main c9aaeedadad412242b00ed230da369ffb7223f81. This branch is independent of W5.1a. Origin is Edo771977/Atomic-Agent; upstream is AtomicBot-ai/atomic-agent.
 
 Imported separately with cherry-pick -x: 27feba858af57e195e89d8d99c80829d4c4bbc24, 120028a28363064dca0abbbfdb4a99dc28758302 and 38b53193d05e8299403633ebba791d520ee3f9f7. Upstream setup-share is absent on main: the last cherry-pick retains only the self-contained credential filter and its tests. Bundle import/export, profile/persona plumbing and the upstream setup-import tests remain absent. The LLM README conflict retains fork privacy/provider behavior.
