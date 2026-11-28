@@ -43,3 +43,14 @@ it.each(["delete", "archive", "incognito", "internal"])("keeps every other eligi
     expect(f.index.search(f.entries, "needle").map(row => row.sessionId).sort()).toEqual(expected);
   } finally {f.close();}
 });
+it("keeps IDs unique when an admitted unchecked session is saved during construction", () => {
+  const f = fixture();
+  try {
+    f.index.search(f.entries, ""); f.queue.shift()!();
+    f.sessions[250]!.updatedAt++; f.store.save(f.sessions[250]!);
+    f.flush();
+    const expected = f.entries.map(row => row.sessionId).sort();
+    expect(f.index.search(f.entries, "").map(row => row.sessionId).sort()).toEqual(expected);
+    expect(f.index.search(f.entries, "needle").map(row => row.sessionId).sort()).toEqual(expected);
+  } finally {f.close();}
+});

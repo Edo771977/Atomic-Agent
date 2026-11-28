@@ -85,6 +85,7 @@ interface StoredText {
 interface Build {
   entries: readonly SessionPickerEntry[];
   visible: SessionPickerEntry[];
+  visibleIds: Set<string>;
   knownVisible: SessionPickerEntry[];
   revision: string | number | undefined;
   texts: Map<string, StoredText>;
@@ -156,7 +157,7 @@ export function createSessionPickerSearchIndex(options: {
     const knownVisible = entries.filter(entry => knownIds.has(entry.sessionId));
     previous.clear();
     previous = current && current.revision === revision ? current.texts : new Map<string, StoredText>();
-    const build: Build = { entries, visible: [], knownVisible, revision, texts: new Map(), ready: false };
+    const build: Build = { entries, visible: [], visibleIds: new Set(), knownVisible, revision, texts: new Map(), ready: false };
     current = build;
     hits = new Map();
     dirtyQueries.clear();
@@ -182,7 +183,9 @@ export function createSessionPickerSearchIndex(options: {
         for (; checked < end && now() < deadline; checked += 1) {
           const entry = entries[checked]!;
           if (!eligible(entry.sessionId)) continue;
-          build.visible.push(entry);
+          if (!build.visibleIds.has(entry.sessionId)) {
+            build.visibleIds.add(entry.sessionId); build.visible.push(entry);
+          }
           if (source && pending.length < SEARCH_CACHE_MAX_SESSIONS) pending.push(entry);
         }
         schedule(tick);
@@ -236,7 +239,7 @@ export function createSessionPickerSearchIndex(options: {
   const invalidate = (): void => {
     previous.clear();
     current?.texts.clear();
-    if (current) current.visible.length = 0;
+    if (current) { current.visible.length = 0; current.visibleIds.clear(); }
     if (current) current.knownVisible.length = 0;
     current = null;
     hits.clear();
@@ -258,6 +261,7 @@ export function createSessionPickerSearchIndex(options: {
     previous.delete(sessionId);
     build.texts.delete(sessionId);
     if (!eligible(sessionId)) {
+      build.visibleIds.delete(sessionId);
       build.visible = build.visible.filter(entry => entry.sessionId !== sessionId);
       build.knownVisible = build.knownVisible.filter(entry => entry.sessionId !== sessionId);
     }
@@ -289,7 +293,7 @@ export function createSessionPickerSearchIndex(options: {
       }
       const entry = build.entries.find(row => row.sessionId === id);
       if (entry && eligible(id)) {
-        if (!build.visible.some(row => row.sessionId === id)) build.visible.push(entry);
+        if (!build.visibleIds.has(id)) { build.visibleIds.add(id); build.visible.push(entry); }
         if (source && build.visible.findIndex(row => row.sessionId === id) < SEARCH_CACHE_MAX_SESSIONS) {
           let raw = "";
           try { raw = joinCapped(source(id), SEARCH_TEXT_MAX_CHARS); } catch { /* Title remains available. */ }
