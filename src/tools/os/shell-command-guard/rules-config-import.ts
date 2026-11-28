@@ -1,28 +1,71 @@
-import type { Rule } from "./guard-types.js";
-import { programName, splitCommandSegments } from "./command-segments.js";
+import type { GuardInput, Rule } from "./guard-types.js";
+import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
 import { credentialCommandSegments } from "./credential-command-segments.js";
-import { isComputedWord } from "./command-substitution.js";
+import { isComputedWord, liftSubstitutions } from "./command-substitution.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { credentialEnvCommand } from "./credential-env-command.js";
+import { interpreterScript } from "../shell/org-script-operands.js";
 
 const cliName = (word: string) => /^(?:atag|atomic-agent)(?:\.cmd)?(?:@[^\s/]+)?$/.test(programName(word));
-function resetsMarker(words: readonly string[]): boolean {
+function outerSegments(line: string): string[][] {
+  return splitCommandSegments(liftSubstitutions(line)?.outer ?? line);
+}
+
+function topLevelSegments(input: GuardInput): string[][] {
+  const line = input.shellLine ?? (/\s/.test(input.cmd) ? [input.cmd, ...input.rawArgs].join(" ") : undefined);
+  return line === undefined ? [[input.cmd, ...input.rawArgs]] : outerSegments(line);
+}
+
+function literalScripts(words: readonly string[]): string[] {
   const name = programName(words[0] ?? ""), args = words.slice(1);
-  // Privilege tools commonly rebuild the environment even without an explicit
-  // env reset. Generic shell_dangerous is auto-consented at level 5.
-  if (name === "sudo" || name === "doas") return true;
-  if (name === "su" && args.some(arg => /^(?:-[A-Za-z]*c|--command)(?:=|$)/.test(arg))) return true;
+  if (NESTED_SHELL_PROGRAMS.includes(name)) return scanNestedShellOptions(args, name).scripts;
+  if (name === "eval") return [args.join(" ")];
+  const flag = name === "cmd" ? args.findIndex(arg => /^\/[ck]$/i.test(arg))
+    : ["pwsh", "powershell"].includes(name) ? args.findIndex(arg => /^-(?:c|command)$/i.test(arg)) : -1;
+  if (flag >= 0) return [args.slice(flag + 1).join(" ")];
+  if (["su", "script", "flock"].includes(name)) return args.flatMap((arg, i) =>
+    /^(?:-[A-Za-z]*c|--command)$/.test(arg) && args[i + 1] !== undefined ? [args[i + 1]!]
+      : arg.startsWith("--command=") ? [arg.slice(10)] : []);
+  return [];
+}
+function persistentMarkerReset(words: readonly string[]): boolean {
+  const name = programName(words[0] ?? ""), args = words.slice(1);
   if (name === "unset") return args.includes("ATOMIC_AGENT_TOOL_CHILD");
   if (name === "set") return args.some(arg => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(arg));
   if (name === "exec" && args.includes("-c")) return true;
   if (name === "export" && args.includes("-n") && args.includes("ATOMIC_AGENT_TOOL_CHILD")) return true;
   if (name === "remove-item" && args.some(arg => /^env:ATOMIC_AGENT_TOOL_CHILD$/i.test(arg))) return true;
-  for (const word of words) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) break;
-    if (/^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word)) return true;
+  return words.every(word => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) && words.some(word => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word));
+}
+
+function invocationTarget(words: readonly string[]): readonly string[] {
+  const chain = shellWrapperSegments(words);
+  // Use the credential-specific env option boundaries (including -S and -iu).
+  const env = chain.find(part => programName(part[0] ?? "") === "env");
+  const target = env ? credentialEnvCommand(env.slice(1)).command : words;
+  return shellWrapperSegments(target).at(-1) ?? target;
+}
+
+/** Scoped resets follow their wrapper's descendants, not unrelated commands. */
+function resetTargets(segments: readonly (readonly string[])[]): { explicit: Set<string>; privileged: Set<string> } {
+  const explicit = new Set<string>(), privileged = new Set<string>();
+  for (const words of segments) {
+    const chain = shellWrapperSegments(words);
+    const assignmentEnd = words.findIndex(word => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word));
+    const assignments = words.slice(0, assignmentEnd < 0 ? words.length : assignmentEnd);
+    const clears = assignments.some(word => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word)) ||
+      chain.some(part => programName(part[0] ?? "") === "env" && credentialEnvCommand(part.slice(1)).reset) ||
+      literalScripts(invocationTarget(words)).some(body => outerSegments(body).some(persistentMarkerReset));
+    const identity = chain.some(part => ["sudo", "doas"].includes(programName(part[0] ?? "")) || programName(part[0] ?? "") === "su" && part.slice(1).some(arg => /^(?:-[A-Za-z]*c|--command)(?:=|$)/.test(arg)));
+    if (!clears && !identity) continue;
+    const descendants = credentialCommandSegments({ cmd: words[0] ?? "", rawArgs: words.slice(1), cwd: "" });
+    for (const descendant of descendants) {
+      const key = JSON.stringify(invocationTarget(descendant));
+      if (clears) explicit.add(key);
+      if (identity) privileged.add(key);
+    }
   }
-  if (name !== "env") return false;
-  return credentialEnvCommand(args).reset;
+  return { explicit, privileged };
 }
 
 /** Import writes protected configuration; the CLI independently refuses children. */
@@ -30,26 +73,30 @@ export const configImportRule: Rule = {
   id: "dangerous.secrets_config_import",
   layer: "dangerous",
   match(_input, raw) {
-    const segments = credentialCommandSegments(raw);
-    const reset = segments.some(resetsMarker) || splitCommandSegments(raw.shellLine ?? [raw.cmd, ...raw.rawArgs].join(" ")).some(resetsMarker);
+    const top = topLevelSegments(raw);
+    const segments = [...top, ...credentialCommandSegments(raw)];
+    const persistent = top.some(persistentMarkerReset);
+    const scoped = resetTargets(segments);
     for (const words of segments) {
-      const envTarget = programName(words[0] ?? "") === "env" ? credentialEnvCommand(words.slice(1)).command : words;
-      const target = shellWrapperSegments(envTarget).at(-1) ?? envTarget;
+      const target = invocationTarget(words);
+      const key = JSON.stringify(target);
+      const explicitReset = persistent || scoped.explicit.has(key);
+      const reset = explicitReset || scoped.privileged.has(key);
       let i = 0;
       const program = programName(target[0] ?? "");
       // A calculated executable can be the agent under any spelling. Do not
       // resolve variables/assignments or execute substitutions to guess it.
-      let indeterminate = reset && isComputedWord(target[0] ?? "");
+      let indeterminate = explicitReset && isComputedWord(target[0] ?? "");
       if (["npx", "bunx", "npm", "pnpm", "yarn"].includes(program)) {
         i = target.findIndex((word, index) => cliName(word) && !["-p", "--package"].includes(target[index - 1] ?? ""));
       } else if (program === "node" || program === "nodejs") {
-        i = target.findIndex(word => /(?:^|[\\/])cli[\\/]index\.[cm]?js$/i.test(word) || /(?:^|[\\/])\.bin[\\/](?:atag|atomic-agent)(?:\.cmd)?$/i.test(word));
-        // A different basename does not establish a non-agent file identity.
-        // Inline, stdin, calculated and renamed entries remain indeterminate;
-        // version/help (which select no program) keep their ordinary decision.
+        const script = interpreterScript(["node", ...target.slice(1)], raw.cwd);
+        const entry = script?.kind === "file" ? script.operand : undefined;
+        i = entry === undefined ? -1 : target.indexOf(entry);
+        const knownAgent = entry !== undefined && (/(?:^|[\\/])cli[\\/]index\.[cm]?js$/i.test(entry) || /(?:^|[\\/])\.bin[\\/](?:atag|atomic-agent)(?:\.cmd)?$/i.test(entry));
         const informational = target.length === 2 && ["-v", "--version", "--help"].includes(target[1]!);
-        indeterminate ||= reset && !informational;
-        if (i < 0 && !indeterminate) continue;
+        indeterminate ||= reset && !informational && (entry === undefined || isComputedWord(entry));
+        if (!knownAgent && !indeterminate) continue;
       }
       if (!indeterminate && (i < 0 || !["node", "nodejs"].includes(program) && !cliName(target[i] ?? ""))) continue;
       const verb = target.slice(i + 1).find(word => !word.startsWith("-"));

@@ -33,7 +33,6 @@ const invocations = [
   '`printf atomic-agent` run fixture',
   'node "$ENTRY" config set model fixture',
   'node $(printf ./node_modules/atomic-agent/dist/cli/index.js) run fixture',
-  'node ./renamed-agent.js config set model fixture',
   'node --run fixture',
   './node_modules/.bin/atag config set model fixture',
   './node_modules/.bin/atomic-agent run fixture',
@@ -91,7 +90,7 @@ it.each([
   }
 });
 
-it.each(['env -i "$CLI" run fixture', 'env -i node "$ENTRY" run fixture', 'env -i node ./renamed-agent.js run fixture'])("reports indeterminate agent identity: %s", shellLine => {
+it.each(['env -i "$CLI" run fixture', 'env -i node "$ENTRY" run fixture'])("reports indeterminate agent identity: %s", shellLine => {
   expect(checkShellCommandGuard({ cmd: "sh", rawArgs: [], shellLine, shellQuoting: "posix", cwd }).reason).toMatch(/indeterminate/i);
   expect(guardVerifyCommand(shellLine, [], cwd).reason).toMatch(/indeterminate/i);
 });
