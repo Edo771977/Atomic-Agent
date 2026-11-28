@@ -70,6 +70,8 @@ export function createCapabilitiesHandler(): HttpHandler {
     const offered = new Set(runtime.toolDescriptors.map((d) => d.name));
     sendJson(res, 200, {
       runtime: "atomic-agent",
+      // Launch must not reuse older servers that would ignore token bindings.
+      httpLaunchTokens: 1,
       capabilities: workspace ? { ...runtime.capabilities, workingDir: workspace.workingDir } : runtime.capabilities,
       paths: {
         stateDir: runtime.config.paths.stateDir,

@@ -229,6 +229,9 @@ B7a4 keeps upstream #1576 deferred: no local-fallback question, answer file or H
 
 ## Named HTTP tokens
 
+W15.1 launch tokens use the same named-token registry with a PID/start-time and target-server binding. Only the six fixed compatibility route entries in [http-launch-binding.ts](http-launch-binding.ts) are allowed; future member routes cannot expand them. The stored launch digest includes its binding, so an older server sharing the registry cannot accept the bearer by dropping metadata. Process identity is checked on authentication and continuing authorization, independently of the cached registry. `/api/capabilities` advertises `httpLaunchTokens: 1`; launch refuses to reuse a server without that enforcement. These tokens preserve named-caller visibility and incognito rules, without operator decisions or administration. A SIGKILL cannot run cleanup: its leftover digest is unusable when the launch process is gone and can be removed by name from the person's terminal.
+
+
 The serve key is the owner credential. It works on every authenticated route, including any route awaiting classification. Desktop launchers can continue passing it through `--api-key-stdin`.
 
 | Role | Scopes | Intended use |
