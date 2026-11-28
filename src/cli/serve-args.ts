@@ -34,6 +34,8 @@ export interface ServeArgs {
   reapOnly: boolean;
   /** ATO-625: open a Cloudflare tunnel to the webhook routes, or `null`. */
   tunnel: TunnelRequest | null;
+  /** Refuse invisible approval prompts on a launch-owned serve. */
+  refuseApprovals: boolean;
 }
 
 export const HELP =
@@ -61,6 +63,7 @@ export const HELP =
     "  --api-key-file-delete  Remove the explicit key file after reading it, before runtime startup.",
     "  --api-key-stdin     Read one newline-terminated key from stdin before startup, then close stdin.",
     "                      Cannot be combined with --api-key, --api-key-file or ATOMIC_AGENT_API_KEY.",
+    "  --refuse-approvals  Refuse prompts when no approval presenter is available",
     "  --no-approval       Force approval level 5: auto-approve every dangerous tool call (dev / trusted use only)",
     "  --parent-pid <p>    Watch this pid instead of the actual parent (for spawners that double-fork)",
     "  --no-parent-exit    Keep running after the parent exits — the way to daemonise from a shell,",
@@ -165,6 +168,7 @@ export function parseArgs(
   let quickTunnel = false;
   let tunnelName: string | null = null;
   let tunnelHostname: string | null = null;
+  let refuseApprovals = false;
   for (let i = 0; i < args.length; i += 1) {
     const flag = args[i];
     switch (flag) {
@@ -213,6 +217,9 @@ export function parseArgs(
         apiKeyFile = resolve(value);
         break;
       }
+      case "--refuse-approvals":
+        refuseApprovals = true;
+        break;
       case "--no-approval":
         noApproval = true;
         break;
@@ -313,6 +320,7 @@ export function parseArgs(
     apiKeyFromStdin,
     ...(deleteKeyFile === undefined ? {} : { deleteKeyFile }),
     noApproval,
+    refuseApprovals,
     parentPid,
     noParentExit,
     reapOnly,

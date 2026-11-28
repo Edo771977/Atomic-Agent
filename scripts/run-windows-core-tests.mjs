@@ -13,7 +13,19 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 /** Directories whose test files must each be classified below. */
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
-export const externalCriticalFiles = ['src/runtime/composition/runtime-tool-catalog.test.ts'];
+export const externalCriticalFiles = [
+  'src/runtime/composition/runtime-tool-catalog.test.ts',
+  // W15.1: every launch regression is a whole-file critical check.
+  'src/cli/launch-command.test.ts',
+  'src/cli/launch-integrations.test.ts',
+  'src/cli/launch-serve.test.ts',
+  'src/cli/serve-refuse-approvals.test.ts',
+  'src/cli/launch-security.test.ts',
+  'src/cli/launch-consent.test.ts',
+  'src/cli/launch-process.test.ts',
+  'src/http/launch-token.test.ts',
+  'src/http/launch-runtime-boundaries.test.ts',
+];
 /** Whole files the native Windows gate runs. */
 export const criticalFiles = [
   'src/tools/fusion/plan-checks.test.ts',

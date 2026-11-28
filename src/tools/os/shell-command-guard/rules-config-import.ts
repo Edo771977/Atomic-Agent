@@ -121,7 +121,7 @@ export const configImportRule: Rule = {
       if (!indeterminate && (i < 0 || !["node", "nodejs"].includes(program) && !cliEntry(target[i] ?? ""))) continue;
       const verb = target.slice(i + 1).find(word => !word.startsWith("-"));
       const list = words.some(word => ["xargs", "parallel"].includes(programName(word)));
-      if (indeterminate || reset || verb === "import" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) return {
+      if (indeterminate || reset || verb === "import" || verb === "launch" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) return {
         action: "approval_required", rule: "dangerous.secrets_config_import",
         reason: indeterminate ? "indeterminate program identity after removing the agent child boundary" : reset ? "invoke the agent CLI after removing its child boundary" : "import or dynamically choose an agent CLI operation",
       };
