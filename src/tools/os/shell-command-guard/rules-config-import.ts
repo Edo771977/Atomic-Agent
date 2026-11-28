@@ -33,18 +33,26 @@ export const configImportRule: Rule = {
       const target = shellWrapperSegments(envTarget).at(-1) ?? envTarget;
       let i = 0;
       const program = programName(target[0] ?? "");
+      // A calculated executable can be the agent under any spelling. Do not
+      // resolve variables/assignments or execute substitutions to guess it.
+      let indeterminate = reset && isComputedWord(target[0] ?? "");
       if (["npx", "bunx", "npm", "pnpm", "yarn"].includes(program)) {
-        i = target.findIndex(cliName);
+        i = target.findIndex((word, index) => cliName(word) && !["-p", "--package"].includes(target[index - 1] ?? ""));
       } else if (program === "node" || program === "nodejs") {
-        i = target.findIndex(word => /(?:^|[\\/])cli[\\/]index\.[cm]?js$/i.test(word));
-        if (i < 0) continue;
+        i = target.findIndex(word => /(?:^|[\\/])cli[\\/]index\.[cm]?js$/i.test(word) || /(?:^|[\\/])\.bin[\\/](?:atag|atomic-agent)(?:\.cmd)?$/i.test(word));
+        // A different basename does not establish a non-agent file identity.
+        // Inline, stdin, calculated and renamed entries remain indeterminate;
+        // version/help (which select no program) keep their ordinary decision.
+        const informational = target.length === 2 && ["-v", "--version", "--help"].includes(target[1]!);
+        indeterminate ||= reset && !informational;
+        if (i < 0 && !indeterminate) continue;
       }
-      if (i < 0 || !["node", "nodejs"].includes(program) && !cliName(target[i] ?? "")) continue;
+      if (!indeterminate && (i < 0 || !["node", "nodejs"].includes(program) && !cliName(target[i] ?? ""))) continue;
       const verb = target.slice(i + 1).find(word => !word.startsWith("-"));
       const list = words.some(word => ["xargs", "parallel"].includes(programName(word)));
-      if (reset || verb === "import" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) return {
+      if (indeterminate || reset || verb === "import" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) return {
         action: "approval_required", rule: "dangerous.secrets_config_import",
-        reason: reset ? "invoke the agent CLI after removing its child boundary" : "import or dynamically choose an agent CLI operation",
+        reason: indeterminate ? "indeterminate program identity after removing the agent child boundary" : reset ? "invoke the agent CLI after removing its child boundary" : "import or dynamically choose an agent CLI operation",
       };
     }
     return null;

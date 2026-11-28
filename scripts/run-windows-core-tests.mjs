@@ -42,6 +42,7 @@ export const criticalFiles = [
   'src/tools/verify/verify-run-summary.test.ts',
   'src/tools/verify/verify-run-args.test.ts',
   'src/tools/verify/verify-import-consent.test.ts',
+  'src/tools/verify/verify-marker-removal-consent.test.ts',
   'src/tools/verify/safe-regex.test.ts',
   // Issue #113 phase 1: deterministic document and spreadsheet checks.
   'src/tools/verify/artifact-run.test.ts',
