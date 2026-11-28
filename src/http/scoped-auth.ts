@@ -13,12 +13,14 @@ import {
   sendJson,
 } from "./request-context.js";
 import { secretEquals } from "./secret-equal.js";
+import { HTTP_LAUNCH_ROUTES, isLiveHttpLaunch } from "./http-launch-binding.js";
 
 /** Who sent a request: the serve key, or one named token. */
 export interface HttpCaller {
   /** The token's name; `api-key` for the serve key. */
   name: string;
   role: HttpRole | "owner";
+  launch?: true;
 }
 
 export interface ScopedAuthInput {
@@ -43,12 +45,12 @@ export function identifyCaller(
 ): HttpCaller | null {
   if (secretEquals(presented, apiKey)) return { name: "api-key", role: "owner" };
   if (typeof presented !== "string" || presented.length === 0) return null;
-  const hash = hashHttpToken(presented);
   let found: StoredHttpToken | null = null;
   for (const token of namedTokens()) {
-    if (secretEquals(hash, token.sha256) && found === null) found = token;
+    if (secretEquals(hashHttpToken(presented, token.launch), token.sha256) && found === null) found = token;
   }
-  return found ? { name: found.name, role: found.role } : null;
+  if (found?.launch && !isLiveHttpLaunch(found.launch)) return null;
+  return found ? { name: found.name, role: found.role, ...(found.launch ? { launch: true as const } : {}) } : null;
 }
 
 /**
@@ -86,14 +88,14 @@ export function authorizeRequest(
     input.onAuthorized?.(caller);
     return true;
   }
-  if (roleHasScope(caller.role, input.scope)) {
-    const hash = hashHttpToken(presented!);
+  if (roleHasScope(caller.role, input.scope) && (!caller.launch || HTTP_LAUNCH_ROUTES.includes(input.route))) {
     const registry = input.namedTokens;
     input.onAuthorized?.(caller, () => {
       let allowed = false;
       for (const token of registry()) {
-        if (secretEquals(hash, token.sha256) && token.name === caller.name &&
-            roleHasScope(token.role, input.scope)) allowed = true;
+        if (secretEquals(hashHttpToken(presented!, token.launch), token.sha256) && token.name === caller.name &&
+            roleHasScope(token.role, input.scope) &&
+            (!token.launch || isLiveHttpLaunch(token.launch) && HTTP_LAUNCH_ROUTES.includes(input.route))) allowed = true;
       }
       return allowed;
     });

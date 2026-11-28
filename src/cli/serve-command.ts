@@ -1,6 +1,7 @@
 import { registerServeKeyForRedaction, runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
 import { maskSecrets } from "../error-reporting/secret-detector.js";
 import { resolveBootApprovalLevel } from "../approval/approval-level.js";
+import { refuseApproval } from "./serve-refuse-approvals.js";
 import { getConfig } from "../config/index.js";
 import { AGENT_TOOL_CHILD_ENV } from "../sandbox/command-env.js";
 import { createAgentRuntime } from "../runtime/bootstrap.js";
@@ -176,6 +177,11 @@ export async function serveCommand(args: string[]): Promise<number> {
         },
         metricSinks: [metricsRegistry.sink],
         onApprovalRequest: (request) => {
+          // ATO-2172: a serve for a launched coding CLI has nobody to ask.
+          if (parsed.refuseApprovals && runtime) {
+            refuseApproval(runtime.approvals, request);
+            return;
+          }
           // ATO-1111: drop mirrored prompts whose turn was aborted, so a
           // window that never reconnects /api/events does not keep them.
           const live = runtime;
