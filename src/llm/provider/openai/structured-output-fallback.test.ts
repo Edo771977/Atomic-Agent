@@ -66,7 +66,7 @@ function makeProvider(
   const provider = new OpenAiProvider({
     id: opts.id ?? `openrouter-${++seq}`,
     baseUrl: "https://openrouter.example",
-    apiKey: "k",
+    apiKey: "structured-output-fixture-key-123",
     defaultChatModel: opts.model ?? "z-ai/glm-5.3-flash",
     fetchImpl,
     logger: { warn },

@@ -26,7 +26,7 @@ export const PROVIDER_DETAIL_MAX_LEN = 300;
 const KEY_SHAPED = [
   /\bsk-[A-Za-z0-9_-]{6,}/g,
   /\bAIza[A-Za-z0-9_-]{10,}/g,
-  /\b[Bb]earer\s+[A-Za-z0-9._-]{8,}/g,
+  /\b[Bb]earer\s+(?=[A-Za-z0-9._-]{8,}\b)(?=[A-Za-z0-9._-]*[0-9._-])[A-Za-z0-9._-]+/g,
 ];
 
 export function redactProviderDetail(
@@ -34,9 +34,8 @@ export function redactProviderDetail(
   apiKey = "",
   maxLen: number = PROVIDER_DETAIL_MAX_LEN,
 ): string {
-  // Short strings are not keys; splitting on one would shred ordinary
-  // words out of the message.
-  let out = apiKey.length >= 8 ? detail.split(apiKey).join("***") : detail;
+  // A known credential is confidential even when the operator supplied a short one.
+  let out = apiKey.length > 0 ? detail.split(apiKey).join("***") : detail;
   for (const pattern of KEY_SHAPED) out = out.replace(pattern, "***");
   return out.slice(0, maxLen);
 }

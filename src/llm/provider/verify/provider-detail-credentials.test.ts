@@ -1,0 +1,13 @@
+import { describe, expect, it } from "vitest";
+import { redactProviderDetail } from "./redact-provider-detail.js";
+describe("credential detail redaction", () => {
+  it("keeps Bearer authentication prose readable", () => {
+    expect(redactProviderDetail("Bearer authentication is required")).toBe("Bearer authentication is required");
+  });
+  it("masks a plausible echoed token", () => {
+    expect(redactProviderDetail("echo Bearer abc-def123456" )).not.toContain("abc-def123456");
+  });
+  it.each(["abc", "x"])("always masks a known key, including %s", key => {
+    expect(redactProviderDetail(`echo ${key}`, key)).not.toContain(key);
+  });
+});
