@@ -1,3 +1,4 @@
+import { auxiliaryProbeFetch, type AuxiliaryProbeAdmission } from "./auxiliary-probe-request.js";
 /**
  * Prove — or fail to prove — that a route can run an Atomic turn.
  *
@@ -50,7 +51,7 @@
  * the only callers are setup-time or an explicit operator request.
  */
 
-import { openAiFetch, type OpenAiHttpDeps } from "../openai/openai-http.js";
+import { type OpenAiHttpDeps } from "../openai/openai-http.js";
 import { toAnthropicMessagesBody } from "../anthropic/anthropic-messages-body.js";
 import { createAnthropicSseTranslator } from "../anthropic/anthropic-messages-response.js";
 import {
@@ -62,6 +63,8 @@ import {
   modelParamProfile,
   resolveTemperature,
 } from "../openai/model-params.js";
+import { temperatureLessonFromResponse } from "../openai/allowed-temperature.js";
+import { bodyAfterTemperatureLesson } from "../openai/temperature-resend.js";
 import {
   accumulateProbeStream,
   type ProbeStreamObservation,
@@ -125,12 +128,13 @@ const PROBE_PROMPT =
 
 export async function runProviderContractProbe(
   target: ProviderContractProbeTarget,
-  opts: {
+  opts: AuxiliaryProbeAdmission & {
     signal?: AbortSignal;
     timeoutMs?: number;
     fetchImpl?: typeof fetch;
   } = {},
 ): Promise<ProviderContractProbeResult> {
+  target = { ...target, extraHeaders: { ...target.extraHeaders } };
   const startedAt = Date.now();
   const budgetMs = opts.timeoutMs ?? PROVIDER_CONTRACT_PROBE_TIMEOUT_MS;
   const deadline = startedAt + budgetMs;
@@ -161,13 +165,27 @@ export async function runProviderContractProbe(
     );
   }
 
-  const run = async (body: Record<string, unknown>): Promise<RungOutcome> =>
-    runRung(target, body, {
-      deadline,
-      state,
-      ...(opts.signal ? { signal: opts.signal } : {}),
-      ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
-    });
+  const rungCtx = {
+    ...(opts.beforeSend ? { beforeSend: opts.beforeSend } : {}),
+    ...(opts.requestBudget ? { requestBudget: opts.requestBudget } : {}),
+    deadline,
+    state,
+    ...(opts.signal ? { signal: opts.signal } : {}),
+    ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
+  };
+  // A rung refused for its temperature alone ("`temperature` is
+  // deprecated for this model") is sent once more without it, like a
+  // turn (#1554); the lesson is kept, so later rungs are built obeying it.
+  const run = async (body: Record<string, unknown>): Promise<RungOutcome> => {
+    const outcome = await runRung(target, body, rungCtx);
+    if (outcome.kind !== "http_error") return outcome;
+    const resend = bodyAfterTemperatureLesson(
+      model,
+      temperatureLessonFromResponse(outcome.httpStatus, outcome.body),
+      body,
+    );
+    return resend === undefined ? outcome : runRung(target, resend, rungCtx);
+  };
 
   // What rung 1 left open, in the two shapes rung 2 has to tell apart.
   // At most one of these is set by the time rung 2 runs; anything else
@@ -318,7 +336,7 @@ type RungOutcome =
 async function runRung(
   target: ProviderContractProbeTarget,
   body: Record<string, unknown>,
-  ctx: {
+  ctx: AuxiliaryProbeAdmission & {
     deadline: number;
     state: { requests: number };
     signal?: AbortSignal;
@@ -354,13 +372,13 @@ async function runRung(
 
   let res: Response;
   try {
-    res = await openAiFetch(
+    res = await auxiliaryProbeFetch(
       deps,
       native ? ANTHROPIC_MESSAGES_PATH : `${target.apiPathPrefix}/chat/completions`,
       native
         ? toAnthropicMessagesBody(body, { apiVersion: extraHeaders["anthropic-version"] })
         : body,
-      { ...(ctx.signal ? { signal: ctx.signal } : {}) },
+      ctx,
       true,
       "POST",
     );

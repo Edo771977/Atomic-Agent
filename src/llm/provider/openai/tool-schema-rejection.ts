@@ -94,6 +94,12 @@ export interface ToolSchemaCulprit {
   pointer: string;
 }
 
+export interface ToolSchemaError { pointer: string | null; needsNonObject: boolean; displayPointer?: string }
+export function readToolSchemaError(text: string): ToolSchemaError | null {
+  if (!isToolSchemaErrorText(text)) return null;
+  return { pointer: POINTER.exec(text)?.[1] ?? null, needsNonObject: MUST_BE_OBJECT.test(text) };
+}
+
 /**
  * The one tool a schema error is about, or null when the text is not a
  * schema error or no single tool can be named from it. `schemas` are
@@ -102,14 +108,13 @@ export interface ToolSchemaCulprit {
  * may still resolve only on the other.
  */
 export function findToolBehindSchemaError(
-  text: string,
+  text: string | ToolSchemaError,
   tools: ReadonlyArray<Record<string, unknown>>,
   alternates: ReadonlyArray<Record<string, unknown>> = [],
 ): ToolSchemaCulprit | null {
-  if (!isToolSchemaErrorText(text)) return null;
-  const match = POINTER.exec(text);
-  if (!match) return null;
-  const pointer = match[1]!;
+  const evidence = typeof text === "string" ? readToolSchemaError(text) : text;
+  if (!evidence?.pointer) return null;
+  const pointer = evidence.pointer;
   const body = BODY_POINTER.exec(pointer);
   if (body) {
     const index = Number(body[1]);
@@ -118,7 +123,7 @@ export function findToolBehindSchemaError(
     return { index, name: fn.name, pointer };
   }
   const segments = pointer.split("/").slice(1).map(decodeSegment);
-  const needsNonObject = MUST_BE_OBJECT.test(text);
+  const needsNonObject = evidence.needsNonObject;
   const hits: number[] = [];
   tools.forEach((tool, index) => {
     const fn = functionOf(tool);

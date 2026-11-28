@@ -3,6 +3,11 @@ import type { OpenAiHttpDeps } from "./openai-http.js";
 import { openAiPostJson } from "./openai-http.js";
 import { normaliseMessageContent, normaliseOpenAiUsage } from "./openai-normalise-response.js";
 import { modelParamProfile, resolveTemperature } from "./model-params.js";
+import { temperatureLessonFromError } from "./allowed-temperature.js";
+import { bodyAfterTemperatureLesson } from "./temperature-resend.js";
+import { withFreshPrivacyVault } from "../../../privacy/index.js";
+import { addPrivacyInstructions, maskWithArchiveRecovery, shieldVaultFor } from "./openai-privacy-shield.js";
+import { isLocalServerUrl } from "./local-server-url.js";
 
 /**
  * The provider's body passthrough, applied to the describe call the way
@@ -10,6 +15,7 @@ import { modelParamProfile, resolveTemperature } from "./model-params.js";
  * model's own `params`, with the request's identity restored on top.
  */
 export interface DescribeImageBodyOptions {
+  privacyShield?: "on" | "off" | "auto" | undefined;
   extraBody?: Record<string, unknown>;
   modelParams?: Record<string, unknown>;
   /**
@@ -75,7 +81,7 @@ export async function postUserPartsViaOpenAi(
   deps: OpenAiHttpDeps,
   defaultChatModel: string,
   userContent: OpenAiUserContentPart[],
-  request: Pick<VisionRequest, "maxTokens" | "temperature" | "signal" | "model">,
+  request: Pick<VisionRequest, "maxTokens" | "temperature" | "signal" | "model" | "beforeSend" | "requestBudget">,
   apiPathPrefix = "/v1",
   providerPreferences?: Record<string, unknown>,
   bodyOptions: DescribeImageBodyOptions = {},
@@ -107,17 +113,29 @@ export async function postUserPartsViaOpenAi(
   };
   const body = withPassthrough(base, bodyOptions, profile);
   const wire = bodyOptions.wire;
+  const destination = { ...deps, extraHeaders: { ...deps.extraHeaders } };
   const path = wire ? wire.chatPath : `${apiPathPrefix}/chat/completions`;
   const start = Date.now();
-  const sent = await openAiPostJson(
-    deps,
-    path,
-    wire ? wire.toWireBody(body) : body,
-    request,
-  );
-  const json = wire
-    ? wire.fromWireResponse(sent, { url: `${deps.baseUrl}${path}`, label: deps.label })
-    : sent;
+  const send = (attemptBody: Record<string, unknown>): Promise<Record<string, unknown>> => withFreshPrivacyVault(async () => {
+    const outgoing = structuredClone(attemptBody);
+    let vault = shieldVaultFor(undefined, isLocalServerUrl(destination.baseUrl), bodyOptions.privacyShield);
+    if (vault) {
+      vault = maskWithArchiveRecovery(outgoing, vault, undefined);
+      if (!vault.isEmpty) addPrivacyInstructions(outgoing);
+    }
+    const sent = await openAiPostJson(destination, path, wire ? wire.toWireBody(outgoing) : outgoing, request);
+    const json = wire ? wire.fromWireResponse(sent, { url: `${destination.baseUrl}${path}`, label: destination.label }) : sent;
+    return vault ? vault.unmaskDeep(json) : json;
+  });
+  let json: Record<string, unknown>;
+  try {
+    json = await send(body);
+  } catch (err) {
+    const resend = request.signal?.aborted ? undefined
+      : bodyAfterTemperatureLesson(model, temperatureLessonFromError(err), body);
+    if (resend === undefined) throw err;
+    json = await send(resend);
+  }
   const message =
     (
       json.choices as Array<{ message?: Record<string, unknown> }> | undefined
