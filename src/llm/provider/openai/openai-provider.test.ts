@@ -652,6 +652,19 @@ describe("OpenAiProvider — message shape on the wire", () => {
     expect(bodies).toHaveLength(4);
   });
 
+  it.each(["complete", "completeStream"] as const)("ignores native-shape evidence beyond 300 body characters in %s", async mode => {
+    const lateRejection = () => new Response("x".repeat(330) + " Unexpected roles in messages.", { status: 400 });
+    const { bodies, fetchImpl } = capturing([lateRejection, mode === "complete" ? okReply : okStream]);
+    const provider = shaped(fetchImpl);
+    const request = { prompt: "flat", messages, tools, sessionId: "same-session" };
+    const send = () => mode === "complete" ? provider.complete(request) : drain(provider.completeStream(request));
+    await expect(send()).rejects.toThrow();
+    expect(bodies).toHaveLength(1);
+    await send();
+    expect(roles(bodies[1])).toEqual(["system", "user", "assistant", "tool", "user"]);
+    expect(bodies).toHaveLength(2);
+  });
+
   it("falls back on the streamed path too, before any chunk exists", async () => {
     const { bodies, fetchImpl } = capturing([roleRejection, okStream]);
     const log = logger();
