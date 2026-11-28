@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { LlamaServerClient, LlamaServerError } from "./llama-server-client.js";
+import { extractSafeUpstreamErrorType } from "../error-reporting/error-scrubber.js";
 const servers: Server[] = [];
 afterEach(async () => { for (const server of servers.splice(0)) { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); } });
 describe.each(["running", "unknown"] as const)("echoing 401 while own engine is %s", state => {
@@ -24,4 +25,28 @@ describe.each(["running", "unknown"] as const)("echoing 401 while own engine is 
       expect(JSON.stringify(current.body ?? {})).not.toContain("foreign-identity");
     }
   });
+});
+
+it("keeps only a closed provider type on an echoed 401", async () => {
+  const client = new LlamaServerClient({ baseUrl: "http://127.0.0.1:19382", apiKey: "private-key-123",
+    ownEngineState: () => "unknown", refreshApiKey: async () => null, completionRetries: 1, progressWatch: false,
+    fetchImpl: async () => new Response(JSON.stringify({ error: { type: "authentication_error", message: "echo private-key-123", code: "foreign-name-private-key-123" } }), { status: 401 }),
+  });
+  const error = await client.complete({ prompt: "p" }).catch(e => e);
+  expect(error.code).toBe("authentication_error");
+  expect(extractSafeUpstreamErrorType(error)).toBe("authentication_error");
+  expect(JSON.stringify(error)).not.toContain("private-key-123");
+  expect(error.message).not.toContain("echo");
+});
+
+it.each(["silent", "oversized"])("bounds metadata reads from a %s 401 body", async kind => {
+  const body = kind === "silent" ? new ReadableStream<Uint8Array>({ start() {} })
+    : "x".repeat(8193) + '{"error":{"type":"authentication_error"}}';
+  const client = new LlamaServerClient({ baseUrl: "http://127.0.0.1:19382", apiKey: "private-key-123",
+    ownEngineState: () => "unknown", refreshApiKey: async () => null, completionRetries: 1, progressWatch: false,
+    fetchImpl: async () => new Response(body, { status: 401 }),
+  });
+  const error = await client.complete({ prompt: "p" }).catch(e => e);
+  expect(error).toBeInstanceOf(LlamaServerError);
+  expect(extractSafeUpstreamErrorType(error)).toBeUndefined();
 });

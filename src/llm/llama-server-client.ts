@@ -6,6 +6,7 @@ import { llamaEndpointUrl } from "./llama-endpoint-url.js";
 import { readErrnoCode } from "./errno-code.js";
 import { discardResponseBody } from "./discard-response-body.js";
 import { parseProviderErrorBody } from "./provider/openai/parse-provider-error-body.js";
+import { safeProviderErrorType } from "../error-reporting/provider-error-type.js";
 import { readContextOverflowCounts, type ContextOverflowCounts } from "./reliability/context-overflow-counts.js";
 import { createStreamRepetitionWatcher } from "./reliability/stream-repetition-watcher.js";
 import { drySamplerFields } from "./dry-sampler.js";
@@ -568,11 +569,12 @@ async function buildHttpError(
   response: Response,
   url: string,
 ): Promise<LlamaServerError> {
-  // A 401 is not diagnostic evidence: a competing listener can echo credentials,
-  // including a refreshed key, while engine liveness is running or unknown.
+  // A competing listener can echo credentials, including a refreshed key,
+  // while engine liveness is running or unknown. Keep only a closed type.
   if (response.status === 401) {
-    discardResponseBody(response);
-    return new LlamaServerError("llama-server returned http 401", 401, url);
+    const type = await readUnauthorizedType(response);
+    return new LlamaServerError("llama-server returned http 401", 401, url, false, type,
+      type === undefined ? undefined : { body: { type } });
   }
   let detail = "";
   let body: LlamaErrorBody | undefined;
@@ -592,6 +594,32 @@ async function buildHttpError(
     undefined,
     body !== undefined ? { body } : undefined,
   );
+}
+
+/** A foreign 401 can expose only a closed type, never its prose. Bounded even for a silent body. */
+async function readUnauthorizedType(response: Response): Promise<string | undefined> {
+  const reader = response.body?.getReader();
+  if (!reader) return undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 250); });
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const next = await Promise.race([reader.read(), deadline]);
+      if (next === null) return undefined;
+      if (next.done) break;
+      size += next.value.byteLength;
+      if (size > 8192) return undefined;
+      chunks.push(next.value);
+    }
+    return safeProviderErrorType(parseProviderErrorBody(new TextDecoder().decode(Buffer.concat(chunks))).type);
+  } catch { return undefined; }
+  finally {
+    clearTimeout(timer);
+    void reader.cancel().catch(() => undefined);
+    try { reader.releaseLock(); } catch { /* cancellation may still be settling */ }
+  }
 }
 
 export interface LlamaServerClientOptions {
