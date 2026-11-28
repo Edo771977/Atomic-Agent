@@ -17,7 +17,7 @@ export interface PluginSubagentProfile {
   description: string;
   /** Tool names as the plugin wrote them (Claude names); a hint, never a grant. */
   tools: string[];
-  /** Only an absent field inherits the worker ceiling; empty is explicit. */
+  /** Absent/null inherits the worker ceiling; an empty list/string is explicit. */
   toolsSpecified?: boolean;
   model?: string;
   prompt: string;
@@ -38,7 +38,7 @@ export function parseSubagentFile(content: string, fallbackName: string): Omit<P
     name: checked.profile.name,
     description: checked.profile.description,
     tools: checked.profile.tools ?? [],
-    toolsSpecified: Object.hasOwn(meta, "tools"),
+    toolsSpecified: checked.profile.tools !== undefined,
     ...(checked.profile.model === undefined ? {} : { model: checked.profile.model }),
     prompt: body,
   };

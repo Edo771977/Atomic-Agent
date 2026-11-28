@@ -154,4 +154,19 @@ describe("profile files fail closed", () => {
     expect(profile).toMatchObject({ source: "plugin", prompt: "Body", tools: ["os.fs.read"] });
     expect(workerToolFilterFor(profile?.tools)("os.shell.run")).toBe(false);
   });
+
+  it.each(["tools:", "tools: null"])("treats plugin %s like an absent tools field", (line) => {
+    const plugin = writeClaudePlugin(join(root, "plugin"));
+    writeFileSync(join(plugin, "agents", "auditor.md"), `---\n${line}\n---\nBody`);
+    installPluginFromDir(state, plugin);
+    expect(listPluginSubagents(state).profiles.find(profile => profile.name === "demo:auditor"))
+      .toMatchObject({ tools: [], toolsSpecified: false });
+    const profiles = load();
+    expect(profiles.get("demo:auditor")).toMatchObject({ source: "plugin", prompt: "Body" });
+    expect(profiles.get("demo:auditor")?.tools).toBeUndefined();
+    const filter = workerToolFilterFor(profiles.get("demo:auditor")?.tools);
+    expect(filter("os.shell.run")).toBe(true);
+    expect(filter("fusion.delegate")).toBe(false);
+    expect(profiles.rejections?.filter(rejection => rejection.name === "demo:auditor") ?? []).toEqual([]);
+  });
 });
