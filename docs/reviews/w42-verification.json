@@ -1,42 +1,69 @@
 {
   "series": "w42",
   "date": "2026-11-28",
-  "base": "c9aaeedadad412242b00ed230da369ffb7223f81",
-  "separate_branch_from_main": true,
-  "setup": "npm ci --no-audit --no-fund: exit 0",
-  "static_checks": {
-    "npm run lint": "passed",
-    "npm run imports:check": "passed",
-    "npm run typecheck:tests": "passed",
-    "npm run docs:check": "passed"
-  },
-  "test_type_debt": 669,
+  "base": "d9a07c0165e970f71e31d9c30573d8fc077af497",
+  "main_merged": true,
+  "original_import_base": "c9aaeedadad412242b00ed230da369ffb7223f81",
+  "validated_source_commit": "6f9f7287491a015750c26d0b6c872ab7d32ebbf4",
+  "author_email": "209531336+Edo771977@users.noreply.github.com",
+  "corrections": [
+    {
+      "point": "Codex configured/team models",
+      "commit": "6b83a9e7d",
+      "test": "src/runtime/per-turn-model.test.ts",
+      "red_test_log": "306-codex-red.log"
+    },
+    {
+      "point": "Structured temperature refusals",
+      "commit": "65017ad6e",
+      "test": "src/llm/provider/openai/temperature-refusal-formats.test.ts",
+      "red_test_log": "306-formats-red.log"
+    },
+    {
+      "point": "Short known keys / Bearer prose",
+      "commit": "1dec1d71d",
+      "test": "src/llm/provider/verify/provider-detail-credentials.test.ts",
+      "red_test_log": "306-redaction-red.log"
+    },
+    {
+      "point": "Contract-probe ceiling",
+      "commit": "7b9ae9229",
+      "test": "src/llm/provider/verify/README.md",
+      "red_test_log": null
+    }
+  ],
+  "static_checks": "lint, imports:check, typecheck:tests and docs:check passed",
+  "test_type_debt": 666,
   "new_test_type_errors": 0,
-  "suite_command": "npx vitest run src/llm src/local-llm src/runtime src/agent/turn",
+  "suite_command": "npx vitest run src/llm src/local-llm src/runtime src/agent/turn src/tools/fusion --maxWorkers=4",
+  "suite_platform": "Linux",
+  "node": "26.13.1",
   "suite_summary": [
-    "6 failed | 475 passed (481)",
-    "7 failed | 6260 passed | 20 skipped (6287)"
+    "618 passed (618)",
+    "8551 passed | 7 skipped (8558)"
   ],
-  "suite_passed": false,
-  "existing_skips": 20,
-  "quarantine_or_exclusions_changed": false,
-  "baseline_reproduced_failures": [
-    "src/runtime/project-instructions.test.ts > cloud project instructions > expands relative imports once, reports cycles and skips external imports/symlinks",
-    "src/runtime/project-instructions.test.ts > cloud project instructions > loads a rule file once when another tool's file links to an own root rule",
-    "src/runtime/project-trust.test.ts > project folder trust (ATO-298 soft trust) > keys the answer by the real folder: a symlink alias or another letter case shares it",
-    "src/local-llm/core/core-contract.test.ts > Core host contract > accepts its own data folder reported through a symlinked path",
-    "src/local-llm/backend/backend-installer-stable-repo.test.ts > direct engine downloads from the stable turboquant repo (ATO-619) > recreates the shared-library symlinks the stable Linux zips carry",
-    "src/runtime/composition/runtime-egress-guard.test.ts > runtime egress guard (issue #33) > adds the write-out rule, exempting only a fusion worker's own temp copy",
-    "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts > keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state"
-  ],
-  "unexplained_failures": [],
-  "baseline_reproduction": "Exact c9aaeedad git archive; same locked dependencies, same Windows host; 7 assertions failed, 73 passed, 1 existing skip.",
-  "next_step_endpoint_deferred": "3 passed on each branch",
-  "test_first_evidence": [
-    "w42-guard-red.log",
-    "w42-network-red.log",
-    "w42-probe-red.log",
-    "w42-red.log"
-  ],
-  "protected_work_areas_changed": false
+  "suite_passed": true,
+  "suite_log": "306-linux-final-suite.log",
+  "new_skips_or_quarantine_changes": false,
+  "linux_focused": {
+    "passed": 31,
+    "log": "306-linux-focused.log"
+  },
+  "first_linux_run": {
+    "passed": 8549,
+    "failed": 2,
+    "skipped": 7,
+    "log": "306-linux-suite.log",
+    "resolution": "Both failures were exact-message assertions with the synthetic key k. Replaced that fixture with a realistic distinct credential without changing the assertions or production masking."
+  },
+  "windows_attempts": {
+    "completed": false,
+    "logs": [
+      "306-suite.log",
+      "306-suite-final.log"
+    ],
+    "note": "Default and serial attempts were stopped without a final summary while candidate-workspace tests were slow. Full verification completed on Linux instead. The isolated catalog passed 36 tests; candidate skill trust cases passed on both branch and unchanged main. Earlier baseline Windows failures are documented separately, not treated as a completed current suite."
+  },
+  "protected_areas_manually_changed": false,
+  "tls_verification": true
 }
