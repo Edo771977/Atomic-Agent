@@ -40,10 +40,15 @@ export function redactProviderDetail(
   if (apiKey.length >= 8) out = out.split(apiKey).join("***");
   else if (apiKey.length > 0) {
     const literal = apiKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    if (apiKey.length <= 2) {
-      const context = `(?:\\bbearer\\s+|\\b(?:api[_-]?key|key|authorization)['"]?\\s*[:=]\\s*['"]?(?:Bearer\\s+)?)`;
-      out = out.replace(new RegExp(`(${context})${literal}(?![A-Za-z0-9._~+/-])`, "gi"), "$1***");
-    } else out = out.replace(new RegExp(`(?<![A-Za-z0-9._~+/-])${literal}(?![A-Za-z0-9._~+/-])`, "g"), "***");
+    // Punctuation can close a sentence or quoted value without extending the
+    // credential. Accept JSON-escaped quotes too, before the body is parsed.
+    const quote = String.raw`(?:\\?['"])`;
+    const boundary = String.raw`(?:(?![A-Za-z0-9._~+/-])|(?=[_.,;\-)'\"](?:\s|$|${quote})))`;
+    const context = String.raw`(?:\bbearer\s+|\b(?:api[_-]?key|key|authorization|access_token|token|credential)${quote}?\s*[:=]\s*${quote}?(?:Bearer\s+)?|\bprovided\s*:\s*${quote}?|\b(?:credential|key)\s+${quote}?)`;
+    out = out.replace(new RegExp(`(${context})${literal}(?:${boundary}|(?=-revoked\\b))`, "gi"), "$1***");
+    if (apiKey.length > 2) {
+      out = out.replace(new RegExp(`(?<![A-Za-z0-9._~+/-])${literal}${boundary}`, "g"), "***");
+    }
   }
   for (const pattern of KEY_SHAPED) out = out.replace(pattern, "***");
   return out.slice(0, maxLen);
@@ -54,7 +59,7 @@ export function redactProviderError(error: unknown, apiKey: string): unknown {
   const seen = new WeakMap<object, object>();
   function visit(value: unknown, depth: number, field = ""): unknown {
     if (typeof value === "string") {
-      if (/^(?:api[_-]?key|key|authorization)$/i.test(field)) {
+      if (/^(?:api[_-]?key|key|authorization|access_token|token|credential)$/i.test(field)) {
         const prefix = `${field}=`;
         return redactProviderDetail(prefix + value, apiKey, Number.POSITIVE_INFINITY).slice(prefix.length);
       }
