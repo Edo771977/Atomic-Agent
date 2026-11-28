@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ROUTE_SCOPES } from "./http-scopes.js";
+import { hashHttpToken } from "./http-token-store.js";
 
 import { resetConfigCache } from "../config/index.js";
 import { effectiveReplyReserve } from "../prompt/token-budget.js";
@@ -37,6 +39,36 @@ describe("POST /api/context-preview", () => {
   afterEach(async () => {
     if (harness) await harness.cleanup();
     harness = null;
+    vi.restoreAllMocks();
+  });
+
+  it.each(["viewer", "member", "operator", "admin"] as const)("keeps the preview scope and conceals private chats for %s", async role => {
+    const owner = "context-owner-fixture";
+    const token = "context-named-fixture";
+    harness = await startTestHarness({ apiKey: owner, host: "0.0.0.0",
+      constraints: { "<cwd>": { allowedProviders: ["local"], allowedEgress: [] } },
+      namedTokens: () => [{ name: "context", role, sha256: hashHttpToken(token), createdAt: "" }],
+    });
+    expect(ROUTE_SCOPES["POST /api/context-preview"]).toBe("chat");
+    const privateChat = harness.runtime.createSession({ incognito: true });
+    harness.runtime.sessionStore.save(privateChat);
+    const hidden = harness.runtime.createSession();
+    harness.runtime.sessionStore.save(hidden);
+    const previewPrompt = vi.spyOn(harness.runtime, "previewPrompt");
+    const post = async (id: string, key = token) => {
+      const response = await fetch(harness!.baseUrl + "/api/context-preview", {
+        method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
+        body: JSON.stringify({ session_id: id }),
+      });
+      return { status: response.status, text: await response.text() };
+    };
+    const unknown = await post("unknown-context-chat");
+    expect(unknown.status).toBe(role === "viewer" ? 403 : 404);
+    expect(await post(privateChat.id)).toEqual(unknown);
+    expect(await post(hidden.id)).toEqual(unknown);
+    expect(previewPrompt).not.toHaveBeenCalled();
+    expect((await post(privateChat.id, owner)).status).toBe(200);
+    expect((await post(hidden.id, owner)).status).toBe(200);
   });
 
   it("builds the next prompt for a fresh thread without persisting a session", async () => {

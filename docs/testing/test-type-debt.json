@@ -5798,14 +5798,6 @@
     },
     {
       "path": "src/memory/voting/vote-runner.test.ts",
-      "code": 2339,
-      "message": "Property 'targetId' does not exist on type 'VoteTraceEvent'.   Property 'targetId' does not exist on type '{ type: \"run\"; sessionId: string; outcome: \"failed\" | \"skipped\"; candidates?: number | undefined; reason: string; }'.",
-      "anchor": "targetId",
-      "line": 402,
-      "count": 2
-    },
-    {
-      "path": "src/memory/voting/vote-runner.test.ts",
       "code": 2349,
       "message": "This expression is not callable.   Type 'never' has no call signatures.",
       "anchor": "release",
@@ -6578,14 +6570,6 @@
       "message": "Module '\"../composer-switch/composer-switch-rows.js\"' has no exported member 'ComposerBackendMeta'.",
       "anchor": "ComposerBackendMeta",
       "line": 6,
-      "count": 1
-    },
-    {
-      "path": "src/tui/components/prompt-shell.test.tsx",
-      "code": 2739,
-      "message": "Type '{ tokens: number; contextWindow: number; percent: number; conversationTokens: number; conversationCap: number; conversationPercent: number; capSource: \"config\"; droppedTurns: number; sections: never[]; }' is missing the following properties from type 'ContextUsageView': pairs, pairsCap, droppedPairs, pairCosts",
-      "anchor": "usage",
-      "line": 89,
       "count": 1
     },
     {

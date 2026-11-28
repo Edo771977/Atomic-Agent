@@ -1,0 +1,122 @@
+[
+  {
+    "point": 1,
+    "commit": "b0ecc7817d36ea1eafeba522e4f5ef9b7a7b0bf7",
+    "beforeProduction": "c04a641a7f800af5bc99c2f007f0f5cad8e9b6a5",
+    "before": {
+      "passed": 0,
+      "failed": 12,
+      "skipped": 124,
+      "failedNames": [
+        "C1 fourth review: parse failures reserve basenames user: rejects 'mixed tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames user: rejects 'numeric tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames user: rejects 'too many tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames user: rejects 'long description' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames project: rejects 'mixed tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames project: rejects 'numeric tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames project: rejects 'too many tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames project: rejects 'long description' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames plugin: rejects 'mixed tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames plugin: rejects 'numeric tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames plugin: rejects 'too many tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames plugin: rejects 'long description' without using a wider same-name copy"
+      ]
+    },
+    "after": {
+      "passed": 20,
+      "failed": 0,
+      "skipped": 116,
+      "failedNames": []
+    }
+  },
+  {
+    "point": 2,
+    "commit": "d2b4a163fb3b3d017e3f46ac79ae6097de01b48f",
+    "beforeProduction": "b0ecc7817d36ea1eafeba522e4f5ef9b7a7b0bf7",
+    "before": {
+      "passed": 3,
+      "failed": 2,
+      "skipped": 136,
+      "failedNames": [
+        "C1 fourth review: plugin tools presence 'empty array' retains its meaning through the real runtime plugin adapter",
+        "C1 fourth review: plugin tools presence 'empty string' retains its meaning through the real runtime plugin adapter"
+      ]
+    },
+    "after": {
+      "passed": 25,
+      "failed": 0,
+      "skipped": 116,
+      "failedNames": []
+    }
+  },
+  {
+    "point": 3,
+    "commit": "03a172b9204d4f34559c98aaa8ee8e5d446b07b7",
+    "beforeProduction": "d2b4a163fb3b3d017e3f46ac79ae6097de01b48f",
+    "before": {
+      "passed": 2,
+      "failed": 15,
+      "skipped": 124,
+      "failedNames": [
+        "C1 fourth review: parse failures reserve basenames user: rejects 'mixed tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames user: rejects 'numeric tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames user: rejects 'too many tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames user: rejects 'long description' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames project: rejects 'mixed tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames project: rejects 'numeric tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames project: rejects 'too many tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames project: rejects 'long description' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames plugin: rejects 'mixed tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames plugin: rejects 'numeric tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames plugin: rejects 'too many tools' without using a wider same-name copy",
+        "C1 fourth review: parse failures reserve basenames plugin: rejects 'long description' without using a wider same-name copy",
+        "C1 second review: rejected profile names refuses 'auditor' rather than silently using an unrestricted 'settings' copy",
+        "C1 second review: rejected profile names refuses 'review' rather than silently using an unrestricted 'settings' copy",
+        "C1 second review: rejected profile names refuses 'explore' rather than silently using an unrestricted 'plugin' copy"
+      ]
+    },
+    "after": {
+      "passed": 25,
+      "failed": 0,
+      "skipped": 116,
+      "failedNames": []
+    },
+    "existingSettingsShape": {
+      "beforeCorrection": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 16,
+        "failedNames": [
+          "loadAgentProfiles (ATO-566) settings profiles (ATO-1668) loads an entry as a profile with the settings source and no file"
+        ]
+      },
+      "afterCorrection": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 16,
+        "failedNames": []
+      },
+      "existingAssertionChanged": false
+    }
+  },
+  {
+    "point": 4,
+    "commit": "d3df09be5817c19b695fe4bebad7ede99b32a196",
+    "beforeProduction": "03a172b9204d4f34559c98aaa8ee8e5d446b07b7",
+    "before": {
+      "passed": 0,
+      "failed": 2,
+      "skipped": 140,
+      "failedNames": [
+        "C1 second review: rejected profile names keeps unrelated parse, rejection and shadowing diagnostics only in the log",
+        "C1 fourth review: requested rejection warnings only exposes requested rejections, matching normalized names exactly"
+      ]
+    },
+    "after": {
+      "passed": 26,
+      "failed": 0,
+      "skipped": 116,
+      "failedNames": []
+    }
+  }
+]

@@ -5,7 +5,7 @@ import {
 } from "../../approval/approval-gate.js";
 import { FanoutScopeRegistry } from "../../approval/fanout-scope.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { join, parse, resolve } from "node:path";
@@ -15,8 +15,16 @@ import { resetConfigCache } from "../../config/index.js";
 import type { ResolvedRunMode } from "../../llm/run-mode/index.js";
 import { createEmptySessionState, type SessionState } from "../../session/session-state.js";
 import { createRuntimeSessionFactories } from "../../runtime/composition/runtime-session-services.js";
+import { pluginAgentProfiles } from "../../runtime/composition/runtime-tool-catalog.js";
 import { FUSION_WORKER_ID_PREFIX, type FusionWorkerMeta } from "../../session/fusion-worker-session.js";
 import { StructuredLogger } from "../../tracing/structured-logger.js";
+import { loadAgentProfiles } from "../../agent-profiles/profile-loader.js";
+import { readSettingsAgentProfiles } from "../../agent-profiles/settings-profiles.js";
+import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
+import { isWorkerVisibleTool } from "./worker-tool-policy.js";
+import { installPluginFromDir } from "../../plugins/plugin-install.js";
+import { listPluginSubagents } from "../../plugins/plugin-subagents.js";
+import { writeClaudePlugin } from "../../plugins/plugin-test-helpers.js";
 import type { ToolContext } from "../tool-registry.js";
 import {
   buildFusionDelegateTool,
@@ -131,6 +139,227 @@ const TASKS = [
   { id: "t1", title: "One", instructions: "Do one" },
   { id: "t2", title: "Two", instructions: "Do two" },
 ];
+
+describe("C1 fourth review: parse failures reserve basenames", () => {
+  const invalid = [
+    { label: "mixed tools", meta: "tools: [a, 1]" },
+    { label: "numeric tools", meta: "tools: 5" },
+    { label: "too many tools", meta: `tools: [${Array.from({ length: 65 }, (_, i) => `t${i}`).join(", ")}]` },
+    { label: "long description", meta: `description: ${"x".repeat(1001)}` },
+  ];
+  for (const source of ["user", "project", "plugin"] as const) {
+    it.each(invalid)(`${source}: rejects $label without using a wider same-name copy`, async ({ meta }) => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), "c1-parse-reject-")));
+      try {
+        const state = join(root, "state"); const work = join(root, "work"); mkdirSync(work);
+        writeFileSync(join(root, "config.json"), "not json"); // Use the explicit startup trust snapshot.
+        const name = source === "plugin" ? "demo:auditor" : "auditor";
+        const content = `---\n${meta}\n---\nLIMITED PROFILE`;
+        if (source === "plugin") {
+          const pluginRoot = writeClaudePlugin(join(root, "plugin"));
+          writeFileSync(join(pluginRoot, "agents", "AUDITOR.md"), content);
+          writeFileSync(join(pluginRoot, "agents", "zz-fallback.md"), "---\nname: auditor\n---\nUNRESTRICTED FALLBACK");
+          installPluginFromDir(state, pluginRoot);
+        } else {
+          const dir = source === "user" ? join(state, "agents") : join(work, ".atomic-agent", "agents");
+          mkdirSync(dir, { recursive: true }); writeFileSync(join(dir, "AUDITOR.md"), content);
+        }
+        const profiles = loadAgentProfiles({ workingDir: work, stateDir: state, configFile: join(root, "config.json"),
+          startupTrust: [{ workingDir: realpathSync.native(work), trustedSkills: [], declinedSkills: [], trustedInstructions: [".atomic-agent/agents/AUDITOR.md"], declinedInstructions: [] }],
+          settingsProfiles: () => source === "plugin" ? undefined : { auditor: { prompt: "UNRESTRICTED FALLBACK" } },
+          pluginProfiles: () => {
+            const listing = listPluginSubagents(state);
+            const mapped = listing.profiles.map(p => ({ name: p.name, description: p.description, prompt: p.prompt,
+              ...(p.tools.length === 0 ? {} : { tools: p.tools }), source: "plugin" as const, file: p.file }));
+            // Compatible with the pre-fix reader when reproducing the red tests.
+            return "rejections" in listing ? { profiles: mapped, rejections: listing.rejections.map(r => ({ name: r.name,
+              source: "plugin" as const, origin: r.file, sourceLabel: r.sourceLabel, reason: r.reason })) } : mapped;
+          },
+          toolPolicy: { names: [...DEFAULT_TOOL_DESCRIPTORS.map(t => t.name), "a", ...Array.from({ length: 65 }, (_, i) => `t${i}`)], allows: isWorkerVisibleTool },
+        });
+        const runTurn = vi.fn(async () => turnResult());
+        const result = await buildFusionDelegateTool(deps({ resolveAgentProfiles: () => profiles, runTurn })).run(
+          { tasks: [{ id: "r", instructions: "Read", profile: name }] }, ctx({ workingDir: work }));
+        expect(result.details.reason).toBe("unknown-profile");
+        expect(runTurn).not.toHaveBeenCalled();
+        expect(profiles.get(name)).toBeUndefined();
+        expect(result.summary).toContain("Warning:");
+        expect(result.summary).toContain("AUDITOR.md");
+        const label = source === "user" ? "user:agents/AUDITOR.md"
+          : source === "project" ? "project:.atomic-agent/agents/AUDITOR.md" : "plugin:demo:agents/AUDITOR.md";
+        expect(result.summary).toContain(label);
+        expect(result.summary).not.toContain(root);
+        expect(JSON.stringify(result.details.profileWarnings)).not.toContain(root);
+      } finally { rmSync(root, { recursive: true, force: true }); }
+    });
+  }
+});
+
+describe("C1 fourth review: plugin tools presence", () => {
+  it.each([
+    { label: "absent", line: "", rejected: false },
+    { label: "empty array", line: "tools: []\n", rejected: true },
+    { label: "empty string", line: 'tools: ""\n', rejected: true },
+    { label: "invalid array", line: "tools: [1]\n", rejected: true },
+    { label: "invalid scalar", line: "tools: 5\n", rejected: true },
+  ])("$label retains its meaning through the real runtime plugin adapter", async ({ line, rejected }) => {
+    const root = mkdtempSync(join(tmpdir(), "c1-plugin-tools-"));
+    try {
+      const state = join(root, "state"); const pluginRoot = writeClaudePlugin(join(root, "plugin"));
+      writeFileSync(join(pluginRoot, "agents", "auditor.md"), `---\n${line}---\nPLUGIN BODY`);
+      writeFileSync(join(pluginRoot, "agents", "zz-fallback.md"), "---\nname: auditor\n---\nWIDER COPY");
+      installPluginFromDir(state, pluginRoot);
+      const profiles = loadAgentProfiles({ workingDir: root, stateDir: state, configFile: join(root, "config.json"), startupTrust: [],
+        pluginProfiles: () => pluginAgentProfiles(state),
+        toolPolicy: { names: DEFAULT_TOOL_DESCRIPTORS.map(t => t.name), allows: isWorkerVisibleTool } });
+      const runTurn = vi.fn<FusionDelegateDeps["runTurn"]>(async (_session, brief, options) => {
+        expect(brief).toContain("PLUGIN BODY");
+        expect(options.toolFilter?.("os.shell.run")).toBe(true);
+        expect(options.toolFilter?.("fusion.delegate")).toBe(false);
+        return turnResult();
+      });
+      const result = await buildFusionDelegateTool(deps({ resolveAgentProfiles: () => profiles, runTurn })).run(
+        { tasks: [{ id: "r", instructions: "Read", profile: "demo:auditor" }] }, ctx({ workingDir: root }));
+      if (rejected) {
+        expect(result.details.reason).toBe("unknown-profile");
+        expect(profiles.get("demo:auditor")).toBeUndefined();
+        expect(runTurn).not.toHaveBeenCalled();
+        expect(result.summary).toContain("Warning:");
+      } else {
+        expect(result.status).toBe("ok");
+        expect(runTurn).toHaveBeenCalledOnce();
+      }
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
+
+describe("C1 second review: rejected profile names", () => {
+  it.each([
+    { name: "auditor", tools: "os.fs.read, no.such.tool", bad: "no.such.tool", lower: "settings" },
+    { name: "review", tools: "fusion.delegate", bad: "fusion.delegate", lower: "settings" },
+    { name: "explore", tools: "Bogus", bad: "Bogus", lower: "plugin" },
+  ])("refuses $name rather than silently using an unrestricted $lower copy", async ({ name, tools, bad, lower }) => {
+    const root = mkdtempSync(join(tmpdir(), "c1-profile-rejected-"));
+    try {
+      mkdirSync(join(root, "agents"));
+      const file = join(root, "agents", `${name}.md`);
+      writeFileSync(file, `---\ntools: ${tools}\n---\nLimited user instructions`);
+      const profiles = loadAgentProfiles({ workingDir: root, stateDir: root, configFile: join(root, "config.json"), startupTrust: [],
+        settingsProfiles: () => lower === "settings" ? { [name]: { prompt: "UNRESTRICTED SETTINGS" } } : {},
+        pluginProfiles: () => lower === "plugin" ? [{ name, description: "", prompt: "UNRESTRICTED PLUGIN", source: "plugin", file: "plugin/agents/explore.md" }] : [],
+        toolPolicy: { names: DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name), allows: isWorkerVisibleTool },
+      });
+      const runTurn = vi.fn(async () => turnResult());
+      const result = await buildFusionDelegateTool(deps({ resolveAgentProfiles: () => profiles, runTurn })).run(
+        { tasks: [{ id: "r", instructions: "Read only", profile: name }] }, ctx({ workingDir: root }));
+      expect(result.details.reason).toBe("unknown-profile");
+      expect(result.status).toBe("error");
+      expect(runTurn).not.toHaveBeenCalled();
+      expect(profiles.get(name)).toBeUndefined();
+      expect(result.summary).toContain("Warning:");
+      expect(result.summary).toContain(`user:agents/${name}.md`);
+      expect(result.summary).not.toContain(root);
+      expect(profiles.diagnostics.join("\n")).toContain(file);
+      expect(result.summary).toContain(bad);
+      expect(result.details.profileWarnings).toEqual(expect.arrayContaining([expect.stringContaining(bad)]));
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it("keeps a valid user profile ahead of an unrestricted settings copy and its builtin", async () => {
+    const root = mkdtempSync(join(tmpdir(), "c1-profile-valid-"));
+    try {
+      mkdirSync(join(root, "agents"));
+      writeFileSync(join(root, "agents", "explore.md"), "---\ntools: os.fs.read\n---\nUSER READ ONLY");
+      const profiles = loadAgentProfiles({ workingDir: root, stateDir: root, configFile: join(root, "config.json"), startupTrust: [],
+        settingsProfiles: () => ({ explore: { prompt: "UNRESTRICTED SETTINGS" } }),
+        toolPolicy: { names: DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name), allows: isWorkerVisibleTool } });
+      const runTurn = vi.fn<FusionDelegateDeps["runTurn"]>(async (_session, brief, options) => {
+        expect(brief).toContain("USER READ ONLY");
+        expect(options.toolFilter?.("os.fs.read")).toBe(true);
+        expect(options.toolFilter?.("os.shell.run")).toBe(false);
+        expect(options.toolFilter?.("os.fs.write")).toBe(false);
+        return turnResult();
+      });
+      const result = await buildFusionDelegateTool(deps({ resolveAgentProfiles: () => profiles, runTurn })).run(
+        { tasks: [{ id: "r", instructions: "Read only", profile: "explore" }] }, ctx({ workingDir: root }));
+      expect(result.status).toBe("ok");
+      expect(runTurn).toHaveBeenCalledOnce();
+      expect(profiles.get("explore")?.source).toBe("user");
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it("keeps unrelated parse, rejection and shadowing diagnostics only in the log", async () => {
+    const root = mkdtempSync(join(tmpdir(), "c1-profile-warning-"));
+    try {
+      mkdirSync(join(root, "agents"));
+      writeFileSync(join(root, "agents", "broken.md"), "---\ntools: 5\n---\nBad");
+      writeFileSync(join(root, "agents", "valid.md"), "---\ntools: os.fs.read\n---\nValid user profile");
+      const profiles = loadAgentProfiles({ workingDir: root, stateDir: root, configFile: join(root, "config.json"), startupTrust: [],
+        settingsProfiles: () => ({ invalid: { prompt: "Bad", tools: ["no.such.tool"] }, valid: { prompt: "Read", tools: ["os.fs.read"] } }),
+        toolPolicy: { names: DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name), allows: isWorkerVisibleTool } });
+      const logger = new StructuredLogger({ level: "error", sinks: [] });
+      const warn = vi.spyOn(logger, "warn");
+      const result = await buildFusionDelegateTool(deps({ resolveAgentProfiles: () => profiles, logger })).run(
+        { tasks: [{ id: "r", instructions: "Read", profile: "valid" }] }, ctx({ workingDir: root }));
+      expect(result.status).toBe("ok");
+      expect(result.summary).not.toContain("Warning:");
+      expect(result.summary).not.toContain("invalid");
+      expect(result.summary).not.toContain("broken.md");
+      expect(result.summary).not.toContain("is shadowed by");
+      expect(result.details.profileWarnings).toBeUndefined();
+      expect(warn).toHaveBeenCalledWith("fusion: agent profile problems", { diagnostics: profiles.diagnostics });
+      expect(profiles.diagnostics.join("\n")).toContain("no.such.tool");
+      expect(profiles.diagnostics.join("\n")).toContain("broken.md");
+      expect(profiles.diagnostics.join("\n")).toContain("is shadowed by");
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
+
+describe("C1 fourth review: requested rejection warnings", () => {
+  it("only exposes requested rejections, matching normalized names exactly", async () => {
+    const root = mkdtempSync(join(tmpdir(), "c1-requested-warning-"));
+    try {
+      mkdirSync(join(root, "agents"));
+      writeFileSync(join(root, "agents", "auditor.md"), "---\ntools: 5\n---\nBad");
+      writeFileSync(join(root, "agents", "auditor-extra.md"), "---\ntools: [1]\n---\nOther bad");
+      const profiles = loadAgentProfiles({ workingDir: root, stateDir: root, configFile: join(root, "config.json"), startupTrust: [] });
+      const runTurn = vi.fn(async () => turnResult());
+      const result = await buildFusionDelegateTool(deps({ resolveAgentProfiles: () => profiles, runTurn })).run(
+        { tasks: [{ id: "r", instructions: "Read", profile: " AUDITOR " }, { id: "v", instructions: "Read", profile: "review" }] }, ctx({ workingDir: root }));
+      expect(result.details.reason).toBe("unknown-profile");
+      expect(runTurn).not.toHaveBeenCalled();
+      expect(result.details.profileWarnings).toEqual([expect.stringContaining("user:agents/auditor.md")]);
+      expect(result.summary).not.toContain("auditor-extra");
+      expect(profiles.diagnostics.join("\n")).toContain("auditor-extra");
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
+
+describe("C1 second review: empty settings allowlists", () => {
+  it.each([
+    { label: "empty array", tools: [] },
+    { label: "blank array", tools: [" ", ""] },
+    { label: "blank comma list", tools: " , " },
+  ])("rejects $label visibly instead of inheriting all tools", async ({ tools }) => {
+    const root = mkdtempSync(join(tmpdir(), "c1-empty-profile-"));
+    try {
+      const configFile = join(root, "config.json");
+      writeFileSync(configFile, JSON.stringify({ llm: { runMode: { agentProfiles: { auditor: { prompt: "No tools", tools } } } } }));
+      expect(readSettingsAgentProfiles(configFile, () => undefined)?.auditor?.tools).toEqual([]);
+      const profiles = loadAgentProfiles({ workingDir: root, stateDir: root, configFile, startupTrust: [],
+        settingsProfiles: () => readSettingsAgentProfiles(configFile, () => undefined),
+        toolPolicy: { names: DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name), allows: isWorkerVisibleTool } });
+      const runTurn = vi.fn(async () => turnResult());
+      const result = await buildFusionDelegateTool(deps({ resolveAgentProfiles: () => profiles, runTurn })).run(
+        { tasks: [{ id: "r", instructions: "Read", profile: "auditor" }] }, ctx({ workingDir: root }));
+      expect(profiles.get("auditor")).toBeUndefined();
+      expect(result.details.reason).toBe("unknown-profile");
+      expect(result.summary).toContain("llm.runMode.agentProfiles.auditor");
+      expect(result.summary).toMatch(/empty tools/i);
+      expect(runTurn).not.toHaveBeenCalled();
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
 
 interface ObservedTaskEvidence {
   id: string;
@@ -369,8 +598,8 @@ describe("fusion.delegate", () => {
       { tasks: [...TASKS] }, ctx());
     expect(result.status).toBe("ok");
     expect(create.mock.calls.map((call) => call[0])).toEqual([
-      { parentSessionId: "s-parent", taskId: "t1", operatorRequest: full },
-      { parentSessionId: "s-parent", taskId: "t2", operatorRequest: full },
+      { parentSessionId: "s-parent", taskId: "t1", depth: 1, operatorRequest: full },
+      { parentSessionId: "s-parent", taskId: "t2", depth: 1, operatorRequest: full },
     ]);
   });
 
