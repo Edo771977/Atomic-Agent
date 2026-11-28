@@ -89,7 +89,7 @@ import type { McpServerConfig } from "../../mcp/mcp-types.js";
 import { loadPluginMcpServers } from "../../plugins/plugin-mcp.js";
 import { createPluginMcpLiveStop } from "../../plugins/plugin-mcp-live.js";
 import { listPluginSubagents } from "../../plugins/plugin-subagents.js";
-import { loadAgentProfiles, normaliseProfileName, readSettingsAgentProfiles, type AgentProfile } from "../../agent-profiles/index.js";
+import { loadAgentProfiles, normaliseProfileName, readSettingsAgentProfiles, type AgentProfile, type AgentProfileBatch } from "../../agent-profiles/index.js";
 import type { ToolDescriptor } from "../../prompt/stable-prefix.js";
 import { filterToolDescriptorsByConfig } from "../filter-disabled-tools.js";
 import { readAtomicMailApiKey } from "../../atomic-mail/index.js";
@@ -126,9 +126,10 @@ function runtimeReadConfinement(
  * Enabled plugins' `agents/*.md` as subagent profiles, named
  * `plugin:agent`; a name that does not normalise is skipped.
  */
-function pluginAgentProfiles(stateDir: string): AgentProfile[] {
+export function pluginAgentProfiles(stateDir: string): AgentProfileBatch {
   const out: AgentProfile[] = [];
-  for (const p of listPluginSubagents(stateDir).profiles) {
+  const listing = listPluginSubagents(stateDir);
+  for (const p of listing.profiles) {
     const [plugin, agent] = [normaliseProfileName(p.plugin), normaliseProfileName(p.name.slice(p.plugin.length + 1))];
     if (plugin === null || agent === null || p.prompt.trim().length === 0) continue;
     out.push({
@@ -141,7 +142,8 @@ function pluginAgentProfiles(stateDir: string): AgentProfile[] {
       file: p.file,
     });
   }
-  return out;
+  return { profiles: out, rejections: listing.rejections.map(rejection => ({ name: rejection.name,
+    source: "plugin", origin: rejection.file, reason: rejection.reason })) };
 }
 
 export function createRuntimeToolRegistry(

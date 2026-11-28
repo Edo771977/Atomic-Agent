@@ -37,6 +37,8 @@ Worker creation and escalation replacements currently stamp `FUSION_WORKER_DEFAU
 
 ## Validation
 
+A file rejected during parsing reserves its normalized basename, even when the parser cannot construct a profile object. This applies to trusted project files, user files and installed plugin files. Plugin readers return explicit rejection records alongside valid profiles; the runtime forwards both in one load, so an omitted invalid entry cannot expose a wider same-name copy.
+
 `npx vitest run src/agent-profiles src/tools/fusion/task-profiles.test.ts src/runtime/project-trust.test.ts`.
 
 C1d checks profile tool selections against the live runtime catalog and worker ceiling before offering them to Fusion. Unknown names in person-authored profiles, malformed aliases or patterns selecting forbidden tools reject that candidate and reserve its name. No lower-priority settings, plugin or built-in copy may replace it: a task naming it fails with unknown-profile. The diagnostic identifies the source/file and offending tool; fusion.delegate includes it as a visible warning in its result and profileWarnings details, as well as logging it. A valid higher-priority profile still wins normally. Data-only loader callers may omit the runtime catalog, but do not execute profiles. Reloading settings changes future briefs, never the stable prefix of an open session.

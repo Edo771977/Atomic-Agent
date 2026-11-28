@@ -7,6 +7,7 @@ import {
   MAX_PROFILE_FILE_BYTES,
   parseAgentProfileFile,
   parseSettingsAgentProfile,
+  normaliseProfileName,
   type AgentProfile,
   type AgentProfileSource,
   type SettingsAgentProfileEntry,
@@ -61,7 +62,23 @@ export interface AgentProfileLoadOptions {
    */
   settingsProfiles?: () => Readonly<Record<string, SettingsAgentProfileEntry>> | undefined;
   /** Enabled plugins' profiles, already parsed (`listPluginSubagents`). */
-  pluginProfiles?: () => readonly AgentProfile[];
+  pluginProfiles?: () => readonly AgentProfile[] | AgentProfileBatch;
+}
+
+export interface AgentProfileRejection {
+  name: string;
+  source: AgentProfileSource;
+  origin: string;
+  reason: string;
+}
+
+export interface AgentProfileBatch {
+  profiles: readonly AgentProfile[];
+  rejections: readonly AgentProfileRejection[];
+}
+
+export function formatProfileRejection(rejection: AgentProfileRejection): string {
+  return `agent profile ${rejection.name} from ${rejection.origin} was rejected: ${rejection.reason}`;
 }
 
 export interface AgentProfileSet {
@@ -69,6 +86,7 @@ export interface AgentProfileSet {
   profiles: AgentProfile[];
   get(name: string): AgentProfile | undefined;
   diagnostics: string[];
+  rejections?: readonly AgentProfileRejection[];
   /** Project files not loaded because the folder has not trusted them. */
   withheld: string[];
 }
@@ -145,13 +163,16 @@ function readProfile(
   source: AgentProfileSource,
   label: string,
   diagnostics: string[],
+  reject: (rejection: AgentProfileRejection) => void,
 ): AgentProfile | null {
   try {
     const file = readWorkspaceFile(root, path, MAX_PROFILE_FILE_BYTES);
     if (file === null) return null;
     const parsed = parseAgentProfileFile(file.content, basename(path, ".md"));
     if (!parsed.ok) {
-      diagnostics.push(`agent profile ${label}: ${parsed.error}`);
+      const name = normaliseProfileName(basename(path, ".md"));
+      if (name !== null) reject({ name, source, origin: path, reason: parsed.error });
+      else diagnostics.push(`agent profile ${label}: ${parsed.error}`);
       return null;
     }
     return { ...parsed.profile, source, file: file.path };
@@ -161,9 +182,10 @@ function readProfile(
   }
 }
 
-function profileSet(byName: Map<string, AgentProfile>, diagnostics: string[], withheld: string[]): AgentProfileSet {
+function profileSet(byName: Map<string, AgentProfile>, diagnostics: string[], withheld: string[], rejections: readonly AgentProfileRejection[] = []): AgentProfileSet {
   const profiles = [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
-  return { profiles, get: (name) => byName.get(name.trim().toLowerCase()), diagnostics, withheld };
+  return { profiles, get: (name) => byName.get(name.trim().toLowerCase()), diagnostics, withheld,
+    ...(rejections.length === 0 ? {} : { rejections }) };
 }
 
 /** The built-ins alone: for a caller with no state directory (tests, embedders). */
@@ -176,6 +198,13 @@ export function loadAgentProfiles(options: AgentProfileLoadOptions): AgentProfil
   const withheld: string[] = [];
   const byName = new Map<string, AgentProfile>();
   const rejectedNames = new Set<string>();
+  const rejections: AgentProfileRejection[] = [];
+  const reject = (rejection: AgentProfileRejection): void => {
+    diagnostics.push(formatProfileRejection(rejection));
+    if (byName.has(rejection.name) || rejectedNames.has(rejection.name)) return;
+    rejectedNames.add(rejection.name);
+    rejections.push(rejection);
+  };
   /** A file path, a settings key, or the source alone. */
   const origin = (p: AgentProfile): string =>
     p.file ?? (p.source === "settings" ? `${SETTINGS_AGENT_PROFILES_KEY}.${p.name}` : p.source);
@@ -185,8 +214,7 @@ export function loadAgentProfiles(options: AgentProfileLoadOptions): AgentProfil
     const existing = byName.get(profile.name);
     if (existing === undefined) {
       if (profile.tools?.length === 0) {
-        rejectedNames.add(profile.name);
-        diagnostics.push(`agent profile ${profile.name} from ${origin(profile)} was rejected: empty tools list []`);
+        reject({ name: profile.name, source: profile.source, origin: origin(profile), reason: "empty tools list []" });
         return;
       }
       if (options.toolPolicy !== undefined && profile.tools !== undefined) {
@@ -202,8 +230,8 @@ export function loadAgentProfiles(options: AgentProfileLoadOptions): AgentProfil
           || matching.some(name => !allows(name))).map(selection => selection.pattern);
         const invalidTools = [...compiled.unknown, ...invalidPatterns];
         if (invalidTools.length > 0) {
-          rejectedNames.add(profile.name);
-          diagnostics.push(`agent profile ${profile.name} from ${origin(profile)} was rejected: unknown or forbidden tool ${invalidTools.map(name => JSON.stringify(name)).join(", ")}`);
+          reject({ name: profile.name, source: profile.source, origin: origin(profile),
+            reason: `unknown or forbidden tool ${invalidTools.map(name => JSON.stringify(name)).join(", ")}` });
           return;
         }
         if (profile.source === "builtin") {
@@ -242,7 +270,7 @@ export function loadAgentProfiles(options: AgentProfileLoadOptions): AgentProfil
           withheld.push(item);
           continue;
         }
-        const profile = readProfile(root, join(dir, file), "project", item, diagnostics);
+        const profile = readProfile(root, join(dir, file), "project", item, diagnostics, reject);
         if (profile !== null) offer(profile);
       }
     }
@@ -251,7 +279,7 @@ export function loadAgentProfiles(options: AgentProfileLoadOptions): AgentProfil
   // User profiles: confined to the folder they resolve to.
   if (userRoot !== null) {
     for (const file of markdownFiles(userRoot, diagnostics)) {
-      const profile = readProfile(userRoot, join(userRoot, file), "user", file, diagnostics);
+      const profile = readProfile(userRoot, join(userRoot, file), "user", file, diagnostics, reject);
       if (profile !== null) offer(profile);
     }
   }
@@ -273,7 +301,10 @@ export function loadAgentProfiles(options: AgentProfileLoadOptions): AgentProfil
 
   if (options.pluginProfiles !== undefined) {
     try {
-      for (const profile of options.pluginProfiles()) offer({ ...profile, source: "plugin" });
+      const loaded = options.pluginProfiles();
+      const batch: AgentProfileBatch = "profiles" in loaded ? loaded : { profiles: loaded, rejections: [] };
+      for (const rejection of batch.rejections) reject(rejection);
+      for (const profile of batch.profiles) offer({ ...profile, source: "plugin" });
     } catch (err) {
       diagnostics.push(`plugin agent profiles unavailable: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -281,5 +312,5 @@ export function loadAgentProfiles(options: AgentProfileLoadOptions): AgentProfil
 
   for (const profile of BUILTIN_AGENT_PROFILES) offer(profile);
 
-  return profileSet(byName, diagnostics, withheld);
+  return profileSet(byName, diagnostics, withheld, rejections);
 }

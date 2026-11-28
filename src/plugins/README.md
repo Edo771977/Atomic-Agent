@@ -32,4 +32,6 @@ Skills from plugins are loaded by [../skills/skill-loader.ts](../skills/skill-lo
 
 ## Validation
 
+Plugin agent frontmatter uses the shared profile field validation. Parsing failures retain the qualified plugin name plus the normalized file basename as a rejection record; Fusion reserves that name rather than selecting another same-name profile. Listing or rejecting a profile executes no plugin code.
+
 `npx vitest run src/plugins src/skills`; `npm run lint`; `npm run docs:check`.

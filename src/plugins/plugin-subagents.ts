@@ -2,6 +2,8 @@ import { readFileSync, statSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
 import { loadEnabledPlugins } from "./plugin-runtime.js";
 import { isPartDisabled } from "./plugin-store.js";
+import { basename } from "node:path";
+import { normaliseProfileName, parseSettingsAgentProfile } from "../agent-profiles/agent-profile.js";
 
 /**
  * A subagent profile from a plugin's `agents/*.md` (Claude format:
@@ -35,21 +37,22 @@ export function parseSubagentFile(content: string, fallbackName: string): Omit<P
       body = text.slice(end + 4).replace(/^\n+/, "");
     }
   }
-  const tools = Array.isArray(meta.tools)
-    ? meta.tools.filter((t): t is string => typeof t === "string")
-    : typeof meta.tools === "string" ? meta.tools.split(",").map(t => t.trim()).filter(Boolean) : [];
+  const name = typeof meta.name === "string" && meta.name.trim() ? meta.name.trim() : fallbackName;
+  const checked = parseSettingsAgentProfile(name, { ...meta, prompt: body });
+  if (!checked.ok) throw new Error(checked.error);
   return {
-    name: typeof meta.name === "string" && meta.name.trim() ? meta.name.trim() : fallbackName,
-    description: typeof meta.description === "string" ? meta.description.trim() : "",
-    tools,
-    ...(typeof meta.model === "string" && meta.model.trim() ? { model: meta.model.trim() } : {}),
+    name: checked.profile.name,
+    description: checked.profile.description,
+    tools: checked.profile.tools ?? [],
+    ...(checked.profile.model === undefined ? {} : { model: checked.profile.model }),
     prompt: body,
   };
 }
 
-export function listPluginSubagents(stateDir: string): { profiles: PluginSubagentProfile[]; diagnostics: string[] } {
+export function listPluginSubagents(stateDir: string): { profiles: PluginSubagentProfile[]; diagnostics: string[]; rejections: Array<{ name: string; file: string; reason: string }> } {
   const profiles: PluginSubagentProfile[] = [];
   const diagnostics: string[] = [];
+  const rejections: Array<{ name: string; file: string; reason: string }> = [];
   for (const { record, bundle } of loadEnabledPlugins(stateDir).plugins) {
     for (const agent of bundle.agents) {
       if (isPartDisabled(record, `agent:${agent.name}`)) continue;
@@ -58,9 +61,13 @@ export function listPluginSubagents(stateDir: string): { profiles: PluginSubagen
         const parsed = parseSubagentFile(readFileSync(agent.file, "utf8"), agent.name);
         profiles.push({ ...parsed, name: `${bundle.name}:${parsed.name}`, plugin: bundle.name, file: agent.file });
       } catch (err) {
-        diagnostics.push(`plugin ${bundle.name} agent ${agent.name}: ${err instanceof Error ? err.message : String(err)}`);
+        const reason = err instanceof Error ? err.message : String(err);
+        diagnostics.push(`plugin ${bundle.name} agent ${agent.name}: ${reason}`);
+        const name = normaliseProfileName(basename(agent.file, ".md"));
+        const plugin = normaliseProfileName(bundle.name);
+        if (name !== null && plugin !== null) rejections.push({ name: `${plugin}:${name}`, file: agent.file, reason });
       }
     }
   }
-  return { profiles, diagnostics };
+  return { profiles, diagnostics, rejections };
 }
