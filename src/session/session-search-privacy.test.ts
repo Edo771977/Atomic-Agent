@@ -39,6 +39,10 @@ it("does not index the deferred previousReplies archive", () => {
   state.turns.push({ kind: "user", text: "ordinary current text", at: 1 });
   state.metadata = { previousReplies: [{ text: "w142DeferredArchiveSentinel" }] };
   store.save(state);
+  // Even a legacy/candidate payload that really contains the deferred field
+  // cannot expand the transcript projection into archived variants.
+  store.getDatabaseHandleForRetention().prepare("UPDATE sessions SET payload = json_set(payload, '$.previousReplies', json(?)) WHERE id = ?")
+    .run(JSON.stringify([{ turnIndex: 0, replies: [{ text: "w142DeferredArchiveSentinel" }] }]), state.id);
   expect(store.searchTranscripts({ query: "w142DeferredArchiveSentinel" }).hits).toEqual([]);
   expect(JSON.stringify(store.getDatabaseHandleForRetention().prepare("SELECT text FROM session_search_lines").all())).not.toContain("w142DeferredArchiveSentinel");
 });

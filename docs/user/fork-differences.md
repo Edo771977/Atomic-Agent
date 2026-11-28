@@ -86,6 +86,8 @@ The B5a IMAP ingress (#1702 and #1719) is deferred: ambiguous sender headers, do
 
 C2a keeps upstream #1570 deferred. Its candidate retains unbounded archived answer bytes, accepts malformed archive fields, persists extra history in incognito and restores without acquiring turn ownership. Existing rollback behavior remains available. [Evidence and reopening tests](../reviews/c2a-previous-replies.md).
 
+W14.2 imports upstream #1848 with `-x`, retaining the fork's privacy exclusions before text reads, cache admission and results. Writes, deletion and store close invalidate the prepared picker cache; other connections are checked by revision, including same-timestamp visibility changes. Preparation, eligibility checks and lowercasing yield between batches, including with 5,000 loaded sessions. The TUI cache stays in memory; the existing SQLite FTS stores eligible current lines only. Deferred #1570 variants and #281 export work are unchanged. [Evidence](../reviews/w142-session-index.md).
+
 ## Chosen folders and file search
 
 C4a keeps upstream #1697 and its vector-scan, interrupted-scan and grammar follow-ups deferred. No chosen-folder index, /api/files routes or files.search tool is enabled. The candidate bypasses protected-input/session-read boundaries and persists credentials before masking; an inherited owner key can add a folder. Existing filesystem and document tools retain their guards. [Candidate evidence and reopening tests](../reviews/c4a-files-index.md).

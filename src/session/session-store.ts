@@ -445,6 +445,9 @@ export class SessionStore {
   private secureDelete = false;
   /** Built on the first search (ATO-1149); see `session-search.ts`. */
   private searchIndex: SessionSearchIndex | null = null;
+  private searchGeneration = 0;
+  private searchClosed = false;
+  private readonly searchListeners = new Set<() => void>();
 
   constructor(options: SessionStoreOptions = {}) {
     const config = getConfig();
@@ -926,11 +929,13 @@ export class SessionStore {
         status === state.status ? state : { ...state, status };
       if (stored === undefined) {
         this.insertStmt.run(this.serialize(next, archive));
+        this.invalidateSessionSearch(next.id);
         return true;
       }
       next = withStoredReadTaint(withStoredArchive(withStoredTitle(next, stored), stored), stored);
       const update = endsTurn ? this.finishTurnStmt : this.updateStmt;
       update.run(this.serialize(next, archive));
+      this.invalidateSessionSearch(next.id);
       return true;
     }, false);
   }
@@ -1224,6 +1229,34 @@ export class SessionStore {
     return this.transcriptIndex().search(options);
   }
 
+  /** Cheap cache stamp, including changes committed through another connection. */
+  sessionSearchVersion(): string {
+    return this.searchClosed ? `closed:${this.searchGeneration}`
+      : `${this.searchGeneration}:${this.db.pragma("data_version", { simple: true })}`;
+  }
+
+  /** Eligibility is checked before reading text or admitting a title/hit to a cache. */
+  isSessionSearchable(id: string): boolean {
+    return !this.searchClosed && searchableSessionSource(this.db, id) !== null;
+  }
+
+  subscribeSessionSearch(listener: () => void): () => void {
+    this.searchListeners.add(listener);
+    return () => { this.searchListeners.delete(listener); };
+  }
+
+  private notifySessionSearch(): void {
+    for (const listener of this.searchListeners) listener();
+  }
+
+  private invalidateSessionSearch(id: string): void {
+    this.searchGeneration += 1;
+    // Remove the old index even if a privacy change kept updatedAt unchanged.
+    // This runs in the session write transaction; private text is never copied.
+    forgetSessionSearchRows(this.db, id);
+    this.notifySessionSearch();
+  }
+
   /**
    * Bring the search index up to date by at most `budget` changed
    * sessions and say how many are left (ATO-1659). With
@@ -1398,6 +1431,8 @@ export class SessionStore {
       // A deleted chat's text leaves the search index with it.
       forgetSessionSearchRows(this.db, id);
     })();
+    this.searchGeneration += 1;
+    this.notifySessionSearch();
     if (!incognito) return;
     this.openIncognito.delete(id);
     this.ownedIncognitoMarks.delete(id);
@@ -1436,6 +1471,11 @@ export class SessionStore {
   }
 
   close(): void {
+    this.searchClosed = true;
+    this.searchGeneration += 1;
+    this.searchIndex = null;
+    this.notifySessionSearch();
+    this.searchListeners.clear();
     this.db.close();
   }
 

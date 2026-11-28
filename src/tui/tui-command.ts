@@ -528,6 +528,9 @@ export async function tuiCommand(args: string[]): Promise<number> {
   // ATO-1659: built once per list in the background, not per keystroke.
   const pickerSearch = createSessionPickerSearchIndex({
     index: {
+      version: () => runtime.sessionStore.sessionSearchVersion(),
+      subscribe: listener => runtime.sessionStore.subscribeSessionSearch(listener),
+      isSearchable: (id) => runtime.sessionStore.isSessionSearchable(id) && !runtime.sessionStore.isArchived(id),
       sync: (budget) => runtime.sessionStore.syncTranscriptIndex(budget),
       match: (query) =>
         runtime.sessionStore
@@ -535,7 +538,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
           // Archived chats stay out of search, as they stay off the rail.
           .filter((hit) => !runtime.sessionStore.isArchived(hit.sessionId)),
     },
-    source: (id) => runtime.sessionStore.listChatLines(id),
+    source: (id) => runtime.sessionStore.listSearchableChatLines(id),
   });
   const ink = render(
     React.createElement(TuiApp, {
@@ -1191,6 +1194,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
   try {
     await ink.waitUntilExit();
   } finally {
+    pickerSearch.dispose();
     // Tell herdr the pane label is free again before anything else in
     // the teardown can throw; idempotent with the unmount-time call.
     herdrReporter?.release();

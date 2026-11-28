@@ -202,7 +202,8 @@ export function classifySessionForSearch(row: ClassifyRow): SessionSearchSource 
   }
   const set = (key: string): boolean =>
     meta[key] !== undefined && meta[key] !== null && meta[key] !== false;
-  if (set(FUSION_WORKER_METADATA_KEY) || meta.internal === true || set("subagent")) {
+  if (set(FUSION_WORKER_METADATA_KEY) || meta.internal === true || set("subagent")
+    || set("private") || set("hidden") || set("withheld")) {
     return null;
   }
   if (set("telegramChannel")) return "telegram";
@@ -318,7 +319,7 @@ export class SessionSearchIndex {
          source = excluded.source`,
     );
     this.currentStmt = db.prepare(
-      `SELECT updated_at AS updatedAt FROM sessions WHERE id = ?`,
+      `SELECT ${CLASSIFY_COLUMNS}, s.updated_at AS updatedAt FROM sessions AS s WHERE s.id = ?`,
     );
     // `json_extract` raises on a payload that is not JSON; the `CASE`
     // keeps it off such a row (its lines were never indexed anyway, but
@@ -330,7 +331,7 @@ export class SessionSearchIndex {
               snippet(session_search_fts, 0, '«', '»', '…', 24) AS snippet,
               s.updated_at AS updatedAt,
               s.working_dir AS workingDir,
-              st.source AS source,
+              st.source AS source, ${CLASSIFY_COLUMNS},
               CASE WHEN json_valid(s.payload)
                    THEN json_extract(s.payload, '$.metadata.${SESSION_TITLE_METADATA_KEY}')
               END AS title
@@ -385,9 +386,10 @@ export class SessionSearchIndex {
         .transaction(() => {
           for (const { row, source, lines } of prepared) {
             const current = this.currentStmt.get(row.id) as
-              | { updatedAt: number }
+              | StaleRow
               | undefined;
-            if (current === undefined || current.updatedAt !== row.updatedAt) continue;
+            if (current === undefined || current.updatedAt !== row.updatedAt
+              || classifySessionForSearch(current) !== source) continue;
             this.clearLinesStmt.run(row.id);
             lines.forEach((line, ord) => {
               if (line.text.trim().length === 0) return;
@@ -448,6 +450,8 @@ export class SessionSearchIndex {
     const perSession = new Map<string, number>();
     const hits: SessionSearchHit[] = [];
     for (const row of rows) {
+      // A read-only match must not trust a previously indexed visibility stamp.
+      if (classifySessionForSearch(row as HitRow & ClassifyRow) === null) continue;
       if (typeof row.source !== "string" || !SOURCES.has(row.source)) continue;
       const seen = perSession.get(row.sessionId) ?? 0;
       if (seen >= SESSION_SEARCH_PER_SESSION) continue;

@@ -36,6 +36,8 @@ The optional version-1 [cloud context journal](cloud-context.ts) records the exa
 
 ## Task-specific reading
 
+W14.2 excludes incognito, worker/internal/subagent sessions and `metadata.private`, `metadata.hidden` or `metadata.withheld` flags before indexing or reading searchable lines. A session write removes its old FTS rows in the same transaction even when `updatedAt` is unchanged. Read-only matches recheck the stored classification. The existing SQLite FTS index stores only eligible current chat lines; deferred #1570 `previousReplies` variants are never traversed. The TUI's prepared-text and query caches stay in memory. Session writes/deletion/close notify cache consumers immediately, and a cheap `data_version` stamp detects another connection's changes on the next read. Consumers must unsubscribe on disposal.
+
 Read README.md for state/retention changes; ../runtime/docs/lifecycle.md for concurrency and shutdown.
 
 ## Validation

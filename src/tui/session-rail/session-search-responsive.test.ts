@@ -1,6 +1,33 @@
 import { expect, it, vi } from "vitest";
 import type { SessionPickerEntry } from "../tui-state.js";
 import { createIndexedSessionPickerSearch } from "./session-search.js";
+import { createSessionPickerSearchIndex } from "./session-search-index.js";
+
+it("prepares lowercase transcript text in build ticks, never while typing", () => {
+  const queued: Array<() => void> = [];
+  const controller = createSessionPickerSearchIndex({ index: { sync: () => 0, match: () => [] },
+    source: () => [{ text: "ordinary ".repeat(20_000) + "sentinel" }], schedule: task => queued.push(task) });
+  const entries: SessionPickerEntry[] = Array.from({ length: 5000 }, (_, n) => ({ sessionId: `s${n}`, preview: "title", updatedAt: 1, workingDir: "/fixture", turnCount: 1, stepCount: 0, pinned: false }));
+  controller.search(entries, "sentinel");
+  while (queued.length) queued.shift()!();
+  const lower = vi.spyOn(String.prototype, "toLowerCase");
+  try {
+    controller.search(entries, "sentinel");
+    controller.search(entries, "ordinary");
+    expect(lower.mock.contexts.filter(value => String(value).length > 10_000)).toHaveLength(0);
+  } finally { lower.mockRestore(); }
+});
+
+it("keeps FTS hits for loaded sessions beyond the prepared-text cap", () => {
+  const queued: Array<() => void> = [];
+  const controller = createSessionPickerSearchIndex({ index: { sync: () => 0,
+    match: () => [{ sessionId: "s4999", workingDir: "/fixture", updatedAt: 1, snippet: "w142TailSentinel" }] },
+    source: () => [], schedule: task => queued.push(task) });
+  const entries: SessionPickerEntry[] = Array.from({ length: 5000 }, (_, n) => ({ sessionId: `s${n}`, preview: "title", updatedAt: 1, workingDir: "/fixture", turnCount: 7, stepCount: 3, pinned: n === 4999 }));
+  controller.search(entries, "w142TailSentinel");
+  while (queued.length) queued.shift()!();
+  expect(controller.search(entries, "w142TailSentinel")).toEqual([{ ...entries[4999], preview: "w142TailSentinel" }]);
+});
 
 it("keeps transcript reads off the keystroke for 5000 loaded sessions", async () => {
   const source = vi.fn(() => [{ text: "w142 transcript sentinel" }]);
