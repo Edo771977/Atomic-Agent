@@ -49,8 +49,16 @@ function substitutionFeedsCode(line: string, start: number): boolean {
 
 /** Static possible output, never executed and never read from files. */
 function printed(words: readonly string[], input: readonly string[]): string | undefined {
+  const list = shellWrapperSegments(words).some(segment => ["xargs", "parallel"].includes(programName(segment[0] ?? "")));
   words = unwrap(words);
-  const name = programName(words[0] ?? ""), args = words.slice(1);
+  if (programName(words[0] ?? "") === "xargs") words = ["echo"];
+  const name = programName(words[0] ?? "");
+  let args = words.slice(1);
+  if (list && ["echo", "printf"].includes(name)) {
+    const separator = args.indexOf(":::");
+    if (separator >= 0) args = args.slice(0, separator);
+    args = [...args, ...input];
+  }
   if (name === "cat" && args.every(arg => arg === "-")) return input.join("\n");
   if (name === "echo") return args.filter((arg, i) => i !== 0 || !/^-[neE]+$/.test(arg)).join(" ");
   if (name !== "printf") return undefined;
@@ -62,6 +70,8 @@ function printed(words: readonly string[], input: readonly string[]): string | u
 }
 
 function consumesCode(words: readonly string[]): boolean {
+  if (programName(unwrap(words)[0] ?? "") === "xargs") return false; // implicit echo
+  if (["echo", "printf"].includes(programName(unwrap(words)[0] ?? ""))) return false;
   if (shellWrapperSegments(words).some(segment => ["xargs", "parallel"].includes(programName(segment[0] ?? "")))) return true;
   words = unwrap(words);
   const name = programName(words[0] ?? "");

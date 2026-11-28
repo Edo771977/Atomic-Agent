@@ -56,7 +56,8 @@ export function credentialCommandSegments(input: GuardInput): string[][] {
           if (args[i] !== undefined) bodies.push(args.slice(i).join(" "));
         }
       }
-      if (name === "xargs" || name === "parallel") {
+      const printsData = ["echo", "printf"].includes(programName(shellWrapperSegments(words).at(-1)?.[0] ?? ""));
+      if ((name === "xargs" || name === "parallel") && !printsData) {
         const separator = args.findIndex(word => word === ":::" || word === "::::");
         const template = separator < 0 ? args : args.slice(0, separator);
         let placeholder: string | undefined;
