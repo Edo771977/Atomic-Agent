@@ -90,7 +90,7 @@ describe("a Core model server that has not exited after its stop (ATO-1748)", ()
     const { pid, port } = await lingeringSession();
     await stopOnWindows();
     await expect(loadCoreSession(dir, { role: "chat", modelId: "test", modelPath: "/test.gguf", port, args: [], pendingExitWaitMs: 300 }))
-      .rejects.toThrow(`The previous model server (pid ${pid}) has not released port ${port} yet`);
+      .rejects.toThrow(`The previous model server has not released port ${port} yet`);
     expect(loadCalls()).toBe(0);
     expect(record()).toMatchObject({ pid, awaitingExit: true });
   });

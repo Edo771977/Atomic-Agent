@@ -3,6 +3,8 @@
 Status: current
 Owner: src/local-llm/
 
+An `awaitingExit` record is discarded if its file predates the current boot (`writtenBeforeBoot`) or is older than 24 hours. Its PID alone cannot establish process identity indefinitely. Expiry forgets only the record and matching PID mirror, without probing or signalling that PID; a new load still has the normal port and Core ownership checks. A fresh delayed exit retains the existing bounded wait. The refusal does not advise terminating an unverified PID.
+
 External mode connects to an operator-provided llama-server. Managed mode uses model/backend installation, launch records and daemon lifecycle. The server process and model weights remain separate from the TypeScript runtime.
 
 Preserve launch ownership, port checks, records, health/model capability probes, restart behavior and stopOnExit. A live daemon discovered through a record is not necessarily a process this caller may kill. Capability/window/prefix-reuse decisions come from server/GGUF metadata and platform selection. Throughput is measured when available rather than fabricated.

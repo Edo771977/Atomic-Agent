@@ -1,7 +1,8 @@
-import { readFileSync, unlinkSync } from "node:fs";
+import { readFileSync, statSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { coreSessionPath, readCoreJson, writeCoreJson, type CoreSessionRecord } from "./core-state.js";
 import { waitForProcessRelease, type ReleaseWaitResult } from "../server/process-release.js";
+import { machineBootTimeMs, writtenBeforeBoot } from "./core-operation.js";
 
 /**
  * A Core model server that was unloaded but has not exited yet (ATO-1748).
@@ -21,6 +22,8 @@ import { waitForProcessRelease, type ReleaseWaitResult } from "../server/process
 
 /** How long a load waits for an unloaded server still holding its port. */
 export const PENDING_EXIT_WAIT_MS = 10_000;
+/** A pid alone cannot establish identity indefinitely, especially after a Windows reboot. */
+export const PENDING_EXIT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 type ReleaseWait = typeof waitForProcessRelease;
 
@@ -49,6 +52,17 @@ export function settleUnloadedSession(dataDir: string, role: "chat" | "embedding
 
 /** Wait for one `awaitingExit` record's server again; forget it once it let go. True when it did. */
 export async function settlePendingExit(dataDir: string, role: "chat" | "embedding", record: CoreSessionRecord, timeoutMs: number, wait: ReleaseWait = waitForProcessRelease): Promise<boolean> {
+  let stale = false;
+  try {
+    const written = statSync(coreSessionPath(dataDir, role)).mtimeMs;
+    let boot = Number.NaN;
+    try { boot = machineBootTimeMs(); } catch { /* age bound still applies */ }
+    stale = writtenBeforeBoot(written, boot) || Date.now() - written > PENDING_EXIT_MAX_AGE_MS;
+  } catch { /* unreadable identity: keep the bounded wait, never signal it */ }
+  if (stale) {
+    forgetCoreSession(dataDir, role, record.pid);
+    return true;
+  }
   const result = await wait(record.pid, record.port, { timeoutMs });
   if (!result.released) return false;
   forgetCoreSession(dataDir, role, record.pid);
@@ -67,6 +81,6 @@ export async function waitForPendingExitOnPort(dataDir: string, port: number, ti
     const record = readCoreJson<CoreSessionRecord>(coreSessionPath(dataDir, role));
     if (!record?.awaitingExit || record.port !== port) continue;
     if (await settlePendingExit(dataDir, role, record, timeoutMs, wait)) continue;
-    throw new Error(`The previous model server (pid ${record.pid}) has not released port ${port} yet. Wait a few seconds and start again; if it stays, end that process, then retry.`);
+    throw new Error(`The previous model server has not released port ${port} yet. Wait a few seconds and start again; if it stays, check the local model settings. No process was terminated.`);
   }
 }
