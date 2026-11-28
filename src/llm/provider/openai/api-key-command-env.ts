@@ -47,8 +47,12 @@ export function buildApiKeyCommandEnv(base: NodeJS.ProcessEnv = process.env, cre
   }
   const env = buildCommandEnv(base, passthrough);
   for (const name of Object.keys(env)) {
+    const value = env[name] ?? "";
+    let urlCredential = false;
+    try { const url = new URL(value); urlCredential = !!(url.username || url.password); }
+    catch { urlCredential = /[a-z][a-z0-9+.-]*:\/\/[^/\s]*@/i.test(value); }
     if (name.toUpperCase().startsWith("ATOMIC_AGENT_") || excluded.has(name.toUpperCase()) ||
-        (env[name] !== undefined && values.has(env[name]!))) delete env[name];
+        urlCredential || (env[name] !== undefined && values.has(env[name]!))) delete env[name];
   }
   return markAgentToolChild(env, base);
 }

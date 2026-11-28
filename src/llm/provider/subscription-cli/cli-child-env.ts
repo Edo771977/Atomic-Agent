@@ -4,8 +4,9 @@ import { buildApiKeyCommandEnv } from "../openai/api-key-command-env.js";
 import { apiKeyCommandCredentials } from "../openai/api-key-command-credentials.js";
 
 /**
- * The environment a vendor CLI is spawned with: the agent's own, minus
- * the variables that would move the CLI off the user's subscription.
+ * A vendor CLI receives the credential helper's filtered environment,
+ * then loses adapter-specific billing overrides. This does not confine
+ * files the executable can read with the user's OS permissions.
  *
  * The agent's environment is not the user's shell. It carries the keys
  * of every other provider configured here — the `anthropic` provider's
