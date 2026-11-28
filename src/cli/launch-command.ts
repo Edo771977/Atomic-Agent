@@ -35,6 +35,7 @@ import {
 } from "./launch-serve.js";
 import { resolveServeApiKey } from "./serve-api-key.js";
 import { issueLaunchToken, type LaunchTokenResult } from "./launch-token.js";
+import { pruneDeadHttpLaunchTokens } from "../http/http-token-store.js";
 import { launchChildEnv } from "./launch-child-env.js";
 import { AGENT_TOOL_CHILD_ENV, isSecretEnvName } from "../sandbox/command-env.js";
 import { resolveWindowsCliInvocation } from "../llm/provider/subscription-cli/windows-cli-shim.js";
@@ -170,6 +171,7 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   }
 
   const stateDir = (deps.stateDir ?? resolveStateDir)();
+  if (!pruneDeadHttpLaunchTokens(stateDir).ok) writeErr("launch: could not clean stale launch token entries\n");
   const cwd = (deps.cwd ?? (() => process.cwd()))();
   const findServe = deps.findServe ?? ((s: string, c: string) => findReusableServe(s, c, deps.serveDeps));
   let serve = await findServe(stateDir, cwd);

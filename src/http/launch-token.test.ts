@@ -2,7 +2,9 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { addHttpToken, createHttpTokenSource, hashHttpToken, httpTokensPath, removeHttpToken } from "./http-token-store.js";
+import { addHttpToken, createHttpTokenSource, hashHttpToken, httpTokensPath, readHttpTokens, removeHttpToken } from "./http-token-store.js";
+import { httpCommand } from "../cli/http-command.js";
+import { launchCommand } from "../cli/launch-command.js";
 import { authorizeRequest, identifyCaller } from "./scoped-auth.js";
 import { createHttpLaunchMonitor } from "./http-launch-binding.js";
 
@@ -25,6 +27,26 @@ function fixture() {
   if (!result.ok) throw new Error("fixture token unavailable");
   return { dir, binding, ...result, source: createHttpTokenSource(dir) };
 }
+
+it.each(["serve", "launch"])("%s startup removes dead launch entries but preserves live launches and ordinary tokens", async startup => {
+  const f = fixture();
+  expect(addHttpToken(f.dir, "dead", "member", () => new Date(), { ...f.binding, pid: 2147483647 }).ok).toBe(true);
+  expect(addHttpToken(f.dir, "ordinary", "viewer").ok).toBe(true);
+  if (startup === "serve") createHttpTokenSource(f.dir);
+  else await launchCommand(["codex", "--print-env"], { stateDir: () => f.dir, env: {}, findBinary: () => null,
+    findServe: async () => null, write: () => {}, writeErr: () => {} });
+  const read = readHttpTokens(f.dir);
+  expect(read.ok && read.tokens.map(t => t.name)).toEqual(["launch-fixture", "ordinary"]);
+});
+
+it("token listing labels launch metadata even when the name does not start with launch", async () => {
+  const f = fixture();
+  expect(addHttpToken(f.dir, "client", "member", () => new Date(), f.binding).ok).toBe(true);
+  let output = "";
+  expect(await httpCommand(["tokens", "list"], { stateDir: () => f.dir, write: text => { output += text; } })).toBe(0);
+  expect(output.split("\n").find(line => line.startsWith("client"))).toContain("[launch]");
+  expect(output).not.toContain(f.token);
+});
 
 it("revocation while initial identity is pending wins and heartbeats use only the verified cache", async () => {
   const f = fixture();
