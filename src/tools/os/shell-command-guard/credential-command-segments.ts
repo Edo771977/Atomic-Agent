@@ -22,6 +22,14 @@ export function credentialCommandSegments(input: GuardInput): string[][] {
       const name = programName(words[0] ?? "");
       const args = words.slice(1);
       const bodies: string[] = [];
+      if (name === "cmd") {
+        const flag = args.findIndex(arg => /^\/[ck]$/i.test(arg));
+        if (flag >= 0) bodies.push(args.slice(flag + 1).join(" "));
+      }
+      if (["pwsh", "powershell"].includes(name)) {
+        const flag = args.findIndex(arg => /^-(?:c|command)$/i.test(arg));
+        if (flag >= 0) bodies.push(args.slice(flag + 1).join(" "));
+      }
       if (NESTED_SHELL_PROGRAMS.includes(name)) bodies.push(...scanNestedShellOptions(args, name).scripts);
       if (name === "eval") bodies.push(args.join(" "));
       if (["script", "su", "flock"].includes(name)) {
@@ -41,7 +49,8 @@ export function credentialCommandSegments(input: GuardInput): string[][] {
           if (args[i] !== undefined) bodies.push(args.slice(i).join(" "));
         }
       }
-      if (name === "xargs" || name === "parallel") {
+      const printsData = ["echo", "printf"].includes(programName(shellWrapperSegments(words).at(-1)?.[0] ?? ""));
+      if ((name === "xargs" || name === "parallel") && !printsData) {
         const separator = args.findIndex(word => word === ":::" || word === "::::");
         const template = separator < 0 ? args : args.slice(0, separator);
         let placeholder: string | undefined;
