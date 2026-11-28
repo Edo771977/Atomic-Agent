@@ -57,4 +57,4 @@ Approval and scoped-journal guards are application checks within the supported l
 
 ## Verification
 
-The requested `npm ci`, lint, import boundaries, test typecheck, documentation check and full six-area Vitest invocation are recorded in the adjacent verification file, with baseline comparisons for environmental failures. Additional project-lesson tests cover the unchanged lesson boundary. Concurrent-work exclusion paths are absent from this diff.
+The requested `npm ci`, lint, import boundaries and documentation checks pass. The final full six-area Vitest invocation covers all 767 expected files: **11,569 passed, 19 failed, 17 skipped**. Every failure name reproduces on the exact detached base in the 13 affected files (144 passed, 19 failed, 1 skipped); no branch-only failure remains. Test typechecking reports the same two step-executor TS2345 diagnostics on the base and branch, with no new allowance. [Final verification and named baseline comparison](w81-verification.json). Additional project-lesson tests cover the unchanged lesson boundary. Concurrent-work exclusion paths are absent from this diff.
