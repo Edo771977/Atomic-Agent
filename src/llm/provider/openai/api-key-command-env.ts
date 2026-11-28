@@ -1,5 +1,5 @@
 import { KNOWN_SECRET_ENV_VARS, buildCommandEnv, isSecretEnvName, markAgentToolChild } from "../../../sandbox/command-env.js";
-import type { KeyCommandCredentials } from "./api-key-command-credentials.js";
+import { isCliTelemetryOptOut, isCredentialAliasValue, type KeyCommandCredentials } from "./api-key-command-credentials.js";
 
 /**
  * The environment a provider's `apiKeyCommand` runs with (ATO-1716).
@@ -34,19 +34,20 @@ const AGENT_KEYS = new Set(KNOWN_SECRET_ENV_VARS.map((name) => name.toUpperCase(
 
 export function buildApiKeyCommandEnv(base: NodeJS.ProcessEnv = process.env, credentials: KeyCommandCredentials = {}): NodeJS.ProcessEnv {
   const excluded = new Set(credentials.names?.map(name => name.toUpperCase()));
-  const values = new Set(credentials.values?.filter(Boolean));
+  const values = new Set(credentials.values?.filter(isCredentialAliasValue));
   const passthrough: string[] = [];
   for (const name of Object.keys(base)) {
     const upper = name.toUpperCase();
     if (excluded.has(upper) || AGENT_KEYS.has(upper) ||
         (isSecretEnvName(name) && !CREDENTIAL_HELPER_ENV.test(upper))) {
-      if (base[name]) values.add(base[name]!);
+      if (isCredentialAliasValue(base[name])) values.add(base[name]!);
     }
     if (!isSecretEnvName(name) || AGENT_KEYS.has(upper)) continue;
     if (CREDENTIAL_HELPER_ENV.test(upper)) passthrough.push(name);
   }
   const env = buildCommandEnv(base, passthrough);
   for (const name of Object.keys(env)) {
+    if (isCliTelemetryOptOut(name)) continue;
     const value = env[name] ?? "";
     let urlCredential = false;
     try { const url = new URL(value); urlCredential = !!(url.username || url.password); }
