@@ -1,0 +1,71 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { buildPrompt } from "../../prompt/build-prompt.js";
+import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
+import { createEmptySessionState } from "../../session/session-state.js";
+import { turnsToMessages } from "../../tui/chat/turns-to-messages.js";
+import { LlamaServerClient } from "../llama-server-client.js";
+import { GEMMA4_THINK_PROFILE, PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE, reasoningOpenEmittedByModel } from "../model-profile.js";
+import { checkProfileGrammarAligned, checkProfilePromptAligned } from "../profile-invariants.js";
+import { buildOpenAiChatBody } from "../provider/openai/openai-build-body.js";
+import { buildGrammar, buildGrammarForTools } from "./build-grammar.js";
+import { gbnfAccepts } from "./gbnf-test-helpers.js";
+import { parseToolCalls } from "./tool-call-grammar.js";
+import { createStreamParser, type StreamParseEvent } from "./stream-parser.js";
+
+describe("W10.1 production text contract", () => {
+  const session = {
+    ...createEmptySessionState({ id: "text-contract", workingDir: "/work" }),
+    turns: [
+      { kind: "user" as const, text: "Explain <think> and </thinking>.", at: 1 },
+      { kind: "assistant_tool_call" as const, tool: "os.fs.read", args: { path: "tags.txt" }, at: 2 },
+      { kind: "tool_result" as const, tool: "os.fs.read", status: "ok" as const, summary: "literal <thinking> text </think>", at: 3 },
+      { kind: "assistant_reply" as const, text: "They are literal tags.", at: 4 },
+    ],
+  };
+  const capabilities = { platform: "linux", arch: "x64", browserChannel: "chrome", workingDir: "/work", hasClipboard: false, hasWmctrl: false, hasNotifications: false } as const;
+
+  it("preserves the pre-import history, TUI projection and stable prefix bytes", () => {
+    const built = buildPrompt({ session, capabilities, toolDescriptors: DEFAULT_TOOL_DESCRIPTORS, skillCatalog: [] });
+    const prefix = built.stablePrefix;
+    const request = { prompt: built.text, messages: built.messages };
+    const before = buildOpenAiChatBody(request, "fixture", false);
+    // This snapshot is recorded on main before either upstream import.
+    expect({ prefixSha256: createHash("sha256").update(prefix).digest("hex"), history: before.messages, tui: turnsToMessages(session.turns) }).toMatchSnapshot();
+    const after = buildOpenAiChatBody(request, "fixture", false, { thinkTagSafe: true });
+    expect(after.messages).toEqual(JSON.parse(JSON.stringify(before.messages).replace(/<(\/?)(think|thinking)>/g, "[$1$2]")));
+    expect(turnsToMessages(session.turns)).toEqual(turnsToMessages(structuredClone(session.turns)));
+    expect(session.turns[0]!.text).toContain("<think>");
+  });
+
+  it.each([PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE, GEMMA4_THINK_PROFILE])("runs prompt, grammar, SSE transport and parser on the same root array ($id)", async (profile) => {
+    const built = buildPrompt({ session, capabilities, toolDescriptors: DEFAULT_TOOL_DESCRIPTORS, skillCatalog: [], profile });
+    const grammar = buildGrammarForTools(await buildGrammar(profile), ["memory.notes.store", "reply"]);
+    expect(checkProfilePromptAligned(profile, built.text)).toEqual([]);
+    expect(checkProfileGrammarAligned(profile, grammar)).toEqual([]);
+    const array = JSON.stringify([{ tool: "memory.notes.store", args: { content: 'Preferred mode: "dark".' } }, { tool: "reply", args: { text: "Saved the preference." } }]);
+    const prelude = profile.reasoningStyle === "none" ? "" : reasoningOpenEmittedByModel(profile) ? "<|channel>thought\nchecked<channel|>\n" : "checked</think>\n";
+    const response = prelude + array;
+    expect(gbnfAccepts(grammar, "root", response)).toBe(true);
+    expect(gbnfAccepts(grammar, "root", prelude + array.slice(1, -1))).toBe(false);
+    let sent: Record<string, unknown> = {};
+    const client = new LlamaServerClient({ baseUrl: "http://127.0.0.1:9999", fetchImpl: (async (_url, init) => {
+      sent = JSON.parse(String(init?.body));
+      const sse = [...response].map((content) => `data: ${JSON.stringify({ content, stop: false })}\n\n`).join("") + 'data: {"content":"","stop":true}\n\n';
+      return new Response(sse, { headers: { "content-type": "text/event-stream" } });
+    }) as typeof fetch });
+    const parser = createStreamParser({ preOpenedThink: profile.requiresPromptThinkPrefix && !reasoningOpenEmittedByModel(profile), ...(profile.reasoningStyle === "none" ? {} : { reasoningOpenTag: profile.reasoningOpenTag, reasoningCloseTag: profile.reasoningCloseTag }) });
+    const events: StreamParseEvent[] = [];
+    let received = "";
+    for await (const chunk of client.completeStream({ prompt: built.text, grammar })) { received += chunk.delta; events.push(...parser.push(chunk.delta)); }
+    events.push(...parser.end());
+    expect(sent.grammar).toBe(grammar);
+    expect(sent.prompt).toBe(built.text);
+    expect(received).toBe(response);
+    // A non-reply first call is intentionally silent in the live parser.
+    expect(events.filter((e) => e.kind === "reply_text_delta")).toEqual([]);
+    const reopened = profile.reasoningStyle !== "none" && !reasoningOpenEmittedByModel(profile) ? profile.reasoningOpenTag + received : received;
+    expect(parseToolCalls(reopened, profile.reasoningStyle === "none" ? {} : { openTag: profile.reasoningOpenTag, closeTag: profile.reasoningCloseTag }).calls.map(({ tool, args }) => ({ tool, args }))).toEqual(JSON.parse(array));
+    expect(gbnfAccepts(grammar, "root", prelude + '[{"tool":"memory.notes.store","args":{"content":"Preferred mode: "}}]')).toBe(false);
+  });
+});
