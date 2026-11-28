@@ -31,6 +31,27 @@ function hasUrlCredentials(value: string): boolean {
   catch { return /[a-z][a-z0-9+.-]*:\/\/[^/\s]*@/i.test(value); }
 }
 
+function proxyCarriesBlockedSecret(value: string, blocked: ReadonlySet<string>): boolean {
+  if (!hasUrlCredentials(value)) return false;
+  try {
+    const url = new URL(value);
+    const username = decodeURIComponent(url.username), password = decodeURIComponent(url.password);
+    return [...blocked].some(secret => secret.length > 0 && `${username}:${password}`.includes(secret));
+  } catch {
+    // Ambiguous/malformed userinfo cannot establish independent proxy auth.
+    return true;
+  }
+}
+
+function withoutNoProxyUserinfo(value: string): string {
+  return value.split(",").map(entry => {
+    const at = entry.lastIndexOf("@");
+    if (at < 0) return entry;
+    const prefix = /^(\s*(?:[a-z][a-z0-9+.-]*:\/\/)?)/i.exec(entry)?.[0] ?? "";
+    return prefix + entry.slice(at + 1);
+  }).join(",");
+}
+
 /**
  * A vendor CLI receives only explicitly named operating/proxy variables
  * and its trusted adapter's own subscription token. Configured credentials,
@@ -71,7 +92,8 @@ export function cliChildEnv(
     if (value === undefined || value.startsWith("()") || drop.has(name) || excluded.has(name) || blockedValues.has(value)) continue;
     if (!CLI_OPERATING_ENV.has(name) && !CLI_PROXY_ENV.has(name) && name !== ownToken) continue;
     if (!CLI_PROXY_ENV.has(name) && hasUrlCredentials(value)) continue;
-    env[name === ownToken ? ownToken : key] = value;
+    if (CLI_PROXY_ENV.has(name) && name !== "NO_PROXY" && proxyCarriesBlockedSecret(value, blockedValues)) continue;
+    env[name === ownToken ? ownToken : key] = name === "NO_PROXY" ? withoutNoProxyUserinfo(value) : value;
   }
   return markAgentToolChild(env, base);
 }
