@@ -1,5 +1,5 @@
-import { readFileSync, statSync } from "node:fs";
-import { resolvePidFilePath } from "../backend-paths.js";
+import { statSync } from "node:fs";
+import { readManagedChatPid } from "./managed-chat-pid.js";
 import {
   machineBootTimeMs,
   readCoreOperationLockForTurn,
@@ -141,21 +141,22 @@ export function explainManagedEngineLiveness(
     }
     return pending ? { state: "unknown", reason: "start_pending", lock } : report;
   };
-  let raw: string;
+  let recorded: ReturnType<typeof readManagedChatPid>;
   try {
-    raw = readFileSync(resolvePidFilePath(dataDir), "utf-8").trim();
+    recorded = readManagedChatPid(dataDir);
   } catch (err) {
     return (err as NodeJS.ErrnoException | null)?.code === "ENOENT"
       ? gone({ state: "no_pid", reason: "no_pid_file", lock })
       : { state: "unknown", reason: "pid_unreadable", lock };
   }
-  const pid = Number(raw);
+  const pid = recorded.pid;
+  if (pid === null && recorded.path === null) return gone({ state: "no_pid", reason: "no_pid_file", lock });
   // An empty or garbled record is what `readRunningPid` treats as nothing
   // recorded: no process can be behind it.
-  if (!Number.isInteger(pid) || pid <= 0) return gone({ state: "no_pid", reason: "pid_empty", lock });
+  if (pid === null) return gone({ state: "no_pid", reason: "pid_empty", lock });
   // A record from before the last reboot: pids start over at boot, so the
   // number may now name an unrelated live process (ATO-1275).
-  if (pidFileBeforeBoot(dataDir, probes.bootTimeMs ?? machineBootTimeMs)) {
+  if (pidFileBeforeBoot(recorded.path, probes.bootTimeMs ?? machineBootTimeMs)) {
     return gone({ state: "dead", reason: "pid_before_boot", lock });
   }
   const answer = pidLiveness(pid);
@@ -163,9 +164,9 @@ export function explainManagedEngineLiveness(
   return { state: "alive", reason: answer === "foreign" ? "pid_foreign" : "pid_alive", lock };
 }
 
-function pidFileBeforeBoot(dataDir: string, bootTimeMs: () => number): boolean {
+function pidFileBeforeBoot(path: string | null, bootTimeMs: () => number): boolean {
   try {
-    return writtenBeforeBoot(statSync(resolvePidFilePath(dataDir)).mtimeMs, bootTimeMs());
+    return path !== null && writtenBeforeBoot(statSync(path).mtimeMs, bootTimeMs());
   } catch {
     return false;
   }
@@ -191,14 +192,14 @@ export function readManagedModelProcess(
   dataDir: string,
   probes: Pick<ManagedEngineLivenessProbes, "pidLiveness" | "bootTimeMs"> = {},
 ): ManagedModelProcess {
-  let raw: string;
+  let recorded: ReturnType<typeof readManagedChatPid>;
   try {
-    raw = readFileSync(resolvePidFilePath(dataDir), "utf-8").trim();
+    recorded = readManagedChatPid(dataDir);
   } catch (err) {
     return (err as NodeJS.ErrnoException | null)?.code === "ENOENT" ? "none" : "unknown";
   }
-  const pid = Number(raw);
-  if (!Number.isInteger(pid) || pid <= 0) return "none";
-  if (pidFileBeforeBoot(dataDir, probes.bootTimeMs ?? machineBootTimeMs)) return "none";
+  const pid = recorded.pid;
+  if (pid === null) return "none";
+  if (pidFileBeforeBoot(recorded.path, probes.bootTimeMs ?? machineBootTimeMs)) return "none";
   return (probes.pidLiveness ?? classifyPidLiveness)(pid) === "dead" ? "none" : "running";
 }

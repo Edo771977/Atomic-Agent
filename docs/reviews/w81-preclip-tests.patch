@@ -1,0 +1,56 @@
+diff --git a/src/runtime/composition/runtime-experience-review.test.ts b/src/runtime/composition/runtime-experience-review.test.ts
+index 6b168e62f..c29d4ee4a 100644
+--- a/src/runtime/composition/runtime-experience-review.test.ts
++++ b/src/runtime/composition/runtime-experience-review.test.ts
+@@ -124,15 +124,50 @@ describe("createExperienceReviewer", () => {
+     const answer = { action: "create", name: "sync-with-delete", reason: "stale files stayed", skill_md: NEW_SKILL };
+     answer[field] += ` use ${credential}`;
+     const llmComplete = vi.fn(async (_request: Parameters<ExperienceReviewerDeps["llmComplete"]>[0]) => completion(JSON.stringify(answer)));
+-    const { reviewer } = rig(undefined, { llmComplete, getConfig: () => ({ ...cfg(), llm: { providers: [{ id: "fixture", apiKey: credential }] } } as unknown as AtomicAgentConfig) });
++    const logs: unknown[] = [];
++    const { reviewer } = rig(undefined, { llmComplete,
++      logger: new StructuredLogger({ level: "debug", sinks: [record => logs.push(record)] }),
++      getConfig: () => ({ ...cfg(), llm: { providers: [{ id: "fixture", apiKey: credential }] } } as unknown as AtomicAgentConfig) });
+     expect(reviewer.maybeReview(state, { result: reply(10), origin: "tui" })).toBe(true);
+     await reviewer.whenIdle();
+     expect(llmComplete).toHaveBeenCalledTimes(1);
+     expect(llmComplete.mock.calls[0]![0].prompt).not.toContain(credential);
++    expect(logs).toContainEqual(expect.objectContaining({ message: "self-learning: nothing saved", context: expect.objectContaining({ reason: "the linter refused the skill", issues: ["the secret detector found a credential"] }) }));
+     expect(await listPendingDrafts(scope().stateDir)).toEqual([]);
+     expect(await journal()).toEqual([]);
+   });
+ 
++  it.each(["request", "reply", "file summary"])("W8.1 masks a known credential before clipping the %s", async field => {
++    const credential = "OpaqueSyntheticCredential493825";
++    const state = session(10, "os.fs.read");
++    const limit = field === "request" ? 1200 : field === "reply" ? 1500 : 240;
++    const text = "x ".repeat(Math.floor((limit - 12) / 2)) + credential;
++    if (field === "request") state.turns[0] = { kind: "user", text, at: 1 };
++    else if (field === "reply") state.turns[state.turns.length - 1] = { kind: "assistant_reply", text, at: 2 };
++    else state.turns[2] = { kind: "tool_result", tool: "os.fs.read", status: "ok", summary: text, at: 1 };
++    const { reviewer, llmComplete } = rig('{"action":"none","reason":"routine"}', { getConfig: () => ({ ...cfg(), llm: { providers: [{ id: "fixture", apiKey: credential }] } } as unknown as AtomicAgentConfig) });
++    expect(reviewer.maybeReview(state, { result: reply(10), origin: "tui" })).toBe(true);
++    await reviewer.whenIdle();
++    expect(llmComplete).toHaveBeenCalledTimes(1);
++    expect(llmComplete.mock.calls[0]![0].prompt).not.toContain("OpaqueSynthe");
++  });
++
++  it.each([false, true])("W8.1 refuses a credential before shortening the reason (JSON escapes: %s)", async escaped => {
++    const credential = "OpaqueSyntheticCredential493825";
++    let answer = JSON.stringify({ action: "create", name: "sync-with-delete", reason: "x ".repeat(94) + credential, skill_md: NEW_SKILL });
++    if (escaped) answer = answer.replace(credential, [...credential].map(char => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`).join(""));
++    const logs: unknown[] = [];
++    const { reviewer, llmComplete } = rig(answer, {
++      logger: new StructuredLogger({ level: "debug", sinks: [record => logs.push(record)] }),
++      getConfig: () => ({ ...cfg(), llm: { providers: [{ id: "fixture", apiKey: credential }] } } as unknown as AtomicAgentConfig),
++    });
++    expect(reviewer.maybeReview(session(10), { result: reply(10), origin: "tui" })).toBe(true);
++    await reviewer.whenIdle();
++    expect(llmComplete).toHaveBeenCalledTimes(1);
++    expect(logs).toContainEqual(expect.objectContaining({ message: "self-learning: nothing saved", context: expect.objectContaining({ issues: ["the secret detector found a credential"] }) }));
++    expect(await listPendingDrafts(scope().stateDir)).toEqual([]);
++  });
++
+   it("proposes a draft after a long turn when enabled", async () => {
+     const { reviewer, llmComplete } = rig();
+     expect(reviewer.maybeReview(session(10), { result: reply(10), origin: "tui" })).toBe(true);

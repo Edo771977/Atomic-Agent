@@ -160,6 +160,9 @@ export class TurnController {
       // without ever calling `run()`.
       await waitOrAbort(previousSettled, signal);
       reachedFront = true;
+      // The wait may have resolved just before cancellation removed its
+      // listener. Recheck at dispatch, before installing the turn's hook.
+      if (signal?.aborted) throw abortReason(signal);
       if (eventHook) {
         this.currentHooks.set(sessionId, eventHook);
       }

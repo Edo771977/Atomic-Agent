@@ -26,6 +26,7 @@ import { RequestBudgetNotices } from "../request-budget-notices.js";
 import { CHANNEL_RESTRICTED_CODE, CHANNEL_RESTRICTED_NOTICE, ChannelRestrictedError, createSessionProviderPolicy } from "../session-provider-policy.js";
 import { currentProviderPolicy, currentProviderPolicyFrame, makeProviderPolicy } from "../../llm/provider-policy.js";
 import { createSessionReadTaint, READ_TAINT_METADATA_KEY } from "../session-read-taint.js";
+import { INTERRUPTED_TURN_ENDING } from "../../session/session-store.js";
 import { currentBrowserScope, onBrowserWorkerEnd, runInBrowserScope, type BrowserRunScope } from "../../tools/browser/browser-run-scope.js";
 
 function deferred<T>() {
@@ -85,6 +86,7 @@ describe("runtime turn ownership recipes", () => {
     const turnController = new TurnController();
     const steeringInbox = new SteeringInbox();
     let closing = false;
+    let stopping = false;
     const deps: RuntimeTurnDependencies = {
       sessions: { sessionStore, turnContext: traces.turnContext, turnRequests, turnPreviousReplies },
       execution: {
@@ -101,10 +103,10 @@ describe("runtime turn ownership recipes", () => {
         releaseSession: id => { events.push(`unpin:${id}`); traces.releaseSession(id); },
       },
       telemetry: { observability: { getAnalytics: () => null }, analyticsStateStore: new AnalyticsStateStore(join(dir, "analytics.json")), turnUsageMeter: new TurnUsageMeter() },
-      state, lifecycle: { isShutdown: () => closing }, logger,
+      state, lifecycle: { isShutdown: () => closing, isStopping: () => stopping }, logger,
     };
     const service = createRuntimeTurnService(config, deps);
-    return { config, traces, providers, state, events, rows, checkpoints, turnRequests, turnPreviousReplies, sessionStore, loop, turnController, steeringInbox, deps, service, setClosing: (value: boolean) => { closing = value; } };
+    return { config, traces, providers, state, events, rows, checkpoints, turnRequests, turnPreviousReplies, sessionStore, loop, turnController, steeringInbox, deps, service, setClosing: (value: boolean) => { closing = value; }, setStopping: (value: boolean) => { stopping = value; } };
   }
   beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), "atomic-runtime-turns-")); fixture = await makeFixture(); });
   afterEach(async () => {
@@ -413,6 +415,74 @@ describe("runtime turn ownership recipes", () => {
     await expect(fixture.service.executeTurn(old, "request", { signal: abort.signal })).rejects.toBe(failure);
     expect(fixture.rows.get(old.id)).toMatchObject({ status: "cancelled", lastError: "prior error" });
     expect(fixture.events.slice(-4)).toEqual(["release:cancelled", "shell-turn", "clear:session", "unpin:session"]);
+  });
+
+  const cancelledLoop = () => fixture.loop.runTurn.mockImplementation(async (value: SessionState, options: RunTurnOptions) => {
+    const out = result(value, options);
+    return { ...out, session: { ...out.session, status: "cancelled", lastError: null }, reason: "cancelled" } as RunTurnResult;
+  });
+
+  it("W2.1 never turns an earlier human Stop into a serve quit while unwinding", async () => {
+    const abort = new AbortController();
+    fixture.loop.runTurn.mockImplementationOnce(async (value, options) => {
+      abort.abort();
+      fixture.setStopping(true);
+      return { ...result(value, options), reason: "cancelled", session: { ...value, status: "cancelled", lastError: null } };
+    });
+    const output = await fixture.service.executeTurn(session(), "request", { signal: abort.signal });
+    expect(output.session).toMatchObject({ status: "cancelled", lastError: null });
+  });
+
+  it("W2.1 keeps the thrown error instance, prototype and cause during serve quit", async () => {
+    const abort = new AbortController();
+    const failure = new TypeError("fixture-private-token C:\\private\\account", { cause: new RangeError("cause") });
+    fixture.loop.runTurn.mockImplementationOnce(async () => {
+      fixture.setStopping(true);
+      abort.abort();
+      throw failure;
+    });
+    const old = session();
+    fixture.rows.set(old.id, old);
+    await expect(fixture.service.executeTurn(old, "request", { signal: abort.signal })).rejects.toBe(failure);
+    expect(failure).toBeInstanceOf(TypeError);
+    expect(failure.cause).toBeInstanceOf(RangeError);
+    expect(fixture.rows.get(old.id)).toMatchObject(INTERRUPTED_TURN_ENDING);
+  });
+
+  it("a chat turn cancelled while the host stops ends as interrupted, its transcript kept (ATO-1688)", async () => {
+    cancelledLoop();
+    fixture.setStopping(true);
+    const output = await fixture.service.executeTurn(session(), "request");
+    expect(fixture.rows.get("session")).toMatchObject({ status: INTERRUPTED_TURN_ENDING.status, lastError: INTERRUPTED_TURN_ENDING.lastError });
+    expect(fixture.rows.get("session")?.turns.map((t) => t.kind)).toEqual(["user", "assistant_reply"]);
+    expect(output.session.lastError).toBe(INTERRUPTED_TURN_ENDING.lastError);
+  });
+
+  it("a person's Stop keeps its own end, with the host running or only shutting down (ATO-1688)", async () => {
+    cancelledLoop();
+    await fixture.service.executeTurn(session("a"), "request");
+    expect(fixture.rows.get("a")).toMatchObject({ status: "cancelled", lastError: null });
+    fixture.setClosing(true);
+    await fixture.service.executeTurn(session("b"), "request");
+    expect(fixture.rows.get("b")).toMatchObject({ status: "cancelled", lastError: null });
+  });
+
+  it("a task's turn cancelled while the host stops keeps its own end: the task runner runs it again (ATO-1688)", async () => {
+    cancelledLoop();
+    fixture.setStopping(true);
+    await fixture.service.executeTurn(session(), "request", { checkpoint: { taskId: "task-1" } });
+    expect(fixture.rows.get("session")).toMatchObject({ status: "cancelled", lastError: null });
+  });
+
+  it("a thrown chat turn aborted while the host stops is released as interrupted (ATO-1688)", async () => {
+    const old = { ...session(), lastError: "prior error" };
+    fixture.rows.set(old.id, old);
+    const abort = new AbortController(); abort.abort();
+    const failure = new Error("transport wrapped abort");
+    fixture.loop.runTurn.mockRejectedValue(failure);
+    fixture.setStopping(true);
+    await expect(fixture.service.executeTurn(old, "request", { signal: abort.signal })).rejects.toBe(failure);
+    expect(fixture.rows.get(old.id)).toMatchObject(INTERRUPTED_TURN_ENDING);
   });
 
   it("ephemeral workers bypass persistence, trace pins and normal turn tracking", async () => {

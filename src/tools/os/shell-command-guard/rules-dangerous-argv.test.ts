@@ -47,7 +47,10 @@ it.each([
   'atag "$TOPIC" list',
   'atomic-agent skill "$ACTION" demo',
 ])("flags opaque agent-command provenance: %s", (line) => {
-  expect(guardLine(line).rule).toBe("dangerous.skill_approval_origin");
+  // These CLI forms now require explicit one-shot consent before the older
+  // generic origin rule; other opaque provenance cases retain that rule.
+  const explicit = ["env -i atag skill list", "env -i0 atag skill list", "env -vi atag skill list", "env -iu SAMPLE atag skill list", "env - atag skill list", "env --ignore-environment atomic-agent skill list", "env --i atag skill list", "env --ignore-env atag skill list", 'atag "$TOPIC" list'].includes(line);
+  expect(guardLine(line).rule).toBe(explicit ? "dangerous.secrets_config_import" : "dangerous.skill_approval_origin");
 });
 
 it.each(["env -u limi atag skill list", "env -- printf -i", "env printf -i"])(

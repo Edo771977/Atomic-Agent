@@ -9,6 +9,8 @@ TurnController serializes turns on the same session and permits independent sess
 
 Public runTurn enqueues; executeTurn is for a caller that already holds the lock, notably sidecar integration. Nesting the queue inside itself deadlocks. Shared browser/backend resources remain shared even though sessions are independent.
 
+Serve calls `beginShutdown` before closing its connections. A chat turn that cancellation cuts off at that point keeps its transcript and receives the interrupted ending, so the person can Continue. A previous human Stop retains its own ending even if serve begins closing while that cancellation unwinds. A plain `shutdown` does not imply this serve notification. Durable task turns retain task-runner recovery rather than a separate chat Continue. The FIFO rechecks cancellation at dispatch after acquiring the lock, including the boundary after the queue wait removed its abort listener.
+
 Steering enters a running turn at its next checkpoint. A false return means the message was not accepted; each ingress must apply its documented queue/new-turn policy rather than drop it. Query isBusy is not an atomic steering acceptance test.
 
 ## Resources

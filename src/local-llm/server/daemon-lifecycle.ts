@@ -1,3 +1,4 @@
+import { readManagedChatPid } from "./managed-chat-pid.js";
 import { loadCoreSession, recoverOrphanedCoreSessions, stopCoreSession, coreSessionStatus } from "../core/core-sessions.js";
 import { coreSessionPath, orphanedCoreSession, type ManagedEngine } from "../core/core-state.js";
 import {
@@ -1193,18 +1194,7 @@ export function readChatDaemonPidState(dataDir: string): ChatDaemonPidState {
 }
 
 function readRecordedChatPid(dataDir: string): number | null {
-  try {
-    const record = JSON.parse(readFileSync(coreSessionPath(dataDir, "chat"), "utf-8")) as { pid?: unknown };
-    if (Number.isInteger(record.pid) && (record.pid as number) > 0) return record.pid as number;
-  } catch {
-    /* no Core session record: fall back to the pid file */
-  }
-  try {
-    const pid = Number(readFileSync(resolvePidFilePath(dataDir), "utf-8").trim());
-    return Number.isInteger(pid) && pid > 0 ? pid : null;
-  } catch {
-    return null;
-  }
+  try { return readManagedChatPid(dataDir).pid; } catch { return null; }
 }
 
 /**
@@ -1672,11 +1662,12 @@ function chatServerTarget(dataDir: string, port?: number): { pid: number; port: 
   const core = (() => {
     try {
       return JSON.parse(readFileSync(coreSessionPath(dataDir, "chat"), "utf-8")) as
-        { pid?: unknown; port?: unknown; api_key?: unknown };
+        { pid?: unknown; port?: unknown; api_key?: unknown; awaitingExit?: unknown };
     } catch {
       return null;
     }
   })();
+  if (core?.awaitingExit === true) return null;
   if (core && typeof core.pid === "number" && typeof core.port === "number") {
     return { pid: core.pid, port: core.port, apiKey: typeof core.api_key === "string" ? core.api_key : null };
   }
