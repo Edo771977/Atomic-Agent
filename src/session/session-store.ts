@@ -713,6 +713,7 @@ export class SessionStore {
         progress: serializeTurnProgress(progress),
       }) as { changes: number };
       if (result.changes === 0) throw ROLLBACK;
+      this.invalidateSessionSearch(state.id);
       return true;
     }, false);
   }
@@ -1066,7 +1067,10 @@ export class SessionStore {
           const result = this.insertIfAbsentStmt.run(
             this.serialize(endLiveTurn(state), null),
           ) as { changes: number };
-          if (result.changes > 0) inserted.push(state.id);
+          if (result.changes > 0) {
+            this.invalidateSessionSearch(state.id);
+            inserted.push(state.id);
+          }
         }
         return inserted;
       },
