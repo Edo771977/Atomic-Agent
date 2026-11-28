@@ -22,8 +22,13 @@ describe("incognito boot purge (W11.1)", () => {
     const task = tasks.create({ sessionId: "private", userMessage: "W11_PRIVATE_PROMPT_SENTINEL", origin: "cli", maxAttempts: 1 });
     const now = Date.now();
     tasks.markRunning(task.id, now);
-    const purge = () => tasks.removeForSessionAtBoot("private", { staleAfterMs: 300_000, now });
-    return { dir, db, tasks, task, now, purge };
+    const boot = new TaskStore({ dbFile: file, ownerProbe: {
+      pid: 30, host: "fixture-host", hostUptime: () => 50_000,
+      isAlive: () => true, processStartOf: () => null,
+    } });
+    cleanups.push(() => boot.close());
+    const purge = () => boot.removeForSessionAtBoot("private", { staleAfterMs: 300_000, now });
+    return { dir, db, tasks, boot, task, now, purge };
   }
 
   it("deletes a recent ownerless claim and its run log, then has nothing to purge", () => {
@@ -39,7 +44,7 @@ describe("incognito boot purge (W11.1)", () => {
     const f = fixture();
     f.db.prepare("UPDATE tasks SET run_owner = ?, started_at = ?").run("not-json", f.now - 600_000);
     // Models the documented failed owner-column migration/read capability.
-    if (kind === "unavailable") Object.defineProperty(f.tasks, "runOwnersUnavailable", { value: "unreadable" });
+    if (kind === "unavailable") Object.defineProperty(f.boot, "runOwnersUnavailable", { value: "unreadable" });
     expect(f.purge()).toBeNull();
     expect(f.tasks.get(f.task.id)?.status).toBe("running");
     expect(f.tasks.listRuns(f.task.id)).toHaveLength(1);
@@ -76,5 +81,21 @@ describe("incognito boot purge (W11.1)", () => {
       expect(bytes.includes(Buffer.from("W11_PRIVATE_ERROR_SENTINEL")), file).toBe(false);
     }
     expect(f.tasks.list().map(task => task.userMessage)).toEqual(["W11_ORDINARY_KEEP"]);
+  });
+
+  it("reports a pinned WAL reader and completes the same cleanup on retry", () => {
+    const f = fixture();
+    f.db.prepare("UPDATE tasks SET run_owner = NULL").run();
+    f.db.exec("BEGIN");
+    f.db.prepare("SELECT user_message FROM tasks").all();
+    try {
+      expect(f.purge).toThrow(/reader|locked/);
+    } finally {
+      f.db.exec("ROLLBACK");
+    }
+    expect(f.purge()).toBe(0);
+    for (const file of readdirSync(f.dir)) {
+      expect(readFileSync(join(f.dir, file)).includes(Buffer.from("W11_PRIVATE_PROMPT_SENTINEL")), file).toBe(false);
+    }
   });
 });

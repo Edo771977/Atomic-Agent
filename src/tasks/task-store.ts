@@ -870,7 +870,25 @@ export class TaskStore {
       }
       return this.purgeSessionTasks(sessionId);
     });
-    return remove.immediate();
+    // Private prompts and run errors must leave freed database pages too.
+    // Keep the fork's ownership check and purge in the same write transaction.
+    const secureDelete = this.db.pragma("secure_delete", { simple: true });
+    this.db.pragma("secure_delete = ON");
+    try {
+      const deleted = remove.immediate();
+      if (deleted !== null) {
+        // Legacy writes may have left older copies in page slack before
+        // secure_delete was enabled. Rebuild once before dropping the chat.
+        this.db.exec("VACUUM");
+        const checkpoint = this.db.pragma("wal_checkpoint(TRUNCATE)") as Array<{ busy: number }>;
+        if (checkpoint.some(row => row.busy !== 0)) {
+          throw new Error("private task cleanup is waiting for a database reader");
+        }
+      }
+      return deleted;
+    } finally {
+      this.db.pragma(`secure_delete = ${Number(secureDelete)}`);
+    }
   }
 
   /** Startup migration for retained Retry cards, including accepted and dismissed history. */
