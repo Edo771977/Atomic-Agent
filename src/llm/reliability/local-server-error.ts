@@ -1,6 +1,7 @@
 import { LlamaServerError } from "../llama-server-client.js";
 import { llamaLegacyPortNote } from "../llama-default-port-note.js";
 import { OpenAiHttpError } from "../provider/openai/openai-http.js";
+import { httpErrorClassification, type HttpErrorClassification } from "../provider/openai/http-error-classification.js";
 import {
   LOCAL_BAD_REQUEST_SENTENCE,
   localBadRequestAdvice,
@@ -202,7 +203,7 @@ function fromOpenAiError(err: OpenAiHttpError): LocalServerError | null {
     };
   }
   if (!isLocalProviderUrl(err.url)) return null;
-  return badRequest(err.status, err.body?.type, err.body?.text ?? err.message, err.url);
+  return badRequest(err.status, err.body?.type, err.body?.text ?? err.message, err.url, httpErrorClassification(err));
 }
 
 function badRequest(
@@ -210,15 +211,16 @@ function badRequest(
   type: string | undefined,
   text: string,
   url: string,
+  classified?: HttpErrorClassification,
 ): LocalServerError | null {
-  const kind = localBadRequestKind(status, type, text);
+  const kind = classified === undefined ? localBadRequestKind(status, type, text) : classified.localKind;
   if (kind === null) return null;
   return {
     code: BAD_REQUEST_CODE[kind],
     status: 400,
     url,
     message: LOCAL_BAD_REQUEST_SENTENCE[kind],
-    advice: localBadRequestAdvice(kind, text),
+    advice: classified?.localAdvice ?? localBadRequestAdvice(kind, text),
   };
 }
 

@@ -68,11 +68,10 @@ describe("redactProviderDetail", () => {
     );
   });
 
-  it("ignores a key too short to be one, rather than shredding words", () => {
-    // `split(apiKey).join("***")` on a 3-character "key" would cut the
-    // message to pieces; the length floor is what stops it.
+  it("redacts a known key even when it is a short ordinary word", () => {
+    // Explicitly supplied credentials remain confidential regardless of length.
     expect(redactProviderDetail("the model was not found", "the")).toBe(
-      "the model was not found",
+      "*** model was not found",
     );
   });
 });

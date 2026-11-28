@@ -18,6 +18,7 @@
  * static rule covers the ids we know, this covers the next one.
  */
 
+import { httpErrorClassification } from "./http-error-classification.js";
 const ONLY_ALLOWED_RE = /only\s+([0-9]+(?:\.[0-9]+)?)\s+is\s+allowed/i;
 
 /** How far from the "only N is allowed" phrase "temperature" may be. */
@@ -49,15 +50,57 @@ export function allowedTemperatureFromError(err: unknown): number | undefined {
  * (ATO-1397), OpenAI's reasoning models call it an unsupported parameter,
  * strict validators call it unknown or not permitted.
  */
+// Preserve main's diagnostic vocabulary and proximity, after selecting actual
+// validation evidence rather than scanning request/prompt echoes.
 const FIELD_REFUSED_RE =
   /\b(?:deprecated|no longer supported|not supported|unsupported|not allowed|not permitted|unknown (?:parameter|field)|unrecognized|removed)\b/gi;
-
-/**
- * How far from the refusal word "temperature" may be. Tighter than for
- * the named value: validators that echo the request body back would
- * otherwise put "temperature" near a refusal of some other field.
- */
 const REFUSAL_NEAR_CHARS = 80;
+const REQUEST_ARGUMENT_RE = /\bunrecognized request argument(?: supplied)?\s*[:=]?\s*['"`]*temperature\b/i;
+const EXTRA_TEMPERATURE_RE = /\btemperature['"`:\s]*extra inputs (?:are )?not (?:permitted|allowed)\b/i;
+// vLLM serializes this validation row as Python repr inside error.message.
+// Admit only the canonical validation prefix; never scan its input/ctx prose.
+const VLLM_EXTRA_TEMPERATURE_RE = /^\s*\[\s*\{\s*['"]type['"]\s*:\s*['"]extra_forbidden['"]\s*,\s*['"]loc['"]\s*:\s*[\[(]\s*['"]body['"]\s*,\s*['"]temperature['"]\s*,?\s*[\])]\s*,\s*['"]msg['"]\s*:\s*['"]Extra inputs are not permitted['"]/;
+
+/** Read validation evidence only, never request echoes, Pydantic input/ctx or quoted prompts. */
+function temperatureEvidence(text: string): string[] {
+  const raw = text.replace(/^openai provider \d+:\s*/, "").trim();
+  const evidence: string[] = [];
+  function message(value: string): void {
+    const diagnostic = value.replace(/\b(?:prompt|messages?|input)['"]?\s*[:=]\s*['"`][\s\S]*/gi, "")
+      .replace(/;\s*request\s+(?:had|contains?|body)\b[\s\S]*/gi, "");
+    const named = /\b(?:unsupported|unknown|unrecognized|deprecated|removed)\s+(?:parameter|field|value)\s*[:=]\s*['"`]?([A-Za-z_][A-Za-z0-9_]*)/i.exec(diagnostic);
+    if (named && named[1]!.toLowerCase() !== "temperature") return;
+    evidence.push(VLLM_EXTRA_TEMPERATURE_RE.test(diagnostic) ? "temperature: Extra inputs are not permitted" : diagnostic);
+  }
+  function visit(value: unknown, depth: number): void {
+    if (depth > 8) return;
+    if (typeof value === "string") { message(value); return; }
+    if (Array.isArray(value)) { for (const item of value) visit(item, depth + 1); return; }
+    if (!value || typeof value !== "object") return;
+    const row = value as Record<string, unknown>;
+    if (typeof row.param === "string" && (row.code === "unsupported_value" || row.code === "unsupported_parameter")) {
+      if (row.param === "temperature") evidence.push("Unsupported parameter: temperature");
+      return;
+    }
+    if (Array.isArray(row.loc)) {
+      if (row.loc.includes("temperature") && typeof row.msg === "string") message(`temperature: ${row.msg}`);
+      return;
+    }
+    if (typeof row.message === "string") message(row.message);
+    for (const key of ["error", "detail", "errors"]) if (row[key] !== undefined) visit(row[key], depth + 1);
+  }
+  try { visit(JSON.parse(raw), 0); }
+  catch { message(raw); }
+  return evidence;
+}
+
+function sentenceRefusesTemperature(text: string): boolean {
+  for (const match of text.matchAll(FIELD_REFUSED_RE)) {
+    if (/temperature/i.test(text.slice(Math.max(0, match.index - REFUSAL_NEAR_CHARS),
+      match.index + match[0].length + REFUSAL_NEAR_CHARS))) return true;
+  }
+  return REQUEST_ARGUMENT_RE.test(text) || EXTRA_TEMPERATURE_RE.test(text);
+}
 
 /**
  * Whether a 400 body refuses `temperature` as a field. A body that names
@@ -66,14 +109,7 @@ const REFUSAL_NEAR_CHARS = 80;
  * temperature near it, or a range error ("must be at most 1").
  */
 export function parseTemperatureRefused(text: string): boolean {
-  if (parseAllowedTemperature(text) !== undefined) return false;
-  for (const match of text.matchAll(FIELD_REFUSED_RE)) {
-    const at = match.index ?? 0;
-    const from = Math.max(0, at - REFUSAL_NEAR_CHARS);
-    const to = at + match[0].length + REFUSAL_NEAR_CHARS;
-    if (/temperature/i.test(text.slice(from, to))) return true;
-  }
-  return false;
+  return temperatureEvidence(text).some(sentence => parseAllowedTemperature(sentence) === undefined && sentenceRefusesTemperature(sentence));
 }
 
 /**
@@ -87,9 +123,30 @@ export type TemperatureLesson =
 export function temperatureLessonFromError(
   err: unknown,
 ): TemperatureLesson | undefined {
-  const value = allowedTemperatureFromError(err);
-  if (value !== undefined) return { kind: "fixed", value };
+  const classified = httpErrorClassification(err);
+  if (classified !== undefined) return classified.temperature;
   if (!(err instanceof Error)) return undefined;
-  if ((err as { status?: unknown }).status !== 400) return undefined;
-  return parseTemperatureRefused(err.message) ? { kind: "forbidden" } : undefined;
+  const status = (err as { status?: unknown }).status;
+  return temperatureLessonFromResponse(
+    typeof status === "number" ? status : undefined,
+    err.message,
+  );
+}
+
+/**
+ * The same lesson read off a raw answer (status and body text), for the
+ * callers that hold a `Response` rather than a thrown error: the key
+ * check and the contract probe (#1554).
+ */
+export function temperatureLessonFromResponse(
+  status: number | undefined,
+  text: string,
+): TemperatureLesson | undefined {
+  if (status !== 400) return undefined;
+  for (const sentence of temperatureEvidence(text)) {
+    const value = parseAllowedTemperature(sentence);
+    if (value !== undefined) return { kind: "fixed", value };
+    if (sentenceRefusesTemperature(sentence)) return { kind: "forbidden" };
+  }
+  return undefined;
 }
