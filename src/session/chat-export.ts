@@ -4,6 +4,7 @@ import { decodeHTML } from "entities";
 import {
   knownSecretsFromEnv,
   maskSecrets,
+  mayContainProjectedSecret,
   MIN_KNOWN_SECRET_LENGTH,
   redactedMarker,
   type KnownSecret,
@@ -110,6 +111,9 @@ function maskPresentationText(text: string, known: readonly KnownSecret[]): stri
 }
 
 function projectPresentationText(value: string, stripMarkdown = true): string {
+  if (/^[\x20-\x7e\r\n]*$/.test(value) && !value.includes("&")) {
+    return value.replace(stripMarkdown ? /[*_`~\\\r\n]/g : /[\r\n]/g, "");
+  }
   return decodeReferences(value).replace(/\u00a0/g, "").normalize("NFKD")
     .replace(stripMarkdown ? /[\p{M}\p{Default_Ignorable_Code_Point}\p{Cc}\ufffe\uffff*_`~\\]/gu
       : /[\p{M}\p{Default_Ignorable_Code_Point}\p{Cc}\ufffe\uffff]/gu, "");
@@ -212,6 +216,18 @@ function exportMarkdownBlocks(text: string): string[] {
 
 const EXPORT_PROJECTION_SYNTAX = /[*_`~&\[\\<|]| {2}\r?\n|[^\x20-\x7e\r\n]/u;
 
+function containsSubsequence(text: string, needle: string): boolean {
+  let at = 0;
+  for (let i = 0; i < text.length; i += 1) if (text[i] === needle[at] && ++at === needle.length) return true;
+  return needle.length === 0;
+}
+
+function standaloneExportLine(block: string): boolean {
+  return block.length <= 2_048 && !block.includes("<")
+    && (block.indexOf("\n") < 0 || block.indexOf("\n") === block.length - 1)
+    && !/^ {0,3}(?:`{3,}|~{3,})/.test(block);
+}
+
 /** Mask both source forms and the inline presentation of each parsed block. */
 export function maskChatExportText(text: string, options: ChatExportOptions = {}): string {
   if (text.length === 0) return text;
@@ -220,21 +236,31 @@ export function maskChatExportText(text: string, options: ChatExportOptions = {}
   // Plain printable ASCII has no presentation transform to project. Controls
   // stay on the slow path because document encoders can remove them.
   if (/^[\x20-\x7e]*$/.test(text) && !EXPORT_PROJECTION_SYNTAX.test(text)) return maskSecrets(text, known);
+  const admissionNeedles = known.map(secret => projectPresentationText(secret.value).replace(/\s/g, ""));
+  const harmless = (projected: string): boolean => !admissionNeedles.some(needle => containsSubsequence(projected, needle))
+    && !mayContainProjectedSecret(projected.replace(/\s/g, ""));
+  if (standaloneExportLine(text) && harmless(projectPresentationText(text))) return maskSecrets(text, known);
   text = maskPresentationText(text, known);
   if (!EXPORT_PROJECTION_SYNTAX.test(text)) return text;
   const needles = known.map(secret => projectPresentationText(secret.value)).filter(value => value.length >= MIN_KNOWN_SECRET_LENGTH);
   let parserWorkLeft = 32_768;
+  // One proven harmless line, local to this document and its fixed known values.
+  // Blank separator blocks do not evict it; storage remains bounded to 2K.
+  let lastHarmlessLine: string | undefined;
   return exportMarkdownBlocks(text).map(block => {
     if (!EXPORT_PROJECTION_SYNTAX.test(block)) return block;
-    const projected = projectPresentationText(block);
+    if (block === lastHarmlessLine) return block;
     const detectorText = projectPresentationText(block, false);
+    const projected = detectorText.replace(/[*_`~\\]/g, "");
+    // Only a small standalone line can bypass the parser budget. Multiline
+    // joins, opaque HTML/fence contexts and large blocks keep the full path.
+    if (standaloneExportLine(block) && harmless(projected)) {
+      lastHarmlessLine = block;
+      return block;
+    }
     // Encoding can drop controls/ignorables even without a configured key.
     if (maskSecrets(detectorText, known) !== detectorText || maskSecrets(projected, known) !== projected) return redactedMarker("secret");
-    const possibleKey = () => needles.some(needle => {
-      let at = 0;
-      for (let i = 0; i < projected.length; i += 1) if (projected[i] === needle[at] && ++at === needle.length) return true;
-      return false;
-    });
+    const possibleKey = () => needles.some(needle => containsSubsequence(projected, needle));
     // A reference label can be resolved by a definition in another block. Do
     // not require document-wide lexing to detect that join: fail closed on a
     // possible key subsequence in linked markup, regardless of reference scope.
@@ -243,7 +269,7 @@ export function maskChatExportText(text: string, options: ChatExportOptions = {}
       if (possibleKey() || maskSecrets(labels, known) !== labels) return redactedMarker("complex-markdown");
     }
     if (block.length > 2_048 || block.length > parserWorkLeft) {
-      if (possibleKey() || maskSecrets(projected, known) !== projected) return redactedMarker("complex-markdown");
+      if (possibleKey()) return redactedMarker("complex-markdown");
       // Literal code cannot join inline nodes, and keeps adversarial markup out
       // of the document renderer's inline parser as well as our own parser.
       return literalMarkdownBlock(block);
@@ -251,7 +277,7 @@ export function maskChatExportText(text: string, options: ChatExportOptions = {}
     // Source projection already handles delimiter/entity-only known values.
     // Code spans trim boundary spaces; breaks and cells can join visible text.
     // Their presentation cannot be ruled out by the source-only projection.
-    if (!/[\[`*_~\\|]| {2}\r?\n/.test(block) && maskSecrets(projected, known) === projected) return block;
+    if (!/[\[`*_~\\|]| {2}\r?\n/.test(block)) return block;
     parserWorkLeft -= block.length;
     return Lexer.lex(block).map(token => {
       const shown = inlineText([token]);

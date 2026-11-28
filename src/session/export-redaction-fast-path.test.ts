@@ -36,8 +36,12 @@ it("skips projection for plain ASCII but preserves the normal credential detecto
   expect(output).not.toContain("abcDEFghijkLMN0123456789abcdEF");
   expect(count).toBe(0);
 });
-it.each(["*", "_", "`", "~", "&", "[", "\\", "<"])("keeps projection for syntax character %s", char => {
-  expect(measure(`ordinary${char}text`, options).count).toBeGreaterThan(0);
+it.each(["*", "_", "`", "~", "&", "[", "\\", "<"])("keeps Unicode secret projection beside syntax character %s", char => {
+  // Printable ASCII projection need not call Unicode normalization anymore.
+  // Check the masking guarantee where normalization can change presentation.
+  const { output, count } = measure(`${char}ＯpaqueCredential731`, options);
+  expect(output).toContain("redacted");
+  expect(count).toBeGreaterThan(0);
 });
 it("keeps projection for ASCII controls that rendering can remove", () => {
   const { output, count } = measure("Opaque\u0001Credential731", options);

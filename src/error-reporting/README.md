@@ -23,4 +23,6 @@ Reported parameter paths come only from the parsed `body.param`; prose is never 
 
 The legacy `extractUpstreamParam` prose utility is internal and reserved for tests; production reports read only `body.param`.
 
+`mayContainProjectedSecret` is a conservative admission preflight for export parsing, using prefixes from the same shape definitions as the masker and the other rules' cheap checks. Its input has presentation syntax and whitespace folded; callers must check known values separately. It can avoid unnecessary Markdown parsing, but does not replace credential masking or authorize output. Synthetic controls cover each detector family.
+
 ATO-1674: only near_miss unregistered-tool streaks are not sent to error reporting; mcp_like and other streaks still report with their fixed class; local traces and warnings remain.

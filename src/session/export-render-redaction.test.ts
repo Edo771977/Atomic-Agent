@@ -59,6 +59,26 @@ async function visible(format: "markdown" | "html" | "docx" | "pdf", body: strin
 }
 
 for (const format of ["markdown", "pdf", "html", "docx"] as const) {
+  it(`${format} retains detector admission for a prefix split by a link`, async () => {
+    const value = "sk-proj-" + "Ab12Cd34Ef56Gh78Ij90Kl12Mn34";
+    const state = createEmptySessionState({ id: "fixture", workingDir: "/fixture", metadata: { title: "Fixture" } });
+    state.turns.push({ kind: "user", text: "[s](/label)" + value.slice(1), at: 1 });
+    const file = await exportChat(state, format, { knownSecrets: [] });
+    const shown = decodeHTML(await visible(format, file.body));
+    expect(shown).not.toContain(value);
+    expect(shown).toContain("redacted");
+  });
+  it.each([
+    ["ab_cd12e", "ab_`cd12e`"],
+    ["ab cdefg12", "`ab\ncdefg12`"],
+  ])(`${format} retains admission for short/space-bearing known values: %s`, async (value, text) => {
+    const state = createEmptySessionState({ id: "fixture", workingDir: "/fixture", metadata: { title: "Fixture" } });
+    state.turns.push({ kind: "user", text, at: 1 });
+    const file = await exportChat(state, format, { knownSecrets: [{ label: "fixture", value, exact: true }] });
+    const shown = decodeHTML(await visible(format, file.body));
+    expect(shown).not.toContain(value);
+    expect(shown).toContain("redacted");
+  });
   it.each([
     ["GitHub control", "ghp_AbcD\u0000EFghijkLMN0123456789abcdEFGH", "ghp_AbcDEFghijkLMN0123456789abcdEFGH"],
     ["GitHub XML noncharacter", "ghp_AbcD\ufffeEFghijkLMN0123456789abcdEFGH", "ghp_AbcDEFghijkLMN0123456789abcdEFGH"],

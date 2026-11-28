@@ -18,6 +18,24 @@ function chat(text: string) {
   return state;
 }
 
+for (const format of ["html", "pdf"] as const) {
+  it.skipIf(!main).each(["hello *x*\n\n", "[a](\n\n"])(`${format} keeps a million short syntax paragraphs within 1.3 times main: %s`, async pattern => {
+    const state = chat(pattern.repeat(Math.ceil(1_000_000 / pattern.length)).slice(0, 1_000_000));
+    const before: number[] = [], after: number[] = [];
+    for (let i = 0; i < 3; i += 1) {
+      let start = performance.now();
+      await main!.exportChat(state, format, options);
+      before.push(performance.now() - start);
+      start = performance.now();
+      await exportChat(state, format, options);
+      after.push(performance.now() - start);
+    }
+    const elapsedMs = median(after), mainMs = median(before), ratio = elapsedMs / mainMs;
+    console.info("EXPORT_PARAGRAPH_MILLION " + JSON.stringify({ format, pattern, elapsedMs, mainMs, ratio }));
+    expect(ratio).toBeLessThanOrEqual(1.3);
+  }, 60_000);
+}
+
 for (const format of ["markdown", "html", "pdf"] as const) {
   it.each(["ordinary words ", "[x](", "*_`~", "before ` code ` after "])(`${format} handles one million characters within two seconds: %s`, async pattern => {
     const state = chat(pattern.repeat(Math.ceil(1_000_000 / pattern.length)).slice(0, 1_000_000));
