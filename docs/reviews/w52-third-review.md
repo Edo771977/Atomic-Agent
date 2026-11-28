@@ -10,3 +10,7 @@ Before the fix, all six `serve-key-keychain.test.ts` cases failed: migration and
 ## 2. Empty-known-set depth preservation
 
 `preserves over-depth structured content when there are no known secrets` failed before the change because even harmless MCP-shaped content was replaced by the depth marker. The depth marker now requires a nonempty known-secret list; the empty-list behavior retains the original deep container. Both leak sentinels with a registered key still pass. All 89 detector/boundary tests pass.
+
+## 3. Masking-only dotenv values outside serve
+
+`masks the excluded dotenv owner value in ordinary runtime tool output without exporting it` failed before the fix: the shapeless value was absent from runtime known secrets. `masks the ignored dotenv owner before tool summaries are cut` then exposed the pre-cut compressor seam. The shared registry now owns a replaceable masking-only snapshot per config file; runtime tool/report/export masking and ordinary-tool compression consume it without adding it to process.env or to the server's trace registrations. Both regressions and the dotenv/tool-output/compressor selection pass (48 tests). Missing files clear their snapshot; failed reads retain the last successful snapshot rather than exposing a previously known key.

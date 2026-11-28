@@ -1,6 +1,6 @@
 import type { ToolApprovalRecord } from "../approval/approval-ledger.js";
 import { knownSecretsFromEnv, maskSecrets, maskSecretsDeep } from "../error-reporting/secret-detector.js";
-import { processSecrets } from "../error-reporting/process-secrets.js";
+import { configuredSecrets, processSecrets } from "../error-reporting/process-secrets.js";
 
 export interface RawToolResult {
   tool: string;
@@ -71,7 +71,7 @@ export function compressToolResult(
   const held = processSecrets();
   const normalised = UNMASKED_SUMMARY_TOOLS.has(raw.tool)
     ? held.length > 0 ? maskSecrets(text, held) : text
-    : maskSecrets(text, [...knownSecretsFromEnv(), ...held]);
+    : maskSecrets(text, [...knownSecretsFromEnv(), ...configuredSecrets(), ...held]);
   const { text: tail, truncated: tailTruncated } = extractTail(
     normalised,
     merged.maxTailLines,

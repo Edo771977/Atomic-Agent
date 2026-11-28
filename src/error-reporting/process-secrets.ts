@@ -20,6 +20,18 @@
 import type { KnownSecret } from "./secret-detector.js";
 
 const retained = new Set<KnownSecret>();
+/** Validated config sources retain masking-only snapshots, never ambient credentials. */
+const configured = new Map<string, readonly KnownSecret[]>();
+
+export function replaceConfiguredSecrets(source: string, secrets: readonly KnownSecret[]): void {
+  if (secrets.length === 0) configured.delete(source);
+  else configured.set(source, secrets.map(secret => ({ ...secret })));
+}
+
+/** Runtime tool/report/export masking; separate from the server trace/compressor policy. */
+export function configuredSecrets(): KnownSecret[] {
+  return [...configured.values()].flat();
+}
 
 /** Independently owned registrations, released only after their server shuts down. */
 export function registerProcessSecret(label: string, value: string): () => void {
@@ -38,4 +50,5 @@ export function processSecrets(): KnownSecret[] {
 /** Tests only: forget every registered secret. */
 export function clearProcessSecretsForTests(): void {
   retained.clear();
+  configured.clear();
 }
