@@ -50,10 +50,11 @@ export function allowedTemperatureFromError(err: unknown): number | undefined {
  * (ATO-1397), OpenAI's reasoning models call it an unsupported parameter,
  * strict validators call it unknown or not permitted.
  */
-const TEMPERATURE_REFUSED_RE =
-  /\btemperature\b[\s'"`]*(?:(?:parameter|field)[\s'"`:]*)?(?:(?:is|has been)\s+)?(?:deprecated|no longer supported|not supported|unsupported|not allowed|not permitted|unrecognized|removed)\b/i;
-const REFUSED_TEMPERATURE_RE =
-  /\b(?:unsupported|unknown|unrecognized|removed|deprecated)\s+(?:parameter|field)\s*[:=]?\s*['"`]*temperature\b/i;
+// Preserve main's diagnostic vocabulary and proximity, after selecting actual
+// validation evidence rather than scanning request/prompt echoes.
+const FIELD_REFUSED_RE =
+  /\b(?:deprecated|no longer supported|not supported|unsupported|not allowed|not permitted|unknown (?:parameter|field)|unrecognized|removed)\b/gi;
+const REFUSAL_NEAR_CHARS = 80;
 const REQUEST_ARGUMENT_RE = /\bunrecognized request argument(?: supplied)?\s*[:=]?\s*['"`]*temperature\b/i;
 const EXTRA_TEMPERATURE_RE = /\btemperature['"`:\s]*extra inputs (?:are )?not (?:permitted|allowed)\b/i;
 // vLLM serializes this validation row as Python repr inside error.message.
@@ -65,7 +66,10 @@ function temperatureEvidence(text: string): string[] {
   const raw = text.replace(/^openai provider \d+:\s*/, "").trim();
   const evidence: string[] = [];
   function message(value: string): void {
-    const diagnostic = value.replace(/\b(?:prompt|messages?|input)['"]?\s*[:=]\s*['"`][\s\S]*/gi, "");
+    const diagnostic = value.replace(/\b(?:prompt|messages?|input)['"]?\s*[:=]\s*['"`][\s\S]*/gi, "")
+      .replace(/;\s*request\s+(?:had|contains?|body)\b[\s\S]*/gi, "");
+    const named = /\b(?:unsupported|unknown|unrecognized|deprecated|removed)\s+(?:parameter|field|value)\s*[:=]\s*['"`]?([A-Za-z_][A-Za-z0-9_]*)/i.exec(diagnostic);
+    if (named && named[1]!.toLowerCase() !== "temperature") return;
     evidence.push(VLLM_EXTRA_TEMPERATURE_RE.test(diagnostic) ? "temperature: Extra inputs are not permitted" : diagnostic);
   }
   function visit(value: unknown, depth: number): void {
@@ -74,6 +78,10 @@ function temperatureEvidence(text: string): string[] {
     if (Array.isArray(value)) { for (const item of value) visit(item, depth + 1); return; }
     if (!value || typeof value !== "object") return;
     const row = value as Record<string, unknown>;
+    if (typeof row.param === "string" && (row.code === "unsupported_value" || row.code === "unsupported_parameter")) {
+      if (row.param === "temperature") evidence.push("Unsupported parameter: temperature");
+      return;
+    }
     if (Array.isArray(row.loc)) {
       if (row.loc.includes("temperature") && typeof row.msg === "string") message(`temperature: ${row.msg}`);
       return;
@@ -87,8 +95,11 @@ function temperatureEvidence(text: string): string[] {
 }
 
 function sentenceRefusesTemperature(text: string): boolean {
-  return TEMPERATURE_REFUSED_RE.test(text) || REFUSED_TEMPERATURE_RE.test(text) ||
-    REQUEST_ARGUMENT_RE.test(text) || EXTRA_TEMPERATURE_RE.test(text);
+  for (const match of text.matchAll(FIELD_REFUSED_RE)) {
+    if (/temperature/i.test(text.slice(Math.max(0, match.index - REFUSAL_NEAR_CHARS),
+      match.index + match[0].length + REFUSAL_NEAR_CHARS))) return true;
+  }
+  return REQUEST_ARGUMENT_RE.test(text) || EXTRA_TEMPERATURE_RE.test(text);
 }
 
 /**
