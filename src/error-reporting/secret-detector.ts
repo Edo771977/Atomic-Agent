@@ -59,6 +59,8 @@ export function redactedMarker(label: string): string {
 }
 
 type Rule = {
+  /** Conservative prefixes after export presentation folding. */
+  projectionNeedles?: readonly string[];
   /** Cheap pre-check: the rule cannot match when this is false. */
   applies: (text: string) => boolean;
   apply: (text: string) => string;
@@ -82,6 +84,7 @@ function shape(
 ): Rule {
   const needles = typeof needle === "string" ? [needle] : needle;
   return {
+    projectionNeedles: needles.map(n => n.replace(/[_\s]/g, "")),
     applies: (text) => needles.some((n) => text.includes(n)),
     apply: (text) =>
       text.replace(re, (match) =>
@@ -146,6 +149,7 @@ const SHAPE_RULES: readonly Rule[] = [
     // Telegram bot token: `<8-10 digit bot id>:<35-char secret>`. The
     // secret part must mix letters with digits or case, so a `line:col`
     // or an id followed by a word is not taken for one.
+    projectionNeedles: [":"],
     applies: (text) => /\d{8}:/.test(text),
     apply: (text) =>
       text.replace(
@@ -164,6 +168,7 @@ const SHAPE_RULES: readonly Rule[] = [
   {
     // `Authorization: Basic <base64>` — only after the header name, since
     // "Basic" is an ordinary word.
+    projectionNeedles: ["authorization"],
     applies: (text) => /authorization/i.test(text),
     apply: (text) =>
       text.replace(
@@ -173,6 +178,7 @@ const SHAPE_RULES: readonly Rule[] = [
   },
   {
     // `Bearer <token>` anywhere: an echoed header, a curl line, a log.
+    projectionNeedles: ["bearer"],
     applies: (text) => /bearer/i.test(text),
     apply: (text) =>
       text.replace(
@@ -187,6 +193,7 @@ const SHAPE_RULES: readonly Rule[] = [
     // header that starts with a pair counts (`cookie: req.headers.cookie`
     // is code), and the value stops at a quote, a backslash (a
     // JSON-escaped `\r\n`) or the end of the line.
+    projectionNeedles: ["cookie"],
     applies: (text) => /cookie/i.test(text),
     apply: (text) =>
       text.replace(
@@ -196,6 +203,7 @@ const SHAPE_RULES: readonly Rule[] = [
   },
   {
     // `scheme://user:password@host` — the user name stays, the password goes.
+    projectionNeedles: [":"],
     applies: (text) => text.includes("://") && text.includes("@"),
     apply: (text) =>
       text.replace(
@@ -386,6 +394,29 @@ function usableKnownSecrets(known: readonly KnownSecret[]): KnownSecret[] {
     out.push({ ...secret, value });
   }
   return out.sort((a, b) => b.value.length - a.value.length);
+}
+
+const PROJECTED_PREFIXES = [...new Set([
+  ...SHAPE_RULES.flatMap(rule => rule.projectionNeedles ?? []), "PRIVATEKEY-----",
+].map(needle => needle.toLowerCase()))];
+const PROJECTED_OTHER_RULES = SHAPE_RULES.filter(rule => !rule.projectionNeedles);
+
+/** Conservative parser admission only, on presentation/whitespace-folded text.
+ * Known values must be checked separately; false never bypasses normal masking. */
+export function mayContainProjectedSecret(text: string): boolean {
+  const folded = text.toLowerCase();
+  // Link syntax can separate even the prefix letters. Subsequence scans are
+  // conservative and linear in source size, without backtracking regexes.
+  return PROJECTED_PREFIXES.some(needle => {
+    let at = 0;
+    for (const char of needle) {
+      const found = folded.indexOf(char, at);
+      if (found < 0) return false;
+      at = found + 1;
+    }
+    return true;
+  })
+    || PROJECTED_OTHER_RULES.some(rule => rule.applies(text)) || ASSIGNMENT_RULE.applies(text);
 }
 
 /**

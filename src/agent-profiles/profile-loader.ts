@@ -7,7 +7,7 @@ import {
   MAX_PROFILE_FILE_BYTES,
   parseAgentProfileFile,
   parseSettingsAgentProfile,
-  normaliseProfileName,
+  profileFileRejectionNames,
   type AgentProfile,
   type AgentProfileSource,
   type SettingsAgentProfileEntry,
@@ -39,7 +39,8 @@ import { compileToolAllowlist } from "./profile-tools.js";
  * the other sources. Discovery problems are diagnostics, never errors.
  */
 export const USER_AGENT_DIR_NAME = "agents";
-export const PROJECT_AGENT_DIRS: readonly string[] = [".atomic-agent/agents", ".claude/agents"];
+import { PROJECT_AGENT_DIRS } from "../config/project-instruction-paths.js";
+export { PROJECT_AGENT_DIRS } from "../config/project-instruction-paths.js";
 /** Files read per folder; a folder with more is cut there with a diagnostic. */
 export const MAX_PROFILES_PER_DIR = 128;
 /** Where a settings profile lives, for diagnostics: it has no file. */
@@ -180,14 +181,17 @@ function readProfile(
     if (file === null) return null;
     const parsed = parseAgentProfileFile(file.content, basename(path, ".md"));
     if (!parsed.ok) {
-      const name = normaliseProfileName(basename(path, ".md"));
-      if (name !== null) reject({ name, source, origin: path, sourceLabel, reason: parsed.error });
-      else diagnostics.push(`agent profile ${label}: ${parsed.error}`);
+      const names = profileFileRejectionNames(file.content, basename(path, ".md"));
+      for (const name of names) reject({ name, source, origin: path, sourceLabel, reason: parsed.error });
+      if (names.length === 0) diagnostics.push(`agent profile ${label}: ${parsed.error}`);
       return null;
     }
     return { ...parsed.profile, source, file: file.path, sourceLabel };
   } catch (err) {
-    diagnostics.push(`agent profile ${label}: ${err instanceof Error ? err.message : String(err)}`);
+    const reason = err instanceof Error ? err.message : String(err);
+    const names = profileFileRejectionNames(undefined, basename(path, ".md"));
+    for (const name of names) reject({ name, source, origin: path, sourceLabel, reason });
+    if (names.length === 0) diagnostics.push(`agent profile ${label}: ${reason}`);
     return null;
   }
 }

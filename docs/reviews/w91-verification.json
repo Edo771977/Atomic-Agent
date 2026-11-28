@@ -1,0 +1,193 @@
+{
+  "base": "24dc432ad6809a9ee18ebb9526658cceff90b22f",
+  "date": "2026-11-28",
+  "npm_ci": 0,
+  "checks": {
+    "lint": 0,
+    "imports:check": 0,
+    "docs:check_final": 0,
+    "typecheck:tests": 1
+  },
+  "typecheck": {
+    "also_on_exact_detached_base": true,
+    "diagnostic": "src/agent/step-executor.test.ts:6487 TS2345 (x2), missing toolTransport/toolCallAdapter; same explicit-debt mismatch on base and branch",
+    "new_diagnostic_debt_added": false
+  },
+  "required_six_area_suite": {
+    "files": 767,
+    "numTotalTests": 11591,
+    "numPassedTests": 11555,
+    "numFailedTests": 19,
+    "numPendingTests": 17
+  },
+  "baseline_recheck_all_failing_files": {
+    "files": 13,
+    "numTotalTests": 164,
+    "numPassedTests": 144,
+    "numFailedTests": 19,
+    "numPendingTests": 1
+  },
+  "all_19_failure_names_reproduced_on_base": true,
+  "branch_only_failure_names": [],
+  "failure_names": [
+    {
+      "file": "src/plugins/plugin-install.test.ts",
+      "name": "plugin install drops symlinks while copying"
+    },
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "name": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+    },
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "name": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+    },
+    {
+      "file": "src/runtime/project-trust.test.ts",
+      "name": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+    },
+    {
+      "file": "src/skills/audit-starter.test.ts",
+      "name": "the audit starter skill is named so the slash command is /audit"
+    },
+    {
+      "file": "src/skills/install-local-skill.test.ts",
+      "name": "installLocalSkill installs the scanned staging copy, keeps relative links and cleans up"
+    },
+    {
+      "file": "src/skills/skill-loader.test.ts",
+      "name": "loadSkills shared ~/.agents/skills folder (ATO-706) follows a symlinked skill folder but refuses a SKILL.md that resolves outside it"
+    },
+    {
+      "file": "src/skills/skill-script-runner.test.ts",
+      "name": "runSkillScript runs a bash script by .sh extension"
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy stores canonical workspace policy without modifying the project"
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy reads a global skill symlinked to a folder elsewhere but keeps project skills confined"
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy never imports project symlinks outside the workspace"
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy keeps a shared Atomic/global directory global even through a path alias"
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy confines a symlinked shared skill to its own resolved folder"
+    },
+    {
+      "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+      "name": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+    },
+    {
+      "file": "src/skills/eval/checks.test.ts",
+      "name": "runCheck command that runs too long fails as a timeout"
+    },
+    {
+      "file": "src/skills/hub/scan-skill-dir.test.ts",
+      "name": "scanSkillDir flags a symlink pointing outside the skill instead of following it"
+    },
+    {
+      "file": "src/skills/hub/scan-skill-dir.test.ts",
+      "name": "scanSkillDir adds nothing for a symlink inside the skill: its target is scanned itself"
+    },
+    {
+      "file": "src/skills/hub/skill-lock.test.ts",
+      "name": "skill lock covers symlinks by their link text"
+    },
+    {
+      "file": "src/tui/components/logo-art.generated.test.ts",
+      "name": "logo-art.ts is in sync with assets/logo.svg"
+    }
+  ],
+  "skipped_names": [
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "name": "cloud project instructions never walks below the root outside Git"
+    },
+    {
+      "file": "src/skills/motion-starter.test.ts",
+      "name": "the motion starter skill kills the browser when the render script dies without cleaning up"
+    },
+    {
+      "file": "src/skills/publish-site-starter.test.ts",
+      "name": "publish-site check-site.sh passes a clean site and reports what would go out"
+    },
+    {
+      "file": "src/skills/publish-site-starter.test.ts",
+      "name": "publish-site check-site.sh refuses a folder without index.html"
+    },
+    {
+      "file": "src/skills/publish-site-starter.test.ts",
+      "name": "publish-site check-site.sh blocks key files and token-looking strings"
+    },
+    {
+      "file": "src/skills/publish-site-starter.test.ts",
+      "name": "publish-site check-site.sh warns about root-absolute links that break on a sub-path site"
+    },
+    {
+      "file": "src/skills/seo-rank-report-starter.test.ts",
+      "name": "the seo-rank-report starter skill stores runs and reports week-over-week deltas"
+    },
+    {
+      "file": "src/skills/seo-rank-report-starter.test.ts",
+      "name": "the seo-rank-report starter skill finds its state dir from --state-dir or ATOMIC_AGENT_STATE_DIR"
+    },
+    {
+      "file": "src/skills/traffic-analytics-starter.test.ts",
+      "name": "the traffic-analytics starter skill running the script keeps the credentials file at mode 600: init creates and tightens it, check warns"
+    },
+    {
+      "file": "src/tui/debug-bundle/write-private-file.test.ts",
+      "name": "writePrivateFile (ATO-1179) creates the file owner-only"
+    },
+    {
+      "file": "src/tui/debug-bundle/write-private-file.test.ts",
+      "name": "writePrivateFile (ATO-1179) narrows an existing world-readable file"
+    },
+    {
+      "file": "src/tui/debug-bundle/write-private-file.test.ts",
+      "name": "writePrivateFile (ATO-1179) debug bundle zip lands as -rw-------"
+    },
+    {
+      "file": "src/tui/file-mentions/expand-mentions.test.ts",
+      "name": "expandFileMentions refuses a symlink inside the folder that points out of it"
+    },
+    {
+      "file": "src/tui/pty/tui-real-terminal.test.ts",
+      "name": "atag tui in a real terminal boots into the alternate screen with mouse reporting on"
+    },
+    {
+      "file": "src/tui/pty/tui-real-terminal.test.ts",
+      "name": "atag tui in a real terminal swaps in the too-small card below the floor and comes back after"
+    },
+    {
+      "file": "src/tui/pty/tui-real-terminal.test.ts",
+      "name": "atag tui in a real terminal hands the terminal back after one SIGTERM"
+    },
+    {
+      "file": "src/tui/pty/tui-real-terminal.test.ts",
+      "name": "atag tui in a real terminal still hands the terminal back when a second signal escalates"
+    }
+  ],
+  "absence_regression": {
+    "files": 1,
+    "numTotalTests": 4,
+    "numPassedTests": 4,
+    "numFailedTests": 0,
+    "numPendingTests": 0
+  },
+  "production_src_changes": [],
+  "notes": [
+    "No quarantine or CI exclusions changed. Baseline recheck is the 13 failing files, not a full baseline suite.",
+    "Pinned documentation archive bytes were restored directly from Git objects after Windows autocrlf changed the checksum; no archive content delta was committed.",
+    "Candidate junction escape assertions ran without skipping on Windows; other existing file-symlink tests cannot create their fixtures here."
+  ]
+}
