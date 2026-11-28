@@ -14,3 +14,11 @@ The canonical URL-encoded sentinel in `process-secret-encoding.test.ts` leaked b
 ## 3. Deep masking boundaries
 
 Both tests in `secret-detector-boundaries.test.ts` failed before the correction: object property names exposed the known value and a subtree beyond 32 levels was returned unchanged. Property names now use the shared masker, including collision-safe renamed fields, and an over-depth container becomes `[redacted:depth-limit]`. The input remains unmodified.
+
+## 4. Single production registration API
+
+`returns a release function for the production registration API` failed before the change: the exported register function returned void and had only test callers. The unused permanent map/API is removed. The scoped registration implementation is now named `registerProcessSecret` and is called by the production serve wrapper; same-label servers still own separate release functions and URL variants are released together.
+
+## 5. Empty-registry trace path
+
+The trace emitter already obtains the registered set and calls `maskSecretsDeep` only when that set is nonempty. Prompt/completion traversal is skipped without any registration; this fast path is retained. No additional production change is needed.

@@ -777,7 +777,7 @@ describe("runtimeKnownSecrets (ATO-1077)", () => {
     registerProcessSecret("serve-api-key", "9f3c2a7e5b1d8c4a6e0f2b9d7c5a3e1f");
     try {
       expect(runtimeKnownSecrets({}, {})).toEqual([
-        { label: "serve-api-key", value: "9f3c2a7e5b1d8c4a6e0f2b9d7c5a3e1f" },
+        { label: "serve-api-key", value: "9f3c2a7e5b1d8c4a6e0f2b9d7c5a3e1f", exact: true },
       ]);
     } finally {
       clearProcessSecretsForTests();

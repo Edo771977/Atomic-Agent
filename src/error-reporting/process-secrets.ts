@@ -19,11 +19,10 @@
 
 import type { KnownSecret } from "./secret-detector.js";
 
-const registered = new Map<string, string>();
 const retained = new Set<KnownSecret>();
 
 /** Independently owned registrations, released only after their server shuts down. */
-export function retainProcessSecret(label: string, value: string): () => void {
+export function registerProcessSecret(label: string, value: string): () => void {
   if (value.length === 0) return () => {};
   const values = new Set([value, encodeURIComponent(value)]);
   const secrets: KnownSecret[] = [...values].map(encoded => ({ label, value: encoded, exact: true }));
@@ -31,19 +30,12 @@ export function retainProcessSecret(label: string, value: string): () => void {
   return () => { for (const secret of secrets) retained.delete(secret); };
 }
 
-/** Remember `value` as secret under `label` (one value per label; a new one replaces it). */
-export function registerProcessSecret(label: string, value: string): void {
-  if (value.length === 0) return;
-  registered.set(label, value);
-}
-
 /** The secrets registered in this process, for `maskSecrets`. */
 export function processSecrets(): KnownSecret[] {
-  return [...retained, ...[...registered].map(([label, value]) => ({ label, value }))];
+  return [...retained];
 }
 
 /** Tests only: forget every registered secret. */
 export function clearProcessSecretsForTests(): void {
-  registered.clear();
   retained.clear();
 }

@@ -6,10 +6,16 @@ import { maskSecrets } from "./secret-detector.js";
 afterEach(() => clearProcessSecretsForTests());
 
 describe("process secrets (ATO-1705)", () => {
-  it("returns what was registered, one value per label", () => {
-    registerProcessSecret("serve-api-key", "first0value1234");
+  it("returns a release function for the production registration API", () => {
+    const release = registerProcessSecret("serve-api-key", "opaque-owner-key-9283");
+    expect(release).toBeTypeOf("function");
+  });
+  it("keeps independently scoped values registered under the same label", () => {
+    const release = registerProcessSecret("serve-api-key", "first0value1234");
     registerProcessSecret("serve-api-key", "9f3c2a7e5b1d8c4a6e0f2b9d7c5a3e1f");
-    expect(processSecrets()).toEqual([{ label: "serve-api-key", value: "9f3c2a7e5b1d8c4a6e0f2b9d7c5a3e1f" }]);
+    expect(processSecrets()).toHaveLength(2);
+    release();
+    expect(processSecrets()).toEqual([{ label: "serve-api-key", value: "9f3c2a7e5b1d8c4a6e0f2b9d7c5a3e1f", exact: true }]);
   });
 
   it("ignores an empty value", () => {

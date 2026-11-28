@@ -3,11 +3,11 @@ import { knownSecretsFromEnv, type KnownSecret } from "../error-reporting/secret
 import { isSecretEnvName } from "../sandbox/command-env.js";
 import { commandIssuedSecrets } from "../llm/provider/openai/api-key-command.js";
 import { resolveExtraApiKeys } from "../config/resolve-llm-api-key.js";
-import { processSecrets, retainProcessSecret } from "../error-reporting/process-secrets.js";
+import { processSecrets, registerProcessSecret } from "../error-reporting/process-secrets.js";
 
 /** Keep an ingress credential in the shared masking set only for the server's lifetime. */
 export function registerServeKeyForRedaction(value: string): () => void {
-  return retainProcessSecret("serve-api-key", value);
+  return registerProcessSecret("serve-api-key", value);
 }
 
 /** Header names whose value is a credential (`Authorization`, `X-Api-Key`, `Cookie`, ...). */
