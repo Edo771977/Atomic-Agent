@@ -61,6 +61,7 @@ import {
   truncateToTokens,
 } from "./token-budget.js";
 import { readSessionProject, renderSessionProjectBody } from "../session/session-project.js";
+import { splitMcpToolName } from "../mcp/mcp-resource-class.js";
 
 /**
  * ATO-42: the most the `### project` block takes in the local prompt. The
@@ -289,8 +290,14 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
   const restrictedLessonData = projectLessons.data.length > 0 && lessonSource !== null &&
     resolveProjectConstraint(config, lessonSource.folder) !== undefined
     ? { restrictedProjectLessonData: true as const } : {};
+  const contextMcpServers = [...new Set([
+    ...input.toolDescriptors, ...input.session.loadedTools,
+  ].flatMap(tool => {
+    const server = splitMcpToolName(tool.name)?.server;
+    return server === undefined ? [] : [server];
+  }))];
   if (input.modelMode?.mode === "cloud") {
-    return { ...buildCloudPrompt(input, stablePrefix, projectLessonDataBlock(projectLessons.data, projectLessons.omitted)), ...restrictedLessonData };
+    return { ...buildCloudPrompt(input, stablePrefix, projectLessonDataBlock(projectLessons.data, projectLessons.omitted)), ...restrictedLessonData, contextMcpServers };
   }
 
   const sessionParts = buildSessionSectionParts(input.session, limits.session);
@@ -661,6 +668,7 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
 
   return {
     ...restrictedLessonData,
+    contextMcpServers,
     text,
     stablePrefix,
     tail,
