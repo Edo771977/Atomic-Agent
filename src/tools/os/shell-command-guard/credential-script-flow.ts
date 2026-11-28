@@ -65,6 +65,7 @@ function consumesCode(words: readonly string[]): boolean {
   if (shellWrapperSegments(words).some(segment => ["xargs", "parallel"].includes(programName(segment[0] ?? "")))) return true;
   words = unwrap(words);
   const name = programName(words[0] ?? "");
+  if (["source", ".", "at", "batch"].includes(name)) return true;
   if (NESTED_SHELL_PROGRAMS.includes(name)) return scanNestedShellOptions(words.slice(1), name).readsStdin || words.some(word => ["/dev/stdin", "/dev/fd/0"].includes(word));
   // A list executor can turn literal input into command/argument words.
   return name === "xargs" || name === "parallel";
@@ -74,7 +75,7 @@ function consumesCode(words: readonly string[]): boolean {
 export function credentialScriptFlow(line: string, depth = 0): { line: string; scripts: string[]; output?: string } {
   if (depth >= 8 || line.length > 128 * 1024) return { line, scripts: [] };
   const masked = maskHeredocBodies(line);
-  const lifted = liftSubstitutions(masked.text, false, false, true);
+  const lifted = liftSubstitutions(masked.text, true, false, true);
   if (!lifted) return { line: masked.text, scripts: [] };
   const scripts: string[] = [];
   let resolved = lifted.outer;
@@ -87,7 +88,13 @@ export function credentialScriptFlow(line: string, depth = 0): { line: string; s
       // It preserves visible credential text without guessing transformed output.
       scripts.push("__credential_visible_code__ " + splitCommandSegments(body).flat().join(" "));
     }
-    if (output !== undefined) resolved = resolved.slice(0, placement.start) + output + resolved.slice(placement.end);
+    if (placement.process === "in" && output !== undefined && /^\s*(?:source|\.|sh|bash|zsh|dash|ksh)\s/.test(lifted.outer)) scripts.push(output);
+    if (placement.process === "out" && consumesCode(lexShellLine(body, "posix")?.flatMap(token => token.kind === "word" ? [token.text] : []) ?? [])) {
+      const words = lexShellLine(lifted.outer, "posix")?.flatMap(token => token.kind === "word" ? [token.text] : []) ?? [];
+      const produced = printed(words, []);
+      if (produced !== undefined) scripts.push(produced);
+    }
+    if (!placement.process && output !== undefined) resolved = resolved.slice(0, placement.start) + output + resolved.slice(placement.end);
   }
   const tokens = lexShellLine(masked.restore(resolved), "posix", undefined, true, false, true);
   let stages: Array<{ words: string[]; input: string[] }> = [];

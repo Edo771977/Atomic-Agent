@@ -27,6 +27,16 @@ export function credentialCommandSegments(input: GuardInput): string[][] {
       const name = programName(words[0] ?? "");
       const args = words.slice(1);
       const bodies: string[] = [];
+      if (name === "env") {
+        for (let i = 0; i < args.length; i++) {
+          const split = /^-[A-Za-z]*S(.*)$/.exec(args[i]!);
+          if (split) { bodies.push(split[1] || args[i + 1] || ""); break; }
+        }
+      }
+      if (["pwsh", "powershell"].includes(name)) {
+        const flag = args.findIndex(arg => /^-(?:c|command)$/i.test(arg));
+        if (flag >= 0) bodies.push(args.slice(flag + 1).join(" "));
+      }
       if (NESTED_SHELL_PROGRAMS.includes(name)) bodies.push(...scanNestedShellOptions(args, name).scripts);
       if (name === "eval") bodies.push(args.join(" "));
       if (["script", "su", "flock"].includes(name)) {
