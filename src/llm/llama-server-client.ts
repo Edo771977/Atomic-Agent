@@ -568,6 +568,12 @@ async function buildHttpError(
   response: Response,
   url: string,
 ): Promise<LlamaServerError> {
+  // A 401 is not diagnostic evidence: a competing listener can echo credentials,
+  // including a refreshed key, while engine liveness is running or unknown.
+  if (response.status === 401) {
+    discardResponseBody(response);
+    return new LlamaServerError("llama-server returned http 401", 401, url);
+  }
   let detail = "";
   let body: LlamaErrorBody | undefined;
   try {
