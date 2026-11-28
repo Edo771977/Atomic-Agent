@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { restrictWindowsAcl } from "../config/windows-acl.js";
 
-it.each(["env", "file", "stdin"])("real serve accepts a %s key, clears its parent env and starts children without it", async mode => {
+it.each(["env", "file", "stdin", "env-and-dotenv", "dotenv-only"])("real serve handles a %s key, clears its parent env and starts children without it", async mode => {
   const sentinel = "w52RealStartup_91.opaqueCredential";
   const dir = mkdtempSync(join(tmpdir(), "w52-startup-"));
   const keyFile = join(dir, "owner.key");
@@ -15,7 +15,8 @@ it.each(["env", "file", "stdin"])("real serve accepts a %s key, clears its paren
   delete env.ATOMIC_AGENT_TOOL_CHILD;
   // PowerShell 7 exports its own module path, incompatible with Windows PowerShell 5.
   for (const name of Object.keys(env)) if (name.toUpperCase() === "PSMODULEPATH") delete env[name];
-  if (mode === "env") env.ATOMIC_AGENT_API_KEY = sentinel;
+  if (mode === "env" || mode === "env-and-dotenv") env.ATOMIC_AGENT_API_KEY = sentinel;
+  if (mode === "env-and-dotenv" || mode === "dotenv-only") writeFileSync(join(dir, ".env"), `ATOMIC_AGENT_API_KEY=${sentinel}\n`, { mode: 0o600 });
   const args = ["--port", "0", "--cwd", dir, "--no-parent-exit"];
   if (mode === "file") {
     writeFileSync(keyFile, sentinel, { mode: 0o600 });
@@ -43,7 +44,7 @@ it.each(["env", "file", "stdin"])("real serve accepts a %s key, clears its paren
       });
     });
     expect((await fetch(url + "/api/capabilities")).status).toBe(401);
-    expect((await fetch(url + "/api/capabilities", { headers: { authorization: `Bearer ${sentinel}` } })).status).toBe(200);
+    expect((await fetch(url + "/api/capabilities", { headers: { authorization: `Bearer ${sentinel}` } })).status).toBe(mode === "dotenv-only" ? 401 : 200);
     const probe = new Promise((resolve, reject) => {
       timer = setTimeout(() => reject(new Error("child environment probe deadline")), 15_000);
       child.once("message", resolve);

@@ -411,6 +411,12 @@ function loadDotenvFile(
     if (parsed === null) continue;
 
     const [key, value] = parsed;
+    // An ingress credential is launch-only. Reloading config must never put
+    // serve's owner key back into the ambient environment of child processes.
+    if (key.toUpperCase() === "ATOMIC_AGENT_API_KEY") {
+      result.skipped.push(key);
+      continue;
+    }
     const existing = process.env[key];
     if (existing !== undefined && existing.length > 0) {
       const bad = malformedShellSecret(key, existing, value);
