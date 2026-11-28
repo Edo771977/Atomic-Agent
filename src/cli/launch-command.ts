@@ -57,6 +57,10 @@ export const LAUNCH_HELP = [
   "Answers come from the Atomic Agent turn path (/v1/messages, /v1/responses, /v1/chat/completions):",
   "the agent runs its own tools; the launched CLI's own tool calls are not offered to the model.",
   "",
+  "A launch token acts as member limited to six compatibility routes on that serve PID,",
+  "while the launch process is alive (the client lifetime). It is a bearer credential:",
+  "any local process that knows the token can use it; it does not authenticate the calling process.",
+  "",
   "Approvals: a serve started here refuses every approval prompt at once (the CLI cannot show one),",
   "so the turn answers in text; a reused serve asks in http://127.0.0.1:<port>/panel.",
 ].join("\n");

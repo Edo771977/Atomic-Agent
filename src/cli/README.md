@@ -154,6 +154,8 @@ The tool-child export block is advisory: `ATOMIC_AGENT_TOOL_CHILD` identifies no
 
 ## Launch another coding CLI
 
+A launch token acts as `member` limited to the six compatibility routes on the bound serve PID, while the launch process is alive (the client lifetime). It authenticates possession: any local process that knows the token can use it, including `curl` from another shell. The PID/start-time binding limits its lifetime, not the calling process.
+
 `launch <claude|codex|opencode> [--model <id>] [--print-env] [-- <args>]` starts a coding CLI against a local `atag serve`. It reuses a current server in the same folder or starts one on a free loopback port with `--refuse-approvals`. A reused server keeps its existing approval configuration; an older server without process-bound launch tokens must be restarted with the current build.
 
 The client receives a dedicated named `atag_` token in `ANTHROPIC_AUTH_TOKEN` (Claude) or the internal `ATOMIC_AGENT_TOKEN` (Codex/OpenCode). It authorizes only model discovery and the five compatibility POST routes, including token counting and cancellation. It cannot manage configuration, decisions, secrets, imports or tokens, or read session lists. The registry stores only its digest and binds it to this launch process's PID/start time and the target serve PID. Unknown or changed process identity refuses authentication. Normal completion, child startup errors and signals revoke the token. On an uncatchable kill, the dead-process binding invalidates the remaining digest; the person can remove its `launch-…` entry with `http tokens remove`.
