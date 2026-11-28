@@ -14,3 +14,7 @@ Both `shows loading rather than an empty-history message before the first eligib
 ## 3. Time-bounded build ticks
 
 The fake-clock test `bounds every build tick to 16 ms plus one session using a fake clock` failed on fixed-size batches. Eligibility, FTS synchronization and text preparation now stop between sessions when their 16 ms tick budget is consumed. FTS sync is invoked for one session at a time, retaining the total 500-session backfill budget rather than stopping after a fixed number of ticks. The clock test charges real per-session costs to all three phases and bounds every scheduled task by the budget plus one session.
+
+## 5. FTS cleanup failure during save
+
+`persists a session even when FTS cleanup fails and rebuilds its index later` failed before the fix using a real SQLite trigger that rejects FTS deletion. A failed search cleanup no longer rolls back the chat write. Removing its search-state row leaves a durable retry marker and prevents stale hits; the next successful sync rebuilds that session. If even the marker cannot be written, in-memory search is kept unavailable until sync can reset it. The test verifies the saved transcript, no stale match, and recovery after the injected failure is removed.

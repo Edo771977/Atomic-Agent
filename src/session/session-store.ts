@@ -445,6 +445,7 @@ export class SessionStore {
   private secureDelete = false;
   /** Built on the first search (ATO-1149); see `session-search.ts`. */
   private searchIndex: SessionSearchIndex | null = null;
+  private searchIndexNeedsReset = false;
   private searchGeneration = 0;
   private searchClosed = false;
   private readonly searchListeners = new Set<(sessionId?: string, before?: string, after?: string) => void>();
@@ -1226,6 +1227,7 @@ export class SessionStore {
    * `SessionSearchUnavailableError` when the index cannot be created.
    */
   searchTranscripts(options: SessionSearchOptions): SessionSearchResult {
+    if (this.searchIndexNeedsReset) this.syncTranscriptIndex(0);
     return this.transcriptIndex().search(options);
   }
 
@@ -1255,7 +1257,18 @@ export class SessionStore {
     const after = this.sessionSearchVersion();
     // Remove the old index even if a privacy change kept updatedAt unchanged.
     // This runs in the session write transaction; private text is never copied.
-    forgetSessionSearchRows(this.db, id);
+    try {
+      forgetSessionSearchRows(this.db, id);
+    } catch {
+      // Search is derived data. Its failure must not roll back the chat.
+      this.searchIndex = null;
+      this.searchIndexNeedsReset = true;
+      try {
+        // A missing state row is a durable rebuild marker and hides stale hits.
+        this.db.prepare("DELETE FROM session_search_state WHERE session_id = ?").run(id);
+        this.searchIndexNeedsReset = false;
+      } catch { /* Keep search unavailable until a later sync can reset it. */ }
+    }
     this.notifySessionSearch(id, before, after);
   }
 
@@ -1267,6 +1280,10 @@ export class SessionStore {
    * `SessionSearchUnavailableError` when the index cannot be created.
    */
   syncTranscriptIndex(budget: number, sessionId?: string): number {
+    if (this.searchIndexNeedsReset) {
+      this.db.exec("DELETE FROM session_search_state");
+      this.searchIndexNeedsReset = false;
+    }
     return this.transcriptIndex().sync(budget, sessionId);
   }
 
@@ -1276,6 +1293,7 @@ export class SessionStore {
    * cannot be created.
    */
   matchTranscripts(options: SessionSearchOptions): SessionSearchHit[] {
+    if (this.searchIndexNeedsReset) throw new Error("session search rebuild pending");
     return this.transcriptIndex().match(options);
   }
 
