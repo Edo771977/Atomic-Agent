@@ -3,6 +3,8 @@
 Status: current
 Owner: src/llm/
 
+The setup contract probe permits one temperature repair per rung (forced, auto and control), at most six physical requests across the three rungs. A learned field prohibition normally removes temperature from later rungs; contradictory fixed-value refusals can still require a repair on another rung. This differs from the key check's global allowance of one temperature resend across its three-request cap. Each physical probe request repeats admission and shares the supplied budget.
+
 This area owns inference protocols and model profiles. Read [AGENTS.md](AGENTS.md) before changing it.
 
 In managed mode, when the agent can establish that its chat engine is gone on the managed port, requests carry no API key, including `localModels.apiKey`. To connect an independently started llama-server with a key configured by the operator, select external mode. Sharing the managed port does not establish ownership, and a foreign 401 never authorizes a key refresh or authenticated retry.
@@ -52,6 +54,8 @@ B7a3 reads Google array-form error bodies and status alongside the fork's param 
 Local provider errors retain their parsed type for local handling. External refusal reports admit only the [closed type vocabulary](../error-reporting/README.md); including the reviewed fixed literals `exceed_context_size_error`, `unavailable_error`, `not_supported_error` and `insufficient_quota`. Arbitrary provider types stay local.
 
 C2b keeps upstream #1606 deferred: ATOMIC_AGENT_NEXT_STEP_URL, ATOMIC_AGENT_NEXT_STEP_MODEL and ATOMIC_AGENT_NEXT_STEP_API_KEY are not supported settings. Suggestions continue through the configured model; a separate endpoint requires the same provider policy, privacy and credential controls. [Candidate evidence and reopening tests](../../docs/reviews/c2b-next-step-endpoint.md).
+
+W4.2 auxiliary temperature resends preserve provider, endpoint, native wire and budget. Image/audio sends recheck admission and offline mode; each describe attempt masks and restores with its own fresh Privacy Shield archive. Key/contract probes retain synthetic prompts and explicit request caps. OpenAI/Azure unsupported-value and structured temperature refusals work with free deployment names in unary and streaming calls; prompt echoes never authorize repair. Classification precedes credential redaction, and one/two-character keys are hidden only in credential-labelled contexts so diagnostic numbers stay readable. See [verification](../../docs/reviews/w42-choice-retry.md) and [compatibility follow-up](../../docs/reviews/w42-review3.md).
 
 Provider key helpers run with a filtered environment built for each invocation and the agent tool-child marker. Other provider keys and sensitive ATOMIC_AGENT variables are excluded; password-manager sessions and explicitly named cloud CLI sign-ins remain. Helper failures contain fixed diagnostics, without command text, provider labels or raw error codes. This does not isolate a helper from files the OS permits it to read.
 

@@ -64,17 +64,43 @@ describe("perTurnModelRefusal: a fusion team member's model is known for its pro
   }) as unknown as ResolvedLlmConfig;
 
   it("refuses a subscription CLI's model no source knows", () => {
-    expect(perTurnModelRefusal(withTeam(undefined), "codex", "model-team")).toMatch(/model-team/);
+    expect(perTurnModelRefusal(withTeam(undefined), "codex", "model-team")).not.toBeNull();
   });
 
   it.each(["directors", "workers", "reviewers"])("takes a model the team lists for that provider among its %s", (role) => {
     const team = { directors: ["compat:base-model"], [role]: ["codex:model-team"] };
-    expect(perTurnModelRefusal(withTeam(team), "codex", "model-team")).toBeNull();
+    expect(perTurnModelRefusal(withTeam(team), "codex", "model-team", { fusionWorker: true })).toBeNull();
   });
 
   it("a member on another provider does not make the model known here", () => {
     const team = { directors: ["compat:model-team"] };
     expect(perTurnModelRefusal(withTeam(team), "codex", "model-team")).not.toBeNull();
+  });
+});
+
+describe("Codex team models remain distinct from client turn overrides", () => {
+  const configured = (model?: string): ResolvedLlmConfig => ({
+    ...resolved,
+    providers: [...resolved.providers, { id: "codex", kind: "subscription-cli", subscriptionCli: { cli: "codex" }, ...(model === undefined ? {} : { defaultChatModel: model }) }],
+    runMode: { mode: "fusion", fusion: { team: { directors: ["compat:base-model"], workers: ["codex:default"], reviewers: ["codex:gpt-5-codex"] } } },
+  }) as unknown as ResolvedLlmConfig;
+  it.each([undefined, ""])("accepts codex:default with entry model %s for a Fusion leg", model => {
+    expect(perTurnModelRefusal(configured(model), "codex", "default", { fusionWorker: true })).toBeNull();
+    expect(perTurnModelRefusal(configured(model), "codex", "", { fusionWorker: true })).toBeNull();
+  });
+  it("accepts the configured team reviewer model", () => {
+    expect(perTurnModelRefusal(configured(), "codex", "gpt-5-codex", { fusionWorker: true })).toBeNull();
+  });
+  it.each([" ", "  ", " default "])("refuses a padded Codex Fusion sentinel %j", model => {
+    expect(perTurnModelRefusal(configured("default"), "codex", model, { fusionWorker: true })).not.toBeNull();
+  });
+  it.each(["", "default"])("refuses client Codex sentinel %j even when a team is configured", model => {
+    expect(perTurnModelRefusal(configured(), "codex", model)).not.toBeNull();
+    expect(perTurnModelRefusal(configured(), "codex", model, { fusionWorker: false })).not.toBeNull();
+  });
+  it("still refuses an arbitrary client turn model even if the team knows it", () => {
+    expect(perTurnModelRefusal(configured(), "codex", "gpt-5-codex")).toMatch(/Codex CLI/);
+    expect(perTurnModelRefusal(configured(), "codex", "other", { fusionWorker: true })).toMatch(/Codex CLI/);
   });
 });
 
