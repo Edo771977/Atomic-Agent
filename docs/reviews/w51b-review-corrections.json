@@ -1,0 +1,665 @@
+{
+  "status": "complete",
+  "main": "d9a07c0165e970f71e31d9c30573d8fc077af497",
+  "branch": "codex/w51b-disarm-import",
+  "independentPr": 308,
+  "correctionCommits": [
+    {
+      "sha": "bfc9c40562b831b08ab70148f40f2bf7e6f7b056",
+      "subject": "fix: omit private source paths from import withholding guidance"
+    },
+    {
+      "sha": "1a2f7865b3b23893677e837c52dc5e765418f738",
+      "subject": "fix: withhold unsafe imported provider url aliases"
+    },
+    {
+      "sha": "1cb7f7d4728ef5a496bd6b61d77c85d7df941bc4",
+      "subject": "fix: exclude URL userinfo from credential and subscription helper environments"
+    },
+    {
+      "sha": "4a9c0fd9013b5266652d619680bb0d7adf542e1b",
+      "subject": "fix: reserve imports for operators and disarm imported runtime settings"
+    },
+    {
+      "sha": "52fcdb65aff528cf4e0bf77449af6af12478502c",
+      "subject": "fix: discard imported subscription executables and filter vendor CLI environments"
+    }
+  ],
+  "redCycles": [
+    {
+      "report": "w51b-r1-red.json",
+      "counts": {
+        "failed": 4
+      },
+      "overall": {
+        "numPassedTests": 0,
+        "numFailedTests": 4,
+        "numPendingTests": 0
+      },
+      "failures": [
+        {
+          "file": "import/atomic-agent/import-executable-fields.test.ts",
+          "test": "discards subscription executable paths and arguments, without retaining command bytes"
+        },
+        {
+          "file": "import/atomic-agent/import-executable-fields.test.ts",
+          "test": "filters vendor CLI credentials even with strip=undefined"
+        },
+        {
+          "file": "import/atomic-agent/import-executable-fields.test.ts",
+          "test": "filters vendor CLI credentials even with strip=undefined"
+        },
+        {
+          "file": "import/atomic-agent/import-executable-fields.test.ts",
+          "test": "filters vendor CLI credentials even with strip=\"ANTHROPIC_BASE_URL\""
+        }
+      ],
+      "collectionFailures": []
+    },
+    {
+      "report": "w51b-r2-red.json",
+      "counts": {
+        "failed": 7
+      },
+      "overall": {
+        "numPassedTests": 0,
+        "numFailedTests": 7,
+        "numPendingTests": 0
+      },
+      "failures": [
+        {
+          "file": "cli/import-operator-only.test.ts",
+          "test": "refuses child imports before writing config, dotenv or databases, even with --yes"
+        },
+        {
+          "file": "import/atomic-agent/import-operator-boundary.test.ts",
+          "test": "imports only known credential variables and keeps executable MCP entries disabled"
+        },
+        {
+          "file": "import/atomic-agent/import-operator-boundary.test.ts",
+          "test": "disables imported stdio programs from both other-agent MCP mappers"
+        },
+        {
+          "file": "tools/os/shell/shell-import-consent.test.ts",
+          "test": "import is one-shot at 1: atag import atomic-agent --source /fixture"
+        },
+        {
+          "file": "tools/os/shell/shell-import-consent.test.ts",
+          "test": "import is one-shot at 1: npx atomic-agent import codex --yes"
+        },
+        {
+          "file": "tools/os/shell/shell-import-consent.test.ts",
+          "test": "import is one-shot at 5: atag import atomic-agent --source /fixture"
+        },
+        {
+          "file": "tools/os/shell/shell-import-consent.test.ts",
+          "test": "import is one-shot at 5: npx atomic-agent import codex --yes"
+        }
+      ],
+      "collectionFailures": []
+    },
+    {
+      "report": "w51b-r2-position-red.json",
+      "counts": {
+        "failed": 4,
+        "passed": 2
+      },
+      "overall": {
+        "numPassedTests": 2,
+        "numFailedTests": 4,
+        "numPendingTests": 0
+      },
+      "failures": [
+        {
+          "file": "tools/os/shell-command-guard/config-import-position.test.ts",
+          "test": "printed import text stays data: echo atag import codex"
+        },
+        {
+          "file": "tools/os/shell-command-guard/config-import-position.test.ts",
+          "test": "literal import executor bodies require consent: env -S 'atag import codex'"
+        },
+        {
+          "file": "tools/os/shell-command-guard/config-import-position.test.ts",
+          "test": "literal import executor bodies require consent: sh -c 'atag import codex'"
+        },
+        {
+          "file": "tools/os/shell-command-guard/config-import-position.test.ts",
+          "test": "literal import executor bodies require consent: echo 'atag import codex' | sh"
+        }
+      ],
+      "collectionFailures": []
+    },
+    {
+      "report": "w51b-r3-red.json",
+      "counts": {
+        "failed": 4,
+        "passed": 1
+      },
+      "overall": {
+        "numPassedTests": 1,
+        "numFailedTests": 4,
+        "numPendingTests": 0
+      },
+      "failures": [
+        {
+          "file": "llm/provider/openai/helper-url-credentials.test.ts",
+          "test": "excludes URL credentials from both helper environments: http://user:synthetic-password@proxy.example:8080"
+        },
+        {
+          "file": "llm/provider/openai/helper-url-credentials.test.ts",
+          "test": "excludes URL credentials from both helper environments: postgres://user:synthetic-password@db.example/app"
+        },
+        {
+          "file": "llm/provider/openai/helper-url-credentials.test.ts",
+          "test": "excludes URL credentials from both helper environments: https://user%40tenant:synthetic%2Dpassword@proxy.example"
+        },
+        {
+          "file": "llm/provider/openai/helper-url-credentials.test.ts",
+          "test": "excludes URL credentials from both helper environments: http://user@proxy.example"
+        }
+      ],
+      "collectionFailures": []
+    },
+    {
+      "report": "w51b-r45-red.json",
+      "counts": {
+        "failed": 2
+      },
+      "overall": {
+        "numPassedTests": 0,
+        "numFailedTests": 2,
+        "numPendingTests": 0
+      },
+      "failures": [
+        {
+          "file": "import/atomic-agent/import-url-and-report.test.ts",
+          "test": "applies credential destination filtering to url as well as baseUrl"
+        },
+        {
+          "file": "import/atomic-agent/import-url-and-report.test.ts",
+          "test": "uses only the source filename in withholding guidance"
+        }
+      ],
+      "collectionFailures": []
+    }
+  ],
+  "checks": {
+    "lint": "pass",
+    "imports:check": "pass",
+    "typecheck:tests": "pass, 666 existing explicit diagnostics, no new errors",
+    "docs:check": "pass",
+    "npm ci": "completed during original branch preparation; package.json and lockfile unchanged by corrections/main merge"
+  },
+  "requiredSuite": {
+    "report": "w51b-review-publish-required.json",
+    "counts": {
+      "passed": 9718,
+      "skipped": 188,
+      "failed": 15
+    },
+    "overall": {
+      "numPassedTests": 9718,
+      "numFailedTests": 15,
+      "numPendingTests": 188
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "mainWindowsRecheck": {
+    "report": "w51-review-main-windows.json",
+    "counts": {
+      "failed": 15,
+      "passed": 94,
+      "skipped": 10
+    },
+    "overall": {
+      "numPassedTests": 102,
+      "numFailedTests": 15,
+      "numPendingTests": 10
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "mainUnionAtPreviousMerge": {
+    "sha": "9b5e72d43f3bab5b085aa7e6df41dca3203712d2",
+    "report": "w51-review-main-union.json",
+    "counts": {
+      "passed": 9655,
+      "skipped": 188,
+      "failed": 16
+    },
+    "overall": {
+      "numPassedTests": 14314,
+      "numFailedTests": 16,
+      "numPendingTests": 204
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "cli/skill.test.ts",
+        "test": "skillCommand real CLI refuses a tool child's global install and allows the operator install"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "comparison": {
+    "sameNamedFailures": 15,
+    "additionalFailures": [],
+    "mainOnlyFailures": []
+  },
+  "initialCorrectionSuite": {
+    "report": "w51b-review-required.json",
+    "counts": {
+      "passed": 9702,
+      "skipped": 188,
+      "failed": 17
+    },
+    "overall": {
+      "numPassedTests": 9702,
+      "numFailedTests": 17,
+      "numPendingTests": 188
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "import/oh-my-pi/oh-my-pi-importer.test.ts",
+        "test": "OhMyPiImporter imports skills, mcp and sessions"
+      },
+      {
+        "file": "llm/provider/subscription-cli/run-cli-completion.test.ts",
+        "test": "runCliCommand environment inherits the environment whole when nothing is stripped"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "intermediateSuiteAtPreviousMain": {
+    "report": "w51b-review-final-required.json",
+    "counts": {
+      "passed": 9709,
+      "skipped": 188,
+      "failed": 16
+    },
+    "overall": {
+      "numPassedTests": 9709,
+      "numFailedTests": 16,
+      "numPendingTests": 188
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "import/oh-my-pi/oh-my-pi-importer.test.ts",
+        "test": "OhMyPiImporter imports skills, mcp and sessions"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "focused": {
+    "report": "w51b-review-publish-focused.json",
+    "counts": {
+      "passed": 89
+    },
+    "overall": {
+      "numPassedTests": 89,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "intermediateFocused": {
+    "report": "w51b-review-focused.json",
+    "counts": {
+      "passed": 45
+    },
+    "overall": {
+      "numPassedTests": 45,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "mainSkillTimeoutRecheck": {
+    "report": "w51-review-main-skill.json",
+    "counts": {
+      "passed": 38
+    },
+    "overall": {
+      "numPassedTests": 38,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "deferredApis": "No secret-value or OAuth API added; existing absence tests retained.",
+  "consentConservation": {
+    "report": "w51b-review-consent-conservation.json",
+    "counts": {
+      "passed": 12
+    },
+    "overall": {
+      "numPassedTests": 12,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "originConservation": {
+    "report": "w51b-review-origin-conservation.json",
+    "counts": {
+      "passed": 24
+    },
+    "overall": {
+      "numPassedTests": 24,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "notes": [
+    "The first correction suite included two stale expectations for deliberately removed behavior (enabled imported stdio MCP, unfiltered CLI environment). Both expectations were updated and the isolated integration files pass.",
+    "Point 4 and 5 RED assertions initially ran in one file; the filename assertion was split into its own test before the separate point 5 correction."
+  ]
+}

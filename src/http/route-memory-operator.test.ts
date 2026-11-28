@@ -1,4 +1,5 @@
 import * as backupService from "../memory/memory-backup.js";
+import * as operatorView from "./memory-operator-view.js";
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -308,6 +309,8 @@ describe("operator memory routes", () => {
   });
 
   it("keeps secret facts and invisible profile keys deletable by reference", async () => {
+    // A public fingerprint may coincidentally contain the numeric secret.
+    vi.spyOn(operatorView, "memoryFingerprint").mockReturnValue("17fa071b070482101b".padEnd(64, "0"));
     const db = harness.runtime.notesStore.getDatabaseHandleForEmbeddings();
     const hidden = harness.runtime.profileStore.set("hidden", "Clean text");
     const invisible = "left\u202eright";
@@ -316,9 +319,12 @@ describe("operator memory routes", () => {
     for (const token of ["admin-test-token", "owner-test-token"]) {
       const response = await send("/api/memory/profile", undefined, token);
       const text = await response.text();
-      expect(text).not.toContain("4821");
-      expect(text).not.toContain(invisible);
       const { facts } = JSON.parse(text) as { facts: { key: string; value: string; deleteRef: string }[] };
+      for (const { key, value } of facts) {
+        expect(key).not.toContain("4821");
+        expect(value).not.toContain("4821");
+      }
+      expect(text).not.toContain(invisible);
       expect(facts).toEqual(expect.arrayContaining([
         expect.objectContaining({ key: "[redacted]", value: "[redacted]", deleteRef: expect.stringMatching(/^~\d+$/) }),
         expect.objectContaining({ key: "left\\u{202E}right", deleteRef: `~${hidden.id}` }),

@@ -1,0 +1,831 @@
+{
+  "main": "eba996c77301eebe7c9592f6969fc4497566edc9",
+  "round": 2,
+  "pr": 308,
+  "independentBranch": "codex/w51b-disarm-import",
+  "correctionCommits": [
+    {
+      "sha": "f4b65a5f49fc72f395df3b7868f30a4239a152e4",
+      "subject": "docs: describe executable skill and cron import boundaries"
+    },
+    {
+      "sha": "263ebdfd5e6ef28e13a8d18afb4c8f90dc7656ea",
+      "subject": "fix: report the disabled state of imported stdio servers"
+    },
+    {
+      "sha": "12b13721d1cd0bbfc26219cabb76049b87945f5d",
+      "subject": "fix: preserve credential-free literal loopback import destinations"
+    },
+    {
+      "sha": "66c137e02a93a3cbe7633a1e3bafa96bf8d34676",
+      "subject": "fix: retain only the trusted subscription CLI own authentication token"
+    },
+    {
+      "sha": "9c136354bef761cdc2d49990312106340c79bf3c",
+      "subject": "fix: hold indirect imports and CLI child environment resets"
+    },
+    {
+      "sha": "70e026d007e128d31dc297892e6b3eeb65a725ab",
+      "subject": "fix: require explicit import consent in standalone verify authorization"
+    }
+  ],
+  "redCycles": [
+    {
+      "point": 1,
+      "initial": {
+        "report": "w51b-r2-p1-red.json",
+        "counts": {
+          "failed": 24
+        },
+        "failures": [
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 1/argv/clear=false/once"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 1/argv/clear=false/always"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 1/argv/clear=false/allow"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 1/argv/clear=true/once"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 1/argv/clear=true/always"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 1/argv/clear=true/allow"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 1/shell/clear=false/once"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 1/shell/clear=false/always"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 1/shell/clear=false/allow"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 1/shell/clear=true/once"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 1/shell/clear=true/always"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 1/shell/clear=true/allow"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 5/argv/clear=false/once"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 5/argv/clear=false/always"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 5/argv/clear=false/allow"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 5/argv/clear=true/once"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 5/argv/clear=true/always"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 5/argv/clear=true/allow"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 5/shell/clear=false/once"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 5/shell/clear=false/always"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 5/shell/clear=false/allow"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 5/shell/clear=true/once"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 5/shell/clear=true/always"
+          },
+          {
+            "file": "tools/verify/verify-import-consent.test.ts",
+            "test": "verify import 5/shell/clear=true/allow"
+          }
+        ],
+        "collectionFailures": [],
+        "selection": "all"
+      }
+    },
+    {
+      "point": 2,
+      "initial": {
+        "report": "w51b-r2-p2-red.json",
+        "counts": {
+          "failed": 23,
+          "passed": 7
+        },
+        "failures": [
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: npx -y atomic-agent@0.8.0 import codex"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: pnpm dlx atomic-agent@latest import codex"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: bunx atomic-agent@next import codex"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: node dist/cli/index.js import codex"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: node --trace-warnings dist/cli/index.js import codex"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: atag $VERB codex"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: atomic-agent ${VERB} codex"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: atag $(printf import) codex"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: atag `printf import` codex"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: printf import | xargs atag"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: xargs -I% atag % codex"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: env -u ATOMIC_AGENT_TOOL_CHILD atag config get"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: env -i atag config get"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: env --ignore-environment atag --help"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: env ATOMIC_AGENT_TOOL_CHILD= atag config get"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: ATOMIC_AGENT_TOOL_CHILD= atag config get"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: sh -c 'unset ATOMIC_AGENT_TOOL_CHILD; atag config get'"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: env -u ATOMIC_AGENT_TOOL_CHILD node dist/cli/index.js config get"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "argv classifiers retain the same CLI decision: npx"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "argv classifiers retain the same CLI decision: node"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "argv classifiers retain the same CLI decision: atag"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "argv classifiers retain the same CLI decision: env"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "treats a requested marker removal before ordinary CLI argv as explicit"
+          }
+        ],
+        "collectionFailures": [],
+        "selection": "all"
+      },
+      "resetSupplement": {
+        "report": "w51b-r2-p2-resets-red.json",
+        "counts": {
+          "passed": 30,
+          "failed": 5
+        },
+        "failures": [
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: OTHER=fixture ATOMIC_AGENT_TOOL_CHILD= atag config get"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: exec -c atag config get"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: export -n ATOMIC_AGENT_TOOL_CHILD; atag config get"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: pwsh -Command 'Remove-Item Env:ATOMIC_AGENT_TOOL_CHILD; atag config get'"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "ordinary data and unsupported uppercase subcommands are not import: echo ATOMIC_AGENT_TOOL_CHILD=; atag config get"
+          }
+        ],
+        "collectionFailures": [],
+        "selection": "all"
+      },
+      "environmentSpecSupplement": {
+        "report": "w51b-r2-p2-env-spec-red.json",
+        "counts": {
+          "passed": 35,
+          "failed": 1
+        },
+        "failures": [
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "treats a requested marker removal before ordinary CLI as explicit (shell=true)"
+          }
+        ],
+        "collectionFailures": [],
+        "selection": "all"
+      },
+      "environmentOptionsSupplement": {
+        "report": "w51b-r2-p2-env-options-red.json",
+        "counts": {
+          "passed": 36,
+          "failed": 6
+        },
+        "failures": [
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: env --i atag config get"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: env --ignore-env atomic-agent config get"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: env -S '-i atag config get'"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: env -S '--ig atag config get'"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: env -iu SAMPLE atag config get"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "argv classifiers retain the same CLI decision: env"
+          }
+        ],
+        "collectionFailures": [],
+        "selection": "all"
+      },
+      "windowsResetSupplement": {
+        "report": "w51b-r2-p2-windows-reset-red.json",
+        "counts": {
+          "passed": 42,
+          "failed": 2
+        },
+        "failures": [
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: set \"ATOMIC_AGENT_TOOL_CHILD=\" & atag config get"
+          },
+          {
+            "file": "tools/os/shell-command-guard/config-import-variants.test.ts",
+            "test": "both classifiers require explicit CLI consent: cmd /c \"set ATOMIC_AGENT_TOOL_CHILD=& atag config get\""
+          }
+        ],
+        "collectionFailures": [],
+        "selection": "all"
+      }
+    },
+    {
+      "point": 3,
+      "initial": {
+        "report": "w51b-r2-p3-red.json",
+        "counts": {
+          "failed": 1,
+          "passed": 2
+        },
+        "failures": [
+          {
+            "file": "llm/provider/subscription-cli/subscription-token-env.test.ts",
+            "test": "restores only Claude subscription auth for the explicitly selected trusted Claude CLI"
+          }
+        ],
+        "collectionFailures": [],
+        "selection": "all"
+      }
+    },
+    {
+      "point": 4,
+      "initial": {
+        "report": "w51b-r2-p4-red.json",
+        "counts": {
+          "failed": 4,
+          "passed": 4
+        },
+        "failures": [
+          {
+            "file": "setup-share/import-local-destinations.test.ts",
+            "test": "retains a literal local destination for llama-server/url"
+          },
+          {
+            "file": "setup-share/import-local-destinations.test.ts",
+            "test": "retains a literal local destination for llama-server/url"
+          },
+          {
+            "file": "setup-share/import-local-destinations.test.ts",
+            "test": "retains a literal local destination for openai-compatible/baseUrl"
+          },
+          {
+            "file": "setup-share/import-local-destinations.test.ts",
+            "test": "retains a literal local destination for openai-compatible/baseUrl"
+          }
+        ],
+        "collectionFailures": [],
+        "selection": "all"
+      }
+    },
+    {
+      "point": 5,
+      "initial": {
+        "report": "w51b-r2-p5-red.json",
+        "counts": {
+          "failed": 3,
+          "passed": 19
+        },
+        "failures": [
+          {
+            "file": "import/atomic-agent/import-operator-boundary.test.ts",
+            "test": "imports only known credential variables and keeps executable MCP entries disabled"
+          },
+          {
+            "file": "import/claude-code/claude-code-importer.test.ts",
+            "test": "ClaudeCodeImporter reports that an imported stdio server is disabled"
+          },
+          {
+            "file": "import/oh-my-pi/oh-my-pi-importer.test.ts",
+            "test": "OhMyPiImporter imports skills, mcp and sessions"
+          }
+        ],
+        "collectionFailures": [],
+        "selection": "all"
+      }
+    },
+    {
+      "point": 6,
+      "initial": {
+        "report": "w51b-r2-p6-red.json",
+        "counts": {
+          "failed": 1
+        },
+        "failures": [
+          {
+            "file": "import/import-executable-boundaries-doc.test.ts",
+            "test": "documents skill scripts and cron records separately from provider executable sanitization"
+          }
+        ],
+        "collectionFailures": [],
+        "selection": "all"
+      }
+    }
+  ],
+  "focused": {
+    "report": "w51b-r2-publish-focused.json",
+    "counts": {
+      "passed": 188
+    },
+    "failures": [],
+    "collectionFailures": [],
+    "selection": "all"
+  },
+  "required": {
+    "report": "w51b-r2-final2-required.json",
+    "counts": {
+      "passed": 10281,
+      "skipped": 204,
+      "failed": 15
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": [],
+    "selection": "all"
+  },
+  "mainFilteredToSameAreas": {
+    "report": "w51-r2-main-required.json",
+    "counts": {
+      "passed": 10138,
+      "skipped": 204,
+      "failed": 15
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": [],
+    "selection": [
+      "import/",
+      "setup-share/",
+      "llm/",
+      "cli/",
+      "config/",
+      "tools/os/",
+      "tools/verify/",
+      "mcp/"
+    ]
+  },
+  "absenceFocused": {
+    "report": "w51b-r2-publish-focused.json",
+    "counts": {
+      "passed": 11
+    },
+    "failures": [],
+    "collectionFailures": [],
+    "selection": [
+      "http/secrets-api-deferred.test.ts",
+      "llm/provider/subscription-oauth/subscription-signin-deferred.test.ts"
+    ]
+  },
+  "comparison": {
+    "sameNamedFailures": 15,
+    "additionalFailures": [],
+    "mainOnlyFailures": [],
+    "additionalCollectionFailures": []
+  },
+  "checks": {
+    "npm ci": "pass after exact main merge",
+    "lint": "pass",
+    "imports:check": "pass, no cycles",
+    "typecheck:tests": "pass, 666 existing explicit debt diagnostics and no new allowances",
+    "docs:check": "pass"
+  },
+  "personalParity": {
+    "previous": "eba996c77301eebe7c9592f6969fc4497566edc9",
+    "decisions": 348,
+    "changes": [],
+    "ruleDecisions": 4176,
+    "decisionChanges": [],
+    "structuralComparisons": 303,
+    "structuralDifferences": [],
+    "sourceDifferences": []
+  },
+  "identicalPersonalSourceModules": 31,
+  "notes": [
+    "RED cycles are separate runs, not additive. Only test names and relative paths are persisted; runtime error text and secrets are omitted.",
+    "The 7287-decision corpus cited by the external review was not supplied as repository fixtures; local B1 comparison counts are reported separately. All 31 transitive personal-parser/ApprovalGate sources are identical to this exact main.",
+    "Deferred secret-value and OAuth APIs remain absent; absence tests are included in focused results.",
+    "The first test-type check caught a fixture passing unparsed VerifyRunArgs; the fixture now uses parseVerifyRunArgs. No type-debt allowance was added.",
+    "The B1 harness from the #307 review directory was run with cwd at the #308 checkout; bundling and git source reads used #308, not #307 production code."
+  ],
+  "intermediateRequired": {
+    "report": "w51b-r2-final-required.json",
+    "counts": {
+      "passed": 10267,
+      "skipped": 204,
+      "failed": 21
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+        "test": "flags opaque agent-command provenance: env -i atag skill list"
+      },
+      {
+        "file": "tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+        "test": "flags opaque agent-command provenance: env -i0 atag skill list"
+      },
+      {
+        "file": "tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+        "test": "flags opaque agent-command provenance: env -vi atag skill list"
+      },
+      {
+        "file": "tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+        "test": "flags opaque agent-command provenance: env - atag skill list"
+      },
+      {
+        "file": "tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+        "test": "flags opaque agent-command provenance: env --ignore-environment atomic-agent skill list"
+      },
+      {
+        "file": "tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+        "test": "flags opaque agent-command provenance: atag \"$TOPIC\" list"
+      }
+    ],
+    "collectionFailures": [],
+    "selection": "all"
+  },
+  "preEnvOptionsRequired": {
+    "report": "w51b-r2-publish-required.json",
+    "counts": {
+      "passed": 10273,
+      "skipped": 204,
+      "failed": 15
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": [],
+    "selection": "all"
+  },
+  "originCategoryConservation": {
+    "report": "w51b-r2-origin-category-green.json",
+    "counts": {
+      "passed": 245
+    },
+    "failures": [],
+    "collectionFailures": [],
+    "selection": "all"
+  },
+  "subscriptionSuite": {
+    "report": "w51b-r2-p3-green.json",
+    "counts": {
+      "passed": 200
+    },
+    "failures": [],
+    "collectionFailures": [],
+    "selection": "all"
+  }
+}

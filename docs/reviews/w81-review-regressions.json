@@ -1,0 +1,26 @@
+{
+  "clip-before": [
+    {
+      "name": "createExperienceReviewer W8.1 masks a known credential before clipping the request",
+      "status": "failed"
+    },
+    {
+      "name": "createExperienceReviewer W8.1 masks a known credential before clipping the reply",
+      "status": "failed"
+    },
+    {
+      "name": "createExperienceReviewer W8.1 masks a known credential before clipping the file summary",
+      "status": "failed"
+    }
+  ],
+  "reason-before": [
+    {
+      "name": "createExperienceReviewer W8.1 refuses a credential before shortening the reason (JSON escapes: false)",
+      "status": "failed"
+    },
+    {
+      "name": "createExperienceReviewer W8.1 refuses a credential before shortening the reason (JSON escapes: true)",
+      "status": "failed"
+    }
+  ]
+}

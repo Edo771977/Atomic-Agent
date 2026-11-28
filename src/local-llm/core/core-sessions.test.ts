@@ -23,7 +23,9 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 it("unloads a newly ready model when cancellation wins before its reply is handled", async () => {
   const abort = new AbortController();
-  fake.snapshot.mockResolvedValueOnce({ sessions: [] }).mockResolvedValue({ sessions: [session] });
+  // This server has already exited when the successful unload returns.
+  const releasedSession = { ...session, pid: 2_147_483_647 };
+  fake.snapshot.mockResolvedValueOnce({ sessions: [] }).mockResolvedValue({ sessions: [releasedSession] });
   fake.call.mockImplementation(async (path: string) => {
     if (path.endsWith("/load")) { abort.abort(); return { session, created: true }; }
     if (path.endsWith("/load/cancel")) return { cancelled: false };
@@ -267,7 +269,8 @@ describe("stopping a Core session on Windows (ATO-304)", () => {
     vi.spyOn(process, "platform", "get").mockReturnValue("win32");
     await expect(stopCoreSession(dir, "chat", { releaseWaitMs: 300 })).resolves.toBe(true);
     expect(readFileSync(join(dir, "llama-server.log"), "utf8")).toContain(`pid ${pid} was still running`);
-    expect(existsSync(coreSessionPath(dir, "chat"))).toBe(false);
+    // Kept, marked, for the next load on its port (ATO-1748, core-pending-exit.test.ts).
+    expect(JSON.parse(readFileSync(coreSessionPath(dir, "chat"), "utf8"))).toMatchObject({ pid, awaitingExit: true });
   });
 
   it("does not wait on macOS or Linux, where it never did", async () => {

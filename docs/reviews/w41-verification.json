@@ -1,0 +1,61 @@
+{
+  "series": "w41",
+  "date": "2026-11-28",
+  "review_round": 2,
+  "base": "eba996c77301eebe7c9592f6969fc4497566edc9",
+  "main_merged": true,
+  "validated_source_commit": "e798cbe9ff155f7084a694837ba188bfd9f9fe3f",
+  "author_email": "209531336+Edo771977@users.noreply.github.com",
+  "corrections": [
+    {
+      "point": "identity",
+      "commit": "132a33284",
+      "test": "src/local-llm/core/core-pending-exit-expiry.test.ts",
+      "fail_before_logs": [
+        "305-identity-red.log",
+        "305-verified-age-red.log"
+      ]
+    },
+    {
+      "point": "shared-readings",
+      "commit": "db52a564e",
+      "test": "src/local-llm/server/daemon-lifecycle-pid-state.test.ts",
+      "fail_before_logs": [
+        "305-readings-red.log"
+      ]
+    },
+    {
+      "point": "401-type",
+      "commit": "e798cbe9f",
+      "test": "src/llm/llama-server-401-echo.test.ts",
+      "fail_before_logs": [
+        "305-type-red.log"
+      ]
+    }
+  ],
+  "npm_ci": "passed on Windows and Linux; current main lockfile",
+  "static_checks": "lint, imports:check, typecheck:tests and docs:check passed",
+  "test_type_debt": 666,
+  "new_test_type_errors": 0,
+  "runtime_import_cycles": 0,
+  "suite_command": "npx vitest run src/llm src/local-llm src/runtime src/agent/turn --maxWorkers=2",
+  "suite_platform": "Linux",
+  "node": "26.13.1",
+  "suite_summary": [
+    "482 passed (482)",
+    "6306 passed | 3 skipped (6309)"
+  ],
+  "suite_passed": true,
+  "suite_log": "305-linux-final-suite.log",
+  "new_quarantine_or_skip_changes": false,
+  "protected_areas_manually_changed": false,
+  "tls_verification": true,
+  "windows_full_suite_this_round": "not run; full required scope completed on Linux",
+  "previous_verification": "w41-review-followup.md",
+  "additional_reporting_suite": {
+    "platform": "Windows",
+    "passed": 414,
+    "files": 21,
+    "log": "305-reporting.log"
+  }
+}

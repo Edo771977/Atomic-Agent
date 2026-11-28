@@ -14,7 +14,7 @@ import type { SlotManager } from "../../llm/slot-manager.js";
 import type { ProviderRegistry } from "../../llm/provider/index.js";
 import { resolveLlmConfig } from "../../llm/provider/index.js";
 import type { ProviderFallbackChain } from "../../llm/fallback/index.js";
-import type { SessionStore } from "../../session/session-store.js";
+import { INTERRUPTED_TURN_ENDING, type SessionStore } from "../../session/session-store.js";
 import { NO_REVIEWER, TEAM_PICKS_REVIEWER, withSessionFusionDirector, withSessionFusionReviewer, withSessionFusionWorker } from "../../session/session-fusion-team.js";
 import { cliToolsReviewerWhy, isOrchestratorLeg, codexDirectorNoticeText, directorPickedNoticeText, isCodexCliProvider, resolveSessionReviewer, resolveSessionWorker, sessionDirectorChoice, sessionDirectorOptions, teamMemberByRef, type SessionTeamChoice, type SessionTeamChoices } from "../session-director.js";
 import { isIncognitoSession, readFusionWorkerMeta, SESSION_LLM_METADATA_KEY, SESSION_ROUTE_METADATA_KEY, readSessionRoute, resolveTurnRoute, SESSION_TITLE_METADATA_KEY, SESSION_TITLE_TIMEOUT_MS, generateSessionTitle, readSessionTitle, shouldNameSession, type SessionLlmStamp, type SessionRoute, type SessionState } from "../../session/index.js";
@@ -161,7 +161,7 @@ export interface RuntimeTurnDependencies {
   };
   state: RuntimeTurnState;
   experienceReview?: Pick<ReturnType<typeof createExperienceReviewer>, "maybeReview" | "whenIdle" | "withTurn">;
-  lifecycle: { isShutdown(): boolean };
+  lifecycle: { isShutdown(): boolean; isStopping?(): boolean };
   logger: StructuredLogger;
   /**
    * Session-scoped events the turn service itself raises, routed like the
@@ -501,18 +501,47 @@ export function createRuntimeTurnService(
   };
 
   /**
+   * ATO-1688: the host is stopping (`serve` told by a quit or a restart):
+   * a chat turn cancelled now was cut off, not stopped by a person. Not a
+   * durable task's turn (`checkpoint.taskId`): the task runner runs that
+   * again by itself, and a Continue on its chat would have nothing to
+   * continue (`interruptedChatTurn`). A host that only calls `shutdown`
+   * (the TUI, which stops its own turn first) keeps the turn's own end.
+   */
+  const cutOffByStop = (runOptions: { checkpoint?: { taskId?: string } }): boolean =>
+    lifecycle.isStopping?.() === true && runOptions.checkpoint?.taskId === undefined;
+
+  /**
+   * ATO-1688: a turn that ends `cancelled` while the host stops was cut
+   * off by it, and ends the way the shutdown's stand-in and the boot
+   * sweep end one (`INTERRUPTED_TURN_ENDING`): the chat then says its
+   * reply was cut off and offers to continue it (ATO-448), rather than
+   * reading as a person's Stop. Its transcript so far is kept as the
+   * turn wrote it.
+   */
+  const endedByStop = (
+    finished: SessionState,
+    cutOff: boolean,
+  ): SessionState =>
+    finished.status === "cancelled" && cutOff
+      ? { ...finished, lastError: INTERRUPTED_TURN_ENDING.lastError ?? null }
+      : finished;
+
+  /**
    * End a turn that has no state to save — it threw — on the status it
    * actually ended with: `cancelled` when it had been told to stop (an
    * abort can surface as any error), `failed` with the error otherwise.
    * The transcript stays what it was before the turn (`session`); there
    * is nothing truer to put there. A cancel puts back the `lastError`
    * the session had before the turn, which a shutdown's stand-in may
-   * have overwritten meanwhile.
+   * have overwritten meanwhile; one cancelled by the host stopping
+   * (ATO-1688) ends as interrupted, as that stand-in says.
    */
   const releaseThrownTurn = (
     session: SessionState,
     err: unknown,
     signal: AbortSignal | undefined,
+    cutOff = false,
   ): void => {
     try {
       keepLiveReadTaint(session.id);
@@ -526,7 +555,9 @@ export function createRuntimeTurnService(
       sessionStore.releaseTurn(
         session.id,
         signal?.aborted === true
-          ? { status: "cancelled", lastError: session.lastError }
+          ? cutOff
+            ? INTERRUPTED_TURN_ENDING
+            : { status: "cancelled", lastError: session.lastError }
           : {
               status: "failed",
               lastError: err instanceof Error ? err.message : String(err),
@@ -944,6 +975,13 @@ export function createRuntimeTurnService(
       // Registered before the mark and ended after the turn's end is
       // written, so `shutdown` waiting on it waits for the row to be right.
       const inFlight = turnsInFlight.begin(runOptions.signal);
+      // Attribute the abort when it arrives. A person's Stop must not
+      // become a quit merely because serve starts closing while the
+      // cancelled transport is still unwinding.
+      let quitAtAbort = runOptions.signal?.aborted ? cutOffByStop(runOptions) : undefined;
+      const recordAbort = (): void => { quitAtAbort = cutOffByStop(runOptions); };
+      runOptions.signal?.addEventListener("abort", recordAbort, { once: true });
+      const wasCutOff = (): boolean => quitAtAbort ?? cutOffByStop(runOptions);
       // The turn's progress marker: written with the mark, then with the
       // transcript after every completed step (ATO-1109).
       const progress = turnProgressFor(userMessage, runOptions, Date.now());
@@ -1045,7 +1083,7 @@ export function createRuntimeTurnService(
         const servedRoute = director === undefined ? turnRoute : directorFallover(session.id, director, turnRoute, llmResolved);
         // Issue #118: a plan still held for the plan reviewer reaches the person now.
         const ended = releaseHeldPlanAtTurnEnd(result.session, deps.projectStore);
-        const finished: SessionState = withLiveReadTaint({
+        const finished: SessionState = endedByStop(withLiveReadTaint({
           ...ended,
           ...(usage === undefined ? {} : { contextUsage: usage }),
           ...(spend === undefined ? {} : { sessionUsage: spend }),
@@ -1055,7 +1093,7 @@ export function createRuntimeTurnService(
             [SESSION_ROUTE_METADATA_KEY]: servedRoute,
             [PROJECT_GATES_METADATA_KEY]: projectGates,
           },
-        });
+        }), wasCutOff());
         // The turn's end replaces its `running` mark (`beginTurn`).
         sessionStore.finishTurn(finished);
         // A brief, plan or milestone report the turn left for the person.
@@ -1107,9 +1145,10 @@ export function createRuntimeTurnService(
         // reply, finish, max steps, failed, cancelled — so this is a turn
         // that threw, or whose save did. Its row must not go on saying
         // `running`.
-        releaseThrownTurn(session, err, runOptions.signal);
+        releaseThrownTurn(session, err, runOptions.signal, wasCutOff());
         throw err;
       } finally {
+        runOptions.signal?.removeEventListener("abort", recordAbort);
         closeBudgetNotices?.();
         releaseTeam?.();
         inFlight.end();

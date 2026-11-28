@@ -1,0 +1,1017 @@
+{
+  "base": "9b5e72d43",
+  "mergedMain": "d9a07c0165e970f71e31d9c30573d8fc077af497",
+  "mainMerge": "f76504e308f8911ec00e2eb56798f0cb01764fba",
+  "origin": "https://github.com/Edo771977/Atomic-Agent.git",
+  "upstream": "https://github.com/AtomicBot-ai/atomic-agent.git",
+  "imports": {
+    "f6068f4824db2b3192660ebddab2e64a3fde2057": "283bc27a2",
+    "10f775bbfb83a96a67b458ea9b93dd95f03d87b8": "634c52b4d",
+    "940e9f45aa56936d01795470e4e9825f838c17f6": "d2b552b7a",
+    "377cb0cf124270542e90f3dbc0a3839942ffa7ad": "c9fc30e3f"
+  },
+  "checks": {
+    "npm ci": "passed",
+    "lint": "passed",
+    "imports:check": "passed",
+    "docs:check": "passed",
+    "typecheck:tests": "failed, same two diagnostics on the base"
+  },
+  "notes": [
+    "No type-debt allowances, test exclusions or existing suite timeouts changed.",
+    "The first lock matcher in red-fork is superseded by the deterministic red-lock reproduction.",
+    "The worker process fixture uses a five-second startup observation bound; process-enabled runs exercise both origins.",
+    "Negative guards were run in a separate base checkout and restored afterward.",
+    "Final sidecar changes preserve the fixed startup guidance without sending arbitrary error text.",
+    "focused-final and sidecar-final are historical runs before the fixed startup label was restored; last-guards and suite verify that correction."
+  ],
+  "runs": {
+    "red-upstream": {
+      "passed": 72,
+      "failed": 4,
+      "skipped": 0,
+      "files": 3,
+      "failures": [
+        {
+          "file": "src/runtime/composition/runtime-lifecycle.test.ts",
+          "name": "runtime lifecycle ownership says it is stopping from beginShutdown on, before the teardown runs (ATO-1688)",
+          "reason": "TypeError: lifecycle.isStopping is not a function"
+        },
+        {
+          "file": "src/runtime/composition/runtime-lifecycle.test.ts",
+          "name": "runtime lifecycle ownership a shutdown with no beginShutdown before it is not stopping: the host's own stop stands (ATO-1688)",
+          "reason": "TypeError: lifecycle.isStopping is not a function"
+        },
+        {
+          "file": "src/runtime/composition/runtime-turn-service.test.ts",
+          "name": "runtime turn ownership recipes a chat turn cancelled while the host stops ends as interrupted, its transcript kept (ATO-1688)",
+          "reason": "AssertionError: expected { id: 'session', …(15) } to match object { status: 'cancelled', …(1) }"
+        },
+        {
+          "file": "src/runtime/composition/runtime-turn-service.test.ts",
+          "name": "runtime turn ownership recipes a thrown chat turn aborted while the host stops is released as interrupted (ATO-1688)",
+          "reason": "AssertionError: expected { id: 'session', …(15) } to match object { status: 'cancelled', …(1) }"
+        }
+      ],
+      "suiteErrors": [
+        {
+          "file": "src/sidecar/turn-cancel-scope.test.ts",
+          "reason": "Cannot find module './turn-cancel-scope.js' imported from <checkout>/src/sidecar/turn-cancel-scope.test.ts"
+        }
+      ]
+    },
+    "red-fork": {
+      "passed": 61,
+      "failed": 7,
+      "skipped": 0,
+      "files": 4,
+      "failures": [
+        {
+          "file": "src/runtime/turn-controller-acquire-cancel.test.ts",
+          "name": "W2.1 catches cancel after the lock promise settles but before dispatch",
+          "reason": "Error: expected DOMException{ stack: 'AbortError: Th…' } to be Any<DOMException> // Object.is equality"
+        },
+        {
+          "file": "src/sidecar/cancel-session.test.ts",
+          "name": "a cancel stops the running and queued turns without bricking the session",
+          "reason": "AssertionError: expected { ok: false, payload: {} } to match object { ok: true, …(1) }"
+        },
+        {
+          "file": "src/sidecar/lifecycle-client-errors.test.ts",
+          "name": "W2.1 client error boundary does not publish thrown text, causes or stacks in router responses and events",
+          "reason": "AssertionError: expected '{\"kind\":\"response\",\"id\":\"8341ab47-3d8…' not to contain 'fixture-private-token'"
+        },
+        {
+          "file": "src/sidecar/lifecycle-client-errors.test.ts",
+          "name": "W2.1 client error boundary keeps the category while withholding private session failure text",
+          "reason": "AssertionError: expected '{\"sessionId\":\"s\",\"error\":\"fixture-pri…' not to contain 'private'"
+        },
+        {
+          "file": "src/runtime/composition/runtime-turn-service.test.ts",
+          "name": "runtime turn ownership recipes W2.1 keeps the thrown error instance, prototype and cause during serve quit",
+          "reason": "AssertionError: expected { id: 'session', …(15) } to match object { status: 'cancelled', …(1) }"
+        },
+        {
+          "file": "src/runtime/composition/runtime-turn-service.test.ts",
+          "name": "runtime turn ownership recipes a chat turn cancelled while the host stops ends as interrupted, its transcript kept (ATO-1688)",
+          "reason": "AssertionError: expected { id: 'session', …(15) } to match object { status: 'cancelled', …(1) }"
+        },
+        {
+          "file": "src/runtime/composition/runtime-turn-service.test.ts",
+          "name": "runtime turn ownership recipes a thrown chat turn aborted while the host stops is released as interrupted (ATO-1688)",
+          "reason": "AssertionError: expected { id: 'session', …(15) } to match object { status: 'cancelled', …(1) }"
+        }
+      ],
+      "suiteErrors": []
+    },
+    "red-lock": {
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "files": 1,
+      "failures": [
+        {
+          "file": "src/runtime/turn-controller-acquire-cancel.test.ts",
+          "name": "W2.1 catches cancel after the lock promise settles but before dispatch",
+          "reason": "Error: promise resolved \"'unexpected'\" instead of rejecting"
+        }
+      ],
+      "suiteErrors": []
+    },
+    "port": {
+      "passed": 84,
+      "failed": 4,
+      "skipped": 0,
+      "files": 6,
+      "failures": [
+        {
+          "file": "src/runtime/turn-controller-acquire-cancel.test.ts",
+          "name": "W2.1 catches cancel after the lock promise settles but before dispatch",
+          "reason": "Error: promise resolved \"'unexpected'\" instead of rejecting"
+        },
+        {
+          "file": "src/sidecar/lifecycle-client-errors.test.ts",
+          "name": "W2.1 client error boundary does not publish thrown text, causes or stacks in router responses and events",
+          "reason": "AssertionError: expected '{\"kind\":\"response\",\"id\":\"5c9f3630-52d…' not to contain 'fixture-private-token'"
+        },
+        {
+          "file": "src/sidecar/lifecycle-client-errors.test.ts",
+          "name": "W2.1 client error boundary keeps the category while withholding private session failure text",
+          "reason": "AssertionError: expected '{\"sessionId\":\"s\",\"error\":\"fixture-pri…' not to contain 'private'"
+        },
+        {
+          "file": "src/runtime/composition/runtime-turn-service.test.ts",
+          "name": "runtime turn ownership recipes W2.1 never turns an earlier human Stop into a serve quit while unwinding",
+          "reason": "AssertionError: expected { id: 'session', …(15) } to match object { Object (status, lastError) }"
+        }
+      ],
+      "suiteErrors": []
+    },
+    "red-client-contract": {
+      "passed": 0,
+      "failed": 2,
+      "skipped": 0,
+      "files": 1,
+      "failures": [
+        {
+          "file": "src/sidecar/session-failed-payload.test.ts",
+          "name": "sidecar session_failed payload keeps error and category, and adds the constraint code and advice",
+          "reason": "AssertionError: expected { sessionId: 's1', …(4) } to match object { sessionId: 's1', …(4) }"
+        },
+        {
+          "file": "src/sidecar/session-failed-payload.test.ts",
+          "name": "sidecar session_failed payload is unchanged for other failures",
+          "reason": "AssertionError: expected { sessionId: 's1', …(2) } to deeply equal { sessionId: 's1', …(2) }"
+        }
+      ],
+      "suiteErrors": []
+    },
+    "red-client-order": {
+      "passed": 0,
+      "failed": 3,
+      "skipped": 0,
+      "files": 2,
+      "failures": [
+        {
+          "file": "src/cli/serve-command.shutdown.test.ts",
+          "name": "serve's own end decides how its task runs are left (ATO-1419) the memory guard's exit shuts the runtime down as crashed, with exit code 86",
+          "reason": "AssertionError: expected [ 'connections.close', 'shutdown' ] to deeply equal [ 'begin', 'connections.close', …(1) ]"
+        },
+        {
+          "file": "src/cli/serve-command.shutdown.test.ts",
+          "name": "serve's own end decides how its task runs are left (ATO-1419) a parent that went away is a clean stop: not crashed, exit code 0",
+          "reason": "AssertionError: expected [ 'connections.close', 'shutdown' ] to deeply equal [ 'begin', 'connections.close', …(1) ]"
+        },
+        {
+          "file": "src/sidecar/cancel-session.test.ts",
+          "name": "a cancel stops the running and queued turns without bricking the session",
+          "reason": "AssertionError: expected { …(3) } to deeply equal { message: 'The step failed.', …(1) }"
+        }
+      ],
+      "suiteErrors": []
+    },
+    "red-parse": {
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "files": 1,
+      "failures": [
+        {
+          "file": "src/sidecar/cancel-session.test.ts",
+          "name": "a cancel stops the running and queued turns without bricking the session",
+          "reason": "AssertionError: expected { …(3) } to deeply equal { …(2) }"
+        }
+      ],
+      "suiteErrors": []
+    },
+    "negative-guards": {
+      "passed": 0,
+      "failed": 4,
+      "skipped": 109,
+      "files": 3,
+      "failures": [
+        {
+          "file": "src/tasks/task-runner.test.ts",
+          "name": "TaskRunner stopping a run (ATO-174) stop() leaves an interrupted one-shot task due, and claims nothing more",
+          "reason": "AssertionError: expected { kind: 'fresh' } to match object { kind: 'resume', resumes: 2, …(1) }"
+        },
+        {
+          "file": "src/runtime/composition/runtime-turn-service.test.ts",
+          "name": "runtime turn ownership recipes executeTurn is an already-locked seam and preserves final cleanup order",
+          "reason": "AssertionError: expected \"enqueue\" to not be called at all, but actually been called 1 times"
+        },
+        {
+          "file": "src/tools/fusion/worker-runner-core.test.ts",
+          "name": "runWorkerTasksCore (ATO-1669) W2.1 cancel reaches fusion dispatch, its process tree and network request",
+          "reason": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "file": "src/tools/fusion/worker-runner-core.test.ts",
+          "name": "runWorkerTasksCore (ATO-1669) W2.1 cancel reaches subagent dispatch, its process tree and network request",
+          "reason": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ],
+      "suiteErrors": []
+    },
+    "process-green": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 4,
+      "files": 1,
+      "failures": [],
+      "suiteErrors": []
+    },
+    "focused-final": {
+      "passed": 199,
+      "failed": 1,
+      "skipped": 0,
+      "files": 23,
+      "failures": [
+        {
+          "file": "src/sidecar/session-id-validation.test.ts",
+          "name": "sidecar sessionId validation refuses a traversing sessionId by name",
+          "reason": "AssertionError: expected '{\"kind\":\"response\",\"id\":\"62018372-558…' to contain 'no active runtime'"
+        }
+      ],
+      "suiteErrors": []
+    },
+    "sidecar-final": {
+      "passed": 69,
+      "failed": 1,
+      "skipped": 0,
+      "files": 18,
+      "failures": [
+        {
+          "file": "src/sidecar/session-id-validation.test.ts",
+          "name": "sidecar sessionId validation refuses a traversing sessionId by name",
+          "reason": "AssertionError: expected '{\"kind\":\"response\",\"id\":\"be254dbb-599…' to contain 'no active runtime'"
+        }
+      ],
+      "suiteErrors": []
+    },
+    "last-guards": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "files": 6,
+      "failures": [],
+      "suiteErrors": []
+    },
+    "suite": {
+      "passed": 5538,
+      "failed": 34,
+      "skipped": 42,
+      "files": 441,
+      "failures": [
+        {
+          "file": "src/cli/http-command.test.ts",
+          "name": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it",
+          "reason": "AssertionError: expected 1 to be +0 // Object.is equality"
+        },
+        {
+          "file": "src/cli/http-command.test.ts",
+          "name": "atag http tokens (ATO-583) accepts --role=<role>",
+          "reason": "AssertionError: expected 1 to be +0 // Object.is equality"
+        },
+        {
+          "file": "src/cli/http-command.test.ts",
+          "name": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error",
+          "reason": "AssertionError: expected { code: 1, out: '', …(1) } to match object { code: +0, …(1) }"
+        },
+        {
+          "file": "src/cli/http-command.test.ts",
+          "name": "refuses token management from an agent tool child",
+          "reason": "AssertionError: expected 1 to be +0 // Object.is equality"
+        },
+        {
+          "file": "src/cli/memory-backup.test.ts",
+          "name": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL",
+          "reason": "Error: Command failed: powershell.exe -NoProfile -NonInteractive -Command $acl = Get-Acl -LiteralPath $env:ATAG_BACKUP_ACL_TEST_PATH"
+        },
+        {
+          "file": "src/cli/memory-backup.test.ts",
+          "name": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir",
+          "reason": "AssertionError: expected '\\s\\backups\\memory-20261118-090507' to be '/s/backups/memory-20261118-090507' // Object.is equality"
+        },
+        {
+          "file": "src/cli/node-env-bootstrap.test.ts",
+          "name": "cli entry import order imports the NODE_ENV bootstrap before every other module",
+          "reason": "AssertionError: expected 'import \"./node-env-bootstrap.js\";\\r' to be 'import \"./node-env-bootstrap.js\";' // Object.is equality"
+        },
+        {
+          "file": "src/cli/serve-auth-process.test.ts",
+          "name": "rejects closed stdin before starting serve",
+          "reason": "AssertionError: expected 'serve: --api-key-stdin could not rese…' to match /no API key line/i"
+        },
+        {
+          "file": "src/cli/serve-auth-process.test.ts",
+          "name": "rejects empty stdin before starting serve",
+          "reason": "AssertionError: expected 'serve: --api-key-stdin could not rese…' to match /no API key line/i"
+        },
+        {
+          "file": "src/cli/serve-auth-process.test.ts",
+          "name": "rejects unterminated stdin before starting serve",
+          "reason": "AssertionError: expected 'serve: --api-key-stdin could not rese…' to match /newline/i"
+        },
+        {
+          "file": "src/cli/serve-auth-process.test.ts",
+          "name": "rejects oversized stdin before starting serve",
+          "reason": "AssertionError: expected 'serve: --api-key-stdin could not rese…' to match /4096 bytes/i"
+        },
+        {
+          "file": "src/cli/serve-auth-process.test.ts",
+          "name": "rejects short stdin before starting serve",
+          "reason": "AssertionError: expected 'serve: --api-key-stdin could not rese…' to match /at least 16/i"
+        },
+        {
+          "file": "src/cli/serve-auth-process.test.ts",
+          "name": "rejects invalid stdin before starting serve",
+          "reason": "AssertionError: expected 'serve: --api-key-stdin could not rese…' to match /printable ASCII/i"
+        },
+        {
+          "file": "src/cli/serve-command.test.ts",
+          "name": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime",
+          "reason": "AssertionError: expected 'serve: no API key given, and the key …' to contain 'cloudflared'"
+        },
+        {
+          "file": "src/cli/serve-command.test.ts",
+          "name": "registers the active serve key for masking (undefined)",
+          "reason": "AssertionError: expected 'tool output: db11aebc1995966776c689f3…' to be 'tool output: [redacted:serve-api-key]' // Object.is equality"
+        },
+        {
+          "file": "src/cli/skill-history-command.test.ts",
+          "name": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)",
+          "reason": "AssertionError: expected 'Pending review (drafts awaiting expli…' to contain '/learn'"
+        },
+        {
+          "file": "src/cli/skill.test.ts",
+          "name": "skillCommand real CLI refuses a tool child's global install and allows the operator install",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/runtime/project-instructions.test.ts",
+          "name": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks",
+          "reason": "Error: EPERM: operation not permitted, symlink 'C:\\Users\\edoar\\AppData\\Local\\Temp\\project-rules-c59NMM\\outside.md' -> 'C:\\Users\\edoar\\AppData\\Local\\Temp\\project-rules-c59NMM\\workspace\\AGENT.md'"
+        },
+        {
+          "file": "src/runtime/project-instructions.test.ts",
+          "name": "cloud project instructions loads a rule file once when another tool's file links to an own root rule",
+          "reason": "Error: EPERM: operation not permitted, symlink 'C:\\Users\\edoar\\AppData\\Local\\Temp\\project-rules-Y1Qm0k\\workspace\\AGENTS.md' -> 'C:\\Users\\edoar\\AppData\\Local\\Temp\\project-rules-Y1Qm0k\\workspace\\GEMINI.md'"
+        },
+        {
+          "file": "src/runtime/project-trust.test.ts",
+          "name": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it",
+          "reason": "Error: EPERM: operation not permitted, symlink 'C:\\Users\\edoar\\AppData\\Local\\Temp\\project-trust-b6OZv9\\repo' -> 'C:\\Users\\edoar\\AppData\\Local\\Temp\\project-trust-b6OZv9\\alias'"
+        },
+        {
+          "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+          "name": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy",
+          "reason": "AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string"
+        },
+        {
+          "file": "src/tools/fusion/branch-private-git.test.ts",
+          "name": "keeps nested tasks and the final planned source independent from the candidate and each other",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "promotes inside a Git subdirectory while retaining dirty and untracked original bytes",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "promotes a tracked file under a directory named like a dependency/build folder",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "never promotes deletion of ignored standalone files",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "never promotes modification of ignored standalone files",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "promotes through a symlinked alias of the project root without writing a separate tree there (git worktree)",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "rejects a tracked file renamed onto an ignored name instead of silently deleting it",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "rejects a declared provide that only exists under an ignored path",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "promotes but reports new ignored paths it kept private",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "journals each promotion step durably with pre-image backups so a crash mid-delivery is recoverable",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "refuses to delete a directory that still holds ignored or disposable original entries, naming them",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "stages a worktree candidate whose source directory has mode 509",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "stages a worktree candidate whose source directory has mode 448",
+          "reason": "Error: STACK_TRACE_ERROR"
+        }
+      ],
+      "suiteErrors": []
+    },
+    "main-suite": {
+      "passed": 5519,
+      "failed": 34,
+      "skipped": 42,
+      "files": 438,
+      "failures": [
+        {
+          "file": "src/cli/http-command.test.ts",
+          "name": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it",
+          "reason": "AssertionError: expected 1 to be +0 // Object.is equality"
+        },
+        {
+          "file": "src/cli/http-command.test.ts",
+          "name": "atag http tokens (ATO-583) accepts --role=<role>",
+          "reason": "AssertionError: expected 1 to be +0 // Object.is equality"
+        },
+        {
+          "file": "src/cli/http-command.test.ts",
+          "name": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error",
+          "reason": "AssertionError: expected { code: 1, out: '', …(1) } to match object { code: +0, …(1) }"
+        },
+        {
+          "file": "src/cli/http-command.test.ts",
+          "name": "refuses token management from an agent tool child",
+          "reason": "AssertionError: expected 1 to be +0 // Object.is equality"
+        },
+        {
+          "file": "src/cli/memory-backup.test.ts",
+          "name": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL",
+          "reason": "Error: Command failed: powershell.exe -NoProfile -NonInteractive -Command $acl = Get-Acl -LiteralPath $env:ATAG_BACKUP_ACL_TEST_PATH"
+        },
+        {
+          "file": "src/cli/memory-backup.test.ts",
+          "name": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir",
+          "reason": "AssertionError: expected '\\s\\backups\\memory-20261118-090507' to be '/s/backups/memory-20261118-090507' // Object.is equality"
+        },
+        {
+          "file": "src/cli/node-env-bootstrap.test.ts",
+          "name": "cli entry import order imports the NODE_ENV bootstrap before every other module",
+          "reason": "AssertionError: expected 'import \"./node-env-bootstrap.js\";\\r' to be 'import \"./node-env-bootstrap.js\";' // Object.is equality"
+        },
+        {
+          "file": "src/cli/serve-auth-process.test.ts",
+          "name": "rejects closed stdin before starting serve",
+          "reason": "AssertionError: expected 'serve: --api-key-stdin could not rese…' to match /no API key line/i"
+        },
+        {
+          "file": "src/cli/serve-auth-process.test.ts",
+          "name": "rejects empty stdin before starting serve",
+          "reason": "AssertionError: expected 'serve: --api-key-stdin could not rese…' to match /no API key line/i"
+        },
+        {
+          "file": "src/cli/serve-auth-process.test.ts",
+          "name": "rejects unterminated stdin before starting serve",
+          "reason": "AssertionError: expected 'serve: --api-key-stdin could not rese…' to match /newline/i"
+        },
+        {
+          "file": "src/cli/serve-auth-process.test.ts",
+          "name": "rejects oversized stdin before starting serve",
+          "reason": "AssertionError: expected 'serve: --api-key-stdin could not rese…' to match /4096 bytes/i"
+        },
+        {
+          "file": "src/cli/serve-auth-process.test.ts",
+          "name": "rejects short stdin before starting serve",
+          "reason": "AssertionError: expected 'serve: --api-key-stdin could not rese…' to match /at least 16/i"
+        },
+        {
+          "file": "src/cli/serve-auth-process.test.ts",
+          "name": "rejects invalid stdin before starting serve",
+          "reason": "AssertionError: expected 'serve: --api-key-stdin could not rese…' to match /printable ASCII/i"
+        },
+        {
+          "file": "src/cli/serve-command.test.ts",
+          "name": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime",
+          "reason": "AssertionError: expected 'serve: no API key given, and the key …' to contain 'cloudflared'"
+        },
+        {
+          "file": "src/cli/serve-command.test.ts",
+          "name": "registers the active serve key for masking (undefined)",
+          "reason": "AssertionError: expected 'tool output: 3ff69ce35fa57129fd48effd…' to be 'tool output: [redacted:serve-api-key]' // Object.is equality"
+        },
+        {
+          "file": "src/cli/skill-history-command.test.ts",
+          "name": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)",
+          "reason": "AssertionError: expected 'Pending review (drafts awaiting expli…' to contain '/learn'"
+        },
+        {
+          "file": "src/cli/skill.test.ts",
+          "name": "skillCommand real CLI refuses a tool child's global install and allows the operator install",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/runtime/abortable-subcall.network.test.ts",
+          "name": "a timed-out memory sub-call closes its openai request (headers-then-stall) and leaves the fallback chain alone",
+          "reason": "AssertionError: expected +0 to be 1 // Object.is equality"
+        },
+        {
+          "file": "src/runtime/project-instructions.test.ts",
+          "name": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks",
+          "reason": "Error: EPERM: operation not permitted, symlink 'C:\\Users\\edoar\\AppData\\Local\\Temp\\project-rules-cdM6Uf\\outside.md' -> 'C:\\Users\\edoar\\AppData\\Local\\Temp\\project-rules-cdM6Uf\\workspace\\AGENT.md'"
+        },
+        {
+          "file": "src/runtime/project-instructions.test.ts",
+          "name": "cloud project instructions loads a rule file once when another tool's file links to an own root rule",
+          "reason": "Error: EPERM: operation not permitted, symlink 'C:\\Users\\edoar\\AppData\\Local\\Temp\\project-rules-kzApWU\\workspace\\AGENTS.md' -> 'C:\\Users\\edoar\\AppData\\Local\\Temp\\project-rules-kzApWU\\workspace\\GEMINI.md'"
+        },
+        {
+          "file": "src/runtime/project-trust.test.ts",
+          "name": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it",
+          "reason": "Error: EPERM: operation not permitted, symlink 'C:\\Users\\edoar\\AppData\\Local\\Temp\\project-trust-O7xQu2\\repo' -> 'C:\\Users\\edoar\\AppData\\Local\\Temp\\project-trust-O7xQu2\\alias'"
+        },
+        {
+          "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+          "name": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy",
+          "reason": "AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "fails closed for missing check evidence and protects declared inputs",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "promotes inside a Git subdirectory while retaining dirty and untracked original bytes",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "promotes a tracked file under a directory named like a dependency/build folder",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "never promotes deletion of ignored standalone files",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "never promotes modification of ignored standalone files",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "promotes through a symlinked alias of the project root without writing a separate tree there (git worktree)",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "rejects a tracked file renamed onto an ignored name instead of silently deleting it",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "rejects a declared provide that only exists under an ignored path",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "promotes but reports new ignored paths it kept private",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "refuses to delete a directory that still holds ignored or disposable original entries, naming them",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "stages a worktree candidate whose source directory has mode 509",
+          "reason": "Error: STACK_TRACE_ERROR"
+        },
+        {
+          "file": "src/tools/fusion/candidate-integration.test.ts",
+          "name": "stages a worktree candidate whose source directory has mode 448",
+          "reason": "Error: STACK_TRACE_ERROR"
+        }
+      ],
+      "suiteErrors": []
+    },
+    "paired-head": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 66,
+      "files": 2,
+      "failures": [],
+      "suiteErrors": []
+    },
+    "paired-main": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 66,
+      "files": 2,
+      "failures": [],
+      "suiteErrors": []
+    },
+    "post-merge": {
+      "passed": 219,
+      "failed": 0,
+      "skipped": 0,
+      "files": 25,
+      "failures": [],
+      "suiteErrors": []
+    }
+  },
+  "typeDiagnostics": {
+    "head": [
+      "NEW src/agent/step-executor.test.ts:6487 TS2345 (x2): Argument of type '{ registry: ToolRegistry; slotManager: SlotManager; llmComplete: (params: { slotId: number; cachePrompt?: boolean; }) => Promise<...>; grammar: string; profile: PlainModelProfile; supportsSlotAffinity: boolean; }' is not assignable to parameter of type 'StepDependencies'.   Type '{ registry: ToolRegistry; slotManager: SlotManager; llmComplete: (params: { slotId: number; cachePrompt?: boolean | undefined; }) => Promise<CompletionResult>; grammar: string; profile: PlainModelProfile; supportsSlotAffinity: boolean; }' is missing the following properties from type 'StepDependencies': toolTransport, toolCallAdapter",
+      "RESOLVED src/agent/step-executor.test.ts TS2345 (x2); run typecheck:tests:reduce"
+    ],
+    "base": [
+      "NEW src/agent/step-executor.test.ts:6487 TS2345 (x2): Argument of type '{ registry: ToolRegistry; slotManager: SlotManager; llmComplete: (params: { slotId: number; cachePrompt?: boolean; }) => Promise<...>; grammar: string; profile: PlainModelProfile; supportsSlotAffinity: boolean; }' is not assignable to parameter of type 'StepDependencies'.   Type '{ registry: ToolRegistry; slotManager: SlotManager; llmComplete: (params: { slotId: number; cachePrompt?: boolean | undefined; }) => Promise<CompletionResult>; grammar: string; profile: PlainModelProfile; supportsSlotAffinity: boolean; }' is missing the following properties from type 'StepDependencies': toolTransport, toolCallAdapter",
+      "RESOLVED src/agent/step-executor.test.ts TS2345 (x2); run typecheck:tests:reduce"
+    ],
+    "postMerge": [
+      "NEW src/agent/step-executor.test.ts:6487 TS2345 (x2): Argument of type '{ registry: ToolRegistry; slotManager: SlotManager; llmComplete: (params: { slotId: number; cachePrompt?: boolean; }) => Promise<...>; grammar: string; profile: PlainModelProfile; supportsSlotAffinity: boolean; }' is not assignable to parameter of type 'StepDependencies'.   Type '{ registry: ToolRegistry; slotManager: SlotManager; llmComplete: (params: { slotId: number; cachePrompt?: boolean | undefined; }) => Promise<CompletionResult>; grammar: string; profile: PlainModelProfile; supportsSlotAffinity: boolean; }' is missing the following properties from type 'StepDependencies': toolTransport, toolCallAdapter",
+      "RESOLVED src/agent/step-executor.test.ts TS2345 (x2); run typecheck:tests:reduce"
+    ]
+  },
+  "comparison": [
+    {
+      "file": "src/cli/http-command.test.ts",
+      "name": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "name": "atag http tokens (ATO-583) accepts --role=<role>",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "name": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "name": "refuses token management from an agent tool child",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/memory-backup.test.ts",
+      "name": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/memory-backup.test.ts",
+      "name": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/node-env-bootstrap.test.ts",
+      "name": "cli entry import order imports the NODE_ENV bootstrap before every other module",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/serve-auth-process.test.ts",
+      "name": "rejects closed stdin before starting serve",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/serve-auth-process.test.ts",
+      "name": "rejects empty stdin before starting serve",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/serve-auth-process.test.ts",
+      "name": "rejects unterminated stdin before starting serve",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/serve-auth-process.test.ts",
+      "name": "rejects oversized stdin before starting serve",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/serve-auth-process.test.ts",
+      "name": "rejects short stdin before starting serve",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/serve-auth-process.test.ts",
+      "name": "rejects invalid stdin before starting serve",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/serve-command.test.ts",
+      "name": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/serve-command.test.ts",
+      "name": "registers the active serve key for masking (undefined)",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/skill-history-command.test.ts",
+      "name": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/cli/skill.test.ts",
+      "name": "skillCommand real CLI refuses a tool child's global install and allows the operator install",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "name": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "name": "cloud project instructions loads a rule file once when another tool's file links to an own root rule",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/runtime/project-trust.test.ts",
+      "name": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+      "name": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/tools/fusion/branch-private-git.test.ts",
+      "name": "keeps nested tasks and the final planned source independent from the candidate and each other",
+      "head": "failed",
+      "base": "passed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "promotes inside a Git subdirectory while retaining dirty and untracked original bytes",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "promotes a tracked file under a directory named like a dependency/build folder",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "never promotes deletion of ignored standalone files",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "never promotes modification of ignored standalone files",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "promotes through a symlinked alias of the project root without writing a separate tree there (git worktree)",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "rejects a tracked file renamed onto an ignored name instead of silently deleting it",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "rejects a declared provide that only exists under an ignored path",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "promotes but reports new ignored paths it kept private",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "journals each promotion step durably with pre-image backups so a crash mid-delivery is recoverable",
+      "head": "failed",
+      "base": "passed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "refuses to delete a directory that still holds ignored or disposable original entries, naming them",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "stages a worktree candidate whose source directory has mode 509",
+      "head": "failed",
+      "base": "failed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "stages a worktree candidate whose source directory has mode 448",
+      "head": "failed",
+      "base": "failed"
+    }
+  ],
+  "baseOnlyFailures": [
+    {
+      "file": "src/runtime/abortable-subcall.network.test.ts",
+      "name": "a timed-out memory sub-call closes its openai request (headers-then-stall) and leaves the fallback chain alone",
+      "head": "passed"
+    },
+    {
+      "file": "src/tools/fusion/candidate-integration.test.ts",
+      "name": "fails closed for missing check evidence and protects declared inputs",
+      "head": "passed"
+    }
+  ],
+  "invariantAssertions": [
+    {
+      "file": "src/cli/serve-command.shutdown.test.ts",
+      "name": "serve's own end decides how its task runs are left (ATO-1419) the memory guard's exit shuts the runtime down as crashed, with exit code 86",
+      "status": "passed"
+    },
+    {
+      "file": "src/cli/serve-command.shutdown.test.ts",
+      "name": "serve's own end decides how its task runs are left (ATO-1419) a parent that went away is a clean stop: not crashed, exit code 0",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/turn-controller-acquire-cancel.test.ts",
+      "name": "W2.1 catches cancel after the lock promise settles but before dispatch",
+      "status": "passed"
+    },
+    {
+      "file": "src/sidecar/cancel-session.test.ts",
+      "name": "a cancel stops the running and queued turns without bricking the session",
+      "status": "passed"
+    },
+    {
+      "file": "src/sidecar/lifecycle-client-errors.test.ts",
+      "name": "W2.1 client error boundary does not publish thrown text, causes or stacks in router responses and events",
+      "status": "passed"
+    },
+    {
+      "file": "src/sidecar/lifecycle-client-errors.test.ts",
+      "name": "W2.1 client error boundary keeps the category while withholding private session failure text",
+      "status": "passed"
+    },
+    {
+      "file": "src/sidecar/turn-cancel-scope.test.ts",
+      "name": "TurnCancelScope cancel aborts the signal a turn took",
+      "status": "passed"
+    },
+    {
+      "file": "src/sidecar/turn-cancel-scope.test.ts",
+      "name": "TurnCancelScope arms a fresh signal after cancel, so the next turn can run",
+      "status": "passed"
+    },
+    {
+      "file": "src/sidecar/turn-cancel-scope.test.ts",
+      "name": "TurnCancelScope a second cancel stops the next turn too",
+      "status": "passed"
+    },
+    {
+      "file": "src/sidecar/turn-cancel-scope.test.ts",
+      "name": "TurnCancelScope an abort listener already sees the fresh signal",
+      "status": "passed"
+    },
+    {
+      "file": "src/sidecar/turn-cancel-scope.test.ts",
+      "name": "TurnCancelScope dispose aborts without arming a new signal",
+      "status": "passed"
+    },
+    {
+      "file": "src/sidecar/turn-cancel-scope.test.ts",
+      "name": "sidecar cancel, then run (ATO-1645) cancel still aborts the running turn, and the next message in the same session runs",
+      "status": "passed"
+    },
+    {
+      "file": "src/tasks/task-runner.test.ts",
+      "name": "TaskRunner stopping a run (ATO-174) stop() leaves an interrupted one-shot task due, and claims nothing more",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-lifecycle.test.ts",
+      "name": "runtime lifecycle ownership says it is stopping from beginShutdown on, before the teardown runs (ATO-1688)",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-lifecycle.test.ts",
+      "name": "runtime lifecycle ownership a shutdown with no beginShutdown before it is not stopping: the host's own stop stands (ATO-1688)",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-turn-service.test.ts",
+      "name": "runtime turn ownership recipes executeTurn is an already-locked seam and preserves final cleanup order",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-turn-service.test.ts",
+      "name": "runtime turn ownership recipes W2.1 never turns an earlier human Stop into a serve quit while unwinding",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-turn-service.test.ts",
+      "name": "runtime turn ownership recipes W2.1 keeps the thrown error instance, prototype and cause during serve quit",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-turn-service.test.ts",
+      "name": "runtime turn ownership recipes a chat turn cancelled while the host stops ends as interrupted, its transcript kept (ATO-1688)",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-turn-service.test.ts",
+      "name": "runtime turn ownership recipes a person's Stop keeps its own end, with the host running or only shutting down (ATO-1688)",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-turn-service.test.ts",
+      "name": "runtime turn ownership recipes a task's turn cancelled while the host stops keeps its own end: the task runner runs it again (ATO-1688)",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-turn-service.test.ts",
+      "name": "runtime turn ownership recipes a thrown chat turn aborted while the host stops is released as interrupted (ATO-1688)",
+      "status": "passed"
+    },
+    {
+      "file": "src/tools/fusion/worker-runner-core.test.ts",
+      "name": "runWorkerTasksCore (ATO-1669) W2.1 cancel reaches fusion dispatch, its process tree and network request",
+      "status": "passed"
+    },
+    {
+      "file": "src/tools/fusion/worker-runner-core.test.ts",
+      "name": "runWorkerTasksCore (ATO-1669) W2.1 cancel reaches subagent dispatch, its process tree and network request",
+      "status": "passed"
+    }
+  ]
+}

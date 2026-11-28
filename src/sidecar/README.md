@@ -11,6 +11,8 @@ Entry point: [main.ts](main.ts). Read the root instruction route and the underly
 
 Checks: `npx vitest run src/sidecar` when tests are present; `npm run lint`; `npm run docs:check`.
 
+Cancel: `cancel` aborts the turn in flight and any `send_message` queued behind it, then arms a fresh signal, so the next `send_message` on the same session runs normally ([turn-cancel-scope.ts](turn-cancel-scope.ts), ATO-1645). `steer_message` is not affected.
+
 Context controls: `compact_session` and `get_compaction` take `{sessionId}` and use normal response correlation; `compact_session` also takes an optional `instructions` string (what the summary must keep, at most 2000 characters). Session compaction lifecycle and part-progress events are forwarded with their session ID. `send_message` reloads saved state inside its existing FIFO lock, preserving checkpoints written between turns. See [context compaction](../runtime/docs/compaction.md).
 
 `skill_install` security-scans the folder before copying ([install scan](../skills/docs/skill-format.md#install-security-scan)). A `caution` verdict fails the request (its message lists the findings summary and ends with `[scanId <id>]`) unless the payload has `confirm: "<id>"`; a `dangerous` one fails unless `acknowledgeRisk: "<id>"`. `true` or an older scan's id is not a yes.
@@ -19,9 +21,13 @@ Approvals ([approval-payload.ts](approval-payload.ts)): `approval_request` carri
 
 `cancel` (`{sessionId}`) aborts the running `send_message` turn and the ones queued behind it, as the TUI's Esc drops its parked messages; the session stays usable, and a `send_message` sent after the cancel runs normally. It also cancels that session's compaction.
 
+The cancellation scope installs its next signal before notifying the old signal's listeners. A message submitted by an abort listener already belongs to the next scope. Project resume uses the same scope as a new session. Each message captures its signal at arrival and uses it for its single FIFO submission and its already-locked `executeTurn` call.
+
+Client error frames retain stable codes and categories, but omit raw exception text, causes and stacks. Handler and session failures say `The request failed.`, step failures say `The step failed.`, and parse failures say `Invalid NDJSON request.` without echoing the input line. Fixed validation labels (`invalid sessionId`, `no active runtime`) and provider/network refusal codes remain available; policy advice does not contain local paths. Typed errors stay inside the runtime.
+
 `get_provider_restriction` (`{sessionId}`) answers the session's per-folder provider restriction (`{label, allowedProviders, folder, readFrom, channelsAllowed}`; `channelsAllowed`: its content may go to a chat channel or phone push) or `null` ([provider policy](../llm/docs/provider-policy.md#status)).
 
-A request's `sessionId` on `compact_session`, `get_compaction`, `get_session`, `get_provider_restriction`, `get_project` and `project_decision` must pass the shared session id check (no `/`, `\`, `..`, leading `.` or control characters, at most 256 characters; issue #74, [session-id.ts](../session/session-id.ts)); any other value fails with `invalid sessionId: …` before the handler looks at the active runtime.
+A request's `sessionId` on `compact_session`, `get_compaction`, `get_session`, `get_provider_restriction`, `get_project` and `project_decision` must pass the shared session id check (no `/`, `\`, `..`, leading `.` or control characters, at most 256 characters; issue #74, [session-id.ts](../session/session-id.ts)); any other value fails with the fixed `invalid sessionId` label before the handler looks at the active runtime.
 
 `budget_notice` carries `{sessionId, providerId, reason, text}` when a request uses soft/meter budget enforcement or its output ceiling is reduced to fit. The notice belongs to that session and owning turn; retries do not repeat the same provider/reason warning.
 

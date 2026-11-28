@@ -1,0 +1,289 @@
+{
+  "base": "24dc432ad6809a9ee18ebb9526658cceff90b22f",
+  "production_commit": "07248762e",
+  "date": "2026-11-28",
+  "npm_ci": 0,
+  "checks": {
+    "lint": 0,
+    "imports:check": 0,
+    "docs:check": 0,
+    "typecheck:tests": 1
+  },
+  "typecheck": {
+    "also_on_exact_detached_base": true,
+    "diagnostic": "src/agent/step-executor.test.ts:6487 TS2345 (x2), missing toolTransport/toolCallAdapter; same explicit-debt mismatch on base and branch",
+    "new_diagnostic_debt_added": false
+  },
+  "final_required_six_area_suite": {
+    "files": 767,
+    "numTotalTests": 11605,
+    "numPassedTests": 11569,
+    "numFailedTests": 19,
+    "numPendingTests": 17
+  },
+  "expected_test_files": 767,
+  "missing_test_files": [],
+  "baseline_recheck_all_failing_files": {
+    "files": 13,
+    "numTotalTests": 164,
+    "numPassedTests": 144,
+    "numFailedTests": 19,
+    "numPendingTests": 1
+  },
+  "branch_only_failure_names": [],
+  "failure_names": [
+    {
+      "file": "src/plugins/plugin-install.test.ts",
+      "name": "plugin install drops symlinks while copying"
+    },
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "name": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+    },
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "name": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+    },
+    {
+      "file": "src/runtime/project-trust.test.ts",
+      "name": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+    },
+    {
+      "file": "src/skills/audit-starter.test.ts",
+      "name": "the audit starter skill is named so the slash command is /audit"
+    },
+    {
+      "file": "src/skills/install-local-skill.test.ts",
+      "name": "installLocalSkill installs the scanned staging copy, keeps relative links and cleans up"
+    },
+    {
+      "file": "src/skills/skill-loader.test.ts",
+      "name": "loadSkills shared ~/.agents/skills folder (ATO-706) follows a symlinked skill folder but refuses a SKILL.md that resolves outside it"
+    },
+    {
+      "file": "src/skills/skill-script-runner.test.ts",
+      "name": "runSkillScript runs a bash script by .sh extension"
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy stores canonical workspace policy without modifying the project"
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy reads a global skill symlinked to a folder elsewhere but keeps project skills confined"
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy never imports project symlinks outside the workspace"
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy keeps a shared Atomic/global directory global even through a path alias"
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy confines a symlinked shared skill to its own resolved folder"
+    },
+    {
+      "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+      "name": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+    },
+    {
+      "file": "src/skills/eval/checks.test.ts",
+      "name": "runCheck command that runs too long fails as a timeout"
+    },
+    {
+      "file": "src/skills/hub/scan-skill-dir.test.ts",
+      "name": "scanSkillDir flags a symlink pointing outside the skill instead of following it"
+    },
+    {
+      "file": "src/skills/hub/scan-skill-dir.test.ts",
+      "name": "scanSkillDir adds nothing for a symlink inside the skill: its target is scanned itself"
+    },
+    {
+      "file": "src/skills/hub/skill-lock.test.ts",
+      "name": "skill lock covers symlinks by their link text"
+    },
+    {
+      "file": "src/tui/components/logo-art.generated.test.ts",
+      "name": "logo-art.ts is in sync with assets/logo.svg"
+    }
+  ],
+  "skipped_names": [
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "name": "cloud project instructions never walks below the root outside Git"
+    },
+    {
+      "file": "src/skills/motion-starter.test.ts",
+      "name": "the motion starter skill kills the browser when the render script dies without cleaning up"
+    },
+    {
+      "file": "src/skills/publish-site-starter.test.ts",
+      "name": "publish-site check-site.sh passes a clean site and reports what would go out"
+    },
+    {
+      "file": "src/skills/publish-site-starter.test.ts",
+      "name": "publish-site check-site.sh refuses a folder without index.html"
+    },
+    {
+      "file": "src/skills/publish-site-starter.test.ts",
+      "name": "publish-site check-site.sh blocks key files and token-looking strings"
+    },
+    {
+      "file": "src/skills/publish-site-starter.test.ts",
+      "name": "publish-site check-site.sh warns about root-absolute links that break on a sub-path site"
+    },
+    {
+      "file": "src/skills/seo-rank-report-starter.test.ts",
+      "name": "the seo-rank-report starter skill stores runs and reports week-over-week deltas"
+    },
+    {
+      "file": "src/skills/seo-rank-report-starter.test.ts",
+      "name": "the seo-rank-report starter skill finds its state dir from --state-dir or ATOMIC_AGENT_STATE_DIR"
+    },
+    {
+      "file": "src/skills/traffic-analytics-starter.test.ts",
+      "name": "the traffic-analytics starter skill running the script keeps the credentials file at mode 600: init creates and tightens it, check warns"
+    },
+    {
+      "file": "src/tui/debug-bundle/write-private-file.test.ts",
+      "name": "writePrivateFile (ATO-1179) creates the file owner-only"
+    },
+    {
+      "file": "src/tui/debug-bundle/write-private-file.test.ts",
+      "name": "writePrivateFile (ATO-1179) narrows an existing world-readable file"
+    },
+    {
+      "file": "src/tui/debug-bundle/write-private-file.test.ts",
+      "name": "writePrivateFile (ATO-1179) debug bundle zip lands as -rw-------"
+    },
+    {
+      "file": "src/tui/file-mentions/expand-mentions.test.ts",
+      "name": "expandFileMentions refuses a symlink inside the folder that points out of it"
+    },
+    {
+      "file": "src/tui/pty/tui-real-terminal.test.ts",
+      "name": "atag tui in a real terminal boots into the alternate screen with mouse reporting on"
+    },
+    {
+      "file": "src/tui/pty/tui-real-terminal.test.ts",
+      "name": "atag tui in a real terminal swaps in the too-small card below the floor and comes back after"
+    },
+    {
+      "file": "src/tui/pty/tui-real-terminal.test.ts",
+      "name": "atag tui in a real terminal hands the terminal back after one SIGTERM"
+    },
+    {
+      "file": "src/tui/pty/tui-real-terminal.test.ts",
+      "name": "atag tui in a real terminal still hands the terminal back when a second signal escalates"
+    }
+  ],
+  "additional_lesson_proposal_and_file_tests": {
+    "files": 2,
+    "numTotalTests": 27,
+    "numPassedTests": 27,
+    "numFailedTests": 0,
+    "numPendingTests": 0
+  },
+  "existing_lesson_framing_and_worker_tests": {
+    "files": 2,
+    "numTotalTests": 44,
+    "numPassedTests": 44,
+    "numFailedTests": 0,
+    "numPendingTests": 0
+  },
+  "all_new_W81_assertions": [
+    {
+      "file": "src/runtime/composition/runtime-experience-review.test.ts",
+      "name": "createExperienceReviewer W8.1 records os.fs.read as outside content without changing dispatch taint",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-experience-review.test.ts",
+      "name": "createExperienceReviewer W8.1 records os.shell.run as outside content without changing dispatch taint",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-experience-review.test.ts",
+      "name": "createExperienceReviewer W8.1 records os.code.search as outside content without changing dispatch taint",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-experience-review.test.ts",
+      "name": "createExperienceReviewer W8.1 records os.fs.code_map as outside content without changing dispatch taint",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-experience-review.test.ts",
+      "name": "createExperienceReviewer W8.1 frames a crafted file and cannot activate the requested skill",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-experience-review.test.ts",
+      "name": "createExperienceReviewer W8.1 refuses a runtime-known credential in skill_md before persisting a draft",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-experience-review.test.ts",
+      "name": "createExperienceReviewer W8.1 refuses a runtime-known credential in reason before persisting a draft",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-experience-review.test.ts",
+      "name": "createExperienceReviewer W8.1 masks a known credential before clipping the request",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-experience-review.test.ts",
+      "name": "createExperienceReviewer W8.1 masks a known credential before clipping the reply",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-experience-review.test.ts",
+      "name": "createExperienceReviewer W8.1 masks a known credential before clipping the file summary",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-experience-review.test.ts",
+      "name": "createExperienceReviewer W8.1 refuses a credential before shortening the reason (JSON escapes: false)",
+      "status": "passed"
+    },
+    {
+      "file": "src/runtime/composition/runtime-experience-review.test.ts",
+      "name": "createExperienceReviewer W8.1 refuses a credential before shortening the reason (JSON escapes: true)",
+      "status": "passed"
+    },
+    {
+      "file": "src/tui/skills/w81-learning-security.test.ts",
+      "name": "W8.1 preserves the #201 TUI decision approve after preview",
+      "status": "passed"
+    },
+    {
+      "file": "src/tui/skills/w81-learning-security.test.ts",
+      "name": "W8.1 preserves the #201 TUI decision changed bytes after preview",
+      "status": "passed"
+    },
+    {
+      "file": "src/tui/skills/w81-learning-security.test.ts",
+      "name": "W8.1 preserves the #201 TUI decision tool child after preview",
+      "status": "passed"
+    },
+    {
+      "file": "src/tui/skills/w81-learning-security.test.ts",
+      "name": "W8.1 preserves the #201 TUI decision new secret after preview",
+      "status": "passed"
+    },
+    {
+      "file": "src/tui/skills/w81-learning-security.test.ts",
+      "name": "W8.1 preserves the #201 TUI decision another chat after preview",
+      "status": "passed"
+    }
+  ],
+  "excluded_area_changes": [],
+  "notes": [
+    "The final full invocation was started only after the clipping/decoded-JSON correction; the earlier broad run is not used as final evidence.",
+    "Baseline recheck covers the 13 failing files, not a full baseline suite. No quarantine/skip/debt allowance was added.",
+    "Documentation archive bytes were restored directly from Git objects after Windows autocrlf affected checksums. No archive content delta was committed."
+  ]
+}
