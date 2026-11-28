@@ -18,3 +18,7 @@ The fake-clock test `bounds every build tick to 16 ms plus one session using a f
 ## 5. FTS cleanup failure during save
 
 `persists a session even when FTS cleanup fails and rebuilds its index later` failed before the fix using a real SQLite trigger that rejects FTS deletion. A failed search cleanup no longer rolls back the chat write. Removing its search-state row leaves a durable retry marker and prevents stale hits; the next successful sync rebuilds that session. If even the marker cannot be written, in-memory search is kept unavailable until sync can reset it. The test verifies the saved transcript, no stale match, and recovery after the injected failure is removed.
+
+## 4. Metadata documentation
+
+The session README distinguishes actual production markers (`incognito`, Fusion worker IDs/metadata) and existing internal/subagent classification from the defensive private/hidden/withheld inputs, which have no production writer. This is documentation only and introduces no visibility setting.
