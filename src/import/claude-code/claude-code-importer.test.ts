@@ -120,6 +120,12 @@ describe("ClaudeCodeImporter", () => {
     );
   }
 
+  it("reports that an imported stdio server is disabled", async () => {
+    writeFileSync(join(home, ".claude.json"), JSON.stringify({ mcpServers: { inert: { command: "inert-fixture" } } }));
+    const report = await buildImporter().run({ options: ["mcp"], execute: true, overwrite: false });
+    expect(report.items.find(item => item.kind === "mcp" && item.status === "migrated")?.reason).toContain("disabled");
+  });
+
   it("imports skills, memory, mcp, sessions and (opt-in) the key", async () => {
     seedSkill();
     seedSession();

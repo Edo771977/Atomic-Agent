@@ -1,8 +1,14 @@
 import { posix, win32 } from "node:path";
+import { getConfig } from "../../../config/index.js";
+import { buildApiKeyCommandEnv } from "../openai/api-key-command-env.js";
+import { apiKeyCommandCredentials } from "../openai/api-key-command-credentials.js";
 
 /**
- * The environment a vendor CLI is spawned with: the agent's own, minus
- * the variables that would move the CLI off the user's subscription.
+ * A vendor CLI receives the credential helper's filtered environment,
+ * then loses adapter-specific billing overrides. A trusted adapter may
+ * restore only its own subscription token, subject to those exclusions.
+ * This does not confine
+ * files the executable can read with the user's OS permissions.
  *
  * The agent's environment is not the user's shell. It carries the keys
  * of every other provider configured here — the `anthropic` provider's
@@ -20,12 +26,18 @@ import { posix, win32 } from "node:path";
 export function cliChildEnv(
   strip: readonly string[] | undefined,
   base: NodeJS.ProcessEnv = process.env,
+  trustedSubscription?: "claude" | "codex",
 ): NodeJS.ProcessEnv {
-  if (strip === undefined || strip.length === 0) return base;
-  const drop = new Set(strip.map((key) => key.toUpperCase()));
+  const drop = new Set(strip?.map((key) => key.toUpperCase()));
   const env: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(base)) {
+  const credentials = apiKeyCommandCredentials(getConfig());
+  for (const [key, value] of Object.entries(buildApiKeyCommandEnv(base, credentials))) {
     if (!drop.has(key.toUpperCase())) env[key] = value;
+  }
+  const ownToken = trustedSubscription === "claude" ? "CLAUDE_CODE_OAUTH_TOKEN" : undefined;
+  if (ownToken && !drop.has(ownToken) && !credentials.names?.some(name => name.toUpperCase() === ownToken)) {
+    const value = Object.entries(base).find(([key]) => key.toUpperCase() === ownToken)?.[1];
+    if (value && !credentials.values?.includes(value) && !/[a-z][a-z0-9+.-]*:\/\/[^/\s]*@/i.test(value)) env[ownToken] = value;
   }
   return env;
 }

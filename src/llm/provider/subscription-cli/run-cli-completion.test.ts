@@ -80,9 +80,9 @@ describe("runCliCommand environment", () => {
     expect(out.stdout).toBe("undefined|true");
   });
 
-  it("inherits the environment whole when nothing is stripped", async () => {
+  it("filters provider credentials even without an adapter strip list", async () => {
     process.env.ANTHROPIC_API_KEY = "sk-ant-agent";
     const out = await runCliCommand(options(script));
-    expect(out.stdout).toBe("sk-ant-agent|true");
+    expect(out.stdout).toBe("undefined|true");
   });
 });
