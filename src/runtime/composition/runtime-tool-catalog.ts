@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { isWorkerVisibleTool } from "../../tools/fusion/worker-tool-policy.js";
 import type { AtomicAgentConfig } from "../../config/index.js";
 import { DEFAULT_MAX_AUDIO_BYTES, getConfig, getSkillWriteProtectionPaths, getStateSecretPaths, getTrustConfigPaths } from "../../config/index.js";
 import type { CreateAgentRuntimeOptions } from "../runtime-contract.js";
@@ -88,7 +89,7 @@ import type { McpServerConfig } from "../../mcp/mcp-types.js";
 import { loadPluginMcpServers } from "../../plugins/plugin-mcp.js";
 import { createPluginMcpLiveStop } from "../../plugins/plugin-mcp-live.js";
 import { listPluginSubagents } from "../../plugins/plugin-subagents.js";
-import { loadAgentProfiles, normaliseProfileName, type AgentProfile } from "../../agent-profiles/index.js";
+import { loadAgentProfiles, normaliseProfileName, readSettingsAgentProfiles, type AgentProfile, type AgentProfileBatch } from "../../agent-profiles/index.js";
 import type { ToolDescriptor } from "../../prompt/stable-prefix.js";
 import { filterToolDescriptorsByConfig } from "../filter-disabled-tools.js";
 import { readAtomicMailApiKey } from "../../atomic-mail/index.js";
@@ -125,9 +126,10 @@ function runtimeReadConfinement(
  * Enabled plugins' `agents/*.md` as subagent profiles, named
  * `plugin:agent`; a name that does not normalise is skipped.
  */
-function pluginAgentProfiles(stateDir: string): AgentProfile[] {
+export function pluginAgentProfiles(stateDir: string): AgentProfileBatch {
   const out: AgentProfile[] = [];
-  for (const p of listPluginSubagents(stateDir).profiles) {
+  const listing = listPluginSubagents(stateDir);
+  for (const p of listing.profiles) {
     const [plugin, agent] = [normaliseProfileName(p.plugin), normaliseProfileName(p.name.slice(p.plugin.length + 1))];
     if (plugin === null || agent === null || p.prompt.trim().length === 0) continue;
     out.push({
@@ -135,12 +137,14 @@ function pluginAgentProfiles(stateDir: string): AgentProfile[] {
       description: p.description,
       prompt: p.prompt.trim(),
       ...(p.model === undefined ? {} : { model: p.model }),
-      ...(p.tools.length === 0 ? {} : { tools: p.tools }),
+      ...(p.toolsSpecified === false ? {} : { tools: p.tools }),
       source: "plugin",
       file: p.file,
+      sourceLabel: p.sourceLabel,
     });
   }
-  return out;
+  return { profiles: out, rejections: listing.rejections.map(rejection => ({ name: rejection.name,
+    source: "plugin", origin: rejection.file, sourceLabel: rejection.sourceLabel, reason: rejection.reason })) };
 }
 
 export function createRuntimeToolRegistry(
@@ -1229,6 +1233,9 @@ export function registerRuntimeFusionAndReadScope(input: {
           stateDir: config.paths.stateDir,
           configFile: config.paths.userConfigFile,
           startupTrust: config.skills.projectTrust,
+          settingsProfiles: () =>
+            readSettingsAgentProfiles(config.paths.userConfigFile, () => getConfig().llm?.runMode?.agentProfiles),
+          toolPolicy: { names: toolRegistry.list().map(tool => tool.name), allows: isWorkerVisibleTool },
           pluginProfiles: () => pluginAgentProfiles(config.paths.stateDir),
         }),
       outputCharCap: config.agent.batchToolResultCharCap,

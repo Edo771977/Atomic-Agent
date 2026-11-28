@@ -1,0 +1,128 @@
+{
+  "baseline": {
+    "total": 671,
+    "passed": 650,
+    "failed": 13,
+    "skipped": 8,
+    "failedSuites": 17,
+    "success": false
+  },
+  "candidate": {
+    "total": 671,
+    "passed": 650,
+    "failed": 13,
+    "skipped": 8,
+    "failedSuites": 17,
+    "success": false
+  },
+  "common": [
+    {
+      "file": "src/plugins/plugin-install.test.ts",
+      "name": "plugin install drops symlinks while copying",
+      "status": "failed",
+      "failures": [
+        "Error: EPERM: operation not permitted, symlink 'C:/etc' -> '<temporary-fixture>/src/skills/review/etc-link'\n    at symlinkSync (node:fs:2359:11)\n    at <checkout>/src/plugins/plugin-install.test.ts:54:5\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+      ]
+    },
+    {
+      "file": "src/skills/install-local-skill.test.ts",
+      "name": "installLocalSkill installs the scanned staging copy, keeps relative links and cleans up",
+      "status": "failed",
+      "failures": [
+        "Error: EPERM: operation not permitted, symlink 'real.md' -> '<temporary-fixture>/src/linked/docs/alias.md'\n    at async symlink (node:internal/fs/promises:1843:10)\n    at <checkout>/src/skills/install-local-skill.test.ts:188:5\n    at async file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "src/skills/skill-loader.test.ts",
+      "name": "loadSkills shared ~/.agents/skills folder (ATO-706) follows a symlinked skill folder but refuses a SKILL.md that resolves outside it",
+      "status": "failed",
+      "failures": [
+        "Error: EPERM: operation not permitted, symlink '<temporary-fixture>/store/linked' -> '<temporary-fixture>/home/.agents/skills/linked'\n    at async symlink (node:internal/fs/promises:1843:10)\n    at <checkout>/src/skills/skill-loader.test.ts:185:7\n    at async file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "src/skills/skill-script-runner.test.ts",
+      "name": "runSkillScript runs a bash script by .sh extension",
+      "status": "failed",
+      "failures": [
+        "AssertionError: expected 1 to be +0 // Object.is equality\n    at <checkout>/src/skills/skill-script-runner.test.ts:101:29\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy stores canonical workspace policy without modifying the project",
+      "status": "failed",
+      "failures": [
+        "Error: EPERM: operation not permitted, symlink '<temporary-fixture>/a' -> '<temporary-fixture>/alias'\n    at symlinkSync (node:fs:2359:11)\n    at <checkout>/src/skills/workspace-skills.test.ts:144:40\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+      ]
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy reads a global skill symlinked to a folder elsewhere but keeps project skills confined",
+      "status": "failed",
+      "failures": [
+        "Error: EPERM: operation not permitted, symlink '<temporary-fixture>/elsewhere/linked' -> '<temporary-fixture>/state/skills/linked'\n    at symlinkSync (node:fs:2359:11)\n    at <checkout>/src/skills/workspace-skills.test.ts:203:5\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+      ]
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy never imports project symlinks outside the workspace",
+      "status": "failed",
+      "failures": [
+        "Error: EPERM: operation not permitted, symlink '<temporary-fixture>/outside' -> '<temporary-fixture>/a/.agents/skills'\n    at symlinkSync (node:fs:2359:11)\n    at <checkout>/src/skills/workspace-skills.test.ts:218:36\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+      ]
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy keeps a shared Atomic/global directory global even through a path alias",
+      "status": "failed",
+      "failures": [
+        "Error: EPERM: operation not permitted, symlink '<temporary-fixture>/state' -> '<temporary-fixture>/state-alias'\n    at symlinkSync (node:fs:2359:11)\n    at <checkout>/src/skills/workspace-skills.test.ts:224:46\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+      ]
+    },
+    {
+      "file": "src/skills/workspace-skills.test.ts",
+      "name": "session workspace skills and live policy confines a symlinked shared skill to its own resolved folder",
+      "status": "failed",
+      "failures": [
+        "Error: EPERM: operation not permitted, symlink '<temporary-fixture>/store/linked' -> '<temporary-fixture>/home/.agents/skills/linked'\n    at symlinkSync (node:fs:2359:11)\n    at <checkout>/src/skills/workspace-skills.test.ts:354:47\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+      ]
+    },
+    {
+      "file": "src/skills/eval/checks.test.ts",
+      "name": "runCheck command that runs too long fails as a timeout",
+      "status": "failed",
+      "failures": [
+        "Error: EPERM, Permission denied: '<temporary-fixture>'\n    at rmSync (node:fs:1593:18)\n    at <checkout>/src/skills/eval/checks.test.ts:52:19\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at wrapper (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:750:10)\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:2622:52\n    at run (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1150:20)\n    at limiterFn (file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1162:59)"
+      ]
+    },
+    {
+      "file": "src/skills/hub/scan-skill-dir.test.ts",
+      "name": "scanSkillDir flags a symlink pointing outside the skill instead of following it",
+      "status": "failed",
+      "failures": [
+        "Error: EPERM: operation not permitted, symlink '<temporary-fixture>/evil.sh' -> '<temporary-fixture>/run.sh'\n    at async symlink (node:internal/fs/promises:1843:10)\n    at <checkout>/src/skills/hub/scan-skill-dir.test.ts:88:7\n    at async file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "src/skills/hub/scan-skill-dir.test.ts",
+      "name": "scanSkillDir adds nothing for a symlink inside the skill: its target is scanned itself",
+      "status": "failed",
+      "failures": [
+        "Error: EPERM: operation not permitted, symlink 'real.md' -> '<temporary-fixture>/alias.md'\n    at async symlink (node:internal/fs/promises:1843:10)\n    at <checkout>/src/skills/hub/scan-skill-dir.test.ts:101:5\n    at async file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    },
+    {
+      "file": "src/skills/hub/skill-lock.test.ts",
+      "name": "skill lock covers symlinks by their link text",
+      "status": "failed",
+      "failures": [
+        "Error: EPERM: operation not permitted, symlink 'SKILL.md' -> '<temporary-fixture>/la/link'\n    at async symlink (node:internal/fs/promises:1843:10)\n    at <checkout>/src/skills/hub/skill-lock.test.ts:75:5\n    at async file:///<checkout>/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+      ]
+    }
+  ],
+  "additional": [],
+  "baselineOnly": [],
+  "baselineFailuresOutsideCandidateSelection": [],
+  "newC1Tests": []
+}
