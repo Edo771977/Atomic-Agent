@@ -27,6 +27,7 @@ const KEY_SHAPED = [
   /\bsk-[A-Za-z0-9_-]{6,}/g,
   /\bAIza[A-Za-z0-9_-]{10,}/g,
   /\b[Bb]earer\s+(?=[A-Za-z0-9._-]{8,}\b)(?=[A-Za-z0-9._-]*[0-9._-])[A-Za-z0-9._-]+/g,
+  /\b[Bb]earer\s+[A-Za-z]{24,}(?![A-Za-z0-9._-])/g,
 ];
 
 export function redactProviderDetail(

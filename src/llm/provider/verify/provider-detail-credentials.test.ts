@@ -7,6 +7,10 @@ describe("credential detail redaction", () => {
   it("masks a plausible echoed token", () => {
     expect(redactProviderDetail("echo Bearer abc-def123456" )).not.toContain("abc-def123456");
   });
+  it("masks a long alphabetic Bearer token", () => {
+    expect(redactProviderDetail("echo Bearer abcdefghijklmnopqrstuvwxyzABCDEF"))
+      .not.toContain("abcdefghijklmnopqrstuvwxyzABCDEF");
+  });
   it.each(["abc", "x"])("always masks a known key, including %s", key => {
     expect(redactProviderDetail(`echo ${key}`, key)).not.toContain(key);
   });
