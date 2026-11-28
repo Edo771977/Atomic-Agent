@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkShellCommandGuard } from "./index.js";
 
+it("distinguishes positional data from executable input and states opaque-compound holds", () => {
+  const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
+  for (const example of ['echo "$0"', `sh -c '"$0"'`, "-I%", "optional attached arguments", "opaque compounds"]) expect(text).toContain(example);
+});
+
 it("documents xargs input decoding, grouped producers and conservative unknown scripts", () => {
   for (const path of ["../../../cli/README.md", "../../../../docs/reviews/w51a-review-corrections.md"]) {
     const text = readFileSync(new URL(path, import.meta.url), "utf8");
