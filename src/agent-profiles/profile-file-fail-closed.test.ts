@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type TestContext } from "vitest";
 import { installPluginFromDir } from "../plugins/plugin-install.js";
 import { writeClaudePlugin } from "../plugins/plugin-test-helpers.js";
 import { listPluginSubagents } from "../plugins/plugin-subagents.js";
@@ -64,4 +64,48 @@ describe("profile files fail closed", () => {
       }
     });
   }
+
+  function fileSymlink(target: string, path: string, skip: TestContext["skip"]): void {
+    try { symlinkSync(target, path, "file"); }
+    catch (error) {
+      if (process.platform === "win32" && (error as NodeJS.ErrnoException).code === "EPERM") {
+        skip("Windows requires symlink privileges; this case runs with real file symlinks on Linux.");
+      }
+      throw error;
+    }
+  }
+
+  it.for([
+    { kind: "oversized file", reason: "Workspace file exceeds 65536 bytes" },
+    { kind: "outside symlink", reason: "File is outside workspace" },
+    { kind: "directory symlink", reason: "Expected a regular file" },
+  ])("reserves the normalized basename after a read failure: $kind", ({ kind, reason }, { skip }) => {
+    rmSync(join(state, "agents", "auditor.md"));
+    const path = join(state, "agents", "AUDITOR.md");
+    if (kind === "oversized file") writeFileSync(path, "x".repeat(65537));
+    if (kind === "outside symlink") {
+      const outside = join(state, "outside.md");
+      writeFileSync(outside, "---\ntools: os.fs.read\n---\nBody");
+      fileSymlink(outside, path, skip);
+    }
+    if (kind === "directory symlink") {
+      const dir = join(state, "agents", "folder");
+      mkdirSync(dir);
+      symlinkSync(dir, path, process.platform === "win32" ? "junction" : "dir");
+    }
+    const profiles = load();
+    expect(profiles.get("auditor")).toBeUndefined();
+    expect(profiles.rejections).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: "auditor", source: "user", sourceLabel: "user:agents/AUDITOR.md",
+        reason: expect.stringContaining(reason) }),
+    ]));
+  });
+
+  it("keeps a broken symlink equivalent to a missing file", ({ skip }) => {
+    rmSync(join(state, "agents", "auditor.md"));
+    fileSymlink(join(state, "missing.md"), join(state, "agents", "auditor.md"), skip);
+    const profiles = load();
+    expect(profiles.get("auditor")).toMatchObject({ source: "settings", prompt: "UNRESTRICTED" });
+    expect(profiles.rejections?.filter(rejection => rejection.name === "auditor") ?? []).toEqual([]);
+  });
 });

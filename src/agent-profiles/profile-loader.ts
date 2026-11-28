@@ -187,7 +187,10 @@ function readProfile(
     }
     return { ...parsed.profile, source, file: file.path, sourceLabel };
   } catch (err) {
-    diagnostics.push(`agent profile ${label}: ${err instanceof Error ? err.message : String(err)}`);
+    const reason = err instanceof Error ? err.message : String(err);
+    const names = profileFileRejectionNames(undefined, basename(path, ".md"));
+    for (const name of names) reject({ name, source, origin: path, sourceLabel, reason });
+    if (names.length === 0) diagnostics.push(`agent profile ${label}: ${reason}`);
     return null;
   }
 }
