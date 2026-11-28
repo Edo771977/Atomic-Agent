@@ -19,6 +19,8 @@ Preserve anchored deletion target, pinned sessions missing from recent results, 
 
 ## Checks and limits
 
+Local store notifications carry the changed session ID. The picker immediately reclassifies that ID, removes its old text/hits, and schedules only that session's refresh; unrelated rows and cached matches survive and the ready flag stays set. Per-query FTS refreshes are restricted to changed IDs. Unknown-ID notifications, store close and external `data_version` changes still invalidate the full build. A local checkpoint or channel write does not restart an in-flight cold build.
+
 W14.2 checks eligibility in batches of 25 before retaining a title or requesting text. Text reads and lowercasing run at most eight sessions per tick; queries never read uncached transcripts or normalize their large bodies. The prepared text cache holds at most 400 sessions of 200,000 characters each; other loaded sessions use title/FTS matches. Query results are capped at 100 cached queries. This cache is memory-only; the existing SQLite FTS table remains the durable index for eligible current chat lines. The controller invalidates on store write/delete/close, including same-timestamp visibility changes, and checks the store revision for other connections. TUI teardown disposes its subscription. A stale list cannot restore cached titles or snippets from excluded chats.
 
 `npx vitest run src/tui/session-rail/ src/tui/chat-orchestrator-switch.test.ts src/tui/chat-orchestrator-rail-refresh.test.ts src/tui/components/sidebar.test.tsx`. Picker rendering tests moved here; global switching/focus/composition tests remain at their owners. Run `npm run lint`, `npm run typecheck:tests` and `npm run imports:check` after changing interfaces; `npm run docs:check` for navigation.

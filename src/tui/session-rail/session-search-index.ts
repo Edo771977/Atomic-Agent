@@ -40,13 +40,13 @@ import {
 export interface PickerIndexSource {
   /** Live store/policy stamp: a write, deletion, visibility change or close invalidates all answers. */
   version?(): string | number;
-  subscribe?(listener: () => void): () => void;
+  subscribe?(listener: (sessionId?: string, before?: string | number, after?: string | number) => void): () => void;
   /** Refuse before caching titles, reading text or retaining an indexed hit. */
   isSearchable?(sessionId: string): boolean;
   /** Sync at most `budget` changed sessions; how many are left. Throws when there is no index. */
-  sync(budget: number): number;
+  sync(budget: number, sessionId?: string): number;
   /** Hits from what is indexed now, no sync. Throws when there is no index. */
-  match(query: string): readonly IndexedSessionHit[];
+  match(query: string, sessionId?: string): readonly IndexedSessionHit[];
 }
 
 /** Runs `task` later, after pending input and renders. */
@@ -105,11 +105,24 @@ export function createSessionPickerSearchIndex(options: {
   let builds = 0;
   /** FTS5 answers of the current build, per normalised query; `null` when it threw. */
   let hits = new Map<string, readonly IndexedSessionHit[] | null>();
+  const dirtyQueries = new Map<string, Set<string>>();
+  const changedSessions = new Set<string>();
+  let refreshScheduled = false;
 
   const eligible = (id: string): boolean => {
     try { return index.isSearchable?.(id) ?? true; } catch { return false; }
   };
   const makeMatcher = () => createIndexedSessionPickerSearch((needle) => {
+    const changed = dirtyQueries.get(needle);
+    if (hits.has(needle) && changed) {
+      let kept = hits.get(needle) ?? [];
+      for (const id of changed) {
+        const replacement = index.match(needle, id).filter(hit => hit.sessionId === id && eligible(id));
+        kept = [...kept.filter(hit => hit.sessionId !== id), ...replacement];
+      }
+      hits.set(needle, kept);
+      dirtyQueries.delete(needle);
+    }
     if (!hits.has(needle)) {
       try {
         hits.set(needle, index.match(needle).filter(hit => eligible(hit.sessionId)));
@@ -117,7 +130,10 @@ export function createSessionPickerSearchIndex(options: {
       } catch {
         hits.set(needle, null);
       }
-      if (hits.size > 100) hits.delete(hits.keys().next().value!);
+      if (hits.size > 100) {
+        const oldest = hits.keys().next().value!;
+        hits.delete(oldest); dirtyQueries.delete(oldest);
+      }
     }
     const answer = hits.get(needle);
     if (answer === null || answer === undefined) {
@@ -137,6 +153,7 @@ export function createSessionPickerSearchIndex(options: {
     const build: Build = { entries, visible, revision, texts: new Map(), ready: false };
     current = build;
     hits = new Map();
+    dirtyQueries.clear();
     matcher = makeMatcher();
     const pending: SessionPickerEntry[] = [];
     let checked = 0;
@@ -212,12 +229,67 @@ export function createSessionPickerSearchIndex(options: {
     if (current) current.visible.length = 0;
     current = null;
     hits.clear();
+    dirtyQueries.clear();
+    changedSessions.clear();
     matcher = makeMatcher();
     builds += 1;
     // Store writes may be inside a transaction. Render only after it settles.
     queueMicrotask(() => { for (const listener of [...listeners]) listener(); });
   };
-  const unsubscribe = index.subscribe?.(invalidate);
+  const changed = (sessionId?: string, before?: string | number, after?: string | number): void => {
+    if (sessionId === undefined) { invalidate(); return; }
+    const build = current;
+    if (!build) return;
+    if (before !== undefined && before !== build.revision) { invalidate(); return; }
+    // A known local write acknowledges its version without abandoning the build.
+    build.revision = after ?? index.version?.();
+    if (index.version?.() !== build.revision) { invalidate(); return; }
+    previous.delete(sessionId);
+    build.texts.delete(sessionId);
+    if (!eligible(sessionId)) build.visible = build.visible.filter(entry => entry.sessionId !== sessionId);
+    for (const [needle, rows] of hits) {
+      hits.set(needle, rows?.filter(hit => hit.sessionId !== sessionId) ?? null);
+      const ids = dirtyQueries.get(needle) ?? new Set<string>();
+      ids.add(sessionId);
+      dirtyQueries.set(needle, ids);
+      if (ids.size > SYNC_SESSIONS_PER_TICK) { hits.delete(needle); dirtyQueries.delete(needle); }
+    }
+    matcher = makeMatcher();
+    builds += 1;
+    queueMicrotask(() => { for (const listener of [...listeners]) listener(); });
+    changedSessions.add(sessionId);
+    if (refreshScheduled) return;
+    refreshScheduled = true;
+    const refresh = (): void => {
+      refreshScheduled = false;
+      if (current !== build) return;
+      if (index.version?.() !== build.revision) { invalidate(); return; }
+      const id = changedSessions.values().next().value;
+      if (id === undefined) return;
+      changedSessions.delete(id);
+      try { index.sync(1, id); } catch { /* Keep the eligible loaded-list fallback. */ }
+      // A query may have run while this session was still absent from FTS.
+      for (const needle of hits.keys()) {
+        const ids = dirtyQueries.get(needle) ?? new Set<string>();
+        ids.add(id); dirtyQueries.set(needle, ids);
+      }
+      const entry = build.entries.find(row => row.sessionId === id);
+      if (entry && eligible(id)) {
+        if (!build.visible.some(row => row.sessionId === id)) build.visible.push(entry);
+        if (source && build.visible.findIndex(row => row.sessionId === id) < SEARCH_CACHE_MAX_SESSIONS) {
+          let raw = "";
+          try { raw = joinCapped(source(id), SEARCH_TEXT_MAX_CHARS); } catch { /* Title remains available. */ }
+          build.texts.set(id, { updatedAt: entry.updatedAt, raw, lower: raw.toLowerCase() });
+        }
+      }
+      matcher = makeMatcher();
+      builds += 1;
+      for (const listener of [...listeners]) listener();
+      if (changedSessions.size > 0) { refreshScheduled = true; schedule(refresh); }
+    };
+    schedule(refresh);
+  };
+  const unsubscribe = index.subscribe?.(changed);
 
   const building = (entries: readonly SessionPickerEntry[], query: string): boolean => {
     if (normaliseQuery(query).length === 0 && !index.isSearchable) return false;
@@ -231,9 +303,10 @@ export function createSessionPickerSearchIndex(options: {
       if (!current?.ready) return [];
       if (normaliseQuery(query).length === 0) return current.visible;
       const build = current;
+      const epoch = builds;
       const result = matcher(build.visible, query);
-      if (current !== build || index.version?.() !== build.revision) {
-        invalidate();
+      if (current !== build || builds !== epoch || index.version?.() !== build.revision) {
+        if (current === build && index.version?.() !== build.revision) invalidate();
         return [];
       }
       return result;

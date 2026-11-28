@@ -108,6 +108,8 @@ export interface SearchableChatLine {
 
 export interface SessionSearchOptions {
   query: string;
+  /** Refresh only one changed session's cached picker matches. */
+  sessionId?: string;
   /** Hits at most; clamped to 1..{@link SESSION_SEARCH_MAX_LIMIT}. */
   limit?: number;
   /** Only sessions in this working directory. */
@@ -290,10 +292,11 @@ export class SessionSearchIndex {
     const stale = `
       FROM sessions AS s
       LEFT JOIN session_search_state AS st ON st.session_id = s.id
-     WHERE st.session_id IS NULL OR st.indexed_updated_at <> s.updated_at`;
+     WHERE (@sessionId IS NULL OR s.id = @sessionId)
+       AND (st.session_id IS NULL OR st.indexed_updated_at <> s.updated_at)`;
     this.staleStmt = db.prepare(
       `SELECT ${CLASSIFY_COLUMNS}, s.updated_at AS updatedAt ${stale}
-       ORDER BY s.updated_at DESC LIMIT ?`,
+       ORDER BY s.updated_at DESC LIMIT @limit`,
     );
     this.countStaleStmt = db.prepare(`SELECT COUNT(*) AS n ${stale}`);
     const orphan = `NOT EXISTS (SELECT 1 FROM sessions AS s WHERE s.id = session_id)`;
@@ -341,6 +344,7 @@ export class SessionSearchIndex {
          JOIN session_search_state AS st ON st.session_id = l.session_id
         WHERE session_search_fts MATCH @match
           AND st.source IS NOT NULL
+          AND (@sessionId IS NULL OR s.id = @sessionId)
           AND (@exclude IS NULL OR l.session_id <> @exclude)
           AND (@workingDir IS NULL OR s.working_dir = @workingDir)
         ORDER BY bm25(session_search_fts)
@@ -360,7 +364,7 @@ export class SessionSearchIndex {
    * in between is left for the next round, which reads it afresh; one
    * deleted in between is skipped (the orphan pass removes what is left).
    */
-  sync(budget: number = SYNC_BATCH): number {
+  sync(budget: number = SYNC_BATCH, sessionId?: string): number {
     this.db
       .transaction(() => {
         this.orphanLinesStmt.run();
@@ -369,9 +373,9 @@ export class SessionSearchIndex {
       .immediate();
     let seen = 0;
     while (seen < budget) {
-      const rows = this.staleStmt.all(
-        Math.min(SYNC_TX_SESSIONS, budget - seen),
-      ) as StaleRow[];
+      const rows = this.staleStmt.all({
+        limit: Math.min(SYNC_TX_SESSIONS, budget - seen), sessionId: sessionId ?? null,
+      }) as StaleRow[];
       if (rows.length === 0) break;
       seen += rows.length;
       const prepared = rows.map((row) => {
@@ -402,7 +406,7 @@ export class SessionSearchIndex {
         })
         .immediate();
     }
-    return (this.countStaleStmt.get() as { n: number }).n;
+    return (this.countStaleStmt.get({ sessionId: sessionId ?? null }) as { n: number }).n;
   }
 
   search(options: SessionSearchOptions): SessionSearchResult {
@@ -413,7 +417,7 @@ export class SessionSearchIndex {
       // Another process held the write lock past the busy timeout: keep
       // the rounds already written, search what is indexed, and say how
       // much of it may be behind.
-      pending = (this.countStaleStmt.get() as { n: number }).n;
+      pending = (this.countStaleStmt.get({ sessionId: null }) as { n: number }).n;
     }
     return { hits: this.match(options), pending };
   }
@@ -443,6 +447,7 @@ export class SessionSearchIndex {
   ): SessionSearchHit[] {
     const rows = this.searchStmt.all({
       match,
+      sessionId: options.sessionId ?? null,
       exclude: options.excludeSessionId ?? null,
       workingDir: options.workingDir ?? null,
       scan: limit * SESSION_SEARCH_PER_SESSION * 4,

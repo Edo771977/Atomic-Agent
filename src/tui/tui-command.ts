@@ -531,10 +531,10 @@ export async function tuiCommand(args: string[]): Promise<number> {
       version: () => runtime.sessionStore.sessionSearchVersion(),
       subscribe: listener => runtime.sessionStore.subscribeSessionSearch(listener),
       isSearchable: (id) => runtime.sessionStore.isSessionSearchable(id) && !runtime.sessionStore.isArchived(id),
-      sync: (budget) => runtime.sessionStore.syncTranscriptIndex(budget),
-      match: (query) =>
+      sync: (budget, sessionId) => runtime.sessionStore.syncTranscriptIndex(budget, sessionId),
+      match: (query, sessionId) =>
         runtime.sessionStore
-          .matchTranscripts({ query, limit: INDEXED_SEARCH_LIMIT })
+          .matchTranscripts({ query, sessionId, limit: INDEXED_SEARCH_LIMIT })
           // Archived chats stay out of search, as they stay off the rail.
           .filter((hit) => !runtime.sessionStore.isArchived(hit.sessionId)),
     },

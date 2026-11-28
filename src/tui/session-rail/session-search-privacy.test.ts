@@ -77,6 +77,21 @@ it("invalidates after another connection changes visibility without changing the
   expect(index.search(entries, "w142")).toEqual([]);
 });
 
+it("does not acknowledge an external privacy change as part of an unrelated local save", () => {
+  const remote = chat("remote"), local = chat("local");
+  store.save(remote); store.save(local);
+  const { index, flush } = setup(); const entries = [entry(remote.id), entry(local.id)];
+  index.search(entries, "w142"); flush();
+  expect(index.search(entries, "w142")).toHaveLength(2);
+  const other = new SessionStore({ dbFile: join(dir, "sessions.sqlite") });
+  try { remote.incognito = { since: 1, owner: "fixture" }; other.save(remote); }
+  finally { other.close(); }
+  store.save(local);
+  expect(index.search(entries, "w142").some(row => row.sessionId === remote.id)).toBe(false);
+  flush();
+  expect(index.search(entries, "w142").some(row => row.sessionId === remote.id)).toBe(false);
+});
+
 it("discards an answer invalidated while the index query is running", () => {
   const state = chat("changing"); store.save(state);
   const queue: Array<() => void> = [];

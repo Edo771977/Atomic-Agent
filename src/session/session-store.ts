@@ -447,7 +447,7 @@ export class SessionStore {
   private searchIndex: SessionSearchIndex | null = null;
   private searchGeneration = 0;
   private searchClosed = false;
-  private readonly searchListeners = new Set<() => void>();
+  private readonly searchListeners = new Set<(sessionId?: string, before?: string, after?: string) => void>();
 
   constructor(options: SessionStoreOptions = {}) {
     const config = getConfig();
@@ -1240,21 +1240,23 @@ export class SessionStore {
     return !this.searchClosed && searchableSessionSource(this.db, id) !== null;
   }
 
-  subscribeSessionSearch(listener: () => void): () => void {
+  subscribeSessionSearch(listener: (sessionId?: string, before?: string, after?: string) => void): () => void {
     this.searchListeners.add(listener);
     return () => { this.searchListeners.delete(listener); };
   }
 
-  private notifySessionSearch(): void {
-    for (const listener of this.searchListeners) listener();
+  private notifySessionSearch(sessionId?: string, before?: string, after?: string): void {
+    for (const listener of this.searchListeners) listener(sessionId, before, after);
   }
 
   private invalidateSessionSearch(id: string): void {
+    const before = this.sessionSearchVersion();
     this.searchGeneration += 1;
+    const after = this.sessionSearchVersion();
     // Remove the old index even if a privacy change kept updatedAt unchanged.
     // This runs in the session write transaction; private text is never copied.
     forgetSessionSearchRows(this.db, id);
-    this.notifySessionSearch();
+    this.notifySessionSearch(id, before, after);
   }
 
   /**
@@ -1264,8 +1266,8 @@ export class SessionStore {
    * several ticks instead of paying it inside one search. Throws
    * `SessionSearchUnavailableError` when the index cannot be created.
    */
-  syncTranscriptIndex(budget: number): number {
-    return this.transcriptIndex().sync(budget);
+  syncTranscriptIndex(budget: number, sessionId?: string): number {
+    return this.transcriptIndex().sync(budget, sessionId);
   }
 
   /**
@@ -1425,14 +1427,17 @@ export class SessionStore {
   delete(id: string): void {
     const incognito = this.openIncognito.has(id) || storedSessionIsIncognito(this.db, id);
     if (incognito) this.setSecureDelete(true);
+    let before: string | undefined, after: string | undefined;
     this.db.transaction(() => {
+      before = this.sessionSearchVersion();
       this.deleteStmt.run(id);
       this.archiveStatements?.clear.run(id);
       // A deleted chat's text leaves the search index with it.
       forgetSessionSearchRows(this.db, id);
+      this.searchGeneration += 1;
+      after = this.sessionSearchVersion();
     })();
-    this.searchGeneration += 1;
-    this.notifySessionSearch();
+    this.notifySessionSearch(id, before, after);
     if (!incognito) return;
     this.openIncognito.delete(id);
     this.ownedIncognitoMarks.delete(id);
