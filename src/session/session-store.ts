@@ -1276,7 +1276,8 @@ export class SessionStore {
         this.searchIndexNeedsReset = false;
       } catch { /* Keep search unavailable until a later sync can reset it. */ }
     }
-    this.notifySessionSearch(id, before, after);
+    // A failed cleanup and failed retry marker require a global rebuild, not an ID refresh.
+    this.notifySessionSearch(this.searchIndexNeedsReset ? undefined : id, before, after);
   }
 
   /**
