@@ -235,7 +235,8 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   } finally {
     process.off("SIGTERM", revokeOnSignal);
     process.off("SIGHUP", revokeOnSignal);
-    release();
+    try { release(); }
+    catch { writeErr("launch: could not revoke client token; process exit invalidates it\n"); }
   }
 }
 

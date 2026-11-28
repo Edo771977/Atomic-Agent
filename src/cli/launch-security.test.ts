@@ -69,6 +69,14 @@ it.each(["error", "throw", "signal"])("revokes on child %s without printing cred
   expect(await launchCommand(["codex"], f.deps)).toBe(mode === "signal" ? 143 : 1);
   expect(f.release).toHaveBeenCalledTimes(1); expect(f.output()).not.toContain(token); expect(f.output()).not.toContain(owner);
 });
+it("preserves the client exit code when credential release exhausts retries, without logging secrets", async () => {
+  const { launchCommand } = await command(); const f = fixture();
+  f.release.mockImplementation(() => { throw new Error(token + owner); });
+  expect(await launchCommand(["codex"], f.deps)).toBe(7);
+  expect(f.release).toHaveBeenCalledTimes(1);
+  expect(f.output()).toContain("could not revoke");
+  expect(f.output()).not.toContain(token); expect(f.output()).not.toContain(owner);
+});
 it("refuses a marked child before accessing keys, starting a server or issuing a token", async () => {
   const { launchCommand } = await command(); const f = fixture(); f.deps.env = { ...f.deps.env, ATOMIC_AGENT_TOOL_CHILD: "1" } as never;
   expect(await launchCommand(["codex"], f.deps)).toBe(1);
