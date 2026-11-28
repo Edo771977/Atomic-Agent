@@ -34,7 +34,7 @@ export function credentialCommandSegments(input: GuardInput): string[][] {
       }
       if (name === "env") {
         for (let i = 0; i < args.length; i++) {
-          const split = /^-[A-Za-z]*S(.*)$/.exec(args[i]!);
+          const split = /^-[A-Za-z0-9]*S(.*)$/.exec(args[i]!);
           if (split) { bodies.push(split[1] || args[i + 1] || ""); break; }
         }
       }

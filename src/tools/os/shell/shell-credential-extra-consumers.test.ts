@@ -6,6 +6,7 @@ import { buildOsShellTool } from "./shell.js";
 
 const forms = [
   "env -iS 'atag config secrets env'", "env -ivS'atag config secrets keychain'",
+  "env -0S 'atag config secrets env'", "env -0vS'atag config secrets keychain'",
   "pwsh -NoProfile -Command 'atag config secrets env'", "powershell -c 'atag config secrets keychain'",
   "sh <(printf 'atag config secrets env')", "source <(echo 'atag config secrets keychain')",
   "echo 'atag config secrets env' | source /dev/stdin", ". /dev/stdin <<< 'atag config secrets keychain'",
