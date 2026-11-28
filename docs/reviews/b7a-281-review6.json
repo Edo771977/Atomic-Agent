@@ -1,0 +1,495 @@
+{
+  "base": "9b5e72d43f3bab5b085aa7e6df41dca3203712d2",
+  "integration": "7caaeed3d9512f155b9c5de177edce5e3b44a374",
+  "beforeCorrections": "7caaeed3d9512f155b9c5de177edce5e3b44a374",
+  "sourceTree": "60a23a015d32a25f4729fcb24cff80dfa72fb753",
+  "origin": "https://github.com/Edo771977/Atomic-Agent.git",
+  "upstream": "https://github.com/AtomicBot-ai/atomic-agent.git",
+  "node": "v26.13.1",
+  "platform": "win32",
+  "checks": {
+    "lint": 0,
+    "importsCheck": 0,
+    "typecheckTests": 0,
+    "docsCheck": 0,
+    "existingTypeDebt": 667,
+    "newTypeErrors": 0
+  },
+  "redBefore": {
+    "budget": {
+      "passed": 3,
+      "failed": 11,
+      "skipped": 308,
+      "files": 2,
+      "failures": [
+        "src/session/export-literal-context.test.ts :: docx bounds one million harmless syntax characters: asterisk",
+        "src/session/export-literal-context.test.ts :: docx bounds one million harmless syntax characters: tilde",
+        "src/session/export-literal-context.test.ts :: docx bounds one million harmless syntax characters: underscore",
+        "src/session/export-literal-context.test.ts :: html bounds one million harmless syntax characters: asterisk",
+        "src/session/export-literal-context.test.ts :: html bounds one million harmless syntax characters: tilde",
+        "src/session/export-literal-context.test.ts :: html bounds one million harmless syntax characters: underscore",
+        "src/session/export-literal-context.test.ts :: pdf bounds one million harmless syntax characters: asterisk",
+        "src/session/export-literal-context.test.ts :: pdf bounds one million harmless syntax characters: tilde",
+        "src/session/export-literal-context.test.ts :: pdf bounds one million harmless syntax characters: underscore",
+        "src/session/export-work-budget.test.ts :: charges harmless lines to the rendered parser budget (pre-exhausted=false)",
+        "src/session/export-work-budget.test.ts :: charges harmless lines to the rendered parser budget (pre-exhausted=true)"
+      ]
+    },
+    "references": {
+      "passed": 0,
+      "failed": 8,
+      "skipped": 210,
+      "files": 1,
+      "failures": [
+        "src/session/export-render-redaction.test.ts :: html masks detector underscores across reference labels: ghp",
+        "src/session/export-render-redaction.test.ts :: html masks detector underscores across reference labels: github_pat",
+        "src/session/export-render-redaction.test.ts :: html masks detector underscores across reference labels: hf",
+        "src/session/export-render-redaction.test.ts :: html masks detector underscores across reference labels: sk_live",
+        "src/session/export-render-redaction.test.ts :: markdown masks detector underscores across reference labels: ghp",
+        "src/session/export-render-redaction.test.ts :: markdown masks detector underscores across reference labels: github_pat",
+        "src/session/export-render-redaction.test.ts :: markdown masks detector underscores across reference labels: hf",
+        "src/session/export-render-redaction.test.ts :: markdown masks detector underscores across reference labels: sk_live"
+      ]
+    }
+  },
+  "focused": {
+    "passed": 990,
+    "failed": 0,
+    "skipped": 0,
+    "files": 27
+  },
+  "suite": "npx vitest run src/session src/tui src/cli src/http",
+  "final": {
+    "passed": 9260,
+    "failed": 32,
+    "skipped": 42,
+    "files": 801
+  },
+  "main": {
+    "passed": 8639,
+    "failed": 29,
+    "skipped": 42,
+    "files": 796
+  },
+  "headFailures": [
+    "src/cli/http-command.test.ts :: atag http tokens (ATO-583) accepts --role=<role>",
+    "src/cli/http-command.test.ts :: atag http tokens (ATO-583) add prints the token once on stdout; list never shows it",
+    "src/cli/http-command.test.ts :: atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error",
+    "src/cli/http-command.test.ts :: refuses token management from an agent tool child",
+    "src/cli/memory-backup.test.ts :: atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir",
+    "src/cli/memory-backup.test.ts :: atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL",
+    "src/cli/run-agent-approval.test.ts :: run: approvals with piped stdin (issue #95) --allow-command (issue #95) holds a line with a glob",
+    "src/cli/run-agent-approval.test.ts :: run: approvals with piped stdin (issue #95) --allow-command (issue #95) holds a line with a quoted word",
+    "src/cli/run-agent-approval.test.ts :: run: approvals with piped stdin (issue #95) --allow-command (issue #95) holds a line with a sequence",
+    "src/cli/serve-auth-process.test.ts :: rejects closed stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects empty stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects invalid stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects oversized stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects short stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects unterminated stdin before starting serve",
+    "src/cli/serve-command.test.ts :: registers the active serve key for masking (undefined)",
+    "src/cli/serve-command.test.ts :: serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime",
+    "src/cli/skill-history-command.test.ts :: skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)",
+    "src/http/http-token-store.test.ts :: does not store a bearer token accidentally supplied as a name",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) add returns the token once and stores only its hash, owner-only",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) never writes over a broken file",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) refuses a duplicate name and a bad name",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) remove drops one token and reports an unknown name",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) two tokens never come out the same",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for admin until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for member until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for operator until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for owner until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced",
+    "src/http/scoped-auth.test.ts :: scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+  ],
+  "mainFailures": [
+    "src/cli/http-command.test.ts :: atag http tokens (ATO-583) accepts --role=<role>",
+    "src/cli/http-command.test.ts :: atag http tokens (ATO-583) add prints the token once on stdout; list never shows it",
+    "src/cli/http-command.test.ts :: atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error",
+    "src/cli/http-command.test.ts :: refuses token management from an agent tool child",
+    "src/cli/memory-backup.test.ts :: atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir",
+    "src/cli/memory-backup.test.ts :: atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL",
+    "src/cli/serve-auth-process.test.ts :: rejects closed stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects empty stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects invalid stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects oversized stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects short stdin before starting serve",
+    "src/cli/serve-auth-process.test.ts :: rejects unterminated stdin before starting serve",
+    "src/cli/serve-command.test.ts :: registers the active serve key for masking (undefined)",
+    "src/cli/serve-command.test.ts :: serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime",
+    "src/cli/skill-history-command.test.ts :: skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)",
+    "src/http/http-token-store.test.ts :: does not store a bearer token accidentally supplied as a name",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) add returns the token once and stores only its hash, owner-only",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) never writes over a broken file",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) refuses a duplicate name and a bad name",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) remove drops one token and reports an unknown name",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens",
+    "src/http/http-token-store.test.ts :: http token store (ATO-583) two tokens never come out the same",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for admin until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for member until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for operator until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for owner until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts :: keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced",
+    "src/http/scoped-auth.test.ts :: scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+  ],
+  "addedFailures": [
+    "src/cli/run-agent-approval.test.ts :: run: approvals with piped stdin (issue #95) --allow-command (issue #95) holds a line with a glob",
+    "src/cli/run-agent-approval.test.ts :: run: approvals with piped stdin (issue #95) --allow-command (issue #95) holds a line with a quoted word",
+    "src/cli/run-agent-approval.test.ts :: run: approvals with piped stdin (issue #95) --allow-command (issue #95) holds a line with a sequence"
+  ],
+  "removedFailures": [],
+  "headSuiteErrors": [],
+  "mainSuiteErrors": [],
+  "headUnhandledErrors": [],
+  "mainUnhandledErrors": [],
+  "sequentialApprovalReruns": {
+    "file": "src/cli/run-agent-approval.test.ts",
+    "sharedFixture": "tmpdir()/outside.txt",
+    "testFileIdenticalToMain": true,
+    "final": {
+      "passed": 27,
+      "failed": 0,
+      "skipped": 1,
+      "files": 1
+    },
+    "main": {
+      "passed": 27,
+      "failed": 0,
+      "skipped": 1,
+      "files": 1
+    },
+    "headFailures": [],
+    "mainFailures": [],
+    "note": "Concurrent complete commands both create/read/remove the same parent-directory fixture. Three branch assertions saw ENOENT at the read. Sequential rechecks preserve the original full-run results and require no production or test edits."
+  },
+  "integrationSeam": {
+    "suite": "src/agent-profiles src/tools/fusion/task-profiles.test.ts src/runtime/project-instructions.test.ts",
+    "final": {
+      "passed": 85,
+      "failed": 3,
+      "skipped": 1,
+      "files": 8
+    },
+    "main": {
+      "passed": 85,
+      "failed": 3,
+      "skipped": 1,
+      "files": 8
+    },
+    "headFailures": [
+      "src/agent-profiles/profile-loader.test.ts :: loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace",
+      "src/runtime/project-instructions.test.ts :: cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks",
+      "src/runtime/project-instructions.test.ts :: cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+    ],
+    "mainFailures": [
+      "src/agent-profiles/profile-loader.test.ts :: loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace",
+      "src/runtime/project-instructions.test.ts :: cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks",
+      "src/runtime/project-instructions.test.ts :: cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+    ],
+    "note": "The three EPERM symlink setup failures match by file/name on both checkouts; no seam production fix or test skip was added."
+  },
+  "focusedMeasurements": [
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "html",
+      "family": "asterisk",
+      "elapsedMs": 405.7786
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "html",
+      "family": "underscore",
+      "elapsedMs": 404.83209999999997
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "html",
+      "family": "tilde",
+      "elapsedMs": 184.27549999999997
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "html",
+      "family": "incomplete image",
+      "elapsedMs": 91.05780000000004
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "html",
+      "pattern": "hello *x*\n\n",
+      "elapsedMs": 105.97089999999992,
+      "mainMs": 412.0002999999999,
+      "ratio": 0.2572107350407268
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "docx",
+      "family": "asterisk",
+      "elapsedMs": 437.0646999999999
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "docx",
+      "family": "underscore",
+      "elapsedMs": 466.3912
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "docx",
+      "family": "tilde",
+      "elapsedMs": 364.00250000000005
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "docx",
+      "family": "incomplete image",
+      "elapsedMs": 155.2588999999998
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "html",
+      "pattern": "[a](\n\n",
+      "elapsedMs": 254.49479999999994,
+      "mainMs": 467.6098999999999,
+      "ratio": 0.544245962286085
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "pdf",
+      "family": "asterisk",
+      "elapsedMs": 776.5387000000001
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "pdf",
+      "family": "underscore",
+      "elapsedMs": 719.0697
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "pdf",
+      "family": "tilde",
+      "elapsedMs": 385.8627000000006
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "pdf",
+      "family": "incomplete image",
+      "elapsedMs": 209.34619999999995
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "pdf",
+      "pattern": "hello *x*\n\n",
+      "elapsedMs": 882.2301000000007,
+      "mainMs": 1032.908199999999,
+      "ratio": 0.8541224670304695
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "html",
+      "opening": "<!--",
+      "elapsedMs": 273.1110000000008
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "html",
+      "opening": "~~~",
+      "elapsedMs": 265.10129999999845
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "html",
+      "opening": "<pre>",
+      "elapsedMs": 245.566899999998
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "pdf",
+      "pattern": "[a](\n\n",
+      "elapsedMs": 1339.6080000000002,
+      "mainMs": 1292.4771999999994,
+      "ratio": 1.0364654788494534
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "pdf",
+      "opening": "<!--",
+      "elapsedMs": 727.4465999999993
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "pdf",
+      "opening": "~~~",
+      "elapsedMs": 729.8141999999971
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "pdf",
+      "opening": "<pre>",
+      "elapsedMs": 696.4529999999977
+    },
+    {
+      "type": "PERF",
+      "format": "markdown",
+      "kind": "ordinary-1000-pairs",
+      "elapsedMs": 4.728399999999965,
+      "mainMs": 13.854400000000169,
+      "ratio": 0.34129229703198316
+    }
+  ],
+  "suiteMeasurements": [
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "html",
+      "pattern": "hello *x*\n\n",
+      "elapsedMs": 105.63170000000002,
+      "mainMs": 413.0884,
+      "ratio": 0.2557120945540955
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "html",
+      "pattern": "[a](\n\n",
+      "elapsedMs": 179.66499999999996,
+      "mainMs": 422.5956000000001,
+      "ratio": 0.4251464047425007
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "pdf",
+      "pattern": "hello *x*\n\n",
+      "elapsedMs": 695.6206999999995,
+      "mainMs": 800.1945000000001,
+      "ratio": 0.8693145229066176
+    },
+    {
+      "type": "PARAGRAPH_MILLION",
+      "format": "pdf",
+      "pattern": "[a](\n\n",
+      "elapsedMs": 1136.7019999999993,
+      "mainMs": 1058.4879999999994,
+      "ratio": 1.0738921933928396
+    },
+    {
+      "type": "PERF",
+      "format": "markdown",
+      "kind": "ordinary-1000-pairs",
+      "elapsedMs": 4.7894000000014785,
+      "mainMs": 13.34150000000227,
+      "ratio": 0.3589851216130618
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "html",
+      "family": "asterisk",
+      "elapsedMs": 421.6078
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "html",
+      "family": "underscore",
+      "elapsedMs": 390.5214000000001
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "html",
+      "family": "tilde",
+      "elapsedMs": 181.81549999999993
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "html",
+      "family": "incomplete image",
+      "elapsedMs": 86.38550000000009
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "docx",
+      "family": "asterisk",
+      "elapsedMs": 437.0172
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "docx",
+      "family": "underscore",
+      "elapsedMs": 414.00930000000017
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "docx",
+      "family": "tilde",
+      "elapsedMs": 243.0287000000003
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "docx",
+      "family": "incomplete image",
+      "elapsedMs": 140.01110000000017
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "pdf",
+      "family": "asterisk",
+      "elapsedMs": 571.2209999999995
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "pdf",
+      "family": "underscore",
+      "elapsedMs": 535.1082999999999
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "pdf",
+      "family": "tilde",
+      "elapsedMs": 278.21960000000036
+    },
+    {
+      "type": "HARMLESS_MILLION",
+      "format": "pdf",
+      "family": "incomplete image",
+      "elapsedMs": 179.9317000000001
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "html",
+      "opening": "<!--",
+      "elapsedMs": 224.8086999999996
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "html",
+      "opening": "~~~",
+      "elapsedMs": 192.85679999999957
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "html",
+      "opening": "<pre>",
+      "elapsedMs": 205.41460000000006
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "pdf",
+      "opening": "<!--",
+      "elapsedMs": 571.6927999999989
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "pdf",
+      "opening": "~~~",
+      "elapsedMs": 611.0018999999993
+    },
+    {
+      "type": "BLANK_MILLION",
+      "format": "pdf",
+      "opening": "<pre>",
+      "elapsedMs": 603.253999999999
+    }
+  ]
+}
