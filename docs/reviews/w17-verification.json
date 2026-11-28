@@ -1,0 +1,42 @@
+{
+  "baseCommit": "624fef99806dace8ede5d2bad21bdbd46ac884d5",
+  "platform": "Windows",
+  "node": "26.13.1",
+  "setup": "npm ci passed",
+  "checks": {
+    "lint": "passed",
+    "imports:check": "passed",
+    "typecheck:tests": "passed",
+    "docs:check": "passed"
+  },
+  "areaCommand": "npx vitest run src/http src/session src/runtime scripts/run-windows-core-tests.test.ts --maxWorkers=2",
+  "areaSummary": [
+    "Test Files  7 failed | 329 passed (336)",
+    "Tests  19 failed | 3992 passed | 9 skipped (4020)"
+  ],
+  "failuresReproducedOnMain": [
+    "src/http/http-token-store.test.ts > does not store a bearer token accidentally supplied as a name",
+    "src/http/http-token-store.test.ts > http token store (ATO-583) > add returns the token once and stores only its hash, owner-only",
+    "src/http/http-token-store.test.ts > http token store (ATO-583) > never writes over a broken file",
+    "src/http/http-token-store.test.ts > http token store (ATO-583) > refuses a duplicate name and a bad name",
+    "src/http/http-token-store.test.ts > http token store (ATO-583) > remove drops one token and reports an unknown name",
+    "src/http/http-token-store.test.ts > http token store (ATO-583) > the serve source reloads after add and remove, and a broken file yields no tokens",
+    "src/http/http-token-store.test.ts > http token store (ATO-583) > two tokens never come out the same",
+    "src/http/mcp-http-deferred.test.ts > keeps MCP HTTP absent for admin until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts > keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts > keeps MCP HTTP absent for member until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts > keeps MCP HTTP absent for operator until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts > keeps MCP HTTP absent for owner until transport ownership and expiry are enforced",
+    "src/http/mcp-http-deferred.test.ts > keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced",
+    "src/http/scoped-auth.test.ts > scoped auth: roles against route scopes > applies scope on registered routes and revokes the persisted token on the next request",
+    "src/runtime/composition/runtime-egress-guard.test.ts > runtime egress guard (issue #33) > adds the write-out rule, exempting only a fusion worker's own temp copy",
+    "src/runtime/project-instructions.test.ts > cloud project instructions > expands relative imports once, reports cycles and skips external imports/symlinks",
+    "src/runtime/project-instructions.test.ts > cloud project instructions > loads a rule file once when another tool's file links to an own root rule",
+    "src/runtime/project-trust.test.ts > project folder trust (ATO-298 soft trust) > keys the answer by the real folder: a symlink alias or another letter case shares it"
+  ],
+  "failuresNotReproducedOnMain": [
+    "src/session/project-decisions.test.ts > record writes are serialised beside the record (issue #109 review b3w) > two processes writing without the folder lock lose no update: each ok is one seq"
+  ],
+  "isolatedRepeat": "src/session/project-decisions.test.ts: 10 passed, including the only non-reproduced concurrent test",
+  "focused": "57 passed, 1 platform skip; four new HTTP auth-role cases also pass in the area run"
+}
