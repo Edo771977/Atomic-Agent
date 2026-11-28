@@ -1,6 +1,6 @@
 import type { GuardInput } from "./guard-types.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
-import { lexShellLine } from "./shell-line-lexer.js";
+import { credentialScriptFlow } from "./credential-script-flow.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 
 const COMPUTED = "$__computed__";
@@ -14,6 +14,11 @@ export function credentialCommandSegments(input: GuardInput): string[][] {
     if (depth >= 8 || remaining <= 0) {
       if (line && /config\s+secrets/i.test(line)) result.push(["atag", "config", "secrets", COMPUTED]);
       return;
+    }
+    if (line !== undefined) {
+      const flow = credentialScriptFlow(line);
+      segments = splitCommandSegments(flow.line);
+      for (const script of flow.scripts) visit(splitCommandSegments(script), depth + 1, script);
     }
     const expanded = segments.flatMap(words => shellWrapperSegments(words));
     for (const words of expanded) {
@@ -65,41 +70,7 @@ export function credentialCommandSegments(input: GuardInput): string[][] {
       }
       for (const body of bodies) visit(splitCommandSegments(body), depth + 1, body);
     }
-    // Only literal producers in a line feeding a script-reading shell are
-    // interpreted as code. Neither script files nor runtime stdin are read.
-    const scriptReader = (words: readonly string[]) => {
-      words = shellWrapperSegments(words).at(-1) ?? words;
-      const name = programName(words[0] ?? "");
-      return NESTED_SHELL_PROGRAMS.includes(name) && (scanNestedShellOptions(words.slice(1), name).readsStdin || words.some(word => ["/dev/stdin", "/dev/fd/0"].includes(word)));
-    };
-    if (line) {
-      const tokens = lexShellLine(line, "posix");
-      let stages: Array<{ words: string[]; scripts: string[] }> = [];
-      let stage = { words: [] as string[], scripts: [] as string[] };
-      const flush = () => {
-        stages.push(stage);
-        for (let i = 0; i < stages.length; i++) if (scriptReader(stages[i]!.words)) {
-          for (const body of stages[i]!.scripts) visit(splitCommandSegments(body), depth + 1, body);
-          for (const producer of stages.slice(0, i)) {
-            const words = shellWrapperSegments(producer.words).at(-1) ?? producer.words;
-            if (["echo", "printf"].includes(programName(words[0] ?? ""))) visit(splitCommandSegments(words.slice(1).join(" ")), depth + 1);
-          }
-        }
-        stages = [];
-        stage = { words: [], scripts: [] };
-      };
-      for (let i = 0; tokens && i < tokens.length; i++) {
-        const token = tokens[i]!;
-        if (token.kind === "word") stage.words.push(token.text);
-        else if (token.kind === "redirect") {
-          const value = tokens[++i];
-          if (token.writes === "here-string" && value?.kind === "word") stage.scripts.push(value.text);
-        } else if (token.kind === "separator" && token.pipe) {
-          stages.push(stage); stage = { words: [], scripts: [] };
-        } else flush();
-      }
-      flush();
-    }
+
   };
   const line = input.shellLine ?? (/\s/.test(input.cmd) ? [input.cmd, ...input.rawArgs].join(" ") : undefined);
   visit(line === undefined ? [[input.cmd, ...input.rawArgs]] : splitCommandSegments(line), 0, line);
