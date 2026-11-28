@@ -7,7 +7,7 @@ A subagent profile is a named role a Fusion task can be handed to (ATO-566): `fu
 
 ## Format
 
-An initial UTF-8 BOM is ignored before recognizing frontmatter; it cannot turn tool restrictions into prompt text.
+One initial UTF-8 BOM is ignored before recognizing frontmatter; a second BOM or blank lines before frontmatter reject the profile with a diagnostic. Opening and closing `---` delimiters may have trailing spaces or tabs, preserving the written tool restrictions.
 
 Markdown with YAML frontmatter, the format of Claude Code's `.claude/agents/*.md` (also Goose and pi): `name` (defaults to the file name; lower-cased; letters, digits, `-`, `_`), `description`, `model`, `tools` (a list or one comma-separated string). The body is the instructions. Other keys are ignored. Limits: 64 KiB per file, 16,000 chars of body. A broken file is a diagnostic in the operator log; a task requesting its reserved basename fails before worker creation ([agent-profile.ts](agent-profile.ts)).
 
