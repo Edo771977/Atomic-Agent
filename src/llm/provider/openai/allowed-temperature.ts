@@ -53,6 +53,38 @@ const TEMPERATURE_REFUSED_RE =
   /\btemperature\b[\s'"`]*(?:(?:parameter|field)[\s'"`:]*)?(?:(?:is|has been)\s+)?(?:deprecated|no longer supported|not supported|unsupported|not allowed|not permitted|unrecognized|removed)\b/i;
 const REFUSED_TEMPERATURE_RE =
   /\b(?:unsupported|unknown|unrecognized|removed|deprecated)\s+(?:parameter|field)\s*[:=]?\s*['"`]*temperature\b/i;
+const REQUEST_ARGUMENT_RE = /\bunrecognized request argument(?: supplied)?\s*[:=]?\s*['"`]*temperature\b/i;
+const EXTRA_TEMPERATURE_RE = /\btemperature['"`:\s]*extra inputs (?:are )?not (?:permitted|allowed)\b/i;
+
+/** Read validation evidence only, never request echoes, Pydantic input/ctx or quoted prompts. */
+function temperatureEvidence(text: string): string[] {
+  const raw = text.replace(/^openai provider \d+:\s*/, "").trim();
+  const evidence: string[] = [];
+  function message(value: string): void {
+    evidence.push(value.replace(/\b(?:prompt|messages?|input)['"]?\s*[:=]\s*['"`][\s\S]*/gi, ""));
+  }
+  function visit(value: unknown, depth: number): void {
+    if (depth > 8) return;
+    if (typeof value === "string") { message(value); return; }
+    if (Array.isArray(value)) { for (const item of value) visit(item, depth + 1); return; }
+    if (!value || typeof value !== "object") return;
+    const row = value as Record<string, unknown>;
+    if (Array.isArray(row.loc)) {
+      if (row.loc.includes("temperature") && typeof row.msg === "string") message(`temperature: ${row.msg}`);
+      return;
+    }
+    if (typeof row.message === "string") message(row.message);
+    for (const key of ["error", "detail", "errors"]) if (row[key] !== undefined) visit(row[key], depth + 1);
+  }
+  try { visit(JSON.parse(raw), 0); }
+  catch { message(raw); }
+  return evidence;
+}
+
+function sentenceRefusesTemperature(text: string): boolean {
+  return TEMPERATURE_REFUSED_RE.test(text) || REFUSED_TEMPERATURE_RE.test(text) ||
+    REQUEST_ARGUMENT_RE.test(text) || EXTRA_TEMPERATURE_RE.test(text);
+}
 
 /**
  * Whether a 400 body refuses `temperature` as a field. A body that names
@@ -61,8 +93,7 @@ const REFUSED_TEMPERATURE_RE =
  * temperature near it, or a range error ("must be at most 1").
  */
 export function parseTemperatureRefused(text: string): boolean {
-  if (parseAllowedTemperature(text) !== undefined) return false;
-  return TEMPERATURE_REFUSED_RE.test(text) || REFUSED_TEMPERATURE_RE.test(text);
+  return temperatureEvidence(text).some(sentence => parseAllowedTemperature(sentence) === undefined && sentenceRefusesTemperature(sentence));
 }
 
 /**
@@ -94,7 +125,10 @@ export function temperatureLessonFromResponse(
   text: string,
 ): TemperatureLesson | undefined {
   if (status !== 400) return undefined;
-  const value = parseAllowedTemperature(text);
-  if (value !== undefined) return { kind: "fixed", value };
-  return parseTemperatureRefused(text) ? { kind: "forbidden" } : undefined;
+  for (const sentence of temperatureEvidence(text)) {
+    const value = parseAllowedTemperature(sentence);
+    if (value !== undefined) return { kind: "fixed", value };
+    if (sentenceRefusesTemperature(sentence)) return { kind: "forbidden" };
+  }
+  return undefined;
 }
