@@ -58,6 +58,14 @@ const ids = (rows: readonly SessionPickerEntry[]) => rows.map((r) => r.sessionId
 const list = [entry("s-1", "Trip plan"), entry("s-2", "Login bug"), entry("s-3", "Empty")];
 
 describe("createSessionPickerSearchIndex", () => {
+  it("keeps the known eligible empty-query list available while a replacement list builds", () => {
+    const ticks = manualScheduler();
+    const index = createSessionPickerSearchIndex({ index: { sync: () => 0, match: () => [], isSearchable: id => id !== "private" }, schedule: ticks.schedule });
+    const first = [entry("s-1", "Known"), entry("private", "private sentinel")];
+    index.search(first, ""); ticks.flush();
+    expect(ids(index.search(first, ""))).toEqual(["s-1"]);
+    expect(ids(index.search([...first, entry("s-2", "New")], ""))).toEqual(["s-1"]);
+  });
   it("builds the index once and reuses it across many queries", () => {
     const { ticks, sync, match, source, index } = setup();
     expect(index.search(list, "c")).toEqual([]);

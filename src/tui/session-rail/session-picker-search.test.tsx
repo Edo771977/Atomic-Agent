@@ -25,6 +25,13 @@ function entry(n: number): SessionPickerEntry {
  * (`visiblePickerSessions`) and says what they are narrowed by.
  */
 describe("SessionPicker search", () => {
+  it("shows loading rather than an empty-history message before the first eligible empty-query list", () => {
+    const { lastFrame } = render(<SessionPicker sessions={[]} cursor={0} currentSessionId={null} query="" searching />);
+    const frame = strip(lastFrame() ?? "");
+    expect(frame).toContain("loading sessions");
+    expect(frame).not.toContain("no persisted sessions yet");
+  });
+
   it("invites typing while there is no query", () => {
     const { lastFrame } = render(
       <SessionPicker sessions={[entry(1)]} cursor={0} currentSessionId={null} />,

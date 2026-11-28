@@ -41,11 +41,11 @@ const MAX_ROWS = 10;
 export function SessionPicker(props: SessionPickerProps): ReactElement {
   const { sessions, cursor, currentSessionId, morePages = false } = props;
   const query = (props.query ?? "").replace(/\s+/g, " ").trim();
-  if (props.searching === true && query.length > 0) {
+  if (props.searching === true && (query.length > 0 || sessions.length === 0)) {
     return (
       <Box borderStyle="round" borderColor={theme.colors.accent} paddingX={1}>
         <Text color={theme.colors.muted}>
-          {`searching sessions for "${truncate(query, 40)}"… Esc to dismiss`}
+          {query.length > 0 ? `searching sessions for "${truncate(query, 40)}"… Esc to dismiss` : "loading sessions… Esc to dismiss"}
         </Text>
       </Box>
     );

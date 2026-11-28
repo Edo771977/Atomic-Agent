@@ -83,6 +83,7 @@ interface StoredText {
 interface Build {
   entries: readonly SessionPickerEntry[];
   visible: SessionPickerEntry[];
+  knownVisible: SessionPickerEntry[];
   revision: string | number | undefined;
   texts: Map<string, StoredText>;
   ready: boolean;
@@ -147,10 +148,12 @@ export function createSessionPickerSearchIndex(options: {
   const start = (entries: readonly SessionPickerEntry[]): void => {
     const revision = index.version?.();
     if (current?.entries === entries && current.revision === revision) return;
+    const knownIds = new Set(current && current.revision === revision ? current.visible.map(entry => entry.sessionId) : []);
+    const knownVisible = entries.filter(entry => knownIds.has(entry.sessionId));
     previous.clear();
     previous = current && current.revision === revision ? current.texts : new Map<string, StoredText>();
     const visible: SessionPickerEntry[] = [];
-    const build: Build = { entries, visible, revision, texts: new Map(), ready: false };
+    const build: Build = { entries, visible, knownVisible, revision, texts: new Map(), ready: false };
     current = build;
     hits = new Map();
     dirtyQueries.clear();
@@ -227,6 +230,7 @@ export function createSessionPickerSearchIndex(options: {
     previous.clear();
     current?.texts.clear();
     if (current) current.visible.length = 0;
+    if (current) current.knownVisible.length = 0;
     current = null;
     hits.clear();
     dirtyQueries.clear();
@@ -246,7 +250,10 @@ export function createSessionPickerSearchIndex(options: {
     if (index.version?.() !== build.revision) { invalidate(); return; }
     previous.delete(sessionId);
     build.texts.delete(sessionId);
-    if (!eligible(sessionId)) build.visible = build.visible.filter(entry => entry.sessionId !== sessionId);
+    if (!eligible(sessionId)) {
+      build.visible = build.visible.filter(entry => entry.sessionId !== sessionId);
+      build.knownVisible = build.knownVisible.filter(entry => entry.sessionId !== sessionId);
+    }
     for (const [needle, rows] of hits) {
       hits.set(needle, rows?.filter(hit => hit.sessionId !== sessionId) ?? null);
       const ids = dirtyQueries.get(needle) ?? new Set<string>();
@@ -300,7 +307,9 @@ export function createSessionPickerSearchIndex(options: {
     search: (entries, query) => {
       if (normaliseQuery(query).length === 0 && !index.isSearchable) return entries;
       start(entries);
-      if (!current?.ready) return [];
+      if (!current?.ready) return normaliseQuery(query).length === 0 && current
+        ? current.knownVisible.length > 0 ? current.knownVisible : current.visible
+        : [];
       if (normaliseQuery(query).length === 0) return current.visible;
       const build = current;
       const epoch = builds;

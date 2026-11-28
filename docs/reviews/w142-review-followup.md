@@ -6,3 +6,7 @@ Owner: docs/reviews/
 ## 1. Incremental local writes
 
 The real-store test `becomes and stays ready with 5000 real sessions and a foreign save every 50 ticks` failed before the fix: a save every 50 ticks kept the picker in its building state. Local notifications now carry the changed ID. Only that entry is reclassified immediately and its text/FTS matches refreshed; other texts and query hits remain cached. An unrelated write neither clears answers nor changes a ready build back to searching. The test also verifies immediate exclusion after an incognito transition, and a newly matching FTS row outside the prepared-text cap. Unknown-ID/close and external-connection changes still discard the whole cache. All 150 rail/store tests pass after the correction.
+
+## 2. Empty-query presentation
+
+Both `shows loading rather than an empty-history message before the first eligible empty-query list` (component) and `keeps the known eligible empty-query list available while a replacement list builds` (controller) failed before this fix. The empty query now returns the known admitted list during a replacement build, or the already admitted portion of a cold list. When no admitted list exists yet, the component shows loading instead of claiming no sessions exist. Store invalidation removes newly private rows from this fallback too.
