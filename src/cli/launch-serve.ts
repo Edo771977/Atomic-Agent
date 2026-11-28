@@ -24,6 +24,8 @@ import { join, resolve } from "node:path";
 import { isSeaBuild, selfInvocation } from "../runtime/self-invocation.js";
 import { readServeRecords, type ServeRecord } from "./serve-reaper.js";
 import { isAlive } from "./serve-orphan-guard.js";
+import { readCoreProcessIdentityAsync, type CoreProcessIdentity } from "../local-llm/core/core-process-identity.js";
+import { findPortHolder } from "../local-llm/server/port-holder.js";
 
 export interface LaunchServe {
   readonly baseUrl: string;
@@ -31,6 +33,7 @@ export interface LaunchServe {
   readonly pid: number;
   /** Whether this run started it (and it stops when the CLI exits). */
   readonly started: boolean;
+  readonly identity?: CoreProcessIdentity;
 }
 
 interface HealthBody {
@@ -44,6 +47,8 @@ export interface LaunchServeDeps {
   readonly apiKey?: string;
   readonly fetch?: typeof fetch;
   readonly isAlive?: (pid: number) => boolean;
+  readonly readIdentity?: (pid: number) => Promise<CoreProcessIdentity>;
+  readonly portOwner?: (port: number) => Promise<number | null>;
   readonly records?: (stateDir: string) => readonly ServeRecord[];
   readonly spawn?: typeof nodeSpawn;
   readonly freePort?: () => Promise<number>;
@@ -117,12 +122,35 @@ export async function findReusableServe(
   for (const record of records) {
     if (!LOOPBACK_HOSTS.has(record.host) || !alive(record.pid)) continue;
     const baseUrl = loopbackBaseUrl(record.port);
+    const identity: CoreProcessIdentity = { pidStartTimeMs: record.pidStartTimeMs,
+      ...(record.pidStartId ? { pidStartId: record.pidStartId } : {}) };
+    const candidate = { baseUrl, port: record.port, pid: record.pid, started: false, identity };
+    if (!await verifyLaunchServe(candidate, deps)) continue;
     const health = await readServeHealth(baseUrl, deps.fetch);
     if (health?.runtime !== "atomic-agent" || health.pid !== record.pid) continue;
     if (typeof health.workingDir !== "string" || resolve(health.workingDir) !== folder) continue;
-    return { baseUrl, port: record.port, pid: record.pid, started: false };
+    return candidate;
   }
   return null;
+}
+
+/** OS evidence, not the unauthenticated health response, establishes who receives
+ * the owner key. Unknown identity/port ownership requires a fresh server. */
+export async function verifyLaunchServe(serve: LaunchServe, deps: LaunchServeDeps = {}): Promise<boolean> {
+  const saved = serve.identity;
+  if (!saved || typeof saved.pidStartTimeMs !== "number" || !Number.isFinite(saved.pidStartTimeMs) ||
+      saved.pidStartTimeMs <= 0 || !Number.isSafeInteger(serve.port) || serve.port < 1 || serve.port > 65535 ||
+      !Number.isSafeInteger(serve.pid) || serve.pid < 1 || !(deps.isAlive ?? isAlive)(serve.pid)) return false;
+  try {
+    const [current, holder] = await Promise.all([
+      (deps.readIdentity ?? readCoreProcessIdentityAsync)(serve.pid),
+      (deps.portOwner ?? (async port => (await findPortHolder(port))?.pid ?? null))(serve.port),
+    ]);
+    const same = saved.pidStartId !== undefined && current.pidStartId !== undefined
+      ? saved.pidStartId === current.pidStartId
+      : current.pidStartTimeMs !== undefined && Math.abs(current.pidStartTimeMs - saved.pidStartTimeMs) <= (process.platform === "linux" ? 1000 : 0);
+    return same && holder === serve.pid && (deps.isAlive ?? isAlive)(serve.pid);
+  } catch { return false; }
 }
 
 /** A port nothing listens on right now, from the OS. */

@@ -50,7 +50,7 @@ function fixture(mode = "exit") {
   return { release, issueToken, findServe, spawn, received: () => received, argv: () => argv, output: () => output,
     deps: { env: { PATH: "/bin", LANG: "it_IT", ATOMIC_AGENT_API_KEY: owner, ANTHROPIC_API_KEY: "anthropic-secret", OPENAI_API_KEY: "openai-secret", AWS_SECRET_ACCESS_KEY: "cloud-secret", AWS_ACCESS_KEY_ID: "cloud-id", GOOGLE_APPLICATION_CREDENTIALS: "/private/credentials", OWNER_ALIAS: owner, CUSTOM_CREDENTIAL: "configured-secret" },
       stateDir: () => "/fixture", cwd: () => "/work", findBinary: () => "/bin/cli", resolveKey: () => ({ key: owner }),
-      checkKey: async () => true, findServe, issueToken, spawn,
+      checkKey: async () => true, verifyServe: async () => true, findServe, issueToken, spawn,
       write: (t: string) => { output += t; }, writeErr: (t: string) => { output += t; } } };
 }
 it.each(["claude", "codex", "opencode"])("%s receives only a launch token and non-secret environment", async agent => {

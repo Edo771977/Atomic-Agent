@@ -9,7 +9,7 @@ import { createHttpTokenSource } from "../http/http-token-store.js";
 import { identifyCaller } from "../http/scoped-auth.js";
 import { parseArgs } from "./serve-args.js";
 import { INTERNAL_ENV_NAMES } from "../config/env-settings.js";
-import { startLaunchServe, serveAcceptsKey } from "./launch-serve.js";
+import { findReusableServe, verifyLaunchServe, startLaunchServe, serveAcceptsKey } from "./launch-serve.js";
 
 // Exercise real processes and token storage; ACL mechanics have separate coverage.
 vi.mock("../config/windows-acl.js", () => ({ hasOwnerOnlyWindowsAcl: () => true, restrictWindowsAcl: () => {} }));
@@ -29,7 +29,7 @@ it("a real client and its descendant inherit no owner/provider key; the stored t
   const status = await launchCommand(["opencode", "--", "-e", script, file], {
     stateDir: () => dir, cwd: () => dir, env: { ...process.env, ATOMIC_AGENT_API_KEY: owner, OPENAI_API_KEY: "provider-secret" },
     findBinary: () => process.execPath, resolveKey: () => ({ key: owner }),
-    findServe: async () => ({ baseUrl: "http://127.0.0.1:4", port: 4, pid: process.pid, started: false }), checkKey: async () => true,
+    findServe: async () => ({ baseUrl: "http://127.0.0.1:4", port: 4, pid: process.pid, started: false }), checkKey: async () => true, verifyServe: async () => true,
     issueToken: (state, pid) => { const result = issueLaunchToken(state, pid); if (result.ok) issued = result.token; return result; },
     spawn: ((cmd: string, args: readonly string[], options: SpawnOptions) => {
       admission = identifyCaller(issued, owner, source);
@@ -92,5 +92,8 @@ it.skipIf(process.platform !== "win32")("starts a real launch-owned Windows serv
     expect(await serveAcceptsKey(started.baseUrl, key)).toBe(true);
     expect((await fetch(started.baseUrl + "/v1/models")).status).toBe(401);
     expect(started.started).toBe(true);
+    const reused = await findReusableServe(dir, dir);
+    expect(reused).toMatchObject({ pid: started.pid, port: started.port, started: false });
+    expect(reused && await verifyLaunchServe(reused)).toBe(true);
   } finally { for (const child of children) child.kill("SIGTERM"); await Promise.all(closed); }
 }, 60_000);

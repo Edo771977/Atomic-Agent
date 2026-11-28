@@ -33,6 +33,7 @@ async function run(args: string[], over: LaunchCommandDeps = {}) {
     resolveKey: () => ({ key: "the-serve-key" }),
     findServe: async () => SERVE,
     checkKey: async () => true,
+    verifyServe: async () => true,
     issueToken: () => ({ ok: true, token: "dedicated-launch-token", release: () => {} }),
     ...over,
   };
@@ -41,6 +42,14 @@ async function run(args: string[], over: LaunchCommandDeps = {}) {
 }
 
 describe("atag launch (ATO-2172)", () => {
+  it("rechecks reused serve identity and port ownership before sending the owner key", async () => {
+    const { spawn, calls } = fakeSpawn(0);
+    const checkKey = vi.fn(async () => true);
+    const r = await run(["codex"], { spawn, checkKey, verifyServe: async () => false });
+    expect(r.code).toBe(1);
+    expect(checkKey).not.toHaveBeenCalled(); expect(calls).toHaveLength(0);
+    expect(r.err).toContain("cannot verify the target serve");
+  });
   it("documents bearer use by any local process and the client lifetime in both launch guides", () => {
     for (const text of [LAUNCH_HELP, readFileSync(new URL("./README.md", import.meta.url), "utf8"),
       readFileSync(new URL("../../docs/user/fork-differences.md", import.meta.url), "utf8")]) {

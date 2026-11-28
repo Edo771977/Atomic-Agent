@@ -14,6 +14,7 @@ const record = (over: Partial<ServeRecord> = {}): ServeRecord => ({
   port: 41234,
   cwd: "/work",
   startedAt: "2026-11-27T00:00:00Z",
+  pidStartTimeMs: 1000,
   ...over,
 });
 
@@ -22,6 +23,17 @@ function healthFetch(body: Record<string, unknown>): typeof fetch {
 }
 
 describe("launch serve reuse (ATO-2172)", () => {
+  it.each(["reused PID", "unknown identity", "other port owner", "unknown port owner", "legacy record"])("refuses %s even when health claims the recorded PID", async failure => {
+    const saved = record();
+    if (failure === "legacy record") delete (saved as { pidStartTimeMs?: number }).pidStartTimeMs;
+    const serve = await findReusableServe("/state", "/work", {
+      records: () => [saved], isAlive: () => true,
+      readIdentity: async () => failure === "unknown identity" ? {} : { pidStartTimeMs: failure === "reused PID" ? 9000 : 1000 },
+      portOwner: async () => failure === "unknown port owner" ? null : failure === "other port owner" ? 9999 : 4242,
+      fetch: healthFetch({ runtime: "atomic-agent", pid: 4242, workingDir: "/work" }),
+    });
+    expect(serve).toBeNull();
+  });
   it("keeps only ten launch logs, preserving the current log and unrelated entries", async () => {
     const state = mkdtempSync(join(tmpdir(), "launch-log-retention-"));
     const logs = join(state, "logs"); mkdirSync(logs);
@@ -45,15 +57,17 @@ describe("launch serve reuse (ATO-2172)", () => {
     const serve = await findReusableServe("/state", "/work", {
       records: () => [record()],
       isAlive: () => true,
+      readIdentity: async () => ({ pidStartTimeMs: 1000 }), portOwner: async () => 4242,
       fetch: healthFetch({ runtime: "atomic-agent", pid: 4242, workingDir: "/work" }),
     });
-    expect(serve).toEqual({ baseUrl: "http://127.0.0.1:41234", port: 41234, pid: 4242, started: false });
+    expect(serve).toEqual({ baseUrl: "http://127.0.0.1:41234", port: 41234, pid: 4242, started: false, identity: { pidStartTimeMs: 1000 } });
   });
 
   it("skips a serve working in another folder", async () => {
     const serve = await findReusableServe("/state", "/work", {
       records: () => [record()],
       isAlive: () => true,
+      readIdentity: async () => ({ pidStartTimeMs: 1000 }), portOwner: async () => 4242,
       fetch: healthFetch({ runtime: "atomic-agent", pid: 4242, workingDir: "/elsewhere" }),
     });
     expect(serve).toBeNull();
@@ -63,6 +77,7 @@ describe("launch serve reuse (ATO-2172)", () => {
     const serve = await findReusableServe("/state", "/work", {
       records: () => [record()],
       isAlive: () => true,
+      readIdentity: async () => ({ pidStartTimeMs: 1000 }), portOwner: async () => 4242,
       fetch: healthFetch({ runtime: "atomic-agent", pid: 9999, workingDir: "/work" }),
     });
     expect(serve).toBeNull();

@@ -30,6 +30,7 @@ import {
   loopbackBaseUrl,
   serveAcceptsKey,
   startLaunchServe,
+  verifyLaunchServe,
   type LaunchServe,
   type LaunchServeDeps,
 } from "./launch-serve.js";
@@ -137,6 +138,7 @@ export interface LaunchCommandDeps {
   readonly findServe?: (stateDir: string, cwd: string) => Promise<LaunchServe | null>;
   readonly startServe?: (stateDir: string, cwd: string) => Promise<LaunchServe | { readonly error: string }>;
   readonly checkKey?: (baseUrl: string, token: string) => Promise<boolean>;
+  readonly verifyServe?: (serve: LaunchServe) => Promise<boolean>;
   readonly resolveKey?: (given: string | null, stateDir: string) => { key: string } | { error: string };
   readonly spawn?: typeof nodeSpawn;
   readonly serveDeps?: LaunchServeDeps;
@@ -198,6 +200,11 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     }
     serve = started;
   }
+  if (!Number.isSafeInteger(serve.pid) || serve.pid <= 0 ||
+      !serve.started && !await (deps.verifyServe ?? (s => verifyLaunchServe(s, deps.serveDeps)))(serve)) {
+    writeErr("launch: cannot verify the target serve process identity and listening port\n");
+    return 1;
+  }
   if (!(await (deps.checkKey ?? serveAcceptsKey)(serve.baseUrl, key.key))) {
     writeErr(
       `launch: the atag serve on port ${serve.port} does not accept the key or cannot enforce launch tokens. ` +
@@ -206,10 +213,6 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     return 1;
   }
 
-  if (!Number.isSafeInteger(serve.pid) || serve.pid <= 0) {
-    writeErr("launch: cannot verify the target serve process\n");
-    return 1;
-  }
   const credential = (deps.issueToken ?? issueLaunchToken)(stateDir, serve.pid);
   if (!credential.ok) {
     writeErr("launch: could not create a process-bound client token\n");
