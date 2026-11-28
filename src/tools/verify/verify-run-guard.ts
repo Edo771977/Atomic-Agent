@@ -114,6 +114,7 @@ export function guardVerifyRun(
     const assignments = Object.entries(args.env ?? {}).map(([name, value]) => `${name}=${value}`);
     const environment = assignments.length === 0 ? direct : guardVerifyCommand("env", [...assignments, command.cmd, ...command.args], cwd, policy);
     const verdict = direct.action === "block" ? direct : environment.action === "block" ? environment :
+      direct.rule.startsWith("dangerous.secrets_") ? direct :
       environment.action === "approval_required" && isDangerousGuardRule(environment.rule) ? environment : direct;
     const guarded = { ...command, verdict };
     if (verdict.action === "block") return { blocked: guarded, dangerous };
