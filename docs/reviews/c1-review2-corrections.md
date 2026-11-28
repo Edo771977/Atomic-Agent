@@ -5,6 +5,8 @@ Owner: src/agent-profiles/
 
 This supersedes first-review point 2 in PR #298. A person-authored restricted profile must not silently become an unrestricted settings or plugin copy. Main c9aaeedadad412242b00ed230da369ffb7223f81 is merged in 21af7f860a6a903926389f0f4466553cf63b8a73 before these changes. The two problems have separate commits.
 
+The [fourth review](c1-review4-corrections.md) extends reservation to parsing failures and plugin empty tools. It supersedes the warning behavior below: only rejections for requested profiles are model-visible, with source-relative labels. The earlier unrelated-warning test is replaced by log-only assertions; the historical before/after counts remain evidence for their pinned commits.
+
 ## 1. Rejected names and visible warnings
 
 Commit db7982fad413f7e26080910818423edd1db80a6f restores rejectedNames reservation across every lower-priority candidate, including built-ins. Tool-admission diagnostics now identify the profile, source/file and offending tool. fusion.delegate returns those warnings in its visible output and details.profileWarnings, as well as the operator log. They remain visible when a different valid profile runs. A task naming a rejected profile fails with unknown-profile before worker creation.

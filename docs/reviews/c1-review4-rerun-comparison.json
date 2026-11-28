@@ -1,0 +1,23 @@
+{
+  "baseline": {
+    "total": 77,
+    "passed": 2,
+    "failed": 0,
+    "skipped": 75,
+    "failedSuites": 0,
+    "success": true
+  },
+  "candidate": {
+    "total": 85,
+    "passed": 3,
+    "failed": 0,
+    "skipped": 82,
+    "failedSuites": 0,
+    "success": true
+  },
+  "common": [],
+  "additional": [],
+  "baselineOnly": [],
+  "baselineFailuresOutsideCandidateSelection": [],
+  "newC1Tests": []
+}
