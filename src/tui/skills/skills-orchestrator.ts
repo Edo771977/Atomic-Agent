@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { runtimeKnownSecrets } from "../../runtime/runtime-known-secrets.js";
 import { projectDecisionOriginRefusal } from "../../sandbox/project-decision-origin.js";
 import { learnedSkillScope } from "../../skills/learning/learn-scope.js";
 import { isIncognitoSession } from "../../session/incognito.js";
@@ -429,6 +430,7 @@ export class SkillsOrchestrator {
       command = confirmedDraft;
     }
     const result = await runLearnCommand(command, {
+      knownSecrets: () => runtimeKnownSecrets(this.runtime.config),
       ...scope,
       activationRefusal,
       ...(confirmedDraft ? { confirmedDraft } : {}),
