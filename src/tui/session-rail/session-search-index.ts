@@ -22,14 +22,14 @@ import {
  *
  * Now the first query on a list starts a build in the background, a few
  * sessions per tick (`setImmediate`, so keys and renders run between
- * ticks): the FTS5 sync in rounds of 25, then the text of each loaded
+ * ticks under a 16 ms budget): FTS5 sync one session at a time, then the text of each loaded
  * session. Queries reuse it: a keystroke is an FTS5 read and a scan of
  * text already in memory. A new list (the picker reopened, a chat made,
  * deleted, renamed or touched, another page loaded) is a new build,
  * which keeps the texts of the sessions whose `updatedAt` did not move
  * and syncs only the changed rows. While a build runs the search answers
- * nothing and {@link SessionPickerSearchIndex.building} says so, so the
- * picker shows its loading line instead of a partial list.
+ * prepared matches only when ready; an empty query can use already admitted
+ * rows. {@link SessionPickerSearchIndex.building} drives the loading line.
  *
  * The answers are the ones {@link createIndexedSessionPickerSearch} gives
  * over the same index: the matching code is that function, fed from the

@@ -1241,7 +1241,6 @@ export class SessionStore {
       : `${this.searchGeneration}:${this.db.pragma("data_version", { simple: true })}`;
   }
 
-  /** Eligibility is checked before reading text or admitting a title/hit to a cache. */
   /** Live transcript stamp; the picker checks admission separately before reusing text. */
   sessionSearchUpdatedAt(id: string): number | undefined {
     if (this.searchClosed) return undefined;
@@ -1249,6 +1248,7 @@ export class SessionStore {
     return row?.updatedAt;
   }
 
+  /** Eligibility is checked before reading text or admitting a title/hit to a cache. */
   isSessionSearchable(id: string): boolean {
     return !this.searchClosed && searchableSessionSource(this.db, id) !== null;
   }

@@ -5,7 +5,7 @@ Owner: docs/reviews/
 
 ## 1. Build-owned visible rows
 
-The real-store construction regression uses 300 sessions and changes an admitted row after the first tick. Deletion, incognito and internal transitions previously left only the rows checked in that first tick; archive also exposed a missing archived-classification guard. The tick now always writes the build-owned visible array, including after notification filters replace it. Archived metadata is excluded by the same pre-read classifier. All four transitions leave exactly the other 299 IDs in empty and nonempty-query results, with no private row visible before flushing. These and the store privacy selection pass 19 tests.
+The real-store construction regression uses 300 sessions and changes an admitted row after the first tick. The production admission predicate includes the existing archive filter. Deletion, archive, incognito and internal transitions previously left only the rows checked in that first tick. The tick now always writes the build-owned visible array, including after notification filters replace it. The existing store search classification is preserved; picker admission continues to exclude operator-archived chats separately. All four transitions leave exactly the other 299 IDs in empty and nonempty-query results, with no private row visible before flushing. These and the store privacy selection pass 15 tests.
 
 ## 2. Unique IDs during construction
 
@@ -21,7 +21,7 @@ Both real-store `finishes 400/5000 rows under continuous external writes while r
 
 ## 6. Payload-write notifications
 
-Both `notifies the changed ID and version pair for checkpoint/insertMissing payload writes` cases failed before the change. Successful checkpoint and insert-only writes now invalidate that session's derived search data and send its ID with the transaction's before/after versions. Failed checkpoints and ignored inserts do not notify. The notification tests and existing turn/turn-archive contracts pass all 45 tests.
+Both `notifies the changed ID and version pair for checkpoint/insertMissing payload writes` cases failed before the change. Successful checkpoint and insert-only writes now invalidate that session's derived search data and send its ID with the transaction's before/after versions. Failed checkpoints and ignored inserts do not notify. The notification tests and existing turn/turn-archive contracts pass 45 tests (one existing platform skip).
 
 ## 4. Fixed synchronization costs (optional, unchanged)
 
