@@ -17,7 +17,7 @@
  */
 
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
-import { closeSync, mkdirSync, openSync } from "node:fs";
+import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, unlinkSync } from "node:fs";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 
@@ -55,6 +55,23 @@ export interface LaunchServeDeps {
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 const PROBE_TIMEOUT_MS = 3_000;
 const READY_TIMEOUT_MS = 90_000;
+const LAUNCH_LOG_LIMIT = 10;
+
+/** Only launch-owned regular logs are eligible. Never follow a link or remove
+ * the log opened for this run, even when a reused port has an old mtime. */
+function pruneLaunchLogs(logDir: string, current: string): void {
+  try {
+    const logs = readdirSync(logDir).filter(name => /^launch-serve-\d+\.log$/.test(name))
+      .flatMap(name => {
+        try { const path = join(logDir, name); const st = lstatSync(path); return st.isFile() ? [{ path, mtime: st.mtimeMs }] : []; }
+        catch { return []; }
+      }).sort((a, b) => b.mtime - a.mtime || a.path.localeCompare(b.path));
+    const others = logs.filter(log => log.path !== current);
+    for (const log of others.slice(LAUNCH_LOG_LIMIT - 1)) {
+      try { unlinkSync(log.path); } catch { /* an open Windows log may still be in use */ }
+    }
+  } catch { /* retention must not prevent a client from starting */ }
+}
 
 export function loopbackBaseUrl(port: number): string {
   return `http://127.0.0.1:${port}`;
@@ -142,6 +159,7 @@ export async function startLaunchServe(
     isSea: isSeaBuild(),
   });
   const logFd = openSync(logPath, "a");
+  pruneLaunchLogs(logDir, logPath);
   let child: ChildProcess;
   try {
     child = (deps.spawn ?? nodeSpawn)(

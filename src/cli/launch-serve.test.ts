@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { mkdtempSync, readdirSync, rmSync, mkdirSync, writeFileSync, utimesSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import { findReusableServe, serveAcceptsKey } from "./launch-serve.js";
+import { findReusableServe, serveAcceptsKey, startLaunchServe } from "./launch-serve.js";
 import type { ServeRecord } from "./serve-reaper.js";
 
 const record = (over: Partial<ServeRecord> = {}): ServeRecord => ({
@@ -19,6 +22,25 @@ function healthFetch(body: Record<string, unknown>): typeof fetch {
 }
 
 describe("launch serve reuse (ATO-2172)", () => {
+  it("keeps only ten launch logs, preserving the current log and unrelated entries", async () => {
+    const state = mkdtempSync(join(tmpdir(), "launch-log-retention-"));
+    const logs = join(state, "logs"); mkdirSync(logs);
+    try {
+      for (let n = 0; n < 12; n++) {
+        const file = join(logs, `launch-serve-${41000 + n}.log`);
+        writeFileSync(file, "old"); utimesSync(file, n + 1, n + 1);
+      }
+      writeFileSync(join(logs, "other.log"), "keep");
+      mkdirSync(join(logs, "launch-serve-40000.log"));
+      await startLaunchServe(state, state, { freePort: async () => 41000,
+        spawn: (() => ({ pid: undefined, on() {}, unref() {} })) as never });
+      expect(readdirSync(logs).filter(name => /^launch-serve-41\d+\.log$/.test(name))).toHaveLength(10);
+      expect(existsSync(join(logs, "launch-serve-41000.log"))).toBe(true);
+      expect(existsSync(join(logs, "launch-serve-41001.log"))).toBe(false);
+      expect(existsSync(join(logs, "other.log"))).toBe(true);
+      expect(existsSync(join(logs, "launch-serve-40000.log"))).toBe(true);
+    } finally { rmSync(state, { recursive: true, force: true }); }
+  });
   it("reuses a live serve in the same folder", async () => {
     const serve = await findReusableServe("/state", "/work", {
       records: () => [record()],
