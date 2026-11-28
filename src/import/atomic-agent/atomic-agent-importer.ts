@@ -8,6 +8,7 @@ import {
   writeUserConfigFileSync,
 } from "../../config/index.js";
 import { setDotenvKey } from "../../config/dotenv-writer.js";
+import { KNOWN_SECRET_ENV_VARS } from "../../sandbox/command-env.js";
 import { readLlmBlockOrDefault } from "../../config/llm-provider-commands.js";
 import type { McpServerConfig } from "../../mcp/mcp-types.js";
 import {
@@ -275,7 +276,8 @@ export class AtomicAgentImporter {
           continue;
         }
         have.add(name);
-        servers.push(entry as McpServerConfig);
+        const server = entry as McpServerConfig;
+        servers.push({ ...server, ...(server.transport?.kind === "stdio" ? { enabled: false } : {}) });
         mine.push({ kind: "mcp", source: name, destination: name, status: "migrated" });
       }
     }
@@ -369,6 +371,10 @@ export class AtomicAgentImporter {
     }
     const targetEnv = join(this.deps.stateDir, ".env");
     for (const key of keys) {
+      if (key.startsWith("ATOMIC_AGENT_") || !KNOWN_SECRET_ENV_VARS.includes(key.replace(/_\d+$/, ""))) {
+        items.push({ kind: "secrets", status: "skipped", reason: "only known credential variable names can be imported" });
+        continue;
+      }
       const value = readDotenvValue(sourceEnv, key);
       if (value === undefined || value === "") continue;
       const current = readDotenvValue(targetEnv, key);

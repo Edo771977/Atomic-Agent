@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { getConfig } from "../config/index.js";
+import { AGENT_TOOL_CHILD_ENV } from "../sandbox/command-env.js";
 import { MemoryStore } from "../memory/index.js";
 import { SessionStore } from "../session/index.js";
 import { TaskStore } from "../tasks/index.js";
@@ -139,6 +140,10 @@ const HELP =
   ].join("\n") + "\n";
 
 export async function importCommand(args: string[]): Promise<number> {
+  if (process.env[AGENT_TOOL_CHILD_ENV] !== undefined) {
+    process.stderr.write("Only the operator can import configuration and agent state.\n");
+    return 1;
+  }
   const sub = args[0];
   if (!sub || sub === "-h" || sub === "--help") {
     process.stdout.write(HELP);

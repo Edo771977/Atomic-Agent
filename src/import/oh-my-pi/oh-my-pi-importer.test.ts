@@ -128,7 +128,7 @@ describe("OhMyPiImporter", () => {
       true,
     );
     expect(configuredServers()).toEqual([
-      { name: "files", enabled: true },
+      { name: "files", enabled: false },
       { name: "paused", enabled: false },
     ]);
     const paused = report.items.find((item) => item.source === "paused");
