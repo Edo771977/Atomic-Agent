@@ -43,6 +43,9 @@ export interface CoreSession {
 export interface CoreSessionRecord extends CoreSession {
   coreVersion: string;
   instanceId: string;
+  /** OS identity captured while the process is still an owned Core session. */
+  pidStartTimeMs?: number;
+  pidExecutable?: string;
   /**
    * Core unloaded this session, but its llama-server had not exited within
    * the Windows release wait (ATO-1748). It is no longer a live session; the

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { coreSessionPath, readCoreJson, writeCoreJson, type CoreSessionRecord } from "./core-state.js";
 import { waitForProcessRelease, type ReleaseWaitResult } from "../server/process-release.js";
 import { machineBootTimeMs, writtenBeforeBoot } from "./core-operation.js";
+import { coreProcessIdentityState } from "./core-process-identity.js";
 
 /**
  * A Core model server that was unloaded but has not exited yet (ATO-1748).
@@ -23,7 +24,7 @@ import { machineBootTimeMs, writtenBeforeBoot } from "./core-operation.js";
 /** How long a load waits for an unloaded server still holding its port. */
 export const PENDING_EXIT_WAIT_MS = 10_000;
 /** A pid alone cannot establish identity indefinitely, especially after a Windows reboot. */
-export const PENDING_EXIT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export const PENDING_EXIT_MAX_AGE_MS = 10 * 60 * 1000;
 
 type ReleaseWait = typeof waitForProcessRelease;
 
@@ -53,18 +54,21 @@ export function settleUnloadedSession(dataDir: string, role: "chat" | "embedding
 /** Wait for one `awaitingExit` record's server again; forget it once it let go. True when it did. */
 export async function settlePendingExit(dataDir: string, role: "chat" | "embedding", record: CoreSessionRecord, timeoutMs: number, wait: ReleaseWait = waitForProcessRelease): Promise<boolean> {
   let stale = false;
+  let tooOld = false;
   try {
     const written = statSync(coreSessionPath(dataDir, role)).mtimeMs;
     let boot = Number.NaN;
     try { boot = machineBootTimeMs(); } catch { /* age bound still applies */ }
-    stale = writtenBeforeBoot(written, boot) || Date.now() - written > PENDING_EXIT_MAX_AGE_MS;
+    stale = writtenBeforeBoot(written, boot);
+    tooOld = Date.now() - written > PENDING_EXIT_MAX_AGE_MS;
   } catch { /* unreadable identity: keep the bounded wait, never signal it */ }
-  if (stale) {
+  const identity = stale ? "unknown" : coreProcessIdentityState(record);
+  if (stale || identity === "different" || (tooOld && identity !== "same")) {
     forgetCoreSession(dataDir, role, record.pid);
     return true;
   }
   const result = await wait(record.pid, record.port, { timeoutMs });
-  if (!result.released) return false;
+  if (!result.released && coreProcessIdentityState(record) !== "different") return false;
   forgetCoreSession(dataDir, role, record.pid);
   return true;
 }

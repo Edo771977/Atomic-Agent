@@ -5,7 +5,11 @@ import { tmpdir } from "node:os";
 import { CORE_VERSION, coreSessionPath, coreVersionDir, writeCoreJson } from "./core-state.js";
 import { loadCoreSession, stopCoreSession } from "./core-sessions.js";
 import * as operation from "./core-operation.js";
+import * as fs from "node:fs";
 import { waitForPendingExitOnPort } from "./core-pending-exit.js";
+vi.mock("node:fs", async importOriginal => ({
+  ...await importOriginal<typeof import("node:fs")>(), readlinkSync: vi.fn(),
+}));
 
 const core = vi.hoisted(() => ({ call: vi.fn(), snapshot: vi.fn(), instanceId: "new-owner" }));
 vi.mock("./core-client.js", () => ({
@@ -22,6 +26,61 @@ beforeEach(() => {
   writeCoreJson(join(coreVersionDir(dir, CORE_VERSION), "backend.json"), { coreVersion: CORE_VERSION, provider: "llamacpp", binary, version: "test", backend: "test" });
   core.snapshot.mockResolvedValue({ sessions: [] });
   core.call.mockImplementation(async (_path: string, body: { port?: number }) => ({ session: { ...session, port: body.port ?? port }, created: true }));
+});
+
+describe("pending server process identity", () => {
+  beforeEach(() => {
+    vi.spyOn(process, "platform", "get").mockReturnValue("linux");
+    vi.spyOn(operation, "machineBootTimeMs").mockReturnValue(Number.NaN);
+    vi.spyOn(operation, "processStartedAtMs").mockReturnValue(1000);
+    vi.mocked(fs.readlinkSync).mockReturnValue("/models/llama-server");
+  });
+  function identified(extra: Record<string, unknown> = {}): void {
+    writeCoreJson(coreSessionPath(dir, "chat"), { ...session, pid: process.ppid,
+      coreVersion: CORE_VERSION, instanceId: "old-owner", awaitingExit: true,
+      pidStartTimeMs: 1000, pidExecutable: "llama-server", ...extra });
+  }
+  it("records start time and executable while the loaded server is owned", async () => {
+    await load();
+    expect(JSON.parse(readFileSync(coreSessionPath(dir, "chat"), "utf8")))
+      .toMatchObject({ pidStartTimeMs: 1000, pidExecutable: "llama-server" });
+  });
+  it("loads past a recent record whose live pid now has a different start time", async () => {
+    identified();
+    vi.mocked(operation.processStartedAtMs).mockReturnValue(2000);
+    const kill = vi.spyOn(process, "kill");
+    await expect(load()).resolves.toMatchObject({ api_key: "new-key" });
+    expect(kill).not.toHaveBeenCalled();
+  });
+  it("loads past a recent record whose executable differs, without signalling it", async () => {
+    identified();
+    vi.mocked(fs.readlinkSync).mockReturnValue("/programs/foreign-app");
+    const kill = vi.spyOn(process, "kill");
+    await expect(load()).resolves.toBeDefined();
+    expect(kill).not.toHaveBeenCalled();
+  });
+  it("still waits for the same process identity", async () => {
+    identified();
+    await expect(load()).rejects.toThrow(/has not released/);
+    expect(core.call).not.toHaveBeenCalled();
+    expect(existsSync(coreSessionPath(dir, "chat"))).toBe(true);
+  });
+  it("does not expire a verified same process just because the fallback age elapsed", async () => {
+    identified();
+    const time = new Date(Date.now() - 11 * 60_000);
+    utimesSync(coreSessionPath(dir, "chat"), time, time);
+    await expect(load()).rejects.toThrow(/has not released/);
+    expect(core.call).not.toHaveBeenCalled();
+  });
+  it.each([9, 11])("bounds an unreadable identity at ten minutes (age=%i)", async minutes => {
+    identified();
+    vi.mocked(operation.processStartedAtMs).mockReturnValue(null);
+    vi.mocked(fs.readlinkSync).mockImplementation(() => { throw new Error("not readable"); });
+    const time = new Date(Date.now() - minutes * 60_000);
+    utimesSync(coreSessionPath(dir, "chat"), time, time);
+    if (minutes < 10) await expect(load()).rejects.toThrow(/has not released/);
+    else await expect(load()).resolves.toBeDefined();
+  });
 });
 afterEach(() => { vi.restoreAllMocks(); rmSync(dir, { recursive: true, force: true }); });
 function pending(written: number): void {

@@ -4,6 +4,7 @@ import type { CoreControlClient } from "./core-client.js";
 import { activeCoreVersion, coreSessionPath, readCoreJson, type CoreSessionRecord } from "./core-state.js";
 import { noteReleaseTimeout, RELEASE_WAIT_MS, waitForProcessRelease } from "../server/process-release.js";
 import { settleUnloadedSession } from "./core-pending-exit.js";
+import { withCoreProcessIdentity } from "./core-process-identity.js";
 
 /**
  * An older Core that this build no longer runs can still hold a model
@@ -32,6 +33,7 @@ export async function unloadRetiredCoreSessions(dataDir: string, client: CoreCon
     const session = snapshot.sessions.find(s => s.provider === record.provider && s.model_id === record.model_id &&
       s.pid === record.pid && s.port === record.port && s.model_path === record.model_path && s.generation === record.generation);
     if (!session) continue;
+    const identified = withCoreProcessIdentity(record);
     const result = await client.call<{ success: boolean }>(`/models/${record.provider}/${encodeURIComponent(record.model_id)}/unload`, {}, { timeoutMs: 30_000 })
       .catch(() => ({ success: false }));
     if (!result.success) continue;
@@ -41,7 +43,7 @@ export async function unloadRetiredCoreSessions(dataDir: string, client: CoreCon
       const released = await waitForProcessRelease(record.pid, record.port, { timeoutMs: releaseWaitMs });
       noteReleaseTimeout(join(dataDir, role === "embedding" ? "llama-embed.log" : "llama-server.log"), record.pid, record.port, released);
       // Not exited yet: keep the record (marked) so the load on its port waits (ATO-1748).
-      settleUnloadedSession(dataDir, role, record, released);
+      settleUnloadedSession(dataDir, role, identified, released);
       continue;
     }
     const pidPath = join(dataDir, role === "chat" ? "llama-server.pid" : "llama-embed.pid");
