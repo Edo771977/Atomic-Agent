@@ -1,12 +1,30 @@
 import { posix, win32 } from "node:path";
 import { getConfig } from "../../../config/index.js";
-import { buildApiKeyCommandEnv } from "../openai/api-key-command-env.js";
 import { apiKeyCommandCredentials } from "../openai/api-key-command-credentials.js";
+import { isSecretEnvName, markAgentToolChild } from "../../../sandbox/command-env.js";
+
+// Vendor processes do not receive key-helper cloud/password-manager sign-ins.
+// Keep the finite operating set separate from buildApiKeyCommandEnv passthrough.
+const CLI_OPERATING_ENV = new Set([
+  "PATH", "PATHEXT", "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
+  "SYSTEMROOT", "WINDIR", "COMSPEC", "APPDATA", "LOCALAPPDATA", "TMP", "TEMP", "TMPDIR",
+  "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME",
+  "LANG", "LANGUAGE", "LC_ALL", "LC_ADDRESS", "LC_COLLATE", "LC_CTYPE", "LC_IDENTIFICATION",
+  "LC_MEASUREMENT", "LC_MESSAGES", "LC_MONETARY", "LC_NAME", "LC_NUMERIC", "LC_PAPER", "LC_TELEPHONE", "LC_TIME", "TZ",
+  "TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "NO_COLOR", "FORCE_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "COLUMNS", "LINES",
+]);
+const CLI_PROXY_ENV = new Set(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"]);
+
+function hasUrlCredentials(value: string): boolean {
+  try { const url = new URL(value); return !!(url.username || url.password); }
+  catch { return /[a-z][a-z0-9+.-]*:\/\/[^/\s]*@/i.test(value); }
+}
 
 /**
- * A vendor CLI receives the credential helper's filtered environment,
- * then loses adapter-specific billing overrides. A trusted adapter may
- * restore only its own subscription token, subject to those exclusions.
+ * A vendor CLI receives only explicitly named operating/proxy variables
+ * and its trusted adapter's own subscription token. Configured credentials,
+ * their aliases and adapter billing exclusions remain stronger. Only proxy
+ * variables may carry URL userinfo, including authenticated HTTPS_PROXY.
  * This does not confine
  * files the executable can read with the user's OS permissions.
  *
@@ -31,15 +49,20 @@ export function cliChildEnv(
   const drop = new Set(strip?.map((key) => key.toUpperCase()));
   const env: NodeJS.ProcessEnv = {};
   const credentials = apiKeyCommandCredentials(getConfig());
-  for (const [key, value] of Object.entries(buildApiKeyCommandEnv(base, credentials))) {
-    if (!drop.has(key.toUpperCase())) env[key] = value;
-  }
+  const excluded = new Set(credentials.names?.map(name => name.toUpperCase()));
   const ownToken = trustedSubscription === "claude" ? "CLAUDE_CODE_OAUTH_TOKEN" : undefined;
-  if (ownToken && !drop.has(ownToken) && !credentials.names?.some(name => name.toUpperCase() === ownToken)) {
-    const value = Object.entries(base).find(([key]) => key.toUpperCase() === ownToken)?.[1];
-    if (value && !credentials.values?.includes(value) && !/[a-z][a-z0-9+.-]*:\/\/[^/\s]*@/i.test(value)) env[ownToken] = value;
+  const blockedValues = new Set(credentials.values?.filter(Boolean));
+  for (const [key, value] of Object.entries(base)) {
+    if (value && (excluded.has(key.toUpperCase()) || isSecretEnvName(key) && key.toUpperCase() !== ownToken)) blockedValues.add(value);
   }
-  return env;
+  for (const [key, value] of Object.entries(base)) {
+    const name = key.toUpperCase();
+    if (value === undefined || drop.has(name) || excluded.has(name) || blockedValues.has(value)) continue;
+    if (!CLI_OPERATING_ENV.has(name) && !CLI_PROXY_ENV.has(name) && name !== ownToken) continue;
+    if (!CLI_PROXY_ENV.has(name) && hasUrlCredentials(value)) continue;
+    env[name === ownToken ? ownToken : key] = value;
+  }
+  return markAgentToolChild(env, base);
 }
 
 /**
