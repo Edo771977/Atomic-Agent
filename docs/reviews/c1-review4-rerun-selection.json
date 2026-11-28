@@ -1,0 +1,14 @@
+[
+  {
+    "file": "src/agent-profiles/profile-loader.test.ts",
+    "name": "loadAgentProfiles (ATO-566) settings profiles (ATO-1668) loads an entry as a profile with the settings source and no file"
+  },
+  {
+    "file": "src/tools/fusion/branch-private-git.test.ts",
+    "name": "keeps nested tasks and the final planned source independent from the candidate and each other"
+  },
+  {
+    "file": "src/tools/fusion/candidate-integration.test.ts",
+    "name": "promotes inside a Git subdirectory while retaining dirty and untracked original bytes"
+  }
+]
