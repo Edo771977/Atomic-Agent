@@ -24,6 +24,7 @@ export const externalCriticalFiles = [
   'src/tools/os/shell/shell-secrets-approval.test.ts',
   'src/tools/os/shell/shell-credential-xargs-input.test.ts',
   'src/tools/os/shell/shell-credential-xargs-semantics.test.ts',
+  'src/tools/os/shell/shell-credential-compounds.test.ts',
   'src/tools/os/shell/shell-credential-groups.test.ts',
 ];
 /** Whole files the native Windows gate runs. */

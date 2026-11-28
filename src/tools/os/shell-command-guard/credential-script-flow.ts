@@ -6,6 +6,7 @@ import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { credentialPrintfOutput } from "./credential-printf-output.js";
 import { INDETERMINATE_CREDENTIAL_SCRIPT, xargsShellInput } from "./credential-xargs-input.js";
 import { credentialFlowGroups, type CredentialFlowCommand } from "./credential-flow-groups.js";
+import { credentialCompoundConsumesCode } from "./credential-compounds.js";
 
 const unwrap = (words: readonly string[]) => shellWrapperSegments(words).at(-1) ?? [...words];
 
@@ -121,6 +122,11 @@ export function credentialScriptFlow(line: string, depth = 0): { line: string; s
         const input: Stream = current.input.length
           ? { bytes: current.unknown ? undefined : current.input.join(""), origins: current.input, supplied: true }
           : current.readsFile ? { origins: [], supplied: true } : stream;
+        if (current.opaqueBody) {
+          if (credentialCompoundConsumesCode(current.opaqueBody)) scripts.push(INDETERMINATE_CREDENTIAL_SCRIPT);
+          stream = { origins: input.origins, supplied: true, grouped: true };
+          continue;
+        }
         if (current.body) {
           stream = evaluate(current.body, input, true);
           stream.grouped = true;
