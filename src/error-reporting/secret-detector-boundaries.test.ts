@@ -16,3 +16,10 @@ it("replaces an over-depth container instead of returning its secret subtree", (
   expect(result).not.toContain(key);
   expect(result).toContain("redacted:depth-limit");
 });
+
+it("preserves over-depth structured content when there are no known secrets", () => {
+  let value: unknown = { text: "harmless deeply nested MCP content" };
+  for (let i = 0; i < 40; i++) value = { child: value };
+  expect(maskSecretsDeep(value, [])).toBe(value);
+  expect(JSON.stringify(maskSecretsDeep(value, []))).toContain("harmless deeply nested MCP content");
+});
