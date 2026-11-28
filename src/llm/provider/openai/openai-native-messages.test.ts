@@ -497,6 +497,7 @@ describe("buildNativeMessages thinkTagSafe (Ollama Cloud, issue #283)", () => {
       role: "tool",
       tool_call_id: "call_1",
       content: "const TAGS = ['[think]', '[/think]', '[thinking]', '[/thinking]'];",
+      [TOOL_RESULT_STATUS]: "ok",
     });
     expect(messages[4]).toEqual({ role: "assistant", content: "it lists [think] and [/thinking]" });
     expect(messages.at(-1)).toEqual({ role: "user", content: "### respond\n[think] is a tag" });

@@ -32,10 +32,20 @@ describe("W10.1 production text contract", () => {
     const before = buildOpenAiChatBody(request, "fixture", false);
     // This snapshot is recorded on main before either upstream import.
     expect({ prefixSha256: createHash("sha256").update(prefix).digest("hex"), history: before.messages, tui: turnsToMessages(session.turns) }).toMatchSnapshot();
-    const after = buildOpenAiChatBody(request, "fixture", false, { thinkTagSafe: true });
+    const after = buildOpenAiChatBody(request, "fixture", false, undefined, undefined, undefined, undefined, { thinkTagSafe: true });
     expect(after.messages).toEqual(JSON.parse(JSON.stringify(before.messages).replace(/<(\/?)(think|thinking)>/g, "[$1$2]")));
     expect(turnsToMessages(session.turns)).toEqual(turnsToMessages(structuredClone(session.turns)));
     expect(session.turns[0]!.text).toContain("<think>");
+  });
+
+  it("keeps literal user/tool text readable without opening streamed reasoning", () => {
+    const text = "Literal <think> and </thinking> from the file.";
+    const parser = createStreamParser();
+    const events: StreamParseEvent[] = [];
+    for (const chunk of JSON.stringify([{ tool: "reply", args: { text } }])) events.push(...parser.push(chunk));
+    events.push(...parser.end());
+    expect(events.some((e) => e.kind === "reasoning_open")).toBe(false);
+    expect(events.filter((e) => e.kind === "reply_text_delta").map((e) => e.text).join("")).toBe(text);
   });
 
   it.each([PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE, GEMMA4_THINK_PROFILE])("runs prompt, grammar, SSE transport and parser on the same root array ($id)", async (profile) => {

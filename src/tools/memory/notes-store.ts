@@ -1,3 +1,4 @@
+import { neutraliseControlMarkers } from "../control-marker-guard.js";
 import { compressToolResult } from "../../compressor/result-compressor.js";
 import {
   MEMORY_MAX_TAGS,
@@ -53,10 +54,11 @@ export function buildNotesStoreTool(
       "Persist a durable freeform note across sessions. Use when the user says remember/save, or when you derive a stable observation worth recalling later. Notes are searchable via memory.notes.recall and are NOT auto-rendered into the prompt.",
     readonly: false,
     async run(rawArgs, ctx) {
-      const content = rawArgs.content;
+      const rawContent = rawArgs.content;
+      const content = typeof rawContent === "string" ? neutraliseControlMarkers(rawContent) : rawContent;
       if (
         typeof content === "string" &&
-        content.length > options.maxContentChars
+        (content.length > options.maxContentChars || (typeof rawContent === "string" && rawContent.length > options.maxContentChars))
       ) {
         return compressToolResult({
           tool: "memory.notes.store",
