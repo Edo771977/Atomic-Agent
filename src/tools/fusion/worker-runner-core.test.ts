@@ -147,8 +147,9 @@ describe("runWorkerTasksCore (ATO-1669)", () => {
         pids = JSON.parse(readFileSync(pidFile, "utf8"));
         expect(pids).toHaveLength(2);
         expect(pids.every(pid => isProcessRunning(pid))).toBe(true);
-      });
+      }, { timeout: 5_000 });
       abort.abort();
+      expect(childSignal?.aborted).toBe(true);
       const rows = await running;
       expect(childSignal?.aborted).toBe(true);
       expect(dispatchSettled).toBe(true);

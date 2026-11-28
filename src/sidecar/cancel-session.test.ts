@@ -42,13 +42,14 @@ it("a cancel stops the running and queued turns without bricking the session", a
       return completion('[{"tool":"reply","args":{"text":"done"}}]');
     },
   } });
-  vi.spyOn(bootstrap, "createAgentRuntime").mockResolvedValue(runtime);
+  const factory = vi.spyOn(bootstrap, "createAgentRuntime").mockResolvedValue(runtime);
   const execute = vi.spyOn(runtime, "executeTurn");
   const enqueue = vi.spyOn(runtime.turnController, "enqueue");
   vi.stubGlobal("fetch", async () => new Response('{"status":"ok"}'));
   vi.spyOn(process.stdout, "write").mockImplementation(() => true);
   const kept = [process.stdin.listeners("data"), process.stdin.listeners("end"), process.stdout.listeners("error"), process.stdout.listeners("close")];
   const sidecar = await bootstrapSidecar();
+  const forwarded = vi.spyOn(sidecar.protocol, "emitEvent");
   const responses = new Map<string, { ok: boolean; payload: unknown }>();
   vi.spyOn(sidecar.protocol, "respond").mockImplementation((id, payload, ok = true) => { responses.set(id, { ok, payload }); return { kind: "response", id: `response-${id}`, correlationId: id, ok, payload }; });
   const send = (id: string, type: string, payload: unknown) => {
@@ -63,6 +64,15 @@ it("a cancel stops the running and queued turns without bricking the session", a
     const started = await response("start");
     expect(started.ok).toBe(true);
     const sessionId = (started.payload as { sessionId: string }).sessionId;
+    factory.mock.calls.at(-1)?.[0]?.handlers?.onAgentEvent?.({
+      type: "llm_event", event: { type: "step_error", stepIndex: 0, category: "transport",
+        error: new TypeError("fixture-private-token at C:\\private\\account") },
+    });
+    const errorFrame = forwarded.mock.calls.find(([type]) => type === "error");
+    expect(errorFrame?.[1]).toEqual({ message: "The step failed.", code: "step_error:transport" });
+    process.stdin.emit("data", '{fixture-private-token at C:\\private\\account}\n');
+    const parseError = forwarded.mock.calls.filter(([type]) => type === "error").at(-1);
+    expect(parseError?.[1]).toEqual({ message: "Invalid NDJSON request.", code: "parse_error" });
 
     send("running", "send_message", { sessionId, text: "first" });
     await vi.waitFor(() => expect(calls).toBe(1));
