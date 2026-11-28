@@ -26,3 +26,24 @@ Both `notifies the changed ID and version pair for checkpoint/insertMissing payl
 ## 4. Fixed synchronization costs (optional, unchanged)
 
 The cooperative budget still cannot interrupt a single synchronous SQLite operation. Orphan cleanup, stale counting and WAL work inside sync(1) remain possible overruns. Moving those costs once per build needs an explicit maintenance-round contract shared with non-picker search and external writers; it is not a trivial isolated change, so this optional optimization is left open. No hard 16 ms wall-clock guarantee is claimed.
+
+## Regression commits
+
+| Point | Commit | Red-first evidence |
+| --- | --- | --- |
+| 1. Complete admission during a build | `bbb077027` | Four 300-session transitions: delete, archive, incognito, internal |
+| 2. Unique IDs | `5a230d7f4` | Saving unchecked s250 yielded 301 rows for 300 IDs |
+| 3. External progress and live stamps | `df9e5eeab` | Both 400/5,000-session builds starved under writes every 50 ticks |
+| 4. Fixed sync costs | Unchanged, optional | Existing fake-clock budget does not cover SQLite maintenance costs |
+| 5. Global recovery | `0568587d3` | Double FTS failure left the picker ready and omitted outside-list hits |
+| 6. Payload-write notifications | `677b11d4f` | Checkpoint and insertMissing sent no changed-ID/version notification |
+
+The initial targeted selection of these regressions plus the existing fake-clock budget passed all 11 tests, with no skips. The complete rail selection including the additional FTS-budget regression now passes all 137 tests. Consolidating the fixture fixes preserved the tested tree exactly before merging the latest main.
+
+## FTS backfill progress across revisions (point 3)
+
+The first full run after the launch merge found a genuine remaining starvation: the 5,000-session external-write case stayed building after 1,500 ticks under load. A deterministic slow-clock test then reproduced the cause: every revision reset the 500-session FTS backfill counter, preventing text preparation while many rows remained stale. That counter now belongs to the same loaded list across revision restarts; a new revision still gets a follow-up sync, and admission is fully rechecked. New lists and unknown-ID/full invalidations reset the budget. This correction is consolidated into the same point-3 commit. The new slow-clock test failed before the change and passes together with the full 137-test rail selection.
+
+## Final verification
+
+The final code includes main `3afbbc85b` (launch/#321). Lint, imports, test typecheck (666 existing diagnostics, zero new) and docs checks pass. The entire required session/TUI/runtime plus Windows-gate selection completes with **8,325 passed, 6 failed and 15 skipped**. Five failure names reproduce on the same main: three Windows symlink cases, Ink render options and the egress worker-temp rule. The additional project-decisions concurrent-write case passes unchanged in isolated reruns on branch and main (10 tests each). The full suite remains non-green; no test exclusions, timeout changes or skip annotations were added. All new regressions pass, including the real-store 5,000-session test that failed in the earlier full attempt. [Results and red/green evidence](w142-third-verification.json).
