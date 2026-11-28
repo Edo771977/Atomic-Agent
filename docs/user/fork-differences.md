@@ -28,8 +28,6 @@ W2.1 imports the complete upstream #1761 chain and #1841, after C1 landed. Serve
 
 W2.2 imports both fixes from upstream #1868 separately with `-x`: a scheduler with a leadership gate waits one tick before starting its sidecars, retaining the Telegram owner's priority from #1737; oversized pinned tool results receive a bounded prompt projection. The fork bounds only the body its existing renderer would show, so a head-capped `gog` result cannot expose its hidden tail. Repeated file reads share the first copy's cut and remain pointers. Shell spill pointers survive tail cuts, read paging keeps exact offsets and original line counts, and character cuts preserve surrogate pairs. Observed leadership loss aborts sidecar polls; the tick delay remains a timing mitigation rather than cross-process fencing. Stored transcripts, local output spill, incognito's no-spill behavior, cloud history and stable-prefix bytes keep their existing contracts. [Verification and W2.1 deferral](../reviews/w2-scheduler-packer.md), [review corrections](../reviews/w2-review-followup.md).
 
-W17 imports upstream #1772 with one `cherry-pick -x` per source commit. `conversation: false` restores files under the existing turn lock while keeping the complete chat and checkpoint copies. Preview advertises `filesOnly`; planHash/transcriptRev, skips, damaged-copy checks, partial-restore reporting and admin/private-session rules retain the fork behavior. #1570/#282 remains deferred. [Verification and adaptations](../reviews/w17-files-only.md).
-
 These imports are new commits, so GitHub's "commits behind" count against upstream does not go down. The triage is the reference for what is imported.
 
 Selective imports for offline use and chat data cleanup:
@@ -196,6 +194,8 @@ The B4d Monid integrations row (#1573) is deferred: a configured server named mo
 A2A discovery and task RPC from upstream #1638 remain deferred in B3. The candidate's task projection does not enforce the fork's chat visibility and disconnecting a blocking caller leaves its task running. The flag and both routes remain unavailable, with no new public exception or role permission. [HTTP review](../../src/http/README.md)
 
 ## Chat rollback (rewind)
+
+W17 imports upstream #1772 with one `cherry-pick -x` per source commit. `conversation: false` restores files under the existing turn lock while keeping the complete chat and checkpoint copies. Preview advertises `filesOnly`; planHash/transcriptRev, skips, damaged-copy checks, partial-restore reporting and admin/private-session rules retain the fork behavior. #1570/#282 remains deferred. [Verification and adaptations](../reviews/w17-files-only.md).
 
 - **A partial restore keeps the way back.** If any file fails, the rollback answers `409 restore_failed`, with `partial: true` and the lists of restored, deleted and failed files. The chat is not cut and the checkpoint copies are kept, so it can be retried ([#78](https://github.com/Edo771977/atomic-agent/pull/78)).
 - **A file that cannot be inspected counts as a failure,** not as "not a file". That covers EACCES, EPERM, EBUSY and EIO, for example a file locked by an editor. A file the agent created is removed after a stat alone. The plan is made again inside the turn lock ([#81](https://github.com/Edo771977/atomic-agent/pull/81)).
