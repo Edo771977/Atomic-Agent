@@ -1,7 +1,8 @@
+import { Database } from "../native/load-better-sqlite3.js";
 import { seedLegacyRetry } from "../tasks/idea-legacy-fixture.js";
 import { IdeaStore } from "../tasks/idea-store.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,6 +18,8 @@ import {
   removeIncognitoTrace,
   sweepOrphanIncognitoSessions,
 } from "./incognito-sessions.js";
+
+type Sqlite = InstanceType<typeof Database>;
 
 /** ATO-586: closing an incognito chat deletes its row and trace file. */
 
@@ -56,8 +59,106 @@ describe("incognito sessions in the runtime", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     for (const store of stores.splice(0)) store.close();
     rmSync(dir, { recursive: true, force: true });
+  });
+
+  it.each(["vacuum", "checkpoint", "busy"] as const)("deletes the orphan transcript despite a %s failure and retries compaction without the chat", async (failure) => {
+    alive.add(10);
+    save(open(10), "private-compaction", true);
+    const dbFile = join(dir, "tasks.sqlite");
+    const tasks = new TaskStore({ dbFile });
+    const task = tasks.create({ sessionId: "private-compaction", userMessage: "PRIVATE_COMPACTION_SENTINEL", origin: "cli", maxAttempts: 1 });
+    tasks.close();
+    alive.delete(10);
+    const execute = Database.prototype.exec;
+    const pragma = Database.prototype.pragma;
+    let fail = true;
+    const vacuum = vi.spyOn(Database.prototype, "exec").mockImplementation(function (this: Sqlite, sql: string) {
+      if (this.name === dbFile && sql === "VACUUM" && fail && failure === "vacuum") throw new Error("database or disk is full");
+      return execute.call(this, sql);
+    });
+    vi.spyOn(Database.prototype, "pragma").mockImplementation(function (this: Sqlite, source, options) {
+      if (this.name === dbFile && source === "wal_checkpoint(TRUNCATE)" && fail && failure !== "vacuum") {
+        if (failure === "checkpoint") throw new Error("database or disk is full");
+        return [{ busy: 1, log: 1, checkpointed: 0 }];
+      }
+      return pragma.call(this, source, options);
+    });
+    const first = open(30);
+    expect(await sweepOrphanIncognitoSessions(first, tracesDir, logger, dbFile)).toEqual({ deleted: ["private-compaction"], retained: [] });
+    expect(first.load("private-compaction")).toBeNull();
+    expect(existsSync(trace("private-compaction"))).toBe(false);
+    const after = new TaskStore({ dbFile });
+    expect(after.get(task.id)).toBeNull();
+    after.close();
+    expect(records.some(record => record.level === "warn" && record.message.includes("compact"))).toBe(true);
+    fail = false;
+    vacuum.mockClear();
+    expect(await sweepOrphanIncognitoSessions(open(40), tracesDir, logger, dbFile)).toEqual({ deleted: [], retained: [] });
+    expect(vacuum.mock.calls.filter(([sql]) => sql === "VACUUM")).toHaveLength(1);
+    vacuum.mockClear();
+    await sweepOrphanIncognitoSessions(open(50), tracesDir, logger, dbFile);
+    expect(vacuum.mock.calls.filter(([sql]) => sql === "VACUUM")).toHaveLength(0);
+  });
+
+  it("skips compaction for an orphan with no tasks, even when VACUUM would fail", async () => {
+    alive.add(10);
+    save(open(10), "private-empty", true);
+    const dbFile = join(dir, "tasks.sqlite");
+    new TaskStore({ dbFile }).close();
+    alive.delete(10);
+    const execute = Database.prototype.exec;
+    const vacuum = vi.spyOn(Database.prototype, "exec").mockImplementation(function (this: Sqlite, sql: string) {
+      if (sql === "VACUUM") throw new Error("database or disk is full");
+      return execute.call(this, sql);
+    });
+    const pragma = vi.spyOn(Database.prototype, "pragma");
+    const boot = open(30);
+    expect(await sweepOrphanIncognitoSessions(boot, tracesDir, logger, dbFile)).toEqual({ deleted: ["private-empty"], retained: [] });
+    expect(boot.load("private-empty")).toBeNull();
+    expect(vacuum.mock.calls.filter(([sql]) => sql === "VACUUM")).toHaveLength(0);
+    expect(pragma.mock.contexts.filter((db, index) => (db as Sqlite).name === dbFile && pragma.mock.calls[index]?.[0] === "wal_checkpoint(TRUNCATE)")).toHaveLength(0);
+  });
+
+  it("compacts once after removing all orphan chats in a sweep", async () => {
+    alive.add(10);
+    const seeded = open(10);
+    const dbFile = join(dir, "tasks.sqlite");
+    const tasks = new TaskStore({ dbFile });
+    for (const id of ["private-one", "private-two"]) {
+      save(seeded, id, true);
+      tasks.create({ sessionId: id, userMessage: "private", origin: "cli", maxAttempts: 1 });
+    }
+    tasks.close();
+    alive.delete(10);
+    const vacuum = vi.spyOn(Database.prototype, "exec");
+    expect((await sweepOrphanIncognitoSessions(open(30), tracesDir, logger, dbFile)).deleted).toHaveLength(2);
+    expect(vacuum.mock.calls.filter(([sql]) => sql === "VACUUM")).toHaveLength(1);
+  });
+
+  it("removes private idea bytes even when the orphan chat has no tasks", async () => {
+    alive.add(10);
+    save(open(10), "idea-only", true);
+    const dbFile = join(dir, "tasks.sqlite");
+    new TaskStore({ dbFile }).close();
+    const ideas = new IdeaStore({ dbFile });
+    const sentinel = "PRIVATE_IDEA_ONLY_SENTINEL";
+    ideas.sync([{ kind: "resume_goal", sourceKey: "goal:idea-only:1", title: "private", reason: "private",
+      evidence: { source: "goal", ref: "idea-only", excerpt: sentinel, at: null },
+      prompt: sentinel.repeat(500), sessionId: "idea-only" }]);
+    ideas.close();
+    expect(readFileSync(dbFile).includes(Buffer.from(sentinel))).toBe(true);
+    alive.delete(10);
+    const vacuum = vi.spyOn(Database.prototype, "exec");
+    const boot = open(30);
+    expect((await sweepOrphanIncognitoSessions(boot, tracesDir, logger, dbFile)).deleted).toEqual(["idea-only"]);
+    expect(boot.load("idea-only")).toBeNull();
+    for (const file of readdirSync(dir).filter(name => name.startsWith("tasks.sqlite"))) {
+      expect(readFileSync(join(dir, file)).includes(Buffer.from(sentinel)), file).toBe(false);
+    }
+    expect(vacuum.mock.calls.filter(([sql]) => sql === "VACUUM")).toHaveLength(1);
   });
 
   it.each(["close", "boot"] as const)("purges legacy retry ideas together with private tasks on %s", async (mode) => {
@@ -280,6 +381,37 @@ describe("incognito sessions in the runtime", () => {
     expect(await sweep()).toEqual({ deleted: ["s-dead"], retained: [] });
     expect(boot.isIncognito("s-dead")).toBe(false);
     expect(liveRunner.get(killed)).toBeNull();
+    expect(liveRunner.get(held)).toBeNull();
+    liveRunner.close();
+  });
+
+  it("deletes a fresh running task that names no owner, prompt and all (ATO-1654)", async () => {
+    alive.add(10).add(20);
+    save(open(10), "s-dead", true);
+    const tasksDbFile = join(dir, "tasks.sqlite");
+    const runner = new TaskStore({ dbFile: tasksDbFile, ownerProbe: probe(10, alive) });
+    const crashed = runner.create({ sessionId: "s-dead", userMessage: "secret for s-dead", origin: "cli", maxAttempts: 1 }).id;
+    // Started a moment ago, well inside the staleness window.
+    expect(runner.markRunning(crashed)?.status).toBe("running");
+    const held = runner.create({ sessionId: "s-dead", userMessage: "held by a live runner", origin: "cli", maxAttempts: 1 }).id;
+    const liveRunner = new TaskStore({ dbFile: tasksDbFile, ownerProbe: probe(20, alive) });
+    expect(liveRunner.markRunning(held)?.status).toBe("running");
+    runner.close();
+    // Claimed by a binary that records no owner.
+    const raw = new Database(tasksDbFile);
+    raw.prepare(`UPDATE tasks SET run_owner = NULL WHERE id = ?`).run(crashed);
+    raw.close();
+    alive.delete(10);
+
+    const boot = open(30);
+    const sweep = () => sweepOrphanIncognitoSessions(boot, tracesDir, logger, tasksDbFile, { ownerProbe: probe(30, alive) });
+    expect(await sweep()).toEqual({ deleted: [], retained: ["s-dead"] });
+    expect(liveRunner.get(crashed)?.status).toBe("running");
+    expect(liveRunner.get(held)?.status).toBe("running");
+    alive.delete(20);
+    expect(await sweep()).toEqual({ deleted: ["s-dead"], retained: [] });
+    expect(await sweep()).toEqual({ deleted: [], retained: [] });
+    expect(liveRunner.get(crashed)).toBeNull();
     expect(liveRunner.get(held)).toBeNull();
     liveRunner.close();
   });

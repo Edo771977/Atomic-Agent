@@ -51,6 +51,7 @@ export function removeIncognitoTrace(
 function createIncognitoTaskSweeper(
   tasksDbFile: string | null | undefined,
   options: { staleAfterMs?: number; ownerProbe?: TurnOwnerProbe } = {},
+  logger?: Pick<StructuredLogger, "warn">,
 ): { removeTasks: (sessionId: string) => boolean; cleanupIdeas: (privacy: (id: string) => boolean | null) => void; close: () => void } {
   let store: TaskStore | null = null;
   const open = (): TaskStore | null => {
@@ -64,15 +65,22 @@ function createIncognitoTaskSweeper(
       if (!tasks) return true;
       return tasks.removeForSessionAtBoot(sessionId, {
         staleAfterMs: options.staleAfterMs ?? DEFAULT_STALE_AFTER_MS,
+        deferCompaction: true,
       }) !== null;
     },
     close: () => {
       try {
-        store?.close();
-      } catch {
-        // Nothing to do with a handle that will not close.
+        store?.compactIncognitoTasks(error => logger?.warn("could not compact private task data; the next start will retry", {
+          error: error instanceof Error ? error.message : String(error),
+        }));
+      } finally {
+        try {
+          store?.close();
+        } catch {
+          // Nothing to do with a handle that will not close.
+        }
+        store = null;
       }
-      store = null;
     },
   };
 }
@@ -92,7 +100,7 @@ export async function sweepOrphanIncognitoSessions(
   removeArtifacts?: (sessionId: string, traceRemoved: boolean) => void | Promise<void>,
 ): Promise<{ deleted: string[]; retained: string[] }> {
   const retained: string[] = [];
-  const tasks = createIncognitoTaskSweeper(tasksDbFile, taskOptions);
+  const tasks = createIncognitoTaskSweeper(tasksDbFile, taskOptions, logger);
   try {
     try {
       tasks.cleanupIdeas((id) => {
