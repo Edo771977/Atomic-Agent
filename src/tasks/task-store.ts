@@ -893,7 +893,8 @@ export class TaskStore {
       if (changed && !options.deferCompaction) this.compactIncognitoTasks(options.onCompactionError);
       return deleted;
     } finally {
-      this.db.pragma(`secure_delete = ${Number(secureDelete)}`);
+      const previousMode = Number(secureDelete) === 2 ? "FAST" : Number(secureDelete) === 0 ? "OFF" : "ON";
+      this.db.pragma(`secure_delete = ${previousMode}`);
     }
   }
 

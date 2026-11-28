@@ -58,6 +58,16 @@ describe("incognito boot purge (W11.1)", () => {
     expect(f.tasks.listRuns(f.task.id)).toHaveLength(1);
   });
 
+  it("restores secure_delete FAST exactly after private task removal", () => {
+    const f = fixture();
+    const bootDb = Reflect.get(f.boot, "db") as InstanceType<typeof Database>;
+    bootDb.pragma("secure_delete = FAST");
+    expect(bootDb.pragma("secure_delete", { simple: true })).toBe(2);
+    f.db.prepare("UPDATE tasks SET run_owner = NULL").run();
+    expect(f.purge()).toBe(1);
+    expect(bootDb.pragma("secure_delete", { simple: true })).toBe(2);
+  });
+
   it("rolls back the run-log removal when task deletion fails", () => {
     const f = fixture();
     f.db.prepare("UPDATE tasks SET run_owner = NULL").run();
