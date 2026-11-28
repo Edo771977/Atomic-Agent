@@ -402,7 +402,7 @@ export class SkillsOrchestrator {
       const refusal = activationRefusal();
       if (refusal) { message(refusal); return; }
       try {
-        const view = await showPendingDraft(scope, command.id);
+        const view = await showPendingDraft({ ...scope, knownSecrets: () => runtimeKnownSecrets(this.runtime.config) }, command.id);
         if (!view) { message("The draft is no longer available."); return; }
         if (this.currentSession()?.id !== session.id) return;
         if (view.fingerprint !== command.fingerprint) {
