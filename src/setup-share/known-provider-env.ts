@@ -104,14 +104,20 @@ export function stripUnknownKeySources(entry: Record<string, unknown>): string[]
   const known = knownProviderEnvVar(entry);
   const origin = originOf(entry.baseUrl);
   const compatible = kind === "openai-compatible" || kind === "qwen-openai-compatible";
+  const local = (value: unknown) => {
+    if (typeof value !== "string" || originOf(value) === undefined) return false;
+    const url = new URL(value);
+    return ["http:", "https:"].includes(url.protocol) && (url.hostname === "localhost" || url.hostname === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(url.hostname));
+  };
   if ("url" in entry) {
     const aliasOrigin = originOf(entry.url);
     const knownAlias = ownOrigin !== undefined ? aliasOrigin === ownOrigin :
+      ((kind === "llama-server" || compatible) && local(entry.url)) ||
       compatible && aliasOrigin !== undefined && (aliasOrigin === OPENAI_ORIGIN || fixedPresetEnvVar(aliasOrigin) !== undefined);
     if (!knownAlias) { delete entry.url; dropped.push("url"); }
   }
   if ("baseUrl" in entry && ((ownOrigin !== undefined && origin !== ownOrigin) ||
-      (compatible && (origin === undefined || (origin !== OPENAI_ORIGIN && fixedPresetEnvVar(origin) === undefined))))) {
+      (compatible && !local(entry.baseUrl) && (origin === undefined || (origin !== OPENAI_ORIGIN && fixedPresetEnvVar(origin) === undefined))))) {
     delete entry.baseUrl;
     dropped.push("baseUrl");
   }
