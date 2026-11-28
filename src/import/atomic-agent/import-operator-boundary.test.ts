@@ -15,7 +15,8 @@ it("imports only known credential variables and keeps executable MCP entries dis
   const blocked = ["NODE_OPTIONS", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "PATH", "ATOMIC_AGENT_API_KEY", "ATOMIC_AGENT_STATE_DIR", "UNKNOWN_LOGIN"];
   writeFileSync(join(source, ".env"), [...blocked.map(name => `${name}=inert-sentinel`), "GROQ_API_KEY=credential-sentinel"].join("\n"));
   const importer = new AtomicAgentImporter({ sourceDir: source, stateDir: state, userConfigFile: join(state, "config.json"), globalSkillsDir: join(state, "skills"), targets: {} as never });
-  await importer.run({ options: ["mcp", "providers", "secrets"], execute: true, overwrite: false });
+  const report = await importer.run({ options: ["mcp", "providers", "secrets"], execute: true, overwrite: false });
+  expect(report.items.find(item => item.kind === "mcp" && item.status === "migrated")?.reason).toContain("disabled");
   const saved = JSON.parse(readFileSync(join(state, "config.json"), "utf8"));
   expect(saved.mcp.servers[0]).toMatchObject({ enabled: false, transport: { command: "inert-fixture-program" } });
   expect(saved.llm.providers.find((entry: { id: string }) => entry.id === "imported-cli").subscriptionCli).toEqual({ cli: "claude" });

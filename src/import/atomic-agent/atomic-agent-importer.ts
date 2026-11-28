@@ -278,7 +278,7 @@ export class AtomicAgentImporter {
         have.add(name);
         const server = entry as McpServerConfig;
         servers.push({ ...server, ...(server.transport?.kind === "stdio" ? { enabled: false } : {}) });
-        mine.push({ kind: "mcp", source: name, destination: name, status: "migrated" });
+        mine.push({ kind: "mcp", source: name, destination: name, status: "migrated", ...(server.transport?.kind === "stdio" ? { reason: "imported stdio server is disabled; enable it after operator review" } : {}) });
       }
     }
     if (selected.has("providers")) {

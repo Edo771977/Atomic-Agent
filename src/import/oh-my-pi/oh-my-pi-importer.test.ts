@@ -132,6 +132,7 @@ describe("OhMyPiImporter", () => {
       { name: "paused", enabled: false },
     ]);
     const paused = report.items.find((item) => item.source === "paused");
+    expect(report.items.find(item => item.kind === "mcp" && item.source === "files")?.reason).toContain("disabled");
     expect(paused).toMatchObject({
       kind: "mcp",
       status: "migrated",
