@@ -24,11 +24,18 @@ import { apiKeyCommandCredentials } from "../openai/api-key-command-credentials.
 export function cliChildEnv(
   strip: readonly string[] | undefined,
   base: NodeJS.ProcessEnv = process.env,
+  trustedSubscription?: "claude" | "codex",
 ): NodeJS.ProcessEnv {
   const drop = new Set(strip?.map((key) => key.toUpperCase()));
   const env: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(buildApiKeyCommandEnv(base, apiKeyCommandCredentials(getConfig())))) {
+  const credentials = apiKeyCommandCredentials(getConfig());
+  for (const [key, value] of Object.entries(buildApiKeyCommandEnv(base, credentials))) {
     if (!drop.has(key.toUpperCase())) env[key] = value;
+  }
+  const ownToken = trustedSubscription === "claude" ? "CLAUDE_CODE_OAUTH_TOKEN" : undefined;
+  if (ownToken && !drop.has(ownToken) && !credentials.names?.some(name => name.toUpperCase() === ownToken)) {
+    const value = Object.entries(base).find(([key]) => key.toUpperCase() === ownToken)?.[1];
+    if (value && !credentials.values?.includes(value) && !/[a-z][a-z0-9+.-]*:\/\/[^/\s]*@/i.test(value)) env[ownToken] = value;
   }
   return env;
 }

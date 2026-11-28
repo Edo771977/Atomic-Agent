@@ -156,6 +156,7 @@ export async function checkSubscriptionCli(
     authHint: adapter.authHint,
     productName: product,
     stripEnv: adapter.billingEnvKeys,
+    subscriptionCli: adapter.cli,
   };
 
   let version: string | null = null;

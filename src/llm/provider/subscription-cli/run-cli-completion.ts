@@ -28,6 +28,8 @@ export interface CliRunOptions {
    * (`CliAdapterDescriptor.billingEnvKeys`); absent inherits it whole.
    */
   stripEnv?: readonly string[];
+  /** Trusted adapter identity; never inferred from an executable path. */
+  subscriptionCli?: "claude" | "codex";
 }
 
 export interface CliRunOutcome {
@@ -69,7 +71,7 @@ export const runCliCommand: CliRunner = async (options) => {
       // subscription — the agent's own provider keys among it
       // (`cliChildEnv`). Nothing is ever set: the CLI authenticates
       // from its own session.
-      env: withBinaryDirOnPath(cliChildEnv(options.stripEnv), options.binary, hostPlatform()),
+      env: withBinaryDirOnPath(cliChildEnv(options.stripEnv, process.env, options.subscriptionCli), options.binary, hostPlatform()),
       ...(options.input === undefined ? {} : { input: options.input }),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(invocation.windowsVerbatimArguments
