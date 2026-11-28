@@ -3,6 +3,7 @@ import type { ProviderRestriction } from "../llm/provider-policy.js";
 import { isAbsolute, resolve } from "node:path";
 
 import { approvalRequestPayload, resolveApprovalResponse } from "./approval-payload.js";
+import { SidecarRequestError } from "./request-error.js";
 import { MessageRouter } from "./message-router.js";
 import { StdioProtocol } from "./stdio-protocol.js";
 import { TurnCancelScope } from "./turn-cancel-scope.js";
@@ -371,7 +372,7 @@ export async function bootstrapSidecar(): Promise<{
     { reason: string; turnCount: number; stepCount: number }
   >("send_message", async (request) => {
     if (!active || active.session.id !== request.payload.sessionId) {
-      throw new Error(`no active session with id ${request.payload.sessionId}`);
+      throw new SidecarRequestError("invalid_request");
     }
     const { runtime } = active;
     const sessionId = request.payload.sessionId;
@@ -394,9 +395,7 @@ export async function bootstrapSidecar(): Promise<{
       signal,
       run: async () => {
         if (!active || active.session.id !== sessionId) {
-          throw new Error(
-            `active session changed during queued send_message for ${sessionId}`,
-          );
+          throw new SidecarRequestError("session_busy");
         }
         const { maxSteps, director, worker, reviewer } = request.payload;
         const latest = runtime.sessionStore.load(sessionId) ?? active.session;
@@ -477,15 +476,15 @@ export async function bootstrapSidecar(): Promise<{
 
   router.register<CompactSessionPayload, Awaited<ReturnType<AgentRuntime["compactSession"]>>>("compact_session", async (request) => {
     const id = requireSessionId(request.payload.sessionId);
-    if (!active) throw new Error("no active runtime — call start_session first");
+    if (!active) throw new SidecarRequestError("invalid_request");
     const { instructions } = request.payload;
     const invalid = compactionInstructionsError(instructions);
-    if (invalid) throw new Error(invalid);
+    if (invalid) throw new SidecarRequestError("invalid_params");
     return active.runtime.compactSession(id, typeof instructions === "string" ? { instructions } : {});
   });
   router.register<GetSessionPayload, ReturnType<AgentRuntime["getSessionCompaction"]>>("get_compaction", (request) => {
     const id = requireSessionId(request.payload.sessionId);
-    if (!active) throw new Error("no active runtime — call start_session first");
+    if (!active) throw new SidecarRequestError("invalid_request");
     return active.runtime.getSessionCompaction(id);
   });
 
@@ -511,7 +510,7 @@ export async function bootstrapSidecar(): Promise<{
     "get_provider_restriction",
     (request) => {
       const id = requireSessionId(request.payload.sessionId);
-      if (!active) throw new Error("no active runtime — call start_session first");
+      if (!active) throw new SidecarRequestError("invalid_request");
       const session = active.session.id === id
         ? (active.runtime.sessionStore.load(id) ?? active.session)
         : active.runtime.sessionStore.load(id);
@@ -528,7 +527,7 @@ export async function bootstrapSidecar(): Promise<{
     "get_project",
     (request) => {
       const id = requireSessionId(request.payload.sessionId);
-      if (!active) throw new Error("no active runtime — call start_session first");
+      if (!active) throw new SidecarRequestError("invalid_request");
       const view = active.runtime.projectState?.(id) ?? null;
       return { sessionId: id, view: view !== null && request.payload.evidence === true ? withProjectGateEvidence(view) : view };
     },
@@ -539,9 +538,9 @@ export async function bootstrapSidecar(): Promise<{
     async (request) => {
       const payload = (request.payload ?? {}) as unknown as Record<string, unknown>;
       const id = requireSessionId(payload.sessionId);
-      if (!active) throw new Error("no active runtime — call start_session first");
+      if (!active) throw new SidecarRequestError("invalid_request");
       const decision = parseProjectDecision(payload);
-      if (typeof decision === "string") throw new Error(decision);
+      if (typeof decision === "string") throw new SidecarRequestError("invalid_params");
       const { runtime } = active;
       if (runtime.projectDecision === undefined) throw new Error("this agent takes no project decisions");
       if ((runtime.projectState?.(id) ?? null) === null) {
@@ -562,9 +561,9 @@ export async function bootstrapSidecar(): Promise<{
     async (request) => {
       const payload = (request.payload ?? {}) as unknown as Record<string, unknown>;
       const id = requireSessionId(payload.sessionId);
-      if (!active) throw new Error("no active runtime — call start_session first");
+      if (!active) throw new SidecarRequestError("invalid_request");
       const decision = parseBacklogDecision(payload);
-      if (typeof decision === "string") throw new Error(decision);
+      if (typeof decision === "string") throw new SidecarRequestError("invalid_params");
       const { runtime } = active;
       if (runtime.projectBacklogDecision === undefined) throw new Error("this agent takes no project decisions");
       if ((runtime.projectState?.(id) ?? null) === null) {
@@ -624,7 +623,7 @@ export async function bootstrapSidecar(): Promise<{
 
   router.register<GetProjectProblemPayload, GetProjectProblemResult>("get_project_problem", (request) => {
     const id = requireSessionId(request.payload.sessionId);
-    if (!active) throw new Error("no active runtime — call start_session first");
+    if (!active) throw new SidecarRequestError("invalid_request");
     return { sessionId: id, problem: active.runtime.sessionStore.load(id)?.projectProblem ?? null };
   });
 
@@ -632,7 +631,7 @@ export async function bootstrapSidecar(): Promise<{
     "skill_install",
     async (request) => {
       if (!active)
-        throw new Error("no active session — call start_session first");
+        throw new SidecarRequestError("invalid_request");
       const result = await installLocalSkill({
         sourceDir: request.payload.sourcePath,
         targetRoot: config.paths.globalSkillsDir,
@@ -651,7 +650,7 @@ export async function bootstrapSidecar(): Promise<{
     "skill_uninstall",
     async (request) => {
       if (!active)
-        throw new Error("no active session — call start_session first");
+        throw new SidecarRequestError("invalid_request");
       const result = await uninstallSkill(
         config.paths.globalSkillsDir,
         request.payload.name,
@@ -711,7 +710,7 @@ if (invokedDirectly) {
 /** A project folder from a host: an absolute path, one line. */
 function requireProjectFolder(value: unknown): string {
   if (typeof value !== "string" || value.length === 0 || value.length > 4096 || /[\r\n\0]/.test(value) || !isAbsolute(value)) {
-    throw new Error("folder must be an absolute path");
+    throw new SidecarRequestError("invalid_params");
   }
   return resolve(value);
 }
@@ -722,9 +721,9 @@ function requireProjectFolder(value: unknown): string {
  * bad id is named as such, whatever state the sidecar is in.
  */
 function requireSessionId(value: unknown): string {
-  if (typeof value !== "string" || !value) throw new Error("sessionId is required");
+  if (typeof value !== "string" || !value) throw new SidecarRequestError("invalid_params");
   const problem = sessionIdError(value);
-  if (problem !== null) throw new Error(`invalid sessionId: ${problem}`);
+  if (problem !== null) throw new SidecarRequestError("invalid_params");
   return value;
 }
 

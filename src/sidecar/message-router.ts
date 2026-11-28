@@ -1,3 +1,4 @@
+import { REQUEST_ERROR_MESSAGES, SidecarRequestError } from "./request-error.js";
 import type { HostRequest, HostRequestType } from "./sidecar-events.js";
 import type { StdioProtocol } from "./stdio-protocol.js";
 
@@ -31,30 +32,24 @@ export class MessageRouter {
     const handler = this.handlers.get(request.type);
     if (!handler) {
       this.protocol.respond(request.id, {}, false, {
-        message: `no handler for request type: ${request.type}`,
-        code: "unknown_request",
+        message: REQUEST_ERROR_MESSAGES.unknown_method,
+        code: "unknown_method",
       });
       return;
     }
     try {
+      if (request.payload === null || typeof request.payload !== "object" || Array.isArray(request.payload)) {
+        throw new SidecarRequestError("invalid_params");
+      }
       const result = await handler(request);
       this.protocol.respond(request.id, result);
     } catch (err) {
       // Keep the thrown value inside the runtime. A transport error may
       // contain credentials, local paths and provider response bodies.
-      const message = err instanceof Error && err.message.startsWith("invalid sessionId:")
-        ? "invalid sessionId"
-        : err instanceof Error && err.message === "no active runtime — call start_session first"
-          ? "no active runtime — call start_session first"
-          : "The request failed.";
-      this.protocol.respond(request.id, {}, false, {
-        message,
-        code: "handler_failed",
-      });
-      this.protocol.emitEvent("error", {
-        message,
-        code: "handler_failed",
-      });
+      const code = err instanceof SidecarRequestError ? err.code : "handler_failed";
+      const error = { code, message: REQUEST_ERROR_MESSAGES[code] };
+      this.protocol.respond(request.id, {}, false, error);
+      this.protocol.emitEvent("error", error);
     }
   }
 }
