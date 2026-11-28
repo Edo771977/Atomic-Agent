@@ -416,7 +416,7 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
           targetPaths,
         },
         ctx.signal,
-        organizationAsk ? true : undefined,
+        organizationAsk || guardVerdict.rule.startsWith("dangerous.secrets_") ? true : undefined,
       );
       pinned = approval.pinnedExec;
     }

@@ -1,0 +1,38 @@
+{
+  "base": "24dc432ad6809a9ee18ebb9526658cceff90b22f",
+  "phase": "before production changes; unrestricted temporary fixture access",
+  "tests": [
+    {
+      "name": "createExperienceReviewer W8.1 records os.fs.read as outside content without changing dispatch taint",
+      "status": "failed"
+    },
+    {
+      "name": "createExperienceReviewer W8.1 records os.shell.run as outside content without changing dispatch taint",
+      "status": "failed"
+    },
+    {
+      "name": "createExperienceReviewer W8.1 records os.code.search as outside content without changing dispatch taint",
+      "status": "failed"
+    },
+    {
+      "name": "createExperienceReviewer W8.1 records os.fs.code_map as outside content without changing dispatch taint",
+      "status": "failed"
+    },
+    {
+      "name": "createExperienceReviewer W8.1 frames a crafted file and cannot activate the requested skill",
+      "status": "passed"
+    },
+    {
+      "name": "createExperienceReviewer W8.1 refuses a runtime-known credential in skill_md before persisting a draft",
+      "status": "failed"
+    },
+    {
+      "name": "createExperienceReviewer W8.1 refuses a runtime-known credential in reason before persisting a draft",
+      "status": "failed"
+    },
+    {
+      "name": "createExperienceReviewer proposes a draft after a long turn when enabled",
+      "status": "passed"
+    }
+  ]
+}

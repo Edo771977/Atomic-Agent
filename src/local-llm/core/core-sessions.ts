@@ -7,6 +7,8 @@ import { activeCoreVersion, coreLoopbackPort, isSupportedCoreVersion, coreRoot, 
 import { connectCore, ensureCore, withCoreClient } from "./core-client.js";
 import { shutdownIdleCoreClient } from "./core-idle.js";
 import { noteReleaseTimeout, RELEASE_WAIT_MS, waitForProcessRelease } from "../server/process-release.js";
+import { settlePendingExit, settleUnloadedSession, waitForPendingExitOnPort } from "./core-pending-exit.js";
+import { withCoreProcessIdentity } from "./core-process-identity.js";
 
 /**
  * These host arguments are owned by the control contract, never duplicated in extra_args.
@@ -50,11 +52,23 @@ export async function loadCoreSession(dataDir: string, options: {
   args: readonly string[];
   mmprojPath?: string;
   signal?: AbortSignal;
+  /** Bound for an unloaded server still holding `port` (ATO-1748); `PENDING_EXIT_WAIT_MS` by default. */
+  pendingExitWaitMs?: number;
+  /** Windows release wait after cancellation unloads a newly created session. */
+  releaseWaitMs?: number;
 }): Promise<CoreSession> {
   return withCoreOperation(dataDir, async () => {
   const backend = readCoreBackend(dataDir);
   if (!backend) throw new CoreUnavailableError({ stage: "start", reasonCode: "not_installed", detail: "its inference backend is not installed yet" });
+  // Wait before opening Core: a new Core may reap journaled children on startup.
+  await waitForPendingExitOnPort(dataDir, options.port, options.pendingExitWaitMs);
+  const previous = readCoreJson<CoreSessionRecord>(coreSessionPath(dataDir, options.role));
+  if (previous?.awaitingExit && previous.port !== options.port) {
+    await waitForPendingExitOnPort(dataDir, previous.port, options.pendingExitWaitMs);
+  }
   return withCoreClient(dataDir, backend.coreVersion, async client => {
+    // An earlier stop left a server that had not exited on this port: a new one
+    // beside it would leave our client meeting the old key's server (ATO-1748).
     const path = `/models/${backend.provider}/${encodeURIComponent(options.modelId)}`;
     const before = (await client.snapshot()).sessions.find(s => s.provider === backend.provider && s.model_id === options.modelId);
     const cancel = () => { void client.call(`${path}/load/cancel`, {}).catch(() => {}); };
@@ -76,7 +90,7 @@ export async function loadCoreSession(dataDir: string, options: {
       if (!Number.isInteger(s.pid) || s.pid <= 0 || s.port !== options.port || s.model_id !== options.modelId || s.model_path !== options.modelPath || s.is_embedding !== (options.role === "embedding") || typeof s.api_key !== "string" || !s.api_key) {
         throw new Error("Atomic Core returned a model session that does not match the requested engine.");
       }
-      const record: CoreSessionRecord = { ...s, provider: backend.provider, coreVersion: backend.coreVersion, instanceId: client.instanceId };
+      const record: CoreSessionRecord = withCoreProcessIdentity({ ...s, provider: backend.provider, coreVersion: backend.coreVersion, instanceId: client.instanceId });
       writeCoreJson(coreSessionPath(dataDir, options.role), record);
       return s;
     } catch (err) {
@@ -87,9 +101,15 @@ export async function loadCoreSession(dataDir: string, options: {
         const live = (await client.snapshot()).sessions.find(s => s.provider === backend.provider && s.model_id === options.modelId && s.model_path === options.modelPath && s.port === options.port);
         if (live) {
           // Persist before cleanup so an unsuccessful unload remains recoverable.
-          writeCoreJson(coreSessionPath(dataDir, options.role), { ...live, coreVersion: backend.coreVersion, instanceId: client.instanceId });
+          const record = withCoreProcessIdentity({ ...live, coreVersion: backend.coreVersion, instanceId: client.instanceId });
+          writeCoreJson(coreSessionPath(dataDir, options.role), record);
           const stopped = await client.call<{ success: boolean }>(`${path}/unload`, {}, { timeoutMs: 30_000 });
-          if (stopped.success) unlinkSync(coreSessionPath(dataDir, options.role));
+          if (stopped.success) {
+            if (process.platform === "win32") {
+              const released = await waitForProcessRelease(live.pid, live.port, { timeoutMs: options.releaseWaitMs ?? RELEASE_WAIT_MS });
+              settleUnloadedSession(dataDir, options.role, record, released);
+            } else unlinkSync(coreSessionPath(dataDir, options.role));
+          }
           else throw new Error("Model startup was interrupted; Core could not stop the model. Retry Stop models.");
         }
       }
@@ -116,6 +136,13 @@ export async function stopCoreSession(dataDir: string, role: "chat" | "embedding
   const path = coreSessionPath(dataDir, role);
   const record = readCoreJson<CoreSessionRecord>(path);
   if (!record) return false;
+  // Unloaded by an earlier stop whose release wait ran out (ATO-1748): Core
+  // no longer has it, up or down. Wait for it again; the record stays while it
+  // holds on. Never the crashed-Core reap below: there is nothing to reap.
+  if (record.awaitingExit) {
+    await settlePendingExit(dataDir, role, record, opts.releaseWaitMs ?? RELEASE_WAIT_MS);
+    return true;
+  }
   const client = await connectCore(dataDir, record.coreVersion);
   if (!client) {
     let alive = true;
@@ -131,6 +158,7 @@ export async function stopCoreSession(dataDir: string, role: "chat" | "embedding
           session.generation !== record.generation || session.model_path !== record.model_path) {
         throw new Error("The Core session changed. Refresh engine status before stopping it.");
       }
+      const identified = withCoreProcessIdentity(record);
       const result = await client.call<{ success: boolean; error?: string }>(`/models/${record.provider}/${encodeURIComponent(record.model_id)}/unload`, {}, { timeoutMs: 30_000 });
       if (!result.success) throw new Error(result.error ?? "Atomic Core could not stop the model.");
       // On Windows the unload can answer before Core's llama-server has exited and
@@ -139,6 +167,10 @@ export async function stopCoreSession(dataDir: string, role: "chat" | "embedding
       if (process.platform === "win32") {
         const released = await waitForProcessRelease(record.pid, record.port, { timeoutMs: opts.releaseWaitMs ?? RELEASE_WAIT_MS });
         noteReleaseTimeout(join(dataDir, role === "embedding" ? "llama-embed.log" : "llama-server.log"), record.pid, record.port, released);
+        // A server that has not exited still answers on its port with the old
+        // key; keep its record (marked) so the next load there waits (ATO-1748).
+        settleUnloadedSession(dataDir, role, identified, released);
+        return true;
       }
     }
   }
@@ -202,7 +234,7 @@ export async function recoverOrphanedCoreSessions(dataDir: string): Promise<bool
 
 export async function coreSessionStatus(dataDir: string, role: "chat" | "embedding"): Promise<CoreSession | null> {
   const record = readCoreJson<CoreSessionRecord>(coreSessionPath(dataDir, role));
-  if (!record) return null;
+  if (!record || record.awaitingExit) return null;
   /* ATO-920: a record from a Core this build does not know (a newer
      desktop wrote it into the shared folder) is not a session this build
      can ask about, the same as `readCoreSession` treats it. Connecting
@@ -221,7 +253,7 @@ export async function coreSessionStatus(dataDir: string, role: "chat" | "embeddi
     await withCoreOperation(dataDir, async () => {
       const current = readCoreJson<CoreSessionRecord>(coreSessionPath(dataDir, role));
       if (current?.instanceId !== record.instanceId || current?.generation !== record.generation) return;
-      writeCoreJson(coreSessionPath(dataDir, role), { ...session, coreVersion: client.version, instanceId: client.instanceId });
+      writeCoreJson(coreSessionPath(dataDir, role), withCoreProcessIdentity({ ...session, coreVersion: client.version, instanceId: client.instanceId }));
       writeFileSync(join(dataDir, role === "chat" ? "llama-server.pid" : "llama-embed.pid"), String(session.pid), { mode: 0o600 });
     }, { waitMs: 0 }).catch(() => {});
   }
@@ -243,7 +275,7 @@ export async function refreshCoreKeyForUrl(dataDir: string, url: string, status:
   if (port === null) return null;
   for (const role of ["chat", "embedding"] as const) {
     const record = readCoreJson<CoreSessionRecord>(coreSessionPath(dataDir, role));
-    if (!record || String(record.port) !== port) continue;
+    if (!record || record.awaitingExit || String(record.port) !== port) continue;
     try {
       const session = await status(dataDir, role);
       return typeof session?.api_key === "string" && session.api_key ? session.api_key : null;

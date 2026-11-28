@@ -7,6 +7,8 @@ The setup contract probe permits one temperature repair per rung (forced, auto a
 
 This area owns inference protocols and model profiles. Read [AGENTS.md](AGENTS.md) before changing it.
 
+In managed mode, when the agent can establish that its chat engine is gone on the managed port, requests carry no API key, including `localModels.apiKey`. To connect an independently started llama-server with a key configured by the operator, select external mode. Sharing the managed port does not establish ownership, and a foreign 401 never authorizes a key refresh or authenticated retry.
+
 The provider registry keeps defensive construction-entry snapshots and exposes credential-free identity fields only after a successful build or replacement. Measured Fusion routing compares those loaded fields with current configuration. `LlamaServerProvider.textRequestBaseUrl` instead reads the actual shared text client's effective base (its pinned override or current local URL); its vision entry URL is separate. Together with the tracked `chatModelId`, this supports known managed-local history without claiming remote served-weight attestation.
 
 ## Entry points
@@ -54,3 +56,7 @@ Local provider errors retain their parsed type for local handling. External refu
 C2b keeps upstream #1606 deferred: ATOMIC_AGENT_NEXT_STEP_URL, ATOMIC_AGENT_NEXT_STEP_MODEL and ATOMIC_AGENT_NEXT_STEP_API_KEY are not supported settings. Suggestions continue through the configured model; a separate endpoint requires the same provider policy, privacy and credential controls. [Candidate evidence and reopening tests](../../docs/reviews/c2b-next-step-endpoint.md).
 
 W4.2 auxiliary temperature resends preserve provider, endpoint, native wire and budget. Image/audio sends recheck admission and offline mode; each describe attempt masks and restores with its own fresh Privacy Shield archive. Key/contract probes retain synthetic prompts and explicit request caps. See [verification](../../docs/reviews/w42-choice-retry.md).
+
+Provider key helpers run with a filtered environment built for each invocation and the agent tool-child marker. Other provider keys and sensitive ATOMIC_AGENT variables are excluded; password-manager sessions and explicitly named cloud CLI sign-ins remain. Helper failures contain fixed diagnostics, without command text, provider labels or raw error codes. This does not isolate a helper from files the OS permits it to read.
+
+Subscription CLI processes use the same credential environment filter, then remove their adapter's billing overrides. A trusted adapter identity, passed through status, completion and streaming, may restore only its own subscription authentication: Claude receives CLAUDE_CODE_OAUTH_TOKEN for claude setup-token; Codex and unspecified executables do not receive it. Key helpers never receive that exception. Explicit billing exclusions and configured provider credential references still win. Variables whose URL values contain userinfo, including HTTPS_PROXY and DATABASE_URL, are excluded. This is defense in depth: a helper running with the user's filesystem permissions can still read `<stateDir>/.env` from disk. Imported subscriptionCli.binPath and extraArgs are discarded; local executable/argument choices must be entered by the operator.

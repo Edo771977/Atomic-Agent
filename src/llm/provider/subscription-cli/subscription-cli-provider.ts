@@ -255,6 +255,7 @@ export class SubscriptionCliProvider implements LlmProvider {
         authHint: this.descriptor.authHint,
         productName: this.descriptor.productName,
         stripEnv: this.descriptor.billingEnvKeys,
+        subscriptionCli: this.descriptor.cli,
       });
       return {
         reachable: true,
@@ -316,6 +317,7 @@ export class SubscriptionCliProvider implements LlmProvider {
       authHint: this.descriptor.authHint,
       productName: this.descriptor.productName,
       stripEnv: this.descriptor.billingEnvKeys,
+      subscriptionCli: this.descriptor.cli,
       ...(request.signal ? { signal: request.signal } : {}),
     };
   }

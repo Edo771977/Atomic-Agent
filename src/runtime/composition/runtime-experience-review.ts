@@ -1,4 +1,5 @@
 import { sameSideCallProvider, type SideCallProvider } from "./turn-sidecall-provider.js";
+import { runtimeKnownSecrets } from "../runtime-known-secrets.js";
 import { withFreshPrivacyVault } from "../../privacy/index.js";
 import { join } from "node:path";
 import { learnedSkillScope, withLearnedTurn } from "../../skills/learning/learn-scope.js";
@@ -15,6 +16,7 @@ import { isIncognitoSession, type SessionState } from "../../session/index.js";
 import { SkillChangeRecorder, skillCuratorPaths } from "../../skills/curator/index.js";
 import {
   collectTurnExperience,
+  localContentSources,
   EXPERIENCE_REVIEW_LIMITS,
   EXPERIENCE_REVIEW_SCHEMA,
   EXPERIENCE_REVIEW_SYSTEM,
@@ -136,6 +138,7 @@ export function createExperienceReviewer(deps: ExperienceReviewerDeps) {
       const providerId = turnProvider?.providerId ?? active?.providerId;
       const transport = deps.resolveTransport(providerId);
       const result = await runExperienceReview({
+        knownSecrets: () => runtimeKnownSecrets(deps.getConfig()),
         experience,
         candidates,
         takenNames,
@@ -232,7 +235,7 @@ export function createExperienceReviewer(deps: ExperienceReviewerDeps) {
       if (!enabled || info.result.stepCount < minSteps) return false;
       const experience = collectTurnExperience(state.turns);
       // Read now: the taint is cleared when the session's next turn starts.
-      const outsideSources = [...deps.outsideContentSources(state.id)];
+      const outsideSources = [...new Set([...deps.outsideContentSources(state.id), ...localContentSources(experience)])];
       const verdict = shouldReviewTurn({
         enabled,
         stepCount: info.result.stepCount,
