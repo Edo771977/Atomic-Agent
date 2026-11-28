@@ -16,3 +16,5 @@ The actual snapshot/projection belongs to [session/context-usage.ts](../../sessi
 ## Checks and limits
 
 `npx vitest run src/tui/context/ src/tui/context-usage-from-prompt.test.ts src/tui/agent-event-reducer.test.ts src/tui/tui-app.test.tsx`. Existing assertions cover selectors, cap attribution, count projections, readout and input; no prompt/runtime algorithm changes are part of relocation. Run `npm run lint`, `npm run typecheck:tests` and `npm run imports:check` after changing interfaces; `npm run docs:check` for navigation.
+
+The fork limits breakdown metadata to fixed section labels and authorized MCP descriptor namespaces. Neither skill bodies nor server configuration values are displayed. The existing HTTP context preview shares this projection and retains its chat scope and session visibility checks.

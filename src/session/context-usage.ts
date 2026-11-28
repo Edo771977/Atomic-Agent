@@ -162,16 +162,18 @@ const SECTIONS: readonly {
  * "skills" to find that out.
  */
 export function contextUsageFromPrompt(prompt: BuiltPrompt): ContextUsageState {
+  // Never promote names found only in arbitrary prompt/skill/tool text.
+  const allowedServers = new Set(prompt.contextMcpServers ?? []);
   const sections: ContextUsageSection[] = [];
   for (const { key, label } of SECTIONS) {
     const tokens = prompt.tokens[key] ?? 0;
     if (tokens > 0) sections.push({ label, tokens });
   }
   const parts: ContextUsagePart[] = [
-    ...stablePrefixParts(prompt.stablePrefix, prompt.tokens.stablePrefix).map(
+    ...stablePrefixParts(prompt.stablePrefix, prompt.tokens.stablePrefix, allowedServers).map(
       (part) => ({ ...part, parent: PROMPT_SCAFFOLD_SECTION_LABEL }),
     ),
-    ...loadedToolsParts(prompt.tail, prompt.tokens.loadedTools).map((part) => ({
+    ...loadedToolsParts(prompt.tail, prompt.tokens.loadedTools, allowedServers).map((part) => ({
       ...part,
       parent: LOADED_TOOLS_SECTION_LABEL,
     })),

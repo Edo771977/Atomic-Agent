@@ -133,7 +133,7 @@ describe("contextUsageFromPrompt", () => {
     ].join("\n");
     const base = builtPrompt();
     const usage = contextUsageFromPrompt(
-      builtPrompt({ stablePrefix, tokens: { ...base.tokens, stablePrefix: 5240 } }),
+      builtPrompt({ stablePrefix, contextMcpServers: ["github"], tokens: { ...base.tokens, stablePrefix: 5240 } }),
     );
     const parts = usage.parts ?? [];
     expect(parts.map((p) => p.label)).toEqual([

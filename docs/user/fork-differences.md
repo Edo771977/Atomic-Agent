@@ -239,6 +239,8 @@ B7a4 defers upstream #1576 local-fallback consent. The candidate persistence own
 
 ## Setup and measurement
 
+W14.1 imports #1847 as three separate upstream commits (`8359a98b`, `6113b577`, `479e7614`). `/context` itemises prompt sections and MCP servers and suggests on-demand tool loading on small windows. Only token counts, fixed section labels and authorized descriptor namespaces leave the measurement path. Skill/tool text cannot invent a displayed header or server name. Hidden prompt bodies, keys, MCP env/headers/command arguments remain excluded, including from the existing HTTP preview, which retains chat scope and private/hidden-chat visibility. Measurement preserves stable-prefix bytes and the fork’s context/project fields.
+
 - **`atomic-agent setup fusion`.** One step from install to "cloud plans, local executes" ([#13](https://github.com/Edo771977/atomic-agent/pull/13)).
 - **`atomic-agent models recommend --role worker`.** Catalog ratings of local models as Fusion workers, and a format check before the first local fan-out ([#14](https://github.com/Edo771977/atomic-agent/pull/14)).
 - **`atomic-agent fusion report`.** A per-task outcome log and an end-of-turn receipt with costs and cache hits ([#12](https://github.com/Edo771977/atomic-agent/pull/12), [#31](https://github.com/Edo771977/atomic-agent/pull/31), [#32](https://github.com/Edo771977/atomic-agent/pull/32)).

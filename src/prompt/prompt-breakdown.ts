@@ -34,6 +34,11 @@ const SECTION_HEADER = /^### [a-z][a-z0-9-]*$/;
 /** `formatToolFrequent` / `formatToolRare` / `formatToolForLoadedTail`. */
 const TOOL_ENTRY = /^- (\S+) — /;
 const SEARCH_TOOL_ENTRY = /^- tool\.search — /m;
+// Labels are fixed metadata. Content can contain header-looking lines.
+const PREFIX_SECTION_NAMES = new Set([
+  PREFIX_HEAD_SECTION, "system", "rules", "answer-style", "persona", "skills",
+  "tools", "capabilities", "integrations", "fusion", "instructions", "context", "project",
+]);
 
 interface MeasuredText {
   label: string;
@@ -48,17 +53,18 @@ interface MeasuredText {
  * Parts sum exactly to `total` (the figure the panel shows for the whole
  * prefix), so a breakdown never disagrees with the row it breaks down.
  */
-export function stablePrefixParts(prefix: string, total: number): PromptPart[] {
+export function stablePrefixParts(prefix: string, total: number, allowedServers?: ReadonlySet<string>): PromptPart[] {
   const measured: MeasuredText[] = [];
   for (const section of splitStablePrefixSections(prefix)) {
     const header =
       section.name === PREFIX_HEAD_SECTION ? "" : `### ${section.name}\n`;
     const text = `${header}${section.text}`;
     if (section.name === TOOLS_SECTION) {
-      measured.push(...groupToolEntries(text));
+      measured.push(...groupToolEntries(text, allowedServers));
       continue;
     }
-    measured.push({ label: describePrefixSection(section.name), text });
+    measured.push({ label: PREFIX_SECTION_NAMES.has(section.name)
+      ? describePrefixSection(section.name) : "other prompt section", text });
   }
   return apportion(measured, total);
 }
@@ -68,10 +74,10 @@ export function stablePrefixParts(prefix: string, total: number): PromptPart[] {
  * when the block is absent or holds only built-in tools: a breakdown
  * with one row restates its parent.
  */
-export function loadedToolsParts(tail: string, total: number): PromptPart[] {
+export function loadedToolsParts(tail: string, total: number, allowedServers?: ReadonlySet<string>): PromptPart[] {
   const body = loadedToolsBody(tail);
   if (body === null) return [];
-  const groups = groupToolEntries(body);
+  const groups = groupToolEntries(body, allowedServers);
   if (!groups.some((g) => g.mcpServer !== undefined)) return [];
   return apportion(groups, total);
 }
@@ -106,7 +112,7 @@ function loadedToolsBody(tail: string): string | null {
  * that follow it; `# ` sub-headers and blank lines are catalog chrome
  * and count as built-in.
  */
-function groupToolEntries(text: string): MeasuredText[] {
+function groupToolEntries(text: string, allowedServers?: ReadonlySet<string>): MeasuredText[] {
   const builtin: string[] = [];
   const servers = new Map<string, string[]>();
   let current = builtin;
@@ -114,7 +120,7 @@ function groupToolEntries(text: string): MeasuredText[] {
     const entry = TOOL_ENTRY.exec(line);
     if (entry) {
       const server = splitMcpToolName(entry[1]!)?.server;
-      if (server === undefined) {
+      if (server === undefined || (allowedServers !== undefined && !allowedServers.has(server))) {
         current = builtin;
       } else {
         current = servers.get(server) ?? [];
