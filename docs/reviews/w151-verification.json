@@ -1,0 +1,727 @@
+{
+  "base": "31b37ca7701d9119e4cfddad086e4868d704a32e",
+  "testedCodeCommit": "f7adce66a0ae41d77bdb989bafb0e2fd86832113",
+  "upstreamCommits": [
+    "77d5f836df3bf60053e455db8a840fe18b23c1b8",
+    "060206edfcdf346a4ae688053aec4d53fbca0fd3",
+    "9a9c8de46208e4f09d62b66dc1a5449f18a9ec3f"
+  ],
+  "checks": {
+    "npm ci": 0,
+    "npm run lint": 0,
+    "npm run imports:check": 0,
+    "npm run typecheck:tests": 0,
+    "npm run docs:check": 0
+  },
+  "testTypes": {
+    "existingDebt": 666,
+    "newErrors": 0,
+    "newAllowances": 0
+  },
+  "requiredSuite": {
+    "command": "npx vitest run src/cli src/http src/config src/approval scripts/run-windows-core-tests.test.ts",
+    "passed": 4345,
+    "failed": 30,
+    "skipped": 34,
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/node-env-bootstrap.test.ts",
+        "test": "cli entry import order imports the NODE_ENV bootstrap before every other module"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      }
+    ],
+    "note": "Run completed with no additional failure names against main. Final focused run also covers the subsequent Windows ingress adaptation and real server startup."
+  },
+  "mainComparison": {
+    "commit": "31b37ca7701d9119e4cfddad086e4868d704a32e",
+    "passed": 93,
+    "failed": 30,
+    "skipped": 11,
+    "failureNamesMatchRequiredSuite": true,
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/node-env-bootstrap.test.ts",
+        "test": "cli entry import order imports the NODE_ENV bootstrap before every other module"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      }
+    ]
+  },
+  "focusedFinal": {
+    "passed": 66,
+    "failed": 0,
+    "skipped": 0,
+    "tests": [
+      {
+        "file": "scripts/run-windows-core-tests.test.ts",
+        "test": "Windows core gate scope classifies every test file in its directories as critical or deferred"
+      },
+      {
+        "file": "scripts/run-windows-core-tests.test.ts",
+        "test": "Windows core gate scope keeps critical tests inside the scanned directories or explicit runtime seam list"
+      },
+      {
+        "file": "scripts/run-windows-core-tests.test.ts",
+        "test": "Windows core gate scope reports a new unlisted test file and a stale listed one"
+      },
+      {
+        "file": "scripts/run-windows-core-tests.test.ts",
+        "test": "Windows core gate scope validates the additional whole-file Windows regressions"
+      },
+      {
+        "file": "scripts/run-windows-core-tests.test.ts",
+        "test": "Windows core gate scope rejects quarantine of either a core or an additional regression"
+      },
+      {
+        "file": "src/cli/launch-command.test.ts",
+        "test": "atag launch (ATO-2172) parses the agent, --model and the args after --"
+      },
+      {
+        "file": "src/cli/launch-command.test.ts",
+        "test": "atag launch (ATO-2172) a missing binary exits 1 with the install hint and starts no serve"
+      },
+      {
+        "file": "src/cli/launch-command.test.ts",
+        "test": "atag launch (ATO-2172) --print-env masks the key and runs nothing"
+      },
+      {
+        "file": "src/cli/launch-command.test.ts",
+        "test": "atag launch (ATO-2172) --print-env for codex masks the token variable too"
+      },
+      {
+        "file": "src/cli/launch-command.test.ts",
+        "test": "atag launch (ATO-2172) runs the CLI with the env on top of the inherited one and forwards its exit code"
+      },
+      {
+        "file": "src/cli/launch-command.test.ts",
+        "test": "atag launch (ATO-2172) a CLI killed by a signal exits 128 + the signal number"
+      },
+      {
+        "file": "src/cli/launch-command.test.ts",
+        "test": "atag launch (ATO-2172) starts a serve when none runs in the folder"
+      },
+      {
+        "file": "src/cli/launch-command.test.ts",
+        "test": "atag launch (ATO-2172) a serve that cannot start exits 1 and runs nothing"
+      },
+      {
+        "file": "src/cli/launch-command.test.ts",
+        "test": "atag launch (ATO-2172) a serve that refuses the key exits 1 before the CLI runs"
+      },
+      {
+        "file": "src/cli/launch-command.test.ts",
+        "test": "atag launch (ATO-2172) an unknown agent is a usage error"
+      },
+      {
+        "file": "src/cli/launch-consent.test.ts",
+        "test": "shell launch requires one-shot consent (deny)"
+      },
+      {
+        "file": "src/cli/launch-consent.test.ts",
+        "test": "shell launch requires one-shot consent (always)"
+      },
+      {
+        "file": "src/cli/launch-consent.test.ts",
+        "test": "shell launch requires one-shot consent (saved-allow)"
+      },
+      {
+        "file": "src/cli/launch-consent.test.ts",
+        "test": "verify launch requires one-shot consent (deny)"
+      },
+      {
+        "file": "src/cli/launch-consent.test.ts",
+        "test": "verify launch requires one-shot consent (always)"
+      },
+      {
+        "file": "src/cli/launch-consent.test.ts",
+        "test": "verify launch requires one-shot consent (saved-allow)"
+      },
+      {
+        "file": "src/cli/launch-integrations.test.ts",
+        "test": "launch integrations (ATO-2172) finds integrations by id and alias, case-insensitively"
+      },
+      {
+        "file": "src/cli/launch-integrations.test.ts",
+        "test": "launch integrations (ATO-2172) claude: base URL without /v1, key as auth token, shell API key cleared"
+      },
+      {
+        "file": "src/cli/launch-integrations.test.ts",
+        "test": "launch integrations (ATO-2172) claude: --model sets the main and the small model"
+      },
+      {
+        "file": "src/cli/launch-integrations.test.ts",
+        "test": "launch integrations (ATO-2172) codex: a responses-API provider through -c overrides; the key only in the env"
+      },
+      {
+        "file": "src/cli/launch-integrations.test.ts",
+        "test": "launch integrations (ATO-2172) opencode: inline config pointing at /v1, key referenced from the env"
+      },
+      {
+        "file": "src/cli/launch-integrations.test.ts",
+        "test": "launch integrations (ATO-2172) quotes TOML strings"
+      },
+      {
+        "file": "src/cli/launch-process.test.ts",
+        "test": "a real client and its descendant inherit no owner/provider key; the stored token is removed on exit"
+      },
+      {
+        "file": "src/cli/launch-process.test.ts",
+        "test": "a token's real launch process cannot be resurrected after it exits"
+      },
+      {
+        "file": "src/cli/launch-process.test.ts",
+        "test": "ATOMIC_AGENT_TOKEN is internal and never selects the owner key"
+      },
+      {
+        "file": "src/cli/launch-process.test.ts",
+        "test": "a Windows shim cannot expand the launch token into argv"
+      },
+      {
+        "file": "src/cli/launch-process.test.ts",
+        "test": "starts a real launch-owned Windows serve with the existing owner ingress"
+      },
+      {
+        "file": "src/cli/launch-security.test.ts",
+        "test": "claude receives only a launch token and non-secret environment"
+      },
+      {
+        "file": "src/cli/launch-security.test.ts",
+        "test": "codex receives only a launch token and non-secret environment"
+      },
+      {
+        "file": "src/cli/launch-security.test.ts",
+        "test": "opencode receives only a launch token and non-secret environment"
+      },
+      {
+        "file": "src/cli/launch-security.test.ts",
+        "test": "revokes on child error without printing credentials"
+      },
+      {
+        "file": "src/cli/launch-security.test.ts",
+        "test": "revokes on child throw without printing credentials"
+      },
+      {
+        "file": "src/cli/launch-security.test.ts",
+        "test": "revokes on child signal without printing credentials"
+      },
+      {
+        "file": "src/cli/launch-security.test.ts",
+        "test": "refuses a marked child before accessing keys, starting a server or issuing a token"
+      },
+      {
+        "file": "src/cli/launch-security.test.ts",
+        "test": "print-env masks by name, creates no token and starts nothing"
+      },
+      {
+        "file": "src/cli/launch-security.test.ts",
+        "test": "never sends the key to a remote, userinfo or redirect URL"
+      },
+      {
+        "file": "src/cli/launch-security.test.ts",
+        "test": "refuses a legacy serve that cannot enforce process-bound launch tokens"
+      },
+      {
+        "file": "src/cli/launch-security.test.ts",
+        "test": "revokes immediately on a parent signal, before an uncooperative child exits"
+      },
+      {
+        "file": "src/cli/launch-security.test.ts",
+        "test": "starts its server through the supported credential ingress, without owner aliases or approval bypass flags"
+      },
+      {
+        "file": "src/cli/launch-serve.test.ts",
+        "test": "launch serve reuse (ATO-2172) reuses a live serve in the same folder"
+      },
+      {
+        "file": "src/cli/launch-serve.test.ts",
+        "test": "launch serve reuse (ATO-2172) skips a serve working in another folder"
+      },
+      {
+        "file": "src/cli/launch-serve.test.ts",
+        "test": "launch serve reuse (ATO-2172) skips a record whose port answers with another pid (pid reuse)"
+      },
+      {
+        "file": "src/cli/launch-serve.test.ts",
+        "test": "launch serve reuse (ATO-2172) skips dead and non-loopback records without probing them"
+      },
+      {
+        "file": "src/cli/launch-serve.test.ts",
+        "test": "launch serve reuse (ATO-2172) serveAcceptsKey is false on 401 and true on 200"
+      },
+      {
+        "file": "src/cli/serve-refuse-approvals.test.ts",
+        "test": "serve --refuse-approvals a later always decision cannot turn the automatic refusal into approval or persist a rule"
+      },
+      {
+        "file": "src/cli/serve-refuse-approvals.test.ts",
+        "test": "serve --refuse-approvals parses the flag; off by default"
+      },
+      {
+        "file": "src/cli/serve-refuse-approvals.test.ts",
+        "test": "serve --refuse-approvals a prompting request is denied at once with the reason, and nothing stays pending"
+      },
+      {
+        "file": "src/cli/serve-refuse-approvals.test.ts",
+        "test": "serve --refuse-approvals atag launch starts its serve with --refuse-approvals"
+      },
+      {
+        "file": "src/cli/serve-refuse-approvals.test.ts",
+        "test": "serve --refuse-approvals the launch banner says where approvals go"
+      },
+      {
+        "file": "src/http/launch-runtime-boundaries.test.ts",
+        "test": "a launch HTTP request still enforces B1 before a server shell tool executes"
+      },
+      {
+        "file": "src/http/launch-runtime-boundaries.test.ts",
+        "test": "a launch HTTP request keeps the server's egress restriction"
+      },
+      {
+        "file": "src/http/launch-runtime-boundaries.test.ts",
+        "test": "a launch HTTP request cannot read outside its server read scope without consent"
+      },
+      {
+        "file": "src/http/launch-runtime-boundaries.test.ts",
+        "test": "a launch HTTP request cannot replace the person's named input file"
+      },
+      {
+        "file": "src/http/launch-runtime-boundaries.test.ts",
+        "test": "launch tokens cannot enter the owner's incognito chat and preserve private chat cleanup"
+      },
+      {
+        "file": "src/http/launch-runtime-boundaries.test.ts",
+        "test": "launch token shapes are masked in log/error text and nested trace payloads"
+      },
+      {
+        "file": "src/http/launch-token.test.ts",
+        "test": "persists only a digest with the launch process and target server binding, and revokes it"
+      },
+      {
+        "file": "src/http/launch-token.test.ts",
+        "test": "a legacy server sharing the registry cannot authenticate the launch bearer as an ordinary member"
+      },
+      {
+        "file": "src/http/launch-token.test.ts",
+        "test": "rejects a dead/reused/unverifiable launch process (different), even with a cached registry"
+      },
+      {
+        "file": "src/http/launch-token.test.ts",
+        "test": "rejects a dead/reused/unverifiable launch process (unknown), even with a cached registry"
+      },
+      {
+        "file": "src/http/launch-token.test.ts",
+        "test": "rejects a token on a different serve and refuses malformed binding metadata"
+      },
+      {
+        "file": "src/http/launch-token.test.ts",
+        "test": "grants only the client v1 routes; operator, other chat and read routes stay forbidden"
+      }
+    ],
+    "realWindowsServe": true,
+    "realClientAndDescendant": true,
+    "aclApplicationStubbedInTokenFixtures": true
+  },
+  "redFirst": [
+    {
+      "run": "security-red",
+      "passed": 0,
+      "failed": 14,
+      "skipped": 0,
+      "failures": [
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "claude receives only a launch token and non-secret environment"
+        },
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "codex receives only a launch token and non-secret environment"
+        },
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "opencode receives only a launch token and non-secret environment"
+        },
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "revokes on child error without printing credentials"
+        },
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "revokes on child throw without printing credentials"
+        },
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "revokes on child signal without printing credentials"
+        },
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "refuses a marked child before accessing keys, starting a server or issuing a token"
+        },
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "print-env masks by name, creates no token and starts nothing"
+        },
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "never sends the key to a remote, userinfo or redirect URL"
+        },
+        {
+          "file": "src/http/launch-token.test.ts",
+          "test": "persists only a digest with the launch process and target server binding, and revokes it"
+        },
+        {
+          "file": "src/http/launch-token.test.ts",
+          "test": "rejects a dead/reused/unverifiable launch process (different), even with a cached registry"
+        },
+        {
+          "file": "src/http/launch-token.test.ts",
+          "test": "rejects a dead/reused/unverifiable launch process (unknown), even with a cached registry"
+        },
+        {
+          "file": "src/http/launch-token.test.ts",
+          "test": "rejects a token on a different serve and refuses malformed binding metadata"
+        },
+        {
+          "file": "src/http/launch-token.test.ts",
+          "test": "grants only the client v1 routes; operator, other chat and read routes stay forbidden"
+        }
+      ]
+    },
+    {
+      "run": "consent-protocol-red",
+      "passed": 9,
+      "failed": 7,
+      "skipped": 0,
+      "failures": [
+        {
+          "file": "src/cli/launch-consent.test.ts",
+          "test": "shell launch requires one-shot consent (deny)"
+        },
+        {
+          "file": "src/cli/launch-consent.test.ts",
+          "test": "shell launch requires one-shot consent (always)"
+        },
+        {
+          "file": "src/cli/launch-consent.test.ts",
+          "test": "shell launch requires one-shot consent (saved-allow)"
+        },
+        {
+          "file": "src/cli/launch-consent.test.ts",
+          "test": "verify launch requires one-shot consent (deny)"
+        },
+        {
+          "file": "src/cli/launch-consent.test.ts",
+          "test": "verify launch requires one-shot consent (always)"
+        },
+        {
+          "file": "src/cli/launch-consent.test.ts",
+          "test": "verify launch requires one-shot consent (saved-allow)"
+        },
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "refuses a legacy serve that cannot enforce process-bound launch tokens"
+        }
+      ]
+    },
+    {
+      "run": "legacy-digest-red",
+      "passed": 5,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        {
+          "file": "src/http/launch-token.test.ts",
+          "test": "a legacy server sharing the registry cannot authenticate the launch bearer as an ordinary member"
+        }
+      ]
+    },
+    {
+      "run": "windows-shim-red",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 3,
+      "failures": [
+        {
+          "file": "src/cli/launch-process.test.ts",
+          "test": "a Windows shim cannot expand the launch token into argv"
+        }
+      ]
+    },
+    {
+      "run": "server-env-red",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 11,
+      "failures": [
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "starts its server with the owner credential only on stdin, without owner aliases or approval bypass flags"
+        }
+      ]
+    },
+    {
+      "run": "empty-userinfo-red",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 11,
+      "failures": [
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "never sends the key to a remote, userinfo or redirect URL"
+        }
+      ]
+    },
+    {
+      "run": "windows-server-ingress-red",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 11,
+      "failures": [
+        {
+          "file": "src/cli/launch-security.test.ts",
+          "test": "starts its server through the supported credential ingress, without owner aliases or approval bypass flags"
+        }
+      ]
+    }
+  ],
+  "scope": {
+    "newTestFiles": 9,
+    "criticalFiles": 9,
+    "deferredTests": 0,
+    "reservedChanges": "serve-command.ts refusal flag only; rules-config-import.ts launch verb only; no bootstrap/dotenv/key-mask, src/llm, session-search/picker, shell implementation, credential parser or verify implementation changes"
+  },
+  "limits": [
+    "The full required suite is not green: all 30 failure names reproduce on main.",
+    "On Windows the server uses the existing owner environment ingress because main cannot reserve POSIX fd 0 after stdin key consumption. The client and its descendants receive no owner key.",
+    "An uncatchable kill cannot run registry cleanup; the leftover launch digest is invalid once its bound process is gone.",
+    "Client environment filtering does not isolate OS file access."
+  ]
+}
