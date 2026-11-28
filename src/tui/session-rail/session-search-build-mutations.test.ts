@@ -17,11 +17,12 @@ function fixture() {
   store.getDatabaseHandleForRetention().transaction(() => { for (const state of sessions) store.save(state); })();
   const entries: SessionPickerEntry[] = sessions.map(s => ({sessionId: s.id, preview: "needle", updatedAt: s.updatedAt, workingDir: s.workingDir, turnCount: 1, stepCount: 0, pinned: false}));
   const queue: Array<() => void> = [];
+  let clock = 0;
   const index = createSessionPickerSearchIndex({
     index: {version: () => store.sessionSearchVersion(), subscribe: fn => store.subscribeSessionSearch(fn),
-      isSearchable: id => store.isSessionSearchable(id) && !store.isArchived(id), sync: (n, id) => store.syncTranscriptIndex(n, id),
+      isSearchable: id => { clock++; return store.isSessionSearchable(id) && !store.isArchived(id); }, sync: (n, id) => store.syncTranscriptIndex(n, id),
       match: (query, sessionId) => store.matchTranscripts({query, sessionId})},
-    source: id => store.listSearchableChatLines(id), schedule: task => queue.push(task), now: () => 0,
+    source: id => store.listSearchableChatLines(id), schedule: task => queue.push(task), now: () => clock,
   });
   const flush = () => { let n=0; while(queue.length && n++ < 2000) queue.shift()!(); expect(queue).toHaveLength(0); };
   return {store, sessions, entries, queue, index, flush, close() { index.dispose(); store.close(); rmSync(dir, {recursive: true, force: true}); }};

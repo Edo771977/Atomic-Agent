@@ -10,3 +10,7 @@ The real-store construction regression uses 300 sessions and changes an admitted
 ## 2. Unique IDs during construction
 
 `keeps IDs unique when an admitted unchecked session is saved during construction` failed with 301 rows for a 300-row list: refresh and the later eligibility tick both admitted s250. The build now owns an ID set shared by both admission paths and clears it together with its rows. Privacy removal also removes the ID so a legitimate later admission remains possible. All five real-store mutation cases pass.
+
+## 3. Progress under external writes
+
+Both real-store `finishes 400/5000 rows under continuous external writes while rechecking privacy` cases failed before the correction. A revision change still discards answers and requires a fresh admission pass for every entry. It retains a bounded text snapshot, inaccessible to queries until admission and the live per-session updatedAt stamp are checked. Partial builds retain already prepared texts across successive revisions; cached reuse does not consume one of the eight transcript-read slots. Eligibility uses the time budget without a fixed 25-row ceiling, avoiding perpetual restart of a 5,000-row admission pass. The tests write from a second connection every 50 ticks, exclude a newly incognito row immediately, bound reads to unique prepared IDs, and then verify that changing one transcript with the original entry list rereads exactly that transcript. The full rail selection passes 135 tests.

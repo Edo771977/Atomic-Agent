@@ -530,6 +530,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
     index: {
       version: () => runtime.sessionStore.sessionSearchVersion(),
       subscribe: listener => runtime.sessionStore.subscribeSessionSearch(listener),
+      updatedAt: (id) => runtime.sessionStore.sessionSearchUpdatedAt(id),
       isSearchable: (id) => runtime.sessionStore.isSessionSearchable(id) && !runtime.sessionStore.isArchived(id),
       sync: (budget, sessionId) => runtime.sessionStore.syncTranscriptIndex(budget, sessionId),
       match: (query, sessionId) =>

@@ -41,6 +41,8 @@ export interface PickerIndexSource {
   /** Live store/policy stamp: a write, deletion, visibility change or close invalidates all answers. */
   version?(): string | number;
   subscribe?(listener: (sessionId?: string, before?: string | number, after?: string | number) => void): () => void;
+  /** Current transcript stamp for reuse across external revisions, without reading its text. */
+  updatedAt?(sessionId: string): number | undefined;
   /** Refuse before caching titles, reading text or retaining an indexed hit. */
   isSearchable?(sessionId: string): boolean;
   /** Sync at most `budget` changed sessions; how many are left. Throws when there is no index. */
@@ -114,6 +116,9 @@ export function createSessionPickerSearchIndex(options: {
   const dirtyQueries = new Map<string, Set<string>>();
   const changedSessions = new Set<string>();
   let refreshScheduled = false;
+  // External revisions revalidate admission, but must not restart the same
+  // list's bounded FTS backfill before any text can be prepared.
+  let syncProgress: {entries: readonly SessionPickerEntry[]; used: number} | null = null;
 
   const eligible = (id: string): boolean => {
     try { return index.isSearchable?.(id) ?? true; } catch { return false; }
@@ -155,8 +160,10 @@ export function createSessionPickerSearchIndex(options: {
     if (current?.entries === entries && current.revision === revision) return;
     const knownIds = new Set(current && current.revision === revision ? current.visible.map(entry => entry.sessionId) : []);
     const knownVisible = entries.filter(entry => knownIds.has(entry.sessionId));
-    previous.clear();
-    previous = current && current.revision === revision ? current.texts : new Map<string, StoredText>();
+    // Retained text is quarantined until this build rechecks admission and its live stamp.
+    const retained = new Map([...previous, ...(current?.texts ?? [])]);
+    previous = new Map(entries.filter(entry => retained.has(entry.sessionId))
+      .slice(0, SEARCH_CACHE_MAX_SESSIONS).map(entry => [entry.sessionId, retained.get(entry.sessionId)!]));
     const build: Build = { entries, visible: [], visibleIds: new Set(), knownVisible, revision, texts: new Map(), ready: false };
     current = build;
     hits = new Map();
@@ -164,14 +171,14 @@ export function createSessionPickerSearchIndex(options: {
     matcher = makeMatcher();
     const pending: SessionPickerEntry[] = [];
     let checked = 0;
-    let syncTicks = 0;
+    if (syncProgress?.entries !== entries) syncProgress = {entries, used: 0};
+    const progress = syncProgress;
     let syncDone = false;
     let next = 0;
 
     const tick = (): void => {
       if (current !== build) return; // A newer list took over.
       if (index.version?.() !== build.revision) {
-        current = null;
         start(entries);
         return;
       }
@@ -179,10 +186,10 @@ export function createSessionPickerSearchIndex(options: {
       // Eligibility checks can read SQLite too. Batch those before retaining
       // any private title or requesting its transcript.
       if (checked < entries.length) {
-        const end = Math.min(entries.length, checked + SYNC_SESSIONS_PER_TICK);
+        const end = entries.length;
         for (; checked < end && now() < deadline; checked += 1) {
           const entry = entries[checked]!;
-          if (!eligible(entry.sessionId)) continue;
+          if (!eligible(entry.sessionId)) { previous.delete(entry.sessionId); continue; }
           if (!build.visibleIds.has(entry.sessionId)) {
             build.visibleIds.add(entry.sessionId); build.visible.push(entry);
           }
@@ -196,8 +203,8 @@ export function createSessionPickerSearchIndex(options: {
           let processed = 0;
           while (!syncDone && processed < SYNC_SESSIONS_PER_TICK && now() < deadline) {
             const left = index.sync(1);
-            syncTicks += 1; processed += 1;
-            syncDone = left === 0 || syncTicks >= SYNC_MAX_TICKS * SYNC_SESSIONS_PER_TICK;
+            progress.used += 1; processed += 1;
+            syncDone = left === 0 || progress.used >= SYNC_MAX_TICKS * SYNC_SESSIONS_PER_TICK;
           }
         } catch {
           // No index, a busy lock or a closed store: search what is indexed.
@@ -210,25 +217,27 @@ export function createSessionPickerSearchIndex(options: {
       while (next < pending.length && reads < TEXT_READS_PER_TICK && now() < deadline) {
         const entry = pending[next++];
         if (entry === undefined) break;
-        reads += 1;
         if (!eligible(entry.sessionId)) continue;
         const kept = previous.get(entry.sessionId);
-        if (kept && kept.updatedAt === entry.updatedAt) {
+        const updatedAt = index.updatedAt?.(entry.sessionId) ?? entry.updatedAt;
+        if (kept && kept.updatedAt === updatedAt) {
           build.texts.set(entry.sessionId, kept);
           continue;
         }
+        reads += 1;
         let raw = "";
         try {
           raw = joinCapped(source?.(entry.sessionId) ?? [], SEARCH_TEXT_MAX_CHARS);
         } catch {
           // A store that cannot answer leaves the title to match on.
         }
-        build.texts.set(entry.sessionId, { updatedAt: entry.updatedAt, raw, lower: raw.toLowerCase() });
+        build.texts.set(entry.sessionId, { updatedAt, raw, lower: raw.toLowerCase() });
       }
       if (next < pending.length) {
         schedule(tick);
         return;
       }
+      previous.clear();
       build.ready = true;
       builds += 1;
       for (const listener of [...listeners]) listener();
@@ -236,8 +245,9 @@ export function createSessionPickerSearchIndex(options: {
     schedule(tick);
   };
 
-  const invalidate = (): void => {
-    previous.clear();
+  const invalidate = (retainTexts = false): void => {
+    if (!retainTexts) syncProgress = null;
+    previous = retainTexts ? new Map([...previous, ...(current?.texts ?? [])]) : new Map();
     current?.texts.clear();
     if (current) { current.visible.length = 0; current.visibleIds.clear(); }
     if (current) current.knownVisible.length = 0;
@@ -254,7 +264,7 @@ export function createSessionPickerSearchIndex(options: {
     if (sessionId === undefined) { invalidate(); return; }
     const build = current;
     if (!build) return;
-    if (before !== undefined && before !== build.revision) { invalidate(); return; }
+    if (before !== undefined && before !== build.revision) { invalidate(true); return; }
     // A known local write acknowledges its version without abandoning the build.
     build.revision = after ?? index.version?.();
     if (index.version?.() !== build.revision) { invalidate(); return; }
@@ -297,7 +307,7 @@ export function createSessionPickerSearchIndex(options: {
         if (source && build.visible.findIndex(row => row.sessionId === id) < SEARCH_CACHE_MAX_SESSIONS) {
           let raw = "";
           try { raw = joinCapped(source(id), SEARCH_TEXT_MAX_CHARS); } catch { /* Title remains available. */ }
-          build.texts.set(id, { updatedAt: entry.updatedAt, raw, lower: raw.toLowerCase() });
+          build.texts.set(id, { updatedAt: index.updatedAt?.(id) ?? entry.updatedAt, raw, lower: raw.toLowerCase() });
         }
       }
       matcher = makeMatcher();
