@@ -67,18 +67,38 @@ export function credentialCommandSegments(input: GuardInput): string[][] {
     }
     // Only literal producers in a line feeding a script-reading shell are
     // interpreted as code. Neither script files nor runtime stdin are read.
-    if (line && expanded.some(words => {
+    const scriptReader = (words: readonly string[]) => {
+      words = shellWrapperSegments(words).at(-1) ?? words;
       const name = programName(words[0] ?? "");
       return NESTED_SHELL_PROGRAMS.includes(name) && (scanNestedShellOptions(words.slice(1), name).readsStdin || words.some(word => ["/dev/stdin", "/dev/fd/0"].includes(word)));
-    })) {
+    };
+    if (line) {
       const tokens = lexShellLine(line, "posix");
-      if (tokens?.some(token => token.kind === "separator" && token.pipe)) {
-        for (const words of expanded) if (["echo", "printf"].includes(programName(words[0] ?? ""))) visit(splitCommandSegments(words.slice(1).join(" ")), depth + 1);
+      let stages: Array<{ words: string[]; scripts: string[] }> = [];
+      let stage = { words: [] as string[], scripts: [] as string[] };
+      const flush = () => {
+        stages.push(stage);
+        for (let i = 0; i < stages.length; i++) if (scriptReader(stages[i]!.words)) {
+          for (const body of stages[i]!.scripts) visit(splitCommandSegments(body), depth + 1, body);
+          for (const producer of stages.slice(0, i)) {
+            const words = shellWrapperSegments(producer.words).at(-1) ?? producer.words;
+            if (["echo", "printf"].includes(programName(words[0] ?? ""))) visit(splitCommandSegments(words.slice(1).join(" ")), depth + 1);
+          }
+        }
+        stages = [];
+        stage = { words: [], scripts: [] };
+      };
+      for (let i = 0; tokens && i < tokens.length; i++) {
+        const token = tokens[i]!;
+        if (token.kind === "word") stage.words.push(token.text);
+        else if (token.kind === "redirect") {
+          const value = tokens[++i];
+          if (token.writes === "here-string" && value?.kind === "word") stage.scripts.push(value.text);
+        } else if (token.kind === "separator" && token.pipe) {
+          stages.push(stage); stage = { words: [], scripts: [] };
+        } else flush();
       }
-      for (let i = 0; tokens && i < tokens.length - 1; i++) {
-        const token = tokens[i]!, value = tokens[i + 1]!;
-        if (token.kind === "redirect" && token.writes === "here-string" && value.kind === "word") visit(splitCommandSegments(value.text), depth + 1, value.text);
-      }
+      flush();
     }
   };
   const line = input.shellLine ?? (/\s/.test(input.cmd) ? [input.cmd, ...input.rawArgs].join(" ") : undefined);

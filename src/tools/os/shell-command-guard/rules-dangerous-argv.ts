@@ -1,6 +1,7 @@
 import { GLOBAL_SKILL_MUTATIONS } from "../../../sandbox/project-decision-origin.js";
 import type { GuardInput, GuardVerdict, NormalisedCommand } from "./guard-types.js";
 import { credentialCommandSegments } from "./credential-command-segments.js";
+import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import {
   invocationsOf,
   isLongOption,
@@ -65,8 +66,9 @@ export function matchDangerousArgv(
   raw?: GuardInput,
 ): GuardVerdict | null {
   const segments = splitCommandSegments(input.joined);
+  const legacyCredentialSegments = raw && (raw.shellLine !== undefined || /\s/.test(raw.cmd) || raw.rawArgs.some(arg => /\s/.test(arg))) ? [] : segments;
   const hit =
-    matchSecretsAccess(raw ? [...credentialCommandSegments(raw), ...segments] : segments) ??
+    matchSecretsAccess(raw ? [...credentialCommandSegments(raw), ...legacyCredentialSegments] : segments) ??
     matchGit(segments) ??
     matchFind(segments) ??
     matchXargsRm(segments) ??
@@ -822,6 +824,7 @@ function matchSecretsAccess(
   segments: readonly (readonly string[])[],
   depth = 0,
 ): ArgvCheck | null {
+  segments = segments.filter(words => !["echo", "printf"].includes(programName(shellWrapperSegments(words).at(-1)?.[0] ?? words[0] ?? "")));
   // Inspect only inline shell/eval bodies, with a bound independent of the
   // personal saved-rule parser. Script files and runtime values stay opaque.
   if (depth < 8) {
