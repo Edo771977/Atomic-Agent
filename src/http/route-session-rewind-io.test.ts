@@ -66,6 +66,48 @@ describe("rewind with files the disk will not let it read or write (issue #80)",
   const turns = (id = "rw-io") => harness.runtime.sessionStore.load(id)?.turns.length;
   const copies = async (store: FileCheckpointStore, id = "rw-io") => (await store.since(id, 200)).entries.map((e) => e.path);
 
+  it("files-only preserves the complete chat, copies and revision; skip and damaged copies report a partial restore", async () => {
+    const { a, b, store } = await seed();
+    const c = join(harness.workingDir, "c.txt");
+    writeFileSync(c, "c0");
+    await store.capture("rw-io", c, "os.fs.edit");
+    writeFileSync(c, "c1");
+    const before = harness.runtime.sessionStore.load("rw-io");
+    const savedCopies = await store.since("rw-io", 200);
+    const entry = savedCopies.entries.find((e) => e.path === a)!;
+    writeFileSync(join(store.sessionDir("rw-io"), entry.file!), "damaged");
+    const preview = await post("rw-io/rewind/preview", { ...point, conversation: false, skip: [b] });
+    const plan = await preview.json() as { planHash: string; transcriptRev: string };
+    const normal = await post("rw-io/rewind/preview", { ...point, skip: [b] });
+    expect(await normal.json()).toEqual(plan);
+    const result = await post("rw-io/rewind", { ...point, conversation: false, skip: [b], expectPlanHash: plan.planHash, expectTranscriptRev: plan.transcriptRev });
+    expect(result.status).toBe(409);
+    expect(await result.json()).toMatchObject({ partial: true, error: { code: "restore_failed" }, restored: [c], skipped: [b], failed: [{ path: a, error: "saved copy is damaged" }] });
+    expect(harness.runtime.sessionStore.load("rw-io")).toEqual(before);
+    expect(await store.since("rw-io", 200)).toEqual(savedCopies);
+    expect(readFileSync(b, "utf8")).toBe("b1");
+    expect(readFileSync(c, "utf8")).toBe("c0");
+    const after = await post("rw-io/rewind/preview", point);
+    expect((await after.json() as { transcriptRev: string }).transcriptRev).toBe(plan.transcriptRev);
+    const accepted = await post("rw-io/rewind", { ...point, conversation: false, acceptFailed: true, skip: [b] });
+    expect(accepted.status).toBe(200);
+    expect(await accepted.json()).toMatchObject({ partial: true, failed: [{ path: a }] });
+    expect(harness.runtime.sessionStore.load("rw-io")).toEqual(before);
+    expect(await store.since("rw-io", 200)).toEqual(savedCopies);
+  });
+
+  it.each(["expectPlanHash", "expectTranscriptRev"])("files-only refuses stale %s before a write", async (field) => {
+    const { a, b, store } = await seed();
+    const before = harness.runtime.sessionStore.load("rw-io");
+    const result = await post("rw-io/rewind", { ...point, conversation: false, [field]: "stale" });
+    expect(result.status).toBe(409);
+    expect(await result.json()).toMatchObject({ error: { code: "plan_changed" } });
+    expect(readFileSync(a, "utf8")).toBe("a1");
+    expect(readFileSync(b, "utf8")).toBe("b1");
+    expect(harness.runtime.sessionStore.load("rw-io")).toEqual(before);
+    expect(await copies(store)).toEqual([a, b]);
+  });
+
   it("a file that cannot be read while planning is a failure, not 'not a file': the chat and copies stay", async () => {
     const { a, b, store } = await seed();
     io.failRead.add(a);
