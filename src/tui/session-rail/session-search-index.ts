@@ -156,8 +156,7 @@ export function createSessionPickerSearchIndex(options: {
     const knownVisible = entries.filter(entry => knownIds.has(entry.sessionId));
     previous.clear();
     previous = current && current.revision === revision ? current.texts : new Map<string, StoredText>();
-    const visible: SessionPickerEntry[] = [];
-    const build: Build = { entries, visible, knownVisible, revision, texts: new Map(), ready: false };
+    const build: Build = { entries, visible: [], knownVisible, revision, texts: new Map(), ready: false };
     current = build;
     hits = new Map();
     dirtyQueries.clear();
@@ -183,7 +182,7 @@ export function createSessionPickerSearchIndex(options: {
         for (; checked < end && now() < deadline; checked += 1) {
           const entry = entries[checked]!;
           if (!eligible(entry.sessionId)) continue;
-          visible.push(entry);
+          build.visible.push(entry);
           if (source && pending.length < SEARCH_CACHE_MAX_SESSIONS) pending.push(entry);
         }
         schedule(tick);
