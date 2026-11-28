@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { restrictWindowsAcl } from "../config/windows-acl.js";
 
-it.each(["env", "file", "stdin", "env-and-dotenv", "dotenv-only"])("real serve handles a %s key, clears its parent env and starts children without it", async mode => {
+it.each(["env", "file", "stdin", "env-and-dotenv", "dotenv-only", "keychain"])("real serve handles a %s key, clears its parent env and starts children without it", async mode => {
   const sentinel = "w52RealStartup_91.opaqueCredential";
   const dir = mkdtempSync(join(tmpdir(), "w52-startup-"));
   const keyFile = join(dir, "owner.key");
@@ -15,7 +15,7 @@ it.each(["env", "file", "stdin", "env-and-dotenv", "dotenv-only"])("real serve h
   delete env.ATOMIC_AGENT_TOOL_CHILD;
   // PowerShell 7 exports its own module path, incompatible with Windows PowerShell 5.
   for (const name of Object.keys(env)) if (name.toUpperCase() === "PSMODULEPATH") delete env[name];
-  if (mode === "env" || mode === "env-and-dotenv") env.ATOMIC_AGENT_API_KEY = sentinel;
+  if (mode === "env" || mode === "env-and-dotenv" || mode === "keychain") env.ATOMIC_AGENT_API_KEY = sentinel;
   if (mode === "env-and-dotenv" || mode === "dotenv-only") writeFileSync(join(dir, ".env"), `ATOMIC_AGENT_API_KEY=${sentinel}\n`, { mode: 0o600 });
   const args = ["--port", "0", "--cwd", dir, "--no-parent-exit"];
   if (mode === "file") {
@@ -23,6 +23,7 @@ it.each(["env", "file", "stdin", "env-and-dotenv", "dotenv-only"])("real serve h
     if (process.platform === "win32") expect(restrictWindowsAcl(keyFile)).toBe(true);
     args.push("--api-key-file", keyFile);
   }
+  if (mode === "keychain") args.push("--test-keychain");
   if (mode === "stdin") args.push("--api-key-stdin");
   const child = spawn(process.execPath, ["--import", import.meta.resolve("tsx"), fileURLToPath(new URL("./fixtures/serve-key-probe.mjs", import.meta.url)), ...args], {
     env, windowsHide: true, stdio: ["pipe", "pipe", "pipe", "ipc"],

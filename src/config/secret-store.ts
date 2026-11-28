@@ -6,6 +6,7 @@ import {
   type KeyringEntry,
   type KeyringModule,
 } from "../native/load-keyring.js";
+import { isLaunchOnlySecretName } from "./launch-only-secret.js";
 import { writeOwnerOnlyFileAtomicSync } from "./owner-only-file.js";
 
 /**
@@ -42,7 +43,7 @@ const KEY_PATTERN = /^[A-Z_][A-Z0-9_]*$/;
  * timeout overrides and the like) stays in the file.
  */
 export function isKeychainSecretName(name: string): boolean {
-  return KEY_PATTERN.test(name) && /_(KEY|TOKEN|SECRET|PASSWORD)$/.test(name);
+  return !isLaunchOnlySecretName(name) && KEY_PATTERN.test(name) && /_(KEY|TOKEN|SECRET|PASSWORD)$/.test(name);
 }
 
 export function secretsStorePath(stateDir: string): string {
@@ -235,6 +236,11 @@ export function loadKeychainSecrets(
   if (state.store !== "keychain" || state.keychainKeys.length === 0) return null;
   const result: KeychainLoadResult = { loaded: [], skipped: [], unavailable: [] };
   for (const key of state.keychainKeys) {
+    if (isLaunchOnlySecretName(key)) {
+      result.skipped.push(key);
+      warnDefault(`${key} is launch-only; ignoring the saved OS keychain entry.`);
+      continue;
+    }
     const existing = env[key];
     if (existing !== undefined && existing.length > 0) {
       result.skipped.push(key);

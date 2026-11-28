@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { isLaunchOnlySecretName } from "./launch-only-secret.js";
 import { describeMalformedApiKey, isSecretVariableName, STRICT_CLOUD_KEY_VARS } from "./api-key-shape.js";
 import {
   loadKeychainSecrets,
@@ -413,7 +414,7 @@ function loadDotenvFile(
     const [key, value] = parsed;
     // An ingress credential is launch-only. Reloading config must never put
     // serve's owner key back into the ambient environment of child processes.
-    if (key.toUpperCase() === "ATOMIC_AGENT_API_KEY") {
+    if (isLaunchOnlySecretName(key)) {
       result.skipped.push(key);
       continue;
     }

@@ -1,3 +1,4 @@
+import { setLiveSecretEnv } from "../config/launch-only-secret.js";
 /**
  * Read / write integration credentials.
  *
@@ -184,11 +185,11 @@ export function writeFieldValue(
   }
   if (trimmed === null) {
     setDotenvKey(stateDir, envVar, null);
-    delete env[envVar];
+    setLiveSecretEnv(envVar, null, env);
     return;
   }
   setDotenvKey(stateDir, envVar, trimmed);
-  env[envVar] = trimmed;
+  setLiveSecretEnv(envVar, trimmed, env);
 }
 
 /**
