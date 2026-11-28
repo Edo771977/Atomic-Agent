@@ -62,13 +62,13 @@ export async function settlePendingExit(dataDir: string, role: "chat" | "embeddi
     stale = writtenBeforeBoot(written, boot);
     tooOld = Date.now() - written > PENDING_EXIT_MAX_AGE_MS;
   } catch { /* unreadable identity: keep the bounded wait, never signal it */ }
-  const identity = stale ? "unknown" : coreProcessIdentityState(record);
+  const identity = stale ? "unknown" : await coreProcessIdentityState(record);
   if (stale || identity === "different" || (tooOld && identity !== "same")) {
     forgetCoreSession(dataDir, role, record.pid);
     return true;
   }
   const result = await wait(record.pid, record.port, { timeoutMs });
-  if (!result.released && coreProcessIdentityState(record) !== "different") return false;
+  if (!result.released && await coreProcessIdentityState(record) !== "different") return false;
   forgetCoreSession(dataDir, role, record.pid);
   return true;
 }

@@ -90,7 +90,7 @@ export async function loadCoreSession(dataDir: string, options: {
       if (!Number.isInteger(s.pid) || s.pid <= 0 || s.port !== options.port || s.model_id !== options.modelId || s.model_path !== options.modelPath || s.is_embedding !== (options.role === "embedding") || typeof s.api_key !== "string" || !s.api_key) {
         throw new Error("Atomic Core returned a model session that does not match the requested engine.");
       }
-      const record: CoreSessionRecord = withCoreProcessIdentity({ ...s, provider: backend.provider, coreVersion: backend.coreVersion, instanceId: client.instanceId });
+      const record: CoreSessionRecord = await withCoreProcessIdentity({ ...s, provider: backend.provider, coreVersion: backend.coreVersion, instanceId: client.instanceId });
       writeCoreJson(coreSessionPath(dataDir, options.role), record);
       return s;
     } catch (err) {
@@ -101,7 +101,7 @@ export async function loadCoreSession(dataDir: string, options: {
         const live = (await client.snapshot()).sessions.find(s => s.provider === backend.provider && s.model_id === options.modelId && s.model_path === options.modelPath && s.port === options.port);
         if (live) {
           // Persist before cleanup so an unsuccessful unload remains recoverable.
-          const record = withCoreProcessIdentity({ ...live, coreVersion: backend.coreVersion, instanceId: client.instanceId });
+          const record = await withCoreProcessIdentity({ ...live, coreVersion: backend.coreVersion, instanceId: client.instanceId });
           writeCoreJson(coreSessionPath(dataDir, options.role), record);
           const stopped = await client.call<{ success: boolean }>(`${path}/unload`, {}, { timeoutMs: 30_000 });
           if (stopped.success) {
@@ -158,7 +158,7 @@ export async function stopCoreSession(dataDir: string, role: "chat" | "embedding
           session.generation !== record.generation || session.model_path !== record.model_path) {
         throw new Error("The Core session changed. Refresh engine status before stopping it.");
       }
-      const identified = withCoreProcessIdentity(record);
+      const identified = await withCoreProcessIdentity(record);
       const result = await client.call<{ success: boolean; error?: string }>(`/models/${record.provider}/${encodeURIComponent(record.model_id)}/unload`, {}, { timeoutMs: 30_000 });
       if (!result.success) throw new Error(result.error ?? "Atomic Core could not stop the model.");
       // On Windows the unload can answer before Core's llama-server has exited and
@@ -253,7 +253,7 @@ export async function coreSessionStatus(dataDir: string, role: "chat" | "embeddi
     await withCoreOperation(dataDir, async () => {
       const current = readCoreJson<CoreSessionRecord>(coreSessionPath(dataDir, role));
       if (current?.instanceId !== record.instanceId || current?.generation !== record.generation) return;
-      writeCoreJson(coreSessionPath(dataDir, role), withCoreProcessIdentity({ ...session, coreVersion: client.version, instanceId: client.instanceId }));
+      writeCoreJson(coreSessionPath(dataDir, role), await withCoreProcessIdentity({ ...session, coreVersion: client.version, instanceId: client.instanceId }));
       writeFileSync(join(dataDir, role === "chat" ? "llama-server.pid" : "llama-embed.pid"), String(session.pid), { mode: 0o600 });
     }, { waitMs: 0 }).catch(() => {});
   }

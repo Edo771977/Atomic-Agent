@@ -1,30 +1,53 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { afterEach, expect, it, vi } from "vitest";
 import { readCoreProcessIdentity, withCoreProcessIdentity } from "./core-process-identity.js";
 
-vi.mock("node:child_process", () => ({ execFileSync: vi.fn() }));
-afterEach(() => vi.resetAllMocks());
-it("reads Windows start time and executable with a hidden bounded read-only probe", () => {
-  vi.mocked(execFileSync).mockReturnValue('{"start":1700000000123,"executable":"Llama-Server"}');
-  expect(readCoreProcessIdentity(123, "win32")).toEqual({ pidStartTimeMs: 1700000000123, pidExecutable: "llama-server" });
-  expect(execFileSync).toHaveBeenCalledWith("powershell.exe", expect.arrayContaining(["-NonInteractive"]),
-    expect.objectContaining({ timeout: 2000, maxBuffer: 4096, windowsHide: true }));
+const probe = vi.hoisted(() => ({ raw: "", error: null as Error | null, hold: false, finish: undefined as ((error: Error | null, stdout: string, stderr: string) => void) | undefined }));
+vi.mock("node:child_process", () => ({
+  execFileSync: vi.fn(),
+  execFile: vi.fn((_file: unknown, _args: unknown, _options: unknown, callback: NonNullable<typeof probe.finish>) => {
+    if (probe.hold) probe.finish = callback;
+    else callback(probe.error, probe.raw, "");
+  }),
+}));
+afterEach(() => {
+  vi.clearAllMocks();
+  probe.raw = ""; probe.error = null; probe.hold = false; probe.finish = undefined;
 });
-it("keeps an available executable when Windows cannot read start time", () => {
-  vi.mocked(execFileSync).mockReturnValue('{"start":null,"executable":"llama-server"}');
-  expect(readCoreProcessIdentity(123, "win32")).toEqual({ pidExecutable: "llama-server" });
-});
-it("treats a failed or malformed Windows query as unknown", () => {
-  vi.mocked(execFileSync).mockImplementationOnce(() => { throw new Error("not allowed"); });
-  expect(readCoreProcessIdentity(123, "win32")).toEqual({});
-  vi.mocked(execFileSync).mockReturnValue("not json");
-  expect(readCoreProcessIdentity(123, "win32")).toEqual({});
-});
-it("never interpolates invalid pids into an OS probe", () => {
-  expect(readCoreProcessIdentity(Number.NaN, "win32")).toEqual({});
+it("reads Windows start time and executable with a hidden bounded asynchronous probe", async () => {
+  probe.raw = '{"start":1700000000123,"executable":"Llama-Server"}';
+  await expect(readCoreProcessIdentity(123, "win32")).resolves.toEqual({ pidStartTimeMs: 1700000000123, pidExecutable: "llama-server" });
+  expect(execFile).toHaveBeenCalledWith("powershell.exe", expect.arrayContaining(["-NonInteractive"]),
+    expect.objectContaining({ timeout: 2000, maxBuffer: 4096, windowsHide: true }), expect.any(Function));
   expect(execFileSync).not.toHaveBeenCalled();
 });
-it("preserves already captured identity instead of recapturing a reused pid after unload", () => {
-  expect(withCoreProcessIdentity({ pid: 123, pidStartTimeMs: 1000 })).toEqual({ pid: 123, pidStartTimeMs: 1000 });
+it("allows the event loop to progress while Windows identity is pending", async () => {
+  probe.hold = true;
+  const pending = readCoreProcessIdentity(123, "win32");
+  expect(pending).toBeInstanceOf(Promise);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  expect(probe.finish).toBeTypeOf("function");
+  probe.finish!(null, '{"start":1000,"executable":"llama-server"}', "");
+  await expect(pending).resolves.toEqual({ pidStartTimeMs: 1000, pidExecutable: "llama-server" });
+  expect(execFileSync).not.toHaveBeenCalled();
+});
+it("keeps an available executable when Windows cannot read start time", async () => {
+  probe.raw = '{"start":null,"executable":"llama-server"}';
+  await expect(readCoreProcessIdentity(123, "win32")).resolves.toEqual({ pidExecutable: "llama-server" });
+});
+it("treats a failed or malformed Windows query as unknown", async () => {
+  probe.error = new Error("not allowed");
+  await expect(readCoreProcessIdentity(123, "win32")).resolves.toEqual({});
+  probe.error = null; probe.raw = "not json";
+  await expect(readCoreProcessIdentity(123, "win32")).resolves.toEqual({});
+});
+it("never interpolates invalid pids into an OS probe", async () => {
+  await expect(readCoreProcessIdentity(Number.NaN, "win32")).resolves.toEqual({});
+  expect(execFile).not.toHaveBeenCalled();
+  expect(execFileSync).not.toHaveBeenCalled();
+});
+it("preserves already captured identity instead of recapturing a reused pid after unload", async () => {
+  await expect(withCoreProcessIdentity({ pid: 123, pidStartTimeMs: 1000 })).resolves.toEqual({ pid: 123, pidStartTimeMs: 1000 });
+  expect(execFile).not.toHaveBeenCalled();
   expect(execFileSync).not.toHaveBeenCalled();
 });

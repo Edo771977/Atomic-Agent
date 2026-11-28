@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { readlinkSync } from "node:fs";
 import { basename } from "node:path";
 import { processStartedAtMs } from "./core-operation.js";
@@ -9,13 +9,15 @@ export interface CoreProcessIdentity {
 }
 
 /** Read only; a missing permission, tool or process leaves identity unknown. */
-export function readCoreProcessIdentity(pid: number, platform = process.platform): CoreProcessIdentity {
+export async function readCoreProcessIdentity(pid: number, platform = process.platform): Promise<CoreProcessIdentity> {
   if (!Number.isSafeInteger(pid) || pid <= 0) return {};
   if (platform === "win32") {
     try {
-      const raw = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+      const raw = await new Promise<string>((resolve, reject) => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
         `Get-Process -Id ${pid} -ErrorAction Stop | ForEach-Object { $start = $null; try { $start = ([DateTimeOffset]$_.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds() } catch {}; [pscustomobject]@{ start = $start; executable = $_.ProcessName } } | ConvertTo-Json -Compress`,
-      ], { encoding: "utf8", timeout: 2000, maxBuffer: 4096, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+      ], { encoding: "utf8", timeout: 2000, maxBuffer: 4096, windowsHide: true }, (error, stdout) => {
+        if (error) reject(error); else resolve(stdout);
+      }));
       const row = JSON.parse(raw) as { start?: unknown; executable?: unknown };
       return {
         ...(typeof row.start === "number" && Number.isFinite(row.start) && row.start > 0 ? { pidStartTimeMs: row.start } : {}),
@@ -36,14 +38,14 @@ export function readCoreProcessIdentity(pid: number, platform = process.platform
 }
 
 /** Capture while Core still owns the session, never after its unload. */
-export function withCoreProcessIdentity<T extends { pid: number } & CoreProcessIdentity>(record: T): T & CoreProcessIdentity {
+export async function withCoreProcessIdentity<T extends { pid: number } & CoreProcessIdentity>(record: T): Promise<T & CoreProcessIdentity> {
   if (record.pidStartTimeMs !== undefined || record.pidExecutable !== undefined) return record;
-  return { ...record, ...readCoreProcessIdentity(record.pid) };
+  return { ...record, ...await readCoreProcessIdentity(record.pid) };
 }
 
-export function coreProcessIdentityState(record: { pid: number } & CoreProcessIdentity): "same" | "different" | "unknown" {
+export async function coreProcessIdentityState(record: { pid: number } & CoreProcessIdentity): Promise<"same" | "different" | "unknown"> {
   if (record.pidStartTimeMs === undefined && record.pidExecutable === undefined) return "unknown";
-  const current = readCoreProcessIdentity(record.pid);
+  const current = await readCoreProcessIdentity(record.pid);
   // Linux derives wall time from uptime, which can vary by one clock tick.
   const slack = process.platform === "linux" ? 10 : 0;
   const hasStart = typeof record.pidStartTimeMs === "number" && Number.isFinite(record.pidStartTimeMs) && current.pidStartTimeMs !== undefined;
