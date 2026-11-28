@@ -1,0 +1,161 @@
+{
+  "base": "31b37ca7701d9119e4cfddad086e4868d704a32e",
+  "testedTree": "a9546baad0f38f4e1f37b7a4404f581ed550a93d",
+  "checks": [
+    {
+      "command": "npm run lint",
+      "exit": 0
+    },
+    {
+      "command": "npm run imports:check",
+      "exit": 0
+    },
+    {
+      "command": "npm run typecheck:tests",
+      "exit": 0
+    },
+    {
+      "command": "npm run docs:check",
+      "exit": 0
+    }
+  ],
+  "requiredSuite": {
+    "passed": 8297,
+    "failed": 6,
+    "skipped": 15,
+    "failures": [
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/session/project-decisions.test.ts",
+        "test": "record writes are serialised beside the record (issue #109 review b3w) two processes writing without the folder lock lose no update: each ok is one seq"
+      },
+      {
+        "file": "src/tui/tui-command.mouse.test.ts",
+        "test": "tuiCommand mouse wiring hands Ink the render options it was built with"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ]
+  },
+  "mainRerunOfFailingFiles": {
+    "passed": 57,
+    "failed": 5,
+    "skipped": 1,
+    "failures": [
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/tui/tui-command.mouse.test.ts",
+        "test": "tuiCommand mouse wiring hands Ink the render options it was built with"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ]
+  },
+  "sameFailureNamesOnMain": [
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+    },
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+    },
+    {
+      "file": "src/runtime/project-trust.test.ts",
+      "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "test": "tuiCommand mouse wiring hands Ink the render options it was built with"
+    },
+    {
+      "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+      "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+    }
+  ],
+  "fullRunOnlyFailures": [
+    {
+      "file": "src/session/project-decisions.test.ts",
+      "test": "record writes are serialised beside the record (issue #109 review b3w) two processes writing without the folder lock lose no update: each ok is one seq"
+    }
+  ],
+  "isolatedRerunsOfFullRunOnlyFiles": {
+    "branch": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "main": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    }
+  },
+  "commits": [
+    "e53fa16a6",
+    "47796c579",
+    "b1cc7007f",
+    "060911507",
+    "160d078ed"
+  ],
+  "notes": [
+    "All required commands were executed; complete suites are not green.",
+    "No test exclusions, timeout changes or skip annotations were introduced for these review corrections.",
+    "Full-run-only failures passed in the same isolated file reruns on branch and main."
+  ],
+  "realStoreBenchmark5000": {
+    "cold": {
+      "ticks": 297,
+      "elapsedMs": 1217.0824000000002,
+      "worstMs": 113.69370000000026,
+      "reads": 400,
+      "checks": 5400,
+      "ready": true
+    },
+    "afterSave": {
+      "ticks": 1,
+      "elapsedMs": 1.339100000000144,
+      "worstMs": 1.3324999999999818,
+      "reads": 0,
+      "checks": 1,
+      "ready": true,
+      "readyImmediately": true
+    },
+    "continuous": {
+      "ticks": 317,
+      "elapsedMs": 1444.6191000000003,
+      "worstMs": 39.366199999999935,
+      "reads": 400,
+      "checks": 5406,
+      "ready": true
+    }
+  }
+}
