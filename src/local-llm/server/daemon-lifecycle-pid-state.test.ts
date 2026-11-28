@@ -47,6 +47,15 @@ describe("readChatDaemonPidState", () => {
     expect(readChatDaemonPidState(dir)).toBe("dead");
   });
 
+  it("does not report an unloaded awaitingExit Core server as alive, even with its old pid mirror", () => {
+    const dir = dataDir();
+    const record = coreSessionPath(dir, "chat");
+    mkdirSync(dirname(record), { recursive: true });
+    writeFileSync(record, JSON.stringify({ pid: process.pid, awaitingExit: true }));
+    writeFileSync(resolvePidFilePath(dir), String(process.pid));
+    expect(readChatDaemonPidState(dir)).toBe("no_pid");
+  });
+
   it("never deletes a stale pid file, unlike readRunningPid", () => {
     const dir = dataDir();
     writeFileSync(resolvePidFilePath(dir), String(exitedPid()));

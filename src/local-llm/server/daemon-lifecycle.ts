@@ -1194,7 +1194,8 @@ export function readChatDaemonPidState(dataDir: string): ChatDaemonPidState {
 
 function readRecordedChatPid(dataDir: string): number | null {
   try {
-    const record = JSON.parse(readFileSync(coreSessionPath(dataDir, "chat"), "utf-8")) as { pid?: unknown };
+    const record = JSON.parse(readFileSync(coreSessionPath(dataDir, "chat"), "utf-8")) as { pid?: unknown; awaitingExit?: unknown };
+    if (record.awaitingExit === true) return null;
     if (Number.isInteger(record.pid) && (record.pid as number) > 0) return record.pid as number;
   } catch {
     /* no Core session record: fall back to the pid file */
