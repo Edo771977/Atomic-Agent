@@ -65,7 +65,8 @@ describe("openAiPostJson", () => {
     expect(err).toBeInstanceOf(OpenAiHttpError);
     expect((err as OpenAiHttpError).status).toBe(401);
     expect((err as OpenAiHttpError).message).toContain("openai provider 401");
-    expect((err as OpenAiHttpError).message).toContain("bad key");
+    // The fixture's configured credential is literally "key".
+    expect((err as OpenAiHttpError).message).toContain("bad ***");
   });
 
   it("retains the upstream error type off a llama.cpp context-size refusal", async () => {

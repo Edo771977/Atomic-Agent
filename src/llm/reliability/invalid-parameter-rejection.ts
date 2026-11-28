@@ -2,6 +2,7 @@ import { LlamaServerError } from "../llama-server-client.js";
 import { OpenAiHttpError } from "../provider/openai/openai-http.js";
 import { invalidSamplingParameter } from "../provider/openai/invalid-parameter.js";
 import { TransportError } from "./llm-failures.js";
+import { httpErrorClassificationInChain } from "../provider/openai/http-error-classification.js";
 
 /**
  * Did the provider refuse the request because a sampling setting the
@@ -22,6 +23,8 @@ import { TransportError } from "./llm-failures.js";
 export function isInvalidParameterRejection(error: unknown): boolean {
   const status = statusOf(error);
   if (status !== 400 && status !== 422) return false;
+  const classified = httpErrorClassificationInChain(error);
+  if (classified !== undefined) return classified.invalidSampling !== null;
   const { text, param } = describeRejection(error);
   return invalidSamplingParameter(text, param) !== null;
 }

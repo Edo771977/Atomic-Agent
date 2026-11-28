@@ -1,4 +1,6 @@
 import { estimateTokens } from "../../../prompt/token-budget.js";
+import { httpErrorClassification } from "./http-error-classification.js";
+import { nativeShapeRejected } from "./native-shape-evidence.js";
 import type { PromptMessages, PromptTurn } from "../completion-types.js";
 import {
   SKIP_THOUGHT_SIGNATURE,
@@ -336,7 +338,5 @@ export function isNativeShapeRejection(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
   const status = (err as { status?: unknown }).status;
   if (status !== 400) return false;
-  return /\brole\b|\broles\b|tool_call_id|tool_calls|\bmessages\b/i.test(
-    err.message,
-  );
+  return httpErrorClassification(err)?.nativeShape ?? nativeShapeRejected(status, err.message);
 }

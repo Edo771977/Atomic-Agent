@@ -32,8 +32,14 @@ import {
   localBadRequestAdvice,
   localBadRequestKind,
 } from "./local-bad-request.js";
-import { isToolSchemaErrorText } from "./tool-schema-rejection.js";
-import { OFFLINE_ERROR_CODE } from "../../offline-network.js";
+import { isToolSchemaErrorText, readToolSchemaError } from "./tool-schema-rejection.js";
+import { httpErrorClassification, setHttpErrorClassification } from "./http-error-classification.js";
+import { temperatureLessonFromResponse } from "./allowed-temperature.js";
+import { requestSizeEvidence } from "../../reliability/request-size-evidence.js";
+import { structuredOutputRefused } from "./structured-output-evidence.js";
+import { nativeShapeRejected } from "./native-shape-evidence.js";
+import { OFFLINE_ERROR_CODE, offlineRefusal } from "../../offline-network.js";
+import { redactProviderDetail, redactProviderError } from "../verify/redact-provider-detail.js";
 import { invalidSamplingParameter } from "./invalid-parameter.js";
 import {
   ATOMIC_CHAT_KEY_ADVICE,
@@ -344,7 +350,8 @@ export function humanizeOpenAiHttpError(err: OpenAiHttpError): string {
     // ATO-1218: the model refused one of the sampling settings we sent.
     // The turn stops here (`shouldAdvance`), so name the provider and the
     // setting, keep the provider's own words, and say what to change.
-    const param = invalidSamplingParameter(`${err.message}\n${err.body?.text ?? ""}`, err.body?.param);
+    const classified = httpErrorClassification(err);
+    const param = classified === undefined ? invalidSamplingParameter(`${err.message}\n${err.body?.text ?? ""}`, err.body?.param) : classified.invalidSampling;
     if (param !== null) {
       const own = providerReason(err);
       return (
@@ -417,13 +424,14 @@ function localBadRequestSentence(err: OpenAiHttpError): string | null {
   const raw = err.message.replace(/^openai provider \d+:\s*/, "");
   const type = err.body?.type ?? parseProviderErrorBody(raw).type;
   const text = err.body?.text ?? raw;
-  const kind = localBadRequestKind(err.status, type, text);
+  const classified = httpErrorClassification(err);
+  const kind = classified === undefined ? localBadRequestKind(err.status, type, text) : classified.localKind;
   if (kind === null) return null;
   const program = localServerProgram(err.url);
   const server = program === null ? "The local server" : `The local ${program} server`;
   const head =
     `${server} at ${hostOf(err.url)} turned the request down (400). ` +
-    `${LOCAL_BAD_REQUEST_SENTENCE[kind]} ${localBadRequestAdvice(kind, text)}`;
+    `${LOCAL_BAD_REQUEST_SENTENCE[kind]} ${classified?.localAdvice ?? localBadRequestAdvice(kind, text)}`;
   if (kind === "context_exceeded") return head;
   const own = providerReason(err);
   return own ? `${head} The server said: ${own}` : head;
@@ -691,7 +699,7 @@ export async function openAiPostJson(
   deps: OpenAiHttpDeps,
   path: string,
   body: Record<string, unknown>,
-  request: { signal?: AbortSignal; requestTimeoutMs?: number; requestBudget?: CompletionRequestBudget },
+  request: { signal?: AbortSignal; requestTimeoutMs?: number; requestBudget?: CompletionRequestBudget; beforeSend?: () => void },
   onSend?: OnOpenAiRequestBody,
 ): Promise<Record<string, unknown>> {
   return withCreditLimitRetry(deps, body, onSend, (attemptBody) =>
@@ -836,7 +844,7 @@ export async function openAiStartStream(
   deps: OpenAiHttpDeps,
   path: string,
   body: Record<string, unknown>,
-  request: { signal?: AbortSignal; requestBudget?: CompletionRequestBudget },
+  request: { signal?: AbortSignal; requestBudget?: CompletionRequestBudget; beforeSend?: () => void },
   budget?: OpenAiAttemptBudget,
   onSend?: OnOpenAiRequestBody,
 ): Promise<Response & { body: NonNullable<Response["body"]> }> {
@@ -930,7 +938,7 @@ export async function openAiFetch(
   deps: OpenAiHttpDeps,
   path: string,
   body: Record<string, unknown> | null,
-  request: { signal?: AbortSignal; requestTimeoutMs?: number; requestBudget?: CompletionRequestBudget },
+  request: { signal?: AbortSignal; requestTimeoutMs?: number; requestBudget?: CompletionRequestBudget; beforeSend?: () => void },
   stream: boolean,
   method: "GET" | "POST" = "POST",
 ): Promise<Response> {
@@ -980,7 +988,7 @@ async function openAiFetchOnce(
   deps: OpenAiHttpDeps,
   path: string,
   body: Record<string, unknown> | null,
-  request: { signal?: AbortSignal; requestTimeoutMs?: number; requestBudget?: CompletionRequestBudget },
+  request: { signal?: AbortSignal; requestTimeoutMs?: number; requestBudget?: CompletionRequestBudget; beforeSend?: () => void },
   stream: boolean,
   method: "GET" | "POST",
 ): Promise<Response> {
@@ -1006,6 +1014,9 @@ async function openAiFetchOnce(
       isAsciiOnly(deps.apiKey) ? undefined : { keyProblem: "non_ascii" },
     );
   }
+  request.beforeSend?.();
+  const offline = offlineRefusal(`${deps.baseUrl}${path}`, "provider request");
+  if (offline) throw offline;
   // Outside the network-error wrapper: a policy refusal is deterministic,
   // never a transport failure to retry or route to another provider.
   if (request.requestBudget !== undefined && request.signal?.aborted) throw request.signal.reason;
@@ -1075,14 +1086,14 @@ async function openAiFetchOnce(
         null,
         deps.label,
         undefined,
-        { cause: err },
+        { cause: redactProviderError(err, deps.apiKey) },
       );
     }
     // fetch threw without an HTTP response: DNS failure, refused
     // connection, TLS error, socket reset. Which of those it was lives
     // in the errno — keep it, and the original error with it.
     request.requestBudget?.onSendFailed?.(err);
-    const detail = err instanceof Error ? err.message : String(err);
+    const detail = redactProviderDetail(err instanceof Error ? err.message : String(err), deps.apiKey, Number.MAX_SAFE_INTEGER);
     throw new OpenAiHttpError(
       `openai provider network error: ${detail}`,
       null,
@@ -1091,7 +1102,7 @@ async function openAiFetchOnce(
       null,
       deps.label,
       readErrnoCode(err),
-      { cause: err },
+      { cause: redactProviderError(err, deps.apiKey) },
     );
   } finally {
     clearTimeout(timer);
@@ -1121,6 +1132,24 @@ async function httpErrorFromResponse(
     text = `(error body read timed out after ${timeoutMs}ms)`;
   }
   finally { clearTimeout(timer); }
+  // Decide recovery from the original response, then discard all raw prose.
+  // A short local key can also be a temperature value or a schema keyword.
+  const size = requestSizeEvidence(res.status, text);
+  const parsed = parseProviderErrorBody(text);
+  const localKind = localBadRequestKind(res.status, parsed.type, text);
+  const toolSchema = readToolSchemaError(text);
+  if (toolSchema?.pointer) toolSchema.displayPointer = redactProviderDetail(toolSchema.pointer, deps.apiKey);
+  const classification = {
+    temperature: temperatureLessonFromResponse(res.status, text),
+    size,
+    structuredOutput: structuredOutputRefused(res.status, text, size.rejected),
+    toolSchema,
+    invalidSampling: invalidSamplingParameter(text, parsed.param),
+    nativeShape: nativeShapeRejected(res.status, text),
+    localKind,
+    ...(localKind === null ? {} : { localAdvice: localBadRequestAdvice(localKind, text) }),
+  };
+  const body = redactProviderError(parsed, deps.apiKey) as ProviderErrorBody;
   // The standard `retry-after` header wins; some providers advertise
   // their cooldown only inside the error JSON (Gemini's OpenAI-compat
   // endpoint sends `google.rpc.RetryInfo` and no header), so fall back
@@ -1132,8 +1161,8 @@ async function httpErrorFromResponse(
       : null);
   const keyMissing =
     (res.status === 401 || res.status === 403) && !sentCredential(deps);
-  return new OpenAiHttpError(
-    `openai provider ${res.status}: ${text.slice(0, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
+  const error = new OpenAiHttpError(
+    `openai provider ${res.status}: ${redactProviderDetail(text, deps.apiKey, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
     res.status,
     `${deps.baseUrl}${path}`,
     false,
@@ -1141,10 +1170,12 @@ async function httpErrorFromResponse(
     deps.label,
     undefined,
     {
-      body: parseProviderErrorBody(text),
+      body,
       ...(keyMissing ? { keyProblem: "missing" as const } : {}),
     },
   );
+  setHttpErrorClassification(error, classification);
+  return error;
 }
 
 /** Diagnostic data is bounded and remains cancellable after fetch headers arrived. */
@@ -1231,7 +1262,8 @@ function isRetryableOpenAiError(err: unknown): boolean {
   // A server that cannot use a tool's JSON Schema (llama.cpp, LM Studio)
   // answers it with a 500, and the same body gets the same 500. The
   // provider drops the tool and resends instead (ATO-1399).
-  if (isToolSchemaErrorText(err.message)) return false;
+  const classified = httpErrorClassification(err);
+  if (classified !== undefined ? classified.toolSchema !== null : isToolSchemaErrorText(err.message)) return false;
   return err.status >= 500 || err.status === 429 || err.status === 408;
 }
 

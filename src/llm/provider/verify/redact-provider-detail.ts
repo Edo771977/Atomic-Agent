@@ -26,7 +26,8 @@ export const PROVIDER_DETAIL_MAX_LEN = 300;
 const KEY_SHAPED = [
   /\bsk-[A-Za-z0-9_-]{6,}/g,
   /\bAIza[A-Za-z0-9_-]{10,}/g,
-  /\b[Bb]earer\s+[A-Za-z0-9._-]{8,}/g,
+  /\bbearer\s+(?=[A-Za-z0-9._~+\/=-]{8,}(?![A-Za-z0-9._~+\/=-]))(?=[A-Za-z0-9._~+\/=-]*[0-9._~+\/=-])[A-Za-z0-9._~+\/=-]+/gi,
+  /\bbearer\s+[A-Za-z]{24,}(?![A-Za-z0-9._~+\/=-])/gi,
 ];
 
 export function redactProviderDetail(
@@ -34,9 +35,44 @@ export function redactProviderDetail(
   apiKey = "",
   maxLen: number = PROVIDER_DETAIL_MAX_LEN,
 ): string {
-  // Short strings are not keys; splitting on one would shred ordinary
-  // words out of the message.
-  let out = apiKey.length >= 8 ? detail.split(apiKey).join("***") : detail;
+  // A known credential is confidential even when the operator supplied a short one.
+  let out = detail;
+  if (apiKey.length >= 8) out = out.split(apiKey).join("***");
+  else if (apiKey.length > 0) {
+    const literal = apiKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (apiKey.length <= 2) {
+      const context = `(?:\\bbearer\\s+|\\b(?:api[_-]?key|key|authorization)['"]?\\s*[:=]\\s*['"]?(?:Bearer\\s+)?)`;
+      out = out.replace(new RegExp(`(${context})${literal}(?![A-Za-z0-9._~+/-])`, "gi"), "$1***");
+    } else out = out.replace(new RegExp(`(?<![A-Za-z0-9._~+/-])${literal}(?![A-Za-z0-9._~+/-])`, "g"), "***");
+  }
   for (const pattern of KEY_SHAPED) out = out.replace(pattern, "***");
   return out.slice(0, maxLen);
+}
+
+/** Preserve transport error types/errno while removing credentials from nested causes and stacks. */
+export function redactProviderError(error: unknown, apiKey: string): unknown {
+  const seen = new WeakMap<object, object>();
+  function visit(value: unknown, depth: number, field = ""): unknown {
+    if (typeof value === "string") {
+      if (/^(?:api[_-]?key|key|authorization)$/i.test(field)) {
+        const prefix = `${field}=`;
+        return redactProviderDetail(prefix + value, apiKey, Number.POSITIVE_INFINITY).slice(prefix.length);
+      }
+      return redactProviderDetail(value, apiKey, Number.POSITIVE_INFINITY);
+    }
+    if (value === null || typeof value !== "object") return value;
+    if (depth > 12) return undefined;
+    const previous = seen.get(value);
+    if (previous) return previous;
+    const copy = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value)) as object;
+    seen.set(value, copy);
+    for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
+      if (!("value" in descriptor)) continue;
+      Object.defineProperty(copy, redactProviderDetail(key, apiKey, key.length), {
+        ...descriptor, value: visit(descriptor.value, depth + 1, key),
+      });
+    }
+    return copy;
+  }
+  return visit(error, 0);
 }
