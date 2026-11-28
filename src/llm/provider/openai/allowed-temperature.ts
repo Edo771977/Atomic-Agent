@@ -56,13 +56,17 @@ const REFUSED_TEMPERATURE_RE =
   /\b(?:unsupported|unknown|unrecognized|removed|deprecated)\s+(?:parameter|field)\s*[:=]?\s*['"`]*temperature\b/i;
 const REQUEST_ARGUMENT_RE = /\bunrecognized request argument(?: supplied)?\s*[:=]?\s*['"`]*temperature\b/i;
 const EXTRA_TEMPERATURE_RE = /\btemperature['"`:\s]*extra inputs (?:are )?not (?:permitted|allowed)\b/i;
+// vLLM serializes this validation row as Python repr inside error.message.
+// Admit only the canonical validation prefix; never scan its input/ctx prose.
+const VLLM_EXTRA_TEMPERATURE_RE = /^\s*\[\s*\{\s*['"]type['"]\s*:\s*['"]extra_forbidden['"]\s*,\s*['"]loc['"]\s*:\s*[\[(]\s*['"]body['"]\s*,\s*['"]temperature['"]\s*,?\s*[\])]\s*,\s*['"]msg['"]\s*:\s*['"]Extra inputs are not permitted['"]/;
 
 /** Read validation evidence only, never request echoes, Pydantic input/ctx or quoted prompts. */
 function temperatureEvidence(text: string): string[] {
   const raw = text.replace(/^openai provider \d+:\s*/, "").trim();
   const evidence: string[] = [];
   function message(value: string): void {
-    evidence.push(value.replace(/\b(?:prompt|messages?|input)['"]?\s*[:=]\s*['"`][\s\S]*/gi, ""));
+    const diagnostic = value.replace(/\b(?:prompt|messages?|input)['"]?\s*[:=]\s*['"`][\s\S]*/gi, "");
+    evidence.push(VLLM_EXTRA_TEMPERATURE_RE.test(diagnostic) ? "temperature: Extra inputs are not permitted" : diagnostic);
   }
   function visit(value: unknown, depth: number): void {
     if (depth > 8) return;

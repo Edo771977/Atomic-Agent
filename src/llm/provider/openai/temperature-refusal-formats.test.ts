@@ -7,6 +7,7 @@ const formats = [
   { error: { message: "Unrecognized request argument supplied: temperature" } },
   { detail: [{ loc: ["body", "temperature"], msg: "Extra inputs are not permitted", type: "extra_forbidden" }] },
   { error: { message: "temperature: Extra inputs are not permitted" } },
+  { error: { message: "[{'type': 'extra_forbidden', 'loc': ('body', 'temperature'), 'msg': 'Extra inputs are not permitted', 'input': 0.2}]" } },
 ];
 function client(body: unknown) {
   const sent: Record<string, unknown>[] = [];
@@ -29,6 +30,7 @@ describe("real chat temperature refusals", () => {
     { error: { message: "Invalid max_tokens", request: { prompt: "temperature is not supported" } } },
     { error: { message: 'Invalid prompt: "temperature is not supported"' } },
     { detail: [{ loc: ["body", "prompt"], msg: "Extra inputs are not permitted", input: "temperature is not supported" }] },
+    { error: { message: "[{'type': 'extra_forbidden', 'loc': ('body', 'prompt'), 'msg': 'Extra inputs are not permitted', 'input': 'temperature is not supported'}]" } },
   ])("does not learn from rejected prompt text: %j", async body => {
     const { provider, fetchImpl } = client(body);
     await expect(provider.complete({ prompt: "temperature is not supported", temperature: 0.2 })).rejects.toThrow();
