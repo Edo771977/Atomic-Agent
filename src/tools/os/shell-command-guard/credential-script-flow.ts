@@ -5,6 +5,7 @@ import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitComman
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { credentialPrintfOutput } from "./credential-printf-output.js";
 import { INDETERMINATE_CREDENTIAL_SCRIPT, xargsShellInput } from "./credential-xargs-input.js";
+import { credentialFlowGroups, type CredentialFlowCommand } from "./credential-flow-groups.js";
 
 const unwrap = (words: readonly string[]) => shellWrapperSegments(words).at(-1) ?? [...words];
 
@@ -62,7 +63,11 @@ function printed(words: readonly string[], input: readonly string[]): string | u
     args = [...args, ...input];
   }
   if (name === "cat" && args.every(arg => arg === "-")) return input.join("\n");
-  if (name === "echo") return args.filter((arg, i) => i !== 0 || !/^-[neE]+$/.test(arg)).join(" ");
+  if (name === "echo") {
+    const flags = /^-[neE]+$/.test(args[0] ?? "") ? args[0]! : "";
+    if (flags.includes("e") || args.some(arg => arg.includes("\\"))) return undefined;
+    return args.slice(flags ? 1 : 0).join(" ") + (flags.includes("n") ? "" : "\n");
+  }
   if (name !== "printf") return undefined;
   return credentialPrintfOutput(args);
 }
@@ -102,47 +107,44 @@ export function credentialScriptFlow(line: string, depth = 0): { line: string; s
       const produced = printed(words, []);
       if (produced !== undefined) scripts.push(produced);
     }
-    if (!placement.process && output !== undefined) resolved = resolved.slice(0, placement.start) + output + resolved.slice(placement.end);
+    if (!placement.process && output !== undefined) resolved = resolved.slice(0, placement.start) + output.replace(/\n+$/, "") + resolved.slice(placement.end);
   }
   const tokens = lexShellLine(masked.restore(resolved), "posix", undefined, true, false, true);
-  let stages: Array<{ words: string[]; input: string[]; unknown: boolean }> = [];
-  let stage = { words: [] as string[], input: [] as string[], unknown: false };
-  let output: string | undefined;
-  const flush = () => {
-    if (stages.length === 0 && stage.words.length === 0 && stage.input.length === 0) return;
-    stages.push(stage);
-    let incoming: string[] = [];
-    let bytes: string | undefined;
-    for (const current of stages) {
-      const input = [...incoming, ...current.input];
-      const literal = current.unknown ? undefined : current.input.length ? current.input.join("") : bytes;
-      const xargs = xargsShellInput(current.words, literal);
-      if (xargs) {
-        scripts.push(...xargs.scripts);
-        if (xargs.uncertain) scripts.push(INDETERMINATE_CREDENTIAL_SCRIPT);
-        // Preserve the established conservative hold on visible CLI fragments.
-        if (!xargs.fixed) scripts.push(...input.map(text => text.replaceAll("\0", "\n")));
-      } else if (consumesCode(current.words)) scripts.push(...input);
-      const value = current.unknown ? undefined : printed(current.words, input);
-      incoming = value === undefined ? input : [...input, value];
-      bytes = value;
-      output = value;
-    }
-    stages = []; stage = { words: [], input: [], unknown: false };
-  };
-  for (let i = 0; tokens && i < tokens.length; i++) {
-    const token = tokens[i]!;
-    if (token.kind === "word") { stage.words.push(token.text); stage.unknown ||= token.dynamic; }
-    else if (token.kind === "redirect") {
-      const value = tokens[++i];
-      if (token.writes === "here-string" && value?.kind === "word" && (token.inputFd ?? 0) === 0) {
-        stage.input.push(value.text);
-        stage.unknown ||= value.dynamic;
-        if (value.expandHeredoc) scripts.push(...(liftSubstitutions(value.text, false, true)?.inner ?? []));
+  for (const token of tokens ?? []) if (token.kind === "word" && token.expandHeredoc) scripts.push(...(liftSubstitutions(token.text, false, true)?.inner ?? []));
+  type Stream = { bytes?: string; origins: string[]; supplied: boolean; grouped?: boolean };
+  const empty: Stream = { origins: [], supplied: false };
+  const evaluate = (groups: CredentialFlowCommand[][], incoming: Stream, grouped = false): Stream => {
+    const results: Stream[] = [];
+    for (const pipeline of groups) {
+      let stream = incoming;
+      for (const current of pipeline) {
+        const input: Stream = current.input.length
+          ? { bytes: current.unknown ? undefined : current.input.join(""), origins: current.input, supplied: true }
+          : current.readsFile ? { origins: [], supplied: true } : stream;
+        if (current.body) {
+          stream = evaluate(current.body, input, true);
+          stream.grouped = true;
+          if (current.unknown) stream.bytes = undefined;
+          continue;
+        }
+        const xargs = xargsShellInput(current.words, input.bytes);
+        if (xargs) {
+          scripts.push(...xargs.scripts);
+          if (xargs.uncertain) scripts.push(INDETERMINATE_CREDENTIAL_SCRIPT);
+          // Retain the established conservative hold on visible CLI fragments.
+          if (!xargs.fixed) scripts.push(...input.origins.map(text => text.replaceAll("\0", "\n")));
+        } else if (consumesCode(current.words)) {
+          scripts.push(...input.origins);
+          if (input.bytes !== undefined) scripts.push(input.bytes);
+          else if (input.supplied && (grouped || input.grouped)) scripts.push(INDETERMINATE_CREDENTIAL_SCRIPT);
+        }
+        const value = current.unknown ? undefined : printed(current.words, input.bytes === undefined ? input.origins : [input.bytes]);
+        stream = { bytes: value, origins: [...input.origins, ...(value === undefined ? [] : [value])], supplied: true, grouped: grouped || input.grouped };
       }
-    } else if (token.kind === "separator" && token.pipe) { stages.push(stage); stage = { words: [], input: [], unknown: false }; }
-    else flush();
-  }
-  flush();
+      results.push(stream);
+    }
+    return { bytes: results.every(result => result.bytes !== undefined) ? results.map(result => result.bytes).join("") : undefined, origins: results.flatMap(result => result.origins), supplied: results.length > 0, grouped: grouped || results.some(result => result.grouped) };
+  };
+  const output = tokens ? evaluate(credentialFlowGroups(tokens), empty).bytes : undefined;
   return { line: resolved, scripts, ...(output === undefined ? {} : { output }) };
 }
