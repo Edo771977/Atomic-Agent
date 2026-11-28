@@ -3,6 +3,8 @@
 Status: current
 Owner: docs/reviews/
 
+This records the initial import. The subsequent [review corrections](w51a-review-corrections.md) extend coverage and contain the current verification results and limitations.
+
 Base: fork main c9aaeedadad412242b00ed230da369ffb7223f81. Origin is Edo771977/Atomic-Agent; upstream is AtomicBot-ai/atomic-agent. This branch is independent of W5.1b.
 
 The two source commits were imported separately with cherry-pick -x: 1bbccd17fb0486f4ea3d56a5b81b5665591a4e50 and ed7c265321541457e69bf09601d4f91f472f0eb1. The conflict preserves the fork CLI documentation: value get/set/unset commands and /api/secrets do not exist. The imported defensive value matcher does not introduce them.

@@ -1,4 +1,5 @@
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,16 +10,18 @@ const evidence = dirname(fileURLToPath(import.meta.url));
 const root = process.cwd();
 const scratch = mkdtempSync(join(tmpdir(), 'w51a-parity-'));
 const previous = 'c9aaeedadad412242b00ed230da369ffb7223f81';
+const sourceHashes = {};
 async function load(label, ref) {
   const outfile = join(scratch, `${label}-personal.mjs`);
   await build({ stdin: { contents: 'export * from \"./src/tools/os/shell/shell-command-argv.ts\"; export { ApprovalGate } from \"./src/approval/approval-gate.ts\";', resolveDir: root, loader: 'ts' }, bundle: true, platform: 'node', format: 'esm', outfile,
-    plugins: ref ? [{ name: 'previous-revision', setup(api) { api.onLoad({ filter: /\.ts$/ }, args => {
+    plugins: [{ name: 'revision-sources', setup(api) { api.onLoad({ filter: /\.ts$/ }, args => {
       const path = relative(root, args.path).replaceAll('\\', '/');
       if (path.startsWith('../')) throw new Error('Unexpected dependency outside repository');
-      const result = spawnSync('git', ['show', `${ref}:${path}`], { cwd: root, encoding: 'utf8', windowsHide: true });
+      const result = ref ? spawnSync('git', ['show', `${ref}:${path}`], { cwd: root, encoding: 'utf8', windowsHide: true }) : { status: 0, stdout: readFileSync(args.path, 'utf8') };
       if (result.status !== 0) throw new Error(result.stderr);
+      (sourceHashes[label] ??= {})[path] = createHash('sha256').update(result.stdout.replaceAll('\r\n', '\n')).digest('hex');
       return { contents: result.stdout, loader: 'ts' };
-    }); } }] : [] });
+    }); } }] });
   return import(pathToFileURL(outfile));
 }
 const before = await load('main', previous), after = await load('w51a');
@@ -62,7 +65,8 @@ for (const line of lines) for (const dialect of ['posix', 'cmd', 'powershell']) 
   const a = inspect(before), b = inspect(after); structuralComparisons++;
   if (JSON.stringify(a) !== JSON.stringify(b)) structuralDifferences.push({ line, dialect, before: a, after: b });
 }
-const result = { previous, decisions, changes, ruleDecisions, decisionChanges, structuralComparisons, structuralDifferences };
+const sourceDifferences = [...new Set([...Object.keys(sourceHashes.main), ...Object.keys(sourceHashes.w51a)])].filter(path => sourceHashes.main[path] !== sourceHashes.w51a[path]);
+const result = { previous, decisions, changes, ruleDecisions, decisionChanges, structuralComparisons, structuralDifferences, sourceHashes, sourceDifferences };
 writeFileSync(join(evidence, 'w51a-personal-parity.json'), JSON.stringify(result, null, 2));
 console.log(JSON.stringify({ decisions, ruleDecisions, decisionChanges: decisionChanges.length, structuralComparisons, structuralDifferences: structuralDifferences.length, changed: changes.length, examples: changes.slice(0, 3) }));
 process.exitCode = changes.length || decisionChanges.length || structuralDifferences.length ? 1 : 0;
