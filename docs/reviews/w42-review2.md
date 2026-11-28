@@ -3,6 +3,8 @@
 Status: current
 Owner: docs/reviews/
 
+The [third review](w42-review3.md) supersedes the affected refusal matching and one/two-character credential rules and records current verification.
+
 PR [#306](https://github.com/Edo771977/Atomic-Agent/pull/306); independent branch from main, merged through `eba996c77`. Each correction is a separate noreply commit.
 
 | Point | Commit | Test-first evidence |

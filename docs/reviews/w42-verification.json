@@ -1,62 +1,75 @@
 {
   "series": "w42",
+  "review_round": 3,
   "date": "2026-11-28",
-  "review_round": 2,
-  "base": "eba996c77301eebe7c9592f6969fc4497566edc9",
+  "base": "31b37ca7701d9119e4cfddad086e4868d704a32e",
   "main_merged": true,
-  "validated_source_commit": "996d71a75a271233e9390578f9513a4aaba72304",
+  "merge_commit": "1afc0592a",
+  "validated_source_commit": "fe3ef38669e28dabac5a1f184b2480468ae81b34",
   "author_email": "209531336+Edo771977@users.noreply.github.com",
   "corrections": [
     {
-      "point": "short-key-classification",
-      "commit": "9f83d61d4",
-      "test": "src/llm/provider/openai/short-key-classification.test.ts; structured-output-fallback.test.ts",
+      "point": "OpenAI/Azure temperature parity",
+      "commit": "ba5b1cfa2",
+      "test": "src/llm/provider/openai/temperature-refusal-parity.test.ts",
       "fail_before_logs": [
-        "306-short-red.log"
+        "temperature-red.log",
+        "request-diagnostics-red.log"
       ]
     },
     {
-      "point": "alphabetic-bearer",
-      "commit": "7000a5db5",
-      "test": "src/llm/provider/verify/provider-detail-credentials.test.ts",
+      "point": "Tiny-key credential context",
+      "commit": "58520a61d",
+      "test": "src/llm/provider/verify/credential-context-redaction.test.ts",
       "fail_before_logs": [
-        "306-bearer-red.log"
+        "context-red.log"
       ]
     },
     {
-      "point": "codex-sentinels",
-      "commit": "fb8e802d6",
+      "point": "Exact Codex Fusion sentinels",
+      "commit": "117aa9439",
       "test": "src/runtime/per-turn-model.test.ts",
       "fail_before_logs": [
-        "306-sentinel-red.log"
+        "spaces-red.log",
+        "padded-default-red.log"
       ]
     },
     {
-      "point": "vllm-repr",
-      "commit": "996d71a75",
-      "test": "src/llm/provider/openai/temperature-refusal-formats.test.ts",
+      "point": "Case-insensitive/base64 Bearer",
+      "commit": "f8dbafa01",
+      "test": "src/llm/provider/verify/provider-detail-credentials.test.ts",
       "fail_before_logs": [
-        "306-vllm-red.log"
+        "bearer-red.log"
+      ]
+    },
+    {
+      "point": "Remaining decisions before masking",
+      "commit": "fe3ef3866",
+      "test": "src/llm/provider/openai/pre-redaction-diagnostics.test.ts",
+      "fail_before_logs": [
+        "diagnostics-red.log"
       ]
     }
   ],
-  "npm_ci": "passed on Windows and Linux; current main lockfile",
+  "npm_ci": "passed on Windows and Linux",
   "static_checks": "lint, imports:check, typecheck:tests and docs:check passed",
   "test_type_debt": 666,
   "new_test_type_errors": 0,
   "runtime_import_cycles": 0,
-  "suite_command": "npx vitest run src/llm src/local-llm src/runtime src/agent/turn src/tools/fusion --maxWorkers=2",
+  "suite_command": "npx vitest run src/llm src/local-llm src/runtime src/agent/turn src/tools/fusion --maxWorkers=4",
   "suite_platform": "Linux",
   "node": "26.13.1",
   "suite_summary": [
-    "619 passed (619)",
-    "8573 passed | 7 skipped (8580)"
+    "634 passed (634)",
+    "8733 passed | 7 skipped (8740)"
   ],
   "suite_passed": true,
-  "suite_log": "306-linux-suite.log",
+  "suite_log": "linux-final-suite.log",
+  "focused_temperature_and_admission_tests": 81,
   "new_quarantine_or_skip_changes": false,
   "protected_areas_manually_changed": false,
   "tls_verification": true,
   "windows_full_suite_this_round": "not run; full required scope completed on Linux",
-  "previous_verification": "w42-review-followup.md"
+  "preliminary_run": "634 files; 8729 passed and 7 skipped before the additional padded-default/request-body parity cases. An intermediate run was stopped to test the final source consistently.",
+  "previous_verification": "w42-review2.md"
 }
