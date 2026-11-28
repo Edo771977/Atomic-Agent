@@ -14,3 +14,7 @@ Before the fix, all six `serve-key-keychain.test.ts` cases failed: migration and
 ## 3. Masking-only dotenv values outside serve
 
 `masks the excluded dotenv owner value in ordinary runtime tool output without exporting it` failed before the fix: the shapeless value was absent from runtime known secrets. `masks the ignored dotenv owner before tool summaries are cut` then exposed the pre-cut compressor seam. The shared registry now owns a replaceable masking-only snapshot per config file; runtime tool/report/export masking and ordinary-tool compression consume it without adding it to process.env or to the server's trace registrations. Both regressions and the dotenv/tool-output/compressor selection pass (48 tests). Missing files clear their snapshot; failed reads retain the last successful snapshot rather than exposing a previously known key.
+
+## 4. Terminal and trace shape policy
+
+The broader serve-only masking is intentional: reply/finish summaries and trace prompts/completions use the shared detector's shape rules in addition to registered exact values. The CLI README now says so explicitly, and distinguishes this from ordinary-runtime masking-only dotenv snapshots. Documentation only; the existing trace empty-registry branch remains intact.
