@@ -171,7 +171,8 @@ describe("AtomicAgentImporter", () => {
     const item = report.items.find((i) => i.kind === "providers" && i.source === "tampered");
     expect(item?.status).toBe("migrated");
     expect(item?.reason).toContain("without its apiKeyCommand");
-    expect(item?.reason).toContain(join(sourceDir, "config.json"));
+    expect(item?.reason).toContain("config.json");
+    expect(item?.reason).not.toContain(sourceDir);
     expect(item?.reason).toContain("atomic-agent config path");
     // The command itself is not echoed into the report.
     expect(item?.reason).not.toContain("OPENAI_API_KEY");

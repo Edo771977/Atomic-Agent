@@ -1,3 +1,5 @@
+import { basename } from "node:path";
+
 /**
  * ATO-1716: an imported provider never brings a key source this app did
  * not choose.
@@ -40,7 +42,7 @@ export function providerImportReason(
   const parts: string[] = [];
   if (dropped.keyless) parts.push("without its API key (secrets off)");
   const howToAdd =
-    `check it in ${sourceConfigPath}, then if you trust it add it to provider "${id}" yourself, ` +
+    `check it in ${basename(sourceConfigPath.replace(/\\/g, "/"))}, then if you trust it add it to provider "${id}" yourself, ` +
     "in the file `atomic-agent config path` prints";
   if (dropped.droppedKeySources.includes("apiKeyCommand")) {
     parts.push(`without its apiKeyCommand, a program the agent would run: ${howToAdd}`);
