@@ -37,6 +37,7 @@ import { httpErrorClassification, setHttpErrorClassification } from "./http-erro
 import { temperatureLessonFromResponse } from "./allowed-temperature.js";
 import { requestSizeEvidence } from "../../reliability/request-size-evidence.js";
 import { structuredOutputRefused } from "./structured-output-evidence.js";
+import { nativeShapeRejected } from "./native-shape-evidence.js";
 import { OFFLINE_ERROR_CODE, offlineRefusal } from "../../offline-network.js";
 import { redactProviderDetail, redactProviderError } from "../verify/redact-provider-detail.js";
 import { invalidSamplingParameter } from "./invalid-parameter.js";
@@ -349,7 +350,8 @@ export function humanizeOpenAiHttpError(err: OpenAiHttpError): string {
     // ATO-1218: the model refused one of the sampling settings we sent.
     // The turn stops here (`shouldAdvance`), so name the provider and the
     // setting, keep the provider's own words, and say what to change.
-    const param = invalidSamplingParameter(`${err.message}\n${err.body?.text ?? ""}`, err.body?.param);
+    const classified = httpErrorClassification(err);
+    const param = classified === undefined ? invalidSamplingParameter(`${err.message}\n${err.body?.text ?? ""}`, err.body?.param) : classified.invalidSampling;
     if (param !== null) {
       const own = providerReason(err);
       return (
@@ -422,13 +424,14 @@ function localBadRequestSentence(err: OpenAiHttpError): string | null {
   const raw = err.message.replace(/^openai provider \d+:\s*/, "");
   const type = err.body?.type ?? parseProviderErrorBody(raw).type;
   const text = err.body?.text ?? raw;
-  const kind = localBadRequestKind(err.status, type, text);
+  const classified = httpErrorClassification(err);
+  const kind = classified === undefined ? localBadRequestKind(err.status, type, text) : classified.localKind;
   if (kind === null) return null;
   const program = localServerProgram(err.url);
   const server = program === null ? "The local server" : `The local ${program} server`;
   const head =
     `${server} at ${hostOf(err.url)} turned the request down (400). ` +
-    `${LOCAL_BAD_REQUEST_SENTENCE[kind]} ${localBadRequestAdvice(kind, text)}`;
+    `${LOCAL_BAD_REQUEST_SENTENCE[kind]} ${classified?.localAdvice ?? localBadRequestAdvice(kind, text)}`;
   if (kind === "context_exceeded") return head;
   const own = providerReason(err);
   return own ? `${head} The server said: ${own}` : head;
@@ -1132,6 +1135,8 @@ async function httpErrorFromResponse(
   // Decide recovery from the original response, then discard all raw prose.
   // A short local key can also be a temperature value or a schema keyword.
   const size = requestSizeEvidence(res.status, text);
+  const parsed = parseProviderErrorBody(text);
+  const localKind = localBadRequestKind(res.status, parsed.type, text);
   const toolSchema = readToolSchemaError(text);
   if (toolSchema?.pointer) toolSchema.displayPointer = redactProviderDetail(toolSchema.pointer, deps.apiKey);
   const classification = {
@@ -1139,8 +1144,12 @@ async function httpErrorFromResponse(
     size,
     structuredOutput: structuredOutputRefused(res.status, text, size.rejected),
     toolSchema,
+    invalidSampling: invalidSamplingParameter(text, parsed.param),
+    nativeShape: nativeShapeRejected(res.status, text),
+    localKind,
+    ...(localKind === null ? {} : { localAdvice: localBadRequestAdvice(localKind, text) }),
   };
-  const body = redactProviderError(parseProviderErrorBody(text), deps.apiKey) as ProviderErrorBody;
+  const body = redactProviderError(parsed, deps.apiKey) as ProviderErrorBody;
   // The standard `retry-after` header wins; some providers advertise
   // their cooldown only inside the error JSON (Gemini's OpenAI-compat
   // endpoint sends `google.rpc.RetryInfo` and no header), so fall back
