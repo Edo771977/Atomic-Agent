@@ -46,6 +46,9 @@ export function parseStepBatch(args: StepBatchParsingArgs): ToolCallBatchParseRe
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
   parsed = admitProseWithoutGrammar(args, completion, parsed);
+  if (completion.grammarSkipped === true) {
+    parsed = requireRepairFormat(args, completion, parseDepsFor(completion, deps), parsed);
+  }
   parsed = rewriteParsedBatch(args, parsed);
   if (parsed.ok) {
     const taken = policy.takeProgressNote(parsed.batch, completion);

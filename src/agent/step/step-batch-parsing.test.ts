@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { compressToolResult } from "../../compressor/result-compressor.js";
 import type { ToolCallBatch } from "../../llm/grammar/tool-call-grammar.js";
 import type { CompletionResult } from "../../llm/llama-server-client.js";
+import type { ToolCallTransport } from "../../llm/provider/completion-types.js";
 import { PLAIN_INSTRUCT_PROFILE } from "../../llm/model-profile.js";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import type { StepBatchPolicy } from "./step-batch-policy.js";
@@ -22,7 +23,7 @@ function registryWith(...names: string[]): ToolRegistry {
   return registry;
 }
 
-function run(content: string, extra: Partial<CompletionResult> = {}) {
+function run(content: string, extra: Partial<CompletionResult> = {}, toolTransport: ToolCallTransport = "grammar") {
   const messages: string[] = [];
   const log = (message: string) => {
     messages.push(message);
@@ -30,7 +31,7 @@ function run(content: string, extra: Partial<CompletionResult> = {}) {
   const ctx = { session: { id: "s-1" }, stepIndex: 1, toolDescriptors: [] } as unknown as StepContext;
   const deps = {
     profile: PLAIN_INSTRUCT_PROFILE,
-    toolTransport: "grammar",
+    toolTransport,
     toolCallAdapter: null,
     registry: registryWith("os.fs.read", "reply"),
     logger: { info: log, warn: log, error: log, debug: log },
@@ -74,15 +75,24 @@ describe("parseStepBatch on a completion served without the grammar (ATO-1675)",
     } });
   });
 
-  it("preserves a registered tool in a permissive JSON shape", () => {
+  it("sends a bare registered call without the grammar to repair", () => {
     const { parsed } = run('{"name":"os.fs.read","path":"a.ts"}', { grammarSkipped: true });
-    expect(parsed).toMatchObject({ ok: true, batch: { calls: [{ tool: "os.fs.read" }] } });
+    expect(parsed.ok).toBe(false);
   });
 
-  it("still parses a call the model wrote", () => {
-    const { parsed } = run('Reading it.\n[{"tool":"os.fs.read","args":{"path":"a.ts"}}]', { grammarSkipped: true });
-    expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(parsed.batch.calls).toEqual([{ tool: "os.fs.read", args: { path: "a.ts" } }]);
+  it.each(["grammar", "native_tools"] as const)("sends a call embedded in first-response prose without the grammar to repair (%s)", (toolTransport) => {
+    const { parsed } = run('Reading it.\n[{"tool":"os.fs.read","args":{"path":"a.ts"}}]\nThis is an example.', { grammarSkipped: true }, toolTransport);
+    expect(parsed.ok).toBe(false);
+  });
+
+  it.each(["grammar", "native_tools"] as const)("retains legacy initial parsing without grammarSkipped (%s)", (toolTransport) => {
+    const { parsed } = run('Reading it.\n[{"tool":"os.fs.read","args":{"path":"a.ts"}}]\nDone.', {}, toolTransport);
+    expect(parsed).toMatchObject({ ok: true, batch: { calls: [{ tool: "os.fs.read", args: { path: "a.ts" } }] } });
+  });
+
+  it("still parses a complete call array without the grammar", () => {
+    const { parsed } = run('[{"tool":"os.fs.read","args":{"path":"a.ts"}}]', { grammarSkipped: true });
+    expect(parsed).toMatchObject({ ok: true, batch: { calls: [{ tool: "os.fs.read", args: { path: "a.ts" } }] } });
   });
 
   it("sends a botched JSON body to repair, never echoing it as a reply", () => {
@@ -143,16 +153,12 @@ describe("parseStepBatch on a completion served without the grammar (ATO-1675)",
     expect(parsed.ok).toBe(false);
   });
 
-  it("reads prose with a fenced {name, arguments} call as that call, never as a reply", () => {
-    // A well-formed call to an unknown tool is the call, as on the
-    // grammar path: the step answers it with the unknown-tool result
-    // (`validateBatch` leaves unregistered names to dispatch).
+  it("sends prose with a fenced unknown call without the grammar to repair", () => {
     const { parsed } = run(
       'Reading.\n```json\n{"name":"os.fs.reed","arguments":{"path":"a.ts"}}\n```',
       { grammarSkipped: true },
     );
-    expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(parsed.batch.calls).toEqual([{ tool: "os.fs.reed", args: { path: "a.ts" } }]);
+    expect(parsed.ok).toBe(false);
   });
 });
 
