@@ -28,3 +28,7 @@ All **326 tests** in the final detector/configuration/consumer selection pass, i
 All four requested checks pass, including 666 existing test-type diagnostics and no new errors. The exact requested test selection finishes with **5,869 passed, 24 failed and 37 skipped**. All 24 failure names reproduce on the same main `314fa3027` in the selected CLI/HTTP baseline files (91 passed, 24 failed, five skipped). That baseline is not a complete main-suite run. No new skip, timeout or exclusion was added. **The complete selection is not green.**
 
 All 228 new parity cases, the empty-value regression, six real serve startups and six launch HTTP boundary cases pass. See [normalized evidence and failure names](w52-sixth-verification.json). A newer memory-consolidation main arrived during the run; its integration checks are reported separately.
+
+## Final main integration
+
+Main `de4b40a0d` (#332/#342 memory consolidation) was merged without conflicts after the complete selection above. All four static/documentation checks pass again, with 666 existing type diagnostics and no new errors. The complete memory area plus shared snapshot/consumer boundaries, runtime memory services, six real serve startups, six HTTP launch boundaries and Windows registration checks pass **1,281 tests, zero failures, zero skips**. These are focused integration checks after the memory-only merge; the full CLI/HTTP selection was not repeated.

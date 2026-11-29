@@ -552,5 +552,52 @@
       "passed": 6,
       "failed": 0
     }
+  },
+  "postMerge": {
+    "main": "de4b40a0d2016a049b75ca2f02c18183c9ca5b05",
+    "testedTree": "21f6efff96265ec25a5349e7688547f6171fe651",
+    "checks": [
+      {
+        "command": "npm run lint",
+        "exit": 0
+      },
+      {
+        "command": "npm run imports:check",
+        "exit": 0
+      },
+      {
+        "command": "npm run typecheck:tests",
+        "exit": 0
+      },
+      {
+        "command": "npm run docs:check",
+        "exit": 0
+      }
+    ],
+    "command": "npx vitest run src/memory src/config/serve-key-snapshot-parity.test.ts src/config/serve-key-empty-snapshots.test.ts src/config/serve-key-weak-snapshots.test.ts src/error-reporting/configured-secret-consumers.test.ts src/error-reporting/secret-detector-boundaries.test.ts src/error-reporting/process-secrets.test.ts src/cli/serve-key-startup.test.ts src/http/launch-runtime-boundaries.test.ts src/runtime/composition/runtime-memory-services.test.ts scripts/run-windows-core-tests.test.ts",
+    "tests": {
+      "passed": 1281,
+      "failed": 0,
+      "skipped": 0
+    },
+    "note": "Focused integration checks after the memory-only main update, not a repeat of the complete CLI/HTTP selection.",
+    "boundaries": {
+      "serve-key-startup.test.ts": {
+        "passed": 6,
+        "failed": 0
+      },
+      "serve-key-empty-snapshots.test.ts": {
+        "passed": 1,
+        "failed": 0
+      },
+      "serve-key-snapshot-parity.test.ts": {
+        "passed": 228,
+        "failed": 0
+      },
+      "launch-runtime-boundaries.test.ts": {
+        "passed": 6,
+        "failed": 0
+      }
+    }
   }
 }
