@@ -1,0 +1,269 @@
+{
+  "series": "W2.3",
+  "pr": 338,
+  "main_merged": "0fc7358489894d337992a2cc0f11968404ff94b8",
+  "merge_commit": "0ad7af9f5",
+  "validated_code_head": "0ad7af9f5c08af187118a4b2a8057a09d5eebaa6",
+  "date": "2026-11-29",
+  "node": "26.13.1",
+  "checks": {
+    "lint": "pass",
+    "imports:check": "pass",
+    "typecheck:tests": "pass",
+    "docs:check": "pass"
+  },
+  "test_type_debt": 666,
+  "new_type_diagnostics": 0,
+  "command": "npx vitest run src/scheduler src/runtime src/tasks scripts/run-windows-core-tests.test.ts",
+  "execution": "Both complete selections use --maxWorkers=2 and JSON reporting; no exclusions added.",
+  "windows": {
+    "report": "w23-windows-full.json",
+    "passed": 1850,
+    "failed": 4,
+    "skipped": 1,
+    "files": 170,
+    "failures": [
+      {
+        "file": "project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ]
+  },
+  "linux": {
+    "report": "w23-linux-full.json",
+    "passed": 1854,
+    "failed": 0,
+    "skipped": 1,
+    "files": 170,
+    "failures": []
+  },
+  "windows_failures_reproduced_on_main": true,
+  "baseline": {
+    "report": "main-windows-comparison.json",
+    "passed": 104,
+    "failed": 20,
+    "skipped": 2,
+    "files": 8,
+    "failures": [
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      },
+      {
+        "file": "project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "backend-installer-stable-repo.test.ts",
+        "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+      },
+      {
+        "file": "core-contract.test.ts",
+        "test": "Core host contract accepts its own data folder reported through a symlinked path"
+      },
+      {
+        "file": "runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ]
+  },
+  "points": [
+    {
+      "point": "1: evento durante il debounce al passaggio di leadership",
+      "commit": "f4d7c60ba",
+      "red": [
+        "w23-1-red"
+      ],
+      "green": [
+        "w23-1-green"
+      ],
+      "detail": "Il manager consegna il task al claim prima di confirmLeader, poi usa la conferma per chiudere i watcher del vecchio leader. La prova riproduce A in debounce, B che acquisisce leadership e scansiona il file come esistente, infine il flush di A: un task. Rimangono le prove di consegna doppia e crash transazionale.",
+      "red_reports": [
+        {
+          "report": "w23-1-red.json",
+          "passed": 0,
+          "failed": 1,
+          "skipped": 2,
+          "files": 1,
+          "failures": [
+            {
+              "file": "file-trigger-handover.test.ts",
+              "test": "file triggers across a leadership hand-over (ATO-2508) keeps the old leader's debounced event when the new leader scans it as pre-existing"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "w23-1-green.json",
+          "passed": 8,
+          "failed": 0,
+          "skipped": 0,
+          "files": 2,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "2 + 3: TTL, pruning e cancellazione delle ricevute hash",
+      "commit": "52ce1a235",
+      "red": [
+        "w23-2-red"
+      ],
+      "green": [
+        "w23-2-green",
+        "w23-prune-tick"
+      ],
+      "detail": "TTL documentato di 24 ore; pruning all’apertura, nelle transazioni evento e nei tick dello scheduler. Unlink elimina firme in memoria e ricevute del file; cancellazione/purge/cancel del task elimina la ricevuta collegata. La tabella conserva hash SHA-256, timestamp e identificativo task, senza percorsi in chiaro. La migrazione rimuove le vecchie ricevute non associabili. Claim, task e collegamento restano in un’unica transazione immediata.",
+      "red_reports": [
+        {
+          "report": "w23-2-red.json",
+          "passed": 0,
+          "failed": 3,
+          "skipped": 17,
+          "files": 2,
+          "failures": [
+            {
+              "file": "file-trigger-watcher.test.ts",
+              "test": "FileTriggerWatcher delivers a restored file with identical mtime and size after its unlink"
+            },
+            {
+              "file": "task-file-trigger-claims.test.ts",
+              "test": "atomic durable file-trigger tasks expires and prunes receipts after 24 hours"
+            },
+            {
+              "file": "task-file-trigger-claims.test.ts",
+              "test": "atomic durable file-trigger tasks removes the receipt when its task is purged or cancelled"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "w23-2-green.json",
+          "passed": 25,
+          "failed": 0,
+          "skipped": 0,
+          "files": 3,
+          "failures": []
+        },
+        {
+          "report": "w23-prune-tick.json",
+          "passed": 1,
+          "failed": 0,
+          "skipped": 49,
+          "files": 1,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "4: limite di riconsegna e contenimento degli errori di storage",
+      "commit": "cf2b4947a",
+      "red": [
+        "w23-4-red"
+      ],
+      "green": [
+        "w23-4-green"
+      ],
+      "detail": "Il README esplicita la scelta consentita dalla revisione: dopo un errore di inserimento il watcher registra l’errore ma non riconsegna automaticamente l’evento; occorre modificare o rimuovere e riaggiungere il file dopo il ripristino dello storage. Anche gli errori di invalidazione delle ricevute passano per la coda con logging e non sfuggono dal callback del watcher. La regressione test-first copre questa propagazione.",
+      "red_reports": [
+        {
+          "report": "w23-4-red.json",
+          "passed": 0,
+          "failed": 1,
+          "skipped": 13,
+          "files": 1,
+          "failures": [
+            {
+              "file": "file-trigger-watcher.test.ts",
+              "test": "FileTriggerWatcher logs an invalidation storage failure without throwing out of the watcher callback"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "w23-4-green.json",
+          "passed": 18,
+          "failed": 0,
+          "skipped": 0,
+          "files": 2,
+          "failures": []
+        }
+      ]
+    }
+  ]
+}

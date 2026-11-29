@@ -15,6 +15,12 @@ import {
  * processes sharing one state dir never both file a task for the same
  * file; leadership loss and shutdown close every watcher.
  *
+ * A former leader closes its watchers only on its next scheduler tick,
+ * so right after a hand-over both processes watch for a moment
+ * (ATO-2508). Each hit therefore asks `confirmLeader` (the lock, read
+ * again now). The fire callback receives the shared event key and must
+ * claim it atomically with task creation in the task store.
+ *
  * `reload` swaps the definitions: removed or changed entries stop, new
  * or changed ones start (if leading). Bootstrap wires the definitions
  * read at startup, so an edit to `fileTriggers` in config.json takes
@@ -29,7 +35,10 @@ export interface FileTriggerManagerOptions {
   clock: FileTriggerClock;
   homeDir: string;
   /** Files the task; must not throw (log and drop instead). */
-  fire(task: FileTriggerFire): void;
+  fire(task: FileTriggerFire, claimKey: string, fileKey: string): void;
+  forget?(fileKey: string): void;
+  /** Whether this process still leads, asked right before each hit files. */
+  confirmLeader?: () => boolean;
   logger?: StructuredLogger;
   maxWatchers?: number;
 }
@@ -142,11 +151,21 @@ export class FileTriggerManager {
       factory: this.options.factory,
       fs: this.options.fs,
       clock: this.options.clock,
-      fire: (task) => this.options.fire(task),
+      fire: (task, claimKey, fileKey) => this.fireIfOwner(task, claimKey, fileKey),
+      ...(this.options.forget ? { forget: this.options.forget } : {}),
       ...(this.options.logger ? { logger: this.options.logger } : {}),
     });
     watcher.start();
     this.options.logger?.info("file trigger watching", { trigger: name, path: root.path });
     return watcher;
+  }
+
+  private fireIfOwner(task: FileTriggerFire, claimKey: string, fileKey: string): void {
+    if (!this.leading) return;
+    this.options.fire(task, claimKey, fileKey);
+    // A delivered event belongs to its durable claim, even after lock handover.
+    // Observe lost leadership only after committing; the next watcher ignores
+    // files in its initial scan and cannot replace this debounced delivery.
+    this.options.confirmLeader?.();
   }
 }
