@@ -11,7 +11,8 @@ import { AgentMetrics } from "../../tracing/agent-metrics.js";
 
 import { ConsolidatorJob } from "./consolidator-job.js";
 import { DistillRunner } from "./distill-runner.js";
-import { createEmptySessionState } from "../../session/session-state.js";
+import { createEmptySessionState, recordTurn } from "../../session/session-state.js";
+import { assistantReplyTurn, userTurn } from "../../session/conversation-turn.js";
 import { finalizeAgentTurn, type TurnFinalizationContext } from "../../agent/turn/turn-finalization.js";
 
 type Event = { name: string; value: number; tags?: Record<string, string> };
@@ -231,11 +232,17 @@ describe("ConsolidatorJob (phase 5, scenario 5.A)", () => {
     });
   });
 
-  it("forms no tag cluster from incognito turn finalization", async () => {
-    h.dispose(); h = makeHarness({ requireSharedTag: true });
-    const state = createEmptySessionState({ id: "incognito-cluster", workingDir: "/w", incognito: { since: 1, owner: "{}" } });
+  it.each([false, true])("compares candidate formation with incognito=%s against the same ordinary reply", async (incognito) => {
+    h.dispose();
+    h = makeHarness({ requireSharedTag: true });
+    let state = createEmptySessionState({
+      id: "deployment-cluster", workingDir: "/w",
+      ...(incognito ? { incognito: { since: 1, owner: "{}" } } : {}),
+    });
+    state = recordTurn(state, userTurn("deployment advice"));
+    state = recordTurn(state, assistantReplyTurn("Use the deployment checklist."));
     const context: TurnFinalizationContext = {
-      state, options: { maxSteps: 3, signal: new AbortController().signal, userMessage: "private deployment advice" },
+      state, options: { maxSteps: 3, signal: new AbortController().signal, userMessage: "deployment advice" },
       reason: "reply", stepsTaken: 1, turnIndex: 0, turnStartedAt: 10, taskStartedAt: 10, stepCeiling: 3,
       stopCause: "step_ceiling", creditStop: null, endedOnFinalizationStep: false,
       surfacedLessonIds: new Set(), surfacedProcedureIds: new Set(), surfacedNoteIds: new Set(),
@@ -243,12 +250,14 @@ describe("ConsolidatorJob (phase 5, scenario 5.A)", () => {
     let reflections = 0;
     finalizeAgentTurn(context, { reflectionRunner: { abortPending() {}, reflect: async () => {
       reflections++;
-      for (let i = 0; i < 3; i++) h.memoryStore.store({ content: `private deployment advice ${i}`, tags: ["deployment"] });
+      for (let i = 0; i < 3; i++) h.memoryStore.store({ content: `deployment advice ${i}`, tags: ["deployment"], workingDir: "/w" });
     } } }, () => []);
-    expect(reflections).toBe(0);
+    expect(reflections).toBe(incognito ? 0 : 1);
+    expect(h.memoryStore.list()).toHaveLength(incognito ? 0 : 3);
     const result = await h.job.runOnce();
-    expect(result.clustersConsidered).toBe(0);
-    expect(h.llmCalls).toBe(0);
+    expect(result.clustersConsidered).toBe(incognito ? 0 : 1);
+    expect(result.lessonsCreated).toBe(incognito ? 0 : 1);
+    expect(h.llmCalls).toBe(incognito ? 0 : 1);
   });
 
   it("promotes a 3-episode CC into one lesson and archives parents (5.A.1, 5.A.2, 5.A.3, 5.A.5, 5.A.8)", async () => {
