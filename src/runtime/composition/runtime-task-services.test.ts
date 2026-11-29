@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { loadConfig, resetConfigCache } from "../../config/index.js";
 import type { AtomicAgentConfig } from "../../config/index.js";
 import { TaskStore } from "../../tasks/task-store.js";
+import { FileTriggerManager } from "../../scheduler/file-trigger-manager.js";
+import { triggerConfig } from "../../scheduler/file-trigger-test-helpers.js";
 import type { TaskRunnerRuntime } from "../../tasks/task-runner.js";
 import { createEmptySessionState, type SessionState } from "../../session/index.js";
 import { ToolRegistry } from "../../tools/tool-registry.js";
@@ -176,6 +178,23 @@ describe("runtime task service phases", () => {
     scheduler?.start(); await vi.advanceTimersByTimeAsync(100);
     expect(due).toHaveBeenCalledWith(expect.any(Number), 3, expect.any(AbortSignal));
     await scheduler?.stop(); expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("retries timed-out file trigger creation on the next leading tick and stops retrying after shutdown", async () => {
+    const { runner } = runnerFixture(); vi.useFakeTimers();
+    config.tasks.schedulerTickMs = 100;
+    config.fileTriggers = { inbox: triggerConfig({ path: dir }) };
+    vi.spyOn(FileTriggerManager.prototype, "setLeader").mockResolvedValue(undefined);
+    const retry = vi.spyOn(FileTriggerManager.prototype, "retry").mockResolvedValue(undefined);
+    const sidecar = { tick: vi.fn().mockResolvedValue(undefined) };
+    scheduler = createRuntimeScheduler({ config, taskRunner: runner, logger, metrics, sidecars: [sidecar] });
+    scheduler!.start(); await vi.advanceTimersByTimeAsync(100);
+    expect(retry).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(retry).toHaveBeenCalledOnce();
+    expect(sidecar.tick).toHaveBeenCalledOnce();
+    await scheduler!.stop(); await vi.advanceTimersByTimeAsync(100);
+    expect(retry).toHaveBeenCalledOnce();
   });
 
   // ATO-416: the desktop's `atag serve` and the TUI share the state dir;

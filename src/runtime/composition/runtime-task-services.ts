@@ -351,7 +351,10 @@ export function createRuntimeScheduler(args: {
     ...(fileTriggers
       ? { onLeadershipChange: (leading: boolean) => fileTriggers.setLeader(leading) }
       : {}),
-    ...(sidecars && sidecars.length > 0 ? { sidecars } : {}),
+    sidecars: [
+      ...(fileTriggers ? [{ tick: () => fileTriggers.retry() }] : []),
+      ...(sidecars ?? []),
+    ],
   });
   return scheduler;
 }
