@@ -17,9 +17,16 @@ describe("registered engine identity, beyond its process name", () => {
   it.each(["win32", "linux"] as const)("%s: same identity permits signalling; reused or unreadable identity never does", async platform => {
     expect((await judgeEnginePid(4242, deps({}, platform))).signal).toBe(true);
     expect((await judgeEnginePid(4242, deps({ pidStartTimeMs: expected.pidStartTimeMs + 2000 }, platform))).signal).toBe(false);
-    expect((await judgeEnginePid(4242, deps({ pidExecutable: "/foreign/backend/llama-server" }, platform))).signal).toBe(false);
+    expect((await judgeEnginePid(4242, deps({ pidExecutable: "/foreign/backend/llama-server" }, platform))).signal).toBe(true);
     expect((await judgeEnginePid(4242, { ...deps({}, platform), readIdentity: async () => ({}) })).signal).toBe(false);
     expect((await judgeEnginePid(4242, { ...deps({}, platform), record: undefined })).signal).toBe(false);
+  });
+
+  it("keeps the same start identity after the executable is deleted or moved", async () => {
+    for (const image of ["/owned/backend/llama-server (deleted)", "/owned/backend.old/llama-server"]) {
+      expect((await judgeEnginePid(4242, deps({ pidExecutable: image }))).signal).toBe(true);
+    }
+    expect((await judgeEnginePid(4242, deps({ pidExecutable: "/usr/bin/sleep" }))).signal).toBe(false);
   });
 
   it("discards a reused live PID record without authorizing a signal", async () => {

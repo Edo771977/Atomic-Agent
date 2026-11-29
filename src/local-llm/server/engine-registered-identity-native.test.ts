@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -42,6 +42,17 @@ async function fixture() {
 }
 
 describe.skipIf(!["linux", "win32"].includes(process.platform))("native registered PID safety, real OS and subprocesses", () => {
+  it.skipIf(process.platform !== "linux").each(["replace", "rename"])("stops the same registered process after a backend %s", async operation => {
+    const f = await fixture();
+    await recordEnginePid(f.pidPath, f.pid, f.bin);
+    writeFileSync(f.pidPath, String(f.pid));
+    if (operation === "replace") unlinkSync(f.bin);
+    else { renameSync(join(f.dir, "backend"), join(f.dir, "backend.old")); mkdirSync(join(f.dir, "backend")); }
+    copyFileSync(process.execPath, f.bin);
+    await stopDaemon(f.dir, { port: f.port, timeoutMs: 2000 });
+    expect(await isPortOpen(f.port)).toBe(false);
+    expect(existsSync(f.pidPath)).toBe(false);
+  }, 30_000);
   it("registers and stops its child through a real data-directory symlink or junction", async () => {
     const f = await fixture();
     const link = join(f.dir, "alias");
@@ -74,7 +85,7 @@ describe.skipIf(!["linux", "win32"].includes(process.platform))("native register
     expect(existsSync(`${f.pidPath}.identity.json`)).toBe(false);
   }, 30_000);
 
-  it("signals its own registered instance but refuses a changed start time and another executable path", async () => {
+  it("signals the same registered instance despite path changes, and refuses a changed start time", async () => {
     const f = await fixture();
     await recordEnginePid(f.pidPath, f.pid, f.bin);
     writeFileSync(f.pidPath, String(f.pid));
@@ -82,7 +93,7 @@ describe.skipIf(!["linux", "win32"].includes(process.platform))("native register
     expect(record?.pid).toBe(f.pid);
     expect((await judgeEnginePid(f.pid, { record })).signal).toBe(true);
     expect((await judgeEnginePid(f.pid, { record: { ...record, pidStartTimeMs: record.pidStartTimeMs! - 2000, pidStartId: undefined } })).signal).toBe(false);
-    expect((await judgeEnginePid(f.pid, { record: { ...record, pidExecutable: join(f.dir, "other", "llama-server") } })).signal).toBe(false);
+    expect((await judgeEnginePid(f.pid, { record: { ...record, pidExecutable: join(f.dir, "other", "llama-server") } })).signal).toBe(true);
     const start = await readCoreProcessIdentityAsync(f.pid);
     expect(start.pidStartTimeMs).toBe(record.pidStartTimeMs);
     await stopDaemon(f.dir, { port: f.port, timeoutMs: 2000 });

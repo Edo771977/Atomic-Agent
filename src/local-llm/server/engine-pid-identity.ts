@@ -1,5 +1,4 @@
 import { appendFileSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { isAbsolute } from "node:path";
 import { readCoreProcessIdentityAsync, type CoreProcessIdentity } from "../core/core-process-identity.js";
 import { PENDING_EXIT_MAX_AGE_MS } from "../core/core-pending-exit.js";
 
@@ -80,13 +79,16 @@ export async function judgeEnginePid(pid: number, deps: EnginePidDeps = {}): Pro
   if ((expected.pidStartId && current.pidStartId && expected.pidStartId !== current.pidStartId) ||
     (typeof expected.pidStartTimeMs === "number" && typeof current.pidStartTimeMs === "number" &&
       Number.isFinite(expected.pidStartTimeMs) && Number.isFinite(current.pidStartTimeMs) &&
-      Math.abs(expected.pidStartTimeMs - current.pidStartTimeMs) > (platform === "linux" ? 10 : 0)) ||
-    (typeof expected.pidExecutable === "string" && image !== null && !sameImage(expected.pidExecutable, image, platform))) {
+      Math.abs(expected.pidStartTimeMs - current.pidStartTimeMs) > (platform === "linux" ? 10 : 0))) {
     return { signal: false, why: "different", image };
   }
-  if (!sameStart(expected, current, platform) || typeof expected.pidExecutable !== "string" || image === null ||
-    !isAbsolute(expected.pidExecutable) && !/^[a-z]:[\\/]/i.test(expected.pidExecutable)) return { signal: false, why: "unknown", image };
-  return { signal: true };
+  // Start identity names the running instance; backend updates can move or
+  // unlink its executable without starting a different process.
+  if (sameStart(expected, current, platform)) return { signal: true };
+  if (typeof expected.pidExecutable === "string" && image !== null && !sameImage(expected.pidExecutable, image, platform)) {
+    return { signal: false, why: "different", image };
+  }
+  return { signal: false, why: "unknown", image };
 }
 /** Unknown identity never permits a signal; retain it only for the existing ten-minute ceiling. */
 export async function dropNonEnginePid(pid: number, pidPath: string, logPath: string, deps: EnginePidDeps = {}): Promise<boolean> {

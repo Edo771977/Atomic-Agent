@@ -21,9 +21,10 @@ vi.mock("./port-holder.js", async (importOriginal) => {
   return { ...actual, runCommand: async () => null, readExecutablePath: (pid: number) => imageMock(pid) };
 });
 
+const startIdentityMock = vi.hoisted(() => vi.fn(async (): Promise<{ pidStartTimeMs?: number }> => ({ pidStartTimeMs: 1700000000000 })));
 vi.mock("../core/core-process-identity.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../core/core-process-identity.js")>();
-  return { ...actual, readCoreProcessIdentityAsync: async () => ({ pidStartTimeMs: 1700000000000 }) };
+  return { ...actual, readCoreProcessIdentityAsync: startIdentityMock };
 });
 
 /** The ports `getConfig()` reports; a test sets them before a stop that names none. */
@@ -111,6 +112,7 @@ function onPlatform(platform: NodeJS.Platform): void {
 
 beforeEach(() => {
   execSyncMock.mockReset();
+  startIdentityMock.mockReset(); startIdentityMock.mockResolvedValue({ pidStartTimeMs: 1700000000000 });
   imageMock.mockReset();
   imageMock.mockResolvedValue("C:\\atag\\backend\\llama-server.exe");
 });
@@ -264,11 +266,20 @@ describe("a recorded pid that is not our llama-server any more (ATO-2766)", () =
     expect(readFileSync(resolveLogFilePath(dir), "utf-8")).toContain("not-engine; not signalled");
   });
 
-  it("Windows: an image that cannot be read fails closed", async () => {
+  it("Windows: a matching recorded start still permits one stop when the image is unreadable", async () => {
+    onPlatform("win32"); const dir = dataDir();
+    writeFileSync(resolveEmbeddingPidFilePath(dir), "5151", "utf8");
+    imageMock.mockResolvedValue(null); fakeProcess(2);
+    await stopEmbeddingDaemon(dir, { port: await freePort(), timeoutMs: 300 });
+    expect(execSyncMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("Windows: an unreadable start identity fails closed", async () => {
     onPlatform("win32");
     const dir = dataDir();
     writeFileSync(resolveEmbeddingPidFilePath(dir), "5151", "utf-8");
     imageMock.mockResolvedValue(null);
+    startIdentityMock.mockResolvedValue({});
     fakeProcess(Number.POSITIVE_INFINITY);
 
     await stopEmbeddingDaemon(dir, { port: await freePort(), timeoutMs: 300 });

@@ -50,3 +50,6 @@ W4.3a records legacy child identity at spawn in `<pid file>.identity.json`. Stop
 
 
 Child registration writes a tracking record before OS probes. Canonical executable paths use realpath.native, resolving symlinks, junctions and Windows short names before case/separator comparison. A failed image read does not discard the child's readable start identity. A slow or timed-out PowerShell probe leaves the initial PID/executable record in place; it never permits a signal without a subsequently verified identity. A healthy legacy/provisional daemon can be recovered by the checked adoption path.
+
+
+A verified matching process start is authoritative across backend replacement: Linux's (deleted) suffix or a move into backend.old does not change that instance's ownership. Executable evidence can still reject a non-engine process; a changed start always rejects PID reuse. When start identity cannot be verified, image evidence can refuse an inconsistent record but never authorizes a signal by itself.
