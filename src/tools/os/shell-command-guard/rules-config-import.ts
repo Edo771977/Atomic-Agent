@@ -43,7 +43,7 @@ function literalBodyCandidates(segments: readonly (readonly string[])[]): string
   for (let depth = 0; depth < 8 && pending.length; depth++) {
     const bodies = pending.flatMap(words => literalScripts(words, true)).filter(body => { if (seen.has(body)) return false; seen.add(body); return true; });
     pending = bodies.flatMap(body => [...outerSegments(body), ...credentialCommandSegments({ cmd: body, rawArgs: [], cwd: "" })])
-      .map(words => [...compoundWords(words)]).filter(words => words.length > 0);
+      .map(words => [...compoundWords(words)]).filter(words => words.length > 0).flatMap(words => [words, ...findCommands(words)]);
     result.push(...pending.map(words => [...words]));
   }
   return result;
@@ -67,6 +67,22 @@ function invocationTarget(words: readonly string[], depth = 0, boundary?: { rese
   return identity === null ? unwrapped : invocationTarget(identity, depth + 1, boundary);
 }
 
+/** Only the first operand of each find execution action is a program. */
+function findCommands(words: readonly string[]): string[][] {
+  const target = invocationTarget(words);
+  if (!["find", "gfind"].includes(programName(target[0] ?? ""))) return [];
+  const commands: string[][] = [];
+  for (let i = 1; i < target.length; i++) {
+    if (!["-exec", "-execdir", "-ok", "-okdir"].includes(target[i]!)) continue;
+    const end = target.findIndex((word, index) => index > i && [";", "+"].includes(word));
+    const command = target.slice(i + 1, end < 0 ? undefined : end);
+    if (command.length) commands.push([...command]);
+    if (end < 0) break;
+    i = end;
+  }
+  return commands;
+}
+
 /** Scoped resets follow their wrapper's descendants, not unrelated commands. */
 function resetTargets(segments: readonly (readonly string[])[]): { explicit: Set<string>; privileged: Set<string>; nested: string[][] } {
   const explicit = new Set<string>(), privileged = new Set<string>();
@@ -87,7 +103,7 @@ function resetTargets(segments: readonly (readonly string[])[]): { explicit: Set
       ...credentialCommandSegments({ cmd: target[0] ?? "", rawArgs: target.slice(1), cwd: "" }),
     ];
     for (const descendant of [...descendants]) {
-      descendants.push(...literalScripts(descendant).flatMap(outerSegments).map(part => [...compoundWords(part)]).filter(part => part.length > 0));
+      descendants.push(...findCommands(descendant), ...literalScripts(descendant).flatMap(outerSegments).map(part => [...compoundWords(part)]).filter(part => part.length > 0));
     }
     nested.push(...descendants);
     for (const descendant of descendants) {
@@ -107,7 +123,7 @@ export const configImportRule: Rule = {
   match(_input, raw) {
     const top = topLevelSegments(raw);
     const literal = literalMarkerMention(raw);
-    const segments = [...top, ...credentialCommandSegments(raw)].map(words => [...compoundWords(words)]).filter(words => words.length > 0);
+    const segments = [...top, ...credentialCommandSegments(raw)].map(words => [...compoundWords(words)]).filter(words => words.length > 0).flatMap(words => [words, ...findCommands(words)]);
     if (literal) segments.push(...literalBodyCandidates(segments));
     const localTargets = new Set<string>();
     const persistent = markerResetSegments(top, command => localTargets.add(JSON.stringify(invocationTarget(command))));

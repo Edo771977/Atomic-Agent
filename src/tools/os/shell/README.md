@@ -36,6 +36,8 @@ Without a recognized reset, a calculated executable qualifies for literal co-pre
 
 Internal brace alternatives, including empty and nested alternatives, count when any alternative contains the marker prefix. The reader tracks prefix states without running a shell or enumerating the Cartesian expansion. More than 32 nested alternative groups retain conservative literal evidence.
 
+For find execution actions (-exec, -execdir, -ok and -okdir), the first operand is inspected as a command until the action's semicolon or plus terminator. The same agent-consumer decision covers xargs and parallel command templates. File-name patterns and ordinary data operands do not become executable names.
+
 Without literal marker evidence, existing reset rules remain: recursive literal eval bodies, unset/export/declarations with builtin/command prefixes, env -i, identity wrappers and scoped child-shell changes. Unresolved namerefs followed by removal retain their existing conservative handling; unrelated names remain ordinary.
 
 The reserved word time, including -p and --, is read before a reset too. Eval consumes its optional -- delimiter, including after builtin; quoting and continued/multiline forms use the same classification.

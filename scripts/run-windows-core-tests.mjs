@@ -77,6 +77,7 @@ export const criticalFiles = [
   'src/tools/verify/literal-marker-consent.test.ts',
   'src/tools/verify/literal-consumer-consent.test.ts',
   'src/tools/verify/brace-marker-consent.test.ts',
+  'src/tools/verify/list-marker-consent.test.ts',
   'src/tools/verify/ui-explicit-consent.test.ts',
   'src/tools/verify/compound-nameref-consent.test.ts',
   'src/tools/verify/wrapper-option-consent.test.ts',
