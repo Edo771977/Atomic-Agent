@@ -690,7 +690,7 @@ export class SessionStore {
   /** Atomically reserve an idle public chat before a headless frontend resumes it. */
   claimHeadlessResume(id: string): "claimed" | "busy" | "unavailable" {
     return this.inWriteTransaction(() => {
-      if (!this.isSessionSearchable(id)) return "unavailable";
+      if (!this.isSessionSearchable(id) || this.isArchived(id)) return "unavailable";
       if (this.liveTurnElsewhere(id)) return "busy";
       return this.beginTurn(id) ? "claimed" : "unavailable";
     }, "unavailable");
@@ -698,7 +698,7 @@ export class SessionStore {
 
   /** Visibility and transcript are read from one snapshot under the frontend's turn lock. */
   loadHeadlessResume(id: string): SessionState | null {
-    return this.db.transaction(() => this.isSessionSearchable(id) ? this.load(id) : null)();
+    return this.db.transaction(() => this.isSessionSearchable(id) && !this.isArchived(id) ? this.load(id) : null)();
   }
 
   /**

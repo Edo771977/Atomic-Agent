@@ -13,6 +13,7 @@ describe("loadResumeSession", () => {
   ] as unknown as SessionSummary[];
   const store: ResumeSessionStore = {
     isSessionSearchable: (id) => rows.some((row) => row.id === id),
+    isArchived: () => false,
     liveTurnElsewhere: () => false,
     load: (id: string) =>
       rows.some((r) => r.id === id) ? ({ id } as unknown as SessionState) : null,
