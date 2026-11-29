@@ -50,7 +50,7 @@ export interface ProviderErrorBody {
 }
 
 /** Longest body kept for wording checks. */
-const BODY_TEXT_MAX = 2_000;
+export const PROVIDER_ERROR_BODY_TEXT_MAX = 2_000;
 
 /**
  * Codes and types that mean the account cannot pay for the request.
@@ -125,7 +125,7 @@ const RETRY_HINT =
   /\b(?:retry|try again|please wait)(?:\s+\w+){0,2}?\s+(?:in|after)\s+(\d+(?:\.\d+)?)\s*(ms|milliseconds?|s|secs?|seconds?|m|mins?|minutes?)\b/i;
 
 export function parseProviderErrorBody(text: string): ProviderErrorBody {
-  const bounded = text.slice(0, BODY_TEXT_MAX);
+  const bounded = text.slice(0, PROVIDER_ERROR_BODY_TEXT_MAX);
   const root = tryParseJson(bounded);
   const error = readObject(root?.error);
   const raw = error !== null ? readRaw(error.metadata) : null;
@@ -283,10 +283,10 @@ function readUpstreamMessage(raw: string): string | undefined {
 /** OpenRouter's `metadata.raw`: the upstream body, as text or as an object. */
 function readRaw(metadata: unknown): string | null {
   const raw = readObject(metadata)?.raw;
-  if (typeof raw === "string") return raw.slice(0, BODY_TEXT_MAX);
+  if (typeof raw === "string") return raw.slice(0, PROVIDER_ERROR_BODY_TEXT_MAX);
   if (raw !== null && typeof raw === "object") {
     try {
-      return JSON.stringify(raw).slice(0, BODY_TEXT_MAX);
+      return JSON.stringify(raw).slice(0, PROVIDER_ERROR_BODY_TEXT_MAX);
     } catch {
       return null;
     }
