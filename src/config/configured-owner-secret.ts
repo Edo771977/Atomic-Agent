@@ -3,11 +3,12 @@ import { isUsableKnownSecretValue, type KnownSecret } from "../error-reporting/s
 /** Names only: a discarded configured value is reported once per process. */
 const warnedWeakOwners = new Set<string>();
 
-/** Config snapshots retain exact bytes only after normal inferred-secret admission. */
+/** Normalize saved owner values before applying inferred-secret admission. */
 export function configuredOwnerSecret(name: string, value: string): KnownSecret | null {
   // Use the same minimum length and placeholder/prose rules as environment values.
   // Unlike a verified active serve key, a saved entry is not proof of a credential.
-  if (isUsableKnownSecretValue(value.trim())) return { label: name, value, exact: true };
+  const normalized = value.trim();
+  if (isUsableKnownSecretValue(normalized)) return { label: name, value: normalized, exact: true };
   const warningName = name.toUpperCase();
   if (!warnedWeakOwners.has(warningName)) {
     warnedWeakOwners.add(warningName);
