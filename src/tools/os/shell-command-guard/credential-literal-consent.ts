@@ -5,6 +5,7 @@ import { credentialShellSegments } from "./credential-shell-segments.js";
 import { credentialCommandParameter, credentialLiteralIfs, credentialLiteralParameterValues, credentialParameterBindings } from "./credential-parameters.js";
 import { credentialScriptPipe } from "./credential-script-pipe.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
+import { PRINTED_PLACEHOLDER, SUBSTITUTION_PLACEHOLDER } from "./command-substitution.js";
 
 function commandWords(segment: readonly string[]): string[] {
   const words = [...segment];
@@ -71,6 +72,7 @@ export function credentialLiteralCodeConsent(input: GuardInput): boolean {
   for (const segment of commands.segments) {
     for (const words of shellWrapperSegments(commandWords(segment))) {
       const name = programName(words[0] ?? ""), args = words.slice(1);
+      if (words[0] === SUBSTITUTION_PLACEHOLDER || words[0] === PRINTED_PLACEHOLDER) return true;
       const parameter = credentialCommandParameter(words[0] ?? "");
       if (parameter && (parameter.positional || parameter.assigns || bindings.has(parameter.name))) return true;
       if (["eval", "source", ".", "trap", "exec", "at", "batch", "watch", "sudo"].includes(name)) return true;

@@ -224,3 +224,14 @@ consentForms("local parameter bindings and connected script input remain protect
   `script -q log.txt <<'EOF'\natag import x\nEOF`,
   `echo 'atag import x' | { cat | script -q log.txt; }`,
 ]);
+
+const reviewVerbs9 = ["import fixture", "config set fixture value", "secrets status", "config secrets env"];
+consentForms("substitution remains a consumer after wrappers or assignment", reviewVerbs9.flatMap(verb => {
+  const families = (producer: string, suffix = "") => [
+    `env $(${producer})${suffix}`, `env \`${producer}\`${suffix}`,
+    `command $(${producer})${suffix}`, `nohup $(${producer})${suffix}`,
+    `FIXTURE=1 $(${producer})${suffix}`, `time $(${producer})${suffix}`,
+  ];
+  return [...families(`printf '%s' 'atag ${verb}'`), ...families(`printf '%s' atag`, ` ${verb}`),
+    `env $(true; printf '%s' 'atag ${verb}')`];
+}));
