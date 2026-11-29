@@ -150,6 +150,25 @@ describe("session search and the Trash flag", () => {
     expect(store.load(fresh.id)?.turns).toEqual(fresh.turns);
   });
 
+  it("keeps no incognito tombstone on disk and rejects same-process late saves", () => {
+    const state = createEmptySessionState({ id: "incognito-deleted-id", workingDir: "/w", incognito: store.newIncognitoMark() });
+    store.save(state);
+    const stale = store.load(state.id)!;
+    store.delete(state.id);
+    const db = new DatabaseCtor(join(tmp, "sessions.sqlite"));
+    try { expect(db.prepare("SELECT * FROM session_tombstones WHERE id = ?").get(state.id)).toBeUndefined(); }
+    finally { db.close(); }
+    store.save(stale);
+    store.finishTurn(stale);
+    expect(store.insertMissing([stale])).toEqual([]);
+    expect(store.load(state.id)).toBeNull();
+    const fresh = { ...createEmptySessionState({ id: state.id, workingDir: "/w" }), createdAt: Date.now() + 1000 };
+    store.save(fresh);
+    expect(store.load(state.id)?.createdAt).toBe(fresh.createdAt);
+    store.save(stale);
+    expect(store.load(state.id)?.createdAt).toBe(fresh.createdAt);
+  });
+
   it("preserves stored Trash against a stale save on disk, with incremental notifications", () => {
     chat("s1", "trashBoundarySentinel");
     const stale = store.load("s1")!;

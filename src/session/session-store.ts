@@ -410,6 +410,7 @@ export class SessionStore {
   private readonly countUnreadableStmt: Database.Statement;
   private readonly chatLinesStmt: Database.Statement;
   private readonly deleteStmt: Database.Statement;
+  private readonly discardedIncognito = new Map<string, number>();
   private tombstoneStatements: SessionTombstoneStatements | null = null;
   private readonly finishTurnStmt: Database.Statement;
   /**
@@ -949,6 +950,8 @@ export class SessionStore {
     endsTurn: boolean,
     onlyExisting = false,
   ): boolean {
+    const discardedAt = this.discardedIncognito.get(state.id);
+    if (discardedAt !== undefined && state.createdAt <= discardedAt) return false;
     if (isIncognitoSession(state)) {
       this.openIncognito.add(state.id);
       const mark = state.incognito!;
@@ -1543,6 +1546,8 @@ export class SessionStore {
 
   /** createdAt identifies the birth; updatedAt never authorizes resurrection. */
   private acceptSessionBirth(state: SessionState): boolean {
+    const discardedAt = this.discardedIncognito.get(state.id);
+    if (discardedAt !== undefined && state.createdAt <= discardedAt) return false;
     const statements = this.sessionTombstones();
     const deleted = statements.exists.get(state.id) as { deletedAt: number } | undefined;
     if (!Number.isFinite(state.createdAt) || (deleted && state.createdAt <= deleted.deletedAt)) return false;
@@ -1567,7 +1572,8 @@ export class SessionStore {
     let before: string | undefined, after: string | undefined;
     this.db.transaction(() => {
       before = this.sessionSearchVersion();
-      this.sessionTombstones().remember.run(Date.now(), id);
+      if (incognito) this.sessionTombstones().forget.run(id);
+      else this.sessionTombstones().remember.run(Date.now(), id);
       this.deleteStmt.run(id);
       this.archiveStatements?.clear.run(id);
       // A deleted chat's text leaves the search index with it.
@@ -1577,6 +1583,7 @@ export class SessionStore {
     })();
     this.notifySessionSearch(id, before, after);
     if (!incognito) return;
+    this.discardedIncognito.set(id, Date.now());
     this.openIncognito.delete(id);
     this.ownedIncognitoMarks.delete(id);
     // ATO-586: the zeroed pages reach the database file and the WAL that
