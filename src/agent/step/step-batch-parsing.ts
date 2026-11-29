@@ -10,7 +10,7 @@ import { tryParseToolCalls, parseDepsFor, rawPreview, logTextPreview, replyFallb
 import { validateBatch } from "./step-batch-policy.js";
 import { GrammarError } from "../../llm/index.js";
 import { extractReasoning, parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
-import { completionAssumesOpenReasoning, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
+import { completionAssumesOpenReasoning, completionFreeText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
 import { judgeRepairedBatch, repairRefusedError } from "./step-json-repair.js";
 import { repairJsonText } from "../../llm/grammar/repair-tool-call-json.js";
 
@@ -143,11 +143,17 @@ export function finishStepBatchRepair(
     // already applies — instead of failing the whole loop. Only
     // reasoning came back? Then there is no answer to deliver and the
     // `GrammarError` still stands.
-    const fallback = replyFallbackBatch(
+    let fallback = replyFallbackBatch(
       completion,
       deps.profile,
       assumesOpenReasoning(completion),
     );
+    if (fallback !== null && callLike(completionFreeText(completion, deps.profile, assumesOpenReasoning(completion)))) {
+      fallback = {
+        ...fallback,
+        calls: [{ ...fallback.calls[0]!, args: { text: "The model produced a malformed tool call." } }],
+      };
+    }
     if (fallback === null) {
       throw new GrammarError(
         parsed.error.message,
@@ -177,12 +183,16 @@ function requireRepairFormat(
   parseDeps: ParseDeps,
   parsed: ToolCallBatchParseResult,
 ): ToolCallBatchParseResult {
-  if (!parsed.ok || parsed.batch.calls.every((call) => call.tool === "reply")) return parsed;
+  if (!parsed.ok) return parsed;
   if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return parsed;
   const text = extractReasoning(
     normalizeContent(completion, args.deps.profile, args.assumesOpenReasoning(completion)),
     getReasoningTagOptions(args.deps.profile),
   ).body.trim();
+  // Native content can already have been wrapped as an implicit reply.
+  // Call-shaped prose must reach the safe repair fallback too; an explicit
+  // reply array remains valid and may deliberately contain JSON examples.
+  if (parsed.batch.calls.every((call) => call.tool === "reply") && !callLike(text)) return parsed;
   let value: unknown;
   try {
     value = JSON.parse(text);
