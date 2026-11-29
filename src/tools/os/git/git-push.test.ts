@@ -141,7 +141,7 @@ describe("os.git.push", () => {
     });
     await expect(
       tool.run({ remote: "upstream" }, makeCtx(repo)),
-    ).rejects.toThrow(/remote "upstream" is not configured/);
+    ).rejects.toThrow("os.git.push: `remote` is not configured");
     expect(asked).toBe(false);
   });
 

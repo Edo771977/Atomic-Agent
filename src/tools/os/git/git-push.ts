@@ -1,3 +1,4 @@
+import { remotePolicyUrls } from "./git-remote-destinations.js";
 import { refuseGitOperands, refuseUnsafeGitTransport } from "./git-arg-guard.js";
 import { authorizeGitPolicyMutation } from "./git-mutation-approval.js";
 import { resolveGitToplevel } from "./git-repo-probe.js";
@@ -80,8 +81,9 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
       const mutationRoot = await resolveGitToplevel({ repo, workingDir: ctx.workingDir, signal: ctx.signal });
       if (!mutationRoot.ok) throw new Error("Cannot inspect Git metadata for organization policy");
       await authorizeGitPolicyMutation(options, "os.git.push", mutationRoot.root, [], ctx);
-      const remoteUrl = await readRemoteUrl(repo, ctx, remote);
-      refuseUnsafeGitTransport("os.git.push", "remote", remoteUrl);
+      const remoteUrls = await remotePolicyUrls({ repo, workingDir: ctx.workingDir, signal: ctx.signal, args: ["push", remote] });
+      for (const url of remoteUrls) refuseUnsafeGitTransport("os.git.push", "remote", url);
+      const remoteUrl = remoteUrls[0]!;
       const invocation = buildPushInvocation({
         remote,
         branch,
@@ -98,8 +100,8 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
           sessionId: ctx.sessionId,
           tool: "os.git.push",
           reason: `push ${branch} to ${remote}`,
-          preview: `git ${invocation.args.join(" ")}\nremote: ${remoteUrl}${invocation.authenticated ? "\nauth: GitHub token from the Integrations tab" : ""}`,
-          affectedResources: [remoteUrl],
+          preview: `git ${invocation.args.join(" ")}\nremote: ${remoteUrls.join("\nremote: ")}${invocation.authenticated ? "\nauth: GitHub token from the Integrations tab" : ""}`,
+          affectedResources: remoteUrls,
         },
         ctx.signal,
       );
@@ -139,6 +141,7 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
           setUpstream,
           authenticated: invocation.authenticated,
           remoteUrl,
+          remoteUrls,
           repoRoot: result.repoRoot,
         },
       });
@@ -213,24 +216,4 @@ async function hasUpstream(
     timeoutMs: 5_000,
   });
   return res.exitCode === 0 && res.stdout.trim().length > 0;
-}
-
-async function readRemoteUrl(
-  repo: string | undefined,
-  ctx: { workingDir: string; signal: AbortSignal },
-  remote: string,
-): Promise<string> {
-  const res = await runGit({
-    repo,
-    workingDir: ctx.workingDir,
-    args: ["remote", "get-url", "--push", remote],
-    signal: ctx.signal,
-    timeoutMs: 5_000,
-  });
-  if (res.exitCode !== 0) {
-    throw new Error(
-      `os.git.push: remote ${JSON.stringify(remote)} is not configured: ${res.stderr.trim()}`,
-    );
-  }
-  return res.stdout.trim();
 }

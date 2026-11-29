@@ -15,6 +15,7 @@ export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
   // W33.1: upstream guard, complete operand inventory and resolved transports.
+  'src/tools/os/git/git-review-regressions.test.ts',
   'src/tools/os/git/git-arg-guard.test.ts',
   'src/tools/os/git/git-operands.test.ts',
   'src/tools/os/git/git-transport-guard.test.ts',
