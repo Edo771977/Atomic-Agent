@@ -1134,6 +1134,9 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
               );
               answer = { approved: false, unavailable: true };
             }
+            const promptStdinReason = answer.unavailable && parsed.promptFile === "-"
+              ? "stdin was used for the prompt (--prompt-file -); no approval input remains. " : "";
+            if (promptStdinReason) process.stderr.write(`  approval unavailable: ${promptStdinReason}\n`);
             runtime.approvals.resolve({
               approvalId: request.approvalId,
               approved: answer.approved,
@@ -1141,7 +1144,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
               // the user's own words (see `ApprovalDecision.reason`). An
               // unavailable approval is the system's, and says so.
               ...(answer.approved ? { reason: "cli-approved" } : {}),
-              ...(answer.unavailable ? { automatic: true, unavailable: true, reason: unavailableReason(parsed.allowCommands, request.commandArgv, notPinned) } : {}),
+              ...(answer.unavailable ? { automatic: true, unavailable: true, reason: promptStdinReason + unavailableReason(parsed.allowCommands, request.commandArgv, notPinned) } : {}),
               ...(answer.grant ? { grant: answer.grant } : {}),
               ...(answer.answer ? { answer: answer.answer } : {}),
             });

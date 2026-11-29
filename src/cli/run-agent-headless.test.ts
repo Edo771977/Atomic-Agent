@@ -211,6 +211,17 @@ describe("run in headless mode (ATO-2307)", () => {
     expect(turnMessages).toEqual([]);
   });
 
+  it("explains that stdin was used for the prompt when approval is unavailable", async () => {
+    writeFileSync(join(workingDir, "approval.cjs"), "require('node:fs').writeFileSync('ran.txt', 'ran');");
+    model.emits = JSON.stringify([{ tool: "os.shell.run", args: { cmd: "node", args: ["approval.cjs"] } }]);
+    feedStdin(["run the marker\n"]);
+    expect(await runAgentCommand(["--cwd", workingDir, "--max-steps", "2", "--json", "--prompt-file", "-"])).toBe(1);
+    expect(stderr).toMatch(/stdin[^\n]*used[^\n]*prompt/i);
+    expect(existsSync(join(workingDir, "ran.txt"))).toBe(false);
+    expect(turnMessages).toEqual(["run the marker\n"]);
+    expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
+  }, 60_000);
+
   it("runs one turn with the prompt argument and leaves stdin lines alone", async () => {
     feedStdin(["a piped line\n"]);
     const code = await runAgentCommand([...base(), "say", "hi"]);
