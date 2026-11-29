@@ -149,6 +149,21 @@ describe("fifth review: named data inside prose stays intact", () => {
   });
 });
 
+describe("fifth review: action envelopes beyond the former scan cap", () => {
+  for (const transport of ["grammar", "native_tools"] as const) for (const repair of [false, true]) {
+    it(`redacts the middle action call (${transport}, repair=${repair})`, async () => {
+      const text = `${"p".repeat(270_000)} {"action":"os.shell.run","action_input":{"cmd":"ls"}} ${"p".repeat(270_000)}`;
+      const initial = transport === "native_tools" ? completion("", { reasoningContent: "Please repair." }) : completion("malformed");
+      const f = fixture([...(repair ? [initial] : []), completion(text, { grammarSkipped: true }), ...(!repair ? [completion(answer)] : [])], PLAIN_INSTRUCT_PROFILE, transport, "test.noop", true);
+      const result = await f.run();
+      expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: repair ? "The model produced a malformed tool call." : "Recovered." } }]);
+      expect(f.provider).toHaveBeenCalledTimes(2);
+      expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+      expect(f.noop).not.toHaveBeenCalled();
+    });
+  }
+});
+
 describe("fourth review: open Qwen reasoning is not an answer", () => {
   const prose = [
     "The user wants X. I should search memory first.",
