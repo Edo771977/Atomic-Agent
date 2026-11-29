@@ -43,6 +43,8 @@ A literal IFS assignment supplies its characters as word separators in both CLI-
 
 Literal IFS+= appends contribute their known characters, and printf -v IFS contributes a statically formatted literal separator. Bash printf destinations may be attached to -v; repeated destination options use the final name, and -- ends option parsing. The remainder of a -v word is its destination, so -vvc names vc. Original literal text remains an alternative so normalization cannot conceal a visible command. Literal local appends retain a known preceding fragment. Dynamic values and dynamic printf destinations are not read or guessed.
 
+Loop lists retain visible command-substitution origins. Implicit positional lists and explicit $@/$* lists can use a literal set -- in the same line; the classifier does not consult inherited positional values. These are bounded literal candidates, not execution of the loop or its producer.
+
 Named mapfile/readarray targets and the default MAPFILE array count as local bindings when their expansion is used as a command; literal here-string input is covered. Indirect command expansions support one local level of indirection through variables assigned in the line. Inherited indirect values and arbitrary chains are not resolved.
 
 The whole-line choice retains disconnected-consumer false positives. A `git commit -m 'document atag config set fixture value'` message, `rg 'atag secrets status' docs/`, or printed credential text can trigger one-shot if followed by an independent command such as `sh -c true`. These mentions alone do not add credential consent. Restricting the rule to connected segments would require a new model of script/data relationships, so this conservative behavior is retained explicitly.

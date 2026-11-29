@@ -72,16 +72,22 @@ function literalPrintfAssignment(group: readonly ShellWord[]): { name: string; v
   return { name: assignment.name, value: literal ? credentialPrintfOutput(assignment.args) : undefined };
 }
 
-function parameterCommandWords(line: string, depth = 0): ShellWord[][] {
+type ParameterWord = ShellWord & { origins?: string[] };
+
+function parameterCommandWords(line: string, depth = 0): ParameterWord[][] {
   if (depth >= 8) return [];
   const masked = maskHeredocBodies(line).text;
-  const outer = liftSubstitutions(masked, true, false, true)?.outer ?? masked;
+  const lifted = liftSubstitutions(masked, true, false, true), outer = lifted?.outer ?? masked;
   const tokens = lexShellLine(outer, "posix", undefined, false, true, true) ?? [];
-  const result: ShellWord[][] = [];
-  let words: ShellWord[] = [], skip = false;
+  const result: ParameterWord[][] = [];
+  let words: ParameterWord[] = [], skip = false;
   for (const token of tokens) {
     if (token.kind === "word") {
-      if (!skip) words.push(token);
+      if (!skip) {
+        const origins = lifted?.placements?.filter(part => !part.process && token.span && part.start >= token.span[0] && part.end <= token.span[1])
+          .map(part => lifted.inner[part.index]!);
+        words.push({ ...token, ...(origins?.length ? { origins } : {}) });
+      }
       skip = false;
     } else if (token.kind === "redirect") skip = true;
     else { if (words.length) result.push(words); words = []; skip = false; }
@@ -143,11 +149,17 @@ export function credentialLiteralParameterValues(line: string): ReadonlyMap<stri
 export function credentialAssignedCommands(line: string): Array<{ name: string; value: string; text: string; loop: boolean }> {
   const groups = parameterCommandWords(line), values = credentialLiteralParameterValues(line);
   const loops = new Map<string, string[]>();
+  let positionals: string[] = [];
   for (const group of groups) {
     const words = controlWords(group);
-    if (!words[0]?.literal || !["for", "select"].includes(words[0].text) || words[2]?.text !== "in" || !/^[A-Za-z_]\w*$/.test(words[1]?.text ?? "")) continue;
+    const literalValues = (items: readonly ParameterWord[]) => items.flatMap(word => !word.dynamic ? [word.text] : word.origins ?? []);
+    if (words[0]?.text === "set" && words[1]?.text === "--") positionals = literalValues(words.slice(2));
+    if (!words[0]?.literal || !["for", "select"].includes(words[0].text) || !/^[A-Za-z_]\w*$/.test(words[1]?.text ?? "")) continue;
+    const list = words[2]?.text === "in" ? words.slice(3) : [];
+    const usesPositionals = list.length === 0 || list.some(word => /^\$(?:[@*]|\{[@*]\})$/.test(word.text));
+    const candidates = [...literalValues(list), ...(usesPositionals ? [...positionals, positionals.join(" ")] : [])];
     const name = words[1]!.text;
-    loops.set(name, [...(loops.get(name) ?? []), ...words.slice(3).filter(word => !word.dynamic).map(word => word.text)]);
+    loops.set(name, [...(loops.get(name) ?? []), ...candidates]);
   }
   const commands: Array<{ name: string; value: string; text: string; loop: boolean }> = [];
   for (const group of groups) for (const target of shellWrapperSegments(controlWords(group).map(word => word.text))) {
@@ -169,7 +181,7 @@ export function credentialParameterBindings(line: string, protectedLoops: Readon
   const groups = parameterCommandWords(line);
   for (const group of groups) {
     const words = controlWords(group);
-    if (words[0]?.literal && ["for", "select"].includes(words[0].text) && words[2]?.text === "in") {
+    if (words[0]?.literal && ["for", "select"].includes(words[0].text)) {
       const name = target(words[1]?.text ?? "");
       if (name && protectedLoops.has(name)) names.add(name);
     }

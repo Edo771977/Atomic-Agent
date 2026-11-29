@@ -317,3 +317,29 @@ it.each([
 it.each(reviewVerbs9.map(verb => `printf -- '-vc %s' 'atag ${verb}'; $c`))("printf destination text after -- remains data: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
+
+consentForms("loop lists retain substitution origins", reviewVerbs9.flatMap(verb => [
+  `for c in $(printf '%s' 'atag ${verb}'); do $c; done`,
+  `for c in "$(printf '%s' 'atag ${verb}')"; do \${c}; done`,
+  `for c in \`printf '%s' atag\`; do $c ${verb}; done`,
+  `select c in $(printf '%s' atag); do \${c} ${verb}; done`,
+]));
+consentForms("implicit loop lists retain local set positionals", reviewVerbs9.flatMap(verb => [
+  `set -- 'atag ${verb}'; for c; do $c; done`,
+  `set -- atag; for c; do \${c} ${verb}; done`,
+  `set -- atag ${verb}; for c; do $c; done`,
+]));
+consentForms("explicit positional loop lists retain local set", reviewVerbs9.flatMap(verb => [
+  `set -- 'atag ${verb}'; for c in "$@"; do $c; done`,
+  `set -- atag; for c in \${@}; do \${c} ${verb}; done`,
+  `set -- atag ${verb}; for c in $*; do $c; done`,
+  `set -- 'atag ${verb}'; select c in "$@"; do \${c}; done`,
+]));
+it.each([
+  `for c in scripts/*.sh; do $c; done; echo 'atag import fixture'`,
+  `set -- scripts/check.sh; for c; do $c; done; echo 'atag import fixture'`,
+  `for c in "$@"; do $c; done; echo 'atag import fixture'`,
+  `for c in $(printf '%s' ordinary); do echo $c; done; echo 'atag import fixture'`,
+])("unrelated loop values or printed substitutions stay data: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});
