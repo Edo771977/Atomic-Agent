@@ -139,6 +139,12 @@ export function completionFreeText(
   ).body;
 }
 
+export function completionHasUnclosedReasoning(completion: CompletionResult, profile: ModelProfile, assumeOpen: boolean): boolean {
+  if (profile.reasoningStyle === "none") return false;
+  const text = normalizeContent(completion, profile, assumeOpen);
+  return text.lastIndexOf(profile.reasoningOpenTag) > text.lastIndexOf(profile.reasoningCloseTag);
+}
+
 /**
  * Textual format evidence must retain everything after the reasoning.
  * extractReasoning's open-think salvage deliberately peels just a JSON
@@ -178,7 +184,7 @@ function lastCompleteCallArray(tail: string, inspect: ToolTextInspector = inspec
   const end = closingFence ? tail.slice(0, closingFence.index).trimEnd().length : tail.length;
   if (tail[end - 1] !== "]") return null;
   const analysis = inspect(tail);
-  const final = analysis.spans.findLast(span => span.kind === "array" && span.end === end);
+  const final = analysis.spans.find(span => span.kind === "array" && span.end === end);
   const start = final?.start ?? -1;
   if (start < 0 || tail.slice(tail.lastIndexOf("\n", start - 1) + 1, start).trim()) return null;
   const array = tail.slice(start, end);

@@ -16,7 +16,7 @@ import { getDefaultArgsJsonSchema } from "../../prompt/default-tool-args-schemas
 import { canonicalArgs } from "../../tools/argument-aliases.js";
 import { GrammarError } from "../../llm/index.js";
 import { parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
-import { completionAssumesOpenReasoning, completionFreeText, completionToolFormatText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
+import { completionAssumesOpenReasoning, completionFreeText, completionHasUnclosedReasoning, completionToolFormatText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
 import { judgeRepairedBatch, repairRefusedError } from "./step-json-repair.js";
 import { createJsonRepairer, repairJsonText, mergeJsonRepair, type JsonRepairer } from "../../llm/grammar/repair-tool-call-json.js";
 
@@ -182,6 +182,11 @@ function parseCompletion(args: StepBatchParsingArgs, completion: CompletionResul
     const reasoningOnly = parseDeps.toolTransport === "native_tools" && completion.content.trim().length === 0;
     const original = reasoningOnly ? completion.reasoningContent : completion.content;
     const text = formatText(args, completion, parseDeps);
+    const start = text.search(/[[{]/);
+    if (text[start] === "[" && completionHasUnclosedReasoning(completion, args.deps.profile, args.assumesOpenReasoning(completion)) &&
+      !args.inspectText(text).spans.some(span => span.kind === "array" && span.start === start && span.end === text.replace(/\s*```\s*$/, "").trimEnd().length)) {
+      return { ok: false, error: new Error("unclosed reasoning requires a complete final tool-call array") };
+    }
     try { JSON.parse(text); } catch {
       if (/^(?:\[|\{|```)/.test(text)) fixed = repairText(text);
     }

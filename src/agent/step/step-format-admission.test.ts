@@ -197,6 +197,22 @@ describe("fifth review: data exemptions also apply beyond the former scan cap", 
   });
 });
 
+describe("fifth review: truncated final Qwen arrays require repair", () => {
+  for (const path of ["grammar", "skipped", "native_tools"] as const) for (const repair of [false, true]) {
+    it(`does not close an open reasoning call array mechanically (${path}, repair=${repair})`, async () => {
+      const transport = path === "native_tools" ? "native_tools" : "grammar";
+      const text = `${path === "native_tools" ? "<think>" : ""}The user wants X.\n[{"tool":"test.noop","args":{}`;
+      const initial = transport === "native_tools" ? completion("", { reasoningContent: "Please repair." }) : completion("malformed");
+      const f = fixture([...(repair ? [initial] : []), completion(text, path === "skipped" ? { grammarSkipped: true } : {}), ...(!repair ? [completion(transport === "grammar" ? `</think>${answer}` : answer)] : [])], QWEN_THINK_PROFILE, transport);
+      const result = await f.run();
+      expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: repair ? "The model produced a malformed tool call." : "Recovered." } }]);
+      expect(f.provider).toHaveBeenCalledTimes(2);
+      expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+      expect(f.noop).not.toHaveBeenCalled();
+    });
+  }
+});
+
 describe("fourth review: open Qwen reasoning is not an answer", () => {
   const prose = [
     "The user wants X. I should search memory first.",
