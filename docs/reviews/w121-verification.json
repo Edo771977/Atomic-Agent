@@ -403,9 +403,9 @@
     "noreply": "All five problem commits use the owner noreply address."
   },
   "fifthReview": {
-    "baseCommit": "96778c9ed97e64d067a5966814da66578791d354",
-    "mainMerge": "cb1e25c43b503bf64e2115bece2a5add72f8539d",
-    "codeHead": "cb1e25c43b503bf64e2115bece2a5add72f8539d",
+    "baseCommit": "0fc7358489894d337992a2cc0f11968404ff94b8",
+    "mainMerge": "86ea71191",
+    "codeHead": "86ea71191",
     "points": [
       {
         "point": "Automatically saved defaults",
@@ -466,7 +466,7 @@
     ],
     "checks": {
       "lint": "passed",
-      "imports:check": "passed; 0 runtime cycles, 0 exceptions",
+      "imports:check": "passed; 2784 modules, 11658 local edges, 0 runtime cycles, 0 exceptions",
       "typecheck:tests": "passed; 665 explicit existing debt diagnostics, no new errors",
       "docs:check": "passed"
     },
@@ -485,10 +485,11 @@
       "testsFailed": 6,
       "testsSkipped": 1
     },
-    "baselineEvidence": "Known-failure fixtures rerun on isolated main 96778c9ed; all six file/test identities match. The same baseline run also contains six newly added config regression probes, expected to fail on main; they are excluded from the existing-failure comparison.",
+    "baselineEvidence": "Known-failure fixtures rerun on isolated main 0fc735848 after merging the Trash/headless imports; all six file/test identities match the repeated complete area suite. Six new config regression probes separately failed as expected on isolated main 96778c9ed.",
     "newConfigProbesOnMain": {
       "testsFailedAsExpected": 6,
-      "file": "src/config/provider-mode-defaults.test.ts"
+      "file": "src/config/provider-mode-defaults.test.ts",
+      "mainCommit": "96778c9ed"
     },
     "failuresReproducedOnMain": [
       {
@@ -532,8 +533,17 @@
       "testsPassed": 11,
       "testsFailed": 0
     },
-    "verificationOrder": "Area suite after main merge. Subsequent production edits only refined import version handling, verified with the complete import module and rerun static checks. Unpublished commits were folded to one per problem with an exact code-tree comparison before restoring documentation.",
+    "verificationOrder": "Complete area suite rerun after final main merge 86ea71191 on main 0fc735848. All functional changes, including current-version import preservation, were already present. Static checks rerun on the merged tree. One unpublished commit per problem; docs-only changes follow the checks.",
     "testClassification": "src/config/provider-mode-defaults.test.ts explicitly added to the Windows supplemental manifest; all other additions extend existing classified modules.",
-    "noreply": "All six problem commits and the main merge use the owner noreply address."
+    "noreply": "All six problem commits and the main merge use the owner noreply address.",
+    "firstMergedMain": "96778c9ed97e64d067a5966814da66578791d354",
+    "firstMainMerge": "cb1e25c43b503bf64e2115bece2a5add72f8539d",
+    "firstAreaResult": {
+      "filesPassed": 616,
+      "filesFailed": 5,
+      "testsPassed": 8799,
+      "testsFailed": 6,
+      "testsSkipped": 6
+    }
   }
 }

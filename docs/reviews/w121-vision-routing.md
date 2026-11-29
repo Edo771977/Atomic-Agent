@@ -66,7 +66,7 @@ Fourth review final checks: lint, imports:check, typecheck:tests (665 existing d
 
 ## Fifth review for #326
 
-Merged `origin/main` `96778c9ed` in `cb1e25c43` before final verification. Both sides of the Windows test manifest remain present. Six separate problem commits use the owner noreply address.
+Merged `origin/main` `96778c9ed` in `cb1e25c43`, then main `0fc735848` (Trash/headless imports) in `86ea71191` before repeating the complete final verification. Both sides of the Windows test manifest remain present. Six separate problem commits use the owner noreply address.
 
 | Point | Commit | Test and fail-before evidence |
 | --- | --- | --- |
@@ -81,4 +81,4 @@ The fifth review is the current rule: a saved Local run mode restricts image egr
 
 Final verification results are recorded in `fifthReview` in the structured report.
 
-Fifth review final checks pass: lint, imports:check (zero runtime cycles/exceptions), typecheck:tests (665 existing debt diagnostics, no new errors) and docs:check. The requested area run has **8799 passed, 6 skipped and 6 failed across 621 files**. The six failure identities exactly match isolated main `96778c9ed` (101 passed, 1 skipped and the same 6 failures); no new failure is present. Six added config probes fail on that baseline as expected and are recorded separately from existing baseline failures. Shared-consumer/command/prompt/reflection/import checks pass 82/82; after refining current-version import preservation, the full import module passes 11/11. Static checks were rerun after that import refinement. The area suite ran after the main merge; subsequent production edits only refined import version handling, verified separately. Folding the unpublished default fix preserves the exact code tree and leaves one commit per problem. The complete area suite is not reported as green.
+Fifth review final checks pass on the final merged tree: lint, imports:check (2784 modules, zero runtime cycles/exceptions), typecheck:tests (665 existing debt diagnostics, no new errors) and docs:check. The complete requested area suite was repeated after the final main merge, with every functional fix already present: **8799 passed, 6 skipped and 6 failed across 621 files**. The six failure identities exactly match isolated main `0fc735848` (101 passed, 1 skipped and the same 6 failures); no new failure is present. Six added config probes separately fail on baseline main `96778c9ed` as expected. Shared-consumer/command/prompt/reflection/import checks pass 82/82; after refining current-version import preservation, the full import module passes 11/11. The unpublished default fix was folded with an exact code-tree comparison, preserving one commit per problem. The complete area suite is not reported as green.
