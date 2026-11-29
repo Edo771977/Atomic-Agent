@@ -32,13 +32,13 @@ function hasUrlCredentials(value: string): boolean {
 }
 
 function proxyCarriesBlockedSecret(value: string, blocked: ReadonlySet<string>): boolean {
-  if (!hasUrlCredentials(value)) return false;
   try {
-    const url = new URL(value);
-    const username = decodeURIComponent(url.username), password = decodeURIComponent(url.password);
-    return [...blocked].some(secret => secret.length > 0 && `${username}:${password}`.includes(secret));
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`);
+    const content = [url.username, url.password, url.pathname, url.search, url.hash].map(part => decodeURIComponent(part));
+    content.push(`${content[0]}:${content[1]}`);
+    return [...blocked].some(secret => secret.length > 0 && content.some(part => part.includes(secret)));
   } catch {
-    // Ambiguous/malformed userinfo cannot establish independent proxy auth.
+    // Ambiguous/malformed proxy content cannot establish independent routing/auth.
     return true;
   }
 }
@@ -50,6 +50,13 @@ function withoutNoProxyUserinfo(value: string): string {
     const prefix = /^(\s*(?:[a-z][a-z0-9+.-]*:\/\/)?)/i.exec(entry)?.[0] ?? "";
     return prefix + entry.slice(at + 1);
   }).join(",");
+}
+
+function noProxyCarriesBlockedSecret(value: string, blocked: ReadonlySet<string>): boolean {
+  try {
+    const decoded = decodeURIComponent(value);
+    return [...blocked].some(secret => secret.length > 0 && decoded.includes(secret));
+  } catch { return true; }
 }
 
 /**
@@ -92,8 +99,9 @@ export function cliChildEnv(
     if (value === undefined || value.startsWith("()") || drop.has(name) || excluded.has(name) || blockedValues.has(value)) continue;
     if (!CLI_OPERATING_ENV.has(name) && !CLI_PROXY_ENV.has(name) && name !== ownToken) continue;
     if (!CLI_PROXY_ENV.has(name) && hasUrlCredentials(value)) continue;
-    if (CLI_PROXY_ENV.has(name) && name !== "NO_PROXY" && proxyCarriesBlockedSecret(value, blockedValues)) continue;
-    env[name === ownToken ? ownToken : key] = name === "NO_PROXY" ? withoutNoProxyUserinfo(value) : value;
+    const forwarded = name === "NO_PROXY" ? withoutNoProxyUserinfo(value) : value;
+    if (CLI_PROXY_ENV.has(name) && (name === "NO_PROXY" ? noProxyCarriesBlockedSecret(forwarded, blockedValues) : proxyCarriesBlockedSecret(value, blockedValues))) continue;
+    env[name === ownToken ? ownToken : key] = forwarded;
   }
   return markAgentToolChild(env, base);
 }

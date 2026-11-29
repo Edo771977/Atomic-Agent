@@ -22,3 +22,23 @@ it("keeps independent proxy credentials and exclusions intact", () => {
   expect(cliChildEnv([], { HTTPS_PROXY: proxy, AWS_SECRET_ACCESS_KEY: "aws-secret-sentinel" }, "claude").HTTPS_PROXY).toBe(proxy);
   expect(cliChildEnv(["HTTPS_PROXY"], { HTTPS_PROXY: proxy }, "claude").HTTPS_PROXY).toBeUndefined();
 });
+for (const name of ["HTTPS_PROXY", "ALL_PROXY", "HTTP_PROXY"] as const) for (const scheme of ["", "http://"]) it.each([
+  "aws-secret-sentinel:independent@proxy.invalid:8080",
+  "user:aws%2Dsecret%2Dsentinel@proxy.invalid:8080",
+  "user:independent@proxy.invalid:8080/?token=aws%2Dsecret%2Dsentinel",
+  "proxy.invalid:8080/?token=configured%2Dsecret%2Dsentinel",
+  "proxy.invalid:8080/prefix-aws%2Dsecret%2Dsentinel-suffix",
+])(`rejects blocked ${name} content with scheme ${scheme}: %s`, suffix => {
+  expect(cliChildEnv([], { [name]: scheme + suffix, AWS_SECRET_ACCESS_KEY: "aws-secret-sentinel" }, "claude")[name]).toBeUndefined();
+});
+it.each(["HTTPS_PROXY", "ALL_PROXY", "HTTP_PROXY"])("retains independent schemeless %s authentication", name => {
+  const value = "user:independent@proxy.invalid:8080/?route=vendor";
+  expect(cliChildEnv([], { [name]: value, AWS_SECRET_ACCESS_KEY: "aws-secret-sentinel" }, "claude")[name]).toBe(value);
+});
+it.each(["localhost,http://host.invalid/?token=aws%2Dsecret%2Dsentinel", "localhost,http://host.invalid/private-aws-secret-sentinel"])("does not retain blocked NO_PROXY path/query content after removing userinfo: %s", NO_PROXY => {
+  expect(cliChildEnv([], { NO_PROXY, AWS_SECRET_ACCESS_KEY: "aws-secret-sentinel" }, "claude").NO_PROXY).toBeUndefined();
+});
+it.each(["HTTPS_PROXY", "ALL_PROXY", "HTTP_PROXY"])("retains the combined decoded userinfo check for %s", name => {
+  const value = "http://aws:secret%3Asentinel@proxy.invalid:8080";
+  expect(cliChildEnv([], { [name]: value, AWS_SECRET_ACCESS_KEY: "aws:secret:sentinel" }, "claude")[name]).toBeUndefined();
+});
