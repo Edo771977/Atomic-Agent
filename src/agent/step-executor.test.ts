@@ -158,7 +158,8 @@ describe("executeStep rare tool autoload", () => {
     );
 
     expect(toolContext).toBeDefined();
-    expect(toolContext).toMatchObject(incognito ? { providerId: "served-local", model: "served-vision" } : { providerId: "pinned-provider", model: "pinned-vision-model" });
+    expect(toolContext).toMatchObject({ providerId: "pinned-provider" });
+    expect(toolContext).not.toHaveProperty("model");
     expect(toolContext?.projectRef).toEqual(expected);
     expect(toolContext?.incognito === true).toBe(incognito);
     expect(outcome.toolResults).toHaveLength(1);

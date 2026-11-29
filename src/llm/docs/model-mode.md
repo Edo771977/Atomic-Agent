@@ -41,6 +41,8 @@ With no arguments it shows the saved policy for the active configured provider/m
 
 Saving takes effect on the next turn without restarting the runtime. The command describes the effective context policy. Wizard labels and a visual indication of a pending change remain planned. This command does not switch the serving model or erase history. Providers without a saved default use local text behavior unless a model override applies. Removing the provider default with `inherit` restores that fallback.
 
+The vision import retains main's text link behavior for a per-turn model: the link still resolves the policy against the provider's default model, even where the initial prompt preparation used the turn model. It does not repair that text inconsistency here. Actual served-model policy travels separately as `servedVisionModelMode` and is applied only when dispatching `vision.describe`; it never controls text packing or output retention.
+
 ## Lifetime and propagation
 
 [The resolver](../model-mode.ts) captures an immutable, credential-free snapshot of all providers' policy settings and selected model IDs. [The turn service](../../runtime/composition/runtime-turn-service.ts) owns this snapshot for one execution of a user turn. A Fusion worker started while its parent is active inherits the same snapshot, then resolves its own pinned provider. Standalone ephemeral turns capture their own snapshot. The runtime releases its parent lookup when the turn ends.

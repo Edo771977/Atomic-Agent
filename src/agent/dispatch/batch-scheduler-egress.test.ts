@@ -6,7 +6,7 @@ import { makeProviderPolicy } from "../../config/project-constraint-match.js";
 import { parseHooksObject } from "../../hooks/hook-config.js";
 import { ToolHookEngine } from "../../hooks/hook-engine.js";
 import { createEgressGuard } from "../../tools/tool-egress.js";
-import { ToolRegistry } from "../../tools/tool-registry.js";
+import { ToolRegistry, type ToolContext } from "../../tools/tool-registry.js";
 import { executeBatch, toBatchInputs } from "./batch-scheduler.js";
 
 /**
@@ -69,4 +69,18 @@ describe("egress refusal at dispatch (issue #33)", () => {
     await executeBatch(BATCH, registry, ctx);
     expect(emit).toHaveBeenCalled();
   });
+});
+
+it("isolates the served image route from every non-vision tool context", async () => {
+  const registry = new ToolRegistry();
+  const seen = new Map<string, ToolContext>();
+  for (const name of ["vision.describe", "custom.observe"]) registry.register({ name, description: "fixture", readonly: true,
+    run: async (_args, ctx) => { seen.set(name, ctx); return compressToolResult({ tool: name, status: "ok", output: "ok" }); } });
+  const context = { workingDir: process.cwd(), sessionId: "vision-scope", stepIndex: 0, signal: new AbortController().signal,
+    providerId: "text-pin", modelMode: "cloud" as const, modelModeSource: "provider" as const,
+    vision: { providerId: "image-link", model: "vis-2", modelMode: "local" as const, modelModeSource: "model" as const } };
+  await executeBatch(toBatchInputs([{ tool: "vision.describe", args: {} }, { tool: "custom.observe", args: {} }]), registry, context);
+  expect(seen.get("custom.observe")).toMatchObject({ providerId: "text-pin", modelMode: "cloud", modelModeSource: "provider" });
+  expect(seen.get("custom.observe")).not.toHaveProperty("model");
+  expect(seen.get("vision.describe")).toMatchObject({ providerId: "image-link", model: "vis-2", modelMode: "local", modelModeSource: "model" });
 });

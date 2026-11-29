@@ -7,7 +7,7 @@ Vision capability is resolved from the serving model/provider, not invented from
 
 Read [tool instructions](../AGENTS.md), [vision registry](index.ts), [runtime route](../../runtime/vision-route.ts), [profiles](../../llm/model-profile.ts), and the adjacent vision tests before changing route/input/output behavior.
 
-The unary and streaming completion seams report the model of the loaded provider slice, including a turn pin or the model of a fallback link. This same snapshot drives prompt preparation and the subsequent vision capability check; a text-only turn model is refused before opening an image. `src/runtime/vision-real-turn.test.ts` exercises this through `runtime.runTurn` and an HTTP server rather than injecting completion metadata.
+Unary and streaming links retain main's text policy, including its default-model resolution for a per-turn model. Separate `servedVisionModelMode` metadata records the actual loaded model/provider. Dispatch applies it only to `vision.describe`, selecting that model's variant and checking its image capability and explicit local mode before loading. Other tools keep main's provider pin and text policy. `vision-real-turn.test.ts` and the main-generated `vision-text-main-parity.test.ts` cover this through actual runtime turns and HTTP bodies.
 
 Destination locality uses `isLocalServerUrl` for every provider, including `llama-server`: private LAN addresses, wildcard bind addresses and Docker names are local; documentation-only public IPs, lookalike DNS names and public IPv4-mapped IPv6 addresses are remote. Provider kind and legacy local flags do not override that URL classification. Provider/host admission still runs first, and offline remains loopback-only.
 

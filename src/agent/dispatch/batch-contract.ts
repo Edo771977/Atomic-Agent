@@ -87,6 +87,13 @@ export interface BatchExecutionContext {
   workspaceSkills?: import("../../skills/workspace-skills.js").WorkspaceSkills;
   modelMode?: "local" | "cloud";
   modelModeSource?: ResolvedModelMode["source"];
+  /** Only vision.describe receives these overrides; every other tool keeps main's context. */
+  vision?: {
+    providerId?: string;
+    model?: string;
+    modelMode?: "local" | "cloud";
+    modelModeSource?: ResolvedModelMode["source"];
+  };
   /** Context window of the model serving the step; see `ToolContext`. */
   contextWindowTokens?: number;
   workingDir: string;

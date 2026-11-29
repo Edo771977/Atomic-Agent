@@ -1,4 +1,5 @@
 import type { LlmStreamParams } from "../agent/step/step-contract.js";
+import { resolveModelMode } from "../llm/model-mode.js";
 import type {
   CompletionResult,
   StreamChunk,
@@ -155,10 +156,11 @@ export function createFallbackCompleter(
     } catch (err) {
       throw params.signal?.aborted ? cancellationOf(params.signal, err) : err;
     }
-    const { result, transport, modelMode } = served;
+    const { result, transport } = served;
     deps.recordUnaryUsage(params, result, providerId);
     return { ...result, servedTransport: transport,
-      ...(modelMode ? { servedModelMode: modelMode } : {}) };
+      ...(params.modelModePolicy ? { servedModelMode: resolveModelMode(params.modelModePolicy, providerId) } : {}),
+      ...(served.visionModelMode ? { servedVisionModelMode: served.visionModelMode } : {}) };
   };
   return async (params) =>
     withSessionPolicy(deps, params.sessionId, () =>
@@ -209,7 +211,7 @@ export function createFallbackStreamer(
               params.sessionId,
               params.signal,
             ));
-      const { primed, transport, providerId, modelMode } = opened;
+      const { primed, transport, providerId } = opened;
       // The stream is primed to its first chunk: generation is under way.
       const firstChunkAt = Date.now();
       let result: CompletionResult;
@@ -227,7 +229,8 @@ export function createFallbackStreamer(
       }
       deps.recordStreamUsage(params.sessionId, result, providerId, Date.now() - firstChunkAt);
       return { ...result, servedTransport: transport,
-        ...(modelMode ? { servedModelMode: modelMode } : {}) };
+        ...(params.modelModePolicy ? { servedModelMode: resolveModelMode(params.modelModePolicy, providerId) } : {}),
+        ...(opened.visionModelMode ? { servedVisionModelMode: opened.visionModelMode } : {}) };
     }
     return run();
   };

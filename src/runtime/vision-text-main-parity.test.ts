@@ -37,6 +37,10 @@ const cases: Case[] = [
   { id: "local-then-cloud-pin", active: "embed", pin: "remote", prior: true, mode: "cloud" },
   { id: "stored-local-cloud-pin", active: "embed", pin: "remote", runMode: "local", mode: "cloud", image: true },
   { id: "fusion-other-pin", pin: "other", runMode: "fusion", mode: "cloud" },
+  { id: "model-cloud-unary", pin: "remote", perModel: "cloud", image: true },
+  { id: "model-local-unary", pin: "remote", mode: "cloud", perModel: "local", image: true },
+  { id: "model-cloud-stream", pin: "remote", perModel: "cloud", image: true, stream: true },
+  { id: "model-local-stream", pin: "remote", mode: "cloud", perModel: "local", image: true, stream: true },
 ];
 interface Reference { sha256: string; bytes: number; roles: string[]; tools: string[]; error?: string }
 const references: { mainCommit: string; normalization: string; cases: Record<string, Reference> } = capture
