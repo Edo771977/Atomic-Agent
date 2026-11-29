@@ -8,9 +8,9 @@ it("preserves URLs and prose around Windows and POSIX paths", () => {
   expect(redactRunJsonEvent({ type: "message", text }, []).text).toBe(
     "See https://example.com/docs for details. Then open [redacted:path] and continue…",
   );
-  const mixed = String.raw`Use C:/x and C:\work\file.txt, then /etc/hosts. Continue at http://example.com/a?q=/keep.`;
+  const mixed = String.raw`Use C:/x and C:\work\file.txt, then /etc/hosts. Continue at http://example.com/a?q=keep.`;
   expect(redactRunJsonEvent({ type: "message", text: mixed }, []).text).toBe(
-    "Use [redacted:path] and [redacted:path], then [redacted:path]. Continue at http://example.com/a?q=/keep.",
+    "Use [redacted:path] and [redacted:path], then [redacted:path]. Continue at http://example.com/a?q=keep.",
   );
   expect(redactRunJsonEvent({ type: "message", text: "https://alice:password@example.com/docs and /tmp/x! done" }, []).text)
     .toBe("https://[redacted:credential]@example.com/docs and [redacted:path]! done");
@@ -29,4 +29,30 @@ it("masks camelCase token fields recursively without masking usage counts", () =
     sessionToken: "[redacted:credential]", accessToken: "[redacted:credential]", refreshToken: "[redacted:credential]",
     nested: [{ access_token: "[redacted:credential]" }], inputTokens: 12,
   });
+});
+
+it.each([
+  ["file:///etc/passwd and more", "[redacted:path] and more"],
+  ["ssh://git@host/home/alice/repo", "[redacted:path]"],
+  ["smb://server/share/home/alice", "[redacted:path]"],
+  ["vscode://file/home/alice/x.ts:10", "[redacted:path]"],
+  ["custom://host/private/data", "[redacted:path]"],
+  ["dir:/home/alice/.ssh/id_rsa", "dir:[redacted:path]"],
+  ["cwd:/home/alice/project", "cwd:[redacted:path]"],
+  [String.raw`C:\Users\John Smith\Documents\secret.txt`, "[redacted:path]"],
+  ['"/home/John Smith/secret.txt"', '\"[redacted:path]\"'],
+  [String.raw`'C:\Program Files\App\key.pem'`, "'[redacted:path]'"],
+  ["https://alice:p@ss@example.com/docs", "https://[redacted:credential]@example.com/docs"],
+  ["https://example.com/docs?redirect=/home/alice/x&keep=yes", "https://example.com/docs?redirect=[redacted:path]&keep=yes"],
+  ["https://example.com/@fs/home/alice/x.ts", "https://example.com/@fs/[redacted:path]"],
+  ["Open `/etc/hosts` and continue.", "Open `[redacted:path]` and continue."],
+])("redacts full private location %s", (text, expected) => {
+  expect(redactRunJsonEvent({ type: "message", text }, []).text).toBe(expected);
+});
+
+it("masks spaced filesystem URLs without consuming prose or a following HTTP URL", () => {
+  const text = "file:///home/John Smith/private/key and more https://example.com/docs then /etc/hosts";
+  expect(redactRunJsonEvent({ type: "message", text }, []).text).toBe(
+    "[redacted:path] and more https://example.com/docs then [redacted:path]",
+  );
 });

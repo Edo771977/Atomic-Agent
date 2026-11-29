@@ -3,18 +3,35 @@ import { posix, win32 } from "node:path";
 import { maskSecrets, type KnownSecret } from "../error-reporting/secret-detector.js";
 import type { RunJsonEvent } from "./run-json-events.js";
 
-// URLs are matched first so their slashes and drive-like suffixes stay intact.
-// Unquoted paths stop at whitespace; sentence punctuation is kept outside the mask.
-const PUBLIC_LOCATION = /https?:\/\/[^\s"'<>]+|(?<![A-Za-z])[A-Za-z]:[\\/][^\s"'<>]+|\\\\[^\s"'<>]+|(?<![\w:/])\/[^\s"'<>]+/gi;
+// Quoted locations include spaces. Bare continuations count only when the next
+// word contains another path separator, so ordinary prose remains outside.
+const QUOTED_PATH = /(["'])((?:[A-Za-z]:[\\/]|\\\\|\/)[^\r\n]*?)\1/g;
+const PUBLIC_LOCATION = /https?:\/\/[^\s"'<>`]+|\b[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s"'<>`]+(?:[ \t]+(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*|(?<![A-Za-z])[A-Za-z]:[\\/][^\s"'<>`]+(?:[ \t]+(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*|\\\\[^\s"'<>`]+(?:[ \t]+(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*|(?<![\w/])\/[^\s"'<>`]+(?:[ \t]+(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*/gi;
+
+function hideHttpUserinfo(value: string, marker: string): string {
+  // Authority ends before the path/query/fragment; userinfo ends at its LAST @.
+  return value.replace(/^(https?:\/\/)([^/?#]*)/i, (_all, scheme: string, authority: string) => {
+    const at = authority.lastIndexOf("@");
+    return scheme + (at < 0 ? authority : `${marker}@${authority.slice(at + 1)}`);
+  });
+}
+
+function redactHttpUrl(value: string): string {
+  return hideHttpUserinfo(value, "[redacted:credential]").replace(/^(https?:\/\/[^/?#]+)\/@fs\/[^?#]*/i, "$1/@fs/[redacted:path]")
+    .replace(/([?&][^=&#]+=)([^&#]*)/g, (all, key: string, raw: string) => {
+      let decoded: string;
+      try { decoded = decodeURIComponent(raw); } catch { return all; }
+      return /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(decoded) ? `${key}[redacted:path]` : all;
+    });
+}
 
 function redactLocations(value: string): string {
-  return value.replace(PUBLIC_LOCATION, (match) => {
-    if (/^https?:\/\//i.test(match)) {
-      return match.replace(/^(https?:\/\/)[^/\s@]+@/i, "$1[redacted:credential]@");
-    }
-    const punctuation = match.match(/[.,;:!?…\)\]\}]+$/)?.[0] ?? "";
-    return `[redacted:path]${punctuation}`;
-  });
+  return value.replace(QUOTED_PATH, (_all, quote: string) => `${quote}[redacted:path]${quote}`)
+    .replace(PUBLIC_LOCATION, match => {
+      if (/^https?:\/\//i.test(match)) return redactHttpUrl(match);
+      const punctuation = match.match(/[.,;:!?…\)\]\}]+$/)?.[0] ?? "";
+      return `[redacted:path]${punctuation}`;
+    });
 }
 
 // start.cwd: home and descendants use ~ (forward slashes); other locations
@@ -33,7 +50,8 @@ const SECRET_FIELD = /api.?key|password|authorization|cookie|secret|^owner$|toke
 
 export function redactRunJsonEvent(event: RunJsonEvent, known: readonly KnownSecret[]): RunJsonEvent {
   const active = new Set<object>();
-  const text = (value: string): string => redactLocations(maskSecrets(value, known));
+  const text = (value: string): string => redactLocations(maskSecrets(value.replace(/https?:\/\/[^\s"'<>`]+/gi,
+    url => hideHttpUserinfo(url, "[redacted]")), known));
   const walk = (value: unknown, depth: number): unknown => {
     if (typeof value === "string") return text(value);
     if (value === null || typeof value !== "object") return value;
