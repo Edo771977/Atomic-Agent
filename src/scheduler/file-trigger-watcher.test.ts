@@ -13,7 +13,7 @@ import {
 
 const ROOT = resolve("/data/inbox");
 
-function setup(overrides: Partial<FileTriggerConfig> = {}, rootIsFile = false) {
+function setup(overrides: Partial<FileTriggerConfig> = {}, rootIsFile = false, forget?: (key: string) => void) {
   const { factory, watches } = fakeWatcherFactory();
   const disk = memoryFs();
   const time = manualClock();
@@ -30,6 +30,7 @@ function setup(overrides: Partial<FileTriggerConfig> = {}, rootIsFile = false) {
     fs: disk.fs,
     clock: time.clock,
     fire: out.fire,
+    ...(forget ? { forget } : {}),
     logger: new StructuredLogger({ level: "debug", sinks: [(r) => records.push(r)] }),
     onSelfStop: (_name, reason) => stops.push(reason),
   });
@@ -44,6 +45,13 @@ function setup(overrides: Partial<FileTriggerConfig> = {}, rootIsFile = false) {
 }
 
 describe("FileTriggerWatcher", () => {
+  it("logs an invalidation storage failure without throwing out of the watcher callback", async () => {
+    const t = setup({}, false, () => { throw new Error("storage full"); });
+    expect(() => t.emit("unlink", join(ROOT, "removed.pdf"))).not.toThrow();
+    await t.watcher.whenIdle();
+    expect(t.records.some(r => r.level === "warn" && r.message === "file trigger: handling a file failed")).toBe(true);
+  });
+
   it("delivers a restored file with identical mtime and size after its unlink", async () => {
     const t = setup(); t.watch.listeners.onReady();
     const path = join(ROOT, "restored.pdf");

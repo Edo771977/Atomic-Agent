@@ -156,7 +156,7 @@ export class FileTriggerWatcher {
     if (kind === "unlink") {
       this.known.delete(path);
       for (const [signature, file] of this.seen) if (file === path) this.seen.delete(signature);
-      this.options.forget?.(JSON.stringify([this.options.name, path]));
+      this.enqueueWork(async () => this.options.forget?.(JSON.stringify([this.options.name, path])));
       this.tail.forget(path);
       const entry = this.pending.get(path);
       if (entry) this.options.clock.clearTimeout(entry.timer);
