@@ -48,6 +48,13 @@ function sameImage(a: string, b: string, platform: NodeJS.Platform): boolean {
   a = canonicalImage(a); b = canonicalImage(b);
   return platform === "win32" ? a.replaceAll("\\", "/").toLowerCase() === b.replaceAll("\\", "/").toLowerCase() : a === b;
 }
+function relocatedImage(expected: string, image: string, platform: NodeJS.Platform): boolean {
+  const original = image.replace(/ \(deleted\)$/, "");
+  if (original !== image && sameImage(expected, original, platform)) return true;
+  const previousBackend = platform === "win32" ? /([\\/])backend\.old([\\/])/gi : /([\\/])backend\.old([\\/])/g;
+  const installed = original.replace(previousBackend, "$1backend$2");
+  return installed !== original && sameImage(expected, installed, platform);
+}
 export function readRecordedEnginePid(pidPath: string): RecordedEnginePid | undefined {
   try {
     const record: unknown = JSON.parse(readFileSync(`${pidPath}.identity.json`, "utf8"));
@@ -169,7 +176,8 @@ export async function judgeEnginePid(pid: number, deps: EnginePidDeps = {}): Pro
   // Start identity names the running instance; backend updates can move or
   // unlink its executable without starting a different process.
   if (sameStart(expected, current, platform)) return { signal: true };
-  if (typeof expected.pidExecutable === "string" && image !== null && !sameImage(expected.pidExecutable, image, platform)) {
+  if (typeof expected.pidExecutable === "string" && image !== null &&
+      !sameImage(expected.pidExecutable, image, platform) && !relocatedImage(expected.pidExecutable, image, platform)) {
     return { signal: false, why: "different", image };
   }
   return { signal: false, why: "unknown", image };

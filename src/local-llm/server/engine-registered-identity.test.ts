@@ -29,6 +29,17 @@ describe("registered engine identity, beyond its process name", () => {
     expect((await judgeEnginePid(4242, deps({ pidExecutable: "/usr/bin/sleep" }))).signal).toBe(false);
   });
 
+  it.each(["/owned/backend/llama-server (deleted)", "/owned/backend.old/llama-server"])("retains unknown start identity for a relocated image: %s", async image => {
+    const dir = mkdtempSync(join(tmpdir(), "w43-relocated-unknown-")); dirs.push(dir);
+    const pidPath = join(dir, "llama-server.pid");
+    writeFileSync(pidPath, "4242");
+    writeFileSync(`${pidPath}.identity.json`, JSON.stringify(expected));
+    const unknownStart = { ...deps(), readIdentity: async () => ({ pidExecutable: image }) };
+    expect(await judgeEnginePid(4242, unknownStart)).toMatchObject({ signal: false, why: "unknown" });
+    await dropNonEnginePid(4242, pidPath, join(dir, "log"), unknownStart);
+    expect(existsSync(pidPath)).toBe(true);
+    expect(existsSync(`${pidPath}.identity.json`)).toBe(true);
+  });
   it("discards a reused live PID record without authorizing a signal", async () => {
     const dir = mkdtempSync(join(tmpdir(), "w43-identity-")); dirs.push(dir);
     const pidPath = join(dir, "llama-server.pid");
