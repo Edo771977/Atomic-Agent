@@ -10,12 +10,16 @@ import type { ToolCallBatch } from "../../llm/grammar/tool-call-grammar.js";
 import type { StepBatchPolicy } from "./step-batch-policy.js";
 import type { ParseDeps, ToolCallBatchParseResult } from "./step-parsing.js";
 import { tryParseToolCalls, parseDepsFor, rawPreview, logTextPreview, replyFallbackBatch } from "./step-parsing.js";
-import { validateBatch } from "./step-batch-policy.js";
+import { validateBatch, callArgsSchemaValid } from "./step-batch-policy.js";
+import { getDefaultArgsJsonSchema } from "../../prompt/default-tool-args-schemas.js";
+import { canonicalArgs } from "../../tools/argument-aliases.js";
 import { GrammarError } from "../../llm/index.js";
 import { parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
 import { completionAssumesOpenReasoning, completionFreeText, completionToolFormatText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
 import { judgeRepairedBatch, repairRefusedError } from "./step-json-repair.js";
 import { createJsonRepairer, repairJsonText, type JsonRepairer } from "../../llm/grammar/repair-tool-call-json.js";
+
+class MalformedFlatCallError extends Error {}
 
 export interface StepBatchParsingArgs {
   repairText?: JsonRepairer;
@@ -157,7 +161,7 @@ export function finishStepBatchRepair(
       deps.profile,
       assumesOpenReasoning(completion),
     );
-    if (fallback === null && !(parsed.error instanceof BatchValidationError) && (assumesOpenReasoning(completion) || /^\s*\[/.test(completion.content)) && callLike(
+    if (fallback === null && !(parsed.error instanceof BatchValidationError) && (parsed.error instanceof MalformedFlatCallError || assumesOpenReasoning(completion) || /^\s*\[/.test(completion.content)) && callLike(
       completionToolFormatText(completion, deps.profile, assumesOpenReasoning(completion)), deps.registry, ctx.toolDescriptors,
     )) {
       fallback = { kind: "batch", calls: [{ tool: "reply", args: { text: "The model produced a malformed tool call." } }] };
@@ -241,6 +245,18 @@ function requireToolCallFormat(
     malformedArray = Array.isArray(value) && fixed!.fixes.some(fix => fix !== "code fence");
   }
   if (malformedArray) return { ok: false, error: new Error("tool-call text is not a complete supported call value") };
+  if (value !== null && typeof value === "object" && !Array.isArray(value) &&
+    ("name" in value || "action" in value) && !("args" in value) && !("arguments" in value)) {
+    const emitted = "name" in value ? value.name : value.action;
+    const tool = typeof emitted === "string" ? resolveToolName(emitted, args.deps.registry) : null;
+    if (tool !== null) {
+      const schema = args.ctx.toolDescriptors.find(d => d.name === tool)?.argsJsonSchema ?? getDefaultArgsJsonSchema(tool);
+      const call = parsed.batch.calls[0]!;
+      if (!schema || !callArgsSchemaValid({ ...call, tool, args: canonicalArgs(tool, call.args) }, args.ctx.toolDescriptors)) {
+        return { ok: false, error: new MalformedFlatCallError("registered flat call arguments do not match a known schema") };
+      }
+    }
+  }
   const foreignArray = completion.grammarSkipped === true && value !== null &&
     typeof value === "object" && "tool_calls" in value && Array.isArray(value.tool_calls);
   const singleCall = allowSingleObject && parsed.batch.kind === "single" &&

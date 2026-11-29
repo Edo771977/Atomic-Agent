@@ -147,6 +147,32 @@ describe("fourth review: over-budget registered identities", () => {
   });
 });
 
+describe("fourth review: malformed registered flat calls", () => {
+  const bodies = [
+    '{"action":"test.noop","action_input":{"cmd":"ls"}}',
+    '{"name":"test.noop","comand":"example"}',
+    '{"name":"test.noop","query":"x"}',
+  ];
+  it.each(bodies)("repairs a malformed registered initial object: %s", async (body) => {
+    const f = fixture([completion(body, { grammarSkipped: true }), completion(answer)]);
+    if (body.includes('"query"')) delete f.descriptors[0]!.argsJsonSchema;
+    const result = await f.run();
+    expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: "Recovered." } }]);
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+  it.each(bodies)("redacts a malformed registered repair object: %s", async (body) => {
+    const f = fixture([completion("malformed"), completion(body, { grammarSkipped: true })]);
+    if (body.includes('"query"')) delete f.descriptors[0]!.argsJsonSchema;
+    const result = await f.run();
+    expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+});
+
 describe("executeStep format evidence under an open Qwen think", () => {
   const prose = [
     `I could run ${call} but I will not.`,
@@ -347,13 +373,14 @@ describe("executeStep stage-neutral format errors", () => {
 
 describe("third review: a registered name still needs accepted call fields", () => {
   for (const profile of [PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE]) for (const transport of ["grammar", "native_tools"] as const) {
-    it(`keeps a registered name plus unrelated metadata as data (${profile.id}/${transport})`, async () => {
+    it(`repairs a registered name plus invalid flat metadata (${profile.id}/${transport})`, async () => {
       const text = '{"name":"test.noop","version":"1.0.0"}';
       const body = profile === QWEN_THINK_PROFILE && transport === "grammar" ? `</think>${text}` : text;
-      const f = fixture([completion(body, { grammarSkipped: true })], profile, transport);
+      const recovered = transport === "grammar" && profile === QWEN_THINK_PROFILE ? `</think>${answer}` : answer;
+      const f = fixture([completion(body, { grammarSkipped: true }), completion(recovered)], profile, transport);
       const outcome = await f.run();
-      expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text } }]);
-      expect(f.provider).toHaveBeenCalledTimes(1);
+      expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text: "Recovered." } }]);
+      expect(f.provider).toHaveBeenCalledTimes(2);
       expect(f.noop).not.toHaveBeenCalled();
       expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
     });
@@ -417,10 +444,10 @@ describe("third review: distinguish named data from tool calls", () => {
     expect(f.provider).toHaveBeenCalledTimes(1);
     expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
   });
-  it("recognizes registered flat argument names but leaves unrelated fields as data", () => {
+  it("recognizes invalid flat fields for a registered name as malformed intent", () => {
     const f = fixture([]);
     expect(callLike('{"name":"test.noop","command":"example"}', f.registry, f.descriptors)).toBe(true);
-    expect(callLike('{"name":"test.noop","version":"1.0.0"}', f.registry, f.descriptors)).toBe(false);
+    expect(callLike('{"name":"test.noop","version":"1.0.0"}', f.registry, f.descriptors)).toBe(true);
     expect(callLike('{"name":"my-app","arguments":{}}', f.registry, f.descriptors)).toBe(false);
     expect(callLike('{"name":"os.shell.run","command":"example"}', f.registry, f.descriptors)).toBe(true);
   });

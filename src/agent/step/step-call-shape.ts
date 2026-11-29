@@ -1,18 +1,16 @@
 import type { ToolRegistry } from "../../tools/tool-registry.js";
 import type { ToolDescriptor } from "../../prompt/stable-prefix.js";
 import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
-import { getDefaultArgsJsonSchema } from "../../prompt/default-tool-args-schemas.js";
-import { canonicalArgs } from "../../tools/argument-aliases.js";
 import { resolveToolName } from "../tool-name-resolution.js";
 
 const NAMESPACES = new Set([...DEFAULT_TOOL_DESCRIPTORS.map(d => d.name.split(".")[0]), "mcp"]);
 const CALL_KEYS = new Set(["tool", "function", "tool_calls"]);
-const ARG_KEYS = new Set(["arguments", "args", "parameters"]);
+const ARG_KEYS = new Set(["arguments", "args", "parameters", "action_input"]);
 const SCAN_CHARS = 256 * 1024;
 interface Frame { object: boolean; keys: string[]; name: string; args: boolean }
 
 /** Recognition only: registration/schema checks here never authorize dispatch. */
-export function callLike(text: string, registry?: Pick<ToolRegistry, "has" | "list">, descriptors: readonly ToolDescriptor[] = []): boolean {
+export function callLike(text: string, registry?: Pick<ToolRegistry, "has" | "list">, _descriptors: readonly ToolDescriptor[] = []): boolean {
   const names = new Map<string, string | null>();
   const identity = (name: string): string | null => {
     if (!names.has(name)) names.set(name, registry ? resolveToolName(name, registry) : null);
@@ -23,12 +21,9 @@ export function callLike(text: string, registry?: Pick<ToolRegistry, "has" | "li
     if (!name) return false;
     if (frame.args) return true;
     const flat = frame.keys.filter(key => key !== "name" && key !== "action");
-    const schema = descriptors.find(d => d.name === name)?.argsJsonSchema ?? getDefaultArgsJsonSchema(name);
-    if (!schema || flat.length === 0) return false;
-    const properties = schema.properties;
-    const accepted = Object.keys(canonicalArgs(name, Object.fromEntries(flat.map(key => [key, "fixture"]))));
-    return accepted.every(key => schema.additionalProperties === true ||
-      (properties !== null && typeof properties === "object" && Object.hasOwn(properties, key)));
+    // An unknown field or absent schema makes a registered flat call
+    // malformed; it does not turn its contents into ordinary prose.
+    return flat.length > 0;
   };
   const scan = (part: string, endsText: boolean, depth: number): boolean => {
     const stack: Frame[] = [];
