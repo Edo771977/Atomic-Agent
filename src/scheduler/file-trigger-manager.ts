@@ -35,7 +35,8 @@ export interface FileTriggerManagerOptions {
   clock: FileTriggerClock;
   homeDir: string;
   /** Files the task; must not throw (log and drop instead). */
-  fire(task: FileTriggerFire, claimKey: string): void;
+  fire(task: FileTriggerFire, claimKey: string, fileKey: string): void;
+  forget?(fileKey: string): void;
   /** Whether this process still leads, asked right before each hit files. */
   confirmLeader?: () => boolean;
   logger?: StructuredLogger;
@@ -150,7 +151,8 @@ export class FileTriggerManager {
       factory: this.options.factory,
       fs: this.options.fs,
       clock: this.options.clock,
-      fire: (task, claimKey) => this.fireIfOwner(task, claimKey),
+      fire: (task, claimKey, fileKey) => this.fireIfOwner(task, claimKey, fileKey),
+      ...(this.options.forget ? { forget: this.options.forget } : {}),
       ...(this.options.logger ? { logger: this.options.logger } : {}),
     });
     watcher.start();
@@ -158,9 +160,9 @@ export class FileTriggerManager {
     return watcher;
   }
 
-  private fireIfOwner(task: FileTriggerFire, claimKey: string): void {
+  private fireIfOwner(task: FileTriggerFire, claimKey: string, fileKey: string): void {
     if (!this.leading) return;
-    this.options.fire(task, claimKey);
+    this.options.fire(task, claimKey, fileKey);
     // A delivered event belongs to its durable claim, even after lock handover.
     // Observe lost leadership only after committing; the next watcher ignores
     // files in its initial scan and cannot replace this debounced delivery.

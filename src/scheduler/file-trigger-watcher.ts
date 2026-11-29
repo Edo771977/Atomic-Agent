@@ -73,7 +73,8 @@ export interface FileTriggerWatcherOptions {
    * file (`trigger|path|mtime|size`), so two processes can agree that
    * only one of them files it (ATO-2508, `file-trigger-claims.ts`).
    */
-  fire(task: FileTriggerFire, claimKey: string): void;
+  fire(task: FileTriggerFire, claimKey: string, fileKey: string): void;
+  forget?(fileKey: string): void;
   logger?: StructuredLogger;
   /** Called once when the watcher stops itself (cap hit, watcher error). */
   onSelfStop?(name: string, reason: string): void;
@@ -88,7 +89,7 @@ export class FileTriggerWatcher {
   private stopped = false;
   private readonly known = new Set<string>();
   private readonly pending = new Map<string, { kind: WatchEventKind; timer: unknown }>();
-  private readonly seen = new Set<string>();
+  private readonly seen = new Map<string, string>();
   private readonly tail: LogTail;
   private work: Promise<void> = Promise.resolve();
 
@@ -154,6 +155,8 @@ export class FileTriggerWatcher {
     if (!rootIsFile && !matchesTriggerGlob(root, path, config.glob)) return;
     if (kind === "unlink") {
       this.known.delete(path);
+      for (const [signature, file] of this.seen) if (file === path) this.seen.delete(signature);
+      this.options.forget?.(JSON.stringify([this.options.name, path]));
       this.tail.forget(path);
       const entry = this.pending.get(path);
       if (entry) this.options.clock.clearTimeout(entry.timer);
@@ -210,9 +213,9 @@ export class FileTriggerWatcher {
       if (lines.length === 0) return;
     } else {
       if (this.seen.has(signature)) return;
-      this.seen.add(signature);
+      this.seen.set(signature, path);
       if (this.seen.size > SEEN_LIMIT) {
-        const oldest = this.seen.values().next().value;
+        const oldest = this.seen.keys().next().value;
         if (oldest !== undefined) this.seen.delete(oldest);
       }
     }
@@ -231,7 +234,7 @@ export class FileTriggerWatcher {
         lines: lines.join("\n"),
       }),
       ...(config.sessionId !== undefined ? { sessionId: config.sessionId } : {}),
-    }, `${this.options.name}|${signature}`);
+    }, `${this.options.name}|${signature}`, JSON.stringify([this.options.name, path]));
   }
 
   private stopSelf(reason: string): void {

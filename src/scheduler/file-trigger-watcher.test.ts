@@ -44,6 +44,14 @@ function setup(overrides: Partial<FileTriggerConfig> = {}, rootIsFile = false) {
 }
 
 describe("FileTriggerWatcher", () => {
+  it("delivers a restored file with identical mtime and size after its unlink", async () => {
+    const t = setup(); t.watch.listeners.onReady();
+    const path = join(ROOT, "restored.pdf");
+    t.disk.write(path, "same", 123); t.emit("add", path); await t.settle();
+    t.emit("unlink", path); t.disk.files.delete(path);
+    t.disk.write(path, "same", 123); t.emit("add", path); await t.settle();
+    expect(t.out.fired).toHaveLength(2);
+  });
   it("never fires for files already there, then fires once per new file after the debounce", async () => {
     const t = setup();
     const old = join(ROOT, "old.pdf");

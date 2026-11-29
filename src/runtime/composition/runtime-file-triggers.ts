@@ -21,7 +21,7 @@ import type { StructuredLogger } from "../../tracing/structured-logger.js";
  */
 export function createRuntimeFileTriggers(args: {
   config: Pick<AtomicAgentConfig, "tasks" | "paths" | "fileTriggers">;
-  taskRunner: Pick<TaskRunner, "createFileTrigger">;
+  taskRunner: Pick<TaskRunner, "createFileTrigger" | "forgetFileTrigger">;
   logger: StructuredLogger;
   confirmLeader: () => boolean;
 }): FileTriggerManager | null {
@@ -36,7 +36,8 @@ export function createRuntimeFileTriggers(args: {
     homeDir: homedir(),
     logger,
     confirmLeader,
-    fire: (task: FileTriggerFire, claimKey: string) => {
+    forget: fileKey => taskRunner.forgetFileTrigger(fileKey),
+    fire: (task: FileTriggerFire, claimKey: string, fileKey: string) => {
       try {
         const created = taskRunner.createFileTrigger(claimKey, {
           ...(task.sessionId ? { sessionId: task.sessionId } : {}),
@@ -45,7 +46,7 @@ export function createRuntimeFileTriggers(args: {
           triggerSource: "file",
           maxAttempts: config.tasks.maxAttempts,
           maxSteps: null,
-        });
+        }, Date.now(), fileKey);
         if (created === null) return;
         logger.info("file trigger filed a task", { trigger: task.trigger, taskId: created.id });
       } catch (err) {

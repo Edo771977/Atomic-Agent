@@ -22,7 +22,7 @@ This area owns durable task queue. Read [AGENTS.md](AGENTS.md) before changing i
 
 TaskStore owns the durable queue, TaskRunner owns claiming/execution/retry/reporting, and schedule/backoff helpers compute eligibility. The scheduler submits work through runtime; channels and HTTP can create tasks. A queued task is durable state rather than an in-memory timeout, and stopping producers is part of runtime shutdown.
 
-File-trigger events use `TaskRunner.createFileTrigger` and `TaskStore.createFileTrigger`: the content-free event hash and one-shot task share one immediate transaction. Only a committed task consumes an event. Duplicate events return null without a second drain; errors roll back and propagate. Receipts survive task deletion and have no TTL. Execution still uses the existing `runTurn` FIFO and bound session policy.
+File-trigger events use `TaskRunner.createFileTrigger` and `TaskStore.createFileTrigger`: the content-free event hash and one-shot task share one immediate transaction. Only a committed task consumes an event. Duplicate events return null without a second drain; errors roll back and propagate. Receipts contain only event/file hashes, task id and creation time, never a plaintext path or prompt. Their documented TTL is 24 hours. Startup, file-event transactions and scheduler ticks prune expired receipts; unlink invalidates the file receipts and task deletion, purge or cancellation removes its receipt. Execution still uses the existing `runTurn` FIFO and bound session policy.
 
 ## Pause, resume and run history
 

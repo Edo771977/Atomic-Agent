@@ -24,8 +24,11 @@ const stores: TaskStore[] = [];
 function durableFire(out: ReturnType<typeof recorder>) {
   const store = new TaskStore({ dbFile: join(stateDir, "tasks.sqlite") });
   stores.push(store);
-  return (task: Parameters<typeof out.fire>[0], key: string) => {
-    if (store.createFileTrigger(key, { userMessage: task.userMessage, origin: "scheduler", triggerSource: "file", maxAttempts: 1 })) out.fire(task);
+  return {
+    fire: (task: Parameters<typeof out.fire>[0], key: string, fileKey: string) => {
+      if (store.createFileTrigger(key, { userMessage: task.userMessage, origin: "scheduler", triggerSource: "file", maxAttempts: 1 }, Date.now(), fileKey)) out.fire(task);
+    },
+    forget: (fileKey: string) => store.forgetFileTrigger(fileKey),
   };
 }
 beforeEach(() => {
@@ -54,7 +57,7 @@ function world() {
     const out = recorder();
     let scheduler: Scheduler | null = null;
     const manager = new FileTriggerManager({
-      definitions, factory, fs: disk.fs, clock: time.clock, homeDir: HOME, fire: durableFire(out),
+      definitions, factory, fs: disk.fs, clock: time.clock, homeDir: HOME, ...durableFire(out),
       confirmLeader: () => scheduler?.confirmLeadership() ?? false,
     });
     const leadership: SchedulerLeadership = { isLeader: () => holder.pid === pid, release: () => {} };
@@ -70,6 +73,19 @@ function world() {
 }
 
 describe("file triggers across a leadership hand-over (ATO-2508)", () => {
+  it("forgets the durable receipt when a file is removed and restored with identical metadata", async () => {
+    const w = world(); const a = w.processOn("A");
+    a.tick(); await settle(); a.watches[0]!.listeners.onReady();
+    const file = join(INBOX, "restored.pdf");
+    w.disk.write(file, "%PDF", 123); a.watches[0]!.listeners.onEvent("add", file);
+    w.time.flush(); await a.manager.watcher("inbox")!.whenIdle();
+    w.disk.files.delete(file); a.watches[0]!.listeners.onEvent("unlink", file);
+    w.disk.write(file, "%PDF", 123); a.watches[0]!.listeners.onEvent("add", file);
+    w.time.flush(); await a.manager.watcher("inbox")!.whenIdle();
+    expect(a.out.fired).toHaveLength(2);
+    await a.scheduler.stop();
+  });
+
   it("keeps the old leader's debounced event when the new leader scans it as pre-existing", async () => {
     const w = world();
     const a = w.processOn("A"); const b = w.processOn("B");
@@ -133,7 +149,7 @@ describe("file triggers across a leadership hand-over (ATO-2508)", () => {
       const out = recorder();
       const manager = new FileTriggerManager({
         definitions: { inbox: triggerConfig({ path: "~/Inbox", events: ["add"] }) },
-        factory, fs: w.disk.fs, clock: w.time.clock, homeDir: HOME, fire: durableFire(out),
+        factory, fs: w.disk.fs, clock: w.time.clock, homeDir: HOME, ...durableFire(out),
         confirmLeader: () => true,
       });
       return { manager, watches, out };

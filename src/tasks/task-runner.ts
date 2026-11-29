@@ -316,11 +316,15 @@ export class TaskRunner {
   }
 
   /** Persist an event exactly once; enqueue execution only after its transaction commits. */
-  createFileTrigger(key: string, input: TaskCreateInput, now: number = Date.now()): TaskRecord | null {
-    return this.createTask(input, now, key);
+  createFileTrigger(key: string, input: TaskCreateInput, now: number = Date.now(), fileKey?: string): TaskRecord | null {
+    return this.createTask(input, now, key, fileKey);
   }
 
-  private createTask(input: TaskCreateInput, now: number, fileTriggerKey?: string): TaskRecord | null {
+  forgetFileTrigger(fileKey: string): void {
+    this.options.store.forgetFileTrigger(fileKey);
+  }
+
+  private createTask(input: TaskCreateInput, now: number, fileTriggerKey?: string, fileTriggerFileKey?: string): TaskRecord | null {
     const schedule = input.schedule ?? null;
     const minIntervalMs = this.options.minIntervalMs;
     if (
@@ -361,7 +365,7 @@ export class TaskRunner {
 
     const persist = fileTriggerKey === undefined
       ? this.options.store.create.bind(this.options.store)
-      : (task: TaskCreateInput, at: number) => this.options.store.createFileTrigger(fileTriggerKey, task, at);
+      : (task: TaskCreateInput, at: number) => this.options.store.createFileTrigger(fileTriggerKey, task, at, fileTriggerFileKey);
     const record = persist(
       {
         ...input,
@@ -1116,6 +1120,8 @@ export class TaskRunner {
     signal?: AbortSignal,
   ): Promise<DrainOutcome> {
     if (!this.options.enabled) return emptyOutcome();
+    try { this.options.store.pruneFileTriggerClaims(now); }
+    catch { this.options.logger?.warn("file trigger receipt cleanup failed"); }
     const due = this.options.store.listDue(now, limit);
     return this.drainBatch(due, signal);
   }
