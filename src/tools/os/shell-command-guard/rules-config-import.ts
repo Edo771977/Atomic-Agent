@@ -21,7 +21,7 @@ function literalScripts(words: readonly string[]): string[] {
   words = builtinWords(words);
   const name = programName(words[0] ?? ""), args = words.slice(1);
   if (NESTED_SHELL_PROGRAMS.includes(name)) return scanNestedShellOptions(args, name).scripts;
-  if (name === "eval") return [args.join(" ")];
+  if (name === "eval") return [(args[0] === "--" ? args.slice(1) : args).join(" ")];
   const flag = name === "cmd" ? args.findIndex(arg => /^\/[ck]$/i.test(arg))
     : ["pwsh", "powershell"].includes(name) ? args.findIndex(arg => /^-(?:c|command)$/i.test(arg)) : -1;
   if (flag >= 0) return [args.slice(flag + 1).join(" ")];

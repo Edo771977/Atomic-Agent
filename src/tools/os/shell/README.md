@@ -34,6 +34,8 @@ Bash nameref declarations also count when their value names the marker. An unres
 
 Persistent resets include recursive literal eval bodies and unset/export/declarations prefixed by builtin or command. These run in the current shell; the same changes inside a child shell remain confined to that child invocation.
 
+The reserved word time, including -p and --, is read before a reset too. Eval consumes its optional -- delimiter, including after builtin; quoting and continued/multiline forms use the same classification.
+
 The marker-only syntax analysis follows namerefs through if/while/for/case compounds, function declarations, eval and builtin/command prefixes. Compounds share their shell's references; function-local references end at return, and subshell resets affect only commands in that subshell. Local removal of the marker's export still requires explicit consent for an agent invocation inside the function. The analysis never executes a condition, function, substitution or protected operation.
 
 New-environment wrappers include runuser login (`-l` or `-`), systemd-run services (including `--pipe --wait`) and machinectl shell. Their reset follows only the executed command/body. systemd-run `--scope` inherits the caller environment and does not imply removal by itself.

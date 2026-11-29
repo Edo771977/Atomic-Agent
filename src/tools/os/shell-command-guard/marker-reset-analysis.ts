@@ -64,7 +64,10 @@ export function compoundWords(words: readonly string[]): readonly string[] {
     if (brace < 0) return [];
     start = brace + 1;
   }
-  while (marks?.has(start) && ["if", "then", "elif", "else", "while", "until", "do", "!", "{"].includes(words[start] ?? "")) start++;
+  while (marks?.has(start) && ["if", "then", "elif", "else", "while", "until", "do", "!", "{", "time"].includes(words[start] ?? "")) {
+    const timed = words[start++] === "time";
+    if (timed) while (marks?.has(start) && ["-p", "--"].includes(words[start] ?? "")) start++;
+  }
   if (marks?.has(start) && ["for", "select", "case", "in", "fi", "done", "esac", "}"].includes(words[start] ?? "")) return [];
   return builtinWords(words.slice(start));
 }
@@ -131,7 +134,7 @@ export function markerResetSegments(segments: readonly (readonly string[])[], sc
         // Preserve conservative direct-marker references outside local scopes.
         if (target === "marker" && scope.kind !== "function") reset();
       }
-      if (name === "eval") visit(outerSegments(args.join(" ")), depth + 1);
+      if (name === "eval") visit(outerSegments((args[0] === "--" ? args.slice(1) : args).join(" ")), depth + 1);
       if (words.length && scopes.some(frame => frame.reset)) scoped?.(words);
     }
   };

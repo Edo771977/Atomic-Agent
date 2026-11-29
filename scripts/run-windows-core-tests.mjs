@@ -61,6 +61,7 @@ export const criticalFiles = [
   'src/tools/verify/marker-declaration-consent.test.ts',
   'src/tools/verify/explicit-marker-consent.test.ts',
   'src/tools/verify/persistent-eval-consent.test.ts',
+  'src/tools/verify/time-marker-consent.test.ts',
   'src/tools/verify/compound-nameref-consent.test.ts',
   'src/tools/verify/wrapper-option-consent.test.ts',
   'src/tools/verify/nameref-marker-consent.test.ts',
