@@ -42,3 +42,8 @@ it.each(["HTTPS_PROXY", "ALL_PROXY", "HTTP_PROXY"])("retains the combined decode
   const value = "http://aws:secret%3Asentinel@proxy.invalid:8080";
   expect(cliChildEnv([], { [name]: value, AWS_SECRET_ACCESS_KEY: "aws:secret:sentinel" }, "claude")[name]).toBeUndefined();
 });
+for (const name of ["HTTPS_PROXY", "ALL_PROXY", "HTTP_PROXY"] as const) for (const scheme of ["", "http://"]) it.each([
+  "host-secret-sentinel.proxy.invalid:8080", "user:independent@host%2Dsecret%2Dsentinel.proxy.invalid:8080", "HOST-SECRET-SENTINEL.proxy.invalid:8080",
+])(`rejects an excluded secret in ${name} hostname with scheme ${scheme}: %s`, host => {
+  expect(cliChildEnv([], { [name]: scheme + host, AWS_SECRET_ACCESS_KEY: "host-secret-sentinel" }, "claude")[name]).toBeUndefined();
+});

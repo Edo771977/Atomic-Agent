@@ -49,7 +49,7 @@ function proxyCarriesBlockedSecret(value: string, blocked: ReadonlySet<string>):
     const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`);
     const content = [url.username, url.password, url.pathname, url.search, url.hash].map(part => decodeURIComponent(part));
     content.push(`${content[0]}:${content[1]}`);
-    return [...blocked].some(secret => secret.length > 0 && content.some(part => part.includes(secret)));
+    return [...blocked].some(secret => secret.length > 0 && (url.hostname.toLowerCase().includes(secret.toLowerCase()) || content.some(part => part.includes(secret))));
   } catch {
     // Ambiguous/malformed proxy content cannot establish independent routing/auth.
     return true;
