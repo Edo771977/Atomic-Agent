@@ -14,12 +14,6 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
-  'src/cli/run-agent-headless.test.ts',
-  'src/cli/run-headless-args.test.ts',
-  'src/cli/run-json-events.test.ts',
-  'src/cli/run-model-pin.test.ts',
-  'src/cli/run-resume-session.test.ts',
-  'src/cli/run-headless-security.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
   'src/local-llm/core/core-process-identity-windows.test.ts',
   // W15.1: every launch regression is a whole-file critical check.
@@ -27,6 +21,12 @@ export const externalCriticalFiles = [
   'src/cli/launch-integrations.test.ts',
   'src/cli/launch-serve.test.ts',
   'src/cli/serve-refuse-approvals.test.ts',
+  'src/cli/run-agent-headless.test.ts',
+  'src/cli/run-headless-args.test.ts',
+  'src/cli/run-json-events.test.ts',
+  'src/cli/run-model-pin.test.ts',
+  'src/cli/run-resume-session.test.ts',
+  'src/cli/run-headless-security.test.ts',
   'src/cli/launch-security.test.ts',
   'src/cli/launch-consent.test.ts',
   'src/cli/launch-process.test.ts',
