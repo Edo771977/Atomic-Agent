@@ -171,7 +171,13 @@ export function createProviderRedactor(apiKey: string) {
     // One scan supplies both the complete-source message and the bounded body
     // plus its complete decoded upstream tail. Map original source offsets,
     // never offsets measured after redaction has changed the string's length.
-    const spans = jsonRanges(source + tail, { remaining: MAX_JSON_SCAN_CHARS });
+    const budget = { remaining: MAX_JSON_SCAN_CHARS };
+    const spans = jsonRanges(source + tail, budget);
+    // A dangling source quote must not absorb independently decoded upstream
+    // JSON. Reuse the same work budget, but reset its lexical string state.
+    if (tail) {
+      for (const [start, end] of jsonRanges(tail, budget)) spans.push([source.length + start, source.length + end]);
+    }
     const original: Array<[number, number]> = [];
     const preview: Array<[number, number]> = [];
     for (const [start, end] of spans) {
