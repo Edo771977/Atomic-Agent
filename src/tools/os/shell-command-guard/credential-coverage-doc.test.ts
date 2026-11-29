@@ -7,6 +7,11 @@ it("documents static echo options, octal and ANSI-C normalization", () => {
   for (const term of ["zero-prefixed octal", "ANSI-C", "echo options"]) expect(text).toContain(term);
 });
 
+it("makes conservative disconnected-consumer false positives reviewable", () => {
+  const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
+  for (const term of ["disconnected-consumer false positives", "git commit -m", "rg 'atag", "independent command"]) expect(text).toContain(term);
+});
+
 it("states literal co-presence, flow-free decisions and explicit consent metadata", () => {
   const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
   for (const example of ["literal credential text", "code consumer", "no script-flow", "requireExplicitDecision", "file or network"]) expect(text).toContain(example);

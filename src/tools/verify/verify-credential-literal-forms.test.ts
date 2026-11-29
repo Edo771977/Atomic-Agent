@@ -104,3 +104,16 @@ consentForms("script consumes piped input without -c", [
 it.each([`script -q fixture.log`, `echo 'atag config set fixture value | script -q'`])("script name without protected consumed text adds no consent: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
+
+consentForms("documented conservative disconnected consumer", [
+  `git commit -m 'document atag config set fixture value'; sh -c true`,
+  `rg 'atag secrets status' docs/; sh -c true`,
+  `echo 'atag config secrets status'; sh -c true`,
+]);
+
+it.each([
+  `git commit -m 'document atag config set fixture value'`,
+  `rg 'atag secrets status' docs/`, `echo 'atag config secrets status'; wc -l fixture.txt`,
+])("credential mention without a code consumer adds no credential consent: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});
