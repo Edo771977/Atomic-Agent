@@ -239,7 +239,7 @@ export async function authorizeVerifyBatch(
     const commandUnreadable = !ui && (stdinScript?.unreadable === true || commands.some(c => shellRunsUnreadableScript(c.cmd, c.args, c.dialect !== undefined || needsShellInterpretation(c.cmd, c.args), c.dialect, cwd)));
     const targetPaths = ui ? [] : commands.flatMap(c => needsShellInterpretation(c.cmd, c.args) ? shellWriteTargets([c.cmd, ...c.args].join(" "), cwd) : execWriteTargets(c.cmd, c.args, cwd));
     const dangerous = guard.dangerous.length > 0 || uiVerdicts.some(verdict => verdict.action === "approval_required" && verdict.rule.startsWith("dangerous."));
-    const credentialConsent = guard.dangerous.some(command => command.verdict.requireExplicitDecision || command.verdict.rule.startsWith("dangerous.secrets_"));
+    const credentialConsent = guard.dangerous.some(command => command.verdict.requireExplicitDecision);
     // A script fed on stdin is not what a grant for the program approved.
     const first = commands.length === 1 && stdinScript === null ? commands[0] : undefined;
     const shape = first === undefined || dangerous || ui ? undefined : shellGrantShape(first.cmd, [first.cmd, ...first.args].join(" "), needsShellInterpretation(first.cmd, first.args));

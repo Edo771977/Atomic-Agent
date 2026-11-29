@@ -156,7 +156,7 @@ export const configImportRule: Rule = {
         const tail = target.slice(i + 2).filter(word => !word.startsWith("-"));
         const credentialStatus = isComputedWord(verb ?? "") && tail[0]?.toLowerCase() === "secrets" && tail[1]?.toLowerCase() === "status";
         if (precise && (["dangerous.secrets_store_move", "dangerous.secrets_value_access"].includes(precise.rule) || credentialStatus && precise.rule === "dangerous.skill_approval_origin")) return {
-          ...precise, ...(indeterminate || reset ? { requireExplicitDecision: true } : {}),
+          ...precise, requireExplicitDecision: true,
         };
         return {
           action: "approval_required", rule: "dangerous.secrets_config_import", requireExplicitDecision: true,

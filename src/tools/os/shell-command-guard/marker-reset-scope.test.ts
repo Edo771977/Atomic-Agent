@@ -25,7 +25,7 @@ for (const surface of ["shell", "verify"] as const) it.each(negative)(`${surface
     : guardVerifyCommand(shellLine, [], process.cwd());
   expect(verdict.rule).not.toMatch(/^dangerous\.secrets_/);
   const gate = new ApprovalGate({ level: 5, emit: () => { throw new Error("unexpected explicit decision for ordinary classifier input"); } });
-  const decision = await gate.request({ tool: surface === "shell" ? "os.shell.run" : "verify.run", category: verdict.rule.startsWith("dangerous.") ? "shell_dangerous" : "shell", sessionId: "classifier-only", reason: verdict.reason }, { requireExplicitDecision: verdict.rule.startsWith("dangerous.secrets_") });
+  const decision = await gate.request({ tool: surface === "shell" ? "os.shell.run" : "verify.run", category: verdict.rule.startsWith("dangerous.") ? "shell_dangerous" : "shell", sessionId: "classifier-only", reason: verdict.reason }, { requireExplicitDecision: verdict.requireExplicitDecision });
   expect(decision.approved).toBe(true);
 });
 

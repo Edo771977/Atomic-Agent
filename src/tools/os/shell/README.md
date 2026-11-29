@@ -28,7 +28,7 @@ The existing [shell-command-guard](../shell-command-guard/index.ts) owns command
 
 Shell declarations `declare`, `typeset` and `local` with `+x` or `-n` on `ATOMIC_AGENT_TOOL_CHILD` count as marker removal too, including declarations inside a literal function body. Unrelated variable declarations and ordinary `-x` export retain their existing classification. These decisions use inert syntax inspection, without executing a declaration or a function.
 
-Marker reset and indeterminate identity carry an explicit `requireExplicitDecision` verdict flag through shell and verification approval. A more precise credential reason, including `skill_approval_origin` for a calculated verb before `secrets status`, retains that flag and still asks once at level 5.
+Marker reset, indeterminate identity and every calculated agent verb carry an explicit `requireExplicitDecision` verdict flag through shell and verification approval. A more precise credential reason, including `skill_approval_origin` for a calculated verb before `secrets status`, retains that flag and still asks once at level 5. Credential rules mark this explicitly; consumers use the flag rather than interpreting a diagnostic rule prefix.
 
 Bash nameref declarations also count when their value names the marker. An unresolved nameref followed in the same shell body by `unset`, `export -n` or a declaration removing its export is treated conservatively as a reset; references to a known unrelated variable retain their ordinary decision.
 
