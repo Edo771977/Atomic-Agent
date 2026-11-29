@@ -3,7 +3,7 @@
 Status: current
 Owner: src/local-llm/
 
-An `awaitingExit` record is discarded if its file predates the current boot (`writtenBeforeBoot`) or is older than 24 hours. Its PID alone cannot establish process identity indefinitely. Expiry forgets only the record and matching PID mirror, without probing or signalling that PID; a new load still has the normal port and Core ownership checks. A fresh delayed exit retains the existing bounded wait. The refusal does not advise terminating an unverified PID.
+An `awaitingExit` record is discarded if its file predates the current boot (`writtenBeforeBoot`) or its captured process identity differs from the live process. A verified matching process keeps its bounded release wait even after the fallback age cap; when identity cannot be read, the record expires after 10 minutes. Expiry forgets only the record and matching PID mirror, without signalling that PID; a new load still has the normal port and Core ownership checks. The refusal does not advise terminating an unverified PID.
 
 External mode connects to an operator-provided llama-server. Managed mode uses model/backend installation, launch records and daemon lifecycle. The server process and model weights remain separate from the TypeScript runtime.
 

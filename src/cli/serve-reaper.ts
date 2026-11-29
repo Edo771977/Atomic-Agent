@@ -30,7 +30,7 @@ import { join } from "node:path";
 
 import { isAlive } from "./serve-orphan-guard.js";
 import { probeServeHealth, type ProbeOutcome } from "./serve-probe.js";
-import { readCoreProcessIdentity, type CoreProcessIdentity } from "../local-llm/core/core-process-identity.js";
+import { readCoreProcessIdentitySync, type CoreProcessIdentity } from "../local-llm/core/core-process-identity.js";
 
 const SERVE_DIR = "serve";
 
@@ -88,7 +88,7 @@ export function registerServe(stateDir: string, record: ServeRecord): () => void
   const file = join(dir, `${record.pid}.json`);
   try {
     mkdirSync(dir, { recursive: true });
-    const identity = record.pid === process.pid ? readCoreProcessIdentity(record.pid) : {};
+    const identity = record.pid === process.pid ? readCoreProcessIdentitySync(record.pid) : {};
     writeFileSync(file, JSON.stringify({ ...record, ...identity }), "utf8");
   } catch {
     // Best-effort. A server that could not register behaves exactly

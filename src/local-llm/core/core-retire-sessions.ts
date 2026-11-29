@@ -33,7 +33,7 @@ export async function unloadRetiredCoreSessions(dataDir: string, client: CoreCon
     const session = snapshot.sessions.find(s => s.provider === record.provider && s.model_id === record.model_id &&
       s.pid === record.pid && s.port === record.port && s.model_path === record.model_path && s.generation === record.generation);
     if (!session) continue;
-    const identified = withCoreProcessIdentity(record);
+    const identified = await withCoreProcessIdentity(record);
     const result = await client.call<{ success: boolean }>(`/models/${record.provider}/${encodeURIComponent(record.model_id)}/unload`, {}, { timeoutMs: 30_000 })
       .catch(() => ({ success: false }));
     if (!result.success) continue;
