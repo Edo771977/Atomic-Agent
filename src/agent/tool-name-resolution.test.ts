@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ToolRegistry } from "../tools/tool-registry.js";
 import { resolveToolName } from "./tool-name-resolution.js";
 import { closestToolNames, unknownToolResult } from "./policies/unknown-tool.js";
@@ -30,6 +30,19 @@ const REG = registry(
 );
 
 describe("resolveToolName", () => {
+  it("indexes the catalog once and invalidates the index on registry changes", () => {
+    const reg = registry("os.fs.read");
+    const list = vi.spyOn(reg, "list");
+    for (let i = 0; i < 20; i++) {
+      expect(resolveToolName("OS_FS_READ", reg)).toBe("os.fs.read");
+      expect(resolveToolName(`unknown${i}`, reg)).toBeNull();
+    }
+    expect(list.mock.calls.length).toBeLessThanOrEqual(1);
+    reg.register({ ...reg.get("os.fs.read"), name: "os_fs_read" });
+    expect(resolveToolName("OS_FS_READ", reg)).toBeNull();
+    reg.unregister("os_fs_read");
+    expect(resolveToolName("OS_FS_READ", reg)).toBe("os.fs.read");
+  });
   it("refuses the non-ASCII Kelvin sign before lowercasing it to an ASCII k", () => {
     expect(resolveToolName("os.fs.\u212Aey", registry("os.fs.key"))).toBeNull();
   });

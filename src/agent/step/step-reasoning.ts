@@ -1,3 +1,4 @@
+import { inspectToolText, type ToolTextInspector } from "../../llm/grammar/tool-text-analysis.js";
 import type { ModelProfile } from "../../llm/model-profile.js";
 import type { ToolCallTransport } from "../../llm/provider/completion-types.js";
 import type { CompletionResult } from "../../llm/llama-server-client.js";
@@ -85,6 +86,7 @@ export function resolveReasoning(
   completion: CompletionResult,
   profile: ModelProfile,
   assumeOpenReasoning: boolean,
+  inspectText?: ToolTextInspector,
 ): string {
   const fromChannel =
     typeof completion.reasoningContent === "string"
@@ -99,6 +101,7 @@ export function resolveReasoning(
   const extracted = extractReasoning(
     normalizedContent,
     getReasoningTagOptions(profile),
+    inspectText,
   );
   return extracted.reasoning;
 }
@@ -124,6 +127,7 @@ export function completionFreeText(
   completion: CompletionResult,
   profile: ModelProfile,
   assumeOpenReasoning: boolean,
+  inspectText?: ToolTextInspector,
 ): string {
   if (typeof completion.content !== "string" || completion.content === "") {
     return "";
@@ -131,6 +135,7 @@ export function completionFreeText(
   return extractReasoning(
     normalizeContent(completion, profile, assumeOpenReasoning),
     getReasoningTagOptions(profile),
+    inspectText,
   ).body;
 }
 
@@ -143,6 +148,7 @@ export function completionToolFormatText(
   completion: CompletionResult,
   profile: ModelProfile,
   assumeOpenReasoning: boolean,
+  inspectText?: ToolTextInspector,
 ): string {
   const tags = getReasoningTagOptions(profile);
   const open = tags.openTag ?? "<think>";
@@ -157,7 +163,7 @@ export function completionToolFormatText(
   let tail = body.slice(openAt + open.length).trim();
   // A server may echo the opener already prefilled by the request.
   while (tail.startsWith(open)) tail = tail.slice(open.length).trim();
-  const finalArray = lastCompleteCallArray(tail);
+  const finalArray = lastCompleteCallArray(tail, inspectText);
   if (finalArray !== null) return finalArray;
   // Without a close tag the tool JSON must start its own line (or be
   // the entire tail). Keep its complete suffix, including any prose.
@@ -167,31 +173,18 @@ export function completionToolFormatText(
 
 
 /** Find a balanced final array in one lexical pass, then parse that one candidate. */
-function lastCompleteCallArray(tail: string): string | null {
+function lastCompleteCallArray(tail: string, inspect: ToolTextInspector = inspectToolText): string | null {
   const closingFence = /\n?```[ \t]*$/.exec(tail);
   const end = closingFence ? tail.slice(0, closingFence.index).trimEnd().length : tail.length;
   if (tail[end - 1] !== "]") return null;
-  const stack: { at: number; char: string }[] = [];
-  let start = -1;
-  for (let i = 0; i < end; i++) {
-    const ch = tail[i];
-    if (ch === '"' && stack.length) {
-      for (i++; i < end; i++) {
-        if (tail[i] === "\\") i++;
-        else if (tail[i] === '"') break;
-      }
-    } else if (ch === "[" || ch === "{") stack.push({ at: i, char: ch });
-    else if (ch === "]" || ch === "}") {
-      const open = stack.pop();
-      if (open?.char !== (ch === "]" ? "[" : "{")) stack.length = 0;
-      else if (i === end - 1 && ch === "]") start = open.at;
-    }
-  }
+  const analysis = inspect(tail);
+  const final = analysis.spans.findLast(span => span.kind === "array" && span.end === end);
+  const start = final?.start ?? -1;
   if (start < 0 || tail.slice(tail.lastIndexOf("\n", start - 1) + 1, start).trim()) return null;
   const array = tail.slice(start, end);
   try {
     if (!Array.isArray(JSON.parse(array))) return null;
-    const parsed = parseToolCalls(array);
+    const parsed = parseToolCalls(array, {}, { inspectText: inspect });
     if (parsed.calls.length === 0) return null;
   } catch { return null; }
   if (!closingFence) return tail.slice(start);

@@ -1,3 +1,4 @@
+import type { ToolTextInspector } from "../../llm/grammar/tool-text-analysis.js";
 import type { ToolCallBatch } from "../../llm/grammar/tool-call-grammar.js";
 import { repairJsonText, type JsonRepairer } from "../../llm/grammar/repair-tool-call-json.js";
 import { completionDefectLogFields } from "./completion-defect-log.js";
@@ -190,8 +191,9 @@ export function tryParseToolCalls(
   toolDescriptors: readonly ToolDescriptor[],
   thinkingOff: boolean,
   repairText: JsonRepairer = repairJsonText,
+  inspectText?: ToolTextInspector,
 ): ToolCallBatchParseResult {
-  const repairOptions = { repairJson: true, repairJsonText: repairText };
+  const repairOptions = { repairJson: true, repairJsonText: repairText, inspectText };
   const assumeOpenReasoning = completionAssumesOpenReasoning(
     profile,
     deps.toolTransport,
@@ -205,6 +207,7 @@ export function tryParseToolCalls(
           completion,
           profile,
           assumeOpenReasoning,
+          inspectText,
         );
         // Per ARGUMENT, not per batch and not even per tool: only the
         // arguments this adapter moved from optional into `required`
@@ -285,6 +288,7 @@ export function tryParseToolCalls(
           completion,
           profile,
           assumeOpenReasoning,
+          inspectText,
         );
         return {
           ok: true,
@@ -375,10 +379,12 @@ export function replyFallbackBatch(
   completion: CompletionResult,
   profile: ModelProfile,
   assumeOpenReasoning: boolean,
+  inspectText?: ToolTextInspector,
 ): ToolCallBatch | null {
   const extracted = extractReasoning(
     normalizeContent(completion, profile, assumeOpenReasoning),
     getReasoningTagOptions(profile),
+    inspectText,
   );
   const text = extracted.body.trim();
   if (text.length === 0) return null;
@@ -387,7 +393,7 @@ export function replyFallbackBatch(
   // validation) — echoing that literal back at the user would be worse
   // than the `GrammarError`.
   if (text.startsWith("{") || text.startsWith("[")) return null;
-  const reasoning = resolveReasoning(completion, profile, assumeOpenReasoning);
+  const reasoning = resolveReasoning(completion, profile, assumeOpenReasoning, inspectText);
   return {
     kind: "batch",
     calls: [

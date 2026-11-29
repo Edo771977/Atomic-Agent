@@ -18,3 +18,5 @@ Format evidence keeps the entire suffix after reasoning. With an unclosed think 
 The initial response may use a complete single call object as well as an array, including when `grammarSkipped` is true. Repair still requires an array (or the supported foreign envelope when grammar was skipped). A clean array or an array-only code fence passes; an array followed by a sentence does not establish execution intent and goes to the one-shot repair.
 
 Mechanical JSON repair keeps an output index instead of rescanning the growing output at each closer. A step-local repair cache is shared by parsing, native argument adapters and format admission: each identical text is repaired at most once across the initial completion and its one-shot repair.
+
+Text inspection is also step-local: parser root spans and call candidates (identity, keys and positions) come from one lexical analysis per identical text, shared by admission and repair without a size-dependent fallback. Name lookup uses a registry-owned spelling index invalidated on registration changes; exact and ambiguous MCP identities keep their existing semantics.

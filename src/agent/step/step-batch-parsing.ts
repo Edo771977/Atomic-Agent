@@ -1,3 +1,4 @@
+import { createToolTextInspector, inspectToolText, type ToolTextInspector } from "../../llm/grammar/tool-text-analysis.js";
 import { BatchValidationError } from "./step-errors.js";
 import { callLike, toolSchemaArguments } from "./step-call-shape.js";
 export { callLike } from "./step-call-shape.js";
@@ -22,6 +23,7 @@ import { createJsonRepairer, repairJsonText, mergeJsonRepair, type JsonRepairer 
 class MalformedFlatCallError extends Error {}
 
 export interface StepBatchParsingArgs {
+  inspectText?: ToolTextInspector;
   repairText?: JsonRepairer;
   ctx: StepContext;
   deps: StepDependencies;
@@ -91,7 +93,7 @@ export function finishStepBatchRepair(
   parsed = admitRepairedJson(args, completion, parsed);
   // Repair prose uses the same admission rule before the fork continuation rewriter.
   parsed = admitProseWithoutGrammar(args, completion, parsed);
-  const redacted = explicitReply(args, completion, retryParseDeps, parsed) ? parsed : redactRepairReplies(parsed, deps.registry, ctx.toolDescriptors);
+  const redacted = explicitReply(args, completion, retryParseDeps, parsed) ? parsed : redactRepairReplies(parsed, deps.registry, ctx.toolDescriptors, args.inspectText);
   // A synthesized safe terminal response needs no tool-execution evidence.
   // Mixed batches still prove the format of their non-terminal calls.
   parsed = redacted !== parsed && redacted.ok && redacted.batch.calls.every((call) => call.tool === "reply")
@@ -140,9 +142,10 @@ export function finishStepBatchRepair(
       completion,
       deps.profile,
       assumesOpenReasoning(completion),
+      args.inspectText,
     );
     if (fallback === null && !(parsed.error instanceof BatchValidationError) && callLike(
-      completionToolFormatText(completion, deps.profile, assumesOpenReasoning(completion)), deps.registry, ctx.toolDescriptors,
+      completionToolFormatText(completion, deps.profile, assumesOpenReasoning(completion), args.inspectText), deps.registry, ctx.toolDescriptors, args.inspectText,
     )) {
       fallback = { kind: "batch", calls: [{ tool: "reply", args: { text: "The model produced a malformed tool call." } }] };
     }
@@ -163,7 +166,7 @@ export function finishStepBatchRepair(
       stepIndex: ctx.stepIndex,
       reason: parsed.error.message,
     });
-    parsed = redactRepairReplies({ ok: true, batch: fallback }, deps.registry, ctx.toolDescriptors);
+    parsed = redactRepairReplies({ ok: true, batch: fallback }, deps.registry, ctx.toolDescriptors, args.inspectText);
   }
   if (!parsed.ok) throw parsed.error;
   return parsed;
@@ -172,6 +175,7 @@ export function finishStepBatchRepair(
 /** Repair a whole candidate before salvage can select JSON inside a quoted reply. */
 function parseCompletion(args: StepBatchParsingArgs, completion: CompletionResult, parseDeps: ParseDeps): ToolCallBatchParseResult {
   const repairText = args.repairText ??= createJsonRepairer(repairJsonText);
+  args.inspectText ??= createToolTextInspector(inspectToolText);
   let fixed: ReturnType<JsonRepairer> = null;
   let input = completion;
   if (!(parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length)) {
@@ -189,7 +193,7 @@ function parseCompletion(args: StepBatchParsingArgs, completion: CompletionResul
     else fixed = null;
   }
   // Use the descriptor list the request was built from on both attempts.
-  const parsed = tryParseToolCalls(input, args.deps.profile, parseDeps, args.prepared.stepDescriptors, args.prepared.thinkingOff, repairText);
+  const parsed = tryParseToolCalls(input, args.deps.profile, parseDeps, args.prepared.stepDescriptors, args.prepared.thinkingOff, repairText, args.inspectText);
   return parsed.ok && fixed !== null
     ? { ok: true, batch: { ...parsed.batch, jsonRepair: mergeJsonRepair(parsed.batch.jsonRepair, fixed) } }
     : parsed;
@@ -198,7 +202,7 @@ function parseCompletion(args: StepBatchParsingArgs, completion: CompletionResul
 function formatText(args: StepBatchParsingArgs, completion: CompletionResult, parseDeps: ParseDeps): string {
   const reasoningOnly = parseDeps.toolTransport === "native_tools" && completion.content.trim().length === 0;
   const source = reasoningOnly ? { ...completion, content: completion.reasoningContent } : completion;
-  return completionToolFormatText(source, args.deps.profile, reasoningOnly ? false : args.assumesOpenReasoning(completion));
+  return completionToolFormatText(source, args.deps.profile, reasoningOnly ? false : args.assumesOpenReasoning(completion), args.inspectText);
 }
 
 /** A complete explicit reply owns its literal text, including JSON examples. */
@@ -210,15 +214,15 @@ function explicitReply(args: StepBatchParsingArgs, completion: CompletionResult,
   try { value = JSON.parse(text); } catch { value = (args.repairText ??= createJsonRepairer(repairJsonText))(text)?.value; }
   if (!Array.isArray(value) && !(completion.grammarSkipped === true && value !== null && typeof value === "object" && "tool_calls" in value)) return false;
   try {
-    return parseToolCalls(JSON.stringify(value), {}, { repairJson: true, repairJsonText: args.repairText, foreignShapes: completion.grammarSkipped === true }).calls.every(call => resolveToolName(call.tool, args.deps.registry) === "reply");
+    return parseToolCalls(JSON.stringify(value), {}, { repairJson: true, repairJsonText: args.repairText, inspectText: args.inspectText, foreignShapes: completion.grammarSkipped === true }).calls.every(call => resolveToolName(call.tool, args.deps.registry) === "reply");
   } catch { return false; }
 }
 
-function redactRepairReplies(parsed: ToolCallBatchParseResult, registry: StepDependencies["registry"], descriptors: StepContext["toolDescriptors"] = []): ToolCallBatchParseResult {
+function redactRepairReplies(parsed: ToolCallBatchParseResult, registry: StepDependencies["registry"], descriptors: StepContext["toolDescriptors"] = [], inspectText?: ToolTextInspector): ToolCallBatchParseResult {
   if (!parsed.ok) return parsed;
   let changed = false;
   const calls = parsed.batch.calls.map((call) => {
-    if (resolveToolName(call.tool, registry) !== "reply" || typeof call.args.text !== "string" || !callLike(call.args.text, registry, descriptors)) return call;
+    if (resolveToolName(call.tool, registry) !== "reply" || typeof call.args.text !== "string" || !callLike(call.args.text, registry, descriptors, inspectText)) return call;
     changed = true;
     return { tool: "reply", args: { text: "The model produced a malformed tool call." } };
   });
@@ -244,7 +248,7 @@ function requireToolCallFormat(
   // Native content can already have been wrapped as an implicit reply.
   // Call-shaped prose must reach the safe repair fallback too; an explicit
   // reply array remains valid and may deliberately contain JSON examples.
-  if (parsed.batch.calls.every((call) => call.tool === "reply") && !callLike(text, args.deps.registry, args.ctx.toolDescriptors)) return parsed;
+  if (parsed.batch.calls.every((call) => call.tool === "reply") && !callLike(text, args.deps.registry, args.ctx.toolDescriptors, args.inspectText)) return parsed;
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -269,7 +273,7 @@ function requireToolCallFormat(
   const singleCall = allowSingleObject && parsed.batch.kind === "single" &&
     value !== null && typeof value === "object" && !Array.isArray(value) &&
     parsed.batch.calls.every(call => resolveToolName(call.tool, args.deps.registry) !== null) &&
-    callLike(text, args.deps.registry, args.ctx.toolDescriptors);
+    callLike(text, args.deps.registry, args.ctx.toolDescriptors, args.inspectText);
   return Array.isArray(value) || foreignArray || singleCall
     ? parsed
     : { ok: false, error: new Error("tool-call text is not a complete supported call value") };
@@ -288,9 +292,9 @@ function rewriteParsedBatch(args: StepBatchParsingArgs, parsed: ToolCallBatchPar
 /** A name in a data object is not a request to invoke an unknown tool. */
 function admitNamedData(args: StepBatchParsingArgs, completion: CompletionResult, parsed: ToolCallBatchParseResult): ToolCallBatchParseResult {
   if (completion.toolCalls?.length && parseDepsFor(completion, args.deps).toolTransport === "native_tools") return parsed;
-  const text = completionFreeText(completion, args.deps.profile, args.assumesOpenReasoning(completion));
+  const text = completionFreeText(completion, args.deps.profile, args.assumesOpenReasoning(completion), args.inspectText);
   if (parsed.ok && parsed.batch.kind === "single" && toolSchemaArguments(parsed.batch.calls[0]!.args) &&
-    !callLike(text, args.deps.registry, args.ctx.toolDescriptors)) {
+    !callLike(text, args.deps.registry, args.ctx.toolDescriptors, args.inspectText)) {
     return { ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text } }] } };
   }
   let value: unknown;
@@ -298,7 +302,7 @@ function admitNamedData(args: StepBatchParsingArgs, completion: CompletionResult
   if (value === null || typeof value !== "object" || Array.isArray(value) || !("name" in value) ||
     typeof value.name !== "string" || resolveToolName(value.name, args.deps.registry) !== null ||
     ["tool", "action", "function", "tool_calls", "args", "arguments", "parameters", "action_input"].some(key => key in value)) return parsed;
-  if (callLike(text, args.deps.registry, args.ctx.toolDescriptors)) return parsed;
+  if (callLike(text, args.deps.registry, args.ctx.toolDescriptors, args.inspectText)) return parsed;
   return { ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text } }] } };
 }
 
@@ -325,7 +329,7 @@ function readForeignShapes(
         completionAssumesOpenReasoning(profile, "grammar", args.prepared.thinkingOff),
       ),
       getReasoningTagOptions(profile),
-      { repairJson: true, foreignShapes: true, repairJsonText: args.repairText ??= createJsonRepairer(repairJsonText) },
+      { repairJson: true, foreignShapes: true, repairJsonText: args.repairText ??= createJsonRepairer(repairJsonText), inspectText: args.inspectText },
     );
     return { ok: true, batch };
   } catch {
@@ -348,7 +352,7 @@ function readForeignShapes(
  * repair as before instead of showing raw JSON to the user.
  */
 function admitProseWithoutGrammar(
-  args: Pick<StepBatchParsingArgs, "ctx" | "deps" | "assumesOpenReasoning">,
+  args: StepBatchParsingArgs,
   completion: CompletionResult,
   parsed: ToolCallBatchParseResult,
 ): ToolCallBatchParseResult {
@@ -359,12 +363,12 @@ function admitProseWithoutGrammar(
   const assumeOpen = args.assumesOpenReasoning(completion);
   // Format evidence may retain an unclosed reasoning tail for rejecting
   // embedded calls. It must never turn that tail into a visible answer.
-  if (completionFreeText(completion, profile, assumeOpen).trim().length === 0) return parsed;
-  const text = completionToolFormatText(completion, profile, assumeOpen);
+  if (completionFreeText(completion, profile, assumeOpen, args.inspectText).trim().length === 0) return parsed;
+  const text = completionToolFormatText(completion, profile, assumeOpen, args.inspectText);
   if (parsed.ok && parsed.batch.calls.some(call => resolveToolName(call.tool, args.deps.registry) !== null) &&
-    callLike(text, args.deps.registry, args.ctx.toolDescriptors)) return parsed;
-  if (text.length === 0 || callLike(text, args.deps.registry, args.ctx.toolDescriptors)) return parsed;
-  const reasoning = resolveReasoning(completion, profile, assumeOpen);
+    callLike(text, args.deps.registry, args.ctx.toolDescriptors, args.inspectText)) return parsed;
+  if (text.length === 0 || callLike(text, args.deps.registry, args.ctx.toolDescriptors, args.inspectText)) return parsed;
+  const reasoning = resolveReasoning(completion, profile, assumeOpen, args.inspectText);
   const fallback: ToolCallBatch = {
     kind: "batch",
     calls: [{ tool: "reply", args: { text }, ...(reasoning.length > 0 ? { reasoning } : {}) }],

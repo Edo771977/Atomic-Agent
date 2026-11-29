@@ -6,6 +6,7 @@ import { SlotManager } from "../../llm/slot-manager.js";
 import { createEmptySessionState } from "../../session/session-state.js";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { callLike } from "./step-batch-parsing.js";
+import * as textAnalysis from "../../llm/grammar/tool-text-analysis.js";
 import * as jsonRepair from "../../llm/grammar/repair-tool-call-json.js";
 import { executeStep } from "../step-executor.js";
 import type { StepEvent } from "../step-events.js";
@@ -50,6 +51,40 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
     onEvent: (event) => events.push(event) };
   return { run: () => executeStep(ctx, deps), noop, dispatch, provider, events, registry, descriptors: ctx.toolDescriptors };
 }
+
+describe("fifth review: shared candidate analysis", () => {
+  it("reuses inspection of identical decoded JSON strings too", async () => {
+    const spy = vi.spyOn(textAnalysis, "inspectToolText");
+    try {
+      const quoted = JSON.stringify(call);
+      const text = `Examples: [${quoted},${quoted}]`;
+      const f = fixture([completion(JSON.stringify([{ tool: "reply", args: { text } }]))]);
+      const result = await f.run();
+      expect(result.toolCalls).toEqual([{ tool: "reply", args: { text } }]);
+      expect(f.provider).toHaveBeenCalledTimes(1);
+      expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+      expect(spy.mock.calls.filter(([input]) => input === call)).toHaveLength(1);
+      const counts = new Map<string, number>();
+      for (const [input] of spy.mock.calls) counts.set(input, (counts.get(input) ?? 0) + 1);
+      expect([...counts.values()].every(count => count === 1)).toBe(true);
+    } finally { spy.mockRestore(); }
+  });
+  it("inspects each text once across parser, admission and repair", async () => {
+    const spy = vi.spyOn(textAnalysis, "inspectToolText");
+    try {
+      const body = `Example: ${call} Do not run it.`;
+      const f = fixture([completion(body, { grammarSkipped: true }), completion(body, { grammarSkipped: true })]);
+      const result = await f.run();
+      expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
+      expect(f.provider).toHaveBeenCalledTimes(2);
+      expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+      const counts = new Map<string, number>();
+      for (const [text] of spy.mock.calls) counts.set(text, (counts.get(text) ?? 0) + 1);
+      expect(counts.get(body)).toBe(1);
+      expect([...counts.values()].every(count => count === 1)).toBe(true);
+    } finally { spy.mockRestore(); }
+  });
+});
 
 describe("fourth review: open Qwen reasoning is not an answer", () => {
   const prose = [
