@@ -54,6 +54,19 @@ describe("review 1: every effective destination", () => {
   });
 });
 
+describe("review 8: forced push refspec", () => {
+  it.each(["+main", " +main"])("refuses explicit branch %j before Git", async branch => {
+    const run = vi.spyOn(runner, "runGit").mockRejectedValue(new Error("Git was reached"));
+    await expect(buildOsGitPushTool(options()).run({ branch }, makeCtx(process.cwd()))).rejects.toThrow(/`branch` must not start with '\+'/);
+    expect(run).not.toHaveBeenCalled();
+  });
+  it("refuses an inferred plus branch before the upstream probe", async () => {
+    const run = vi.spyOn(runner, "runGit").mockImplementation(async input => result(input, "+main\n"));
+    await expect(buildOsGitPushTool(options()).run({}, makeCtx(process.cwd()))).rejects.toThrow(/`branch` must not start with '\+'/);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("review 7: arbitrary helper syntax", () => {
   it.each(["custom::inert", "https::inert", "ssh::inert", "git::inert"])("refuses %s before any Git probe", async remote => {
     const run = vi.spyOn(runner, "runGit").mockRejectedValue(new Error("Git was reached"));

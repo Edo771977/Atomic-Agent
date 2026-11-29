@@ -55,7 +55,7 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
       const branch =
         rawArgs.branch === undefined || rawArgs.branch === null
           ? await currentBranch(repo, ctx)
-          : requireBranchName(rawArgs.branch, "os.git.push");
+          : requirePushBranch(rawArgs.branch);
       // `-u` is for a branch's *first* push. Asking for it again on a
       // branch that already tracks one is noise in the preview and a
       // second write to .git/config for no gain, so the flag is
@@ -170,6 +170,7 @@ export function buildPushInvocation(input: {
   remoteUrl: string;
   token: string | null;
 }): PushInvocation {
+  requirePushBranch(input.branch);
   const args = [
     "push",
     ...(input.setUpstream ? ["-u"] : []),
@@ -201,7 +202,13 @@ async function currentBranch(
       "os.git.push: HEAD is detached — pass `branch` explicitly or check out a branch first",
     );
   }
-  return requireBranchName(branch, "os.git.push");
+  return requirePushBranch(branch);
+}
+
+function requirePushBranch(raw: unknown): string {
+  const branch = requireBranchName(raw, "os.git.push");
+  if (branch.startsWith("+")) throw new Error("os.git.push: `branch` must not start with '+' (forced refspecs are refused)");
+  return branch;
 }
 
 async function hasUpstream(
