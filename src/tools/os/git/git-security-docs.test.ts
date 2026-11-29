@@ -40,3 +40,9 @@ it("round 5.5: records remaining filters and hooks and targeted read guards",()=
  ])expect(readme()).toContain(row);
  expect(readme()).toContain("The workspace Git prefix does not neutralize filters, diff.external, textconv or alternateRefsCommand");
 });
+
+it("round 5.6: documents hook races and source files outside the inspector",()=>{
+ expect(readme()).toContain("A hook already active in the repository can change a later remote URL between fetch-all transfers");
+ expect(readme()).toContain("earlier transfers are not rolled back");
+ expect(readme()).toContain("Source shallow and config include.path/includeIf are not inspected");
+});

@@ -211,6 +211,18 @@ it("round 5.4: clone keeps its legitimate bundle suffix fallback",async()=>{
  expect((await scopedTransfer("clone").invoke("os.git.clone",{url:base,dest:join(f.work,"cloned")},makeCtx(f.work))).status).toBe("ok");
 });
 
+it("round 5.6: source include.path is a documented uninspected read",async()=>{
+ const f=await fixture(),outside=join(f.root,"inert-source-include");writeFileSync(outside,"INVALID INERT CONFIG\n");
+ await runGitRaw(f.work,["config","--file",join(f.source,"config"),"include.path",outside]);
+ await checkLocalGitSource(f.source,f.work,async path=>{if(relative(f.work,path).startsWith(".."))throw new Error("inspected outside target");});
+ await expect(runGitRaw(f.work,["ls-remote",f.source,"HEAD"])).rejects.toThrow("inert-source-include");
+});
+it.skipIf(process.platform==="win32")("round 5.6: source shallow links remain outside the inspected selectors",async()=>{
+ const f=await fixture(),outside=join(f.root,"shallow-target");writeFileSync(outside,"INERT-SHALLOW-LINE\n");symlinkSync(relative(f.source,outside),join(f.source,"shallow"));
+ await checkLocalGitSource(f.source,f.work,async path=>{if(relative(f.work,path).startsWith(".."))throw new Error("inspected outside shallow");});
+ const client=join(f.root,"empty-client");mkdirSync(client);await runGitRaw(client,["init","-q"]);
+ await expect(runGitRaw(client,["fetch",f.source,"HEAD"])).rejects.toThrow(/shallow/i);
+});
 
 it.each(["fetch","pull","clone"])("round 5.4: %s preserves link/.. after home expansion",async verb=>{
  const f=await fixture(),outside=join(f.root,"source"),inside=join(f.work,"source"),deep=join(f.root,"deep");

@@ -413,3 +413,17 @@ it("round 5.3: an empty eligible list is a no-op without remote approval",async(
  const config=options(),ask=vi.spyOn(config.approvals,"request");vi.stubEnv("GIT_TRACE",f.trace);
  expect((await tool("fetch",config).run({all:true},makeCtx(f.work))).status).toBe("ok");expect(ask).not.toHaveBeenCalled();expect(fetchedRemotes(readFileSync(f.trace,"utf8"))).toEqual([]);
 });
+
+it("round 5.6: an existing hook can change a later URL after an earlier transfer",async()=>{
+ const f=await fixture(),changed=join(f.root,"url-changed"),hooks=join(f.root,"hooks");mkdirSync(hooks);
+ const before=(await runGitRaw(f.work,["rev-parse","refs/remotes/origin/main"])).stdout.trim();
+ await runGitRaw(f.work,["-c","commit.gpgsign=false","commit","--allow-empty","-qm","advance"]);await runGitRaw(f.work,["push","-q","origin","main"]);
+ const after=(await runGitRaw(f.bare,["rev-parse","main"])).stdout.trim();await runGitRaw(f.work,["update-ref","refs/remotes/origin/main",before]);
+ await runGitRaw(f.work,["remote","add","zzz",f.bare]);
+ writeFileSync(join(hooks,"reference-transaction"),`#!/bin/sh\nif [ "$1" = committed ] && [ ! -e ${quote(changed)} ]; then\n git config remote.zzz.url ${quote("ext::"+f.sentinel)}\n printf changed > ${quote(changed)}\nfi\n`);chmodSync(join(hooks,"reference-transaction"),0o755);
+ await runGitRaw(f.work,["config","core.hooksPath",hooks]);vi.stubEnv("GIT_TRACE",f.trace);
+ await expect(tool("fetch").run({all:true},makeCtx(f.work))).rejects.toThrow(/refused Git transport|changed after approval/);
+ expect(existsSync(changed)).toBe(true);expect(existsSync(f.marker)).toBe(false);
+ expect(fetchedRemotes(readFileSync(f.trace,"utf8"))).toEqual(["origin"]);
+ expect((await runGitRaw(f.work,["rev-parse","refs/remotes/origin/main"])).stdout.trim()).toBe(after);expect(after).not.toBe(before);
+});
