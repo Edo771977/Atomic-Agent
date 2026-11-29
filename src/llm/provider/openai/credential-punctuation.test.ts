@@ -167,6 +167,24 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(["k", "1", "ab", "abc"])("redacts escaped credential contexts at the message cutoff for %j", async key => {
+    const prefix = '{"error":{"message":"';
+    for (const form of [String.raw`api_key:\tKboard`, String.raw`Bearer\nKboard`, String.raw`api_key:\u0020\u0020Kboard`, "api_key:  Kboard"]) {
+      const value = form.replace("K", key);
+      const labelLength = form.indexOf("K");
+      const text = prefix + "x".repeat(300 - prefix.length - 1 - labelLength - key.length) + " " + value + '"}}';
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      const error = caught as OpenAiHttpError;
+      expect(error.message, form).toMatch(/\*{1,3}$/);
+      expect(error.message.length).toBeLessThanOrEqual("openai provider 401: ".length + 300);
+      expect(error.stack).toContain(error.message);
+      expect(redactProviderDetail(value, key, labelLength + key.length), form).toMatch(/\*{1,3}$/);
+    }
+  });
   it.each(["k", "never-used-fixture-key"])("preserves key-free multiply encoded JSON at the scan budget for %j", async key => {
     let data = "v".repeat(59_000);
     for (let depth = 0; depth < 4; depth++) data = JSON.stringify({ data });

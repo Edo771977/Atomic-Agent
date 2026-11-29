@@ -106,7 +106,14 @@ export function createProviderRedactor(apiKey: string) {
     const bounded = masked.slice(0, maxLen);
     // Cutting ordinary text can create a closed credential context at the
     // boundary ("api_key: keyboard" -> "api_key: k"). Mask that context too.
-    return masked.length > maxLen ? maskRanges(bounded, ranges(bounded)).slice(0, maxLen) : bounded;
+    if (masked.length <= maxLen) return bounded;
+    const spans = bounded.includes("\\") ? jsonRanges(bounded, { remaining: MAX_JSON_SCAN_CHARS }) : ranges(bounded);
+    if (bounded.includes("\\")) {
+      // Also cover raw escaped fragments without an opening JSON quote.
+      const { decoded, offsets } = decodeJsonString('"' + bounded, bounded.length + 1);
+      for (const [start, end] of ranges(decoded)) spans.push([offsets[start]! - 1, offsets[end]! - 1]);
+    }
+    return maskRanges(bounded, spans).slice(0, maxLen);
   }
   function jsonRanges(text: string, budget: { remaining: number }, depth = 0): Array<[number, number]> {
     if (text.length > budget.remaining) {
