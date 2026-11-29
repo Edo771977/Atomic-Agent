@@ -101,6 +101,18 @@ describe("TaskRunner", () => {
     rmSync(tmp, { recursive: true, force: true });
   });
 
+  it("prunes expired file receipts on a scheduler tick without new events", async () => {
+    const now = Date.now();
+    store.createFileTrigger("old-event", { userMessage: "old event", origin: "scheduler", triggerSource: "file", maxAttempts: 1 }, now - 86_400_001);
+    const { runtime } = fakeRuntime();
+    const runner = new TaskRunner({ store, runtime, sessionLoader: fakeSessionLoader(session), defaultMaxSteps: 5,
+      backoff: { initialMs: 1, maxMs: 10 }, enabled: true, runOnCreate: false });
+    await runner.runDue(now, 0);
+    const db = new Database(join(tmp, "tasks.sqlite"));
+    try { expect(db.prepare("SELECT count(*) AS n FROM task_file_trigger_claims").get()).toEqual({ n: 0 }); }
+    finally { db.close(); }
+  });
+
   it("runs a pending task to completion via runtime.runTurn(origin=scheduler)", async () => {
     const { runtime, calls } = fakeRuntime();
     const runner = new TaskRunner({
