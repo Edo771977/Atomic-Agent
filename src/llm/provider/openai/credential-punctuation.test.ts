@@ -203,6 +203,31 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(["solidus", "unicode", "backslash"] as const)("masks residual JSON credential escapes without exhausting the budget (%s)", async spelling => {
+    const key = spelling === "backslash" ? "abcd\\efgh1234" : "abcd/efgh1234";
+    let encoded = spelling === "solidus" ? String.raw`abcd\/efgh1234`
+      : spelling === "unicode" ? String.raw`abcd\u002fefgh1234` : String.raw`abcd\\efgh1234`;
+    for (let passes = 1; passes <= 3; passes++) {
+      const message = `invalid api_key: ${encoded}. upstream`;
+      const safe = "invalid api_key: ***. upstream";
+      const text = JSON.stringify({ error: { message } });
+      const safeJson = JSON.stringify({ error: { message: safe } });
+      expect(text.length).toBeLessThan(2_000);
+      expect(createProviderRedactor(key).json(text).text, `${passes} passes`).toBe(safeJson);
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      const error = caught as OpenAiHttpError;
+      expect(error.body?.message, `${passes} passes`).toBe(safe);
+      expect(error.body?.text).toBe(safeJson);
+      expect(error.message).toBe(`openai provider 401: ${safeJson}`);
+      expect(error.stack).toContain(error.message);
+      expect(inspect(error)).not.toContain(encoded);
+      encoded = encoded.replaceAll("\\", "\\\\");
+    }
+  });
   it.each(["task-runner", "disk-usage", "ask-me"])("preserves key-free path %s when the JSON scan budget expires", async name => {
     for (const levels of [4, 5]) {
       let text = JSON.stringify({ error: { message: `file C:\\Users\\dev\\${name}\\log.txt not found`, pad: "p".repeat(58_000) } });

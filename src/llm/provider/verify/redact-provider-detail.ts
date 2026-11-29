@@ -38,15 +38,18 @@ const MAX_ERROR_NODES = 1_024;
 const MAX_JSON_SOURCE_CHARS = 65_536;
 const MAX_JSON_SCAN_CHARS = 4 * MAX_JSON_SOURCE_CHARS;
 const MAX_JSON_DECODE_DEPTH = 16;
+const MAX_RESIDUAL_JSON_PASSES = 3;
+const RESIDUAL_JSON_ESCAPE = /\\(?:[/\\]|u[0-9a-f]{4})/i;
 const ERROR_FIELDS = ["message", "code", "status", "stack", "cause"];
 const FUNCTION_WORDS = new Set(["is", "be"]);
 interface JsonScanCache {
   matches: Map<string, Array<[number, number]>>;
+  residualMatches: Map<string, Array<[number, number]>>;
   strings: Map<string, { decoded: string; offsets: number[] }>;
 }
 
 function jsonScanCache(): JsonScanCache {
-  return { matches: new Map(), strings: new Map() };
+  return { matches: new Map(), residualMatches: new Map(), strings: new Map() };
 }
 
 /** Compile once for this credential and reuse across every field of an error. */
@@ -111,7 +114,7 @@ export function createProviderRedactor(apiKey: string) {
     return spans;
   }
   function detail(text: string, maxLen = PROVIDER_DETAIL_MAX_LEN): string {
-    const masked = maskRanges(text, ranges(text));
+    const masked = maskRanges(text, residualRanges(text, jsonScanCache()));
     const bounded = masked.slice(0, maxLen);
     // Cutting ordinary text can create a closed credential context at the
     // boundary ("api_key: keyboard" -> "api_key: k"). Mask that context too.
@@ -135,6 +138,26 @@ export function createProviderRedactor(apiKey: string) {
     }
     return found;
   }
+  function residualRanges(text: string, cache: JsonScanCache): Array<[number, number]> {
+    const previous = cache.residualMatches.get(text);
+    if (previous !== undefined) return previous;
+    const spans = [...cachedRanges(text, cache)];
+    let decoded = text;
+    let offsets: number[] | undefined;
+    // Some gateways double-escape a credential inside an already decoded
+    // string. Use at most three linear passes and compose source offsets;
+    // matching must never change the provider's surrounding diagnostic bytes.
+    for (let pass = 0; pass < MAX_RESIDUAL_JSON_PASSES && RESIDUAL_JSON_ESCAPE.test(decoded); pass++) {
+      const next = decodeJsonString('"' + decoded, decoded.length + 1);
+      if (next.decoded === decoded) break;
+      const mapped: number[] = next.offsets.map(at => offsets ? offsets[at - 1]! : at - 1);
+      offsets = mapped;
+      decoded = next.decoded;
+      for (const [start, end] of cachedRanges(decoded, cache)) spans.push([mapped[start]!, mapped[end]!]);
+    }
+    cache.residualMatches.set(text, spans);
+    return spans;
+  }
   function jsonRanges(text: string, budget: { remaining: number }, depth = 0, cache = jsonScanCache()): Array<[number, number]> {
     if (text.length > budget.remaining) {
       // Exhaustion alone must not destroy key-free diagnostic text.
@@ -157,7 +180,7 @@ export function createProviderRedactor(apiKey: string) {
       const { decoded, offsets } = decodedString;
       const field = /^\s*:\s*$/.test(text.slice(lastEnd, start)) ? lastString : "";
       const prefix = CREDENTIAL_FIELD.test(field) ? credentialPrefix(field) : "";
-      let hidden = cachedRanges(prefix + decoded, cache);
+      let hidden = residualRanges(prefix + decoded, cache);
       // OpenRouter raw bodies can themselves be JSON encoded inside a string.
       // Each additional encoded layer grows exponentially; 16 covers the
       // entire 64 KiB HTTP body while bounding arbitrary standalone callers.
