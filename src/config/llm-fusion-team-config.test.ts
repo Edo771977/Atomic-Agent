@@ -9,6 +9,8 @@ const providers = [
   { id: "local-llama", kind: "llama-server" },
   { id: "anthropic", kind: "anthropic" },
   { id: "codex-cli", kind: "subscription-cli" },
+  { id: "openrouter", kind: "openai-compatible" },
+  { id: "compat", kind: "openai-compatible" },
 ];
 const parse = (team: unknown) => parseLlmRunModeConfig({ fusion: { team } }, providers, "llm.runMode");
 
@@ -38,14 +40,26 @@ describe("llm.runMode.fusion.team", () => {
       .toEqual(["local-llama:org/model:q4"]);
   });
 
-  it.each(["directors", "workers", "reviewers", "planReviewer"] as const)("rejects whitespace in %s members during config validation", role => {
-    for (const member of ["codex-cli: gpt-5-codex", "codex-cli:gpt-5-codex ", "codex-cli:gpt 5-codex", "codex-cli:gpt\t5-codex"]) {
+  it.each(["directors", "workers", "reviewers", "planReviewer"] as const)("rejects padding and invisible characters in %s members during config validation", role => {
+    for (const member of ["codex-cli: gpt-5-codex", "codex-cli:gpt-5-codex ", " codex-cli:gpt-5-codex", "codex-cli :gpt-5-codex",
+      ...["\r", "\n", "\0", "\u200b"].map(char => `codex-cli:gpt${char}5-codex`)]) {
       const team = { directors: ["anthropic:model-a"], [role]: role === "planReviewer" ? member : [member] };
-      expect(() => parse(team)).toThrow(/team\..*: member must not contain whitespace/);
+      expect(() => parse(team)).toThrow(ConfigValidationError);
+      expect(() => parse(team)).toThrow(JSON.stringify(member));
     }
     const member = "codex-cli:gpt-5-codex";
     const team = { directors: ["anthropic:model-a"], [role]: role === "planReviewer" ? member : [member] };
     expect(parse(team).fusion!.team).toEqual(team);
+  });
+
+  it.each(["directors", "workers", "reviewers", "planReviewer"] as const)("preserves internal model spaces in %s members", role => {
+    for (const member of ["openrouter:Qwen 2.5 72B", "compat:My Local Model", "codex-cli:gpt 5-codex"]) {
+      const team = { directors: ["anthropic:model-a"], [role]: role === "planReviewer" ? member : [member] };
+      const parsed = parse(team).fusion!.team;
+      expect(parsed).toEqual(team);
+      expect(splitTeamMemberRef(member)).toEqual({ providerId: member.split(":")[0], model: member.split(":")[1] });
+      expect(parse(JSON.parse(JSON.stringify(parsed))).fusion!.team).toEqual(team);
+    }
   });
 
   it.each([
