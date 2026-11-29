@@ -676,6 +676,20 @@ export class SessionStore {
     return true;
   }
 
+  /** Atomically reserve an idle public chat before a headless frontend resumes it. */
+  claimHeadlessResume(id: string): "claimed" | "busy" | "unavailable" {
+    return this.inWriteTransaction(() => {
+      if (!this.isSessionSearchable(id)) return "unavailable";
+      if (this.liveTurnElsewhere(id)) return "busy";
+      return this.beginTurn(id) ? "claimed" : "unavailable";
+    }, "unavailable");
+  }
+
+  /** Visibility and transcript are read from one snapshot under the frontend's turn lock. */
+  loadHeadlessResume(id: string): SessionState | null {
+    return this.db.transaction(() => this.isSessionSearchable(id) ? this.load(id) : null)();
+  }
+
   /**
    * One step's checkpoint (ATO-1109): the transcript as the turn now has
    * it and the turn's progress marker, in one row write, while the row

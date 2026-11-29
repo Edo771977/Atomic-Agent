@@ -24,6 +24,9 @@ export function resolveRunModel(
   if (wanted.length === 0) {
     return { error: "--model needs a model id or <provider>:<model>" };
   }
+  if (value !== wanted || /[\r\n\x00\u200b]/.test(value)) {
+    return { error: "--model must be an unpadded model id or provider reference" };
+  }
   const ids = new Set(llm.providers.map((p) => p.id));
   let pin: RunModelPin = { providerId: llm.activeTextProvider, model: wanted };
   if (ids.has(wanted)) {
@@ -32,7 +35,7 @@ export function resolveRunModel(
     const colon = wanted.indexOf(":");
     const head = colon > 0 ? wanted.slice(0, colon) : "";
     if (ids.has(head)) {
-      const model = wanted.slice(colon + 1).trim();
+      const model = wanted.slice(colon + 1);
       pin = model.length > 0 ? { providerId: head, model } : { providerId: head };
     }
   }

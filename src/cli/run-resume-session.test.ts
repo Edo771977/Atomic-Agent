@@ -12,6 +12,8 @@ describe("loadResumeSession", () => {
     { id: "s-here-1", workingDir: "/here" },
   ] as unknown as SessionSummary[];
   const store: ResumeSessionStore = {
+    isSessionSearchable: (id) => rows.some((row) => row.id === id),
+    liveTurnElsewhere: () => false,
     load: (id: string) =>
       rows.some((r) => r.id === id) ? ({ id } as unknown as SessionState) : null,
     listSummaryPage: () => rows,

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AgentLoopEvent } from "../agent/agent-contract.js";
 import type { SessionState } from "../session/session-state.js";
+import { redactRunJsonEvent } from "./run-json-redaction.js";
 import {
   createRunJsonCursor,
   runJsonEvent,
@@ -11,6 +12,18 @@ import {
 
 /** ATO-2307: the lines `run --output-format stream-json` writes. */
 describe("run JSON events", () => {
+  it("redacts secrets, keys, paths and over-depth structures before JSON serialization", () => {
+    const sentinel = "SYNTHETIC_JSON_SECRET_1357911";
+    const known = [{ label: "fixture", value: sentinel, exact: true }];
+    let deep: Record<string, unknown> = { [sentinel]: sentinel };
+    for (let i = 0; i < 40; i++) deep = { nested: deep };
+    const raw = { type: "tool_call", args: { owner: sentinel, apiKey: sentinel, token: sentinel, path: "C:\\secrets\\owner.key", text: `/private/credentials/.env ${sentinel}`, deep }, [sentinel]: sentinel };
+    const json = JSON.stringify(redactRunJsonEvent(raw, known));
+    expect(json).not.toContain(sentinel);
+    expect(json).not.toContain("owner.key");
+    expect(json).not.toContain("credentials/.env");
+    expect(raw.args.owner).toBe(sentinel);
+  });
   const session = {
     id: "s-1",
     workingDir: "/work",

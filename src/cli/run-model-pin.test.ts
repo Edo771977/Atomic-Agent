@@ -8,7 +8,7 @@ describe("resolveRunModel", () => {
     activeTextProvider: "openai",
     providers: [
       { id: "local-llama", kind: "llama-server", url: "http://127.0.0.1:8080" },
-      { id: "openai", kind: "openai-compatible", baseUrl: "https://api.openai.com/v1" },
+      { id: "openai", kind: "openai-compatible", baseUrl: "https://api.openai.com/v1", userModels: [{ id: "gpt-5-mini" }, { id: "gpt-5" }, { id: "qwen3:8b" }] },
       { id: "ollama", kind: "openai-compatible", baseUrl: "http://localhost:11434/v1" },
     ],
   };

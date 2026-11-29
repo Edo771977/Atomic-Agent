@@ -1,4 +1,7 @@
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
+import { redactRunJsonEvent } from "./run-json-redaction.js";
+import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
+import { isSecretEnvName } from "../sandbox/command-env.js";
 
 import { statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -365,6 +368,7 @@ export function parseRunArgs(
   if (session !== null && incognito) return { error: "--session and --incognito cannot be combined" };
   const conflict = headlessArgsConflict(headless, incognito);
   if (conflict !== null) return { error: conflict };
+  if (session !== null && headless.resume !== null) return { error: "--session cannot be combined with --resume or --continue" };
   return {
     workingDir: workingDir ?? process.cwd(),
     maxSteps,
@@ -723,6 +727,7 @@ interface ChatLoopOptions {
   questions: boolean;
   /** The prompt argument (ATO-2307): one turn with it, no message read from stdin. */
   prompt?: string;
+  publicResume?: boolean;
   /** `--model`: the provider (and model) every turn is pinned to. */
   modelPin?: RunModelPin;
   /** Sees every event of each turn (the JSON stream). */
@@ -811,6 +816,7 @@ async function runChatLoop(opts: ChatLoopOptions): Promise<ChatLoopResult> {
       ...firstTeam,
       signal: opts.controller.signal,
       origin: "cli",
+      ...(opts.publicResume ? { requirePublicSession: true } : {}),
       questions: opts.questions,
       ...(opts.modelPin ?? {}),
       eventHook: (event) => {
@@ -975,6 +981,10 @@ export const MAX_AUTO_APPROVALS_PER_RUN = 50;
  * assistant message. `/quit` exits, `/abort` cancels the current turn.
  */
 export async function runAgentCommand(args: string[], options: RunAgentCommandOptions = {}): Promise<number> {
+  if (projectDecisionOriginRefusal() !== undefined) {
+    process.stderr.write("Run must be started from the operator's own terminal, outside an agent tool process.\n");
+    return 1;
+  }
   const parsed = parseRunArgs(args);
   if ("help" in parsed) {
     process.stdout.write(HELP);
@@ -1003,8 +1013,13 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
   }
   // ATO-2307: in the JSON formats stdout carries JSON lines only.
   const json = parsed.outputFormat !== "text";
+  const initialOutputSecrets = [
+    ...runtimeKnownSecrets(config),
+    ...Object.entries(process.env).flatMap(([label, value]) =>
+      value && isSecretEnvName(label) ? [{ label, value, exact: true }] : []),
+  ];
   const writeJson = (event: RunJsonEvent): void => {
-    process.stdout.write(`${JSON.stringify(event)}\n`);
+    process.stdout.write(`${JSON.stringify(redactRunJsonEvent(event, [...initialOutputSecrets, ...runtimeKnownSecrets(getConfig())]))}\n`);
   };
   const startedAt = Date.now();
 
@@ -1125,12 +1140,19 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
 
   let exitCode = 0;
   let incognitoSessionId: string | null = null;
+  let resumedClaim: Pick<SessionState, "id" | "status" | "lastError"> | null = null;
   try {
     const resumed =
       (parsed.resume ?? parsed.session) === null
         ? null
         : loadResumeSession(runtime.sessionStore, (parsed.resume ?? parsed.session)!, parsed.workingDir);
     if (resumed !== null && "error" in resumed) throw new Error(resumed.error);
+    if (resumed !== null) {
+      if (runtime.turnController.isBusy(resumed.id)) throw new Error("the chat is already in use");
+      const claim = runtime.sessionStore.claimHeadlessResume(resumed.id);
+      if (claim !== "claimed") throw new Error(claim === "busy" ? "the chat is already in use" : "chat unavailable");
+      resumedClaim = { id: resumed.id, status: resumed.status, lastError: resumed.lastError };
+    }
     const session =
       resumed ??
       runtime.createSession(parsed.incognito ? { incognito: true } : undefined);
@@ -1175,6 +1197,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       projectGate: { approveFirst: parsed.approve, approveVersion: parsed.approveVersion, auto: parsed.autoApproveProject },
       trace,
       ...(parsed.prompt === null ? {} : { prompt: parsed.prompt }),
+      publicResume: resumed !== null,
       ...(modelPin === undefined ? {} : { modelPin }),
       ...(parsed.outputFormat === "stream-json"
         ? {
@@ -1232,6 +1255,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     if (json) writeJson(runFatalResultEvent(msg, Date.now() - startedAt));
     exitCode = 1;
   } finally {
+    if (resumedClaim !== null) runtime.sessionStore.releaseTurn(resumedClaim.id, resumedClaim);
     // Issue #104: from here the process ends within the hard deadline
     // with this run's exit code, whatever still holds the event loop.
     inPhase(trace, "hard-exit-arm", () => armHardExitDeadline(() => exitCode));

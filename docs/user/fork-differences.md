@@ -30,6 +30,8 @@ W2.2 imports both fixes from upstream #1868 separately with `-x`: a scheduler wi
 
 [W10.1 (#325)](https://github.com/Edo771977/Atomic-Agent/pull/325) imports upstream #1830 and #1833 separately with `cherry-pick -x`. Only Ollama Cloud receives visible thinking-tag replacements in outgoing text and tool arguments; stored history, the TUI and stable prefix bytes stay unchanged. Memory note content uses reply-text in the production root-array grammar. Runtime neutralizes control markers and bounds raw and normalized note length even without GBNF; disabled notes remain unavailable. The fork retains W4.2 model/wire selection, Privacy Shield, retry admission and request budgets. [Verification and adaptations](../reviews/w101-text-gbnf.md).
 
+W15.2 imports upstream #1816 with `cherry-pick -x`. Headless JSON, model pins and resume retain the fork project gates and public runtime.runTurn path. Resume filters visibility before transcript reads, reserves ownership atomically and rechecks it under the turn lock; tool children cannot start operator runs. JSON masks credentials, property keys and absolute filesystem paths before serialization. The configured per-turn model refusal, B1, consent, read scope and conservative project auto-approval stay enforced.
+
 These imports are new commits, so GitHub's "commits behind" count against upstream does not go down. The triage is the reference for what is imported.
 
 Selective imports for offline use and chat data cleanup:

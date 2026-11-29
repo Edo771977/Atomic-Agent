@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -9,7 +9,7 @@ import { resetConfigCache } from "../config/index.js";
 
 /** ATO-2307: `atomic-agent run` for scripts, on the production turn path. */
 
-const model = vi.hoisted(() => ({ emits: "" }));
+const model = vi.hoisted(() => ({ emits: "", hideBeforeTurn: false, calls: 0 }));
 const turnMessages = vi.hoisted(() => [] as string[]);
 const turnSessions = vi.hoisted(() => [] as string[]);
 
@@ -40,12 +40,19 @@ vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
         overrides: {
           skipLlamaHealthCheck: true,
           disableStreaming: true,
-          llamaComplete: complete,
+          llamaComplete: async (params) => {
+            if (!params.sessionId.startsWith("reflection:")) {
+              model.calls++;
+              expect(runtime.turnController.isBusy(params.sessionId)).toBe(true);
+            }
+            return complete(params);
+          },
         },
       });
       const runTurn = runtime.runTurn;
       return Object.assign(runtime, {
         runTurn: async (...args: Parameters<typeof runTurn>) => {
+          if (model.hideBeforeTurn) runtime.sessionStore.save({ ...args[0], metadata: { ...args[0].metadata, private: true } });
           turnSessions.push(args[0].id);
           turnMessages.push(args[1]);
           return runTurn(...args);
@@ -75,6 +82,8 @@ describe("run in headless mode (ATO-2307)", () => {
     process.env.ATOMIC_AGENT_GRAMMARS_DIR = join(process.cwd(), "grammars");
     resetConfigCache();
     model.emits = reply("hello there");
+    model.hideBeforeTurn = false;
+    model.calls = 0;
     turnMessages.length = 0;
     turnSessions.length = 0;
     stdout = "";
@@ -115,6 +124,53 @@ describe("run in headless mode (ATO-2307)", () => {
 
   const base = (): string[] => ["--cwd", workingDir, "--no-approval"];
 
+  it("masks owner and provider sentinels in actual JSON output", async () => {
+    const owner = "SYNTHETIC_OWNER_927314159";
+    const token = "SYNTHETIC_TOKEN_618033988";
+    process.env.ATOMIC_AGENT_API_KEY = owner;
+    process.env.HEADLESS_SECRET_TOKEN = token;
+    try {
+      model.emits = reply(`answer ${owner} ${token} /synthetic/secrets/.env C:\\synthetic\\secrets\\.env`);
+      expect(await runAgentCommand([...base(), "--json", "hello"])).toBe(0);
+      for (const sentinel of [owner, token, "/synthetic/secrets/.env", "C:\\\\synthetic\\\\secrets\\\\.env"]) expect(stdout).not.toContain(sentinel);
+    } finally { delete process.env.ATOMIC_AGENT_API_KEY; delete process.env.HEADLESS_SECRET_TOKEN; }
+  }, 60_000);
+
+  it("rejects marked child runs before entering the runtime", async () => {
+    process.env.ATOMIC_AGENT_TOOL_CHILD = "1";
+    try {
+      expect(await runAgentCommand([...base(), "--json", "hello"])).not.toBe(0);
+      expect(turnMessages).toEqual([]);
+    } finally { delete process.env.ATOMIC_AGENT_TOOL_CHILD; }
+  }, 60_000);
+
+  it("keeps B1 deny ahead of --no-approval and headless output", async () => {
+    writeFileSync(join(stateDir, "policy.json"), JSON.stringify({ version: 1, rules: [{ action: "edit", resource: "*", effect: "deny" }] }));
+    const file = join(workingDir, "denied.txt");
+    model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "not written" } }]);
+    await runAgentCommand([...base(), "--max-steps", "1", "--json", "write the fixture"]);
+    expect(existsSync(file)).toBe(false);
+    expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
+  }, 60_000);
+
+  it("keeps read scope and unavailable approval on a piped headless run", async () => {
+    const sentinel = "SYNTHETIC_UNREAD_CONTENT_334455";
+    const file = join(stateDir, "outside-workspace.txt"); writeFileSync(file, sentinel);
+    model.emits = JSON.stringify([{ tool: "os.fs.read", args: { path: file } }]);
+    await runAgentCommand(["--cwd", workingDir, "--max-steps", "1", "--json", "read the fixture"]);
+    expect(stdout).not.toContain(sentinel);
+    expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
+  }, 60_000);
+
+  it("rechecks resume visibility inside the turn lock before reading the chat", async () => {
+    expect(await runAgentCommand([...base(), "--output-format", "json", "first"])).toBe(0);
+    const id = jsonLines()[0]!.sessionId as string;
+    const before = model.calls;
+    stdout = ""; model.hideBeforeTurn = true;
+    expect(await runAgentCommand([...base(), "--resume", id, "--json", "second"])).toBe(1);
+    expect(model.calls).toBe(before);
+  }, 60_000);
+
   it("runs one turn with the prompt argument and leaves stdin lines alone", async () => {
     feedStdin(["a piped line\n"]);
     const code = await runAgentCommand([...base(), "say", "hi"]);
@@ -127,7 +183,7 @@ describe("run in headless mode (ATO-2307)", () => {
     const code = await runAgentCommand([...base(), "--output-format", "stream-json", "say hi"]);
     expect(code).toBe(0);
     const events = jsonLines();
-    expect(events[0]).toMatchObject({ type: "start", resumed: false, cwd: workingDir });
+    expect(events[0]).toMatchObject({ type: "start", resumed: false, cwd: "[redacted:path]" });
     expect(events.map((e) => e.type)).toContain("turn_started");
     expect(events).toContainEqual(
       expect.objectContaining({ type: "message", text: "hello there", progress: false }),
