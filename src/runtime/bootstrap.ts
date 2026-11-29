@@ -634,7 +634,10 @@ export async function createAgentRuntime(
   registerRuntimeVisionTools({ config, toolRegistry, resolveCurrentVisionProvider, resolveTurnVisionProvider: modelContext.resolveTurnVisionProvider,
     prepareVisionRequest: createVisionRequestPreparer({ readConfig: getConfig, turnBudget: fusionTurnBudget,
       dailyBudget: () => dailySpendLimit.budget,
-      localOnly: () => resolveSessionRunMode().stored === "local",
+      localOnly: () => {
+        const mode = resolveSessionRunMode();
+        return mode.stored === "local" && mode.effective === "local";
+      },
       endpoint: provider => providerRegistry.getImageRequestPolicy(provider),
     }), logger });
   registerRuntimeImageTools({ toolRegistry, dangerous, getAnalytics: observability.getAnalytics, emitAgentLoopEventFor });

@@ -95,14 +95,14 @@ describe("vision through a real runTurn and HTTP transport", () => {
         privacy: { shield: { enabled: posture === "shield" || posture === "shield-off" } },
         vision: { ...USER_CONFIG_DEFAULTS.vision, autoDetect: false },
         localModels: { ...USER_CONFIG_DEFAULTS.localModels, mode: "external", url },
-        llm: { activeTextProvider: "fixture", activeEmbeddingProvider: "fixture", toolTransport: kind === "llama-server" ? "grammar" : "native_tools",
+        llm: { activeTextProvider: posture === "run-local" && kind === "openai-compatible" ? "local-choice" : "fixture", activeEmbeddingProvider: "fixture", toolTransport: kind === "llama-server" ? "grammar" : "native_tools",
           ...(posture === "run-local" ? { runMode: { mode: "local" } } : {}),
           providers: [{ id: "fixture", kind, ...(kind === "llama-server" ? { url } : { baseUrl: url }), defaultChatModel: model,
             userModels: [{ id: model, kind: "chat", supportsVision: true }],
             ...(posture === "provider-local" || posture === "saved-default" ? { modelMode: "local" } : {}),
             ...(posture === "model-pin" ? { modelModes: { [model]: "local" } } : {}),
             ...(posture === "shield-off" ? { privacy: { shield: "off" } } : {}),
-          }] },
+          }, ...(posture === "run-local" && kind === "openai-compatible" ? [{ id: "local-choice", kind: "llama-server", url: "http://127.0.0.1:9931" }] : [])] },
       });
       resetConfigCache();
       if (posture === "saved-default") {
@@ -114,6 +114,10 @@ describe("vision through a real runTurn and HTTP transport", () => {
           userModels: [{ id: model, kind: "chat", supportsVision: true }] });
         setActiveTextProviderInConfig("added");
       }
+      if (posture === "run-local" && kind === "openai-compatible") {
+        // A saved Local choice is superseded by a manual active-provider switch.
+        setActiveTextProviderInConfig("fixture");
+      }
       runtime = await createAgentRuntime({ workingDir: join(root, "work"), approvalLevel: 5, overrides: { browserBackend: new FakeBrowserBackend(), disableStreaming: true } });
       const read = vi.spyOn(images, "loadImageFile");
       if (kind === "llama-server" && posture === "model-pin") {
@@ -123,7 +127,7 @@ describe("vision through a real runTurn and HTTP transport", () => {
       await runtime.runTurn(runtime.createSession(), "Inspect shot.png for person@example.test", posture === "model-pin" ? { providerId: "fixture", model } : {});
       expect(traffic.filter(body => body.prompt !== undefined || body.tools?.length).length).toBeGreaterThan(0);
       const imageCalls = traffic.filter(body => JSON.stringify(body.messages ?? []).includes("image_url"));
-      const admitted = posture === "derived" || posture === "shield-off" || posture === "upsert-default" || posture === "saved-default";
+      const admitted = (posture === "run-local" && kind === "openai-compatible") || posture === "derived" || posture === "shield-off" || posture === "upsert-default" || posture === "saved-default";
       expect(imageCalls).toHaveLength(admitted ? 1 : 0);
       expect(read).toHaveBeenCalledTimes(admitted ? 1 : 0);
       if (posture === "shield-off") {
