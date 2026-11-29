@@ -62,6 +62,7 @@ export const criticalFiles = [
   'src/tools/verify/verify-credential-consent.test.ts',
   'src/tools/verify/verify-credential-explicit-flag.test.ts',
   'src/tools/verify/verify-credential-literal-forms.test.ts',
+  'src/tools/verify/verify-credential-placeholder-standalone.test.ts',
   'src/tools/fusion/plan-references.test.ts',
   'src/tools/fusion/plan-references-gate.test.ts',
   'src/tools/fusion/plan-reviewer.test.ts',
