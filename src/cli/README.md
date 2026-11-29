@@ -183,3 +183,5 @@ For `atag run`, prompt arguments are visible to other local processes through `p
 Implicit chat selection in `atag export --last` and `atag handoff --to claude|codex` (omitted session or `--session latest`) excludes archived chats and Trash and pages past excluded rows. Handoff prefers the current folder, then the newest eligible chat anywhere. Explicit ids may still export or hand off archived chats and chats in Trash; other existing eligibility checks still apply.
 
 Prompt-file input has a 4 MiB (4,194,304 byte) limit for both regular files and `--prompt-file -`. Oversized input and non-regular files are refused with exit 2 before runtime startup. Files are opened nonblocking, checked by descriptor before reading, and read in bounded chunks (at most one extra byte to detect growth beyond the limit); stdin stops at the first chunk exceeding the limit.
+
+When the configured OS home is a filesystem root (for example `/`), `start.cwd` uses the final folder name rather than `~/...`; a root with no folder name is masked.

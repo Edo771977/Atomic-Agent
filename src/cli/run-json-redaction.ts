@@ -39,6 +39,7 @@ function redactLocations(value: string): string {
 function publicCwd(cwd: string): string {
   const paths = win32.isAbsolute(cwd) && !posix.isAbsolute(cwd) ? win32 : posix;
   const home = homedir();
+  if (home === paths.parse(home).root) return paths.basename(cwd) || "[redacted:path]";
   const relative = paths.relative(home, cwd);
   if (relative === "") return "~";
   if (!paths.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${paths.sep}`)) {
