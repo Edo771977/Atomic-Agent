@@ -2,7 +2,7 @@ import { registerServeKeyForRedaction, runtimeKnownSecrets } from "../runtime/ru
 import { maskSecrets } from "../error-reporting/secret-detector.js";
 import { resolveBootApprovalLevel } from "../approval/approval-level.js";
 import { refuseApproval } from "./serve-refuse-approvals.js";
-import { getConfig } from "../config/index.js";
+import { getConfig, resolveStateDir } from "../config/index.js";
 import { AGENT_TOOL_CHILD_ENV } from "../sandbox/command-env.js";
 import { createAgentRuntime } from "../runtime/bootstrap.js";
 import { createStderrSink } from "../tracing/structured-logger.js";
@@ -55,6 +55,9 @@ export async function serveCommand(args: string[]): Promise<number> {
   // Issue #74: the key is in `parsed` now. Out of the environment it goes,
   // so no tool, shell or child process serve starts inherits it (the
   // desktop passes its per-launch key here instead of on the command line).
+  // This stops inheritance only: unsetenv does not clear the original OS
+  // environment block (for example /proc/<pid>/environ). It cannot revoke
+  // an owner credential another process already inherited (fork #235).
   delete process.env.ATOMIC_AGENT_API_KEY;
   if ("help" in parsed) {
     process.stdout.write(HELP);
@@ -87,7 +90,9 @@ export async function serveCommand(args: string[]): Promise<number> {
     explicitKey = input.key;
   }
 
-  const stateDir = getConfig().paths.stateDir;
+  // Resolve the path without loading config: register the owner credential
+  // before a keychain/config reload can run.
+  const stateDir = resolveStateDir();
   if (parsed.reapOnly) {
     process.stdout.write(formatReapOutcomes(await reapOrphanedServes({ stateDir })));
     return 0;
@@ -109,18 +114,6 @@ export async function serveCommand(args: string[]): Promise<number> {
   // ATO-625: refuse the tunnel before anything boots, so a missing
   // cloudflared or a webhook set with no secret never opens a public address.
   let tunnelCheck: Extract<TunnelPreflight, { ok: true }> | null = null;
-  if (parsed.tunnel) {
-    const config = getConfig();
-    const check = tunnelPreflight({
-      webhooks: config.webhooks,
-      tasksEnabled: config.tasks.enabled,
-    });
-    if (!check.ok) {
-      process.stderr.write(`serve: ${check.error}\n`);
-      return 1;
-    }
-    tunnelCheck = check;
-  }
 
   const approvalBus = new ApprovalBus();
   const projectGateBus = new ProjectGateBus();
@@ -137,8 +130,22 @@ export async function serveCommand(args: string[]): Promise<number> {
   let orphanWatch: OrphanWatch | null = null;
   let memoryGuard: ServeMemoryGuard | null = null;
   let tunnel: WebhookTunnel | null = null;
+  // ATO-1705: reuse the fork's scoped registration in the shared process masker.
   const releaseKey = registerServeKeyForRedaction(apiKey.key);
   try {
+    if (parsed.tunnel) {
+      const config = getConfig();
+      const check = tunnelPreflight({
+        webhooks: config.webhooks,
+        tasksEnabled: config.tasks.enabled,
+      });
+      if (!check.ok) {
+        process.stderr.write(`serve: ${check.error}\n`);
+        return 1;
+      }
+      tunnelCheck = check;
+    }
+
     runtime = await createAgentRuntime({
       workingDir: parsed.workingDir,
       // Same boot contract as `run` and `tui`: the persisted

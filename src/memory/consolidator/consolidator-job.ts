@@ -987,9 +987,8 @@ function zeroSummary(): ConsolidatorTickResult {
 }
 
 /**
- * Shared-tag clustering retains exactly one workingDir (or global
- * notes only). Legacy link-only mode can still mix directories;
- * preserve its most-frequent non-null value here. Stored on the
+ * Both clustering modes retain exactly one workingDir (or global
+ * notes only). Preserve that directory on the
  * new lesson for phase 7a's scope-aware vote filtering.
  */
 function pickWorkingDir(episodes: readonly MemoryEntry[]): string | null {

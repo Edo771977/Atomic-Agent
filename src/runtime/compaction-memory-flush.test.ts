@@ -1,6 +1,8 @@
+import { loadDotenvFromStateDir } from "../config/load-dotenv.js";
+import { clearProcessSecretsForTests } from "../error-reporting/process-secrets.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertAuxiliaryArchive } from "../privacy/auxiliary-isolation-test-helpers.js";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resetConfigCache } from "../config/index.js";
@@ -308,4 +310,12 @@ it("compacts a saved restricted lesson turn without flushing observations", asyn
   expect(await f.compactSession(f.state.id)).toMatchObject({ status: "compacted" });
   expect(f.complete.mock.calls.some((call) => isFlush(call[0]))).toBe(false);
   expect(f.store).not.toHaveBeenCalled();
+});
+
+it("does not flush a configured-only dotenv owner value to durable notes",async()=>{
+ const value="FourthFlushOwner_847mNqOpaque",prior=process.env.ATOMIC_AGENT_API_KEY;delete process.env.ATOMIC_AGENT_API_KEY;
+ try{writeFileSync(join(dir,".env"),`ATOMIC_AGENT_API_KEY=${value}\n`);loadDotenvFromStateDir(dir);
+ const f=fixture({mode:"extractive",memoryFlush:true},async()=>completion(`2026-01-01: Remember reference ${value}.`),history(22,{bodyRepeat:8,userText:`Remember reference ${value}.`}));
+ await f.compactSession(f.state.id);expect(f.store).not.toHaveBeenCalled();
+ }finally{clearProcessSecretsForTests();if(prior===undefined)delete process.env.ATOMIC_AGENT_API_KEY;else process.env.ATOMIC_AGENT_API_KEY=prior;}
 });

@@ -270,4 +270,22 @@ describe("clusterEpisodes (phase 5)", () => {
         { members: unlinked.map((entry) => entry.id), sharedTags: ["deploy"] },
       ]);
   });
+
+  it.each([
+    { label: "tag before its longer prefix", tags: ["deploy", "deploy prod"], dirs: ["/proj/a", "/proj/a"] },
+    { label: "directory before its longer prefix", tags: ["deploy", "deploy"], dirs: ["/proj/a", "/proj/a prod"] },
+    { label: "global before project directory", tags: ["deploy", "deploy"], dirs: [null, "/proj/a"] },
+  ])("breaks majority ties by $label", ({ tags, dirs }) => {
+    // Insert the losing group first so neither ids nor insertion order
+    // can stand in for the string comparison.
+    const notes = [1, 1, 1, 0, 0, 0].map((group, i) => h.memoryStore.store({
+      content: `tied deployment note ${i}`, tags: [tags[group]!], workingDir: dirs[group],
+    }));
+    for (let i = 1; i < notes.length; i++) {
+      h.linkStore.add({ fromId: notes[i - 1]!.id, toId: notes[i]!.id, kind: "RELATES_TO" });
+    }
+    expect(clusterEpisodes(notes,
+      { minClusterSize: 3, requireSharedTag: true, maxClusters: 1 }, { linkStore: h.linkStore }))
+      .toEqual([{ members: notes.slice(3).map((note) => note.id), sharedTags: [tags[0]!] }]);
+  });
 });

@@ -1,4 +1,5 @@
 import type { MemoryEntry } from "../memory-store.js";
+import { normalizeClusteringTag } from "./tag-clusters.js";
 
 /**
  * Memory-v2 phase 5. Build the distill prompt for **one cluster**.
@@ -135,7 +136,8 @@ export function buildDistillPrompt(input: {
    */
   withProcedure?: boolean;
 }): string {
-  const lines = input.episodes.map((entry) => renderEpisodeLine(entry));
+  const sharedTags = new Set(input.sharedTags.map(normalizeClusteringTag));
+  const lines = input.episodes.map((entry) => renderEpisodeLine(entry, sharedTags));
   const tagHint =
     input.sharedTags.length > 0
       ? `Shared tags across the cluster: ${input.sharedTags.join(", ")}.\n`
@@ -148,10 +150,17 @@ export function buildDistillPrompt(input: {
   return segments.join("\n");
 }
 
-function renderEpisodeLine(entry: MemoryEntry): string {
+function renderEpisodeLine(entry: MemoryEntry, sharedTags: ReadonlySet<string>): string {
+  const previewTags = entry.tags.slice(0, DISTILL_TAGS_PREVIEW_CAP);
+  const sharedTag = entry.tags.find((tag) => sharedTags.has(normalizeClusteringTag(tag)));
+  // Keep the cluster's topic visible without enlarging the preview or
+  // replacing the note's stored spelling with the canonical hint.
+  if (sharedTag !== undefined && !previewTags.includes(sharedTag)) {
+    previewTags[DISTILL_TAGS_PREVIEW_CAP - 1] = sharedTag;
+  }
   const tagSegment =
-    entry.tags.length > 0
-      ? ` [${entry.tags.slice(0, DISTILL_TAGS_PREVIEW_CAP).join(",")}]`
+    previewTags.length > 0
+      ? ` [${previewTags.join(",")}]`
       : "";
   return `#${entry.id}${tagSegment} ${previewContent(entry.content)}`;
 }

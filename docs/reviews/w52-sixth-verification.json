@@ -1,0 +1,603 @@
+{
+  "fullRunBase": "314fa30274608091cd9b59b8c231870350904388",
+  "testedProductionCommit": "00d8d484c",
+  "commits": {
+    "trim": "4394d7138",
+    "inferredSubstring": "ed0421753",
+    "silentEmpty": "00d8d484c"
+  },
+  "checks": [
+    {
+      "command": "npm run lint",
+      "exit": 0
+    },
+    {
+      "command": "npm run imports:check",
+      "exit": 0
+    },
+    {
+      "command": "npm run typecheck:tests",
+      "exit": 0
+    },
+    {
+      "command": "npm run docs:check",
+      "exit": 0
+    }
+  ],
+  "requiredCommand": "npx vitest run src/cli src/http src/config src/compressor src/tracing src/memory src/agent/step scripts/run-windows-core-tests.test.ts",
+  "requiredSuite": {
+    "passed": 5869,
+    "failed": 24,
+    "skipped": 37,
+    "failedSuites": 14,
+    "failures": [
+      {
+        "file": "src/cli/composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      }
+    ]
+  },
+  "sameMainSelectedFiles": {
+    "passed": 91,
+    "failed": 24,
+    "skipped": 5,
+    "failedSuites": 14,
+    "failures": [
+      {
+        "file": "src/cli/composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      }
+    ]
+  },
+  "sameFailureNamesOnMain": 24,
+  "unclassifiedFailures": [],
+  "redBeforeCode": {
+    "padding": {
+      "passed": 0,
+      "failed": 36,
+      "skipped": 0,
+      "failedSuites": 2,
+      "failures": [
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization memory: 'keychain' 'echo LF' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization memory: 'keychain' 'echo CRLF' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization memory: 'keychain' 'leading tab' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization memory: 'keychain' 'surrounding spaces' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization memory: 'keychain' 'mixed padding' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization memory: 'dotenv' 'quoted leading tab' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization memory: 'dotenv' 'quoted surrounding spaces' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization memory: 'dotenv' 'quoted trailing space' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization memory: 'dotenv' 'quoted mixed padding' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization text: 'keychain' 'echo LF' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization text: 'keychain' 'echo CRLF' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization text: 'keychain' 'leading tab' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization text: 'keychain' 'surrounding spaces' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization text: 'keychain' 'mixed padding' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization text: 'dotenv' 'quoted leading tab' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization text: 'dotenv' 'quoted surrounding spaces' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization text: 'dotenv' 'quoted trailing space' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization text: 'dotenv' 'quoted mixed padding' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization compressor: 'keychain' 'echo LF' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization compressor: 'keychain' 'echo CRLF' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization compressor: 'keychain' 'leading tab' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization compressor: 'keychain' 'surrounding spaces' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization compressor: 'keychain' 'mixed padding' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization compressor: 'dotenv' 'quoted leading tab' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization compressor: 'dotenv' 'quoted surrounding spaces' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization compressor: 'dotenv' 'quoted trailing space' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization compressor: 'dotenv' 'quoted mixed padding' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization deep: 'keychain' 'echo LF' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization deep: 'keychain' 'echo CRLF' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization deep: 'keychain' 'leading tab' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization deep: 'keychain' 'surrounding spaces' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization deep: 'keychain' 'mixed padding' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization deep: 'dotenv' 'quoted leading tab' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization deep: 'dotenv' 'quoted surrounding spaces' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization deep: 'dotenv' 'quoted trailing space' masks the unpadded value and preserves surrounding text"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured padding follows environment normalization deep: 'dotenv' 'quoted mixed padding' masks the unpadded value and preserves surrounding text"
+        }
+      ]
+    },
+    "embeddedShortValues": {
+      "passed": 168,
+      "failed": 24,
+      "skipped": 36,
+      "failedSuites": 2,
+      "failures": [
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching memory: 'dotenv' length=8 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching memory: 'dotenv' length=10 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching memory: 'dotenv' length=15 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching memory: 'keychain' length=8 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching memory: 'keychain' length=10 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching memory: 'keychain' length=15 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching text: 'dotenv' length=8 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching text: 'dotenv' length=10 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching text: 'dotenv' length=15 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching text: 'keychain' length=8 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching text: 'keychain' length=10 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching text: 'keychain' length=15 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching compressor: 'dotenv' length=8 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching compressor: 'dotenv' length=10 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching compressor: 'dotenv' length=15 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching compressor: 'keychain' length=8 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching compressor: 'keychain' length=10 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching compressor: 'keychain' length=15 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching deep: 'dotenv' length=8 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching deep: 'dotenv' length=10 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching deep: 'dotenv' length=15 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching deep: 'keychain' length=8 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching deep: 'keychain' length=10 'attached' has the same output as environment inference"
+        },
+        {
+          "file": "src/config/serve-key-snapshot-parity.test.ts",
+          "test": "sixth review: configured values use inferred substring matching deep: 'keychain' length=15 'attached' has the same output as environment inference"
+        }
+      ]
+    },
+    "emptyValue": {
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "failedSuites": 1,
+      "failures": [
+        {
+          "file": "src/config/serve-key-empty-snapshots.test.ts",
+          "test": "skips empty configured owners silently without consuming the later weak-value warning"
+        }
+      ]
+    }
+  },
+  "greenFocused": {
+    "padding": {
+      "passed": 102,
+      "failed": 0,
+      "skipped": 0,
+      "failedSuites": 0,
+      "failures": []
+    },
+    "embeddedShortValues": {
+      "passed": 294,
+      "failed": 0,
+      "skipped": 0,
+      "failedSuites": 0,
+      "failures": []
+    },
+    "final": {
+      "passed": 326,
+      "failed": 0,
+      "skipped": 0,
+      "failedSuites": 0,
+      "failures": []
+    }
+  },
+  "notes": [
+    "No timeout, exclusion or new skip. The complete required selection is not green.",
+    "The main comparison covers selected known-failure files, not a second complete-suite run.",
+    "The full run and selected baseline use exactly main 314fa3027, merged before tests and code. A newer memory consolidation main arrived during this run and is integrated separately afterwards.",
+    "Configured snapshot behavior now follows inferred environment values; active verified serve registrations are unchanged.",
+    "Production code was unchanged throughout the complete run."
+  ],
+  "boundaryTests": {
+    "serve-key-startup.test.ts": {
+      "passed": 6,
+      "failed": 0
+    },
+    "serve-key-empty-snapshots.test.ts": {
+      "passed": 1,
+      "failed": 0
+    },
+    "serve-key-snapshot-parity.test.ts": {
+      "passed": 228,
+      "failed": 0
+    },
+    "launch-runtime-boundaries.test.ts": {
+      "passed": 6,
+      "failed": 0
+    }
+  },
+  "postMerge": {
+    "main": "de4b40a0d2016a049b75ca2f02c18183c9ca5b05",
+    "testedTree": "21f6efff96265ec25a5349e7688547f6171fe651",
+    "checks": [
+      {
+        "command": "npm run lint",
+        "exit": 0
+      },
+      {
+        "command": "npm run imports:check",
+        "exit": 0
+      },
+      {
+        "command": "npm run typecheck:tests",
+        "exit": 0
+      },
+      {
+        "command": "npm run docs:check",
+        "exit": 0
+      }
+    ],
+    "command": "npx vitest run src/memory src/config/serve-key-snapshot-parity.test.ts src/config/serve-key-empty-snapshots.test.ts src/config/serve-key-weak-snapshots.test.ts src/error-reporting/configured-secret-consumers.test.ts src/error-reporting/secret-detector-boundaries.test.ts src/error-reporting/process-secrets.test.ts src/cli/serve-key-startup.test.ts src/http/launch-runtime-boundaries.test.ts src/runtime/composition/runtime-memory-services.test.ts scripts/run-windows-core-tests.test.ts",
+    "tests": {
+      "passed": 1281,
+      "failed": 0,
+      "skipped": 0
+    },
+    "note": "Focused integration checks after the memory-only main update, not a repeat of the complete CLI/HTTP selection.",
+    "boundaries": {
+      "serve-key-startup.test.ts": {
+        "passed": 6,
+        "failed": 0
+      },
+      "serve-key-empty-snapshots.test.ts": {
+        "passed": 1,
+        "failed": 0
+      },
+      "serve-key-snapshot-parity.test.ts": {
+        "passed": 228,
+        "failed": 0
+      },
+      "launch-runtime-boundaries.test.ts": {
+        "passed": 6,
+        "failed": 0
+      }
+    }
+  }
+}

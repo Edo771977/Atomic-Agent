@@ -1,3 +1,4 @@
+import { setLiveSecretEnv } from "../../config/launch-only-secret.js";
 /**
  * Persistence for swarm units.
  *
@@ -48,8 +49,7 @@ export function writeSwarmUnitToken(
   token: string | null,
 ): SetDotenvKeyResult {
   const result = setDotenvKey(paths.stateDir, tokenEnv, token);
-  if (token === null) delete process.env[tokenEnv];
-  else process.env[tokenEnv] = token;
+  setLiveSecretEnv(tokenEnv, token);
   return result;
 }
 
