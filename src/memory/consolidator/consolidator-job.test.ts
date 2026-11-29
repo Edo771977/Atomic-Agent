@@ -565,6 +565,22 @@ describe("ConsolidatorJob (phase 5, scenario 5.A)", () => {
     }
   });
 
+  it("forms the deploy lesson before deploy prod when linked groups tie", async () => {
+    h.dispose();
+    h = makeHarness({ requireSharedTag: true, maxClustersPerTick: 1 });
+    const notes = ["deploy prod", "deploy prod", "deploy prod", "deploy", "deploy", "deploy"].map((tag, i) =>
+      h.memoryStore.store({ content: `tied deploy advice ${i}`, tags: [tag], workingDir: "/proj/a" }),
+    );
+    for (let i = 1; i < notes.length; i++) {
+      h.linkStore.add({ fromId: notes[i - 1]!.id, toId: notes[i]!.id, kind: "RELATES_TO" });
+    }
+    expect(await h.job.runOnce()).toMatchObject({ clustersConsidered: 1, lessonsCreated: 1 });
+    const lesson = h.lessonStore.getById(h.lessonStore.listIndex()[0]!.id)!;
+    expect(lesson.parentIds.slice().sort((a, b) => a - b)).toEqual(notes.slice(3).map((note) => note.id));
+    expect(lesson.workingDir).toBe("/proj/a");
+    for (const note of notes.slice(0, 3)) expect(h.memoryStore.getConsolidatedInto(note.id)).toBeNull();
+  });
+
   it("respects cooldownMs — episodes younger than cooldown are not eligible", async () => {
     // Build a fresh harness with a cooldown of 1h.
     h.dispose();
