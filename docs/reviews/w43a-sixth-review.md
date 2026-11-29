@@ -44,3 +44,9 @@ I fallimenti Windows noti vengono confrontati per nome col report main-windows-b
 PowerShell assente o bloccato non autorizza segnali: il rifiuto di stop rispetta il budget delle letture e conserva la prudenza. Il limite riguarda le letture di identità e diagnostica Windows; terminazione/rilascio, prompt cache e operazioni Core hanno i propri limiti. Nessun processo estraneo viene segnalato.
 
 [Risultati e nomi dei test in JSON](w43a-sixth-review.json).
+
+## Verifica remota del gate completo
+
+Sulla testa `34af1a1e1`, tutti gli altri job Test e TUI passano, compresi entrambi i controlli dei tipi. Il gate Windows [141466362084](https://github.com/Edo771977/Atomic-Agent/actions/runs/46301215425/job/141466362084) viene interrotto esattamente dopo 20 minuti, con 194 file passati e nessun test fallito nel log disponibile. I test nativi senza handle, del budget, del reclaim provvisorio e della CLI risultano passati. Un commit CI separato porta a 30 minuti il solo limite dell’intero job: limiti per-test/hook a 60 secondi, scope e deadline dello stop restano invariati.
+
+La differenza locale del registro tipi è solamente la sostituzione testuale `CompletionResult` con `...` in due occorrenze dello stesso diagnostico, riprodotta su main. I controlli remoti Windows/Linux passano; il registro non è stato modificato.
