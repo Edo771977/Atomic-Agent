@@ -1,10 +1,10 @@
+import { defaultProviderModelMode } from "./model-mode.js";
 import { getConfig, resetConfigCache } from "./config-cache.js";
 import { ensureUserConfigFileSync, writeUserConfigFileSync } from "./config-file.js";
 import { parseUserConfigFile, type UserConfigFile } from "./config-schema.js";
 import type { UserLlmProviderEntry } from "./llm-config.js";
 import { readLlmBlockOrDefault } from "./llm-provider-commands.js";
 import type { UserLlmFusionConfig } from "./llm-run-mode-config.js";
-import { defaultProviderModelMode } from "./model-mode.js";
 
 export interface FusionSetupConfigChange {
   /** Added to `llm.providers` when no entry with its id exists yet. */
@@ -34,7 +34,7 @@ export function applyFusionSetupInConfig(change: FusionSetupConfigChange): UserC
   const add = change.addProvider;
   const providers =
     add && !llm.providers.some((p) => p.id === add.id)
-      ? [...llm.providers, { ...add, modelMode: add.modelMode ?? defaultProviderModelMode(add) }]
+      ? [...llm.providers, { ...add, ...(add.modelMode === undefined && defaultProviderModelMode(add) === "cloud" ? { modelMode: "cloud" as const } : {}) }]
       : llm.providers;
   const next: UserConfigFile = {
     ...file,
