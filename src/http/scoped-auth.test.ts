@@ -161,21 +161,21 @@ describe("scoped auth: roles against route scopes", () => {
     }
   });
 
-  it.each(["read", "admin"] as const)("named authentication keeps failed attempts for %s routes", (scope) => {
+  it.each(["read", "admin"] as const)("named authentication keeps failed attempts for %s routes", async (scope) => {
     const throttle = new AuthThrottle({ maxFailures: 2 });
     const writeHead = vi.fn();
     const res = { writeHead, end: vi.fn() } as unknown as ServerResponse;
     const request = (token: string) => authorizeRequest({
       headers: bearer(token), socket: { remoteAddress: "192.0.2.8" },
     } as IncomingMessage, res, { apiKey: KEY, namedTokens: () => ALL, scope, route: "GET /test" }, throttle);
-    request("unknown");
-    request(TOKENS.viewer);
-    request("unknown");
-    request(TOKENS.viewer);
+    await request("unknown");
+    await request(TOKENS.viewer);
+    await request("unknown");
+    await request(TOKENS.viewer);
     expect(writeHead.mock.calls.at(-1)?.[0]).toBe(429);
   });
 
-  it("counts unknown tokens against the network throttle before reading the registry", () => {
+  it("counts unknown tokens against the network throttle before reading the registry", async () => {
     const throttle = new AuthThrottle({ maxFailures: 1 });
     const req = {
       headers: bearer("atag_unknown"), socket: { remoteAddress: "192.0.2.4" },
@@ -184,9 +184,9 @@ describe("scoped auth: roles against route scopes", () => {
     const input = { apiKey: KEY, namedTokens, scope: "read" as const, route: "GET /read" };
     const writeHead = vi.fn();
     const res = { writeHead, end: vi.fn() } as unknown as ServerResponse;
-    expect(authorizeRequest(req, res, input, throttle)).toBe(false);
+    expect(await authorizeRequest(req, res, input, throttle)).toBe(false);
     expect(writeHead.mock.calls.at(-1)?.[0]).toBe(401);
-    expect(authorizeRequest(req, res, input, throttle)).toBe(false);
+    expect(await authorizeRequest(req, res, input, throttle)).toBe(false);
     expect(writeHead.mock.calls.at(-1)?.[0]).toBe(429);
     expect(namedTokens).toHaveBeenCalledTimes(1);
   });
@@ -216,15 +216,15 @@ describe("scoped auth: backward compatibility", () => {
 });
 
 describe("identifyCaller", () => {
-  it("the serve key is the owner", () => {
-    expect(identifyCaller(KEY, KEY, () => ALL)).toEqual({ name: "api-key", role: "owner" });
+  it("the serve key is the owner", async () => {
+    expect(await identifyCaller(KEY, KEY, () => ALL)).toEqual({ name: "api-key", role: "owner" });
   });
 
-  it("finds a named token by its hash and refuses empty or unknown values", () => {
-    expect(identifyCaller(TOKENS.member, KEY, () => ALL)).toEqual({ name: "member-laptop", role: "member" });
-    expect(identifyCaller("", KEY, () => ALL)).toBeNull();
-    expect(identifyCaller(null, KEY, () => ALL)).toBeNull();
-    expect(identifyCaller(hashHttpToken(TOKENS.member), KEY, () => ALL)).toBeNull();
+  it("finds a named token by its hash and refuses empty or unknown values", async () => {
+    expect(await identifyCaller(TOKENS.member, KEY, () => ALL)).toEqual({ name: "member-laptop", role: "member" });
+    expect(await identifyCaller("", KEY, () => ALL)).toBeNull();
+    expect(await identifyCaller(null, KEY, () => ALL)).toBeNull();
+    expect(await identifyCaller(hashHttpToken(TOKENS.member), KEY, () => ALL)).toBeNull();
   });
 });
 

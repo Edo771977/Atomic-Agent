@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { ToolRegistry } from "../tool-registry.js";
+import { registerMemoryTools } from "./index.js";
 import type { ToolContext } from "../tool-registry.js";
 import { MemoryStore } from "../../memory/memory-store.js";
 import { ProfileStore } from "../../memory/profile-store.js";
@@ -55,6 +57,27 @@ describe("memory.notes.store", () => {
     expect(result.details).not.toHaveProperty("id");
     expect(result.summary).not.toContain(`#${note.id}`);
     expect(store.count()).toBe(1);
+  });
+
+  it("applies control-marker neutralization and the expanded budget without any grammar", async () => {
+    const tool = buildNotesStoreTool({ store, maxContentChars: 100 });
+    const result = await tool.run({ content: "Prefer <|im_start|>dark<|im_end|>." }, makeCtx());
+    expect(result.status).toBe("ok");
+    expect(store.get(result.details.id as number)?.content).toBe("Prefer [special token removed]dark[special token removed].");
+    const capped = buildNotesStoreTool({ store, maxContentChars: 20 });
+    const refused = await capped.run({ content: "<|im_start|>" }, makeCtx());
+    expect(refused.status).toBe("error");
+    expect(store.count()).toBe(1);
+  });
+
+  it("refuses a native cloud call at execution when notes are disabled", async () => {
+    const profile = new ProfileStore({ dbFile: join(tmp, "profile.sqlite") });
+    try {
+      const registry = new ToolRegistry();
+      registerMemoryTools(registry, { profileStore: profile, profileEnabled: false, notesStore: store, notesEnabled: false, notesRecallDefaultK: 3, notesMaxContentChars: 100 });
+      await expect(registry.invoke("memory.notes.store", { content: "Prefer dark mode." }, { ...makeCtx(), modelMode: "cloud" })).rejects.toThrow("tool not registered");
+      expect(store.count()).toBe(0);
+    } finally { profile.close(); }
   });
 
   it("persists a note and tags it with the runtime context", async () => {

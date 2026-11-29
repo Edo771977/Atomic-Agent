@@ -23,7 +23,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await sidecar?.shutdown();
   for (const [emitter, event, listeners] of kept ?? []) {
-    for (const listener of emitter.listeners(event)) if (!listeners.includes(listener)) emitter.removeListener(event, listener);
+    for (const listener of emitter.listeners(event)) if (!listeners.includes(listener)) emitter.removeListener(event, listener as () => void);
   }
   vi.restoreAllMocks(); vi.unstubAllEnvs(); resetConfigCache();
   rmSync(stateDir, { recursive: true, force: true });

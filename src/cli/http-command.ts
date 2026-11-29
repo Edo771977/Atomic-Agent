@@ -68,7 +68,7 @@ export async function httpCommand(args: string[], deps: HttpCommandDeps = {}): P
       return 0;
     }
     for (const t of read.tokens) {
-      write(maskSecrets(`${t.name.padEnd(24)} ${t.role.padEnd(7)} ${t.createdAt}\n`));
+      write(maskSecrets(`${t.name.padEnd(24)} ${t.role.padEnd(7)} ${t.createdAt}${t.launch ? " [launch]" : ""}\n`));
     }
     return 0;
   }

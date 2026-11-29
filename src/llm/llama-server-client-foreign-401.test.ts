@@ -89,7 +89,7 @@ it("preserves the closed provider code for a foreign 401 without copying its bod
   expect(error.message).not.toContain("private");
 });
 
-it.each(["alive", "unknown", "gone"] as const)("keeps upstream_error_type without credentials when the engine is %s", state => {
+it.each(["running", "unknown", "gone"] as const)("keeps upstream_error_type without credentials when the engine is %s", state => {
   const key = "sk-or-v1-" + "abcdef0123456789".repeat(4);
   const refused = new LlamaServerError(`Rejected ${key}`, 401, "http://127.0.0.1:9931/completion", false, "authentication_error", { body: { type: "authentication_error" }, cause: new Error(key) });
   const error = keyRefusedError(refused, true, state);

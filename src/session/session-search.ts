@@ -108,6 +108,8 @@ export interface SearchableChatLine {
 
 export interface SessionSearchOptions {
   query: string;
+  /** Refresh only one changed session's cached picker matches. */
+  sessionId?: string;
   /** Hits at most; clamped to 1..{@link SESSION_SEARCH_MAX_LIMIT}. */
   limit?: number;
   /** Only sessions in this working directory. */
@@ -202,7 +204,8 @@ export function classifySessionForSearch(row: ClassifyRow): SessionSearchSource 
   }
   const set = (key: string): boolean =>
     meta[key] !== undefined && meta[key] !== null && meta[key] !== false;
-  if (set(FUSION_WORKER_METADATA_KEY) || meta.internal === true || set("subagent")) {
+  if (set(FUSION_WORKER_METADATA_KEY) || meta.internal === true || set("subagent")
+    || set("private") || set("hidden") || set("withheld")) {
     return null;
   }
   if (set("telegramChannel")) return "telegram";
@@ -289,10 +292,11 @@ export class SessionSearchIndex {
     const stale = `
       FROM sessions AS s
       LEFT JOIN session_search_state AS st ON st.session_id = s.id
-     WHERE st.session_id IS NULL OR st.indexed_updated_at <> s.updated_at`;
+     WHERE (@sessionId IS NULL OR s.id = @sessionId)
+       AND (st.session_id IS NULL OR st.indexed_updated_at <> s.updated_at)`;
     this.staleStmt = db.prepare(
       `SELECT ${CLASSIFY_COLUMNS}, s.updated_at AS updatedAt ${stale}
-       ORDER BY s.updated_at DESC LIMIT ?`,
+       ORDER BY s.updated_at DESC LIMIT @limit`,
     );
     this.countStaleStmt = db.prepare(`SELECT COUNT(*) AS n ${stale}`);
     const orphan = `NOT EXISTS (SELECT 1 FROM sessions AS s WHERE s.id = session_id)`;
@@ -318,7 +322,7 @@ export class SessionSearchIndex {
          source = excluded.source`,
     );
     this.currentStmt = db.prepare(
-      `SELECT updated_at AS updatedAt FROM sessions WHERE id = ?`,
+      `SELECT ${CLASSIFY_COLUMNS}, s.updated_at AS updatedAt FROM sessions AS s WHERE s.id = ?`,
     );
     // `json_extract` raises on a payload that is not JSON; the `CASE`
     // keeps it off such a row (its lines were never indexed anyway, but
@@ -330,7 +334,7 @@ export class SessionSearchIndex {
               snippet(session_search_fts, 0, '«', '»', '…', 24) AS snippet,
               s.updated_at AS updatedAt,
               s.working_dir AS workingDir,
-              st.source AS source,
+              st.source AS source, ${CLASSIFY_COLUMNS},
               CASE WHEN json_valid(s.payload)
                    THEN json_extract(s.payload, '$.metadata.${SESSION_TITLE_METADATA_KEY}')
               END AS title
@@ -340,6 +344,7 @@ export class SessionSearchIndex {
          JOIN session_search_state AS st ON st.session_id = l.session_id
         WHERE session_search_fts MATCH @match
           AND st.source IS NOT NULL
+          AND (@sessionId IS NULL OR s.id = @sessionId)
           AND (@exclude IS NULL OR l.session_id <> @exclude)
           AND (@workingDir IS NULL OR s.working_dir = @workingDir)
         ORDER BY bm25(session_search_fts)
@@ -359,7 +364,7 @@ export class SessionSearchIndex {
    * in between is left for the next round, which reads it afresh; one
    * deleted in between is skipped (the orphan pass removes what is left).
    */
-  sync(budget: number = SYNC_BATCH): number {
+  sync(budget: number = SYNC_BATCH, sessionId?: string): number {
     this.db
       .transaction(() => {
         this.orphanLinesStmt.run();
@@ -368,9 +373,9 @@ export class SessionSearchIndex {
       .immediate();
     let seen = 0;
     while (seen < budget) {
-      const rows = this.staleStmt.all(
-        Math.min(SYNC_TX_SESSIONS, budget - seen),
-      ) as StaleRow[];
+      const rows = this.staleStmt.all({
+        limit: Math.min(SYNC_TX_SESSIONS, budget - seen), sessionId: sessionId ?? null,
+      }) as StaleRow[];
       if (rows.length === 0) break;
       seen += rows.length;
       const prepared = rows.map((row) => {
@@ -385,9 +390,10 @@ export class SessionSearchIndex {
         .transaction(() => {
           for (const { row, source, lines } of prepared) {
             const current = this.currentStmt.get(row.id) as
-              | { updatedAt: number }
+              | StaleRow
               | undefined;
-            if (current === undefined || current.updatedAt !== row.updatedAt) continue;
+            if (current === undefined || current.updatedAt !== row.updatedAt
+              || classifySessionForSearch(current) !== source) continue;
             this.clearLinesStmt.run(row.id);
             lines.forEach((line, ord) => {
               if (line.text.trim().length === 0) return;
@@ -400,7 +406,7 @@ export class SessionSearchIndex {
         })
         .immediate();
     }
-    return (this.countStaleStmt.get() as { n: number }).n;
+    return (this.countStaleStmt.get({ sessionId: sessionId ?? null }) as { n: number }).n;
   }
 
   search(options: SessionSearchOptions): SessionSearchResult {
@@ -411,17 +417,27 @@ export class SessionSearchIndex {
       // Another process held the write lock past the busy timeout: keep
       // the rounds already written, search what is indexed, and say how
       // much of it may be behind.
-      pending = (this.countStaleStmt.get() as { n: number }).n;
+      pending = (this.countStaleStmt.get({ sessionId: null }) as { n: number }).n;
     }
+    return { hits: this.match(options), pending };
+  }
+
+  /**
+   * The hits for `options` from what is indexed now, with no {@link sync}
+   * first: a read, never the write lock. For a caller that keeps the
+   * index current itself, a few sessions at a time (the TUI session
+   * picker, ATO-1659), so a keystroke is not a sync.
+   */
+  match(options: SessionSearchOptions): SessionSearchHit[] {
     const limit = clampLimit(options.limit);
     const terms = searchTerms(options.query);
-    if (terms.length === 0) return { hits: [], pending };
+    if (terms.length === 0) return [];
     // Every term first; when that finds nothing, any of them.
     let hits = this.run(terms.join(" AND "), options, limit);
     if (hits.length === 0 && terms.length > 1) {
       hits = this.run(terms.join(" OR "), options, limit);
     }
-    return { hits, pending };
+    return hits;
   }
 
   private run(
@@ -431,6 +447,7 @@ export class SessionSearchIndex {
   ): SessionSearchHit[] {
     const rows = this.searchStmt.all({
       match,
+      sessionId: options.sessionId ?? null,
       exclude: options.excludeSessionId ?? null,
       workingDir: options.workingDir ?? null,
       scan: limit * SESSION_SEARCH_PER_SESSION * 4,
@@ -438,6 +455,8 @@ export class SessionSearchIndex {
     const perSession = new Map<string, number>();
     const hits: SessionSearchHit[] = [];
     for (const row of rows) {
+      // A read-only match must not trust a previously indexed visibility stamp.
+      if (classifySessionForSearch(row as HitRow & ClassifyRow) === null) continue;
       if (typeof row.source !== "string" || !SOURCES.has(row.source)) continue;
       const seen = perSession.get(row.sessionId) ?? 0;
       if (seen >= SESSION_SEARCH_PER_SESSION) continue;

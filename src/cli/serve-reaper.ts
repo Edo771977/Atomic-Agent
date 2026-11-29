@@ -30,11 +30,12 @@ import { join } from "node:path";
 
 import { isAlive } from "./serve-orphan-guard.js";
 import { probeServeHealth, type ProbeOutcome } from "./serve-probe.js";
+import { readCoreProcessIdentitySync, type CoreProcessIdentity } from "../local-llm/core/core-process-identity.js";
 
 const SERVE_DIR = "serve";
 
 /** What a live `serve` writes about itself, for the sweep to find. */
-export interface ServeRecord {
+export interface ServeRecord extends CoreProcessIdentity {
   readonly pid: number;
   /**
    * The pid that started this server. The sweep reaps only when this
@@ -87,7 +88,8 @@ export function registerServe(stateDir: string, record: ServeRecord): () => void
   const file = join(dir, `${record.pid}.json`);
   try {
     mkdirSync(dir, { recursive: true });
-    writeFileSync(file, JSON.stringify(record), "utf8");
+    const identity = record.pid === process.pid ? readCoreProcessIdentitySync(record.pid) : {};
+    writeFileSync(file, JSON.stringify({ ...record, ...identity }), "utf8");
   } catch {
     // Best-effort. A server that could not register behaves exactly
     // like one from before this module existed: the parent watch still
