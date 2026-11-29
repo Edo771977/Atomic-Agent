@@ -34,15 +34,51 @@ describe("atomic durable file-trigger tasks", () => {
     try { expect(db.prepare("SELECT count(*) AS n FROM task_file_trigger_claims").get()).toEqual({ n: 0 }); }
     finally { db.close(); }
   });
-  it("removes the receipt when its task is purged or cancelled", () => {
+  it.each(["cancel", "purge"])("retains a cancelled receipt after task %s, until TTL or file unlink", (action) => {
     const a = open();
-    const task = a.createFileTrigger("private-event", { ...input, sessionId: "private" })!;
-    a.removeForSession("private");
-    expect(a.createFileTrigger("private-event", input)).not.toBeNull();
-    expect(a.get(task.id)).toBeNull();
-    const next = a.createFileTrigger("cancel-event", input)!;
-    a.cancel(next.id);
-    expect(a.createFileTrigger("cancel-event", input)).not.toBeNull();
+    const b = open(); const now = Date.now(); const fileKey = "inbox|removed.pdf";
+    const task = a.createFileTrigger("cancel-event", { ...input, sessionId: "private" }, now, fileKey)!;
+    if (action === "cancel") a.cancel(task.id);
+    else a.removeForSession("private");
+    expect(b.createFileTrigger("cancel-event", input, now + 1, fileKey)).toBeNull();
+    const db = new Database(join(dir, "tasks.sqlite"));
+    try {
+      expect(db.prepare("SELECT status FROM task_file_trigger_claims").get()).toEqual({ status: "cancelled" });
+    } finally { db.close(); }
+    a.close(); b.close(); stores = [];
+    const restarted = open();
+    expect(restarted.createFileTrigger("cancel-event", input, now + 60_000, fileKey)).toBeNull();
+    expect(restarted.createFileTrigger("cancel-event", input, now + 86_400_000, fileKey)).not.toBeNull();
+    restarted.forgetFileTrigger(fileKey);
+    expect(restarted.createFileTrigger("cancel-event", input, now + 86_400_001, fileKey)).not.toBeNull();
+  });
+
+  it("upgrades existing receipts and replaces the old deletion triggers", () => {
+    const a = open();
+    const task = a.createFileTrigger("legacy-event", input)!;
+    a.close(); stores = [];
+    const db = new Database(join(dir, "tasks.sqlite"));
+    try {
+      db.exec(`
+        DROP TRIGGER delete_file_claim; DROP TRIGGER cancel_file_claim;
+        ALTER TABLE task_file_trigger_claims RENAME TO legacy_claims;
+        CREATE TABLE task_file_trigger_claims (
+          event_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL, file_hash TEXT, task_id TEXT
+        );
+        INSERT INTO task_file_trigger_claims SELECT event_hash, created_at, file_hash, task_id FROM legacy_claims;
+        DROP TABLE legacy_claims;
+        CREATE TRIGGER delete_file_claim AFTER DELETE ON tasks BEGIN
+          DELETE FROM task_file_trigger_claims WHERE task_id = OLD.id;
+        END;
+        CREATE TRIGGER cancel_file_claim AFTER UPDATE OF status ON tasks WHEN NEW.status = 'cancelled' BEGIN
+          DELETE FROM task_file_trigger_claims WHERE task_id = NEW.id;
+        END;
+      `);
+    } finally { db.close(); }
+    const migrated = open();
+    expect(migrated.createFileTrigger("legacy-event", input)).toBeNull();
+    migrated.cancel(task.id);
+    expect(migrated.createFileTrigger("legacy-event", input)).toBeNull();
   });
   it.each(["before", "after"])("rolls back a real process crash %s task insertion, then retries after restart", (phase) => {
     open().close(); stores = [];

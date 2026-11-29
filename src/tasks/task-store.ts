@@ -258,7 +258,7 @@ export class TaskStore {
       this.db.transaction(() => {
         this.db.exec(`CREATE TABLE IF NOT EXISTS task_file_trigger_claims (
           event_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL,
-          file_hash TEXT, task_id TEXT
+          file_hash TEXT, task_id TEXT, status TEXT NOT NULL DEFAULT 'delivered'
         )`);
         const columns = new Set((this.db.prepare("PRAGMA table_info(task_file_trigger_claims)").all() as Array<{ name: string }>).map(c => c.name));
         for (const name of ["file_hash", "task_id"]) {
@@ -266,14 +266,18 @@ export class TaskStore {
         }
         // The first version had no task association. Do not retain unpurgeable receipts.
         if (!columns.has("task_id")) this.db.exec("DELETE FROM task_file_trigger_claims");
+        if (!columns.has("status")) {
+          this.db.exec("ALTER TABLE task_file_trigger_claims ADD COLUMN status TEXT NOT NULL DEFAULT 'delivered'");
+          this.db.exec("DROP TRIGGER IF EXISTS delete_file_claim; DROP TRIGGER IF EXISTS cancel_file_claim;");
+        }
         this.db.exec(`CREATE INDEX IF NOT EXISTS file_claim_age ON task_file_trigger_claims(created_at);
           CREATE INDEX IF NOT EXISTS file_claim_path ON task_file_trigger_claims(file_hash);
           CREATE INDEX IF NOT EXISTS file_claim_task ON task_file_trigger_claims(task_id);
           CREATE TRIGGER IF NOT EXISTS delete_file_claim AFTER DELETE ON tasks BEGIN
-            DELETE FROM task_file_trigger_claims WHERE task_id = OLD.id;
+            UPDATE task_file_trigger_claims SET status = 'cancelled', task_id = NULL WHERE task_id = OLD.id;
           END;
           CREATE TRIGGER IF NOT EXISTS cancel_file_claim AFTER UPDATE OF status ON tasks WHEN NEW.status = 'cancelled' BEGIN
-            DELETE FROM task_file_trigger_claims WHERE task_id = NEW.id;
+            UPDATE task_file_trigger_claims SET status = 'cancelled' WHERE task_id = NEW.id;
           END;`);
         this.pruneFileTriggerClaims();
       }).immediate();
