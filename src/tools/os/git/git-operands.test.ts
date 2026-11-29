@@ -53,6 +53,8 @@ describe("all Git operands are checked before even a repository probe", () => {
         const run = vi.spyOn(runner, "runGit").mockRejectedValue(new Error("FAKE GIT EXECUTED"));
         const approve = vi.spyOn(options.approvals, "request");
         for (const value of badValues) {
+          // -m consumes a message value: line breaks are ordinary content.
+          if (field === "message" && /[\r\n]/.test(value) && value.trim().length > 0) continue;
           const args = { ...valid, [field]: field === "paths" ? [value] : value };
           const message = await refusal(tool, args);
           expect(message, `${field}: ${JSON.stringify(value)}`).toContain(`\`${field}\``);

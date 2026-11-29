@@ -33,6 +33,7 @@ export function refuseOptionLike(
   tool: string,
   field: string,
   value: string | undefined,
+  options: { allowLineBreaks?: boolean } = {},
 ): void {
   if (value === undefined) return;
   if (/^[\s]*[-\u2212\u2013]/u.test(value)) {
@@ -40,7 +41,7 @@ export function refuseOptionLike(
       `${tool}: \`${field}\` must not start with '-' (git would read it as an option)`,
     );
   }
-  if (/[\0\r\n]/.test(value)) {
+  if ((options.allowLineBreaks ? /\0/ : /[\0\r\n]/).test(value)) {
     throw new Error(`${tool}: \`${field}\` must not contain NUL, LF or CR`);
   }
 }

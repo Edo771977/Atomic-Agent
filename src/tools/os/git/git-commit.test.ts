@@ -52,6 +52,13 @@ describe("os.git.commit", () => {
     expect(status.stdout).toContain("?? b.txt");
   });
 
+  it.each(["fix: a\n\nbody", "fix: a\r\n\r\nbody"])("keeps line breaks in the -m value %j", async message => {
+    await writeRepoFile(repo, "a.txt", "changed\n");
+    const committed = await buildOsGitCommitTool({ approvals: approveAll(), approvalRequired: true }).run({ message, all: true }, makeCtx(repo));
+    expect(committed.status).toBe("ok");
+    expect(committed.details.message).toBe(message);
+  });
+
   it("stages everything with all: true", async () => {
     await writeRepoFile(repo, "a.txt", "two\n");
     await writeRepoFile(repo, "b.txt", "new\n");
@@ -94,7 +101,7 @@ describe("os.git.commit", () => {
       approvalRequired: true,
     });
     await tool
-      .run({ message: "fix: a" }, makeCtx(repo))
+      .run({ message: "fix: a\n\nbody" }, makeCtx(repo))
       .catch(() => {});
     // The reason names the repository too, so an approval prompt for a
     // commit in some other checkout cannot be mistaken for this one.

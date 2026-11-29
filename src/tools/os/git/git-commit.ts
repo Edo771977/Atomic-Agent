@@ -1,4 +1,4 @@
-import { refuseGitOperands } from "./git-arg-guard.js";
+import { refuseGitOperands, refuseOptionLike } from "./git-arg-guard.js";
 import { gitIndexPolicyPaths } from "./git-policy-plan.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
@@ -33,7 +33,7 @@ export function buildOsGitCommitTool(
       "Stage and commit. Args: `message` (required), `paths` (stage these paths first), `all` (stage every change incl. untracked; default false), `repo` (optional path). With neither `paths` nor `all` only what is already staged is committed. May require approval.",
     readonly: false,
     async run(rawArgs, ctx) {
-      refuseGitOperands("os.git.commit", rawArgs, ["repo", "message", "paths"]);
+      refuseGitOperands("os.git.commit", rawArgs, ["repo", "paths"]);
       const repo = typeof rawArgs.repo === "string" ? rawArgs.repo : undefined;
       const message = parseMessage(rawArgs.message);
       const paths = parsePaths(rawArgs.paths);
@@ -138,6 +138,7 @@ export function buildOsGitCommitTool(
 }
 
 function parseMessage(raw: unknown): string {
+  if (typeof raw === "string") refuseOptionLike("os.git.commit", "message", raw, { allowLineBreaks: true });
   if (typeof raw !== "string" || raw.trim().length === 0) {
     throw new Error("os.git.commit: `message` must be a non-empty string");
   }
