@@ -135,6 +135,23 @@ afterEach(async () => {
 });
 
 describe("stopDaemon on Windows", () => {
+  it("stops the owned Windows child tree with one taskkill instead of child.kill", async () => {
+    onPlatform("win32"); const dir = dataDir(); const path = resolvePidFilePath(dir);
+    const fake = Object.assign(new EventEmitter(), { pid: 4242, exitCode: null as number | null, signalCode: null as NodeJS.Signals | null, kill: vi.fn(() => false) });
+    let alive = true;
+    try {
+      await recordEnginePid(path, 4242, "C:\\atag\\backend\\llama-server.exe", fake as unknown as ChildProcess);
+      writeFileSync(path, "4242");
+      vi.spyOn(process, "kill").mockImplementation(() => { if (alive) return true; throw Object.assign(new Error("gone"), { code: "ESRCH" }); });
+      execSyncMock.mockImplementation(() => { alive = false; fake.exitCode = 0; fake.emit("exit", 0, null); });
+      expect(await stopDaemon(dir, { port: await freePort(), savePromptCache: false, timeoutMs: 1 })).toBeUndefined();
+      expect(execSyncMock).toHaveBeenCalledTimes(1);
+      expect(String(execSyncMock.mock.calls[0]?.[0])).toBe("taskkill /PID 4242 /T /F");
+      expect(fake.kill).not.toHaveBeenCalled();
+      expect(existsSync(path)).toBe(false);
+    } finally { fake.emit("exit", null, "SIGKILL"); }
+  });
+
   it("uses the registered relocation finder for a blocked stop diagnostic", async () => {
     onPlatform("win32"); const dir = dataDir(); const port = await freePort();
     writeFileSync(resolvePidFilePath(dir), "4242"); fakeProcess(1000); startIdentityMock.mockResolvedValue({});
