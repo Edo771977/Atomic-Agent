@@ -1,9 +1,10 @@
+import { writeExportFile } from "../session/chat-export-file.js";
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
 import { redactRunJsonEvent } from "./run-json-redaction.js";
 import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
 import { isSecretEnvName } from "../sandbox/command-env.js";
 
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
 import {
@@ -123,6 +124,8 @@ const HELP =
     '  atomic-agent run [options] "<goal>"  one turn with this message; stdin only answers approvals',
     "",
     "Options:",
+    "  --force             Allow -o / --output-last-message to replace an existing file",
+    "                       Output is relative to --cwd and written only after success with a reply",
     "  --prompt-file <path|->  Read one prompt from a UTF-8 file (relative to --cwd), or all stdin",
     "                       With -, stdin cannot answer approvals; unavailable requests are denied",
     "                       Prompt arguments are visible in ps and /proc/<pid>/cmdline; prefer a file",
@@ -1239,9 +1242,6 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     });
     const finalSession = loop.session;
     if (!parsed.incognito) inPhase(trace, "session-save", () => runtime.sessionStore.save(finalSession));
-    if (parsed.outputLastMessage !== null) {
-      writeFileSync(resolve(parsed.outputLastMessage), lastReply ?? "", "utf8");
-    }
     inPhase(trace, "result-print", () => process.stderr.write(
       `${JSON.stringify(
         {
@@ -1263,6 +1263,10 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       exitCode = 1;
     } else if (loop.projectGate === "waiting") {
       exitCode = PROJECT_GATE_EXIT;
+    }
+    if (exitCode === 0 && !controller.signal.aborted && lastReply !== null && parsed.outputLastMessage !== null) {
+      const error = writeExportFile(resolve(parsed.workingDir, parsed.outputLastMessage), lastReply, parsed.force, [parsed.workingDir]);
+      if (error !== null) throw new Error(error);
     }
     if (json) {
       writeJson(

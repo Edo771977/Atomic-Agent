@@ -240,6 +240,34 @@ describe("run in headless mode (ATO-2307)", () => {
     expect(stdout).toBe("line one line two\n");
   }, 60_000);
 
+  it("keeps an existing output without --force and replaces it with --force", async () => {
+    const out = join(workingDir, "last.txt");
+    writeFileSync(out, "keep");
+    expect(await runAgentCommand([...base(), "-o", out, "say hi"])).toBe(1);
+    expect(readFileSync(out, "utf8")).toBe("keep");
+    expect(await runAgentCommand([...base(), "-o", out, "--force", "say hi"])).toBe(0);
+    expect(readFileSync(out, "utf8")).toBe("hello there");
+  }, 60_000);
+
+  it("resolves output relative to --cwd", async () => {
+    const name = `last-${Date.now()}.txt`;
+    try {
+      expect(await runAgentCommand([...base(), "-o", name, "hello"])).toBe(0);
+      expect(readFileSync(join(workingDir, name), "utf8")).toBe("hello there");
+      expect(existsSync(join(process.cwd(), name))).toBe(false);
+    } finally { rmSync(join(process.cwd(), name), { force: true }); }
+  }, 60_000);
+
+  it("does not create output on a failed turn or overwrite it even with --force", async () => {
+    const out = join(workingDir, "failed.txt");
+    model.emits = JSON.stringify([{ tool: "os.fs.read", args: { path: "missing.txt" } }]);
+    expect(await runAgentCommand([...base(), "--max-steps", "1", "-o", out, "hello"])).toBe(1);
+    expect(existsSync(out)).toBe(false);
+    writeFileSync(out, "keep");
+    expect(await runAgentCommand([...base(), "--max-steps", "1", "-o", out, "--force", "hello"])).toBe(1);
+    expect(readFileSync(out, "utf8")).toBe("keep");
+  }, 60_000);
+
   it("--resume and --continue go on with the same saved chat", async () => {
     expect(await runAgentCommand([...base(), "--output-format", "json", "first"])).toBe(0);
     const first = jsonLines()[0]!;

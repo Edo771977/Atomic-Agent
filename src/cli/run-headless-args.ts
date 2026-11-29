@@ -19,6 +19,7 @@ export interface RunHeadlessArgs {
   /** Positional words: one turn with this message, stdin is not read as messages. */
   prompt: string | null;
   promptFile: string | null;
+  force: boolean;
 }
 
 export function emptyHeadlessArgs(): RunHeadlessArgs {
@@ -29,6 +30,7 @@ export function emptyHeadlessArgs(): RunHeadlessArgs {
     outputLastMessage: null,
     prompt: null,
     promptFile: null,
+    force: false,
   };
 }
 
@@ -51,6 +53,9 @@ export function readHeadlessFlag(
     return next === undefined || next.length === 0 ? null : next;
   };
   switch (flag) {
+    case "--force":
+      acc.force = true;
+      return i;
     case "--prompt-file": {
       const v = value();
       if (v === null || (v.startsWith("-") && v !== "-")) return { error: "--prompt-file needs a file path or -" };
@@ -106,6 +111,7 @@ export function headlessArgsConflict(
   acc: RunHeadlessArgs,
   incognito: boolean,
 ): string | null {
+  if (acc.force && acc.outputLastMessage === null) return "--force needs --output-last-message";
   if (acc.promptFile !== null && acc.prompt !== null) return "--prompt-file cannot be combined with a prompt argument";
   if (acc.resume !== null && incognito) {
     return "--incognito starts a new chat, so it cannot run with --resume or --continue";
