@@ -451,6 +451,29 @@ describe("ConsolidatorJob (phase 5, scenario 5.A)", () => {
     expect(h.memoryStore.getConsolidatedInto(c.id)).not.toBeNull();
   });
 
+  it.each(["/proj/b", null])("does not borrow a deploy note from %s to consolidate /proj/a", async (otherDir) => {
+    h.dispose();
+    h = makeHarness({ requireSharedTag: true });
+    const notes = ["/proj/a", "/proj/a", otherDir].map((workingDir, i) =>
+      h.memoryStore.store({ content: `deploy advice ${i}`, tags: ["deploy"], workingDir }),
+    );
+    expect(await h.job.runOnce()).toMatchObject({ clustersConsidered: 0, lessonsCreated: 0 });
+    expect(h.llmCalls).toBe(0);
+    expect(h.lessonStore.listIndex()).toEqual([]);
+    for (const entry of notes) {
+      expect(h.memoryStore.getConsolidatedInto(entry.id)).toBeNull();
+      expect(h.memoryStore.get(entry.id)?.workingDir).toBe(entry.workingDir);
+    }
+    // Crossing the size floor within A is enough, without borrowing B/global.
+    const third = h.memoryStore.store({ content: "third deploy advice", tags: ["deploy"], workingDir: "/proj/a" });
+    expect(await h.job.runOnce()).toMatchObject({ clustersConsidered: 1, lessonsCreated: 1 });
+    expect(h.llmCalls).toBe(1);
+    const lesson = h.lessonStore.getById(h.lessonStore.listIndex()[0]!.id)!;
+    expect(lesson.parentIds.sort()).toEqual([notes[0]!.id, notes[1]!.id, third.id]);
+    expect(lesson.workingDir).toBe("/proj/a");
+    expect(h.memoryStore.getConsolidatedInto(notes[2]!.id)).toBeNull();
+  });
+
   it("respects cooldownMs — episodes younger than cooldown are not eligible", async () => {
     // Build a fresh harness with a cooldown of 1h.
     h.dispose();

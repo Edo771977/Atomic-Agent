@@ -11,6 +11,8 @@ import type { MemoryEntry } from "../memory-store.js";
  * link pass are grouped by tag here.
  *
  * Rules:
+ *   - A group has exactly one workingDir; global notes (null) never
+ *     join project notes. The caller already partitions constraint scopes.
  *   - Provenance and lifecycle tags (`reflection` is stamped on every
  *     reflected note, `superseded` on every replaced one) say nothing
  *     about the topic and are never used to group.
@@ -48,33 +50,38 @@ export function clusterByTag(
   maxClusters: number,
 ): TagCluster[] {
   if (maxClusters <= 0 || entries.length < minSize) return [];
-  const holders = new Map<string, number[]>();
+  const holders = new Map<string, { tag: string; workingDir: string | null; ids: number[] }>();
   for (const entry of entries) {
     for (const tag of new Set(entry.tags)) {
       if (!isTopicTag(tag)) continue;
-      const list = holders.get(tag);
-      if (list) list.push(entry.id);
-      else holders.set(tag, [entry.id]);
+      const key = JSON.stringify([tag, entry.workingDir]);
+      const group = holders.get(key);
+      if (group) group.ids.push(entry.id);
+      else holders.set(key, { tag, workingDir: entry.workingDir, ids: [entry.id] });
     }
   }
-  const tags = [...holders.keys()]
-    .filter((tag) => holders.get(tag)!.length >= minSize)
+  const groups = [...holders.values()]
+    .filter((group) => group.ids.length >= minSize)
     .sort((a, b) => {
-      const diff = holders.get(a)!.length - holders.get(b)!.length;
-      return diff !== 0 ? diff : a < b ? -1 : a > b ? 1 : 0;
+      const diff = a.ids.length - b.ids.length;
+      if (diff !== 0) return diff;
+      if (a.tag !== b.tag) return a.tag < b.tag ? -1 : 1;
+      if (a.workingDir === b.workingDir) return 0;
+      if (a.workingDir === null) return -1;
+      if (b.workingDir === null) return 1;
+      return a.workingDir < b.workingDir ? -1 : 1;
     });
   const used = new Set<number>();
   const clusters: TagCluster[] = [];
-  for (const tag of tags) {
+  for (const group of groups) {
     if (clusters.length >= maxClusters) break;
-    const free = holders
-      .get(tag)!
+    const free = group.ids
       .filter((id) => !used.has(id))
       .sort((a, b) => a - b);
     if (free.length < minSize) continue;
     const members = free.slice(0, TAG_CLUSTER_MAX_MEMBERS);
     for (const id of members) used.add(id);
-    clusters.push({ members, sharedTags: [tag] });
+    clusters.push({ members, sharedTags: [group.tag] });
   }
   return clusters;
 }
