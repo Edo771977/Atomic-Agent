@@ -1,5 +1,5 @@
 import { inspect } from "node:util";
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { OpenAiHttpError } from "./openai-http.js";
 import { OpenAiProvider } from "./openai-provider.js";
 import { redactProviderDetail, redactProviderError } from "../verify/redact-provider-detail.js";
@@ -34,10 +34,93 @@ it.each(keys)("masks credential %j in every public HTTP error surface", async ke
 });
 
 it.each(keys)("preserves ordinary text with credential %j", key => {
-  for (const text of ["(1)", "must be 1", "a valid number", "only 1 is allowed", "Bearer authentication is required"]) {
+  for (const text of ["(1)", "must be 1", "a valid number", "only 1 is allowed", "Bearer authentication is required", "keyboard", "monkey"]) {
     expect(redactProviderDetail(text, key)).toBe(text);
   }
   expect(redactProviderDetail(`prefix${key}suffix`, key)).toBe(`prefix${key}suffix`);
+});
+
+const contexts = ["Incorrect API key provided: K", "Bearer K", "api_key: K", "key K",
+  "authorization=K", '"access_token":"K', "token: K", "credential K", "provided: K"];
+const repeatedPunctuation = contexts.flatMap(context =>
+  ["..", "...", ".)", ".]", ".”"].flatMap(marks =>
+    [" tail", "", '"', "'", ")", "]"].map(after => `${context}${marks}${after}`)));
+
+async function complete(provider: OpenAiProvider, mode: "complete" | "completeStream"): Promise<void> {
+  if (mode === "complete") await provider.complete({ prompt: "hello" });
+  else for await (const _chunk of provider.completeStream({ prompt: "hello" })) { /* drain */ }
+}
+
+function transportError(message: string): Error {
+  const cause = new Error(message);
+  const error = new Error(message, { cause });
+  // Model a transport's serialized stack; V8 also supports lazy accessors.
+  for (const item of [error, cause]) Object.defineProperty(item, "stack", { value: `Error: ${message}`, configurable: true });
+  return error;
+}
+
+async function checkPublicSurfaces(key: string, mode: "complete" | "completeStream", corpus: string[]): Promise<void> {
+  for (const form of corpus) {
+    const message = form.replace("K", key);
+    const safe = form.replace("K", "***");
+    expect(redactProviderDetail(message, key), form).toBe(safe);
+    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+      defaultChatModel: "alias", fetchImpl: async () => new Response(JSON.stringify({ error: { message } }), { status: 401 }) });
+    let caught: unknown;
+    try { await complete(provider, mode); } catch (error) { caught = error; }
+    expect(caught, form).toBeInstanceOf(OpenAiHttpError);
+    const error = caught as OpenAiHttpError;
+    expect(error.body?.message, form).toBe(safe);
+    expect(error.body?.text, form).toContain(JSON.stringify(safe));
+    expect(error.message, form).toContain(JSON.stringify(safe));
+    expect(error.stack, form).toContain(JSON.stringify(safe));
+    expect(inspect(error), form).not.toContain(message);
+    expect(inspect(error), form).toContain("***");
+
+    const nested = redactProviderError(transportError(message), key) as Error;
+    expect(nested.message, form).toBe(safe);
+    expect(nested.stack, form).toContain(safe);
+    expect((nested.cause as Error).message, form).toBe(safe);
+    expect((nested.cause as Error).stack, form).toContain(safe);
+    expect(inspect(nested), form).not.toContain(message);
+  }
+  // Also exercise the real transport cause chain through both provider APIs.
+  const message = corpus[0]!.replace("K", key);
+  const safe = corpus[0]!.replace("K", "***");
+  const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+    defaultChatModel: "alias", fetchImpl: async () => { throw transportError(message); } });
+  let caught: unknown;
+  try { await complete(provider, mode); } catch (error) { caught = error; }
+  expect(caught).toBeInstanceOf(OpenAiHttpError);
+  const error = caught as OpenAiHttpError;
+  expect(error.message).toContain(safe);
+  expect(error.stack).toContain(safe);
+  expect((error.cause as Error).message).toBe(safe);
+  expect((error.cause as Error).stack).toContain(safe);
+  expect(((error.cause as Error).cause as Error).message).toBe(safe);
+  expect(((error.cause as Error).cause as Error).stack).toContain(safe);
+  expect(inspect(error)).not.toContain(message);
+}
+
+describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(keys)("masks repeated trailing punctuation for %j", async key => {
+    await checkPublicSurfaces(key, mode, repeatedPunctuation);
+  });
+  it.each(keys)("preserves ordinary provider prose for %j", async key => {
+    for (const message of ["(1)", "must be 1", "a valid number", "only 1 is allowed",
+      "Bearer authentication is required", "keyboard", "monkey"]) {
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(JSON.stringify({ error: { message } }), { status: 401 }) });
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      const error = caught as OpenAiHttpError;
+      expect(error.body?.message).toBe(message);
+      expect(error.message).toContain(message);
+      expect(error.stack).toContain(message);
+      expect(inspect(error)).toContain(message);
+    }
+  });
 });
 
 it.each(keys)("masks structured access_token and credential fields for %j", key => {

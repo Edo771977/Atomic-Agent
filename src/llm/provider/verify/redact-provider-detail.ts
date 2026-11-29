@@ -43,7 +43,7 @@ export function redactProviderDetail(
     // Punctuation can close a sentence or quoted value without extending the
     // credential. Accept JSON-escaped quotes too, before the body is parsed.
     const quote = String.raw`(?:\\?['"])`;
-    const boundary = String.raw`(?:(?![A-Za-z0-9._~+/-])|(?=[_.,;\-)'\"](?:\s|$|${quote})))`;
+    const boundary = String.raw`(?:(?![A-Za-z0-9._~+/-])|(?=[_.,;:!?…\-)'"\]”’]+(?:\s|$|${quote}|[()[\]{}])))`;
     const context = String.raw`(?:\bbearer\s+|\b(?:api[_-]?key|key|authorization|access_token|token|credential)${quote}?\s*[:=]\s*${quote}?(?:Bearer\s+)?|\bprovided\s*:\s*${quote}?|\b(?:credential|key)\s+${quote}?)`;
     out = out.replace(new RegExp(`(${context})${literal}(?:${boundary}|(?=-revoked\\b))`, "gi"), "$1***");
     if (apiKey.length > 2) {
