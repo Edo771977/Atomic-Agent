@@ -30,8 +30,6 @@ W2.2 imports both fixes from upstream #1868 separately with `-x`: a scheduler wi
 
 [W10.1 (#325)](https://github.com/Edo771977/Atomic-Agent/pull/325) imports upstream #1830 and #1833 separately with `cherry-pick -x`. Only Ollama Cloud receives visible thinking-tag replacements in outgoing text and tool arguments; stored history, the TUI and stable prefix bytes stay unchanged. Memory note content uses reply-text in the production root-array grammar. Runtime neutralizes control markers and bounds raw and normalized note length even without GBNF; disabled notes remain unavailable. The fork retains W4.2 model/wire selection, Privacy Shield, retry admission and request budgets. [Verification and adaptations](../reviews/w101-text-gbnf.md).
 
-W14.3 imports both upstream #1911 commits separately with `cherry-pick -x`. Trash is excluded from query matches and searchable hit reads; stale saves and checkpoints preserve its stored flag, including equal-clock moves. The mutation requires admin, checks private/incognito visibility before transcript loading, and runs under the turn controller plus an immediate store transaction. Existing incremental search invalidation remains; previousReplies #1570/#282 is still deferred.
-
 These imports are new commits, so GitHub's "commits behind" count against upstream does not go down. The triage is the reference for what is imported.
 
 Selective imports for offline use and chat data cleanup:
@@ -99,6 +97,8 @@ The B5a IMAP ingress (#1702 and #1719) is deferred: ambiguous sender headers, do
 C2a keeps upstream #1570 deferred. Its candidate retains unbounded archived answer bytes, accepts malformed archive fields, persists extra history in incognito and restores without acquiring turn ownership. Existing rollback behavior remains available. [Evidence and reopening tests](../reviews/c2a-previous-replies.md).
 
 W14.2 imports upstream #1848 with `-x`, retaining the fork's privacy exclusions before text reads, cache admission and results. Writes, deletion and store close invalidate the prepared picker cache; other connections are checked by revision, including same-timestamp visibility changes. Preparation, eligibility checks and lowercasing yield between batches, including with 5,000 loaded sessions. The TUI cache stays in memory; the existing SQLite FTS stores eligible current lines only. Deferred #1570 variants and #281 export work are unchanged. Local writes refresh one ID; external revisions recheck admission while reusing unchanged text, including during partial builds. Build-owned admission prevents lost rows and duplicate IDs. Double FTS failure requests a global rebuild; checkpoints and insert-only writes notify. [Evidence](../reviews/w142-session-index.md); [third review](../reviews/w142-third-review.md).
+
+W14.3 imports both upstream #1911 commits separately with `cherry-pick -x`. Trash is excluded from query matches and searchable hit reads; stale saves and checkpoints preserve its stored flag, including equal-clock moves. The mutation requires admin, checks private/incognito visibility before transcript loading, and runs under the turn controller plus an immediate store transaction. Existing incremental search invalidation remains; previousReplies #1570/#282 is still deferred.
 
 ## Chosen folders and file search
 

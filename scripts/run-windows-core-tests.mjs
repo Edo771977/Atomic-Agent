@@ -14,10 +14,6 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
-  'src/session/session-search-trashed.test.ts',
-  'src/session/session-trash-boundaries.test.ts',
-  'src/http/route-session-trashed.test.ts',
-  'src/http/route-session-trash-boundaries.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
   'src/local-llm/core/core-process-identity-windows.test.ts',
   // W15.1: every launch regression is a whole-file critical check.
@@ -29,6 +25,10 @@ export const externalCriticalFiles = [
   'src/cli/launch-consent.test.ts',
   'src/cli/launch-process.test.ts',
   'src/http/http-launch-binding.test.ts',
+  'src/session/session-search-trashed.test.ts',
+  'src/session/session-trash-boundaries.test.ts',
+  'src/http/route-session-trashed.test.ts',
+  'src/http/route-session-trash-boundaries.test.ts',
   'src/local-llm/core/core-process-identity.test.ts',
   'src/http/launch-token.test.ts',
   'src/http/launch-runtime-boundaries.test.ts',
