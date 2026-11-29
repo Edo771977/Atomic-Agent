@@ -180,9 +180,12 @@ function redactRepairReplies(parsed: ToolCallBatchParseResult, registry: StepDep
   const calls = parsed.batch.calls.map((call) => {
     if (resolveToolName(call.tool, registry) !== "reply" || typeof call.args.text !== "string" || !callLike(call.args.text)) return call;
     changed = true;
-    return { ...call, args: { text: "The model produced a malformed tool call." } };
+    return { tool: "reply", args: { text: "The model produced a malformed tool call." } };
   });
-  return changed ? { ok: true, batch: { ...parsed.batch, calls } } : parsed;
+  if (!changed) return parsed;
+  const batch = { ...parsed.batch, calls };
+  delete batch.reasoning;
+  return { ok: true, batch };
 }
 
 /** Extraction of a JSON example from prose is not evidence of a tool request. */

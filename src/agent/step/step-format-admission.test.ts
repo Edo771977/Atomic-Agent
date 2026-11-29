@@ -209,3 +209,16 @@ describe("executeStep native reasoning-only format evidence", () => {
     expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
   });
 });
+
+it("drops original reasoning from the fixed repair reply", async () => {
+  const f = fixture([
+    completion("", { reasoningContent: "Please repair." }),
+    completion(JSON.stringify(call), { grammarSkipped: true, reasoningContent: "PRIVATE_REPAIR_REASONING" }),
+  ], PLAIN_INSTRUCT_PROFILE, "native_tools");
+  const outcome = await f.run();
+  expect(outcome.terminal).toBe("turn");
+  expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
+  expect(f.provider).toHaveBeenCalledTimes(2);
+  expect(f.noop).not.toHaveBeenCalled();
+  expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+});
