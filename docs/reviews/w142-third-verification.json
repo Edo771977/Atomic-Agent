@@ -1,0 +1,400 @@
+{
+  "base": "3afbbc85bfc2ad5e67fb7f9435cecf492e238f3a",
+  "testedCodeCommit": "152c8321c5f86cb91a2cb7a6aa3ed75c67744a8d",
+  "checks": [
+    {
+      "command": "npm run lint",
+      "exit": 0
+    },
+    {
+      "command": "npm run imports:check",
+      "exit": 0
+    },
+    {
+      "command": "npm run typecheck:tests",
+      "exit": 0
+    },
+    {
+      "command": "npm run docs:check",
+      "exit": 0
+    }
+  ],
+  "requiredCommand": "npx vitest run src/session src/tui src/runtime scripts/run-windows-core-tests.test.ts",
+  "requiredSuite": {
+    "passed": 8325,
+    "failed": 6,
+    "skipped": 15,
+    "failedSuites": 10,
+    "failures": [
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/session/project-decisions.test.ts",
+        "test": "record writes are serialised beside the record (issue #109 review b3w) two processes writing without the folder lock lose no update: each ok is one seq"
+      },
+      {
+        "file": "src/tui/tui-command.mouse.test.ts",
+        "test": "tuiCommand mouse wiring hands Ink the render options it was built with"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ]
+  },
+  "mainKnownFailureFiles": {
+    "passed": 207,
+    "failed": 29,
+    "skipped": 6,
+    "failedSuites": 21,
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/tui/tui-command.mouse.test.ts",
+        "test": "tuiCommand mouse wiring hands Ink the render options it was built with"
+      },
+      {
+        "file": "src/tui/tui-command.mouse.test.ts",
+        "test": "tuiCommand mouse wiring hands TuiApp a mouse source even when mouse support starts off"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ]
+  },
+  "sameFailureNamesOnMain": [
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+    },
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+    },
+    {
+      "file": "src/runtime/project-trust.test.ts",
+      "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "test": "tuiCommand mouse wiring hands Ink the render options it was built with"
+    },
+    {
+      "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+      "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+    }
+  ],
+  "fullRunOnlyFailures": [
+    {
+      "file": "src/session/project-decisions.test.ts",
+      "test": "record writes are serialised beside the record (issue #109 review b3w) two processes writing without the folder lock lose no update: each ok is one seq"
+    }
+  ],
+  "isolatedRecordReruns": {
+    "branch": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "failedSuites": 0,
+      "failures": []
+    },
+    "main": {
+      "passed": 10,
+      "failed": 0,
+      "skipped": 0,
+      "failedSuites": 0,
+      "failures": []
+    }
+  },
+  "initialFullRunWithRemainingBackfillStarvation": {
+    "passed": 8323,
+    "failed": 7,
+    "skipped": 15,
+    "failedSuites": 9,
+    "failures": [
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/tui/tui-command.mouse.test.ts",
+        "test": "tuiCommand mouse wiring hands Ink the render options it was built with"
+      },
+      {
+        "file": "src/tui/tui-command.mouse.test.ts",
+        "test": "tuiCommand mouse wiring hands TuiApp a mouse source even when mouse support starts off"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      },
+      {
+        "file": "src/tui/session-rail/session-search-external-progress.test.ts",
+        "test": "finishes 5000 rows under continuous external writes while rechecking privacy"
+      }
+    ]
+  },
+  "regressions": [
+    {
+      "problems": [
+        1,
+        2
+      ],
+      "commits": [
+        "bbb077027",
+        "5a230d7f4"
+      ],
+      "redReplayOnPublishedHead": {
+        "passed": 0,
+        "failed": 5,
+        "skipped": 0,
+        "failedSuites": 1,
+        "failures": [
+          {
+            "file": "src/tui/session-rail/session-search-build-mutations.test.ts",
+            "test": "keeps every other eligible row when delete occurs during construction"
+          },
+          {
+            "file": "src/tui/session-rail/session-search-build-mutations.test.ts",
+            "test": "keeps every other eligible row when archive occurs during construction"
+          },
+          {
+            "file": "src/tui/session-rail/session-search-build-mutations.test.ts",
+            "test": "keeps every other eligible row when incognito occurs during construction"
+          },
+          {
+            "file": "src/tui/session-rail/session-search-build-mutations.test.ts",
+            "test": "keeps every other eligible row when internal occurs during construction"
+          },
+          {
+            "file": "src/tui/session-rail/session-search-build-mutations.test.ts",
+            "test": "keeps IDs unique when an admitted unchecked session is saved during construction"
+          }
+        ]
+      },
+      "greenMutationCases": {
+        "passed": 5,
+        "failed": 0,
+        "skipped": 0,
+        "failedSuites": 0,
+        "failures": []
+      }
+    },
+    {
+      "problem": 3,
+      "commit": "df9e5eeab",
+      "redExternalWrites": {
+        "passed": 0,
+        "failed": 2,
+        "skipped": 0,
+        "failedSuites": 1,
+        "failures": [
+          {
+            "file": "src/tui/session-rail/session-search-external-progress.test.ts",
+            "test": "finishes 400 rows under continuous external writes while rechecking privacy"
+          },
+          {
+            "file": "src/tui/session-rail/session-search-external-progress.test.ts",
+            "test": "finishes 5000 rows under continuous external writes while rechecking privacy"
+          }
+        ]
+      },
+      "redSlowBackfillClock": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 2,
+        "failedSuites": 1,
+        "failures": [
+          {
+            "file": "src/tui/session-rail/session-search-external-progress.test.ts",
+            "test": "keeps the list's FTS backfill budget across external revisions with a slow fake clock"
+          }
+        ]
+      },
+      "greenCompleteRail": {
+        "passed": 137,
+        "failed": 0,
+        "skipped": 0,
+        "failedSuites": 0,
+        "failures": []
+      }
+    },
+    {
+      "problems": [
+        5,
+        6
+      ],
+      "commits": [
+        "0568587d3",
+        "677b11d4f"
+      ],
+      "red": {
+        "passed": 0,
+        "failed": 3,
+        "skipped": 0,
+        "failedSuites": 2,
+        "failures": [
+          {
+            "file": "src/session/session-search-write-notifications.test.ts",
+            "test": "notifies the changed ID and version pair for checkpoint payload writes"
+          },
+          {
+            "file": "src/session/session-search-write-notifications.test.ts",
+            "test": "notifies the changed ID and version pair for insertMissing payload writes"
+          },
+          {
+            "file": "src/tui/session-rail/session-search-double-failure.test.ts",
+            "test": "rebuilds global FTS after a double cleanup failure instead of refreshing only one session"
+          }
+        ]
+      },
+      "greenDoubleFTS": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "failedSuites": 0,
+        "failures": []
+      },
+      "greenNotifications": {
+        "passed": 2,
+        "failed": 0,
+        "skipped": 0,
+        "failedSuites": 0,
+        "failures": []
+      }
+    }
+  ],
+  "optionalPoint4": {
+    "status": "unchanged",
+    "reason": "Moving orphan cleanup, stale COUNT and WAL work once per build needs a maintenance-round contract; the cooperative budget cannot interrupt one synchronous SQLite operation."
+  },
+  "notes": [
+    "The exact required selection completed on the final shared-backfill-budget code. It is not green.",
+    "Five final failure names reproduce on the same main. The only remaining record concurrency case passes unchanged in isolated file reruns on both branch and main.",
+    "The genuine 5000-session starvation seen in the initial full run was fixed, not classified as intermittent. A new deterministic clock probe failed before the fix.",
+    "No exclusions, timeout changes or new skip annotations were introduced.",
+    "The fixture fixups were consolidated into their problem commits and the resulting tree was compared exactly with the tested backup."
+  ]
+}

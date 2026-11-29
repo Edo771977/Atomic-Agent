@@ -30,11 +30,13 @@ import {
   loopbackBaseUrl,
   serveAcceptsKey,
   startLaunchServe,
+  verifyLaunchServe,
   type LaunchServe,
   type LaunchServeDeps,
 } from "./launch-serve.js";
 import { resolveServeApiKey } from "./serve-api-key.js";
 import { issueLaunchToken, type LaunchTokenResult } from "./launch-token.js";
+import { pruneDeadHttpLaunchTokens } from "../http/http-token-store.js";
 import { launchChildEnv } from "./launch-child-env.js";
 import { AGENT_TOOL_CHILD_ENV, isSecretEnvName } from "../sandbox/command-env.js";
 import { resolveWindowsCliInvocation } from "../llm/provider/subscription-cli/windows-cli-shim.js";
@@ -56,6 +58,10 @@ export const LAUNCH_HELP = [
   "",
   "Answers come from the Atomic Agent turn path (/v1/messages, /v1/responses, /v1/chat/completions):",
   "the agent runs its own tools; the launched CLI's own tool calls are not offered to the model.",
+  "",
+  "A launch token acts as member limited to six compatibility routes on that serve PID,",
+  "while the launch process is alive (the client lifetime). It is a bearer credential:",
+  "any local process that knows the token can use it; it does not authenticate the calling process.",
   "",
   "Approvals: a serve started here refuses every approval prompt at once (the CLI cannot show one),",
   "so the turn answers in text; a reused serve asks in http://127.0.0.1:<port>/panel.",
@@ -116,7 +122,7 @@ export function parseLaunchArgs(args: readonly string[]): LaunchArgs | { error: 
 export function formatPrintEnv(binary: string, plan: LaunchPlan): string {
   const quote = (v: string): string => (/^[\w@%+=:,./-]*$/.test(v) && v !== "" ? v : `'${v.replace(/'/g, `'\\''`)}'`);
   const lines = Object.entries(plan.env).map(([name, value]) =>
-    isSecretEnvName(name) || plan.secretEnv.includes(name) ? `export ${name}=${quote(MASKED)}` : `export ${name}=${quote(value)}`,
+    value !== "" && (isSecretEnvName(name) || plan.secretEnv.includes(name)) ? `export ${name}=${quote(MASKED)}` : `export ${name}=${quote(value)}`,
   );
   lines.push([binary, ...plan.args].map(quote).join(" "));
   return `${lines.join("\n")}\n`;
@@ -132,6 +138,7 @@ export interface LaunchCommandDeps {
   readonly findServe?: (stateDir: string, cwd: string) => Promise<LaunchServe | null>;
   readonly startServe?: (stateDir: string, cwd: string) => Promise<LaunchServe | { readonly error: string }>;
   readonly checkKey?: (baseUrl: string, token: string) => Promise<boolean>;
+  readonly verifyServe?: (serve: LaunchServe) => Promise<boolean>;
   readonly resolveKey?: (given: string | null, stateDir: string) => { key: string } | { error: string };
   readonly spawn?: typeof nodeSpawn;
   readonly serveDeps?: LaunchServeDeps;
@@ -166,6 +173,7 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   }
 
   const stateDir = (deps.stateDir ?? resolveStateDir)();
+  if (!pruneDeadHttpLaunchTokens(stateDir).ok) writeErr("launch: could not clean stale launch token entries\n");
   const cwd = (deps.cwd ?? (() => process.cwd()))();
   const findServe = deps.findServe ?? ((s: string, c: string) => findReusableServe(s, c, deps.serveDeps));
   let serve = await findServe(stateDir, cwd);
@@ -192,6 +200,11 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     }
     serve = started;
   }
+  if (!Number.isSafeInteger(serve.pid) || serve.pid <= 0 ||
+      !serve.started && !await (deps.verifyServe ?? (s => verifyLaunchServe(s, deps.serveDeps)))(serve)) {
+    writeErr("launch: cannot verify the target serve process identity and listening port\n");
+    return 1;
+  }
   if (!(await (deps.checkKey ?? serveAcceptsKey)(serve.baseUrl, key.key))) {
     writeErr(
       `launch: the atag serve on port ${serve.port} does not accept the key or cannot enforce launch tokens. ` +
@@ -200,10 +213,6 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     return 1;
   }
 
-  if (!Number.isSafeInteger(serve.pid) || serve.pid <= 0) {
-    writeErr("launch: cannot verify the target serve process\n");
-    return 1;
-  }
   const credential = (deps.issueToken ?? issueLaunchToken)(stateDir, serve.pid);
   if (!credential.ok) {
     writeErr("launch: could not create a process-bound client token\n");
@@ -226,7 +235,8 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   } finally {
     process.off("SIGTERM", revokeOnSignal);
     process.off("SIGHUP", revokeOnSignal);
-    release();
+    try { release(); }
+    catch { writeErr("launch: could not revoke client token; process exit invalidates it\n"); }
   }
 }
 

@@ -21,6 +21,7 @@ import { sessionUnavailableToCaller, isNamedCaller, taskUnavailableToCaller, isN
 import { sessionIdError } from "../session/session-id.js";
 import { routeKey, scopeForRoute, type HttpScope } from "./http-scopes.js";
 import type { StoredHttpToken } from "./http-token-store.js";
+import { createHttpLaunchMonitor, type HttpLaunchMonitor } from "./http-launch-binding.js";
 import { authorizeRequest } from "./scoped-auth.js";
 
 /** ATO-1126: one per process; loopback callers are never counted. */
@@ -189,6 +190,7 @@ export function createHttpServer(
   const undeliveredSteers =
     options.undeliveredSteers ?? new UndeliveredSteerStore();
   const compiled = options.routes.map(compileRoute);
+  const launchMonitor = createHttpLaunchMonitor();
   const incognitoChats = new Set<string>();
   const memoryEvents = new EventEmitter().setMaxListeners(0);
   const auxiliaryCompletions = new AuxiliaryCompletions();
@@ -210,7 +212,7 @@ export function createHttpServer(
         memoryEvents,
         auxiliaryCompletions,
         networkServe,
-      }, (path) => { template = path; }, options.namedTokens);
+      }, (path) => { template = path; }, options.namedTokens, launchMonitor);
     } catch (err) {
       handleRouteError(res, err, options.runtime.logger, req.method ?? "GET", template);
     }
@@ -279,6 +281,7 @@ async function dispatch(
   baseCtx: Omit<HandlerContext, "params">,
   onMatch: (template: string) => void,
   namedTokens?: () => readonly StoredHttpToken[],
+  launchMonitor?: HttpLaunchMonitor,
 ): Promise<void> {
   const url = parseRequestUrl(req);
   if (!url) {
@@ -302,9 +305,10 @@ async function dispatch(
   }
   onMatch(matched.route.template);
   const ctx: HandlerContext = { ...baseCtx, params: matched.params, routeTemplate: matched.route.template };
-  if (matched.route.requiresAuth && !authorizeRequest(req, res, {
+  if (matched.route.requiresAuth && !await authorizeRequest(req, res, {
     apiKey: baseCtx.apiKey,
     namedTokens,
+    launchMonitor,
     scope: matched.route.scope,
     route: matched.route.key,
     onAuthorized: (caller, stillAuthorized) => {

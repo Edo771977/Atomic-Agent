@@ -45,6 +45,8 @@ A provider rejection that identifies an invalid sampling setting stops failover 
 
 ## Validation
 
+Native-message shape recovery reads only the first 300 raw body characters, before credential redaction, preserving the historical diagnostic window. A later role/message marker cannot switch a session permanently to flat messages. Other HTTP classifiers retain the bounded full error body (up to 64 KiB) for structured validation evidence; their decisions stay private and diagnostics are redacted.
+
 `npx vitest run src/llm`; `npm run lint`; `npm run docs:check`. The production typecheck excludes tests; see [development checks](../../docs/development.md).
 
 The B4b direct ChatGPT/Copilot OAuth chain (#1578/#1579/#1707) is deferred: the candidate token store permits marked-child reads/deletes and its paths are absent from the fork protection inventories. Existing subscription CLI seats and unwired generic OAuth primitives are unchanged. [Review and reopening requirements](../../docs/reviews/b4b-subscription-signin.md).

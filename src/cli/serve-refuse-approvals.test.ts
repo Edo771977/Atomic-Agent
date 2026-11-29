@@ -45,6 +45,9 @@ describe("serve --refuse-approvals", () => {
     expect(decision.approved).toBe(false);
     expect(decision.reason).toBe(LAUNCH_APPROVAL_REFUSAL);
     expect(decision.automatic).toBe(true);
+    expect(decision.unavailable).toBe(true);
+    const repeated = await gate.request({ sessionId: "compat-1", tool: "os.shell.run", category: "shell", reason: "run make" });
+    expect(repeated).toMatchObject({ approved: false, automatic: true, unavailable: true });
     expect(gate.isPending(decision.approvalId)).toBe(false);
   });
 

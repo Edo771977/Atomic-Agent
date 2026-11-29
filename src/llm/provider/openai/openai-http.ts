@@ -1145,7 +1145,7 @@ async function httpErrorFromResponse(
     structuredOutput: structuredOutputRefused(res.status, text, size.rejected),
     toolSchema,
     invalidSampling: invalidSamplingParameter(text, parsed.param),
-    nativeShape: nativeShapeRejected(res.status, text),
+    nativeShape: nativeShapeRejected(res.status, text.slice(0, OPENAI_ERROR_DETAIL_MAX_LEN)),
     localKind,
     ...(localKind === null ? {} : { localAdvice: localBadRequestAdvice(localKind, text) }),
   };

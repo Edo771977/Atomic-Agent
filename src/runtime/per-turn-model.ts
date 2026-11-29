@@ -23,7 +23,7 @@ export function perTurnModelRefusal(
 ): string | null {
   const entry = resolved.providers.find((p) => p.id === providerId);
   const codex = entry?.kind === SUBSCRIPTION_CLI_KIND && entry.subscriptionCli?.cli === "codex";
-  if (codex && model !== model.trim() && model.trim() === TEAM_MEMBER_PROVIDER_MODEL) return "a per-turn model must be a model id";
+  if (codex && model !== model.trim()) return "a per-turn model must be a model id";
   if ((model.trim().length === 0 && !(codex && options.fusionWorker && model === "")) || /[\r\n\x00]/.test(model)) {
     return "a per-turn model must be a model id";
   }
