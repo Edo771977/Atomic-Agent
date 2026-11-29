@@ -129,10 +129,10 @@ describe("finishStepBatchRepair on a repair served without the grammar (ATO-2422
       .toEqual([{ tool: "reply", args: { text: "The file has three lines." } }]);
   });
 
-  it("preserves an explicit reply array containing a JSON example", () => {
+  it("redacts call-shaped JSON even inside an explicit repair reply", () => {
     const answer = proseCalls[0]!;
     expect(repair(JSON.stringify([{ tool: "reply", args: { text: answer } }])).batch.calls)
-      .toEqual([{ tool: "reply", args: { text: answer } }]);
+      .toEqual([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
   });
 
   it("reads prose that opens with [ as the reply, like the first parse does", () => {

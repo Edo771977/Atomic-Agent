@@ -10,7 +10,7 @@ import { tryParseToolCalls, parseDepsFor, rawPreview, logTextPreview, replyFallb
 import { validateBatch } from "./step-batch-policy.js";
 import { GrammarError } from "../../llm/index.js";
 import { extractReasoning, parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
-import { completionAssumesOpenReasoning, completionFreeText, completionToolFormatText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
+import { completionAssumesOpenReasoning, completionToolFormatText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
 import { judgeRepairedBatch, repairRefusedError } from "./step-json-repair.js";
 import { repairJsonText } from "../../llm/grammar/repair-tool-call-json.js";
 
@@ -103,7 +103,12 @@ export function finishStepBatchRepair(
   parsed = admitRepairedJson(args, completion, parsed);
   // Repair prose uses the same admission rule before the fork continuation rewriter.
   parsed = admitProseWithoutGrammar(args, completion, parsed);
-  parsed = requireRepairFormat(args, completion, retryParseDeps, parsed);
+  const redacted = redactRepairReplies(parsed, deps.registry);
+  // A synthesized safe terminal response needs no tool-execution evidence.
+  // Mixed batches still prove the format of their non-terminal calls.
+  parsed = redacted !== parsed && redacted.ok && redacted.batch.calls.every((call) => call.tool === "reply")
+    ? redacted
+    : requireRepairFormat(args, completion, retryParseDeps, redacted);
   parsed = rewriteParsedBatch(args, parsed);
   if (parsed.ok) {
     const taken = policy.takeProgressNote(parsed.batch, completion);
@@ -143,17 +148,11 @@ export function finishStepBatchRepair(
     // already applies — instead of failing the whole loop. Only
     // reasoning came back? Then there is no answer to deliver and the
     // `GrammarError` still stands.
-    let fallback = replyFallbackBatch(
+    const fallback = replyFallbackBatch(
       completion,
       deps.profile,
       assumesOpenReasoning(completion),
     );
-    if (fallback !== null && callLike(completionFreeText(completion, deps.profile, assumesOpenReasoning(completion)))) {
-      fallback = {
-        ...fallback,
-        calls: [{ ...fallback.calls[0]!, args: { text: "The model produced a malformed tool call." } }],
-      };
-    }
     if (fallback === null) {
       throw new GrammarError(
         parsed.error.message,
@@ -171,9 +170,21 @@ export function finishStepBatchRepair(
       stepIndex: ctx.stepIndex,
       reason: parsed.error.message,
     });
-    parsed = { ok: true, batch: fallback };
+    parsed = redactRepairReplies({ ok: true, batch: fallback }, deps.registry);
   }
+  if (!parsed.ok) throw parsed.error;
   return parsed;
+}
+
+function redactRepairReplies(parsed: ToolCallBatchParseResult, registry: StepDependencies["registry"]): ToolCallBatchParseResult {
+  if (!parsed.ok) return parsed;
+  let changed = false;
+  const calls = parsed.batch.calls.map((call) => {
+    if (resolveToolName(call.tool, registry) !== "reply" || typeof call.args.text !== "string" || !callLike(call.args.text)) return call;
+    changed = true;
+    return { ...call, args: { text: "The model produced a malformed tool call." } };
+  });
+  return changed ? { ok: true, batch: { ...parsed.batch, calls } } : parsed;
 }
 
 /** Extraction of a JSON example from prose is not evidence of a tool request. */
@@ -255,7 +266,9 @@ function readForeignShapes(
  * "tool": ...}`), and a call cut off inside an object that opens with
  * `name`. Ordinary prose does not match: a fenced code answer, a `[1]`
  * citation, `{braces}` in a sentence, a quoted `"tool":` outside any
- * object, a JSON example with a bare `name` (a package.json).
+ * object. Complete values also use the parser's recognition, including
+ * `name` / `action` with flat arguments and JSON strings quoting calls.
+ * Thus a name plus metadata can be ambiguous, just as in the parser.
  *
  * It is one pass over the text with a stack of open `{`/`[`, reading
  * keys only inside an object, and only the first and last `SCAN_CHARS`
@@ -354,9 +367,32 @@ function scanForCall(text: string, endsText: boolean): boolean {
 }
 
 export function callLike(text: string): boolean {
+  return callLikeText(text, 0);
+}
+
+function callLikeText(text: string, depth: number): boolean {
   if (!text.includes("{")) return false;
   const windows = scanWindows(text);
-  return windows.some((part, index) => scanForCall(part, index === windows.length - 1));
+  return windows.some((part, index) => {
+    if (scanForCall(part, index === windows.length - 1)) return true;
+    // Share the parser's complete-call recognition, including flat name /
+    // action arguments; the scanner above also catches incomplete calls.
+    try {
+      parseToolCalls(part, {}, { foreignShapes: true });
+      return true;
+    } catch { /* Not a complete call; a JSON string may still quote one. */ }
+    if (depth < 3) {
+      // Decode quoted calls wherever they occur, including inside prose
+      // or another JSON value, rather than only a whole quoted response.
+      for (const [quoted] of part.matchAll(/"(?:\\.|[^"\\])*"/g)) {
+        try {
+          const value: unknown = JSON.parse(quoted);
+          if (typeof value === "string" && callLikeText(value, depth + 1)) return true;
+        } catch { /* Not a JSON string. */ }
+      }
+    }
+    return false;
+  });
 }
 
 /**

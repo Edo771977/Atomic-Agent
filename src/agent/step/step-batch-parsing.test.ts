@@ -65,14 +65,23 @@ describe("parseStepBatch on a completion served without the grammar (ATO-1675)",
   });
 
   it.each([
-    'Here is your package.json:\n{"name":"my-app","version":"1.0.0"}',
-    'Result: {"name": "Alice", "age": 3}',
-    '{"action":"deploy","target":"prod"}',
+    'Here is the package metadata:\n{"package":"my-app","version":"1.0.0"}',
+    'Result: {"person": "Alice", "age": 3}',
+    '{"operation":"deploy","target":"prod"}',
   ])("keeps JSON examples as prose: %s", (answer) => {
     const { parsed } = run(answer, { grammarSkipped: true });
     expect(parsed).toMatchObject({ ok: true, batch: {
       calls: [{ tool: "reply", args: { text: answer } }],
     } });
+  });
+
+  it.each([
+    'Example: {"name":"my-app","version":"1.0.0"}',
+    'Example: {"name":"test.noop","command":"do nothing"}',
+    'Example: {"action":"deploy","target":"prod"}',
+  ])("uses the parser's recognition of flat call arguments: %s", (content) => {
+    expect(callLike(content)).toBe(true);
+    expect(run(content, { grammarSkipped: true }).parsed.ok).toBe(false);
   });
 
   it("sends a bare registered call without the grammar to repair", () => {
@@ -173,11 +182,11 @@ describe("callLike stays linear on hostile text (ATO-1675)", () => {
     expect(Date.now() - started).toBeLessThan(1000);
   });
 
-  it("keeps finding a call and ignoring a package.json example", () => {
+  it("keeps finding calls, including the parser's flat name shape", () => {
     expect(callLike('Reading.\n```json\n{"name":"x","arguments":{"path":"a.ts"}}\n```')).toBe(true);
     expect(callLike('{"name": "x", "argu')).toBe(true);
     expect(callLike('Done.\n{"tool": "os.fs.read", "args": {')).toBe(true);
-    expect(callLike('{"name":"pkg","version":"1.0.0"}')).toBe(false);
+    expect(callLike('{"name":"pkg","version":"1.0.0"}')).toBe(true);
   });
 
   it("finds a call key after a long field or a nested object, in any key order", () => {
@@ -200,7 +209,7 @@ describe("callLike stays linear on hostile text (ATO-1675)", () => {
     expect(callLike('Use {braces} and the "tool": key later.')).toBe(false);
     expect(callLike("I don't {think} it's [really] \"tool\": here.")).toBe(false);
     expect(callLike('{"message": "use the \\"tool\\": key"}')).toBe(false);
-    expect(callLike('```json\n{"name":"pkg","version":"1.0.0","scripts":{"build":"tsc"}}\n```')).toBe(false);
+    expect(callLike('```json\n{"package":"pkg","version":"1.0.0","scripts":{"build":"tsc"}}\n```')).toBe(false);
     expect(callLike(`{"name":"pkg","description":"${"x".repeat(40_000)}"}`)).toBe(false);
   });
 });

@@ -82,3 +82,40 @@ describe("executeStep format evidence under an open Qwen think", () => {
     },
   );
 });
+
+describe("executeStep redacts every call-shaped repair reply", () => {
+  const bodies = [
+    JSON.stringify(call),
+    `Example: ${JSON.stringify(call)} Do not run it.`,
+    'Example: {"name":"test.noop","command":"do nothing"}',
+    '[{"tool":"test.noop","args":',
+    '{"tool_calls":[{"name":"test.noop","arguments":{}}]}',
+    JSON.stringify([{ tool: "reply", args: { text: `Example: ${call}` } }]),
+    JSON.stringify([{ tool: "functions.reply", args: { text: `Example: ${call}` } }]),
+    JSON.stringify([{ tool: "Reply", args: { text: `Example: ${call}` } }]),
+  ];
+  it.each(bodies)("redacts native repair content instead of showing JSON: %s", async (body) => {
+    const f = fixture([
+      completion("", { reasoningContent: "Please repair." }),
+      completion(body, { grammarSkipped: true, reasoningContent: "repair reasoning" }),
+    ], PLAIN_INSTRUCT_PROFILE, "native_tools");
+    const outcome = await f.run();
+    expect(outcome.terminal).toBe("turn");
+    expect(outcome.toolCalls).toMatchObject([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+
+  it.each([JSON.stringify(call), 'Example: {"name":"test.noop","command":"do nothing"}'])(
+    "redacts grammar repair content: %s", async (body) => {
+      const f = fixture([completion("malformed"), completion(body, { grammarSkipped: true })]);
+      const outcome = await f.run();
+      expect(outcome.terminal).toBe("turn");
+      expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
+      expect(f.provider).toHaveBeenCalledTimes(2);
+      expect(f.noop).not.toHaveBeenCalled();
+      expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+    },
+  );
+});
