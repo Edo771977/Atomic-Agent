@@ -225,6 +225,13 @@ function endingParams(ending: TurnEnding): {
   };
 }
 
+interface SessionTombstoneStatements {
+  remember: Database.Statement;
+  exists: Database.Statement;
+  forget: Database.Statement;
+  newerBirth: Database.Statement;
+}
+
 /** What a write needs to know about the row it is about to replace. ATO-2332: and its Trash flag. */
 interface StoredRow extends StoredTrashed {
   /** The generated title, `null` when there is none. */
@@ -403,7 +410,7 @@ export class SessionStore {
   private readonly countUnreadableStmt: Database.Statement;
   private readonly chatLinesStmt: Database.Statement;
   private readonly deleteStmt: Database.Statement;
-  private tombstoneStatements: { remember: Database.Statement; exists: Database.Statement } | null = null;
+  private tombstoneStatements: SessionTombstoneStatements | null = null;
   private readonly finishTurnStmt: Database.Statement;
   /**
    * `null` while this database has no `turn_owner` column — the open that
@@ -738,7 +745,7 @@ export class SessionStore {
     // written for a payload that was never stored would not match the
     // payload that is.
     return this.inWriteTransaction(() => {
-      if (this.sessionTombstones().exists.get(state.id) !== undefined) return false;
+      if (!this.acceptSessionBirth(state)) return false;
       const stored = this.storedRow(state.id);
       if (dropsArchivedHistory(state, stored, archive)) {
         warnArchivedWriteSkipped(state.id);
@@ -788,7 +795,7 @@ export class SessionStore {
    * pid no sweep will ever call gone.
    */
   finishTurn(state: SessionState): void {
-    this.write(state, true);
+    if (!this.write(state, true)) return;
     this.ownTurns.delete(state.id);
     // A turn that ended on its own leaves nothing to continue; one that
     // was stopped keeps its marker (`TurnProgress`, "Lifetime").
@@ -952,7 +959,7 @@ export class SessionStore {
     // One transaction: the archive rows the write adds and the payload
     // that counts them land together or not at all.
     return this.inWriteTransaction(() => {
-      if (this.sessionTombstones().exists.get(state.id) !== undefined) return false;
+      if (!this.acceptSessionBirth(state)) return false;
       const stored = this.storedRow(state.id);
       // An edit of a stored chat (rename, archive) never brings back a row
       // deleted since it was read.
@@ -972,6 +979,7 @@ export class SessionStore {
         status === state.status ? state : { ...state, status };
       if (stored === undefined) {
         this.insertStmt.run(this.serialize(next, archive));
+        this.sessionTombstones().forget.run(next.id);
         this.invalidateSessionSearch(next.id);
         return true;
       }
@@ -1114,11 +1122,12 @@ export class SessionStore {
         for (const state of batch) {
           // Stored in full: archiving here would write rows for a copy
           // the `OR IGNORE` may then drop. The next write archives it.
-          if (this.sessionTombstones().exists.get(state.id) !== undefined) continue;
+          if (!this.acceptSessionBirth(state)) continue;
           const result = this.insertIfAbsentStmt.run(
             this.serialize(endLiveTurn(state), null),
           ) as { changes: number };
           if (result.changes > 0) {
+            this.sessionTombstones().forget.run(state.id);
             this.invalidateSessionSearch(state.id);
             inserted.push(state.id);
           }
@@ -1532,12 +1541,23 @@ export class SessionStore {
     return deleted;
   }
 
-  private sessionTombstones(): { remember: Database.Statement; exists: Database.Statement } {
+  /** createdAt identifies the birth; updatedAt never authorizes resurrection. */
+  private acceptSessionBirth(state: SessionState): boolean {
+    const statements = this.sessionTombstones();
+    const deleted = statements.exists.get(state.id) as { deletedAt: number } | undefined;
+    if (!Number.isFinite(state.createdAt) || (deleted && state.createdAt <= deleted.deletedAt)) return false;
+    // A new birth consumed its tombstone: old copies still cannot replace it.
+    return statements.newerBirth.get(state.id, state.createdAt) === undefined;
+  }
+
+  private sessionTombstones(): SessionTombstoneStatements {
     if (this.tombstoneStatements !== null) return this.tombstoneStatements;
     this.db.exec("CREATE TABLE IF NOT EXISTS session_tombstones (id TEXT PRIMARY KEY, deleted_at INTEGER NOT NULL)");
     return this.tombstoneStatements = {
       remember: this.db.prepare("INSERT OR IGNORE INTO session_tombstones (id, deleted_at) SELECT id, ? FROM sessions WHERE id = ?"),
-      exists: this.db.prepare("SELECT 1 FROM session_tombstones WHERE id = ?"),
+      exists: this.db.prepare("SELECT deleted_at AS deletedAt FROM session_tombstones WHERE id = ?"),
+      forget: this.db.prepare("DELETE FROM session_tombstones WHERE id = ?"),
+      newerBirth: this.db.prepare("SELECT 1 FROM sessions WHERE id = ? AND created_at > ?"),
     };
   }
 

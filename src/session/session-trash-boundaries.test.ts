@@ -117,6 +117,39 @@ describe("session search and the Trash flag", () => {
     expect(store.load("fresh-id")).not.toBeNull();
   });
 
+  it("a stale finish preserves ownership of the newer birth", () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    chat("reused", "old"); const stale = store.load("reused")!;
+    now.mockReturnValue(2000); store.delete("reused");
+    now.mockReturnValue(3000);
+    store.save(createEmptySessionState({ id: "reused", workingDir: "/w" }));
+    expect(store.beginTurn("reused")).toBe(true);
+    store.finishTurn(stale);
+    store.releaseOwnTurns({ status: "pending", lastError: null });
+    expect(store.load("reused")?.status).toBe("pending");
+    expect(store.liveTurnElsewhere("reused")).toBe(false);
+  });
+
+  it.each(["save", "finishTurn", "insertMissing"] as const)("allows a new birth for a reused id via %s, without admitting the old birth", (writer) => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    chat("api-0123456789abcdef", "first");
+    const stale = store.load("api-0123456789abcdef")!;
+    now.mockReturnValue(2000);
+    store.delete(stale.id);
+    now.mockReturnValue(3000);
+    const fresh = { ...createEmptySessionState({ id: stale.id, workingDir: "/w" }),
+      turns: [{ kind: "user" as const, text: "second", at: 3000 }] };
+    if (writer === "insertMissing") expect(store.insertMissing([fresh])).toEqual([fresh.id]);
+    else store[writer](fresh);
+    expect(store.load(fresh.id)?.turns).toEqual(fresh.turns);
+    const db = new DatabaseCtor(join(tmp, "sessions.sqlite"));
+    try { expect(db.prepare("SELECT id FROM session_tombstones WHERE id = ?").get(fresh.id)).toBeUndefined(); }
+    finally { db.close(); }
+    store.save({ ...stale, updatedAt: 5000 });
+    store.finishTurn(stale);
+    expect(store.load(fresh.id)?.turns).toEqual(fresh.turns);
+  });
+
   it("preserves stored Trash against a stale save on disk, with incremental notifications", () => {
     chat("s1", "trashBoundarySentinel");
     const stale = store.load("s1")!;
