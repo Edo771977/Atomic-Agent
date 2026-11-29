@@ -18,6 +18,7 @@ const additional = [
   "CODEX_SQLITE_HOME", "CODEX_CA_CERTIFICATE", "RUST_LOG",
   "CLAUDE_CODE_GIT_BASH_PATH", "NODE_USE_SYSTEM_CA", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "npm_config_cafile", "EDITOR", "GNUPGHOME", "GPG_TTY",
   "CLAUDE_CODE_USE_BEDROCK", "AWS_REGION", "AWS_PROFILE", "KUBECONFIG", "VOLTA_HOME", "NVM_DIR", "PNPM_HOME", "PWD", "HOSTNAME",
+  "AWS_DEFAULT_REGION", "ANTHROPIC_VERTEX_PROJECT_ID", "CLOUD_ML_REGION", "AWS_CONFIG_FILE",
 ];
 const variables = [...new Set([...MCP_INHERITED_ENV_VARS, ...additional])];
 for (const vendor of ["claude", "codex"] as const) it.each(variables)(`${vendor} retains main's non-secret operating value: %s`, name => {
@@ -45,6 +46,19 @@ it("excludes the credential-file selector and cloud keys while restoring ordinar
   const env = cliChildEnv([], base, "claude");
   expect(env).toMatchObject({ AWS_REGION: base.AWS_REGION, AWS_PROFILE: base.AWS_PROFILE });
   for (const name of ["GOOGLE_APPLICATION_CREDENTIALS", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]) expect(env[name]).toBeUndefined();
+});
+for (const vendor of ["claude", "codex"] as const) it.each([
+  ["npm_config_https_proxy", "http://proxy.invalid:8080"],
+  ["npm_config_noproxy", "localhost,.internal"],
+  ["npm_config_registry", "https://registry.invalid/synthetic"],
+])(`${vendor} retains ordinary npm selector %s`, (name, value) => {
+  expect(cliChildEnv([], { [name]: value }, vendor)[name]).toBe(value);
+});
+for (const name of ["npm_config_https_proxy", "npm_config_registry"]) it.each(["http://user:sentinel@host.invalid", "user:sentinel@host.invalid"])(`excludes userinfo in ${name}: %s`, value => {
+  expect(cliChildEnv([], { [name]: value }, "claude")[name]).toBeUndefined();
+});
+it("sanitizes npm noproxy userinfo while preserving its destinations", () => {
+  expect(cliChildEnv([], { npm_config_noproxy: "localhost,http://user:sentinel@host.invalid,user:sentinel@.internal" }, "claude").npm_config_noproxy).toBe("localhost,http://host.invalid,.internal");
 });
 it("uses the same Claude config root for file status and the spawned environment", () => {
   const base = { HOME: "/synthetic/home", CLAUDE_CONFIG_DIR: "/synthetic/claude" };

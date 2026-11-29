@@ -26,8 +26,10 @@ const CLI_OPERATING_ENV = new Set([
   "CLAUDE_CODE_GIT_BASH_PATH", "NODE_USE_SYSTEM_CA", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "NPM_CONFIG_CAFILE", "EDITOR", "GNUPGHOME", "GPG_TTY",
   "NODE_OPTIONS",
   "CLAUDE_CODE_USE_BEDROCK", "AWS_REGION", "AWS_PROFILE", "KUBECONFIG", "VOLTA_HOME", "NVM_DIR", "PNPM_HOME", "PWD", "HOSTNAME", "NPM_CONFIG_PROXY",
+  "AWS_DEFAULT_REGION", "ANTHROPIC_VERTEX_PROJECT_ID", "CLOUD_ML_REGION", "AWS_CONFIG_FILE", "NPM_CONFIG_HTTPS_PROXY", "NPM_CONFIG_NOPROXY", "NPM_CONFIG_REGISTRY",
 ]);
 const CLI_PROXY_ENV = new Set(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"]);
+const NPM_URL_ENV = new Set(["NPM_CONFIG_PROXY", "NPM_CONFIG_HTTPS_PROXY", "NPM_CONFIG_REGISTRY"]);
 
 function admittedNodeOptions(value: string): string | undefined {
   const words = value.trim().split(/\s+/);
@@ -116,10 +118,11 @@ export function cliChildEnv(
     if (!CLI_OPERATING_ENV.has(name) && !CLI_PROXY_ENV.has(name) && name !== ownToken) continue;
     const nodeOptions = name === "NODE_OPTIONS" ? admittedNodeOptions(value) : value;
     if (nodeOptions === undefined) continue;
-    if (!CLI_PROXY_ENV.has(name) && hasUrlCredentials(value)) continue;
-    if (name === "NPM_CONFIG_PROXY" && (hasUrlCredentials(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`) || proxyCarriesBlockedSecret(value, blockedValues))) continue;
-    const forwarded = name === "NO_PROXY" ? withoutNoProxyUserinfo(value) : nodeOptions;
-    if (CLI_PROXY_ENV.has(name) && (name === "NO_PROXY" ? noProxyCarriesBlockedSecret(forwarded, blockedValues) : proxyCarriesBlockedSecret(value, blockedValues))) continue;
+    const noProxy = name === "NO_PROXY" || name === "NPM_CONFIG_NOPROXY";
+    if (!CLI_PROXY_ENV.has(name) && !noProxy && hasUrlCredentials(value)) continue;
+    if (NPM_URL_ENV.has(name) && (hasUrlCredentials(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`) || proxyCarriesBlockedSecret(value, blockedValues))) continue;
+    const forwarded = noProxy ? withoutNoProxyUserinfo(value) : nodeOptions;
+    if (noProxy ? noProxyCarriesBlockedSecret(forwarded, blockedValues) : CLI_PROXY_ENV.has(name) && proxyCarriesBlockedSecret(value, blockedValues)) continue;
     if (!isCliTelemetryOptOut(name) && isCredentialAliasValue(forwarded) && blockedValues.has(forwarded)) continue;
     env[name === ownToken ? ownToken : key] = forwarded;
   }

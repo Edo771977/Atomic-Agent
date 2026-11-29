@@ -71,4 +71,6 @@ The explicit list also retains CLAUDE_CODE_GIT_BASH_PATH, NODE_USE_SYSTEM_CA, CU
 
 Non-secret operating selectors CLAUDE_CODE_USE_BEDROCK, AWS_REGION, AWS_PROFILE, KUBECONFIG, VOLTA_HOME, NVM_DIR, PNPM_HOME, PWD and HOSTNAME are retained too. npm_config_proxy is admitted only without userinfo, including when its scheme is omitted, and still passes the blocked-value proxy check. GOOGLE_APPLICATION_CREDENTIALS remains excluded because it selects a provider credential file; this is distinct from the key helper's explicit credential-file passthrough. Cloud keys and session tokens remain excluded.
 
+AWS_DEFAULT_REGION, ANTHROPIC_VERTEX_PROJECT_ID, CLOUD_ML_REGION and AWS_CONFIG_FILE are retained as operating selectors. npm_config_https_proxy and npm_config_registry are admitted without userinfo and checked for blocked values; npm_config_noproxy preserves its destinations with userinfo removed, like NO_PROXY. These names do not enable credential-prefix passthrough.
+
 NODE_OPTIONS is retained only when every option is `--use-system-ca` or `--max-old-space-size` with an unsigned integer. A separate heap-size value is normalized to `--max-old-space-size=N`, the form Node accepts in NODE_OPTIONS. Any other option drops the entire variable, including `--require` and `--import`; this never loads an extra Node module through the inherited environment.
