@@ -39,18 +39,6 @@ export interface JsonRepairResult extends JsonRepairReport {
   value: unknown;
 }
 
-export type JsonRepairer = (input: string) => JsonRepairResult | null;
-
-/** A step owns this cache; no result or source text survives the step. */
-export function createJsonRepairer(compute: JsonRepairer = repairJsonText): JsonRepairer {
-  const results = new Map<string, JsonRepairResult | null>();
-  return input => {
-    if (!results.has(input)) results.set(input, compute(input));
-    const result = results.get(input)!;
-    return result === null ? null : { ...result, fixes: [...result.fixes], value: structuredClone(result.value) };
-  };
-}
-
 export const JSON_FIX = {
   codeFence: "code fence",
   singleQuotes: "single quotes",

@@ -1,8 +1,7 @@
-import { inspectToolText, type ToolTextInspector } from "../../llm/grammar/tool-text-analysis.js";
 import type { ModelProfile } from "../../llm/model-profile.js";
 import type { ToolCallTransport } from "../../llm/provider/completion-types.js";
 import type { CompletionResult } from "../../llm/llama-server-client.js";
-import { extractReasoning, parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
+import { extractReasoning } from "../../llm/grammar/tool-call-grammar.js";
 import { reasoningOpenEmittedByModel } from "../../llm/model-profile.js";
 
 
@@ -86,7 +85,6 @@ export function resolveReasoning(
   completion: CompletionResult,
   profile: ModelProfile,
   assumeOpenReasoning: boolean,
-  inspectText?: ToolTextInspector,
 ): string {
   const fromChannel =
     typeof completion.reasoningContent === "string"
@@ -101,7 +99,6 @@ export function resolveReasoning(
   const extracted = extractReasoning(
     normalizedContent,
     getReasoningTagOptions(profile),
-    inspectText,
   );
   return extracted.reasoning;
 }
@@ -127,7 +124,6 @@ export function completionFreeText(
   completion: CompletionResult,
   profile: ModelProfile,
   assumeOpenReasoning: boolean,
-  inspectText?: ToolTextInspector,
 ): string {
   if (typeof completion.content !== "string" || completion.content === "") {
     return "";
@@ -135,75 +131,7 @@ export function completionFreeText(
   return extractReasoning(
     normalizeContent(completion, profile, assumeOpenReasoning),
     getReasoningTagOptions(profile),
-    inspectText,
   ).body;
-}
-
-export function completionHasUnclosedReasoning(completion: CompletionResult, profile: ModelProfile, assumeOpen: boolean): boolean {
-  if (profile.reasoningStyle === "none") return false;
-  const text = normalizeContent(completion, profile, assumeOpen);
-  return text.lastIndexOf(profile.reasoningOpenTag) > text.lastIndexOf(profile.reasoningCloseTag);
-}
-
-/**
- * Textual format evidence must retain everything after the reasoning.
- * extractReasoning's open-think salvage deliberately peels just a JSON
- * span; that span cannot prove that the model emitted only a call.
- */
-export function completionToolFormatText(
-  completion: CompletionResult,
-  profile: ModelProfile,
-  assumeOpenReasoning: boolean,
-  inspectText?: ToolTextInspector,
-): string {
-  const tags = getReasoningTagOptions(profile);
-  const open = tags.openTag ?? "<think>";
-  const close = tags.closeTag ?? "</think>";
-  const escape = (tag: string) => tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const paired = new RegExp(`${escape(open)}[\\s\\S]*?${escape(close)}`, "g");
-  let body = normalizeContent(completion, profile, assumeOpenReasoning).replace(paired, "").trim();
-  const closeAt = body.indexOf(close);
-  const firstRoot = body.search(/[[{]/);
-  // Native Qwen can omit its opener while still closing reasoning before
-  // the call. A close tag inside a JSON string is literal reply content.
-  if (profile.requiresPromptThinkPrefix && !body.includes(open) && closeAt >= 0 && (firstRoot < 0 || closeAt < firstRoot)) {
-    body = body.slice(closeAt + close.length).trim();
-  }
-  const openAt = body.indexOf(open);
-  if (openAt < 0) return body;
-  // Text outside an unclosed think block is not reasoning to discard.
-  if (body.slice(0, openAt).trim().length > 0) return body;
-  let tail = body.slice(openAt + open.length).trim();
-  // A server may echo the opener already prefilled by the request.
-  while (tail.startsWith(open)) tail = tail.slice(open.length).trim();
-  const finalArray = lastCompleteCallArray(tail, inspectText);
-  if (finalArray !== null) return finalArray;
-  // Without a close tag the tool JSON must start its own line (or be
-  // the entire tail). Keep its complete suffix, including any prose.
-  const start = /(?:^|\n)[ \t]*(?=[\[{]|```)/.exec(tail);
-  return start === null ? tail : tail.slice(start.index).trim();
-}
-
-
-/** Find a balanced final array in one lexical pass, then parse that one candidate. */
-function lastCompleteCallArray(tail: string, inspect: ToolTextInspector = inspectToolText): string | null {
-  const closingFence = /\n?```[ \t]*$/.exec(tail);
-  const end = closingFence ? tail.slice(0, closingFence.index).trimEnd().length : tail.length;
-  if (tail[end - 1] !== "]") return null;
-  const analysis = inspect(tail);
-  const final = analysis.spans.find(span => span.kind === "array" && span.end === end);
-  const start = final?.start ?? -1;
-  if (start < 0 || tail.slice(tail.lastIndexOf("\n", start - 1) + 1, start).trim()) return null;
-  const array = tail.slice(start, end);
-  try {
-    if (!Array.isArray(JSON.parse(array))) return null;
-    const parsed = parseToolCalls(array, {}, { inspectText: inspect });
-    if (parsed.calls.length === 0) return null;
-  } catch { return null; }
-  if (!closingFence) return tail.slice(start);
-  const fence = tail.lastIndexOf("```", start);
-  return fence >= 0 && /^```[^\r\n]*\r?\n[ \t\r\n]*$/.test(tail.slice(fence, start))
-    ? tail.slice(fence) : null;
 }
 
 

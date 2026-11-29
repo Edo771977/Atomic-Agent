@@ -1,4 +1,3 @@
-import { inspectToolText, toolCallIdentity, toolCallIdentityKey, type ToolTextInspector } from "./tool-text-analysis.js";
 import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -7,7 +6,6 @@ import {
   mergeJsonRepair,
   repairJsonText,
   type JsonRepairReport,
-  type JsonRepairer,
 } from "./repair-tool-call-json.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -102,9 +100,6 @@ export interface ReasoningTagOptions {
 
 /** Parser behaviour beyond reasoning tags. */
 export interface ToolCallParseOptions {
-  inspectText?: ToolTextInspector;
-  /** Step-scoped reuse of mechanical repair results. */
-  repairJsonText?: JsonRepairer;
   /**
    * Try `repairJsonText` on JSON that does not parse before throwing,
    * and report it on `ToolCallBatch.jsonRepair`. Off by default: only
@@ -156,7 +151,6 @@ export function loadToolCallGrammar(): string {
 export function extractReasoning(
   raw: string,
   options: ReasoningTagOptions = {},
-  inspect: ToolTextInspector = inspectToolText,
 ): ExtractedReasoning {
   const openTag = options.openTag ?? DEFAULT_REASONING_OPEN_TAG;
   const closeTag = options.closeTag ?? DEFAULT_REASONING_CLOSE_TAG;
@@ -177,7 +171,7 @@ export function extractReasoning(
     const tail = body
       .slice((match?.index ?? 0) + (match?.[0].length ?? 0))
       .trim();
-    const peeled = peelTrailingToolJson(tail, inspect);
+    const peeled = peelTrailingToolJson(tail);
     const reasoningParts = [...collected];
     if (peeled.prefix.length > 0) reasoningParts.push(peeled.prefix);
     return {
@@ -234,10 +228,8 @@ export function parseToolCalls(
   options: ReasoningTagOptions = {},
   parseOptions: ToolCallParseOptions = {},
 ): ToolCallBatch {
-  const extracted = extractReasoning(raw, options, parseOptions.inspectText);
+  const extracted = extractReasoning(raw, options);
   const repair: RepairState = {
-    inspectText: parseOptions.inspectText,
-    repairText: parseOptions.repairJsonText ?? repairJsonText,
     enabled: parseOptions.repairJson === true,
     foreignShapes: parseOptions.foreignShapes === true,
   };
@@ -290,8 +282,6 @@ export function parseToolCalls(
 
 /** Whether repair is allowed for this parse, and what it changed so far. */
 interface RepairState {
-  inspectText?: ToolTextInspector;
-  repairText?: JsonRepairer;
   enabled: boolean;
   report?: JsonRepairReport;
   /** `ToolCallParseOptions.foreignShapes`. */
@@ -309,13 +299,13 @@ function parseRoot(
 ): { parsed: unknown; kind: "object" | "array" } {
   let root: ExtractedRoot;
   try {
-    root = extractJsonRoot(body, repair.foreignShapes === true, repair.inspectText);
+    root = extractJsonRoot(body, repair.foreignShapes === true);
   } catch (error) {
     // No complete root at all (a truncated call): repair from the first
     // opener, if allowed and if that yields an object or an array.
     const start = body.search(/[[{]/);
     const fixed =
-      repair.enabled && start >= 0 ? (repair.repairText ?? repairJsonText)(body.slice(start)) : null;
+      repair.enabled && start >= 0 ? repairJsonText(body.slice(start)) : null;
     if (fixed === null || fixed.value === null || typeof fixed.value !== "object") {
       throw error;
     }
@@ -328,7 +318,7 @@ function parseRoot(
   try {
     return { parsed: JSON.parse(root.jsonText), kind: root.kind };
   } catch (error) {
-    const fixed = repair.enabled ? (repair.repairText ?? repairJsonText)(root.jsonText) : null;
+    const fixed = repair.enabled ? repairJsonText(root.jsonText) : null;
     if (fixed === null) {
       throw new ToolCallParseError(
         `invalid tool-call JSON: ${error instanceof Error ? error.message : String(error)}`,
@@ -375,7 +365,10 @@ function unwrapFunctionEntry(payload: Record<string, unknown>): Record<string, u
 }
 
 function hasOwnCallName(record: Record<string, unknown>): boolean {
-  return toolCallIdentityKey(record).length > 0;
+  return ["tool", "name", "action"].some((key) => {
+    const name = record[key];
+    return typeof name === "string" && name.trim().length > 0;
+  });
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -400,7 +393,15 @@ function normalizeToolCall(
   return { tool, args };
 }
 
-function readToolName(payload: Record<string, unknown>): string { return toolCallIdentity(payload); }
+function readToolName(payload: Record<string, unknown>): string {
+  for (const key of ["tool", "name", "action"]) {
+    const value = payload[key];
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value.trim();
+    }
+  }
+  return "";
+}
 
 function readArgs(
   payload: Record<string, unknown>,
@@ -413,7 +414,7 @@ function readArgs(
       try {
         parsed = JSON.parse(nested);
       } catch (error) {
-        const fixed = repair.enabled ? (repair.repairText ?? repairJsonText)(nested) : null;
+        const fixed = repair.enabled ? repairJsonText(nested) : null;
         if (fixed === null) {
           throw new ToolCallParseError(
             `tool-call arguments must be valid JSON: ${error instanceof Error ? error.message : String(error)}`,
@@ -435,7 +436,7 @@ function readArgs(
 
   const flatArgs = Object.fromEntries(
     Object.entries(payload).filter(
-      ([key]) => !["tool", "name"].includes(key) && !(key === "action" && toolCallIdentityKey(payload) === "action"),
+      ([key]) => !["tool", "name", "action"].includes(key),
     ),
   );
   if (Object.keys(flatArgs).length === 0) {
@@ -460,7 +461,7 @@ interface ExtractedRoot {
  * a tool-call JSON tail (common on Gemma channel-think + array-only
  * grammar), peel the JSON into `body` so `parseToolCalls` still runs.
  */
-function peelTrailingToolJson(text: string, inspect: ToolTextInspector): {
+function peelTrailingToolJson(text: string): {
   prefix: string;
   jsonBody: string;
 } {
@@ -469,7 +470,7 @@ function peelTrailingToolJson(text: string, inspect: ToolTextInspector): {
     return { prefix: "", jsonBody: "" };
   }
   try {
-    const { jsonText } = extractJsonRoot(trimmed, false, inspect);
+    const { jsonText } = extractJsonRoot(trimmed);
     const start = trimmed.indexOf(jsonText);
     if (start < 0) {
       return { prefix: trimmed, jsonBody: "" };
@@ -524,15 +525,13 @@ function spanValue(span: RootSpan): { ok: boolean; value: unknown } {
  * Spans close in inner-to-outer order, so an enclosing array always
  * lands after its own entries and rule 1 keeps the whole batch.
  */
-function extractJsonRoot(raw: string, foreignShapes = false, inspect: ToolTextInspector = inspectToolText): ExtractedRoot {
+function extractJsonRoot(raw: string, foreignShapes = false): ExtractedRoot {
   const input = raw.trim();
   if (input.length === 0) {
     throw new ToolCallParseError("tool-call body is empty");
   }
 
-  const analysis = inspect(input);
-  const spans: RootSpan[] = analysis.spans.map(span => ({ ...span, jsonText: input.slice(span.start, span.end) }));
-  const sawOpen = analysis.sawOpen;
+  const { spans, sawOpen } = collectRootSpans(input);
   const roots = spans.filter((span) => span.depth === 0);
   // Nested spans are only in play when the top level never closed —
   // otherwise a malformed batch (`[{...}, 42]`) would silently degrade
@@ -572,6 +571,50 @@ function extractJsonRoot(raw: string, foreignShapes = false, inspect: ToolTextIn
  * a re-scan seeded after each unmatched opener — add it if traces ever
  * show it.
  */
+function collectRootSpans(input: string): {
+  spans: RootSpan[];
+  sawOpen: boolean;
+} {
+  const spans: RootSpan[] = [];
+  const stack: { kind: "object" | "array"; start: number }[] = [];
+  let sawOpen = false;
+  let inString = false;
+  let escaped = false;
+
+  for (let idx = 0; idx < input.length; idx += 1) {
+    const ch = input[idx]!;
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      if (stack.length > 0) inString = true;
+      continue;
+    }
+    if (ch === "{" || ch === "[") {
+      sawOpen = true;
+      stack.push({ kind: ch === "{" ? "object" : "array", start: idx });
+      continue;
+    }
+    if (ch !== "}" && ch !== "]") continue;
+    const open = stack.pop();
+    const expected = ch === "}" ? "object" : "array";
+    if (open === undefined) continue;
+    if (open.kind !== expected) {
+      stack.length = 0;
+      continue;
+    }
+    spans.push({
+      jsonText: input.slice(open.start, idx + 1),
+      kind: open.kind,
+      depth: stack.length,
+    });
+  }
+  return { spans, sawOpen };
+}
+
 /**
  * Shape gate: a call object or a non-empty array of call objects. With
  * `foreignShapes`, also llama.cpp's `{"tool_calls": [...]}` envelope and

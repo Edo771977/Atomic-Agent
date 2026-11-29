@@ -14,7 +14,6 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
-  'src/agent/step/step-format-admission.test.ts',
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',

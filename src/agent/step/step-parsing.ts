@@ -1,6 +1,4 @@
-import type { ToolTextInspector } from "../../llm/grammar/tool-text-analysis.js";
 import type { ToolCallBatch } from "../../llm/grammar/tool-call-grammar.js";
-import { repairJsonText, type JsonRepairer } from "../../llm/grammar/repair-tool-call-json.js";
 import { completionDefectLogFields } from "./completion-defect-log.js";
 import type { StepDependencies, StepContext, LlmStreamParams } from "./step-contract.js";
 import type { CompletionResult } from "../../llm/llama-server-client.js";
@@ -158,6 +156,7 @@ export function parseDepsFor(
  * `parseStepBatch` then accepts the repaired batch only when it is a
  * valid call of a known tool (`step-json-repair.ts`).
  */
+const REPAIR_JSON = { repairJson: true } as const;
 
 /**
  * The request's own wire-name -> tool-name map (ATO-1365), from the same
@@ -190,10 +189,7 @@ export function tryParseToolCalls(
   // way in stops matching the rewrite on the way out.
   toolDescriptors: readonly ToolDescriptor[],
   thinkingOff: boolean,
-  repairText: JsonRepairer = repairJsonText,
-  inspectText?: ToolTextInspector,
 ): ToolCallBatchParseResult {
-  const repairOptions = { repairJson: true, repairJsonText: repairText, inspectText };
   const assumeOpenReasoning = completionAssumesOpenReasoning(
     profile,
     deps.toolTransport,
@@ -207,7 +203,6 @@ export function tryParseToolCalls(
           completion,
           profile,
           assumeOpenReasoning,
-          inspectText,
         );
         // Per ARGUMENT, not per batch and not even per tool: only the
         // arguments this adapter moved from optional into `required`
@@ -226,7 +221,6 @@ export function tryParseToolCalls(
             ...(strictWidenedArgs ? { strictWidenedArgs } : {}),
             ...(wireToCanonical ? { wireToCanonical } : {}),
             repairJson: true,
-            repairJsonText: repairText,
           },
         );
         if (batch.calls.length === 0) {
@@ -258,12 +252,11 @@ export function tryParseToolCalls(
       const replyText = completion.content;
       if (typeof replyText === "string" && replyText.trim().length > 0) {
         try {
-          // Mechanical repairs retain their report and pass the step's
-          // registry/schema admission, like grammar completions.
+          // No repair here: content that is not a clean call array is
+          // delivered as a reply below, as before.
           const grammarBatch = parseToolCalls(
             normalizeContent(completion, profile, assumeOpenReasoning),
             getReasoningTagOptions(profile),
-            repairOptions,
           );
           if (grammarBatch.calls.length > 0) {
             // The model copied the escaped function names from the OpenAI
@@ -288,7 +281,6 @@ export function tryParseToolCalls(
           completion,
           profile,
           assumeOpenReasoning,
-          inspectText,
         );
         return {
           ok: true,
@@ -324,7 +316,7 @@ export function tryParseToolCalls(
           const grammarBatch = parseToolCalls(
             reasoningText,
             getReasoningTagOptions(profile),
-            repairOptions,
+            REPAIR_JSON,
           );
           if (grammarBatch.calls.length > 0) {
             const adapter = deps.toolCallAdapter ?? openAiToolCallAdapter;
@@ -357,7 +349,7 @@ export function tryParseToolCalls(
     const batch = parseToolCalls(
       normalizeContent(completion, profile, assumeOpenReasoning),
       getReasoningTagOptions(profile),
-      repairOptions,
+      REPAIR_JSON,
     );
     return { ok: true, batch };
   } catch (err) {
@@ -379,12 +371,10 @@ export function replyFallbackBatch(
   completion: CompletionResult,
   profile: ModelProfile,
   assumeOpenReasoning: boolean,
-  inspectText?: ToolTextInspector,
 ): ToolCallBatch | null {
   const extracted = extractReasoning(
     normalizeContent(completion, profile, assumeOpenReasoning),
     getReasoningTagOptions(profile),
-    inspectText,
   );
   const text = extracted.body.trim();
   if (text.length === 0) return null;
@@ -393,7 +383,7 @@ export function replyFallbackBatch(
   // validation) — echoing that literal back at the user would be worse
   // than the `GrammarError`.
   if (text.startsWith("{") || text.startsWith("[")) return null;
-  const reasoning = resolveReasoning(completion, profile, assumeOpenReasoning, inspectText);
+  const reasoning = resolveReasoning(completion, profile, assumeOpenReasoning);
   return {
     kind: "batch",
     calls: [

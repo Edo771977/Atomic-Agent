@@ -1,5 +1,4 @@
 import { statSync } from "node:fs";
-import { ToolNameIndex } from "./tool-name-index.js";
 import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import { compressToolResult, fullToolResult } from "../compressor/result-compressor.js";
 import { readArgumentAliases, withAliasNote } from "./argument-aliases.js";
@@ -195,7 +194,6 @@ export interface ToolRegistryOptions {
 }
 
 export class ToolRegistry {
-  private nameIndex?: ToolNameIndex;
   private readonly tools = new Map<string, ToolDefinition>();
   private readonly outputSpill:
     | (Pick<ToolOutputSpill, "spill"> & Partial<Pick<ToolOutputSpill, "spilledToolStem">>)
@@ -217,7 +215,6 @@ export class ToolRegistry {
 
   register(definition: ToolDefinition): void {
     this.tools.set(definition.name, definition);
-    this.nameIndex = undefined;
   }
 
   /**
@@ -227,12 +224,7 @@ export class ToolRegistry {
    * restart — the static native tools never call this.
    */
   unregister(name: string): boolean {
-    this.nameIndex = undefined;
     return this.tools.delete(name);
-  }
-
-  resolveName(name: string): string | null {
-    return (this.nameIndex ??= new ToolNameIndex(this.tools.keys())).resolve(name);
   }
 
   list(): ToolDefinition[] {

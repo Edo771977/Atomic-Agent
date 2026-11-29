@@ -2689,13 +2689,13 @@ describe("AgentLoop end-to-end with mock LLM", () => {
     expect(result.session.stepCount).toBe(1);
   });
 
-  it("marks the session as failed when the LLM emits a nonsensical call array", async () => {
+  it("marks the session as failed when the LLM emits a botched tool call", async () => {
     const registry = buildDefaultToolRegistry();
     const loop = new AgentLoop({
       registry,
       slotManager: new SlotManager(2),
       grammar: 'root ::= "ok"',
-      llmComplete: async () => makeCompletion('[1]'),
+      llmComplete: async () => makeCompletion('[{"tool":"reply","args":{'),
       toolDescriptors: TOOLS,
       capabilities: CAPS,
       skillCatalog: SKILLS,
@@ -2740,7 +2740,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
     const registry = buildDefaultToolRegistry();
     const responses = [
       "{{garbage",
-      JSON.stringify([{ tool: "finish", args: { summary: "recovered" } }]),
+      JSON.stringify({ tool: "finish", args: { summary: "recovered" } }),
     ];
     let calls = 0;
     const stepEventTypes: string[] = [];
@@ -4096,7 +4096,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       grammar: 'root ::= "ok"',
       llmComplete: async () => {
         llmCalls += 1;
-        return makeCompletion('[1]');
+        return makeCompletion('[{"tool":"reply","args":{"text":');
       },
       toolDescriptors: TOOLS,
       capabilities: CAPS,
@@ -4148,11 +4148,11 @@ describe("AgentLoop end-to-end with mock LLM", () => {
         llmCalls += 1;
         prompts.push(params.prompt);
         // The first step and its in-step repair both come back
-        // unparseable. Registered malformed calls now close with a fixed
-        // reply, so use an array with no call shape for parse recovery.
+        // unparseable — the shape a large `os.fs.write` produces when
+        // the repair's own token cap cannot fit the argument again.
         return llmCalls <= 2
           ? makeCompletion(
-              '[1]',
+              '[{"tool":"os.fs.write","args":{"path":"/tmp/x","content":"aaa',
             )
           : makeCompletion(
               JSON.stringify({ tool: "reply", args: { text: "done" } }),
@@ -4199,7 +4199,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       slotManager: new SlotManager(2),
       grammar: 'root ::= "ok"',
       llmComplete: async () =>
-        makeCompletion('[1]'),
+        makeCompletion('[{"tool":"reply","args":{"text":'),
       toolDescriptors: TOOLS,
       capabilities: CAPS,
       skillCatalog: SKILLS,
@@ -4590,7 +4590,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       grammar: 'root ::= "ok"',
       llmComplete: async () => {
         llmCalls += 1;
-        return makeCompletion('[1]');
+        return makeCompletion('[{"tool":"reply","args":{"text":');
       },
       toolDescriptors: TOOLS,
       capabilities: CAPS,
@@ -4905,7 +4905,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       grammar: 'root ::= "ok"',
       llmComplete: async () => {
         llmCalls += 1;
-        return makeCompletion(JSON.stringify([{ tool: "does_not_exist", args: {} }]));
+        return makeCompletion(JSON.stringify({ tool: "does_not_exist", args: {} }));
       },
       toolDescriptors: TOOLS,
       capabilities: CAPS,
@@ -4954,11 +4954,12 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       initialModelId: "qwen3-30b-a3b-instruct-2507",
     });
 
-    // A clean production array works under either profile. Do not mix
-    // Qwen and Gemma close tags: that is not a valid completion format.
-    // This test asserts the manager state after the turn completes.
+    // Pre-close both reasoning channels so the completion parses
+    // regardless of whether Qwen or Gemma tags are active when the step
+    // runs — the assertion that matters is the manager state after the
+    // turn completes.
     const toolCall = (name: string, args: Record<string, unknown>) =>
-      JSON.stringify([{ tool: name, args }]);
+      `</think><channel|>${JSON.stringify({ tool: name, args })}`;
 
     const loop = new AgentLoop({
       registry,
@@ -5021,7 +5022,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
     });
 
     const toolCall = (name: string, args: Record<string, unknown>) =>
-      JSON.stringify([{ tool: name, args }]);
+      `</think><channel|>${JSON.stringify({ tool: name, args })}`;
 
     const completions: CompletionResult[] = [
       // Step 0: served by Qwen still (modelId matches baseline).

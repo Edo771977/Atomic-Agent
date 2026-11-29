@@ -1090,7 +1090,7 @@ describe("executeStep batch handling", () => {
         { tool: "finish", args: { summary: "done" } },
         { tool: "os.fs.read", args: { path: "a" } },
       ]),
-      JSON.stringify([{ tool: "reply", args: { text: "done" } }]),
+      JSON.stringify({ tool: "reply", args: { text: "done" } }),
     ];
     let calls = 0;
     const outcome = await executeStep(
@@ -1179,7 +1179,7 @@ describe("executeStep batch handling", () => {
             { tool: "finish", args: { summary: "done" } },
             { tool: "os.fs.read", args: { path: "a" } },
           ])}`,
-          `</think>${JSON.stringify([{ tool: "reply", args: { text: "done" } }])}`,
+          `</think>${JSON.stringify({ tool: "reply", args: { text: "done" } })}`,
         ];
         let calls = 0;
         const outcome = await executeStep(
