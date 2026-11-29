@@ -1063,6 +1063,7 @@ A locally compiled binary takes precedence over the prebuilt one. `atomic-agent 
 
 Core docs:
 
+- [CLI guide](src/cli/README.md): headless run, private prompt input, output files and implicit chat selection
 - [PROMPT.md](src/prompt/README.md): prompt anatomy
 - [MEMORY_GUIDE.md](docs/user/memory.md): memory end to end, with worked examples
 - [MEMORY.md](src/memory/README.md): memory and recall internals
@@ -1086,9 +1087,3 @@ Built on the shoulders of giants:
 - [grammY](https://github.com/grammyjs/grammY): the Telegram channel
 - [pdf.js](https://github.com/mozilla/pdf.js): PDF text extraction, by Mozilla
 - [Tauri](https://github.com/tauri-apps/tauri): the desktop shell the agent runs inside as a sidecar
-
-For `atag run`, prompt arguments are visible to other local processes through `ps` and `/proc/<pid>/cmdline`. Prefer `--prompt-file <path>` for sensitive prompts: it reads one UTF-8 prompt, preserving newlines, relative to `--cwd`, and leaves stdin for approvals. `--prompt-file -` reads all stdin as one prompt until EOF; stdin is then unavailable for approvals and requests needing a response are denied. Empty input and combining a prompt file with positional prompt words are usage errors. Without this option, piped stdin still sends one turn per line.
-
-`run -o <path>` / `--output-last-message <path>` resolves relative paths against `--cwd`. It writes the last reply only after a successful run with a reply; failed, cancelled, gated runs and runs without a reply leave the destination untouched. Existing files require `--force`; writes use the same exclusive creation or atomic replacement and protected-destination checks as chat export. A write failure exits 1.
-
-Implicit chat selection in `atag export --last` and `atag handoff --to claude|codex` (omitted session or `--session latest`) excludes archived chats and Trash and pages past excluded rows. Handoff prefers the current folder, then the newest eligible chat anywhere. Explicit ids may still export or hand off archived chats and chats in Trash; other existing eligibility checks still apply.

@@ -180,7 +180,7 @@ For `atag run`, prompt arguments are visible to other local processes through `p
 
 `run -o <path>` / `--output-last-message <path>` resolves relative paths against `--cwd`. It writes the last reply only after a successful run with a reply; failed, cancelled, gated runs and runs without a reply leave the destination untouched. Existing files require `--force`; writes use the same exclusive creation or atomic replacement and protected-destination checks as chat export. A write failure exits 1.
 
-Implicit chat selection in `atag export --last` and `atag handoff --to claude|codex` (omitted session or `--session latest`) excludes archived chats and Trash and pages past excluded rows. Handoff prefers the current folder, then the newest eligible chat anywhere. Explicit ids may still export or hand off archived chats and chats in Trash; other existing eligibility checks still apply.
+Implicit chat selection in `atag export --last` and `atag handoff --to claude|codex` (omitted session or `--session latest`) excludes archived chats, Trash, private chats and other sessions excluded from search, and pages past excluded rows. Handoff prefers the current folder, then the newest eligible chat anywhere. Explicit ids may still export or hand off archived chats and chats in Trash; other existing eligibility checks still apply.
 
 Prompt-file input has a 4 MiB (4,194,304 byte) limit for both regular files and `--prompt-file -`. Oversized input and non-regular files are refused with exit 2 before runtime startup. Files are opened nonblocking, checked by descriptor before reading, and read in bounded chunks (at most one extra byte to detect growth beyond the limit); stdin stops at the first chunk exceeding the limit.
 
