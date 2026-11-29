@@ -29,9 +29,11 @@ Both new test files are classified in the Windows core manifest. The original up
 
 Review checks: lint, imports:check, typecheck:tests (665 existing debt diagnostics, no new errors) and docs:check pass. The requested area run has 6685 passed, 5 skipped and 7 failures across 519 files. Six failures exactly match the isolated baseline on merged main `8015dd2a0` (101 passed, 1 skipped, 6 failed). The additional failure is the existing subscription-signin absence test's 20-second CLI subprocess timeout; its isolated rerun passes 3/3 on both the PR branch and merged main. The dispatch/read-scope seams also pass 151/151. The extended suite is not reported as green.
 
-## Third review for #326
+## Third review for #326 (historical)
 
 Merged main `597dcf8c5` in `64f69314e`, preserving both sides of the Windows manifest conflict, then merged main `624a424f9` in `2528f6cae`. The latter brought provider fixes during verification, so the requested area suite was rerun after that merge. All six review commits use the owner noreply address; all three new test modules are explicitly classified in the Windows manifest.
+
+The fourth review below keeps these protections while correcting the distinction between explicit and derived local posture, honoring the loaded Shield off override, and bounding descriptor reads. The third review's generic local-posture and global-Shield statements are historical, not the final admission rule.
 
 | Point | Commit | Test and fail-before evidence |
 | --- | --- | --- |
@@ -45,3 +47,19 @@ Merged main `597dcf8c5` in `64f69314e`, preserving both sides of the Windows man
 Targeted verification passed: 27 URL/real-turn cases; 51 forced-Shield/admission cases; 50 provider/manifest cases; 84 file/scope/describe/admission cases (one existing skip); four incognito/meter cases. These targeted runs overlap; their counts are not added into a separate suite total. Final results are recorded under `thirdReview` in the JSON report.
 
 Third review final checks: lint, imports:check, typecheck:tests (665 existing debt diagnostics, no new errors) and docs:check pass. After the final main merge, the requested area run has 6851 passed, 5 skipped and 6 failed across 522 files. All six failures exactly match the isolated baseline on main 624a424f9 (101 passed, 1 skipped, 6 failed); there are no new area failures. All added tests pass. The complete area suite is not reported as green.
+
+## Fourth review for #326
+
+Merged/fetched `origin/main` before work: main `624a424f9` was already included. The five problem commits below use the owner noreply address. All added tests extend existing files already classified in the Windows manifest; no new test file or exclusion is introduced.
+
+| Point | Commit | Test and fail-before evidence |
+| --- | --- | --- |
+| Explicit versus derived local posture | `67e63df6a` | Two failures before the fix in `vision-real-turn.test.ts`: actual `runtime.runTurn` with HTTP capture for compatible and llama-server at `192.0.2.2`, without `modelMode` or Shield. Images now follow the text. The same matrix still rejects explicit provider-local mode, selected local run mode, a compatible local model pin and Shield; llama-server per-turn pins retain their pre-existing cloud-only validation refusal. Step and batch carry the serving mode source; only an explicit choice gates remote image egress. The text path itself has no such local-only destination refusal. |
+| Correct overlapping refusal reason | `f5f2814ed` | Six failures before the fix in `vision-shield-routing.test.ts`, covering all public URL spellings with both Shield and explicit local posture. Refusal now names Privacy Shield and still reads/sends nothing. |
+| Honor loaded provider Shield off | `e075cd467` | Two failures before the fix in `vision-real-turn.test.ts`, with both provider kinds. Global Shield is on, provider Shield is off: text is clear and an otherwise admitted image now follows it. Loaded override precedence matches the adapter. Offline, explicit local choice, provider/host admission and all file controls remain independent. |
+| Clear missing-file result | `94b52e640` | Two failures before the fix in `vision/load-image-races.test.ts`: missing before dispatch and removed after admission. The result now says image file not found, names the path and carries `reason: image-file-not-found` with `retryable: false`; no automatic empty retry is invited. A null admission stamp still cannot authorize a later-appearing file. |
+| Bound growing-file reads | `93d78f149` | One failure before the fix in `vision/load-image-races.test.ts`: after initial checks a file grows to 4016 bytes with a 1000-byte cap. Before the fix all 4016 bytes were read; after it no more than 1001 are read, oversize is refused and the descriptor closes. Reads use bounded chunks and the original verified descriptor; previous substitution, identity, scope and format cases still pass. |
+
+Targeted runs pass: 232 turn/dispatch/admission cases after the posture fix; 33 refusal-reason cases; three Shield/override HTTP cases; 53 missing-file/format/describe cases with one existing skip; 58 descriptor/scope/format/describe cases with one existing skip. These runs overlap. Final area and baseline comparison are recorded under `fourthReview` in the JSON report.
+
+Fourth review final checks: lint, imports:check, typecheck:tests (665 existing debt diagnostics, no new errors) and docs:check pass. The requested area run has 6872 passed, 5 skipped and 6 failed across 522 files. All six failures exactly match the existing isolated baseline on the same unchanged main 624a424f9 (101 passed, 1 skipped, 6 failed). No new area failure is present, and all added tests pass. The other shared-loader consumers pass 35/35. The complete area suite is not reported as green.

@@ -290,5 +290,116 @@
       "Incognito retains only aggregate daily spend counters; no image copy is created."
     ],
     "noreply": "All six problem commits and both main merges use the owner noreply address."
+  },
+  "fourthReview": {
+    "date": "2026-11-29",
+    "testedHead": "93d78f149",
+    "baseCommit": "624a424f9bea659dda6ef5fe2d45139519b63ffb",
+    "mainIntegration": "git fetch/merge origin/main before work reported already up to date; refreshed and confirmed ancestry before publication.",
+    "fixes": [
+      {
+        "point": "Modalità locale esplicita, distinta dalla deduzione",
+        "commit": "67e63df6a",
+        "tests": [
+          "src/runtime/vision-real-turn.test.ts > public URL follows explicit posture"
+        ],
+        "failedBefore": 2,
+        "evidence": "Due runTurn reali con HTTP, compatible e llama-server su 192.0.2.2 senza modelMode/Shield: immagini ammesse come il testo. Restano i rifiuti per provider-local, run mode locale selezionata, pin locale e Shield; il pin per-turno llama-server conserva il rifiuto cloud-only preesistente. Step/batch trasmettono modelModeSource e il runtime distingue stored da effective."
+      },
+      {
+        "point": "Motivo Shield prioritario",
+        "commit": "f5f2814ed",
+        "tests": [
+          "src/runtime/vision-shield-routing.test.ts > reports Shield first"
+        ],
+        "failedBefore": 6,
+        "evidence": "Con Shield e locale esplicito entrambi attivi, tutte le sei forme di URL pubblici riportano Privacy Shield; letture e invii restano zero."
+      },
+      {
+        "point": "Override Shield off allineato al testo",
+        "commit": "e075cd467",
+        "tests": [
+          "src/runtime/vision-real-turn.test.ts > public URL follows explicit posture (shield-off)"
+        ],
+        "failedBefore": 2,
+        "evidence": "Compatible e llama-server con Shield globale on e override del provider off: il testo è in chiaro e l'immagine raggiunge lo stesso host. La policy caricata prevale; offline, locale esplicito e gli altri guard restano attivi."
+      },
+      {
+        "point": "Errore chiaro per file mancanti",
+        "commit": "94b52e640",
+        "tests": [
+          "src/tools/vision/load-image-races.test.ts > reports a missing image"
+        ],
+        "failedBefore": 2,
+        "evidence": "Mancante prima del dispatch o rimosso dopo l'ammissione: image-file-not-found, retryable false e percorso chiaro, senza il consiglio di riprovare a vuoto. Nessuna lettura o trasmissione."
+      },
+      {
+        "point": "Lettura limitata anche se il file cresce",
+        "commit": "93d78f149",
+        "tests": [
+          "src/tools/vision/load-image-races.test.ts > reads at most maxImageBytes plus one"
+        ],
+        "failedBefore": 1,
+        "evidence": "Prima: 4016 byte letti con cap 1000. Dopo: non più di 1001 byte dal descrittore verificato, chunk fino a 64 KiB, rifiuto dell'eccesso e chiusura del descrittore. Scope, identità e controlli dopo lettura restano attivi."
+      }
+    ],
+    "checks": {
+      "lint": "passed",
+      "imports:check": "passed; 0 runtime cycles, 0 exceptions",
+      "typecheck:tests": "passed; 665 explicit existing debt diagnostics, no new errors",
+      "docs:check": "passed"
+    },
+    "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent scripts/run-windows-core-tests.test.ts --maxWorkers=2 --reporter=default --reporter=json",
+    "areaResult": {
+      "filesPassed": 517,
+      "filesFailed": 5,
+      "testsPassed": 6872,
+      "testsFailed": 6,
+      "testsSkipped": 5
+    },
+    "baselineResult": {
+      "filesPassed": 0,
+      "filesFailed": 5,
+      "testsPassed": 101,
+      "testsFailed": 6,
+      "testsSkipped": 1
+    },
+    "baselineEvidence": "The existing isolated baseline was run on the exact same unchanged main commit 624a424f9; failure names match the fourth review run exactly.",
+    "failuresReproducedOnMain": [
+      {
+        "file": "agent-profiles/profile-loader.test.ts",
+        "test": "loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace"
+      },
+      {
+        "file": "runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "agent/progress/read-coverage.test.ts",
+        "test": "read-coverage detection end to end sees a symlink and its target as one file"
+      },
+      {
+        "file": "runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ],
+    "newAreaFailures": [],
+    "loaderConsumerTests": {
+      "passed": 35,
+      "files": [
+        "src/tools/video/generate.test.ts",
+        "src/tools/os/media-text/media-text.test.ts"
+      ]
+    },
+    "testClassification": "No new test files; additions extend the existing Windows-classified vision-real-turn, vision-shield-routing and load-image-races modules.",
+    "noreply": "All five problem commits use the owner noreply address."
   }
 }
