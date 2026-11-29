@@ -1,3 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { loadDotenvFromStateDir } from "../../config/load-dotenv.js";
+import { clearProcessSecretsForTests } from "../../error-reporting/process-secrets.js";
+import { SessionStore } from "../../session/session-store.js";
 import { describe, expect, it, vi } from "vitest";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { SlotManager } from "../../llm/slot-manager.js";
@@ -412,4 +418,19 @@ describe("step batch lifecycle owner seams", () => {
       config.agent.maxParallelToolCalls = cap;
     }
   });
+});
+
+it("masks configured-only dotenv owner values in committed session details",()=>{
+ const dir=mkdtempSync(join(tmpdir(),"w52-step-config-")),value="FourthStepOwner_813kLmOpaque";
+ const prior=process.env.ATOMIC_AGENT_API_KEY;delete process.env.ATOMIC_AGENT_API_KEY;
+ const store=new SessionStore({dbFile:join(dir,"sessions.sqlite")});
+ try{
+ writeFileSync(join(dir,".env"),`ATOMIC_AGENT_API_KEY=${value}\n`);loadDotenvFromStateDir(dir);
+ const {ctx,deps}=fixture();const call={tool:"os.fs.read",args:{path:"/fixture/file"}};register(deps,call.tool);
+ const completion=result([call]),{prompt}=prepareStepInference(ctx,deps),policy=createStepBatchPolicy(ctx,deps,()=>false);
+ const admission=prepareStepDispatch(ctx,deps,{kind:"single",calls:[call]},completion,policy);
+ const compressed=compressToolResult({tool:call.tool,status:"ok",output:"read complete",details:{payload:{opaque:value}}});
+ const outcome=commitStepBatch({ctx,deps,prompt,completion,reasoning:"",admission,batchOutcome:{results:[{batchIndex:0,call,resourceClass:"pure_read",durationMs:0,cancelled:false,compressed}],cancelled:false,loopSignals:[]},stepDurationMs:0,progressNote:null,trimmedBatchNotice:undefined,waveSplitNotice:undefined});
+ store.save(outcome.nextSession);expect(JSON.stringify(store.load(ctx.session.id)?.latestResult)).not.toContain(value);
+ }finally{store.close();clearProcessSecretsForTests();if(prior===undefined)delete process.env.ATOMIC_AGENT_API_KEY;else process.env.ATOMIC_AGENT_API_KEY=prior;rmSync(dir,{recursive:true,force:true});}
 });

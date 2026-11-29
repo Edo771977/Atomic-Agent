@@ -295,7 +295,7 @@ In the TUI, `/settings <words>` searches the same list. The desktop app shows it
 | `memory.consolidation.cooldownMs` | `number` | `86400000` | Episodes younger than this are not consolidated yet, in ms. Default 24 hours. |
 | `memory.consolidation.minClusterSize` | `number` | `3` | Fewest related episodes the consolidator distils into a lesson. |
 | `memory.consolidation.maxClustersPerTick` | `number` | `5` | Most clusters one consolidator run distils. |
-| `memory.consolidation.requireSharedTag` | `boolean` | `true` | Only cluster episodes that share at least one tag. |
+| `memory.consolidation.requireSharedTag` | `boolean` | `true` | Require a shared topic tag. When false, split link components by exact workingDir, with global notes separate; each group must reach minClusterSize. |
 | `memory.consolidation.distillTimeoutMs` | `number` | `45000` | Timeout of the model call that distils one cluster, in ms. |
 | `memory.voting.enabled` | `boolean` | `true` | Master switch. When `false` the vote sub-call is skipped, decay does not run, and the lesson recall reranker treats every row as if `vote_score = 0`. Default `true`. |
 | `memory.voting.maxVotePerItem` | `number` | `50` | Clamp on `\|vote_score\|`. Each UPVOTE/DOWNVOTE is `+1`/`-1` and the row is pinned in `[-maxVotePerItem, +maxVotePerItem]`. Must be > 0; bootstrap rejects 0. Default `50`. |
