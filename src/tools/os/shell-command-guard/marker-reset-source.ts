@@ -4,20 +4,23 @@ import { isComputedWord, liftSubstitutions } from "./command-substitution.js";
 import { lexShellLine } from "./shell-line-lexer.js";
 import { maskHeredocBodies } from "./heredoc-bodies.js";
 import { credentialCommandParameter, credentialPrintfAssignment } from "./credential-parameters.js";
+import { credentialEnvCommand } from "./credential-env-command.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { builtinWords } from "./marker-command-prefix.js";
+import { posix } from "node:path";
 
 interface Stage {
   words: string[];
   dynamic: Set<number>;
   substitutions: Map<number, string[]>;
+  processInputs: Set<number>;
   inputs: string[];
   outputs: Array<{ path: string; append: boolean }>;
   pipe: boolean;
 }
 const MARKER = "ATOMIC_AGENT_TOOL_CHILD";
 const assignment = /^([A-Za-z_]\w*)(?:\[[^\]]*\])?=(.*)$/s;
-const stage = (): Stage => ({ words: [], dynamic: new Set(), substitutions: new Map(), inputs: [], outputs: [], pipe: false });
+const stage = (): Stage => ({ words: [], dynamic: new Set(), substitutions: new Map(), processInputs: new Set(), inputs: [], outputs: [], pipe: false });
 
 function commandWords(words: readonly string[]): readonly string[] {
   if (words[0] === "function" && words.includes("{")) words = words.slice(words.indexOf("{") + 1);
@@ -44,8 +47,10 @@ function parse(source: string, ansiCQuotes: boolean): { stages: Stage[]; bodies:
     if (token.kind === "word") {
       const index = current.words.length;
       if (token.dynamic) current.dynamic.add(index);
-      const bodies = lifted?.placements?.filter(part => token.span && part.start >= token.span[0] && part.start < token.span[1]).map(part => masked.restore(lifted.inner[part.index]!)) ?? [];
+      const placements = lifted?.placements?.filter(part => token.span && part.start >= token.span[0] && part.start < token.span[1]) ?? [];
+      const bodies = placements.map(part => masked.restore(lifted!.inner[part.index]!));
       if (bodies.length) current.substitutions.set(index, bodies);
+      if (placements.some(part => part.process === "in")) current.processInputs.add(index);
       current.words.push(masked.restore(token.text));
     } else if (token.kind === "redirect") {
       const value = tokens[++i];
@@ -63,10 +68,22 @@ function parse(source: string, ansiCQuotes: boolean): { stages: Stage[]; bodies:
 function formatLiteral(args: readonly string[]): string | undefined {
   const words = args[0] === "--" ? args.slice(1) : args;
   const format = words[0];
-  if (format === undefined || /%(?![%sb])/.test(format)) return undefined;
-  let index = 1;
-  const text = format.replace(/%([%sb])/g, (_match, type: string) => type === "%" ? "%" : words[index++] ?? "");
-  return text.replace(/\\([nrt\\])/g, (_match, escape: string) => ({ n: "\n", r: "\r", t: "\t", "\\": "\\" })[escape]!).slice(0, 16_384);
+  if (format === undefined || /%(?![%sb])|\\(?![nrt\\])/.test(format)) return undefined;
+  const unescape = (text: string) => text.replace(/\\([nrt\\])/g, (_match, escape: string) => ({ n: "\n", r: "\r", t: "\t", "\\": "\\" })[escape]!);
+  let index = 1, text = "", passes = 0, unsupported = false;
+  do {
+    const before = index;
+    text += format.replace(/%([%sb])|\\([nrt\\])/g, (_match, type: string | undefined, escape: string | undefined) => {
+      if (escape !== undefined) return unescape("\\" + escape);
+      if (type === "%") return "%";
+      const value = words[index++] ?? "";
+      if (type === "b" && /\\(?![nrt\\])/.test(value)) unsupported = true;
+      return type === "b" ? unescape(value) : value;
+    });
+    if (unsupported || text.length > 16_384 || ++passes > 128) return undefined;
+    if (index === before) break;
+  } while (index < words.length);
+  return text;
 }
 
 /** Recognize only syntactic reset operands and code inputs, not arbitrary data. */
@@ -80,6 +97,8 @@ export function analyzeMarkerResetSource(input: GuardInput): { evidence: string[
 function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: string[]; scripts: string[] } {
   const evidence: string[] = [], scripts: string[] = [];
   const values = new Map<string, string>();
+  const files = new Map<string, string>();
+  const fileHints = new Map<string, string>();
   let remaining = 2048;
   const resolve = (word: string, dynamic: boolean, bodies: readonly string[] = [], depth = 0): string => {
     let result = word;
@@ -93,21 +112,47 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
     return result.replace(/\$(?:\{([A-Za-z_]\w*)(?:\[[^\]]*\])?\}|([A-Za-z_]\w*))/g, (whole, braced: string, bare: string) => values.get(braced ?? bare) ?? whole);
   };
   const expanded = (part: Stage, index: number, depth: number) => resolve(part.words[index] ?? "", part.dynamic.has(index), part.substitutions.get(index), depth);
-  const literalOutput = (body: string, depth: number): string | undefined => {
-    if (depth >= 8) return undefined;
-    const parsed = parse(body, ansiCQuotes);
-    if (parsed.ambiguous || parsed.stages.length !== 1) return undefined;
-    const part = parsed.stages[0]!;
+  const outputOf = (part: Stage, depth: number, stdin?: string): string | undefined => {
     const target = shellWrapperSegments(commandWords(part.words)).at(-1) ?? [];
     const offset = part.words.length - target.length;
     const args = target.slice(1).map((_word, index) => expanded(part, offset + index + 1, depth));
-    if (args.some(word => isComputedWord(word))) return undefined;
-    if (programName(target[0] ?? "") === "echo") return args.filter((word, index) => index !== 0 || !/^-[nEe]+$/.test(word)).join(" ") + (args[0]?.includes("n") && args[0].startsWith("-") ? "" : "\n");
+    if (args.some((word, index) => part.dynamic.has(offset + index + 1) && isComputedWord(word))) return undefined;
+    if (programName(target[0] ?? "") === "echo") {
+      const flags = /^-[nEe]+$/.test(args[0] ?? "") ? args[0]! : "";
+      const text = (flags ? args.slice(1) : args).join(" ");
+      const output = flags.includes("e") ? formatLiteral(["%b", text]) : text;
+      return output === undefined ? undefined : output + (flags.includes("n") ? "" : "\n");
+    }
+    if (programName(target[0] ?? "") === "cat") {
+      if (!args.length) return stdin;
+      const content = args.map(path => files.get(posix.normalize(path)));
+      return content.some(text => text === undefined) ? undefined : content.join("");
+    }
     return programName(target[0] ?? "") === "printf" && !credentialPrintfAssignment(target) ? formatLiteral(args) : undefined;
+  };
+  const literalOutput = (body: string, depth: number): string | undefined => {
+    if (depth >= 8) return undefined;
+    const parsed = parse(body, ansiCQuotes);
+    if (parsed.ambiguous) return undefined;
+    let output = "", stdin: string | undefined;
+    for (const part of parsed.stages) {
+      const text = outputOf(part, depth, stdin);
+      if (text === undefined) return undefined;
+      if (part.pipe) stdin = text;
+      else { if (!part.outputs.length) output += text; stdin = undefined; }
+      if (output.length > 16_384) return undefined;
+    }
+    return output;
+  };
+  const opaqueCode = (text: string) => {
+    // Only reached at a real code-input boundary, never for ordinary data.
+    if (text.replace(/["'\\]/g, "").includes("ATOMIC_AGENT_TOOL")) {
+      evidence.push(text); scripts.push("$__computed__");
+    }
   };
   const visit = (source: string, depth: number, directWords?: readonly string[]): void => {
     if (depth >= 8 || remaining <= 0) { evidence.push(source); return; }
-    const parsed = directWords ? { stages: [{ ...stage(), words: [...directWords], dynamic: new Set(directWords.flatMap((word, index) => isComputedWord(word) ? [index] : [])) }], bodies: [], ambiguous: false } : parse(source, ansiCQuotes);
+    const parsed = directWords ? { stages: [{ ...stage(), words: [...directWords] }], bodies: [], ambiguous: false } : parse(source, ansiCQuotes);
     // Collect only actual assignments and loop lists; data arguments never bind.
     for (const part of parsed.stages) {
       const words = commandWords(part.words), offset = part.words.length - words.length;
@@ -119,9 +164,22 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
         values.set(assigned[1]!, resolve(assigned[2]!, part.dynamic.has(offset + i), part.substitutions.get(offset + i), depth));
       }
       if (["for", "select"].includes(words[0] ?? "") && words[2] === "in" && words[1]) values.set(words[1], words.slice(3).map((_word, index) => expanded(part, offset + index + 3, depth)).join(" "));
+      for (const target of shellWrapperSegments(words)) if (programName(target[0] ?? "") === "env") {
+        const start = part.words.length - target.length;
+        const end = target.length - credentialEnvCommand(target.slice(1)).command.length;
+        for (let i = 1; i < end; i++) {
+          const assigned = assignment.exec(target[i]!);
+          if (!assigned) continue;
+          values.set(assigned[1]!, resolve(assigned[2]!, part.dynamic.has(start + i), part.substitutions.get(start + i), depth));
+          if (assigned[1] === MARKER && (assigned[2] === "" || part.dynamic.has(start + i))) evidence.push(MARKER);
+        }
+      }
     }
-    for (const part of parsed.stages) {
+    let previousOutput: string | undefined;
+    for (let stageIndex = 0; stageIndex < parsed.stages.length; stageIndex++) {
+      const part = parsed.stages[stageIndex]!;
       if (--remaining < 0) break;
+      const stdin = stageIndex > 0 && parsed.stages[stageIndex - 1]!.pipe ? previousOutput : undefined;
       const words = commandWords(part.words);
       // `{unset,NAME}` expands to an unset command and its operand.
       const braceUnset = /^\{unset,([^{}]+)\}$/.exec(words[0] ?? "");
@@ -130,7 +188,7 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
       const declaration = ["declare", "typeset", "local", "export", "readonly", "set"].includes(words[0] ?? "");
       for (let i = declaration ? 1 : 0; i < words.length; i++) {
         const assigned = assignment.exec(words[i]!);
-        if (assigned?.[1] === MARKER && (assigned[2] === "" || isComputedWord(assigned[2]!))) evidence.push(MARKER);
+        if (assigned?.[1] === MARKER && (assigned[2] === "" || part.dynamic.has(part.words.length - words.length + i))) evidence.push(MARKER);
         if (!declaration && !assigned) break;
       }
       for (const target of shellWrapperSegments(words)) {
@@ -151,15 +209,44 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
         }
         const formatted = credentialPrintfAssignment(target);
         if (formatted) {
-          const output = formatted.args.some(isComputedWord) ? undefined : formatLiteral(formatted.args);
+          const output = formatted.args.some((word, index) => part.dynamic.has(offset + index + 3) && isComputedWord(word)) ? undefined : formatLiteral(formatted.args);
           if (output !== undefined) values.set(formatted.name, output);
           if (formatted.name === MARKER && (output === undefined || output === "")) evidence.push(MARKER);
         }
         const code = (body: string) => { scripts.push(body); visit(body, depth + 1); };
-        if (name === "eval") code(args.map((_arg, index) => expanded(part, offset + index + 1, depth)).filter((arg, index) => index !== 0 || arg !== "--").join(" "));
+        if (name === "eval") {
+          for (let i = 1; i < target.length; i++) if (expanded(part, offset + i, depth).includes("$__computed__")) for (const body of part.substitutions.get(offset + i) ?? []) opaqueCode(body);
+          code(args.map((_arg, index) => expanded(part, offset + index + 1, depth)).filter((arg, index) => index !== 0 || arg !== "--").join(" "));
+        }
         if (NESTED_SHELL_PROGRAMS.includes(name) || isComputedWord(target[0] ?? "")) for (const body of scanNestedShellOptions(args, name).scripts) code(body);
+        const sourceCommand = name === "." || name === "source";
+        const shell = NESTED_SHELL_PROGRAMS.includes(name) ? scanNestedShellOptions(args, name) : undefined;
+        if (sourceCommand || shell && !shell.runsCommand) {
+          const operand = args.findIndex(arg => !arg.startsWith("-"));
+          const index = operand < 0 ? -1 : offset + operand + 1;
+          if (index >= 0 && part.processInputs.has(index)) {
+            for (const body of part.substitutions.get(index) ?? []) { const text = literalOutput(body, depth + 1); if (text !== undefined) code(text); else opaqueCode(body); }
+          } else if (index >= 0) {
+            const path = expanded(part, index, depth);
+            const content = files.get(posix.normalize(path));
+            if (content !== undefined) code(content);
+            else { const hint = fileHints.get(posix.normalize(path)); if (hint !== undefined) opaqueCode(hint); }
+            if (["/dev/stdin", "/dev/fd/0"].includes(path)) { for (const body of part.inputs) code(body); if (stdin !== undefined) code(stdin); }
+          }
+          if (shell?.readsStdin) {
+            for (const body of part.inputs) code(body);
+            if (stdin !== undefined) code(stdin);
+            else if (stageIndex > 0 && parsed.stages[stageIndex - 1]!.pipe) opaqueCode(parsed.stages[stageIndex - 1]!.words.join(" "));
+          }
+        }
         if (name === "trap") { const index = args[0] === "--" ? 1 : 0; if (args[index] && !args[index]!.startsWith("-") && args.length > index + 1) code(args[index]!); }
         if (name === "alias") for (const arg of args) { const equals = arg.indexOf("="); if (equals >= 0) code(arg.slice(equals + 1)); }
+      }
+      previousOutput = outputOf(part, depth, stdin);
+      for (const destination of part.outputs) {
+        const path = posix.normalize(resolve(destination.path, isComputedWord(destination.path), [], depth));
+        if (previousOutput === undefined) { files.delete(path); fileHints.set(path, part.words.join(" ")); }
+        else { files.set(path, destination.append ? (files.get(path) ?? "") + previousOutput : previousOutput); fileHints.delete(path); }
       }
     }
     for (const body of parsed.bodies) visit(body, depth + 1);
