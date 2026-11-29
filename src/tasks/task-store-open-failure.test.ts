@@ -21,6 +21,20 @@ describe("TaskStore failed initialization", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it("reopens an up-to-date database while another connection holds the write lock", () => {
+    const writer = new DatabaseCtor(dbFile);
+    let reopened: TaskStore | undefined;
+    try {
+      writer.exec("BEGIN IMMEDIATE");
+      reopened = new TaskStore({ dbFile });
+      expect(reopened.list()).toEqual([]);
+    } finally {
+      reopened?.close();
+      writer.exec("ROLLBACK");
+      writer.close();
+    }
+  });
+
   it("closes a database rejected for a newer schema before returning the error", () => {
     const db = new DatabaseCtor(dbFile);
     db.prepare("UPDATE schema_meta SET value = '999' WHERE key = 'version'").run();

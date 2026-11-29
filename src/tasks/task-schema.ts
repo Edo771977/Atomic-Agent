@@ -98,15 +98,7 @@ export interface TaskDatabaseLike {
 
 export function applyMigrations(db: TaskDatabaseLike): void {
   db.exec(BASE_SCHEMA);
-  const row = db
-    .prepare(`SELECT value FROM schema_meta WHERE key = 'version'`)
-    .get() as { value: string } | undefined;
-  const current = row ? Number.parseInt(row.value, 10) : 0;
-  if (current > TASK_SCHEMA_VERSION) {
-    throw new Error(
-      `tasks.sqlite schema version ${current} is newer than the supported ${TASK_SCHEMA_VERSION}; refusing to downgrade`,
-    );
-  }
+  const current = readSchemaVersion(db);
   if (current < 2) {
     db.exec(V2_MIGRATION);
   }
@@ -121,4 +113,23 @@ export function applyMigrations(db: TaskDatabaseLike): void {
     `INSERT INTO schema_meta (key, value) VALUES ('version', ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
   ).run(String(TASK_SCHEMA_VERSION));
+}
+
+/** Read before acquiring a writer; applyMigrations rechecks under the lock. */
+export function taskSchemaNeedsMigration(db: TaskDatabaseLike): boolean {
+  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'schema_meta'").get()) return true;
+  return readSchemaVersion(db) !== TASK_SCHEMA_VERSION;
+}
+
+function readSchemaVersion(db: TaskDatabaseLike): number {
+  const row = db
+    .prepare(`SELECT value FROM schema_meta WHERE key = 'version'`)
+    .get() as { value: string } | undefined;
+  const current = row ? Number.parseInt(row.value, 10) : 0;
+  if (current > TASK_SCHEMA_VERSION) {
+    throw new Error(
+      `tasks.sqlite schema version ${current} is newer than the supported ${TASK_SCHEMA_VERSION}; refusing to downgrade`,
+    );
+  }
+  return current;
 }
