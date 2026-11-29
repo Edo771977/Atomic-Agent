@@ -53,6 +53,9 @@ export function readRecordedEnginePid(pidPath: string): RecordedEnginePid | unde
     return record as RecordedEnginePid;
   } catch { return undefined; }
 }
+export function writeRecordedEnginePid(pidPath: string, record: RecordedEnginePid): void {
+  writeFileSync(`${pidPath}.identity.json`, JSON.stringify(record), { mode: 0o600 });
+}
 /** Called only for the child just spawned from the known managed executable. */
 export async function recordEnginePid(pidPath: string, pid: number, executable: string): Promise<void> {
   // Tracking exists before any bounded OS probe (including a cold PowerShell).

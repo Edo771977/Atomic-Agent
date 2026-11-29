@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -22,13 +22,15 @@ afterEach(async () => {
   }
 });
 
-async function fixture() {
+async function fixture(alias?: string) {
   const dir = mkdtempSync(join(tmpdir(), "w43-native-"));
   const bin = join(dir, "backend", process.platform === "win32" ? "llama-server.exe" : "llama-server");
   mkdirSync(join(dir, "backend"));
   copyFileSync(process.execPath, bin);
   writeFileSync(resolveVersionFilePath(dir), "{}");
-  const child = spawn(bin, ["-e", "require('net').createServer().listen(0,'127.0.0.1',function(){console.log(this.address().port)})"], {
+  const script = alias === undefined ? "require('net').createServer().listen(0,'127.0.0.1',function(){console.log(this.address().port)})"
+    : `require('http').createServer((req,res)=>{res.setHeader('content-type','application/json');res.end(JSON.stringify(req.url==='/v1/models'?{data:[{id:${JSON.stringify(alias)}}]}:{status:'ok'}))}).listen(0,'127.0.0.1',function(){console.log(this.address().port)})`;
+  const child = spawn(bin, ["-e", script], {
     stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
   });
   fixtures.push({ child, dir });
@@ -42,6 +44,15 @@ async function fixture() {
 }
 
 describe.skipIf(!["linux", "win32"].includes(process.platform))("native registered PID safety, real OS and subprocesses", () => {
+  it("adopts a healthy legacy server on its recorded port, registers it, then stops it", async () => {
+    const f = await fixture("legacy-alias");
+    writeFileSync(f.pidPath, String(f.pid));
+    const old = new Date(Date.now() - 20 * 60_000); utimesSync(f.pidPath, old, old);
+    expect(await reclaimManagedPort({ port: f.port, role: "chat", ownDataDir: f.dir, alias: "legacy-alias", avoidPorts: [] })).toEqual({ kind: "adopted", pid: f.pid });
+    expect(readRecordedEnginePid(f.pidPath)?.pidStartTimeMs).toBeGreaterThan(0);
+    await stopDaemon(f.dir, { port: f.port, timeoutMs: 2000 });
+    expect(await isPortOpen(f.port)).toBe(false);
+  }, 30_000);
   it.skipIf(process.platform !== "linux").each(["replace", "rename"])("stops the same registered process after a backend %s", async operation => {
     const f = await fixture();
     await recordEnginePid(f.pidPath, f.pid, f.bin);

@@ -94,15 +94,12 @@ describe("reclaimManagedPort", () => {
   it("never stops a server that is not atomic-agent's; moves past the embedding port", async () => {
     const d = deps({ holder: holder(null) });
     const out = await reclaimManagedPort(req, d);
-    expect(out).toEqual({
-      kind: "moved",
-      port: 19093,
-      why: "port 19091 is held by pid 46051 (llama-server), which is not an atomic-agent server",
-    });
+    expect(out).toMatchObject({ kind: "moved", port: 19093 });
     expect(d.stopped).toEqual([]);
-    expect(describeReclaim(out, "chat server", 19091)).toBe(
-      "local-llm: chat server on port 19093 (saved to config) — port 19091 is held by pid 46051 (llama-server), which is not an atomic-agent server",
-    );
+    const message = describeReclaim(out, "chat server", 19091)!;
+    expect(message).toContain("not an atomic-agent server");
+    expect(message).toContain("pid 46051 still holds port 19091");
+    expect(message).toContain(process.platform === "win32" ? "taskkill /PID 46051" : "kill -TERM 46051");
   });
 
   it("never stops a holder it cannot identify", async () => {
