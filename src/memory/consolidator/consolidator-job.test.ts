@@ -11,6 +11,8 @@ import { AgentMetrics } from "../../tracing/agent-metrics.js";
 
 import { ConsolidatorJob } from "./consolidator-job.js";
 import { DistillRunner } from "./distill-runner.js";
+import { createEmptySessionState } from "../../session/session-state.js";
+import { finalizeAgentTurn, type TurnFinalizationContext } from "../../agent/turn/turn-finalization.js";
 
 type Event = { name: string; value: number; tags?: Record<string, string> };
 
@@ -227,6 +229,26 @@ describe("ConsolidatorJob (phase 5, scenario 5.A)", () => {
       clustersConsidered: 0,
       lessonsCreated: 0,
     });
+  });
+
+  it("forms no tag cluster from incognito turn finalization", async () => {
+    h.dispose(); h = makeHarness({ requireSharedTag: true });
+    const state = createEmptySessionState({ id: "incognito-cluster", workingDir: "/w", incognito: { since: 1, owner: "{}" } });
+    const context: TurnFinalizationContext = {
+      state, options: { maxSteps: 3, signal: new AbortController().signal, userMessage: "private deployment advice" },
+      reason: "reply", stepsTaken: 1, turnIndex: 0, turnStartedAt: 10, taskStartedAt: 10, stepCeiling: 3,
+      stopCause: "step_ceiling", creditStop: null, endedOnFinalizationStep: false,
+      surfacedLessonIds: new Set(), surfacedProcedureIds: new Set(), surfacedNoteIds: new Set(),
+    };
+    let reflections = 0;
+    finalizeAgentTurn(context, { reflectionRunner: { abortPending() {}, reflect: async () => {
+      reflections++;
+      for (let i = 0; i < 3; i++) h.memoryStore.store({ content: `private deployment advice ${i}`, tags: ["deployment"] });
+    } } }, () => []);
+    expect(reflections).toBe(0);
+    const result = await h.job.runOnce();
+    expect(result.clustersConsidered).toBe(0);
+    expect(h.llmCalls).toBe(0);
   });
 
   it("promotes a 3-episode CC into one lesson and archives parents (5.A.1, 5.A.2, 5.A.3, 5.A.5, 5.A.8)", async () => {
