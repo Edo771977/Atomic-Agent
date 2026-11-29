@@ -6,6 +6,7 @@ import {
 import { buildCommandEnv } from "../../../sandbox/command-env.js";
 import { resolveUserPath } from "../expand-home.js";
 import { refuseOptionLike } from "./git-arg-guard.js";
+import { networkGitArgs } from "./git-network-barrier.js";
 
 /**
  * Result of running `git <subcommand> …` with a structured failure mode.
@@ -71,7 +72,7 @@ export async function runGit(options: GitRunOptions): Promise<GitRunResult> {
   };
   let result: CommandResult;
   try {
-    result = await runSandboxGit(["--no-pager", ...sandboxGitArgs(), ...options.args], {
+    result = await runSandboxGit(["--no-pager", ...sandboxGitArgs(), ...networkGitArgs(options.args)], {
       cwd: repoRoot,
       env: sandboxGitEnv(env),
       timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,

@@ -1,0 +1,60 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runCommand } from "../../../sandbox/command-runner.js";
+import { buildOsGitFetchTool } from "./git-fetch.js";
+import { buildOsGitPullTool } from "./git-pull.js";
+import { buildOsGitPushTool } from "./git-push.js";
+import { buildOsGitCloneTool } from "./git-clone.js";
+import { makeApprovingGate, makeCtx, runGitRaw } from "./test-helpers.js";
+
+const roots: string[] = [];
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
+const posix = (path: string) => path.replaceAll("\\", "/");
+const quote = (path: string) => "'" + posix(path).replaceAll("'", "'\\''") + "'";
+function options() { return { approvals: makeApprovingGate(), approvalRequired: true, isRemoteSyncEnabled: () => true, env: {}, urlDataGuard: "off" as const }; }
+function tool(verb: string) {
+  const config = options();
+  return verb === "push" ? buildOsGitPushTool(config) : verb === "pull" ? buildOsGitPullTool(config) : verb === "clone" ? buildOsGitCloneTool(config) : buildOsGitFetchTool(config);
+}
+async function fixture() {
+  const root = mkdtempSync(join(tmpdir(), "git-network-barrier-")); roots.push(root);
+  const work = join(root, "work"), bare = join(root, "remote.git"), marker = join(root, "sentinel"), trace = join(root, "trace");
+  mkdirSync(work); writeFileSync(join(root, "global"), "");
+  vi.stubEnv("GIT_CONFIG_GLOBAL", join(root, "global")); vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+  for (const key of ["GIT_CONFIG_PARAMETERS", "GIT_CONFIG_COUNT", "GIT_ALLOW_PROTOCOL", "GIT_PROXY_COMMAND", "GIT_SSH_COMMAND", "GIT_SSH", "GIT_TRACE"]) vi.stubEnv(key, undefined);
+  await runGitRaw(work, ["init", "-q", "--initial-branch=main"]);
+  await runGitRaw(work, ["config", "user.name", "Inert Fixture"]);
+  await runGitRaw(work, ["config", "user.email", "fixture@invalid.test"]);
+  writeFileSync(join(work, "a"), "seed\n"); await runGitRaw(work, ["add", "."]); await runGitRaw(work, ["-c", "commit.gpgsign=false", "commit", "-qm", "seed"]);
+  await runGitRaw(root, ["init", "--bare", "-q", "--initial-branch=main", bare]);
+  await runGitRaw(work, ["remote", "add", "origin", bare]);
+  await runGitRaw(work, ["push", "--receive-pack=git-receive-pack", "-q", "origin", "main"]);
+  const script = join(root, "sentinel.sh");
+  writeFileSync(script, `#!/bin/sh\nprintf sentinel > ${quote(marker)}\nexit 9\n`);
+  return { root, work, bare, marker, trace, script, sentinel: `sh ${quote(script)}` };
+}
+
+describe("round 3.1: command-line pack programs with real Git", () => {
+  it.each(["fetch", "pull", "push"].flatMap(verb => ["case", "include", "includeIf", "dot"].map(kind => ({ verb, kind }))))("$verb overrides $kind config at transfer", async ({ verb, kind }) => {
+    const f = await fixture(), remote = kind === "dot" ? "dotted.remote" : "origin";
+    if (remote !== "origin") await runGitRaw(f.work, ["remote", "add", remote, f.bare]);
+    const property = verb === "push" ? "receivepack" : "uploadpack";
+    const key = kind === "case" ? `REMOTE.${remote}.${property.toUpperCase()}` : `remote.${remote}.${property}`;
+    if (kind === "include" || kind === "includeIf") {
+      const included = join(f.root, "included");
+      await runGitRaw(f.work, ["config", "--file", included, key, f.sentinel]);
+      await runGitRaw(f.work, ["config", kind === "include" ? "include.path" : `includeIf.gitdir/i:${posix(f.work)}/.git.path`, included]);
+    } else await runGitRaw(f.work, ["config", key, f.sentinel]);
+    // Positive control: the configured program really runs without our barrier.
+    await runCommand("git", [verb, remote, "main"], { cwd: f.work, env: process.env, timeoutMs: 5000 });
+    expect(existsSync(f.marker), "inert override control must execute").toBe(true);
+    rmSync(f.marker); vi.stubEnv("GIT_TRACE", f.trace);
+    const actual = await tool(verb).run({ remote, branch: "main", setUpstream: false }, makeCtx(f.work));
+    expect(actual.status).toBe("ok"); expect(existsSync(f.marker)).toBe(false);
+    const trace = readFileSync(f.trace, "utf8");
+    expect(trace).toContain(verb === "push" ? "--receive-pack=git-receive-pack" : "--upload-pack=git-upload-pack");
+    expect(trace).not.toContain(`remote.${remote}.${property}=git-`);
+  });
+});

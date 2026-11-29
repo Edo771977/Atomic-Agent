@@ -147,52 +147,21 @@ describe("review 4: local fetch and pull sources", () => {
 });
 
 describe("review 3: repository program overrides", () => {
-  it("refuses a configured name that cannot be pinned with -c key=value", async () => {
-    const root = await makeGitRepo();
-    try {
-      await runGitRaw(root, ["remote", "add", "origin=shadow", "https://inert.invalid/repo"]);
-      await runGitRaw(root, ["config", "remote.origin=shadow.receivepack", "inert-sentinel"]);
-      const original = runner.runGit;
-      const transfer = vi.fn();
-      vi.spyOn(runner, "runGit").mockImplementation(async input => {
-        if (input.args.includes("push")) { transfer(); return result(input); }
-        return original(input);
-      });
-      await expect(buildOsGitPushTool(options()).run({ remote: "origin=shadow", branch: "main", setUpstream: false }, makeCtx(root))).rejects.toThrow(/`remote`/);
-      expect(transfer).not.toHaveBeenCalled();
-    } finally { rmSync(root, { recursive: true, force: true }); }
-  });
-  it.each(["fetch", "pull", "push"])("%s pins standard programs instead of the repository sentinel", async verb => {
+  it.each(["fetch", "pull", "push"])("%s sends the standard pack program option", async verb => {
     const root = await makeGitRepo();
     try {
       await runGitRaw(root, ["remote", "add", "origin", "https://inert.invalid/repo"]);
-      await runGitRaw(root, ["config", "remote.origin.uploadpack", "inert-upload-sentinel"]);
-      await runGitRaw(root, ["config", "remote.origin.receivepack", "inert-receive-sentinel"]);
       const original = runner.runGit;
-      const sentinel = vi.fn();
       const transfers: string[][] = [];
       vi.spyOn(runner, "runGit").mockImplementation(async input => {
-        if (input.args.includes(verb)) {
-          transfers.push(input.args);
-          if (!input.args.includes("remote.origin.uploadpack=git-upload-pack") || !input.args.includes("remote.origin.receivepack=git-receive-pack")) sentinel();
-          const prefix = input.args.slice(0, input.args.indexOf(verb));
-          for (const [key, expected] of [["uploadpack", "git-upload-pack"], ["receivepack", "git-receive-pack"]]) {
-            const effective = await original({ ...input, args: [...prefix, "config", "--get", `remote.origin.${key}`] });
-            if (effective.stdout.trim() !== expected) sentinel();
-          }
-          return result(input);
-        }
+        if (input.args.includes(verb)) { transfers.push(input.args); return result(input); }
         return original(input);
       });
-      const tool = verb === "push" ? buildOsGitPushTool(options()) : verb === "pull" ? buildOsGitPullTool(options()) : buildOsGitFetchTool(options());
-      await tool.run({ repo: root, branch: "main", setUpstream: false }, makeCtx(root));
+      const selected = verb === "push" ? buildOsGitPushTool(options()) : verb === "pull" ? buildOsGitPullTool(options()) : buildOsGitFetchTool(options());
+      await selected.run({ branch: "main", setUpstream: false }, makeCtx(root));
       expect(transfers).toHaveLength(1);
-      expect(sentinel).not.toHaveBeenCalled();
-      for (const key of ["uploadpack=git-upload-pack", "receivepack=git-receive-pack"]) {
-        const at = transfers[0]!.indexOf(`remote.origin.${key}`);
-        expect(transfers[0]![at - 1]).toBe("-c");
-        expect(at).toBeLessThan(transfers[0]!.indexOf(verb));
-      }
+      expect(transfers[0]).toContain(verb === "push" ? "--receive-pack=git-receive-pack" : "--upload-pack=git-upload-pack");
+      expect(transfers[0]?.some(value => /^remote\..*\.(?:uploadpack|receivepack)=/.test(value))).toBe(false);
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });
