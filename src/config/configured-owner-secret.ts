@@ -8,7 +8,7 @@ export function configuredOwnerSecret(name: string, value: string): KnownSecret 
   // Use the same minimum length and placeholder/prose rules as environment values.
   // Unlike a verified active serve key, a saved entry is not proof of a credential.
   const normalized = value.trim();
-  if (isUsableKnownSecretValue(normalized)) return { label: name, value: normalized, exact: true };
+  if (isUsableKnownSecretValue(normalized)) return { label: name, value: normalized };
   const warningName = name.toUpperCase();
   if (!warnedWeakOwners.has(warningName)) {
     warnedWeakOwners.add(warningName);

@@ -81,3 +81,31 @@ describe("sixth review: configured padding follows environment normalization", (
     });
   }
 });
+
+
+describe("sixth review: configured values use inferred substring matching", () => {
+  const values = [
+    "test", "x", "changeme", "12345", "secret", "Ab3dEf9", "abcdefgh", "12345678",
+    "Ab3dEf9h", "Ab3dEf9hQQ", "Ab3dEf9h1234567", "Ab3dEf9h12345678",
+  ];
+  const cases = (["dotenv", "keychain"] as const).flatMap(source => values.flatMap(value =>
+    (["separate", "attached"] as const).map(placement => ({ source, value, length: value.length, placement }))));
+  for (const surface of ["memory", "text", "compressor", "deep"] as const) {
+    it.each(cases)(`${surface}: $source length=$length $placement has the same output as environment inference`, ({ source, value, placement }) => {
+      const text = placement === "attached" ? `id_${value}_x pre${value}` : `ok ${value} done`;
+      const payload = deep(text), expected = baseline(value, text, text, payload);
+      load(source, value);
+      expect(process.env[name]).toBeUndefined();
+      const actual = {
+        memory: () => containsSecret(text), text: () => maskSecrets(text, knownSecretsFromEnv()),
+        compressor: () => compressToolResult({ tool: "os.fs.read", status: "ok", output: text }).summary,
+        deep: () => maskSecretsDeep(payload, knownSecretsFromEnv()),
+      };
+      expect(actual[surface]()).toEqual(expected[surface]);
+      if ([8, 10, 15, 16].includes(value.length) && value.startsWith("Ab3")) {
+        expect(containsSecret(text)).toBe(true);
+        expect(maskSecrets(text, knownSecretsFromEnv())).not.toContain(value);
+      } else expect(maskSecretsDeep(payload, knownSecretsFromEnv())).toBe(payload);
+    });
+  }
+});
