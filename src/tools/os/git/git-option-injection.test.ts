@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,9 +7,13 @@ import { osGitBlameTool } from "./git-blame.js";
 import { osGitDiffTool } from "./git-diff.js";
 import { osGitLogTool } from "./git-log.js";
 import { osGitShowTool } from "./git-show.js";
+import { buildOsGitAddTool } from "./git-add.js";
+import { buildOsGitCommitTool } from "./git-commit.js";
+import * as runner from "./git-runner.js";
 import {
   makeCtx,
   makeGitRepo,
+  makeApprovingGate,
   runGitRaw,
   writeRepoFile,
 } from "./test-helpers.js";
@@ -29,6 +33,7 @@ describe("git read tools refuse revisions that are options", () => {
     await runGitRaw(repo, ["commit", "-m", "seed"]);
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     rmSync(repo, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
   });
@@ -80,5 +85,43 @@ describe("git read tools refuse revisions that are options", () => {
       makeCtx(repo),
     );
     expect(blame.status).toBe("ok");
+  });
+
+  it("keeps real revision expressions, ranges and message searches usable", async () => {
+    await writeRepoFile(repo, "a", "second\n");
+    await runGitRaw(repo, ["commit", "-am", "messaggio"]);
+    await runGitRaw(repo, ["tag", "v1.0.0"]);
+    await runGitRaw(repo, ["branch", "feature"]);
+    await runGitRaw(repo, ["config", "branch.main.remote", "."]);
+    await runGitRaw(repo, ["config", "branch.main.merge", "refs/heads/feature"]);
+    const sha = (await runGitRaw(repo, ["rev-parse", "HEAD"])).stdout.trim();
+    for (const revision of ["HEAD~1", "HEAD^", "@{u}", "v1.0.0", sha, ":/messaggio"]) {
+      expect((await osGitShowTool.run({ revision }, makeCtx(repo))).status, revision).toBe("ok");
+    }
+    expect((await osGitLogTool.run({ revisionRange: "main..feature" }, makeCtx(repo))).status).toBe("ok");
+    expect((await osGitDiffTool.run({ revisionRange: "main..feature" }, makeCtx(repo))).status).toBe("ok");
+  });
+
+  it("passes every pathspec after --, including an explicitly relative dash filename", async () => {
+    await writeRepoFile(repo, "-x", "a file\n");
+    const calls: string[][] = [];
+    const original = runner.runGit;
+    vi.spyOn(runner, "runGit").mockImplementation(async input => {
+      calls.push(input.args);
+      return original(input);
+    });
+    const options = { approvals: makeApprovingGate(), approvalRequired: true };
+    const ctx = makeCtx(repo);
+    expect((await buildOsGitAddTool(options).run({ paths: ["./-x"] }, ctx)).status).toBe("ok");
+    expect((await buildOsGitCommitTool(options).run({ paths: ["./-x"], message: "add file" }, ctx)).status).toBe("ok");
+    expect((await osGitBlameTool.run({ path: "./-x" }, ctx)).status).toBe("ok");
+    expect((await osGitDiffTool.run({ paths: ["./-x"] }, ctx)).status).toBe("ok");
+    expect((await osGitLogTool.run({ path: "./-x" }, ctx)).status).toBe("ok");
+    const withPath = calls.filter(args => args.includes("./-x"));
+    expect(withPath.length).toBeGreaterThanOrEqual(6);
+    for (const args of withPath) {
+      expect(args.indexOf("--")).toBeGreaterThan(0);
+      expect(args.indexOf("./-x")).toBeGreaterThan(args.indexOf("--"));
+    }
   });
 });
