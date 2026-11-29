@@ -40,7 +40,7 @@ export function callLike(text: string, registry?: Pick<ToolRegistry, "has" | "li
         let top: Frame | undefined;
         do { top = stack.pop(); if (top?.object && named(top)) return true; }
         while (top && top.object !== (ch === "}"));
-      } else if ((ch === '"' || (ch === "'" && "{,: [".includes(previous)))) {
+      } else if ((ch === '"' || (ch === "'" && previous.length > 0 && "{,: [".includes(previous)))) {
         const end = stringEnd(part, i);
         const top = stack[stack.length - 1];
         const colon = skipSpace(part, end);

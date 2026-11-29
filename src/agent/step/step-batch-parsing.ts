@@ -148,11 +148,16 @@ export function finishStepBatchRepair(
     // already applies — instead of failing the whole loop. Only
     // reasoning came back? Then there is no answer to deliver and the
     // `GrammarError` still stands.
-    const fallback = replyFallbackBatch(
+    let fallback = replyFallbackBatch(
       completion,
       deps.profile,
       assumesOpenReasoning(completion),
     );
+    if (fallback === null && assumesOpenReasoning(completion) && callLike(
+      completionToolFormatText(completion, deps.profile, true), deps.registry, ctx.toolDescriptors,
+    )) {
+      fallback = { kind: "batch", calls: [{ tool: "reply", args: { text: "The model produced a malformed tool call." } }] };
+    }
     if (fallback === null) {
       throw new GrammarError(
         parsed.error.message,

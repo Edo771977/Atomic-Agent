@@ -68,12 +68,13 @@ describe("executeStep format evidence under an open Qwen think", () => {
     expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
   });
 
-  it.each(prose)("rejects an embedded repair call without dispatch: %s", async (content) => {
+  it.each(prose)("uses the neutral reply for an embedded Qwen repair call: %s", async (content) => {
     const f = fixture([completion("malformed"), completion(content)], QWEN_THINK_PROFILE);
-    await expect(f.run()).rejects.toMatchObject({ name: "GrammarError", path: "repair_failed" });
+    const outcome = await f.run();
+    expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
     expect(f.provider).toHaveBeenCalledTimes(2);
     expect(f.noop).not.toHaveBeenCalled();
-    expect(f.dispatch).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
   });
 
   it.each([call, fence, `<think>\n${call}`, `<think>${call}`, `Reasoning on its own line.\n${call}`, `reason</think>${call}`])(
