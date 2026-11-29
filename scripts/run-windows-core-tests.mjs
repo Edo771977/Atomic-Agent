@@ -60,6 +60,7 @@ export const criticalFiles = [
   'src/tools/verify/marker-declaration-consent.test.ts',
   'src/tools/verify/explicit-marker-consent.test.ts',
   'src/tools/verify/nameref-marker-consent.test.ts',
+  'src/tools/verify/fresh-environment-consent.test.ts',
   'src/tools/verify/identity-wrapper-consent.test.ts',
   'src/tools/verify/verify-privileged-agent-consent.test.ts',
   'src/tools/verify/safe-regex.test.ts',

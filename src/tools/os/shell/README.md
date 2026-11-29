@@ -32,6 +32,8 @@ Marker reset and indeterminate identity carry an explicit `requireExplicitDecisi
 
 Bash nameref declarations also count when their value names the marker. An unresolved nameref followed in the same shell body by `unset`, `export -n` or a declaration removing its export is treated conservatively as a reset; references to a known unrelated variable retain their ordinary decision.
 
+New-environment wrappers include runuser login (`-l` or `-`), systemd-run services (including `--pipe --wait`) and machinectl shell. Their reset follows only the executed command/body. systemd-run `--scope` inherits the caller environment and does not imply removal by itself.
+
 The same credential-only identity boundary covers `pkexec`, `run0` and `runuser`, including option values and `--` before the target. A directly invoked agent `dist/cli/index.js` after removal is recognized as an agent entry too. Ordinary literal Node files under those wrappers retain ordinary classification; personal saved-rule wrapper parsing is unchanged.
 
 The network command classifier also reads explicit HTTP(S) URLs passed to recognized clients such as curl, wget and Invoke-WebRequest. Offline refusal and URL data approval apply before spawn. The check sees the command arguments and the shell segments it can classify. Redirects handled inside the network client and URLs computed by another program are outside that dispatch check.

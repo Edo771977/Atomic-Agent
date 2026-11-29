@@ -5,7 +5,7 @@ import { isComputedWord, liftSubstitutions } from "./command-substitution.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { credentialEnvCommand } from "./credential-env-command.js";
 import { interpreterScript } from "../shell/org-script-operands.js";
-import { credentialIdentityCommand, CREDENTIAL_IDENTITY_PROGRAMS } from "./credential-identity-wrapper.js";
+import { credentialIdentityCommand, credentialIdentityResets } from "./credential-identity-wrapper.js";
 import { matchDangerousArgv } from "./rules-dangerous-argv.js";
 
 const cliName = (word: string) => /^(?:atag|atomic-agent)(?:\.cmd)?(?:@[^\s/]+)?$/.test(programName(word));
@@ -74,15 +74,17 @@ function markerResetSegments(segments: readonly (readonly string[])[]): boolean 
   return false;
 }
 
-function invocationTarget(words: readonly string[], depth = 0): readonly string[] {
+function invocationTarget(words: readonly string[], depth = 0, boundary?: { reset: boolean }): readonly string[] {
   if (depth >= 8) return ["atag", "$__computed__"];
   const chain = shellWrapperSegments(words);
   // Use the credential-specific env option boundaries (including -S and -iu).
   const env = chain.find(part => programName(part[0] ?? "") === "env");
-  const target = env ? credentialEnvCommand(env.slice(1)).command : words;
+  const environment = env ? credentialEnvCommand(env.slice(1)) : undefined;
+  if (boundary && chain.some(part => programName(part[0] ?? "") === "env" && credentialEnvCommand(part.slice(1)).reset)) boundary.reset = true;
+  const target = environment?.command ?? words;
   const unwrapped = shellWrapperSegments(target).at(-1) ?? target;
   const identity = credentialIdentityCommand(unwrapped);
-  return identity === null ? unwrapped : invocationTarget(identity, depth + 1);
+  return identity === null ? unwrapped : invocationTarget(identity, depth + 1, boundary);
 }
 
 /** Scoped resets follow their wrapper's descendants, not unrelated commands. */
@@ -91,22 +93,24 @@ function resetTargets(segments: readonly (readonly string[])[]): { explicit: Set
   const nested: string[][] = [];
   for (const words of segments) {
     const chain = shellWrapperSegments(words);
+    const boundary = { reset: false };
+    const target = invocationTarget(words, 0, boundary);
     const assignmentEnd = words.findIndex(word => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word));
     const assignments = words.slice(0, assignmentEnd < 0 ? words.length : assignmentEnd);
-    const clears = assignments.some(word => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word)) ||
+    const clears = boundary.reset || assignments.some(word => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word)) ||
       chain.some(part => programName(part[0] ?? "") === "env" && credentialEnvCommand(part.slice(1)).reset) ||
       literalScripts(invocationTarget(words)).some(body => markerResetSegments(outerSegments(body)));
-    const identity = chain.some(part => (CREDENTIAL_IDENTITY_PROGRAMS as readonly string[]).includes(programName(part[0] ?? "")) || programName(part[0] ?? "") === "su" && part.slice(1).some(arg => /^(?:-[A-Za-z]*c|--command)(?:=|$)/.test(arg)));
+    const identity = chain.some(part => credentialIdentityResets(part) || programName(part[0] ?? "") === "su" && part.slice(1).some(arg => /^(?:-[A-Za-z]*c|--command)(?:=|$)/.test(arg)));
     if (!clears && !identity) continue;
-    const target = invocationTarget(words);
     const descendants = [
       ...credentialCommandSegments({ cmd: words[0] ?? "", rawArgs: words.slice(1), cwd: "" }),
       ...credentialCommandSegments({ cmd: target[0] ?? "", rawArgs: target.slice(1), cwd: "" }),
     ];
     nested.push(...descendants);
     for (const descendant of descendants) {
-      const key = JSON.stringify(invocationTarget(descendant));
-      if (clears) explicit.add(key);
+      const descendantBoundary = { reset: false };
+      const key = JSON.stringify(invocationTarget(descendant, 0, descendantBoundary));
+      if (clears || descendantBoundary.reset) explicit.add(key);
       if (identity) privileged.add(key);
     }
   }
