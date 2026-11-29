@@ -51,10 +51,16 @@ describe("sidecar sessionId validation", () => {
       for (const type of ["get_provider_restriction", "get_compaction", "get_project", "get_session", "project_decision"]) {
         const bad = await ask(`bad-${type}`, type, { sessionId: "../../x" });
         expect(bad?.kind === "response" && bad.ok, type).toBe(false);
-        expect(JSON.stringify(bad), type).toContain("invalid sessionId");
+        expect(bad).toMatchObject({ error: { code: "invalid_params", message: "Invalid request parameters." } });
+        expect(JSON.stringify(bad)).not.toContain("../../x");
       }
       const good = await ask("good", "get_provider_restriction", { sessionId: "s-1" });
-      expect(JSON.stringify(good)).toContain("no active runtime");
+      expect(good).toMatchObject({ error: { code: "invalid_request", message: "no active runtime — call start_session first" } });
+      const missing = await ask("missing", "get_compaction", {});
+      expect(missing).toMatchObject({ error: { code: "invalid_params" } });
+      const unknown = await ask("unknown", "private-/home/fixture-secret", {});
+      expect(unknown).toMatchObject({ error: { code: "unknown_method", message: "Unknown request method." } });
+      expect(JSON.stringify(unknown)).not.toContain("fixture-secret");
     } finally {
       for (const [emitter, event, listeners] of kept) {
         for (const l of emitter.listeners(event)) if (!listeners.includes(l)) emitter.removeListener(event, l as () => void);

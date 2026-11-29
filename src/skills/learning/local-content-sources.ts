@@ -20,11 +20,20 @@ import type { TurnExperience } from "./experience-review.js";
  * (`agent.taintReview`), which is a separate decision.
  *
  * A map from the tool name to the label shown on the draft. Tools
- * not named here (writes, listings of file names, status checks) are not
+ * not named here (ordinary writes, listings of file names, status checks) are not
  * counted; tools with `untrustedOutput` already reach the review through
  * the taint.
  */
 const LOCAL_CONTENT_TOOLS: ReadonlyMap<string, string> = new Map(Object.entries({
+  // Durable memory and instructions can relay outside content.
+  "memory.notes.recall": "recalled memory",
+  "memory.lessons.recall": "recalled memory",
+  "memory.procedures.recall": "recalled memory",
+  "memory.profile.list": "memory profile",
+  "memory.profile.history": "memory profile",
+  "skill.view": "a skill's instructions",
+  "tool.view": "a tool's instructions",
+  "tasks.show": "a saved task",
   // File contents.
   "os.fs.read": "a local file",
   "os.fs.read_document": "a local document",
@@ -33,14 +42,20 @@ const LOCAL_CONTENT_TOOLS: ReadonlyMap<string, string> = new Map(Object.entries(
   "os.fs.docx": "a local document",
   "os.fs.xlsx": "a local spreadsheet",
   "os.fs.archive.read_entry": "a file inside an archive",
+  "os.code.rewrite": "local file contents",
   "os.code.search": "local file contents",
   // Symbol names are short, but they are still text from the files.
   "os.fs.code_map": "local code symbols",
   // Command and code output.
   "os.shell.run": "shell command output",
   "skill.run_script": "script output",
+  "verify.syntax": "program output",
   "verify.run": "program output",
   // Repository text written by whoever made the commits.
+  "os.git.pull": "git repository content",
+  "os.git.fetch": "git repository content",
+  "os.git.clone": "git repository content",
+  "os.git.merge": "git repository content",
   "os.git.show": "git repository content",
   "os.git.diff": "git repository content",
   "os.git.log": "git repository content",
@@ -51,6 +66,9 @@ const LOCAL_CONTENT_TOOLS: ReadonlyMap<string, string> = new Map(Object.entries(
   // Whatever was copied last, often from a web page.
   "os.clipboard.read": "the clipboard",
   // Text read off the screen, an image or a recording.
+  "os.proc.list": "process listings",
+  "os.window.list": "window listings",
+  "browser.screenshot": "the screen",
   "os.screen.elements": "the screen",
   "vision.describe": "an image",
   "audio.transcribe": "a recording",

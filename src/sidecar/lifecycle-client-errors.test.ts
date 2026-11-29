@@ -1,6 +1,7 @@
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { StdioProtocol } from "./stdio-protocol.js";
+import { REQUEST_ERROR_MESSAGES, SidecarRequestError } from "./request-error.js";
 import { MessageRouter } from "./message-router.js";
 import { sessionFailedPayload } from "./session-failed-payload.js";
 
@@ -24,6 +25,25 @@ describe("W2.1 client error boundary", () => {
     expect(wire).not.toContain("private");
     expect(wire).not.toContain("stack");
     expect(error).toBeInstanceOf(TypeError);
+    input.destroy(); output.destroy();
+  });
+  it.each(["invalid_request", "invalid_params", "session_busy"] as const)("publishes fixed %s labels in response and event", async code => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    let wire = "";
+    output.on("data", chunk => { wire += chunk.toString(); });
+    const router = new MessageRouter(new StdioProtocol({ input, output }));
+    router.register("send_message", () => {
+      const error = new SidecarRequestError(code);
+      error.message = privateText;
+      throw error;
+    });
+    input.write(JSON.stringify({ kind: "request", id: "request", type: "send_message", payload: {} }) + "\n");
+    await new Promise<void>(resolve => setImmediate(resolve));
+    const frames = wire.trim().split("\n").map(line => JSON.parse(line));
+    expect(frames[0].error).toEqual({ code, message: REQUEST_ERROR_MESSAGES[code] });
+    expect(frames[1].payload).toEqual(frames[0].error);
+    expect(wire).not.toContain("private");
     input.destroy(); output.destroy();
   });
   it("keeps the category while withholding private session failure text", () => {

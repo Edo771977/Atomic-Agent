@@ -1,3 +1,4 @@
+import { SidecarRequestError } from "./request-error.js";
 import {
   canGrantCategory,
   canGrantShape,
@@ -85,7 +86,7 @@ function checkGrantHost(
   const named: unknown = payload.grantHost;
   if (named === undefined) return;
   const fail = (why: string): never => {
-    throw new Error(
+    throw new SidecarRequestError("invalid_params",
       `approval ${payload.approvalId} cannot take grantHost ${JSON.stringify(named)}: ${why}; it is still pending`,
     );
   };
@@ -127,7 +128,7 @@ export function responseGrant(
           ? gate.canGrantAlways(request)
           : false;
   if (!allowed) {
-    throw new Error(
+    throw new SidecarRequestError("invalid_params",
       `approval ${payload.approvalId} cannot take grant ${JSON.stringify(grant)}; it is still pending`,
     );
   }
@@ -171,7 +172,7 @@ function questionAnswer(
   if (question === undefined) return undefined;
   const answer = validateUserQuestionAnswer(question, payload.answer ?? {});
   if (typeof answer === "string") {
-    throw new Error(`question ${payload.approvalId}: ${answer}; it is still open`);
+    throw new SidecarRequestError("invalid_params", `question ${payload.approvalId}: ${answer}; it is still open`);
   }
   return answer;
 }
