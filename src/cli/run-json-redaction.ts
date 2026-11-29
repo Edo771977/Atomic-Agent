@@ -29,7 +29,7 @@ function publicCwd(cwd: string): string {
   }
   return paths.basename(cwd) || "[redacted:path]";
 }
-const SECRET_FIELD = /api.?key|password|authorization|cookie|secret|^owner$|(?:^|_)token$/i;
+const SECRET_FIELD = /api.?key|password|authorization|cookie|secret|^owner$|token$/i;
 
 export function redactRunJsonEvent(event: RunJsonEvent, known: readonly KnownSecret[]): RunJsonEvent {
   const active = new Set<object>();

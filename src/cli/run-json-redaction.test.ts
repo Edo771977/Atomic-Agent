@@ -22,3 +22,11 @@ it("projects start cwd under home as ~/relative and elsewhere as the folder name
   expect(redactRunJsonEvent({ type: "start", cwd: "/workspace/demo" }, []).cwd).toBe("demo");
   expect(redactRunJsonEvent({ type: "start", cwd: String.raw`Z:\workspace\demo` }, []).cwd).toBe("demo");
 });
+
+it("masks camelCase token fields recursively without masking usage counts", () => {
+  const args = { sessionToken: "opaque-session", accessToken: "opaque-access", refreshToken: "opaque-refresh", nested: [{ access_token: "opaque-snake" }], inputTokens: 12 };
+  expect(redactRunJsonEvent({ type: "tool_call", args }, []).args).toEqual({
+    sessionToken: "[redacted:credential]", accessToken: "[redacted:credential]", refreshToken: "[redacted:credential]",
+    nested: [{ access_token: "[redacted:credential]" }], inputTokens: 12,
+  });
+});
