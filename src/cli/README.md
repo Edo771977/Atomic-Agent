@@ -45,6 +45,8 @@ Literal IFS+= appends contribute their known characters, and printf -v IFS contr
 
 Loop lists retain visible command-substitution origins. Implicit positional lists and explicit $@/$* lists can use a literal set -- in the same line; the classifier does not consult inherited positional values. These are bounded literal candidates, not execution of the loop or its producer.
 
+A substitution used as a command, including after wrappers or assignments, contributes credential consent only when its own visible origin or a referenced literal local value identifies the CLI, and that origin together with the same command's operands forms a protected operation. An unrelated search, printed phrase or comment does not turn a Node/Python lookup or environment-reading substitution into a credential consumer. Literal heredoc producers retain their origins. Independent calculated-program and origin-marker rules still apply.
+
 Named mapfile/readarray targets and the default MAPFILE array count as local bindings when their expansion is used as a command; literal here-string input is covered. Indirect command expansions support one local level of indirection through variables assigned in the line. Inherited indirect values and arbitrary chains are not resolved.
 
 The whole-line choice retains disconnected-consumer false positives. A `git commit -m 'document atag config set fixture value'` message, `rg 'atag secrets status' docs/`, or printed credential text can trigger one-shot if followed by an independent command such as `sh -c true`. These mentions alone do not add credential consent. Restricting the rule to connected segments would require a new model of script/data relationships, so this conservative behavior is retained explicitly.

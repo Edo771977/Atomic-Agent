@@ -1,4 +1,4 @@
-import { liftSubstitutions, matchingClose } from "./command-substitution.js";
+import { liftSubstitutions, matchingClose, PRINTED_PLACEHOLDER, SUBSTITUTION_PLACEHOLDER } from "./command-substitution.js";
 import { maskHeredocBodies } from "./heredoc-bodies.js";
 import { lexShellLine, type ShellWord } from "./shell-line-lexer.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions } from "./command-segments.js";
@@ -57,7 +57,7 @@ export function credentialCommandParameter(word: string): CredentialCommandParam
   };
 }
 
-function controlWords(group: readonly ShellWord[]): ShellWord[] {
+function controlWords<T extends ShellWord>(group: readonly T[]): T[] {
   const words = [...group];
   while (["{", "then", "do", "else", "elif", "if", "while", "until", "!"].includes(words[0]?.text ?? "")) words.shift();
   return words;
@@ -76,7 +76,7 @@ type ParameterWord = ShellWord & { origins?: string[] };
 
 function parameterCommandWords(line: string, depth = 0): ParameterWord[][] {
   if (depth >= 8) return [];
-  const masked = maskHeredocBodies(line).text;
+  const heredocs = maskHeredocBodies(line), masked = heredocs.text;
   const lifted = liftSubstitutions(masked, true, false, true), outer = lifted?.outer ?? masked;
   const tokens = lexShellLine(outer, "posix", undefined, false, true, true) ?? [];
   const result: ParameterWord[][] = [];
@@ -85,7 +85,7 @@ function parameterCommandWords(line: string, depth = 0): ParameterWord[][] {
     if (token.kind === "word") {
       if (!skip) {
         const origins = lifted?.placements?.filter(part => !part.process && token.span && part.start >= token.span[0] && part.end <= token.span[1])
-          .map(part => lifted.inner[part.index]!);
+          .map(part => heredocs.restore(lifted.inner[part.index]!));
         words.push({ ...token, ...(origins?.length ? { origins } : {}) });
       }
       skip = false;
@@ -169,6 +169,25 @@ export function credentialAssignedCommands(line: string): Array<{ name: string; 
     for (const source of [...(assigned === undefined ? [] : [{ value: assigned, loop: false }]), ...(loops.get(parameter.name) ?? []).map(value => ({ value, loop: true }))]) {
       const value = parameter.indirect ? values.get(source.value) : source.value;
       if (value !== undefined) commands.push({ ...source, name: parameter.name, text: [value + target[0]!.slice(parameter.end), ...target.slice(1)].join(" ") });
+    }
+  }
+  return commands;
+}
+
+/** Provenance of a substituted program, plus operands belonging to that command. */
+export function credentialSubstitutionCommands(line: string): Array<{ source: string; text: string }> {
+  const values = credentialLiteralParameterValues(line), commands: Array<{ source: string; text: string }> = [];
+  for (const group of parameterCommandWords(line)) {
+    const words = controlWords(group);
+    for (const target of shellWrapperSegments(words.map(word => word.text))) {
+      if (![SUBSTITUTION_PLACEHOLDER, PRINTED_PLACEHOLDER].includes(target[0] ?? "")) continue;
+      const word = words[words.length - target.length];
+      for (const body of word?.origins ?? []) {
+        const referenced = [...body.matchAll(/\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g)]
+          .flatMap(match => { const value = values.get(match[1] ?? match[2]!); return value === undefined ? [] : [value]; });
+        const source = [body, ...referenced].join(" ");
+        commands.push({ source, text: [source, ...target.slice(1)].join(" ") });
+      }
     }
   }
   return commands;

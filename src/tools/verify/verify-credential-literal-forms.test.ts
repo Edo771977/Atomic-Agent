@@ -343,3 +343,38 @@ it.each([
 ])("unrelated loop values or printed substitutions stay data: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
+
+const unrelatedSubstitutions = [
+  `env $(cat .env | xargs) npm test; grep 'atag import' README.md`,
+  `env $(printenv | grep -v PRIVATE) node app.js # atag config set fixture value`,
+  `nohup $(command -v node) app.js; echo 'atag secrets status'`,
+  `command $(command -v python3) app.py; rg 'atag config secrets env' README.md`,
+  ...reviewVerbs9.flatMap(verb => [
+    `$(command -v node) app.js; echo 'atag ${verb}'`,
+    `env $(printf '%s' SAFE=1) npm test; grep 'atag ${verb}' README.md`,
+    `env \`printf '%s' SAFE=1\` npm test; echo 'atag ${verb}'`,
+    `command $(printf '%s' node) app.js # atag ${verb}`,
+  ]),
+];
+for (const surface of ["shell", "verify"] as const) it.each(unrelatedSubstitutions)(`unrelated substitution keeps ordinary level-5 ${surface} dispatch: %s`, async cmd => {
+  expect(verdict(cmd).requireExplicitDecision).not.toBe(true);
+  vi.spyOn(jobs, "startCommandJob").mockImplementation(() => { throw Error("inert ordinary dispatch"); });
+  const seen: ApprovalRequest[] = [];
+  const gate = new ApprovalGate({ level: 5, emit: req => { seen.push(req); gate.resolve({ approvalId: req.approvalId, approved: false }); } });
+  const context = { workingDir: process.cwd(), sessionId: "fixture", stepIndex: 0, signal: new AbortController().signal };
+  if (surface === "shell") {
+    await expect(buildOsShellTool({ approvals: gate, approvalRequired: true }).run({ cmd }, context)).rejects.toThrow("inert ordinary dispatch");
+    expect(jobs.startCommandJob).toHaveBeenCalledOnce();
+  } else {
+    await buildVerifyRunTool({ approvals: gate, approvalRequired: true, config: {} as never }).run({ kind: "command", cmd }, context);
+    expect(runVerify).toHaveBeenCalledOnce();
+  }
+  expect(seen).toHaveLength(0);
+});
+consentForms("substitution receives local protected variables and same-command operands", reviewVerbs9.flatMap(verb => [
+  `c='atag ${verb}'; env $(printf '%s' "$c")`,
+  `c='atag ${verb}'; command \`printf '%s' "\${c}"\``,
+  `$(command -v atag) ${verb}`,
+  `nohup $(command -v atomic-agent) ${verb}`,
+  `env -u ATOMIC_AGENT_TOOL_CHILD $(command -v atag) ${verb}`,
+]));

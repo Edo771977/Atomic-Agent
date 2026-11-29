@@ -2,7 +2,7 @@ import type { GuardInput } from "./guard-types.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
 import { credentialPrintfOutput } from "./credential-printf-output.js";
 import { credentialShellSegments } from "./credential-shell-segments.js";
-import { credentialAssignedCommands, credentialCommandParameter, credentialLiteralIfs, credentialLiteralParameterValues, credentialParameterBindings, credentialPrintfAssignment } from "./credential-parameters.js";
+import { credentialAssignedCommands, credentialCommandParameter, credentialLiteralIfs, credentialLiteralParameterValues, credentialParameterBindings, credentialPrintfAssignment, credentialSubstitutionCommands } from "./credential-parameters.js";
 import { credentialScriptPipe } from "./credential-script-pipe.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { PRINTED_PLACEHOLDER, SUBSTITUTION_PLACEHOLDER } from "./command-substitution.js";
@@ -71,11 +71,13 @@ export function credentialLiteralCodeConsent(input: GuardInput): boolean {
   const literalValues = credentialLiteralParameterValues(line);
   const commands = asLine ? credentialShellSegments(line) : { codeLine: line, segments };
   const scriptInput = /\||<<|[<>]\(/.test(commands.codeLine);
-  if (asLine && /(?:^|[;|&\n(])\s*(?:\$\(|`)/.test(commands.codeLine)) return true;
+  if (asLine && credentialSubstitutionCommands(line).some(command =>
+    literalCredentialText(command.source, splitCommandSegments(command.source), separators, false) &&
+    literalCredentialText(command.text, splitCommandSegments(command.text), separators))) return true;
   for (const segment of commands.segments) {
     for (const words of shellWrapperSegments(commandWords(segment))) {
       const name = programName(words[0] ?? ""), args = words.slice(1);
-      if (words[0] === SUBSTITUTION_PLACEHOLDER || words[0] === PRINTED_PLACEHOLDER) return true;
+      if (words[0] === SUBSTITUTION_PLACEHOLDER || words[0] === PRINTED_PLACEHOLDER) continue;
       const parameter = credentialCommandParameter(words[0] ?? "");
       if (parameter && (parameter.positional || parameter.assigns || bindings.has(parameter.name))) return true;
       if (["eval", "source", ".", "trap", "exec", "at", "batch", "watch", "sudo"].includes(name)) return true;
