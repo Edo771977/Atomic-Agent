@@ -59,12 +59,13 @@ describe("saveProviderWizardToConfig", () => {
     const cfg = getConfig();
 
     expect(built.entry.id).toBe("aimlapi");
-    expect(built.entry.modelMode).toBeUndefined();
+    expect(built.entry.modelMode).toBe("cloud");
     expect(process.env.AIMLAPI_API_KEY).toBe("ai-test");
     expect(cfg.llm?.activeTextProvider).toBe("aimlapi");
     expect(cfg.llm?.activeEmbeddingProvider).toBe("local-llama");
     expect(cfg.llm?.providers.find((p) => p.id === "aimlapi")).toMatchObject({
       kind: "aimlapi",
+      modelMode: "cloud",
       defaultChatModel: "openai/gpt-5-2",
     });
   });
@@ -83,13 +84,14 @@ describe("saveProviderWizardToConfig", () => {
     const cfg = getConfig();
 
     expect(built.entry.id).toBe("openrouter");
-    expect(built.entry.modelMode).toBeUndefined();
+    expect(built.entry.modelMode).toBe("cloud");
     expect(process.env.OPENROUTER_API_KEY).toBe("sk-or-test");
     expect(cfg.llm?.activeTextProvider).toBe("openrouter");
     expect(cfg.llm?.activeEmbeddingProvider).toBe("local-llama");
     expect(cfg.llm?.providers.find((p) => p.id === "openrouter")).toMatchObject(
       {
         kind: "openrouter",
+        modelMode: "cloud",
         defaultChatModel: "openai/gpt-5.5",
       },
     );
@@ -377,7 +379,7 @@ describe("saveProviderWizardToConfig", () => {
     const built = saveProviderWizardToConfig(groqWizard("gsk-groq"));
 
     expect(built.entry.id).toBe("groq");
-    expect(built.entry.modelMode).toBeUndefined();
+    expect(built.entry.modelMode).toBe("cloud");
     expect(built.entry.apiKeyEnvVar).toBe("GROQ_API_KEY");
     expect(process.env.GROQ_API_KEY).toBe("gsk-groq");
     // The shared compat variable stays free for hand-added endpoints.
@@ -516,7 +518,7 @@ describe("saveProviderWizardToConfig", () => {
     // entry saves without retyping it — and lands next to the first
     // entry instead of on top of it.
     expect(second.entry.id).toBe("groq-2");
-    expect(second.entry.modelMode).toBeUndefined();
+    expect(second.entry.modelMode).toBe("cloud");
     const providers = getConfig().llm?.providers ?? [];
     expect(providers.find((p) => p.id === "groq")).toMatchObject({
       defaultChatModel: "llama-3.3-70b-versatile",
@@ -568,7 +570,7 @@ describe("saveProviderWizardToConfig", () => {
     const built = saveProviderWizardToConfig(wizard);
 
     expect(built.entry.kind).toBe("subscription-cli");
-    expect(built.entry.modelMode).toBeUndefined();
+    expect(built.entry.modelMode).toBe("cloud");
     expect(built.entry.subscriptionCli).toEqual({ cli: "claude" });
     expect(built.entry.defaultChatModel).toBe("opus");
 

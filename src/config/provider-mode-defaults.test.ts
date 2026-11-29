@@ -19,10 +19,12 @@ beforeEach(() => {
 afterEach(() => { resetConfigCache(); delete process.env.ATOMIC_AGENT_STATE_DIR; rmSync(root, { recursive: true, force: true }); });
 const raw = () => JSON.parse(readFileSync(getUserConfigPath(root), "utf8")) as { llm: { providers: Array<{ id: string; modelMode?: string }> } };
 
-it.each(["llama-server", "openai-compatible", "openrouter"])("upsert keeps %s default implicit while text retains its default mode", kind => {
+it.each(["llama-server", "openai-compatible", "openrouter"])("upsert omits only local defaults and retains main text mode for %s", kind => {
   const entry = upsertLlmProvider({ id: "added", kind, baseUrl: "https://llm.example.com", url: "http://192.0.2.2:9000" });
-  expect(entry).not.toHaveProperty("modelMode"); expect(raw().llm.providers.find(p => p.id === "added")).not.toHaveProperty("modelMode");
-  expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), "added").mode).toBe("local");
+  if (kind === "openrouter") {
+    expect(entry.modelMode).toBe("cloud"); expect(raw().llm.providers.find(p => p.id === "added")!.modelMode).toBe("cloud");
+  } else { expect(entry).not.toHaveProperty("modelMode"); expect(raw().llm.providers.find(p => p.id === "added")).not.toHaveProperty("modelMode"); }
+  expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), "added").mode).toBe(kind === "openrouter" ? "cloud" : "local");
   setModelModeInConfig({ providerId: "added", mode: "local" });
   expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), "added")).toMatchObject({ mode: "local", source: "provider" });
 });

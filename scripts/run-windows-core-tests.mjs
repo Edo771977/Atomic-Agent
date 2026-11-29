@@ -164,6 +164,7 @@ export const criticalFiles = [
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
   'src/runtime/vision-request.test.ts',
+  'src/runtime/vision-text-main-parity.test.ts',
   'src/config/provider-mode-defaults.test.ts',
   'src/runtime/vision-shield-routing.test.ts',
   'src/llm/provider/llama-server/llama-server-vision-privacy.test.ts',

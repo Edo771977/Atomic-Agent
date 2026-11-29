@@ -15,7 +15,7 @@ Memory embeddings are off by default; query rewriting, links, evolution, lessons
 
 ## Cloud model mode migration
 
-Version 81 removes a saved provider `modelMode: "local"` equal to the current shared [provider classification](../model-mode.ts) from files at version 80 or older. Earlier writers saved these automatically, so they cannot establish a local-only image choice. Saved cloud modes remain intact to preserve text behavior. New connections and Fusion setup leave defaults absent. Text resolution itself stays unchanged: exact model override, provider mode, then legacy local; `inherit` restores local text behavior, including on known cloud providers.
+Version 81 removes a saved provider `modelMode: "local"` equal to the current shared [provider classification](../model-mode.ts) from files at version 80 or older. Earlier writers saved these automatically, so they cannot establish a local-only image choice. Saved cloud modes remain intact to preserve text behavior. New connections and Fusion setup save a cloud default as on main and omit only the inferred local default. Text resolution itself stays unchanged: exact model override, provider mode, then legacy local; `inherit` restores local text behavior, including on known cloud providers.
 
 Old/unversioned imports remove those redundant local defaults; version 81+ imports preserve saved modes. Non-default provider modes and per-model overrides survive. An old manual local choice identical to the default is indistinguishable from an automatic value and is removed too: select it again after upgrading. Current-version files retain subsequent explicit choices.
 
@@ -179,3 +179,9 @@ The desktop app and the terminal agent share one `config.json`, so an older buil
 ## Agent profiles in settings
 
 The optional additive llm.runMode.agentProfiles map stores person-authored profiles. Parsing is separate from runtime loading; no version bump is needed. Invalid entries are skipped with one notice naming the path; other entries load. Skipped disk entries survive unrelated whole-file saves unless the save replaces the key or its normalized name. Valid entries removed by the person stay removed. A non-object block fails validation. Unknown entry fields are ignored as in file frontmatter.
+
+### Mixed builds and unversioned files
+
+A build predating this vision import can append an automatic `modelMode: "local"` while preserving an already-v81 file version. Without origin metadata, that setting is indistinguishable from a current user choice: this build retains it and refuses remote images. This is an acknowledged mixed desktop/CLI or downgrade limitation. Remove that provider default with `inherit` to restore inferred local text behavior without the explicit image restriction; new writers omit automatic local values. Origin tracking is deferred rather than silently discarding current explicit choices.
+
+Direct parsing of a file without `version` treats it as the current version, as on main. An explicit local setting there is retained. Import of an unversioned external source deliberately uses the conservative old-source rule and removes a redundant local default; version 81+ imports retain it. This difference is intentional and does not change text-mode resolution.

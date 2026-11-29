@@ -1,3 +1,4 @@
+import { defaultProviderModelMode } from "./model-mode.js";
 import { getConfig, resetConfigCache } from "./config-cache.js";
 import { ensureUserConfigFileSync, writeUserConfigFileSync } from "./config-file.js";
 import { parseUserConfigFile, type UserConfigFile } from "./config-schema.js";
@@ -33,7 +34,7 @@ export function applyFusionSetupInConfig(change: FusionSetupConfigChange): UserC
   const add = change.addProvider;
   const providers =
     add && !llm.providers.some((p) => p.id === add.id)
-      ? [...llm.providers, { ...add }]
+      ? [...llm.providers, { ...add, ...(add.modelMode === undefined && defaultProviderModelMode(add) === "cloud" ? { modelMode: "cloud" as const } : {}) }]
       : llm.providers;
   const next: UserConfigFile = {
     ...file,

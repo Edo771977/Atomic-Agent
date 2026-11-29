@@ -1,3 +1,4 @@
+import { defaultProviderModelMode } from "./model-mode.js";
 import { setDotenvKey } from "./dotenv-writer.js";
 import { ConfigValidationError, type UserConfigFile } from "./config-schema.js";
 import { ensureUserConfigFileSync, writeUserConfigFileSync } from "./config-file.js";
@@ -163,7 +164,7 @@ function mergeProviderIntoBlock(
   return { ...base, providers };
 }
 
-/** Preserve saved policy on updates; new defaults remain implicit. */
+/** Preserve saved policies and cloud defaults; omit only inferred local. */
 export function upsertLlmProvider(
   entry: UserLlmProviderEntry,
   opts?: {
@@ -174,7 +175,8 @@ export function upsertLlmProvider(
   const file = ensureUserConfigFileSync(path);
   const base = readLlmBlockOrDefault(file);
   const existing = base.providers.find((provider) => provider.id === entry.id);
-  const modelMode = entry.modelMode ?? existing?.modelMode;
+  const modelMode = entry.modelMode ?? existing?.modelMode ??
+    (!existing && defaultProviderModelMode(entry) === "cloud" ? "cloud" : undefined);
   const modelModes = entry.modelModes ?? existing?.modelModes;
   const savedEntry = {
     ...entry,

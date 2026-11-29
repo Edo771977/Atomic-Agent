@@ -48,7 +48,7 @@ describe("applyFusionSetupInConfig", () => {
     };
     expect(llm.activeTextProvider).toBe("claude-cli");
     expect(llm.providers.map((p) => p.id)).toEqual(["local-llama", "claude-cli"]);
-    expect(llm.providers[1]!.modelMode).toBeUndefined();
+    expect(llm.providers[1]!.modelMode).toBeDefined();
     expect(llm.runMode).toEqual({
       mode: "fusion",
       fusion: { workers: 3, orchestratorProvider: "claude-cli", workerProvider: "local-llama", autoReplan: 1 },

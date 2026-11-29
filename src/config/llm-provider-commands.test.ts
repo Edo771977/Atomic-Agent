@@ -111,12 +111,12 @@ describe("upsertLlmProvider model mode defaults", () => {
     })),
   ];
 
-  it.each(cloudEntries)("keeps a new $id policy absent and preserves the text legacy-local fallback", entry => {
-    expect(upsertLlmProvider(entry)).not.toHaveProperty("modelMode");
-    expect(savedProvider(entry.id)).not.toHaveProperty("modelMode");
+  it.each(cloudEntries)("persists a new $id cloud default without changing main text behavior", entry => {
+    expect(upsertLlmProvider(entry)).toMatchObject({ modelMode: "cloud" });
+    expect(savedProvider(entry.id)).toMatchObject({ modelMode: "cloud" });
     resetConfigCache();
     expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), entry.id))
-      .toMatchObject({ mode: "local", source: "legacy" });
+      .toMatchObject({ mode: "cloud", source: "provider" });
   });
 
   it.each([
@@ -142,7 +142,7 @@ describe("upsertLlmProvider model mode defaults", () => {
     expect(resolveModelMode(policy, "local").mode).toBe("cloud");
     expect(resolveModelMode(policy, "mixed", "small"))
       .toMatchObject({ mode: "local", source: "model" });
-    expect(resolveModelMode(policy, "mixed", "large").mode).toBe("local");
+    expect(resolveModelMode(policy, "mixed", "large").mode).toBe("cloud");
   });
 
   it("preserves current-version absence and stored overrides while reconfiguring", () => {
