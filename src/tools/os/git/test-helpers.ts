@@ -12,7 +12,10 @@ import type { GitRunOptions, GitRunResult } from "./git-runner.js";
 /** Neutral repository metadata for runner fakes; real transport tests never use this helper. */
 export function gitTestMetadataProbe(input: GitRunOptions): GitRunResult | undefined {
   const key = input.args[2] ?? "";
-  const absent = input.args[0] === "config" && input.args[1] === "--get-all" && (key.startsWith("remotes.") || /^remote\..*\.vcs$/.test(key));
+  const absent = input.args[0] === "config" && (
+    input.args[1] === "--get-all" && (key.startsWith("remotes.") || /^remote\..*\.vcs$/.test(key)) ||
+    input.args[1] === "--type=bool" && input.args[2] === "--get-regexp"
+  );
   const branch = input.args[0] === "check-ref-format" && input.args[1] === "--branch";
   if (!absent && !branch) return undefined;
   return { repoRoot: input.repo ?? input.workingDir, command: "fixture-git", args: input.args, exitCode: absent ? 1 : 0,

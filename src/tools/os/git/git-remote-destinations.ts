@@ -50,6 +50,26 @@ export async function configuredGitRemotes(run: Omit<GitRunOptions, "env">): Pro
   return names;
 }
 
+/** Git's two historical boolean names share one last-value-wins setting. */
+export async function fetchAllGitRemotes(run: Omit<GitRunOptions, "env">): Promise<string[]> {
+  const eligible: string[] = [];
+  for (const name of await configuredGitRemotes(run)) {
+    const escaped = [...name].map(char => ".^$*+?()[]{}|\\".includes(char) ? "\\" + char : char).join("");
+    const pattern = "^remote\\." + escaped + "\\.(skipfetchall|skipdefaultupdate)$";
+    const flags = await runGit({ ...run, args: ["config", "--type=bool", "--get-regexp", pattern] });
+    if (flags.timedOut || flags.truncated || flags.exitCode !== 0 && flags.exitCode !== 1) throw new Error("Cannot inspect boolean Git fetch eligibility");
+    const rows = flags.stdout.trim().split(/\r?\n/).filter(Boolean);
+    const last = rows.at(-1)?.match(/ (true|false)$/)?.[1];
+    if (rows.length && last === undefined) throw new Error("Cannot inspect boolean Git fetch eligibility");
+    if (last === "true") continue;
+    const urls = await runGit({ ...run, args: ["config", "--null", "--get-all", "remote." + name + ".url"] });
+    if (urls.timedOut || urls.truncated || urls.exitCode !== 0 && urls.exitCode !== 1) throw new Error("Cannot inspect Git fetch URLs");
+    if (urls.exitCode === 1 || !urls.stdout.split("\0").some(Boolean)) continue;
+    eligible.push(name);
+  }
+  return eligible;
+}
+
 /** Read-only URL resolution, including configured insteadOf rewrites, never a network probe. */
 export async function remotePolicyUrls(run: Omit<GitRunOptions, "env">): Promise<string[]> {
   const inspect = async (args: string[]): Promise<string[]> => {

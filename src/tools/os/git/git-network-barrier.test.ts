@@ -1,3 +1,4 @@
+import { installPolicy } from "../../../policy/policy-active.js";
 import { buildOsGitCheckoutTool } from "./git-checkout.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -361,4 +362,54 @@ describe("round 4.2: no worktree recursion after integration", () => {
     expect((await runGitRaw(join(f.receiver,"sub"),["rev-parse","HEAD"])).stdout).toBe(f.subBefore);
     expect(existsSync(join(f.receiver,"sub","external-content"))).toBe(false);
   },30000);
+});
+
+function fetchedRemotes(trace:string):string[]{return trace.split(/\r?\n/).filter(line=>line.includes("built-in: git fetch ")&&!line.includes(" --all")).map(line=>line.trim().split(" ").at(-1)!);}
+describe("round 5.3: fetch all preserves Git eligibility and error aggregation",()=>{
+ it.each([{key:"skipFetchAll",value:"yes",offline:true},{key:"skipFetchAll",value:"true",offline:false},{key:"skipDefaultUpdate",value:"on",offline:true}])("skips $key=$value, offline=$offline",async({key,value,offline})=>{
+  const f=await fixture();await runGitRaw(f.work,["remote","add","backup",offline?join(f.root,"offline.git"):f.bare]);await runGitRaw(f.work,["config",`remote.backup.${key}`,value]);
+  vi.stubEnv("GIT_TRACE",f.trace);expect((await tool("fetch").run({all:true},makeCtx(f.work))).status).toBe("ok");
+  expect(fetchedRemotes(readFileSync(f.trace,"utf8"))).toEqual(["origin"]);
+ });
+ it.each([true,false])("matches Git boolean alias precedence, skipFetchAll last=%s",async lastFetch=>{
+  const f=await fixture();await runGitRaw(f.work,["remote","add","backup",f.bare]);for(const [key,value] of (lastFetch?[["skipDefaultUpdate","true"],["skipFetchAll","false"]]:[["skipFetchAll","false"],["skipDefaultUpdate","true"]]))await runGitRaw(f.work,["config",`remote.backup.${key}`,value!]);
+  for(const name of ["origin","backup"]){const script=join(f.root,`log-${name}.sh`);writeFileSync(script,`#!/bin/sh\nprintf '%s\\n' '${name}' >> ${quote(f.marker)}\nexec git-upload-pack "$@"\n`);await runGitRaw(f.work,["config",`remote.${name}.uploadpack`,`sh ${quote(script)}`]);}
+  vi.stubEnv("GIT_TRACE",f.trace);await runGitRaw(f.work,["fetch","--all"]);const expected=readFileSync(f.marker,"utf8").trim().split(/\r?\n/);rmSync(f.marker);rmSync(f.trace);
+  expect((await tool("fetch").run({all:true},makeCtx(f.work))).status).toBe("ok");expect(fetchedRemotes(readFileSync(f.trace,"utf8"))).toEqual([...expected].sort());
+ });
+ it.each(["no URL","pushurl only"])("skips a remote with %s",async kind=>{
+  const f=await fixture();await runGitRaw(f.work,["config","remote.empty.fetch","+refs/heads/*:refs/remotes/empty/*"]);
+  if(kind==="pushurl only")await runGitRaw(f.work,["config","remote.empty.pushurl",f.bare]);
+  vi.stubEnv("GIT_TRACE",f.trace);expect((await tool("fetch").run({all:true},makeCtx(f.work))).status).toBe("ok");expect(fetchedRemotes(readFileSync(f.trace,"utf8"))).toEqual(["origin"]);
+ });
+ it("follows the order from git remote",async()=>{
+  const f=await fixture();await runGitRaw(f.work,["remote","add","zzz",f.bare]);await runGitRaw(f.work,["remote","add","aaa",f.bare]);const expected=(await runGitRaw(f.work,["remote"])).stdout.trim().split(/\r?\n/);
+  vi.stubEnv("GIT_TRACE",f.trace);expect((await tool("fetch").run({all:true},makeCtx(f.work))).status).toBe("ok");expect(fetchedRemotes(readFileSync(f.trace,"utf8"))).toEqual(expected);
+ });
+ it("continues after the first transfer fails and returns a combined error",async()=>{
+  const f=await fixture();await runGitRaw(f.work,["remote","add","aaa-offline",join(f.root,"missing.git")]);vi.stubEnv("GIT_TRACE",f.trace);
+  const result=await tool("fetch").run({all:true},makeCtx(f.work));expect(result.status).toBe("error");expect(fetchedRemotes(readFileSync(f.trace,"utf8"))).toEqual(["aaa-offline","origin"]);
+  expect(JSON.stringify(result)).toContain("aaa-offline");
+ });
+ it("a preliminary URL policy denial transfers nothing",async()=>{
+  const f=await fixture();await runGitRaw(f.work,["remote","add","zzz", "https://inert.invalid/blocked"]);
+  installPolicy({sources:[],mcpAllowlists:[],rules:[{source:"system",index:0,action:"webfetch",resource:"https://inert.invalid/*",effect:"deny"}]});
+  try{vi.stubEnv("GIT_TRACE",f.trace);await expect(tool("fetch").run({all:true},makeCtx(f.work))).rejects.toThrow(/policy/i);expect(fetchedRemotes(readFileSync(f.trace,"utf8"))).toEqual([]);}finally{installPolicy(null);}
+ });
+ it("rejects an invalid boolean before any transfer",async()=>{
+  const f=await fixture();await runGitRaw(f.work,["config","remote.origin.skipFetchAll","invalid-inert"]);vi.stubEnv("GIT_TRACE",f.trace);
+  await expect(tool("fetch").run({all:true},makeCtx(f.work))).rejects.toThrow(/boolean|eligibility|remote list/i);expect(fetchedRemotes(readFileSync(f.trace,"utf8"))).toEqual([]);
+ });
+});
+
+it("round 5.3: aggregates two failures while still fetching the final remote",async()=>{
+ const f=await fixture();for(const name of ["aaa-offline","bbb-offline"])await runGitRaw(f.work,["remote","add",name,join(f.root,name)]);
+ vi.stubEnv("GIT_TRACE",f.trace);const result=await tool("fetch").run({all:true},makeCtx(f.work));
+ expect(result.status).toBe("error");expect(fetchedRemotes(readFileSync(f.trace,"utf8"))).toEqual(["aaa-offline","bbb-offline","origin"]);
+ expect(result.details?.failures).toEqual([expect.objectContaining({remote:"aaa-offline"}),expect.objectContaining({remote:"bbb-offline"})]);
+});
+it("round 5.3: an empty eligible list is a no-op without remote approval",async()=>{
+ const f=await fixture();await runGitRaw(f.work,["config","remote.origin.skipFetchAll","true"]);await runGitRaw(f.work,["config","remote.push-only.pushurl",f.bare]);
+ const config=options(),ask=vi.spyOn(config.approvals,"request");vi.stubEnv("GIT_TRACE",f.trace);
+ expect((await tool("fetch",config).run({all:true},makeCtx(f.work))).status).toBe("ok");expect(ask).not.toHaveBeenCalled();expect(fetchedRemotes(readFileSync(f.trace,"utf8"))).toEqual([]);
 });

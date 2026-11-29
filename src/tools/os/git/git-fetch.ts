@@ -1,5 +1,5 @@
 import { authorizeGitPolicyMutation } from "./git-mutation-approval.js";
-import { configuredGitRemotes, gitDestinationDisplay } from "./git-remote-destinations.js";
+import { fetchAllGitRemotes, gitDestinationDisplay } from "./git-remote-destinations.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
 import {
@@ -16,7 +16,7 @@ import {
   validateGitRemoteDestinations,
   type GitRemoteToolOptions,
 } from "./git-remote-policy.js";
-import { requireGitSuccess, runGit } from "./git-runner.js";
+import { requireGitSuccess, runGit, type GitRunResult } from "./git-runner.js";
 import { refuseGitOperands, refuseUnsafeGitTransport } from "./git-arg-guard.js";
 
 const TOOL = "os.git.fetch";
@@ -51,13 +51,14 @@ export function buildOsGitFetchTool(
       requireGitSuccess(TOOL, root);
       const repoRoot = root.stdout.trim();
       const probe = { repo: repoRoot, workingDir: ctx.workingDir, signal: ctx.signal };
-      const remotes = all ? await configuredGitRemotes({ ...probe, args: [] }) : [remote];
-      const prepared: { args: string[]; urls: string[] }[] = [];
+      const remotes = all ? await fetchAllGitRemotes({ ...probe, args: [] }) : [remote];
+      const prepared: { name: string; args: string[]; urls: string[] }[] = [];
       for (const name of remotes) {
         const args = ["fetch", NO_PROGRESS, ...(prune ? ["--prune"] : []), name];
         const urls = await validateGitRemoteDestinations({ ...probe, args, checkGitRemoteRead: ctx.checkGitRemoteRead });
-        prepared.push({ args, urls });
+        prepared.push({ name, args, urls });
       }
+      if (!prepared.length) return compressToolResult({ tool: TOOL, status: "ok", output: "No eligible Git fetch remotes", details: { all, prune, repoRoot, remote: null } });
       await authorizeGitPolicyMutation(options, TOOL, repoRoot, [], ctx);
       const remoteUrls = [...new Set(prepared.flatMap(item => item.urls))];
       const preview = prepared.map(item => `git ${item.args.map(gitDestinationDisplay).join(" ")}`).join("\n") + `\nremote: ${remoteUrls.map(gitDestinationDisplay).join("\nremote: ")}`;
@@ -76,12 +77,19 @@ export function buildOsGitFetchTool(
       for (const item of prepared) await validateGitRemoteDestinations({ ...probe, args: item.args,
         expectedRemoteUrls: item.urls, checkGitRemoteRead: ctx.checkGitRemoteRead });
       const reports: string[] = [];
+      let reportChars = 0, firstFailure: GitRunResult | undefined;
+      const failures: { remote: string; exitCode: number | null; timedOut: boolean }[] = [];
       for (const item of prepared) {
         const result = await runGitRemote(options, { ...probe, checkGitRemoteRead: ctx.checkGitRemoteRead,
           expectedRemoteUrls: item.urls, sessionId: ctx.sessionId, args: item.args, timeoutMs: NETWORK_TIMEOUT_MS });
-        if (result.exitCode !== 0) return gitFailureResult(TOOL, result, { remote, all, prune, repoRoot });
-        reports.push(result.stderr);
+        if (result.exitCode !== 0) {
+          firstFailure ??= result;
+          failures.push({ remote: item.name, exitCode: result.exitCode, timedOut: result.timedOut });
+        }
+        const report = `${item.name}:\n${result.stderr}`.slice(0, Math.max(0, 64 * 1024 - reportChars));
+        reports.push(report); reportChars += report.length;
       }
+      if (firstFailure) return gitFailureResult(TOOL, { ...firstFailure, exitCode: firstFailure.exitCode ?? 1, stderr: reports.join("\n") }, { remote, all, prune, repoRoot, failures });
       return compressToolResult(
         {
           tool: TOOL,
