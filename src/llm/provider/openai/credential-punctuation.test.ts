@@ -41,6 +41,25 @@ it("caps standalone JSON source scanning before unvisited credential text", () =
   const text = " ".repeat(1_000_000) + "Bearer k";
   expect(createProviderRedactor("k").json(text).text.length).toBeLessThanOrEqual(65_536);
 });
+
+it("preserves transport cause chains before spending the node budget on extra properties", () => {
+  const make = (cause?: Error) => {
+    const error = Object.assign(new Error("Bearer k"), { payload: Array.from({ length: 2_000 }, () => "Bearer k") });
+    Object.defineProperty(error, "stack", { value: "Error: Bearer k", configurable: true });
+    return Object.assign(error, { code: "ECONNRESET", status: 502, cause });
+  };
+  const error = make(make(make()));
+  let safe = redactProviderError(error, "k") as typeof error;
+  for (let depth = 0; depth < 3; depth++) {
+    expect(safe, `cause depth ${depth}`).toBeInstanceOf(Error);
+    expect(safe.message).toBe("Bearer ***");
+    expect(safe.stack).toBe("Error: Bearer ***");
+    expect(safe.code).toBe("ECONNRESET");
+    expect(safe.status).toBe(502);
+    safe = safe.cause as typeof error;
+  }
+  expect(inspect(redactProviderError(error, "k"), { depth: null, maxArrayLength: Infinity })).not.toContain("Bearer k");
+});
 const forms = [
   "Incorrect API key provided: K. You can find your API key at …",
   "Invalid token: Bearer K.", "api_key: K.", "key K-revoked",

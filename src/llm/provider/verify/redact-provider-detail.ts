@@ -37,6 +37,7 @@ const CREDENTIAL_FIELD = new RegExp(`^${CREDENTIAL_LABEL}$`, "i");
 const MAX_ERROR_NODES = 1_024;
 const MAX_JSON_SOURCE_CHARS = 65_536;
 const MAX_JSON_SCAN_CHARS = 4 * MAX_JSON_SOURCE_CHARS;
+const ERROR_FIELDS = ["message", "code", "status", "stack", "cause"];
 
 /** Compile once for this credential and reuse across every field of an error. */
 export function createProviderRedactor(apiKey: string) {
@@ -255,8 +256,15 @@ function redactError(error: unknown, redact: (text: string, maxLen: number) => s
     if (previous) return previous;
     const copy = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value)) as object;
     seen.set(value, copy);
-    for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
+    const descriptors = Object.getOwnPropertyDescriptors(value);
+    const fields = Object.keys(descriptors);
+    // Visit each error's diagnostic fields and cause before wide auxiliary
+    // payloads can exhaust the shared budget. Cause depth remains bounded.
+    const ordered = value instanceof Error ? [...ERROR_FIELDS, ...fields.filter(key => !ERROR_FIELDS.includes(key))] : fields;
+    for (const key of ordered) {
       if (nodes >= MAX_ERROR_NODES) break;
+      const descriptor = descriptors[key];
+      if (!descriptor) continue;
       if (!("value" in descriptor)) continue;
       Object.defineProperty(copy, redact(key, key.length), {
         ...descriptor, value: visit(descriptor.value, depth + 1, key),
