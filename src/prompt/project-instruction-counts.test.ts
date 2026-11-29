@@ -6,6 +6,7 @@ import { estimateTokens } from "./token-budget.js";
 import { createEmptySessionState } from "../session/session-state.js";
 import { applySessionProject, renderSessionProjectBody } from "../session/session-project.js";
 import { contextUsageFromPrompt } from "../session/context-usage.js";
+import { PROJECT_SECTION_MAX_TOKENS } from "./build-prompt.js";
 
 function input(cloud = false): BuildPromptInput {
   return {
@@ -19,6 +20,16 @@ function input(cloud = false): BuildPromptInput {
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
 describe("project instruction accounting without prompt diagnostics", () => {
+  it("reports the local cap and full cloud instructions as their distinct sent sizes", () => {
+    const prompts = [false, true].map(cloud => {
+      const i = input(cloud);
+      applySessionProject(i.session, { name: "size fixture", instructions: "policy ".repeat(12_000) });
+      return buildPrompt(i);
+    });
+    expect(prompts[0]!.tokens.project).toBeLessThanOrEqual(PROJECT_SECTION_MAX_TOKENS);
+    expect(prompts[1]!.tokens.project).toBeGreaterThan(PROJECT_SECTION_MAX_TOKENS);
+    expect(prompts[0]!.text.length).toBeLessThan(prompts[1]!.text.length);
+  });
   it.each([false, true].flatMap(cloud => [20, 12_000].map(size => ({ cloud, size }))))(
     "counts project content in one row only: cloud=$cloud, size=$size", ({ cloud, size }) => {
       const i = input(cloud);
