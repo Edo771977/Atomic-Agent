@@ -351,7 +351,10 @@ export function humanizeOpenAiHttpError(err: OpenAiHttpError): string {
     // The turn stops here (`shouldAdvance`), so name the provider and the
     // setting, keep the provider's own words, and say what to change.
     const classified = httpErrorClassification(err);
-    const param = classified === undefined ? invalidSamplingParameter(`${err.message}\n${err.body?.text ?? ""}`, err.body?.param) : classified.invalidSampling;
+    const refused = classified === undefined ? invalidSamplingParameter(`${err.message}\n${err.body?.text ?? ""}`, err.body?.param) : classified.invalidSampling;
+    // A gateway can label top_p while its diagnostic authorizes a temperature
+    // repair. Change the wording only; fallback keeps the original classifier.
+    const param = refused !== null && classified?.temperature !== undefined ? "temperature" : refused;
     if (param !== null) {
       const own = providerReason(err);
       return (
@@ -1145,8 +1148,7 @@ async function httpErrorFromResponse(
     size,
     structuredOutput: structuredOutputRefused(res.status, text, size.rejected),
     toolSchema,
-    // Report the same validated setting that authorizes the temperature repair.
-    invalidSampling: temperature === undefined ? invalidSamplingParameter(text, parsed.param) : "temperature",
+    invalidSampling: invalidSamplingParameter(text, parsed.param),
     nativeShape: nativeShapeRejected(res.status, text.slice(0, OPENAI_ERROR_DETAIL_MAX_LEN)),
     localKind,
     ...(localKind === null ? {} : { localAdvice: localBadRequestAdvice(localKind, text) }),

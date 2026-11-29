@@ -3,6 +3,12 @@ import { OpenAiProvider } from "./openai-provider.js";
 import { forgetLearnedModelParams } from "./model-params.js";
 import { parseTemperatureRefused } from "./allowed-temperature.js";
 import { humanizeOpenAiHttpError, OpenAiHttpError } from "./openai-http.js";
+import { httpErrorClassification } from "./http-error-classification.js";
+import { invalidSamplingParameter } from "./invalid-parameter.js";
+import { parseProviderErrorBody } from "./parse-provider-error-body.js";
+import { isInvalidParameterRejection } from "../../reliability/invalid-parameter-rejection.js";
+import { classifyFailure } from "../../reliability/classify-failure.js";
+import { shouldAdvance } from "../../fallback/should-advance.js";
 
 afterEach(() => forgetLearnedModelParams());
 const openAiMessage = "Unsupported value: 'temperature' does not support 0.2 with this model. Only the default (1) value is supported.";
@@ -104,4 +110,52 @@ const parity = [openAiMessage,
 it.each(parity)("preserves main's accepted diagnostic: %s", text => {
   expect(mainAccepted(text)).toBe(true);
   expect(parseTemperatureRefused(JSON.stringify({ error: { message: text } }))).toBe(true);
+});
+
+// Main's HTTP classifier uses invalidSamplingParameter(rawBody, parsed.param).
+// Keep that control evidence intact even when the displayed setting is repaired.
+const fallbackBodies = [
+  ...parity.map(message => ({ error: { message } })),
+  ...refusalBodies,
+  { error: { message: "Invalid max_tokens", request: { prompt: openAiMessage } } },
+  { error: { message: `Invalid prompt: "${openAiMessage}"` } },
+  { error: { message: `Invalid prompt: "${openAiMessage}"`, param: "prompt", code: "unsupported_value" } },
+  { error: { message: "Unsupported parameter: top_p", param: "top_p", code: "unsupported_parameter" } },
+  { error: { message: "top_k is unsupported; request had temperature: 0" } },
+  { error: { message: "unsupported parameter: max_tokens; temperature: 0" } },
+  { error: { message: "The 'temperature' field has been removed for this model." } },
+  { error: { message: "Unsupported value: 'temperature' does not support 0.2 with this model.", param: "messages", code: "unsupported_value" } },
+  { error: { message: "Unsupported parameter: temperature", param: "top_p", code: "unsupported_parameter" } },
+  { error: { message: "top_p must be between 0 and 1", param: "top_p" } },
+  { error: { message: "Invalid messages", param: "messages" } },
+  { error: { message: "temperature must be between 0 and 1", param: "temperature" } },
+  { error: { message: "temperature setting: removed", param: "messages", code: "unsupported_parameter" } },
+  { detail: [{ loc: ["body", "temperature"], msg: "Extra inputs are not permitted" }] },
+  { error: { message: "invalid temperature: only 1 is allowed for this model" } },
+  { error: { message: "Invalid prompt", request: { temperature: "unsupported" } } },
+  { error: { message: "Unexpected roles in messages." } },
+  { error: { message: "Unsupported parameter: max_tokens", param: "max_tokens" } },
+];
+
+describe.each(["complete", "completeStream"] as const)("main fallback parity in %s", mode => {
+  it.each(["k", "1", "ab", "abc", "Zx9q", "abc123x", "none", "temperature", "top_p"])("preserves classification and fallback for credential %j", async apiKey => {
+    expect(fallbackBodies).toHaveLength(62);
+    for (const body of fallbackBodies) {
+      forgetLearnedModelParams();
+      const raw = JSON.stringify(body);
+      const expected = invalidSamplingParameter(raw, parseProviderErrorBody(raw).param);
+      const provider = new OpenAiProvider({ id: "matrix", baseUrl: "https://matrix.example", apiKey,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(raw, { status: 400 }) });
+      let caught: unknown;
+      try {
+        if (mode === "complete") await provider.complete({ prompt: "hello", temperature: 0.2 });
+        else for await (const _chunk of provider.completeStream({ prompt: "hello", temperature: 0.2 })) { /* drain */ }
+      } catch (error) { caught = error; }
+      expect(caught, raw).toBeInstanceOf(OpenAiHttpError);
+      expect(httpErrorClassification(caught)?.invalidSampling, raw).toBe(expected);
+      expect(isInvalidParameterRejection(caught), raw).toBe(expected !== null);
+      expect(classifyFailure(caught), raw).toBe("transport");
+      expect(shouldAdvance(caught), raw).toEqual({ advance: expected === null, immediate: false });
+    }
+  });
 });
