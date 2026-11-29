@@ -275,3 +275,23 @@ it.each([
 ])("does not infer IFS from a dynamic append or destination: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
+
+consentForms("mapfile/readarray and locally assigned indirect parameters", reviewVerbs9.flatMap(verb => {
+  const command = `atag ${verb}`, split = command.indexOf(" ", command.indexOf(" ") + 1);
+  return [
+    `mapfile -t lines <<< '${command}'; \${lines[0]}`,
+    `readarray -t lines <<< '${command}'; $lines`,
+    `mapfile -t <<< '${command}'; \${MAPFILE[0]}`,
+    `mapfile -t lines <<< atag; "\${lines[0]}" ${verb}`,
+    `target='${command}'; name=target; \${!name}`,
+    `target=atag; name=target; "\${!name}" ${verb}`,
+    `target='${command.slice(0, split)}'; name=target; \${!name} ${command.slice(split + 1)}`,
+  ];
+}));
+it.each([
+  `echo 'atag import fixture'; \${!EDITOR}`,
+  `mapfile -t lines <<< ordinary; \${lines[0]}`,
+  `target=echo; name=target; \${!name} ordinary`,
+])("indirection still needs visible protected text and a local binding: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});
