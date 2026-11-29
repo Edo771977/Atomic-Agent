@@ -152,6 +152,7 @@ export async function loadImageFile(
   try { buffer = await readPinnedImage(absolute, options); }
   catch (error) {
     const code = (error as NodeJS.ErrnoException | null)?.code;
+    if (code === "ELOOP") throw imageChanged(absolute);
     if (code === "ENOENT" || code === "ENOTDIR") {
       // Proc/dev aliases can stat successfully although realpath cannot name
       // their pipe:[inode] target. Check metadata only; never open/read it.
@@ -194,13 +195,17 @@ export async function loadImageFile(
   };
 }
 
+function imageChanged(path: string): Error {
+  return new Error(`image ${path} changed after read admission; retry with the current path`);
+}
+
 function sameFile(a: Pick<BigIntStats, "dev" | "ino">, b: Pick<BigIntStats, "dev" | "ino">): boolean {
   return a.dev === b.dev && a.ino === b.ino;
 }
 
 /** Read the verified descriptor, never reopen the pathname after its check. */
 async function readPinnedImage(absolute: string, options: LoadImageOptions): Promise<Buffer> {
-  const changed = () => new Error(`image ${absolute} changed after read admission; retry with the current path`);
+  const changed = () => imageChanged(absolute);
   const actual = await realpath(absolute);
   if (options.admittedFile === null) throw changed();
   if (options.admittedFile && actual !== options.admittedFile.path) throw changed();

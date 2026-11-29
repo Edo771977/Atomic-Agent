@@ -8,7 +8,7 @@ import { buildVisionDescribeTool } from "./describe.js";
 import { loadImageFile, NotARegularFileError } from "./load-image.js";
 
 const race = vi.hoisted(() => ({ afterStat: undefined as (() => void) | undefined, beforeRead: undefined as (() => void) | undefined,
-  nonRegularAlias: false, reads: [] as string[], bytes: [] as Buffer[], opened: 0, closed: 0 }));
+  nonRegularAlias: false, failOpenEloop: false, reads: [] as string[], bytes: [] as Buffer[], opened: 0, closed: 0 }));
 vi.mock("node:fs/promises", async importOriginal => {
   const fs = await importOriginal<typeof import("node:fs/promises")>();
   const afterStat = () => { const hook = race.afterStat; race.afterStat = undefined; hook?.(); };
@@ -24,6 +24,7 @@ vi.mock("node:fs/promises", async importOriginal => {
       beforeRead(); race.reads.push(String(args[0])); const result = await fs.readFile(...args); race.bytes.push(Buffer.from(result)); return result;
     },
     open: async (...args: Parameters<typeof fs.open>) => {
+      if (race.failOpenEloop) throw Object.assign(new Error("ELOOP: symbolic link at open"), { code: "ELOOP" });
       const file = await fs.open(...args); race.opened++;
       const read = file.readFile.bind(file); const readChunk = file.read.bind(file); const close = file.close.bind(file);
       vi.spyOn(file, "readFile").mockImplementation(async (...options) => {
@@ -53,7 +54,7 @@ describe("vision pins the admitted image file across path replacement", () => {
     root = mkdtempSync(join(tmpdir(), "vision-file-race-")); work = join(root, "work"); parent = join(work, "images");
     outside = join(root, "outside"); mkdirSync(parent, { recursive: true }); mkdirSync(outside);
     path = join(parent, "image.png"); writeFileSync(path, png("ADMITTED")); writeFileSync(join(outside, "image.png"), png("OUTSIDE_PRIVATE"));
-    race.nonRegularAlias = false; race.afterStat = undefined; race.beforeRead = undefined; race.reads = []; race.bytes = []; race.opened = 0; race.closed = 0; beforeInvoke = undefined;
+    race.nonRegularAlias = false; race.failOpenEloop = false; race.afterStat = undefined; race.beforeRead = undefined; race.reads = []; race.bytes = []; race.opened = 0; race.closed = 0; beforeInvoke = undefined;
     sent = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: "picture" } }] }), { headers: { "content-type": "application/json" } }));
     const provider = new OpenAiProvider({ id: "local", baseUrl: "http://127.0.0.1:9000", defaultChatModel: "vision", apiKey: "", supportsVision: true, fetchImpl: sent as typeof fetch });
     registry = new ToolRegistry({ beforeInvoke: async () => { beforeInvoke?.(); } });
@@ -82,6 +83,13 @@ describe("vision pins the admitted image file across path replacement", () => {
     const input = process.platform === "win32" ? join(work, alias.replaceAll("/", "-")) : alias;
     await expect(loadImageFile(input, work, { maxBytes: 1000 })).rejects.toBeInstanceOf(NotARegularFileError);
     expect(race.opened).toBe(0); expect(race.reads).toEqual([]);
+  });
+
+  it("normalizes O_NOFOLLOW ELOOP to an admitted path change", async () => {
+    race.failOpenEloop = true;
+    const result = await run();
+    expect(result.status).toBe("error"); expect(result.summary).toContain("changed after read admission");
+    expect(result.summary).not.toContain("ELOOP"); expect(sent).not.toHaveBeenCalled(); expect(race.reads).toEqual([]);
   });
 
   it("labels an initial oversize measurement as bytes on disk without reading", async () => {
