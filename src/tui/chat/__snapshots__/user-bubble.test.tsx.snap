@@ -1,0 +1,26 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`W10.1 preserves literal tags in the rendered TUI across outgoing neutralization 1`] = `
+[
+  "
+  YOU
+│  Explain <think> and </thinking>.
+│
+   [copy] [try again]",
+  "  ┌─ ✓ Read tags.txt · 1ms [copy path]
+    tool os.fs.read
+    args
+     {
+       "path": "tags.txt"
+     }
+    result
+      literal <thinking> text </think>
+
+
+  AGENT
+│  They are literal tags.
+│
+   ● 1 tool step
+   [copy]",
+]
+`;

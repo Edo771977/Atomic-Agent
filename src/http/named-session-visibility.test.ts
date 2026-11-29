@@ -180,3 +180,16 @@ it("never exposes or replays private Retry ideas after the owner closes the chat
   expect((await call("POST", "/api/ideas/" + id + "/accept", {})).status).toBe(404);
   expect(h.runtime.taskStore.list()).toEqual([]);
 });
+
+
+it.each(["viewer", "member", "operator", "admin"] as const)("files-only rewind keeps admin scope and private/unknown equivalence for %s", async (role) => {
+  const { h, hidden, visible, call } = await fixture(role);
+  h.runtime.sessionStore.save({ ...visible, status: "completed", turns: [{ kind: "user", text: "fixture", at: 1 }, { kind: "assistant_reply", text: "done", at: 2 }] });
+  const body = { priorQuestions: 0, expectText: "fixture", conversation: false };
+  const ordinary = await call("POST", `/api/sessions/${visible.id}/rewind`, body);
+  expect(ordinary.status).toBe(role === "admin" ? 200 : 403);
+  const privateResult = await call("POST", `/api/sessions/${hidden.id}/rewind`, body);
+  const unknown = await call("POST", "/api/sessions/unknown-session/rewind", body);
+  expect(privateResult.status).toBe(role === "admin" ? 404 : 403);
+  expect(privateResult).toEqual(unknown);
+});

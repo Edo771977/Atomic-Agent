@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { renameWithRetrySync, syncDirectoryBestEffort, writeFileSyncedSync } from "../config/durable-write.js";
 import { hasOwnerOnlyWindowsAcl, restrictWindowsAcl } from "../config/windows-acl.js";
 import { isHttpRole, type HttpRole } from "./http-scopes.js";
-import { isHttpLaunchBinding, type HttpLaunchBinding } from "./http-launch-binding.js";
+import { isHttpLaunchBinding, isLaunchPidAlive, type HttpLaunchBinding } from "./http-launch-binding.js";
 
 /**
  * ATO-583: `<stateDir>/http-tokens.json`, the named API tokens of
@@ -202,12 +202,25 @@ export function removeHttpToken(stateDir: string, name: string): RemoveHttpToken
   });
 }
 
+/** Reuse the registry lock; never discard ordinary tokens or an uncertain/live PID. */
+export function pruneDeadHttpLaunchTokens(stateDir: string): RemoveHttpTokenResult {
+  const current = readHttpTokens(stateDir);
+  if (!current.ok) return current;
+  if (!current.tokens.some(token => token.launch && !isLaunchPidAlive(token.launch.pid))) return { ok: true };
+  return editHttpTokens<RemoveHttpTokenResult>(stateDir, tokens => {
+    const keep = tokens.filter(token => !token.launch || isLaunchPidAlive(token.launch.pid));
+    if (keep.length !== tokens.length) writeHttpTokens(stateDir, keep);
+    return { ok: true };
+  });
+}
+
 /**
  * The tokens serve checks requests against, read again whenever the file
  * changes, so `add` and `remove` apply without restarting serve. A broken
  * or unreadable file yields no named tokens: only the serve key works then.
  */
 export function createHttpTokenSource(stateDir: string): () => readonly StoredHttpToken[] {
+  pruneDeadHttpLaunchTokens(stateDir);
   const path = httpTokensPath(stateDir);
   let stamp = "";
   let cached: readonly StoredHttpToken[] = [];

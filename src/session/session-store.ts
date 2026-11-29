@@ -68,6 +68,7 @@ import {
   SessionSearchIndex,
   forgetSessionSearchRows,
   searchableSessionSource,
+  type SessionSearchHit,
   type SessionSearchOptions,
   type SessionSearchResult,
 } from "./session-search.js";
@@ -444,6 +445,10 @@ export class SessionStore {
   private secureDelete = false;
   /** Built on the first search (ATO-1149); see `session-search.ts`. */
   private searchIndex: SessionSearchIndex | null = null;
+  private searchIndexNeedsReset = false;
+  private searchGeneration = 0;
+  private searchClosed = false;
+  private readonly searchListeners = new Set<(sessionId?: string, before?: string, after?: string) => void>();
 
   constructor(options: SessionStoreOptions = {}) {
     const config = getConfig();
@@ -708,6 +713,7 @@ export class SessionStore {
         progress: serializeTurnProgress(progress),
       }) as { changes: number };
       if (result.changes === 0) throw ROLLBACK;
+      this.invalidateSessionSearch(state.id);
       return true;
     }, false);
   }
@@ -925,11 +931,13 @@ export class SessionStore {
         status === state.status ? state : { ...state, status };
       if (stored === undefined) {
         this.insertStmt.run(this.serialize(next, archive));
+        this.invalidateSessionSearch(next.id);
         return true;
       }
       next = withStoredReadTaint(withStoredArchive(withStoredTitle(next, stored), stored), stored);
       const update = endsTurn ? this.finishTurnStmt : this.updateStmt;
       update.run(this.serialize(next, archive));
+      this.invalidateSessionSearch(next.id);
       return true;
     }, false);
   }
@@ -1059,7 +1067,10 @@ export class SessionStore {
           const result = this.insertIfAbsentStmt.run(
             this.serialize(endLiveTurn(state), null),
           ) as { changes: number };
-          if (result.changes > 0) inserted.push(state.id);
+          if (result.changes > 0) {
+            this.invalidateSessionSearch(state.id);
+            inserted.push(state.id);
+          }
         }
         return inserted;
       },
@@ -1220,10 +1231,89 @@ export class SessionStore {
    * `SessionSearchUnavailableError` when the index cannot be created.
    */
   searchTranscripts(options: SessionSearchOptions): SessionSearchResult {
+    if (this.searchIndexNeedsReset) this.syncTranscriptIndex(0);
+    return this.transcriptIndex().search(options);
+  }
+
+  /** Cheap cache stamp, including changes committed through another connection. */
+  sessionSearchVersion(): string {
+    return this.searchClosed ? `closed:${this.searchGeneration}`
+      : `${this.searchGeneration}:${this.db.pragma("data_version", { simple: true })}`;
+  }
+
+  /** Live transcript stamp; the picker checks admission separately before reusing text. */
+  sessionSearchUpdatedAt(id: string): number | undefined {
+    if (this.searchClosed) return undefined;
+    const row = this.db.prepare("SELECT updated_at AS updatedAt FROM sessions WHERE id = ?").get(id) as {updatedAt: number} | undefined;
+    return row?.updatedAt;
+  }
+
+  /** Eligibility is checked before reading text or admitting a title/hit to a cache. */
+  isSessionSearchable(id: string): boolean {
+    return !this.searchClosed && searchableSessionSource(this.db, id) !== null;
+  }
+
+  subscribeSessionSearch(listener: (sessionId?: string, before?: string, after?: string) => void): () => void {
+    this.searchListeners.add(listener);
+    return () => { this.searchListeners.delete(listener); };
+  }
+
+  private notifySessionSearch(sessionId?: string, before?: string, after?: string): void {
+    for (const listener of this.searchListeners) listener(sessionId, before, after);
+  }
+
+  private invalidateSessionSearch(id: string): void {
+    const before = this.sessionSearchVersion();
+    this.searchGeneration += 1;
+    const after = this.sessionSearchVersion();
+    // Remove the old index even if a privacy change kept updatedAt unchanged.
+    // This runs in the session write transaction; private text is never copied.
+    try {
+      forgetSessionSearchRows(this.db, id);
+    } catch {
+      // Search is derived data. Its failure must not roll back the chat.
+      this.searchIndex = null;
+      this.searchIndexNeedsReset = true;
+      try {
+        // A missing state row is a durable rebuild marker and hides stale hits.
+        this.db.prepare("DELETE FROM session_search_state WHERE session_id = ?").run(id);
+        this.searchIndexNeedsReset = false;
+      } catch { /* Keep search unavailable until a later sync can reset it. */ }
+    }
+    // A failed cleanup and failed retry marker require a global rebuild, not an ID refresh.
+    this.notifySessionSearch(this.searchIndexNeedsReset ? undefined : id, before, after);
+  }
+
+  /**
+   * Bring the search index up to date by at most `budget` changed
+   * sessions and say how many are left (ATO-1659). With
+   * {@link matchTranscripts} it lets a caller spread the sync over
+   * several ticks instead of paying it inside one search. Throws
+   * `SessionSearchUnavailableError` when the index cannot be created.
+   */
+  syncTranscriptIndex(budget: number, sessionId?: string): number {
+    if (this.searchIndexNeedsReset) {
+      this.db.exec("DELETE FROM session_search_state");
+      this.searchIndexNeedsReset = false;
+    }
+    return this.transcriptIndex().sync(budget, sessionId);
+  }
+
+  /**
+   * {@link searchTranscripts} without the sync first: hits from what is
+   * indexed now. Throws `SessionSearchUnavailableError` when the index
+   * cannot be created.
+   */
+  matchTranscripts(options: SessionSearchOptions): SessionSearchHit[] {
+    if (this.searchIndexNeedsReset) throw new Error("session search rebuild pending");
+    return this.transcriptIndex().match(options);
+  }
+
+  private transcriptIndex(): SessionSearchIndex {
     this.searchIndex ??= new SessionSearchIndex(this.db, (id) =>
       this.listChatLines(id),
     );
-    return this.searchIndex.search(options);
+    return this.searchIndex;
   }
 
   /**
@@ -1367,12 +1457,17 @@ export class SessionStore {
   delete(id: string): void {
     const incognito = this.openIncognito.has(id) || storedSessionIsIncognito(this.db, id);
     if (incognito) this.setSecureDelete(true);
+    let before: string | undefined, after: string | undefined;
     this.db.transaction(() => {
+      before = this.sessionSearchVersion();
       this.deleteStmt.run(id);
       this.archiveStatements?.clear.run(id);
       // A deleted chat's text leaves the search index with it.
       forgetSessionSearchRows(this.db, id);
+      this.searchGeneration += 1;
+      after = this.sessionSearchVersion();
     })();
+    this.notifySessionSearch(id, before, after);
     if (!incognito) return;
     this.openIncognito.delete(id);
     this.ownedIncognitoMarks.delete(id);
@@ -1411,6 +1506,11 @@ export class SessionStore {
   }
 
   close(): void {
+    this.searchClosed = true;
+    this.searchGeneration += 1;
+    this.searchIndex = null;
+    this.notifySessionSearch();
+    this.searchListeners.clear();
     this.db.close();
   }
 

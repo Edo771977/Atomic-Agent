@@ -1,3 +1,6 @@
+import { buildOpenAiChatBody } from "../../llm/provider/openai/openai-build-body.js";
+import { turnsToMessages } from "./turns-to-messages.js";
+import type { ConversationTurn } from "../../session/conversation-turn.js";
 import { render } from "ink-testing-library";
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "../tui-state.js";
@@ -80,4 +83,21 @@ describe("UserBubble", () => {
     );
     expect(plain).toContain("[try again]");
   });
+});
+
+
+it("W10.1 preserves literal tags in the rendered TUI across outgoing neutralization", () => {
+  const turns: ConversationTurn[] = [
+    { kind: "user", text: "Explain <think> and </thinking>.", at: 1 },
+    { kind: "assistant_tool_call", tool: "os.fs.read", args: { path: "tags.txt" }, at: 2 },
+    { kind: "tool_result", tool: "os.fs.read", status: "ok", summary: "literal <thinking> text </think>", at: 3 },
+    { kind: "assistant_reply", text: "They are literal tags.", at: 4 },
+  ];
+  const draw = () => turnsToMessages(turns).map(message => frame(<FinalisedMessage message={message} toolsExpandedById={Object.fromEntries((message.toolCards ?? []).map(card => [card.id, true]))} planHandoff={null} />));
+  const before = draw();
+  expect(before).toMatchSnapshot();
+  buildOpenAiChatBody({ prompt: JSON.stringify(turns) }, "fixture", false, undefined, undefined, undefined, undefined, { thinkTagSafe: true });
+  expect(draw()).toEqual(before);
+  expect(before.join("\n")).toContain("<think>");
+  expect(before.join("\n")).toContain("<thinking>");
 });

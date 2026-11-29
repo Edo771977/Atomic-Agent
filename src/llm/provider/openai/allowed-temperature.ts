@@ -80,7 +80,8 @@ function temperatureEvidence(text: string): string[] {
     const row = value as Record<string, unknown>;
     if (typeof row.param === "string" && (row.code === "unsupported_value" || row.code === "unsupported_parameter")) {
       if (row.param === "temperature") evidence.push("Unsupported parameter: temperature");
-      return;
+      // Structured fields are one source; a diagnostic message can still
+      // identify temperature when the gateway labels a different parameter.
     }
     if (Array.isArray(row.loc)) {
       if (row.loc.includes("temperature") && typeof row.msg === "string") message(`temperature: ${row.msg}`);

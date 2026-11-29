@@ -351,7 +351,10 @@ export function humanizeOpenAiHttpError(err: OpenAiHttpError): string {
     // The turn stops here (`shouldAdvance`), so name the provider and the
     // setting, keep the provider's own words, and say what to change.
     const classified = httpErrorClassification(err);
-    const param = classified === undefined ? invalidSamplingParameter(`${err.message}\n${err.body?.text ?? ""}`, err.body?.param) : classified.invalidSampling;
+    const refused = classified === undefined ? invalidSamplingParameter(`${err.message}\n${err.body?.text ?? ""}`, err.body?.param) : classified.invalidSampling;
+    // A gateway can label top_p while its diagnostic authorizes a temperature
+    // repair. Change the wording only; fallback keeps the original classifier.
+    const param = refused !== null && classified?.temperature !== undefined ? "temperature" : refused;
     if (param !== null) {
       const own = providerReason(err);
       return (
@@ -1139,17 +1142,26 @@ async function httpErrorFromResponse(
   const localKind = localBadRequestKind(res.status, parsed.type, text);
   const toolSchema = readToolSchemaError(text);
   if (toolSchema?.pointer) toolSchema.displayPointer = redactProviderDetail(toolSchema.pointer, deps.apiKey);
+  const temperature = temperatureLessonFromResponse(res.status, text);
   const classification = {
-    temperature: temperatureLessonFromResponse(res.status, text),
+    temperature,
     size,
     structuredOutput: structuredOutputRefused(res.status, text, size.rejected),
     toolSchema,
     invalidSampling: invalidSamplingParameter(text, parsed.param),
-    nativeShape: nativeShapeRejected(res.status, text),
+    nativeShape: nativeShapeRejected(res.status, text.slice(0, OPENAI_ERROR_DETAIL_MAX_LEN)),
     localKind,
     ...(localKind === null ? {} : { localAdvice: localBadRequestAdvice(localKind, text) }),
   };
-  const body = redactProviderError(parsed, deps.apiKey) as ProviderErrorBody;
+  // Redact decoded JSON strings before serializing public previews. Otherwise
+  // escaped whitespace can hide a credential context or its trailing boundary.
+  let safeText = text;
+  try { safeText = JSON.stringify(redactProviderError(JSON.parse(text), deps.apiKey)); }
+  catch { /* Non-JSON error bodies use the ordinary text redactor. */ }
+  const body: ProviderErrorBody = {
+    ...redactProviderError(parsed, deps.apiKey) as ProviderErrorBody,
+    text: redactProviderDetail(safeText, deps.apiKey, parsed.text.length),
+  };
   // The standard `retry-after` header wins; some providers advertise
   // their cooldown only inside the error JSON (Gemini's OpenAI-compat
   // endpoint sends `google.rpc.RetryInfo` and no header), so fall back
@@ -1162,7 +1174,7 @@ async function httpErrorFromResponse(
   const keyMissing =
     (res.status === 401 || res.status === 403) && !sentCredential(deps);
   const error = new OpenAiHttpError(
-    `openai provider ${res.status}: ${redactProviderDetail(text, deps.apiKey, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
+    `openai provider ${res.status}: ${redactProviderDetail(safeText, deps.apiKey, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
     res.status,
     `${deps.baseUrl}${path}`,
     false,

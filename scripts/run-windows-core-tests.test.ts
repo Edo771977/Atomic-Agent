@@ -16,6 +16,7 @@ describe("Windows core gate scope", () => {
   });
 
   it("keeps critical tests inside the scanned directories or explicit runtime seam list", () => {
+    expect(externalCriticalFiles).toContain("src/local-llm/core/core-process-identity-windows.test.ts");
     for (const path of criticalFiles as string[]) {
       expect((coreDirectories as string[]).some((dir) => path.startsWith(`${dir}/`)) || (externalCriticalFiles as string[]).includes(path), path).toBe(true);
     }

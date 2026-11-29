@@ -1,8 +1,9 @@
 import { EventEmitter } from "node:events";
+import { readFileSync } from "node:fs";
 import type { spawn as nodeSpawn } from "node:child_process";
 import { describe, expect, it, vi } from "vitest";
 
-import { launchCommand, MASKED, parseLaunchArgs, type LaunchCommandDeps } from "./launch-command.js";
+import { LAUNCH_HELP, launchCommand, MASKED, parseLaunchArgs, type LaunchCommandDeps } from "./launch-command.js";
 import type { LaunchServe } from "./launch-serve.js";
 
 const SERVE: LaunchServe = { baseUrl: "http://127.0.0.1:41234", port: 41234, pid: 4242, started: false };
@@ -32,6 +33,7 @@ async function run(args: string[], over: LaunchCommandDeps = {}) {
     resolveKey: () => ({ key: "the-serve-key" }),
     findServe: async () => SERVE,
     checkKey: async () => true,
+    verifyServe: async () => true,
     issueToken: () => ({ ok: true, token: "dedicated-launch-token", release: () => {} }),
     ...over,
   };
@@ -40,6 +42,29 @@ async function run(args: string[], over: LaunchCommandDeps = {}) {
 }
 
 describe("atag launch (ATO-2172)", () => {
+  it("keeps the launch triage in Italian and avoids duplicate blank lines in fork differences", () => {
+    const triage = readFileSync(new URL("../../docs/user/upstream-2026-11-triage.md", import.meta.url), "utf8");
+    const row = triage.split("\n").find(line => line.startsWith("| [#1796]"));
+    expect(row).toContain("W15.1 importato"); expect(row).not.toContain("three separate cherry-picks");
+    expect(readFileSync(new URL("../../docs/user/fork-differences.md", import.meta.url), "utf8")).not.toMatch(/\r?\n(?:[\t ]*\r?\n){2}/);
+  });
+  it("rechecks reused serve identity and port ownership before sending the owner key", async () => {
+    const { spawn, calls } = fakeSpawn(0);
+    const checkKey = vi.fn(async () => true);
+    const r = await run(["codex"], { spawn, checkKey, verifyServe: async () => false });
+    expect(r.code).toBe(1);
+    expect(checkKey).not.toHaveBeenCalled(); expect(calls).toHaveLength(0);
+    expect(r.err).toContain("cannot verify the target serve");
+  });
+  it("documents bearer use by any local process and the client lifetime in both launch guides", () => {
+    for (const text of [LAUNCH_HELP, readFileSync(new URL("./README.md", import.meta.url), "utf8"),
+      readFileSync(new URL("../../docs/user/fork-differences.md", import.meta.url), "utf8")]) {
+      expect(text).toContain("any local process that knows the token");
+      expect(text).toContain("member");
+      expect(text).toContain("six compatibility routes");
+      expect(text).toContain("while the launch process is alive");
+    }
+  });
   it("parses the agent, --model and the args after --", () => {
     const parsed = parseLaunchArgs(["codex", "--model", "qwen", "--", "exec", "--json"]);
     expect(parsed).toMatchObject({ model: "qwen", printEnv: false, extraArgs: ["exec", "--json"] });
@@ -66,6 +91,7 @@ describe("atag launch (ATO-2172)", () => {
     expect(r.code).toBe(0);
     expect(r.out).toContain("export ANTHROPIC_BASE_URL=http://127.0.0.1:41234");
     expect(r.out).toContain(`export ANTHROPIC_AUTH_TOKEN='${MASKED}'`);
+    expect(r.out).toContain("export ANTHROPIC_API_KEY=''");
     expect(r.out).not.toContain("the-serve-key");
     expect(r.err).not.toContain("the-serve-key");
     expect(calls).toHaveLength(0);
