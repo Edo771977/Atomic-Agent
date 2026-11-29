@@ -1,0 +1,543 @@
+{
+  "pr": 337,
+  "date": "2026-11-29",
+  "validated_code_head": "3415d7642e0bd5df7be010ac6b633eeeaf43f3c1",
+  "initial_main_merge": "9f64efa1f",
+  "final_main_merge": "3415d7642",
+  "main": "a84c93fad2c3f9b6e4b1653e451b4e5ea298045c",
+  "points": [
+    {
+      "point": "Importante: identità Windows incompleta e test CI instabile",
+      "commit": "ad3380c44",
+      "red": [
+        "1-red",
+        "1-reader-red"
+      ],
+      "green": [
+        "1-green",
+        "1-reader-green"
+      ],
+      "detail": "La lettura Windows usa un solo comando CIM per PID, start e percorso completo, con stdin chiuso. Allo stop il limite è 10 s. Un record incompleto della propria installazione può essere recuperato con due snapshot coerenti, percorso canonico del proprio binario, versione presente, start non successivo alla registrazione e file PID/identità ancora invariati. Ci sono al massimo due tentativi con backoff di 250 ms; nessun kill senza verifica. Il test di pulizia possiede esplicitamente il ChildProcess della fixture e non dipende dall’esito di PowerShell; i rami di recupero e rifiuto sono testati con risposte deterministiche. Una prova Windows separata con processo HTTP reale senza handle nel lifecycle fallisce sul codice precedente e passa sul nuovo, verificando processo morto, porta libera e rimozione di entrambi i file.",
+      "red_reports": [
+        {
+          "report": "1-red.json",
+          "passed": 1,
+          "failed": 1,
+          "skipped": 13,
+          "files": 1,
+          "failures": [
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows recovers a provisional Windows record with a stable own image and no spawn handle"
+            }
+          ]
+        },
+        {
+          "report": "1-reader-red.json",
+          "passed": 1,
+          "failed": 2,
+          "skipped": 0,
+          "files": 1,
+          "failures": [
+            {
+              "file": "windows-engine-identity.test.ts",
+              "test": "reads PID, start and full image in one stdin-closed CIM snapshot with the requested stop timeout"
+            },
+            {
+              "file": "windows-engine-identity.test.ts",
+              "test": "refuses a CIM row for a different PID"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "1-green.json",
+          "passed": 28,
+          "failed": 0,
+          "skipped": 4,
+          "files": 4,
+          "failures": []
+        },
+        {
+          "report": "1-reader-green.json",
+          "passed": 18,
+          "failed": 0,
+          "skipped": 0,
+          "files": 2,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Medio: record di PID riusato scartato deve completare lo stop",
+      "commit": "37b242f0e",
+      "red": [
+        "2-red"
+      ],
+      "green": [
+        "2-green"
+      ],
+      "detail": "Il controllo distingue un rifiuto da un record effettivamente eliminato perché not-engine/different. Nel secondo caso stop restituisce undefined, come per un PID morto: models stop termina con exit 0 e può proseguire retireIdleCore, pull --run e aggiornamento backend. La prova usa la CLI reale e un processo estraneo vivo su porta configurata libera; il processo non riceve segnali. La frase still holds port viene emessa solo se il port holder letto corrisponde al PID; altrimenti il testo dichiara che non c’è un listener confermato per quel PID.",
+      "red_reports": [
+        {
+          "report": "2-red.json",
+          "passed": 0,
+          "failed": 2,
+          "skipped": 11,
+          "files": 2,
+          "failures": [
+            {
+              "file": "models-stop-reused-pid.test.ts",
+              "test": "real models stop forgets a reused PID on a free port and exits zero without signalling the foreign process"
+            },
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses warns to free or change a foreign app's port without recommending a kill"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "2-green.json",
+          "passed": 4,
+          "failed": 0,
+          "skipped": 16,
+          "files": 3,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Medio: reclaim del figlio vivo senza start leggibile",
+      "commit": "af9472dc0",
+      "red": [
+        "3-red"
+      ],
+      "green": [
+        "3-green"
+      ],
+      "detail": "Il reclaim consulta l’handle process-local della propria data dir prima di esigere lo start persistito. Adotta con alias/adapter uguali; con alias diverso ferma il figlio attraverso il percorso owned condiviso. Holder e handle vengono ricontrollati subito prima dell’azione. I due test costruiscono un vero eseguibile SEA, lo avviano col vero startDaemon e forzano il lettore a {}: prima risultavano moved, dopo risultano adopted/stopped. Non viene sovrascritto il primo handle per avviare un secondo server.",
+      "red_reports": [
+        {
+          "report": "3-red.json",
+          "passed": 0,
+          "failed": 2,
+          "skipped": 0,
+          "files": 1,
+          "failures": [
+            {
+              "file": "engine-owned-reclaim.test.ts",
+              "test": "reclaims the actual startDaemon child with unreadable start by adopting the matching alias"
+            },
+            {
+              "file": "engine-owned-reclaim.test.ts",
+              "test": "reclaims the actual startDaemon child through its handle when the alias differs"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "3-green.json",
+          "passed": 25,
+          "failed": 0,
+          "skipped": 0,
+          "files": 3,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Minori: testi su immagini precedenti, relocation e figlio che non termina",
+      "commit": "8fa19705d",
+      "red": [
+        "4-red"
+      ],
+      "green": [
+        "4-green"
+      ],
+      "detail": "Un’immagine (deleted)/backend.old riconoscibile nella propria data dir senza record è descritta come immagine precedente non verificata, senza affermare che appartenga a un’altra app e senza segnali. Reclaim e notStopped condividono il finder che verifica le relocation registrate. Un figlio posseduto che sopravvive ai tentativi di terminazione produce un errore di stop, invece di un falso errore di identità. Le quattro regressioni coprono entrambe le immagini e i due percorsi diagnostici.",
+      "red_reports": [
+        {
+          "report": "4-red.json",
+          "passed": 0,
+          "failed": 4,
+          "skipped": 35,
+          "files": 2,
+          "failures": [
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows uses the registered relocation finder for a blocked stop diagnostic"
+            },
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows reports an owned child that survived termination as a stop failure, not an identity failure"
+            },
+            {
+              "file": "port-reclaim.test.ts",
+              "test": "reclaimManagedPort describes an unregistered previous managed image truthfully: deleted"
+            },
+            {
+              "file": "port-reclaim.test.ts",
+              "test": "reclaimManagedPort describes an unregistered previous managed image truthfully: old"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "4-green.json",
+          "passed": 39,
+          "failed": 0,
+          "skipped": 0,
+          "files": 2,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Minore: avvisi DaemonNotStopped ignorati da TUI e fit-test",
+      "commit": "c21a69b10",
+      "red": [
+        "5-red"
+      ],
+      "green": [
+        "5-green"
+      ],
+      "detail": "Le tre chiamate dirette della TUI mostrano il messaggio di stop rifiutato. Un hot-swap rifiutato non avvia il daemon successivo; la rimozione conserva la precedente modalità best-effort dopo l’avviso. Il ripristino embedding del fit-test propaga il messaggio al gestore che lo stampa e conserva la richiesta di recupero. I quattro fail-before coprono disable, swap, remove e restore.",
+      "red_reports": [
+        {
+          "report": "5-red.json",
+          "passed": 0,
+          "failed": 4,
+          "skipped": 39,
+          "files": 2,
+          "failures": [
+            {
+              "file": "models-fit-test-run.test.ts",
+              "test": "models fit-test and the embedding daemon propagates DaemonNotStopped from embedding restore for the command warning"
+            },
+            {
+              "file": "local-models-orchestrator-pairing.test.ts",
+              "test": "LocalModelsOrchestrator embedding pairing displays DaemonNotStopped when embedding disable is refused"
+            },
+            {
+              "file": "local-models-orchestrator-pairing.test.ts",
+              "test": "LocalModelsOrchestrator embedding pairing displays DaemonNotStopped when embedding swap is refused"
+            },
+            {
+              "file": "local-models-orchestrator-pairing.test.ts",
+              "test": "LocalModelsOrchestrator embedding pairing displays DaemonNotStopped when embedding remove is refused"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "5-green.json",
+          "passed": 47,
+          "failed": 0,
+          "skipped": 1,
+          "files": 3,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Minore: stop dell’albero Windows tramite taskkill",
+      "commit": "842168254",
+      "red": [
+        "6-red"
+      ],
+      "green": [
+        "6-green-final"
+      ],
+      "detail": "Il percorso owned Windows usa un solo taskkill /PID <pid> /T /F, coerente col percorso normale. Dopo il comando attende anche l’evento exit del ChildProcess: PID e porta possono sparire prima che libuv aggiorni exitCode. Solo dopo rimuove i record; se il figlio resta vivo conserva il tracking e mostra il rifiuto. Sugli altri sistemi usa child.kill(). Il test deterministico controlla comando, numero di invocazioni e assenza di child.kill su Windows; le prove con processi reali verificano pulizia e reclaim.",
+      "red_reports": [
+        {
+          "report": "6-red.json",
+          "passed": 0,
+          "failed": 1,
+          "skipped": 17,
+          "files": 1,
+          "failures": [
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows stops the owned Windows child tree with one taskkill instead of child.kill"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "6-green-final.json",
+          "passed": 23,
+          "failed": 0,
+          "skipped": 0,
+          "files": 3,
+          "failures": []
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "lint": "pass",
+    "imports:check": "pass",
+    "typecheck:tests": "pass",
+    "docs:check": "pass"
+  },
+  "existing_test_type_debt": 666,
+  "new_type_diagnostics": 0,
+  "command": "npx vitest run src/local-llm src/cli scripts/run-windows-core-tests.test.ts",
+  "node": "26.13.1",
+  "node_ci_version": "25.7.0",
+  "node25_critical": {
+    "report": "windows-node25-final.json",
+    "passed": 77,
+    "failed": 0,
+    "skipped": 5,
+    "files": 8,
+    "failures": []
+  },
+  "windows": {
+    "report": "windows-final.json",
+    "passed": 2928,
+    "failed": 11,
+    "skipped": 53,
+    "files": 245,
+    "failures": [
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "backend-installer-stable-repo.test.ts",
+        "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+      },
+      {
+        "file": "core-contract.test.ts",
+        "test": "Core host contract accepts its own data folder reported through a symlinked path"
+      }
+    ]
+  },
+  "linux": {
+    "report": "linux-final.json",
+    "passed": 2986,
+    "failed": 0,
+    "skipped": 6,
+    "files": 245,
+    "failures": []
+  },
+  "main_windows": {
+    "report": "main-windows-final.json",
+    "passed": 153,
+    "failed": 11,
+    "skipped": 10,
+    "files": 12,
+    "failures": [
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "backend-installer-stable-repo.test.ts",
+        "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+      },
+      {
+        "file": "core-contract.test.ts",
+        "test": "Core host contract accepts its own data folder reported through a symlinked path"
+      }
+    ]
+  },
+  "windows_failures_match_main": true,
+  "real_windows_without_handle": {
+    "before": {
+      "result": "not-stopped",
+      "pidFileRemains": true,
+      "identityRemains": true,
+      "portOpen": true,
+      "alive": true,
+      "exitCode": null,
+      "signalCode": null
+    },
+    "after": {
+      "result": "stopped",
+      "pidFileRemains": false,
+      "identityRemains": false,
+      "portOpen": false,
+      "alive": false,
+      "exitCode": 1,
+      "signalCode": null
+    }
+  },
+  "before_final_main_merge": {
+    "windows": {
+      "report": "windows-full.json",
+      "passed": 2894,
+      "failed": 17,
+      "skipped": 53,
+      "files": 243,
+      "failures": [
+        {
+          "file": "http-command.test.ts",
+          "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "atag http tokens (ATO-583) accepts --role=<role>"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "refuses token management from an agent tool child"
+        },
+        {
+          "file": "memory-backup.test.ts",
+          "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+        },
+        {
+          "file": "memory-backup.test.ts",
+          "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects closed stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects empty stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects unterminated stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects oversized stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects short stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects invalid stdin before starting serve"
+        },
+        {
+          "file": "serve-command.test.ts",
+          "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+        },
+        {
+          "file": "serve-command.test.ts",
+          "test": "registers the active serve key for masking (undefined)"
+        },
+        {
+          "file": "skill-history-command.test.ts",
+          "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+        },
+        {
+          "file": "backend-installer-stable-repo.test.ts",
+          "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+        },
+        {
+          "file": "core-contract.test.ts",
+          "test": "Core host contract accepts its own data folder reported through a symlinked path"
+        }
+      ]
+    },
+    "linux": {
+      "report": "linux-full.json",
+      "passed": 2958,
+      "failed": 0,
+      "skipped": 6,
+      "files": 243,
+      "failures": []
+    },
+    "node25": {
+      "report": "windows-node25-critical.json",
+      "passed": 34,
+      "failed": 0,
+      "skipped": 4,
+      "files": 5,
+      "failures": []
+    }
+  },
+  "tui_and_fit_validation": {
+    "report": "5-green.json",
+    "passed": 47,
+    "failed": 0,
+    "skipped": 1,
+    "files": 3,
+    "failures": []
+  },
+  "no_quarantine_or_exclusions_added": true
+}

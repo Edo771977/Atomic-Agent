@@ -3,6 +3,8 @@
 Status: current
 Owner: docs/reviews/
 
+**Snapshot della terza revisione.** La [quarta revisione](w43a-fourth-review.md) aggiorna i contratti Windows, gli esiti CLI/TUI e il reclaim tramite handle, con nuovi fail-before e risultati finali.
+
 
 La registrazione temporaneamente priva di start non rende più orfano un figlio posseduto dal processo corrente: l’identità viene ritentata, lo stop usa l’handle disponibile e il record resta finché quel figlio vive. Un PID letto dal disco continua a richiedere uno start verificato per ricevere segnali.
 
