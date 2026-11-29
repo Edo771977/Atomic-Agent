@@ -5,6 +5,9 @@ Owner: docs/reviews/
 
 Base: `624a424f9` from origin/main, fetched 29 November 2026. Upstream #1928 imported with one `cherry-pick -x` for each source: `ab33407346fca8a40597a00d22af2f044c4d1d11`, `3b5f8ccfeb7a0f633a920b6ab97b53c36288ee34`.
 
+
+**Initial import snapshot.** The behavior and validation below describe the first import, before review corrections. For the current contracts, commits and final results, see the [W2.3 review follow-up](w23-review-followup.md).
+
 ## Fork adaptations
 
 The scheduler conflict preserves the fork's existing sidecar AbortController, interval-only settling and owner/Telegram leadership rules. It adds upstream's immediate leadership confirmation. The README conflict keeps the fork's explicit limits on cooperative mail-sidecar cancellation; this port does not claim mail fencing.
