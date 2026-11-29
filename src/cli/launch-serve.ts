@@ -17,13 +17,15 @@
  */
 
 import { spawn as nodeSpawn, type ChildProcess } from "node:child_process";
-import { closeSync, mkdirSync, openSync } from "node:fs";
+import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, unlinkSync } from "node:fs";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 
 import { isSeaBuild, selfInvocation } from "../runtime/self-invocation.js";
 import { readServeRecords, type ServeRecord } from "./serve-reaper.js";
 import { isAlive } from "./serve-orphan-guard.js";
+import { readCoreProcessIdentityAsync, type CoreProcessIdentity } from "../local-llm/core/core-process-identity.js";
+import { findPortHolder } from "../local-llm/server/port-holder.js";
 
 export interface LaunchServe {
   readonly baseUrl: string;
@@ -31,6 +33,7 @@ export interface LaunchServe {
   readonly pid: number;
   /** Whether this run started it (and it stops when the CLI exits). */
   readonly started: boolean;
+  readonly identity?: CoreProcessIdentity;
 }
 
 interface HealthBody {
@@ -44,6 +47,8 @@ export interface LaunchServeDeps {
   readonly apiKey?: string;
   readonly fetch?: typeof fetch;
   readonly isAlive?: (pid: number) => boolean;
+  readonly readIdentity?: (pid: number) => Promise<CoreProcessIdentity>;
+  readonly portOwner?: (port: number) => Promise<number | null>;
   readonly records?: (stateDir: string) => readonly ServeRecord[];
   readonly spawn?: typeof nodeSpawn;
   readonly freePort?: () => Promise<number>;
@@ -55,6 +60,23 @@ export interface LaunchServeDeps {
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 const PROBE_TIMEOUT_MS = 3_000;
 const READY_TIMEOUT_MS = 90_000;
+const LAUNCH_LOG_LIMIT = 10;
+
+/** Only launch-owned regular logs are eligible. Never follow a link or remove
+ * the log opened for this run, even when a reused port has an old mtime. */
+function pruneLaunchLogs(logDir: string, current: string): void {
+  try {
+    const logs = readdirSync(logDir).filter(name => /^launch-serve-\d+\.log$/.test(name))
+      .flatMap(name => {
+        try { const path = join(logDir, name); const st = lstatSync(path); return st.isFile() ? [{ path, mtime: st.mtimeMs }] : []; }
+        catch { return []; }
+      }).sort((a, b) => b.mtime - a.mtime || a.path.localeCompare(b.path));
+    const others = logs.filter(log => log.path !== current);
+    for (const log of others.slice(LAUNCH_LOG_LIMIT - 1)) {
+      try { unlinkSync(log.path); } catch { /* an open Windows log may still be in use */ }
+    }
+  } catch { /* retention must not prevent a client from starting */ }
+}
 
 export function loopbackBaseUrl(port: number): string {
   return `http://127.0.0.1:${port}`;
@@ -100,12 +122,35 @@ export async function findReusableServe(
   for (const record of records) {
     if (!LOOPBACK_HOSTS.has(record.host) || !alive(record.pid)) continue;
     const baseUrl = loopbackBaseUrl(record.port);
+    const identity: CoreProcessIdentity = { pidStartTimeMs: record.pidStartTimeMs,
+      ...(record.pidStartId ? { pidStartId: record.pidStartId } : {}) };
+    const candidate = { baseUrl, port: record.port, pid: record.pid, started: false, identity };
+    if (!await verifyLaunchServe(candidate, deps)) continue;
     const health = await readServeHealth(baseUrl, deps.fetch);
     if (health?.runtime !== "atomic-agent" || health.pid !== record.pid) continue;
     if (typeof health.workingDir !== "string" || resolve(health.workingDir) !== folder) continue;
-    return { baseUrl, port: record.port, pid: record.pid, started: false };
+    return candidate;
   }
   return null;
+}
+
+/** OS evidence, not the unauthenticated health response, establishes who receives
+ * the owner key. Unknown identity/port ownership requires a fresh server. */
+export async function verifyLaunchServe(serve: LaunchServe, deps: LaunchServeDeps = {}): Promise<boolean> {
+  const saved = serve.identity;
+  if (!saved || typeof saved.pidStartTimeMs !== "number" || !Number.isFinite(saved.pidStartTimeMs) ||
+      saved.pidStartTimeMs <= 0 || !Number.isSafeInteger(serve.port) || serve.port < 1 || serve.port > 65535 ||
+      !Number.isSafeInteger(serve.pid) || serve.pid < 1 || !(deps.isAlive ?? isAlive)(serve.pid)) return false;
+  try {
+    const [current, holder] = await Promise.all([
+      (deps.readIdentity ?? readCoreProcessIdentityAsync)(serve.pid),
+      (deps.portOwner ?? (async port => (await findPortHolder(port))?.pid ?? null))(serve.port),
+    ]);
+    const same = saved.pidStartId !== undefined && current.pidStartId !== undefined
+      ? saved.pidStartId === current.pidStartId
+      : current.pidStartTimeMs !== undefined && Math.abs(current.pidStartTimeMs - saved.pidStartTimeMs) <= (process.platform === "linux" ? 1000 : 0);
+    return same && holder === serve.pid && (deps.isAlive ?? isAlive)(serve.pid);
+  } catch { return false; }
 }
 
 /** A port nothing listens on right now, from the OS. */
@@ -142,6 +187,7 @@ export async function startLaunchServe(
     isSea: isSeaBuild(),
   });
   const logFd = openSync(logPath, "a");
+  pruneLaunchLogs(logDir, logPath);
   let child: ChildProcess;
   try {
     child = (deps.spawn ?? nodeSpawn)(

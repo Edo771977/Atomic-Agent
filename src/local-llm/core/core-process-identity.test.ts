@@ -1,8 +1,16 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { afterEach, expect, it, vi } from "vitest";
-import { readCoreProcessIdentity, withCoreProcessIdentity } from "./core-process-identity.js";
+import { readCoreProcessIdentity, readCoreProcessIdentityAsync, withCoreProcessIdentity } from "./core-process-identity.js";
 
-vi.mock("node:child_process", () => ({ execFileSync: vi.fn() }));
+vi.mock("node:child_process", () => ({ execFile: vi.fn(), execFileSync: vi.fn() }));
+it.each(["win32", "darwin"] as const)("reads %s identity asynchronously without a synchronous subprocess", async platform => {
+  vi.mocked(execFile).mockImplementation(((_file: string, _args: string[], _opts: object, callback: Function) => {
+    setImmediate(() => callback(null, platform === "win32" ? '{"start":1700000000123,"executable":"node"}' : "Sun Nov 29 12:00:00 2026\n"));
+    return {};
+  }) as never);
+  expect((await readCoreProcessIdentityAsync(123, platform)).pidStartTimeMs).toBeGreaterThan(0);
+  expect(execFileSync).not.toHaveBeenCalled();
+});
 afterEach(() => vi.resetAllMocks());
 it("reads Windows start time and executable with a hidden bounded read-only probe", () => {
   vi.mocked(execFileSync).mockReturnValue('{"start":1700000000123,"executable":"Llama-Server"}');

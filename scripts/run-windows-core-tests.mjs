@@ -23,6 +23,8 @@ export const externalCriticalFiles = [
   'src/cli/launch-security.test.ts',
   'src/cli/launch-consent.test.ts',
   'src/cli/launch-process.test.ts',
+  'src/http/http-launch-binding.test.ts',
+  'src/local-llm/core/core-process-identity.test.ts',
   'src/http/launch-token.test.ts',
   'src/http/launch-runtime-boundaries.test.ts',
 ];
