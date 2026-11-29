@@ -46,14 +46,20 @@ export function createProviderRedactor(apiKey: string) {
     // credential. Accept JSON-escaped quotes too, before the body is parsed.
     const quote = String.raw`(?:\\?['"\x60]|«|<|&lt;)`;
     const boundary = String.raw`(?:(?![A-Za-z0-9._~+/-])|(?=[_.,;:!?…\-)'"\]”’]+(?:\s|$|${quote}|[()[\]{}])))`;
-    const plainLabel = apiKey.length <= 2 ? String.raw`(?!tokens?\b)${CREDENTIAL_LABEL}` : CREDENTIAL_LABEL;
-    const context = String.raw`(?:\bbearer(?:\s*:\s*|\s+)|\b${CREDENTIAL_LABEL}${quote}?\s*[:=]\s*${quote}?(?:(?:Bearer|Basic)\s+)?|\bprovided\s*:\s*${quote}?|\b${plainLabel}\s+${quote}?|\b(?:invalid|expired|revoked|rejected)\s+tokens?\s+${quote}?)`;
-    patterns.push([new RegExp(`(${context})${literal}(?:${boundary}|(?=-[A-Za-z][A-Za-z0-9_]*\\b))`, "gi"), "$1***"]);
+    const tiny = apiKey.length <= 2;
+    const plainLabel = tiny ? String.raw`(?:key|credential)` : CREDENTIAL_LABEL;
+    const delimitedLabel = tiny ? String.raw`(?!tokens?\b)${CREDENTIAL_LABEL}` : CREDENTIAL_LABEL;
+    const hyphen = tiny ? String.raw`(?=-[A-Za-z][A-Za-z0-9_]*\b)` : String.raw`(?=-(?:revoked|expired|invalid|disabled|inactive)\b)`;
+    const context = String.raw`(?:\bbearer(?:\s*:\s*|\s+)|\b${delimitedLabel}${quote}?\s*[:=]\s*${quote}?(?:(?:Bearer|Basic)\s+)?|\bprovided\s*:\s*${quote}?|\b${plainLabel}\s+${quote}?|\b(?:invalid|expired|revoked|rejected)\s+tokens?\s+${quote}?)`;
+    patterns.push([new RegExp(`(${context})${literal}(?:${boundary}|${hyphen})`, "gi"), "$1***"]);
     if (apiKey.length <= 2) {
       // Bare "token 1 of 3" and "token k-means" are ordinary prose. A tiny
       // value needs a closed value, punctuation, or an authentication status.
-      const tokenEnd = String.raw`(?=\s*$|${quote}|[.,;:!?…)'"\]”’»>]|&gt;|(?:\s+|-)(?:expired|invalid|revoked|disabled|rotated|rejected)\b)`;
-      patterns.push([new RegExp(`(\\btokens?\\s+${quote}?)${literal}(?:${boundary}|(?=-[A-Za-z][A-Za-z0-9_]*\\b))${tokenEnd}`, "gi"), "$1***"]);
+      const tokenEnd = String.raw`(?=\s*$|${quote}|[.,;:!?…)'"\]”’»>]|&gt;|(?:\s+|-)(?:expired|invalid|revoked|disabled|inactive|rotated|rejected)\b)`;
+      // Keep legacy singular token credentials when closed or status-labelled,
+      // without admitting plural token counts or compound max-token labels.
+      const tokenContext = String.raw`(?:\btokens?\s+|(?<![A-Za-z0-9_-])token\s*[:=]\s*)${quote}?`;
+      patterns.push([new RegExp(`(${tokenContext})${literal}(?:${boundary}|(?=-[A-Za-z][A-Za-z0-9_]*\\b))${tokenEnd}`, "gi"), "$1***"]);
     }
     if (apiKey.length > 2) {
       patterns.push([new RegExp(`(?<![A-Za-z0-9._~+/-])${literal}${boundary}`, "g"), "***"]);
@@ -103,7 +109,7 @@ export function createProviderRedactor(apiKey: string) {
       try { decoded = quoted.includes("\\") ? JSON.parse(quoted) as string : quoted.slice(1, -1); }
       catch { continue; }
       const field = /^\s*:\s*$/.test(text.slice(lastEnd, match.index)) ? lastString : "";
-      const prefix = CREDENTIAL_FIELD.test(field) ? `${field}=` : "";
+      const prefix = CREDENTIAL_FIELD.test(field) ? credentialPrefix(field) : "";
       const hidden = ranges(prefix + decoded);
       // OpenRouter raw bodies can themselves be JSON encoded inside a string.
       // Each additional encoded layer grows exponentially; 16 covers the
@@ -166,6 +172,12 @@ function mergeRanges(spans: Array<[number, number]>): Array<[number, number]> {
   return merged;
 }
 
+function credentialPrefix(field: string): string {
+  // A structured token field is explicit credential evidence; prose such as
+  // "tokens: 1 used" is not. Preserve the pre-#329 structured-token behavior.
+  return `${field.toLowerCase() === "token" ? "credential" : field}=`;
+}
+
 export function redactProviderDetail(
   detail: string,
   apiKey = "",
@@ -186,7 +198,7 @@ function redactError(error: unknown, redact: (text: string, maxLen: number) => s
     if (++nodes > MAX_ERROR_NODES) return undefined;
     if (typeof value === "string") {
       if (CREDENTIAL_FIELD.test(field)) {
-        const prefix = `${field}=`;
+        const prefix = credentialPrefix(field);
         return redact(prefix + value, Number.POSITIVE_INFINITY).slice(prefix.length);
       }
       return redact(value, Number.POSITIVE_INFINITY);

@@ -5,7 +5,7 @@ import { OpenAiProvider } from "./openai-provider.js";
 import { parseProviderErrorBody } from "./parse-provider-error-body.js";
 import { createProviderRedactor, redactProviderDetail, redactProviderError } from "../verify/redact-provider-detail.js";
 
-const keys = ["k", "1", "ab", "abc", "Zx9q", "abc123x", "none"];
+const keys = ["k", "1", "ab", "abc", "Zx9q", "abc123x", "none", "abcdefgh"];
 
 it.each(["k", "abc", "long-fixture-key"])("bounds regex compilations for a 64 KiB JSON body with %j", key => {
   const raw = `[${'"",'.repeat(21_800)}"Bearer ${key.length >= 8 ? key : key.toUpperCase()}"]`;
@@ -67,7 +67,7 @@ it.each(keys)("preserves ordinary text with credential %j", key => {
   for (const text of ["(1)", "must be 1", "a valid number", "only 1 is allowed", "Bearer authentication is required", "keyboard", "monkey"]) {
     expect(redactProviderDetail(text, key)).toBe(text);
   }
-  expect(redactProviderDetail(`prefix${key}suffix`, key)).toBe(`prefix${key}suffix`);
+  expect(redactProviderDetail(`prefix${key}suffix`, key)).toBe(key.length >= 8 ? "prefix***suffix" : `prefix${key}suffix`);
 });
 
 const contexts = ["Incorrect API key provided: K", "Bearer K", "api_key: K", "key K",
@@ -134,6 +134,29 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
   it.each([
+    ["1", ["tokens: 1 used", "max-tokens: 1", "Requested tokens: 1, limit 0", "tokens=1 used", "token: 1 used"]],
+    ["is", ["Authorization is required", "password is required", "secret is missing", "api_token is missing"]],
+    ["none", ["key none-such", "key none-rotated", "token none-means"]],
+    ["abc", ["token abc-means", "key abc-other", "api_key: abc-rotated"]],
+    ["Zx9q", ["token Zx9q-means", "credential Zx9q-other"]],
+    ["abc123x", ["key abc123x-means"]],
+  ] as const)("preserves noncredential labels and hyphens for %j", async (key, messages) => {
+    for (const message of messages) {
+      expect(redactProviderDetail(message, key)).toBe(message);
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(JSON.stringify({ error: { message } }), { status: 401 }) });
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      const error = caught as OpenAiHttpError;
+      expect(error.body?.message).toBe(message);
+      expect(error.body?.text).toBe(JSON.stringify({ error: { message } }));
+      expect(error.message).toContain(message);
+      expect(error.stack).toContain(message);
+      expect(inspect(error)).toContain(message);
+    }
+  });
+  it.each([
     '{ "error": {"message":"Provider returned error", "metadata":{"raw":"api_key: k.\\nupstream details"}} }',
     JSON.stringify({ error: { message: "Provider returned error", metadata: {
       raw: JSON.stringify({ error: { message: "api_key: k.\nupstream details" } }),
@@ -177,8 +200,10 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
   it.each(keys)("masks additional credential labels and quotes for %j", async key => {
     await checkPublicSurfaces(key, mode, [
       ...["tokens", "api_token", "auth_token", "refresh_token", "id_token", "password", "secret", "apikey", "API_KEY"]
-        .flatMap(label => [`${label}: K`, `${label} K`]),
-      "Authorization K", "authorization: Basic K", "Bearer: K",
+        .flatMap(label => key.length <= 2
+          ? label === "tokens" ? ["tokens K"] : [`${label}: K`, `${label}=K`]
+          : [`${label}: K`, `${label} K`]),
+      ...(key.length <= 2 ? [] : ["Authorization K"]), "authorization: Basic K", "Bearer: K",
       ...["`K`", "«K»", "<K>", "&lt;K&gt;"].flatMap(quoted => [`key ${quoted}`, `api_key: ${quoted}`]),
     ]);
   });
@@ -207,9 +232,10 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
   it.each(keys)("masks repeated trailing punctuation for %j", async key => {
     await checkPublicSurfaces(key, mode, repeatedPunctuation);
   });
-  it.each(keys)("masks generic credential hyphen suffixes for %j", async key => {
+  it.each(keys)("masks credential status hyphen suffixes for %j", async key => {
     await checkPublicSurfaces(key, mode, contexts.flatMap(context =>
-      ["-expired", "-invalid now", "-revoked", "-disabled", "-rotated later"].map(suffix => `${context}${suffix}`)));
+      ["-expired", "-invalid now", "-revoked", "-disabled", "-inactive", ...(key.length <= 2 || key.length >= 8 ? ["-rotated later"] : []), ...(key.length >= 8 ? ["-means"] : [])]
+        .map(suffix => `${context}${suffix}`)));
   });
   it.each(keys)("masks space-delimited token credentials for %j", async key => {
     await checkPublicSurfaces(key, mode, ["token K", "token K expired", "token K-invalid now", 'token "K"']);
