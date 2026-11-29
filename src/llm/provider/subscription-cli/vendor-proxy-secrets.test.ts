@@ -47,3 +47,15 @@ for (const name of ["HTTPS_PROXY", "ALL_PROXY", "HTTP_PROXY"] as const) for (con
 ])(`rejects an excluded secret in ${name} hostname with scheme ${scheme}: %s`, host => {
   expect(cliChildEnv([], { [name]: scheme + host, AWS_SECRET_ACCESS_KEY: "host-secret-sentinel" }, "claude")[name]).toBeUndefined();
 });
+for (const name of ["HTTPS_PROXY", "ALL_PROXY", "HTTP_PROXY"]) for (const scheme of ["", "http://"]) it.each([
+  ["user:aws%252Dsecret%252Dsentinel@proxy.invalid:8080", "aws-secret-sentinel"],
+  ["aws%252Dsecret%252Dsentinel:independent@proxy.invalid:8080", "aws-secret-sentinel"],
+  ["configured%252Dsecret%252Dsentinel:independent@proxy.invalid:8080", "aws-secret-sentinel"],
+  ["aws:secret%253Asentinel@proxy.invalid:8080", "aws:secret:sentinel"],
+])(`rejects a double-encoded blocked secret in ${name} with scheme ${scheme}: %s`, (suffix, secret) => {
+  expect(cliChildEnv([], { [name]: scheme + suffix, AWS_SECRET_ACCESS_KEY: secret }, "claude")[name]).toBeUndefined();
+});
+it.each(["independent%25percent", "independent%2525percent", "independent%25deadbeef", "independent%25abc"])("retains independent percent-containing proxy authentication: %s", password => {
+  const HTTPS_PROXY = `http://user:${password}@proxy.invalid:8080`;
+  expect(cliChildEnv([], { HTTPS_PROXY }, "claude").HTTPS_PROXY).toBe(HTTPS_PROXY);
+});
