@@ -14,12 +14,12 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  'src/runtime/composition/runtime-tool-catalog.test.ts',
+  'src/local-llm/core/core-process-identity-windows.test.ts',
   // W4.3a: whole-file PID safety and real Windows process tests.
   'src/local-llm/server/engine-pid-identity.test.ts',
   'src/local-llm/server/engine-registered-identity.test.ts',
   'src/local-llm/server/engine-registered-identity-native.test.ts',
-  'src/runtime/composition/runtime-tool-catalog.test.ts',
-  'src/local-llm/core/core-process-identity-windows.test.ts',
   // W15.1: every launch regression is a whole-file critical check.
   'src/cli/launch-command.test.ts',
   'src/cli/launch-integrations.test.ts',
