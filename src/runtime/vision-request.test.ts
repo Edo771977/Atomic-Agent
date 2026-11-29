@@ -14,6 +14,8 @@ import { confineWorkerReads } from "../tools/read-scope/confine-reads.js";
 import { FUSION_WORKER_ID_PREFIX } from "../session/fusion-worker-session.js";
 import { createSessionReadTaint } from "./session-read-taint.js";
 import { FusionTurnBudget } from "../tools/fusion/turn-budget.js";
+import { DailySpendStore } from "../session/daily-spend.js";
+import { createDailySpendBudget } from "./daily-spend-budget.js";
 import { createVisionRequestPreparer } from "./vision-request.js";
 
 const roots: string[] = [];
@@ -142,6 +144,21 @@ describe("vision preflight before file bytes", () => {
     expect(readdirSync(f.root, { recursive: true })).toEqual(before);
     const guide = readFileSync(new URL("../tools/vision/README.md", import.meta.url), "utf8");
     expect(guide).toMatch(/Incognito limits persistence, not transmission/);
+  });
+
+  it("documents incognito daily-spend persistence containing counters only", async () => {
+    const f = fixture();
+    const dailyPath = join(f.root, "daily-spend.json");
+    const store = new DailySpendStore({ path: dailyPath });
+    const daily = createDailySpendBudget(store, () => ({ dailyLimitUsd: 1 }));
+    const prepareRequest = createVisionRequestPreparer({ readConfig: () => f.config, endpoint: () => ({ local: false, url: "https://remote.invalid" }), dailyBudget: () => daily });
+    const tool = buildVisionDescribeTool({ provider: f.provider, prepareRequest, maxImageBytes: 1000, maxImagesPerCall: 2 });
+    expect((await tool.run({ path: f.path, prompt: "private@example.test" }, { ...f.ctx, incognito: true })).status).toBe("ok");
+    const stored = JSON.parse(readFileSync(dailyPath, "utf8")) as Record<string, unknown>;
+    expect(Object.keys(stored).sort()).toEqual(["day", "pricedCalls", "unpricedCalls", "usd"]);
+    expect(Number(stored.pricedCalls) + Number(stored.unpricedCalls)).toBe(1);
+    expect(JSON.stringify(stored)).not.toContain("private@example.test"); expect(JSON.stringify(stored)).not.toContain(f.path);
+    expect(readFileSync(new URL("../session/README.md", import.meta.url), "utf8")).toMatch(/Incognito.*daily-spend\.json.*counters/);
   });
 
   it("the loaded shield override still refuses remote images", async () => {
