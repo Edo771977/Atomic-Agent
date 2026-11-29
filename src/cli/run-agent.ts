@@ -811,7 +811,16 @@ async function runChatLoop(opts: ChatLoopOptions): Promise<ChatLoopResult> {
     const collector = collectReply();
     const firstTeam = team;
     team = undefined;
-    const result = await opts.runtime.runTurn(session, message, {
+    const claimState = opts.publicResume ? opts.runtime.sessionStore.loadHeadlessResume(session.id) : null;
+    if (opts.publicResume) {
+      if (claimState === null) throw new Error("chat unavailable");
+      if (opts.runtime.turnController.isBusy(session.id)) throw new Error("the chat is already in use");
+      const claim = opts.runtime.sessionStore.claimHeadlessResume(session.id);
+      if (claim !== "claimed") throw new Error(claim === "busy" ? "the chat is already in use" : "chat unavailable");
+    }
+    let result: Awaited<ReturnType<AgentRuntime["runTurn"]>>;
+    try {
+      result = await opts.runtime.runTurn(session, message, {
       ...(opts.maxSteps === undefined ? {} : { maxSteps: opts.maxSteps }),
       ...firstTeam,
       signal: opts.controller.signal,
@@ -823,7 +832,10 @@ async function runChatLoop(opts: ChatLoopOptions): Promise<ChatLoopResult> {
         collector.onEvent(event);
         opts.eventHook?.(event);
       },
-    });
+      });
+    } finally {
+      if (claimState !== null) opts.runtime.sessionStore.releaseTurn(session.id, claimState);
+    }
     session = result.session;
     const reply = collector.getReply();
     opts.onReply?.(reply);
@@ -1140,19 +1152,12 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
 
   let exitCode = 0;
   let incognitoSessionId: string | null = null;
-  let resumedClaim: Pick<SessionState, "id" | "status" | "lastError"> | null = null;
   try {
     const resumed =
       (parsed.resume ?? parsed.session) === null
         ? null
         : loadResumeSession(runtime.sessionStore, (parsed.resume ?? parsed.session)!, parsed.workingDir);
     if (resumed !== null && "error" in resumed) throw new Error(resumed.error);
-    if (resumed !== null) {
-      if (runtime.turnController.isBusy(resumed.id)) throw new Error("the chat is already in use");
-      const claim = runtime.sessionStore.claimHeadlessResume(resumed.id);
-      if (claim !== "claimed") throw new Error(claim === "busy" ? "the chat is already in use" : "chat unavailable");
-      resumedClaim = { id: resumed.id, status: resumed.status, lastError: resumed.lastError };
-    }
     const session =
       resumed ??
       runtime.createSession(parsed.incognito ? { incognito: true } : undefined);
@@ -1255,7 +1260,6 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     if (json) writeJson(runFatalResultEvent(msg, Date.now() - startedAt));
     exitCode = 1;
   } finally {
-    if (resumedClaim !== null) runtime.sessionStore.releaseTurn(resumedClaim.id, resumedClaim);
     // Issue #104: from here the process ends within the hard deadline
     // with this run's exit code, whatever still holds the event loop.
     inPhase(trace, "hard-exit-arm", () => armHardExitDeadline(() => exitCode));
