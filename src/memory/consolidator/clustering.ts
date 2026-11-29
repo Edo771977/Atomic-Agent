@@ -20,7 +20,9 @@ import { clusterByTag, isTopicTag, normalizeClusteringTag } from "./tag-clusters
  *      this is **subgraph clustering**, not the full graph.
  *   3. Apply the size floor `minClusterSize`. Smaller components
  *      drop out.
- *   4. If `requireSharedTag` is `true`, split each CC by tag
+ *   4. In link-only mode, partition each CC by exact workingDir
+ *      (null is a separate group) and reapply the size floor.
+ *      If `requireSharedTag` is `true`, split each CC by tag
  *      cohesion: pick the most-common (tag, workingDir) pair,
  *      then **keep only members of that pair**. Global notes
  *      (workingDir=null) stay separate from project notes. The
@@ -111,10 +113,17 @@ export function clusterEpisodes(
     const component = bfsCc(seed, adjacency, visited);
     if (component.length < minSize) continue;
     if (!opts.requireSharedTag) {
-      components.push({
-        members: component.sort((a, b) => a - b),
-        sharedTags: [],
-      });
+      const byWorkingDir = new Map<string | null, number[]>();
+      for (const id of component) {
+        const workingDir = byId.get(id)!.workingDir;
+        const members = byWorkingDir.get(workingDir);
+        if (members) members.push(id);
+        else byWorkingDir.set(workingDir, [id]);
+      }
+      for (const members of byWorkingDir.values()) {
+        if (members.length < minSize) continue;
+        components.push({ members: members.sort((a, b) => a - b), sharedTags: [] });
+      }
       continue;
     }
     const trimmed = trimByMajorityTag(component, byId);
