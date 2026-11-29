@@ -387,6 +387,7 @@ export class SessionStore {
   private readonly insertIfAbsentStmt: Database.Statement;
   private readonly updateStmt: Database.Statement;
   private readonly selectStmt: Database.Statement;
+  private readonly trashVisibilityStmt: Database.Statement;
   private readonly selectStoredStmt: Database.Statement;
   private readonly selectStoredBareStmt: Database.Statement;
   private readonly listByWorkingDirStmt: Database.Statement;
@@ -503,6 +504,10 @@ export class SessionStore {
     );
     // Every reader takes `status` from the column, beside the payload:
     // see `readPayload`.
+    this.trashVisibilityStmt = this.db.prepare(`SELECT id,
+      json_type(payload, '$.incognito') AS incognitoType,
+      json_extract(payload, '$.metadata') AS metadata
+      FROM sessions WHERE id = ? AND json_valid(payload)`);
     this.selectStmt = this.db.prepare(
       `SELECT id, status, payload FROM sessions WHERE id = ?`,
     );
@@ -1194,10 +1199,7 @@ export class SessionStore {
 
   /** Trash admission reads only visibility metadata, never a private transcript. */
   isSessionTrashVisible(id: string): boolean {
-    const row = this.db.prepare(`SELECT id,
-      json_type(payload, '$.incognito') AS incognitoType,
-      json_extract(payload, '$.metadata') AS metadata
-      FROM sessions WHERE id = ? AND json_valid(payload)`).get(id) as
+    const row = this.trashVisibilityStmt.get(id) as
       { id: string; incognitoType: unknown; metadata: unknown } | undefined;
     return row !== undefined && classifySessionForSearch(row) !== null;
   }

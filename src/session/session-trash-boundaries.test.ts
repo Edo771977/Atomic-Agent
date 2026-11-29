@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Database as DatabaseCtor } from "../native/load-better-sqlite3.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +18,7 @@ describe("session search and the Trash flag", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     store.close();
     rmSync(tmp, { recursive: true, force: true });
   });
@@ -33,6 +35,19 @@ describe("session search and the Trash flag", () => {
   const trash = (id: string, trashed: boolean) => { const state = store.load(id)!; const next = { ...state, metadata: { ...state.metadata, trashed } }; store.save(next); return next; };
   const found = (query: string) =>
     [...new Set(store.searchTranscripts({ query }).hits.map((h) => h.sessionId))].sort();
+
+  it("reuses the prepared Trash visibility projection and reads current metadata", () => {
+    chat("s1", "visible");
+    const probe = new DatabaseCtor(":memory:");
+    const prototype = Object.getPrototypeOf(probe);
+    probe.close();
+    const prepare = vi.spyOn(prototype, "prepare");
+    expect(store.isSessionTrashVisible("s1")).toBe(true);
+    expect(store.isSessionTrashVisible("missing")).toBe(false);
+    store.save({ ...store.load("s1")!, metadata: { private: true } });
+    expect(store.isSessionTrashVisible("s1")).toBe(false);
+    expect(prepare.mock.calls.filter(([sql]) => String(sql).includes("AS incognitoType"))).toHaveLength(0);
+  });
 
   it("hides a chat trashed after it was indexed, and shows it again once restored", () => {
     chat("s1", "the staging password rotation plan");
