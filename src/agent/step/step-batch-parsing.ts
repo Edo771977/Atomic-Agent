@@ -46,7 +46,7 @@ export function parseStepBatch(args: StepBatchParsingArgs): ToolCallBatchParseRe
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
   parsed = admitProseWithoutGrammar(args, completion, parsed);
-  parsed = requireRepairFormat(args, completion, parseDepsFor(completion, deps), parsed, true);
+  parsed = requireToolCallFormat(args, completion, parseDepsFor(completion, deps), parsed, true);
   parsed = rewriteParsedBatch(args, parsed);
   if (parsed.ok) {
     const taken = policy.takeProgressNote(parsed.batch, completion);
@@ -106,7 +106,7 @@ export function finishStepBatchRepair(
   // Mixed batches still prove the format of their non-terminal calls.
   parsed = redacted !== parsed && redacted.ok && redacted.batch.calls.every((call) => call.tool === "reply")
     ? redacted
-    : requireRepairFormat(args, completion, retryParseDeps, redacted);
+    : requireToolCallFormat(args, completion, retryParseDeps, redacted);
   parsed = rewriteParsedBatch(args, parsed);
   if (parsed.ok) {
     const taken = policy.takeProgressNote(parsed.batch, completion);
@@ -189,7 +189,7 @@ function redactRepairReplies(parsed: ToolCallBatchParseResult, registry: StepDep
 }
 
 /** Extraction of a JSON example from prose is not evidence of a tool request. */
-function requireRepairFormat(
+function requireToolCallFormat(
   args: StepBatchParsingArgs,
   completion: CompletionResult,
   parseDeps: ParseDeps,
@@ -219,7 +219,7 @@ function requireRepairFormat(
     value !== null && typeof value === "object" && !Array.isArray(value);
   return Array.isArray(value) || foreignArray || singleCall
     ? parsed
-    : { ok: false, error: new Error("repair text is not a complete tool-call array") };
+    : { ok: false, error: new Error("tool-call text is not a complete supported call value") };
 }
 
 function rewriteParsedBatch(args: StepBatchParsingArgs, parsed: ToolCallBatchParseResult): ToolCallBatchParseResult {

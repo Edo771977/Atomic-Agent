@@ -6,6 +6,7 @@ import { SlotManager } from "../../llm/slot-manager.js";
 import { createEmptySessionState } from "../../session/session-state.js";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { executeStep } from "../step-executor.js";
+import type { StepEvent } from "../step-events.js";
 import type { StepContext, StepDependencies } from "./step-contract.js";
 
 const call = '[{"tool":"test.noop","args":{}}]';
@@ -21,6 +22,7 @@ function completion(content: string, extra: Partial<CompletionResult> = {}): Com
 }
 
 function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_INSTRUCT_PROFILE, toolTransport: ToolCallTransport = "grammar") {
+  const events: StepEvent[] = [];
   const registry = new ToolRegistry();
   const noop = vi.fn(async () => compressToolResult({ tool: "test.noop", status: "ok", output: "ran" }));
   registry.register({ name: "test.noop", description: "fixture", readonly: true, run: noop });
@@ -28,8 +30,9 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
     run: async (args) => compressToolResult({ tool: "reply", status: "ok", output: String(args.text) }),
   });
   const dispatch = vi.spyOn(registry, "invoke");
+  let requestIndex = 0;
   const provider = vi.fn(async () => {
-    const next = responses[provider.mock.calls.length - 1];
+    const next = responses[requestIndex++];
     if (!next) throw new Error("unexpected extra provider request");
     return next;
   });
@@ -41,8 +44,9 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
     stepIndex: 1, signal: new AbortController().signal, maxTokens: 2048,
   };
   const deps: StepDependencies = { registry, profile, toolTransport, toolCallAdapter: null,
-    grammar: 'root ::= "fixture"', slotManager: new SlotManager(1), supportsSlotAffinity: false, llmComplete: provider };
-  return { run: () => executeStep(ctx, deps), noop, dispatch, provider };
+    grammar: 'root ::= "fixture"', slotManager: new SlotManager(1), supportsSlotAffinity: false, llmComplete: provider,
+    onEvent: (event) => events.push(event) };
+  return { run: () => executeStep(ctx, deps), noop, dispatch, provider, events };
 }
 
 describe("executeStep format evidence under an open Qwen think", () => {
@@ -221,4 +225,25 @@ it("drops original reasoning from the fixed repair reply", async () => {
   expect(f.provider).toHaveBeenCalledTimes(2);
   expect(f.noop).not.toHaveBeenCalled();
   expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+});
+
+describe("executeStep stage-neutral format errors", () => {
+  const message = "tool-call text is not a complete supported call value";
+  it("reports the initial format refusal without calling it repair text", async () => {
+    const f = fixture([completion(`Example: ${call} Do not run it.`, { grammarSkipped: true }), completion(answer)]);
+    const outcome = await f.run();
+    expect(outcome.terminal).toBe("turn");
+    expect(f.events.find((event) => event.type === "parse_retry")).toMatchObject({ reason: message });
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+
+  it("uses the same format refusal after repair", async () => {
+    const f = fixture([completion("malformed"), completion('{"tool":"test.noop","args":{}}')]);
+    await expect(f.run()).rejects.toMatchObject({ name: "GrammarError", path: "repair_failed", message });
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch).not.toHaveBeenCalled();
+  });
 });
