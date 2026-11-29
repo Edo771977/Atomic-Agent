@@ -201,6 +201,8 @@ A2A discovery and task RPC from upstream #1638 remain deferred in B3. The candid
 
 ## Chat rollback (rewind)
 
+[W17 (#324)](https://github.com/Edo771977/Atomic-Agent/pull/324) imports upstream #1772 with one `cherry-pick -x` per source commit. `conversation: false` restores files under the existing turn lock while keeping the complete chat and checkpoint copies. Preview advertises `filesOnly`; planHash/transcriptRev, skips, damaged-copy checks, partial-restore reporting and admin/private-session rules retain the fork behavior. #1570/#282 remains deferred. [Verification and adaptations](../reviews/w17-files-only.md).
+
 - **A partial restore keeps the way back.** If any file fails, the rollback answers `409 restore_failed`, with `partial: true` and the lists of restored, deleted and failed files. The chat is not cut and the checkpoint copies are kept, so it can be retried ([#78](https://github.com/Edo771977/atomic-agent/pull/78)).
 - **A file that cannot be inspected counts as a failure,** not as "not a file". That covers EACCES, EPERM, EBUSY and EIO, for example a file locked by an editor. A file the agent created is removed after a stat alone. The plan is made again inside the turn lock ([#81](https://github.com/Edo771977/atomic-agent/pull/81)).
 - **`skip`.** It leaves the files the person chose exactly as they are. Paths are matched in a normalized form, case-folded on Windows. An unknown path is refused with `skip_unknown` ([#81](https://github.com/Edo771977/atomic-agent/pull/81)).
