@@ -30,8 +30,6 @@ W2.2 imports both fixes from upstream #1868 separately with `-x`: a scheduler wi
 
 [W10.1 (#325)](https://github.com/Edo771977/Atomic-Agent/pull/325) imports upstream #1830 and #1833 separately with `cherry-pick -x`. Only Ollama Cloud receives visible thinking-tag replacements in outgoing text and tool arguments; stored history, the TUI and stable prefix bytes stay unchanged. Memory note content uses reply-text in the production root-array grammar. Runtime neutralizes control markers and bounds raw and normalized note length even without GBNF; disabled notes remain unavailable. The fork retains W4.2 model/wire selection, Privacy Shield, retry admission and request budgets. [Verification and adaptations](../reviews/w101-text-gbnf.md).
 
-W15.2 imports upstream #1816 with `cherry-pick -x`. Headless JSON, model pins and resume retain the fork project gates and public runtime.runTurn path. Resume filters visibility before transcript reads, reserves ownership atomically and rechecks it under the turn lock; tool children cannot start operator runs. JSON masks credentials, property keys and absolute filesystem paths before serialization. The configured per-turn model refusal, B1, consent, read scope and conservative project auto-approval stay enforced.
-
 These imports are new commits, so GitHub's "commits behind" count against upstream does not go down. The triage is the reference for what is imported.
 
 Selective imports for offline use and chat data cleanup:
@@ -66,6 +64,8 @@ Named HTTP tokens port upstream ATO-583. The fork keeps the serve key as the own
 A launch token acts as `member` limited to the six compatibility routes on the bound serve PID, while the launch process is alive (the client lifetime). It authenticates possession: any local process that knows the token can use it, including `curl` from another shell. The PID/start-time binding limits its lifetime, not the calling process.
 
 W15.1 imports the three commits of upstream #1796 with separate cherry-picks. `atag launch` gives Claude Code, Codex and OpenCode a restricted process-bound named token instead of the owner key, filters the client environment with W5.1b's credential rules, and revokes the token on exit/error/signal. It refuses old servers that cannot enforce the binding and sends owner probes only to loopback without redirects or userinfo. New launch-owned servers refuse invisible approvals; reused current servers keep their settings. B1, egress, read scope, input protection and incognito remain enforced at the server. Secrets/OAuth #260/#261 stay deferred. [Launch contract](../../src/cli/README.md#launch-another-coding-cli).
+
+W15.2 imports upstream #1816 with `cherry-pick -x`. Headless JSON, model pins and resume retain the fork project gates and public runtime.runTurn path. Resume filters visibility before transcript reads, reserves ownership atomically and rechecks it under the turn lock; tool children cannot start operator runs. JSON masks credentials, property keys and absolute filesystem paths before serialization. The configured per-turn model refusal, B1, consent, read scope and conservative project auto-approval stay enforced.
 
 The B2 import of `GET /api/discord/channel` exposes status with read scope: no bot identity, no token, no user IDs or message content, and no raw `lastError`. Discord and Telegram return fixed `channel_error` / `channel_locked` codes and `Cache-Control: no-store`; named tokens see only `{ where: "this_computer" }` for a local competing poller, without its PID. The owner can see the PID in `otherPoller`.
 

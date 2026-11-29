@@ -42,7 +42,7 @@ it("claims an idle chat atomically and refuses another live owner on a separate 
     isAlive: () => true, processStartOf: () => null,
   } });
   try { expect(other.claimHeadlessResume(state.id)).toBe("busy"); }
-  finally { other.close(); store.releaseTurn(state.id, { status: "idle" }); }
+  finally { other.close(); store.releaseTurn(state.id, { status: "pending" }); }
 });
 
 it("a marked child cannot resume another chat even with a direct helper call", () => {
