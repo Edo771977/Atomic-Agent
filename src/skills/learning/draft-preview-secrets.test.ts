@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -7,7 +7,8 @@ import { runLearnCommand } from "./learn-command.js";
 import { savePendingDraft } from "./pending-drafts.js";
 
 it.each(["content", "reason", "name", "current", "sources", "origin"])("withholds JSON preview when %s becomes a known secret after saving", async field => {
-  const root = await mkdtemp(join(tmpdir(), "draft-secrets-"));
+  // realpath: on Windows tmpdir() can be an 8.3 short path, which savePendingDraft rejects as non-canonical.
+  const root = await realpath(await mkdtemp(join(tmpdir(), "draft-secrets-")));
   try {
     const secret = "opaque-preview-credential";
     const known: KnownSecret[] = [];

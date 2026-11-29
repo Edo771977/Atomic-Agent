@@ -1,5 +1,8 @@
 # Corpus di parità W5.1a
 
+Status: current
+Owner: docs/reviews/
+
 Materiale di revisione, non codice di produzione. Serve a confrontare `main` con un branch su 7287 decisioni di `os.shell.run`: 347 comandi, i livelli di approvazione 1, 3 e 5, e 7 insiemi di regole salvate.
 
 - `corpus347.json`: i comandi.
