@@ -8,6 +8,8 @@ import * as scratchPaths from "../../read-scope/scratch-paths.js";
 import { buildOsGitPushTool } from "./git-push.js";
 import { buildOsGitFetchTool } from "./git-fetch.js";
 import { buildOsGitPullTool } from "./git-pull.js";
+import { buildOsGitCloneTool } from "./git-clone.js";
+import { buildOsGitRemoteTool } from "./git-remote.js";
 import { runGitRemote } from "./git-remote-policy.js";
 import * as runner from "./git-runner.js";
 import { makeApprovingGate, makeDenyingGate, makeCtx, makeGitRepo, runGitRaw } from "./test-helpers.js";
@@ -47,6 +49,31 @@ describe("review 1: every effective destination", () => {
         return result(input, input.args.includes("--all") ? "https://inert.invalid/first\nfd::inert-sentinel\n" : "https://inert.invalid/first\n");
       });
       await expect(runGitRemote(options(), { ...makeCtx(root), repo: root, args: ["push", "origin", "main:main"] })).rejects.toThrow(/refused Git transport/);
+      expect(transfer).not.toHaveBeenCalled();
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
+
+describe("review 7: arbitrary helper syntax", () => {
+  it.each(["custom::inert", "https::inert", "ssh::inert", "git::inert"])("refuses %s before any Git probe", async remote => {
+    const run = vi.spyOn(runner, "runGit").mockRejectedValue(new Error("Git was reached"));
+    const config = options();
+    const candidates = [buildOsGitFetchTool(config), buildOsGitPullTool(config), buildOsGitPushTool(config), buildOsGitCloneTool(config), buildOsGitRemoteTool(config)];
+    for (const tool of candidates) {
+      await expect(tool.run({ remote, branch: "main", url: remote, name: "origin", action: "add" }, makeCtx(process.cwd()))).rejects.toThrow(/refused Git transport/);
+      expect(run).not.toHaveBeenCalled();
+    }
+  });
+
+  it("refuses a configured unknown helper before transfer", async () => {
+    const root = mkdtempSync(join(tmpdir(), "git-review-helper-"));
+    try {
+      const transfer = vi.fn();
+      vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        if (input.args.includes("fetch")) { transfer(); return result(input); }
+        return result(input, input.args.includes("get-url") ? "custom::inert" : root);
+      });
+      await expect(buildOsGitFetchTool(options()).run({}, makeCtx(root))).rejects.toThrow(/refused Git transport/);
       expect(transfer).not.toHaveBeenCalled();
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
