@@ -20,7 +20,21 @@ function topLevelSegments(input: GuardInput): string[][] {
   return line === undefined ? [[input.cmd, ...input.rawArgs]] : outerSegments(line);
 }
 
+function builtinWords(words: readonly string[]): readonly string[] {
+  if (words[0] === "{") words = words.slice(1);
+  while (["builtin", "command"].includes(words[0] ?? "")) {
+    const command = words[0] === "command";
+    words = words.slice(1);
+    while (words[0]?.startsWith("-")) {
+      if (command && ["-v", "-V"].includes(words[0]!)) return [];
+      words = words.slice(1);
+    }
+  }
+  return words;
+}
+
 function literalScripts(words: readonly string[]): string[] {
+  words = builtinWords(words);
   const name = programName(words[0] ?? ""), args = words.slice(1);
   if (NESTED_SHELL_PROGRAMS.includes(name)) return scanNestedShellOptions(args, name).scripts;
   if (name === "eval") return [args.join(" ")];
@@ -34,7 +48,7 @@ function literalScripts(words: readonly string[]): string[] {
 }
 function persistentMarkerReset(words: readonly string[]): boolean {
   // A declaration may be the first command in a literal function body.
-  if (words[0] === "{") words = words.slice(1);
+  words = builtinWords(words);
   const name = programName(words[0] ?? ""), args = words.slice(1);
   if (name === "unset") return args.includes("ATOMIC_AGENT_TOOL_CHILD");
   if (name === "set") return args.some(arg => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(arg));
@@ -52,12 +66,14 @@ function persistentMarkerReset(words: readonly string[]): boolean {
   return words.every(word => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) && words.some(word => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word));
 }
 
-function markerResetSegments(segments: readonly (readonly string[])[]): boolean {
+function markerResetSegments(segments: readonly (readonly string[])[], depth = 0): boolean {
+  if (depth >= 8) return true;
   const opaqueRefs = new Set<string>();
   for (let words of segments) {
     if (persistentMarkerReset(words)) return true;
-    if (words[0] === "{") words = words.slice(1);
+    words = builtinWords(words);
     const name = programName(words[0] ?? ""), args = words.slice(1);
+    if (name === "eval" && markerResetSegments(outerSegments(args.join(" ")), depth + 1)) return true;
     const declaration = ["declare", "typeset", "local"].includes(name);
     const optionsEnd = args.indexOf("--");
     const options = optionsEnd < 0 ? args : args.slice(0, optionsEnd);

@@ -59,6 +59,7 @@ export const criticalFiles = [
   'src/tools/verify/verify-marker-removal-consent.test.ts',
   'src/tools/verify/marker-declaration-consent.test.ts',
   'src/tools/verify/explicit-marker-consent.test.ts',
+  'src/tools/verify/persistent-eval-consent.test.ts',
   'src/tools/verify/nameref-marker-consent.test.ts',
   'src/tools/verify/fresh-environment-consent.test.ts',
   'src/tools/verify/identity-wrapper-consent.test.ts',

@@ -32,6 +32,8 @@ Marker reset, indeterminate identity and every calculated agent verb carry an ex
 
 Bash nameref declarations also count when their value names the marker. An unresolved nameref followed in the same shell body by `unset`, `export -n` or a declaration removing its export is treated conservatively as a reset; references to a known unrelated variable retain their ordinary decision.
 
+Persistent resets include recursive literal eval bodies and unset/export/declarations prefixed by builtin or command. These run in the current shell; the same changes inside a child shell remain confined to that child invocation.
+
 New-environment wrappers include runuser login (`-l` or `-`), systemd-run services (including `--pipe --wait`) and machinectl shell. Their reset follows only the executed command/body. systemd-run `--scope` inherits the caller environment and does not imply removal by itself.
 
 The same credential-only identity boundary covers `pkexec`, `run0` and `runuser`, including option values and `--` before the target. A directly invoked agent `dist/cli/index.js` after removal is recognized as an agent entry too. Ordinary literal Node files under those wrappers retain ordinary classification; personal saved-rule wrapper parsing is unchanged.
