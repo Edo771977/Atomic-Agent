@@ -5,7 +5,7 @@ Owner: src/config/
 
 ## Authority
 
-`USER_CONFIG_DEFAULTS`, `parseUserConfigFile` and `loadConfig` are the current authority for defaults, migration and precedence. The current schema version is 80; documentation-only changes do not bump it. Inspect the source rather than reconstructing defaults from historical rollout phases.
+`USER_CONFIG_DEFAULTS`, `parseUserConfigFile` and `loadConfig` are the current authority for defaults, migration and precedence. The current schema version is 81; documentation-only changes do not bump it. Inspect the source rather than reconstructing defaults from historical rollout phases.
 
 The checked primitive-value snapshots live in [user defaults](user-defaults.md) and [operational/helper defaults](operational-defaults.md). Read only the relevant surface for a defaults change.
 
@@ -15,9 +15,13 @@ Memory embeddings are off by default; query rewriting, links, evolution, lessons
 
 ## Cloud model mode migration
 
-For input versions below 75, validated providers without `modelMode` receive `cloud` when the shared [provider classification](../model-mode.ts) recognizes a cloud service. This uses the same rule as adding a connection. Explicit `local`/`cloud` settings and per-model overrides remain intact; local and unknown endpoints are left as they were. Null is parsed as absent before migration. Provider IDs, models, credentials and numerical limits are not changed by this migration.
+Version 81 removes a saved provider `modelMode: "local"` equal to the current shared [provider classification](../model-mode.ts) from files at version 80 or older. Earlier writers saved these automatically, so they cannot establish a local-only image choice. Saved cloud modes remain intact to preserve text behavior. New connections and Fusion setup save a cloud default as on main and omit only the inferred local default. Text resolution itself stays unchanged: exact model override, provider mode, then legacy local; `inherit` restores local text behavior, including on known cloud providers.
 
-[Config loading](../config-file.ts) persists the upgraded version through its existing atomic owner-only writer. Read-only parsing returns migrated values without writing. Version 75 or newer does not reapply classification: manual `local` or `inherit` choices survive later loads and provider edits. A missing version follows the existing current-version rule. [Mode tests](../model-mode.test.ts), [file IO tests](../config-file.test.ts) and [provider commands](../llm-provider-commands.test.ts) cover classification, persistence, restart and manual precedence.
+Old/unversioned imports remove those redundant local defaults; version 81+ imports preserve saved modes. Non-default provider modes and per-model overrides survive. An old manual local choice identical to the default is indistinguishable from an automatic value and is removed too: select it again after upgrading. Current-version files retain subsequent explicit choices.
+
+If an approved config write lowers a migrated file's version to 80 or less, migration runs again and can remove that same manual local choice. There is no last-seen-version watermark in state. Refusing downgrades is deferred: parsing is currently a pure operation on a portable document, shared by read-only/import/restore paths; a persistent watermark would need a separate cross-process and backup-restore contract. Preserve the current version when changing a migrated file.
+
+The earlier v75 migration still classifies recognized cloud services in older files; its cloud settings remain saved. [Config loading](../config-file.ts) persists migration through its atomic owner-only writer. Missing versions follow the existing current-version rule. [Default migration tests](../provider-mode-defaults.test.ts), [text mode tests](../model-mode.test.ts) and [import tests](../../import/atomic-agent/atomic-agent-importer.test.ts) cover these boundaries.
 
 ## Atomic Core default engine migration
 
@@ -175,3 +179,9 @@ The desktop app and the terminal agent share one `config.json`, so an older buil
 ## Agent profiles in settings
 
 The optional additive llm.runMode.agentProfiles map stores person-authored profiles. Parsing is separate from runtime loading; no version bump is needed. Invalid entries are skipped with one notice naming the path; other entries load. Skipped disk entries survive unrelated whole-file saves unless the save replaces the key or its normalized name. Valid entries removed by the person stay removed. A non-object block fails validation. Unknown entry fields are ignored as in file frontmatter.
+
+### Mixed builds and unversioned files
+
+A build predating this vision import can append an automatic `modelMode: "local"` while preserving an already-v81 file version. Without origin metadata, that setting is indistinguishable from a current user choice: this build retains it and refuses remote images. This is an acknowledged mixed desktop/CLI or downgrade limitation. Remove that provider default with `inherit` to restore inferred local text behavior without the explicit image restriction; new writers omit automatic local values. Origin tracking is deferred rather than silently discarding current explicit choices.
+
+Direct parsing of a file without `version` treats it as the current version, as on main. An explicit local setting there is retained. Import of an unversioned external source deliberately uses the conservative old-source rule and removes a redundant local default; version 81+ imports retain it. This difference is intentional and does not change text-mode resolution.

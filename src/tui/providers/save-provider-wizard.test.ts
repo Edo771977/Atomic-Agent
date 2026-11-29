@@ -137,7 +137,6 @@ describe("saveProviderWizardToConfig", () => {
       kind: "openai-compatible",
       // trailing slash normalized away — callers append `/v1/...`
       baseUrl: "https://api.venice.ai/api",
-      modelMode: "local",
       defaultChatModel: "venice-uncensored",
     });
   });
@@ -434,7 +433,7 @@ describe("saveProviderWizardToConfig", () => {
     });
 
     expect(built.entry.id).toBe("lmstudio");
-    expect(built.entry.modelMode).toBe("local");
+    expect(built.entry.modelMode).toBeUndefined();
     // Empty key is the valid state for a local server: nothing lands in
     // the environment and the entry stores no key either.
     expect(process.env.LMSTUDIO_API_KEY).toBeUndefined();
@@ -455,7 +454,7 @@ describe("saveProviderWizardToConfig", () => {
     });
 
     expect(built.entry.id).toBe("openai-compatible");
-    expect(built.entry.modelMode).toBe("local");
+    expect(built.entry.modelMode).toBeUndefined();
     expect(built.entry.apiKey).toBeUndefined();
     expect(process.env.OPENAI_COMPAT_API_KEY).toBeUndefined();
     expect(getConfig().llm?.activeTextProvider).toBe("openai-compatible");
