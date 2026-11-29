@@ -1576,9 +1576,9 @@ async function startDaemonNow(
     if (child.pid == null) {
       throw new Error("spawn failed: no pid");
     }
-    await recordEnginePid(pidPath, child.pid, binPath);
-    writeFileSync(pidPath, String(child.pid), "utf-8");
     try {
+      await recordEnginePid(pidPath, child.pid, binPath);
+      writeFileSync(pidPath, String(child.pid), "utf-8");
       await waitForOwnDaemon({
         signal: opts.signal,
         child,
@@ -1991,9 +1991,9 @@ export async function startEmbeddingDaemon(
     if (child.pid == null) {
       throw new Error("spawn failed: no pid");
     }
-    await recordEnginePid(pidPath, child.pid, binPath);
-    writeFileSync(pidPath, String(child.pid), "utf-8");
     try {
+      await recordEnginePid(pidPath, child.pid, binPath);
+      writeFileSync(pidPath, String(child.pid), "utf-8");
       await waitForOwnDaemon({
         signal: opts.signal,
         child,
