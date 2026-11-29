@@ -247,3 +247,11 @@ export { markdownToDocumentXml, renderMarkdownDocx } from "./chat-export-docx.js
 export { encodeWinAnsi, renderMarkdownPdf } from "./chat-export-pdf.js";
 export { exportChat } from "./chat-export-render.js";
 export type { ChatExportFile } from "./chat-export-render.js";
+export {
+  SESSION_TRASHED_METADATA_KEY,
+  SESSION_TRASHED_SET_AT_KEY,
+  readSessionTrashed,
+  readSessionTrashedSetAt,
+  withSessionTrashed,
+  withStoredTrashed,
+} from "./session-trashed.js";

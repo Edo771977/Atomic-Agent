@@ -327,6 +327,11 @@ async function dispatch(
     sendError(res, 400, openaiError(`Invalid session ID: ${sessionIdProblem}`, "invalid_request_error", "id"));
     return;
   }
+  if (sessionId !== undefined && ctx.routeTemplate === "/api/sessions/{id}/trashed"
+    && !ctx.runtime.sessionStore.isSessionTrashVisible(sessionId)) {
+    sendError(res, 404, openaiError("session not found"));
+    return;
+  }
   if (sessionId !== undefined && sessionUnavailableToCaller(ctx, sessionId)) {
     sendError(res, 404, openaiError("session not found"));
     return;
