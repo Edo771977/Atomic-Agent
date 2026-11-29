@@ -9,6 +9,8 @@ Processes sharing one state dir (the desktop's `atag serve` and the TUI, ATO-416
 
 File triggers (ATO-441): each `fileTriggers` entry in config.json watches one file or folder while this process leads (`onLeadershipChange`; leadership loss and `stop` close the watchers) and files a task with `triggerSource: "file"`, never calling `runTurn` itself. [Manager](file-trigger-manager.ts) caps watchers at 16 and refuses a filesystem root, the home directory and its parents ([guard](file-trigger-guard.ts)); a [watcher](file-trigger-watcher.ts) skips `node_modules`/`.git`, never fires for files already there at start, debounces per file, dedupes by path+mtime+size, and stops with a warning past `maxFiles` or on a watcher error. With `contains`, only bytes appended since the last look are read ([tail](file-trigger-tail.ts)). Production seams (chokidar, `node:fs`, timers) live in [file-trigger-chokidar.ts](file-trigger-chokidar.ts). Definitions are read at startup; edits apply on restart, like webhooks. Matched log lines go into the task prompt as data from the file.
 
+Hand-over (ATO-2508): a delivered debounced event is filed before rechecking leadership; the receipt prevents duplicates even when the former leader no longer owns the lock. The event key (trigger, path, mtime, size) is forwarded to `TaskRunner.createFileTrigger`. [TaskStore](../tasks/task-store.ts) commits a hashed, content-free receipt and the new task in one immediate SQLite transaction. A crash before commit rolls back both; an insertion error never consumes the event and never fails open. Receipts expire after 24 hours and are pruned at startup, on event transactions and on scheduler ticks. A file unlink clears the corresponding hashes and in-memory signatures; task deletion/purge/cancellation removes its receipt. Existing files at watcher startup remain ignored; this deduplicates delivered events and does not replay events missed while every watcher is offline.
+
 Example entry:
 
 ```json
@@ -39,3 +41,9 @@ Each leadership period has a fresh sidecar AbortSignal. When this process observ
 Entry point: [scheduler.ts](scheduler.ts). Read the root instruction route and the underlying domain instructions before cross-domain changes.
 
 Checks: `npx vitest run src/scheduler` when tests are present; `npm run lint`; `npm run docs:check`.
+
+
+A debounced file event already delivered to a watcher may file its task after leadership moves. The atomic receipt/task transaction decides which process files it. Leadership is rechecked after filing to close the old watchers without dropping a delivery the new watcher treated as pre-existing. Task execution still uses the durable queue and W2.1 turn lock; stopping the runtime retains its existing producer shutdown behavior.
+
+
+If filing a file-trigger task fails (for example a full task database), the transaction rolls back its receipt and task. The watcher logs the failure and does not automatically redeliver that event. Change the file, or remove and re-add it, to deliver it again after resolving the storage error. This is the existing delivery limitation; transaction rollback does not itself retry a watcher callback.
