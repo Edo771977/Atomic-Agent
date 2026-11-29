@@ -44,6 +44,8 @@ export const externalCriticalFiles = [
   'src/scheduler/scheduler-handover.test.ts',
   'src/http/launch-token.test.ts',
   'src/http/launch-runtime-boundaries.test.ts',
+  // W14.1a: instruction accounting never exposes prompt content.
+  'src/prompt/project-instruction-counts.test.ts',
 ];
 /** Whole files the native Windows gate runs. */
 export const criticalFiles = [
