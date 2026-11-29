@@ -63,7 +63,7 @@ export function buildOsGitFetchTool(
         },
         ctx.signal,
       );
-      const result = await runGitRemote(options, {
+      const result = await runGitRemote(options, { checkGitRemoteRead: ctx.checkGitRemoteRead,
         sessionId: ctx.sessionId,
         repo: repoRoot,
         workingDir: ctx.workingDir,

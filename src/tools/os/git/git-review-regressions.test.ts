@@ -2,12 +2,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { rmSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ToolRegistry } from "../../tool-registry.js";
+import { confineReads } from "../../read-scope/index.js";
+import * as scratchPaths from "../../read-scope/scratch-paths.js";
 import { buildOsGitPushTool } from "./git-push.js";
 import { buildOsGitFetchTool } from "./git-fetch.js";
 import { buildOsGitPullTool } from "./git-pull.js";
 import { runGitRemote } from "./git-remote-policy.js";
 import * as runner from "./git-runner.js";
-import { makeApprovingGate, makeCtx, makeGitRepo, runGitRaw } from "./test-helpers.js";
+import { makeApprovingGate, makeDenyingGate, makeCtx, makeGitRepo, runGitRaw } from "./test-helpers.js";
 
 const options = () => ({ approvals: makeApprovingGate(), approvalRequired: true, isRemoteSyncEnabled: () => true, env: {}, urlDataGuard: "off" as const });
 function result(input: runner.GitRunOptions, stdout = ""): runner.GitRunResult {
@@ -45,6 +48,31 @@ describe("review 1: every effective destination", () => {
       });
       await expect(runGitRemote(options(), { ...makeCtx(root), repo: root, args: ["push", "origin", "main:main"] })).rejects.toThrow(/refused Git transport/);
       expect(transfer).not.toHaveBeenCalled();
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
+
+describe("review 4: local fetch and pull sources", () => {
+  it.each(["fetch", "pull"])("%s scopes direct and configured local sources before transfer", async verb => {
+    const root = mkdtempSync(join(tmpdir(), "git-review-scope-"));
+    vi.spyOn(scratchPaths, "scratchDirs").mockReturnValue([]);
+    try {
+      for (const remote of [join(root, "private", "repo.git"), "origin"]) {
+        const transfer = vi.fn();
+        vi.spyOn(runner, "runGit").mockImplementation(async input => {
+          if (input.args.includes(verb)) { transfer(); return result(input); }
+          return result(input, input.args.includes("get-url") ? join(root, "private", "repo.git") : join(root, "work"));
+        });
+        const registry = new ToolRegistry();
+        const tool = verb === "pull" ? buildOsGitPullTool(options()) : buildOsGitFetchTool(options());
+        registry.register(tool);
+        const gate = makeDenyingGate();
+        confineReads(registry, { grantedDirs: () => [], readScope: () => "working-dir", approvals: { approvals: gate, approvalRequired: true } });
+        const call = registry.invoke(tool.name, { remote, branch: "main" }, makeCtx(join(root, "work")));
+        const refused = await call.then(value => value.status === "error", () => true);
+        expect(refused).toBe(true);
+        expect(transfer).not.toHaveBeenCalled();
+      }
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });

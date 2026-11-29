@@ -22,6 +22,8 @@ import { activePolicy } from "../policy/policy-active.js";
 import { policyCallRefusal, createPolicyEvaluation } from "../policy/policy-enforce.js";
 
 export interface ToolContext {
+  /** Installed by read-scope decoration; rechecks resolved fetch/pull sources before transfer. */
+  checkGitRemoteRead?: (urls: readonly string[], repoRoot: string) => Promise<void>;
   /** Internal, fresh for this invocation; never a saved grant or session decision. */
   organizationPolicy?: ReturnType<typeof createPolicyEvaluation>;
   workspaceSkills?: import("../skills/workspace-skills.js").WorkspaceSkills;

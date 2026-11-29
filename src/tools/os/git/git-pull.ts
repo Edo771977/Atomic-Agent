@@ -89,7 +89,7 @@ export function buildOsGitPullTool(
           fetchBranch = ref;
         }
         // Fetch one source so FETCH_HEAD cannot select a different remote ref.
-        const fetched = await runGitRemote(options, { sessionId: ctx.sessionId, repo: repoRoot, workingDir: ctx.workingDir,
+        const fetched = await runGitRemote(options, { checkGitRemoteRead: ctx.checkGitRemoteRead, sessionId: ctx.sessionId, repo: repoRoot, workingDir: ctx.workingDir,
           args: ["fetch", NO_PROGRESS, remote, fetchBranch], signal: ctx.signal, timeoutMs: NETWORK_TIMEOUT_MS });
         if (fetched.exitCode !== 0) return gitFailureResult(TOOL, fetched, { remote, branch, rebase, repoRoot });
         const probe = { repo: repoRoot, workingDir: ctx.workingDir, signal: ctx.signal };
@@ -106,7 +106,7 @@ export function buildOsGitPullTool(
         await authorizeGitPolicyMutation(options, TOOL, repoRoot, paths, ctx);
         result = await runGit({ ...probe, args: rebase ? ["rebase", revision] : ["merge", "--ff-only", revision], timeoutMs: NETWORK_TIMEOUT_MS });
       } else {
-        result = await runGitRemote(options, { sessionId: ctx.sessionId, repo: repoRoot, workingDir: ctx.workingDir, args, signal: ctx.signal, timeoutMs: NETWORK_TIMEOUT_MS });
+        result = await runGitRemote(options, { checkGitRemoteRead: ctx.checkGitRemoteRead, sessionId: ctx.sessionId, repo: repoRoot, workingDir: ctx.workingDir, args, signal: ctx.signal, timeoutMs: NETWORK_TIMEOUT_MS });
       }
       if (result.exitCode !== 0) {
         return gitFailureResult(TOOL, result, { remote, branch, rebase, repoRoot });

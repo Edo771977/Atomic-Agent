@@ -271,7 +271,17 @@ export function confineReads(
     const inner = registry.get(name);
     install(name, async (args, ctx) => {
       const refusal = await checkReadTarget(name, args, ctx);
-      return refusal ?? inner.run(args, ctx);
+      if (refusal !== null) return refusal;
+      if (name === "os.git.fetch" || name === "os.git.pull") {
+        return inner.run(args, { ...ctx, checkGitRemoteRead: async (urls, repoRoot) => {
+          for (const url of urls) {
+            const refused = await checkReadTarget(name, { url }, { ...ctx, workingDir: repoRoot }, "os.git.clone");
+            if (refused !== null) throw new Error(refused.summary);
+          }
+          await ctx.checkGitRemoteRead?.(urls, repoRoot);
+        } });
+      }
+      return inner.run(args, ctx);
     });
   }
 
