@@ -1,5 +1,6 @@
 import type { ToolDescriptor } from "../../../prompt/stable-prefix.js";
 import type { ToolCallBatch } from "../../grammar/tool-call-grammar.js";
+import type { JsonRepairer } from "../../grammar/repair-tool-call-json.js";
 import type { OpenAiToolCall } from "../completion-types.js";
 
 /**
@@ -28,6 +29,7 @@ export interface ToolDefinitionOptions {
  * was never widened. Both are left exactly as they arrive.
  */
 export interface ToolBatchOptions {
+  repairJsonText?: JsonRepairer;
   strictWidenedArgs?: ReadonlyMap<string, ReadonlySet<string>>;
   /**
    * Try `repairJsonText` on an argument string that does not parse and

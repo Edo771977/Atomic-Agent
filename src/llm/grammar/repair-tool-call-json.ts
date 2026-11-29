@@ -39,6 +39,18 @@ export interface JsonRepairResult extends JsonRepairReport {
   value: unknown;
 }
 
+export type JsonRepairer = (input: string) => JsonRepairResult | null;
+
+/** A step owns this cache; no result or source text survives the step. */
+export function createJsonRepairer(compute: JsonRepairer = repairJsonText): JsonRepairer {
+  const results = new Map<string, JsonRepairResult | null>();
+  return input => {
+    if (!results.has(input)) results.set(input, compute(input));
+    const result = results.get(input)!;
+    return result === null ? null : { ...result, fixes: [...result.fixes], value: structuredClone(result.value) };
+  };
+}
+
 export const JSON_FIX = {
   codeFence: "code fence",
   singleQuotes: "single quotes",
@@ -64,7 +76,18 @@ export function repairJsonText(input: string): JsonRepairResult | null {
     fixes.add(JSON_FIX.codeFence);
   }
 
-  let out = "";
+  const out: string[] = [];
+  let lastNonSpace = -1;
+  const append = (chunk: string): void => {
+    out.push(chunk);
+    if (/\S/.test(chunk)) lastNonSpace = out.length - 1;
+  };
+  const dropTrailingComma = (): void => {
+    if (out[lastNonSpace] !== ",") return;
+    out.length = lastNonSpace;
+    while (--lastNonSpace >= 0 && !/\S/.test(out[lastNonSpace]!)) { /* previous token */ }
+    fixes.add(JSON_FIX.trailingComma);
+  };
   const stack: Array<"}" | "]"> = [];
   let quote: '"' | "'" | null = null;
   for (let i = 0; i < text.length; i += 1) {
@@ -75,74 +98,75 @@ export function repairJsonText(input: string): JsonRepairResult | null {
         if (next === undefined) break;
         // `\'` is not a JSON escape; inside a single-quoted string it
         // just means a quote.
-        out += quote === "'" && next === "'" ? "'" : `\\${next}`;
+        append(quote === "'" && next === "'" ? "'" : `\\${next}`);
         i += 1;
         continue;
       }
       if (ch === quote) {
-        out += '"';
+        append('"');
         quote = null;
         continue;
       }
       if (ch === '"') {
-        out += '\\"';
+        append('\\"');
         continue;
       }
       if (ch === "\n" || ch === "\r" || ch === "\t") {
-        out += ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : "\\t";
+        append(ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : "\\t");
         fixes.add(JSON_FIX.rawControl);
         continue;
       }
-      out += ch;
+      append(ch);
       continue;
     }
     if (ch === '"' || ch === "'") {
       if (ch === "'") fixes.add(JSON_FIX.singleQuotes);
       quote = ch;
-      out += '"';
+      append('"');
       continue;
     }
     if (ch === "{" || ch === "[") {
       stack.push(ch === "{" ? "}" : "]");
-      out += ch;
+      append(ch);
       continue;
     }
     if (ch === "}" || ch === "]") {
       if (stack.pop() !== ch) return null;
-      out = dropTrailingComma(out, fixes);
-      out += ch;
+      dropTrailingComma();
+      append(ch);
       continue;
     }
-    out += ch;
+    append(ch);
   }
 
   let closedString = false;
   if (quote !== null) {
-    out += '"';
+    append('"');
     closedString = true;
     fixes.add(JSON_FIX.unclosedString);
   }
   if (stack.length > 0) {
-    out = dropTrailingComma(out, fixes);
+    dropTrailingComma();
     // A key waiting for its value has nothing honest to close with.
-    if (/:\s*$/.test(out)) return null;
+    if (out[lastNonSpace] === ":") return null;
     // A number right before the cut may itself be cut (`"pid": 12` of
     // `1234`, `"limit": 1` of `100`); closing it would run a different
     // value, and no later check can tell.
-    if (/\d\s*$/.test(out)) return null;
-    while (stack.length > 0) out += stack.pop();
+    if (/\d/.test(out[lastNonSpace] ?? "")) return null;
+    while (stack.length > 0) append(stack.pop()!);
     fixes.add(JSON_FIX.unclosedBrackets);
   }
   const closedBrackets = fixes.has(JSON_FIX.unclosedBrackets);
 
   if (fixes.size === 0) return null;
+  const repairedText = out.join("");
   let value: unknown;
   try {
-    value = JSON.parse(out);
+    value = JSON.parse(repairedText);
   } catch {
     return null;
   }
-  return { text: out, value, fixes: [...fixes], closedString, closedBrackets };
+  return { text: repairedText, value, fixes: [...fixes], closedString, closedBrackets };
 }
 
 /** Merge one repair into a running report (several args strings in one batch). */
@@ -156,11 +180,4 @@ export function mergeJsonRepair(
     closedString: into.closedString || next.closedString,
     closedBrackets: into.closedBrackets || next.closedBrackets,
   };
-}
-
-function dropTrailingComma(out: string, fixes: Set<string>): string {
-  const trimmed = out.replace(/\s+$/, "");
-  if (!trimmed.endsWith(",")) return out;
-  fixes.add(JSON_FIX.trailingComma);
-  return trimmed.slice(0, -1);
 }

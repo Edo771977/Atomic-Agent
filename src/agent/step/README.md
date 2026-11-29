@@ -16,3 +16,5 @@ For a cut-answer continuation, names are resolved before the reply rewrite; its 
 Format evidence keeps the entire suffix after reasoning. With an unclosed think block, the last complete parser-accepted call array must start on its own line (or occupy the whole think tail) and reach the end; earlier lists, links, JSON notes and fences remain reasoning; an explicit reasoning close tag is also accepted. Trailing prose is retained for the format check, never discarded by the parser's JSON salvage.
 
 The initial response may use a complete single call object as well as an array, including when `grammarSkipped` is true. Repair still requires an array (or the supported foreign envelope when grammar was skipped). A clean array or an array-only code fence passes; an array followed by a sentence does not establish execution intent and goes to the one-shot repair.
+
+Mechanical JSON repair keeps an output index instead of rescanning the growing output at each closer. A step-local repair cache is shared by parsing, native argument adapters and format admission: each identical text is repaired at most once across the initial completion and its one-shot repair.

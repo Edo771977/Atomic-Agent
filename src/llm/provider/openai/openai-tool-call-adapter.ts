@@ -17,6 +17,7 @@ import { withoutTopLevelNullArgs } from "./openai-strict-tools.js";
 import {
   mergeJsonRepair,
   repairJsonText,
+  type JsonRepairer,
   type JsonRepairReport,
 } from "../../grammar/repair-tool-call-json.js";
 
@@ -372,6 +373,7 @@ export class ToolCallArgumentsParseError extends Error {
 function parseArguments(
   raw: unknown,
   repair?: (report: JsonRepairReport) => void,
+  repairText: JsonRepairer = repairJsonText,
 ): Record<string, unknown> {
   // A non-streamed `message.tool_calls` can carry the object itself
   // (ATO-1259); it is the arguments, not a string to parse.
@@ -387,7 +389,7 @@ function parseArguments(
   } catch (err) {
     // ATO-637: one mechanical repair before the step pays for a retry.
     // The caller reports it; the step decides whether the call may run.
-    const fixed = repair ? repairJsonText(trimmed) : null;
+    const fixed = repair ? repairText(trimmed) : null;
     if (fixed === null) throw err;
     repair!(fixed);
     parsed = fixed.value;
@@ -464,7 +466,7 @@ export function openAiToolCallsToBatch(
     const name = decodeToolName(tc.function.name, options?.wireToCanonical);
     let args: Record<string, unknown>;
     try {
-      args = parseArguments(tc.function.arguments, noteRepair);
+      args = parseArguments(tc.function.arguments, noteRepair, options?.repairJsonText);
       const widened = options?.strictWidenedArgs?.get(tc.function.name);
       if (widened && widened.size > 0) {
         args = dropNullArgs(args, widened);
@@ -513,6 +515,7 @@ export function withStrictNullArgumentDrop(
       const wireToCanonical = options?.wireToCanonical;
       const forwarded: ToolBatchOptions = {
         ...(options?.repairJson ? { repairJson: true } : {}),
+        ...(options?.repairJsonText ? { repairJsonText: options.repairJsonText } : {}),
         ...(wireToCanonical ? { wireToCanonical } : {}),
       };
       const batch = adapter.toolCallsToBatch(

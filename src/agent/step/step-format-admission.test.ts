@@ -6,6 +6,7 @@ import { SlotManager } from "../../llm/slot-manager.js";
 import { createEmptySessionState } from "../../session/session-state.js";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { callLike } from "./step-batch-parsing.js";
+import * as jsonRepair from "../../llm/grammar/repair-tool-call-json.js";
 import { executeStep } from "../step-executor.js";
 import type { StepEvent } from "../step-events.js";
 import type { StepContext, StepDependencies } from "./step-contract.js";
@@ -71,6 +72,56 @@ describe("fourth review: open Qwen reasoning is not an answer", () => {
     expect(f.provider).toHaveBeenCalledTimes(2);
     expect(f.noop).not.toHaveBeenCalled();
     expect(f.dispatch).not.toHaveBeenCalled();
+  });
+});
+
+describe("fourth review: complete-step parsing budget", () => {
+  const shapes = [
+    { name: "tool records", unit: '{"tool":"x","n":1}\n' },
+    { name: "flat registered records", unit: '{"name":"test.noop","x":1}' },
+    { name: "bracket openers", unit: "[{" },
+    { name: "tool openers", unit: '{"tool"' },
+  ];
+  for (const size of [{ label: "64 KiB", bytes: 65_536, target: 50 }, { label: "1 MiB", bytes: 1_048_576, target: 500 }]) {
+    it.each(shapes.flatMap(shape => ["grammar", "skipped", "native_tools"].map(path => ({ ...shape, path }))))(
+      `${size.label}: $name on $path stays within the step budget`, async ({ unit, name, path }) => {
+        const transport = path === "native_tools" ? "native_tools" : "grammar";
+        await fixture([completion(answer)], PLAIN_INSTRUCT_PROFILE, transport).run();
+        const body = unit.repeat(Math.ceil(size.bytes / unit.length)).slice(0, size.bytes);
+        const times: number[] = [];
+        for (let i = 0; i < 3; i++) {
+          const f = fixture([completion(body, path === "skipped" ? { grammarSkipped: true } : {}), completion(answer)], PLAIN_INSTRUCT_PROFILE, transport);
+          const started = performance.now();
+          const result = await f.run();
+          times.push(performance.now() - started);
+          expect(result.terminal).toBe("turn");
+          expect(f.provider.mock.calls.length).toBeLessThanOrEqual(2);
+          expect(f.noop).not.toHaveBeenCalled();
+          expect(f.dispatch.mock.calls.every(([tool]) => tool === "reply")).toBe(true);
+        }
+        const median = times.sort((a, b) => a - b)[1]!;
+        console.info("step-format-budget", JSON.stringify({ name, path, bytes: size.bytes, medianMs: Math.round(median) }));
+        // Targets are 50 ms / 500 ms, with a 2x allowance for shared CI.
+        expect(median).toBeLessThan(size.target * 2);
+      },
+    );
+  }
+
+  it("repairs the same text at most once across the initial response and repair", async () => {
+    const spy = vi.spyOn(jsonRepair, "repairJsonText");
+    try {
+      const body = `Example: ${call} Do not run it.`;
+      const f = fixture([completion(body, { grammarSkipped: true }), completion(body, { grammarSkipped: true })]);
+      const result = await f.run();
+      expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
+      expect(f.provider).toHaveBeenCalledTimes(2);
+      expect(f.noop).not.toHaveBeenCalled();
+      expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+      const counts = new Map<string, number>();
+      for (const [text] of spy.mock.calls) counts.set(text, (counts.get(text) ?? 0) + 1);
+      expect(counts.get(body)).toBe(1);
+      expect([...counts.values()].every(count => count === 1)).toBe(true);
+    } finally { spy.mockRestore(); }
   });
 });
 

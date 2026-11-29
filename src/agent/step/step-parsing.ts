@@ -1,4 +1,5 @@
 import type { ToolCallBatch } from "../../llm/grammar/tool-call-grammar.js";
+import { repairJsonText, type JsonRepairer } from "../../llm/grammar/repair-tool-call-json.js";
 import { completionDefectLogFields } from "./completion-defect-log.js";
 import type { StepDependencies, StepContext, LlmStreamParams } from "./step-contract.js";
 import type { CompletionResult } from "../../llm/llama-server-client.js";
@@ -156,7 +157,6 @@ export function parseDepsFor(
  * `parseStepBatch` then accepts the repaired batch only when it is a
  * valid call of a known tool (`step-json-repair.ts`).
  */
-const REPAIR_JSON = { repairJson: true } as const;
 
 /**
  * The request's own wire-name -> tool-name map (ATO-1365), from the same
@@ -189,7 +189,9 @@ export function tryParseToolCalls(
   // way in stops matching the rewrite on the way out.
   toolDescriptors: readonly ToolDescriptor[],
   thinkingOff: boolean,
+  repairText: JsonRepairer = repairJsonText,
 ): ToolCallBatchParseResult {
+  const repairOptions = { repairJson: true, repairJsonText: repairText };
   const assumeOpenReasoning = completionAssumesOpenReasoning(
     profile,
     deps.toolTransport,
@@ -221,6 +223,7 @@ export function tryParseToolCalls(
             ...(strictWidenedArgs ? { strictWidenedArgs } : {}),
             ...(wireToCanonical ? { wireToCanonical } : {}),
             repairJson: true,
+            repairJsonText: repairText,
           },
         );
         if (batch.calls.length === 0) {
@@ -316,7 +319,7 @@ export function tryParseToolCalls(
           const grammarBatch = parseToolCalls(
             reasoningText,
             getReasoningTagOptions(profile),
-            REPAIR_JSON,
+            repairOptions,
           );
           if (grammarBatch.calls.length > 0) {
             const adapter = deps.toolCallAdapter ?? openAiToolCallAdapter;
@@ -349,7 +352,7 @@ export function tryParseToolCalls(
     const batch = parseToolCalls(
       normalizeContent(completion, profile, assumeOpenReasoning),
       getReasoningTagOptions(profile),
-      REPAIR_JSON,
+      repairOptions,
     );
     return { ok: true, batch };
   } catch (err) {

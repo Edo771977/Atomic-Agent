@@ -6,6 +6,7 @@ import {
   mergeJsonRepair,
   repairJsonText,
   type JsonRepairReport,
+  type JsonRepairer,
 } from "./repair-tool-call-json.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -100,6 +101,8 @@ export interface ReasoningTagOptions {
 
 /** Parser behaviour beyond reasoning tags. */
 export interface ToolCallParseOptions {
+  /** Step-scoped reuse of mechanical repair results. */
+  repairJsonText?: JsonRepairer;
   /**
    * Try `repairJsonText` on JSON that does not parse before throwing,
    * and report it on `ToolCallBatch.jsonRepair`. Off by default: only
@@ -230,6 +233,7 @@ export function parseToolCalls(
 ): ToolCallBatch {
   const extracted = extractReasoning(raw, options);
   const repair: RepairState = {
+    repairText: parseOptions.repairJsonText ?? repairJsonText,
     enabled: parseOptions.repairJson === true,
     foreignShapes: parseOptions.foreignShapes === true,
   };
@@ -282,6 +286,7 @@ export function parseToolCalls(
 
 /** Whether repair is allowed for this parse, and what it changed so far. */
 interface RepairState {
+  repairText?: JsonRepairer;
   enabled: boolean;
   report?: JsonRepairReport;
   /** `ToolCallParseOptions.foreignShapes`. */
@@ -305,7 +310,7 @@ function parseRoot(
     // opener, if allowed and if that yields an object or an array.
     const start = body.search(/[[{]/);
     const fixed =
-      repair.enabled && start >= 0 ? repairJsonText(body.slice(start)) : null;
+      repair.enabled && start >= 0 ? (repair.repairText ?? repairJsonText)(body.slice(start)) : null;
     if (fixed === null || fixed.value === null || typeof fixed.value !== "object") {
       throw error;
     }
@@ -318,7 +323,7 @@ function parseRoot(
   try {
     return { parsed: JSON.parse(root.jsonText), kind: root.kind };
   } catch (error) {
-    const fixed = repair.enabled ? repairJsonText(root.jsonText) : null;
+    const fixed = repair.enabled ? (repair.repairText ?? repairJsonText)(root.jsonText) : null;
     if (fixed === null) {
       throw new ToolCallParseError(
         `invalid tool-call JSON: ${error instanceof Error ? error.message : String(error)}`,
@@ -414,7 +419,7 @@ function readArgs(
       try {
         parsed = JSON.parse(nested);
       } catch (error) {
-        const fixed = repair.enabled ? repairJsonText(nested) : null;
+        const fixed = repair.enabled ? (repair.repairText ?? repairJsonText)(nested) : null;
         if (fixed === null) {
           throw new ToolCallParseError(
             `tool-call arguments must be valid JSON: ${error instanceof Error ? error.message : String(error)}`,

@@ -15,9 +15,10 @@ import { GrammarError } from "../../llm/index.js";
 import { parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
 import { completionAssumesOpenReasoning, completionFreeText, completionToolFormatText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
 import { judgeRepairedBatch, repairRefusedError } from "./step-json-repair.js";
-import { repairJsonText } from "../../llm/grammar/repair-tool-call-json.js";
+import { createJsonRepairer, repairJsonText, type JsonRepairer } from "../../llm/grammar/repair-tool-call-json.js";
 
 export interface StepBatchParsingArgs {
+  repairText?: JsonRepairer;
   ctx: StepContext;
   deps: StepDependencies;
   prepared: PreparedStepInference;
@@ -45,6 +46,7 @@ export function parseStepBatch(args: StepBatchParsingArgs): ToolCallBatchParseRe
     // come from the same array the wire payload did.
     stepDescriptors,
     thinkingOff,
+    args.repairText ??= createJsonRepairer(repairJsonText),
   );
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
@@ -99,6 +101,7 @@ export function finishStepBatchRepair(
     retryParseDeps,
     stepDescriptors,
     thinkingOff,
+    args.repairText ??= createJsonRepairer(repairJsonText),
   );
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
@@ -188,10 +191,10 @@ function explicitReply(args: StepBatchParsingArgs, completion: CompletionResult,
   if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return true;
   const text = completionToolFormatText(completion, args.deps.profile, args.assumesOpenReasoning(completion));
   let value: unknown;
-  try { value = JSON.parse(text); } catch { value = repairJsonText(text)?.value; }
+  try { value = JSON.parse(text); } catch { value = (args.repairText ??= createJsonRepairer(repairJsonText))(text)?.value; }
   if (!Array.isArray(value) && !(completion.grammarSkipped === true && value !== null && typeof value === "object" && "tool_calls" in value)) return false;
   try {
-    return parseToolCalls(text, {}, { repairJson: true, foreignShapes: completion.grammarSkipped === true }).calls.every(call => resolveToolName(call.tool, args.deps.registry) === "reply");
+    return parseToolCalls(text, {}, { repairJson: true, repairJsonText: args.repairText, foreignShapes: completion.grammarSkipped === true }).calls.every(call => resolveToolName(call.tool, args.deps.registry) === "reply");
   } catch { return false; }
 }
 
@@ -233,7 +236,7 @@ function requireToolCallFormat(
   try {
     value = JSON.parse(text);
   } catch {
-    const fixed = repairJsonText(text);
+    const fixed = (args.repairText ??= createJsonRepairer(repairJsonText))(text);
     value = fixed?.value;
     malformedArray = Array.isArray(value) && fixed!.fixes.some(fix => fix !== "code fence");
   }
@@ -268,7 +271,7 @@ function rewriteParsedBatch(args: StepBatchParsingArgs, parsed: ToolCallBatchPar
  * A batch this finds still passes `admitRepairedJson` like any other.
  */
 function readForeignShapes(
-  args: Pick<StepBatchParsingArgs, "deps" | "prepared">,
+  args: StepBatchParsingArgs,
   completion: CompletionResult,
   parsed: ToolCallBatchParseResult,
 ): ToolCallBatchParseResult {
@@ -282,7 +285,7 @@ function readForeignShapes(
         completionAssumesOpenReasoning(profile, "grammar", args.prepared.thinkingOff),
       ),
       getReasoningTagOptions(profile),
-      { repairJson: true, foreignShapes: true },
+      { repairJson: true, foreignShapes: true, repairJsonText: args.repairText ??= createJsonRepairer(repairJsonText) },
     );
     return { ok: true, batch };
   } catch {
