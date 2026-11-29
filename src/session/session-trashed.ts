@@ -79,7 +79,7 @@ export function withStoredTrashed(
 ): SessionState {
   if (stored === undefined || stored.chatTrashedSetAt === null) return next;
   const nextAt = readSessionTrashedSetAt(next.metadata);
-  if (nextAt !== null && nextAt >= stored.chatTrashedSetAt) return next;
+  if (nextAt !== null && nextAt > stored.chatTrashedSetAt) return next;
   return {
     ...next,
     metadata: withTrashedMetadata(next.metadata, stored.chatTrashed, stored.chatTrashedSetAt),

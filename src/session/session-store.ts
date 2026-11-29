@@ -20,6 +20,7 @@ import {
 import {
   SESSION_TRASHED_METADATA_KEY,
   SESSION_TRASHED_SET_AT_KEY,
+  readSessionTrashedSetAt,
   withSessionTrashed,
   withStoredTrashed,
   type StoredTrashed,
@@ -73,6 +74,7 @@ import {
 } from "./turn-archive.js";
 import {
   SessionSearchIndex,
+  classifySessionForSearch,
   forgetSessionSearchRows,
   searchableSessionSource,
   type SessionSearchHit,
@@ -1161,11 +1163,22 @@ export class SessionStore {
     trashed: boolean,
     now: number = Date.now(),
   ): SessionState | null {
-    const current = this.load(id);
-    if (current === null) return null;
-    const next = withSessionTrashed(current, trashed, now);
-    this.save(next);
-    return next;
+    return this.inWriteTransaction(() => {
+      if (!this.isSessionTrashVisible(id) || this.liveTurnElsewhere(id)) return null;
+      return this.editStored(id, (current) => withSessionTrashed(
+        current, trashed, Math.max(now, (readSessionTrashedSetAt(current.metadata) ?? -1) + 1),
+      ));
+    }, null);
+  }
+
+  /** Trash admission reads only visibility metadata, never a private transcript. */
+  isSessionTrashVisible(id: string): boolean {
+    const row = this.db.prepare(`SELECT id,
+      json_type(payload, '$.incognito') AS incognitoType,
+      json_extract(payload, '$.metadata') AS metadata
+      FROM sessions WHERE id = ? AND json_valid(payload)`).get(id) as
+      { id: string; incognitoType: unknown; metadata: unknown } | undefined;
+    return row !== undefined && classifySessionForSearch(row) !== null;
   }
 
   load(id: string): SessionState | null {

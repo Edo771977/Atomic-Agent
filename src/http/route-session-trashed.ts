@@ -13,8 +13,8 @@ import {
  *
  * The flag is `metadata.trashed` on the stored session (`session-trashed.ts`).
  * While it is set, `memory.sessions.search` and its hit read leave the chat
- * out, as they would a deleted one; the desktop deletes it for good after
- * 30 days in Trash. `trashed` must be a boolean (`400` otherwise); `404` for
+ * out, as they would a deleted one. Desktop retention is separate from this route.
+ * `trashed` must be a boolean (`400` otherwise); `404` for
  * a session that is not stored. `updatedAt` is not touched.
  */
 export function createSetSessionTrashedHandler(): HttpHandler {
@@ -24,6 +24,8 @@ export function createSetSessionTrashedHandler(): HttpHandler {
       sendError(res, 400, openaiError("session id is required"));
       return;
     }
+    const notFound = (): void => sendError(res, 404, openaiError("session not found"));
+    if (!ctx.runtime.sessionStore.isSessionTrashVisible(id)) return notFound();
     let body: Record<string, unknown>;
     try {
       body = await readJsonBody<Record<string, unknown>>(req);
@@ -43,11 +45,23 @@ export function createSetSessionTrashedHandler(): HttpHandler {
       sendError(res, 400, openaiError("trashed must be true or false"));
       return;
     }
-    const saved = ctx.runtime.sessionStore.setSessionTrashed(id, body.trashed);
-    if (saved === null) {
-      sendError(res, 404, openaiError(`session not found: ${id}`));
+    if (ctx.runtime.turnController.isBusy(id) || ctx.runtime.sessionStore.liveTurnElsewhere(id)) {
+      sendError(res, 409, openaiError("this chat has a turn in progress", "invalid_request_error", null, "turn_in_progress"));
       return;
     }
-    sendJson(res, 200, { id, trashed: readSessionTrashed(saved.metadata) });
+    await ctx.runtime.turnController.enqueue({ sessionId: id, origin: "http", run: async () => {
+      if (ctx.stillAuthorized?.() === false) {
+        sendError(res, 403, openaiError("authorization expired", "permission_error"));
+        return;
+      }
+      if (!ctx.runtime.sessionStore.isSessionTrashVisible(id)) return notFound();
+      if (ctx.runtime.sessionStore.liveTurnElsewhere(id)) {
+        sendError(res, 409, openaiError("this chat has a turn in progress", "invalid_request_error", null, "turn_in_progress"));
+        return;
+      }
+      const saved = ctx.runtime.sessionStore.setSessionTrashed(id, body.trashed as boolean);
+      if (saved === null) return notFound();
+      sendJson(res, 200, { id, trashed: readSessionTrashed(saved.metadata) });
+    } });
   };
 }
