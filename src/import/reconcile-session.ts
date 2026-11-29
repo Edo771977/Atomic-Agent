@@ -1,5 +1,5 @@
 import type { ConversationTurn } from "../session/conversation-turn.js";
-import type { SessionState } from "../session/session-state.js";
+import { withNewSessionBirth, type SessionState } from "../session/session-state.js";
 
 export interface ReconcileImportedSessionArgs {
   /** What the destination store already holds under `mapped.id`, if anything. */
@@ -10,7 +10,7 @@ export interface ReconcileImportedSessionArgs {
   execute: boolean;
   /** Replace a diverged destination instead of flagging a conflict. */
   overwrite: boolean;
-  save(state: SessionState): void;
+  save(state: SessionState): boolean | void;
 }
 
 export interface ReconcileImportedSessionResult {
@@ -42,7 +42,7 @@ export function reconcileImportedSession(
 ): ReconcileImportedSessionResult {
   const { existing, mapped, execute, overwrite, save } = args;
   if (!existing) {
-    if (execute) save(mapped);
+    if (execute && save(withNewSessionBirth(mapped)) === false) return { status: "skipped", reason: "deleted" };
     return { status: "migrated" };
   }
   if (turnsEqual(existing.turns, mapped.turns)) {
@@ -53,10 +53,12 @@ export function reconcileImportedSession(
     isStrictPrefix(existing.turns, mapped.turns)
   ) {
     if (execute) {
-      save({
+      const saved = save({
         ...mapped,
+        birthId: existing.birthId,
         metadata: { ...existing.metadata, ...mapped.metadata },
       });
+      if (saved === false) return { status: "skipped", reason: "deleted" };
     }
     const added = mapped.turns.length - existing.turns.length;
     return { status: "migrated", reason: `updated (+${added} turns)` };
@@ -67,7 +69,7 @@ export function reconcileImportedSession(
       reason: "destination differs; use --overwrite",
     };
   }
-  if (execute) save(mapped);
+  if (execute && save({ ...mapped, birthId: existing.birthId }) === false) return { status: "skipped", reason: "deleted" };
   return { status: "migrated", reason: "overwritten" };
 }
 

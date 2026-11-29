@@ -16,7 +16,7 @@ import {
 } from "../../memory/index.js";
 import { Database as DatabaseCtor } from "../../native/load-better-sqlite3.js";
 import { isIncognitoSession, normalizeSessionState, type SessionStore } from "../../session/index.js";
-import type { SessionState, SessionStatus } from "../../session/session-state.js";
+import { withNewSessionBirth, type SessionState, type SessionStatus } from "../../session/session-state.js";
 import { TaskStore } from "../../tasks/index.js";
 import { splitMemoryNote } from "../split-note.js";
 import { snapshotSqlite } from "./sqlite-snapshot.js";
@@ -258,7 +258,7 @@ function importSessions(
       const inserted = new Set(
         dryRun
           ? batch.filter((s) => store.load(s.id) === null).map((s) => s.id)
-          : store.insertMissing(batch),
+          : store.insertMissing(batch.map(withNewSessionBirth)),
       );
       for (const s of batch) onItem("sessions", s.id, inserted.has(s.id));
       counts.imported += inserted.size;

@@ -46,7 +46,7 @@ function run(
     mapped,
     execute: flags.execute ?? true,
     overwrite: flags.overwrite ?? false,
-    save: (state) => saved.push(state),
+    save: (state) => { saved.push(state); },
   });
   return { result, saved };
 }
@@ -56,7 +56,7 @@ describe("reconcileImportedSession", () => {
     const mapped = session([T1, T2]);
     const { result, saved } = run(null, mapped);
     expect(result).toEqual({ status: "migrated" });
-    expect(saved).toEqual([mapped]);
+    expect(saved).toMatchObject([mapped]);
   });
 
   it("does not write in preview mode", () => {
@@ -147,4 +147,11 @@ describe("reconcileImportedSession", () => {
     });
     expect(forced.saved).toEqual([mapped]);
   });
+});
+
+it.each(["missing", "growth", "overwrite"])("reports skipped (deleted) when the store refuses %s", mode => {
+  const mapped = session([T1, T2]);
+  const existing = mode === "missing" ? null : session(mode === "growth" ? [T1] : [T3]);
+  expect(reconcileImportedSession({ existing, mapped, execute: true, overwrite: mode === "overwrite", save: () => false }))
+    .toEqual({ status: "skipped", reason: "deleted" });
 });

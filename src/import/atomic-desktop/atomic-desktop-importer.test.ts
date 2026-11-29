@@ -114,6 +114,20 @@ describe("importAtomicDesktop", () => {
     });
   }
 
+  it("explicit reimport restores a deleted desktop chat as a new birth", async () => {
+    src().sessionStore.save({ ...createEmptySessionState({ id: "desktop-reimport", workingDir: sourceDir }), createdAt: 1 });
+    closeSource();
+    await run({ parts: { sessions: true, tasks: false, memory: false } });
+    const first = target.sessionStore.load("desktop-reimport")!;
+    target.sessionStore.delete(first.id);
+    const report = await run({ parts: { sessions: true, tasks: false, memory: false } });
+    expect(report.sessions.imported).toBe(1);
+    const restored = target.sessionStore.load(first.id);
+    expect(restored).not.toBeNull();
+    expect(restored?.createdAt).toBe(first.createdAt);
+    expect(restored?.birthId).not.toBe(first.birthId);
+  });
+
   it.each([false, true])("skips marked and legacy tasks of incognito source chats (tasksOnly=%s)", async (tasksOnly) => {
     const source = src();
     source.sessionStore.save(createEmptySessionState({ id: "s-inc", workingDir: sourceDir, incognito: source.sessionStore.newIncognitoMark() }));

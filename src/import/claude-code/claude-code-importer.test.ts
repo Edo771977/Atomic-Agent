@@ -120,6 +120,21 @@ describe("ClaudeCodeImporter", () => {
     );
   }
 
+  it("explicit reimport restores a deleted chat without changing source dates", async () => {
+    seedSession();
+    const runImport = () => buildImporter().run({ options: ["sessions"], execute: true, overwrite: false });
+    await runImport();
+    const first = sessionStore.load("claude-code:s1")!;
+    expect(first).not.toBeNull();
+    sessionStore.delete(first.id);
+    const report = await runImport();
+    expect(report.items.find(item => item.kind === "sessions" && item.destination === first.id)?.status).toBe("migrated");
+    const restored = sessionStore.load(first.id);
+    expect(restored).not.toBeNull();
+    expect(restored?.createdAt).toBe(first.createdAt);
+    expect(restored?.birthId).not.toBe(first.birthId);
+  });
+
   it("reports that an imported stdio server is disabled", async () => {
     writeFileSync(join(home, ".claude.json"), JSON.stringify({ mcpServers: { inert: { command: "inert-fixture" } } }));
     const report = await buildImporter().run({ options: ["mcp"], execute: true, overwrite: false });

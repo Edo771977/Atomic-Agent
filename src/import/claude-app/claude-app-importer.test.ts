@@ -114,6 +114,21 @@ describe("ClaudeAppImporter", () => {
     return groupImportReport(report, { stateDir, execute });
   }
 
+  it("explicit reimport restores a deleted chat without changing source dates", async () => {
+    writeExport([conversation("c1")]);
+    const runImport = () => importer().run({ options: ["sessions"], execute: true, overwrite: false });
+    await runImport();
+    const first = sessionStore.load("claude-app:c1")!;
+    expect(first).not.toBeNull();
+    sessionStore.delete(first.id);
+    const report = await runImport();
+    expect(report.items.find(item => item.kind === "sessions" && item.destination === first.id)?.status).toBe("migrated");
+    const restored = sessionStore.load(first.id);
+    expect(restored).not.toBeNull();
+    expect(restored?.createdAt).toBe(first.createdAt);
+    expect(restored?.birthId).not.toBe(first.birthId);
+  });
+
   it("imports conversations with titles, times, reasoning and attachment names", async () => {
     writeExport([conversation("c1")]);
     await run(true);
