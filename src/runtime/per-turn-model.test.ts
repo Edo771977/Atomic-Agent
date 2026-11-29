@@ -3,6 +3,7 @@ import { perTurnModelRefusal } from "./per-turn-model.js";
 import { fetchOpenAiCompatModels } from "../llm/provider/openai/fetch-openai-compat-models.js";
 import { OPENROUTER_MODELS_CATALOG } from "../llm/provider/openrouter/openrouter-models-catalog.js";
 import type { ResolvedLlmConfig } from "../llm/provider/registry/provider-types.js";
+import { parseLlmRunModeConfig } from "../config/llm-run-mode-config.js";
 
 /**
  * ATO-1148 adaptation: a per-turn model is a model the entry is known to
@@ -28,6 +29,18 @@ const resolved = {
 } as unknown as ResolvedLlmConfig;
 
 afterEach(() => vi.unstubAllGlobals());
+
+it.each([
+  ["openrouter", "https://openrouter.ai/api/v1", "Qwen 2.5 72B"],
+  ["compat", "http://127.0.0.1:4891/v1", "My Local Model"],
+])("runs the configured Fusion model with internal spaces on %s", (id, baseUrl, model) => {
+  const providers: ResolvedLlmConfig["providers"] = [{ id, kind: "openai-compatible", baseUrl, defaultChatModel: "base-model" }];
+  const runMode = parseLlmRunModeConfig({ mode: "fusion", fusion: { team: {
+    directors: [`${id}:base-model`], workers: [`${id}:${model}`],
+  } } }, providers, "llm.runMode");
+  expect(runMode.fusion?.team?.workers).toEqual([`${id}:${model}`]);
+  expect(perTurnModelRefusal({ ...resolved, providers, runMode }, id, model, { fusionWorker: true })).toBeNull();
+});
 
 describe("perTurnModelRefusal: the model must be known for the entry", () => {
   it("refuses a model no source knows for the entry, naming it", () => {
