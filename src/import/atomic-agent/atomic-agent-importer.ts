@@ -10,6 +10,8 @@ import {
 import { setDotenvKey } from "../../config/dotenv-writer.js";
 import { KNOWN_SECRET_ENV_VARS } from "../../sandbox/command-env.js";
 import { readLlmBlockOrDefault } from "../../config/llm-provider-commands.js";
+import { withoutDefaultLocalProviderModelMode } from "../../config/model-mode.js";
+import type { UserLlmProviderEntry } from "../../config/llm-config.js";
 import type { McpServerConfig } from "../../mcp/mcp-types.js";
 import {
   checkAtomicDesktopSource,
@@ -329,7 +331,12 @@ export class AtomicAgentImporter {
         // Do not let deletion of an imported URL activate the kind's implicit
         // default key/endpoint. Re-create this entry manually after review.
         const withheld = droppedKeySources.some(field => field === "baseUrl" || field === "url");
-        if (!withheld) providers.push(p);
+        if (!withheld) {
+          // v81 writers leave automatic defaults absent. Saved modes there
+          // are actual choices; older/unversioned imports remain ambiguous.
+          const currentChoices = typeof raw.version === "number" && raw.version >= 81;
+          providers.push(currentChoices ? p : { ...withoutDefaultLocalProviderModelMode(p as unknown as UserLlmProviderEntry) });
+        }
         mine.push({
           kind: "providers",
           source: id,

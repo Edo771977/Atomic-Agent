@@ -811,7 +811,7 @@ export function createRuntimeTurnService(
     });
     if (worker) {
       const projectFolder = turnContext.getStore()?.projectFolder ?? projectFolderOf(session);
-      return turnContext.run({ sessionId: session.id, projectFolder }, async () => {
+      return turnContext.run({ sessionId: session.id, projectFolder, ...(runOptions.providerId === undefined ? {} : { pinnedProviderId: runOptions.providerId }) }, async () => {
         const unbindBudgetNotices = deps.inference.budgetNotices?.bind(session.id, worker.parentSessionId);
         // A task tree's worker delegates under its parent's director.
         const releaseTeam = deps.inference.sessionTeam?.borrow(session.id, worker.parentSessionId);
@@ -972,7 +972,7 @@ export function createRuntimeTurnService(
       steeredByTokens: new Set(),
     };
     activeActors.set(session.id, actors);
-    return approvalActors.run(actors, () => turnContext.run({ sessionId: session.id, projectFolder: projectFolderOf(session) }, async () => {
+    return approvalActors.run(actors, () => turnContext.run({ sessionId: session.id, projectFolder: projectFolderOf(session), ...(runOptions.providerId === undefined ? {} : { pinnedProviderId: runOptions.providerId }) }, async () => {
       // Registered before the mark and ended after the turn's end is
       // written, so `shutdown` waiting on it waits for the row to be right.
       const inFlight = turnsInFlight.begin(runOptions.signal);

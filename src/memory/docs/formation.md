@@ -21,6 +21,8 @@ Writes under a per-folder provider constraint carry it in `constraint_scope`; th
 
 Both clustering passes compare topic and lifecycle tags with ASCII case folded to lowercase; stored tags and Unicode lookalikes remain unchanged. See the [module guide](../README.md#ownership-and-dependencies) for the external-content provenance limitation.
 
+With `requireSharedTag=true`, the link pass chooses the most frequent pair within each component, while the tag pass visits the rarest pairs first. Equal-size groups in both passes break ties by canonical tag first, then by exact `workingDir`: global notes (`null`) precede projects, and project directories use ascending string order. Since [#344](https://github.com/Edo771977/Atomic-Agent/pull/344), a single linked chain of three global `deploy` notes and three `/proj/a` `deploy` notes with `requireSharedTag=true` and `maxClustersPerTick=1` forms the global lesson first; before #344, `/proj/a` won. This makes the link-pass tie order consistent with the tag pass.
+
 ## Sources
 
 - [Reflection](../reflection/reflection-runner.ts), [profile history](../profile-store.ts), [evolution](../evolution/index.ts), [links](../links/index.ts).
