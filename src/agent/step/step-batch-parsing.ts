@@ -363,11 +363,12 @@ function admitProseWithoutGrammar(
   const assumeOpen = args.assumesOpenReasoning(completion);
   // Format evidence may retain an unclosed reasoning tail for rejecting
   // embedded calls. It must never turn that tail into a visible answer.
-  if (completionFreeText(completion, profile, assumeOpen, args.inspectText).trim().length === 0) return parsed;
-  const text = completionToolFormatText(completion, profile, assumeOpen, args.inspectText);
+  const text = completionFreeText(completion, profile, assumeOpen, args.inspectText);
+  if (text.trim().length === 0) return parsed;
+  const evidence = completionToolFormatText(completion, profile, assumeOpen, args.inspectText);
   if (parsed.ok && parsed.batch.calls.some(call => resolveToolName(call.tool, args.deps.registry) !== null) &&
-    callLike(text, args.deps.registry, args.ctx.toolDescriptors, args.inspectText)) return parsed;
-  if (text.length === 0 || callLike(text, args.deps.registry, args.ctx.toolDescriptors, args.inspectText)) return parsed;
+    callLike(evidence, args.deps.registry, args.ctx.toolDescriptors, args.inspectText)) return parsed;
+  if (callLike(evidence, args.deps.registry, args.ctx.toolDescriptors, args.inspectText)) return parsed;
   const reasoning = resolveReasoning(completion, profile, assumeOpen, args.inspectText);
   const fallback: ToolCallBatch = {
     kind: "batch",

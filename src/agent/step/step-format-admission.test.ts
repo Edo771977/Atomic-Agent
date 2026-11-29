@@ -94,6 +94,25 @@ describe("fifth review: shared candidate analysis", () => {
   });
 });
 
+describe("fifth review: Qwen implicit replies match the extracted main body", () => {
+  const cases = [
+    { label: "placeholder", text: "The user wants {x}. I should search memory first.", body: "{x}" },
+    { label: "plan", text: "Plan:\n[1] check memory\n[2] answer", body: "[1]" },
+    { label: "person data", text: 'The API returns {"name":"Alice","age":30} for that user.', body: '{"name":"Alice","age":30}' },
+    { label: "named placeholder", text: "Use {name} as a placeholder.", body: "{name}" },
+    { label: "540KB reasoning", text: `${"reasoning without an answer. ".repeat(20_000)}The user wants {x}.`, body: "{x}" },
+  ];
+  for (const repair of [false, true]) it.each(cases)(`$label (repair=${repair})`, async ({ text, body }) => {
+    const f = fixture([...(repair ? [completion("malformed")] : []), completion(text, { grammarSkipped: true })], QWEN_THINK_PROFILE);
+    const result = await f.run();
+    expect(result.terminal).toBe("turn");
+    expect(result.toolCalls.map(call => ({ tool: call.tool, args: call.args }))).toEqual([{ tool: "reply", args: { text: body } }]);
+    expect(f.provider).toHaveBeenCalledTimes(repair ? 2 : 1);
+    expect(f.dispatch.mock.calls.map(([tool]) => tool)).toEqual(["reply"]);
+    expect(f.noop).not.toHaveBeenCalled();
+  });
+});
+
 describe("fourth review: open Qwen reasoning is not an answer", () => {
   const prose = [
     "The user wants X. I should search memory first.",
@@ -566,7 +585,7 @@ describe("third review: distinguish named data from tool calls", () => {
     const f = fixture([completion(`Plan the answer.\n${text}`, { grammarSkipped: true })], QWEN_THINK_PROFILE);
     const outcome = await f.run();
     expect(outcome.terminal).toBe("turn");
-    expect(outcome.toolCalls).toMatchObject([{ tool: "reply", args: { text } }]);
+    expect(outcome.toolCalls).toMatchObject([{ tool: "reply", args: { text: '{"name":"my-app","version":"1.0.0"}' } }]);
     expect(f.provider).toHaveBeenCalledTimes(1);
     expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
   });
