@@ -8,14 +8,14 @@ import { gbnfAccepts } from "../../llm/grammar/gbnf-test-helpers.js";
 import { createStreamParser } from "../../llm/grammar/stream-parser.js";
 import { checkProfileGrammarAligned } from "../../llm/profile-invariants.js";
 import { extractGrammarFailureTags } from "../../error-reporting/grammar-failure-tag.js";
-import { tryParseToolCalls } from "./step-parsing.js";
+import { parseDepsFor, tryParseToolCalls } from "./step-parsing.js";
 import { GrammarError } from "../../llm/reliability/llm-failures.js";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import type { StepBatchPolicy } from "./step-batch-policy.js";
 import { finishStepBatchRepair } from "./step-batch-parsing.js";
 import type { StepContext, StepDependencies } from "./step-contract.js";
 import type { PreparedStepInference } from "./step-inference.js";
-import type { ParseDeps } from "./step-parsing.js";
+import type { ToolCallTransport } from "../../llm/provider/completion-types.js";
 
 function registryWith(...names: string[]): ToolRegistry {
   const registry = new ToolRegistry();
@@ -31,13 +31,13 @@ function registryWith(...names: string[]): ToolRegistry {
 }
 
 /** The repair completion `content` handed to `finishStepBatchRepair`. */
-function repair(content: string, extra: Partial<CompletionResult> = {}) {
+function repair(content: string, extra: Partial<CompletionResult> = {}, toolTransport: ToolCallTransport = "grammar") {
   const log = () => {};
   const ctx = { session: { id: "s-1" }, stepIndex: 1, toolDescriptors: [] } as unknown as StepContext;
   const deps = {
     llmComplete: vi.fn(() => { throw new Error("unexpected inference during repair parsing"); }),
     profile: PLAIN_INSTRUCT_PROFILE,
-    toolTransport: "grammar",
+    toolTransport,
     toolCallAdapter: null,
     registry: registryWith("os.fs.read", "reply"),
     logger: { info: log, warn: log, error: log, debug: log },
@@ -56,7 +56,7 @@ function repair(content: string, extra: Partial<CompletionResult> = {}) {
     truncated: false,
     ...extra,
   } as unknown as CompletionResult;
-  const retryParseDeps = { toolTransport: "grammar", toolCallAdapter: null } as unknown as ParseDeps;
+  const retryParseDeps = parseDepsFor(completion, deps);
   const result = finishStepBatchRepair(
     { ctx, deps, prepared, completion, policy, assumesOpenReasoning: () => false },
     completion,
@@ -94,17 +94,34 @@ describe("finishStepBatchRepair on a repair served without the grammar (ATO-2422
     expect(thrown(() => repair(body))).toBeInstanceOf(GrammarError);
   });
 
-  it.each([
+  const proseCalls = [
     'Example: [{"tool":"os.fs.read","args":{"path":"example.txt"}}] Do not run it.',
     'Example: {"tool":"os.fs.read","args":{"path":"example.txt"}} Do not run it.',
     'Example: ```json\n[{"tool":"os.fs.read","args":{"path":"example.txt"}}]\n```',
-  ])("never dispatches a call embedded in prose: %s", (answer) => {
-    try {
-      const parsed = repair(answer, { grammarSkipped: true });
-      expect(parsed.batch.calls.every((call) => call.tool === "reply")).toBe(true);
-    } catch (error) {
-      expect(error).toBeInstanceOf(GrammarError);
-    }
+  ];
+  it.each(["grammar", "native_tools"].flatMap((toolTransport) =>
+    ([undefined, true] as const).flatMap((grammarSkipped) => proseCalls.map((answer) => ({
+      toolTransport: toolTransport as ToolCallTransport, grammarSkipped, answer,
+    }))),
+  ))("returns exactly a reply for a call embedded in repair prose ($toolTransport, grammarSkipped=$grammarSkipped): $answer", ({ toolTransport, grammarSkipped, answer }) => {
+    const parsed = repair(answer, { grammarSkipped }, toolTransport);
+    expect(parsed.batch.calls).toEqual([{ tool: "reply", args: { text: answer } }]);
+  });
+
+  it("recovers a complete native content array in repair without grammarSkipped", () => {
+    expect(repair('[{"tool":"os__fs__read","args":{"path":"example.txt"}}]', {}, "native_tools").batch.calls)
+      .toEqual([{ tool: "os.fs.read", args: { path: "example.txt" } }]);
+  });
+
+  it("keeps structured native calls authoritative over prose in repair", () => {
+    expect(repair(proseCalls[0]!, {
+      toolCalls: [{ id: "call-1", type: "function", function: { name: "os__fs__read", arguments: '{"path":"actual.txt"}' } }],
+    }, "native_tools").batch.calls).toMatchObject([{ tool: "os.fs.read", args: { path: "actual.txt" } }]);
+  });
+
+  it("rejects a bare object recovered from native content in repair", () => {
+    expect(thrown(() => repair('{"tool":"os__fs__read","args":{"path":"example.txt"}}', {}, "native_tools")))
+      .toBeInstanceOf(GrammarError);
   });
 
   it("reads prose that opens with [ as the reply, like the first parse does", () => {

@@ -115,6 +115,29 @@ describe("step batch lifecycle owner seams", () => {
     };
     await executeStep(ctx, deps);
     expect(order).toEqual(["reasoning", "parsed", "queued"]);
+    expect(attempt).toBe(path === "repair" ? 2 : 1);
+  });
+
+  it.each(["unary", "stream"].flatMap((transport) =>
+    [false, true].map((needsRepair) => ({ transport, needsRepair })),
+  ))("counts provider calls per step ($transport, repair=$needsRepair)", async ({ transport, needsRepair }) => {
+    const { ctx, deps, events } = fixture();
+    register(deps, "reply");
+    const initial = result([{ tool: "reply", args: { text: "answer" } }]);
+    if (needsRepair) initial.content = "malformed output";
+    const provider = vi.fn(async () => result([{ tool: "reply", args: { text: "answer" } }]));
+    deps.llmComplete = transport === "unary"
+      ? provider.mockResolvedValueOnce(initial)
+      : provider;
+    const stream = vi.fn(async function* () {
+      yield { delta: initial.content, reasoningDelta: "", done: true };
+      return initial;
+    });
+    if (transport === "stream") deps.llmCompleteStream = stream;
+    await executeStep(ctx, deps);
+    expect(provider.mock.calls.length + stream.mock.calls.length).toBe(needsRepair ? 2 : 1);
+    expect(stream).toHaveBeenCalledTimes(transport === "stream" ? 1 : 0);
+    expect(events.filter((event) => event.type === "parse_retry")).toHaveLength(needsRepair ? 1 : 0);
   });
 
   it("reads live grants before the level and runs an unattended mutation batch in emitted order", () => {
