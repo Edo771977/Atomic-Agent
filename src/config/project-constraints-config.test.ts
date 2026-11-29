@@ -61,10 +61,10 @@ describe("projects.constraints parsing", () => {
     })).toThrow(/projects\.constraints/);
   });
 
-  it("migrates a v79 file to v80 keeping projects.roots and adding no constraint", () => {
+  it("migrates a v79 file to the current version keeping projects.roots and adding no constraint", () => {
     const parsed = parseUserConfigFile({ version: 79, projects: { roots: ["/data/projects"] } });
-    expect(USER_CONFIG_VERSION).toBe(80);
-    expect(parsed.version).toBe(80);
+    expect(USER_CONFIG_VERSION).toBeGreaterThanOrEqual(80);
+    expect(parsed.version).toBe(USER_CONFIG_VERSION);
     expect(parsed.projects).toEqual({ roots: ["/data/projects"], constraints: {} });
   });
 
