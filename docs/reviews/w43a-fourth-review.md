@@ -3,6 +3,8 @@
 Status: current
 Owner: docs/reviews/
 
+**Snapshot della quarta revisione.** La [sesta revisione](w43a-sixth-review.md) aggiorna il reclaim provvisorio, il budget delle letture Windows e la conservazione dei record dopo uno stop fallito.
+
 
 La quarta revisione recupera in sicurezza i record Windows incompleti quando l’identità torna leggibile, evita il falso stop-failed per record estranei scartati e riusa il figlio vivo durante il reclaim. TUI e fit-test mostrano gli stop rifiutati; Windows termina l’albero del figlio posseduto con taskkill.
 
