@@ -14,6 +14,8 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  'src/agent/step/step-batch-repair.test.ts',
+  'src/error-reporting/grammar-failure-tag.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
   'src/local-llm/core/core-process-identity-windows.test.ts',
   // W4.3a: whole-file PID safety and real Windows process tests.
@@ -26,10 +28,20 @@ export const externalCriticalFiles = [
   'src/cli/launch-integrations.test.ts',
   'src/cli/launch-serve.test.ts',
   'src/cli/serve-refuse-approvals.test.ts',
+  'src/cli/run-agent-headless.test.ts',
+  'src/cli/run-headless-args.test.ts',
+  'src/cli/run-json-events.test.ts',
+  'src/cli/run-model-pin.test.ts',
+  'src/cli/run-resume-session.test.ts',
+  'src/cli/run-headless-security.test.ts',
   'src/cli/launch-security.test.ts',
   'src/cli/launch-consent.test.ts',
   'src/cli/launch-process.test.ts',
   'src/http/http-launch-binding.test.ts',
+  'src/session/session-search-trashed.test.ts',
+  'src/session/session-trash-boundaries.test.ts',
+  'src/http/route-session-trashed.test.ts',
+  'src/http/route-session-trash-boundaries.test.ts',
   'src/local-llm/core/core-process-identity.test.ts',
   'src/http/launch-token.test.ts',
   'src/http/launch-runtime-boundaries.test.ts',
