@@ -99,7 +99,8 @@ describe("reclaimManagedPort", () => {
     const message = describeReclaim(out, "chat server", 19091)!;
     expect(message).toContain("not an atomic-agent server");
     expect(message).toContain("pid 46051 still holds port 19091");
-    expect(message).toContain(process.platform === "win32" ? "taskkill /PID 46051" : "kill -TERM 46051");
+    expect(message).not.toMatch(/kill -TERM|taskkill/);
+    expect(message).toContain("free that port in its owning app or choose another port");
   });
 
   it("never stops a holder it cannot identify", async () => {

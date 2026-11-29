@@ -22,11 +22,11 @@ afterEach(async () => {
   }
 });
 
-async function fixture(alias?: string) {
+async function fixture(alias?: string, foreign = false) {
   const dir = mkdtempSync(join(tmpdir(), "w43-native-"));
-  const bin = join(dir, "backend", process.platform === "win32" ? "llama-server.exe" : "llama-server");
+  const bin = foreign ? process.execPath : join(dir, "backend", process.platform === "win32" ? "llama-server.exe" : "llama-server");
   mkdirSync(join(dir, "backend"));
-  copyFileSync(process.execPath, bin);
+  if (!foreign) copyFileSync(process.execPath, bin);
   writeFileSync(resolveVersionFilePath(dir), "{}");
   const script = alias === undefined ? "require('net').createServer().listen(0,'127.0.0.1',function(){console.log(this.address().port)})"
     : `require('http').createServer((req,res)=>{res.setHeader('content-type','application/json');res.end(JSON.stringify(req.url==='/v1/models'?{data:[{id:${JSON.stringify(alias)}}]}:{status:'ok'}))}).listen(0,'127.0.0.1',function(){console.log(this.address().port)})`;
@@ -44,6 +44,18 @@ async function fixture(alias?: string) {
 }
 
 describe.skipIf(!["linux", "win32"].includes(process.platform))("native registered PID safety, real OS and subprocesses", () => {
+  it("warns to free or change a foreign app's port without recommending a kill", async () => {
+    const f = await fixture("foreign-alias", true);
+    writeFileSync(f.pidPath, String(f.pid));
+    const stopped = await stopDaemon(f.dir, { port: f.port, savePromptCache: false, timeoutMs: 100 });
+    expect(stopped).toMatchObject({ kind: "not-stopped", pid: f.pid, port: f.port });
+    expect(stopped && stopped.message).not.toMatch(/kill -TERM|taskkill/);
+    expect(stopped && stopped.message).toContain("free that port in its owning app or choose another port");
+    const reclaimed = await reclaimManagedPort({ port: f.port, role: "chat", ownDataDir: f.dir, alias: "foreign-alias", avoidPorts: [] });
+    expect(reclaimed).toMatchObject({ kind: "moved" });
+    expect(reclaimed.kind === "moved" && reclaimed.why).not.toMatch(/kill -TERM|taskkill/);
+    expect(await isPortOpen(f.port)).toBe(true);
+  }, 30_000);
   it("reports not-stopped with PID, port and manual command for an unknown legacy stop", async () => {
     const f = await fixture("legacy-alias");
     writeFileSync(f.pidPath, String(f.pid));

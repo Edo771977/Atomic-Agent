@@ -127,7 +127,7 @@ export async function reclaimManagedPort(
     if (verdict.legacy) {
       const latest = await deps.findHolder(req.port);
       if (!latest || latest.pid !== verdict.pid || !(await judgeEnginePid(verdict.pid, { record: verdict.legacy })).signal) {
-        return move(req, deps, manualStop(req.port, verdict.pid, "legacy port identity changed before adoption"));
+        return move(req, deps, manualStop(req.port, verdict.pid, "legacy port identity changed before adoption", false));
       }
       try { deps.registerIdentity!(req, verdict.legacy); }
       catch { return move(req, deps, manualStop(req.port, verdict.pid, "legacy identity could not be recorded")); }
@@ -174,7 +174,7 @@ async function judgeHolder(
   // named separately below.
   const who = `pid ${holder.pid} (${holder.executable ? basename(holder.executable) : "unknown executable"})`;
   if (!holder.atagDataDir) {
-    return { kind: "leave", why: manualStop(req.port, holder.pid, `port ${req.port} is held by ${who}, which is not an atomic-agent server`) };
+    return { kind: "leave", why: manualStop(req.port, holder.pid, `port ${req.port} is held by ${who}, which is not an atomic-agent server`, false) };
   }
   if (holder.coreManaged) {
     // Core owns its children: no signal from here. A live session was
@@ -195,7 +195,7 @@ async function judgeHolder(
         return { kind: "adopt", pid: holder.pid, legacy };
       }
     }
-    return { kind: "leave", why: manualStop(req.port, holder.pid, `port ${req.port} has no verified managed process identity`) };
+    return { kind: "leave", why: manualStop(req.port, holder.pid, `port ${req.port} has no verified managed process identity`, deps.samePath(holder.atagDataDir, req.ownDataDir) && (!verified || verified.why === "unknown")) };
   }
   if (deps.samePath(holder.atagDataDir, req.ownDataDir)) {
     const served = await deps.servedModels(req.port);
@@ -313,8 +313,8 @@ export async function stopProcess(pid: number, identity: EnginePidDeps = {}): Pr
   }
 }
 
-function manualStop(port: number, pid: number, reason: string): string {
-  return engineStopWarning(port, pid, reason);
+function manualStop(port: number, pid: number, reason: string, managedCandidate = true): string {
+  return engineStopWarning(port, pid, reason, managedCandidate);
 }
 
 function samePath(a: string, b: string): boolean {
