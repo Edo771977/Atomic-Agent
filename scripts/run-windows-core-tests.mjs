@@ -145,6 +145,7 @@ export const criticalFiles = [
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
   'src/runtime/vision-request.test.ts',
+  'src/runtime/vision-real-turn.test.ts',
   'src/llm/provider/openai/credential-punctuation.test.ts',
   'src/runtime/ripgrep-resolver.test.ts',
   'src/tools/os/fs/fs-grep.test.ts',

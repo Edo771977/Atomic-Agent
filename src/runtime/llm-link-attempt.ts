@@ -7,7 +7,7 @@ import type {
 } from "../llm/provider/completion-types.js";
 import type { LlmProvider } from "../llm/provider/llm-provider.js";
 import { primeStream, type PrimedStream } from "../llm/fallback/index.js";
-import { resolveModelMode } from "../llm/model-mode.js";
+import { resolveModelMode, type ResolvedModelMode } from "../llm/model-mode.js";
 import type { RequestBudgetScope } from "./request-budget.js";
 import { assertProviderAllowed, type ProviderPolicy } from "../llm/provider-policy.js";
 
@@ -178,15 +178,16 @@ export async function completeOnLink(
   deps: LinkAttemptDeps,
   params: LlmStreamParams,
   providerId: string,
-): Promise<{ result: CompletionResult; transport: ToolCallTransport }> {
+): Promise<{ result: CompletionResult; transport: ToolCallTransport; modelMode?: ResolvedModelMode }> {
   checkLink(deps, providerId);
   await deps.prepareLink?.(providerId);
   const { provider, transport, contextWindow } = await deps.resolveSlice(providerId, linkModel(deps, params, providerId));
   checkLink(deps, provider.id);
-  params = prepareParams(params, providerId, transport, contextWindow);
+  const modelMode = servedModelMode(deps, params, providerId, provider);
+  params = prepareParams(params, transport, modelMode, contextWindow);
   const base = {
     prompt: promptFor(params, transport),
-    ...(params.modelModePolicy ? { modelMode: resolveModelMode(params.modelModePolicy, providerId) } : {}),
+    ...(modelMode ? { modelMode } : {}),
     sessionId: params.sessionId,
     ...(typeof params.maxTokens === "number"
       ? { maxTokens: params.maxTokens }
@@ -212,7 +213,7 @@ export async function completeOnLink(
   let result: CompletionResult | undefined;
   try {
     result = await provider.complete(request);
-    return { result, transport };
+    return { result, transport, ...(modelMode ? { modelMode } : {}) };
   } finally {
     scope?.finish(result);
   }
@@ -230,15 +231,17 @@ export async function openStreamOnLink(
 ): Promise<{
   primed: PrimedStream<StreamChunk, CompletionResult>;
   transport: ToolCallTransport;
+  modelMode?: ResolvedModelMode;
 }> {
   checkLink(deps, providerId);
   await deps.prepareLink?.(providerId);
   const { provider, transport, contextWindow } = await deps.resolveSlice(providerId, linkModel(deps, params, providerId));
   checkLink(deps, provider.id);
-  params = prepareParams(params, providerId, transport, contextWindow);
+  const modelMode = servedModelMode(deps, params, providerId, provider);
+  params = prepareParams(params, transport, modelMode, contextWindow);
   const base = {
     prompt: promptFor(params, transport),
-    ...(params.modelModePolicy ? { modelMode: resolveModelMode(params.modelModePolicy, providerId) } : {}),
+    ...(modelMode ? { modelMode } : {}),
     sessionId: params.sessionId,
     // The per-request reply cap has to reach the wire on the streamed
     // path too — the unary seam always forwarded it, and a step that
@@ -287,7 +290,7 @@ export async function openStreamOnLink(
     }
   }
   const stream = scope === undefined ? provider.completeStream(request) : budgetedStream();
-  return { primed: await primeStream(stream), transport };
+  return { primed: await primeStream(stream), transport, ...(modelMode ? { modelMode } : {}) };
 }
 
 /**
@@ -302,9 +305,14 @@ function linkModel(deps: LinkAttemptDeps, params: LlmStreamParams, providerId: s
   return deps.turnModel?.(params.sessionId, providerId);
 }
 
-function prepareParams(params: LlmStreamParams, providerId: string, transport: ToolCallTransport, contextWindow?: number | null): LlmStreamParams {
-  if (!params.modelModePolicy || !params.prepareForLink) return params;
-  const modelMode = resolveModelMode(params.modelModePolicy, providerId);
+/** The loaded slice owns the model, including pins and a fallback link's model. */
+function servedModelMode(deps: LinkAttemptDeps, params: LlmStreamParams, providerId: string, provider: LlmProvider): ResolvedModelMode | undefined {
+  return params.modelModePolicy ? resolveModelMode(params.modelModePolicy, providerId,
+    provider.chatModelId ?? linkModel(deps, params, providerId)) : undefined;
+}
+
+function prepareParams(params: LlmStreamParams, transport: ToolCallTransport, modelMode: ResolvedModelMode | undefined, contextWindow?: number | null): LlmStreamParams {
+  if (!modelMode || !params.prepareForLink) return params;
   if (modelMode.mode !== "cloud" && !params.contextBudget) return params;
   const rebuilt = params.prepareForLink({ modelMode, transport,
     contextWindow: contextWindow === undefined ? params.contextBudget?.window ?? null : contextWindow,

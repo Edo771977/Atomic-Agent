@@ -7,4 +7,6 @@ Vision capability is resolved from the serving model/provider, not invented from
 
 Read [tool instructions](../AGENTS.md), [vision registry](index.ts), [runtime route](../../runtime/vision-route.ts), [profiles](../../llm/model-profile.ts), and the adjacent vision tests before changing route/input/output behavior.
 
+The unary and streaming completion seams report the model of the loaded provider slice, including a turn pin or the model of a fallback link. This same snapshot drives prompt preparation and the subsequent vision capability check; a text-only turn model is refused before opening an image. `src/runtime/vision-real-turn.test.ts` exercises this through `runtime.runTurn` and an HTTP server rather than injecting completion metadata.
+
 The fork admits the loaded destination before reading image bytes and again before sending. Remote image requests are refused for local-only turns, offline mode or an active Privacy Shield (image pixels cannot be text-masked). Read scope and read taint still surround the registered tool. The same turn model is forwarded through step and batch contexts; no remote fallback is introduced. Image requests share the owning turn and daily budget, and read existing files into memory without creating image copies, including incognito. See [W12.1 verification](../../../docs/reviews/w121-vision-routing.md).
