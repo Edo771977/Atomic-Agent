@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkShellCommandGuard } from "./index.js";
 
+it("documents static echo options, octal and ANSI-C normalization", () => {
+  const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
+  for (const term of ["zero-prefixed octal", "ANSI-C", "echo options"]) expect(text).toContain(term);
+});
+
 it("states literal co-presence, flow-free decisions and explicit consent metadata", () => {
   const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
   for (const example of ["literal credential text", "code consumer", "no script-flow", "requireExplicitDecision", "file or network"]) expect(text).toContain(example);

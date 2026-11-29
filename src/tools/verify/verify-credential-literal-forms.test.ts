@@ -71,3 +71,24 @@ it.each([
 ])("variable arguments and commands without protected text add no credential consent: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
+
+consentForms("static echo and ANSI-C escapes", [
+  ...["echo", "echo -n", "echo -e", "echo -n -e", "echo -e -n", "echo -ne", "echo -en", "echo -E -n -e", "echo -nEe"]
+    .map(command => `${command} '\\0141tag config set fixture value' | sh`),
+  `echo '\\0141\\0164\\0141\\0147 secrets status' | bash`,
+  `echo '\\0541tag config set fixture value' | sh`,
+  `printf '%s' $'\\541tag secrets status' | sh`,
+  `printf '%s' $'\\141tag config set fixture value' | sh`,
+  `printf '%s' $'\\x61tag secrets status' | sh`,
+  `cat <<< $'\\u0061tag config secrets status' | sh`,
+  `cat <<< $'\\U00000061tag config secrets status' | sh`,
+  `sh -c $'\\0141tag config set fixture value'`,
+]);
+
+it.each([
+  `echo '\\0141tag config set fixture value'`,
+  `echo -n -e '\\0141tag secrets status'`,
+  `printf '%s' $'\\141tag config secrets status'`,
+])("decoded print without a consumer remains data: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});

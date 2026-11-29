@@ -17,13 +17,13 @@ function unquote(text: string): string {
 
 /** Decode only static character escapes, without expanding parameters or running a helper. */
 function characterEscapes(text: string): string {
-  return text.replace(/\\(?:x([0-9a-f]{1,2})|u([0-9a-f]{4})|U([0-9a-f]{8})|([0-7]{1,3})|(.))/gi, (whole: string, hex: string, unicode: string, wide: string, octal: string, simple: string) => {
+  return text.replace(/\\(?:[xX]([0-9a-fA-F]{1,2})|u([0-9a-fA-F]{4})|U([0-9a-fA-F]{8})|(0[0-7]{1,3}|[0-7]{1,3})|(.))/g, (whole: string, hex: string, unicode: string, wide: string, octal: string, simple: string) => {
     const value = hex ?? unicode ?? wide;
     if (value !== undefined) {
       const code = parseInt(value, 16);
       return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
     }
-    if (octal !== undefined) return String.fromCharCode(parseInt(octal, 8));
+    if (octal !== undefined) return String.fromCharCode(parseInt(octal, 8) & 0xff);
     return ({ n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", v: "\v", a: "\x07", "\\": "\\" } as Record<string, string>)[simple] ?? whole;
   });
 }
@@ -31,16 +31,17 @@ function characterEscapes(text: string): string {
 function literalCredentialText(line: string, segments: readonly (readonly string[])[]): boolean {
   const source = line.normalize("NFKC").replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").replace(/\\\r?\n/g, "")
     .replace(/\$(?:\{IFS\}|IFS\b)/g, " ");
-  const variants = [source.replace(/['"]/g, ""), unquote(source)];
+  const ansi = source.replace(/\$'((?:\\.|[^'\\])*)'/gs, (_whole, body: string) => characterEscapes(body));
+  const variants = [source.replace(/['"]/g, ""), unquote(source), unquote(ansi)];
   const printed: string[] = [];
-  if (/\bprintf\b|\becho\s+-\S*e/.test(source)) variants.push(unquote(characterEscapes(source)));
+  if (/\b(?:printf|echo)\b/.test(source)) variants.push(unquote(characterEscapes(ansi)));
   for (const segment of segments) {
     const command = commandWords(segment), words = shellWrapperSegments(command).at(-1) ?? command;
     if (programName(words[0] ?? "") === "printf") {
       const output = credentialPrintfOutput(words.slice(1));
       if (output !== undefined) { variants.push(unquote(output)); printed.push(unquote(output)); }
     }
-    if (programName(words[0] ?? "") === "echo" && /^-[neE]*e[neE]*$/.test(words[1] ?? "")) variants.push(unquote(characterEscapes(words.slice(2).join(" "))));
+    if (programName(words[0] ?? "") === "echo") variants.push(unquote(characterEscapes(words.slice(1).join(" "))));
   }
   variants.push(printed.join(""));
   return variants.some(text => {
