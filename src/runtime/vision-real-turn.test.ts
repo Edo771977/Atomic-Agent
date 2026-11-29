@@ -86,13 +86,13 @@ describe("vision through a real runTurn and HTTP transport", () => {
   });
 
   for (const kind of ["openai-compatible", "llama-server"] as const) {
-    it.each(["derived", "provider-local", "run-local", "model-pin", "shield", "shield-off", "upsert-default", "saved-default"] as const)(`${kind} on a public URL follows explicit posture (%s)`, async posture => {
+    it.each(["derived", "provider-local", "run-local", "model-pin", "shield", "shield-off", "upsert-default", "saved-default", "unloaded-off"] as const)(`${kind} on a public URL follows explicit posture (%s)`, async posture => {
       const url = "http://192.0.2.2:9000";
       const model = kind === "llama-server" ? "llama-3.1-8b-instruct" : "vis-1";
       writeUserConfigFileSync(getUserConfigPath(join(root, "state")), {
         ...USER_CONFIG_DEFAULTS, analytics: { enabled: false, errorReports: false },
         ...(posture === "saved-default" ? { version: 80 } : {}),
-        privacy: { shield: { enabled: posture === "shield" || posture === "shield-off" } },
+        privacy: { shield: { enabled: posture === "shield" || posture === "shield-off" || posture === "unloaded-off" } },
         vision: { ...USER_CONFIG_DEFAULTS.vision, autoDetect: false },
         localModels: { ...USER_CONFIG_DEFAULTS.localModels, mode: "external", url },
         llm: { activeTextProvider: posture === "run-local" && kind === "openai-compatible" ? "local-choice" : "fixture", activeEmbeddingProvider: "fixture", toolTransport: kind === "llama-server" ? "grammar" : "native_tools",
@@ -119,6 +119,13 @@ describe("vision through a real runTurn and HTTP transport", () => {
         setActiveTextProviderInConfig("fixture");
       }
       runtime = await createAgentRuntime({ workingDir: join(root, "work"), approvalLevel: 5, overrides: { browserBackend: new FakeBrowserBackend(), disableStreaming: true } });
+      if (posture === "unloaded-off") {
+        const path = getUserConfigPath(join(root, "state"));
+        const current = JSON.parse(readFileSync(path, "utf8"));
+        current.llm.providers[0].privacy = { shield: "off" };
+        writeUserConfigFileSync(path, current); resetConfigCache();
+        // No provider reload: the loaded text provider still has auto Shield.
+      }
       const read = vi.spyOn(images, "loadImageFile");
       if (kind === "llama-server" && posture === "model-pin") {
         await expect(runtime.runTurn(runtime.createSession(), "Inspect shot.png", { providerId: "fixture", model })).rejects.toThrow(/cloud providers only/);
@@ -130,6 +137,11 @@ describe("vision through a real runTurn and HTTP transport", () => {
       const admitted = (posture === "run-local" && kind === "openai-compatible") || posture === "derived" || posture === "shield-off" || posture === "upsert-default" || posture === "saved-default";
       expect(imageCalls).toHaveLength(admitted ? 1 : 0);
       expect(read).toHaveBeenCalledTimes(admitted ? 1 : 0);
+      if (posture === "unloaded-off") {
+        const textCall = traffic.find(body => body.prompt !== undefined || body.tools?.length)!;
+        expect(JSON.stringify(textCall)).toContain("[EMAIL_1]");
+        expect(JSON.stringify(textCall)).not.toContain("person@example.test");
+      }
       if (posture === "shield-off") {
         const textCall = traffic.find(body => body.prompt !== undefined || body.tools?.length)!;
         expect(JSON.stringify(textCall)).toContain("person@example.test");

@@ -16,7 +16,7 @@ import { resolveModelPricingFor } from "./resolve-model-pricing.js";
 export function createVisionRequestPreparer(deps: {
   readConfig: () => AtomicAgentConfig;
   endpoint: (provider: LlmProvider) => (ProviderEndpoint & { kind?: string; privacyShield?: "on" | "off" | "auto" }) | undefined;
-  /** Only a configured/selected local run mode, not its derived effective mode. */
+  /** A selected local run mode that is still effective after provider switching. */
   localOnly?: () => boolean;
   turnBudget?: FusionTurnBudget;
   dailyBudget?: () => DailySpendBudget | undefined;
@@ -32,7 +32,9 @@ export function createVisionRequestPreparer(deps: {
       catch { throw new Error("vision is not available: invalid provider endpoint"); }
       assertProviderAllowed(provider.id, { constraintsActive: () => hasProjectConstraints(config), endpoint: () => endpoint });
       const entry = resolveLlmConfig(config).providers.find(p => p.id === provider.id);
-      const shieldMode = endpoint.privacyShield ?? entry?.privacy?.shield;
+      // Absence on the loaded handle means auto, just as on the text path.
+      // Live config may have an override that this provider has not reloaded.
+      const shieldMode = endpoint.privacyShield ?? "auto";
       // An explicit on also protects a local gateway, as on the text path.
       // Pixels cannot be masked, so refuse before any local fast path.
       if (shieldMode === "on") {
