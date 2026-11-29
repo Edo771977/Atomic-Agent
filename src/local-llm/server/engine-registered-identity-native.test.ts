@@ -79,6 +79,16 @@ describe.skipIf(!["linux", "win32"].includes(process.platform))("native register
     await stopDaemon(f.dir, { port: f.port, timeoutMs: 2000 });
     expect(await isPortOpen(f.port)).toBe(false);
   }, 30_000);
+  it.skipIf(process.platform !== "linux").each(["replace", "rename"])("reclaims its registered server after a backend %s", async operation => {
+    const f = await fixture("replacement-alias");
+    await recordEnginePid(f.pidPath, f.pid, f.bin); writeFileSync(f.pidPath, String(f.pid));
+    if (operation === "replace") unlinkSync(f.bin);
+    else { renameSync(join(f.dir, "backend"), join(f.dir, "backend.old")); mkdirSync(join(f.dir, "backend")); }
+    copyFileSync(process.execPath, f.bin);
+    expect(await reclaimManagedPort({ port: f.port, role: "chat", ownDataDir: f.dir, alias: "replacement-alias", avoidPorts: [] })).toEqual({ kind: "adopted", pid: f.pid });
+    await stopDaemon(f.dir, { port: f.port, timeoutMs: 500 });
+    expect(await isPortOpen(f.port)).toBe(false);
+  }, 30_000);
   it.skipIf(process.platform !== "linux").each(["replace", "rename"])("stops the same registered process after a backend %s", async operation => {
     const f = await fixture();
     await recordEnginePid(f.pidPath, f.pid, f.bin);

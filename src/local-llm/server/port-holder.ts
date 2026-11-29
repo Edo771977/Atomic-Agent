@@ -65,6 +65,8 @@ export interface PortHolderDeps {
   platform?: NodeJS.Platform;
   exists?: (path: string) => boolean;
   readlink?: (path: string) => string;
+  /** Promote a previous backend image only after its registered start matches. */
+  verifyRelocation?: (pid: number, dataDir: string) => Promise<boolean>;
 }
 
 export async function findPortHolder(
@@ -77,10 +79,15 @@ export async function findPortHolder(
   if (pid === null) return null;
   const executable = await readExecutablePath(pid, run, platform, deps.readlink);
   const coreDir = executable ? coreDataDirOf(executable, deps.exists) : null;
+  let installedDir = executable ? atagDataDirOf(executable, deps.exists) : null;
+  if (!coreDir && !installedDir && executable && deps.verifyRelocation) {
+    const previousDir = atagDataDirOf(executable, deps.exists, true);
+    if (previousDir && await deps.verifyRelocation(pid, previousDir)) installedDir = previousDir;
+  }
   return {
     pid,
     executable,
-    atagDataDir: coreDir ?? (executable ? atagDataDirOf(executable, deps.exists) : null),
+    atagDataDir: coreDir ?? installedDir,
     ...(coreDir ? { coreManaged: true } : {}),
   };
 }
@@ -169,13 +176,20 @@ export function parseSsPid(stdout: string): number | null {
 export function atagDataDirOf(
   executable: string,
   exists: (path: string) => boolean = existsSync,
+  includePreviousImage = false,
 ): string | null {
+  // Previous-image parsing is a candidate only. findPortHolder promotes it
+  // after the caller verifies the recorded start; it never grants a kill.
+  if (includePreviousImage) executable = executable.replace(/ \(deleted\)$/, "");
   const name = basename(executable).toLowerCase();
   if (name !== "llama-server" && name !== "llama-server.exe") return null;
   const backendDir = dirname(executable);
-  if (basename(backendDir) !== "backend") return null;
+  if (basename(backendDir) !== "backend" && !(includePreviousImage && basename(backendDir) === "backend.old")) return null;
   const dataDir = dirname(backendDir);
-  return exists(resolveVersionFilePath(dataDir)) ? dataDir : null;
+  const versionPath = resolveVersionFilePath(dataDir);
+  const previousVersion = includePreviousImage && basename(backendDir) === "backend.old" &&
+    exists(join(backendDir, basename(versionPath)));
+  return exists(versionPath) || previousVersion ? dataDir : null;
 }
 
 /**

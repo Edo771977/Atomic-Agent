@@ -329,17 +329,23 @@ function samePath(a: string, b: string): boolean {
   return normalize(a) === normalize(b);
 }
 
+function recordedHolderIdentity(pid: number, dataDir: string): EnginePidDeps | null {
+  for (const path of [resolvePidFilePath(dataDir), resolveEmbeddingPidFilePath(dataDir)]) {
+    const record = readRecordedEnginePid(path);
+    if (record?.pid === pid) return { record };
+  }
+  return null;
+}
+
 export function defaultReclaimDeps(): ReclaimDeps {
   return {
-    findHolder: (port) => findPortHolder(port),
-    verifyHolder: async (holder) => {
-      if (!holder.atagDataDir) return null;
-      for (const path of [resolvePidFilePath(holder.atagDataDir), resolveEmbeddingPidFilePath(holder.atagDataDir)]) {
-        const record = readRecordedEnginePid(path);
-        if (record?.pid === holder.pid) return { record };
-      }
-      return null;
-    },
+    findHolder: (port) => findPortHolder(port, {
+      verifyRelocation: async (pid, dataDir) => {
+        const identity = recordedHolderIdentity(pid, dataDir);
+        return identity !== null && (await judgeEnginePid(pid, identity)).signal;
+      },
+    }),
+    verifyHolder: async (holder) => holder.atagDataDir ? recordedHolderIdentity(holder.pid, holder.atagDataDir) : null,
     legacyIdentity: async (req, holder) => {
       const pidPath = req.role === "embedding" ? resolveEmbeddingPidFilePath(req.ownDataDir) : resolvePidFilePath(req.ownDataDir);
       try { if (Number(readFileSync(pidPath, "utf8").trim()) !== holder.pid) return null; }
