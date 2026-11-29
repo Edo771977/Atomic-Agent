@@ -1,4 +1,5 @@
 import { inspect } from "node:util";
+import { performance } from "node:perf_hooks";
 import { describe, expect, it, vi } from "vitest";
 import { OpenAiHttpError } from "./openai-http.js";
 import { OpenAiProvider } from "./openai-provider.js";
@@ -17,7 +18,7 @@ it.each(["k", "abc", "long-fixture-key"])("bounds regex compilations for a 64 Ki
   }));
   try {
     const safe = redactProviderError(body, key) as string[];
-    const preview = createProviderRedactor(key).json(raw, Number.POSITIVE_INFINITY);
+    const preview = createProviderRedactor(key).json(raw).text;
     expect(compilations).toBeLessThan(10);
     expect(preview).toBe(`[${'"",'.repeat(21_800)}"Bearer ***"]`);
     expect(safe.filter(value => value !== undefined).length).toBeLessThanOrEqual(1_024);
@@ -34,6 +35,11 @@ it("bounds visits through wide nested provider errors", () => {
     expect(descriptors.mock.calls.length).toBeLessThanOrEqual(1_024);
     expect(inspect(safe, { depth: null, maxArrayLength: Infinity })).not.toContain("Bearer k");
   } finally { descriptors.mockRestore(); }
+});
+
+it("caps standalone JSON source scanning before unvisited credential text", () => {
+  const text = " ".repeat(1_000_000) + "Bearer k";
+  expect(createProviderRedactor("k").json(text).text.length).toBeLessThanOrEqual(65_536);
 });
 const forms = [
   "Incorrect API key provided: K. You can find your API key at …",
@@ -133,6 +139,23 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(["k", "abc", "long-fixture-key"])("bounds escaped-quote scanning to 50 ms for %j", async key => {
+    const prefix = '{"error":{"message":"';
+    for (const text of [
+      '\\"'.repeat(32_768),
+      prefix + '\\"'.repeat(Math.floor((65_536 - prefix.length) / 2)),
+      JSON.stringify({ error: { message: '"'.repeat(32_700) } }),
+    ]) {
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+      const started = performance.now();
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      const elapsed = performance.now() - started;
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      expect(elapsed, `body length ${text.length}`).toBeLessThan(50);
+    }
+  });
   it.each(["k", "1", "ab", "long-fixture-key"])("keeps the complete decoded upstream tail after padded JSON for %j", async key => {
     const raw = "x\n" + "a ".repeat(700) + `api_key: ${key}. upstream details`;
     const json = JSON.stringify({ error: { message: "Provider returned error", metadata: { raw } } });

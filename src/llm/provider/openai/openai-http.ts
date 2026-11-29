@@ -1157,12 +1157,11 @@ async function httpErrorFromResponse(
   // Locate credentials in raw and decoded strings, then mask source ranges.
   // Preserve the provider's bytes and the parser's decoded metadata.raw tail.
   const redactor = createProviderRedactor(deps.apiKey);
-  const safeText = redactor.json(text, Number.POSITIVE_INFINITY);
   const previewLength = Math.min(text.length, PROVIDER_ERROR_BODY_TEXT_MAX);
+  const safe = redactor.json(text, previewLength, parsed.text.slice(previewLength));
   const body: ProviderErrorBody = {
     ...redactor.error(parsed) as ProviderErrorBody,
-    text: redactor.detail(redactor.json(text, Number.POSITIVE_INFINITY, previewLength)
-      + redactor.json(parsed.text.slice(previewLength), Number.POSITIVE_INFINITY), Number.POSITIVE_INFINITY),
+    text: safe.preview,
   };
   // The standard `retry-after` header wins; some providers advertise
   // their cooldown only inside the error JSON (Gemini's OpenAI-compat
@@ -1176,7 +1175,7 @@ async function httpErrorFromResponse(
   const keyMissing =
     (res.status === 401 || res.status === 403) && !sentCredential(deps);
   const error = new OpenAiHttpError(
-    `openai provider ${res.status}: ${safeText.slice(0, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
+    `openai provider ${res.status}: ${safe.text.slice(0, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
     res.status,
     `${deps.baseUrl}${path}`,
     false,

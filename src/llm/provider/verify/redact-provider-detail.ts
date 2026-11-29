@@ -35,6 +35,8 @@ const CREDENTIAL_LABEL = String.raw`(?:api[_-]?(?:key|token)|auth_token|access_t
 
 const CREDENTIAL_FIELD = new RegExp(`^${CREDENTIAL_LABEL}$`, "i");
 const MAX_ERROR_NODES = 1_024;
+const MAX_JSON_SOURCE_CHARS = 65_536;
+const MAX_JSON_SCAN_CHARS = 4 * MAX_JSON_SOURCE_CHARS;
 
 /** Compile once for this credential and reuse across every field of an error. */
 export function createProviderRedactor(apiKey: string) {
@@ -97,55 +99,99 @@ export function createProviderRedactor(apiKey: string) {
   function detail(text: string, maxLen = PROVIDER_DETAIL_MAX_LEN): string {
     return maskRanges(text, ranges(text)).slice(0, maxLen);
   }
-  function jsonRanges(text: string, depth = 0): Array<[number, number]> {
+  function jsonRanges(text: string, budget: { remaining: number }, depth = 0): Array<[number, number]> {
+    if (text.length > budget.remaining) return [[0, text.length]];
+    budget.remaining -= text.length;
     const spans = ranges(text);
     let lastEnd = 0;
     let lastString = "";
     // Scan source tokens rather than reserializing a parsed object: numbers,
     // formatting and values beyond the object-visit/depth budgets stay intact.
-    for (const match of text.matchAll(/"(?:[^"\\]|\\[\s\S])*"/g)) {
-      const quoted = match[0];
+    for (const { start, end, closed } of jsonStrings(text)) {
+      const quoted = text.slice(start, end);
+      let valueEnd = quoted.length - (closed ? 1 : 0);
       let decoded: string;
-      try { decoded = quoted.includes("\\") ? JSON.parse(quoted) as string : quoted.slice(1, -1); }
-      catch { continue; }
-      const field = /^\s*:\s*$/.test(text.slice(lastEnd, match.index)) ? lastString : "";
+      if (!quoted.includes("\\")) decoded = quoted.slice(1, valueEnd);
+      else {
+        let value: string | undefined;
+        // A bounded HTTP body may end inside a string or Unicode escape.
+        // Decode its complete prefix without restarting the source scanner.
+        for (let trim = 0; trim <= (closed ? 0 : 5); trim++) {
+          try {
+            value = JSON.parse(closed ? quoted : quoted.slice(0, quoted.length - trim) + '"') as string;
+            valueEnd -= trim;
+            break;
+          } catch { /* Try only the possible incomplete escape at the end. */ }
+        }
+        if (value === undefined) continue;
+        decoded = value;
+      }
+      const field = /^\s*:\s*$/.test(text.slice(lastEnd, start)) ? lastString : "";
       const prefix = CREDENTIAL_FIELD.test(field) ? credentialPrefix(field) : "";
       const hidden = ranges(prefix + decoded);
       // OpenRouter raw bodies can themselves be JSON encoded inside a string.
       // Each additional encoded layer grows exponentially; 16 covers the
       // entire 64 KiB HTTP body while bounding arbitrary standalone callers.
       if (depth < 16 && /^[\s]*[\[{]/.test(decoded)) {
-        for (const [start, end] of jsonRanges(decoded, depth + 1)) {
-          hidden.push([start + prefix.length, end + prefix.length]);
+        for (const [from, to] of jsonRanges(decoded, budget, depth + 1)) {
+          hidden.push([from + prefix.length, to + prefix.length]);
         }
       }
       if (hidden.length) {
         // Each decoded UTF-16 unit maps back to its original JSON spelling.
         const offsets: number[] = [];
-        for (let at = 1; at < quoted.length - 1;) {
+        for (let at = 1; at < valueEnd;) {
           offsets.push(at);
           at += quoted[at] === "\\" ? (quoted[at + 1] === "u" ? 6 : 2) : 1;
         }
-        offsets.push(quoted.length - 1);
-        for (const [start, end] of hidden) {
-          if (start < prefix.length) continue;
-          spans.push([match.index + offsets[start - prefix.length]!, match.index + offsets[end - prefix.length]!]);
+        offsets.push(valueEnd);
+        for (const [from, to] of hidden) {
+          if (from < prefix.length) continue;
+          spans.push([start + offsets[from - prefix.length]!, start + offsets[to - prefix.length]!]);
         }
       }
-      lastEnd = match.index + quoted.length;
+      lastEnd = end;
       lastString = decoded;
     }
     return spans;
   }
-  function json(text: string, maxLen = PROVIDER_DETAIL_MAX_LEN, sourceEnd = text.length): string {
-    const spans = jsonRanges(text);
-    // Decode complete source strings even when the public preview ends inside
-    // one; otherwise escaped credential contexts could survive the cutoff.
-    const bounded = spans.filter(([start]) => start < sourceEnd)
-      .map(([start, end]): [number, number] => [start, Math.min(end, sourceEnd)]);
-    return maskRanges(text.slice(0, sourceEnd), bounded).slice(0, maxLen);
+  function json(text: string, sourceEnd = text.length, suffix = ""): { text: string; preview: string } {
+    const source = text.slice(0, MAX_JSON_SOURCE_CHARS);
+    const tail = suffix.slice(0, MAX_JSON_SOURCE_CHARS);
+    const boundary = Math.min(sourceEnd, source.length);
+    // One scan supplies both the complete-source message and the bounded body
+    // plus its complete decoded upstream tail. Map original source offsets,
+    // never offsets measured after redaction has changed the string's length.
+    const spans = jsonRanges(source + tail, { remaining: MAX_JSON_SCAN_CHARS });
+    const original: Array<[number, number]> = [];
+    const preview: Array<[number, number]> = [];
+    for (const [start, end] of spans) {
+      if (start < source.length) original.push([start, Math.min(end, source.length)]);
+      if (start < boundary) preview.push([start, Math.min(end, boundary)]);
+      if (end > source.length) preview.push([boundary + Math.max(start - source.length, 0), boundary + end - source.length]);
+    }
+    return {
+      text: maskRanges(source, original),
+      preview: detail(maskRanges(source.slice(0, boundary) + tail, preview), Number.POSITIVE_INFINITY),
+    };
   }
   return { detail, json, error: (value: unknown) => redactError(value, detail) };
+}
+
+/** Consume each source character once, including an unterminated final string. */
+function* jsonStrings(text: string): Generator<{ start: number; end: number; closed: boolean }> {
+  let at = 0;
+  while (at < text.length) {
+    if (text[at++] !== '"') continue;
+    const start = at - 1;
+    let closed = false;
+    while (at < text.length) {
+      const char = text[at++];
+      if (char === "\\") at = Math.min(at + 1, text.length);
+      else if (char === '"') { closed = true; break; }
+    }
+    yield { start, end: at, closed };
+  }
 }
 
 function maskRanges(text: string, spans: Array<[number, number]>): string {
