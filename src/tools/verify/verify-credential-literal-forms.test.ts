@@ -441,3 +441,18 @@ it.each([
 ])("function and positional data remain ordinary: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
+
+consentForms("literal prefilter spans substitution boundaries", reviewVerbs9.flatMap(verb => {
+  const words = verb.split(" "), prefix = `atag ${words.shift()}`, suffix = words.join(" ");
+  return ["", "env ", "command "].flatMap(wrapper => [
+    `${wrapper}$(printf '%s' '${prefix}') ${suffix}`,
+    `${wrapper}\`printf '%s' '${prefix}'\` ${suffix}`,
+  ]);
+}));
+it.each([
+  `printf '%s' '$(printf atag config) set fixture value'`,
+  `echo 'atag config'; $(which node) app.js; echo set`,
+  `env $(printenv | grep -v PRIVATE) node app.js # atag config set fixture value`,
+])("boundary normalization does not execute displayed text or independent programs: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});

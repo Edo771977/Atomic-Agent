@@ -5,7 +5,8 @@ import { credentialShellSegments } from "./credential-shell-segments.js";
 import { credentialArrayDelimiters, credentialAssignedCommands, credentialCommandParameter, credentialCommandParameters, credentialLiteralIfs, credentialLiteralParameterValues, credentialParameterBindings, credentialPrintfAssignment, credentialSubstitutionCommands } from "./credential-parameters.js";
 import { credentialScriptPipe } from "./credential-script-pipe.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
-import { PRINTED_PLACEHOLDER, SUBSTITUTION_PLACEHOLDER } from "./command-substitution.js";
+import { liftSubstitutions, PRINTED_PLACEHOLDER, SUBSTITUTION_PLACEHOLDER } from "./command-substitution.js";
+import { maskHeredocBodies } from "./heredoc-bodies.js";
 
 function commandWords(segment: readonly string[]): string[] {
   const words = [...segment];
@@ -31,11 +32,25 @@ function characterEscapes(text: string): string {
   });
 }
 
+/** Literal bodies are only text variants, never evaluated substitution results. */
+function substitutionBodyText(line: string, depth = 0): string {
+  if (depth >= 8) return line;
+  const masked = maskHeredocBodies(line), lifted = liftSubstitutions(masked.text, false, false, true);
+  if (!lifted?.placements?.length) return line;
+  let outer = lifted.outer;
+  for (const part of [...lifted.placements].reverse()) {
+    outer = outer.slice(0, part.start) + substitutionBodyText(masked.restore(lifted.inner[part.index]!), depth + 1) + outer.slice(part.end);
+  }
+  return masked.restore(outer);
+}
+
 function literalCredentialText(line: string, segments: readonly (readonly string[])[], separators = credentialLiteralIfs(line), requireOperation = true): boolean {
   const source = line.normalize("NFKC").replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").replace(/\\\r?\n/g, "")
     .replace(/\$(?:\{IFS\}|IFS\b)/g, " ");
   const ansi = source.replace(/\$'((?:\\.|[^'\\])*)'/gs, (_whole, body: string) => characterEscapes(body));
   const variants = [source.replace(/['"]/g, ""), unquote(source), unquote(ansi)];
+  const bodies = substitutionBodyText(source);
+  variants.push(bodies.replace(/['"]/g, ""), unquote(bodies));
   const printed: string[] = [];
   if (/\b(?:printf|echo)\b/.test(source)) variants.push(unquote(characterEscapes(ansi)));
   for (const segment of segments) {
