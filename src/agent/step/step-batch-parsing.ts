@@ -15,6 +15,8 @@ import { judgeRepairedBatch, repairRefusedError } from "./step-json-repair.js";
 import { repairJsonText } from "../../llm/grammar/repair-tool-call-json.js";
 
 export interface StepBatchParsingArgs {
+  /** executeStep admits execution intent; the standalone parser keeps main's salvage contract. */
+  requireInitialFormat?: boolean;
   ctx: StepContext;
   deps: StepDependencies;
   prepared: PreparedStepInference;
@@ -45,7 +47,7 @@ export function parseStepBatch(args: StepBatchParsingArgs): ToolCallBatchParseRe
   );
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
-  parsed = admitProseWithoutGrammar(args, completion, parsed);
+  parsed = admitProseWithoutGrammar(args, completion, parsed, args.requireInitialFormat === true);
   parsed = rewriteParsedBatch(args, parsed);
   if (parsed.ok) {
     const taken = policy.takeProgressNote(parsed.batch, completion);
@@ -167,28 +169,54 @@ export function finishStepBatchRepair(
   return parsed;
 }
 
-/** Extraction of a JSON example from prose is not evidence of a tool request. */
+/** Complete parser-accepted values run; embedded or malformed calls become a neutral reply. */
 function requireRepairFormat(
   args: StepBatchParsingArgs,
   completion: CompletionResult,
   parseDeps: ParseDeps,
   parsed: ToolCallBatchParseResult,
 ): ToolCallBatchParseResult {
-  if (!parsed.ok || parsed.batch.calls.every((call) => call.tool === "reply")) return parsed;
   if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return parsed;
-  const text = extractReasoning(
-    normalizeContent(completion, args.deps.profile, args.assumesOpenReasoning(completion)),
-    getReasoningTagOptions(args.deps.profile),
-  ).body.trim();
+  const neutral = (): ToolCallBatchParseResult => ({ ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text: "The model produced a malformed tool call." } }] } });
+  if (!parsed.ok) return parsed;
+  const text = formatEvidence(args, completion);
+  if (parsed.batch.calls.every(call => call.tool === "reply") && !callLike(text)) return parsed;
+  if (hasCompleteCallValue(text, parsed.batch)) return parsed;
+  return neutral();
+}
+
+/** Use main's mechanical syntax repair only when the parser needed it too. */
+function hasCompleteCallValue(text: string, batch: ToolCallBatch): boolean {
+  const candidate = text.replace(/^```[A-Za-z0-9_-]*[ \t]*\r?\n?([\s\S]*?)\r?\n?```\s*$/, "$1").trim();
   let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    value = repairJsonText(text)?.value;
+  try { value = JSON.parse(candidate); }
+  catch { value = batch.jsonRepair === undefined ? undefined : repairJsonText(candidate)?.value; }
+  return value !== null && typeof value === "object";
+}
+
+/** Keep the raw suffix: reasoning extraction alone can discard trailing prose. */
+function formatEvidence(args: Pick<StepBatchParsingArgs, "deps" | "assumesOpenReasoning">, completion: CompletionResult): string {
+  const options = getReasoningTagOptions(args.deps.profile);
+  const open = options.openTag ?? "<think>", close = options.closeTag ?? "</think>";
+  const escape = (tag: string) => tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const normalized = normalizeContent(completion, args.deps.profile, args.assumesOpenReasoning(completion));
+  const text = (normalized.includes(close)
+    ? normalized.replace(new RegExp(`${escape(open)}[\\s\\S]*?${escape(close)}`, "g"), "") : normalized).trim();
+  const at = text.indexOf(open);
+  if (at < 0 || text.slice(0, at).trim()) return text;
+  let tail = text.slice(at + open.length).trim();
+  while (tail.startsWith(open)) tail = tail.slice(open.length).trimStart();
+  const body = extractReasoning(normalized, options).body.trim();
+  const start = body ? tail.lastIndexOf(body) : -1;
+  if (start >= 0 && tail.endsWith("```")) {
+    const fence = tail.lastIndexOf("```", start);
+    if (fence >= 0 && !tail.slice(tail.lastIndexOf("\n", fence - 1) + 1, fence).trim() &&
+      /^```[A-Za-z0-9_-]*[ \t]*\r?\n[ \t\r\n]*$/.test(tail.slice(fence, start))) return tail.slice(fence);
   }
-  return value !== null && typeof value === "object"
-    ? parsed
-    : { ok: false, error: new Error("repair text is not a complete tool-call value") };
+  // A final call may follow the last reasoning line; inline examples keep
+  // their introducing text and therefore fail the whole-value proof.
+  return start >= 0 && !tail.slice(tail.lastIndexOf("\n", start - 1) + 1, start).trim()
+    ? tail.slice(start).trim() : tail;
 }
 
 function rewriteParsedBatch(args: StepBatchParsingArgs, parsed: ToolCallBatchParseResult): ToolCallBatchParseResult {
@@ -365,11 +393,18 @@ function admitProseWithoutGrammar(
   args: Pick<StepBatchParsingArgs, "ctx" | "deps" | "assumesOpenReasoning">,
   completion: CompletionResult,
   parsed: ToolCallBatchParseResult,
+  checkInitialFormat = false,
 ): ToolCallBatchParseResult {
   if (completion.grammarSkipped !== true) return parsed;
   if (parsed.ok && parsed.batch.calls.some((call) =>
     resolveToolName(call.tool, args.deps.registry) !== null
-  )) return parsed;
+  )) {
+    if (!checkInitialFormat || (parseDepsFor(completion, args.deps).toolTransport === "native_tools" && completion.toolCalls?.length)) return parsed;
+    const text = formatEvidence(args, completion);
+    if (parsed.batch.calls.every(call => call.tool === "reply") && !callLike(text)) return parsed;
+    return hasCompleteCallValue(text, parsed.batch)
+      ? parsed : { ok: false, error: new Error("tool-call text is not a complete supported value") };
+  }
   const { profile } = args.deps;
   const assumeOpen = args.assumesOpenReasoning(completion);
   const text = extractReasoning(
