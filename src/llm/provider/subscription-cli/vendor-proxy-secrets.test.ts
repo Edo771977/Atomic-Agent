@@ -66,3 +66,10 @@ for (const name of ["HTTPS_PROXY", "ALL_PROXY", "HTTP_PROXY"]) for (const scheme
   const userinfo = field === "username" ? `${encoded}:independent` : field === "password" ? `user:${encoded}` : `synthetic:${encoded}`;
   expect(cliChildEnv([], { [name]: `${scheme}${userinfo}@proxy.invalid:8080`, AWS_SECRET_ACCESS_KEY: secret }, "claude")[name]).toBeUndefined();
 });
+for (const name of ["HTTPS_PROXY", "ALL_PROXY", "HTTP_PROXY"]) for (const scheme of ["", "http://"]) for (const passes of [6, 7]) it.each(["username", "password", "combined"])(`rejects residual encoding after the five-pass bound in ${name}, ${passes} encodings: %s`, field => {
+  const secret = field === "combined" ? "synthetic:proxy:sentinel" : "synthetic/proxy-sentinel";
+  let encoded = field === "combined" ? "proxy:sentinel" : secret;
+  for (let pass = 0; pass < passes; pass++) encoded = encodeURIComponent(encoded);
+  const userinfo = field === "username" ? `${encoded}:independent` : field === "password" ? `user:${encoded}` : `synthetic:${encoded}`;
+  expect(cliChildEnv([], { [name]: `${scheme}${userinfo}@proxy.invalid:8080`, AWS_SECRET_ACCESS_KEY: secret }, "claude")[name]).toBeUndefined();
+});

@@ -60,6 +60,8 @@ function proxyCarriesBlockedSecret(value: string, blocked: ReadonlySet<string>):
       if (next.every((part, index) => part === previous[index])) break;
       stages.push(next);
     }
+    // Residual escapes (including %25) at the bound need another decode.
+    if (stages.length === 6 && stages.at(-1)!.some(part => /%[0-9a-f]{2}/i.test(part))) return true;
     const content = [...stages.flat(), ...stages.map(parts => `${parts[0]}:${parts[1]}`)];
     return [...blocked].some(secret => secret.length > 0 && (url.hostname.toLowerCase().includes(secret.toLowerCase()) || content.some(part => part.includes(secret))));
   } catch {
