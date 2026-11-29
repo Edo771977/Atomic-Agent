@@ -396,3 +396,28 @@ it.each([
 ])("array input and delimiter data do not add credential consent: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
+
+consentForms("same-line substitution input provenance", reviewVerbs9.flatMap(verb => [
+  `printf '%s' 'atag ${verb}' > fixture.cmd; $(cat fixture.cmd)`,
+  `echo 'atag ${verb}' >> fixture.cmd; env $(cat fixture.cmd)`,
+  `printf '%s' 'atag ${verb}' | tee fixture.cmd; \`cat fixture.cmd\``,
+  `echo 'atag ${verb}' > fixture.cmd; command $(cat < fixture.cmd)`,
+  `echo atag > fixture.cmd; $(cat fixture.cmd) ${verb}`,
+  `export C='atag ${verb}'; $(printenv C)`,
+  `C='atag ${verb}'; export C; env \`printenv C\``,
+  `printf '%s' 'atag ${verb}' | $(cat)`,
+  `echo 'atag ${verb}' | command $(cat /dev/stdin)`,
+  `echo 'atag ${verb}' | env $(cat <&0)`,
+  `printf '%s' 'atag ${verb}' | $(cat /dev/fd/0)`,
+  `C='atag ${verb}'; export C; $(env)`,
+]));
+it.each([
+  ...unrelatedSubstitutions,
+  `env $(cat .env | xargs) npm test; rg 'atag config set fixture value' README.md`,
+  `env $(printenv | grep -v PRIVATE) node app.js # atag config secrets env`,
+  `nohup $(which node) app.js; echo 'atag import fixture'`,
+  `command $(which python3) app.py; rg 'atag secrets status' README.md`,
+  `echo 'atag import fixture'; $(cat existing.cmd)`,
+])("preexisting input and independent lookups keep no credential consent: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});

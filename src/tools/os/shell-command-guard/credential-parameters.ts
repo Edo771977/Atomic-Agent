@@ -4,6 +4,7 @@ import { lexShellLine, type ShellWord } from "./shell-line-lexer.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions } from "./command-segments.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { credentialPrintfOutput } from "./credential-printf-output.js";
+import { credentialSubstitutionInput } from "./credential-substitution-input.js";
 
 /** A named Bash printf target and the format/value arguments after it. */
 export function credentialPrintfAssignment(words: readonly string[]): { name: string; args: string[] } | undefined {
@@ -175,18 +176,20 @@ export function credentialAssignedCommands(line: string): Array<{ name: string; 
 }
 
 /** Provenance of a substituted program, plus operands belonging to that command. */
-export function credentialSubstitutionCommands(line: string): Array<{ source: string; text: string }> {
-  const values = credentialLiteralParameterValues(line), commands: Array<{ source: string; text: string }> = [];
+export function credentialSubstitutionCommands(line: string): Array<{ source: string; text: string; readsInput: boolean }> {
+  const values = credentialLiteralParameterValues(line), commands: Array<{ source: string; text: string; readsInput: boolean }> = [];
   for (const group of parameterCommandWords(line)) {
     const words = controlWords(group);
-    for (const target of shellWrapperSegments(words.map(word => word.text))) {
+    const stages = shellWrapperSegments(words.map(word => word.text));
+    for (const target of stages) {
       if (![SUBSTITUTION_PLACEHOLDER, PRINTED_PLACEHOLDER].includes(target[0] ?? "")) continue;
       const word = words[words.length - target.length];
       for (const body of word?.origins ?? []) {
         const referenced = [...body.matchAll(/\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g)]
           .flatMap(match => { const value = values.get(match[1] ?? match[2]!); return value === undefined ? [] : [value]; });
         const source = [body, ...referenced].join(" ");
-        commands.push({ source, text: [source, ...target.slice(1)].join(" ") });
+        const envDataSlot = target.length > 1 && !["import", "config", "secrets"].includes(target[1]!) && stages.some(stage => programName(stage[0] ?? "") === "env");
+        commands.push({ source, text: [source, ...target.slice(1)].join(" "), readsInput: credentialSubstitutionInput(line, body, envDataSlot) });
       }
     }
   }

@@ -73,7 +73,7 @@ export function credentialLiteralCodeConsent(input: GuardInput): boolean {
   const commands = asLine ? credentialShellSegments(line) : { codeLine: line, segments };
   const scriptInput = /\||<<|[<>]\(/.test(commands.codeLine);
   if (asLine && credentialSubstitutionCommands(line).some(command =>
-    literalCredentialText(command.source, splitCommandSegments(command.source), separators, false) &&
+    command.readsInput || literalCredentialText(command.source, splitCommandSegments(command.source), separators, false) &&
     literalCredentialText(command.text, splitCommandSegments(command.text), separators))) return true;
   for (const segment of commands.segments) {
     for (const words of shellWrapperSegments(commandWords(segment))) {
