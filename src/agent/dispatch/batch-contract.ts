@@ -7,6 +7,7 @@ import type { ResourceClass } from "../tool-resource-class.js";
 import type { LoopCheckVerdict } from "../progress/loop-contract.js";
 // Nominal per-turn tracker resource; public context preserves this exact class type.
 import type { ToolLoopTracker } from "../loop-detector.js";
+import type { ResolvedModelMode } from "../../llm/model-mode.js";
 /**
  * Loop-detection signal surfaced upward from a batch execution. The
  * agent loop consumes these after the step completes:
@@ -85,6 +86,7 @@ export interface BatchCallInput {
 export interface BatchExecutionContext {
   workspaceSkills?: import("../../skills/workspace-skills.js").WorkspaceSkills;
   modelMode?: "local" | "cloud";
+  modelModeSource?: ResolvedModelMode["source"];
   /** Context window of the model serving the step; see `ToolContext`. */
   contextWindowTokens?: number;
   workingDir: string;

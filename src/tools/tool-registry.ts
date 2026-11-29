@@ -21,6 +21,7 @@ import type { FileReadVersions } from "./os/fs/fs-read-freshness.js";
 import { fileStem, type ToolOutputSpill } from "./tool-output-spill.js";
 import { activePolicy } from "../policy/policy-active.js";
 import { policyCallRefusal, createPolicyEvaluation } from "../policy/policy-enforce.js";
+import type { ResolvedModelMode } from "../llm/model-mode.js";
 
 export interface ToolContext {
   /** Internal dispatch-only identities of image files admitted through real paths. */
@@ -29,6 +30,8 @@ export interface ToolContext {
   organizationPolicy?: ReturnType<typeof createPolicyEvaluation>;
   workspaceSkills?: import("../skills/workspace-skills.js").WorkspaceSkills;
   modelMode?: "local" | "cloud";
+  /** A legacy deduction is not an explicit local-only choice. */
+  modelModeSource?: ResolvedModelMode["source"];
   /**
    * Context window (tokens) of the model serving this step, when known.
    * `browser.*` picks its page view and size from it (ATO-956).

@@ -11,11 +11,12 @@ import type { DailySpendBudget } from "./daily-spend-budget.js";
 import { createRequestBudgetScope } from "./request-budget.js";
 import { resolveModelPricingFor } from "./resolve-model-pricing.js";
 
-/** Image bytes cannot be text-masked: remote image requests require an
- * unprotected cloud turn and the same provider/host policy as text. */
+/** Image bytes cannot be text-masked. Explicit local-only choices and
+ * privacy controls surround the same destination/provider policy as text. */
 export function createVisionRequestPreparer(deps: {
   readConfig: () => AtomicAgentConfig;
   endpoint: (provider: LlmProvider) => (ProviderEndpoint & { kind?: string; privacyShield?: "on" | "off" | "auto" }) | undefined;
+  /** Only a configured/selected local run mode, not its derived effective mode. */
   localOnly?: () => boolean;
   turnBudget?: FusionTurnBudget;
   dailyBudget?: () => DailySpendBudget | undefined;
@@ -38,10 +39,13 @@ export function createVisionRequestPreparer(deps: {
       }
       if (loopback) return;
       if (isOfflineNetwork() || config.network?.offline) throw new Error("offline mode refuses remote image requests");
-      // Privacy and local-only posture follow the actual URL, as text does.
-      // Neither a provider kind nor the legacy local flag proves locality.
+      // URL locality matches text. A legacy model/run-mode deduction is
+      // descriptive; only the person's explicit local choice forbids egress.
       if (isLocalServerUrl(endpoint.url)) return;
-      if (ctx.modelMode === "local" || deps.localOnly?.()) throw new Error("a local-only turn cannot send images to a remote host");
+      const explicitMode = ctx.modelMode === undefined
+        ? entry?.modelModes?.[ctx.model ?? provider.chatModelId ?? ""] ?? entry?.modelMode
+        : ctx.modelModeSource === "legacy" ? undefined : ctx.modelMode;
+      if (explicitMode === "local" || deps.localOnly?.()) throw new Error("a local-only turn cannot send images to a remote host");
       if (isPrivacyShieldEnabledForRequest(ctx.sessionId)) {
         throw new Error("Privacy Shield refuses remote images because image bytes cannot be masked");
       }

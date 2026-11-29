@@ -280,10 +280,11 @@ async function executeStepInner(
       : (deps.profile.contextWindow ?? deps.contextWindow);
   const projectRef = ctx.session.project === undefined ? null : readProjectRef(ctx.session);
   const toolFilter = restrictedProjectLessonsExposed() ? memoryReadOnlyToolFilter(ctx.toolFilter) : ctx.toolFilter;
+  const servingModelMode = completion.servedModelMode ?? deps.modelMode;
   const batchOutcome = await runBatch(inputs, deps.registry, {
     ...(ctx.workspace ? { workspaceSkills: ctx.workspace.skills } : {}),
     ...(typeof stepWindow === "number" && stepWindow > 0 ? { contextWindowTokens: stepWindow } : {}),
-    ...(completion.servedModelMode ?? deps.modelMode ? { modelMode: (completion.servedModelMode ?? deps.modelMode)!.mode } : {}),
+    ...(servingModelMode ? { modelMode: servingModelMode.mode, modelModeSource: servingModelMode.source } : {}),
     workingDir: ctx.session.workingDir,
     sessionId: ctx.session.id,
     stepIndex: ctx.stepIndex,

@@ -269,6 +269,7 @@ export async function executeBatch(
       return await runWithApprovalWorkdir(ctx.workingDir, () => registry.invoke(input.call.tool, input.call.args, {
         ...(ctx.workspaceSkills ? { workspaceSkills: ctx.workspaceSkills } : {}),
         ...(ctx.modelMode ? { modelMode: ctx.modelMode } : {}),
+        ...(ctx.modelModeSource ? { modelModeSource: ctx.modelModeSource } : {}),
         ...(ctx.contextWindowTokens !== undefined ? { contextWindowTokens: ctx.contextWindowTokens } : {}),
         workingDir: ctx.workingDir,
         sessionId: ctx.sessionId,
