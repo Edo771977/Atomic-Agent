@@ -1,12 +1,12 @@
 import { readWindowsEngineIdentity } from "./windows-engine-identity.js";
-import { resolveServerBinPath, resolveVersionFilePath } from "../backend-paths.js";
+import { resolvePidFilePath, resolveEmbeddingPidFilePath, resolveServerBinPath, resolveVersionFilePath } from "../backend-paths.js";
 import type { ChildProcess } from "node:child_process";
 import { basename, dirname, join } from "node:path";
 import { existsSync, appendFileSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { readCoreProcessIdentityAsync, type CoreProcessIdentity } from "../core/core-process-identity.js";
 import { PENDING_EXIT_MAX_AGE_MS } from "../core/core-pending-exit.js";
 
-import { readExecutablePath, runCommand, type RunCommand } from "./port-holder.js";
+import { findPortHolder, type PortHolder, readExecutablePath, runCommand, type RunCommand } from "./port-holder.js";
 
 /** Signal only a registered process with a verified matching start identity. */
 
@@ -186,6 +186,21 @@ export async function judgeEnginePid(pid: number, deps: EnginePidDeps = {}): Pro
   }
   return { signal: false, why: "unknown", image };
 }
+export function recordedEngineHolderIdentity(pid: number, dataDir: string): EnginePidDeps | null {
+  for (const path of [resolvePidFilePath(dataDir), resolveEmbeddingPidFilePath(dataDir)]) {
+    const record = readRecordedEnginePid(path);
+    if (record?.pid === pid) return { record };
+  }
+  return null;
+}
+/** Shared by reclaim and stop diagnostics: previous paths need recorded proof. */
+export function findRegisteredEnginePortHolder(port: number): Promise<PortHolder | null> {
+  return findPortHolder(port, { verifyRelocation: async (pid, dataDir) => {
+    const identity = recordedEngineHolderIdentity(pid, dataDir);
+    return identity !== null && (await judgeEnginePid(pid, identity)).signal;
+  } });
+}
+
 /** Stop-time recovery is limited to an incomplete record for this installation. */
 export async function engineStopIdentity(pid: number, pidPath: string, dataDir: string): Promise<EnginePidDeps> {
   if (process.platform !== "win32") return {};

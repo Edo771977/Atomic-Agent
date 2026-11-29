@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createServer, type Server } from "node:net";
 import type { AddressInfo } from "node:net";
 
@@ -58,6 +61,21 @@ const holder = (dir: string | null, pid = 46051): PortHolder => ({
 });
 
 describe("reclaimManagedPort", () => {
+  it.each(["deleted", "old"])("describes an unregistered previous managed image truthfully: %s", async kind => {
+    const dir = mkdtempSync(join(tmpdir(), "previous-image-warning-"));
+    try {
+      const backend = join(dir, kind === "old" ? "backend.old" : "backend"); mkdirSync(backend);
+      writeFileSync(join(backend, "backend-version.json"), "{}");
+      const executable = join(backend, "llama-server") + (kind === "deleted" ? " (deleted)" : "");
+      const d = deps({ holder: { pid: 46051, executable, atagDataDir: null } });
+      const result = await reclaimManagedPort({ ...req, ownDataDir: dir }, d);
+      expect(result).toMatchObject({ kind: "moved" });
+      expect(result.kind === "moved" && result.why).toContain("previous managed engine image");
+      expect(result.kind === "moved" && result.why).not.toContain("not an atomic-agent server");
+      expect(d.stopped).toEqual([]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
   it("leaves even an installed llama-server alone when the registered start identity is unknown", async () => {
     const d = deps({ holder: holder(OWN), verifyHolder: async () => null, servedModels: vi.fn(async () => [req.alias]) });
     expect(await reclaimManagedPort(req, d)).toMatchObject({ kind: "moved" });

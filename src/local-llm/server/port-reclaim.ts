@@ -3,7 +3,7 @@ import { stopOwnedEngineChild } from "./engine-owned-stop.js";
 import { engineStopWarning } from "./engine-stop-warning.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { basename } from "node:path";
+import { basename, dirname } from "node:path";
 
 import {
   resolveEmbeddingPidFilePath,
@@ -16,8 +16,8 @@ import { fetchServedModelIds } from "./daemon-launch-guard.js";
 import { isPortOpen } from "./process-release.js";
 import { readCoreSession } from "../core/core-state.js";
 import { recoverOrphanedCoreSessions, stopCoreSession } from "../core/core-sessions.js";
-import { findPortHolder, isStateDirInUse, type PortHolder } from "./port-holder.js";
-import { ownedEngineChild, judgeEnginePid, isEngineImage, readEngineIdentity, readRecordedEnginePid, writeRecordedEnginePid, type RecordedEnginePid, type EnginePidDeps } from "./engine-pid-identity.js";
+import { atagDataDirOf, isStateDirInUse, type PortHolder } from "./port-holder.js";
+import { findRegisteredEnginePortHolder, recordedEngineHolderIdentity, ownedEngineChild, judgeEnginePid, isEngineImage, readEngineIdentity, readRecordedEnginePid, writeRecordedEnginePid, type RecordedEnginePid, type EnginePidDeps } from "./engine-pid-identity.js";
 import { hasOtherLiveSessions } from "./session-registry.js";
 
 /**
@@ -135,7 +135,7 @@ export async function reclaimManagedPort(
     if (verdict.legacy) {
       const latest = await deps.findHolder(req.port);
       if (!latest || latest.pid !== verdict.pid || !(await judgeEnginePid(verdict.pid, { record: verdict.legacy })).signal) {
-        return move(req, deps, manualStop(req.port, verdict.pid, "legacy port identity changed before adoption", false));
+        return move(req, deps, manualStop(req.port, verdict.pid, "legacy port identity changed before adoption", false, latest?.pid === verdict.pid));
       }
       try { deps.registerIdentity!(req, verdict.legacy); }
       catch { return move(req, deps, manualStop(req.port, verdict.pid, "legacy identity could not be recorded")); }
@@ -204,6 +204,12 @@ async function judgeHolder(
     return { kind: "stop-owned", pid: holder.pid, child };
   }
   if (!holder.atagDataDir) {
+    const image = holder.executable;
+    const previous = image && (image.endsWith(" (deleted)") || basename(dirname(image)).toLowerCase() === "backend.old")
+      ? atagDataDirOf(image, undefined, true) : null;
+    if (previous && deps.samePath(previous, req.ownDataDir)) {
+      return { kind: "leave", why: manualStop(req.port, holder.pid, `port ${req.port} has a previous managed engine image, but no registered start can be verified`) };
+    }
     return { kind: "leave", why: manualStop(req.port, holder.pid, `port ${req.port} is held by ${who}, which is not an atomic-agent server`, false) };
   }
   if (holder.coreManaged) {
@@ -343,8 +349,8 @@ export async function stopProcess(pid: number, identity: EnginePidDeps = {}): Pr
   }
 }
 
-function manualStop(port: number, pid: number, reason: string, managedCandidate = true): string {
-  return engineStopWarning(port, pid, reason, managedCandidate);
+function manualStop(port: number, pid: number, reason: string, managedCandidate = true, holdsPort = true): string {
+  return engineStopWarning(port, pid, reason, managedCandidate, holdsPort);
 }
 
 function samePath(a: string, b: string): boolean {
@@ -359,23 +365,10 @@ function samePath(a: string, b: string): boolean {
   return normalize(a) === normalize(b);
 }
 
-function recordedHolderIdentity(pid: number, dataDir: string): EnginePidDeps | null {
-  for (const path of [resolvePidFilePath(dataDir), resolveEmbeddingPidFilePath(dataDir)]) {
-    const record = readRecordedEnginePid(path);
-    if (record?.pid === pid) return { record };
-  }
-  return null;
-}
-
 export function defaultReclaimDeps(): ReclaimDeps {
   return {
-    findHolder: (port) => findPortHolder(port, {
-      verifyRelocation: async (pid, dataDir) => {
-        const identity = recordedHolderIdentity(pid, dataDir);
-        return identity !== null && (await judgeEnginePid(pid, identity)).signal;
-      },
-    }),
-    verifyHolder: async (holder) => holder.atagDataDir ? recordedHolderIdentity(holder.pid, holder.atagDataDir) : null,
+    findHolder: findRegisteredEnginePortHolder,
+    verifyHolder: async (holder) => holder.atagDataDir ? recordedEngineHolderIdentity(holder.pid, holder.atagDataDir) : null,
     legacyIdentity: async (req, holder) => {
       const pidPath = req.role === "embedding" ? resolveEmbeddingPidFilePath(req.ownDataDir) : resolvePidFilePath(req.ownDataDir);
       try { if (Number(readFileSync(pidPath, "utf8").trim()) !== holder.pid) return null; }

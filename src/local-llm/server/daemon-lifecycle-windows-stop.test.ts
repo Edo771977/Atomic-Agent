@@ -1,3 +1,5 @@
+import { EventEmitter } from "node:events";
+import type { ChildProcess } from "node:child_process";
 import { mkdirSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo, type Server } from "node:net";
 import { tmpdir } from "node:os";
@@ -28,6 +30,10 @@ vi.mock("../core/core-process-identity.js", async (importOriginal) => {
 });
 
 vi.mock("./windows-engine-identity.js", () => ({ readWindowsEngineIdentity: async (pid: number) => ({ ...await startIdentityMock(), ...(await imageMock(pid) ? { pidExecutable: await imageMock(pid) } : {}) }) }));
+
+const registeredHolderMock = vi.hoisted(() => vi.fn(async (): Promise<import("./port-holder.js").PortHolder | null> => null));
+vi.mock("./engine-pid-identity.js", async original => ({ ...await original<typeof import("./engine-pid-identity.js")>(), findRegisteredEnginePortHolder: registeredHolderMock }));
+import { recordEnginePid } from "./engine-pid-identity.js";
 
 /** The ports `getConfig()` reports; a test sets them before a stop that names none. */
 const configPorts = vi.hoisted(() => ({ chat: 0, embedding: 0 }));
@@ -113,6 +119,7 @@ function onPlatform(platform: NodeJS.Platform): void {
 }
 
 beforeEach(() => {
+  registeredHolderMock.mockReset().mockResolvedValue(null);
   execSyncMock.mockReset();
   startIdentityMock.mockReset(); startIdentityMock.mockResolvedValue({ pidStartTimeMs: 1700000000000 });
   imageMock.mockReset();
@@ -128,6 +135,27 @@ afterEach(async () => {
 });
 
 describe("stopDaemon on Windows", () => {
+  it("uses the registered relocation finder for a blocked stop diagnostic", async () => {
+    onPlatform("win32"); const dir = dataDir(); const port = await freePort();
+    writeFileSync(resolvePidFilePath(dir), "4242"); fakeProcess(1000); startIdentityMock.mockResolvedValue({});
+    registeredHolderMock.mockResolvedValue({ pid: 4242, executable: join(dir, "backend.old", "llama-server.exe"), atagDataDir: dir });
+    const result = await stopDaemon(dir, { port, savePromptCache: false, timeoutMs: 100 });
+    expect(registeredHolderMock).toHaveBeenCalledWith(port);
+    expect(result && result.message).toContain("taskkill /PID 4242");
+  });
+  it("reports an owned child that survived termination as a stop failure, not an identity failure", async () => {
+    onPlatform("win32"); const dir = dataDir(); const path = resolvePidFilePath(dir);
+    const fake = Object.assign(new EventEmitter(), { pid: 4242, exitCode: null, signalCode: null, kill: vi.fn(() => false) });
+    try {
+      await recordEnginePid(path, 4242, "C:\\atag\\backend\\llama-server.exe", fake as unknown as ChildProcess);
+      writeFileSync(path, "4242"); fakeProcess(1000);
+      const result = await stopDaemon(dir, { port: await freePort(), savePromptCache: false, timeoutMs: 1 });
+      expect(result && result.message).toContain("did not exit");
+      expect(result && result.message).not.toContain("no verified managed process identity");
+      expect(result && result.message).not.toContain("still holds port");
+    } finally { fake.emit("exit", null, "SIGKILL"); }
+  });
+
   it("recovers a provisional Windows record with a stable own image and no spawn handle", async () => {
     onPlatform("win32");
     const dir = dataDir(); const pidPath = resolvePidFilePath(dir);
