@@ -51,5 +51,115 @@
     "budget": "vision-request.test.ts: owning turn time and spend, same scope passed to physical media send",
     "incognito": "vision-request.test.ts: no new file or image copy",
     "loadedIdentity": "provider-registry.model-variant.test.ts: immutable loaded policy, built-in default endpoint and same-id reload"
+  },
+  "reviewFollowup": {
+    "date": "2026-11-29",
+    "baseCommit": "8015dd2a0b5af13fede35f723651f72c40c6c72e",
+    "mergeCommit": "30ef60213",
+    "manifestConflict": "Kept vision-request.test.ts and credential-punctuation.test.ts; both new test files explicitly classified.",
+    "fixes": [
+      {
+        "point": "effective turn model",
+        "commit": "101a44ff2",
+        "test": "src/runtime/vision-real-turn.test.ts",
+        "failedBefore": 4,
+        "evidence": "Real runTurn and local HTTP server; unary and streaming vis-2 image wire and txt-1 refusal before load."
+      },
+      {
+        "point": "text-equivalent local classification",
+        "commit": "2ed3b459c",
+        "tests": [
+          "src/runtime/vision-request.test.ts",
+          "src/llm/provider/registry/provider-registry.model-variant.test.ts"
+        ],
+        "failedBefore": 6,
+        "evidence": "Five local URL/shield cases plus loaded provider kind. Public compatible URLs still refused; offline remains loopback-only."
+      },
+      {
+        "point": "incognito decision",
+        "commit": "2d3a402b3",
+        "test": "src/runtime/vision-request.test.ts > documents and preserves persistence-only incognito for an admitted remote image",
+        "failedBefore": 1,
+        "evidence": "Behavior already held; README contract assertion was red. Incognito limits persistence, not transmission; no new image files."
+      },
+      {
+        "point": "real target read scope",
+        "commit": "acf5185a0",
+        "test": "src/tools/vision/read-paths.test.ts",
+        "failedBefore": 3,
+        "evidence": "Real directory links/junctions outside scratch, rejected/approved reads, mixed batches and inward links. Original and real target both retain taint/policy."
+      },
+      {
+        "point": "unpriced meter limitation",
+        "commit": "9b2af5d96",
+        "test": "src/runtime/vision-request.test.ts > documents the zero-charge meter limitation for an image without pricing or reported cost",
+        "failedBefore": 1,
+        "evidence": "Zero-charge behavior already held; README contract assertion was red. No invented minimum image cost."
+      }
+    ],
+    "checks": {
+      "lint": "passed",
+      "imports:check": "passed",
+      "typecheck:tests": "passed; 665 explicit debt diagnostics, no new errors",
+      "docs:check": "passed"
+    },
+    "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent scripts/run-windows-core-tests.test.ts --maxWorkers=2 --reporter=default --reporter=json",
+    "areaResult": {
+      "filesPassed": 513,
+      "filesFailed": 6,
+      "testsPassed": 6685,
+      "testsFailed": 7,
+      "testsSkipped": 5
+    },
+    "baselineResult": {
+      "testsPassed": 101,
+      "testsFailed": 6,
+      "testsSkipped": 1
+    },
+    "failuresReproducedOnMergedMain": [
+      {
+        "file": "agent-profiles/profile-loader.test.ts",
+        "test": "loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace"
+      },
+      {
+        "file": "runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "agent/progress/read-coverage.test.ts",
+        "test": "read-coverage detection end to end sees a symlink and its target as one file"
+      },
+      {
+        "file": "runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ],
+    "additionalAreaFailures": [
+      {
+        "file": "llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+        "test": "keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state",
+        "reason": "spawnSync node.exe ETIMEDOUT at the existing 20-second subprocess limit",
+        "isolatedRerun": "3/3 passed on both the PR branch and merged main"
+      }
+    ],
+    "dispatchSeamTests": {
+      "passed": 151,
+      "files": [
+        "src/tools/vision/read-paths.test.ts",
+        "src/tools/tool-egress.test.ts",
+        "src/tools/tool-output-secrets.test.ts",
+        "src/runtime/read-taint-egress.test.ts"
+      ]
+    },
+    "newDeterministicFailures": [],
+    "noreply": "All new review commits use the owner noreply address."
   }
 }
