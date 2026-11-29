@@ -19,6 +19,8 @@ export const externalCriticalFiles = [
   'src/tools/os/git/git-arg-guard.test.ts',
   'src/tools/os/git/git-operands.test.ts',
   'src/tools/os/git/git-transport-guard.test.ts',
+  'src/agent/step/step-batch-repair.test.ts',
+  'src/error-reporting/grammar-failure-tag.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
   'src/local-llm/core/core-process-identity-windows.test.ts',
   // W15.1: every launch regression is a whole-file critical check.
