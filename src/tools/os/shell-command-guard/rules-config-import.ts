@@ -44,10 +44,34 @@ function persistentMarkerReset(words: readonly string[]): boolean {
     const optionsEnd = args.indexOf("--");
     const options = optionsEnd < 0 ? args : args.slice(0, optionsEnd);
     const removes = options.some(arg => /^\+[A-Za-z]*x[A-Za-z]*$/.test(arg) || /^-[A-Za-z]*n[A-Za-z]*$/.test(arg));
-    return removes && args.some(arg => /^ATOMIC_AGENT_TOOL_CHILD(?:=|$)/.test(arg));
+    const nameref = options.some(arg => /^-[A-Za-z]*n[A-Za-z]*$/.test(arg));
+    return removes && args.some(arg => /^ATOMIC_AGENT_TOOL_CHILD(?:=|$)/.test(arg)) ||
+      nameref && args.some(arg => /^[A-Za-z_][A-Za-z0-9_]*=ATOMIC_AGENT_TOOL_CHILD$/.test(arg));
   }
   if (name === "remove-item" && args.some(arg => /^env:ATOMIC_AGENT_TOOL_CHILD$/i.test(arg))) return true;
   return words.every(word => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) && words.some(word => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word));
+}
+
+function markerResetSegments(segments: readonly (readonly string[])[]): boolean {
+  const opaqueRefs = new Set<string>();
+  for (let words of segments) {
+    if (persistentMarkerReset(words)) return true;
+    if (words[0] === "{") words = words.slice(1);
+    const name = programName(words[0] ?? ""), args = words.slice(1);
+    const declaration = ["declare", "typeset", "local"].includes(name);
+    const optionsEnd = args.indexOf("--");
+    const options = optionsEnd < 0 ? args : args.slice(0, optionsEnd);
+    const removal = name === "unset" || name === "export" && options.includes("-n") ||
+      declaration && options.some(arg => /^\+[A-Za-z]*x[A-Za-z]*$/.test(arg));
+    if (removal && args.some(arg => opaqueRefs.has(arg.split("=")[0]!))) return true;
+    if (declaration && options.some(arg => /^-[A-Za-z]*n[A-Za-z]*$/.test(arg))) {
+      for (const arg of args) {
+        const ref = /^([A-Za-z_][A-Za-z0-9_]*)(?:=(.*))?$/.exec(arg);
+        if (ref && (ref[2] === undefined || isComputedWord(ref[2]))) opaqueRefs.add(ref[1]!);
+      }
+    }
+  }
+  return false;
 }
 
 function invocationTarget(words: readonly string[], depth = 0): readonly string[] {
@@ -71,7 +95,7 @@ function resetTargets(segments: readonly (readonly string[])[]): { explicit: Set
     const assignments = words.slice(0, assignmentEnd < 0 ? words.length : assignmentEnd);
     const clears = assignments.some(word => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word)) ||
       chain.some(part => programName(part[0] ?? "") === "env" && credentialEnvCommand(part.slice(1)).reset) ||
-      literalScripts(invocationTarget(words)).some(body => outerSegments(body).some(persistentMarkerReset));
+      literalScripts(invocationTarget(words)).some(body => markerResetSegments(outerSegments(body)));
     const identity = chain.some(part => (CREDENTIAL_IDENTITY_PROGRAMS as readonly string[]).includes(programName(part[0] ?? "")) || programName(part[0] ?? "") === "su" && part.slice(1).some(arg => /^(?:-[A-Za-z]*c|--command)(?:=|$)/.test(arg)));
     if (!clears && !identity) continue;
     const target = invocationTarget(words);
@@ -96,7 +120,7 @@ export const configImportRule: Rule = {
   match(_input, raw) {
     const top = topLevelSegments(raw);
     const segments = [...top, ...credentialCommandSegments(raw)];
-    const persistent = top.some(persistentMarkerReset);
+    const persistent = markerResetSegments(top);
     const scoped = resetTargets(segments);
     for (const words of [...segments, ...scoped.nested]) {
       const target = invocationTarget(words);
