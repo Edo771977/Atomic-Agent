@@ -50,10 +50,11 @@ export const configImportRule: Rule = {
         const precise = matchDangerousArgv(_input, raw);
         const tail = target.slice(i + 2).filter(word => !word.startsWith("-"));
         const credentialStatus = isComputedWord(verb ?? "") && tail[0]?.toLowerCase() === "secrets" && tail[1]?.toLowerCase() === "status";
-        if (precise && (["dangerous.secrets_store_move", "dangerous.secrets_value_access"].includes(precise.rule) || credentialStatus && precise.rule === "dangerous.skill_approval_origin")) return precise;
+        if (precise && (["dangerous.secrets_store_move", "dangerous.secrets_value_access"].includes(precise.rule) || credentialStatus && precise.rule === "dangerous.skill_approval_origin")) return { ...precise, requireExplicitDecision: true };
         return {
           action: "approval_required", rule: "dangerous.secrets_config_import",
           reason: reset ? "invoke the agent CLI after removing its child boundary" : "import or dynamically choose an agent CLI operation",
+          requireExplicitDecision: true,
         };
       }
     }

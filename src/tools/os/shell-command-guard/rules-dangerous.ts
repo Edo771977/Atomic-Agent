@@ -146,12 +146,13 @@ export const dangerousRule: Rule = {
   layer: "dangerous",
   match(input, raw) {
     const argv = matchDangerousArgv(input, raw);
-    if (credentialLiteralCodeConsent(raw)) return argv?.rule.startsWith("dangerous.secrets_") ? argv : {
+    if (credentialLiteralCodeConsent(raw)) return argv?.requireExplicitDecision ? argv : {
       action: "approval_required", rule: "dangerous.secrets_literal_code",
       reason: "literal agent credential command text together with a code consumer",
+      requireExplicitDecision: true,
     };
     // The credential decision must survive generic eval/nested-shell matches.
-    if (argv?.rule.startsWith("dangerous.secrets_")) return argv;
+    if (argv?.requireExplicitDecision) return argv;
     for (const pattern of DANGEROUS_PATTERNS) {
       const line = pattern.caseSensitive ? input.joined : input.joinedLower;
       if (pattern.regex.test(line)) {

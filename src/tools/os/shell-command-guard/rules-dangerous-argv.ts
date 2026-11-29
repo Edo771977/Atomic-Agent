@@ -67,8 +67,8 @@ export function matchDangerousArgv(
 ): GuardVerdict | null {
   const segments = splitCommandSegments(input.joined);
   const legacyCredentialSegments = raw && (raw.shellLine !== undefined || /\s/.test(raw.cmd) || raw.rawArgs.some(arg => /\s/.test(arg))) ? [] : segments;
-  const hit =
-    matchSecretsAccess(raw ? [...credentialCommandSegments(raw), ...legacyCredentialSegments] : segments) ??
+  const credential = matchSecretsAccess(raw ? [...credentialCommandSegments(raw), ...legacyCredentialSegments] : segments);
+  const hit = credential ??
     matchGit(segments) ??
     matchFind(segments) ??
     matchXargsRm(segments) ??
@@ -79,7 +79,7 @@ export function matchDangerousArgv(
     matchGlobalSkillMutation(segments) ??
     matchSkillDraftConsent(segments);
   if (hit === null) return null;
-  return { action: "approval_required", rule: hit.id, reason: hit.reason };
+  return { action: "approval_required", rule: hit.id, reason: hit.reason, ...(credential ? { requireExplicitDecision: true as const } : {}) };
 }
 
 function matchGit(segments: readonly (readonly string[])[]): ArgvCheck | null {

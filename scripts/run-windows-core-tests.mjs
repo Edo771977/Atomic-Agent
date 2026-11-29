@@ -47,6 +47,7 @@ export const criticalFiles = [
   'src/tools/fusion/plan-checks.test.ts',
   // W5.1a: the credential verification seam is portable on Windows.
   'src/tools/verify/verify-credential-consent.test.ts',
+  'src/tools/verify/verify-credential-explicit-flag.test.ts',
   'src/tools/fusion/plan-references.test.ts',
   'src/tools/fusion/plan-references-gate.test.ts',
   'src/tools/fusion/plan-reviewer.test.ts',
