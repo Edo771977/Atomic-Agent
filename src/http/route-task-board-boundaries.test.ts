@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 import { buildRouteTable } from "./route-table.js";
 import { scopeForRoute } from "./http-scopes.js";
 import { HTTP_LAUNCH_ROUTES } from "./http-launch-binding.js";
-import { createTaskBoardHandler, createUpdateTaskBoardCardHandler } from "./route-task-board.js";
+import { createTaskBoardDependenciesHandler, createTaskBoardHandler, createUpdateTaskBoardCardHandler } from "./route-task-board.js";
 
 function response() {
   const writeHead = vi.fn();
@@ -184,5 +184,28 @@ it("lets only an authorized card reader fetch a bounded, plain-text thread", asy
     incognito = false;
     birthId = "birth-B";
     expect((await read(owner)).body.comments).toEqual([]);
+  } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+it("keeps an unbound card outside dependency scope without consulting any default folder", async () => {
+  const pattern = "/api/tasks/{id}/board/dependencies";
+  expect(scopeForRoute("GET", pattern)).toBe("admin");
+  expect(HTTP_LAUNCH_ROUTES).not.toContain(`GET ${pattern}`);
+  const dir = mkdtempSync(join(tmpdir(), "board-http-unbound-"));
+  const boardSessionIdentity = vi.fn(() => ({ birthId: "birth", incognito: false }));
+  const store = new TaskStore({ dbFile: join(dir, "tasks.sqlite"), boardSessionIdentity });
+  try {
+    const task = store.create({ userMessage: "fixture", origin: "http", maxAttempts: 1 });
+    const ctx = {
+      apiKey: "fixture", caller: { role: "owner" }, params: { id: task.id },
+      runtime: { config: { tasks: { enabled: true } }, taskStore: store },
+    };
+    const read = response();
+    await createTaskBoardDependenciesHandler()({} as never, read.asResponse, ctx as never);
+    expect(read.writeHead).toHaveBeenCalledWith(404, expect.any(Object));
+    const patch = response();
+    await createUpdateTaskBoardCardHandler()(bodyRequest({ dependsOn: [] }) as never, patch.asResponse, ctx as never);
+    expect(patch.writeHead).toHaveBeenCalledWith(404, expect.any(Object));
+    expect(boardSessionIdentity).not.toHaveBeenCalled();
   } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
 });
