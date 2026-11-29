@@ -79,9 +79,9 @@ describe("parseStepBatch on a completion served without the grammar (ATO-1675)",
     'Example: {"name":"my-app","version":"1.0.0"}',
     'Example: {"name":"test.noop","command":"do nothing"}',
     'Example: {"action":"deploy","target":"prod"}',
-  ])("uses the parser's recognition of flat call arguments: %s", (content) => {
-    expect(callLike(content)).toBe(true);
-    expect(run(content, { grammarSkipped: true }).parsed.ok).toBe(false);
+  ])("leaves unrelated or unregistered flat names as data: %s", (content) => {
+    expect(callLike(content)).toBe(false);
+    expect(run(content, { grammarSkipped: true }).parsed).toMatchObject({ ok: true, batch: { calls: [{ tool: "reply", args: { text: content } }] } });
   });
 
   it("preserves a complete bare registered call on the initial response without grammar", () => {
@@ -176,17 +176,17 @@ describe("callLike stays linear on hostile text (ATO-1675)", () => {
     const started = Date.now();
     expect(callLike('{"name": 1} '.repeat(20_000))).toBe(false);
     expect(callLike("{".repeat(100_000))).toBe(false);
-    expect(callLike('{"name": 1, "args" '.repeat(20_000))).toBe(true);
+    expect(callLike('{"name": "os.fs.read", "args" '.repeat(20_000))).toBe(true);
     expect(callLike('{"'.repeat(100_000))).toBe(false);
     expect(callLike(`{${'"a":"b",'.repeat(20_000)}`)).toBe(false);
     expect(Date.now() - started).toBeLessThan(1000);
   });
 
   it("keeps finding calls, including the parser's flat name shape", () => {
-    expect(callLike('Reading.\n```json\n{"name":"x","arguments":{"path":"a.ts"}}\n```')).toBe(true);
-    expect(callLike('{"name": "x", "argu')).toBe(true);
+    expect(callLike('Reading.\n```json\n{"name":"os.fs.read","arguments":{"path":"a.ts"}}\n```')).toBe(true);
+    expect(callLike('{"name": "os.fs.read", "argu')).toBe(true);
     expect(callLike('Done.\n{"tool": "os.fs.read", "args": {')).toBe(true);
-    expect(callLike('{"name":"pkg","version":"1.0.0"}')).toBe(true);
+    expect(callLike('{"name":"pkg","version":"1.0.0"}')).toBe(false);
   });
 
   it("finds a call key after a long field or a nested object, in any key order", () => {
@@ -194,7 +194,7 @@ describe("callLike stays linear on hostile text (ATO-1675)", () => {
     expect(callLike(`Looking.\n{"thought":"${"x".repeat(250)}","tool":"os.fs.read","args":{"path":`)).toBe(true);
     expect(callLike('{"id":1,"meta":{"x":1},"tool":"os.fs.read","args":{}}')).toBe(true);
     expect(callLike('{"args":{"path":"a.ts"},"tool":"os.fs.read"')).toBe(true);
-    expect(callLike('{"args":{"p":1},"name":"x"}')).toBe(true);
+    expect(callLike('{"args":{"p":1},"name":"os.fs.read"}')).toBe(true);
     expect(callLike("{'tool': 'os.fs.read', 'args': {}}")).toBe(true);
   });
 

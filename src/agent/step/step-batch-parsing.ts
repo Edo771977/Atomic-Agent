@@ -1,3 +1,5 @@
+import { callLike } from "./step-call-shape.js";
+export { callLike } from "./step-call-shape.js";
 import { resolveToolName } from "../tool-name-resolution.js";
 import { resolveBatchToolNames } from "./step-unknown-tools.js";
 import type { StepContext, StepDependencies } from "./step-contract.js";
@@ -9,7 +11,7 @@ import type { ParseDeps, ToolCallBatchParseResult } from "./step-parsing.js";
 import { tryParseToolCalls, parseDepsFor, rawPreview, logTextPreview, replyFallbackBatch } from "./step-parsing.js";
 import { validateBatch } from "./step-batch-policy.js";
 import { GrammarError } from "../../llm/index.js";
-import { extractReasoning, parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
+import { parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
 import { completionAssumesOpenReasoning, completionToolFormatText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
 import { judgeRepairedBatch, repairRefusedError } from "./step-json-repair.js";
 import { repairJsonText } from "../../llm/grammar/repair-tool-call-json.js";
@@ -101,7 +103,7 @@ export function finishStepBatchRepair(
   parsed = admitRepairedJson(args, completion, parsed);
   // Repair prose uses the same admission rule before the fork continuation rewriter.
   parsed = admitProseWithoutGrammar(args, completion, parsed);
-  const redacted = redactRepairReplies(parsed, deps.registry);
+  const redacted = explicitReply(args, completion, retryParseDeps, parsed) ? parsed : redactRepairReplies(parsed, deps.registry, ctx.toolDescriptors);
   // A synthesized safe terminal response needs no tool-execution evidence.
   // Mixed batches still prove the format of their non-terminal calls.
   parsed = redacted !== parsed && redacted.ok && redacted.batch.calls.every((call) => call.tool === "reply")
@@ -168,17 +170,30 @@ export function finishStepBatchRepair(
       stepIndex: ctx.stepIndex,
       reason: parsed.error.message,
     });
-    parsed = redactRepairReplies({ ok: true, batch: fallback }, deps.registry);
+    parsed = redactRepairReplies({ ok: true, batch: fallback }, deps.registry, ctx.toolDescriptors);
   }
   if (!parsed.ok) throw parsed.error;
   return parsed;
 }
 
-function redactRepairReplies(parsed: ToolCallBatchParseResult, registry: StepDependencies["registry"]): ToolCallBatchParseResult {
+/** A complete explicit reply owns its literal text, including JSON examples. */
+function explicitReply(args: StepBatchParsingArgs, completion: CompletionResult, parseDeps: ParseDeps, parsed: ToolCallBatchParseResult): boolean {
+  if (!parsed.ok || !parsed.batch.calls.every(call => resolveToolName(call.tool, args.deps.registry) === "reply")) return false;
+  if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return true;
+  const text = completionToolFormatText(completion, args.deps.profile, args.assumesOpenReasoning(completion));
+  let value: unknown;
+  try { value = JSON.parse(text); } catch { value = repairJsonText(text)?.value; }
+  if (!Array.isArray(value) && !(completion.grammarSkipped === true && value !== null && typeof value === "object" && "tool_calls" in value)) return false;
+  try {
+    return parseToolCalls(text, {}, { repairJson: true, foreignShapes: completion.grammarSkipped === true }).calls.every(call => resolveToolName(call.tool, args.deps.registry) === "reply");
+  } catch { return false; }
+}
+
+function redactRepairReplies(parsed: ToolCallBatchParseResult, registry: StepDependencies["registry"], descriptors: StepContext["toolDescriptors"] = []): ToolCallBatchParseResult {
   if (!parsed.ok) return parsed;
   let changed = false;
   const calls = parsed.batch.calls.map((call) => {
-    if (resolveToolName(call.tool, registry) !== "reply" || typeof call.args.text !== "string" || !callLike(call.args.text)) return call;
+    if (resolveToolName(call.tool, registry) !== "reply" || typeof call.args.text !== "string" || !callLike(call.args.text, registry, descriptors)) return call;
     changed = true;
     return { tool: "reply", args: { text: "The model produced a malformed tool call." } };
   });
@@ -206,7 +221,7 @@ function requireToolCallFormat(
   // Native content can already have been wrapped as an implicit reply.
   // Call-shaped prose must reach the safe repair fallback too; an explicit
   // reply array remains valid and may deliberately contain JSON examples.
-  if (parsed.batch.calls.every((call) => call.tool === "reply") && !callLike(text)) return parsed;
+  if (parsed.batch.calls.every((call) => call.tool === "reply") && !callLike(text, args.deps.registry, args.ctx.toolDescriptors)) return parsed;
   let value: unknown;
   try {
     value = JSON.parse(text);
@@ -216,7 +231,9 @@ function requireToolCallFormat(
   const foreignArray = completion.grammarSkipped === true && value !== null &&
     typeof value === "object" && "tool_calls" in value && Array.isArray(value.tool_calls);
   const singleCall = allowSingleObject && parsed.batch.kind === "single" &&
-    value !== null && typeof value === "object" && !Array.isArray(value);
+    value !== null && typeof value === "object" && !Array.isArray(value) &&
+    parsed.batch.calls.every(call => resolveToolName(call.tool, args.deps.registry) !== null) &&
+    callLike(text, args.deps.registry, args.ctx.toolDescriptors);
   return Array.isArray(value) || foreignArray || singleCall
     ? parsed
     : { ok: false, error: new Error("tool-call text is not a complete supported call value") };
@@ -264,146 +281,6 @@ function readForeignShapes(
 }
 
 /**
- * A call-looking JSON value somewhere in a reply body: an object with a
- * key only a call is named with (`tool`, `action`, `function`,
- * `tool_calls`), or with both `name` and an argument key (`arguments`,
- * `args`, `parameters`) in any order, keys quoted with either quote. It
- * finds a whole call, a call inside a ```json fence, an OpenAI or
- * llama.cpp-shaped one, one whose call key comes after a long field or a
- * nested object (`{"thought": "...", "tool": ...}`, `{"args": {...},
- * "tool": ...}`), and a call cut off inside an object that opens with
- * `name`. Ordinary prose does not match: a fenced code answer, a `[1]`
- * citation, `{braces}` in a sentence, a quoted `"tool":` outside any
- * object. Complete values also use the parser's recognition, including
- * `name` / `action` with flat arguments and JSON strings quoting calls.
- * Thus a name plus metadata can be ambiguous, just as in the parser.
- *
- * It is one pass over the text with a stack of open `{`/`[`, reading
- * keys only inside an object, and only the first and last `SCAN_CHARS`
- * of a long text are read, so the cost is linear in the text: it runs
- * on the step's thread, on whatever a model wrote.
- */
-const SCAN_CHARS = 16_000;
-const CALL_KEYS = new Set(["tool", "function", "tool_calls"]);
-const ARG_KEYS = new Set(["arguments", "args", "parameters"]);
-
-/** The parts of `text` worth scanning: all of it when short, else its head and tail. */
-function scanWindows(text: string): string[] {
-  return text.length <= SCAN_CHARS * 2
-    ? [text]
-    : [text.slice(0, SCAN_CHARS), text.slice(-SCAN_CHARS)];
-}
-
-interface OpenValue {
-  object: boolean;
-  keys: number;
-  name: boolean;
-  args: boolean;
-  nameFirst: boolean;
-}
-
-function isSpace(ch: string): boolean {
-  return ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
-}
-
-/** Index of the next non-space char at or after `from`, or `text.length`. */
-function skipSpace(text: string, from: number): number {
-  let i = from;
-  while (i < text.length && isSpace(text[i]!)) i += 1;
-  return i;
-}
-
-/**
- * End (exclusive) of the string opening at `start`. A double-quoted one
- * runs to its closing quote even across raw newlines (a model writes
- * multi-line values without the grammar); a single-quoted one also ends
- * at a raw newline, so a prose apostrophe cannot swallow what follows.
- */
-function stringEnd(text: string, start: number): number {
-  const quote = text[start];
-  let i = start + 1;
-  while (i < text.length) {
-    const ch = text[i]!;
-    if (ch === "\\") i += 2;
-    else if (ch === quote) return i + 1;
-    else if (ch === "\n" && quote === "'") return i;
-    else i += 1;
-  }
-  return text.length;
-}
-
-function scanForCall(text: string, endsText: boolean): boolean {
-  const stack: OpenValue[] = [];
-  let prev = "";
-  let i = 0;
-  while (i < text.length) {
-    const ch = text[i]!;
-    if (ch === "{" || ch === "[") {
-      stack.push({ object: ch === "{", keys: 0, name: false, args: false, nameFirst: false });
-    } else if (ch === "}" || ch === "]") {
-      const object = ch === "}";
-      while (stack.length > 0 && stack.pop()!.object !== object) {
-        // drop values a mismatched closer leaves open
-      }
-    } else if (
-      stack.length > 0 &&
-      (ch === '"' || (ch === "'" && (prev === "{" || prev === "," || prev === ":" || prev === "[")))
-    ) {
-      const end = stringEnd(text, i);
-      const top = stack[stack.length - 1]!;
-      if (top.object && text[end - 1] === ch && text[skipSpace(text, end)] === ":") {
-        const key = text.slice(i + 1, end - 1);
-        if (CALL_KEYS.has(key)) return true;
-        if (key === "name" || key === "action") {
-          top.name = true;
-          if (key === "name" && top.keys === 0) top.nameFirst = true;
-        }
-        if (ARG_KEYS.has(key)) top.args = true;
-        if (top.name && top.args) return true;
-        top.keys += 1;
-      }
-      prev = ch;
-      i = end;
-      continue;
-    }
-    if (!isSpace(ch)) prev = ch;
-    i += 1;
-  }
-  // Cut off inside an object that opened with `name`; a head window's
-  // own cut proves nothing.
-  return endsText && stack.some((open) => open.object && open.nameFirst);
-}
-
-export function callLike(text: string): boolean {
-  return callLikeText(text, 0);
-}
-
-function callLikeText(text: string, depth: number): boolean {
-  if (!text.includes("{")) return false;
-  const windows = scanWindows(text);
-  return windows.some((part, index) => {
-    if (scanForCall(part, index === windows.length - 1)) return true;
-    // Share the parser's complete-call recognition, including flat name /
-    // action arguments; the scanner above also catches incomplete calls.
-    try {
-      parseToolCalls(part, {}, { foreignShapes: true });
-      return true;
-    } catch { /* Not a complete call; a JSON string may still quote one. */ }
-    if (depth < 3) {
-      // Decode quoted calls wherever they occur, including inside prose
-      // or another JSON value, rather than only a whole quoted response.
-      for (const [quoted] of part.matchAll(/"(?:\\.|[^"\\])*"/g)) {
-        try {
-          const value: unknown = JSON.parse(quoted);
-          if (typeof value === "string" && callLikeText(value, depth + 1)) return true;
-        } catch { /* Not a JSON string. */ }
-      }
-    }
-    return false;
-  });
-}
-
-/**
  * A completion the server produced WITHOUT the grammar (ATO-1675: it
  * refused ours, so the client stopped sending it) is free text, and
  * prose there is the model's answer, not a botched call: read it as a
@@ -423,16 +300,14 @@ function admitProseWithoutGrammar(
   parsed: ToolCallBatchParseResult,
 ): ToolCallBatchParseResult {
   if (completion.grammarSkipped !== true) return parsed;
-  if (parsed.ok && parsed.batch.calls.some((call) =>
-    resolveToolName(call.tool, args.deps.registry) !== null
-  )) return parsed;
+  // Structured calls keep their actual transport adapter and validation path.
+  if (completion.toolCalls?.length && parseDepsFor(completion, args.deps).toolTransport === "native_tools") return parsed;
   const { profile } = args.deps;
   const assumeOpen = args.assumesOpenReasoning(completion);
-  const text = extractReasoning(
-    normalizeContent(completion, profile, assumeOpen),
-    getReasoningTagOptions(profile),
-  ).body.trim();
-  if (text.length === 0 || callLike(text)) return parsed;
+  const text = completionToolFormatText(completion, profile, assumeOpen);
+  if (parsed.ok && parsed.batch.calls.some(call => resolveToolName(call.tool, args.deps.registry) !== null) &&
+    callLike(text, args.deps.registry, args.ctx.toolDescriptors)) return parsed;
+  if (text.length === 0 || callLike(text, args.deps.registry, args.ctx.toolDescriptors)) return parsed;
   const reasoning = resolveReasoning(completion, profile, assumeOpen);
   const fallback: ToolCallBatch = {
     kind: "batch",

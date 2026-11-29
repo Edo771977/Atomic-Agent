@@ -5,6 +5,7 @@ import type { CompletionResult, ToolCallTransport } from "../../llm/provider/com
 import { SlotManager } from "../../llm/slot-manager.js";
 import { createEmptySessionState } from "../../session/session-state.js";
 import { ToolRegistry } from "../../tools/tool-registry.js";
+import { callLike } from "./step-batch-parsing.js";
 import { executeStep } from "../step-executor.js";
 import type { StepEvent } from "../step-events.js";
 import type { StepContext, StepDependencies } from "./step-contract.js";
@@ -21,11 +22,11 @@ function completion(content: string, extra: Partial<CompletionResult> = {}): Com
   };
 }
 
-function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_INSTRUCT_PROFILE, toolTransport: ToolCallTransport = "grammar") {
+function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_INSTRUCT_PROFILE, toolTransport: ToolCallTransport = "grammar", toolName = "test.noop") {
   const events: StepEvent[] = [];
   const registry = new ToolRegistry();
   const noop = vi.fn(async () => compressToolResult({ tool: "test.noop", status: "ok", output: "ran" }));
-  registry.register({ name: "test.noop", description: "fixture", readonly: true, run: noop });
+  registry.register({ name: toolName, description: "fixture", readonly: true, run: noop });
   registry.register({ name: "reply", description: "fixture", readonly: true,
     run: async (args) => compressToolResult({ tool: "reply", status: "ok", output: String(args.text) }),
   });
@@ -38,7 +39,7 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
   });
   const ctx: StepContext = {
     session: createEmptySessionState({ id: "format-fixture", workingDir: "/fixture" }),
-    toolDescriptors: [], skillCatalog: [],
+    toolDescriptors: [{ name: toolName, summary: "fixture", argsSchema: "{command?:string}", argsJsonSchema: { type: "object", properties: { command: { type: "string" } }, additionalProperties: false } }], skillCatalog: [],
     capabilities: { platform: "darwin", arch: "arm64", browserChannel: "chrome", workingDir: "/fixture",
       hasClipboard: false, hasWmctrl: false, hasNotifications: false },
     stepIndex: 1, signal: new AbortController().signal, maxTokens: 2048,
@@ -46,7 +47,7 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
   const deps: StepDependencies = { registry, profile, toolTransport, toolCallAdapter: null,
     grammar: 'root ::= "fixture"', slotManager: new SlotManager(1), supportsSlotAffinity: false, llmComplete: provider,
     onEvent: (event) => events.push(event) };
-  return { run: () => executeStep(ctx, deps), noop, dispatch, provider, events };
+  return { run: () => executeStep(ctx, deps), noop, dispatch, provider, events, registry, descriptors: ctx.toolDescriptors };
 }
 
 describe("executeStep format evidence under an open Qwen think", () => {
@@ -94,9 +95,6 @@ describe("executeStep redacts every call-shaped repair reply", () => {
     'Example: {"name":"test.noop","command":"do nothing"}',
     '[{"tool":"test.noop","args":',
     '{"tool_calls":[{"name":"test.noop","arguments":{}}]}',
-    JSON.stringify([{ tool: "reply", args: { text: `Example: ${call}` } }]),
-    JSON.stringify([{ tool: "functions.reply", args: { text: `Example: ${call}` } }]),
-    JSON.stringify([{ tool: "Reply", args: { text: `Example: ${call}` } }]),
   ];
   it.each(bodies)("redacts native repair content instead of showing JSON: %s", async (body) => {
     const f = fixture([
@@ -245,5 +243,101 @@ describe("executeStep stage-neutral format errors", () => {
     expect(f.provider).toHaveBeenCalledTimes(2);
     expect(f.noop).not.toHaveBeenCalled();
     expect(f.dispatch).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("third review: a registered name still needs accepted call fields", () => {
+  for (const profile of [PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE]) for (const transport of ["grammar", "native_tools"] as const) {
+    it(`keeps a registered name plus unrelated metadata as data (${profile.id}/${transport})`, async () => {
+      const text = '{"name":"test.noop","version":"1.0.0"}';
+      const body = profile === QWEN_THINK_PROFILE && transport === "grammar" ? `</think>${text}` : text;
+      const f = fixture([completion(body, { grammarSkipped: true })], profile, transport);
+      const outcome = await f.run();
+      expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text } }]);
+      expect(f.provider).toHaveBeenCalledTimes(1);
+      expect(f.noop).not.toHaveBeenCalled();
+      expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+    });
+  }
+});
+
+
+describe("third review: structured native calls remain authoritative over ordinary content", () => {
+  for (const profile of [PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE]) for (const repair of [false, true]) {
+    it(`keeps the structured call (${profile.id}, repair=${repair})`, async () => {
+      const native = completion("Ordinary accompanying prose.", { grammarSkipped: true,
+        toolCalls: [{ id: "native-1", type: "function", function: { name: "test__noop", arguments: "{}" } }],
+      });
+      const f = fixture(repair ? [completion("", { reasoningContent: "Please repair." }), native] : [native], profile, "native_tools");
+      const outcome = await f.run();
+      expect(outcome.terminal).toBeNull();
+      expect(outcome.toolCalls).toMatchObject([{ tool: "test.noop", args: {} }]);
+      expect(f.provider).toHaveBeenCalledTimes(repair ? 2 : 1);
+      expect(f.noop).toHaveBeenCalledTimes(1);
+      expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["test.noop"]);
+    });
+  }
+});
+
+describe("third review: distinguish named data from tool calls", () => {
+  const prose = [
+    'Here is your package.json:\n```json\n{"name":"my-app","version":"1.0.0"}\n```',
+    'The API returns {"name":"Alice","age":30} for that user.',
+  ];
+  for (const profile of [PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE]) {
+    for (const transport of ["grammar", "native_tools"] as const) {
+      it.each(prose)(`keeps ordinary named JSON as a one-request reply (${profile.id}/${transport}): %s`, async text => {
+        const content = profile === QWEN_THINK_PROFILE && transport === "grammar" ? `</think>${text}` : text;
+        const f = fixture([completion(content, { grammarSkipped: true }), completion(content, { grammarSkipped: true })], profile, transport);
+        const outcome = await f.run();
+        expect(outcome.terminal).toBe("turn");
+        expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text } }]);
+        expect(f.provider).toHaveBeenCalledTimes(1);
+        expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+        expect(f.noop).not.toHaveBeenCalled();
+      });
+      it.each([prose[0]!, 'Your package.json: {"name":"my-app"}', `Example: ${call}`])(
+        `keeps literal JSON inside a valid explicit repair reply (${profile.id}/${transport}): %s`, async text => {
+          const reply = JSON.stringify([{ tool: "reply", args: { text } }]);
+          const initial = transport === "native_tools" ? completion("", { reasoningContent: "Please repair." }) : completion("malformed");
+          const f = fixture([initial, completion(transport === "grammar" && profile === QWEN_THINK_PROFILE ? `</think>${reply}` : reply)], profile, transport);
+          const outcome = await f.run();
+          expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text } }]);
+          expect(f.provider).toHaveBeenCalledTimes(2);
+          expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+          expect(f.noop).not.toHaveBeenCalled();
+        });
+    }
+  }
+  it("does not dispatch a package name salvaged from an open Qwen reasoning block", async () => {
+    const text = '```json\n{"name":"my-app","version":"1.0.0"}\n```';
+    const f = fixture([completion(`Plan the answer.\n${text}`, { grammarSkipped: true })], QWEN_THINK_PROFILE);
+    const outcome = await f.run();
+    expect(outcome.terminal).toBe("turn");
+    expect(outcome.toolCalls).toMatchObject([{ tool: "reply", args: { text } }]);
+    expect(f.provider).toHaveBeenCalledTimes(1);
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+  it("recognizes registered flat argument names but leaves unrelated fields as data", () => {
+    const f = fixture([]);
+    expect(callLike('{"name":"test.noop","command":"example"}', f.registry, f.descriptors)).toBe(true);
+    expect(callLike('{"name":"test.noop","version":"1.0.0"}', f.registry, f.descriptors)).toBe(false);
+    expect(callLike('{"name":"my-app","arguments":{}}', f.registry, f.descriptors)).toBe(false);
+    expect(callLike('{"name":"os.shell.run","command":"example"}', f.registry, f.descriptors)).toBe(true);
+  });
+  it("does not echo an implicit namespaced flat call", async () => {
+    const f = fixture([completion('malformed'), completion('Example: {"name":"os.shell.run","command":"example"}', { grammarSkipped: true })]);
+    const outcome = await f.run();
+    expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+  });
+  it("dispatches a complete registered namespaced object with one request and a fake implementation", async () => {
+    const f = fixture([completion('{"name":"os.shell.run","arguments":{"command":"example"}}', { grammarSkipped: true })], PLAIN_INSTRUCT_PROFILE, "grammar", "os.shell.run");
+    const outcome = await f.run();
+    expect(outcome.toolCalls).toEqual([{ tool: "os.shell.run", args: { command: "example" } }]);
+    expect(f.provider).toHaveBeenCalledTimes(1);
+    expect(f.noop).toHaveBeenCalledTimes(1);
   });
 });

@@ -4905,7 +4905,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       grammar: 'root ::= "ok"',
       llmComplete: async () => {
         llmCalls += 1;
-        return makeCompletion(JSON.stringify({ tool: "does_not_exist", args: {} }));
+        return makeCompletion(JSON.stringify([{ tool: "does_not_exist", args: {} }]));
       },
       toolDescriptors: TOOLS,
       capabilities: CAPS,
