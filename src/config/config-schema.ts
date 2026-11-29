@@ -179,7 +179,7 @@ import {
 } from "./llm-config.js";
 import type { UserLlmRunModeConfig } from "./llm-run-mode-config.js";
 import type { UserLlmRouterConfig } from "./llm-router-config.js";
-import { defaultProviderModelMode, withoutDefaultProviderModelMode } from "./model-mode.js";
+import { defaultProviderModelMode, withoutDefaultLocalProviderModelMode } from "./model-mode.js";
 
 export type { ApprovalLevel } from "../approval/approval-level.js";
 import type { DotenvLoadResult } from "./load-dotenv.js";
@@ -1367,7 +1367,7 @@ export interface UserConfigFile {
 // Unversioned, additive: `projects.constraints.*.allowedProviderHosts`
 // (issue #60), the other computers a local provider allowed by id may be
 // reached at. Absent: this machine only.
-// v81: remove provider modes equal to the inferred default, once. Earlier
+// v81: remove local provider modes equal to the inferred default, once. Earlier
 // connection writers stored these automatically; later explicit writes persist.
 export const USER_CONFIG_VERSION = 81;
 
@@ -1892,7 +1892,7 @@ export function parseUserConfigFile(raw: unknown): UserConfigFile {
   }
 
   if (version < 81 && llmBlock) {
-    llmBlock = { ...llmBlock, providers: llmBlock.providers.map(withoutDefaultProviderModelMode) };
+    llmBlock = { ...llmBlock, providers: llmBlock.providers.map(withoutDefaultLocalProviderModelMode) };
   }
 
   const projectConstraints = parseProjectConstraints(projects.constraints);

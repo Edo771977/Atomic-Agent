@@ -9,6 +9,7 @@ import type { FusionTurnBudget } from "../tools/fusion/turn-budget.js";
 import type { VisionDescribeToolOptions } from "../tools/vision/describe.js";
 import type { DailySpendBudget } from "./daily-spend-budget.js";
 import { createRequestBudgetScope } from "./request-budget.js";
+import { resolveVisionLocalOnly } from "./vision-local-only.js";
 import { resolveModelPricingFor } from "./resolve-model-pricing.js";
 
 /** Image bytes cannot be text-masked. Explicit local-only choices and
@@ -48,10 +49,9 @@ export function createVisionRequestPreparer(deps: {
       if (shieldMode !== "off" && isPrivacyShieldEnabledForRequest(ctx.sessionId)) {
         throw new Error("Privacy Shield refuses remote images because image bytes cannot be masked");
       }
-      const explicitMode = ctx.modelMode === undefined
-        ? entry?.modelModes?.[ctx.model ?? provider.chatModelId ?? ""] ?? entry?.modelMode
-        : ctx.modelModeSource === "legacy" ? undefined : ctx.modelMode;
-      if (explicitMode === "local" || deps.localOnly?.()) throw new Error("a local-only turn cannot send images to a remote host");
+      if (resolveVisionLocalOnly(ctx, entry, provider.chatModelId) || deps.localOnly?.()) {
+        throw new Error("a local-only turn cannot send images to a remote host");
+      }
     };
     check();
     const config = deps.readConfig();

@@ -110,7 +110,7 @@ describe("AtomicAgentImporter", () => {
     const config = JSON.parse(readFileSync(join(targetDir, "config.json"), "utf8")) as { llm: { providers: Array<{ id: string; modelMode?: string }> } };
     for (const [id, mode] of [["old-local", "local"], ["old-cloud", "cloud"]]) {
       const entry = config.llm.providers.find(p => p.id === id);
-      if (version < 81) expect(entry).not.toHaveProperty("modelMode");
+      if (version < 81 && mode === "local") expect(entry).not.toHaveProperty("modelMode");
       else expect(entry!.modelMode).toBe(mode);
     }
     expect(config.llm.providers.find(p => p.id === "manual-local")!.modelMode).toBe("local");

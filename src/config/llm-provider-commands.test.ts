@@ -111,12 +111,12 @@ describe("upsertLlmProvider model mode defaults", () => {
     })),
   ];
 
-  it.each(cloudEntries)("keeps cloud implicit for a new $id connection and exposes it to runtime", entry => {
+  it.each(cloudEntries)("keeps a new $id policy absent and preserves the text legacy-local fallback", entry => {
     expect(upsertLlmProvider(entry)).not.toHaveProperty("modelMode");
     expect(savedProvider(entry.id)).not.toHaveProperty("modelMode");
     resetConfigCache();
     expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), entry.id))
-      .toMatchObject({ mode: "cloud", source: "legacy" });
+      .toMatchObject({ mode: "local", source: "legacy" });
   });
 
   it.each([
@@ -142,7 +142,7 @@ describe("upsertLlmProvider model mode defaults", () => {
     expect(resolveModelMode(policy, "local").mode).toBe("cloud");
     expect(resolveModelMode(policy, "mixed", "small"))
       .toMatchObject({ mode: "local", source: "model" });
-    expect(resolveModelMode(policy, "mixed", "large").mode).toBe("cloud");
+    expect(resolveModelMode(policy, "mixed", "large").mode).toBe("local");
   });
 
   it("preserves current-version absence and stored overrides while reconfiguring", () => {
@@ -162,7 +162,7 @@ describe("upsertLlmProvider model mode defaults", () => {
     expect(savedProvider("old")).not.toHaveProperty("modelMode");
     expect(savedProvider("manual")).toMatchObject({ modelMode: "local", modelModes: { big: "cloud" } });
     expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), "old"))
-      .toMatchObject({ mode: "cloud", source: "legacy" });
+      .toMatchObject({ mode: "local", source: "legacy" });
   });
 
   it("migrates an existing installation on load and allows manual local or inherit afterward", () => {
@@ -175,11 +175,11 @@ describe("upsertLlmProvider model mode defaults", () => {
     });
     const currentMode = () => resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig()))).mode;
     expect(currentMode()).toBe("cloud");
-    expect(savedProvider("remote")?.modelMode).toBeUndefined();
+    expect(savedProvider("remote")?.modelMode).toBe("cloud");
     for (const mode of ["local", null] as const) {
       setModelModeInConfig({ providerId: "remote", mode });
       resetConfigCache();
-      expect(currentMode()).toBe(mode ?? "cloud");
+      expect(currentMode()).toBe("local");
       expect(savedProvider("remote")?.modelMode).toBe(mode ?? undefined);
     }
   });
@@ -189,7 +189,7 @@ describe("upsertLlmProvider model mode defaults", () => {
     setModelModeInConfig({ providerId: "remote", mode: null });
     upsertLlmProvider({ id: "remote", kind: "openrouter", defaultChatModel: "other" });
     expect(savedProvider("remote")).not.toHaveProperty("modelMode");
-    expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), "remote").mode).toBe("cloud");
+    expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), "remote").mode).toBe("local");
   });
 });
 

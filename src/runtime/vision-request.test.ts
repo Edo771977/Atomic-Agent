@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getConfig, resetConfigCache } from "../config/index.js";
+import { getConfig, resetConfigCache, parseUserConfigFile } from "../config/index.js";
 import { setOfflineNetwork } from "../llm/offline-network.js";
 import { makeProviderPolicy, runWithProviderPolicy } from "../llm/provider-policy.js";
 import { setPrivacyShieldEnabled } from "../privacy/index.js";
@@ -16,6 +16,7 @@ import { createSessionReadTaint } from "./session-read-taint.js";
 import { FusionTurnBudget } from "../tools/fusion/turn-budget.js";
 import { DailySpendStore } from "../session/daily-spend.js";
 import { createDailySpendBudget } from "./daily-spend-budget.js";
+import { captureModelModePolicy, resolveModelMode } from "../llm/model-mode.js";
 import { createVisionRequestPreparer } from "./vision-request.js";
 
 const roots: string[] = [];
@@ -34,6 +35,30 @@ function fixture(url = "https://remote.invalid", turnBudget?: FusionTurnBudget) 
 }
 
 describe("vision preflight before file bytes", () => {
+  it.each([
+    ["openrouter", undefined, 80], ["openrouter", undefined, 76],
+    ["openrouter", undefined, undefined], ["openai-compatible", "https://api.openai.com/v1", 80],
+  ] as const)("keeps text legacy local while admitting an inherited %s image (%s, v%s)", async (kind, baseUrl, version) => {
+    const f = fixture();
+    const parsed = parseUserConfigFile({ version, llm: { activeTextProvider: f.provider.id,
+      providers: [{ id: f.provider.id, kind, baseUrl, defaultChatModel: "fixture" }] } });
+    const mode = resolveModelMode(captureModelModePolicy(parsed.llm!));
+    const result = await f.tool.run({ path: f.path, prompt: "describe" }, { ...f.ctx, modelMode: mode.mode, modelModeSource: mode.source });
+    expect(result.status).toBe("ok"); expect(f.sent).toHaveBeenCalledOnce();
+    expect(mode).toMatchObject({ mode: "local", source: "legacy" });
+  });
+
+  it("keeps current explicit local text and refuses its remote image", async () => {
+    const f = fixture();
+    const parsed = parseUserConfigFile({ version: 81, llm: { activeTextProvider: f.provider.id,
+      providers: [{ id: f.provider.id, kind: "openrouter", modelMode: "local" }] } });
+    const mode = resolveModelMode(captureModelModePolicy(parsed.llm!));
+    expect(mode).toMatchObject({ mode: "local", source: "provider" });
+    const read = vi.spyOn(imageLoader, "loadImageFile");
+    expect((await f.tool.run({ path: f.path, prompt: "describe" }, { ...f.ctx, modelMode: mode.mode, modelModeSource: mode.source })).status).toBe("error");
+    expect(read).not.toHaveBeenCalled(); expect(f.sent).not.toHaveBeenCalled();
+  });
+
   it.each(["http://127.0.0.1:9000", "http://192.168.1.25:9000"])("forced-on Shield refuses compatible image bytes even at %s", async url => {
     const f = fixture(url); setPrivacyShieldEnabled(false);
     const prepareRequest = createVisionRequestPreparer({ readConfig: () => f.config, endpoint: () => ({ local: true, kind: "openai-compatible", url, privacyShield: "on" }) });

@@ -1,5 +1,4 @@
 import type { ModelMode } from "../config/model-mode.js";
-import { defaultProviderModelMode } from "../config/model-mode.js";
 import type { ResolvedLlmConfig } from "./provider/registry/provider-types.js";
 
 export interface ResolvedModelMode {
@@ -16,7 +15,6 @@ export interface ModelModePolicy {
     readonly id: string;
     readonly modelId: string | null;
     readonly mode?: ModelMode;
-    readonly defaultMode?: ModelMode;
     readonly models: Readonly<Record<string, ModelMode>>;
   }>;
 }
@@ -31,7 +29,6 @@ export function captureModelModePolicy(
       id: entry.id,
       modelId: modelName?.(entry.id) ?? entry.defaultChatModel ?? entry.model ?? null,
       ...(entry.modelMode ? { mode: entry.modelMode } : {}),
-      defaultMode: defaultProviderModelMode(entry),
       models: Object.freeze({ ...entry.modelModes }),
     }))),
   });
@@ -48,7 +45,7 @@ export function resolveModelMode(
     ? entry.models[id]
     : undefined;
   return {
-    mode: override ?? entry?.mode ?? entry?.defaultMode ?? "local",
+    mode: override ?? entry?.mode ?? "local",
     source: override ? "model" : entry?.mode ? "provider" : "legacy",
     providerId,
     modelId: id,

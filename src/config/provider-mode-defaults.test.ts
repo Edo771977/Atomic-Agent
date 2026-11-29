@@ -22,7 +22,7 @@ const raw = () => JSON.parse(readFileSync(getUserConfigPath(root), "utf8")) as {
 it.each(["llama-server", "openai-compatible", "openrouter"])("upsert keeps %s default implicit while text retains its default mode", kind => {
   const entry = upsertLlmProvider({ id: "added", kind, baseUrl: "https://llm.example.com", url: "http://192.0.2.2:9000" });
   expect(entry).not.toHaveProperty("modelMode"); expect(raw().llm.providers.find(p => p.id === "added")).not.toHaveProperty("modelMode");
-  expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), "added").mode).toBe(kind === "openrouter" ? "cloud" : "local");
+  expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), "added").mode).toBe("local");
   setModelModeInConfig({ providerId: "added", mode: "local" });
   expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), "added")).toMatchObject({ mode: "local", source: "provider" });
 });
@@ -41,10 +41,14 @@ it("fusion setup leaves a new provider default implicit", () => {
 it("migrates saved duplicate defaults once but preserves fresh explicit choices and text modes", () => {
   const providers = [{ id: "remote", kind: "openai-compatible", baseUrl: "https://llm.example.com", modelMode: "local" }, { id: "cloud", kind: "openrouter", modelMode: "cloud" }, { id: "manual", kind: "openrouter", modelMode: "local" }];
   const migrated = parseUserConfigFile({ version: 80, llm: { activeTextProvider: "remote", providers } });
-  expect(migrated.llm!.providers[0]).not.toHaveProperty("modelMode"); expect(migrated.llm!.providers[1]).not.toHaveProperty("modelMode");
+  expect(migrated.llm!.providers[0]).not.toHaveProperty("modelMode"); expect(migrated.llm!.providers[1]!.modelMode).toBe("cloud");
   expect(migrated.llm!.providers[2]!.modelMode).toBe("local");
   const mode = captureModelModePolicy({ ...resolveLlmConfig(getConfig()), providers: migrated.llm!.providers });
   expect(resolveModelMode(mode, "remote")).toMatchObject({ mode: "local", source: "legacy" });
   expect(resolveModelMode(mode, "cloud").mode).toBe("cloud");
-  expect(parseUserConfigFile({ ...migrated, llm: { ...migrated.llm!, providers } }).llm!.providers[0]!.modelMode).toBe("local");
+  const explicit = parseUserConfigFile({ ...migrated, llm: { ...migrated.llm!, providers } });
+  expect(explicit.llm!.providers[0]!.modelMode).toBe("local");
+  // An approved raw write can lower the document version; no state watermark
+  // distinguishes this from a genuinely old file, so migration runs again.
+  expect(parseUserConfigFile({ ...explicit, version: 80 }).llm!.providers[0]).not.toHaveProperty("modelMode");
 });

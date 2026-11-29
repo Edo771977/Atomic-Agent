@@ -10,7 +10,7 @@ import {
 import { setDotenvKey } from "../../config/dotenv-writer.js";
 import { KNOWN_SECRET_ENV_VARS } from "../../sandbox/command-env.js";
 import { readLlmBlockOrDefault } from "../../config/llm-provider-commands.js";
-import { withoutDefaultProviderModelMode } from "../../config/model-mode.js";
+import { withoutDefaultLocalProviderModelMode } from "../../config/model-mode.js";
 import type { UserLlmProviderEntry } from "../../config/llm-config.js";
 import type { McpServerConfig } from "../../mcp/mcp-types.js";
 import {
@@ -335,7 +335,7 @@ export class AtomicAgentImporter {
           // v81 writers leave automatic defaults absent. Saved modes there
           // are actual choices; older/unversioned imports remain ambiguous.
           const currentChoices = typeof raw.version === "number" && raw.version >= 81;
-          providers.push(currentChoices ? p : { ...withoutDefaultProviderModelMode(p as unknown as UserLlmProviderEntry) });
+          providers.push(currentChoices ? p : { ...withoutDefaultLocalProviderModelMode(p as unknown as UserLlmProviderEntry) });
         }
         mine.push({
           kind: "providers",

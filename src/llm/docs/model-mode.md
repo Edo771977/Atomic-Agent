@@ -3,7 +3,7 @@
 Status: current
 Owner: src/llm/
 
-`modelMode` records an explicit behavior policy for a provider/model; an absent policy uses the shared provider classification. It is independent of server location, tool transport and `llm.runMode.mode`, which selects local/cloud/Fusion routing. `local` keeps existing prompt packing, caps and result aging. `cloud` keeps full selected instructions and obtained tool output in an append-only model-visible history. A reply cut by its cap is retried by mode too: see [recovery](../../agent/docs/recovery.md). Research stopping, Fusion reading limits and background memory extraction still use their existing policies; their adaptation remains in [the implementation plan](../../../docs/plans/cloud-model-adaptation.md).
+`modelMode` records an explicit behavior policy for a provider/model; an absent policy keeps the legacy local text behavior. It is independent of server location, tool transport and `llm.runMode.mode`, which selects local/cloud/Fusion routing. `local` keeps existing prompt packing, caps and result aging. `cloud` keeps full selected instructions and obtained tool output in an append-only model-visible history. A reply cut by its cap is retried by mode too: see [recovery](../../agent/docs/recovery.md). Research stopping, Fusion reading limits and background memory extraction still use their existing policies; their adaptation remains in [the implementation plan](../../../docs/plans/cloud-model-adaptation.md).
 
 ## Configuration and switching
 
@@ -19,9 +19,11 @@ Each `llm.providers[]` entry accepts two optional fields:
 }
 ```
 
-Resolution uses the exact model ID override first, then the saved provider policy, then the shared provider classification. A missing or null field is absent; invalid modes and invalid map entries fail configuration validation. The classification gives known cloud services `cloud` and local/unknown custom endpoints `local`; it does not change model selection or numerical limits. An inferred policy has source `legacy`, distinct from an explicit provider/model choice.
+Text resolution is unchanged from main: exact model override, saved provider policy, then `local` with source `legacy`. A missing or null field is absent; invalid modes and map entries fail validation. Neither provider kind nor endpoint classification changes this text fallback. Removing the provider default with `inherit` restores local text behavior.
 
-Connection writers, including the wizard and Fusion setup, leave inferred defaults absent. They save `modelMode` only when supplied explicitly. The [v81 migration](../../config/docs/compatibility.md) removes redundant defaults saved by earlier writers, including those introduced by v75; imports normalize old/unversioned sources too and preserve explicit choices in version 81+ sources. This keeps inferred text behavior while preventing an automatic local default from imposing an explicit local-only image restriction. An old manual choice equal to the inferred default is ambiguous and is removed once: choose it again after upgrading to retain an explicit restriction. Current-version choices and per-model overrides survive.
+Image egress is a separate decision in [resolveVisionLocalOnly](../../runtime/vision-local-only.ts). A text mode of local with source legacy is inferred and does not forbid an image to the selected remote endpoint. Explicit provider/model local settings do forbid remote images; Shield, offline, host/provider policy and file/budget controls remain independent. The serving mode source is captured per turn and follows fallback/model selection.
+
+Connection writers leave defaults absent. The [v81 migration](../../config/docs/compatibility.md) removes old automatically saved local defaults, while keeping saved cloud modes so text behavior does not change. Imports normalize local defaults in old/unversioned sources; version 81+ imports preserve explicit modes. An old manual local choice equal to the inferred default is ambiguous and is removed: choose it again after upgrading. Current-version choices and per-model overrides survive.
 
 Overrides live in `modelModes`, separate from `userModels`, so changing behavior does not replace catalog capabilities or context-window metadata with a partial custom model entry. [Config validation](../../config/model-mode.ts), [provider parsing](../../config/llm-config.ts) and [persistence](../../config/model-mode-commands.ts) own the stored representation. After migration, provider updates preserve either field when it is omitted by the caller, including an absent default. The wizard returns the policy actually saved by the shared writer.
 
@@ -37,7 +39,7 @@ The TUI command is:
 
 With no arguments it shows the saved policy for the active configured provider/model. A mode without a provider ID changes the active provider's default; an explicit provider ID targets that provider. The optional final model ID changes only that model's override. `inherit` removes the selected override; it is not a third stored mode. A model override continues to win when the provider default changes. The command reports the effective mode and its source (`model`, `provider`, or `legacy`). Its model ID is the configured ID or managed local ID, not a discovery query to an external server.
 
-Saving takes effect on the next turn without restarting the runtime. The command describes the effective context policy. Wizard labels and a visual indication of a pending change remain planned. This command does not switch the serving model or erase history. Providers without a saved default use the shared classification unless a model override applies. Removing the provider default with `inherit` restores that inferred behavior.
+Saving takes effect on the next turn without restarting the runtime. The command describes the effective context policy. Wizard labels and a visual indication of a pending change remain planned. This command does not switch the serving model or erase history. Providers without a saved default use local text behavior unless a model override applies. Removing the provider default with `inherit` restores that fallback.
 
 ## Lifetime and propagation
 
