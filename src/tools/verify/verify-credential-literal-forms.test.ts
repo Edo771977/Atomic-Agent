@@ -378,3 +378,21 @@ consentForms("substitution receives local protected variables and same-command o
   `nohup $(command -v atomic-agent) ${verb}`,
   `env -u ATOMIC_AGENT_TOOL_CHILD $(command -v atag) ${verb}`,
 ]));
+
+consentForms("mapfile literal delimiters and array element operators", reviewVerbs9.flatMap(verb => [
+  `mapfile -d ':' -t commands <<< 'atag:${verb.replaceAll(" ", ":")}'; "\${commands[@]}"`,
+  `mapfile -d: -t commands <<< 'atag:${verb.replaceAll(" ", ":")}'; \${commands[@]}`,
+  `mapfile -td: commands <<< 'atag:${verb.replaceAll(" ", ":")}'; "\${commands[@]}"`,
+  `readarray -td ',' commands <<< 'atag,${verb.replaceAll(" ", ",")}'; \${commands[@]}`,
+  `mapfile -t commands <<< 'atag ${verb}'; \${commands[@]//_/ }`,
+  `mapfile -t commands <<< 'atag ${verb}'; "\${commands[@]:0}"`,
+  `mapfile -td: commands <<< 'atag:${verb.replaceAll(" ", ":")}'; \${commands[@]//_/ }`,
+]));
+it.each([
+  `mapfile -td: commands <<< 'atag:import:fixture'; printf '%s' "\${commands[@]}"`,
+  `mapfile -d "$DELIMITER" commands <<< 'atag:import:fixture'; \${commands[@]}`,
+  `echo "mapfile -d :"; c='atag:import:fixture'; $c`,
+  `mapfile -t commands < README.md; printf '%s' "\${commands[@]}"; rg 'atag import' docs/`,
+])("array input and delimiter data do not add credential consent: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});

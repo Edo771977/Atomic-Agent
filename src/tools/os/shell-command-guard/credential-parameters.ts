@@ -193,6 +193,44 @@ export function credentialSubstitutionCommands(line: string): Array<{ source: st
   return commands;
 }
 
+/** Full parameter syntax in command position; the shared personal parser stays unchanged. */
+export function credentialCommandParameters(line: string): CredentialCommandParameter[] {
+  return parameterCommandWords(line).flatMap(group => shellWrapperSegments(controlWords(group).map(word => word.text))
+    .flatMap(target => { const parameter = credentialCommandParameter(target[0] ?? ""); return parameter ? [parameter] : []; }));
+}
+
+function arrayReader(group: readonly ShellWord[]): { name?: string; delimiter?: string } {
+  const words = controlWords(group), target = shellWrapperSegments(words.map(word => word.text)).at(-1) ?? [];
+  if (!["mapfile", "readarray"].includes(programName(target[0] ?? ""))) return {};
+  const offset = words.length - target.length;
+  let name: string | undefined = "MAPFILE", delimiter: string | undefined, options = true;
+  for (let i = 1; i < target.length; i++) {
+    const text = target[i]!;
+    if (options && text === "--") { options = false; continue; }
+    if (options && text.startsWith("-")) {
+      if (text === "--help") return {};
+      for (let flag = 1; flag < text.length; flag++) {
+        if (text[flag] === "t") continue;
+        if (!"dnOscCu".includes(text[flag]!)) return {};
+        const attached = text.slice(flag + 1), valueIndex = attached ? i : ++i;
+        const value = attached || target[valueIndex] || "";
+        if (text[flag] === "d" && !words[offset + valueIndex]?.dynamic) delimiter = value[0] ?? "\0";
+        break;
+      }
+      continue;
+    }
+    name = /^([A-Za-z_]\w*)(?:\[[\s\S]*\])?$/.exec(text)?.[1]; break;
+  }
+  return { name, delimiter };
+}
+
+/** Literal array-reader delimiters can separate the command words supplied as elements. */
+export function credentialArrayDelimiters(line: string): ReadonlySet<string> {
+  return new Set(parameterCommandWords(line).flatMap(group => {
+    const reader = arrayReader(group); return reader.name && reader.delimiter !== undefined ? [reader.delimiter] : [];
+  }));
+}
+
 /** Local assignments/read targets and contributing loop lists, never inherited values. */
 export function credentialParameterBindings(line: string, protectedLoops: ReadonlySet<string> = new Set()): ReadonlySet<string> {
   const names = new Set<string>();
@@ -220,25 +258,8 @@ export function credentialParameterBindings(line: string, protectedLoops: Readon
       if (!assignment) break;
       names.add(assignment[1]!);
     }
-    const terminal = shellWrapperSegments(words.map(word => word.text)).at(-1) ?? [];
-    if (["mapfile", "readarray"].includes(programName(terminal[0] ?? ""))) {
-      let name: string | undefined = "MAPFILE", options = true;
-      for (let i = 1; i < terminal.length; i++) {
-        const text = terminal[i]!;
-        if (options && text === "--") { options = false; continue; }
-        if (options && text.startsWith("-")) {
-          if (text === "--help") { name = undefined; break; }
-          for (let flag = 1; flag < text.length; flag++) if ("dnOscCu".includes(text[flag]!)) {
-            if (!text.slice(flag + 1)) i++;
-            break;
-          }
-          continue;
-        }
-        name = target(text); break;
-      }
-      if (name) names.add(name);
-      continue;
-    }
+    const reader = arrayReader(words);
+    if (reader.name) { names.add(reader.name); continue; }
     if (words[index]?.text !== "read") continue;
     let operands = false, options = true;
     for (index++; index < words.length; index++) {

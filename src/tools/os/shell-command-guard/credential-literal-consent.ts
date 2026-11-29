@@ -2,7 +2,7 @@ import type { GuardInput } from "./guard-types.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
 import { credentialPrintfOutput } from "./credential-printf-output.js";
 import { credentialShellSegments } from "./credential-shell-segments.js";
-import { credentialAssignedCommands, credentialCommandParameter, credentialLiteralIfs, credentialLiteralParameterValues, credentialParameterBindings, credentialPrintfAssignment, credentialSubstitutionCommands } from "./credential-parameters.js";
+import { credentialArrayDelimiters, credentialAssignedCommands, credentialCommandParameter, credentialCommandParameters, credentialLiteralIfs, credentialLiteralParameterValues, credentialParameterBindings, credentialPrintfAssignment, credentialSubstitutionCommands } from "./credential-parameters.js";
 import { credentialScriptPipe } from "./credential-script-pipe.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { PRINTED_PLACEHOLDER, SUBSTITUTION_PLACEHOLDER } from "./command-substitution.js";
@@ -62,12 +62,13 @@ export function credentialLiteralCodeConsent(input: GuardInput): boolean {
   const line = input.shellLine ?? [input.cmd, ...input.rawArgs].join(" ");
   const asLine = input.shellLine !== undefined || /\s/.test(input.cmd) && input.rawArgs.length === 0;
   const segments = asLine ? splitCommandSegments(line) : [[input.cmd, ...input.rawArgs]];
-  const separators = credentialLiteralIfs(line);
+  const separators = new Set([...credentialLiteralIfs(line), ...credentialArrayDelimiters(line)]);
   const assigned = credentialAssignedCommands(line).filter(command =>
     (!command.loop || literalCredentialText(command.value, [[command.value]], separators, false)) &&
     literalCredentialText(command.text, splitCommandSegments(command.text), separators));
   if (!literalCredentialText(line, segments, separators) && assigned.length === 0) return false;
   const bindings = credentialParameterBindings(line, new Set(assigned.filter(command => command.loop).map(command => command.name)));
+  if (credentialCommandParameters(line).some(parameter => parameter.positional || parameter.assigns || bindings.has(parameter.name))) return true;
   const literalValues = credentialLiteralParameterValues(line);
   const commands = asLine ? credentialShellSegments(line) : { codeLine: line, segments };
   const scriptInput = /\||<<|[<>]\(/.test(commands.codeLine);
