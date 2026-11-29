@@ -12,6 +12,9 @@ Base: origin/main `624a424f9`, fetched 29 November 2026. Imported upstream #1935
 
 
 
+
+**Initial import snapshot.** The behavior and validation below describe the first import, before review corrections. For the current contracts, commits and final results, see the [W14.1a review follow-up](w141a-review-followup.md).
+
 ## Behavior and fork adaptation
 
 
