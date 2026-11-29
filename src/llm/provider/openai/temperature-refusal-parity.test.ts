@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { OpenAiProvider } from "./openai-provider.js";
 import { forgetLearnedModelParams } from "./model-params.js";
 import { parseTemperatureRefused } from "./allowed-temperature.js";
+import { humanizeOpenAiHttpError, OpenAiHttpError } from "./openai-http.js";
 
 afterEach(() => forgetLearnedModelParams());
 const openAiMessage = "Unsupported value: 'temperature' does not support 0.2 with this model. Only the default (1) value is supported.";
@@ -33,6 +34,35 @@ async function call(mode: "complete" | "completeStream", refusal: unknown): Prom
 }
 
 describe.each(["complete", "completeStream"] as const)("OpenAI/Azure deployment aliases in %s", mode => {
+  it("names temperature when its message overrides the top_p parameter during repair", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const provider = new OpenAiProvider({ id: "azure-alias", baseUrl: "https://azure.example", apiKey: "azure-fixture-key",
+      defaultChatModel: "my-azure-deployment", extraBody: { top_p: 0.9 }, fetchImpl: async (_url, init) => {
+        sent.push(JSON.parse(String(init?.body)));
+        return new Response(JSON.stringify({ error: { message: openAiMessage, param: "top_p", code: "unsupported_parameter" } }), { status: 400 });
+      } });
+    let caught: unknown;
+    try {
+      const request = { prompt: "hello", temperature: 0.2 };
+      if (mode === "complete") await provider.complete(request);
+      else for await (const _chunk of provider.completeStream(request)) { /* drain */ }
+    } catch (error) { caught = error; }
+    expect(sent).toHaveLength(2);
+    expect(sent[0]?.temperature).toBe(0.2);
+    expect(sent[1]).not.toHaveProperty("temperature");
+    expect(sent[0]?.top_p).toBe(0.9);
+    expect(sent[1]?.top_p).toBe(0.9);
+    expect(caught).toBeInstanceOf(OpenAiHttpError);
+    const diagnostic = humanizeOpenAiHttpError(caught as OpenAiHttpError);
+    expect(diagnostic).toContain('did not accept the "temperature" setting');
+    expect(diagnostic).not.toContain('did not accept the "top_p" setting');
+  });
+  it("still names top_p when only top_p is refused", async () => {
+    const error = await call(mode, { error: { message: "Unsupported parameter: top_p", param: "top_p", code: "unsupported_parameter" } })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(OpenAiHttpError);
+    expect(humanizeOpenAiHttpError(error as OpenAiHttpError)).toContain('did not accept the "top_p" setting');
+  });
   it.each(refusalBodies)("repairs the original or structured refusal once: %j", async body => {
     const sent = await call(mode, body);
     expect(sent).toHaveLength(2);

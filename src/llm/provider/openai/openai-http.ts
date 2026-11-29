@@ -1139,12 +1139,14 @@ async function httpErrorFromResponse(
   const localKind = localBadRequestKind(res.status, parsed.type, text);
   const toolSchema = readToolSchemaError(text);
   if (toolSchema?.pointer) toolSchema.displayPointer = redactProviderDetail(toolSchema.pointer, deps.apiKey);
+  const temperature = temperatureLessonFromResponse(res.status, text);
   const classification = {
-    temperature: temperatureLessonFromResponse(res.status, text),
+    temperature,
     size,
     structuredOutput: structuredOutputRefused(res.status, text, size.rejected),
     toolSchema,
-    invalidSampling: invalidSamplingParameter(text, parsed.param),
+    // Report the same validated setting that authorizes the temperature repair.
+    invalidSampling: temperature === undefined ? invalidSamplingParameter(text, parsed.param) : "temperature",
     nativeShape: nativeShapeRejected(res.status, text.slice(0, OPENAI_ERROR_DETAIL_MAX_LEN)),
     localKind,
     ...(localKind === null ? {} : { localAdvice: localBadRequestAdvice(localKind, text) }),
