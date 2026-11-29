@@ -3,6 +3,7 @@ export const REQUEST_ERROR_MESSAGES = {
   invalid_request: "no active runtime — call start_session first",
   unknown_method: "Unknown request method.",
   invalid_params: "Invalid request parameters.",
+  session_mismatch: "The requested session is not active.",
   session_busy: "The active session changed. Submit the request again.",
   handler_failed: "The request failed.",
 } as const;

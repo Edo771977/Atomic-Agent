@@ -134,6 +134,7 @@ export const criticalFiles = [
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
   'src/sidecar/payload-compatibility.test.ts',
+  'src/sidecar/session-replacement.test.ts',
   // Learning source labels are deterministic and portable.
   'src/skills/learning/local-content-sources.test.ts',
   'src/skills/learning/draft-preview-secrets.test.ts',

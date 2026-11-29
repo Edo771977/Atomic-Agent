@@ -371,8 +371,9 @@ export async function bootstrapSidecar(): Promise<{
     SendMessagePayload,
     { reason: string; turnCount: number; stepCount: number }
   >("send_message", async (request) => {
-    if (!active || active.session.id !== request.payload.sessionId) {
-      throw new SidecarRequestError("invalid_request");
+    if (!active) throw new SidecarRequestError("invalid_request");
+    if (active.session.id !== request.payload.sessionId) {
+      throw new SidecarRequestError("session_mismatch");
     }
     const { runtime } = active;
     const sessionId = request.payload.sessionId;
