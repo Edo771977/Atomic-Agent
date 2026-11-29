@@ -64,9 +64,9 @@ export function refuseGitOperands(
 export function refuseUnsafeGitTransport(tool: string, field: string, value: string | undefined): void {
   refuseOptionLike(tool, field, value);
   const source = value?.trimStart();
-  const scheme = source?.match(/^([a-z][a-z0-9+.-]*):\/\//i)?.[1]?.toLowerCase();
+  const scheme = source?.match(/^([a-z][a-z0-9+.-]*):\/\//i)?.[1];
   if (source !== undefined && (
-    /^(?:ext|fd|file):/i.test(source) || /^[^:]+::/.test(source) ||
+    /^(?:ext|fd|file):/i.test(source) || /^[^:]*::/.test(source) ||
     scheme !== undefined && !(process.platform === "win32" && /^[A-Za-z]:[\\/]/.test(source)) && !["https", "http", "ssh", "git"].includes(scheme)
   )) {
     throw new Error(`${tool}: \`${field}\` uses a refused Git transport`);

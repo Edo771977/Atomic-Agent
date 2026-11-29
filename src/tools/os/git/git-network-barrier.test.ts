@@ -19,8 +19,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const root of r
 const posix = (path: string) => path.replaceAll("\\", "/");
 const quote = (path: string) => "'" + posix(path).replaceAll("'", "'\\''") + "'";
 function options() { return { approvals: makeApprovingGate(), approvalRequired: true, isRemoteSyncEnabled: () => true, env: {}, urlDataGuard: "off" as const }; }
-function tool(verb: string) {
-  const config = options();
+function tool(verb: string, config = options()) {
   return verb === "push" ? buildOsGitPushTool(config) : verb === "pull" ? buildOsGitPullTool(config) : verb === "clone" ? buildOsGitCloneTool(config) : buildOsGitFetchTool(config);
 }
 async function fixture() {
@@ -61,6 +60,27 @@ describe("round 3.1: command-line pack programs with real Git", () => {
     const trace = readFileSync(f.trace, "utf8");
     expect(trace).toContain(verb === "push" ? "--receive-pack=git-receive-pack" : "--upload-pack=git-upload-pack");
     expect(trace).not.toContain(`remote.${remote}.${property}=git-`);
+  });
+});
+
+describe("round 3.8: empty helpers and case-sensitive Git schemes", () => {
+  it.each(["fetch", "pull", "push", "clone"])("%s rejects an empty helper before approval", async verb => {
+    const f = await fixture(); installHelper(f, "");
+    await runCommand("git", ["fetch", "::repo"], { cwd: f.work, env: process.env, timeoutMs: 5000 });
+    expect(existsSync(f.marker), "empty helper control").toBe(true); rmSync(f.marker);
+    const config = options(), ask = vi.spyOn(config.approvals, "request");
+    await expect(tool(verb, config).run({ remote: "::repo", url: "::repo", dest: join(f.work, "cloned"), branch: "main", setUpstream: false }, makeCtx(f.work))).rejects.toThrow(/refused Git transport/);
+    expect(ask).not.toHaveBeenCalled(); expect(existsSync(f.marker)).toBe(false);
+  });
+
+  it.each(["HTTPS", "HtTp"].flatMap(scheme => ["fetch", "pull", "push", "clone"].map(verb => ({ scheme, verb }))))("$verb refuses $scheme rather than claiming a lowercase transport", async ({ scheme, verb }) => {
+    const f = await fixture(); installHelper(f, scheme); installHelper(f, scheme.toLowerCase());
+    const url = `${scheme}://127.0.0.1:1/repo`;
+    await runCommand("git", ["fetch", url], { cwd: f.work, env: process.env, timeoutMs: 5000 });
+    expect(existsSync(f.marker), "real scheme/helper control").toBe(true); rmSync(f.marker);
+    const config = options(), ask = vi.spyOn(config.approvals, "request");
+    await expect(tool(verb, config).run({ remote: url, url, dest: join(f.work, "cloned"), branch: "main", setUpstream: false }, makeCtx(f.work))).rejects.toThrow(/refused Git transport/);
+    expect(ask).not.toHaveBeenCalled(); expect(existsSync(f.marker)).toBe(false);
   });
 });
 
