@@ -28,6 +28,8 @@ The existing [shell-command-guard](../shell-command-guard/index.ts) owns command
 
 Shell declarations `declare`, `typeset` and `local` with `+x` or `-n` on `ATOMIC_AGENT_TOOL_CHILD` count as marker removal too, including declarations inside a literal function body. Unrelated variable declarations and ordinary `-x` export retain their existing classification. These decisions use inert syntax inspection, without executing a declaration or a function.
 
+Marker reset and indeterminate identity carry an explicit `requireExplicitDecision` verdict flag through shell and verification approval. A more precise credential reason, including `skill_approval_origin` for a calculated verb before `secrets status`, retains that flag and still asks once at level 5.
+
 The same credential-only identity boundary covers `pkexec`, `run0` and `runuser`, including option values and `--` before the target. A directly invoked agent `dist/cli/index.js` after removal is recognized as an agent entry too. Ordinary literal Node files under those wrappers retain ordinary classification; personal saved-rule wrapper parsing is unchanged.
 
 The network command classifier also reads explicit HTTP(S) URLs passed to recognized clients such as curl, wget and Invoke-WebRequest. Offline refusal and URL data approval apply before spawn. The check sees the command arguments and the shell segments it can classify. Redirects handled inside the network client and URLs computed by another program are outside that dispatch check.

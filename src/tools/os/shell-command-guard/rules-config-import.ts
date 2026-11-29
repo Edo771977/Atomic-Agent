@@ -6,6 +6,7 @@ import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { credentialEnvCommand } from "./credential-env-command.js";
 import { interpreterScript } from "../shell/org-script-operands.js";
 import { credentialIdentityCommand, CREDENTIAL_IDENTITY_PROGRAMS } from "./credential-identity-wrapper.js";
+import { matchDangerousArgv } from "./rules-dangerous-argv.js";
 
 const cliName = (word: string) => /^(?:atag|atomic-agent)(?:\.cmd)?(?:@[^\s/]+)?$/.test(programName(word));
 const cliEntry = (word: string) => cliName(word) || /(?:^|[\\/])dist[\\/]cli[\\/]index\.[cm]?js$/i.test(word);
@@ -121,10 +122,19 @@ export const configImportRule: Rule = {
       if (!indeterminate && (i < 0 || !["node", "nodejs"].includes(program) && !cliEntry(target[i] ?? ""))) continue;
       const verb = target.slice(i + 1).find(word => !word.startsWith("-"));
       const list = words.some(word => ["xargs", "parallel"].includes(programName(word)));
-      if (indeterminate || reset || verb === "import" || verb === "launch" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) return {
-        action: "approval_required", rule: "dangerous.secrets_config_import",
-        reason: indeterminate ? "indeterminate program identity after removing the agent child boundary" : reset ? "invoke the agent CLI after removing its child boundary" : "import or dynamically choose an agent CLI operation",
-      };
+      if (indeterminate || reset || verb === "import" || verb === "launch" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) {
+        // Preserve #307's precise credential reason without losing reset consent.
+        const precise = matchDangerousArgv(_input);
+        const tail = target.slice(i + 2).filter(word => !word.startsWith("-"));
+        const credentialStatus = isComputedWord(verb ?? "") && tail[0]?.toLowerCase() === "secrets" && tail[1]?.toLowerCase() === "status";
+        if (precise && (["dangerous.secrets_store_move", "dangerous.secrets_value_access"].includes(precise.rule) || credentialStatus && precise.rule === "dangerous.skill_approval_origin")) return {
+          ...precise, ...(indeterminate || reset ? { requireExplicitDecision: true } : {}),
+        };
+        return {
+          action: "approval_required", rule: "dangerous.secrets_config_import", requireExplicitDecision: true,
+          reason: indeterminate ? "indeterminate program identity after removing the agent child boundary" : reset ? "invoke the agent CLI after removing its child boundary" : "import or dynamically choose an agent CLI operation",
+        };
+      }
     }
     return null;
   },
