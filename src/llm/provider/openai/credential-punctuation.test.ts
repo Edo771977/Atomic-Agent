@@ -158,22 +158,57 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
-  it.each(["k", "1", "ab", "abc", "Zx9q", "abc123x", "long-fixture-key"])("isolates decoded upstream JSON from unterminated source strings for %j", async key => {
-    for (const whitespace of ["\t", "\n", "  "]) {
-      const raw = JSON.stringify({ error: { message: `api_key:${whitespace}${key}. upstream` } });
-      const json = JSON.stringify({ error: { message: "Provider returned error", metadata: { raw } } });
-      for (const garbage of ['" trailing garbage', '"', String.raw`"\\`, 'x"', String.raw`"a\\"b`,
-        String.raw`"a\"b`, String.raw`"a\\\"b`, '["', '{"tail":"', '"\t']) {
-        const text = json.padEnd(2_000, " ") + garbage;
+  it.each(["k", "abc", "long-fixture-key"])("bounds invalid JSON escape decoding to 50 ms for %j", async key => {
+    const array = (item: string) => "[" + (item + ",").repeat(Math.floor(65_532 / (item.length + 1))) + '""]';
+    for (const text of [String.raw`"\x"`.repeat(16_384), array(String.raw`"\x"`), array(String.raw`"\u00"`), array('"\\n\u0001"')]) {
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+      const started = performance.now();
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      const elapsed = performance.now() - started;
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      expect(elapsed, `body length ${text.length}`).toBeLessThan(50);
+    }
+  });
+  it.each(["k", "1", "ab", "abc", "Zx9q", "abc123x", "long-fixture-key"])("masks escaped contexts inside invalid JSON strings for %j", async key => {
+    for (const invalid of [String.raw`\x`, String.raw`\u12G4`, "\n", "\t", "\0"]) {
+      for (const form of [String.raw`api_key:\tK. upstream`, String.raw`api_key:\nK. upstream`, "api_key:  K. upstream",
+        String.raw`Bearer\nK. upstream`, String.raw`token\tK expired`, String.raw`api\u005fkey:\tK. upstream`,
+        String.raw`api_key:\u0009K. upstream`, String.raw`authorization:\tBasic K. upstream`]) {
+        const envelope = (value: string) => '{"error":{"message":"' + invalid + " " + value + '"}}';
+        const text = envelope(form.replace("K", key));
+        const safe = envelope(form.replace("K", "***"));
         const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
           defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
         let caught: unknown;
         try { await complete(provider, mode); } catch (error) { caught = error; }
         expect(caught).toBeInstanceOf(OpenAiHttpError);
         const error = caught as OpenAiHttpError;
-        const mask = (value: string) => value.replaceAll(`${key}. upstream`, "***. upstream");
-        expect(error.body?.text, JSON.stringify({ whitespace, garbage })).toBe(mask(text.slice(0, 2_000)) + "\n" + mask(raw));
-        expect(error.body?.text).not.toContain(`${key}. upstream`);
+        expect(error.body?.text, JSON.stringify({ invalid, form })).toBe(safe);
+        expect(error.message).toBe(`openai provider 401: ${safe}`);
+        expect(error.stack).toContain(error.message);
+      }
+    }
+  });
+  it.each(["k", "1", "ab", "abc", "Zx9q", "abc123x", "long-fixture-key"])("isolates decoded upstream JSON from unterminated source strings for %j", async key => {
+    for (const whitespace of ["\t", "\n", "  "]) {
+      for (const raw of [JSON.stringify({ error: { message: `api_key:${whitespace}${key}. upstream` } }),
+        '{"error":{"message":"api_key:' + "\\" + whitespace + key + '. upstream"}}']) {
+        const json = JSON.stringify({ error: { message: "Provider returned error", metadata: { raw } } });
+        for (const garbage of ['" trailing garbage', '"', String.raw`"\\`, 'x"', String.raw`"a\\"b`,
+          String.raw`"a\"b`, String.raw`"a\\\"b`, '["', '{"tail":"', '"\t']) {
+          const text = json.padEnd(2_000, " ") + garbage;
+          const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+            defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+          let caught: unknown;
+          try { await complete(provider, mode); } catch (error) { caught = error; }
+          expect(caught).toBeInstanceOf(OpenAiHttpError);
+          const error = caught as OpenAiHttpError;
+          const mask = (value: string) => value.replaceAll(`${key}. upstream`, "***. upstream");
+          expect(error.body?.text, JSON.stringify({ whitespace, garbage, raw })).toBe(mask(text.slice(0, 2_000)) + "\n" + mask(raw));
+          expect(error.body?.text).not.toContain(`${key}. upstream`);
+        }
       }
     }
   });

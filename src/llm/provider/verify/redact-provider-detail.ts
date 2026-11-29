@@ -118,23 +118,8 @@ export function createProviderRedactor(apiKey: string) {
     // formatting and values beyond the object-visit/depth budgets stay intact.
     for (const { start, end, closed } of jsonStrings(text)) {
       const quoted = text.slice(start, end);
-      let valueEnd = quoted.length - (closed ? 1 : 0);
-      let decoded: string;
-      if (!quoted.includes("\\")) decoded = quoted.slice(1, valueEnd);
-      else {
-        let value: string | undefined;
-        // A bounded HTTP body may end inside a string or Unicode escape.
-        // Decode its complete prefix without restarting the source scanner.
-        for (let trim = 0; trim <= (closed ? 0 : 5); trim++) {
-          try {
-            value = JSON.parse(closed ? quoted : quoted.slice(0, quoted.length - trim) + '"') as string;
-            valueEnd -= trim;
-            break;
-          } catch { /* Try only the possible incomplete escape at the end. */ }
-        }
-        if (value === undefined) continue;
-        decoded = value;
-      }
+      const valueEnd = quoted.length - (closed ? 1 : 0);
+      const { decoded, offsets } = decodeJsonString(quoted, valueEnd);
       const field = /^\s*:\s*$/.test(text.slice(lastEnd, start)) ? lastString : "";
       const prefix = CREDENTIAL_FIELD.test(field) ? credentialPrefix(field) : "";
       const hidden = ranges(prefix + decoded);
@@ -147,13 +132,6 @@ export function createProviderRedactor(apiKey: string) {
         }
       }
       if (hidden.length) {
-        // Each decoded UTF-16 unit maps back to its original JSON spelling.
-        const offsets: number[] = [];
-        for (let at = 1; at < valueEnd;) {
-          offsets.push(at);
-          at += quoted[at] === "\\" ? (quoted[at + 1] === "u" ? 6 : 2) : 1;
-        }
-        offsets.push(valueEnd);
         for (const [from, to] of hidden) {
           if (from < prefix.length) continue;
           spans.push([start + offsets[from - prefix.length]!, start + offsets[to - prefix.length]!]);
@@ -207,6 +185,31 @@ function* jsonStrings(text: string): Generator<{ start: number; end: number; clo
     }
     yield { start, end: at, closed };
   }
+}
+
+const JSON_ESCAPES: Record<string, string> = { '"': '"', "\\": "\\", "/": "/", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t" };
+
+/** Decode for matching only; rendering still uses unchanged source bytes.
+ * Malformed escapes and raw control characters cannot abort credential checks.
+ */
+function decodeJsonString(quoted: string, valueEnd: number): { decoded: string; offsets: number[] } {
+  const parts: string[] = [];
+  const offsets: number[] = [];
+  let at = 1;
+  while (at < valueEnd) {
+    offsets.push(at);
+    let char = quoted[at++]!;
+    if (char === "\\" && at < valueEnd) {
+      const escaped = quoted[at++]!;
+      if (escaped === "u" && at + 4 <= valueEnd && /^[0-9a-f]{4}$/i.test(quoted.slice(at, at + 4))) {
+        char = String.fromCharCode(Number.parseInt(quoted.slice(at, at + 4), 16));
+        at += 4;
+      } else char = JSON_ESCAPES[escaped] ?? escaped;
+    }
+    parts.push(char);
+  }
+  offsets.push(valueEnd);
+  return { decoded: parts.join(""), offsets };
 }
 
 function maskRanges(text: string, spans: Array<[number, number]>): string {
