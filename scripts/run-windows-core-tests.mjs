@@ -22,6 +22,7 @@ export const externalCriticalFiles = [
   'src/local-llm/server/engine-pid-identity.test.ts',
   'src/local-llm/server/engine-child-registration.test.ts',
   'src/local-llm/server/engine-owned-child.test.ts',
+  'src/local-llm/server/engine-owned-reclaim.test.ts',
   'src/local-llm/server/windows-engine-identity.test.ts',
   'src/cli/models-stop-reused-pid.test.ts',
   'src/local-llm/server/engine-registered-identity.test.ts',

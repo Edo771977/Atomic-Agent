@@ -1,3 +1,5 @@
+import type { ChildProcess } from "node:child_process";
+import { stopOwnedEngineChild } from "./engine-owned-stop.js";
 import { engineStopWarning } from "./engine-stop-warning.js";
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
@@ -15,7 +17,7 @@ import { isPortOpen } from "./process-release.js";
 import { readCoreSession } from "../core/core-state.js";
 import { recoverOrphanedCoreSessions, stopCoreSession } from "../core/core-sessions.js";
 import { findPortHolder, isStateDirInUse, type PortHolder } from "./port-holder.js";
-import { judgeEnginePid, isEngineImage, readEngineIdentity, readRecordedEnginePid, writeRecordedEnginePid, type RecordedEnginePid, type EnginePidDeps } from "./engine-pid-identity.js";
+import { ownedEngineChild, judgeEnginePid, isEngineImage, readEngineIdentity, readRecordedEnginePid, writeRecordedEnginePid, type RecordedEnginePid, type EnginePidDeps } from "./engine-pid-identity.js";
 import { hasOtherLiveSessions } from "./session-registry.js";
 
 /**
@@ -124,6 +126,12 @@ export async function reclaimManagedPort(
   const holder = await deps.findHolder(req.port);
   const verdict = await judgeHolder(req, holder, deps);
   if (verdict.kind === "adopt") {
+    if (verdict.owned) {
+      const latest = await deps.findHolder(req.port);
+      if (latest?.pid !== verdict.pid || ownedEngineChild(ownPidPath(req), verdict.pid) !== verdict.owned) {
+        return move(req, deps, "owned port holder changed before adoption");
+      }
+    }
     if (verdict.legacy) {
       const latest = await deps.findHolder(req.port);
       if (!latest || latest.pid !== verdict.pid || !(await judgeEnginePid(verdict.pid, { record: verdict.legacy })).signal) {
@@ -134,6 +142,17 @@ export async function reclaimManagedPort(
     }
     deps.writePidFile(req.ownDataDir, req.role, verdict.pid);
     return { kind: "adopted", pid: verdict.pid };
+  }
+  if (verdict.kind === "stop-owned") {
+    const latest = await deps.findHolder(req.port);
+    if (latest?.pid !== verdict.pid || ownedEngineChild(ownPidPath(req), verdict.pid) !== verdict.child) {
+      return move(req, deps, "owned port holder changed before stop");
+    }
+    await stopOwnedEngineChild(verdict.child, ownPidPath(req), req.port, deps.waitMs ?? 5000);
+    if ((verdict.child.exitCode !== null || verdict.child.signalCode !== null) && await waitClosed(req.port, deps)) {
+      return { kind: "stopped", pid: verdict.pid, why: "stopped our live managed child through its spawn handle for another model or adapter" };
+    }
+    return move(req, deps, `our managed child pid ${verdict.pid} did not exit or release port ${req.port}`);
   }
   if (verdict.kind === "recover") {
     const recovered = await deps.recoverCore?.(req.ownDataDir).catch(() => false);
@@ -156,10 +175,15 @@ export async function reclaimManagedPort(
 }
 
 type Verdict =
-  | { kind: "adopt"; pid: number; legacy?: RecordedEnginePid }
+  | { kind: "adopt"; pid: number; legacy?: RecordedEnginePid; owned?: ChildProcess }
+  | { kind: "stop-owned"; pid: number; child: ChildProcess }
   | { kind: "recover"; pid: number; why: string }
   | { kind: "stop"; pid: number; why: string }
   | { kind: "leave"; why: string };
+
+function ownPidPath(req: ReclaimRequest): string {
+  return req.role === "embedding" ? resolveEmbeddingPidFilePath(req.ownDataDir) : resolvePidFilePath(req.ownDataDir);
+}
 
 async function judgeHolder(
   req: ReclaimRequest,
@@ -173,6 +197,12 @@ async function judgeHolder(
   // state dir — the part that matters for an atomic-agent holder — is
   // named separately below.
   const who = `pid ${holder.pid} (${holder.executable ? basename(holder.executable) : "unknown executable"})`;
+  const child = !holder.coreManaged ? ownedEngineChild(ownPidPath(req), holder.pid) : undefined;
+  if (child) {
+    const served = await deps.servedModels(req.port);
+    if (served?.includes(req.alias) && sameLoraAdapter(req, deps, holder.pid)) return { kind: "adopt", pid: holder.pid, owned: child };
+    return { kind: "stop-owned", pid: holder.pid, child };
+  }
   if (!holder.atagDataDir) {
     return { kind: "leave", why: manualStop(req.port, holder.pid, `port ${req.port} is held by ${who}, which is not an atomic-agent server`, false) };
   }

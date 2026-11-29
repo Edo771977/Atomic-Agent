@@ -1,3 +1,4 @@
+import { stopOwnedEngineChild } from "./engine-owned-stop.js";
 import { findPortHolder } from "./port-holder.js";
 import { engineStopWarning } from "./engine-stop-warning.js";
 import { readManagedChatPid } from "./managed-chat-pid.js";
@@ -1786,7 +1787,7 @@ export async function stopDaemon(
   const child = ownedEngineChild(pidPath, pid);
   if (child) {
     const port = opts?.port ?? configuredPort("chat");
-    await stopOwnedChild(child, pidPath, port, opts?.timeoutMs ?? 3000);
+    await stopOwnedEngineChild(child, pidPath, port, opts?.timeoutMs ?? 3000);
     return child.exitCode === null && child.signalCode === null ? notStopped(pid, port, dataDir, true) : undefined;
   }
 
@@ -2096,16 +2097,6 @@ async function startCoreModuleEmbedding(
  * or a pid file naming it: kill it if it is still up (a child that
  * loaded but serves the wrong thing) and forget it either way.
  */
-async function stopOwnedChild(child: import("node:child_process").ChildProcess, pidPath: string, port: number | null, timeoutMs: number): Promise<void> {
-  const pid = child.pid!;
-  try { child.kill("SIGTERM"); } catch { /* exited meanwhile */ }
-  await waitForProcessRelease(pid, port, { timeoutMs });
-  if (child.exitCode === null && child.signalCode === null) {
-    try { child.kill("SIGKILL"); } catch { /* exited meanwhile */ }
-    await waitForProcessRelease(pid, port, { timeoutMs });
-  }
-  if (child.exitCode !== null || child.signalCode !== null) removeEnginePidFiles(pidPath, pid);
-}
 
 function abandonChild(pid: number, pidPath: string): void {
   try {
@@ -2143,7 +2134,7 @@ export async function stopEmbeddingDaemon(
   const child = ownedEngineChild(pidPath, pid);
   if (child) {
     const port = opts?.port ?? configuredPort("embedding");
-    await stopOwnedChild(child, pidPath, port, opts?.timeoutMs ?? 3000);
+    await stopOwnedEngineChild(child, pidPath, port, opts?.timeoutMs ?? 3000);
     return child.exitCode === null && child.signalCode === null ? notStopped(pid, port, dataDir, true) : undefined;
   }
 
