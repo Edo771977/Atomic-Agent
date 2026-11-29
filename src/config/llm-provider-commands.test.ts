@@ -111,7 +111,7 @@ describe("upsertLlmProvider model mode defaults", () => {
     })),
   ];
 
-  it.each(cloudEntries)("persists cloud for a new $id connection and exposes it to runtime", entry => {
+  it.each(cloudEntries)("persists a new $id cloud default without changing main text behavior", entry => {
     expect(upsertLlmProvider(entry)).toMatchObject({ modelMode: "cloud" });
     expect(savedProvider(entry.id)).toMatchObject({ modelMode: "cloud" });
     resetConfigCache();
@@ -129,8 +129,8 @@ describe("upsertLlmProvider model mode defaults", () => {
     { id: "lookalike", kind: "openai-compatible", baseUrl: "https://api.openai.com.example.com" },
     { id: "custom-kind", kind: "extension-provider" },
   ])("keeps a new local or unknown $id connection local", entry => {
-    expect(upsertLlmProvider(entry)).toMatchObject({ modelMode: "local" });
-    expect(savedProvider(entry.id)).toMatchObject({ modelMode: "local" });
+    expect(upsertLlmProvider(entry)).not.toHaveProperty("modelMode");
+    expect(savedProvider(entry.id)).not.toHaveProperty("modelMode");
   });
 
   it("honors explicit modes in both directions and exact model overrides", () => {

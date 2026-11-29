@@ -48,6 +48,38 @@ function fixture() {
 }
 
 describe("ProviderRegistry.modelVariant (ATO-1148)", () => {
+  it("image admission includes the actual built-in image endpoint when config omits baseUrl", async () => {
+    const { config, ctx } = fixture();
+    Object.assign(config.llm!, { activeTextProvider: "defaults", providers: [{ id: "defaults", kind: "openrouter", apiKey: "fixture-key", defaultChatModel: "anthropic/claude-opus-5" }] });
+    const registry = await ProviderRegistry.fromConfig(config, ctx);
+    expect(registry.getImageRequestPolicy("defaults")).toEqual({ local: false, kind: "openrouter", url: "https://openrouter.ai/api" });
+    expect(registry.getImageRequestPolicy("defaults")).toHaveProperty("kind", "openrouter");
+  });
+
+  it("image admission uses loaded destination/protection despite later config edits, with no credential fields", async () => {
+    const { config, ctx } = fixture();
+    Object.assign(config.llm!.providers[1]!, { privacy: { shield: "on" } });
+    const registry = await ProviderRegistry.fromConfig(config, ctx);
+    config.llm!.providers[1]!.baseUrl = "https://changed.invalid";
+    Object.assign(config.llm!.providers[1]!, { privacy: { shield: "off" } });
+    expect(registry.getImageRequestPolicy("cloud-b")).toEqual({ local: false, kind: KIND, url: "https://b.example.invalid", privacyShield: "on" });
+    expect(registry.getImageRequestPolicy("missing")).toBeUndefined();
+    const copy = registry.getImageRequestPolicy("cloud-b")!; Object.assign(copy, { url: "https://mutated.invalid" });
+    expect(registry.getImageRequestPolicy("cloud-b")!.url).toBe("https://b.example.invalid");
+  });
+
+  it("image admission stays bound to the actual handle across a same-id reload", async () => {
+    const { config, ctx } = fixture();
+    Object.assign(config.llm!.providers[1]!, { privacy: { shield: "on" } });
+    const registry = await ProviderRegistry.fromConfig(config, ctx);
+    const old = registry.getProvider("cloud-b")!;
+    config.llm!.providers[1]!.baseUrl = "http://127.0.0.1:9000";
+    Object.assign(config.llm!.providers[1]!, { privacy: { shield: "off" } });
+    await registry.replaceProviderFromConfig("cloud-b", config, ctx);
+    expect(registry.getImageRequestPolicy(old)).toEqual({ local: false, kind: KIND, url: "https://b.example.invalid", privacyShield: "on" });
+    expect(registry.getImageRequestPolicy("cloud-b")).toEqual({ local: false, kind: KIND, url: "http://127.0.0.1:9000", privacyShield: "off" });
+  });
+
   it("builds the pinned provider again for another model and leaves the active provider alone", async () => {
     const { built, config, ctx } = fixture();
     const registry = await ProviderRegistry.fromConfig(config, ctx);

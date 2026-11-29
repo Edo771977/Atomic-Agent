@@ -159,7 +159,8 @@ export function createFallbackCompleter(
     const { result, transport } = served;
     deps.recordUnaryUsage(params, result, providerId);
     return { ...result, servedTransport: transport,
-      ...(params.modelModePolicy ? { servedModelMode: resolveModelMode(params.modelModePolicy, providerId) } : {}) };
+      ...(params.modelModePolicy ? { servedModelMode: resolveModelMode(params.modelModePolicy, providerId) } : {}),
+      ...(served.visionModelMode ? { servedVisionModelMode: served.visionModelMode } : {}) };
   };
   return async (params) =>
     withSessionPolicy(deps, params.sessionId, () =>
@@ -228,7 +229,8 @@ export function createFallbackStreamer(
       }
       deps.recordStreamUsage(params.sessionId, result, providerId, Date.now() - firstChunkAt);
       return { ...result, servedTransport: transport,
-        ...(params.modelModePolicy ? { servedModelMode: resolveModelMode(params.modelModePolicy, providerId) } : {}) };
+        ...(params.modelModePolicy ? { servedModelMode: resolveModelMode(params.modelModePolicy, providerId) } : {}),
+        ...(opened.visionModelMode ? { servedVisionModelMode: opened.visionModelMode } : {}) };
     }
     return run();
   };

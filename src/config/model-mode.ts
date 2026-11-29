@@ -8,7 +8,7 @@ import { cloudPresetForUrl } from "../llm/provider/presets/provider-presets.js";
 export type ModelMode = "local" | "cloud";
 const MODEL_MODES: readonly ModelMode[] = ["local", "cloud"];
 
-/** Shared by new connections and the v75 migration; never a runtime override. */
+/** Shared classification for setup defaults and the legacy local vision policy. */
 export function defaultProviderModelMode(
   entry: Pick<UserLlmProviderEntry, "kind" | "baseUrl" | "subscriptionCli">,
 ): ModelMode {
@@ -31,6 +31,14 @@ export function defaultProviderModelMode(
     // Unknown/custom endpoints keep the conservative local policy.
   }
   return "local";
+}
+
+/** Vision migration/import rule: discard automatic local defaults, retaining cloud text policy. */
+export function withoutDefaultLocalProviderModelMode<T extends Pick<UserLlmProviderEntry, "kind" | "baseUrl" | "subscriptionCli" | "modelMode">>(entry: T): T {
+  if (entry.modelMode !== "local" || defaultProviderModelMode(entry) !== "local") return entry;
+  const next = { ...entry };
+  delete next.modelMode;
+  return next;
 }
 
 export function parseModelMode(raw: unknown, field: string): ModelMode | undefined {

@@ -2,10 +2,11 @@ import {
   compressToolResult,
   type CompressorOptions,
 } from "../../compressor/result-compressor.js";
-import { VisionUnsupportedError, type LlmProvider } from "../../llm/index.js";
+import { VisionUnsupportedError, type VisionRequest, type VisionResult, type LlmProvider } from "../../llm/index.js";
 import type { StructuredLogger } from "../../tracing/structured-logger.js";
-import type { ToolDefinition } from "../tool-registry.js";
+import type { ToolContext, ToolDefinition } from "../tool-registry.js";
 import {
+  ImageFileNotFoundError,
   ImageTooLargeError,
   loadImageFile,
   NotARegularFileError,
@@ -67,8 +68,31 @@ export type VisionProviderSource =
   | LlmProvider
   | ((providerId: string | undefined) => LlmProvider | undefined);
 
+/**
+ * `vision.describe`'s lookup (ATO-1588): also told the turn's own model
+ * (`ToolContext.model`) so the image goes to that model, not the entry's
+ * default. It may resolve asynchronously: the provider copy for a model
+ * is built on first use (`ProviderRegistry.modelVariant`). A plain
+ * `VisionProviderSource` still fits.
+ */
+export type VisionDescribeProviderSource =
+  | LlmProvider
+  | ((
+      providerId: string | undefined,
+      model?: string,
+    ) => LlmProvider | undefined | Promise<LlmProvider | undefined>);
+
+export interface VisionRequestScope {
+  beforeSend?: () => void;
+  requestBudget?: VisionRequest["requestBudget"];
+  signal?: AbortSignal;
+  finish(result?: VisionResult): void;
+}
+
 export interface VisionDescribeToolOptions {
-  provider: VisionProviderSource;
+  /** Admission before opening files, repeated by beforeSend on every attempt. */
+  prepareRequest?: (provider: LlmProvider, ctx: ToolContext, prompt: string) => VisionRequestScope;
+  provider: VisionDescribeProviderSource;
   /** Per-call image count cap mirrored from `config.vision.maxImagesPerCall`. */
   maxImagesPerCall: number;
   /** Per-image byte cap mirrored from `config.vision.maxImageBytes`. */
@@ -151,10 +175,16 @@ export function buildVisionDescribeTool(
       // Resolved per call, never captured: the provider serving THIS
       // step is the one whose capability counts and the one called.
       // No fallback to another provider — a refusal names the route.
-      const provider =
-        typeof options.provider === "function"
-          ? options.provider(ctx.providerId)
-          : options.provider;
+      // A turn on its own model (ATO-1588) asks for that model's copy.
+      let provider: LlmProvider | undefined;
+      try {
+        provider =
+          typeof options.provider === "function"
+            ? await options.provider(ctx.providerId, ctx.model)
+            : options.provider;
+      } catch (error) {
+        return errorResult(`vision is not available: ${(error as Error).message}`);
+      }
       if (provider === undefined) {
         return errorResult(
           `vision is not available: provider "${ctx.providerId ?? "(active)"}" is not configured`,
@@ -164,81 +194,95 @@ export function buildVisionDescribeTool(
         return cannotSeeResult(provider, options);
       }
 
-      const images = [];
-      for (let i = 0; i < parsed.paths.length; i += 1) {
-        try {
-          const loaded = await loadImageFile(parsed.paths[i]!, ctx.workingDir, {
-            logger: options.logger,
-            maxBytes: options.maxImageBytes,
-          });
-          // `maxBytes` already rejected an over-cap file from its `stat`;
-          // this covers the one case that cannot: a file that grew
-          // between the stat and the read.
-          if (loaded.bytes.byteLength > options.maxImageBytes) {
+      let scope: VisionRequestScope | undefined;
+      try { scope = options.prepareRequest?.(provider, ctx, parsed.prompt); }
+      catch (error) { return errorResult(`vision request refused: ${(error as Error).message}`); }
+      let completed: VisionResult | undefined;
+      try {
+        const images = [];
+        for (let i = 0; i < parsed.paths.length; i += 1) {
+          try {
+            const loaded = await loadImageFile(parsed.paths[i]!, ctx.workingDir, {
+              logger: options.logger,
+              maxBytes: options.maxImageBytes,
+              ...(ctx.visionReadFiles ? { admittedFile: ctx.visionReadFiles.get(parsed.paths[i]!) ?? null } : {}),
+            });
+            // `maxBytes` already rejected an over-cap file from its `stat`;
+            // this covers the one case that cannot: a file that grew
+            // between the stat and the read.
+            if (loaded.bytes.byteLength > options.maxImageBytes) {
+              return errorResult(
+                `image ${loaded.path} exceeds maxImageBytes=${options.maxImageBytes}`,
+              );
+            }
+            images.push({
+              id: i + 1,
+              bytes: loaded.bytes,
+              mimeType: loaded.mimeType,
+              mimeTypeSource: loaded.mimeTypeSource,
+              path: loaded.path,
+            });
+          } catch (error) {
+            if (error instanceof ImageFileNotFoundError) {
+              return errorResult(error.message, { reason: "image-file-not-found", retryable: false, path: error.path });
+            }
+            if (
+              error instanceof UnsupportedImageFormatError ||
+              error instanceof ImageTooLargeError ||
+              error instanceof NotARegularFileError
+            ) {
+              return errorResult(error.message);
+            }
             return errorResult(
-              `image ${loaded.path} exceeds maxImageBytes=${options.maxImageBytes}`,
+              `failed to load image: ${(error as Error).message}`,
             );
           }
-          images.push({
-            id: i + 1,
-            bytes: loaded.bytes,
-            mimeType: loaded.mimeType,
-            mimeTypeSource: loaded.mimeTypeSource,
-            path: loaded.path,
-          });
-        } catch (error) {
-          if (
-            error instanceof UnsupportedImageFormatError ||
-            error instanceof ImageTooLargeError ||
-            error instanceof NotARegularFileError
-          ) {
-            return errorResult(error.message);
-          }
-          return errorResult(
-            `failed to load image: ${(error as Error).message}`,
-          );
         }
-      }
 
-      try {
-        const result = await provider.describeImage({
-          prompt: parsed.prompt,
-          images: images.map(({ id, bytes, mimeType }) => ({
-            id,
-            bytes,
-            mimeType,
-          })),
-          signal: ctx.signal,
-        });
-        return compressToolResult(
-          {
-            tool: "vision.describe",
-            status: "ok",
-            output: result.text,
-            details: {
-              provider: provider.name,
-              images: images.map((img) => ({
-                id: img.id,
-                path: img.path,
-                bytes: img.bytes.byteLength,
-                mimeType: img.mimeType,
-                mimeTypeSource: img.mimeTypeSource,
-              })),
-              durationMs: result.durationMs,
+        try {
+          scope?.beforeSend?.();
+          const result = await provider.describeImage({
+            prompt: parsed.prompt,
+            images: images.map(({ id, bytes, mimeType }) => ({
+              id,
+              bytes,
+              mimeType,
+            })),
+            ...(scope?.beforeSend ? { beforeSend: scope.beforeSend } : {}),
+            ...(scope?.requestBudget ? { requestBudget: scope.requestBudget } : {}),
+            signal: scope?.signal ?? ctx.signal,
+          });
+          completed = result;
+          return compressToolResult(
+            {
+              tool: "vision.describe",
+              status: "ok",
+              output: result.text,
+              details: {
+                provider: provider.name,
+                images: images.map((img) => ({
+                  id: img.id,
+                  path: img.path,
+                  bytes: img.bytes.byteLength,
+                  mimeType: img.mimeType,
+                  mimeTypeSource: img.mimeTypeSource,
+                })),
+                durationMs: result.durationMs,
+              },
             },
-          },
-          VISION_COMPRESSOR_OPTIONS,
-        );
-      } catch (error) {
-        if (error instanceof VisionUnsupportedError) {
-          // The capability flipped under the call: a local profile swap
-          // to a text-only model, or the service rejected the image for
-          // a model nobody had described (`ModelCannotSeeError`, which
-          // recorded it). Same terminal answer as the up-front refusal.
-          return cannotSeeResult(provider, options, error.message);
+            VISION_COMPRESSOR_OPTIONS,
+          );
+        } catch (error) {
+          if (error instanceof VisionUnsupportedError) {
+            // The capability flipped under the call: a local profile swap
+            // to a text-only model, or the service rejected the image for
+            // a model nobody had described (`ModelCannotSeeError`, which
+            // recorded it). Same terminal answer as the up-front refusal.
+            return cannotSeeResult(provider, options, error.message);
+          }
+          return errorResult(`vision call failed: ${(error as Error).message}`);
         }
-        return errorResult(`vision call failed: ${(error as Error).message}`);
-      }
+      } finally { scope?.finish(completed); }
     },
   };
 }

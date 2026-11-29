@@ -264,11 +264,13 @@ export async function executeBatch(
   const invokeRegistry = async (
     input: BatchCallInput,
   ): Promise<CompressedToolResult> => {
+    const vision = input.call.tool === "vision.describe" ? ctx.vision : undefined;
     try {
       // The session's folder, for approval rules scoped to a project.
       return await runWithApprovalWorkdir(ctx.workingDir, () => registry.invoke(input.call.tool, input.call.args, {
         ...(ctx.workspaceSkills ? { workspaceSkills: ctx.workspaceSkills } : {}),
         ...(ctx.modelMode ? { modelMode: ctx.modelMode } : {}),
+        ...(ctx.modelModeSource ? { modelModeSource: ctx.modelModeSource } : {}),
         ...(ctx.contextWindowTokens !== undefined ? { contextWindowTokens: ctx.contextWindowTokens } : {}),
         workingDir: ctx.workingDir,
         sessionId: ctx.sessionId,
@@ -282,6 +284,11 @@ export async function executeBatch(
           : {}),
         ...(ctx.incognito === true ? { incognito: true } : {}),
         ...(ctx.providerId !== undefined ? { providerId: ctx.providerId } : {}),
+        ...(ctx.model !== undefined ? { model: ctx.model } : {}),
+        ...(vision?.providerId !== undefined ? { providerId: vision.providerId } : {}),
+        ...(vision?.model !== undefined ? { model: vision.model } : {}),
+        ...(vision?.modelMode !== undefined ? { modelMode: vision.modelMode } : {}),
+        ...(vision?.modelModeSource !== undefined ? { modelModeSource: vision.modelModeSource } : {}),
         ...(ctx.project !== undefined ? { project: ctx.project } : {}),
         ...(ctx.projectRef !== undefined ? { projectRef: ctx.projectRef } : {}),
         ...(ctx.tracker ? { fileVersions: ctx.tracker.fileVersions } : {}),

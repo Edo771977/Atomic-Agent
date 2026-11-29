@@ -56,6 +56,7 @@ async function buildOrSkip(
  * was built from.
  */
 export type ConstraintsActive = () => boolean;
+type ImageRequestPolicy = ProviderEndpoint & { kind: LlmProviderConfigEntry["kind"]; privacyShield?: "on" | "off" | "auto" };
 
 /**
  * Most per-turn model copies kept per provider (ATO-1148); the least
@@ -84,6 +85,7 @@ function liveLocalModelsUrl(): string | undefined {
 export class ProviderRegistry {
   private readonly providers: Map<string, LlmProvider>;
   private readonly entries: Map<string, LlmProviderConfigEntry>;
+  private readonly imagePolicies = new WeakMap<LlmProvider, () => ImageRequestPolicy>();
   private activeTextId: string;
   private readonly activeTextListeners = new Set<(id: string) => void>();
   private readonly constraintsActive: ConstraintsActive;
@@ -109,6 +111,10 @@ export class ProviderRegistry {
     this.providers = providers;
     this.entries = entries;
     this.constraintsActive = constraintsActive;
+    for (const [id, provider] of providers) {
+      const entry = entries.get(id);
+      if (entry !== undefined) this.rememberImagePolicy(provider, entry);
+    }
   }
 
   /**
@@ -118,7 +124,9 @@ export class ProviderRegistry {
    * allow, and any call with no policy frame while constraints exist.
    */
   private guard(provider: LlmProvider, entry: LlmProviderConfigEntry): LlmProvider {
-    return guardProvider(provider, { constraintsActive: this.constraintsActive, endpoint: endpointReader(entry) });
+    const guarded = guardProvider(provider, { constraintsActive: this.constraintsActive, endpoint: endpointReader(entry) });
+    this.rememberImagePolicy(guarded, entry);
+    return guarded;
   }
 
   static async fromConfig(
@@ -188,6 +196,23 @@ export class ProviderRegistry {
     const entry = this.entries.get(id);
     return entry === undefined ? undefined : { id: entry.id, kind: entry.kind, url: entry.url,
       baseUrl: entry.baseUrl, defaultChatModel: entry.defaultChatModel };
+  }
+
+  private rememberImagePolicy(provider: LlmProvider, entry: LlmProviderConfigEntry): void {
+    const endpoint = endpointReader(entry);
+    const shield = entry.privacy?.shield;
+    const kind = entry.kind;
+    this.imagePolicies.set(provider, () => ({ ...endpoint(), kind, ...(shield === undefined ? {} : { privacyShield: shield }) }));
+  }
+
+  /** Policy of this loaded handle: an id reload cannot reclassify an in-flight image. */
+  getImageRequestPolicy(subject: string | LlmProvider): ImageRequestPolicy | undefined {
+    const provider = typeof subject === "string" ? this.providers.get(subject) : subject;
+    if (provider === undefined) return undefined;
+    const policy = this.imagePolicies.get(provider)?.();
+    if (policy === undefined) return undefined;
+    const imageUrl = provider.imageRequestBaseUrl;
+    return { ...policy, ...(imageUrl === undefined ? {} : { url: imageUrl }) };
   }
 
   /**
