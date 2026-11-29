@@ -34,3 +34,7 @@ The consolidated tree was compared exactly with the tested backup. All four stat
 ## Complete required selection
 
 The exact requested selection (now also including memory and step persistence) completed with **10,221 passed, 28 failed and 193 skipped**. All 28 failure names reproduce on main `624a424f9`: 27 in the selected known-failure files and the real-child Composio spawn failure in its additional isolated main run. The isolated branch Composio rerun passes. The selected main baseline also contains one TUI failure outside this PR selection; it is not a complete main-suite run. No new skip, timeout change or exclusion was introduced. **The complete selection is not green.** See [normalized results and red-first probes](w52-fourth-verification.json).
+
+## Final main integration
+
+Main `96778c9ed` (#331) was merged without conflict after the complete selection above. All four requested static/documentation checks pass again (666 existing test-type diagnostics, no new errors). The affected detector/step/config/compressor/flush/startup/Windows selection passes **2,387 tests, zero failures, one existing skip**; a separate HTTP launch-boundary run passes all **six** cases, including #327 outside-read-scope consent. All six real serve startups pass again. These are focused post-merge checks, not a repeat of the entire selection.
