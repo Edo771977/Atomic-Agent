@@ -19,5 +19,6 @@ export function refuseApproval(approvals: ApprovalGate, request: ApprovalRequest
     approved: false,
     reason: LAUNCH_APPROVAL_REFUSAL,
     automatic: true,
+    unavailable: true,
   });
 }

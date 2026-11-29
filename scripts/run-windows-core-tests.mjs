@@ -23,6 +23,8 @@ export const externalCriticalFiles = [
   'src/cli/launch-security.test.ts',
   'src/cli/launch-consent.test.ts',
   'src/cli/launch-process.test.ts',
+  'src/http/http-launch-binding.test.ts',
+  'src/local-llm/core/core-process-identity.test.ts',
   'src/http/launch-token.test.ts',
   'src/http/launch-runtime-boundaries.test.ts',
 ];
@@ -150,6 +152,7 @@ export const supplementalFiles = [
   'src/llm/provider/subscription-cli/vendor-operating-env.test.ts',
   'src/tools/os/shell-command-guard/marker-reset-scope.test.ts',
   'src/llm/provider/subscription-cli/vendor-cli-env.test.ts',
+  'src/llm/provider/openai/credential-punctuation.test.ts',
   'src/runtime/ripgrep-resolver.test.ts',
   'src/tools/os/fs/fs-grep.test.ts',
   'src/session/project-receipts.test.ts',
@@ -186,6 +189,10 @@ export const supplementalFiles = [
   'src/llm/provider/subscription-cli/host-environment.test.ts',
   'src/llm/provider/subscription-cli/windows-cli-shim.test.ts',
   'src/llm/provider/subscription-cli/windows-wiring.test.ts',
+  // W10.1: wire text, profile/grammar/parser/transport and actual TUI rendering.
+  'src/llm/grammar/text-contract.test.ts',
+  'src/llm/provider/openai/think-tag-safe.test.ts',
+  'src/tui/chat/user-bubble.test.tsx',
   'src/tui/open-terminal-window.test.ts',
   'src/tui/components/logo-art.generated.test.ts',
   'src/tui/skills/skill-slash-live.test.tsx',

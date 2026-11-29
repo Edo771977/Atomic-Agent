@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { getConfig } from "../config/index.js";
 import { launchChildEnv } from "./launch-child-env.js";
+import { cliChildEnv } from "../llm/provider/subscription-cli/cli-child-env.js";
 vi.mock("../config/index.js", () => ({ resolveStateDir: () => "/fixture", getConfig: vi.fn(() => ({})) }));
 
 // Dynamic loading makes the pre-import failure an assertion about the missing command.
@@ -17,6 +18,24 @@ const command = async () => {
 afterEach(() => vi.restoreAllMocks());
 const owner = "owner-sentinel-never-in-client";
 const token = "atag_" + "L".repeat(43);
+it.each(["1", "true", "yes", "00000001"])("short credential value %s preserves ordinary settings and telemetry opt-outs", value => {
+  vi.mocked(getConfig).mockReturnValue({ llm: { providers: [{ apiKey: value }] } } as never);
+  const base = { OPENAI_API_KEY: value, CUSTOM_TOKEN: value, ORDINARY_SETTING: value,
+    DISABLE_TELEMETRY: "1", DO_NOT_TRACK: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" };
+  for (const env of [cliChildEnv(undefined, base), launchChildEnv(base, value)]) {
+    expect(env).toMatchObject({ ORDINARY_SETTING: value, DISABLE_TELEMETRY: "1", DO_NOT_TRACK: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" });
+    expect(env.OPENAI_API_KEY).toBeUndefined(); expect(env.CUSTOM_TOKEN).toBeUndefined();
+  }
+});
+it("filters long credential aliases while always preserving documented telemetry opt-outs", () => {
+  vi.mocked(getConfig).mockReturnValue({ llm: { providers: [{ apiKey: "long-secret" }] } } as never);
+  const base = { OPENAI_API_KEY: "long-secret", ALIAS: "long-secret", DISABLE_TELEMETRY: "long-secret",
+    DO_NOT_TRACK: "long-secret", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "long-secret" };
+  for (const env of [cliChildEnv(undefined, base), launchChildEnv(base)]) {
+    expect(env.ALIAS).toBeUndefined();
+    expect(env).toMatchObject({ DISABLE_TELEMETRY: "long-secret", DO_NOT_TRACK: "long-secret", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "long-secret" });
+  }
+});
 function fixture(mode = "exit") {
   let output = ""; let received: NodeJS.ProcessEnv = {}; let argv: string[] = [];
   const release = vi.fn(); const issueToken = vi.fn(() => ({ ok: true, token, release }));
@@ -31,7 +50,7 @@ function fixture(mode = "exit") {
   return { release, issueToken, findServe, spawn, received: () => received, argv: () => argv, output: () => output,
     deps: { env: { PATH: "/bin", LANG: "it_IT", LAUNCH_OUTPUT: "/synthetic/client-output", ATOMIC_AGENT_API_KEY: owner, ANTHROPIC_API_KEY: "anthropic-secret", OPENAI_API_KEY: "openai-secret", AWS_SECRET_ACCESS_KEY: "cloud-secret", AWS_ACCESS_KEY_ID: "cloud-id", GOOGLE_APPLICATION_CREDENTIALS: "/private/credentials", OWNER_ALIAS: owner, CUSTOM_CREDENTIAL: "configured-secret" },
       stateDir: () => "/fixture", cwd: () => "/work", findBinary: () => "/bin/cli", resolveKey: () => ({ key: owner }),
-      checkKey: async () => true, findServe, issueToken, spawn,
+      checkKey: async () => true, verifyServe: async () => true, findServe, issueToken, spawn,
       write: (t: string) => { output += t; }, writeErr: (t: string) => { output += t; } } };
 }
 it.each(["claude", "codex", "opencode"])("%s receives only a launch token and non-secret environment", async agent => {
@@ -52,6 +71,14 @@ it.each(["error", "throw", "signal"])("revokes on child %s without printing cred
   const { launchCommand } = await command(); const f = fixture(mode);
   expect(await launchCommand(["codex"], f.deps)).toBe(mode === "signal" ? 143 : 1);
   expect(f.release).toHaveBeenCalledTimes(1); expect(f.output()).not.toContain(token); expect(f.output()).not.toContain(owner);
+});
+it("preserves the client exit code when credential release exhausts retries, without logging secrets", async () => {
+  const { launchCommand } = await command(); const f = fixture();
+  f.release.mockImplementation(() => { throw new Error(token + owner); });
+  expect(await launchCommand(["codex"], f.deps)).toBe(7);
+  expect(f.release).toHaveBeenCalledTimes(1);
+  expect(f.output()).toContain("could not revoke");
+  expect(f.output()).not.toContain(token); expect(f.output()).not.toContain(owner);
 });
 it("refuses a marked child before accessing keys, starting a server or issuing a token", async () => {
   const { launchCommand } = await command(); const f = fixture(); f.deps.env = { ...f.deps.env, ATOMIC_AGENT_TOOL_CHILD: "1" } as never;

@@ -64,7 +64,7 @@ interface Point {
   priorQuestions: number;
   text: string;
   at: number;
-  body: { files?: unknown; acceptFailed?: unknown; skip?: unknown; expectPlanHash?: unknown; expectTranscriptRev?: unknown };
+  body: { conversation?: unknown; files?: unknown; acceptFailed?: unknown; skip?: unknown; expectPlanHash?: unknown; expectTranscriptRev?: unknown };
 }
 
 export function createListRewindPointsHandler(): HttpHandler {
@@ -90,6 +90,12 @@ export function createRewindHandler(preview: boolean): HttpHandler {
     const point = await readPoint(req, res, ctx);
     if (point === null) return;
     const { session, turnIndex, text, at } = point;
+    const restoreConversation = point.body.conversation !== false;
+    const restoreFiles = point.body.files !== false;
+    if (!restoreConversation && !restoreFiles) {
+      sendError(res, 400, openaiError("files and conversation cannot both be false", "invalid_request_error", "conversation"));
+      return;
+    }
     const acceptFailed = point.body.acceptFailed;
     if (!preview && acceptFailed !== undefined && typeof acceptFailed !== "boolean") {
       sendError(res, 400, openaiError("acceptFailed must be a boolean", "invalid_request_error", "acceptFailed"));
@@ -156,13 +162,13 @@ export function createRewindHandler(preview: boolean): HttpHandler {
         incomplete: files.incomplete,
         skipped: files.skipped,
         uncovered: uncoveredToolCalls(removed),
+        filesOnly: true,
         planHash: hashOf(files, session),
         transcriptRev: transcriptRev(session, turnIndex),
       });
       return;
     }
     // `files: false` takes back only the conversation.
-    const restoreFiles = point.body.files !== false;
     // Issue #74: the restore and the save run under the chat's turn lock,
     // so a turn sent meanwhile queues behind the rewind instead of being
     // overwritten by it. Checked and queued in one tick: nothing can start
@@ -194,7 +200,7 @@ export function createRewindHandler(preview: boolean): HttpHandler {
         const checkedRev = transcriptRev(current, turnIndex);
         if (typeof expectTranscriptRev === "string" && checkedRev !== expectTranscriptRev) return { refused: "plan_changed" };
         // A compaction started on this chat would summarise the rows removed.
-        ctx.runtime.cancelSessionCompaction(session.id);
+        if (restoreConversation) ctx.runtime.cancelSessionCompaction(session.id);
         const done = restoreFiles
           ? await applyFileRestore(store, session.id, applied)
           : { restored: [], deleted: [], failed: [] };
@@ -212,6 +218,9 @@ export function createRewindHandler(preview: boolean): HttpHandler {
         if (latest !== null && transcriptRev(latest, turnIndex) !== checkedRev) return { refused: "plan_changed", done };
         const final = latest === null ? null : replan(latest);
         if (final === null || !final.ok) return { refused: final?.code ?? "point_mismatch", done };
+        // Files-only retains all chat state and copies after the same
+        // in-lock transcript and restore checks as an ordinary rewind.
+        if (!restoreConversation) return { done };
         ctx.runtime.sessionStore.save(final.state);
         releasePrivacyVault(session.id);
         ctx.runtime.sessionStore.clearTurnProgress(session.id);
@@ -245,6 +254,7 @@ export function createRewindHandler(preview: boolean): HttpHandler {
       id: session.id,
       text,
       ...outcome.done,
+      ...(!restoreConversation && outcome.done.failed.length > 0 ? { partial: true } : {}),
       notRestorable: restoreFiles ? applied.notRestorable : [],
       incomplete: restoreFiles && applied.incomplete,
       skipped: restoreFiles ? applied.skipped : [],
@@ -302,7 +312,7 @@ async function readPoint(
   ctx: HandlerContext,
 ): Promise<Point | null> {
   const id = ctx.params.id ?? "";
-  let body: { priorQuestions?: unknown; expectText?: unknown; files?: unknown; acceptFailed?: unknown; skip?: unknown; expectPlanHash?: unknown; expectTranscriptRev?: unknown } | null;
+  let body: { priorQuestions?: unknown; expectText?: unknown; conversation?: unknown; files?: unknown; acceptFailed?: unknown; skip?: unknown; expectPlanHash?: unknown; expectTranscriptRev?: unknown } | null;
   try {
     body = (await readJsonBody<unknown>(req)) as typeof body;
   } catch (err) {

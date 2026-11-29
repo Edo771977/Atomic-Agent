@@ -22,7 +22,7 @@ vi.mock("../tools/os/fs/fs-checkpoint-restore.js", async (importOriginal) => {
   };
 });
 
-describe("rewind holds the chat's turn lock", () => {
+describe.each([true, false])("rewind holds the chat's turn lock (conversation: %s)", (conversation) => {
   let harness: Harness;
   beforeEach(async () => { harness = await startTestHarness(); });
   afterEach(async () => { hooks.duringRestore = null; await harness.cleanup(); });
@@ -44,6 +44,7 @@ describe("rewind holds the chat's turn lock", () => {
     let turn: Promise<unknown> | undefined;
     hooks.duringRestore = async () => {
       hooks.duringRestore = null;
+      expect(harness.runtime.turnController.isBusy(state.id)).toBe(true);
       const latest = harness.runtime.sessionStore.load("rw-lock")!;
       turn = harness.runtime.runTurn(latest, "sent during the rewind", { origin: "http" });
       // Give an unlocked turn every chance to finish before the rewind saves.
@@ -52,13 +53,13 @@ describe("rewind holds the chat's turn lock", () => {
     const res = await fetch(`${harness.baseUrl}/api/sessions/rw-lock/rewind`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ priorQuestions: 1, expectText: "second" }),
+      body: JSON.stringify({ priorQuestions: 1, expectText: "second", conversation }),
     });
     expect(res.status).toBe(200);
     await turn;
     const stored = harness.runtime.sessionStore.load("rw-lock")!;
     const texts = stored.turns.filter((t) => t.kind === "user").map((t) => (t as { text: string }).text);
-    expect(texts).toEqual(["first", "sent during the rewind"]);
+    expect(texts).toEqual(conversation ? ["first", "sent during the rewind"] : ["first", "second", "sent during the rewind"]);
   });
 
   it("an unrelated write during the restore (a next-step suggestion) neither refuses nor is lost", async () => {
@@ -77,17 +78,18 @@ describe("rewind holds the chat's turn lock", () => {
     harness.runtime.sessionStore.save(state);
     hooks.duringRestore = async () => {
       hooks.duringRestore = null;
+      expect(harness.runtime.turnController.isBusy(state.id)).toBe(true);
       const latest = harness.runtime.sessionStore.load("rw-meta")!;
       harness.runtime.sessionStore.save({ ...latest, metadata: { ...latest.metadata, note: "kept" }, updatedAt: latest.updatedAt + 5 });
     };
     const res = await fetch(`${harness.baseUrl}/api/sessions/rw-meta/rewind`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ priorQuestions: 1, expectText: "second" }),
+      body: JSON.stringify({ priorQuestions: 1, expectText: "second", conversation }),
     });
     expect(res.status).toBe(200);
     const stored = harness.runtime.sessionStore.load("rw-meta")!;
-    expect(stored.turns.map((t) => t.kind)).toEqual(["user", "assistant_reply"]);
+    expect(stored.turns.map((t) => t.kind)).toEqual(conversation ? ["user", "assistant_reply"] : ["user", "assistant_reply", "user", "assistant_reply"]);
     expect(stored.metadata.note).toBe("kept");
   });
 
@@ -115,7 +117,7 @@ describe("rewind holds the chat's turn lock", () => {
     const res = await fetch(`${harness.baseUrl}/api/sessions/rw-row/rewind`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ priorQuestions: 1, expectText: "second" }),
+      body: JSON.stringify({ priorQuestions: 1, expectText: "second", conversation }),
     });
     expect(res.status).toBe(409);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("plan_changed");
@@ -151,7 +153,7 @@ describe("rewind holds the chat's turn lock", () => {
     const res = await fetch(`${harness.baseUrl}/api/sessions/rw-dmg/rewind`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ priorQuestions: 1, expectText: "second" }),
+      body: JSON.stringify({ priorQuestions: 1, expectText: "second", conversation }),
     });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: { code: "restore_failed" }, failed: [{ path: file, error: "saved copy is damaged" }] });

@@ -25,6 +25,8 @@ export type SessionPickerSearch = (
  * output is never parsed.
  */
 export type SessionTextSource = (sessionId: string) => readonly { text: string }[];
+/** Text normalized off the input path by the picker build. */
+export type PreparedSessionText = (entry: SessionPickerEntry) => { raw: string; lower: string } | undefined;
 
 /** Text kept per session for matching; a longer transcript is searched in its first part. */
 export const SEARCH_TEXT_MAX_CHARS = 200_000;
@@ -44,6 +46,7 @@ export const SEARCH_SNIPPET_CHARS = 46;
  */
 export function createSessionPickerSearch(
   source?: SessionTextSource,
+  prepared?: PreparedSessionText,
 ): SessionPickerSearch {
   const texts = new Map<string, { updatedAt: number; raw: string; lower: string }>();
   let last: {
@@ -53,6 +56,7 @@ export function createSessionPickerSearch(
   } | null = null;
 
   const textOf = (entry: SessionPickerEntry) => {
+    if (prepared) return prepared(entry) ?? { raw: "", lower: "" };
     const hit = texts.get(entry.sessionId);
     if (hit && hit.updatedAt === entry.updatedAt) return hit;
     let raw = "";
@@ -84,7 +88,7 @@ export function createSessionPickerSearch(
         result.push(entry);
         continue;
       }
-      if (!source) continue;
+      if (!source && !prepared) continue;
       const text = textOf(entry);
       const at = text.lower.indexOf(needle);
       if (at < 0) continue;
@@ -128,8 +132,9 @@ export const INDEXED_SEARCH_LIMIT = 25;
 export function createIndexedSessionPickerSearch(
   index: IndexedSessionSource,
   source?: SessionTextSource,
+  prepared?: PreparedSessionText,
 ): SessionPickerSearch {
-  const local = createSessionPickerSearch(source);
+  const local = createSessionPickerSearch(source, prepared);
   let last: {
     entries: readonly SessionPickerEntry[];
     query: string;
@@ -149,11 +154,19 @@ export function createIndexedSessionPickerSearch(
     } catch {
       // The loaded-list answer stands.
     }
-    const seen = new Set(entries.map((e) => e.sessionId));
+    const loaded = new Map(entries.map(entry => [entry.sessionId, entry]));
+    const seen = new Set(prepared
+      ? [...matched.map(entry => entry.sessionId), ...entries.filter(entry => prepared(entry) !== undefined).map(entry => entry.sessionId)]
+      : entries.map(entry => entry.sessionId));
     const extra: SessionPickerEntry[] = [];
     for (const hit of hits) {
       if (seen.has(hit.sessionId)) continue;
       seen.add(hit.sessionId);
+      const existing = loaded.get(hit.sessionId);
+      if (existing) {
+        extra.push({ ...existing, preview: snippetFromHit(hit.snippet, SEARCH_SNIPPET_CHARS) });
+        continue;
+      }
       extra.push({
         sessionId: hit.sessionId,
         workingDir: hit.workingDir,
@@ -202,7 +215,8 @@ export function snippetAround(
   return `${start > 0 ? "…" : ""}${body}${end < text.length ? "…" : ""}`;
 }
 
-function joinCapped(lines: readonly { text: string }[], max: number): string {
+/** A session's lines joined, at most `max` characters: the text the matcher keeps. */
+export function joinCapped(lines: readonly { text: string }[], max: number): string {
   let out = "";
   for (const line of lines) {
     if (out.length >= max) break;

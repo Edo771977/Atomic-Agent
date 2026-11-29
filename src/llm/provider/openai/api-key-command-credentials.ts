@@ -6,6 +6,17 @@ export interface KeyCommandCredentials {
   values?: readonly string[];
 }
 
+/** Alias matching must not turn ordinary switches into credential values. */
+export function isCredentialAliasValue(value: string | undefined): value is string {
+  return typeof value === "string" && value.trim().length >= 8 &&
+    !/^(?:true|false|yes|no|on|off|[+-]?\d{1,8}(?:\.\d{1,8})?)$/i.test(value.trim());
+}
+
+/** These documented CLI privacy switches must survive credential value filtering. */
+export function isCliTelemetryOptOut(name: string): boolean {
+  return /^(DISABLE_TELEMETRY|DO_NOT_TRACK|CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC)$/i.test(name);
+}
+
 /** Explicit credential references remain sensitive even under ordinary names. */
 export function apiKeyCommandCredentials(
   config: Partial<Pick<AtomicAgentConfig, "llm" | "localModels" | "webhooks" | "mcp" | "web" | "composio">>,

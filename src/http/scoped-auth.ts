@@ -13,7 +13,7 @@ import {
   sendJson,
 } from "./request-context.js";
 import { secretEquals } from "./secret-equal.js";
-import { HTTP_LAUNCH_ROUTES, isLiveHttpLaunch } from "./http-launch-binding.js";
+import { HTTP_LAUNCH_ROUTES, createHttpLaunchMonitor, type HttpLaunchMonitor } from "./http-launch-binding.js";
 
 /** Who sent a request: the serve key, or one named token. */
 export interface HttpCaller {
@@ -25,6 +25,7 @@ export interface HttpCaller {
 
 export interface ScopedAuthInput {
   apiKey: string | null;
+  launchMonitor?: HttpLaunchMonitor;
   namedTokens?: () => readonly StoredHttpToken[];
   /** What the matched route needs. */
   scope: HttpScope;
@@ -38,18 +39,24 @@ export interface ScopedAuthInput {
  * token. Each named token is compared in constant time on its hash, and
  * the loop never stops early, so timing does not say which one matched.
  */
-export function identifyCaller(
+export async function identifyCaller(
   presented: string | null,
   apiKey: string,
   namedTokens: () => readonly StoredHttpToken[],
-): HttpCaller | null {
+  monitor: HttpLaunchMonitor = createHttpLaunchMonitor(),
+): Promise<HttpCaller | null> {
   if (secretEquals(presented, apiKey)) return { name: "api-key", role: "owner" };
   if (typeof presented !== "string" || presented.length === 0) return null;
   let found: StoredHttpToken | null = null;
-  for (const token of namedTokens()) {
+  const tokens = namedTokens();
+  monitor.retain(tokens.flatMap(token => token.launch ? [token.launch] : []));
+  for (const token of tokens) {
     if (secretEquals(hashHttpToken(presented, token.launch), token.sha256) && found === null) found = token;
   }
-  if (found?.launch && !isLiveHttpLaunch(found.launch)) return null;
+  if (found?.launch && !await monitor.authorize(found.launch)) return null;
+  // Registration can await an OS probe: a revocation during that wait wins.
+  if (found?.launch && !namedTokens().some(token => token.name === found!.name &&
+      token.role === found!.role && secretEquals(token.sha256, found!.sha256))) return null;
   return found ? { name: found.name, role: found.role, ...(found.launch ? { launch: true as const } : {}) } : null;
 }
 
@@ -59,12 +66,12 @@ export function identifyCaller(
  *
  * The serve key authorizes all routes. Named tokens authorize their role scopes.
  */
-export function authorizeRequest(
+export async function authorizeRequest(
   req: IncomingMessage,
   res: ServerResponse,
   input: ScopedAuthInput,
   throttle?: AuthThrottle,
-): boolean {
+): Promise<boolean> {
   if (input.apiKey === null || !input.namedTokens) {
     const allowed = enforceAuth(req, res, input.apiKey, throttle);
     if (allowed && input.apiKey !== null) input.onAuthorized?.({ name: "api-key", role: "owner" });
@@ -77,7 +84,8 @@ export function authorizeRequest(
     return false;
   }
   const presented = getBearerToken(req) ?? getHeader(req, "x-api-key");
-  const caller = identifyCaller(presented, input.apiKey, input.namedTokens);
+  const monitor = input.launchMonitor ?? createHttpLaunchMonitor();
+  const caller = await identifyCaller(presented, input.apiKey, input.namedTokens, monitor);
   if (!caller) {
     throttle?.failed(address);
     sendInvalidApiKey(res);
@@ -95,7 +103,7 @@ export function authorizeRequest(
       for (const token of registry()) {
         if (secretEquals(hashHttpToken(presented!, token.launch), token.sha256) && token.name === caller.name &&
             roleHasScope(token.role, input.scope) &&
-            (!token.launch || isLiveHttpLaunch(token.launch) && HTTP_LAUNCH_ROUTES.includes(input.route))) allowed = true;
+            (!token.launch || monitor.isLive(token.launch) && HTTP_LAUNCH_ROUTES.includes(input.route))) allowed = true;
       }
       return allowed;
     });

@@ -9,6 +9,8 @@ const refusalBodies = [
   { error: { message: openAiMessage, param: "temperature", code: "unsupported_value" } },
   { error: { message: openAiMessage } },
   ...["unsupported_value", "unsupported_parameter"].map(code => ({ error: { message: "The requested setting was rejected", param: "temperature", code } })),
+  ...["unsupported_value", "unsupported_parameter"].flatMap(code =>
+    ["prompt", "top_p"].map(param => ({ error: { message: openAiMessage, param, code } }))),
 ];
 
 async function call(mode: "complete" | "completeStream", refusal: unknown): Promise<Record<string, unknown>[]> {
@@ -41,7 +43,8 @@ describe.each(["complete", "completeStream"] as const)("OpenAI/Azure deployment 
   it.each([
     { error: { message: "Invalid max_tokens", request: { prompt: openAiMessage } } },
     { error: { message: `Invalid prompt: "${openAiMessage}"` } },
-    { error: { message: openAiMessage, param: "prompt", code: "unsupported_value" } },
+    { error: { message: `Invalid prompt: "${openAiMessage}"`, param: "prompt", code: "unsupported_value" } },
+    { error: { message: "Unsupported parameter: top_p", param: "top_p", code: "unsupported_parameter" } },
     { error: { message: "top_k is unsupported; request had temperature: 0" } },
     { error: { message: "unsupported parameter: max_tokens; temperature: 0" } },
   ])("does not infer a temperature refusal from a prompt echo: %j", async body => {
