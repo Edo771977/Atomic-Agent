@@ -392,3 +392,19 @@ describe("third review: malformed calls never become implicit raw replies", () =
     expect(callLike(`${"a".repeat(270_000)} {"name":"my-app","version":"1"}`)).toBe(false);
   });
 });
+
+
+describe("third review: trailing tagged reasoning is not trailing answer prose", () => {
+  for (const profile of [PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE]) for (const transport of ["grammar", "native_tools"] as const) {
+    it(`keeps an array followed by closed reasoning (${profile.id}/${transport})`, async () => {
+      const body = `${call}<think>explanation within reasoning tags</think>`;
+      const content = profile === QWEN_THINK_PROFILE && transport === "grammar" ? `</think>${body}` : body;
+      const f = fixture([completion(content, { grammarSkipped: true })], profile, transport);
+      const outcome = await f.run();
+      expect(outcome.terminal).toBeNull();
+      expect(f.provider).toHaveBeenCalledTimes(1);
+      expect(f.noop).toHaveBeenCalledTimes(1);
+      expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["test.noop"]);
+    });
+  }
+});
