@@ -12,6 +12,11 @@ it("makes conservative disconnected-consumer false positives reviewable", () => 
   for (const term of ["disconnected-consumer false positives", "git commit -m", "rg 'atag", "independent command"]) expect(text).toContain(term);
 });
 
+it("bounds parameter consumers to local bindings and bare script to its input pipeline", () => {
+  const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
+  for (const term of ["positional parameters", "assigned on the same line", "literal IFS assignment", "connected upstream producer", "inherited editor/pager"]) expect(text).toContain(term);
+});
+
 it("states literal co-presence, flow-free decisions and explicit consent metadata", () => {
   const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
   for (const example of ["literal credential text", "code consumer", "no script-flow", "requireExplicitDecision", "file or network"]) expect(text).toContain(example);

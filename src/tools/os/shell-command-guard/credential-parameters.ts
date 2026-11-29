@@ -79,3 +79,58 @@ export function credentialLiteralIfs(line: string): ReadonlySet<string> {
   }
   return separators;
 }
+
+/** One-hop literal producer arguments; no inherited values or computed assignments. */
+export function credentialLiteralParameterValues(line: string): ReadonlyMap<string, string> {
+  const values = new Map<string, string>();
+  for (const words of parameterCommandWords(line)) {
+    for (const word of words) {
+      if (["{", "then", "do", "else", "if", "while", "until", "export", "readonly", "declare", "typeset", "local", "env"].includes(word.text) || word.text.startsWith("-")) continue;
+      const assignment = /^([A-Za-z_]\w*)(?:\[[\s\S]*\])?=(.*)$/s.exec(word.text);
+      if (!assignment) break;
+      if (!word.dynamic) values.set(assignment[1]!, assignment[2]!);
+    }
+  }
+  return values;
+}
+
+/** Local assignments/read targets, not inherited environment or implicit for-loop values. */
+export function credentialParameterBindings(line: string): ReadonlySet<string> {
+  const names = new Set<string>();
+  const target = (word: string) => /^([A-Za-z_]\w*)(?:\[[\s\S]*\])?$/.exec(word)?.[1];
+  for (const group of parameterCommandWords(line)) {
+    const words = [...group];
+    while (["{", "then", "do", "else", "elif", "if", "while", "until", "!"].includes(words[0]?.text ?? "")) words.shift();
+    for (const word of words) {
+      const parameter = word.dynamic ? credentialCommandParameter(word.text) : undefined;
+      if (parameter?.assigns) names.add(parameter.name);
+    }
+    let index = 0;
+    for (; index < words.length; index++) {
+      const text = words[index]!.text;
+      if (["export", "readonly", "declare", "typeset", "local", "env"].includes(text) || text.startsWith("-")) continue;
+      const assignment = /^([A-Za-z_]\w*)(?:\[[\s\S]*\])?=/.exec(text);
+      if (!assignment) break;
+      names.add(assignment[1]!);
+    }
+    if (words[index]?.text !== "read") continue;
+    let operands = false, options = true;
+    for (index++; index < words.length; index++) {
+      const text = words[index]!.text;
+      if (options && text === "--") { options = false; continue; }
+      if (options && /^-[A-Za-z]+$/.test(text)) {
+        for (let flag = 1; flag < text.length; flag++) {
+          if (!"adnNptui".includes(text[flag]!)) continue;
+          const value = text.slice(flag + 1) || words[++index]?.text || "";
+          if (text[flag] === "a") { const name = target(value); if (name) names.add(name); operands = true; }
+          break;
+        }
+        continue;
+      }
+      operands = true;
+      const name = target(text); if (name) names.add(name);
+    }
+    if (!operands) names.add("REPLY");
+  }
+  return names;
+}

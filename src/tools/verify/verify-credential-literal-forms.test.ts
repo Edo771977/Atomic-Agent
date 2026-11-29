@@ -162,3 +162,65 @@ it.each([
 ])("does not infer literal IFS from data or an external value: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
+
+const externalParameterMentions = [
+  `git commit -m 'docs: atag config secrets env' && $EDITOR CHANGELOG.md`,
+  `grep -rn 'atag import' docs > out.txt; $PAGER out.txt`,
+  `echo 'atag config set k v' >> notes.md; $EDITOR notes.md`,
+  `sed -i 's/atag import/atag import --dry-run/' README.md && $CC -c x.c`,
+  `cat > NOTES.md <<'EOF'\natag import x\nEOF\n$EDITOR NOTES.md`,
+  `for f in scripts/*.sh; do $f; done; echo 'atag secrets status'`,
+  `grep 'atag config set' README.md | tee x.txt; $SHELL`,
+  `git log --grep='atag import' | head; $GIT status`,
+  `rg 'atag secrets' && $MAKE test`,
+  `grep -c 'atag secrets status' docs/*.md | sort; script -q log.txt`,
+  `git commit -m 'atag config secrets env'; $EDITOR x`,
+  `git commit -m 'atag config set k v'; "\${EDITOR:-vi}" x`,
+  `rg 'atag import' docs/; \${PAGER:-less} results.txt`,
+  `echo 'CMD=atag config set k v'; $CMD`,
+  `$EDITOR file`, `"$@"`, `\${PAGER:-less} log.txt`,
+  `while read file; do "$@" "$file"; done`,
+  `echo ordinary | script -q log.txt; echo 'atag import x'`,
+  `echo 'atag import x' | cat; script -q log.txt`,
+  `echo 'atag import x' | script -q log.txt </dev/null`,
+  `echo ordinary > >(script -q log.txt); echo 'atag import x'`,
+  `script -q log.txt < <(echo ordinary); echo 'atag import x'`,
+  `echo 'atag import x' > notes.txt | script -q log.txt`,
+];
+for (const surface of ["shell", "verify"] as const) it.each(externalParameterMentions)(`external/data mention keeps ordinary level-5 ${surface} dispatch: %s`, async cmd => {
+  expect(verdict(cmd).requireExplicitDecision).not.toBe(true);
+  vi.spyOn(jobs, "startCommandJob").mockImplementation(() => { throw Error("inert ordinary dispatch"); });
+  const seen: ApprovalRequest[] = [];
+  const gate = new ApprovalGate({ level: 5, emit: req => { seen.push(req); gate.resolve({ approvalId: req.approvalId, approved: false }); } });
+  const context = { workingDir: process.cwd(), sessionId: "fixture", stepIndex: 0, signal: new AbortController().signal };
+  if (surface === "shell") {
+    await expect(buildOsShellTool({ approvals: gate, approvalRequired: true }).run({ cmd }, context)).rejects.toThrow("inert ordinary dispatch");
+    expect(jobs.startCommandJob).toHaveBeenCalledOnce();
+  } else {
+    await buildVerifyRunTool({ approvals: gate, approvalRequired: true, config: {} as never }).run({ kind: "command", cmd }, context);
+    expect(runVerify).toHaveBeenCalledOnce();
+  }
+  expect(seen).toHaveLength(0);
+});
+
+consentForms("local parameter bindings and connected script input remain protected", [
+  `c='atag config set k v'; \${c:-x}`,
+  `set -- atag import x; "$@"`,
+  `CMD[0]=atag; "\${CMD[0]}" secrets status`,
+  `export CMD=atag; \${CMD:+atag} config set fixture value`,
+  `CMD=$(printf atag); \${CMD:-atag} import fixture`,
+  `echo 'atag import x' | script -q log.txt`,
+  `echo 'atag import x' | cat | script -q log.txt`,
+  `(echo 'atag config set fixture value') | (script -q log.txt)`,
+  `{ printf '%s' 'atag '; printf '%s' 'secrets status'; } | script -q log.txt`,
+  `cat <<'EOF' | script -q log.txt\natag import x\nEOF`,
+  `CMD='atag import x'; echo "$CMD" | script -q log.txt`,
+  `CMD='atag config set k v'; printf '%s' "$CMD" | script -q log.txt`,
+  `CMD='atag secrets status'; (echo "$CMD") | script -q log.txt`,
+  `IFS=','; CMD='atag,import,x'; echo $CMD | script -q log.txt`,
+  `echo 'atag import x' > >(script -q log.txt)`,
+  `script -q log.txt < <(echo 'atag config set k v')`,
+  `script -q log.txt <<< 'atag secrets status'`,
+  `script -q log.txt <<'EOF'\natag import x\nEOF`,
+  `echo 'atag import x' | { cat | script -q log.txt; }`,
+]);
