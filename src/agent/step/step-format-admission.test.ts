@@ -184,6 +184,19 @@ describe("fifth review: concrete arguments are not a tool definition", () => {
   }
 });
 
+describe("fifth review: data exemptions also apply beyond the former scan cap", () => {
+  const examples = ['{"name":"reply"}', '{"tool":"reply"}', '{"name":"os.shell.run","parameters":{"type":"object","properties":{"cmd":{"type":"string"}}}}'];
+  for (const transport of ["grammar", "native_tools"] as const) it.each(examples)(`keeps a large data citation (${transport}): %s`, async example => {
+    const text = `${"p".repeat(270_000)} ${example} ${"p".repeat(270_000)}`;
+    const f = fixture([completion(text, { grammarSkipped: true }), completion(answer)], PLAIN_INSTRUCT_PROFILE, transport, "test.noop", true);
+    const result = await f.run();
+    expect(result.toolCalls).toEqual([{ tool: "reply", args: { text } }]);
+    expect(f.provider).toHaveBeenCalledTimes(1);
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+    expect(f.noop).not.toHaveBeenCalled();
+  });
+});
+
 describe("fourth review: open Qwen reasoning is not an answer", () => {
   const prose = [
     "The user wants X. I should search memory first.",
