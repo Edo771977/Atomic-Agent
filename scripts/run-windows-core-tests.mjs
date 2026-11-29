@@ -38,6 +38,10 @@ export const externalCriticalFiles = [
   'src/http/route-session-trashed.test.ts',
   'src/http/route-session-trash-boundaries.test.ts',
   'src/local-llm/core/core-process-identity.test.ts',
+  // W2.3: durable file-trigger claims and owner handover.
+  'src/tasks/task-file-trigger-claims.test.ts',
+  'src/scheduler/file-trigger-handover.test.ts',
+  'src/scheduler/scheduler-handover.test.ts',
   'src/http/launch-token.test.ts',
   'src/http/launch-runtime-boundaries.test.ts',
 ];
