@@ -118,6 +118,7 @@ import {
 import { noteReleaseTimeout, waitForProcessRelease } from "./process-release.js";
 import { findRegisteredEnginePortHolder, engineStopIdentity, inspectEnginePidStop, judgeEnginePid, readRecordedEnginePid, recordEnginePid, removeEnginePidFiles, ownedEngineChild, refreshEngineChildIdentity } from "./engine-pid-identity.js";
 import { withinStopDeadline } from "./engine-stop-budget.js";
+import type { EnginePidDeps } from "./engine-pid-identity.js";
 import {
   buildDaemonEnv,
   resolveManagedServerApiKey,
@@ -1765,6 +1766,7 @@ async function notStopped(pid: number, port: number | null, dataDir: string, own
 export async function stopDaemon(
   dataDir: string,
   opts?: StopDaemonOptions,
+  identity: Pick<EnginePidDeps, "readIdentity"> = {},
 ): Promise<void | DaemonNotStopped> {
   await savePromptCachesBeforeStop(dataDir, opts);
   if (await stopCoreSession(dataDir, "chat", { releaseWaitMs: opts?.timeoutMs })) return;
@@ -1807,7 +1809,7 @@ export async function stopDaemon(
   }
 
   // A reused pid is not ours to signal (ATO-2766).
-  const checked = await inspectEnginePidStop(pid, pidPath, resolveLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir, { deadlineMs }));
+  const checked = await inspectEnginePidStop(pid, pidPath, resolveLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir, { ...identity, deadlineMs }));
   if (!checked.allowed) {
     if (checked.discarded && (checked.verdict.why === "not-engine" || checked.verdict.why === "different")) return;
     return notStopped(pid, opts?.port ?? configuredPort("chat"), dataDir, false, deadlineMs);
@@ -1848,7 +1850,7 @@ export async function stopDaemon(
     }
     try {
       process.kill(pid, 0);
-      if ((await judgeEnginePid(pid, { record: readRecordedEnginePid(pidPath), deadlineMs })).signal) process.kill(pid, "SIGKILL");
+      if ((await judgeEnginePid(pid, { ...identity, record: readRecordedEnginePid(pidPath), deadlineMs })).signal) process.kill(pid, "SIGKILL");
     } catch {
       /* already dead */
     }
@@ -2112,6 +2114,7 @@ function abandonChild(pid: number, pidPath: string): void {
 export async function stopEmbeddingDaemon(
   dataDir: string,
   opts?: StopDaemonOptions,
+  identity: Pick<EnginePidDeps, "readIdentity"> = {},
 ): Promise<void | DaemonNotStopped> {
   // Core's embedding module first: a model switch may leave either kind.
   await stopCoreEmbedding(dataDir, opts?.timeoutMs === undefined ? {} : { waitMs: opts.timeoutMs });
@@ -2154,7 +2157,7 @@ export async function stopEmbeddingDaemon(
     throw new ForeignDaemonError(pid);
   }
 
-  const checked = await inspectEnginePidStop(pid, pidPath, resolveEmbeddingLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir, { deadlineMs }));
+  const checked = await inspectEnginePidStop(pid, pidPath, resolveEmbeddingLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir, { ...identity, deadlineMs }));
   if (!checked.allowed) {
     if (checked.discarded && (checked.verdict.why === "not-engine" || checked.verdict.why === "different")) return;
     return notStopped(pid, opts?.port ?? configuredPort("embedding"), dataDir, false, deadlineMs);
@@ -2194,7 +2197,7 @@ export async function stopEmbeddingDaemon(
     }
     try {
       process.kill(pid, 0);
-      if ((await judgeEnginePid(pid, { record: readRecordedEnginePid(pidPath), deadlineMs })).signal) process.kill(pid, "SIGKILL");
+      if ((await judgeEnginePid(pid, { ...identity, record: readRecordedEnginePid(pidPath), deadlineMs })).signal) process.kill(pid, "SIGKILL");
     } catch {
       /* already dead */
     }

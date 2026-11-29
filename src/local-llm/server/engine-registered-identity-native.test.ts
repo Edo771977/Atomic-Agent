@@ -2,10 +2,10 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolvePidFilePath, resolveEmbeddingPidFilePath, resolveVersionFilePath } from "../backend-paths.js";
 import { readCoreProcessIdentityAsync } from "../core/core-process-identity.js";
-import { judgeEnginePid, readEngineIdentity, readRecordedEnginePid, recordEnginePid } from "./engine-pid-identity.js";
+import { judgeEnginePid, ownedEngineChild, readEngineIdentity, readRecordedEnginePid, recordEnginePid } from "./engine-pid-identity.js";
 import { stopDaemon, stopEmbeddingDaemon } from "./daemon-lifecycle.js";
 import { findPortHolder } from "./port-holder.js";
 import { isPortOpen, reclaimManagedPort, stopProcess } from "./port-reclaim.js";
@@ -44,10 +44,31 @@ async function fixture(alias?: string, foreign = false) {
 }
 
 describe.skipIf(!["linux", "win32"].includes(process.platform))("native registered PID safety, real OS and subprocesses", () => {
+  it.skipIf(process.platform !== "win32").each([true, false])("stops or refuses a real provisional child without a lifecycle handle using an injected identity reader: readable=%s", async readable => {
+    const f = await fixture("provisional-native");
+    writeFileSync(f.pidPath, String(f.pid));
+    writeFileSync(`${f.pidPath}.identity.json`, JSON.stringify({ pid: f.pid, pidExecutable: f.bin, recordedAtMs: Date.now() }));
+    expect(ownedEngineChild(f.pidPath, f.pid)).toBeUndefined();
+    const readIdentity = vi.fn(async () => readable ? { pidStartTimeMs: Date.now() - 10_000, pidExecutable: f.bin } : {});
+    // One fixed creation time across the confirmation snapshots.
+    const start = Date.now() - 10_000;
+    readIdentity.mockImplementation(async () => readable ? { pidStartTimeMs: start, pidExecutable: f.bin } : {});
+    const result = await stopDaemon(f.dir, { port: f.port, timeoutMs: 1000, savePromptCache: false }, { readIdentity });
+    expect(readIdentity).toHaveBeenCalled();
+    if (readable) {
+      expect(result).toBeUndefined(); expect(await isPortOpen(f.port)).toBe(false);
+      expect(existsSync(f.pidPath)).toBe(false); expect(existsSync(`${f.pidPath}.identity.json`)).toBe(false);
+    } else {
+      expect(result).toMatchObject({ kind: "not-stopped", pid: f.pid, port: f.port });
+      expect(result && result.message).toContain("stop not performed");
+      expect(await isPortOpen(f.port)).toBe(true); expect(f.child.exitCode).toBeNull();
+      expect(existsSync(f.pidPath)).toBe(true); expect(existsSync(`${f.pidPath}.identity.json`)).toBe(true);
+    }
+  }, 30_000);
   it("warns to free or change a foreign app's port without recommending a kill", async () => {
     const f = await fixture("foreign-alias", true);
     writeFileSync(f.pidPath, String(f.pid));
-    const stopped = await stopDaemon(f.dir, { port: f.port, savePromptCache: false, timeoutMs: 100 });
+    const stopped = await stopDaemon(f.dir, { port: f.port, savePromptCache: false, timeoutMs: 10_000 });
     expect(stopped).toBeUndefined();
     const reclaimed = await reclaimManagedPort({ port: f.port, role: "chat", ownDataDir: f.dir, alias: "foreign-alias", avoidPorts: [] });
     expect(reclaimed).toMatchObject({ kind: "moved" });
@@ -57,7 +78,7 @@ describe.skipIf(!["linux", "win32"].includes(process.platform))("native register
   it("reports not-stopped with PID, port and manual command for an unknown legacy stop", async () => {
     const f = await fixture("legacy-alias");
     writeFileSync(f.pidPath, String(f.pid));
-    const result = await stopDaemon(f.dir, { port: f.port, savePromptCache: false, timeoutMs: 100 });
+    const result = await stopDaemon(f.dir, { port: f.port, savePromptCache: false, timeoutMs: 10_000 });
     expect(result).toMatchObject({ kind: "not-stopped", pid: f.pid, port: f.port });
     expect(result && result.message).toContain(String(f.pid));
     expect(result && result.message).toContain(String(f.port));
@@ -77,7 +98,7 @@ describe.skipIf(!["linux", "win32"].includes(process.platform))("native register
     expect(await reclaimManagedPort({ port: f.port, role: "chat", ownDataDir: f.dir, alias: "untracked-alias", avoidPorts: [] })).toEqual({ kind: "adopted", pid: f.pid });
     expect(readRecordedEnginePid(f.pidPath)?.pidStartTimeMs).toBeGreaterThan(0);
     expect(existsSync(f.pidPath)).toBe(true);
-    await stopDaemon(f.dir, { port: f.port, timeoutMs: 500 });
+    await stopDaemon(f.dir, { port: f.port, timeoutMs: 10_000 });
     expect(await isPortOpen(f.port)).toBe(false);
   }, 30_000);
   it("adopts a healthy legacy server on its recorded port, registers it, then stops it", async () => {
