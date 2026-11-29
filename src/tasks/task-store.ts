@@ -17,7 +17,8 @@ import {
   type TurnOwnerProbe,
 } from "../session/turn-owner.js";
 
-import { applyMigrations } from "./task-schema.js";
+import { applyMigrations, taskSchemaNeedsMigration } from "./task-schema.js";
+import { ensureFileTriggerSchema } from "./task-file-trigger-schema.js";
 import {
   ensureApprovalLevelColumn,
   ensureBudgetColumns,
@@ -237,7 +238,9 @@ export class TaskStore {
     this.db = new DatabaseCtor(options.dbFile);
     try {
       this.db.pragma("journal_mode = WAL");
-      this.db.transaction(() => applyMigrations(this.db)).immediate();
+      if (taskSchemaNeedsMigration(this.db)) {
+        this.db.transaction(() => applyMigrations(this.db)).immediate();
+      }
       this.runOwnersUnavailable = ensureRunOwnerColumn(this.db);
       const withOwners = this.runOwnersUnavailable === null;
       this.budgetsUnavailable = ensureBudgetColumns(this.db);
@@ -255,28 +258,8 @@ export class TaskStore {
       this.ownerProbe = options.ownerProbe ?? currentTurnOwnerProbe();
       this.dbIdentity = databaseIdentity(options.dbFile);
       this.runLog = new TaskRunLog(this.db);
-      this.db.transaction(() => {
-        this.db.exec(`CREATE TABLE IF NOT EXISTS task_file_trigger_claims (
-          event_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL,
-          file_hash TEXT, task_id TEXT
-        )`);
-        const columns = new Set((this.db.prepare("PRAGMA table_info(task_file_trigger_claims)").all() as Array<{ name: string }>).map(c => c.name));
-        for (const name of ["file_hash", "task_id"]) {
-          if (!columns.has(name)) this.db.exec(`ALTER TABLE task_file_trigger_claims ADD COLUMN ${name} TEXT`);
-        }
-        // The first version had no task association. Do not retain unpurgeable receipts.
-        if (!columns.has("task_id")) this.db.exec("DELETE FROM task_file_trigger_claims");
-        this.db.exec(`CREATE INDEX IF NOT EXISTS file_claim_age ON task_file_trigger_claims(created_at);
-          CREATE INDEX IF NOT EXISTS file_claim_path ON task_file_trigger_claims(file_hash);
-          CREATE INDEX IF NOT EXISTS file_claim_task ON task_file_trigger_claims(task_id);
-          CREATE TRIGGER IF NOT EXISTS delete_file_claim AFTER DELETE ON tasks BEGIN
-            DELETE FROM task_file_trigger_claims WHERE task_id = OLD.id;
-          END;
-          CREATE TRIGGER IF NOT EXISTS cancel_file_claim AFTER UPDATE OF status ON tasks WHEN NEW.status = 'cancelled' BEGIN
-            DELETE FROM task_file_trigger_claims WHERE task_id = NEW.id;
-          END;`);
-        this.pruneFileTriggerClaims();
-      }).immediate();
+      ensureFileTriggerSchema(this.db);
+      this.pruneFileTriggerClaims();
 
       this.insertStmt = this.db.prepare(
         `INSERT INTO tasks (
@@ -578,7 +561,10 @@ export class TaskStore {
 
   /** Also called at startup and by scheduler ticks, even without new file events. */
   pruneFileTriggerClaims(now: number = Date.now()): number {
-    return this.db.prepare("DELETE FROM task_file_trigger_claims WHERE created_at <= ?").run(now - FILE_TRIGGER_RECEIPT_TTL_MS).changes;
+    const cutoff = now - FILE_TRIGGER_RECEIPT_TTL_MS;
+    // Indexed read: idle ticks must not contend with the task queue's writer.
+    if (!this.db.prepare("SELECT 1 FROM task_file_trigger_claims WHERE created_at <= ? LIMIT 1").get(cutoff)) return 0;
+    return this.db.prepare("DELETE FROM task_file_trigger_claims WHERE created_at <= ?").run(cutoff).changes;
   }
 
   /** Forget all delivered signatures for a removed file; no plaintext path is retained. */

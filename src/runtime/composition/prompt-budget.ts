@@ -11,7 +11,9 @@ export function promptBudgetOf(prompt: BuiltPrompt): LlmPromptBudget {
     totalTokens: prompt.tokens.total,
     stablePrefixTokens: prompt.tokens.stablePrefix,
     toolSchemaTokens: prompt.tokens.toolSchema ?? 0,
-    conversationTokens: prompt.tokens.conversation,
+    conversationTokens: prompt.modelMode?.mode === "cloud"
+      ? prompt.compactionBudget?.activeTokens ?? prompt.tokens.conversation
+      : prompt.tokens.conversation,
     contextWindow: prompt.contextWindow,
     replyReserve: prompt.contextBudget?.replyReserve ?? prompt.replyReserve ?? null,
   };
