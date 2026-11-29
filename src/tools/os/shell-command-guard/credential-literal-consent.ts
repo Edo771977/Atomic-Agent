@@ -2,6 +2,7 @@ import type { GuardInput } from "./guard-types.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
 import { credentialPrintfOutput } from "./credential-printf-output.js";
 import { credentialShellSegments } from "./credential-shell-segments.js";
+import { credentialCommandParameter } from "./credential-parameters.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 
 function commandWords(segment: readonly string[]): string[] {
@@ -66,7 +67,7 @@ export function credentialLiteralCodeConsent(input: GuardInput): boolean {
   for (const segment of commands.segments) {
     for (const words of shellWrapperSegments(commandWords(segment))) {
       const name = programName(words[0] ?? ""), args = words.slice(1);
-      if (/^\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})(?=$|\$(?:\{IFS\}|IFS\b))/.test(words[0] ?? "")) return true;
+      if (credentialCommandParameter(words[0] ?? "")) return true;
       if (["eval", "source", ".", "trap", "exec", "at", "batch", "watch", "sudo"].includes(name)) return true;
       if (name === "env" && args.some(arg => /^-[A-Za-z0-9]*S/.test(arg) || arg === "--split-string" || arg.startsWith("--split-string="))) return true;
       if (name === "script" && scriptInput) return true;

@@ -117,3 +117,23 @@ it.each([
 ])("credential mention without a code consumer adds no credential consent: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
+
+const protectedVerbs = ["config set fixture value", "import fixture", "secrets status"];
+const namedParameters = [
+  "${CMD:-atag}", "${CMD-atag}", "${CMD:+atag}", "${CMD+atag}",
+  "${CMD:=atag}", "${CMD=atag}", "${CMD[0]}", "${CMD[@]}", "${CMD[*]}",
+  "${CMD[$index]}", "${CMD[1]:-atag}",
+];
+const positionalParameters = ["$@", "$*", ...Array.from({ length: 9 }, (_, i) => `$${i + 1}`), "${1}", "${10}", "${@}", "${*}"];
+const quotedParameters = (parameters: readonly string[]) => parameters.flatMap(word => [word, `"${word}"`]);
+consentForms("command parameter operators, arrays and positional arguments", protectedVerbs.flatMap(verb => [
+  ...quotedParameters(namedParameters).map(word => `CMD=atag; ${word} ${verb}`),
+  ...quotedParameters(positionalParameters).map(word => `set -- atag; ${word} ${verb}`),
+  ...quotedParameters(["${NEW_CMD:=atag}", "${NEW_CMD=atag}"]).map(word => `${word} ${verb}`),
+  `CMD=(atag); "\${CMD[@]}" ${verb}`,
+  `printf '%s\\n' atag | { read -r -a CMD; "\${CMD[0]}" ${verb}; }`,
+]));
+consentForms("wrapped command parameters", protectedVerbs.flatMap(verb =>
+  ["exec", "command", "nohup", "env", "time"].flatMap(wrapper =>
+    quotedParameters(["${CMD:-atag}", "${CMD[0]}", "$@", "$1"]).map(word =>
+      `${word.includes("CMD") ? "CMD=atag" : "set -- atag"}; ${wrapper} ${word} ${verb}`))));
