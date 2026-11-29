@@ -1,7 +1,7 @@
 import type { ModelProfile } from "../../llm/model-profile.js";
 import type { ToolCallTransport } from "../../llm/provider/completion-types.js";
 import type { CompletionResult } from "../../llm/llama-server-client.js";
-import { extractReasoning } from "../../llm/grammar/tool-call-grammar.js";
+import { extractReasoning, parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
 import { reasoningOpenEmittedByModel } from "../../llm/model-profile.js";
 
 
@@ -157,10 +157,47 @@ export function completionToolFormatText(
   let tail = body.slice(openAt + open.length).trim();
   // A server may echo the opener already prefilled by the request.
   while (tail.startsWith(open)) tail = tail.slice(open.length).trim();
+  const finalArray = lastCompleteCallArray(tail);
+  if (finalArray !== null) return finalArray;
   // Without a close tag the tool JSON must start its own line (or be
   // the entire tail). Keep its complete suffix, including any prose.
   const start = /(?:^|\n)[ \t]*(?=[\[{]|```)/.exec(tail);
   return start === null ? tail : tail.slice(start.index).trim();
+}
+
+
+/** Find a balanced final array in one lexical pass, then parse that one candidate. */
+function lastCompleteCallArray(tail: string): string | null {
+  const closingFence = /\n?```[ \t]*$/.exec(tail);
+  const end = closingFence ? tail.slice(0, closingFence.index).trimEnd().length : tail.length;
+  if (tail[end - 1] !== "]") return null;
+  const stack: { at: number; char: string }[] = [];
+  let start = -1;
+  for (let i = 0; i < end; i++) {
+    const ch = tail[i];
+    if (ch === '"' && stack.length) {
+      for (i++; i < end; i++) {
+        if (tail[i] === "\\") i++;
+        else if (tail[i] === '"') break;
+      }
+    } else if (ch === "[" || ch === "{") stack.push({ at: i, char: ch });
+    else if (ch === "]" || ch === "}") {
+      const open = stack.pop();
+      if (open?.char !== (ch === "]" ? "[" : "{")) stack.length = 0;
+      else if (i === end - 1 && ch === "]") start = open.at;
+    }
+  }
+  if (start < 0 || tail.slice(tail.lastIndexOf("\n", start - 1) + 1, start).trim()) return null;
+  const array = tail.slice(start, end);
+  try {
+    if (!Array.isArray(JSON.parse(array))) return null;
+    const parsed = parseToolCalls(array);
+    if (parsed.calls.length === 0) return null;
+  } catch { return null; }
+  if (!closingFence) return tail.slice(start);
+  const fence = tail.lastIndexOf("```", start);
+  return fence >= 0 && /^```[^\r\n]*\r?\n[ \t\r\n]*$/.test(tail.slice(fence, start))
+    ? tail.slice(fence) : null;
 }
 
 

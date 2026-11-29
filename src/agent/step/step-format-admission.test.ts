@@ -342,3 +342,20 @@ describe("third review: distinguish named data from tool calls", () => {
     expect(f.noop).toHaveBeenCalledTimes(1);
   });
 });
+
+
+describe("third review: Qwen reasoning before the last complete call array", () => {
+  const reasoning = ["Plan:\n[1] check", "[docs](x) are relevant", "```js\nconst note = 1;\n```", '{"note":1}'];
+  for (const repair of [false, true]) for (const grammarSkipped of [false, true]) {
+    it.each(reasoning)(`executes the final array once (repair=${repair}, skipped=${grammarSkipped}): %s`, async prefix => {
+      const valid = completion(`${prefix}\n${call}`, grammarSkipped ? { grammarSkipped: true } : {});
+      const f = fixture(repair ? [completion("malformed"), valid] : [valid], QWEN_THINK_PROFILE);
+      const outcome = await f.run();
+      expect(outcome.terminal).toBeNull();
+      expect(outcome.toolCalls[0]?.tool).toBe("test.noop");
+      expect(f.provider).toHaveBeenCalledTimes(repair ? 2 : 1);
+      expect(f.noop).toHaveBeenCalledTimes(1);
+      expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["test.noop"]);
+    });
+  }
+});
