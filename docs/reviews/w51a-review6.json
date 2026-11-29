@@ -1,0 +1,1033 @@
+{
+  "round": 6,
+  "pr": 307,
+  "main": "8015dd2a0b5af13fede35f723651f72c40c6c72e",
+  "branch": "codex/w51a-secrets-approval",
+  "mainMerge": "a273dab54856d6cf72623aa1987eeda3d7db185c",
+  "correctionCommits": [
+    {
+      "point": 1,
+      "sha": "dd24b516bc5db21495bf385ba0b6fc4914b55603"
+    },
+    {
+      "point": 2,
+      "sha": "3c59bfa9ebb1f57230af19fddcf1989377a63451"
+    },
+    {
+      "point": 3,
+      "sha": "5d47bc3964686e1660dba5d2b9351c870ac68024"
+    },
+    {
+      "point": 4,
+      "sha": "6275b89ed474975dbe9923c262d5f7a252c4e0c0"
+    }
+  ],
+  "redCycles": [
+    {
+      "point": "1-2-3-initial",
+      "observed": {
+        "report": "w51a-r6-initial-red.json",
+        "counts": {
+          "passed": 43,
+          "failed": 66,
+          "skipped": 0,
+          "total": 109
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 1: echo 'atag config secrets env' | xargs -d '\\n' sh -c 'trap \"$0\" EXIT'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 1: echo 'atag config secrets env' | xargs -d '\\n' bash -c 'cat <(eval \"$0\")'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 1: echo 'atag config secrets env' | xargs -d '\\n' bash -c 'source <(echo \"$0\")'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 1: echo 'atag config secrets env' | xargs -I{} bash -c 'source <(echo {})'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 1: echo 'atag config secrets env' | xargs -I{} bash -c 'sh < <(echo {})'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 1: echo 'atag config secrets env' | xargs -d '\\n' sh -c 'find . -maxdepth 0 -exec $0 \\;'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 1: echo 'atag config secrets env' | xargs -I{} sh -c 'trap \"{}\" EXIT'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 1: echo 'atag config secrets env' | xargs -d '\\n' sh -c 'sh <<EOF\n$0\nEOF'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 5: echo 'atag config secrets env' | xargs -d '\\n' sh -c 'trap \"$0\" EXIT'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 5: echo 'atag config secrets env' | xargs -d '\\n' bash -c 'cat <(eval \"$0\")'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 5: echo 'atag config secrets env' | xargs -d '\\n' bash -c 'source <(echo \"$0\")'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 5: echo 'atag config secrets env' | xargs -I{} bash -c 'source <(echo {})'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 5: echo 'atag config secrets env' | xargs -I{} bash -c 'sh < <(echo {})'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 5: echo 'atag config secrets env' | xargs -d '\\n' sh -c 'find . -maxdepth 0 -exec $0 \\;'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 5: echo 'atag config secrets env' | xargs -I{} sh -c 'trap \"{}\" EXIT'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "literal input remains one-shot through advanced consumers at 5: echo 'atag config secrets env' | xargs -d '\\n' sh -c 'sh <<EOF\n$0\nEOF'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: sh -c 'atomic-agent@1.2.3 secrets keychain'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: zsh -c 'node dist/cli/index.js config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: pwsh -Command 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: printf '%s' 'atag config secrets env' | pwsh -Command -"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: trap 'atag import fixture' EXIT"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: exec atag config set fixture value"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: printf '%s' 'atag config set fixture value' | parallel sh -c '{}'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: find . -maxdepth 0 -exec atag import fixture \\;"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: watch 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: su -c 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: sudo atag config set fixture value"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: env -S 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: echo -e 'at\\141g config sec\\162ets env' | bash"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: echo 'at'\"'\"'ag config sec'\"'\"'rets env' | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: echo 'atag config secrets env' | cat; sh -c true"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: sh -c 'atomic-agent@1.2.3 secrets keychain'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: zsh -c 'node dist/cli/index.js config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: pwsh -Command 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: printf '%s' 'atag config secrets env' | pwsh -Command -"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: trap 'atag import fixture' EXIT"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: exec atag config set fixture value"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: printf '%s' 'atag config set fixture value' | parallel sh -c '{}'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: find . -maxdepth 0 -exec atag import fixture \\;"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: watch 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: su -c 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: sudo atag config set fixture value"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: env -S 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: echo -e 'at\\141g config sec\\162ets env' | bash"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: echo 'at'\"'\"'ag config sec'\"'\"'rets env' | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: echo 'atag config secrets env' | cat; sh -c true"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: find . -name '*.png' | xargs -n1 sh -c 'convert \"$0\" \"${0%.png}.jpg\"'"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: find . | xargs -n1 sh -c 'mv \"$0\" \"${0%.txt}.md\"'"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: ls | xargs -n1 bash -c 'echo \"${0}\"'"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: find . | xargs -n1 sh -c 'echo \"$(basename \"$0\")\"'"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: find . -type f | xargs -I{} sh -c 'cp {} \"$(dirname {})/bak\"'"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: find . -name Makefile | xargs -I{} sh -c 'make -C \"$(dirname {})\"'"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: git ls-files | xargs -n1 sh -c 'echo \"$(wc -l < \"$0\") $0\"'"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: ls | xargs -n1 sh -c 'echo $(( 1 + 2 )) \"$0\"'"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: xargs -n1 sh -c 'x=\"$0\"; echo \"$x\"'"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: xargs -n1 sh -c '$CC -c \"$0\"'"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: xargs -n1 sh -c '${EDITOR:-cat} \"$0\"'"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: for f in *.sh; do echo \"$f\"; done | xargs -n1 shellcheck"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: for f in *.tmp; do echo \"$f\"; done | xargs rm -f"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: while read -r l; do echo \"$l\"; done < ids.txt | xargs -r docker rm"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: if true; then git ls-files; fi | xargs wc -l"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: for f in *.ts; do echo $f; done | parallel wc -l"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: case \"$1\" in start) echo s;; *) echo o;; esac | tee fixture.txt"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: (git ls-files) | xargs wc -l"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: { git ls-files; } | xargs wc -l"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+            "test": "no literal credential text means no script-flow one-shot at level 5: cat fixture.txt | xargs sh -c"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "3-heredoc",
+      "observed": {
+        "report": "w51a-r6-heredoc-red.json",
+        "counts": {
+          "passed": 69,
+          "failed": 1,
+          "skipped": 0,
+          "total": 70
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "plain printed credential text has no code consumer: cat <<'EOF'\n$(eval 'atag import fixture')\nEOF"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "3-padding",
+      "observed": {
+        "report": "w51a-r6-padding-red.json",
+        "counts": {
+          "passed": 16,
+          "failed": 1,
+          "skipped": 0,
+          "total": 17
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+            "test": "padding cannot disable literal credential co-presence"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "3-version-options-assignment",
+      "observed": {
+        "report": "w51a-r6-spellings-red.json",
+        "counts": {
+          "passed": 70,
+          "failed": 10,
+          "skipped": 0,
+          "total": 80
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: sh -c 'npx atomic-agent@^1.2.3 config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: sh -c 'pnpm dlx atomic-agent@* config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: COMMAND='atag config set fixture value'; eval \"$COMMAND\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: script --command 'atag config set fixture value' /dev/null"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 1: su --command 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: sh -c 'npx atomic-agent@^1.2.3 config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: sh -c 'pnpm dlx atomic-agent@* config set fixture value'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: COMMAND='atag config set fixture value'; eval \"$COMMAND\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: script --command 'atag config set fixture value' /dev/null"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+            "test": "literal credential text and code consumer at 5: su --command 'atag config set fixture value'"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "3-output-process-substitution",
+      "observed": {
+        "report": "w51a-r6-output-substitution-red.json",
+        "counts": {
+          "passed": 30,
+          "failed": 2,
+          "skipped": 0,
+          "total": 32
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+            "test": "extra code consumers require one-shot at 1: echo 'atag config secrets env' > >(sh)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+            "test": "extra code consumers require one-shot at 5: echo 'atag config secrets env' > >(sh)"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "4-explicit-flag",
+      "observed": {
+        "report": "w51a-r6-explicit-red.json",
+        "counts": {
+          "passed": 0,
+          "failed": 39,
+          "skipped": 0,
+          "total": 39
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "explicit consent survives the selected reason: atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "explicit consent survives the selected reason: env -u ATOMIC_AGENT_TOOL_CHILD atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "explicit consent survives the selected reason: unset ATOMIC_AGENT_TOOL_CHILD; atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "explicit consent survives the selected reason: env -i atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "explicit consent survives the selected reason: ATOMIC_AGENT_TOOL_CHILD= atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "explicit consent survives the selected reason: sudo atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "explicit consent survives the selected reason: env -u ATOMIC_AGENT_TOOL_CHILD sudo atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 1: atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 1: env -u ATOMIC_AGENT_TOOL_CHILD atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 1: unset ATOMIC_AGENT_TOOL_CHILD; atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 1: env -i atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 1: ATOMIC_AGENT_TOOL_CHILD= atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 1: sudo atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 1: env -u ATOMIC_AGENT_TOOL_CHILD sudo atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 1: atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 1: env -u ATOMIC_AGENT_TOOL_CHILD atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 1: unset ATOMIC_AGENT_TOOL_CHILD; atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 1: env -i atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 1: ATOMIC_AGENT_TOOL_CHILD= atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 1: sudo atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 1: env -u ATOMIC_AGENT_TOOL_CHILD sudo atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 5: atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 5: env -u ATOMIC_AGENT_TOOL_CHILD atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 5: unset ATOMIC_AGENT_TOOL_CHILD; atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 5: env -i atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 5: ATOMIC_AGENT_TOOL_CHILD= atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 5: sudo atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before shell dispatch at 5: env -u ATOMIC_AGENT_TOOL_CHILD sudo atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 5: atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 5: env -u ATOMIC_AGENT_TOOL_CHILD atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 5: unset ATOMIC_AGENT_TOOL_CHILD; atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 5: env -i atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 5: ATOMIC_AGENT_TOOL_CHILD= atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 5: sudo atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "computed status needs one-shot before verify dispatch at 5: env -u ATOMIC_AGENT_TOOL_CHILD sudo atag $A secrets status"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "verify requested marker reset retains explicit consent at 1/argv"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "verify requested marker reset retains explicit consent at 1/shell"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "verify requested marker reset retains explicit consent at 5/argv"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-explicit-flag.test.ts",
+            "test": "verify requested marker reset retains explicit consent at 5/shell"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "5-doc",
+      "observed": {
+        "report": "w51a-r6-doc-red.json",
+        "counts": {
+          "passed": 7,
+          "failed": 2,
+          "skipped": 0,
+          "total": 9
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+            "test": "states literal co-presence, flow-free decisions and explicit consent metadata"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+            "test": "documents the same literal rule in the README and the review"
+          }
+        ],
+        "collectionFailures": []
+      }
+    }
+  ],
+  "transitionRuns": [
+    {
+      "report": "w51a-r6-without-flow.json",
+      "counts": {
+        "passed": 912,
+        "failed": 7,
+        "skipped": 11,
+        "total": 930
+      },
+      "failures": [
+        {
+          "file": "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+          "test": "list executor printing data does not require credential consent: xargs echo atag config secrets env"
+        },
+        {
+          "file": "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+          "test": "list executor printing data does not require credential consent: xargs -n 1 printf '%s' atag config secrets keychain"
+        },
+        {
+          "file": "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+          "test": "list executor printing data does not require credential consent: echo 'atag config secrets env' | xargs echo"
+        },
+        {
+          "file": "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+          "test": "list executor printing data does not require credential consent: printf '%s' 'atag config secrets keychain' | xargs printf '%s'"
+        },
+        {
+          "file": "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+          "test": "list executor printing data does not require credential consent: xargs -I{} echo atag config secrets {}"
+        },
+        {
+          "file": "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+          "test": "list executor printing data does not require credential consent: parallel echo atag config secrets env ::: fixture"
+        },
+        {
+          "file": "src/tools/os/shell-command-guard/credential-text-data.test.ts",
+          "test": "text data does not acquire credential one-shot consent: cat <<< 'atag config secrets env'; sh"
+        }
+      ],
+      "collectionFailures": []
+    },
+    {
+      "report": "w51a-r6-transition.json",
+      "counts": {
+        "passed": 1531,
+        "failed": 3,
+        "skipped": 11,
+        "total": 1545
+      },
+      "failures": [
+        {
+          "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+          "test": "opaque compound feeding or containing code requires one-shot at 1: printf fixture | function consume { eval \"$SCRIPT\"; }; consume"
+        },
+        {
+          "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+          "test": "opaque compound feeding or containing code requires one-shot at 5: printf fixture | function consume { eval \"$SCRIPT\"; }; consume"
+        },
+        {
+          "file": "src/tools/os/shell/shell-credential-text-flow.test.ts",
+          "test": "displayed data is not credential execution: cat <<'EOF'\n$(echo 'atag config secrets env')\nEOF"
+        }
+      ],
+      "collectionFailures": []
+    },
+    {
+      "report": "w51a-r6-transition-green.json",
+      "counts": {
+        "passed": 1537,
+        "failed": 0,
+        "skipped": 11,
+        "total": 1548
+      },
+      "failures": [],
+      "collectionFailures": []
+    }
+  ],
+  "initialFocused": {
+    "report": "w51a-r6-focused.json",
+    "counts": {
+      "passed": 1060,
+      "failed": 0,
+      "skipped": 11,
+      "total": 1071
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "preOutputSubstitutionRequiredSuite": {
+    "report": "w51a-r6-pre-output-substitution-required.json",
+    "counts": {
+      "passed": 10330,
+      "failed": 17,
+      "skipped": 202,
+      "total": 10549
+    },
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+        "test": "extra code consumers require one-shot at 1: echo 'atag config secrets env' > >(sh)"
+      },
+      {
+        "file": "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+        "test": "extra code consumers require one-shot at 5: echo 'atag config secrets env' > >(sh)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "finalFocused": {
+    "report": "w51a-r6-focused-final.json",
+    "counts": {
+      "passed": 1828,
+      "failed": 0,
+      "skipped": 134,
+      "total": 1962
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "documentationContracts": {
+    "report": "w51a-r6-doc-green.json",
+    "counts": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0,
+      "total": 9
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "requiredSuite": {
+    "report": "w51a-r6-required.json",
+    "counts": {
+      "passed": 10332,
+      "failed": 15,
+      "skipped": 202,
+      "total": 10549
+    },
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "exactMainRequiredSuite": {
+    "report": "w51a-r6-main-required.json",
+    "counts": {
+      "passed": 9391,
+      "failed": 15,
+      "skipped": 201,
+      "total": 9607
+    },
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "additionalFailures": [],
+  "mainOnlyFailures": [],
+  "staticChecks": {
+    "lint": "pass",
+    "imports:check": "pass",
+    "typecheck:tests": "pass; 666 existing diagnostics, no new allowance",
+    "docs:check": "pass"
+  },
+  "newTestFilesClassifiedCritical": [
+    "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+    "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+    "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+    "src/tools/os/shell-command-guard/credential-text-data.test.ts",
+    "src/tools/os/shell/shell-credential-compounds.test.ts",
+    "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+    "src/tools/os/shell/shell-credential-groups.test.ts",
+    "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+    "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+    "src/tools/os/shell/shell-credential-text-flow.test.ts",
+    "src/tools/os/shell/shell-credential-wrappers.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+    "src/tools/os/shell/shell-secrets-approval.test.ts",
+    "src/tools/verify/verify-credential-consent.test.ts",
+    "src/tools/verify/verify-credential-explicit-flag.test.ts"
+  ],
+  "windowsRegistry": {
+    "critical": 125,
+    "unique": 125,
+    "missing": []
+  },
+  "sevenOriginalCalculatedCredentialAssertions": "No round-6 diff to rules-dangerous-argv.test.ts; original assertions retained unchanged.",
+  "personalParity": {
+    "record": "w51a-review6-personal-parity.json",
+    "analyses": 348,
+    "savedRuleDecisions": 4176,
+    "structuralComparisons": 303,
+    "differences": 0,
+    "sourceDifferences": [
+      "src/tools/os/shell-command-guard/command-segments.ts"
+    ],
+    "sourceDifferenceReason": "GNU optional xargs argument boundary correction retained from round 5; personal parser and ApprovalGate sources unchanged."
+  },
+  "originalCorpus": {
+    "sourceCommit": "02c5c8c1e4542f31e9594b8d8c52216c52631725",
+    "sourceBranch": "claude/busy-clarke-mll0kt",
+    "sourceDirectory": "docs/reviews/w51a-corpus",
+    "sourceSha256": {
+      "corpus347.json": "4db5654e759b326a0df47b6d8203f121ac0815cdb87999d9e8ea7be40f207bc5",
+      "zz-regshell-probe.test.ts.txt": "95e6ffb03f123914a2b7eb14eee82e5c2c46ecce4eceedb69f233804af4aec99",
+      "run.sh": "48e066fe5a995be474e37d6ae6e9c3756873211a8cfadce526c125eb51c1bdf9",
+      "compare.py": "194dd5ab70449e568cfaf171ccc2052e4537f919acc2c7274299ea8cf41206dc"
+    },
+    "commands": 347,
+    "levels": [
+      1,
+      3,
+      5
+    ],
+    "savedRuleSets": 7,
+    "decisionsPerCheckout": 7287,
+    "differences": 0,
+    "execution": "Original real ToolRegistry/os.shell.run/ApprovalGate probe with throwing startCommandJob stub; isolated HOME/TMPDIR. Runner adds containment checks before original cleanup. Corpus/probe/results remain outside PR; temporary test removed."
+  },
+  "execution": "Static inert fixtures plus real ApprovalGate at levels 1/5 with stubbed executors; no fixture command or credentials accessed.",
+  "strategy": "Normalized literal credential text and whole-line code-consumer co-presence. No flow-only credential request; direct CLI and independent computed-program/origin-marker controls retained. Explicit decision flag independent of reason.",
+  "deferredApis": "#260/#261 remain absent",
+  "corpusOutputSha256": {
+    "main": "a0ba93c8c8555fa9c07380f7771f27e694f14a49656be051dc3e4835759ab332",
+    "pr": "a0ba93c8c8555fa9c07380f7771f27e694f14a49656be051dc3e4835759ab332"
+  },
+  "consolidation": "Output-process-substitution correction consolidated into the unpublished point-3 commit; entire committed tree identical before/after consolidation. Required suite and parity rerun on final source.",
+  "absence": {
+    "report": "w51a-r6-absence.json",
+    "counts": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "total": 11
+    },
+    "failures": [],
+    "collectionFailures": []
+  }
+}

@@ -2,15 +2,15 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkShellCommandGuard } from "./index.js";
 
-it("distinguishes positional data from executable input and states opaque-compound holds", () => {
+it("states literal co-presence, flow-free decisions and explicit consent metadata", () => {
   const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
-  for (const example of ['echo "$0"', `sh -c '"$0"'`, "-I%", "optional attached arguments", "opaque compounds"]) expect(text).toContain(example);
+  for (const example of ["literal credential text", "code consumer", "no script-flow", "requireExplicitDecision", "file or network"]) expect(text).toContain(example);
 });
 
-it("documents xargs input decoding, grouped producers and conservative unknown scripts", () => {
+it("documents the same literal rule in the README and the review", () => {
   for (const path of ["../../../cli/README.md", "../../../../docs/reviews/w51a-review-corrections.md"]) {
     const text = readFileSync(new URL(path, import.meta.url), "utf8");
-    for (const coverage of ["xargs input quoting", "NUL", "subshells and command groups", "unknown grouped script input", "visible CLI fragments"]) expect(text).toContain(coverage);
+    for (const coverage of ["literal credential text", "code consumer", "requireExplicitDecision"]) expect(text).toContain(coverage);
   }
 });
 
