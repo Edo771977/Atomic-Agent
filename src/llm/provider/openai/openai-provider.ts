@@ -63,6 +63,7 @@ import { normalizeOpenAiBaseUrl } from "./normalize-openai-base-url.js";
 import { openAiChatPathPrefix } from "./openai-chat-path.js";
 import type { ApiKeySource } from "./api-key-command.js";
 import { describeImageViaOpenAi } from "./openai-describe-image.js";
+import { isOllamaCloudHost } from "./think-tag-safe.js";
 import { describeAudioViaOpenAi } from "./openai-describe-audio.js";
 import { isAnthropicHost, isAnthropicModel } from "./prompt-cache-control.js";
 import { isLocalServerUrl } from "./local-server-url.js";
@@ -362,6 +363,8 @@ export class OpenAiProvider implements LlmProvider {
         : {}),
       ...(isDeepSeekHost(options.baseUrl) ? { reasoningRequired: true } : {}),
       ...(isGeminiOpenAiCompatUrl(options.baseUrl) ? { thoughtSignatures: true } : {}),
+      // Ollama Cloud mangles literal thinking tags in content (issue #283).
+      ...(isOllamaCloudHost(options.baseUrl) ? { thinkTagSafe: true } : {}),
     };
     this.http = {
       baseUrl: normalizeOpenAiBaseUrl(options.baseUrl),
@@ -1288,6 +1291,7 @@ export class OpenAiProvider implements LlmProvider {
             ? { modelParams: this.bodyOptions.modelParams }
             : {}),
           ...(this.wire ? { wire: this.wire } : {}),
+          ...(this.bodyOptions.thinkTagSafe ? { thinkTagSafe: true } : {}),
         },
       );
     } catch (error) {
@@ -1343,6 +1347,7 @@ export class OpenAiProvider implements LlmProvider {
         ...(this.bodyOptions.modelParams
           ? { modelParams: this.bodyOptions.modelParams }
           : {}),
+        ...(this.bodyOptions.thinkTagSafe ? { thinkTagSafe: true } : {}),
       },
     );
   }
