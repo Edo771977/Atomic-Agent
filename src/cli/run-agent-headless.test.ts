@@ -1,0 +1,258 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+
+import type { CompletionResult } from "../llm/llama-server-client.js";
+import { resetConfigCache } from "../config/index.js";
+
+/** ATO-2307: `atomic-agent run` for scripts, on the production turn path. */
+
+const model = vi.hoisted(() => ({ emits: "", hideBeforeTurn: false, calls: 0 }));
+const turnMessages = vi.hoisted(() => [] as string[]);
+const turnSessions = vi.hoisted(() => [] as string[]);
+
+// Same wrapping as run-agent.test.ts: the real runtime with a scripted
+// local model, and each turn's message and chat id recorded.
+vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../runtime/bootstrap.js")>();
+  const completion = (content: string): CompletionResult => ({
+    content,
+    reasoningContent: "",
+    stop: true,
+    truncated: false,
+    timing: { promptMs: 0, predictedMs: 0, promptTokens: 5, predictedTokens: 3 },
+    cacheHitTokens: 0,
+    slotId: 0,
+    modelId: null,
+  });
+  const complete = async (params: { sessionId: string }): Promise<CompletionResult> =>
+    completion(params.sessionId.startsWith("reflection:") ? "" : model.emits);
+  return {
+    ...actual,
+    createAgentRuntime: async (
+      options: Parameters<typeof actual.createAgentRuntime>[0],
+    ) => {
+      const runtime = await actual.createAgentRuntime({
+        ...options,
+        overrides: {
+          skipLlamaHealthCheck: true,
+          disableStreaming: true,
+          llamaComplete: async (params) => {
+            if (!params.sessionId.startsWith("reflection:")) {
+              model.calls++;
+              expect(runtime.turnController.isBusy(params.sessionId)).toBe(true);
+            }
+            return complete(params);
+          },
+        },
+      });
+      const runTurn = runtime.runTurn;
+      return Object.assign(runtime, {
+        runTurn: async (...args: Parameters<typeof runTurn>) => {
+          if (model.hideBeforeTurn) runtime.sessionStore.save({ ...args[0], metadata: { ...args[0].metadata, private: true } });
+          turnSessions.push(args[0].id);
+          turnMessages.push(args[1]);
+          return runTurn(...args);
+        },
+      });
+    },
+  };
+});
+
+const { runAgentCommand } = await import("./run-agent.js");
+
+const reply = (text: string): string =>
+  JSON.stringify({ tool: "reply", args: { text } });
+
+describe("run in headless mode (ATO-2307)", () => {
+  let stateDir: string;
+  let workingDir: string;
+  let stdout = "";
+  let stderr = "";
+  const realStdin = process.stdin;
+
+  beforeEach(() => {
+    stateDir = mkdtempSync(join(tmpdir(), "atomic-cli-headless-state-"));
+    workingDir = mkdtempSync(join(tmpdir(), "atomic-cli-headless-cwd-"));
+    mkdirSync(join(workingDir, ".atomic-agent", "skills"), { recursive: true });
+    process.env.ATOMIC_AGENT_STATE_DIR = stateDir;
+    process.env.ATOMIC_AGENT_GRAMMARS_DIR = join(process.cwd(), "grammars");
+    resetConfigCache();
+    model.emits = reply("hello there");
+    model.hideBeforeTurn = false;
+    model.calls = 0;
+    turnMessages.length = 0;
+    turnSessions.length = 0;
+    stdout = "";
+    stderr = "";
+    vi.spyOn(process.stdout, "write").mockImplementation((chunk: unknown) => {
+      stdout += typeof chunk === "string" ? chunk : String(chunk);
+      return true;
+    });
+    vi.spyOn(process.stderr, "write").mockImplementation((chunk: unknown) => {
+      stderr += typeof chunk === "string" ? chunk : String(chunk);
+      return true;
+    });
+    feedStdin([]);
+  });
+
+  afterEach(() => {
+    Object.defineProperty(process, "stdin", { value: realStdin, configurable: true });
+    rmSync(stateDir, { recursive: true, force: true });
+    rmSync(workingDir, { recursive: true, force: true });
+    delete process.env.ATOMIC_AGENT_STATE_DIR;
+    delete process.env.ATOMIC_AGENT_GRAMMARS_DIR;
+    resetConfigCache();
+    vi.restoreAllMocks();
+  });
+
+  function feedStdin(lines: string[]): void {
+    Object.defineProperty(process, "stdin", {
+      value: Readable.from(lines),
+      configurable: true,
+    });
+  }
+
+  const jsonLines = (): Array<Record<string, unknown>> =>
+    stdout
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+
+  const base = (): string[] => ["--cwd", workingDir, "--no-approval"];
+
+  it("masks owner and provider sentinels in actual JSON output", async () => {
+    const owner = "SYNTHETIC_OWNER_927314159";
+    const token = "SYNTHETIC_TOKEN_618033988";
+    process.env.ATOMIC_AGENT_API_KEY = owner;
+    process.env.HEADLESS_SECRET_TOKEN = token;
+    try {
+      model.emits = reply(`answer ${owner} ${token} /synthetic/secrets/.env C:\\synthetic\\secrets\\.env`);
+      expect(await runAgentCommand([...base(), "--json", "hello"])).toBe(0);
+      for (const sentinel of [owner, token, "/synthetic/secrets/.env", "C:\\\\synthetic\\\\secrets\\\\.env"]) expect(stdout).not.toContain(sentinel);
+    } finally { delete process.env.ATOMIC_AGENT_API_KEY; delete process.env.HEADLESS_SECRET_TOKEN; }
+  }, 60_000);
+
+  it("rejects marked child runs before entering the runtime", async () => {
+    process.env.ATOMIC_AGENT_TOOL_CHILD = "1";
+    try {
+      expect(await runAgentCommand([...base(), "--json", "hello"])).not.toBe(0);
+      expect(turnMessages).toEqual([]);
+    } finally { delete process.env.ATOMIC_AGENT_TOOL_CHILD; }
+  }, 60_000);
+
+  it("keeps B1 deny ahead of --no-approval and headless output", async () => {
+    writeFileSync(join(stateDir, "policy.json"), JSON.stringify({ version: 1, rules: [{ action: "edit", resource: "*", effect: "deny" }] }));
+    const file = join(workingDir, "denied.txt");
+    model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "not written" } }]);
+    await runAgentCommand([...base(), "--max-steps", "1", "--json", "write the fixture"]);
+    expect(existsSync(file)).toBe(false);
+    expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
+  }, 60_000);
+
+  it("keeps read scope and unavailable approval on a piped headless run", async () => {
+    const sentinel = "SYNTHETIC_UNREAD_CONTENT_334455";
+    const file = join(stateDir, "outside-workspace.txt"); writeFileSync(file, sentinel);
+    model.emits = JSON.stringify([{ tool: "os.fs.read", args: { path: file } }]);
+    await runAgentCommand(["--cwd", workingDir, "--max-steps", "1", "--json", "read the fixture"]);
+    expect(stdout).not.toContain(sentinel);
+    expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
+  }, 60_000);
+
+  it("rechecks resume visibility inside the turn lock before reading the chat", async () => {
+    expect(await runAgentCommand([...base(), "--output-format", "json", "first"])).toBe(0);
+    const id = jsonLines()[0]!.sessionId as string;
+    const before = model.calls;
+    stdout = ""; model.hideBeforeTurn = true;
+    expect(await runAgentCommand([...base(), "--resume", id, "--json", "second"])).toBe(1);
+    expect(model.calls).toBe(before);
+  }, 60_000);
+
+  it("runs one turn with the prompt argument and leaves stdin lines alone", async () => {
+    feedStdin(["a piped line\n"]);
+    const code = await runAgentCommand([...base(), "say", "hi"]);
+    expect(code).toBe(0);
+    expect(turnMessages).toEqual(["say hi"]);
+    expect(stdout).toBe("hello there\n");
+  }, 60_000);
+
+  it("streams JSONL events: start first, the reply as a message, the result last", async () => {
+    const code = await runAgentCommand([...base(), "--output-format", "stream-json", "say hi"]);
+    expect(code).toBe(0);
+    const events = jsonLines();
+    expect(events[0]).toMatchObject({ type: "start", resumed: false, cwd: "[redacted:path]" });
+    expect(events.map((e) => e.type)).toContain("turn_started");
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: "message", text: "hello there", progress: false }),
+    );
+    const last = events.at(-1)!;
+    expect(last).toMatchObject({
+      type: "result",
+      isError: false,
+      result: "hello there",
+      turns: 1,
+      sessionId: events[0]!.sessionId,
+    });
+    // stdout is JSON only: the plain reply line is not printed.
+    expect(stdout.split("\n")).not.toContain("hello there");
+  }, 60_000);
+
+  it("--json is the stream; --output-format json prints only the result object", async () => {
+    expect(await runAgentCommand([...base(), "--json", "say hi"])).toBe(0);
+    expect(jsonLines()[0]!.type).toBe("start");
+    stdout = "";
+    expect(await runAgentCommand([...base(), "--output-format", "json", "say hi"])).toBe(0);
+    const events = jsonLines();
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: "result", result: "hello there" });
+  }, 60_000);
+
+  it("writes the last reply, newlines kept, to the -o file", async () => {
+    model.emits = reply("line one\nline two");
+    const out = join(workingDir, "last.txt");
+    const code = await runAgentCommand([...base(), "-o", out, "say hi"]);
+    expect(code).toBe(0);
+    expect(readFileSync(out, "utf8")).toBe("line one\nline two");
+    expect(stdout).toBe("line one line two\n");
+  }, 60_000);
+
+  it("--resume and --continue go on with the same saved chat", async () => {
+    expect(await runAgentCommand([...base(), "--output-format", "json", "first"])).toBe(0);
+    const first = jsonLines()[0]!;
+    const id = first.sessionId as string;
+    stdout = "";
+    expect(await runAgentCommand([...base(), "--resume", id, "--json", "second"])).toBe(0);
+    const resumed = jsonLines();
+    expect(resumed[0]).toMatchObject({ type: "start", sessionId: id, resumed: true });
+    expect(resumed.at(-1)).toMatchObject({ type: "result", sessionId: id, turns: 2 });
+    stdout = "";
+    expect(await runAgentCommand([...base(), "--continue", "--output-format", "json", "third"])).toBe(0);
+    expect(jsonLines()[0]).toMatchObject({ sessionId: id, turns: 3 });
+    expect(turnSessions).toEqual([id, id, id]);
+  }, 90_000);
+
+  it("fails with a JSON result when the chat to resume does not exist", async () => {
+    const code = await runAgentCommand([...base(), "--resume", "s-missing", "--output-format", "json", "x"]);
+    expect(code).toBe(1);
+    expect(jsonLines()).toEqual([
+      expect.objectContaining({ type: "result", isError: true, error: "no chat with id s-missing" }),
+    ]);
+    expect(turnMessages).toEqual([]);
+  }, 60_000);
+
+  it("refuses a per-turn model on the local provider before anything boots", async () => {
+    const code = await runAgentCommand([...base(), "--model", "gpt-5", "say hi"]);
+    expect(code).toBe(2);
+    expect(stderr).toContain("a per-turn model works on cloud providers only");
+    expect(turnMessages).toEqual([]);
+  });
+
+  it("refuses --resume with --incognito as a usage error", async () => {
+    const code = await runAgentCommand([...base(), "--incognito", "--continue"]);
+    expect(code).toBe(2);
+    expect(stderr).toContain("cannot run with --resume or --continue");
+  });
+});
