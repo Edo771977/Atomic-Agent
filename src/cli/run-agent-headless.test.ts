@@ -9,7 +9,7 @@ import { resetConfigCache } from "../config/index.js";
 
 /** ATO-2307: `atomic-agent run` for scripts, on the production turn path. */
 
-const model = vi.hoisted(() => ({ emits: "", hideBeforeTurn: false, calls: 0 }));
+const model = vi.hoisted(() => ({ emits: "", hideBeforeTurn: false, calls: 0, outputAfterTurn: null as string | null }));
 const turnMessages = vi.hoisted(() => [] as string[]);
 const turnSessions = vi.hoisted(() => [] as string[]);
 
@@ -55,7 +55,9 @@ vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
           if (model.hideBeforeTurn) runtime.sessionStore.save({ ...args[0], metadata: { ...args[0].metadata, private: true } });
           turnSessions.push(args[0].id);
           turnMessages.push(args[1]);
-          return runTurn(...args);
+          const result = await runTurn(...args);
+          if (model.outputAfterTurn !== null) writeFileSync(model.outputAfterTurn, "created during turn");
+          return result;
         },
       });
     },
@@ -83,6 +85,7 @@ describe("run in headless mode (ATO-2307)", () => {
     resetConfigCache();
     model.emits = reply("hello there");
     model.hideBeforeTurn = false;
+    model.outputAfterTurn = null;
     model.calls = 0;
     turnMessages.length = 0;
     turnSessions.length = 0;
@@ -282,6 +285,26 @@ describe("run in headless mode (ATO-2307)", () => {
     writeFileSync(out, "keep");
     expect(await runAgentCommand([...base(), "--max-steps", "1", "-o", out, "--force", "hello"])).toBe(1);
     expect(readFileSync(out, "utf8")).toBe("keep");
+  }, 60_000);
+
+  it.each(["existing", "protected"])("checks %s output before executing a turn", async kind => {
+    const out = join(workingDir, kind === "existing" ? "already.txt" : "AGENTS.md");
+    if (kind === "existing") writeFileSync(out, "keep");
+    expect(await runAgentCommand([...base(), "-o", out, "--json", "hello"])).toBe(1);
+    expect(turnMessages).toEqual([]);
+    expect(jsonLines().at(-1)).toMatchObject({ type: "result", isError: true, result: null });
+    if (kind === "existing") {
+      expect(stderr).toContain("--output-last-message");
+      expect(stderr).not.toMatch(/--out(?:\s|$)/);
+    }
+  });
+
+  it("keeps the reply in the JSON result when output fails after a successful turn", async () => {
+    const out = join(workingDir, "race.txt");
+    model.outputAfterTurn = out;
+    expect(await runAgentCommand([...base(), "-o", out, "--json", "hello"])).toBe(1);
+    expect(jsonLines().at(-1)).toMatchObject({ type: "result", isError: true, result: "hello there", outputError: expect.stringContaining("--output-last-message") });
+    expect(readFileSync(out, "utf8")).toBe("created during turn");
   }, 60_000);
 
   it("--resume and --continue go on with the same saved chat", async () => {

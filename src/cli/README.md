@@ -185,3 +185,5 @@ Implicit chat selection in `atag export --last` and `atag handoff --to claude|co
 Prompt-file input has a 4 MiB (4,194,304 byte) limit for both regular files and `--prompt-file -`. Oversized input and non-regular files are refused with exit 2 before runtime startup. Files are opened nonblocking, checked by descriptor before reading, and read in bounded chunks (at most one extra byte to detect growth beyond the limit); stdin stops at the first chunk exceeding the limit.
 
 When the configured OS home is a filesystem root (for example `/`), `start.cwd` uses the final folder name rather than `~/...`; a root with no folder name is masked.
+
+`run -o` validates protected, linked/non-regular and existing destinations before starting a turn. Existing files require `--force`. The writer rechecks at publication time; if a race or I/O error then prevents writing, JSON still contains the reply in `result`, sets `isError: true`, and includes `outputError`. Output diagnostics name `--output-last-message`.

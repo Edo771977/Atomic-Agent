@@ -1,5 +1,5 @@
 import { readRunPromptFile, readRunPromptStdin } from "./run-prompt-input.js";
-import { writeExportFile } from "../session/chat-export-file.js";
+import { validateExportFile, writeExportFile } from "../session/chat-export-file.js";
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
 import { redactRunJsonEvent } from "./run-json-redaction.js";
 import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
@@ -1027,9 +1027,6 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       return 2;
     }
   }
-  // Issue #106: on only with ATOMIC_AGENT_RUN_MEMORY_TRACE; it samples until
-  // the process ends, so the exit path is in it too.
-  const trace = "memoryTrace" in options ? options.memoryTrace ?? null : startRunMemoryTrace(process.env, { argv: args });
   const config = getConfig();
   const approvalLevel = resolveBootApprovalLevel(
     parsed.noApproval,
@@ -1055,6 +1052,18 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     process.stdout.write(`${JSON.stringify(redactRunJsonEvent(event, [...initialOutputSecrets, ...runtimeKnownSecrets(getConfig())]))}\n`);
   };
   const startedAt = Date.now();
+
+  if (parsed.outputLastMessage !== null) {
+    const error = validateExportFile(resolve(parsed.workingDir, parsed.outputLastMessage), parsed.force, [parsed.workingDir], "--output-last-message");
+    if (error !== null) {
+      process.stderr.write(`${error}\n`);
+      if (json) writeJson({ ...runFatalResultEvent(error, Date.now() - startedAt), result: null });
+      return 1;
+    }
+  }
+  // Issue #106: on only with ATOMIC_AGENT_RUN_MEMORY_TRACE; it samples until
+  // the process ends, so the exit path is in it too.
+  const trace = "memoryTrace" in options ? options.memoryTrace ?? null : startRunMemoryTrace(process.env, { argv: args });
 
   let approvalChain: Promise<unknown> = Promise.resolve();
   // Created once the runtime is up (a failed boot must not leave stdin
@@ -1264,18 +1273,19 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     } else if (loop.projectGate === "waiting") {
       exitCode = PROJECT_GATE_EXIT;
     }
+    let outputError: string | null = null;
     if (exitCode === 0 && !controller.signal.aborted && lastReply !== null && parsed.outputLastMessage !== null) {
-      const error = writeExportFile(resolve(parsed.workingDir, parsed.outputLastMessage), lastReply, parsed.force, [parsed.workingDir]);
-      if (error !== null) throw new Error(error);
+      outputError = writeExportFile(resolve(parsed.workingDir, parsed.outputLastMessage), lastReply, parsed.force, [parsed.workingDir], "--output-last-message");
+      if (outputError !== null) { process.stderr.write(`${outputError}\n`); exitCode = 1; }
     }
     if (json) {
       writeJson(
-        runResultEvent({
+        { ...runResultEvent({
           session: finalSession,
           reply: lastReply,
           durationMs: Date.now() - startedAt,
           isError: exitCode !== 0,
-        }),
+        }), ...(outputError === null ? {} : { outputError }) },
       );
     }
   } catch (err) {
