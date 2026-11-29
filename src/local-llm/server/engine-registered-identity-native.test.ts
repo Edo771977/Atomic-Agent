@@ -48,9 +48,7 @@ describe.skipIf(!["linux", "win32"].includes(process.platform))("native register
     const f = await fixture("foreign-alias", true);
     writeFileSync(f.pidPath, String(f.pid));
     const stopped = await stopDaemon(f.dir, { port: f.port, savePromptCache: false, timeoutMs: 100 });
-    expect(stopped).toMatchObject({ kind: "not-stopped", pid: f.pid, port: f.port });
-    expect(stopped && stopped.message).not.toMatch(/kill -TERM|taskkill/);
-    expect(stopped && stopped.message).toContain("free that port in its owning app or choose another port");
+    expect(stopped).toBeUndefined();
     const reclaimed = await reclaimManagedPort({ port: f.port, role: "chat", ownDataDir: f.dir, alias: "foreign-alias", avoidPorts: [] });
     expect(reclaimed).toMatchObject({ kind: "moved" });
     expect(reclaimed.kind === "moved" && reclaimed.why).not.toMatch(/kill -TERM|taskkill/);

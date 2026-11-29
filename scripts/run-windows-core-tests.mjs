@@ -23,6 +23,7 @@ export const externalCriticalFiles = [
   'src/local-llm/server/engine-child-registration.test.ts',
   'src/local-llm/server/engine-owned-child.test.ts',
   'src/local-llm/server/windows-engine-identity.test.ts',
+  'src/cli/models-stop-reused-pid.test.ts',
   'src/local-llm/server/engine-registered-identity.test.ts',
   'src/local-llm/server/engine-registered-identity-native.test.ts',
   // W15.1: every launch regression is a whole-file critical check.

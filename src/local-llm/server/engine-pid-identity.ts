@@ -226,23 +226,30 @@ export async function engineStopIdentity(pid: number, pidPath: string, dataDir: 
   return fallback;
 }
 /** Unknown identity never permits a signal; retain it only for the existing ten-minute ceiling. */
-export async function dropNonEnginePid(pid: number, pidPath: string, logPath: string, deps: EnginePidDeps = {}): Promise<boolean> {
-  if (ownedEngineChild(pidPath, pid)) return false;
+export type EngineStopCheck = { allowed: true } | { allowed: false; verdict: Extract<EnginePidVerdict, { signal: false }>; discarded: boolean };
+export async function inspectEnginePidStop(pid: number, pidPath: string, logPath: string, deps: EnginePidDeps = {}): Promise<EngineStopCheck> {
+  if (ownedEngineChild(pidPath, pid)) return { allowed: true };
   const verdict = await judgeEnginePid(pid, { ...deps, record: deps.record ?? readRecordedEnginePid(pidPath) });
-  if (verdict.signal) return false;
+  if (verdict.signal) return { allowed: true };
+  let discarded = false;
   let drop = verdict.why !== "unknown";
   try { drop ||= Date.now() - statSync(pidPath).mtimeMs > PENDING_EXIT_MAX_AGE_MS; } catch { /* retain unknown */ }
   if (drop) {
     try {
       if (readFileSync(pidPath, "utf8").trim() === String(pid)) {
         unlinkSync(pidPath);
+        discarded = true;
         const record = readRecordedEnginePid(pidPath);
         if (record?.pid === pid) unlinkSync(`${pidPath}.identity.json`);
       }
     } catch { /* changed or already gone */ }
   }
   noteSkippedStop(logPath, pid, verdict);
-  return true;
+  return { allowed: false, verdict, discarded };
+}
+/** Compatibility boolean for callers that only need the signal gate. */
+export async function dropNonEnginePid(pid: number, pidPath: string, logPath: string, deps: EnginePidDeps = {}): Promise<boolean> {
+  return !(await inspectEnginePidStop(pid, pidPath, logPath, deps)).allowed;
 }
 export function noteSkippedStop(logPath: string, pid: number, verdict: Extract<EnginePidVerdict, { signal: false }>): void {
   // Fixed diagnostics: no executable paths or process-supplied text.

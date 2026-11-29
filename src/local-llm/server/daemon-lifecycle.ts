@@ -116,7 +116,7 @@ import {
   type LoraAdapter,
 } from "./lora-adapter.js";
 import { noteReleaseTimeout, waitForProcessRelease } from "./process-release.js";
-import { engineStopIdentity, dropNonEnginePid, judgeEnginePid, readRecordedEnginePid, recordEnginePid, removeEnginePidFiles, ownedEngineChild, refreshEngineChildIdentity } from "./engine-pid-identity.js";
+import { engineStopIdentity, inspectEnginePidStop, judgeEnginePid, readRecordedEnginePid, recordEnginePid, removeEnginePidFiles, ownedEngineChild, refreshEngineChildIdentity } from "./engine-pid-identity.js";
 import {
   buildDaemonEnv,
   resolveManagedServerApiKey,
@@ -1744,8 +1744,9 @@ export interface DaemonNotStopped {
 }
 async function notStopped(pid: number, port: number | null, dataDir: string, owned = false): Promise<DaemonNotStopped> {
   let managedCandidate = owned;
-  if (!managedCandidate && port !== null) {
-    const holder = await findPortHolder(port).catch(() => null);
+  const holder = port !== null ? await findPortHolder(port).catch(() => null) : null;
+  const holdsPort = holder?.pid === pid;
+  if (!managedCandidate) {
     if (holder?.pid === pid && holder.atagDataDir) {
       try {
         const normalize = (path: string) => {
@@ -1756,7 +1757,7 @@ async function notStopped(pid: number, port: number | null, dataDir: string, own
       } catch { /* unknown provenance: no manual kill suggestion */ }
     }
   }
-  return { kind: "not-stopped", pid, port, message: engineStopWarning(port, pid, "stop not performed: no verified managed process identity", managedCandidate) };
+  return { kind: "not-stopped", pid, port, message: engineStopWarning(port, pid, "stop not performed: no verified managed process identity", managedCandidate, holdsPort) };
 }
 
 export async function stopDaemon(
@@ -1803,7 +1804,11 @@ export async function stopDaemon(
   }
 
   // A reused pid is not ours to signal (ATO-2766).
-  if (await dropNonEnginePid(pid, pidPath, resolveLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir))) return notStopped(pid, opts?.port ?? configuredPort("chat"), dataDir);
+  const checked = await inspectEnginePidStop(pid, pidPath, resolveLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir));
+  if (!checked.allowed) {
+    if (checked.discarded && (checked.verdict.why === "not-engine" || checked.verdict.why === "different")) return;
+    return notStopped(pid, opts?.port ?? configuredPort("chat"), dataDir);
+  }
   const timeoutMs = opts?.timeoutMs ?? 3000;
   if (process.platform === "win32") {
     try {
@@ -2155,7 +2160,11 @@ export async function stopEmbeddingDaemon(
     throw new ForeignDaemonError(pid);
   }
 
-  if (await dropNonEnginePid(pid, pidPath, resolveEmbeddingLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir))) return notStopped(pid, opts?.port ?? configuredPort("embedding"), dataDir);
+  const checked = await inspectEnginePidStop(pid, pidPath, resolveEmbeddingLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir));
+  if (!checked.allowed) {
+    if (checked.discarded && (checked.verdict.why === "not-engine" || checked.verdict.why === "different")) return;
+    return notStopped(pid, opts?.port ?? configuredPort("embedding"), dataDir);
+  }
   const timeoutMs = opts?.timeoutMs ?? 3000;
   if (process.platform === "win32") {
     try {
