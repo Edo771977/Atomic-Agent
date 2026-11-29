@@ -85,6 +85,7 @@ export const criticalFiles = [
   'src/tools/verify/textual-reset-consent.test.ts',
   'src/tools/verify/marker-comment-lexer.test.ts',
   'src/tools/verify/brace-marker-consent.test.ts',
+  'src/tools/verify/brace-sequence-consent.test.ts',
   'src/tools/verify/list-marker-consent.test.ts',
   'src/tools/verify/marker-mention-controls.test.ts',
   'src/tools/verify/ui-explicit-consent.test.ts',

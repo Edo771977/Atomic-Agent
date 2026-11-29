@@ -38,7 +38,7 @@ A known nonempty assignment to the marker is not evidence of removal; a calculat
 
 Comment boundaries come from lexShellLine, with maskHeredocBodies keeping heredoc data out of quote and substitution scanning. ANSI-C escapes use that same lexer. Failed or incomplete lexical analysis retains the entire original source; the evidence reader does not invent a second comment grammar or change shared echo/heredoc execution analysis.
 
-Internal brace alternatives, including empty and nested alternatives, count when any alternative contains the marker prefix. The reader tracks prefix states without running a shell or enumerating the Cartesian expansion. More than 32 nested alternative groups retain conservative literal evidence.
+Internal brace alternatives, including empty and nested alternatives, and letter/numeric sequences with an optional step count when an alternative contains the marker prefix. Ascending, descending and padded numeric sequences are inspected statically. Expansion is bounded to 256 results per word. Beyond that bound, a recognizable literal marker stem (ATOMIC_AGENT_) in the word or an inspected alternative retains conservative reset evidence outside read-only arguments. Separate words do not multiply one another's expansion budgets; no shell is run.
 
 For find execution actions (-exec, -execdir, -ok and -okdir), the first operand is inspected as a command until the action's semicolon or plus terminator. The same agent-consumer decision covers xargs and parallel command templates. File-name patterns and ordinary data operands do not become executable names.
 

@@ -10,44 +10,50 @@ const SYNTAX = new WeakMap<readonly string[], ReadonlySet<number>>();
 const MARKER = "ATOMIC_AGENT_TOOL_CHILD";
 const MARKER_PREFIX = "ATOMIC_AGENT_TOOL";
 
-/** Track prefix states through alternatives instead of a Cartesian expansion. */
-function markerStates(text: string, initial: ReadonlySet<number>, depth = 0): Set<number> {
-  if (depth >= 32) return new Set([MARKER_PREFIX.length]);
-  let states = new Set(initial);
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === "{" && text[i - 1] !== "$") {
-      let nesting = 1, end = i + 1;
-      const separators = [i];
-      for (; end < text.length && nesting; end++) {
-        if (text[end] === "{") nesting++;
-        else if (text[end] === "}") nesting--;
-        else if (text[end] === "," && nesting === 1) separators.push(end);
+/** Bounded static brace alternatives/sequences; no shell expansion is executed. */
+function markerWordEvidence(word: string): boolean {
+  const pending = [word];
+  let completed = 0;
+  const conservative = (current: string) => [word, current, ...pending].some(value => value.includes("ATOMIC_AGENT_"));
+  while (pending.length) {
+    const current = pending.pop()!;
+    if (current.includes(MARKER_PREFIX)) return true;
+    let expanded = false;
+    for (const match of current.matchAll(/\{([^{}]*)\}/g)) {
+      if (current[match.index - 1] === "$") continue;
+      const body = match[1]!;
+      let alternatives: string[];
+      if (body.includes(",")) alternatives = body.split(",");
+      else {
+        const range = /^(-?\d+|[A-Za-z])\.\.(-?\d+|[A-Za-z])(?:\.\.(-?\d+))?$/.exec(body);
+        if (!range) continue;
+        const numeric = /^-?\d+$/.test(range[1]!);
+        if (numeric !== /^-?\d+$/.test(range[2]!)) continue;
+        const start = numeric ? Number(range[1]) : range[1]!.charCodeAt(0);
+        const end = numeric ? Number(range[2]) : range[2]!.charCodeAt(0);
+        const stride = Math.max(1, Math.abs(Number(range[3] ?? 1)));
+        const count = Math.floor(Math.abs(end - start) / stride) + 1;
+        if (![start, end, stride, count].every(Number.isSafeInteger) || count > 256) return conservative(current);
+        const width = numeric && [range[1]!, range[2]!].some(value => /^-?0\d/.test(value)) ? Math.max(range[1]!.replace("-", "").length, range[2]!.replace("-", "").length) : 0;
+        alternatives = Array.from({ length: count }, (_value, index) => {
+          const value = start + index * stride * (end < start ? -1 : 1);
+          return numeric ? `${value < 0 ? "-" : ""}${String(Math.abs(value)).padStart(width, "0")}` : String.fromCharCode(value);
+        });
       }
-      if (!nesting && separators.length > 1) {
-        separators.push(end - 1);
-        const alternatives = new Set<number>();
-        for (let n = 1; n < separators.length; n++) {
-          for (const state of markerStates(text.slice(separators[n - 1]! + 1, separators[n]), states, depth + 1)) alternatives.add(state);
-        }
-        states = alternatives; i = end - 1; continue;
-      }
+      if (completed + pending.length + alternatives.length > 256) return conservative(current);
+      pending.push(...alternatives.map(value => current.slice(0, match.index) + value + current.slice(match.index + match[0].length)));
+      expanded = true; break;
     }
-    states = new Set([...states].map(state => {
-      if (state === MARKER_PREFIX.length) return state;
-      const tail = MARKER_PREFIX.slice(0, state) + text[i];
-      let length = Math.min(MARKER_PREFIX.length, tail.length);
-      while (length > 0 && !tail.endsWith(MARKER_PREFIX.slice(0, length))) length--;
-      return length;
-    }));
+    if (!expanded) completed++;
   }
-  return states;
+  return false;
 }
 
 /** Literal evidence only; no variable, alias, function or dynamic-scope evaluation. */
 export function literalMarkerMention(input: GuardInput, mode: MarkerLiteralMode = "all"): boolean {
   const line = markerLiteralSource(input, mode);
   const normalized = line.replace(/\\\r?\n/g, "").replace(/["'\\]/g, "");
-  return markerStates(normalized, new Set([0])).has(MARKER_PREFIX.length);
+  return normalized.split(/\s+/).some(markerWordEvidence);
 }
 
 /** Keep only current-shell syntax; substitution bodies cannot mutate the parent. */
