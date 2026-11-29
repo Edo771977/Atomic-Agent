@@ -25,6 +25,8 @@ export const externalCriticalFiles = [
   'src/tools/os/shell/shell-credential-xargs-input.test.ts',
   'src/tools/os/shell/shell-credential-xargs-semantics.test.ts',
   'src/tools/os/shell/shell-credential-compounds.test.ts',
+  'src/tools/os/shell/shell-credential-literal-consent.test.ts',
+  'src/tools/os/shell/shell-credential-literal-bypasses.test.ts',
   'src/tools/os/shell/shell-credential-groups.test.ts',
   // W15.1: every launch regression is a whole-file critical check.
   'src/cli/launch-command.test.ts',

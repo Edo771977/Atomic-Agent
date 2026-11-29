@@ -1,0 +1,70 @@
+import type { GuardInput } from "./guard-types.js";
+import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
+import { credentialPrintfOutput } from "./credential-printf-output.js";
+import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
+
+function unquote(text: string): string {
+  return text.replace(/\\\r?\n/g, "").replace(/['"]/g, "").replace(/\\(.)/gs, "$1");
+}
+
+/** Decode only static character escapes, without expanding parameters or running a helper. */
+function characterEscapes(text: string): string {
+  return text.replace(/\\(?:x([0-9a-f]{1,2})|u([0-9a-f]{4})|U([0-9a-f]{8})|([0-7]{1,3})|(.))/gi, (whole: string, hex: string, unicode: string, wide: string, octal: string, simple: string) => {
+    const value = hex ?? unicode ?? wide;
+    if (value !== undefined) {
+      const code = parseInt(value, 16);
+      return code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    }
+    if (octal !== undefined) return String.fromCharCode(parseInt(octal, 8));
+    return ({ n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", v: "\v", a: "\x07", "\\": "\\" } as Record<string, string>)[simple] ?? whole;
+  });
+}
+
+function literalCredentialText(line: string, segments: readonly (readonly string[])[]): boolean {
+  const source = line.normalize("NFKC").replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").replace(/\\\r?\n/g, "");
+  const variants = [source.replace(/['"]/g, ""), unquote(source)];
+  if (/\bprintf\b|\becho\s+-\S*e/.test(source)) variants.push(unquote(characterEscapes(source)));
+  for (const segment of segments) {
+    const words = shellWrapperSegments(segment).at(-1) ?? segment;
+    if (programName(words[0] ?? "") === "printf") {
+      const output = credentialPrintfOutput(words.slice(1));
+      if (output !== undefined) variants.push(unquote(output));
+    }
+    if (programName(words[0] ?? "") === "echo" && /^-[neE]*e[neE]*$/.test(words[1] ?? "")) variants.push(unquote(characterEscapes(words.slice(2).join(" "))));
+  }
+  return variants.some(text => {
+    const normalized = text.replace(/[\x00-\x20]+/g, " ").toLowerCase();
+    const cli = /(?:^|[\s/\\;(])(?:atag|atomic-agent)(?:@[a-z0-9_.+~-]+)?(?:\.exe|\.cmd)?(?=\s|[;|&()<>]|$)/.test(normalized)
+      || /(?:^|[\s/\\])cli[/\\]index\.[cm]?js(?=\s|[;|&()<>]|$)/.test(normalized);
+    return cli && /(?:^|\s)(?:secrets|import)(?=\s|[;|&()<>]|$)|\bconfig\s+set\b/.test(normalized);
+  });
+}
+
+/** Whole-line literal co-presence, deliberately independent of exact script provenance. */
+export function credentialLiteralCodeConsent(input: GuardInput): boolean {
+  const line = input.shellLine ?? [input.cmd, ...input.rawArgs].join(" ");
+  if (line.length > 128 * 1024) return false;
+  const asLine = input.shellLine !== undefined || /\s/.test(input.cmd) && input.rawArgs.length === 0;
+  const segments = asLine ? splitCommandSegments(line) : [[input.cmd, ...input.rawArgs]];
+  if (!literalCredentialText(line, segments)) return false;
+  const scriptInput = /\||<<|<\(/.test(line);
+  if (asLine && /(?:^|[;|&\n(])\s*(?:\$\(|`)/.test(line)) return true;
+  for (const segment of segments) {
+    for (const words of shellWrapperSegments(segment)) {
+      const name = programName(words[0] ?? ""), args = words.slice(1);
+      if (["eval", "source", ".", "trap", "exec", "at", "batch", "watch", "sudo"].includes(name)) return true;
+      if (name === "env" && args.some(arg => /^-[A-Za-z0-9]*S/.test(arg) || arg === "--split-string" || arg.startsWith("--split-string="))) return true;
+      if (["script", "su"].includes(name) && args.some(arg => /^-(?:[A-Za-z]*c|command)$/.test(arg) || arg.startsWith("--command="))) return true;
+      if (["find", "gfind"].includes(name) && args.some(arg => ["-exec", "-execdir"].includes(arg))) return true;
+      if (name === "parallel") return words.length > 1 || scriptInput;
+      if (name === "xargs" && shellWrapperSegments(words).length > 1) return true;
+      if (["pwsh", "powershell"].includes(name) && (args.some(arg => /^-(?:c|command)$/i.test(arg)) || scriptInput)) return true;
+      if (name === "cmd" && args.some(arg => /^\/[ck]$/i.test(arg))) return true;
+      if (NESTED_SHELL_PROGRAMS.includes(name)) {
+        const shell = scanNestedShellOptions(args, name);
+        if (shell.runsCommand || shell.readsStdin && (scriptInput || args.includes("-s")) || args.some(arg => arg.includes("<("))) return true;
+      }
+    }
+  }
+  return false;
+}
