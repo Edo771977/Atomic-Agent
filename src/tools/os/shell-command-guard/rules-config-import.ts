@@ -1,7 +1,8 @@
 import type { GuardInput, Rule } from "./guard-types.js";
-import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
+import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions } from "./command-segments.js";
 import { credentialCommandSegments } from "./credential-command-segments.js";
-import { isComputedWord, liftSubstitutions } from "./command-substitution.js";
+import { isComputedWord } from "./command-substitution.js";
+import { builtinWords, compoundWords, markerResetSegments, outerSegments } from "./marker-reset-analysis.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { credentialEnvCommand } from "./credential-env-command.js";
 import { interpreterScript } from "../shell/org-script-operands.js";
@@ -11,26 +12,9 @@ import { matchDangerousArgv } from "./rules-dangerous-argv.js";
 const cliName = (word: string) => /^(?:atag|atomic-agent)(?:\.cmd)?(?:@[^\s/]+)?$/.test(programName(word));
 const cliEntry = (word: string) => cliName(word) || /(?:^|[\\/])dist[\\/]cli[\\/]index\.[cm]?js$/i.test(word);
 
-function outerSegments(line: string): string[][] {
-  return splitCommandSegments(liftSubstitutions(line)?.outer ?? line);
-}
-
 function topLevelSegments(input: GuardInput): string[][] {
   const line = input.shellLine ?? (/\s/.test(input.cmd) ? [input.cmd, ...input.rawArgs].join(" ") : undefined);
   return line === undefined ? [[input.cmd, ...input.rawArgs]] : outerSegments(line);
-}
-
-function builtinWords(words: readonly string[]): readonly string[] {
-  if (words[0] === "{") words = words.slice(1);
-  while (["builtin", "command"].includes(words[0] ?? "")) {
-    const command = words[0] === "command";
-    words = words.slice(1);
-    while (words[0]?.startsWith("-")) {
-      if (command && ["-v", "-V"].includes(words[0]!)) return [];
-      words = words.slice(1);
-    }
-  }
-  return words;
 }
 
 function literalScripts(words: readonly string[]): string[] {
@@ -46,50 +30,6 @@ function literalScripts(words: readonly string[]): string[] {
       : arg.startsWith("--command=") ? [arg.slice(10)] : []);
   return [];
 }
-function persistentMarkerReset(words: readonly string[]): boolean {
-  // A declaration may be the first command in a literal function body.
-  words = builtinWords(words);
-  const name = programName(words[0] ?? ""), args = words.slice(1);
-  if (name === "unset") return args.includes("ATOMIC_AGENT_TOOL_CHILD");
-  if (name === "set") return args.some(arg => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(arg));
-  if (name === "exec" && args.includes("-c")) return true;
-  if (name === "export" && args.includes("-n") && args.includes("ATOMIC_AGENT_TOOL_CHILD")) return true;
-  if (["declare", "typeset", "local"].includes(name)) {
-    const optionsEnd = args.indexOf("--");
-    const options = optionsEnd < 0 ? args : args.slice(0, optionsEnd);
-    const removes = options.some(arg => /^\+[A-Za-z]*x[A-Za-z]*$/.test(arg) || /^-[A-Za-z]*n[A-Za-z]*$/.test(arg));
-    const nameref = options.some(arg => /^-[A-Za-z]*n[A-Za-z]*$/.test(arg));
-    return removes && args.some(arg => /^ATOMIC_AGENT_TOOL_CHILD(?:=|$)/.test(arg)) ||
-      nameref && args.some(arg => /^[A-Za-z_][A-Za-z0-9_]*=ATOMIC_AGENT_TOOL_CHILD$/.test(arg));
-  }
-  if (name === "remove-item" && args.some(arg => /^env:ATOMIC_AGENT_TOOL_CHILD$/i.test(arg))) return true;
-  return words.every(word => /^[A-Za-z_][A-Za-z0-9_]*=/.test(word)) && words.some(word => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word));
-}
-
-function markerResetSegments(segments: readonly (readonly string[])[], depth = 0): boolean {
-  if (depth >= 8) return true;
-  const opaqueRefs = new Set<string>();
-  for (let words of segments) {
-    if (persistentMarkerReset(words)) return true;
-    words = builtinWords(words);
-    const name = programName(words[0] ?? ""), args = words.slice(1);
-    if (name === "eval" && markerResetSegments(outerSegments(args.join(" ")), depth + 1)) return true;
-    const declaration = ["declare", "typeset", "local"].includes(name);
-    const optionsEnd = args.indexOf("--");
-    const options = optionsEnd < 0 ? args : args.slice(0, optionsEnd);
-    const removal = name === "unset" || name === "export" && options.includes("-n") ||
-      declaration && options.some(arg => /^\+[A-Za-z]*x[A-Za-z]*$/.test(arg));
-    if (removal && args.some(arg => opaqueRefs.has(arg.split("=")[0]!))) return true;
-    if (declaration && options.some(arg => /^-[A-Za-z]*n[A-Za-z]*$/.test(arg))) {
-      for (const arg of args) {
-        const ref = /^([A-Za-z_][A-Za-z0-9_]*)(?:=(.*))?$/.exec(arg);
-        if (ref && (ref[2] === undefined || isComputedWord(ref[2]))) opaqueRefs.add(ref[1]!);
-      }
-    }
-  }
-  return false;
-}
-
 function invocationTarget(words: readonly string[], depth = 0, boundary?: { reset: boolean }): readonly string[] {
   if (depth >= 8) return ["atag", "$__computed__"];
   const chain = shellWrapperSegments(words);
@@ -115,13 +55,16 @@ function resetTargets(segments: readonly (readonly string[])[]): { explicit: Set
     const assignments = words.slice(0, assignmentEnd < 0 ? words.length : assignmentEnd);
     const clears = boundary.reset || assignments.some(word => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(word)) ||
       chain.some(part => programName(part[0] ?? "") === "env" && credentialEnvCommand(part.slice(1)).reset) ||
-      literalScripts(invocationTarget(words)).some(body => markerResetSegments(outerSegments(body)));
+      literalScripts(invocationTarget(words)).some(body => markerResetSegments(outerSegments(body), command => explicit.add(JSON.stringify(invocationTarget(command)))));
     const identity = chain.some(part => credentialIdentityResets(part) || programName(part[0] ?? "") === "su" && part.slice(1).some(arg => /^(?:-[A-Za-z]*c|--command)(?:=|$)/.test(arg)));
     if (!clears && !identity) continue;
     const descendants = [
       ...credentialCommandSegments({ cmd: words[0] ?? "", rawArgs: words.slice(1), cwd: "" }),
       ...credentialCommandSegments({ cmd: target[0] ?? "", rawArgs: target.slice(1), cwd: "" }),
     ];
+    for (const descendant of [...descendants]) {
+      descendants.push(...literalScripts(descendant).flatMap(outerSegments).map(part => [...compoundWords(part)]).filter(part => part.length > 0));
+    }
     nested.push(...descendants);
     for (const descendant of descendants) {
       const descendantBoundary = { reset: false };
@@ -139,13 +82,14 @@ export const configImportRule: Rule = {
   layer: "dangerous",
   match(_input, raw) {
     const top = topLevelSegments(raw);
-    const segments = [...top, ...credentialCommandSegments(raw)];
-    const persistent = markerResetSegments(top);
+    const segments = [...top, ...credentialCommandSegments(raw)].map(words => [...compoundWords(words)]).filter(words => words.length > 0);
+    const localTargets = new Set<string>();
+    const persistent = markerResetSegments(top, command => localTargets.add(JSON.stringify(invocationTarget(command))));
     const scoped = resetTargets(segments);
     for (const words of [...segments, ...scoped.nested]) {
       const target = invocationTarget(words);
       const key = JSON.stringify(target);
-      const explicitReset = persistent || scoped.explicit.has(key);
+      const explicitReset = persistent || localTargets.has(key) || scoped.explicit.has(key);
       const reset = explicitReset || scoped.privileged.has(key);
       let i = 0;
       const program = programName(target[0] ?? "");

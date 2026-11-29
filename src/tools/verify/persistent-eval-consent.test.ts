@@ -14,6 +14,8 @@ const reset = [
   "builtin declare +x ATOMIC_AGENT_TOOL_CHILD;",
   "command declare -n ATOMIC_AGENT_TOOL_CHILD=alias;",
   "builtin eval 'export -n ATOMIC_AGENT_TOOL_CHILD';",
+  "__marker_subshell_open__; unset ATOMIC_AGENT_TOOL_CHILD; __marker_subshell_close__;",
+  '"function" fixture "{"; declare +x ATOMIC_AGENT_TOOL_CHILD; "}";',
 ];
 const target = ['atag config get', '"$CLI" config get', 'node "$ENTRY" config get', 'node node_modules/atomic-agent/dist/cli/index.js config get'];
 for (const surface of ["shell", "verify"] as const) for (const level of [1, 5] as const) it.each(reset.flatMap(prefix => target.map(cmd => `${prefix} ${cmd}`)))(`${surface} ${level} holds a persistent eval/builtin reset: %s`, async shellLine => {
@@ -29,6 +31,7 @@ it.each([
   "sh -c 'eval \"unset ATOMIC_AGENT_TOOL_CHILD\"; printf fixture'; \"$CLI\" config get",
   "env -i sh -c 'builtin unset ATOMIC_AGENT_TOOL_CHILD; printf fixture'; \"$CLI\" config get",
   "eval 'unset OTHER'; atag config get",
+  "command -pv unset ATOMIC_AGENT_TOOL_CHILD; atag config get",
 ])("keeps unrelated or child-shell changes scoped: %s", shellLine => {
   expect(guardVerifyCommand(shellLine, [], process.cwd()).requireExplicitDecision).not.toBe(true);
 });
