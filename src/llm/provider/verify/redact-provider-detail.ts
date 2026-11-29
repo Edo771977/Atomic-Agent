@@ -39,7 +39,7 @@ const MAX_JSON_SOURCE_CHARS = 65_536;
 const MAX_JSON_SCAN_CHARS = 4 * MAX_JSON_SOURCE_CHARS;
 const MAX_JSON_DECODE_DEPTH = 16;
 const ERROR_FIELDS = ["message", "code", "status", "stack", "cause"];
-const FUNCTION_WORDS = new Set("a an the am is are was were be been being has have had do does did not no of to in on at by for from with as and or but if it its this that these those can could may might must shall should will would so".split(" "));
+const FUNCTION_WORDS = new Set(["is", "be"]);
 
 /** Compile once for this credential and reuse across every field of an error. */
 export function createProviderRedactor(apiKey: string) {

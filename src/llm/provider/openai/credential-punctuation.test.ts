@@ -301,10 +301,13 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
       "Token K expired at 12:00", "access token K expired", "refresh token K revoked",
     ]);
   });
-  it.each(["is", "a", "an", "of", "be"])("preserves functional tiny token prose for %j", key => {
+  it.each(["is", "be", "IS", "BE"])("preserves functional tiny token prose for %j", key => {
     for (const label of ["token", "tokens"]) {
       expect(redactProviderDetail(`${label} ${key} expired`, key)).toBe(`${label} ${key} expired`);
     }
+  });
+  it.each(["a", "an", "to", "no", "in", "on", "by", "of"])("masks nonauxiliary tiny token-status credentials for %j", async key => {
+    await checkPublicSurfaces(key, mode, ["token K expired", "refresh token K expired session", "token K revoked", "token K invalid", "token K disabled"]);
   });
   it.each(["k", "1", "ab", "abc"])("redacts credential contexts created by the message cutoff for %j", async key => {
     const prefix = '{"error":{"message":"';
