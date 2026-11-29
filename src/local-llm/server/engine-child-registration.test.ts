@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 const probe = vi.hoisted(() => ({ start: vi.fn(), image: vi.fn() }));
 vi.mock("../core/core-process-identity.js", async original => ({ ...await original<typeof import("../core/core-process-identity.js")>(), readCoreProcessIdentityAsync: probe.start }));
 vi.mock("./port-holder.js", async original => ({ ...await original<typeof import("./port-holder.js")>(), readExecutablePath: probe.image }));
+vi.mock("./windows-engine-identity.js", () => ({ readWindowsEngineIdentity: async () => ({ ...await probe.start(), ...(await probe.image() ? { pidExecutable: await probe.image() } : {}) }) }));
 import { recordEnginePid, readRecordedEnginePid, judgeEnginePid } from "./engine-pid-identity.js";
 const dirs: string[] = [];
 afterEach(() => { vi.clearAllMocks(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });

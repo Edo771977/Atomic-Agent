@@ -116,7 +116,7 @@ import {
   type LoraAdapter,
 } from "./lora-adapter.js";
 import { noteReleaseTimeout, waitForProcessRelease } from "./process-release.js";
-import { dropNonEnginePid, judgeEnginePid, readRecordedEnginePid, recordEnginePid, removeEnginePidFiles, ownedEngineChild, refreshEngineChildIdentity } from "./engine-pid-identity.js";
+import { engineStopIdentity, dropNonEnginePid, judgeEnginePid, readRecordedEnginePid, recordEnginePid, removeEnginePidFiles, ownedEngineChild, refreshEngineChildIdentity } from "./engine-pid-identity.js";
 import {
   buildDaemonEnv,
   resolveManagedServerApiKey,
@@ -1803,7 +1803,7 @@ export async function stopDaemon(
   }
 
   // A reused pid is not ours to signal (ATO-2766).
-  if (await dropNonEnginePid(pid, pidPath, resolveLogFilePath(dataDir))) return notStopped(pid, opts?.port ?? configuredPort("chat"), dataDir);
+  if (await dropNonEnginePid(pid, pidPath, resolveLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir))) return notStopped(pid, opts?.port ?? configuredPort("chat"), dataDir);
   const timeoutMs = opts?.timeoutMs ?? 3000;
   if (process.platform === "win32") {
     try {
@@ -2155,7 +2155,7 @@ export async function stopEmbeddingDaemon(
     throw new ForeignDaemonError(pid);
   }
 
-  if (await dropNonEnginePid(pid, pidPath, resolveEmbeddingLogFilePath(dataDir))) return notStopped(pid, opts?.port ?? configuredPort("embedding"), dataDir);
+  if (await dropNonEnginePid(pid, pidPath, resolveEmbeddingLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir))) return notStopped(pid, opts?.port ?? configuredPort("embedding"), dataDir);
   const timeoutMs = opts?.timeoutMs ?? 3000;
   if (process.platform === "win32") {
     try {

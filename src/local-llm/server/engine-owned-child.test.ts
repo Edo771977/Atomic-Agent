@@ -10,6 +10,10 @@ vi.mock("../core/core-process-identity.js", async original => {
   return { ...actual, readCoreProcessIdentityAsync: (...args: Parameters<typeof actual.readCoreProcessIdentityAsync>) =>
     probe.unreadable ? Promise.resolve({}) : actual.readCoreProcessIdentityAsync(...args) };
 });
+vi.mock("./windows-engine-identity.js", async original => {
+  const actual = await original<typeof import("./windows-engine-identity.js")>();
+  return { readWindowsEngineIdentity: (...args: Parameters<typeof actual.readWindowsEngineIdentity>) => probe.unreadable ? Promise.resolve({}) : actual.readWindowsEngineIdentity(...args) };
+});
 import { recordEnginePid, readRecordedEnginePid, dropNonEnginePid } from "./engine-pid-identity.js";
 import { stopDaemon } from "./daemon-lifecycle.js";
 import { isPortOpen } from "./process-release.js";

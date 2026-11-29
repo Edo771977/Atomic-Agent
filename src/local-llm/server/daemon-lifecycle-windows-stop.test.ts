@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type AddressInfo, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,6 +26,8 @@ vi.mock("../core/core-process-identity.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../core/core-process-identity.js")>();
   return { ...actual, readCoreProcessIdentityAsync: startIdentityMock };
 });
+
+vi.mock("./windows-engine-identity.js", () => ({ readWindowsEngineIdentity: async (pid: number) => ({ ...await startIdentityMock(), ...(await imageMock(pid) ? { pidExecutable: await imageMock(pid) } : {}) }) }));
 
 /** The ports `getConfig()` reports; a test sets them before a stop that names none. */
 const configPorts = vi.hoisted(() => ({ chat: 0, embedding: 0 }));
@@ -126,6 +128,39 @@ afterEach(async () => {
 });
 
 describe("stopDaemon on Windows", () => {
+  it("recovers a provisional Windows record with a stable own image and no spawn handle", async () => {
+    onPlatform("win32");
+    const dir = dataDir(); const pidPath = resolvePidFilePath(dir);
+    const bin = join(dir, "backend", "llama-server.exe");
+    mkdirSync(join(dir, "backend")); writeFileSync(bin, "fixture"); writeFileSync(join(dir, "backend", "backend-version.json"), "{}");
+    writeFileSync(pidPath, "4242");
+    writeFileSync(`${pidPath}.identity.json`, JSON.stringify({ pid: 4242, pidExecutable: bin }));
+    startIdentityMock.mockResolvedValueOnce({});
+    imageMock.mockResolvedValue(bin);
+    let alive = true;
+    vi.spyOn(process, "kill").mockImplementation(() => { if (alive) return true; throw Object.assign(new Error("gone"), { code: "ESRCH" }); });
+    execSyncMock.mockImplementation(() => { alive = false; });
+    const result = await stopDaemon(dir, { port: await freePort(), savePromptCache: false, timeoutMs: 100 });
+    expect(result).toBeUndefined();
+    expect(execSyncMock).toHaveBeenCalledTimes(1);
+    expect(startIdentityMock).toHaveBeenCalledTimes(3);
+    expect(existsSync(pidPath)).toBe(false);
+    expect(existsSync(`${pidPath}.identity.json`)).toBe(false);
+  });
+  it("refuses a provisional Windows stop deterministically when identity remains unavailable", async () => {
+    onPlatform("win32");
+    const dir = dataDir(); const pidPath = resolvePidFilePath(dir);
+    writeFileSync(pidPath, "4242");
+    writeFileSync(`${pidPath}.identity.json`, JSON.stringify({ pid: 4242, pidExecutable: "C:\\atag\\backend\\llama-server.exe" }));
+    startIdentityMock.mockResolvedValue({});
+    fakeProcess(1000);
+    const result = await stopDaemon(dir, { port: await freePort(), savePromptCache: false, timeoutMs: 100 });
+    expect(result).toMatchObject({ kind: "not-stopped", pid: 4242 });
+    expect(result && result.message).toContain("stop not performed");
+    expect(execSyncMock).not.toHaveBeenCalled();
+    expect(existsSync(pidPath)).toBe(true);
+  });
+
   it("after taskkill, waits until the process is gone and its port is free", async () => {
     onPlatform("win32");
     const dir = dataDir();

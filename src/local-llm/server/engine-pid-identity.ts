@@ -1,6 +1,8 @@
+import { readWindowsEngineIdentity } from "./windows-engine-identity.js";
+import { resolveServerBinPath, resolveVersionFilePath } from "../backend-paths.js";
 import type { ChildProcess } from "node:child_process";
 import { basename, dirname, join } from "node:path";
-import { appendFileSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, appendFileSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { readCoreProcessIdentityAsync, type CoreProcessIdentity } from "../core/core-process-identity.js";
 import { PENDING_EXIT_MAX_AGE_MS } from "../core/core-pending-exit.js";
 
@@ -12,6 +14,7 @@ export type ReadImage = (pid: number) => Promise<string | null>;
 
 export interface RecordedEnginePid extends CoreProcessIdentity {
   pid: number;
+  recordedAtMs?: number;
 }
 export interface EnginePidDeps {
   platform?: NodeJS.Platform;
@@ -26,7 +29,8 @@ export type EnginePidVerdict =
   | { signal: false; why: "self" | "parent" | "not-engine" | "different" | "unknown"; image: string | null };
 
 /** Same reader as W4.1/#327, with the executable path and a second start check. */
-export async function readEngineIdentity(pid: number, platform = process.platform): Promise<CoreProcessIdentity> {
+export async function readEngineIdentity(pid: number, platform = process.platform, timeoutMs = 3000): Promise<CoreProcessIdentity> {
+  if (platform === "win32") return readWindowsEngineIdentity(pid, timeoutMs);
   const before = await readCoreProcessIdentityAsync(pid, platform);
   const executable = await readExecutablePath(pid, runCommand, platform, undefined).catch(() => null);
   const after = await readCoreProcessIdentityAsync(pid, platform);
@@ -146,7 +150,7 @@ function scheduleChildIdentityRetry(pidPath: string): void {
 export async function recordEnginePid(pidPath: string, pid: number, executable: string, child?: ChildProcess): Promise<void> {
   if (child?.pid === pid) rememberEngineChild(pidPath, child);
   // Tracking exists before any bounded OS probe (including a cold PowerShell).
-  const initial: RecordedEnginePid = { pid, pidExecutable: canonicalImage(executable) };
+  const initial: RecordedEnginePid = { pid, pidExecutable: canonicalImage(executable), recordedAtMs: Date.now() };
   const file = `${pidPath}.identity.json`;
   writeFileSync(file, JSON.stringify(initial), { mode: 0o600 });
   const current = await readEngineIdentity(pid);
@@ -181,6 +185,45 @@ export async function judgeEnginePid(pid: number, deps: EnginePidDeps = {}): Pro
     return { signal: false, why: "different", image };
   }
   return { signal: false, why: "unknown", image };
+}
+/** Stop-time recovery is limited to an incomplete record for this installation. */
+export async function engineStopIdentity(pid: number, pidPath: string, dataDir: string): Promise<EnginePidDeps> {
+  if (process.platform !== "win32") return {};
+  const readIdentity = (p: number) => readEngineIdentity(p, "win32", 10_000);
+  const fallback = { readIdentity };
+  const record = readRecordedEnginePid(pidPath);
+  if (!record || record.pid !== pid || sameStart(record, record, "win32")) return fallback;
+  const bin = resolveServerBinPath(dataDir, "llama-server.exe");
+  if (!existsSync(resolveVersionFilePath(dataDir)) || typeof record.pidExecutable !== "string" ||
+      !sameImage(record.pidExecutable, bin, "win32")) return fallback;
+  let original: string;
+  let recordedAt: number;
+  try {
+    original = readFileSync(`${pidPath}.identity.json`, "utf8");
+    const stat = statSync(`${pidPath}.identity.json`);
+    recordedAt = record.recordedAtMs ?? Math.min(stat.mtimeMs, stat.birthtimeMs > 0 ? stat.birthtimeMs : stat.mtimeMs);
+  } catch { return fallback; }
+  const acceptable = (current: CoreProcessIdentity) => sameStart(current, current, "win32") &&
+    typeof current.pidStartTimeMs === "number" && current.pidStartTimeMs <= recordedAt &&
+    typeof current.pidExecutable === "string" && sameImage(current.pidExecutable, bin, "win32");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const current = await readIdentity(pid);
+    if (acceptable(current)) {
+      const latest = await readIdentity(pid);
+      if (acceptable(latest) && sameStart(current, latest, "win32")) {
+        try {
+          process.kill(pid, 0);
+          if (readFileSync(pidPath, "utf8").trim() !== String(pid) ||
+              readFileSync(`${pidPath}.identity.json`, "utf8") !== original) return fallback;
+          const recovered = { ...record, ...latest, pid };
+          writeRecordedEnginePid(pidPath, recovered);
+          return { record: recovered, readIdentity: async () => latest };
+        } catch { return fallback; }
+      }
+    }
+    if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  return fallback;
 }
 /** Unknown identity never permits a signal; retain it only for the existing ten-minute ceiling. */
 export async function dropNonEnginePid(pid: number, pidPath: string, logPath: string, deps: EnginePidDeps = {}): Promise<boolean> {

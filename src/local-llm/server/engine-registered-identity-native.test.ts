@@ -68,7 +68,7 @@ describe.skipIf(!["linux", "win32"].includes(process.platform))("native register
   }, 30_000);
   it("removes both PID and identity records after a verified stop", async () => {
     const f = await fixture();
-    await recordEnginePid(f.pidPath, f.pid, f.bin); writeFileSync(f.pidPath, String(f.pid));
+    await recordEnginePid(f.pidPath, f.pid, f.bin, f.child); writeFileSync(f.pidPath, String(f.pid));
     await stopDaemon(f.dir, { port: f.port, timeoutMs: 2000 });
     expect(existsSync(f.pidPath)).toBe(false);
     expect(existsSync(`${f.pidPath}.identity.json`)).toBe(false);
