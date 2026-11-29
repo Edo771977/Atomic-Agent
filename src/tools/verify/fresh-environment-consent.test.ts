@@ -17,6 +17,14 @@ const lines = [
   'systemd-run --scope env -i "$CLI" config get',
   "runuser -l root -c 'env -i \"$CLI\" config get'",
   "machinectl shell .host /bin/sh -c 'env -i \"$CLI\" config get'",
+  "runuser -l root -c '\"$CLI\" config get'",
+  "runuser root -l -s /bin/bash -c '${CLI} config get'",
+  "runuser -c '\"$CLI\" config get' root -l",
+  "runuser - root -c '$(printf atag) config get'",
+  'systemd-run --pipe --wait "$CLI" config get',
+  'systemd-run --user --on-active 1s --pipe --wait ${CLI} config get',
+  'machinectl shell .host -- "$CLI" config get',
+  "machinectl shell --uid root -q .host /bin/bash -c '\"$CLI\" config get'",
 ];
 for (const surface of ["shell", "verify"] as const) for (const level of [1, 5] as const) it.each(lines)(`${surface} ${level} holds static new-environment input: %s`, async shellLine => {
   const [cmd, ...rawArgs] = shellLine.split(/\s+/);
@@ -31,6 +39,7 @@ it.each([
   "runuser -l root -c 'node server.js'", "systemd-run --pipe --wait node build.js",
   "machinectl shell .host /usr/bin/node server.js", "systemd-run --scope atag config get",
   "systemd-run --pipe --wait printf fixture; $EDITOR file", "machinectl shell .host /usr/bin/printf fixture; $EDITOR file",
+  'runuser -u root -- "$EDITOR" file', 'systemd-run --scope "$EDITOR" file',
 ])("keeps ordinary new-environment input scoped: %s", shellLine => {
   expect(guardVerifyCommand(shellLine, [], process.cwd()).requireExplicitDecision).not.toBe(true);
 });

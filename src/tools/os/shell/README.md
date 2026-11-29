@@ -40,6 +40,8 @@ New-environment wrappers include runuser login (`-l` or `-`), systemd-run servic
 
 The credential-specific wrapper reader distinguishes runuser's flag-only login switch from its user/shell values, machinectl's host from quiet/uid/setenv options and command separators, and systemd-run timer values. Unknown options make the target indeterminate and require a one-shot decision; personal command-rule parsing remains separate.
 
+Calculated executables under runuser login, systemd-run services and machinectl shell are indeterminate after their environment reset, including pipe forwarding with wait. This does not turn a plain identity wrapper or an inherited systemd scope into an environment reset for an unrelated calculated editor command.
+
 The same credential-only identity boundary covers `pkexec`, `run0` and `runuser`, including option values and `--` before the target. A directly invoked agent `dist/cli/index.js` after removal is recognized as an agent entry too. Ordinary literal Node files under those wrappers retain ordinary classification; personal saved-rule wrapper parsing is unchanged.
 
 The network command classifier also reads explicit HTTP(S) URLs passed to recognized clients such as curl, wget and Invoke-WebRequest. Offline refusal and URL data approval apply before spawn. The check sees the command arguments and the shell segments it can classify. Redirects handled inside the network client and URLs computed by another program are outside that dispatch check.

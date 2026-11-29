@@ -92,3 +92,7 @@ function parseIdentity(words: readonly string[]): { command: readonly string[]; 
 export function credentialIdentityCommand(words: readonly string[]): readonly string[] | null {
   return parseIdentity(words)?.command ?? null;
 }
+
+export function credentialIdentityFreshEnvironment(words: readonly string[]): boolean {
+  return parseIdentity(words)?.fresh ?? false;
+}

@@ -6,7 +6,7 @@ import { builtinWords, compoundWords, markerResetSegments, outerSegments } from 
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { credentialEnvCommand } from "./credential-env-command.js";
 import { interpreterScript } from "../shell/org-script-operands.js";
-import { credentialIdentityCommand, credentialIdentityResets } from "./credential-identity-wrapper.js";
+import { credentialIdentityCommand, credentialIdentityFreshEnvironment, credentialIdentityResets } from "./credential-identity-wrapper.js";
 import { matchDangerousArgv } from "./rules-dangerous-argv.js";
 
 const cliName = (word: string) => /^(?:atag|atomic-agent)(?:\.cmd)?(?:@[^\s/]+)?$/.test(programName(word));
@@ -39,6 +39,7 @@ function invocationTarget(words: readonly string[], depth = 0, boundary?: { rese
   if (boundary && chain.some(part => programName(part[0] ?? "") === "env" && credentialEnvCommand(part.slice(1)).reset)) boundary.reset = true;
   const target = environment?.command ?? words;
   const unwrapped = shellWrapperSegments(target).at(-1) ?? target;
+  if (boundary && credentialIdentityFreshEnvironment(unwrapped)) boundary.reset = true;
   const identity = credentialIdentityCommand(unwrapped);
   return identity === null ? unwrapped : invocationTarget(identity, depth + 1, boundary);
 }
