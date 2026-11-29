@@ -56,6 +56,10 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
         rawArgs.branch === undefined || rawArgs.branch === null
           ? await currentBranch(repo, ctx)
           : requirePushBranch(rawArgs.branch);
+      const branchCheck = await runGit({ repo, workingDir: ctx.workingDir, signal: ctx.signal, args: ["check-ref-format", "--branch", branch] });
+      if (branchCheck.exitCode !== 0 || branchCheck.timedOut || branchCheck.truncated || branchCheck.stdout.trim() !== branch) {
+        throw new Error("os.git.push: `branch` must be a valid literal branch name");
+      }
       // `-u` is for a branch's *first* push. Asking for it again on a
       // branch that already tracks one is noise in the preview and a
       // second write to .git/config for no gain, so the flag is
@@ -208,6 +212,7 @@ async function currentBranch(
 function requirePushBranch(raw: unknown): string {
   const branch = requireBranchName(raw, "os.git.push");
   if (branch.startsWith("+")) throw new Error("os.git.push: `branch` must not start with '+' (forced refspecs are refused)");
+  if (branch.includes("*") || branch.includes(":") || branch === "HEAD") throw new Error("os.git.push: `branch` must be a literal branch name, not a refspec or HEAD");
   return branch;
 }
 

@@ -13,9 +13,10 @@ import type { GitRunOptions, GitRunResult } from "./git-runner.js";
 export function gitTestMetadataProbe(input: GitRunOptions): GitRunResult | undefined {
   const key = input.args[2] ?? "";
   const absent = input.args[0] === "config" && input.args[1] === "--get-all" && (key.startsWith("remotes.") || /^remote\..*\.vcs$/.test(key));
-  if (!absent) return undefined;
-  return { repoRoot: input.repo ?? input.workingDir, command: "fixture-git", args: input.args, exitCode: 1,
-    signal: null, stdout: "", stderr: "", durationMs: 0, timedOut: false, truncated: false, inputTruncated: false };
+  const branch = input.args[0] === "check-ref-format" && input.args[1] === "--branch";
+  if (!absent && !branch) return undefined;
+  return { repoRoot: input.repo ?? input.workingDir, command: "fixture-git", args: input.args, exitCode: absent ? 1 : 0,
+    signal: null, stdout: branch ? input.args[2]! + "\n" : "", stderr: "", durationMs: 0, timedOut: false, truncated: false, inputTruncated: false };
 }
 
 /** Gate that approves every request. */

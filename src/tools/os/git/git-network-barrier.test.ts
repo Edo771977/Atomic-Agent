@@ -64,6 +64,24 @@ describe("round 3.1: command-line pack programs with real Git", () => {
   });
 });
 
+describe("round 3.7: literal push branches", () => {
+  it.each(["*", ":", "main:other", "HEAD", "bad..name", "@{-1}"])("refuses %j without approval or ref changes", async branch => {
+    const f = await fixture(); await runGitRaw(f.work, ["branch", "side"]);
+    const before = (await runGitRaw(f.bare, ["for-each-ref", "--format=%(refname) %(objectname)"])).stdout;
+    const config = options(), ask = vi.spyOn(config.approvals, "request");
+    const message = await buildOsGitPushTool(config).run({ branch, setUpstream: false }, makeCtx(f.work)).then(value => value.summary, (error: Error) => error.message);
+    expect((await runGitRaw(f.bare, ["for-each-ref", "--format=%(refname) %(objectname)"])).stdout).toBe(before);
+    expect(message).toContain("`branch`"); expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("validates a legitimate nested branch with real check-ref-format before push", async () => {
+    const f = await fixture(); await runGitRaw(f.work, ["branch", "topic/nested"]); vi.stubEnv("GIT_TRACE", f.trace);
+    expect((await tool("push").run({ branch: "topic/nested", setUpstream: false }, makeCtx(f.work))).status).toBe("ok");
+    expect(readFileSync(f.trace, "utf8")).toContain("check-ref-format --branch topic/nested");
+    expect((await runGitRaw(f.bare, ["show-ref", "--verify", "refs/heads/topic/nested"])).exitCode).toBe(0);
+  });
+});
+
 describe("round 3.6: destination display follows the real transport", () => {
   it("push hides URL userinfo in its approval preview", async () => {
     const f = await fixture();
