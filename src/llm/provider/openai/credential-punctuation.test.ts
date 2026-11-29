@@ -133,6 +133,24 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(["k", "1", "ab", "long-fixture-key"])("keeps the complete decoded upstream tail after padded JSON for %j", async key => {
+    const raw = "x\n" + "a ".repeat(700) + `api_key: ${key}. upstream details`;
+    const json = JSON.stringify({ error: { message: "Provider returned error", metadata: { raw } } });
+    const at = raw.indexOf(key, raw.indexOf("api_key:") + 8);
+    for (const offset of [-1, 0, 1, key.length - 1, key.length, key.length + 1]) {
+      const text = json.padEnd(2_001 + at + offset, " ");
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      const error = caught as OpenAiHttpError;
+      const mask = (value: string) => value.replaceAll(`api_key: ${key}`, "api_key: ***");
+      expect(error.body?.text, `offset ${offset}`).toBe(mask(text.slice(0, 2_000)) + "\n" + mask(raw));
+      expect(error.body?.text).not.toContain(`api_key: ${key}`);
+      expect(error.body?.text).toMatch(/api_key: \*\*\*\. upstream details$/);
+    }
+  });
   it.each(["k", "1", "ab", "is"])("masks quoted tiny bearer/basic credential %j", async key => {
     await checkPublicSurfaces(key, mode,
       ["Bearer K", "Bearer: K", "authorization: Basic K", "authorization: Bearer K"].flatMap(context =>

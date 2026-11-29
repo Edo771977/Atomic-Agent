@@ -23,6 +23,7 @@ import {
 import {
   CREDENTIAL_WORDING,
   MODERATION_WORDING,
+  PROVIDER_ERROR_BODY_TEXT_MAX,
   parseProviderErrorBody,
   readProviderErrorReason,
   type ProviderErrorBody,
@@ -1157,11 +1158,11 @@ async function httpErrorFromResponse(
   // Preserve the provider's bytes and the parser's decoded metadata.raw tail.
   const redactor = createProviderRedactor(deps.apiKey);
   const safeText = redactor.json(text, Number.POSITIVE_INFINITY);
-  const previewLength = Math.min(text.length, parsed.text.length);
+  const previewLength = Math.min(text.length, PROVIDER_ERROR_BODY_TEXT_MAX);
   const body: ProviderErrorBody = {
     ...redactor.error(parsed) as ProviderErrorBody,
-    text: redactor.json(text, Number.POSITIVE_INFINITY, previewLength)
-      + redactor.json(parsed.text.slice(previewLength), Number.POSITIVE_INFINITY),
+    text: redactor.detail(redactor.json(text, Number.POSITIVE_INFINITY, previewLength)
+      + redactor.json(parsed.text.slice(previewLength), Number.POSITIVE_INFINITY), Number.POSITIVE_INFINITY),
   };
   // The standard `retry-after` header wins; some providers advertise
   // their cooldown only inside the error JSON (Gemini's OpenAI-compat
