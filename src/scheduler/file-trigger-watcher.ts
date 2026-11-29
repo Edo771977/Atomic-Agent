@@ -87,6 +87,7 @@ export class FileTriggerWatcher {
   private handle: FileWatchHandle | null = null;
   private ready = false;
   private stopped = false;
+  private stopping = false;
   private readonly known = new Set<string>();
   private readonly pending = new Map<string, { kind: WatchEventKind; timer: unknown }>();
   private readonly seen = new Map<string, string>();
@@ -133,10 +134,17 @@ export class FileTriggerWatcher {
     return this.work;
   }
 
-  async stop(): Promise<void> {
-    this.stopped = true;
-    for (const { timer } of this.pending.values()) this.options.clock.clearTimeout(timer);
+  async stop(deliverPending = false): Promise<void> {
+    this.stopping = true;
+    for (const [path, { kind, timer }] of this.pending) {
+      this.options.clock.clearTimeout(timer);
+      if (deliverPending) this.enqueueWork(() => this.process(path, kind));
+    }
     this.pending.clear();
+    // Stop intake first, then finish delivered events through the atomic claim.
+    // Ordinary stop/reload/error still discards pending and in-flight work.
+    if (deliverPending) await this.work;
+    this.stopped = true;
     const handle = this.handle;
     this.handle = null;
     if (handle) {
@@ -149,7 +157,7 @@ export class FileTriggerWatcher {
   }
 
   private onEvent(kind: WatchEventKind, path: string): void {
-    if (this.stopped) return;
+    if (this.stopped || this.stopping) return;
     const { root, config, rootIsFile } = this.options;
     if (isInIgnoredDir(root, path)) return;
     if (!rootIsFile && !matchesTriggerGlob(root, path, config.glob)) return;

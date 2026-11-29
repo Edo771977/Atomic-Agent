@@ -73,6 +73,31 @@ function world() {
 }
 
 describe("file triggers across a leadership hand-over (ATO-2508)", () => {
+  it("delivers pending events when the old leader ticks before debounce finishes", async () => {
+    const w = world();
+    const a = w.processOn("A"); const b = w.processOn("B");
+    a.tick(); b.tick(); await settle();
+    a.watches[0]!.listeners.onReady();
+    const file = join(INBOX, "pending-at-loss.pdf");
+    w.disk.write(file, "%PDF");
+    a.watches[0]!.listeners.onEvent("add", file);
+    const oldWatcher = a.manager.watcher("inbox")!;
+    w.holder.pid = "B";
+    b.tick(); await settle();
+    b.watches[0]!.listeners.onEvent("add", file); // Initial scan, ignored.
+    b.watches[0]!.listeners.onReady();
+    a.tick(); await settle(); // Loss noticed before the debounce timer.
+    w.time.flush(); await oldWatcher.whenIdle();
+    expect(a.watches[0]!.closed).toBe(true);
+    expect(a.out.fired.length + b.out.fired.length).toBe(1);
+
+    // A late delivery from B must lose the atomic claim.
+    b.watches[0]!.listeners.onEvent("add", file);
+    w.time.flush(); await b.manager.watcher("inbox")!.whenIdle();
+    expect(a.out.fired.length + b.out.fired.length).toBe(1);
+    await a.scheduler.stop(); await b.scheduler.stop();
+  });
+
   it("forgets the durable receipt when a file is removed and restored with identical metadata", async () => {
     const w = world(); const a = w.processOn("A");
     a.tick(); await settle(); a.watches[0]!.listeners.onReady();

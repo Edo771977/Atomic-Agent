@@ -43,7 +43,7 @@ Entry point: [scheduler.ts](scheduler.ts). Read the root instruction route and t
 Checks: `npx vitest run src/scheduler` when tests are present; `npm run lint`; `npm run docs:check`.
 
 
-A debounced file event already delivered to a watcher may file its task after leadership moves. The atomic receipt/task transaction decides which process files it. Leadership is rechecked after filing to close the old watchers without dropping a delivery the new watcher treated as pre-existing. Task execution still uses the durable queue and W2.1 turn lock; stopping the runtime retains its existing producer shutdown behavior.
+A file event already delivered to a watcher may file its task after leadership moves. On leadership loss the old watcher stops intake, cancels debounce timers and delivers pending events through the atomic receipt/task transaction before closing. This also covers a tick that notices the loss before debounce finishes; the new watcher may have ignored the file as pre-existing. A competing delivery loses the claim and creates no task. Explicit watcher/manager stop, reload and watcher errors discard pending events. Task execution still uses the durable queue and W2.1 turn lock; a stopping task runner refuses new tasks.
 
 
 If filing a file-trigger task fails (for example a full task database), the transaction rolls back its receipt and task. The watcher logs the failure and does not automatically redeliver that event. Change the file, or remove and re-add it, to deliver it again after resolving the storage error. This is the existing delivery limitation; transaction rollback does not itself retry a watcher callback.
