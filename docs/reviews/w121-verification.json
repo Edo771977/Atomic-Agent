@@ -161,5 +161,134 @@
     },
     "newDeterministicFailures": [],
     "noreply": "All new review commits use the owner noreply address."
+  },
+  "thirdReview": {
+    "date": "2026-11-29",
+    "testedHead": "2528f6cae491ef2bd4d4bf65d542f98bb99c5de2",
+    "baseCommit": "624a424f9bea659dda6ef5fe2d45139519b63ffb",
+    "merges": [
+      "64f69314e",
+      "2528f6cae"
+    ],
+    "manifestConflict": "Kept all W12.1, sidecar and skills test entries; all three new test modules explicitly classified.",
+    "fixes": [
+      {
+        "point": "Località URL per Shield e modalità locale",
+        "commit": "92c37a339",
+        "tests": [
+          "src/runtime/vision-shield-routing.test.ts",
+          "src/runtime/vision-real-turn.test.ts"
+        ],
+        "failedBefore": 19,
+        "evidence": "18 casi URL/postura e 1 runTurn reale con HTTP: il testo maschera l'email e la vision non legge né invia immagini. Gli URL pubblici richiesti sono rifiutati; LAN private, Docker e wildcard funzionano."
+      },
+      {
+        "point": "Shield on sui provider locali",
+        "commit": "4b1f1885f",
+        "tests": [
+          "src/runtime/vision-shield-routing.test.ts",
+          "src/runtime/vision-request.test.ts"
+        ],
+        "failedBefore": 7,
+        "evidence": "Con Shield globale disabilitato, privacy.shield on maschera il testo e rifiuta le immagini prima del loader anche su loopback, LAN e Docker. Scelta di rifiuto documentata."
+      },
+      {
+        "point": "Prompt vision di llama-server",
+        "commit": "af9a76d1f",
+        "tests": [
+          "src/llm/provider/llama-server/llama-server-vision-privacy.test.ts"
+        ],
+        "failedBefore": 3,
+        "evidence": "Confronto dei body reali con compatible in auto/on/off, ripristino della risposta e archivi freschi per chiamate concorrenti. Un placeholder successivo non ripristina email di altre richieste."
+      },
+      {
+        "point": "Fixture esterna fuori da cwd e scratch",
+        "commit": "56580120c",
+        "tests": [
+          "src/tools/vision/read-paths.test.ts"
+        ],
+        "failedBefore": 3,
+        "evidence": "Riproduzione con workspace sotto OS scratch; il bersaglio esterno è creato fuori sia da cwd sia da scratch, anche quando il checkout è sotto /tmp. Junction reali senza privilegi per file symlink su Windows."
+      },
+      {
+        "point": "TOCTOU e limite hard link",
+        "commit": "a5c626061",
+        "tests": [
+          "src/tools/vision/load-image-races.test.ts"
+        ],
+        "failedBefore": 6,
+        "evidence": "Sostituzioni di file/cartella dopo stat, dopo ammissione e appena prima della lettura. Identità dev/ino sigillata dal dispatcher e verificata sul descrittore; lettura dal descrittore, controlli di realpath/identità e chiusura su ogni esito. Hard link già presenti e modifica in place hanno il limite documentato."
+      },
+      {
+        "point": "Contatori giornalieri in incognito",
+        "commit": "0d98e55c9",
+        "tests": [
+          "src/runtime/vision-request.test.ts > documents incognito daily-spend persistence containing counters only"
+        ],
+        "failedBefore": 1,
+        "evidence": "La scrittura dei soli day/usd/pricedCalls/unpricedCalls già funzionava; l'asserzione di documentazione falliva prima. Il test esclude ID di sessione, prompt, percorsi e byte dell'immagine dal registro."
+      }
+    ],
+    "checks": {
+      "lint": "passed",
+      "imports:check": "passed; 0 runtime cycles, 0 exceptions",
+      "typecheck:tests": "passed; 665 explicit existing debt diagnostics, no new errors",
+      "docs:check": "passed"
+    },
+    "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent scripts/run-windows-core-tests.test.ts --maxWorkers=2 --reporter=default --reporter=json",
+    "initialAreaBeforeFinalMainMerge": {
+      "filesPassed": 517,
+      "filesFailed": 5,
+      "testsPassed": 6737,
+      "testsFailed": 6,
+      "testsSkipped": 5
+    },
+    "areaResult": {
+      "filesPassed": 517,
+      "filesFailed": 5,
+      "testsPassed": 6851,
+      "testsFailed": 6,
+      "testsSkipped": 5
+    },
+    "baselineResult": {
+      "filesPassed": 0,
+      "filesFailed": 5,
+      "testsPassed": 101,
+      "testsFailed": 6,
+      "testsSkipped": 1
+    },
+    "failuresReproducedOnMergedMain": [
+      {
+        "file": "agent-profiles/profile-loader.test.ts",
+        "test": "loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace"
+      },
+      {
+        "file": "runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "agent/progress/read-coverage.test.ts",
+        "test": "read-coverage detection end to end sees a symlink and its target as one file"
+      },
+      {
+        "file": "runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ],
+    "newAreaFailures": [],
+    "limits": [
+      "Hard links already present at admission have no outside pathname that realpath can detect.",
+      "File identity is not protection against another process modifying file contents in place.",
+      "Incognito retains only aggregate daily spend counters; no image copy is created."
+    ],
+    "noreply": "All six problem commits and both main merges use the owner noreply address."
   }
 }

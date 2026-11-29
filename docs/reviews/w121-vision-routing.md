@@ -13,9 +13,9 @@ Before production imports the upstream route/describe tests failed six cases (35
 
 Original import checks: npm ci, lint, imports:check, typecheck:tests and docs:check passed. Its focused run passed 224/224; its area run had 6608 passed, 5 skipped and 6 failures reproduced on original main (Windows symlinks and the existing POSIX-path egress fixture). The same behavioral admission cases on the original main tool produced 10 failures and 2 passes. The follow-up below supersedes that import's model-routing evidence. No full-suite success is claimed. [Recorded results](w121-verification.json).
 
-## Review follow-up for #326
+## Earlier review follow-up for #326 (historical)
 
-Main `8015dd2a0` was merged in `30ef60213`; the Windows manifest conflict retains both the vision request test and the incoming credential punctuation test. Each review point has its own commit:
+Main `8015dd2a0` was merged in `30ef60213`; the Windows manifest conflict retains both the vision request test and the incoming credential punctuation test. The local classification in this earlier review was incomplete: treating every llama-server as local was incorrect, and its `192.0.2.2` positive fixture was not a private LAN address. The third review below supersedes that classification and strengthens file admission. Each earlier review point had its own commit:
 
 | Point | Commit | Test and fail-before evidence |
 | --- | --- | --- |
@@ -28,3 +28,20 @@ Main `8015dd2a0` was merged in `30ef60213`; the Windows manifest conflict retain
 Both new test files are classified in the Windows core manifest. The original upstream `cherry-pick -x` commits are retained. Review verification is recorded separately in the JSON report.
 
 Review checks: lint, imports:check, typecheck:tests (665 existing debt diagnostics, no new errors) and docs:check pass. The requested area run has 6685 passed, 5 skipped and 7 failures across 519 files. Six failures exactly match the isolated baseline on merged main `8015dd2a0` (101 passed, 1 skipped, 6 failed). The additional failure is the existing subscription-signin absence test's 20-second CLI subprocess timeout; its isolated rerun passes 3/3 on both the PR branch and merged main. The dispatch/read-scope seams also pass 151/151. The extended suite is not reported as green.
+
+## Third review for #326
+
+Merged main `597dcf8c5` in `64f69314e`, preserving both sides of the Windows manifest conflict, then merged main `624a424f9` in `2528f6cae`. The latter brought provider fixes during verification, so the requested area suite was rerun after that merge. All six review commits use the owner noreply address; all three new test modules are explicitly classified in the Windows manifest.
+
+| Point | Commit | Test and fail-before evidence |
+| --- | --- | --- |
+| Public llama-server Shield/local-only bypass | `92c37a339` | 19 failures before the fix: 18 in `runtime/vision-shield-routing.test.ts` plus the real `runTurn`/HTTP case in `vision-real-turn.test.ts`. All six public URL spellings disagree with protected text before the fix; private LAN, Docker and wildcard URLs remain admitted. Both runtime local-only and `ctx.modelMode` local posture now judge every provider by `isLocalServerUrl`. The actual turn's email is masked on the text wire and the image loader/send are never called. |
+| Forced-on Shield on local providers | `4b1f1885f` | Seven failures before the fix in `vision-shield-routing.test.ts` and `vision-request.test.ts`. Explicit `privacy.shield: "on"` refuses image bytes before loading even with global Shield off and even on loopback; local text remains masked. This is the documented choice for pixels that cannot be masked. |
+| llama-server image prompt masking | `af9a76d1f` | Three failures before the fix in `llama-server-vision-privacy.test.ts`. The actual adapter bodies now agree with the compatible adapter under auto/on/off, and response placeholders restore correctly. Concurrent calls use fresh archives, and an unminted placeholder in a later request cannot restore an earlier email. |
+| Scratch-independent outside fixture | `56580120c` | Three failures reproduced by placing the work fixture under OS scratch in `vision/read-paths.test.ts`. The external fixture is now created outside both cwd and scratch; candidate selection also supports a checkout below `/tmp`. The real junction/link scope cases pass on Windows without file-symlink privileges. |
+| File/parent replacement and hard links | `a5c626061` | Six failures before the fix in `vision/load-image-races.test.ts`. Four reproduce path replacement after stat, after dispatch admission, or just before reading; another verifies descriptor-based success/closure, and the sixth verifies the documented existing-hard-link limit. Dispatch owns fresh device/inode stamps. Loading checks real path and the opened descriptor against admission, reads only that descriptor and closes it on every outcome. Final-component nofollow is also used where supported; Windows uses identity/path checks. A changed parent before a descriptor read cannot redirect bytes to an outside file. Hard links present at admission and in-place modification by another process are explicitly outside inode-provenance guarantees. |
+| Incognito aggregate accounting | `0d98e55c9` | One documentation assertion failed before the README update in `vision-request.test.ts`. The actual image request writes only `day`, `usd`, `pricedCalls` and `unpricedCalls` to `daily-spend.json`; prompt, image path, image bytes and session IDs are absent. Aggregate daily accounting survives incognito cleanup so a new private chat cannot reset the spend limit. |
+
+Targeted verification passed: 27 URL/real-turn cases; 51 forced-Shield/admission cases; 50 provider/manifest cases; 84 file/scope/describe/admission cases (one existing skip); four incognito/meter cases. These targeted runs overlap; their counts are not added into a separate suite total. Final results are recorded under `thirdReview` in the JSON report.
+
+Third review final checks: lint, imports:check, typecheck:tests (665 existing debt diagnostics, no new errors) and docs:check pass. After the final main merge, the requested area run has 6851 passed, 5 skipped and 6 failed across 522 files. All six failures exactly match the isolated baseline on main 624a424f9 (101 passed, 1 skipped, 6 failed); there are no new area failures. All added tests pass. The complete area suite is not reported as green.
