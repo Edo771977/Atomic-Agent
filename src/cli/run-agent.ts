@@ -1124,7 +1124,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
             }
             try {
               answer =
-                stdinLines === null
+                stdinLines === null || parsed.promptFile === "-"
                   ? { approved: false, unavailable: true }
                   : await promptApproval(request, stdinLines, process.stdin.isTTY === true);
             } catch (err) {

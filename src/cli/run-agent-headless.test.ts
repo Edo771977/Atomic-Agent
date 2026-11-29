@@ -217,6 +217,10 @@ describe("run in headless mode (ATO-2307)", () => {
     feedStdin(["run the marker\n"]);
     expect(await runAgentCommand(["--cwd", workingDir, "--max-steps", "2", "--json", "--prompt-file", "-"])).toBe(1);
     expect(stderr).toMatch(/stdin[^\n]*used[^\n]*prompt/i);
+    const notices = stderr.split("\n").filter(line => /^  approval unavailable(?::| \()/.test(line));
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toContain("stdin was used for the prompt");
+    expect(stderr).not.toContain("stdin ended before an answer");
     expect(existsSync(join(workingDir, "ran.txt"))).toBe(false);
     expect(turnMessages).toEqual(["run the marker\n"]);
     expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
