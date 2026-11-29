@@ -6,6 +6,7 @@ import { credentialEnvCommand } from "./credential-env-command.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { interpreterScript } from "../shell/org-script-operands.js";
 import { readGitSubcommand } from "./rules-policy.js";
+import { maskHeredocBodies } from "./heredoc-bodies.js";
 
 export type MarkerLiteralMode = "all" | "environment" | "reset";
 
@@ -20,20 +21,6 @@ function readsNodeEnvironment(words: readonly string[]): boolean {
   if (code === undefined) return false;
   const expression = code.replace(/\s+/g, "").replace(/(?:console\.log|process\.stdout\.write|JSON\.stringify|Object\.(?:keys|values|entries))\(/g, "(");
   return /^\(*process\.env(?:\.[A-Za-z_]\w*|\[['"][A-Za-z_]\w*['"]\])*\)*;?$/.test(expression);
-}
-
-/** A comment starts at an unquoted word boundary, never inside an argv word. */
-function withoutComments(line: string): string {
-  let result = "", quote = "", boundary = true;
-  for (let i = 0; i < line.length; i++) {
-    const char = line[i]!;
-    if (char === "\\" && quote !== "'") { result += char + (line[++i] ?? ""); boundary = false; continue; }
-    if (quote) { result += char; if (char === quote) quote = ""; continue; }
-    if (["'", '"'].includes(char)) { quote = char; boundary = false; result += char; continue; }
-    if (char === "#" && boundary) { while (i < line.length && line[i] !== "\n") i++; if (i < line.length) result += "\n"; boundary = true; continue; }
-    result += char; boundary = /[\s;|&()<>]/.test(char);
-  }
-  return result;
 }
 
 /** Evidence only: do not rewrite commands or the shared echo/heredoc reader. */
@@ -88,29 +75,31 @@ export function markerLiteralSource(input: GuardInput, mode: MarkerLiteralMode =
   };
   const lineEvidence = (source: string, depth: number): string[] => {
     if (depth >= 8) return [source];
-    const clean = withoutComments(source.replace(/\\\r?\n/g, ""));
+    const masked = maskHeredocBodies(source);
+    const clean = masked.text.replace(/\\\r?\n/g, "");
     const lifted = liftSubstitutions(clean, false, false, true);
+    if (!lifted) return [source];
     const outer = lifted?.outer ?? clean;
-    let tokens = lexShellLine(outer, "posix", undefined, false, false, true);
+    let tokens = lexShellLine(outer, "posix", undefined, true, false, true);
     if (!tokens) {
-      const recovered = lexShellLine(outer, "posix", undefined, false, true, true);
+      const recovered = lexShellLine(outer, "posix", undefined, true, true, true);
       const last = recovered?.filter(token => token.kind === "word").at(-1);
-      if (last?.kind !== "word" || !last.span || !/^[\s;|&()]*$/.test(outer.slice(last.span[1]))) return [clean];
+      if (last?.kind !== "word" || !last.span || !/^[\s;|&()]*$/.test(outer.slice(last.span[1]))) return [source];
       tokens = recovered;
     }
-    if (!tokens) return [clean];
+    if (!tokens) return [source];
     const evidence: string[] = [], words: string[] = [], substitutions = new Map<number, string[]>();
     const flush = () => { evidence.push(...wordsEvidence(words, depth, substitutions)); words.length = 0; substitutions.clear(); };
     for (const token of tokens) {
       if (token.kind === "word") {
         const bodies = lifted?.placements?.filter(part => token.span && part.start >= token.span[0] && part.start < token.span[1]).map(part => lifted.inner[part.index]!) ?? [];
         if (bodies.length) substitutions.set(words.length, bodies);
-        words.push(token.text);
+        words.push(masked.restore(token.text));
       }
       else if (token.kind !== "redirect") flush();
     }
     flush();
-    for (const body of lifted?.inner ?? []) evidence.push(...lineEvidence(body, depth + 1));
+    for (const body of lifted?.inner ?? []) evidence.push(...lineEvidence(masked.restore(body), depth + 1));
     return evidence;
   };
   return (shell ? lineEvidence(line, 0) : wordsEvidence([input.cmd, ...input.rawArgs], 0)).join(" ");

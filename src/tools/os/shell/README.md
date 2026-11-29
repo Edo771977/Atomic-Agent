@@ -36,6 +36,8 @@ Reset evidence includes marker text outside read-only arguments, even when a str
 
 A known nonempty assignment to the marker is not evidence of removal; a calculated value retains the conservative decision because it may become empty. Marker text occurring only in a shell comment is ignored: # begins a comment at an unquoted word boundary, while quoted, escaped and embedded # characters remain data. Literal shell, eval, trap and alias bodies apply their own comment context. A marker search or printenv followed only by an agent --version/-v/--help does not require one-shot consent. The same read before an operational agent command still conservatively asks, as does marker text in ordinary quoted or printed data beside such a command. The classifier does not infer the purpose of every data operand.
 
+Comment boundaries come from lexShellLine, with maskHeredocBodies keeping heredoc data out of quote and substitution scanning. ANSI-C escapes use that same lexer. Failed or incomplete lexical analysis retains the entire original source; the evidence reader does not invent a second comment grammar or change shared echo/heredoc execution analysis.
+
 Internal brace alternatives, including empty and nested alternatives, count when any alternative contains the marker prefix. The reader tracks prefix states without running a shell or enumerating the Cartesian expansion. More than 32 nested alternative groups retain conservative literal evidence.
 
 For find execution actions (-exec, -execdir, -ok and -okdir), the first operand is inspected as a command until the action's semicolon or plus terminator. The same agent-consumer decision covers xargs and parallel command templates. File-name patterns and ordinary data operands do not become executable names.
