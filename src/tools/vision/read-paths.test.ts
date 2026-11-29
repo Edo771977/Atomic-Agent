@@ -1,15 +1,27 @@
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
+import { homedir, tmpdir } from "node:os";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApprovalGate, type ApprovalRequest } from "../../approval/index.js";
+import { isInside } from "../../approval/fanout-scope.js";
 import { OpenAiProvider } from "../../llm/provider/openai/openai-provider.js";
 import { confineReads } from "../read-scope/confine-reads.js";
+import { isScratchPath } from "../read-scope/read-scope.js";
 import { ToolRegistry } from "../tool-registry.js";
 import { buildVisionDescribeTool } from "./describe.js";
 import * as images from "./load-image.js";
 
+function outsideScratchFixture(): string {
+  for (const dir of [dirname(process.cwd()), homedir()]) {
+    if (isScratchPath(dir) || isInside(resolve(process.cwd()), resolve(dir))) continue;
+    try { return mkdtempSync(join(dir, ".vision-outside-")); } catch { /* Try another writable non-scratch parent. */ }
+  }
+  throw new Error("vision scope fixture needs a writable directory outside cwd and OS scratch");
+}
+
 describe("vision canonical read scope at registered dispatch", () => {
   let root: string;
+  let outside: string;
   let work: string;
   let target: string;
   let alias: string;
@@ -20,9 +32,11 @@ describe("vision canonical read scope at registered dispatch", () => {
   let observed: ReturnType<typeof vi.fn<ToolRegistry["observeDispatch"]>>;
 
   beforeEach(() => {
-    // Outside OS scratch, which is intentionally in scope for ordinary sessions.
-    root = mkdtempSync(join(process.cwd(), ".vision-read-")); work = join(root, "work");
-    const outside = join(root, "outside"); mkdirSync(work); mkdirSync(outside);
+    // Work under scratch deliberately, covering checkouts rooted in /tmp too.
+    root = mkdtempSync(join(tmpdir(), ".vision-read-")); work = join(root, "work");
+    outside = outsideScratchFixture(); mkdirSync(work);
+    expect(isScratchPath(outside)).toBe(false);
+    expect(isInside(resolve(process.cwd()), outside)).toBe(false);
     target = join(outside, "image.png");
     writeFileSync(target, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
     // Directory junctions exercise realpath on Windows without symlink privileges.
@@ -40,8 +54,11 @@ describe("vision canonical read scope at registered dispatch", () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
-    expect(resolve(root).startsWith(join(process.cwd(), ".vision-read-"))).toBe(true);
+    expect(resolve(root).startsWith(join(tmpdir(), ".vision-read-"))).toBe(true);
     rmSync(root, { recursive: true, force: true });
+    expect(basename(outside).startsWith(".vision-outside-")).toBe(true);
+    expect(isScratchPath(outside)).toBe(false);
+    rmSync(outside, { recursive: true, force: true });
   });
   const ctx = () => ({ sessionId: "vision-reader", workingDir: work, stepIndex: 0, signal: new AbortController().signal });
 
