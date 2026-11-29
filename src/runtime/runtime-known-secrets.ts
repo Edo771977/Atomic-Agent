@@ -3,7 +3,7 @@ import { knownSecretsFromEnv, type KnownSecret } from "../error-reporting/secret
 import { isSecretEnvName } from "../sandbox/command-env.js";
 import { commandIssuedSecrets } from "../llm/provider/openai/api-key-command.js";
 import { resolveExtraApiKeys } from "../config/resolve-llm-api-key.js";
-import { configuredSecrets, processSecrets, registerProcessSecret } from "../error-reporting/process-secrets.js";
+import { registerProcessSecret } from "../error-reporting/process-secrets.js";
 
 /** Keep an ingress credential in the shared masking set only for the server's lifetime. */
 export function registerServeKeyForRedaction(value: string): () => void {
@@ -27,7 +27,7 @@ export function runtimeKnownSecrets(
   config: Partial<Pick<AtomicAgentConfig, "llm" | "localModels" | "webhooks" | "mcp" | "web" | "composio">>,
   env: NodeJS.ProcessEnv = process.env,
 ): KnownSecret[] {
-  const out = [...processSecrets(), ...configuredSecrets(), ...knownSecretsFromEnv(env)];
+  const out = knownSecretsFromEnv(env);
   const add = (label: string, value: unknown): void => {
     if (typeof value === "string" && value.length > 0) out.push({ label, value });
   };

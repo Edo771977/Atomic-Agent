@@ -28,3 +28,5 @@ The legacy `extractUpstreamParam` prose utility is internal and reserved for tes
 `mayContainProjectedSecret` is a conservative admission preflight for export parsing, using prefixes from the same shape definitions as the masker and the other rules' cheap checks. Its input has presentation syntax and whitespace folded; callers must check known values separately. It can avoid unnecessary Markdown parsing, but does not replace credential masking or authorize output. Synthetic controls cover each detector family.
 
 ATO-1674: only near_miss unregistered-tool streaks are not sent to error reporting; mcp_like and other streaks still report with their fixed class; local traces and warnings remain.
+
+`knownSecretsFromEnv` is the shared compatibility catalog for environment values, configured masking-only snapshots and registered live credentials. Consumers supplying an explicit child-safe environment still receive those process-owned masking values; none are copied back into the environment. This also protects durable-memory admission and persisted step details.

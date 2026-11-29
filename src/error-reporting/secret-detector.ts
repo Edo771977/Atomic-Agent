@@ -36,6 +36,7 @@
  * Masking is idempotent: a marker is never matched again.
  */
 
+import { configuredSecrets, processSecrets } from "./process-secrets.js";
 import { isSecretEnvName } from "../sandbox/command-env.js";
 
 /** A value known to be secret, and the non-secret label shown in its place. */
@@ -451,12 +452,14 @@ export function maskSecrets(text: string, known: readonly KnownSecret[] = []): s
  * The agent's own secrets out of an environment: every variable whose
  * name `isSecretEnvName` takes (the ATO-347 shell filter's test, which
  * also covers `KNOWN_SECRET_ENV_VARS`), labelled with its name. Bootstrap
- * loads `<stateDir>/.env` into `process.env`, so this is the `.env` too.
+ * also retains launch-only values outside the environment. This catalog includes
+ * those masking-only snapshots and registered live credentials even with an
+ * explicit environment, so every consumer enforces the same credential boundary.
  */
 export function knownSecretsFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): KnownSecret[] {
-  const out: KnownSecret[] = [];
+  const out: KnownSecret[] = [...processSecrets(), ...configuredSecrets()];
   for (const [name, value] of Object.entries(env)) {
     if (typeof value !== "string" || value.length < MIN_KNOWN_SECRET_LENGTH) continue;
     if (!isSecretEnvName(name)) continue;
