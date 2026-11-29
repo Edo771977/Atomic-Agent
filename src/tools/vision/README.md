@@ -29,7 +29,7 @@ Dispatch seals the file's device/inode identity before guards and approval. Load
 
 Connection defaults are implicit. The v81 configuration migration removes provider modes equal to their inferred default from older files, and imports normalize the same values. An old manual choice identical to that default must be selected again after upgrading. Fresh explicit provider/model choices remain local-only restrictions; inferred local text behavior does not forbid image egress. See [configuration compatibility](../../config/docs/compatibility.md).
 
-A missing image, including one removed after admission, returns `image-file-not-found` with `retryable: false` and a clear file-not-found message. A file that appears after a failed admission stamp remains unadmitted; missing-file reporting does not authorize a new identity.
+A missing image, including one removed after admission, returns `image-file-not-found` with `retryable: false` and a clear file-not-found message. Existing device/pipe aliases whose realpath cannot name their kernel target are reported as not regular files, without opening them. A file that appears after a failed admission stamp remains unadmitted; missing-file reporting does not authorize a new identity.
 
 With `maxImageBytes` set, descriptor reads stop at the limit plus one byte, using chunks of at most 64 KiB. The extra byte establishes oversize and is rejected before transmission. A file growing during reading cannot turn the read into an unbounded `readFile()`; the descriptor, identity and post-read checks still apply. Standalone loader calls without a byte cap retain their uncapped API behavior; registered vision calls always provide the configured cap.
 

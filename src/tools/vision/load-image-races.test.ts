@@ -5,15 +5,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OpenAiProvider } from "../../llm/provider/openai/openai-provider.js";
 import { ToolRegistry } from "../tool-registry.js";
 import { buildVisionDescribeTool } from "./describe.js";
+import { loadImageFile, NotARegularFileError } from "./load-image.js";
 
 const race = vi.hoisted(() => ({ afterStat: undefined as (() => void) | undefined, beforeRead: undefined as (() => void) | undefined,
-  reads: [] as string[], bytes: [] as Buffer[], opened: 0, closed: 0 }));
+  nonRegularAlias: false, reads: [] as string[], bytes: [] as Buffer[], opened: 0, closed: 0 }));
 vi.mock("node:fs/promises", async importOriginal => {
   const fs = await importOriginal<typeof import("node:fs/promises")>();
   const afterStat = () => { const hook = race.afterStat; race.afterStat = undefined; hook?.(); };
   const beforeRead = () => { const hook = race.beforeRead; race.beforeRead = undefined; hook?.(); };
   return { ...fs,
-    stat: async (...args: Parameters<typeof fs.stat>) => { const result = await fs.stat(...args); afterStat(); return result; },
+    realpath: async (...args: Parameters<typeof fs.realpath>) => {
+      if (race.nonRegularAlias) throw Object.assign(new Error("unresolvable pipe target"), { code: "ENOENT" });
+      return fs.realpath(...args);
+    },
+    stat: async (...args: Parameters<typeof fs.stat>) => { if (race.nonRegularAlias) return { isFile: () => false }; const result = await fs.stat(...args); afterStat(); return result; },
     lstat: async (...args: Parameters<typeof fs.lstat>) => { const result = await fs.lstat(...args); afterStat(); return result; },
     readFile: async (...args: Parameters<typeof fs.readFile>) => {
       beforeRead(); race.reads.push(String(args[0])); const result = await fs.readFile(...args); race.bytes.push(Buffer.from(result)); return result;
@@ -48,7 +53,7 @@ describe("vision pins the admitted image file across path replacement", () => {
     root = mkdtempSync(join(tmpdir(), "vision-file-race-")); work = join(root, "work"); parent = join(work, "images");
     outside = join(root, "outside"); mkdirSync(parent, { recursive: true }); mkdirSync(outside);
     path = join(parent, "image.png"); writeFileSync(path, png("ADMITTED")); writeFileSync(join(outside, "image.png"), png("OUTSIDE_PRIVATE"));
-    race.afterStat = undefined; race.beforeRead = undefined; race.reads = []; race.bytes = []; race.opened = 0; race.closed = 0; beforeInvoke = undefined;
+    race.nonRegularAlias = false; race.afterStat = undefined; race.beforeRead = undefined; race.reads = []; race.bytes = []; race.opened = 0; race.closed = 0; beforeInvoke = undefined;
     sent = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: "picture" } }] }), { headers: { "content-type": "application/json" } }));
     const provider = new OpenAiProvider({ id: "local", baseUrl: "http://127.0.0.1:9000", defaultChatModel: "vision", apiKey: "", supportsVision: true, fetchImpl: sent as typeof fetch });
     registry = new ToolRegistry({ beforeInvoke: async () => { beforeInvoke?.(); } });
@@ -70,6 +75,14 @@ describe("vision pins the admitted image file across path replacement", () => {
     renameSync(parent, join(work, "old-images"));
     symlinkSync(outside, parent, process.platform === "win32" ? "junction" : "dir");
   };
+
+  it.each(["/dev/stdin", "/proc/self/fd/0"])("reports an existing nonregular alias %s as nonregular, not missing", async alias => {
+    // realpath cannot name a pipe:[inode] target, but stat can identify the device.
+    race.nonRegularAlias = true;
+    const input = process.platform === "win32" ? join(work, alias.replaceAll("/", "-")) : alias;
+    await expect(loadImageFile(input, work, { maxBytes: 1000 })).rejects.toBeInstanceOf(NotARegularFileError);
+    expect(race.opened).toBe(0); expect(race.reads).toEqual([]);
+  });
 
   it.each(["before dispatch", "after admission"])("reports a missing image %s without inviting an empty retry", async timing => {
     if (timing === "before dispatch") rmSync(path);

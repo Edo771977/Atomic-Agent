@@ -1,5 +1,5 @@
 import { constants, type BigIntStats } from "node:fs";
-import { lstat, open, realpath, type FileHandle } from "node:fs/promises";
+import { lstat, open, realpath, stat, type FileHandle } from "node:fs/promises";
 import { extname } from "node:path";
 import type { StructuredLogger } from "../../tracing/structured-logger.js";
 import { resolveUserPath } from "../os/expand-home.js";
@@ -152,7 +152,13 @@ export async function loadImageFile(
   try { buffer = await readPinnedImage(absolute, options); }
   catch (error) {
     const code = (error as NodeJS.ErrnoException | null)?.code;
-    if (code === "ENOENT" || code === "ENOTDIR") throw new ImageFileNotFoundError(absolute);
+    if (code === "ENOENT" || code === "ENOTDIR") {
+      // Proc/dev aliases can stat successfully although realpath cannot name
+      // their pipe:[inode] target. Check metadata only; never open/read it.
+      const metadata = await stat(absolute).catch(() => undefined);
+      if (metadata && !metadata.isFile()) throw new NotARegularFileError(absolute);
+      throw new ImageFileNotFoundError(absolute);
+    }
     throw error;
   }
   const bytes = new Uint8Array(
