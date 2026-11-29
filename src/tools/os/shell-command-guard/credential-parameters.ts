@@ -7,9 +7,18 @@ import { credentialPrintfOutput } from "./credential-printf-output.js";
 
 /** A named Bash printf target and the format/value arguments after it. */
 export function credentialPrintfAssignment(words: readonly string[]): { name: string; args: string[] } | undefined {
-  if (programName(words[0] ?? "") !== "printf" || words[1] !== "-v") return undefined;
-  const name = /^([A-Za-z_]\w*)(?:\[[^\]]+\])?$/.exec(words[2] ?? "")?.[1];
-  return name ? { name, args: words.slice(3) } : undefined;
+  if (programName(words[0] ?? "") !== "printf") return undefined;
+  let name: string | undefined, index = 1;
+  for (; index < words.length; index++) {
+    const option = words[index]!;
+    if (option === "--") { index++; break; }
+    if (!option.startsWith("-") || option === "-") break;
+    if (!option.startsWith("-v")) return undefined;
+    const destination = option.slice(2) || words[++index] || "";
+    name = /^([A-Za-z_]\w*)(?:\[[^\]]+\])?$/.exec(destination)?.[1];
+    if (!name) return undefined;
+  }
+  return name ? { name, args: words.slice(index) } : undefined;
 }
 
 export interface CredentialCommandParameter {
@@ -59,7 +68,7 @@ function literalPrintfAssignment(group: readonly ShellWord[]): { name: string; v
   const assignment = credentialPrintfAssignment(target);
   if (!assignment) return undefined;
   const offset = words.length - target.length;
-  const literal = offset >= 0 && words.slice(offset + 3).every(word => !word.dynamic);
+  const literal = offset >= 0 && words.slice(words.length - assignment.args.length).every(word => !word.dynamic);
   return { name: assignment.name, value: literal ? credentialPrintfOutput(assignment.args) : undefined };
 }
 

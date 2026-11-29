@@ -5,6 +5,7 @@ import { checkShellCommandGuard } from "../os/shell-command-guard/index.js";
 import { buildOsShellTool } from "../os/shell/shell.js";
 import { buildVerifyRunTool } from "./verify-run.js";
 import { runVerify } from "./run-verify.js";
+import { credentialPrintfAssignment } from "../os/shell-command-guard/credential-parameters.js";
 
 vi.mock("./run-verify.js", () => ({ runVerify: vi.fn(async () => ({ ok: true, kind: "command", isolated: true, durationMs: 0, summary: "inert fixture" })) }));
 beforeEach(() => vi.clearAllMocks());
@@ -293,5 +294,26 @@ it.each([
   `mapfile -t lines <<< ordinary; \${lines[0]}`,
   `target=echo; name=target; \${!name} ordinary`,
 ])("indirection still needs visible protected text and a local binding: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});
+
+consentForms("Bash printf attached/repeated destinations", reviewVerbs9.flatMap(verb => [
+  `printf -vc '%s' 'atag ${verb}'; $c`,
+  `printf -vc -- '%s' 'atag ${verb}'; \${c}`,
+  `printf -v unused -vc '%s' 'atag ${verb}'; $c`,
+  `printf -vc -v target '%s' 'atag ${verb}'; \${target}`,
+  `printf -vvc '%s' 'atag ${verb}'; $vc`,
+  `printf -vIFS '%s' ','; c='atag,${verb.replaceAll(" ", ",")}'; $c`,
+  `printf -v ignored -vIFS -- '%s' ':'; c='atag:${verb.replaceAll(" ", ":")}'; \${c}`,
+]));
+it.each([
+  { args: ["-vc", "%s", "data"], expected: { name: "c", args: ["%s", "data"] } },
+  { args: ["-v", "ignored", "-vc", "--", "%s", "data"], expected: { name: "c", args: ["%s", "data"] } },
+  { args: ["-vvc", "%s", "data"], expected: { name: "vc", args: ["%s", "data"] } },
+  { args: ["--", "-vc", "%s", "data"], expected: undefined },
+])("printf options stop at -- and the final destination wins: $args", ({ args, expected }) => {
+  expect(credentialPrintfAssignment(["printf", ...args])).toEqual(expected);
+});
+it.each(reviewVerbs9.map(verb => `printf -- '-vc %s' 'atag ${verb}'; $c`))("printf destination text after -- remains data: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
