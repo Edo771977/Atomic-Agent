@@ -8,7 +8,7 @@ import { interpreterScript } from "../shell/org-script-operands.js";
 import { readGitSubcommand } from "./rules-policy.js";
 import { maskHeredocBodies } from "./heredoc-bodies.js";
 
-export type MarkerLiteralMode = "all" | "environment" | "reset";
+export type MarkerLiteralMode = "all" | "reset";
 
 function readsNodeEnvironment(words: readonly string[]): boolean {
   if (!["node", "nodejs"].includes(programName(words[0] ?? ""))) return false;
@@ -45,7 +45,7 @@ export function markerLiteralSource(input: GuardInput, mode: MarkerLiteralMode =
       if (["export", "declare", "typeset", "local", "readonly"].includes(name)) for (let i = 1; i < part.length; i++) nonempty(offset + i);
       const environmentRead = ["grep", "egrep", "fgrep", "rg", "ag", "printenv"].includes(name);
       const readOnly = environmentRead || ["echo", "cat"].includes(name) || name === "printf" && !/^-[^-]*v/.test(args[0] ?? "") || name === "git" && readGitSubcommand(args)?.verb === "log" || readsNodeEnvironment(part);
-      if (mode === "environment" && environmentRead || mode === "reset" && readOnly) for (let i = 1; i < part.length; i++) omitted.add(offset + i);
+      if (mode === "reset" && readOnly) for (let i = 1; i < part.length; i++) omitted.add(offset + i);
       if (mode === "reset" && name === "env" && !args.some(arg => arg === "--unset" || arg.startsWith("--unset=") || /^-[^-]*u/.test(arg))) {
         const end = part.length - credentialEnvCommand(args).command.length;
         for (let i = 1; i < end; i++) omitted.add(offset + i);
