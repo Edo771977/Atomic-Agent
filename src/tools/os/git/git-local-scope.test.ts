@@ -1,3 +1,4 @@
+import { buildOsGitCloneTool } from "./git-clone.js";
 import * as localReadScope from "../../read-scope/git-local-read-scope.js";
 import { buildOsGitPullTool } from "./git-pull.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -121,7 +122,7 @@ it("refuses ambiguous gitfile whitespace instead of validating a different targe
 function scopedTransfer(verb: string) {
   vi.spyOn(scratch,"scratchDirs").mockReturnValue([]);
   const registry=new ToolRegistry(),options={approvals:makeApprovingGate(),approvalRequired:true,isRemoteSyncEnabled:()=>true,env:{},urlDataGuard:"off" as const};
-  registry.register(verb==="pull"?buildOsGitPullTool(options):buildOsGitFetchTool(options));
+  registry.register(verb==="clone"?buildOsGitCloneTool(options):verb==="pull"?buildOsGitPullTool(options):buildOsGitFetchTool(options));
   confineReads(registry,{grantedDirs:()=>[],readScope:()=>"working-dir",approvals:{approvals:makeDenyingGate(),approvalRequired:true}});
   return registry;
 }
@@ -161,4 +162,77 @@ it.skipIf(process.platform==="win32" || process.getuid?.()===0).each(["fetch","p
     const refused=await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:f.source,branch:"main"},makeCtx(f.work)).then(result=>result.status==="error",()=>true);
     expect(refused).toBe(true);expect(existsSync(trace)?readFileSync(trace,"utf8"):"").not.toMatch(/built-in: git (?:fetch|pull) /);
   }finally{chmodSync(privateObjects,0o755);}
+});
+
+describe("round 5.4: enter_repo selects the effective local repository",()=>{
+ it.each(["fetch","pull","clone"].flatMap(verb=>["absent","ordinary","gitfile","relative remote"].map(kind=>({verb,kind}))))("$verb scopes the selected suffix for $kind",async({verb,kind})=>{
+  const f=await fixture(),outside=join(f.root,"private.git"),base=join(f.work,"alias");await runGitRaw(f.root,["clone","--bare","-q",f.source,outside]);
+  if(kind==="ordinary")mkdirSync(base);
+  if(kind==="gitfile"){mkdirSync(base+".git");writeFileSync(join(base+".git",".git"),`gitdir: ${relative(base+".git",outside)}\n`);}
+  else symlinkSync(process.platform==="win32"?outside:relative(f.work,outside),base+".git",process.platform==="win32"?"junction":"dir");
+  let operand=base;
+  if(kind==="relative remote"){
+   if(verb==="clone"){const global=join(f.root,"global");writeFileSync(global,"");vi.stubEnv("GIT_CONFIG_GLOBAL",global);vi.stubEnv("GIT_CONFIG_NOSYSTEM","1");await runGitRaw(f.work,["config","--file",global,"url.alias.insteadOf","selected-source:"]);operand="selected-source:";}
+   else {await runGitRaw(f.work,["remote","add","selected","alias"]);operand="selected";}
+  }
+  if(verb==="clone")await runGitRaw(f.work,["clone","-q",operand,join(f.root,"control-clone")]);
+  else expect((await runGitRaw(f.work,["ls-remote",operand,"HEAD"])).stdout).toContain("HEAD");
+  const trace=join(f.root,"trace");vi.stubEnv("GIT_TRACE",trace);
+  const result=await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:operand,url:operand,branch:"main",dest:join(f.work,"cloned")},makeCtx(f.work)).then(value=>value.status==="error",()=>true);
+  expect(result).toBe(true);expect(existsSync(trace)?readFileSync(trace,"utf8"):"").not.toMatch(/built-in: git (?:fetch|pull|clone) /);
+ });
+ it.each(["fetch","pull","clone"])("%s keeps a legitimate suffixed repository usable",async verb=>{
+  const f=await fixture(),base=join(f.work,"allowed");await runGitRaw(f.work,["clone","--bare","-q",f.source,base+".git"]);
+  const check=vi.fn(async(_path:string)=>undefined);await checkLocalGitSource(base,f.work,check);
+  expect(check.mock.calls.some(([path])=>path.includes("allowed.git"))).toBe(true);
+  expect((await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:base,url:base,branch:"main",dest:join(f.work,"cloned")},makeCtx(f.work))).status).toBe("ok");
+ });
+});
+
+it.each(["fetch","pull","clone"])("round 5.4: %s accepts a direct gitfile operand",async verb=>{
+ const f=await fixture(),pointer=join(f.work,"pointer");writeFileSync(pointer,`gitdir: ${relative(f.work,f.source)}\n`);
+ expect((await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:pointer,url:pointer,branch:"main",dest:join(f.work,"cloned")},makeCtx(f.work))).status).toBe("ok");
+});
+it("round 5.4: chooses the first valid candidate without inspecting later outside repositories",async()=>{
+ const f=await fixture(),base=join(f.work,"first"),outside=join(f.root,"private.git");mkdirSync(base);
+ await runGitRaw(f.work,["clone","--bare","-q",f.source,join(base,".git")]);await runGitRaw(f.root,["clone","--bare","-q",f.source,outside]);
+ symlinkSync(process.platform==="win32"?outside:relative(f.work,outside),base+".git",process.platform==="win32"?"junction":"dir");
+ await checkLocalGitSource(base,f.work,async path=>{if(relative(f.work,path).startsWith(".."))throw new Error("later candidate was inspected");});
+ expect((await scopedTransfer("fetch").invoke("os.git.fetch",{remote:base},makeCtx(f.work))).status).toBe("ok");
+});
+it("round 5.4: invalidates cached selection when a higher-priority candidate appears",async()=>{
+ const f=await fixture(),base=join(f.work,"changing"),outside=join(f.root,"private.git"),cache=new Map();await runGitRaw(f.work,["clone","--bare","-q",f.source,base+".git"]);
+ const check=async(path:string)=>{if(relative(f.work,path).startsWith(".."))throw new Error("new outside candidate");};await checkLocalGitSource(base,f.work,check,{cache});
+ await runGitRaw(f.root,["clone","--bare","-q",f.source,outside]);mkdirSync(base);symlinkSync(process.platform==="win32"?outside:relative(base,outside),join(base,".git"),process.platform==="win32"?"junction":"dir");
+ await expect(checkLocalGitSource(base,f.work,check,{cache})).rejects.toThrow("new outside candidate");
+});
+it("round 5.4: clone keeps its legitimate bundle suffix fallback",async()=>{
+ const f=await fixture(),base=join(f.work,"export");await runGitRaw(f.work,["bundle","create",base+".bundle","--all"]);
+ expect((await scopedTransfer("clone").invoke("os.git.clone",{url:base,dest:join(f.work,"cloned")},makeCtx(f.work))).status).toBe("ok");
+});
+
+
+it.each(["fetch","pull","clone"])("round 5.4: %s preserves link/.. after home expansion",async verb=>{
+ const f=await fixture(),outside=join(f.root,"source"),inside=join(f.work,"source"),deep=join(f.root,"deep");
+ await runGitRaw(f.root,["clone","--bare","-q",f.source,outside]);await runGitRaw(f.work,["clone","--bare","-q",f.source,inside]);mkdirSync(deep);
+ symlinkSync(process.platform==="win32"?deep:relative(f.work,deep),join(f.work,"link"),process.platform==="win32"?"junction":"dir");
+ vi.stubEnv("HOME",f.work);vi.stubEnv("USERPROFILE",f.work);
+ const operand="~/link/../source";expect((await runGitRaw(f.work,["ls-remote",operand,"HEAD"])).stdout).toContain("HEAD");
+ const trace=join(f.root,"trace");vi.stubEnv("GIT_TRACE",trace);
+ const refused=await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:operand,url:operand,branch:"main",dest:join(f.work,"cloned")},makeCtx(f.work)).then(result=>result.status==="error",()=>true);
+ expect(refused).toBe(true);expect(existsSync(trace)?readFileSync(trace,"utf8"):"").not.toMatch(/built-in: git (?:fetch|pull|clone) /);
+});
+
+it.each(["fetch","pull"])("round 5.4: %s keeps a legitimate home-relative suffixed source",async verb=>{
+ const f=await fixture();await runGitRaw(f.work,["clone","--bare","-q",f.source,join(f.work,"home-allowed.git")]);
+ vi.stubEnv("HOME",f.work);vi.stubEnv("USERPROFILE",f.work);
+ expect((await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:"~/home-allowed",url:"~/home-allowed",branch:"main",dest:join(f.work,"cloned")},makeCtx(f.work))).status).toBe("ok");
+});
+
+it("round 5.4: clone requires an absolute home source and keeps that form usable",async()=>{
+ const f=await fixture(),source=join(f.work,"home-allowed.git");await runGitRaw(f.work,["clone","--bare","-q",f.source,source]);
+ vi.stubEnv("HOME",f.work);vi.stubEnv("USERPROFILE",f.work);const trace=join(f.root,"trace");vi.stubEnv("GIT_TRACE",trace);
+ const refused=await scopedTransfer("clone").invoke("os.git.clone",{url:"~/home-allowed",dest:join(f.work,"cloned")},makeCtx(f.work)).then(result=>result.summary,(error:Error)=>error.message);
+ expect(refused).toMatch(/clone.*home.*absolute/);expect(existsSync(trace)?readFileSync(trace,"utf8"):"").not.toMatch(/built-in: git clone /);
+ expect((await scopedTransfer("clone").invoke("os.git.clone",{url:source,dest:join(f.work,"cloned")},makeCtx(f.work))).status).toBe("ok");
 });

@@ -1,12 +1,13 @@
 import { constants } from "node:fs";
 import { access, lstat, open, readFile, readdir, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, parse } from "node:path";
-import { resolveUserPath } from "../os/expand-home.js";
+import { homedir } from "node:os";
 
 export const GIT_LOCAL_INSPECTION_ENTRIES = 200_000;
 export interface GitLocalInspection {
   entryLimit?: number;
   approveIncomplete?: () => Promise<void>;
+  mode?: "clone" | "transfer";
   /** Known regular children inherit an admitted physical parent; callers retain exact-file guards here. */
   checkRegularFile?: (path: string) => boolean;
   /** Owned by one dispatch operation, never shared across calls or sessions. */
@@ -18,7 +19,7 @@ async function fingerprint(path: string): Promise<string | null> {
     const info = await lstat(path, { bigint: true });
     return `${info.dev}:${info.ino}:${info.mode}:${info.size}:${info.mtimeNs}:${info.ctimeNs}`;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) return null;
     throw new Error("Cannot inspect local Git metadata snapshot");
   }
 }
@@ -33,7 +34,9 @@ export async function checkLocalGitSource(
   const drive = process.platform === "win32" && /^[A-Za-z]:[\\/]/.test(url);
   if (process.platform === "win32" && /^[A-Za-z]:(?![\\/])/.test(url)) throw new Error("Drive-relative local Git sources are refused");
   if (!drive && (/^[a-z][a-z0-9+.-]*:\/\//i.test(url) || !isAbsolute(url) && /^[^/\\]+:/.test(url))) return;
-  const key = `${repoRoot}\0${url}`;
+  if (inspection.mode === "clone" && url.startsWith("~")) throw new Error("os.git.clone: `url` home sources require an explicit absolute path");
+  const home = url.startsWith("~") ? process.env.HOME ?? (process.platform === "win32" ? homedir() : "") : "";
+  const key = `${inspection.mode ?? "transfer"}\0${repoRoot}\0${url}\0${home}`;
   const cached = inspection.cache?.get(key);
   if (cached && await cached.unchanged()) return;
   inspection.cache?.delete(key);
@@ -65,7 +68,7 @@ export async function checkLocalGitSource(
     await watch(path);
     let physical: string;
     try { physical = await physicalPath(path); } catch (error) {
-      if (optional && (error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      if (optional && ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) return null;
       throw new Error("Cannot inspect physical local Git source");
     }
     await check(physical);
@@ -172,14 +175,53 @@ export async function checkLocalGitSource(
     await objects(join(actual, "objects"), 0, true);
     await walk(join(actual, "refs"));
   };
-  const sourcePath = isAbsolute(url) ? url : url.startsWith("~") ? resolveUserPath(url, repoRoot) : `${repoRoot}/${url}`;
-  const source = await checked(sourcePath, true);
-  if (source !== null) {
-    if ((await stat(source)).isDirectory()) {
-      const metadataPath = `${sourcePath}/.git`;
-      const metadata = await checked(metadataPath, true);
-      await directory(metadata === null ? sourcePath : metadataPath, 0);
-    } else await directory(sourcePath, 0, true);
+  if (url.startsWith("~") && url !== "~" && !url.startsWith("~/") && !(process.platform === "win32" && url.startsWith("~\\"))) throw new Error("Named-user local Git homes require an explicit absolute path");
+  if (url.startsWith("~") && (!isAbsolute(home) || process.platform === "win32" && !/^(?:[A-Za-z]:[\\/]|[\\/]{2})/.test(home))) throw new Error("Local Git home must be an absolute native path");
+  // Expanding ~ must leave link/.. components for filesystem resolution too.
+  let sourcePath = isAbsolute(url) ? url : url === "~" ? home : url.startsWith("~") ? `${home}/${url.slice(2)}` : `${repoRoot}/${url}`;
+  while (sourcePath.length > parse(sourcePath).root.length && sourcePath.endsWith("/")) sourcePath = sourcePath.slice(0, -1);
+  const isGitDirectory = async (path: string): Promise<boolean> => {
+    const head = await text(`${path}/HEAD`, true);
+    if (head === null || !/^(?:ref:[ \t\r\n\v\f]*refs\/|[a-f0-9]{40})/i.test(head)) return false;
+    let commonPath = path;
+    const common = await text(`${path}/commondir`, true);
+    if (common !== null) {
+      const target = common.replace(/\r?\n$/, "");
+      if (!target || target !== target.trim() || /[\0\r\n]/.test(target)) throw new Error("Invalid or ambiguous local Git common directory");
+      commonPath = isAbsolute(target) ? target : `${path}/${target}`;
+    }
+    for (const part of ["objects", "refs"]) {
+      const actual = await checked(`${commonPath}/${part}`, true);
+      if (actual === null) return false;
+      if (!(await stat(actual)).isDirectory()) throw new Error("Invalid local Git repository signature");
+      await access(actual, constants.X_OK);
+    }
+    return true;
+  };
+  let selected = false;
+  // Same precedence as enter_repo/get_repo_path_1; never normalize link/.. early.
+  for (const suffix of ["/.git", "", ".git/.git", ".git"]) {
+    const candidate = sourcePath + suffix, actual = await checked(candidate, true);
+    if (actual === null) continue;
+    const info = await stat(actual);
+    if (info.isDirectory()) {
+      if (!await isGitDirectory(actual)) continue;
+      await directory(candidate, 0); selected = true; break;
+    }
+    if (info.isFile()) {
+      if (inspection.mode === "clone") {
+        const file = await open(actual, "r");
+        try {
+          const prefix = Buffer.alloc(8); await file.read(prefix, 0, 8, 0);
+          if (prefix.toString() !== "gitdir: ") continue;
+        } finally { await file.close(); }
+      }
+      await directory(candidate, 0, true); selected = true; break;
+    }
+  }
+  if (!selected && inspection.mode === "clone") for (const suffix of [".bundle", ""]) {
+    const candidate = sourcePath + suffix, actual = await checked(candidate, true);
+    if (actual !== null && (await stat(actual)).isFile()) { await directory(candidate, 0, true); break; }
   }
   if (!await unchanged()) throw new Error("Local Git source changed during inspection; retry the operation");
   inspection.cache?.set(key, { unchanged });

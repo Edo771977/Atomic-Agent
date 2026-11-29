@@ -286,7 +286,7 @@ export function confineReads(
             await checkLocalGitSource(url, repoRoot, async path => {
               const refused = await checkReadTarget(name, { path }, ctx, "os.fs.read");
               if (refused !== null) throw new Error(refused.summary);
-            }, { cache,
+            }, { cache, mode: name === "os.git.clone" ? "clone" : "transfer",
               // Each physical directory is admitted before enumeration. Dirent regular files
               // cannot redirect that boundary; links/unknown types always take the full guard.
               checkRegularFile: path => isFusionWorkerSessionId(ctx.sessionId) || secretFiles.has(pathKey(path)) || path.replaceAll("\\", "/").includes("/proc/"),
