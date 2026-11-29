@@ -103,6 +103,22 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(["k", "1", "ab"])("preserves ordinary token prose containing short credential %j", async key => {
+    for (const message of [`token ${key} of 3`, `token ${key}-means`, "token limit", "key-value store", "token-based auth"]) {
+      expect(redactProviderDetail(message, key)).toBe(message);
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(JSON.stringify({ error: { message } }), { status: 401 }) });
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      const error = caught as OpenAiHttpError;
+      expect(error.body?.message).toBe(message);
+      expect(error.body?.text).toContain(JSON.stringify(message));
+      expect(error.message).toContain(message);
+      expect(inspect(error)).toContain(message);
+      expect(error.stack).toContain(message);
+    }
+  });
   it.each(keys)("masks additional credential labels and quotes for %j", async key => {
     await checkPublicSurfaces(key, mode, [
       ...["tokens", "api_token", "auth_token", "refresh_token", "id_token", "password", "secret", "apikey", "API_KEY"]
