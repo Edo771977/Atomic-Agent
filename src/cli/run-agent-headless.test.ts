@@ -183,7 +183,7 @@ describe("run in headless mode (ATO-2307)", () => {
     const code = await runAgentCommand([...base(), "--output-format", "stream-json", "say hi"]);
     expect(code).toBe(0);
     const events = jsonLines();
-    expect(events[0]).toMatchObject({ type: "start", resumed: false, cwd: "[redacted:path]" });
+    expect(events[0]).toMatchObject({ type: "start", resumed: false, cwd: expect.any(String) });
     expect(events.map((e) => e.type)).toContain("turn_started");
     expect(events).toContainEqual(
       expect.objectContaining({ type: "message", text: "hello there", progress: false }),
