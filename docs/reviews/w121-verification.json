@@ -401,5 +401,139 @@
     },
     "testClassification": "No new test files; additions extend the existing Windows-classified vision-real-turn, vision-shield-routing and load-image-races modules.",
     "noreply": "All five problem commits use the owner noreply address."
+  },
+  "fifthReview": {
+    "baseCommit": "96778c9ed97e64d067a5966814da66578791d354",
+    "mainMerge": "cb1e25c43b503bf64e2115bece2a5add72f8539d",
+    "codeHead": "cb1e25c43b503bf64e2115bece2a5add72f8539d",
+    "points": [
+      {
+        "point": "Automatically saved defaults",
+        "commit": "d68fa0ef8",
+        "failedBefore": 11,
+        "tests": [
+          "src/config/provider-mode-defaults.test.ts",
+          "src/runtime/vision-real-turn.test.ts > upsert-default/saved-default",
+          "src/import/atomic-agent/atomic-agent-importer.test.ts > old defaults/current explicit choices"
+        ],
+        "evidence": "Six config, four real-turn and one old-import regression; six config probes independently fail on main. V81 migration removes redundant old defaults; new writers omit defaults; old/unversioned imports normalize while v81+ explicit choices survive. An old manual choice equal to the default must be selected again."
+      },
+      {
+        "point": "Superseded local run mode",
+        "commit": "593c84484",
+        "failedBefore": 1,
+        "tests": [
+          "src/runtime/vision-real-turn.test.ts > openai-compatible ... (run-local)"
+        ],
+        "evidence": "Saved Local then a manual provider switch to cloud: require stored and effective Local; actual image send now follows text."
+      },
+      {
+        "point": "Unreloaded Shield off",
+        "commit": "24c072b47",
+        "failedBefore": 2,
+        "tests": [
+          "src/runtime/vision-real-turn.test.ts > ... (unloaded-off)"
+        ],
+        "evidence": "Both provider kinds: loaded absence means auto, not a later config override; masked text and zero image reads/sends."
+      },
+      {
+        "point": "Nonregular aliases",
+        "commit": "978bd00fd",
+        "failedBefore": 2,
+        "tests": [
+          "src/tools/vision/load-image-races.test.ts > reports an existing nonregular alias"
+        ],
+        "evidence": "Controlled realpath-ENOENT/stat-nonregular fixtures for dev/stdin and proc/self/fd/0. Return NotARegularFileError without opening."
+      },
+      {
+        "point": "Read versus on-disk size",
+        "commit": "031630e45",
+        "failedBefore": 1,
+        "tests": [
+          "src/tools/vision/load-image-races.test.ts > reads at most maxImageBytes plus one"
+        ],
+        "evidence": "Growing-file overflow says bytes read; initial metadata overflow says bytes on disk."
+      },
+      {
+        "point": "Normalize nofollow race",
+        "commit": "ac3097f3a",
+        "failedBefore": 1,
+        "tests": [
+          "src/tools/vision/load-image-races.test.ts > normalizes O_NOFOLLOW ELOOP"
+        ],
+        "evidence": "Open-time ELOOP is a changed admitted path, with no reads/sends."
+      }
+    ],
+    "checks": {
+      "lint": "passed",
+      "imports:check": "passed; 0 runtime cycles, 0 exceptions",
+      "typecheck:tests": "passed; 665 explicit existing debt diagnostics, no new errors",
+      "docs:check": "passed"
+    },
+    "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent src/config src/tui/providers scripts/run-windows-core-tests.test.ts --maxWorkers=2 --reporter=default --reporter=json",
+    "areaResult": {
+      "filesPassed": 616,
+      "filesFailed": 5,
+      "testsPassed": 8799,
+      "testsFailed": 6,
+      "testsSkipped": 6
+    },
+    "baselineResult": {
+      "filesPassed": 0,
+      "filesFailed": 5,
+      "testsPassed": 101,
+      "testsFailed": 6,
+      "testsSkipped": 1
+    },
+    "baselineEvidence": "Known-failure fixtures rerun on isolated main 96778c9ed; all six file/test identities match. The same baseline run also contains six newly added config regression probes, expected to fail on main; they are excluded from the existing-failure comparison.",
+    "newConfigProbesOnMain": {
+      "testsFailedAsExpected": 6,
+      "file": "src/config/provider-mode-defaults.test.ts"
+    },
+    "failuresReproducedOnMain": [
+      {
+        "file": "src/agent-profiles/profile-loader.test.ts",
+        "test": "loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/agent/progress/read-coverage.test.ts",
+        "test": "read-coverage detection end to end sees a symlink and its target as one file"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ],
+    "newAreaFailures": [],
+    "consumerChecks": {
+      "testsPassed": 82,
+      "files": [
+        "src/import/atomic-agent/atomic-agent-importer.test.ts",
+        "src/tools/video/generate.test.ts",
+        "src/tools/os/media-text/media-text.test.ts",
+        "src/tui/commands/model-mode-command.test.ts",
+        "src/prompt/model-mode-baseline.test.ts",
+        "src/memory/reflection/reflection-runner.test.ts"
+      ]
+    },
+    "importAfterCurrentVersionRefinement": {
+      "testsPassed": 11,
+      "testsFailed": 0
+    },
+    "verificationOrder": "Area suite after main merge. Subsequent production edits only refined import version handling, verified with the complete import module and rerun static checks. Unpublished commits were folded to one per problem with an exact code-tree comparison before restoring documentation.",
+    "testClassification": "src/config/provider-mode-defaults.test.ts explicitly added to the Windows supplemental manifest; all other additions extend existing classified modules.",
+    "noreply": "All six problem commits and the main merge use the owner noreply address."
   }
 }
