@@ -23,6 +23,14 @@ const refusal = new LlamaServerError(
 );
 
 describe("grammar_path and grammar_skipped tags (ATO-2422)", () => {
+  it("never includes model text or raw previews in the new tags", () => {
+    const sentinel = "SYNTHETIC_MODEL_SECRET_92731";
+    const error = new GrammarError(sentinel, sentinel, { path: "repair_failed", transport: "grammar", grammarSkipped: true });
+    expect(JSON.stringify(extractGrammarFailureTags(error))).not.toContain(sentinel);
+    const tags = tagsOf(error);
+    expect(tags.grammar_path).toBe("repair_failed");
+    expect(JSON.stringify(tags)).not.toContain(sentinel);
+  });
   it("names a server refusal of the grammar, with no grammar_skipped", () => {
     const err = new GrammarError(refusal.message, "", { cause: refusal, path: "server_refused_grammar" });
     expect(extractGrammarFailureTags(err)).toEqual({ grammar_path: "server_refused_grammar" });

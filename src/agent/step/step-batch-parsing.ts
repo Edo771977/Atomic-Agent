@@ -12,6 +12,7 @@ import { GrammarError } from "../../llm/index.js";
 import { extractReasoning, parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
 import { completionAssumesOpenReasoning, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
 import { judgeRepairedBatch, repairRefusedError } from "./step-json-repair.js";
+import { repairJsonText } from "../../llm/grammar/repair-tool-call-json.js";
 
 export interface StepBatchParsingArgs {
   ctx: StepContext;
@@ -99,6 +100,7 @@ export function finishStepBatchRepair(
   parsed = admitRepairedJson(args, completion, parsed);
   // Repair prose uses the same admission rule before the fork continuation rewriter.
   parsed = admitProseWithoutGrammar(args, completion, parsed);
+  parsed = requireRepairFormat(args, completion, retryParseDeps, parsed);
   parsed = rewriteParsedBatch(args, parsed);
   if (parsed.ok) {
     const taken = policy.takeProgressNote(parsed.batch, completion);
@@ -163,6 +165,30 @@ export function finishStepBatchRepair(
     parsed = { ok: true, batch: fallback };
   }
   return parsed;
+}
+
+/** Extraction of a JSON example from prose is not evidence of a tool request. */
+function requireRepairFormat(
+  args: StepBatchParsingArgs,
+  completion: CompletionResult,
+  parseDeps: ParseDeps,
+  parsed: ToolCallBatchParseResult,
+): ToolCallBatchParseResult {
+  if (!parsed.ok || parsed.batch.calls.every((call) => call.tool === "reply")) return parsed;
+  if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return parsed;
+  const text = extractReasoning(
+    normalizeContent(completion, args.deps.profile, args.assumesOpenReasoning(completion)),
+    getReasoningTagOptions(args.deps.profile),
+  ).body.trim();
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    value = repairJsonText(text)?.value;
+  }
+  return value !== null && typeof value === "object"
+    ? parsed
+    : { ok: false, error: new Error("repair text is not a complete tool-call value") };
 }
 
 function rewriteParsedBatch(args: StepBatchParsingArgs, parsed: ToolCallBatchParseResult): ToolCallBatchParseResult {
