@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolve } from "node:path";
 import { ToolRegistry, type ToolDefinition } from "../../tool-registry.js";
 import { confineReads } from "../../read-scope/index.js";
+import * as scratchPaths from "../../read-scope/scratch-paths.js";
 import { createEgressGuard } from "../../tool-egress.js";
 import { makeProviderPolicy } from "../../../config/project-constraint-match.js";
 import * as git from "./index.js";
@@ -118,6 +119,7 @@ describe("operand validation preserves dispatch boundaries", () => {
   });
 
   it("read scope still checks a legitimate pathspec before Git", async () => {
+    vi.spyOn(scratchPaths, "scratchDirs").mockReturnValue([]);
     const run = vi.spyOn(runner, "runGit").mockRejectedValue(new Error("FAKE GIT EXECUTED"));
     const registry = new ToolRegistry();
     registry.register(git.osGitDiffTool);
