@@ -14,7 +14,7 @@ export function gitDestinationDisplay(value: string): string {
     url.password = "";
     return url.href;
   } catch {
-    return value.replace(/^[^/@\s]+@(?=[^/]+:)/, "");
+    return value; // scp username is part of the SSH destination, not URL userinfo.
   }
 }
 

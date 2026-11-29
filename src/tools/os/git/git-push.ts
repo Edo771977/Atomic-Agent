@@ -1,4 +1,4 @@
-import { remotePolicyUrls, standardGitRemoteArgs } from "./git-remote-destinations.js";
+import { remotePolicyUrls, standardGitRemoteArgs, gitDestinationDisplay } from "./git-remote-destinations.js";
 import { refuseGitOperands, refuseUnsafeGitTransport } from "./git-arg-guard.js";
 import { authorizeGitPolicyMutation } from "./git-mutation-approval.js";
 import { resolveGitToplevel } from "./git-repo-probe.js";
@@ -101,7 +101,7 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
           sessionId: ctx.sessionId,
           tool: "os.git.push",
           reason: `push ${branch} to ${remote}`,
-          preview: `git ${invocation.args.join(" ")}\nremote: ${remoteUrls.join("\nremote: ")}${invocation.authenticated ? "\nauth: GitHub token from the Integrations tab" : ""}`,
+          preview: `git ${invocation.args.map(gitDestinationDisplay).join(" ")}\nremote: ${remoteUrls.map(gitDestinationDisplay).join("\nremote: ")}${invocation.authenticated ? "\nauth: GitHub token from the Integrations tab" : ""}`,
           affectedResources: remoteUrls,
         },
         ctx.signal,

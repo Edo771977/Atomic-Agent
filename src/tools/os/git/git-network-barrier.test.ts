@@ -64,6 +64,33 @@ describe("round 3.1: command-line pack programs with real Git", () => {
   });
 });
 
+describe("round 3.6: destination display follows the real transport", () => {
+  it("push hides URL userinfo in its approval preview", async () => {
+    const f = await fixture();
+    await runGitRaw(f.work, ["config", "remote.origin.pushurl", "https://user:secret@127.0.0.1:1/repo"]);
+    const config = { ...options(), env: process.env }, prompts: string[] = [];
+    const request = config.approvals.request.bind(config.approvals);
+    vi.spyOn(config.approvals, "request").mockImplementation((prompt, signal) => { prompts.push(prompt.preview ?? ""); return request(prompt, signal); });
+    await buildOsGitPushTool(config).run({ branch: "main", setUpstream: false }, makeCtx(f.work)).catch(() => undefined);
+    expect(prompts.join("\n")).toContain("https://127.0.0.1:1/repo");
+    expect(prompts.join("\n")).not.toContain("secret"); expect(prompts.join("\n")).not.toContain("user:");
+  });
+
+  it.each(["fetch", "pull", "push"])("%s shows the scp username that real SSH receives", async verb => {
+    const f = await fixture(), ssh = join(f.root, "ssh-transport");
+    writeFileSync(ssh, `#!/bin/sh\nfor arg do [ "$arg" = -G ] && exit 0; done\nprintf '%s\\n' "$@" > ${quote(f.marker)}\nexec ${verb === "push" ? "git-receive-pack" : "git-upload-pack"} ${quote(f.bare)}\n`); chmodSync(ssh, 0o755);
+    vi.stubEnv("GIT_SSH_COMMAND", `sh ${quote(ssh)}`);
+    const url = `fixture-user@127.0.0.1:${posix(f.bare)}`; await runGitRaw(f.work, ["remote", "set-url", "origin", url]);
+    const config = { ...options(), env: process.env }, prompts: string[] = [];
+    const request = config.approvals.request.bind(config.approvals);
+    vi.spyOn(config.approvals, "request").mockImplementation((prompt, signal) => { prompts.push(prompt.preview ?? ""); return request(prompt, signal); });
+    const selected = verb === "push" ? buildOsGitPushTool(config) : verb === "pull" ? buildOsGitPullTool(config) : buildOsGitFetchTool(config);
+    const actual = await selected.run({ branch: "main", setUpstream: false }, makeCtx(f.work));
+    expect(actual.status).toBe("ok"); expect(readFileSync(f.marker, "utf8")).toContain("fixture-user@127.0.0.1");
+    expect(prompts.join("\n")).toContain(url);
+  });
+});
+
 function confined(verb: string) {
   vi.spyOn(scratchPaths, "scratchDirs").mockReturnValue([]);
   const registry = new ToolRegistry(), selected = tool(verb); registry.register(selected);
