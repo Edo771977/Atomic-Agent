@@ -192,6 +192,22 @@ describe("run in headless mode (ATO-2307)", () => {
     expect(turnMessages).toEqual([]);
   }, 60_000);
 
+  it.each(["file", "stdin"])("rejects a finite prompt just above 4 MiB from %s before a turn", async source => {
+    const prompt = "x".repeat(4 * 1024 * 1024 + 1);
+    const path = join(workingDir, "large.txt");
+    if (source === "file") writeFileSync(path, prompt);
+    else feedStdin([prompt]);
+    expect(await runAgentCommand([...base(), "--prompt-file", source === "file" ? path : "-"])).toBe(2);
+    expect(stderr).toMatch(/4 MiB|4194304/);
+    expect(turnMessages).toEqual([]);
+  }, 60_000);
+
+  it("rejects a non-regular prompt file before a turn", async () => {
+    expect(await runAgentCommand([...base(), "--prompt-file", workingDir])).toBe(2);
+    expect(stderr).toMatch(/regular file/);
+    expect(turnMessages).toEqual([]);
+  });
+
   it("runs one turn with the prompt argument and leaves stdin lines alone", async () => {
     feedStdin(["a piped line\n"]);
     const code = await runAgentCommand([...base(), "say", "hi"]);

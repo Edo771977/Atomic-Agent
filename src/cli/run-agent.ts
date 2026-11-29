@@ -1,10 +1,11 @@
+import { readRunPromptFile, readRunPromptStdin } from "./run-prompt-input.js";
 import { writeExportFile } from "../session/chat-export-file.js";
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
 import { redactRunJsonEvent } from "./run-json-redaction.js";
 import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
 import { isSecretEnvName } from "../sandbox/command-env.js";
 
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { resolve } from "node:path";
 
 import {
@@ -126,7 +127,8 @@ const HELP =
     "Options:",
     "  --force             Allow -o / --output-last-message to replace an existing file",
     "                       Output is relative to --cwd and written only after success with a reply",
-    "  --prompt-file <path|->  Read one prompt from a UTF-8 file (relative to --cwd), or all stdin",
+    "  --prompt-file <path|->  Read one UTF-8 prompt, at most 4 MiB, from a regular file or stdin",
+    "                       File paths are relative to --cwd; non-regular files are refused",
     "                       With -, stdin cannot answer approvals; unavailable requests are denied",
     "                       Prompt arguments are visible in ps and /proc/<pid>/cmdline; prefer a file",
     "  --cwd <dir>          Working directory for OS tools (default: current directory)",
@@ -1015,11 +1017,9 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
   if (parsed.promptFile !== null) {
     try {
       if (parsed.promptFile === "-") {
-        const chunks: Buffer[] = [];
-        for await (const chunk of process.stdin) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-        parsed.prompt = Buffer.concat(chunks).toString("utf8");
+        parsed.prompt = await readRunPromptStdin(process.stdin);
       } else {
-        parsed.prompt = readFileSync(resolve(parsed.workingDir, parsed.promptFile), "utf8");
+        parsed.prompt = readRunPromptFile(resolve(parsed.workingDir, parsed.promptFile));
       }
       if (parsed.prompt.trim().length === 0) throw new Error("the prompt file is empty");
     } catch (err) {
