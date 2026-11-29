@@ -1,3 +1,5 @@
+import { sshBatchEnv } from "./git-credentials.js";
+
 /** Locate the verb after the global options our tools construct. */
 export function gitNetworkVerbIndex(args: readonly string[]): number {
   let at = 0;
@@ -9,13 +11,17 @@ export function gitNetworkVerbIndex(args: readonly string[]): number {
 export function networkGitArgs(args: readonly string[]): string[] {
   const at = gitNetworkVerbIndex(args);
   if (at < 0) return [...args];
+  const prefix = args.slice(0, at);
+  const recursion = args[at] === "push" ? "push.recurseSubmodules=no" : "fetch.recurseSubmodules=no";
+  if (!prefix.some((value, index) => value === "-c" && prefix[index + 1] === recursion)) prefix.push("-c", recursion);
   const option = args[at] === "push" ? "--receive-pack=git-receive-pack" : "--upload-pack=git-upload-pack";
-  if (args.includes(option)) return [...args];
-  return [...args.slice(0, at + 1), option, ...args.slice(at + 1)];
+  const end = args.indexOf("--", at + 1);
+  const hasOption = args.slice(at + 1, end < 0 ? undefined : end).includes(option);
+  return [...prefix, args[at]!, ...(hasOption ? [] : [option]), ...args.slice(at + 1)];
 }
 
 /** This is imposed after caller/operator environment overrides. Local reads are scoped separately. */
 export function networkGitEnv(args: readonly string[], env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   if (gitNetworkVerbIndex(args) < 0) return env;
-  return { ...env, GIT_ALLOW_PROTOCOL: "https:http:ssh:git:file" };
+  return { ...env, ...sshBatchEnv(env), GIT_ALLOW_PROTOCOL: "https:http:ssh:git:file", GIT_PROXY_COMMAND: "" };
 }

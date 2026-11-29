@@ -105,7 +105,7 @@ describe("os.git.push", () => {
       approvalRequired: true,
     });
     await tool.run({}, makeCtx(repo));
-    expect(preview).toContain("git push --receive-pack=git-receive-pack -u origin main:main");
+    expect(preview).toContain("git -c push.recurseSubmodules=no push --receive-pack=git-receive-pack -u origin main:main");
     expect(preview).toContain(`remote: ${bare}`);
     expect(preview).not.toContain("auth:");
   });

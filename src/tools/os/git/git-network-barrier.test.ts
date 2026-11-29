@@ -60,6 +60,58 @@ describe("round 3.1: command-line pack programs with real Git", () => {
   });
 });
 
+describe("round 3.4: SSH, recursion and proxy controls", () => {
+  it("push uses batch SSH instead of an operator GIT_SSH executable", async () => {
+    const f = await fixture();
+    const ssh = join(f.root, "ssh-inert");
+    writeFileSync(ssh, `#!/bin/sh\nfor arg do [ "$arg" = -G ] && exit 0; done\nprintf ssh > ${quote(f.marker)}\nexec git-receive-pack ${quote(f.bare)}\n`); chmodSync(ssh, 0o755);
+    vi.stubEnv("GIT_SSH", ssh);
+    await runGitRaw(f.work, ["remote", "set-url", "origin", "ssh://127.0.0.1:1/repo"]);
+    await runGitRaw(f.work, ["push", "origin", "main"]);
+    expect(existsSync(f.marker)).toBe(true); rmSync(f.marker); vi.stubEnv("GIT_TRACE", f.trace);
+    await tool("push").run({ branch: "main", setUpstream: false }, makeCtx(f.work)).catch(() => undefined);
+    expect(existsSync(f.marker)).toBe(false);
+    expect(readFileSync(f.trace, "utf8")).toContain("ssh -o BatchMode=yes");
+  });
+
+  it("empty GIT_PROXY_COMMAND neutralizes core.gitProxy in real Git", async () => {
+    const f = await fixture(); chmodSync(f.script, 0o755); await runGitRaw(f.work, ["config", "core.gitProxy", posix(f.script)]);
+    const args = ["fetch", "git://127.0.0.1:1/repo"];
+    await runCommand("git", args, { cwd: f.work, env: process.env, timeoutMs: 5000 });
+    expect(existsSync(f.marker), "configured proxy control").toBe(true); rmSync(f.marker);
+    const actual = await runGit({ args, workingDir: f.work, env: { GIT_PROXY_COMMAND: posix(f.script) }, signal: new AbortController().signal, timeoutMs: 5000 });
+    expect(actual.exitCode).not.toBe(0); expect(existsSync(f.marker)).toBe(false);
+    expect(actual.stderr).toMatch(/connect|refused/i);
+  });
+
+  it.each([{ verb: "fetch", specific: false }, { verb: "push", specific: false }, { verb: "fetch", specific: true }])("$verb disables repository submodule recursion, specific=$specific", async ({ verb, specific }) => {
+    const f = await fixture(); vi.stubEnv("GIT_ALLOW_PROTOCOL", "file");
+    const subbare = join(f.root, "sub.git"), seed = join(f.root, "sub-seed");
+    await runGitRaw(f.root, ["init", "--bare", "-q", "--initial-branch=main", subbare]);
+    await runGitRaw(f.root, ["clone", "-q", subbare, seed]);
+    await runGitRaw(seed, ["config", "user.name", "Inert"]); await runGitRaw(seed, ["config", "user.email", "inert@invalid.test"]);
+    writeFileSync(join(seed, "a"), "seed"); await runGitRaw(seed, ["add", "."]); await runGitRaw(seed, ["-c", "commit.gpgsign=false", "commit", "-qm", "seed"]); await runGitRaw(seed, ["push", "-q", "origin", "main"]);
+    const subBefore = (await runGitRaw(subbare, ["rev-parse", "HEAD"])).stdout;
+    await runGitRaw(f.work, ["submodule", "add", "-q", subbare, "sub"]);
+    await runGitRaw(f.work, ["-c", "commit.gpgsign=false", "commit", "-qam", "submodule"]); await runGitRaw(f.work, ["push", "-q", "origin", "main"]);
+    const receiver = join(f.root, "receiver"); await runGitRaw(f.root, ["clone", "-q", "--recurse-submodules", f.bare, receiver]);
+    const sub = join(f.work, "sub"); await runGitRaw(sub, ["config", "user.name", "Inert"]); await runGitRaw(sub, ["config", "user.email", "inert@invalid.test"]);
+    await runGitRaw(sub, ["-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "unpublished submodule"]);
+    await runGitRaw(f.work, ["add", "sub"]); await runGitRaw(f.work, ["-c", "commit.gpgsign=false", "commit", "-qm", "advance gitlink"]);
+    const cwd = verb === "push" ? f.work : receiver;
+    if (verb === "fetch") await runGitRaw(f.work, ["-c", "push.recurseSubmodules=no", "push", "-q", "origin", "main"]);
+    await runGitRaw(cwd, ["config", specific ? "submodule.sub.fetchRecurseSubmodules" : `${verb}.recurseSubmodules`, verb === "push" ? "on-demand" : "yes"]);
+    await runGitRaw(join(cwd, "sub"), ["config", `remote.origin.${verb === "push" ? "receivepack" : "uploadpack"}`, f.sentinel]);
+    const before = (await runGitRaw(cwd, ["rev-parse", "refs/remotes/origin/main"])).stdout.trim();
+    await runCommand("git", [verb, "origin", ...(verb === "push" ? ["main"] : [])], { cwd, env: process.env, timeoutMs: 5000 });
+    expect(existsSync(f.marker), "recursive submodule control").toBe(true); rmSync(f.marker);
+    if (verb === "fetch") await runGitRaw(cwd, ["update-ref", "refs/remotes/origin/main", before]);
+    const actual = await tool(verb).run({ branch: "main", setUpstream: false }, makeCtx(cwd));
+    expect(actual.status).toBe("ok"); expect(existsSync(f.marker)).toBe(false);
+    expect((await runGitRaw(subbare, ["rev-parse", "HEAD"])).stdout).toBe(subBefore);
+  }, 30_000);
+});
+
 describe("round 3.3: remote groups are refused atomically", () => {
   it.each(["origin", "./bundle.git"])("rejects an overlapping group named %s", async remote => {
     const f = await fixture(); mkdirSync(join(f.work, "bundle.git"));
