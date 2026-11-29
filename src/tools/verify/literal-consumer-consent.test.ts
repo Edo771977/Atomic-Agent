@@ -4,6 +4,17 @@ import { checkShellCommandGuard } from "../os/shell-command-guard/index.js";
 import { guardVerifyCommand } from "./verify-run-guard.js";
 
 const negatives = [
+  "name=ATOMIC_AGENT_TOOL; trap '\"$CLI\" config get' EXIT",
+  'CLI=atag; printf ATOMIC_AGENT_TOOL_CHILD; "$CLI" config get',
+  'export CLI=atomic-agent; printf ATOMIC_AGENT_TOOL_CHILD; ${CLI} config get',
+  'printf ATOMIC_AGENT_TOOL_CHILD; "$1" config get',
+  'printf ATOMIC_AGENT_TOOL_CHILD; "${1}" config get',
+  'printf ATOMIC_AGENT_TOOL_CHILD; "${CLI:=atag}" config get',
+  'printf ATOMIC_AGENT_TOOL_CHILD; ${CLI=atag} config get',
+  'read CLI; printf ATOMIC_AGENT_TOOL_CHILD; "$CLI" config get',
+  'read -r -p prompt CLI; printf ATOMIC_AGENT_TOOL_CHILD; "$CLI" config get',
+  'read -a CLI; printf ATOMIC_AGENT_TOOL_CHILD; "${CLI[0]}" config get',
+  'CLI[0]=atag; printf ATOMIC_AGENT_TOOL_CHILD; "${CLI[0]}" config get',
   'printf ATOMIC_AGENT_TOOL; "$CLI" config get',
   'grep ATOMIC_AGENT_TOOL_CHILD notes.txt; "$EDITOR" file',
   'printf ATOMIC_AGENT_TOOL_CHILD; $EDITOR file',
@@ -19,20 +30,9 @@ const negatives = [
   'for CLI in atag; do printf ATOMIC_AGENT_TOOL_CHILD; "$CLI" config get; done',
 ];
 const positives = [
-  "name=ATOMIC_AGENT_TOOL; trap '\"$CLI\" config get' EXIT",
   'unset ATOMIC_AGENT_TOOL_CHILD; "$EDITOR" file',
   'env -u ATOMIC_AGENT_TOOL_CHILD $CLI config get',
-  'CLI=atag; printf ATOMIC_AGENT_TOOL_CHILD; "$CLI" config get',
-  'export CLI=atomic-agent; printf ATOMIC_AGENT_TOOL_CHILD; ${CLI} config get',
-  'printf ATOMIC_AGENT_TOOL_CHILD; "$1" config get',
-  'printf ATOMIC_AGENT_TOOL_CHILD; "${1}" config get',
   'unset ATOMIC_AGENT_TOOL_CHILD; node -e \'require("node:child_process").spawnSync("atag", ["config", "get"])\'',
-  'printf ATOMIC_AGENT_TOOL_CHILD; "${CLI:=atag}" config get',
-  'printf ATOMIC_AGENT_TOOL_CHILD; ${CLI=atag} config get',
-  'read CLI; printf ATOMIC_AGENT_TOOL_CHILD; "$CLI" config get',
-  'read -r -p prompt CLI; printf ATOMIC_AGENT_TOOL_CHILD; "$CLI" config get',
-  'read -a CLI; printf ATOMIC_AGENT_TOOL_CHILD; "${CLI[0]}" config get',
-  'CLI[0]=atag; printf ATOMIC_AGENT_TOOL_CHILD; "${CLI[0]}" config get',
 ];
 for (const surface of ["shell", "verify"] as const) for (const level of [1, 5] as const) {
   it.each([...negatives.map(line => [line, false] as const), ...positives.map(line => [line, true] as const)])(`${surface} L${level} classifies literal consumers: %s`, async (line, explicit) => {

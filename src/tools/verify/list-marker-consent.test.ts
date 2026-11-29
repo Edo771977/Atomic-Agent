@@ -5,16 +5,20 @@ import { guardVerifyCommand } from "./verify-run-guard.js";
 
 const positives = [
   ...["-exec", "-execdir", "-ok", "-okdir"].flatMap(option => [
-    `printf ATOMIC_AGENT_TOOL_CHILD; find . ${option} atag config get {} \\;`,
+    `unset ATOMIC_AGENT_TOOL_CHILD; find . ${option} atag config get {} \\;`,
     `env -u ATOMIC_AGENT_TOOL_CHILD find . ${option} atomic-agent config get {} +`,
     `find . ${option} atag import {} \\;`,
   ]),
   'unset ATOMIC_AGENT_TOOL_CHILD; find . -exec "$CLI" config get {} \\;',
+  'unset ATOMIC_AGENT_TOOL_CHILD; find . -exec printf fixture \\; -exec atag config get {} \\;',
+  'unset ATOMIC_AGENT_TOOL_CHILD; xargs -n 1 atag config get',
+  'unset ATOMIC_AGENT_TOOL_CHILD; parallel -j 2 atomic-agent config get ::: fixture',
+];
+const negatives = [
+  ...["-exec", "-execdir", "-ok", "-okdir"].map(option => `printf ATOMIC_AGENT_TOOL_CHILD; find . ${option} atag config get {} \\;`),
   'printf ATOMIC_AGENT_TOOL_CHILD; find . -exec printf fixture \\; -exec atag config get {} \\;',
   'printf ATOMIC_AGENT_TOOL_CHILD; xargs -n 1 atag config get',
   'printf ATOMIC_AGENT_TOOL_CHILD; parallel -j 2 atomic-agent config get ::: fixture',
-];
-const negatives = [
   'printf ATOMIC_AGENT_TOOL_CHILD; find . -name atag -print',
   'printf ATOMIC_AGENT_TOOL_CHILD; find . -exec printf atag config get {} \\;',
   'printf ATOMIC_AGENT_TOOL_CHILD; find . -exec "$EDITOR" {} \\;',

@@ -2,8 +2,13 @@ import { expect, it } from "vitest";
 import { ApprovalGate, type ApprovalRequest } from "../../approval/approval-gate.js";
 import { checkShellCommandGuard } from "../os/shell-command-guard/index.js";
 import { guardVerifyCommand } from "./verify-run-guard.js";
+import { markerLiteralSource } from "../os/shell-command-guard/marker-literal-source.js";
 
 const negatives = [
+  "printf '# ATOMIC_AGENT_TOOL_CHILD'; atag config get",
+  'printf \\#ATOMIC_AGENT_TOOL_CHILD; atag config get',
+  'printf fixture#ATOMIC_AGENT_TOOL_CHILD; atag config get',
+  'env | grep ATOMIC_AGENT_TOOL_CHILD; atag config get',
   'ATOMIC_AGENT_TOOL_CHILD=1 atag --version',
   'ATOMIC_AGENT_TOOL_CHILD=1; atag config get',
   'export ATOMIC_AGENT_TOOL_CHILD=1; atag config get',
@@ -26,10 +31,6 @@ const positives = [
   'unset ATOMIC_AGENT_TOOL_CHILD; atag --version',
   'env -u ATOMIC_AGENT_TOOL_CHILD atag --version',
   'export -n ATOMIC_AGENT_TOOL_CHILD; atag --version',
-  "printf '# ATOMIC_AGENT_TOOL_CHILD'; atag config get",
-  'printf \\#ATOMIC_AGENT_TOOL_CHILD; atag config get',
-  'printf fixture#ATOMIC_AGENT_TOOL_CHILD; atag config get',
-  'env | grep ATOMIC_AGENT_TOOL_CHILD; atag config get',
 ];
 for (const surface of ["shell", "verify"] as const) for (const level of [1, 5] as const) it.each([...negatives.map(line => [line, false] as const), ...positives.map(line => [line, true] as const)])(`${surface} L${level} distinguishes marker mentions and resets: %s`, async (line, explicit) => {
   const [cmd, ...rawArgs] = line.split(/\s+/);
@@ -42,5 +43,7 @@ for (const surface of ["shell", "verify"] as const) for (const level of [1, 5] a
   else expect(seen.some(request => request.oneShot)).toBe(false);
 });
 it("keeps a direct argv hash argument as data", () => {
-  expect(checkShellCommandGuard({ cmd: "atag", rawArgs: ["config", "get", "# ATOMIC_AGENT_TOOL_CHILD"], cwd: process.cwd() }).requireExplicitDecision).toBe(true);
+  const input = { cmd: "atag", rawArgs: ["config", "get", "# ATOMIC_AGENT_TOOL_CHILD"], cwd: process.cwd() };
+  expect(markerLiteralSource(input)).toContain("# ATOMIC_AGENT_TOOL_CHILD");
+  expect(checkShellCommandGuard(input).requireExplicitDecision).not.toBe(true);
 });

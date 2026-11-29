@@ -3,6 +3,8 @@ import { isComputedWord, liftSubstitutions } from "./command-substitution.js";
 import { lexShellLine } from "./shell-line-lexer.js";
 import type { GuardInput } from "./guard-types.js";
 import { markerLiteralSource, type MarkerLiteralMode } from "./marker-literal-source.js";
+import { builtinWords } from "./marker-command-prefix.js";
+export { builtinWords } from "./marker-command-prefix.js";
 
 // Object identity and lexer spans prevent input words from forging scope syntax.
 const OPEN = new WeakSet<readonly string[]>(), CLOSE = new WeakSet<readonly string[]>();
@@ -52,6 +54,10 @@ function markerWordEvidence(word: string): boolean {
 /** Literal evidence only; no variable, alias, function or dynamic-scope evaluation. */
 export function literalMarkerMention(input: GuardInput, mode: MarkerLiteralMode = "all"): boolean {
   const line = markerLiteralSource(input, mode);
+  return markerTextMention(line);
+}
+
+export function markerTextMention(line: string): boolean {
   const normalized = line.replace(/\\\r?\n/g, "").replace(/["'\\]/g, "");
   return normalized.split(/\s+/).some(markerWordEvidence);
 }
@@ -89,19 +95,6 @@ export function outerSegments(line: string): string[][] {
   }
   flush();
   return result;
-}
-
-export function builtinWords(words: readonly string[]): readonly string[] {
-  if (words[0] === "{") words = words.slice(1);
-  while (["builtin", "command"].includes(words[0] ?? "")) {
-    const command = words[0] === "command";
-    words = words.slice(1);
-    while (words[0]?.startsWith("-")) {
-      if (command && /^-[pVv]*[Vv][pVv]*$/.test(words[0]!)) return [];
-      words = words.slice(1);
-    }
-  }
-  return words;
 }
 
 /** Reserved words introduce commands; their operands are not executable names. */
