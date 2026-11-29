@@ -47,5 +47,7 @@ A file event already delivered to a watcher may file its task after leadership m
 
 Receipt pruning first checks the age index with a read. Startup and idle scheduler ticks only issue a deletion when an expired receipt exists, avoiding a write lock on every tick without delaying TTL expiry.
 
+Each watcher has a fixed 2-second stop grace, shared by pending delivery and closing its native handle. Watchers stop in parallel, so the manager's stop transition has the same bound. On expiry the watcher logs a warning and discards remaining events; a late stat/read completion cannot file a task or run queued callbacks. Native I/O already in progress may remain unresolved, but no longer blocks scheduler shutdown, leadership release or a subsequent leadership acquisition. This grace is separate from the scheduler's task-drain grace.
+
 
 If filing a file-trigger task fails (for example a full task database), the transaction rolls back its receipt and task. The watcher logs the failure and does not automatically redeliver that event. Change the file, or remove and re-add it, to deliver it again after resolving the storage error. This is the existing delivery limitation; transaction rollback does not itself retry a watcher callback.
