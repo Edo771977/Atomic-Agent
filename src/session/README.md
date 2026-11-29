@@ -191,4 +191,3 @@ Permanent deletion records only the session id and deletion time in `session_tom
 Incognito deletion writes no tombstone and removes any pre-existing one for that id. The deleting store retains only an in-memory id/deletion-time map to refuse its late `save`/`finishTurn` calls from older births while allowing a later birth; this map disappears on close and is never serialized.
 
 Tombstones expire after 30 days (2,592,000,000 ms) and are pruned on store open and on deletion. Stale-copy protection for an absent deleted row therefore lasts 30 days; after expiry that id may be inserted again. A replacement session that is already stored still rejects older births independently of tombstone retention.
-
