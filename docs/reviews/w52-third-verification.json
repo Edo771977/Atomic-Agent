@@ -1,0 +1,533 @@
+{
+  "base": "3afbbc85bfc2ad5e67fb7f9435cecf492e238f3a",
+  "testedCodeCommit": "acbb4b1d0a51490877ba6371e0a88da32b8ef031",
+  "checks": [
+    {
+      "command": "npm run lint",
+      "exit": 0
+    },
+    {
+      "command": "npm run imports:check",
+      "exit": 0
+    },
+    {
+      "command": "npm run typecheck:tests",
+      "exit": 0
+    },
+    {
+      "command": "npm run docs:check",
+      "exit": 0
+    }
+  ],
+  "requiredCommand": "npx vitest run src/cli src/http src/config src/compressor src/tracing src/tools/os src/mcp src/runtime scripts/run-windows-core-tests.test.ts",
+  "requiredSuite": {
+    "passed": 8923,
+    "failed": 27,
+    "skipped": 193,
+    "failedSuites": 19,
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ]
+  },
+  "mainKnownFailureFiles": {
+    "passed": 207,
+    "failed": 29,
+    "skipped": 6,
+    "failedSuites": 21,
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/tui/tui-command.mouse.test.ts",
+        "test": "tuiCommand mouse wiring hands Ink the render options it was built with"
+      },
+      {
+        "file": "src/tui/tui-command.mouse.test.ts",
+        "test": "tuiCommand mouse wiring hands TuiApp a mouse source even when mouse support starts off"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ]
+  },
+  "sameFailureNamesOnMain": [
+    {
+      "file": "src/cli/http-command.test.ts",
+      "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "test": "atag http tokens (ATO-583) accepts --role=<role>"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "test": "refuses token management from an agent tool child"
+    },
+    {
+      "file": "src/cli/memory-backup.test.ts",
+      "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+    },
+    {
+      "file": "src/cli/memory-backup.test.ts",
+      "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+    },
+    {
+      "file": "src/cli/serve-command.test.ts",
+      "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+    },
+    {
+      "file": "src/cli/serve-command.test.ts",
+      "test": "registers the active serve key for masking (undefined)"
+    },
+    {
+      "file": "src/cli/skill-history-command.test.ts",
+      "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "test": "http token store (ATO-583) two tokens never come out the same"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "test": "http token store (ATO-583) never writes over a broken file"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "test": "does not store a bearer token accidentally supplied as a name"
+    },
+    {
+      "file": "src/http/mcp-http-deferred.test.ts",
+      "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+    },
+    {
+      "file": "src/http/mcp-http-deferred.test.ts",
+      "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+    },
+    {
+      "file": "src/http/mcp-http-deferred.test.ts",
+      "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+    },
+    {
+      "file": "src/http/mcp-http-deferred.test.ts",
+      "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+    },
+    {
+      "file": "src/http/mcp-http-deferred.test.ts",
+      "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+    },
+    {
+      "file": "src/http/mcp-http-deferred.test.ts",
+      "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+    },
+    {
+      "file": "src/http/scoped-auth.test.ts",
+      "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+    },
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+    },
+    {
+      "file": "src/runtime/project-instructions.test.ts",
+      "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+    },
+    {
+      "file": "src/runtime/project-trust.test.ts",
+      "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+    },
+    {
+      "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+      "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+    }
+  ],
+  "fullRunOnlyFailures": [],
+  "isolatedComposioReruns": {
+    "branch": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "main": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    }
+  },
+  "regressions": [
+    {
+      "problem": 1,
+      "commit": "8277f9ccd",
+      "redUnit": {
+        "passed": 0,
+        "failed": 6,
+        "skipped": 0,
+        "failures": [
+          {
+            "file": "src/config/serve-key-keychain.test.ts",
+            "test": "never migrates the launch-only owner key to the keychain"
+          },
+          {
+            "file": "src/config/serve-key-keychain.test.ts",
+            "test": "setDotenvKey leaves the owner key out of an enabled keychain"
+          },
+          {
+            "file": "src/config/serve-key-keychain.test.ts",
+            "test": "ignores a legacy keychain owner entry on every reload with a value-free warning"
+          },
+          {
+            "file": "src/config/serve-key-keychain.test.ts",
+            "test": "the provider live writer cannot restore the owner key"
+          },
+          {
+            "file": "src/config/serve-key-keychain.test.ts",
+            "test": "the integration live writer cannot restore the owner key"
+          },
+          {
+            "file": "src/config/serve-key-keychain.test.ts",
+            "test": "the swarm live writer cannot restore the owner key"
+          }
+        ]
+      },
+      "redRealStartup": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 5,
+        "failures": [
+          {
+            "file": "src/cli/serve-key-startup.test.ts",
+            "test": "real serve handles a keychain key, clears its parent env and starts children without it"
+          }
+        ]
+      },
+      "green": {
+        "passed": 147,
+        "failed": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    {
+      "problem": 2,
+      "commit": "b0c5a0969",
+      "red": {
+        "passed": 2,
+        "failed": 1,
+        "skipped": 0,
+        "failures": [
+          {
+            "file": "src/error-reporting/secret-detector-boundaries.test.ts",
+            "test": "preserves over-depth structured content when there are no known secrets"
+          }
+        ]
+      },
+      "green": {
+        "passed": 89,
+        "failed": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    {
+      "problem": 3,
+      "commit": "7f44e3bd9",
+      "red": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 0,
+        "failures": [
+          {
+            "file": "src/config/serve-key-dotenv-masking.test.ts",
+            "test": "masks the excluded dotenv owner value in ordinary runtime tool output without exporting it"
+          }
+        ]
+      },
+      "redPreCut": {
+        "passed": 1,
+        "failed": 1,
+        "skipped": 0,
+        "failures": [
+          {
+            "file": "src/config/serve-key-dotenv-masking.test.ts",
+            "test": "masks the ignored dotenv owner before tool summaries are cut"
+          }
+        ]
+      },
+      "green": {
+        "passed": 48,
+        "failed": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    },
+    {
+      "problem": 4,
+      "commit": "30f3e7437",
+      "change": "Documentation of intentional shared shape masking under serve; no production change."
+    }
+  ],
+  "notes": [
+    "The exact required selection completed again after integrating launch from main. It is not green.",
+    "All 27 final failure names reproduce on the same main. No unclassified additional failure remains.",
+    "The prior Composio spawn failure passes unchanged in isolated branch/main reruns and in the final full run.",
+    "No exclusions, timeout changes or new skip annotations were introduced."
+  ],
+  "initialBeforeLaunchMerge": {
+    "base": "3afbbc85bfc2ad5e67fb7f9435cecf492e238f3a",
+    "testedCodeCommit": "e7228631b04f76fa60878e5a420470fd54c4ccbd",
+    "passed": 8861,
+    "failed": 28,
+    "skipped": 193,
+    "fullRunOnlyFailures": [
+      {
+        "file": "src/cli/composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      }
+    ],
+    "isolatedComposioReruns": {
+      "branch": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "failures": []
+      },
+      "main": {
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "failures": []
+      }
+    }
+  }
+}

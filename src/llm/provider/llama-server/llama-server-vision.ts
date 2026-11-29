@@ -4,6 +4,9 @@ import { apiKeyForUrl } from "../../../local-llm/server/managed-api-key.js";
 import type { ModelProfile } from "../../model-profile.js";
 import type { ProviderCapabilities } from "../llm-provider.js";
 import type { VisionRequest, VisionResult } from "../llm-provider.js";
+import { withFreshPrivacyVault } from "../../../privacy/index.js";
+import { addPrivacyInstructions, maskWithArchiveRecovery, shieldVaultFor } from "../openai/openai-privacy-shield.js";
+import { isLocalServerUrl } from "../openai/local-server-url.js";
 
 interface ChatCompletionResponse {
   choices?: Array<{
@@ -89,6 +92,7 @@ export async function describeImageViaLlamaServer(opts: {
   maxImagesPerCall: number;
   requestTimeoutMs: number;
   fetchImpl: typeof fetch;
+  privacyShield?: "on" | "off" | "auto" | undefined;
 }): Promise<VisionResult> {
   const { request } = opts;
   if (request.images.length === 0) {
@@ -119,15 +123,24 @@ export async function describeImageViaLlamaServer(opts: {
   }
   userContent.push({ type: "text", text: request.prompt });
 
-  return postMultimodalChat({
-    label: "vision",
-    userContent,
-    baseUrl: opts.baseUrl,
-    requestTimeoutMs: opts.requestTimeoutMs,
-    fetchImpl: opts.fetchImpl,
-    maxTokens: request.maxTokens ?? 512,
-    temperature: request.temperature ?? 0.1,
-    signal: request.signal,
+  return withFreshPrivacyVault(async () => {
+    const body = { messages: [{ role: "user", content: userContent }] };
+    let vault = shieldVaultFor(undefined, isLocalServerUrl(opts.baseUrl), opts.privacyShield);
+    if (vault) {
+      vault = maskWithArchiveRecovery(body, vault, undefined);
+      if (!vault.isEmpty) addPrivacyInstructions(body);
+    }
+    const result = await postMultimodalChat({
+      label: "vision",
+      userContent: body.messages[0]!.content,
+      baseUrl: opts.baseUrl,
+      requestTimeoutMs: opts.requestTimeoutMs,
+      fetchImpl: opts.fetchImpl,
+      maxTokens: request.maxTokens ?? 512,
+      temperature: request.temperature ?? 0.1,
+      signal: request.signal,
+    });
+    return vault ? { ...result, text: vault.unmask(result.text) } : result;
   });
 }
 

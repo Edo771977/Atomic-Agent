@@ -34,3 +34,5 @@ Context diagnostics only expose counts and fixed labels. MCP names come from `Bu
 
 
 Project instruction counts measure the body actually sent. Local mode applies PROJECT_SECTION_MAX_TOKENS (1,500 estimated tokens); cloud mode preserves the complete body and may therefore report a larger tokens.project value for the same project. Equal sent bodies have equal counts. In cloud diagnostics the current project body is subtracted from the conversation row because it has its own project instructions row. The complete append-only journal remains in the model input, total, pair costs and compaction budget; diagnostics add no prompt bytes.
+
+The cloud conversation gauge uses separate pressure fields in `ContextUsageState`: `conversationTokens` and `conversationCap` take `compactionBudget.activeTokens` and `cap`, including project updates and the context summary. Its percentage therefore tracks the compaction threshold while the section rows count each body once. The failure tag `prompt_history_tokens` uses the same complete history count. Local gauge and tag accounting are unchanged.

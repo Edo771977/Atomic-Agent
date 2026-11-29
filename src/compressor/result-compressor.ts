@@ -1,5 +1,6 @@
 import type { ToolApprovalRecord } from "../approval/approval-ledger.js";
-import { knownSecretsFromEnv, maskSecrets } from "../error-reporting/secret-detector.js";
+import { knownSecretsFromEnv, maskSecrets, maskSecretsDeep } from "../error-reporting/secret-detector.js";
+import { processSecrets } from "../error-reporting/process-secrets.js";
 
 export interface RawToolResult {
   tool: string;
@@ -67,8 +68,9 @@ export function compressToolResult(
   // and its first half would reach the model. `fullOutput` stays the raw
   // text: the registry masks it whole, with the config's keys as well.
   const text = raw.output.replace(/\r\n/g, "\n").trimEnd();
+  const held = processSecrets();
   const normalised = UNMASKED_SUMMARY_TOOLS.has(raw.tool)
-    ? text
+    ? held.length > 0 ? maskSecrets(text, held) : text
     : maskSecrets(text, knownSecretsFromEnv());
   const { text: tail, truncated: tailTruncated } = extractTail(
     normalised,
@@ -87,10 +89,12 @@ export function compressToolResult(
     tool: raw.tool,
     status: raw.status,
     summary,
-    details: raw.details ?? {},
+    // Live step results must not retain the ingress credential either.
+    details: held.length > 0 ? maskSecretsDeep(raw.details ?? {}, held) : raw.details ?? {},
     truncated: tailTruncated || overLength,
   };
-  Object.defineProperty(result, "fullOutput", { value: raw.output, enumerable: false });
+  // A cloud promotion must not restore an ingress credential from the transient source.
+  Object.defineProperty(result, "fullOutput", { value: held.length > 0 ? maskSecrets(raw.output, held) : raw.output, enumerable: false });
   Object.defineProperty(result, "fullOutputTruncated", { value: raw.details?.truncated === true, enumerable: false });
   return result;
 }

@@ -1,0 +1,183 @@
+{
+  "series": "W5.2",
+  "base": "eba996c77301eebe7c9592f6969fc4497566edc9",
+  "origin": "https://github.com/Edo771977/Atomic-Agent.git",
+  "upstream": "https://github.com/AtomicBot-ai/atomic-agent.git",
+  "upstream_cherry_picks": [
+    "218eec01e1319bed44bdb3e4c7827c67db0ef389",
+    "c65ff7193bcec7e003f50df30d0bfe36a8362529"
+  ],
+  "independent_base": "main",
+  "author_email": "209531336+Edo771977@users.noreply.github.com",
+  "npm_ci": {
+    "exit": 0,
+    "packages": 557
+  },
+  "red": {
+    "ingress_matrix": {
+      "tests": 22,
+      "failed": 12,
+      "passed": 10
+    },
+    "step_replay": {
+      "failed": 3,
+      "reason": "serve sentinel in latestResult.details"
+    },
+    "windows_stdin_real_launch": {
+      "result": "failed before fix",
+      "reason": "could not reserve descriptor 0"
+    },
+    "live_nested_step_results": {
+      "failed": 3,
+      "reason": "the returned toolResults still carried the opaque serve key in nested details"
+    }
+  },
+  "focused": {
+    "ingress_matrix_passed": 22,
+    "real_startups_passed": 3,
+    "stdin_reader_passed": 3,
+    "shared_child_filters_passed": 22,
+    "masking_and_tracing": {
+      "passed": 167,
+      "skipped": 3,
+      "failed": 0
+    },
+    "final_compressor_step_trace_selection": {
+      "numPassedTests": 520,
+      "numFailedTests": 0,
+      "numPendingTests": 3
+    }
+  },
+  "limits": [
+    "unsetenv does not erase original OS environment block",
+    "inherited owner authorization in #235 remains unresolved"
+  ],
+  "overlap": "src/cli/serve-command.ts also changes in open #314",
+  "checks": [
+    {
+      "command": "npm run lint",
+      "exit": 0
+    },
+    {
+      "command": "npm run imports:check",
+      "exit": 0
+    },
+    {
+      "command": "npm run typecheck:tests",
+      "exit": 0
+    },
+    {
+      "command": "npm run docs:check",
+      "exit": 0
+    }
+  ],
+  "full_selection": {
+    "numPassedTests": 10083,
+    "numFailedTests": 23,
+    "numPendingTests": 47,
+    "numTotalTests": 10153,
+    "workers": 2,
+    "note": "No exclusions. All 23 failing names reproduced on clean main in the same eight files. Windows ACL/PowerShell environment, path spelling and existing deferred-route expectations.",
+    "note_after_final_guard": "The complete-selection figures precede the final nested live-result redaction assertion and fix. The 520 affected compressor/step/trace tests were rerun and pass, with 3 unrelated skips; no second final complete selection is claimed."
+  },
+  "baseline_failed_file_rerun": {
+    "numPassedTests": 90,
+    "numFailedTests": 23,
+    "numPendingTests": 5,
+    "same_23_names": true,
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "name": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "name": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "name": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "name": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "name": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "name": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "name": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "name": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "name": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "name": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "name": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "name": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "name": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "name": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "name": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "name": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "name": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "name": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "name": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "name": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "name": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "name": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/scoped-auth.test.ts",
+        "name": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      }
+    ]
+  }
+}

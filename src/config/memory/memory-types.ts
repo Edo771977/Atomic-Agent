@@ -530,7 +530,10 @@ export interface UserMemoryConfig {
    *   - `requireSharedTag`     when `true`, every member of a CC
    *                            must share at least one tag with
    *                            every other member. Default `true`
-   *                            for semantic cohesion.
+   *                            for semantic cohesion. When `false`,
+   *                            split link components by exact
+   *                            workingDir (global notes separately)
+   *                            and reapply `minClusterSize` per group.
    *   - `distillTimeoutMs`     per-cluster LLM timeout. Default
    *                            `45_000` ms.
    */
@@ -586,7 +589,10 @@ export interface UserMemoryConfig {
     minClusterSize: number;
     /** Most clusters one consolidator run distils. */
     maxClustersPerTick: number;
-    /** Only cluster episodes that share at least one tag. */
+    /**
+     * Require a shared topic tag. When false, split link components by exact
+     * workingDir, with global notes separate; each group must reach minClusterSize.
+     */
     requireSharedTag: boolean;
     /** Timeout of the model call that distils one cluster, in ms. */
     distillTimeoutMs: number;

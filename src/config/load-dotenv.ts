@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { replaceConfiguredSecrets } from "../error-reporting/process-secrets.js";
+import type { KnownSecret } from "../error-reporting/secret-detector.js";
+import { configuredOwnerSecret } from "./configured-owner-secret.js";
+import { isLaunchOnlySecretName } from "./launch-only-secret.js";
 import { describeMalformedApiKey, isSecretVariableName, STRICT_CLOUD_KEY_VARS } from "./api-key-shape.js";
 import {
   loadKeychainSecrets,
@@ -365,6 +369,7 @@ function loadDotenvFile(
     sleep: deps.sleep ?? sleepSync,
   };
   const path = join(stateDir, ".env");
+  const maskingOnly: KnownSecret[] = [];
   const result: DotenvLoadResult = {
     path,
     exists: false,
@@ -375,7 +380,7 @@ function loadDotenvFile(
   };
 
   const read = readWithRetry(path, io);
-  if (read.kind === "missing") return result;
+  if (read.kind === "missing") { replaceConfiguredSecrets(path, []); return result; }
   if (read.kind === "failed") {
     result.error = read.failure;
     process.stderr.write(
@@ -411,6 +416,14 @@ function loadDotenvFile(
     if (parsed === null) continue;
 
     const [key, value] = parsed;
+    // An ingress credential is launch-only. Reloading config must never put
+    // serve's owner key back into the ambient environment of child processes.
+    if (isLaunchOnlySecretName(key)) {
+      const secret = configuredOwnerSecret(key, value);
+      if (secret) maskingOnly.push(secret);
+      result.skipped.push(key);
+      continue;
+    }
     const existing = process.env[key];
     if (existing !== undefined && existing.length > 0) {
       const bad = malformedShellSecret(key, existing, value);
@@ -434,5 +447,6 @@ function loadDotenvFile(
     result.loaded.push(key);
   }
 
+  replaceConfiguredSecrets(path, maskingOnly);
   return result;
 }

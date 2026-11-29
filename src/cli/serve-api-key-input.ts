@@ -44,6 +44,10 @@ function releaseStdinDescriptor(original: Stats | undefined): string | undefined
       }
       closeSync(0);
     }
+    // Windows libuv opens NUL as fd >= 3 even after stdin closes. Socket
+    // handles do not reuse POSIX fd 0 there; requiring openSync to return
+    // zero rejects a valid credential pipe on every real Windows launch.
+    if (process.platform === "win32") return undefined;
     const fd = openSync(devNull, "r");
     if (fd !== 0) {
       closeSync(fd);
