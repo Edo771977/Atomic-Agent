@@ -10,7 +10,7 @@ import { tryParseToolCalls, parseDepsFor, rawPreview, logTextPreview, replyFallb
 import { validateBatch } from "./step-batch-policy.js";
 import { GrammarError } from "../../llm/index.js";
 import { extractReasoning, parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
-import { completionAssumesOpenReasoning, completionFreeText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
+import { completionAssumesOpenReasoning, completionFreeText, completionToolFormatText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
 import { judgeRepairedBatch, repairRefusedError } from "./step-json-repair.js";
 import { repairJsonText } from "../../llm/grammar/repair-tool-call-json.js";
 
@@ -185,10 +185,7 @@ function requireRepairFormat(
 ): ToolCallBatchParseResult {
   if (!parsed.ok) return parsed;
   if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return parsed;
-  const text = extractReasoning(
-    normalizeContent(completion, args.deps.profile, args.assumesOpenReasoning(completion)),
-    getReasoningTagOptions(args.deps.profile),
-  ).body.trim();
+  const text = completionToolFormatText(completion, args.deps.profile, args.assumesOpenReasoning(completion));
   // Native content can already have been wrapped as an implicit reply.
   // Call-shaped prose must reach the safe repair fallback too; an explicit
   // reply array remains valid and may deliberately contain JSON examples.

@@ -12,3 +12,5 @@ Checks: `npx vitest run src/agent`; `npm run lint`; `npm run typecheck:tests`. R
 Tool-name resolution happens at the first parsed-batch policy boundary, before terminal evidence and approval trim. It copies renamed calls rather than changing the provider payload or stable tool descriptors. Built-in spellings must be unambiguous across the complete registry. MCP resolution first requires a unique, explicitly bounded registered server, then compares only its raw tools without folding their dots. Final dispatch retains the fork's tool-filter and organization policy checks.
 
 For a cut-answer continuation, names are resolved before the reply rewrite; its joined text reaches progress-note extraction on both initial and repaired parse paths. The rewrite does not change the provider payload or prepared stable prompt.
+
+Format evidence keeps the entire suffix after reasoning. With an unclosed think block, call JSON must start on its own line (or occupy the whole think tail); an explicit reasoning close tag is also accepted. Trailing prose is retained for the format check, never discarded by the parser's JSON salvage.

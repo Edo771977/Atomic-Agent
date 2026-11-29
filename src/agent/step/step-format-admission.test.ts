@@ -1,0 +1,84 @@
+import { describe, expect, it, vi } from "vitest";
+import { compressToolResult } from "../../compressor/result-compressor.js";
+import { PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE, type ModelProfile } from "../../llm/model-profile.js";
+import type { CompletionResult, ToolCallTransport } from "../../llm/provider/completion-types.js";
+import { SlotManager } from "../../llm/slot-manager.js";
+import { createEmptySessionState } from "../../session/session-state.js";
+import { ToolRegistry } from "../../tools/tool-registry.js";
+import { executeStep } from "../step-executor.js";
+import type { StepContext, StepDependencies } from "./step-contract.js";
+
+const call = '[{"tool":"test.noop","args":{}}]';
+const answer = '[{"tool":"reply","args":{"text":"Recovered."}}]';
+const fence = `\`\`\`json\n${call}\n\`\`\``;
+
+function completion(content: string, extra: Partial<CompletionResult> = {}): CompletionResult {
+  return {
+    content, reasoningContent: "", stop: true, truncated: false,
+    timing: { promptMs: 0, predictedMs: 0, promptTokens: 1, predictedTokens: 1 },
+    cacheHitTokens: 0, slotId: -1, modelId: "fixture", ...extra,
+  };
+}
+
+function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_INSTRUCT_PROFILE, toolTransport: ToolCallTransport = "grammar") {
+  const registry = new ToolRegistry();
+  const noop = vi.fn(async () => compressToolResult({ tool: "test.noop", status: "ok", output: "ran" }));
+  registry.register({ name: "test.noop", description: "fixture", readonly: true, run: noop });
+  registry.register({ name: "reply", description: "fixture", readonly: true,
+    run: async (args) => compressToolResult({ tool: "reply", status: "ok", output: String(args.text) }),
+  });
+  const dispatch = vi.spyOn(registry, "invoke");
+  const provider = vi.fn(async () => {
+    const next = responses[provider.mock.calls.length - 1];
+    if (!next) throw new Error("unexpected extra provider request");
+    return next;
+  });
+  const ctx: StepContext = {
+    session: createEmptySessionState({ id: "format-fixture", workingDir: "/fixture" }),
+    toolDescriptors: [], skillCatalog: [],
+    capabilities: { platform: "darwin", arch: "arm64", browserChannel: "chrome", workingDir: "/fixture",
+      hasClipboard: false, hasWmctrl: false, hasNotifications: false },
+    stepIndex: 1, signal: new AbortController().signal, maxTokens: 2048,
+  };
+  const deps: StepDependencies = { registry, profile, toolTransport, toolCallAdapter: null,
+    grammar: 'root ::= "fixture"', slotManager: new SlotManager(1), supportsSlotAffinity: false, llmComplete: provider };
+  return { run: () => executeStep(ctx, deps), noop, dispatch, provider };
+}
+
+describe("executeStep format evidence under an open Qwen think", () => {
+  const prose = [
+    `I could run ${call} but I will not.`,
+    `I could run ${fence} but I will not.`,
+    `${fence}\nThis is only an example.`,
+    `${call} but I will not.`,
+    `'${call}`,
+  ];
+  it.each(prose)("repairs an embedded initial call without dispatching it: %s", async (content) => {
+    const f = fixture([completion(content, { grammarSkipped: true }), completion(`</think>${answer}`)], QWEN_THINK_PROFILE);
+    const outcome = await f.run();
+    expect(outcome.terminal).toBe("turn");
+    expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text: "Recovered." } }]);
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+
+  it.each(prose)("rejects an embedded repair call without dispatch: %s", async (content) => {
+    const f = fixture([completion("malformed"), completion(content)], QWEN_THINK_PROFILE);
+    await expect(f.run()).rejects.toMatchObject({ name: "GrammarError", path: "repair_failed" });
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch).not.toHaveBeenCalled();
+  });
+
+  it.each([call, fence, `<think>\n${call}`, `<think>${call}`, `Reasoning on its own line.\n${call}`, `reason</think>${call}`])(
+    "preserves a complete initial array: %s", async (content) => {
+      const f = fixture([completion(content, { grammarSkipped: true })], QWEN_THINK_PROFILE);
+      const outcome = await f.run();
+      expect(outcome.terminal).toBeNull();
+      expect(f.provider).toHaveBeenCalledTimes(1);
+      expect(f.noop).toHaveBeenCalledTimes(1);
+      expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["test.noop"]);
+    },
+  );
+});

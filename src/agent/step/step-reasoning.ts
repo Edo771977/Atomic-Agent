@@ -134,6 +134,35 @@ export function completionFreeText(
   ).body;
 }
 
+/**
+ * Textual format evidence must retain everything after the reasoning.
+ * extractReasoning's open-think salvage deliberately peels just a JSON
+ * span; that span cannot prove that the model emitted only a call.
+ */
+export function completionToolFormatText(
+  completion: CompletionResult,
+  profile: ModelProfile,
+  assumeOpenReasoning: boolean,
+): string {
+  const tags = getReasoningTagOptions(profile);
+  const open = tags.openTag ?? "<think>";
+  const close = tags.closeTag ?? "</think>";
+  const escape = (tag: string) => tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const paired = new RegExp(`${escape(open)}[\\s\\S]*?${escape(close)}`, "g");
+  const body = normalizeContent(completion, profile, assumeOpenReasoning).replace(paired, "").trim();
+  const openAt = body.indexOf(open);
+  if (openAt < 0) return body;
+  // Text outside an unclosed think block is not reasoning to discard.
+  if (body.slice(0, openAt).trim().length > 0) return body;
+  let tail = body.slice(openAt + open.length).trim();
+  // A server may echo the opener already prefilled by the request.
+  while (tail.startsWith(open)) tail = tail.slice(open.length).trim();
+  // Without a close tag the tool JSON must start its own line (or be
+  // the entire tail). Keep its complete suffix, including any prose.
+  const start = /(?:^|\n)[ \t]*(?=[\[{]|```)/.exec(tail);
+  return start === null ? tail : tail.slice(start.index).trim();
+}
+
 
 export function getReasoningOpenTagPrefix(profile: ModelProfile): string {
   if (profile.reasoningStyle === "none") return "";
