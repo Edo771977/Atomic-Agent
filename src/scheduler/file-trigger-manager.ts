@@ -128,12 +128,14 @@ export class FileTriggerManager {
     for (const [name, cfg] of Object.entries(this.definitions)) {
       if (cfg.enabled) wanted.set(name, JSON.stringify(cfg));
     }
+    const stopping: Promise<void>[] = [];
     for (const [name, entry] of [...this.watchers.entries()]) {
       if (wanted.get(name) !== entry.key) {
         this.watchers.delete(name);
-        await entry.watcher.stop();
+        stopping.push(entry.watcher.stop());
       }
     }
+    await Promise.all(stopping);
     const max = this.options.maxWatchers ?? MAX_FILE_TRIGGER_WATCHERS;
     for (const [name, key] of wanted) {
       if (signal.aborted) break;
