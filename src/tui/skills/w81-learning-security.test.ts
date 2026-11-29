@@ -11,7 +11,7 @@ import { SkillsOrchestrator } from "./skills-orchestrator.js";
 import { makeTuiEventBus } from "../tui-app.js";
 
 describe("W8.1 preserves the #201 TUI decision", () => {
-  it.each(["approve", "changed bytes", "tool child", "new secret", "another chat"])("%s after preview", async scenario => {
+  it.each(["approve", "changed bytes", "tool child", "new secret", "another chat", "secret before preview"])("%s after preview", async scenario => {
     const root = await mkdtemp(join(tmpdir(), "w81-confirm-"));
     const savedMarker = process.env.ATOMIC_AGENT_TOOL_CHILD;
     try {
@@ -26,8 +26,17 @@ describe("W8.1 preserves the #201 TUI decision", () => {
       const bus = makeTuiEventBus();
       bus.subscribe(emit);
       const orchestrator = new SkillsOrchestrator(runtime, bus, { currentSession: () => session });
+      if (scenario === "secret before preview") config.llm.providers.push({ id: "fixture", apiKey: "release checklist" });
       await orchestrator.runLearnCommand({ kind: "approve", id: draft.id, fingerprint: draftFingerprint(draft, content) });
       const preview = String(emit.mock.lastCall?.[0]?.text);
+      if (scenario === "secret before preview") {
+        expect(preview).toMatch(/credential/i);
+        expect(preview).not.toContain("release checklist");
+        expect(preview).not.toContain("/learn confirm");
+        expect(existsSync(join(scope.skillsDir, "review-report", "SKILL.md"))).toBe(false);
+        orchestrator.shutdown();
+        return;
+      }
       expect(preview).toContain(content.trimEnd());
       expect(existsSync(join(scope.skillsDir, "review-report", "SKILL.md"))).toBe(false);
       const confirmation = preview.match(/\/learn confirm ([a-f0-9]{16})/)?.[1];

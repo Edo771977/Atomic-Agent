@@ -1,0 +1,34 @@
+import { it, vi } from "vitest";
+vi.mock("../../sandbox/command-job.js", async (orig) => ({ ...(await orig() as object), startCommandJob: () => { throw new Error("WOULD_RUN"); } }));
+import { writeFileSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ToolRegistry } from "../tool-registry.js";
+import { registerOsTools } from "./index.js";
+import { ApprovalGate } from "../../approval/approval-gate.js";
+import { loadConfig } from "../../config/load-config.js";
+import { getTrustConfigPaths, getStateSecretPaths } from "../../config/index.js";
+const HOME = process.env.HOME!; const STATE = join(HOME, ".atomic-agent"); const WS = join(HOME, "proj");
+const corpus: string[] = JSON.parse(readFileSync(process.env.PROBE_CORPUS!, "utf8"));
+const ruleSets: Record<string, Array<{ decision: "allow"|"ask"|"deny"; commandPrefix: string[] }>> = {
+  none: [],
+  saved: [ { decision: "deny", commandPrefix: ["rm"] }, { decision: "ask", commandPrefix: ["git", "push"] }, { decision: "deny", commandPrefix: ["rm", "-rf"] }, { decision: "allow", commandPrefix: ["npm", "test"] }, { decision: "allow", commandPrefix: ["git"] } ],
+  denyrm: [ { decision: "deny", commandPrefix: ["rm"] } ], denyrmrf: [ { decision: "deny", commandPrefix: ["rm", "-rf"] } ], allowgit: [ { decision: "allow", commandPrefix: ["git"] } ], allownpmtest: [ { decision: "allow", commandPrefix: ["npm", "test"] } ],
+  askpush: [ { decision: "ask", commandPrefix: ["git", "push"] } ],
+};
+it("regshell", async () => {
+  process.env.ATOMIC_AGENT_STATE_DIR = STATE;
+  mkdirSync(STATE, { recursive: true }); mkdirSync(WS, { recursive: true }); writeFileSync(join(STATE, "config.json"), "{}\n");
+  const out: Record<string, string> = {};
+  const config = loadConfig();
+  for (const level of [1, 3, 5]) for (const [name, rules] of Object.entries(ruleSets)) for (const cmd of corpus) {
+    const r = new ToolRegistry(); let prompted = "";
+    const gate: ApprovalGate = new ApprovalGate({ level: level as never, emit: (req) => { prompted += req.category + ";"; gate.resolve({ approvalId: req.approvalId, approved: false }); } });
+    gate.setRules({ list: () => rules.map((x, i) => ({ id: `r${i}`, createdAt: "", source: "user" as const, ...x })), add: () => { throw new Error("x"); }, remove: () => false });
+    registerOsTools(r, { approvals: gate, approvalRequired: true, config, listRecentSessionDirs: () => [], trustConfigPaths: getTrustConfigPaths(config.paths), sandboxProtectedPaths: getStateSecretPaths(config.paths), stateDir: config.paths.stateDir, shellPolicy: { isGitRemoteSyncEnabled: () => true } } as never);
+    let res: string;
+    try { const v: any = await r.invoke("os.shell.run", { cmd }, { workingDir: WS, sessionId: "s", stepIndex: 0, signal: AbortSignal.timeout(20000) } as never); res = `${v?.status}:${String(v?.error?.message ?? "").slice(0, 70)}`; }
+    catch (e: any) { const m = String(e?.message ?? e); res = m.includes("WOULD_RUN") ? "RUN" : "THROW:" + m.slice(0, 70); }
+    out[`L${level}|${name}|${cmd}`] = `[${prompted}] ` + res.replace(/\/tmp\/\S+/g, "<tmp>").replace(/\s+/g, " ");
+  }
+  writeFileSync(process.env.PROBE_OUT!, JSON.stringify(out, null, 1));
+}, 1200000);

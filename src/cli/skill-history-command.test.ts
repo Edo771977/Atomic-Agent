@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { skillCommand } from "./skill.js";
-import { resetConfigCache } from "../config/index.js";
+import { getConfig, resetConfigCache } from "../config/index.js";
 import { DAY_MS, readSkillChanges, SkillUsageLedger, skillCuratorPaths } from "../skills/curator/index.js";
 import { appendLearnedChange, learnedJournalFile, savePendingDraft } from "../skills/learning/index.js";
 
@@ -64,6 +64,18 @@ describe("skill history / restore / curate", () => {
       stderr += String(chunk);
       return true;
     });
+  });
+
+  it("withholds learned show JSON for a credential configured after draft saving", async () => {
+    const content = "---\nname: review-report\ndescription: Review report headings.\n---\nCompare the headings with opaquePreviewCredential42.\n";
+    const draft = await savePendingDraft(scope().stateDir, { kind: "create", name: "review-report", content, reason: "review headings", sources: [] });
+    getConfig().localModels.apiKey = "opaquePreviewCredential42";
+    stdout = ""; stderr = "";
+    expect(await skillCommand(["learned", "show", draft.id, "--json"])).toBe(1);
+    expect(stdout).toBe("");
+    expect(stderr).toMatch(/credential/i);
+    expect(stderr).not.toContain("opaquePreviewCredential42");
+    expect(stderr).not.toContain(content.trim());
   });
 
   afterEach(() => {

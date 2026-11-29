@@ -7,7 +7,8 @@ import { loadSkills } from "../skill-loader.js";
 import { approvePendingDraft, PendingDraftError } from "./experience-review.js";
 import { projectDecisionOriginRefusal } from "../../sandbox/project-decision-origin.js";
 import { learnedTurnRunning, withLearnedDecision } from "./learn-scope.js";
-import { hasUnreviewableSkillText, LEARNED_SKILL_LIMITS } from "./skill-lint.js";
+import { maskSecrets } from "../../error-reporting/secret-detector.js";
+import { findSecretLikeStrings, hasUnreviewableSkillText, LEARNED_SKILL_LIMITS } from "./skill-lint.js";
 import { takenSkillNames } from "./learn-targets.js";
 import {
   learnedJournalFile,
@@ -279,7 +280,7 @@ export function skillMdDiff(name: string, current: string, draft: string): strin
 }
 
 export async function showPendingDraft(
-  dirs: Pick<LearnCommandDirs, "stateDir" | "skillsDir">,
+  dirs: Pick<LearnCommandDirs, "stateDir" | "skillsDir" | "knownSecrets">,
   id: string,
 ): Promise<PendingDraftView | null> {
   const found = await readPendingDraft(dirs.stateDir, id);
@@ -297,6 +298,13 @@ export async function showPendingDraft(
     } catch {
       current = null;
     }
+  }
+  // Use today's credential inventory, as activation does. Check all displayed
+  // strings, including the live patch target, before producing any preview.
+  const known = dirs.knownSecrets?.();
+  if ([draft.name, draft.reason, content, current ?? "", draft.origin ?? "", ...draft.sources]
+      .some(text => maskSecrets(text, known) !== text || findSecretLikeStrings(text).length > 0)) {
+    throw new PendingDraftError("Draft contains a credential; discard it. Its text cannot be shown.");
   }
   return {
     id: draft.id,

@@ -6,7 +6,7 @@ import { CORE_VERSION, coreSessionPath, coreVersionDir, writeCoreJson } from "./
 import { loadCoreSession, stopCoreSession } from "./core-sessions.js";
 import * as operation from "./core-operation.js";
 import * as fs from "node:fs";
-import { waitForPendingExitOnPort } from "./core-pending-exit.js";
+import { PENDING_EXIT_MAX_AGE_MS, waitForPendingExitOnPort } from "./core-pending-exit.js";
 vi.mock("node:fs", async importOriginal => ({
   ...await importOriginal<typeof import("node:fs")>(), readlinkSync: vi.fn(),
 }));
@@ -117,4 +117,11 @@ describe("stale awaitingExit cannot pin a reused live pid forever", () => {
     expect(error.message).not.toMatch(/pid|end that process|kill|terminate (?:it|the|that)/i);
     expect(existsSync(coreSessionPath(dir, "chat"))).toBe(true);
   });
+});
+
+it("documents the pending-exit age cap and process identity check", () => {
+  const paragraph = readFileSync(new URL("../docs/lifecycle.md", import.meta.url), "utf8").split(/\r?\n/).find(line => line.startsWith("An `awaitingExit` record"))!;
+  expect(paragraph).toContain(`${PENDING_EXIT_MAX_AGE_MS / 60_000} minutes`);
+  expect(paragraph).toMatch(/process identity/i);
+  expect(paragraph).not.toContain("24 hours");
 });

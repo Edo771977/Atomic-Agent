@@ -15,6 +15,7 @@ export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
   'src/runtime/composition/runtime-tool-catalog.test.ts',
+  'src/local-llm/core/core-process-identity-windows.test.ts',
   // W15.1: every launch regression is a whole-file critical check.
   'src/cli/launch-command.test.ts',
   'src/cli/launch-integrations.test.ts',
@@ -159,6 +160,11 @@ export const supplementalFiles = [
   'src/llm/provider/subscription-cli/vendor-operating-env.test.ts',
   'src/tools/os/shell-command-guard/marker-reset-scope.test.ts',
   'src/llm/provider/subscription-cli/vendor-cli-env.test.ts',
+  'src/sidecar/payload-compatibility.test.ts',
+  'src/sidecar/session-replacement.test.ts',
+  // Learning source labels are deterministic and portable.
+  'src/skills/learning/local-content-sources.test.ts',
+  'src/skills/learning/draft-preview-secrets.test.ts',
   'src/llm/provider/openai/credential-punctuation.test.ts',
   'src/runtime/ripgrep-resolver.test.ts',
   'src/tools/os/fs/fs-grep.test.ts',
