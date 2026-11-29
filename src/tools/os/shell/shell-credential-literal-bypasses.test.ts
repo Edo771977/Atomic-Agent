@@ -2,6 +2,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ApprovalGate, type ApprovalRequest } from "../../../approval/approval-gate.js";
 import * as jobs from "../../../sandbox/command-job.js";
 import { buildOsShellTool } from "./shell.js";
+import { checkShellCommandGuard } from "../shell-command-guard/index.js";
+
+it("padding cannot disable literal credential co-presence", () => {
+  const shellLine = `echo ${"x".repeat(129 * 1024)}; sh -c 'atag config set fixture value'`;
+  expect(checkShellCommandGuard({ cmd: "sh", rawArgs: [], shellLine, shellQuoting: "posix", cwd: process.cwd() }).rule).toMatch(/^dangerous\.secrets_/);
+});
 
 const input = `echo 'atag config secrets env'`;
 const forms = [

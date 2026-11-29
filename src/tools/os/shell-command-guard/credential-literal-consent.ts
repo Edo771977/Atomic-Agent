@@ -1,10 +1,12 @@
 import type { GuardInput } from "./guard-types.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
 import { credentialPrintfOutput } from "./credential-printf-output.js";
+import { credentialShellSegments } from "./credential-shell-segments.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 
 function commandWords(segment: readonly string[]): string[] {
   const words = [...segment];
+  if (words[0] === "function" && words.includes("{")) words.splice(0, words.indexOf("{") + 1);
   while (["{", "}", "then", "do", "else", "elif", "if", "while", "until", "!"].includes(words[0] ?? "")) words.shift();
   return words;
 }
@@ -42,7 +44,7 @@ function literalCredentialText(line: string, segments: readonly (readonly string
   variants.push(printed.join(""));
   return variants.some(text => {
     const normalized = text.replace(/[\x00-\x20]+/g, " ").toLowerCase();
-    const cli = /(?:^|[\s/\\;(])(?:atag|atomic-agent)(?:@[a-z0-9_.+~-]+)?(?:\.exe|\.cmd)?(?=\s|[;|&()<>]|$)/.test(normalized)
+    const cli = /(?:^|[\s/\\;=(])(?:atag|atomic-agent)(?:\.exe|\.cmd)?(?=@|\s|[;|&()<>]|$)/.test(normalized)
       || /(?:^|[\s/\\])cli[/\\]index\.[cm]?js(?=\s|[;|&()<>]|$)/.test(normalized);
     return cli && /(?:^|\s)(?:secrets|import)(?=\s|[;|&()<>]|$)|\bconfig\s+set\b/.test(normalized);
   });
@@ -51,20 +53,20 @@ function literalCredentialText(line: string, segments: readonly (readonly string
 /** Whole-line literal co-presence, deliberately independent of exact script provenance. */
 export function credentialLiteralCodeConsent(input: GuardInput): boolean {
   const line = input.shellLine ?? [input.cmd, ...input.rawArgs].join(" ");
-  if (line.length > 128 * 1024) return false;
   const asLine = input.shellLine !== undefined || /\s/.test(input.cmd) && input.rawArgs.length === 0;
   const segments = asLine ? splitCommandSegments(line) : [[input.cmd, ...input.rawArgs]];
   if (!literalCredentialText(line, segments)) return false;
-  const scriptInput = /\||<<|<\(/.test(line);
-  if (asLine && /(?:^|[;|&\n(])\s*(?:\$\(|`)/.test(line)) return true;
-  for (const segment of segments) {
+  const commands = asLine ? credentialShellSegments(line) : { codeLine: line, segments };
+  const scriptInput = /\||<<|[<>]\(/.test(commands.codeLine);
+  if (asLine && /(?:^|[;|&\n(])\s*(?:\$\(|`)/.test(commands.codeLine)) return true;
+  for (const segment of commands.segments) {
     for (const words of shellWrapperSegments(commandWords(segment))) {
       const name = programName(words[0] ?? ""), args = words.slice(1);
       if (["eval", "source", ".", "trap", "exec", "at", "batch", "watch", "sudo"].includes(name)) return true;
       if (name === "env" && args.some(arg => /^-[A-Za-z0-9]*S/.test(arg) || arg === "--split-string" || arg.startsWith("--split-string="))) return true;
-      if (["script", "su"].includes(name) && args.some(arg => /^-(?:[A-Za-z]*c|command)$/.test(arg) || arg.startsWith("--command="))) return true;
+      if (["script", "su"].includes(name) && args.some(arg => /^(?:-[A-Za-z]*c|--command)$/.test(arg) || arg.startsWith("--command="))) return true;
       if (["find", "gfind"].includes(name) && args.some(arg => ["-exec", "-execdir"].includes(arg))) return true;
-      if (name === "parallel") return words.length > 1 || scriptInput;
+      if (name === "parallel" && (words.length > 1 || scriptInput)) return true;
       if (name === "xargs" && shellWrapperSegments(words).length > 1) return true;
       if (["pwsh", "powershell"].includes(name) && (args.some(arg => /^-(?:c|command)$/i.test(arg)) || scriptInput)) return true;
       if (name === "cmd" && args.some(arg => /^\/[ck]$/i.test(arg))) return true;
