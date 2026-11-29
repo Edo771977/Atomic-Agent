@@ -623,6 +623,8 @@ export interface AgentRuntime {
       eventHook?: TurnEventHook;
       origin?: TurnOrigin;
       requestedByToken?: string;
+      /** Fail closed if a resumed public chat is missing or private when the turn lock is acquired. */
+      requirePublicSession?: boolean;
       providerId?: string;
       /**
        * With `providerId`: the cloud chat model for this turn only
