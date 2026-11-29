@@ -141,6 +141,23 @@ describe("stopDaemon on Windows", () => {
     await stopDaemon(dir, { savePromptCache: false, timeoutMs: 10 });
     expect(signals).toContain("SIGTERM"); expect(signals).toContain("SIGKILL");
   });
+  it.each([stopDaemon, stopEmbeddingDaemon])("retains both records and reports not-stopped when taskkill fails and the process lives: %s", async stop => {
+    onPlatform("win32"); const dir = dataDir(); const path = stop === stopDaemon ? resolvePidFilePath(dir) : resolveEmbeddingPidFilePath(dir);
+    const pid = stop === stopDaemon ? 4242 : 5151; writeFileSync(path, String(pid)); fakeProcess(Infinity);
+    execSyncMock.mockImplementation(() => { throw new Error("taskkill refused"); });
+    const result = await stop(dir, { port: await freePort(), timeoutMs: 10, savePromptCache: false });
+    expect(result).toMatchObject({ kind: "not-stopped", pid });
+    expect(result && result.message).toContain("did not exit after taskkill");
+    expect(result && result.message).not.toContain("no verified managed process identity");
+    expect(execSyncMock).toHaveBeenCalledTimes(1);
+    expect(existsSync(path)).toBe(true); expect(existsSync(`${path}.identity.json`)).toBe(true);
+  });
+  it.each([stopDaemon, stopEmbeddingDaemon])("cleans records after a taskkill error only when the process has actually gone: %s", async stop => {
+    onPlatform("win32"); const dir = dataDir(); const path = stop === stopDaemon ? resolvePidFilePath(dir) : resolveEmbeddingPidFilePath(dir);
+    const pid = stop === stopDaemon ? 4242 : 5151; writeFileSync(path, String(pid)); fakeProcess(1);
+    execSyncMock.mockImplementation(() => { throw new Error("already gone"); });
+    expect(await stop(dir, { port: await freePort(), timeoutMs: 10, savePromptCache: false })).toBeUndefined();
+    expect(existsSync(path)).toBe(false); expect(existsSync(`${path}.identity.json`)).toBe(false);  });
   it.each([stopDaemon, stopEmbeddingDaemon])("bounds a stalled diagnostic after a quick unknown identity: %s", async stop => {
     onPlatform("win32"); const dir = dataDir(); const path = stop === stopDaemon ? resolvePidFilePath(dir) : resolveEmbeddingPidFilePath(dir);
     const pid = stop === stopDaemon ? 4242 : 5151; writeFileSync(path, String(pid));
@@ -273,19 +290,19 @@ describe("stopDaemon on Windows", () => {
     expect(existsSync(resolvePidFilePath(dir))).toBe(false);
   });
 
-  it("gives up after the bound, notes it in the server log and still finishes the stop", async () => {
+  it("gives up after the bound, notes it in the server log and retains the live process record", async () => {
     onPlatform("win32");
     const dir = dataDir();
     writeFileSync(resolvePidFilePath(dir), "4242", "utf-8");
     fakeProcess(Number.POSITIVE_INFINITY);
 
     const started = Date.now();
-    await stopDaemon(dir, { port: await freePort(), timeoutMs: 300 });
+    expect(await stopDaemon(dir, { port: await freePort(), timeoutMs: 300 })).toMatchObject({ kind: "not-stopped", pid: 4242 });
 
     expect(Date.now() - started).toBeLessThan(2000);
     expect(execSyncMock).toHaveBeenCalledTimes(1);
     expect(readFileSync(resolveLogFilePath(dir), "utf-8")).toContain("pid 4242 was still running");
-    expect(existsSync(resolvePidFilePath(dir))).toBe(false);
+    expect(existsSync(resolvePidFilePath(dir))).toBe(true);
   });
 
   it("waits for a port still held after the process is gone, up to the bound", async () => {

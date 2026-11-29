@@ -1744,7 +1744,7 @@ export interface DaemonNotStopped {
   port: number | null;
   message: string;
 }
-async function notStopped(pid: number, port: number | null, dataDir: string, owned = false, deadlineMs?: number): Promise<DaemonNotStopped> {
+async function notStopped(pid: number, port: number | null, dataDir: string, owned = false, deadlineMs?: number, failure?: string): Promise<DaemonNotStopped> {
   let managedCandidate = owned;
   const holder = port !== null ? await withinStopDeadline(() => findRegisteredEnginePortHolder(port, deadlineMs).catch(() => null), deadlineMs, null) : null;
   const holdsPort = holder?.pid === pid;
@@ -1759,7 +1759,7 @@ async function notStopped(pid: number, port: number | null, dataDir: string, own
       } catch { /* unknown provenance: no manual kill suggestion */ }
     }
   }
-  const reason = owned ? "stop failed: our live managed child did not exit after termination attempts" : "stop not performed: no verified managed process identity";
+  const reason = failure ?? (owned ? "stop failed: our live managed child did not exit after termination attempts" : "stop not performed: no verified managed process identity");
   return { kind: "not-stopped", pid, port, message: engineStopWarning(port, pid, reason, managedCandidate, holdsPort) };
 }
 
@@ -1827,12 +1827,11 @@ export async function stopDaemon(
     // taskkill returns before the process has exited and freed its port:
     // a model switch started the next server into "address in use" (ATO-304).
     const port = opts?.port ?? configuredPort("chat");
-    noteReleaseTimeout(
-      resolveLogFilePath(dataDir),
-      pid,
-      port,
-      await waitForProcessRelease(pid, port, { timeoutMs }),
-    );
+    const release = await waitForProcessRelease(pid, port, { timeoutMs });
+    noteReleaseTimeout(resolveLogFilePath(dataDir), pid, port, release);
+    if (!release.released && release.holding === "process") {
+      return notStopped(pid, port, dataDir, false, deadlineMs, "stop failed: verified managed process did not exit after taskkill");
+    }
   } else {
     try {
       process.kill(pid, "SIGTERM");
@@ -2174,12 +2173,11 @@ export async function stopEmbeddingDaemon(
     }
     // As in `stopDaemon`: wait for the process and its port (ATO-304).
     const port = opts?.port ?? configuredPort("embedding");
-    noteReleaseTimeout(
-      resolveEmbeddingLogFilePath(dataDir),
-      pid,
-      port,
-      await waitForProcessRelease(pid, port, { timeoutMs }),
-    );
+    const release = await waitForProcessRelease(pid, port, { timeoutMs });
+    noteReleaseTimeout(resolveEmbeddingLogFilePath(dataDir), pid, port, release);
+    if (!release.released && release.holding === "process") {
+      return notStopped(pid, port, dataDir, false, deadlineMs, "stop failed: verified managed process did not exit after taskkill");
+    }
   } else {
     try {
       process.kill(pid, "SIGTERM");
