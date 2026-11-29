@@ -63,3 +63,11 @@ it("stops a bare path before a following URL scheme", () => {
       .toBe(`Saved to [redacted:path] ${url}`);
   }
 });
+
+it.each(["https://u:p#ss@host/x", "https://u:p/ss@host/x"])("masks malformed userinfo completely in %s", text => {
+  expect(redactRunJsonEvent({ type: "message", text }, []).text).toBe("https://[redacted:credential]@host/x");
+});
+it("preserves ordinary host ports and at signs in paths or fragments", () => {
+  expect(redactRunJsonEvent({ type: "message", text: "https://example.com:8443/path@team" }, []).text).toBe("https://example.com:8443/path@team");
+  expect(redactRunJsonEvent({ type: "message", text: "https://u:p@host/a#email@team" }, []).text).toBe("https://[redacted:credential]@host/a#email@team");
+});

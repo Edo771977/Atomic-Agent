@@ -30,11 +30,20 @@ function barePathEnd(input: string, start: number, end: number): number {
 }
 
 function hideHttpUserinfo(value: string, marker: string): string {
-  // Authority ends before the path/query/fragment; userinfo ends at its LAST @.
-  return value.replace(/^(https?:\/\/)([^/?#]*)/i, (_all, scheme: string, authority: string) => {
-    const at = authority.lastIndexOf("@");
-    return scheme + (at < 0 ? authority : `${marker}@${authority.slice(at + 1)}`);
-  });
+  const match = /^(https?:\/\/)([^/?#]*)/i.exec(value);
+  if (!match) return value;
+  const scheme = match[1]!, authority = match[2]!;
+  const at = authority.lastIndexOf("@");
+  if (at >= 0) return scheme + `${marker}@${authority.slice(at + 1)}` + value.slice(match[0].length);
+  // Malformed, credential-shaped authorities can contain unescaped / or # in
+  // their password. A numeric host port is ordinary URL syntax, not userinfo.
+  const hint = /^[^:@\[\]]+:([^/?#]*)$/.exec(authority);
+  if (hint && !/^\d+$/.test(hint[1]!)) {
+    const query = value.indexOf("?", match[0].length);
+    const lastAt = value.lastIndexOf("@", (query < 0 ? value.length : query) - 1);
+    if (lastAt >= match[0].length) return scheme + `${marker}@${value.slice(lastAt + 1)}`;
+  }
+  return value;
 }
 
 function redactHttpUrl(value: string): string {
