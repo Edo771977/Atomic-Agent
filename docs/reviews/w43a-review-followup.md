@@ -3,6 +3,8 @@
 Status: current
 Owner: docs/reviews/
 
+**Snapshot della seconda revisione.** Le correzioni successive, i commit e le verifiche correnti sono nella [terza revisione](w43a-third-review.md). I contratti seguenti descrivono lo stato precedente a quella tornata.
+
 
 Un PID registrato non autorizza segnali senza una start identity verificata. Le correzioni recuperano i figli propri attraverso percorsi canonici e aggiornamenti del backend, e consentono l’adozione senza segnali dei daemon legacy verificati.
 
