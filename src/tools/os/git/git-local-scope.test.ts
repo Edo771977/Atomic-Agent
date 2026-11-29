@@ -1,5 +1,6 @@
+import { buildOsGitPullTool } from "./git-pull.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { checkLocalGitSource } from "../../read-scope/git-local-read-scope.js";
@@ -112,4 +113,49 @@ it("refuses ambiguous gitfile whitespace instead of validating a different targe
   confineReads(registry,{grantedDirs:()=>[],readScope:()=>"working-dir",approvals:{approvals:makeDenyingGate(),approvalRequired:true}});
   const refused=await registry.invoke("os.git.fetch",{remote:wrapper},makeCtx(f.work)).then(result=>result.status==="error",()=>true);
   expect(refused).toBe(true);expect(existsSync(trace)?readFileSync(trace,"utf8"):"").not.toMatch(/built-in: git fetch /);
+});
+
+function scopedTransfer(verb: string) {
+  vi.spyOn(scratch,"scratchDirs").mockReturnValue([]);
+  const registry=new ToolRegistry(),options={approvals:makeApprovingGate(),approvalRequired:true,isRemoteSyncEnabled:()=>true,env:{},urlDataGuard:"off" as const};
+  registry.register(verb==="pull"?buildOsGitPullTool(options):buildOsGitFetchTool(options));
+  confineReads(registry,{grantedDirs:()=>[],readScope:()=>"working-dir",approvals:{approvals:makeDenyingGate(),approvalRequired:true}});
+  return registry;
+}
+describe("round 5.1: exact alternate lines and bounded nesting",()=>{
+  it.each(["fetch","pull"].flatMap(verb=>["CR","CRLF","tab","control","DEL","nested missing","six levels"].map(kind=>({verb,kind}))))("$verb refuses $kind before transfer",async({verb,kind})=>{
+    const f=await fixture(),inside=join(f.work,"alternate-objects");mkdirSync(join(inside,"info"),{recursive:true});
+    let target=inside;
+    if(kind==="CR")target+="\r";
+    if(kind==="CRLF")target+="\r\n";
+    if(kind==="tab")target+="\t";
+    if(kind==="DEL")target+="\u007f";
+    if(kind==="control")target+="\u0001";
+    if(kind==="nested missing")writeFileSync(join(inside,"info/alternates"),"missing-target\n");
+    if(kind==="six levels") {
+      let previous=inside;
+      for(let i=1;i<=5;i++){const next=join(f.work,`alternate-${i}`);mkdirSync(join(next,"info"),{recursive:true});writeFileSync(join(previous,"info/alternates"),next+"\n");previous=next;}
+    }
+    writeFileSync(join(f.source,"objects/info/alternates"),target+(kind==="CRLF"||kind==="CR"?"":"\n"));
+    const trace=join(f.root,"trace");vi.stubEnv("GIT_TRACE",trace);
+    const registry=scopedTransfer(verb);
+    const refused=await registry.invoke(`os.git.${verb}`,{remote:f.source,branch:"main"},makeCtx(f.work)).then(result=>result.status==="error",()=>true);
+    expect(refused).toBe(true);expect(existsSync(trace)?readFileSync(trace,"utf8"):"").not.toMatch(/built-in: git (?:fetch|pull) /);
+  });
+  it.each(["fetch","pull"])("%s accepts five alternate edges with LF",async verb=>{
+    const f=await fixture();let previous=join(f.source,"objects");
+    for(let i=0;i<5;i++){const next=join(f.work,`valid-${i}`);mkdirSync(join(next,"info"),{recursive:true});writeFileSync(join(previous,"info/alternates"),next+"\n");previous=next;}
+    expect((await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:f.source,branch:"main"},makeCtx(f.work))).status).toBe("ok");
+  });
+});
+
+it.skipIf(process.platform==="win32" || process.getuid?.()===0).each(["fetch","pull"])("round 5.1: %s rejects an unreadable later alternate",async verb=>{
+  const f=await fixture(),first=join(f.work,"first-objects"),privateObjects=join(f.work,"unreadable-objects");
+  mkdirSync(join(first,"info"),{recursive:true});mkdirSync(privateObjects);
+  writeFileSync(join(f.source,"objects/info/alternates"),first+"\n");writeFileSync(join(first,"info/alternates"),privateObjects+"\n");chmodSync(privateObjects,0);
+  try{
+    const trace=join(f.root,"trace");vi.stubEnv("GIT_TRACE",trace);
+    const refused=await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:f.source,branch:"main"},makeCtx(f.work)).then(result=>result.status==="error",()=>true);
+    expect(refused).toBe(true);expect(existsSync(trace)?readFileSync(trace,"utf8"):"").not.toMatch(/built-in: git (?:fetch|pull) /);
+  }finally{chmodSync(privateObjects,0o755);}
 });

@@ -68,15 +68,16 @@ export async function checkLocalGitSource(
     }
   };
   const seenObjects = new Set<string>();
-  const objects = async (path: string, depth: number): Promise<void> => {
-    if (depth > 8) throw new Error("Local Git alternate chain exceeds its limit");
-    const actual = await checked(path, true);
+  const objects = async (path: string, depth: number, optional = false): Promise<void> => {
+    if (depth > 5) throw new Error("Local Git alternate chain exceeds its five-level limit");
+    const actual = await checked(path, optional);
     if (actual === null || seenObjects.has(actual)) return;
+    if (!(await stat(actual)).isDirectory()) throw new Error("Local Git alternate target must be a readable object directory");
     seenObjects.add(actual);
     await walk(actual);
     const alternates = await text(join(actual, "info/alternates"), true);
-    if (alternates !== null) for (const target of alternates.split(/\r?\n/).filter(Boolean)) {
-      if (target.startsWith('"') || target.includes("\0")) throw new Error("Cannot inspect quoted local Git alternates");
+    if (alternates !== null) for (const target of alternates.split("\n").filter(Boolean)) {
+      if (target.startsWith('"') || /\p{Cc}/u.test(target)) throw new Error("Cannot inspect quoted or control-containing local Git alternates");
       await objects(isAbsolute(target) ? target : `${actual}/${target}`, depth + 1);
     }
     const httpAlternates = await text(join(actual, "info/http-alternates"), true);
@@ -113,7 +114,7 @@ export async function checkLocalGitSource(
       await directory(isAbsolute(target) ? target : `${actual}/${target}`, depth + 1);
     }
     for (const part of ["HEAD", "packed-refs", "refs"]) await walk(join(actual, part));
-    await objects(join(actual, "objects"), 0);
+    await objects(join(actual, "objects"), 0, true);
   };
   // Do not collapse '..' before the filesystem has followed preceding links.
   const sourcePath = isAbsolute(url) ? url : url.startsWith("~") ? resolveUserPath(url, repoRoot) : `${repoRoot}/${url}`;
