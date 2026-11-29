@@ -42,7 +42,9 @@ export function markerLiteralSource(input: GuardInput, mode: MarkerLiteralMode =
         const end = part.length - credentialEnvCommand(args).command.length;
         for (let i = 1; i < end; i++) nonempty(offset + i);
       }
-      if (["export", "declare", "typeset", "local", "readonly"].includes(name)) for (let i = 1; i < part.length; i++) nonempty(offset + i);
+      const optionEnd = args.indexOf("--"), options = optionEnd < 0 ? args : args.slice(0, optionEnd);
+      const unexports = ["declare", "typeset", "local"].includes(name) && options.some(option => /^\+[A-Za-z]*x[A-Za-z]*$/.test(option));
+      if (!unexports && ["export", "declare", "typeset", "local", "readonly"].includes(name)) for (let i = 1; i < part.length; i++) nonempty(offset + i);
       const environmentRead = ["grep", "egrep", "fgrep", "rg", "ag", "printenv"].includes(name);
       const readOnly = environmentRead || ["echo", "cat"].includes(name) || name === "printf" && !/^-[^-]*v/.test(args[0] ?? "") || name === "git" && readGitSubcommand(args)?.verb === "log" || readsNodeEnvironment(part);
       if (mode === "reset" && readOnly) for (let i = 1; i < part.length; i++) omitted.add(offset + i);

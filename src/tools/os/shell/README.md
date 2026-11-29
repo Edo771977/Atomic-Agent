@@ -28,6 +28,8 @@ The existing [shell-command-guard](../shell-command-guard/index.ts) owns command
 
 Shell declarations `declare`, `typeset` and `local` with `+x` or `-n` on `ATOMIC_AGENT_TOOL_CHILD` count as marker removal too, including declarations inside a literal function body. Unrelated variable declarations and ordinary `-x` export retain their existing classification. These decisions use inert syntax inspection, without executing a declaration or a function.
 
+For declare/typeset/local, +x takes precedence over an accompanying nonempty assignment: the value does not restore the export attribute. This applies with scope options and inside function bodies too.
+
 Marker reset, indeterminate identity and every calculated agent verb carry an explicit `requireExplicitDecision` verdict flag through shell and verification approval. A more precise credential reason, including `skill_approval_origin` for a calculated verb before `secrets status`, retains that flag and still asks once at level 5. Credential rules mark this explicitly; consumers use the flag rather than interpreting a diagnostic rule prefix.
 
 Literal evidence takes precedence over scope inference: if the line contains ATOMIC_AGENT_TOOL_CHILD or at least its ATOMIC_AGENT_TOOL prefix, after removing quotes, backslash escapes and line continuations, an agent command, a qualifying calculated command or a known agent entry requires one-shot consent. This includes function/dynamic-scope, trap/alias, global/local nameref and brace forms; it does not emulate Bash scope or execute the referenced code. Existing precise credential reasons are preserved. Ordinary known non-agent Node files and marker text without a qualifying command retain their decision.
