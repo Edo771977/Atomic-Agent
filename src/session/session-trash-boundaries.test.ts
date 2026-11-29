@@ -80,6 +80,28 @@ describe("session search and the Trash flag", () => {
     expect(store.load("s1")?.metadata?.trashed).toBeUndefined();
   });
 
+  it.each([false, true])("a permanently deleted chat cannot return from stale save, trashed=%s", (trashed) => {
+    chat("s1", "deletedSentinel");
+    const stale = store.load("s1")!;
+    const other = new SessionStore({ dbFile: join(tmp, "sessions.sqlite") });
+    try {
+      if (trashed) other.setSessionTrashed("s1", true);
+      other.delete("s1");
+      store.save({ ...stale, updatedAt: Date.now() + 1000 });
+      store.finishTurn(stale);
+      expect(store.insertMissing([stale])).toEqual([]);
+      expect(store.load("s1")).toBeNull();
+      expect(store.isSessionSearchable("s1")).toBe(false);
+      expect(found("deletedSentinel")).toEqual([]);
+    } finally { other.close(); }
+    store.close();
+    store = new SessionStore({ dbFile: join(tmp, "sessions.sqlite") });
+    store.save(stale);
+    expect(store.load("s1")).toBeNull();
+    chat("fresh-id", "new conversation");
+    expect(store.load("fresh-id")).not.toBeNull();
+  });
+
   it("preserves stored Trash against a stale save on disk, with incremental notifications", () => {
     chat("s1", "trashBoundarySentinel");
     const stale = store.load("s1")!;

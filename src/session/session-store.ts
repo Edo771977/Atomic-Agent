@@ -397,6 +397,7 @@ export class SessionStore {
   private readonly countUnreadableStmt: Database.Statement;
   private readonly chatLinesStmt: Database.Statement;
   private readonly deleteStmt: Database.Statement;
+  private tombstoneStatements: { remember: Database.Statement; exists: Database.Statement } | null = null;
   private readonly finishTurnStmt: Database.Statement;
   /**
    * `null` while this database has no `turn_owner` column — the open that
@@ -480,6 +481,9 @@ export class SessionStore {
     this.turnOwnerProbe = options.turnOwnerProbe ?? currentTurnOwnerProbe();
     this.projectStore = options.projectStore;
     this.dbIdentity = databaseIdentity(file);
+    // A locked legacy database must still open for reads. Retry before any write;
+    // if tombstones cannot be checked, fail that write rather than resurrect data.
+    try { this.sessionTombstones(); } catch { /* Deferred until the next write. */ }
     this.insertStmt = this.db.prepare(
       `INSERT INTO sessions (id, working_dir, status, payload, created_at, updated_at)
        VALUES (@id, @working_dir, @status, @payload, @created_at, @updated_at)`,
@@ -724,6 +728,7 @@ export class SessionStore {
     // written for a payload that was never stored would not match the
     // payload that is.
     return this.inWriteTransaction(() => {
+      if (this.sessionTombstones().exists.get(state.id) !== undefined) return false;
       const stored = this.storedRow(state.id);
       if (dropsArchivedHistory(state, stored, archive)) {
         warnArchivedWriteSkipped(state.id);
@@ -937,6 +942,7 @@ export class SessionStore {
     // One transaction: the archive rows the write adds and the payload
     // that counts them land together or not at all.
     return this.inWriteTransaction(() => {
+      if (this.sessionTombstones().exists.get(state.id) !== undefined) return false;
       const stored = this.storedRow(state.id);
       // An edit of a stored chat (rename, archive) never brings back a row
       // deleted since it was read.
@@ -1098,6 +1104,7 @@ export class SessionStore {
         for (const state of batch) {
           // Stored in full: archiving here would write rows for a copy
           // the `OR IGNORE` may then drop. The next write archives it.
+          if (this.sessionTombstones().exists.get(state.id) !== undefined) continue;
           const result = this.insertIfAbsentStmt.run(
             this.serialize(endLiveTurn(state), null),
           ) as { changes: number };
@@ -1517,12 +1524,22 @@ export class SessionStore {
     return deleted;
   }
 
+  private sessionTombstones(): { remember: Database.Statement; exists: Database.Statement } {
+    if (this.tombstoneStatements !== null) return this.tombstoneStatements;
+    this.db.exec("CREATE TABLE IF NOT EXISTS session_tombstones (id TEXT PRIMARY KEY, deleted_at INTEGER NOT NULL)");
+    return this.tombstoneStatements = {
+      remember: this.db.prepare("INSERT OR IGNORE INTO session_tombstones (id, deleted_at) SELECT id, ? FROM sessions WHERE id = ?"),
+      exists: this.db.prepare("SELECT 1 FROM session_tombstones WHERE id = ?"),
+    };
+  }
+
   delete(id: string): void {
     const incognito = this.openIncognito.has(id) || storedSessionIsIncognito(this.db, id);
     if (incognito) this.setSecureDelete(true);
     let before: string | undefined, after: string | undefined;
     this.db.transaction(() => {
       before = this.sessionSearchVersion();
+      this.sessionTombstones().remember.run(Date.now(), id);
       this.deleteStmt.run(id);
       this.archiveStatements?.clear.run(id);
       // A deleted chat's text leaves the search index with it.
