@@ -150,6 +150,7 @@ export const supplementalFiles = [
   'src/llm/provider/llama-server/llama-server-vision-privacy.test.ts',
   'src/runtime/vision-real-turn.test.ts',
   'src/tools/vision/read-paths.test.ts',
+  'src/tools/vision/load-image-races.test.ts',
   'src/sidecar/payload-compatibility.test.ts',
   'src/sidecar/session-replacement.test.ts',
   // Learning source labels are deterministic and portable.

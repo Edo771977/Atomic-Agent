@@ -1,8 +1,10 @@
-import { readFile, stat } from "node:fs/promises";
+import { constants, type BigIntStats } from "node:fs";
+import { lstat, open, realpath } from "node:fs/promises";
 import { extname } from "node:path";
 import type { StructuredLogger } from "../../tracing/structured-logger.js";
 import { resolveUserPath } from "../os/expand-home.js";
 import { sniffImageType } from "./sniff-image-type.js";
+import type { VisionReadFile } from "./read-paths.js";
 
 const MIME_BY_EXT: ReadonlyMap<string, string> = new Map([
   [".png", "image/png"],
@@ -27,6 +29,8 @@ export interface LoadedImage {
 }
 
 export interface LoadImageOptions {
+  /** Fresh registry stamp; null means no file could be sealed at dispatch. */
+  admittedFile?: VisionReadFile | null;
   /**
    * Optional — used only to warn when the extension contradicts the
    * bytes. The load succeeds either way; this is a breadcrumb for the
@@ -137,14 +141,7 @@ export async function loadImageFile(
   const absolute = resolveUserPath(inputPath, workingDir);
   const ext = extname(absolute).toLowerCase();
   const fromExtension = MIME_BY_EXT.get(ext);
-  const stats = await stat(absolute);
-  if (!stats.isFile()) {
-    throw new NotARegularFileError(absolute);
-  }
-  if (options.maxBytes !== undefined && stats.size > options.maxBytes) {
-    throw new ImageTooLargeError(absolute, stats.size, options.maxBytes);
-  }
-  const buffer = await readFile(absolute);
+  const buffer = await readPinnedImage(absolute, options);
   const bytes = new Uint8Array(
     buffer.buffer,
     buffer.byteOffset,
@@ -176,4 +173,37 @@ export async function loadImageFile(
     mimeType,
     mimeTypeSource: fromBytes !== null ? "bytes" : "extension",
   };
+}
+
+function sameFile(a: Pick<BigIntStats, "dev" | "ino">, b: Pick<BigIntStats, "dev" | "ino">): boolean {
+  return a.dev === b.dev && a.ino === b.ino;
+}
+
+/** Read the verified descriptor, never reopen the pathname after its check. */
+async function readPinnedImage(absolute: string, options: LoadImageOptions): Promise<Buffer> {
+  const changed = () => new Error(`image ${absolute} changed after read admission; retry with the current path`);
+  if (options.admittedFile === null) throw changed();
+  const actual = await realpath(absolute);
+  if (options.admittedFile && actual !== options.admittedFile.path) throw changed();
+  const before = await lstat(actual, { bigint: true });
+  if (!before.isFile()) throw new NotARegularFileError(absolute);
+  if (options.admittedFile && !sameFile(before, options.admittedFile)) throw changed();
+  const checkSize = (size: number) => {
+    if (options.maxBytes !== undefined && size > options.maxBytes) throw new ImageTooLargeError(absolute, size, options.maxBytes);
+  };
+  checkSize(Number(before.size));
+  const file = await open(actual, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const opened = await file.stat({ bigint: true });
+    if (!opened.isFile() || !sameFile(before, opened) || (options.admittedFile && !sameFile(opened, options.admittedFile))) throw changed();
+    // Also covers a swapped parent on systems without O_NOFOLLOW (Windows).
+    if (await realpath(absolute) !== actual || !sameFile(opened, await lstat(actual, { bigint: true }))) throw changed();
+    checkSize(Number(opened.size));
+    const buffer = await file.readFile();
+    checkSize(buffer.byteLength);
+    const after = await file.stat({ bigint: true });
+    if (await realpath(absolute) !== actual || !sameFile(opened, await lstat(actual, { bigint: true })) ||
+        !sameFile(opened, after) || opened.size !== after.size || opened.mtimeNs !== after.mtimeNs || opened.ctimeNs !== after.ctimeNs) throw changed();
+    return buffer;
+  } finally { await file.close(); }
 }

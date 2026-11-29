@@ -204,6 +204,7 @@ export function buildVisionDescribeTool(
             const loaded = await loadImageFile(parsed.paths[i]!, ctx.workingDir, {
               logger: options.logger,
               maxBytes: options.maxImageBytes,
+              ...(ctx.visionReadFiles ? { admittedFile: ctx.visionReadFiles.get(parsed.paths[i]!) ?? null } : {}),
             });
             // `maxBytes` already rejected an over-cap file from its `stat`;
             // this covers the one case that cannot: a file that grew

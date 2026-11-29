@@ -3,7 +3,7 @@ import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import { compressToolResult, fullToolResult } from "../compressor/result-compressor.js";
 import { readArgumentAliases, withAliasNote } from "./argument-aliases.js";
 import { coerceToolArgs } from "./coerce-tool-args.js";
-import { resolveVisionReadPaths } from "./vision/read-paths.js";
+import { resolveVisionReadPaths, type VisionReadFile } from "./vision/read-paths.js";
 import { resolveUserPath } from "./os/expand-home.js";
 import { markUntrustedResult } from "./untrusted-tool-output.js";
 import {
@@ -23,6 +23,8 @@ import { activePolicy } from "../policy/policy-active.js";
 import { policyCallRefusal, createPolicyEvaluation } from "../policy/policy-enforce.js";
 
 export interface ToolContext {
+  /** Internal dispatch-only identities of image files admitted through real paths. */
+  visionReadFiles?: ReadonlyMap<string, VisionReadFile | null>;
   /** Internal, fresh for this invocation; never a saved grant or session decision. */
   organizationPolicy?: ReturnType<typeof createPolicyEvaluation>;
   workspaceSkills?: import("../skills/workspace-skills.js").WorkspaceSkills;
@@ -306,7 +308,9 @@ export class ToolRegistry {
       const sourceArgs = coerceToolArgs(name, aliased?.args ?? args);
       // Images are checked and loaded through the same real paths. Keep
       // the general filesystem tools' lexical-or-canonical scope contract.
-      const runArgs = name === "vision.describe" ? resolveVisionReadPaths(sourceArgs, ctx.workingDir) : sourceArgs;
+      const vision = name === "vision.describe" ? resolveVisionReadPaths(sourceArgs, ctx.workingDir) : undefined;
+      const runArgs = vision?.args ?? sourceArgs;
+      if (vision) ctx = { ...ctx, visionReadFiles: vision.files };
       const policy = ctx.organizationPolicy!.refusal(name, sourceArgs) ??
         (runArgs === sourceArgs ? null : ctx.organizationPolicy!.refusal(name, runArgs));
       if (policy !== null) throw new Error(policy);
