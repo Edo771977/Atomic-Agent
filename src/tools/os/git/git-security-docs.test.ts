@@ -25,3 +25,18 @@ describe("round 4.5: platform interpretation and proxy evidence",()=>{
     expect(readFileSync(new URL("../../../../scripts/run-windows-core-tests.mjs",import.meta.url),"utf8")).toContain("'src/tools/os/git/git-network-barrier.test.ts'");
   });
 });
+
+it("round 5.5: records remaining filters and hooks and targeted read guards",()=>{
+ for(const row of [
+  "| `filter.<driver>.clean` | status, diff, add, unstage, checkout, commit |",
+  "| `filter.<driver>.smudge` | checkout |",
+  "| diff.external | diff |",
+  "| `diff.<driver>.textconv` | diff, show, log -p, blame |",
+  "| core.alternateRefsCommand | fetch, pull |",
+  "| post-checkout | checkout, clone |",
+  "| pre-commit | commit |",
+  "| commit-msg | commit |",
+  "| post-commit | commit |",
+ ])expect(readme()).toContain(row);
+ expect(readme()).toContain("The workspace Git prefix does not neutralize filters, diff.external, textconv or alternateRefsCommand");
+});

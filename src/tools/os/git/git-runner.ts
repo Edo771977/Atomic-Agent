@@ -48,6 +48,17 @@ export function revisionArg(tool: string, field: string, value: string): string 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 512 * 1024;
 
+/** Appended before -- so even an earlier opt-in cannot enable configured diff programs. */
+function readGitArgs(args: readonly string[]): string[] {
+  let at = 0;
+  while (args[at] === "-c") at += 2;
+  if (!["diff", "show", "log", "blame"].includes(args[at] ?? "")) return [...args];
+  const end = args.indexOf("--", at + 1);
+  const options = args.slice(0, end < 0 ? undefined : end);
+  if (options.at(-2) !== "--no-ext-diff" || options.at(-1) !== "--no-textconv") options.push("--no-ext-diff", "--no-textconv");
+  return [...options, ...(end < 0 ? [] : args.slice(end))];
+}
+
 /**
  * Shared shell-out helper for every `os.git.*` tool. Enforces:
  *  - `--no-pager` + empty `GIT_PAGER` + `GIT_TERMINAL_PROMPT=0` so git never
@@ -72,7 +83,7 @@ export async function runGit(options: GitRunOptions): Promise<GitRunResult> {
   };
   let result: CommandResult;
   try {
-    result = await runSandboxGit(["--no-pager", ...sandboxGitArgs(), ...nonRecursiveGitArgs(networkGitArgs(options.args))], {
+    result = await runSandboxGit(["--no-pager", ...sandboxGitArgs(), ...readGitArgs(nonRecursiveGitArgs(networkGitArgs(options.args)))], {
       cwd: repoRoot,
       env: sandboxGitEnv(networkGitEnv(options.args, env)),
       timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,

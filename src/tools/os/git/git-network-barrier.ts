@@ -14,6 +14,7 @@ export function networkGitArgs(args: readonly string[]): string[] {
   const prefix = args.slice(0, at);
   const recursion = args[at] === "push" ? "push.recurseSubmodules=no" : "fetch.recurseSubmodules=no";
   if (!prefix.some((value, index) => value === "-c" && prefix[index + 1] === recursion)) prefix.push("-c", recursion);
+  if (["fetch", "pull"].includes(args[at]!) && (prefix.at(-2) !== "-c" || prefix.at(-1) !== "core.alternateRefsCommand=")) prefix.push("-c", "core.alternateRefsCommand=");
   const option = args[at] === "push" ? "--receive-pack=git-receive-pack" : "--upload-pack=git-upload-pack";
   const end = args.indexOf("--", at + 1);
   const hasOption = args.slice(at + 1, end < 0 ? undefined : end).includes(option);

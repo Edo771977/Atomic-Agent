@@ -21,18 +21,30 @@ SSH uses `sshBatchEnv` for every network verb, including push: the default `GIT_
 
 This is not a general scrubber of operator `GIT_*` variables. Outside independent Safe Mode filtering, `GIT_CONFIG_PARAMETERS`/`GIT_CONFIG_COUNT` remain trusted configuration inputs; the targeted barriers above do not disable arbitrary hooks or credential helpers. `GIT_EXEC_PATH` remains trusted and can replace implementations of otherwise allowed helpers/standard pack programs. Explicit operator SSH commands can execute operator-selected programs. The barrier constrains repository/model-selected transports, not an operator who controls those launch variables. Remote-sync, organization policy, protected inputs, B1/egress, mutation approval and the OS sandbox remain independent restrictions.
 
-Configured programs outside the operand/network barrier retain Git's current behavior. Depending on authentication, changed refs and integration mode, these supported tools can invoke:
+Configured programs have the following behavior outside the workspace sandbox. The real Git fixture matrix covers the listed operations, verifies an active inert control, and checks whether a marker is written:
 
-| Configured program / hook | Tools |
-| --- | --- |
-| credential.helper | fetch, pull, push, clone |
-| pre-push | push |
-| reference-transaction | init, add, checkout, commit, remote, fetch, pull, push, clone |
-| post-merge | pull |
-| core.fsmonitor | status, diff, add, checkout, commit, pull |
+| Configured program / hook | Tool paths exercised | Behavior |
+| --- | --- | --- |
+| credential.helper | fetch, pull, push, clone | Remains active; loopback HTTP 401 fixtures invoke the helper. |
+| core.fsmonitor | status, diff, add, checkout, commit, pull | Remains active, including status after unstaging. |
+| `filter.<driver>.clean` | status, diff, add, unstage, checkout, commit | Remains active on working-tree conversion/refresh, including in read-only tools. |
+| `filter.<driver>.smudge` | checkout | Remains active when materializing another tree. |
+| diff.external | diff | Disabled by the runner's --no-ext-diff. |
+| `diff.<driver>.textconv` | diff, show, log -p, blame | Disabled by --no-textconv, including internal patch calls. |
+| core.alternateRefsCommand | fetch, pull | Forced empty with -c; real child rev-list completes without the configured command and the transfer still updates its ref. |
+| pre-push | push | Remains active. |
+| reference-transaction | init, add, checkout, commit, remote, fetch, pull, push, clone | Remains active where Git invokes it. Tests include add unstage-all, checkout branch creation and remote removal. |
+| post-merge | pull | Remains active. |
+| post-checkout | checkout, clone | Remains active. |
+| pre-commit | commit | Remains active. |
+| commit-msg | commit | Remains active. |
+| post-commit | commit | Remains active. |
 
-The reference-transaction entries for add and remote include unstage-all (`reset`) and remote removal, respectively; inert hook probes confirm both. A read-only diff against the working tree can consult fsmonitor too. Hooks can be selected through `core.hooksPath`, including in a local destination repository; reference transactions can therefore execute there as well. Clone's initial checkout can also consult index helpers, depending on the Git implementation. Other Git hooks keep their existing behavior, including commit and checkout hooks. These programs are outside this barrier's targeted pack/transport restrictions. The optional **workspace sandbox** is the separate mitigation: its Git prefix neutralizes `core.hooksPath`, `credential.helper` and `core.fsmonitor`, filters configured Git launch overrides and applies OS workspace confinement. Its availability and existing fail-closed policy still apply.
+The filter matrix also exercises show and blame with explicit HEAD: neither clean nor smudge is invoked there. Smudge is not invoked by the tested status/diff/add/unstage/commit/show/blame paths. These observations do not neutralize filters; a configured clean driver can execute while computing a working-tree status or diff. Both --no-ext-diff and --no-textconv are verified against real diff, show, log -p and blame, with unchanged successful output. The log tool currently emits metadata only; its internal runner is protected when patch output is requested too.
 
+Hooks can be selected with core.hooksPath. Reference-transaction coverage depends on Git version/backend, notably init and remote removal: each fixture first proves the hook active, then compares those operations with raw Git of the same version. Local destination repositories may run hooks as well. Other hooks keep their existing behavior.
+
+The workspace Git prefix does not neutralize filters, diff.external, textconv or alternateRefsCommand. Four real Git fixtures verify that these programs still execute with that prefix alone. The targeted read flags and fetch/pull override above are separate protections. The optional workspace sandbox explicitly redirects core.hooksPath, clears credential.helper, disables core.fsmonitor, filters its documented SSH/Git-config environment overrides, and applies OS workspace confinement. OS enforcement and its fail-closed availability policy are independent mitigations; no general suppression of configured programs is claimed.
 
 Read [tool instructions](../../AGENTS.md), [Git API helpers](../../../github/README.md), [git registry](index.ts), and adjacent git tests. Remote fetch/pull/push/clone behavior must be checked separately from read-only status/diff/log.
 

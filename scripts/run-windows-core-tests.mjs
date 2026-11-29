@@ -19,6 +19,7 @@ export const externalCriticalFiles = [
   'src/tools/os/git/git-local-scope.test.ts',
   'src/tools/os/git/git-local-scale.test.ts',
   'src/tools/os/git/git-security-docs.test.ts',
+  'src/tools/os/git/git-configured-programs.test.ts',
   'src/tools/os/git/git-review-regressions.test.ts',
   'src/tools/os/git/git-arg-guard.test.ts',
   'src/tools/os/git/git-operands.test.ts',
