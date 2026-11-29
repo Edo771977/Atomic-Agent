@@ -15,12 +15,13 @@ describe("parseToolCall", () => {
     expect(out.args).toEqual({ url: "https://example.com" });
   });
 
-  it("normalizes action alias with flat args when grammar is not enforced", () => {
+  it("requires action_input before interpreting action as an identity", () => {
     const raw =
       '\n\n{"action":"browser.navigate","url":"https://www.google.com"}';
-    const out = parseToolCall(raw);
+    expect(() => parseToolCall(raw)).toThrow(ToolCallParseError);
+    const out = parseToolCall('{"action":"browser.navigate","action_input":{"url":"https://www.google.com"}}');
     expect(out.tool).toBe("browser.navigate");
-    expect(out.args).toEqual({ url: "https://www.google.com" });
+    expect(out.args).toEqual({ action_input: { url: "https://www.google.com" } });
   });
 
   it("normalizes OpenAI-style name plus nested args", () => {

@@ -1,4 +1,4 @@
-import { inspectToolText, toolCallIdentity, type ToolTextInspector } from "./tool-text-analysis.js";
+import { inspectToolText, toolCallIdentity, toolCallIdentityKey, type ToolTextInspector } from "./tool-text-analysis.js";
 import { readFileSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
@@ -375,10 +375,7 @@ function unwrapFunctionEntry(payload: Record<string, unknown>): Record<string, u
 }
 
 function hasOwnCallName(record: Record<string, unknown>): boolean {
-  return ["tool", "name", "action"].some((key) => {
-    const name = record[key];
-    return typeof name === "string" && name.trim().length > 0;
-  });
+  return toolCallIdentityKey(record).length > 0;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -438,7 +435,7 @@ function readArgs(
 
   const flatArgs = Object.fromEntries(
     Object.entries(payload).filter(
-      ([key]) => !["tool", "name", "action"].includes(key),
+      ([key]) => !["tool", "name"].includes(key) && !(key === "action" && toolCallIdentityKey(payload) === "action"),
     ),
   );
   if (Object.keys(flatArgs).length === 0) {

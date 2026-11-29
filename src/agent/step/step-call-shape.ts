@@ -20,7 +20,7 @@ export function callLike(text: string, registry?: Pick<ToolRegistry, "has" | "li
     if (call.keys.has("tool") || call.keys.has("function") || call.keys.has("tool_calls")) return true;
     if (!names.has(call.name)) names.set(call.name, registry ? resolveToolName(call.name, registry) : null);
     const known = names.get(call.name) ?? (call.name.includes(".") && NAMESPACES.has(call.name.split(".")[0]) ? call.name : null);
-    if (known && (ARG_KEYS.some(key => call.keys.has(key)) || !call.complete || [...call.keys].some(key => key !== "name" && key !== "action"))) return true;
+    if (known && (ARG_KEYS.some(key => call.keys.has(key)) || !call.complete || [...call.keys].some(key => key !== call.identity))) return true;
   }
   return false;
 }

@@ -113,6 +113,25 @@ describe("fifth review: Qwen implicit replies match the extracted main body", ()
   });
 });
 
+describe("fifth review: action arguments do not overwrite call identity", () => {
+  const cases = ["act", "tabs", "site_tools", "debug", "annotate"].map(tool => ({ name: `browser.${tool}`, action: "click", ref: "e1" }));
+  for (const repair of [false, true]) it.each(cases)(`$name with action (repair=${repair})`, async body => {
+    const f = fixture([...(repair ? [completion("malformed")] : []), completion(JSON.stringify(body), { grammarSkipped: true }), ...(!repair ? [completion(answer)] : [])], PLAIN_INSTRUCT_PROFILE, "grammar", "test.noop", true);
+    const result = await f.run();
+    expect(result.terminal).toBe("turn");
+    expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: repair ? "The model produced a malformed tool call." : "Recovered." } }]);
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+  it("keeps a valid flat action argument for an inert browser tool in one request", async () => {
+    const f = fixture([completion('{"name":"browser.tabs","action":"list"}', { grammarSkipped: true }), completion(answer)], PLAIN_INSTRUCT_PROFILE, "grammar", "test.noop", true);
+    const result = await f.run();
+    expect(result.toolCalls).toEqual([{ tool: "browser.tabs", args: { action: "list" } }]);
+    expect(f.provider).toHaveBeenCalledTimes(1);
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["browser.tabs"]);
+  });
+});
+
 describe("fourth review: open Qwen reasoning is not an answer", () => {
   const prose = [
     "The user wants X. I should search memory first.",

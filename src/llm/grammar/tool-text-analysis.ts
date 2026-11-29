@@ -25,6 +25,7 @@ export function createToolTextInspector(inspect: ToolTextAnalyzer = inspectToolT
 
 interface Frame {
   start: number; object: boolean; keys: Set<string>; name: string; identity: string;
+  identities: Record<string, unknown>;
   pending: string; description: boolean; schema: boolean; schemaContext: boolean;
   parameterOwner?: Frame;
 }
@@ -35,6 +36,8 @@ export function inspectToolText(text: string, depth = 0, inspectChild?: ToolText
   const stack: Frame[] = [];
   const named: { frame: Frame; candidate: ToolCandidate }[] = [];
   const finish = (frame: Frame, end: number, complete: boolean): void => {
+    frame.identity = toolCallIdentityKey(frame.identities);
+    frame.name = toolCallIdentity(frame.identities);
     if (!frame.object || !(frame.identity || frame.keys.has("function") || frame.keys.has("tool_calls"))) return;
     const candidate: ToolCandidate = { name: frame.name, identity: frame.identity,
       keys: frame.keys, start: frame.start, end, complete, schema: false };
@@ -44,14 +47,14 @@ export function inspectToolText(text: string, depth = 0, inspectChild?: ToolText
   const keySeen = (frame: Frame, key: string, from: number): void => {
     frame.keys.add(key);
     frame.pending = key;
+    if (key === "action_input") frame.identities.action_input = true;
     if (key === "description") frame.description = true;
     if (frame.parameterOwner && (key === "type" || key === "properties")) frame.parameterOwner.schema = true;
     if (key === "tool" || key === "name" || key === "action") {
       const at = skipSpace(text, from);
       if (text[at] === '"' || text[at] === "'") {
         const end = stringEnd(text, at);
-        frame.name = text.slice(at + 1, end - 1);
-        frame.identity = key;
+        frame.identities[key] = text.slice(at + 1, end - 1);
       }
     }
   };
@@ -62,7 +65,7 @@ export function inspectToolText(text: string, depth = 0, inspectChild?: ToolText
       result.sawOpen = true;
       const parent = stack[stack.length - 1];
       const parameterOwner = ch === "{" && parent?.pending === "parameters" ? parent : undefined;
-      stack.push({ start: i, object: ch === "{", keys: new Set(), name: "", identity: "", pending: "",
+      stack.push({ start: i, object: ch === "{", keys: new Set(), name: "", identity: "", identities: {}, pending: "",
         description: false, schema: false, schemaContext: parent?.schemaContext === true || parameterOwner !== undefined, parameterOwner });
     } else if (ch === "}" || ch === "]") {
       const frame = stack.pop();
@@ -111,7 +114,13 @@ export function inspectToolText(text: string, depth = 0, inspectChild?: ToolText
 
 /** Same identity order for parsed objects and lexical candidates. */
 export function toolCallIdentity(value: Record<string, unknown>): string {
-  for (const key of ["tool", "name", "action"]) if (typeof value[key] === "string" && value[key].trim()) return value[key].trim();
+  const key = toolCallIdentityKey(value);
+  return key ? (value[key] as string).trim() : "";
+}
+export function toolCallIdentityKey(value: Record<string, unknown>): string {
+  for (const key of ["tool", "name", ...("action_input" in value ? ["action"] : [])]) {
+    if (typeof value[key] === "string" && value[key].trim()) return key;
+  }
   return "";
 }
 function skipSpace(text: string, from: number): number { while (from < text.length && /\s/.test(text[from]!)) from++; return from; }
