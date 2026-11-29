@@ -987,11 +987,10 @@ function zeroSummary(): ConsolidatorTickResult {
 }
 
 /**
- * Most clusters share a `workingDir` (their member episodes were
- * stamped by the same `runTurn` set). Pick the majority value, or
- * `null` if there is no clear majority. Stored on the new lesson
- * so phase 7a's scope-aware vote filtering has the field to filter
- * on.
+ * Shared-tag clustering retains exactly one workingDir (or global
+ * notes only). Legacy link-only mode can still mix directories;
+ * preserve its most-frequent non-null value here. Stored on the
+ * new lesson for phase 7a's scope-aware vote filtering.
  */
 function pickWorkingDir(episodes: readonly MemoryEntry[]): string | null {
   const counts = new Map<string, number>();
