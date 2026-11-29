@@ -103,6 +103,27 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(keys)("masks decoded JSON whitespace for %j", async key => {
+    for (const form of ["Incorrect API key provided: K.\nYou can find…", "api_key: K..\tinvalid", "token\tK expired", "bearer\nK", "key K.\u2003invalid"]) {
+      const message = form.replace("K", key);
+      const safe = form.replace("K", "***");
+      for (const unicode of [false, true]) {
+        const json = JSON.stringify({ error: { message } });
+        const raw = unicode ? json.replaceAll(" ", "\\u0020").replaceAll("\\n", "\\u000a").replaceAll("\\t", "\\u0009") : json;
+        const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+          defaultChatModel: "alias", fetchImpl: async () => new Response(raw, { status: 401 }) });
+        let caught: unknown;
+        try { await complete(provider, mode); } catch (error) { caught = error; }
+        expect(caught).toBeInstanceOf(OpenAiHttpError);
+        const error = caught as OpenAiHttpError;
+        expect(error.body?.message, raw).toBe(safe);
+        expect(error.body?.text, raw).toContain(JSON.stringify(safe));
+        expect(error.message, raw).toContain(JSON.stringify(safe));
+        expect(error.stack, raw).toContain(JSON.stringify(safe));
+        expect(inspect(error), raw).not.toContain(message);
+      }
+    }
+  });
   it.each(keys)("masks repeated trailing punctuation for %j", async key => {
     await checkPublicSurfaces(key, mode, repeatedPunctuation);
   });
