@@ -21,6 +21,11 @@ vi.mock("./port-holder.js", async (importOriginal) => {
   return { ...actual, runCommand: async () => null, readExecutablePath: (pid: number) => imageMock(pid) };
 });
 
+vi.mock("../core/core-process-identity.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../core/core-process-identity.js")>();
+  return { ...actual, readCoreProcessIdentityAsync: async () => ({ pidStartTimeMs: 1700000000000 }) };
+});
+
 /** The ports `getConfig()` reports; a test sets them before a stop that names none. */
 const configPorts = vi.hoisted(() => ({ chat: 0, embedding: 0 }));
 vi.mock("../../config/index.js", async (importOriginal) => {
@@ -59,6 +64,9 @@ const servers: Server[] = [];
 function dataDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "win-stop-"));
   dirs.push(dir);
+  for (const [path, pid] of [[resolvePidFilePath(dir), 4242], [resolveEmbeddingPidFilePath(dir), 5151]] as const) {
+    writeFileSync(`${path}.identity.json`, JSON.stringify({ pid, pidStartTimeMs: 1700000000000, pidExecutable: "C:\\atag\\backend\\llama-server.exe" }));
+  }
   return dir;
 }
 
@@ -253,7 +261,7 @@ describe("a recorded pid that is not our llama-server any more (ATO-2766)", () =
     expect(execSyncMock).not.toHaveBeenCalled();
     expect(calls.filter((s) => s !== 0)).toEqual([]);
     expect(existsSync(resolvePidFilePath(dir))).toBe(false);
-    expect(readFileSync(resolveLogFilePath(dir), "utf-8")).toContain("is Atomic Agent.exe, not llama-server");
+    expect(readFileSync(resolveLogFilePath(dir), "utf-8")).toContain("not-engine; not signalled");
   });
 
   it("Windows: an image that cannot be read fails closed", async () => {
@@ -266,8 +274,8 @@ describe("a recorded pid that is not our llama-server any more (ATO-2766)", () =
     await stopEmbeddingDaemon(dir, { port: await freePort(), timeoutMs: 300 });
 
     expect(execSyncMock).not.toHaveBeenCalled();
-    expect(existsSync(resolveEmbeddingPidFilePath(dir))).toBe(false);
-    expect(readFileSync(resolveEmbeddingLogFilePath(dir), "utf-8")).toContain("could not be identified");
+    expect(existsSync(resolveEmbeddingPidFilePath(dir))).toBe(true);
+    expect(readFileSync(resolveEmbeddingLogFilePath(dir), "utf-8")).toContain("unknown; not signalled");
   });
 
   it("Windows: the agent's own pid and its parent's are never taskkilled", async () => {

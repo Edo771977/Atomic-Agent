@@ -113,7 +113,7 @@ import {
   type LoraAdapter,
 } from "./lora-adapter.js";
 import { noteReleaseTimeout, waitForProcessRelease } from "./process-release.js";
-import { dropNonEnginePid } from "./engine-pid-identity.js";
+import { dropNonEnginePid, judgeEnginePid, readRecordedEnginePid, recordEnginePid } from "./engine-pid-identity.js";
 import {
   buildDaemonEnv,
   resolveManagedServerApiKey,
@@ -1576,6 +1576,7 @@ async function startDaemonNow(
     if (child.pid == null) {
       throw new Error("spawn failed: no pid");
     }
+    await recordEnginePid(pidPath, child.pid, binPath);
     writeFileSync(pidPath, String(child.pid), "utf-8");
     try {
       await waitForOwnDaemon({
@@ -1805,7 +1806,7 @@ export async function stopDaemon(
     }
     try {
       process.kill(pid, 0);
-      process.kill(pid, "SIGKILL");
+      if ((await judgeEnginePid(pid, { record: readRecordedEnginePid(pidPath) })).signal) process.kill(pid, "SIGKILL");
     } catch {
       /* already dead */
     }
@@ -1994,6 +1995,7 @@ export async function startEmbeddingDaemon(
     if (child.pid == null) {
       throw new Error("spawn failed: no pid");
     }
+    await recordEnginePid(pidPath, child.pid, binPath);
     writeFileSync(pidPath, String(child.pid), "utf-8");
     try {
       await waitForOwnDaemon({
@@ -2144,7 +2146,7 @@ export async function stopEmbeddingDaemon(
     }
     try {
       process.kill(pid, 0);
-      process.kill(pid, "SIGKILL");
+      if ((await judgeEnginePid(pid, { record: readRecordedEnginePid(pidPath) })).signal) process.kill(pid, "SIGKILL");
     } catch {
       /* already dead */
     }

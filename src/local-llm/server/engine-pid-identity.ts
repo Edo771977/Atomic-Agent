@@ -1,110 +1,106 @@
-import { appendFileSync, unlinkSync } from "node:fs";
+import { appendFileSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { isAbsolute } from "node:path";
+import { readCoreProcessIdentityAsync, type CoreProcessIdentity } from "../core/core-process-identity.js";
+import { PENDING_EXIT_MAX_AGE_MS } from "../core/core-pending-exit.js";
 
 import { readExecutablePath, runCommand, type RunCommand } from "./port-holder.js";
 
-/**
- * Whether a recorded pid may still be signalled as our model server
- * (ATO-2766).
- *
- * `llama-server.pid` / `llama-embed.pid` outlive a reboot or an engine
- * crash, and Windows hands a freed pid to a new process within seconds.
- * A stop that only checked "is the pid alive" could then run
- * `taskkill /T /F` on whatever got the number: the desktop window, whose
- * tree holds the agent, or `atag serve` itself (Sentry AgentExited
- * CLI-H0: exit 1, no output, mostly Windows). So before any signal the
- * pid must be neither this process nor its parent, and its image must be
- * a llama-server: the binary of the llama-server engine and the one
- * Atomic Core runs its models with (`core-backend.ts`). The desktop guards
- * its own leftover kill the same way (`killDaemonLeftovers`, matching the
- * command line against /llama-server/i).
- *
- * An image that cannot be read is "unknown". On Windows that fails
- * closed: pids are reused fast there and a wrong kill takes the app down,
- * while a server left running only costs the next start a port move. On
- * macOS and Linux the image read is direct (`ps`, `/proc`), pids wrap
- * slowly, and the stop keeps its old behaviour.
- */
+/** Signal only a process whose recorded start identity and executable still match. */
 
 export type ReadImage = (pid: number) => Promise<string | null>;
 
+export interface RecordedEnginePid extends CoreProcessIdentity {
+  pid: number;
+}
 export interface EnginePidDeps {
   platform?: NodeJS.Platform;
-  /** This process's pid; `process.pid` when omitted. */
   selfPid?: number;
-  /** This process's parent pid; `process.ppid` when omitted. */
   parentPid?: number;
-  /** The executable (path or image name) of `pid`, `null` when unreadable. */
+  record?: RecordedEnginePid;
   readImage?: ReadImage;
+  readIdentity?: (pid: number) => Promise<CoreProcessIdentity>;
 }
-
 export type EnginePidVerdict =
   | { signal: true }
-  | { signal: false; why: "self" | "parent" | "not-engine" | "unknown"; image: string | null };
+  | { signal: false; why: "self" | "parent" | "not-engine" | "different" | "unknown"; image: string | null };
 
-export async function judgeEnginePid(
-  pid: number,
-  deps: EnginePidDeps = {},
-): Promise<EnginePidVerdict> {
+/** Same reader as W4.1/#327, with the executable path and a second start check. */
+export async function readEngineIdentity(pid: number, platform = process.platform): Promise<CoreProcessIdentity> {
+  const before = await readCoreProcessIdentityAsync(pid, platform);
+  const executable = await readExecutablePath(pid, runCommand, platform, undefined);
+  const after = await readCoreProcessIdentityAsync(pid, platform);
+  if (!sameStart(before, after, platform)) return {};
+  return { ...after, ...(executable ? { pidExecutable: executable } : {}) };
+}
+function sameStart(a: CoreProcessIdentity, b: CoreProcessIdentity, platform: NodeJS.Platform): boolean {
+  if (a.pidStartId !== undefined || b.pidStartId !== undefined) {
+    return typeof a.pidStartId === "string" && a.pidStartId.length > 0 && a.pidStartId === b.pidStartId;
+  }
+  return typeof a.pidStartTimeMs === "number" && Number.isFinite(a.pidStartTimeMs) && a.pidStartTimeMs > 0 &&
+    typeof b.pidStartTimeMs === "number" && Number.isFinite(b.pidStartTimeMs) &&
+    Math.abs(a.pidStartTimeMs - b.pidStartTimeMs) <= (platform === "linux" ? 10 : 0);
+}
+function sameImage(a: string, b: string, platform: NodeJS.Platform): boolean {
+  return platform === "win32" ? a.replaceAll("\\", "/").toLowerCase() === b.replaceAll("\\", "/").toLowerCase() : a === b;
+}
+export function readRecordedEnginePid(pidPath: string): RecordedEnginePid | undefined {
+  try {
+    const record: unknown = JSON.parse(readFileSync(`${pidPath}.identity.json`, "utf8"));
+    if (!record || typeof record !== "object" || !("pid" in record) || !Number.isSafeInteger(record.pid) || Number(record.pid) <= 0) return undefined;
+    return record as RecordedEnginePid;
+  } catch { return undefined; }
+}
+/** Called only for the child just spawned from the known managed executable. */
+export async function recordEnginePid(pidPath: string, pid: number, executable: string): Promise<void> {
+  const current = await readEngineIdentity(pid);
+  if (!current.pidExecutable || !isEngineImage(current.pidExecutable) || !sameImage(current.pidExecutable, executable, process.platform)) return;
+  writeFileSync(`${pidPath}.identity.json`, JSON.stringify({ ...current, pid }), { mode: 0o600 });
+}
+export async function judgeEnginePid(pid: number, deps: EnginePidDeps = {}): Promise<EnginePidVerdict> {
   if (pid === (deps.selfPid ?? process.pid)) return { signal: false, why: "self", image: null };
   if (pid === (deps.parentPid ?? process.ppid)) return { signal: false, why: "parent", image: null };
+  if (!Number.isSafeInteger(pid) || pid <= 0) return { signal: false, why: "unknown", image: null };
   const platform = deps.platform ?? process.platform;
-  let image: string | null;
-  try {
-    image = await (deps.readImage ?? ((p: number) => readProcessImage(p, platform)))(pid);
-  } catch {
-    image = null;
+  let current: CoreProcessIdentity;
+  try { current = await (deps.readIdentity ?? ((p: number) => readEngineIdentity(p, platform)))(pid); }
+  catch { current = {}; }
+  const image = current.pidExecutable ?? null;
+  if (image !== null && !isEngineImage(image)) return { signal: false, why: "not-engine", image };
+  const expected = deps.record;
+  if (!expected || expected.pid !== pid) return { signal: false, why: "unknown", image };
+  if ((expected.pidStartId && current.pidStartId && expected.pidStartId !== current.pidStartId) ||
+    (typeof expected.pidStartTimeMs === "number" && typeof current.pidStartTimeMs === "number" &&
+      Number.isFinite(expected.pidStartTimeMs) && Number.isFinite(current.pidStartTimeMs) &&
+      Math.abs(expected.pidStartTimeMs - current.pidStartTimeMs) > (platform === "linux" ? 10 : 0)) ||
+    (typeof expected.pidExecutable === "string" && image !== null && !sameImage(expected.pidExecutable, image, platform))) {
+    return { signal: false, why: "different", image };
   }
-  if (image === null) {
-    return platform === "win32" ? { signal: false, why: "unknown", image: null } : { signal: true };
-  }
-  return isEngineImage(image) ? { signal: true } : { signal: false, why: "not-engine", image };
+  if (!sameStart(expected, current, platform) || typeof expected.pidExecutable !== "string" || image === null ||
+    !isAbsolute(expected.pidExecutable) && !/^[a-z]:[\\/]/i.test(expected.pidExecutable)) return { signal: false, why: "unknown", image };
+  return { signal: true };
 }
-
-/**
- * For the pid-file stops: `true` when `pid` must not be signalled. The
- * pid file is then stale (it names a process that is not our server), so
- * it is removed, and one line in the server log says why; the port check
- * of the next start decides the rest.
- */
-export async function dropNonEnginePid(
-  pid: number,
-  pidPath: string,
-  logPath: string,
-  deps: EnginePidDeps = {},
-): Promise<boolean> {
-  const verdict = await judgeEnginePid(pid, deps);
+/** Unknown identity never permits a signal; retain it only for the existing ten-minute ceiling. */
+export async function dropNonEnginePid(pid: number, pidPath: string, logPath: string, deps: EnginePidDeps = {}): Promise<boolean> {
+  const verdict = await judgeEnginePid(pid, { ...deps, record: deps.record ?? readRecordedEnginePid(pidPath) });
   if (verdict.signal) return false;
-  try {
-    unlinkSync(pidPath);
-  } catch {
-    /* already gone */
+  let drop = verdict.why !== "unknown";
+  try { drop ||= Date.now() - statSync(pidPath).mtimeMs > PENDING_EXIT_MAX_AGE_MS; } catch { /* retain unknown */ }
+  if (drop) {
+    try {
+      if (readFileSync(pidPath, "utf8").trim() === String(pid)) {
+        unlinkSync(pidPath);
+        const record = readRecordedEnginePid(pidPath);
+        if (record?.pid === pid) unlinkSync(`${pidPath}.identity.json`);
+      }
+    } catch { /* changed or already gone */ }
   }
   noteSkippedStop(logPath, pid, verdict);
   return true;
 }
-
-/** One line in the server log, as `noteReleaseTimeout` does. Best effort. */
-export function noteSkippedStop(
-  logPath: string,
-  pid: number,
-  verdict: Extract<EnginePidVerdict, { signal: false }>,
-): void {
-  const what =
-    verdict.why === "self"
-      ? "is this agent process"
-      : verdict.why === "parent"
-        ? "is the process that started this agent"
-        : verdict.why === "unknown"
-          ? "could not be identified"
-          : `is ${baseName(verdict.image ?? "")}, not llama-server`;
-  try {
-    appendFileSync(
-      logPath,
-      `\n[atomic-agent] stop: recorded pid ${pid} ${what}; not signalled, pid file dropped\n`,
-    );
-  } catch {
-    /* no note: the stop itself is unchanged */
-  }
+export function noteSkippedStop(logPath: string, pid: number, verdict: Extract<EnginePidVerdict, { signal: false }>): void {
+  // Fixed diagnostics: no executable paths or process-supplied text.
+  try { appendFileSync(logPath, `\n[atomic-agent] stop: recorded pid ${pid}: ${verdict.why}; not signalled\n`); }
+  catch { /* best effort */ }
 }
 
 /**

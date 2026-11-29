@@ -33,6 +33,8 @@ function deps(over: Partial<ReclaimDeps> & { holder?: PortHolder | null; open?: 
   return {
     findHolder: async () => (over.holder === undefined ? null : over.holder),
     servedModels: async () => null,
+    verifyHolder: async h => ({ record: { pid: h.pid, pidStartTimeMs: 1700000000000, pidExecutable: h.executable! },
+      readIdentity: async () => ({ pidStartTimeMs: 1700000000000, pidExecutable: h.executable! }) }),
     stateDirInUse: async () => false,
     liveSessions: () => false,
     stopProcess: async (pid) => {
@@ -56,6 +58,14 @@ const holder = (dir: string | null, pid = 46051): PortHolder => ({
 });
 
 describe("reclaimManagedPort", () => {
+  it("leaves even an installed llama-server alone when the registered start identity is unknown", async () => {
+    const d = deps({ holder: holder(OWN), verifyHolder: async () => null, servedModels: vi.fn(async () => [req.alias]) });
+    expect(await reclaimManagedPort(req, d)).toMatchObject({ kind: "moved" });
+    expect(d.stopped).toEqual([]);
+    expect(d.pidFiles).toEqual([]);
+    expect(d.servedModels).not.toHaveBeenCalled();
+  });
+
   it("does nothing on a free port", async () => {
     const d = deps({ open: new Set() });
     expect(await reclaimManagedPort(req, d)).toEqual({ kind: "free" });

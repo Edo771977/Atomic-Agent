@@ -1,0 +1,78 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { resolvePidFilePath, resolveEmbeddingPidFilePath, resolveVersionFilePath } from "../backend-paths.js";
+import { readCoreProcessIdentityAsync } from "../core/core-process-identity.js";
+import { judgeEnginePid, readEngineIdentity, readRecordedEnginePid, recordEnginePid } from "./engine-pid-identity.js";
+import { stopDaemon, stopEmbeddingDaemon } from "./daemon-lifecycle.js";
+import { findPortHolder } from "./port-holder.js";
+import { isPortOpen, reclaimManagedPort, stopProcess } from "./port-reclaim.js";
+
+const fixtures: Array<{ child: ChildProcess; dir: string }> = [];
+afterEach(async () => {
+  for (const { child, dir } of fixtures.splice(0)) {
+    if (child.exitCode === null && child.signalCode === null) {
+      const closed = new Promise<void>(done => child.once("close", () => done()));
+      child.kill();
+      await closed;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+async function fixture() {
+  const dir = mkdtempSync(join(tmpdir(), "w43-native-"));
+  const bin = join(dir, "backend", process.platform === "win32" ? "llama-server.exe" : "llama-server");
+  mkdirSync(join(dir, "backend"));
+  copyFileSync(process.execPath, bin);
+  writeFileSync(resolveVersionFilePath(dir), "{}");
+  const child = spawn(bin, ["-e", "require('net').createServer().listen(0,'127.0.0.1',function(){console.log(this.address().port)})"], {
+    stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
+  });
+  fixtures.push({ child, dir });
+  const port = await new Promise<number>((done, reject) => {
+    child.once("error", reject);
+    child.stdout!.once("data", data => done(Number(String(data).trim())));
+  });
+  expect(child.pid).toBeGreaterThan(0);
+  expect(port).toBeGreaterThan(0);
+  return { dir, bin, child, port, pid: child.pid!, pidPath: resolvePidFilePath(dir) };
+}
+
+describe.skipIf(!["linux", "win32"].includes(process.platform))("native registered PID safety, real OS and subprocesses", () => {
+  it("does not signal an unregistered process named llama-server, including its real occupied port", async () => {
+    const f = await fixture();
+    const identity = await readEngineIdentity(f.pid);
+    expect(identity.pidExecutable?.toLowerCase()).toContain("llama-server");
+    expect(identity.pidStartTimeMs).toBeGreaterThan(0);
+    writeFileSync(f.pidPath, String(f.pid));
+    writeFileSync(resolveEmbeddingPidFilePath(f.dir), String(f.pid));
+    await stopDaemon(f.dir, { port: f.port, timeoutMs: 100 });
+    await stopEmbeddingDaemon(f.dir, { port: f.port, timeoutMs: 100 });
+    await stopProcess(f.pid);
+    const holder = await findPortHolder(f.port);
+    expect(holder?.pid).toBe(f.pid);
+    const reclaimed = await reclaimManagedPort({ port: f.port, role: "chat", ownDataDir: f.dir, alias: "fixture", avoidPorts: [] });
+    expect(reclaimed.kind).toBe("moved");
+    expect(await isPortOpen(f.port)).toBe(true);
+    expect(f.child.exitCode).toBeNull();
+    expect(existsSync(`${f.pidPath}.identity.json`)).toBe(false);
+  }, 30_000);
+
+  it("signals its own registered instance but refuses a changed start time and another executable path", async () => {
+    const f = await fixture();
+    await recordEnginePid(f.pidPath, f.pid, f.bin);
+    writeFileSync(f.pidPath, String(f.pid));
+    const record = readRecordedEnginePid(f.pidPath)!;
+    expect(record?.pid).toBe(f.pid);
+    expect((await judgeEnginePid(f.pid, { record })).signal).toBe(true);
+    expect((await judgeEnginePid(f.pid, { record: { ...record, pidStartTimeMs: record.pidStartTimeMs! - 2000, pidStartId: undefined } })).signal).toBe(false);
+    expect((await judgeEnginePid(f.pid, { record: { ...record, pidExecutable: join(f.dir, "other", "llama-server") } })).signal).toBe(false);
+    const start = await readCoreProcessIdentityAsync(f.pid);
+    expect(start.pidStartTimeMs).toBe(record.pidStartTimeMs);
+    await stopDaemon(f.dir, { port: f.port, timeoutMs: 2000 });
+    expect(await isPortOpen(f.port)).toBe(false);
+  }, 30_000);
+});

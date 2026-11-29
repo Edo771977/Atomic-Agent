@@ -27,6 +27,8 @@ const deps = (image: string | null, platform: NodeJS.Platform = "win32"): Engine
   platform,
   selfPid: SELF,
   parentPid: PARENT,
+  record: { pid: 4242, pidStartTimeMs: 1700000000000, pidExecutable: image ?? "" },
+  readIdentity: async () => image === null ? {} : { pidStartTimeMs: 1700000000000, pidExecutable: image },
   readImage: async () => image,
 });
 
@@ -85,12 +87,12 @@ describe("judgeEnginePid", () => {
     expect((await judgeEnginePid(4242, deps("/usr/bin/zsh", "linux"))).signal).toBe(false);
   });
 
-  it("an unreadable image fails closed on Windows only", async () => {
+  it("an unreadable identity fails closed on every platform", async () => {
     expect(await judgeEnginePid(4242, deps(null, "win32"))).toMatchObject({ signal: false, why: "unknown" });
-    expect(await judgeEnginePid(4242, { ...deps(null), readImage: async () => { throw new Error("boom"); } }))
+    expect(await judgeEnginePid(4242, { ...deps(null), readIdentity: async () => { throw new Error("boom"); } }))
       .toMatchObject({ signal: false, why: "unknown" });
-    expect(await judgeEnginePid(4242, deps(null, "darwin"))).toEqual({ signal: true });
-    expect(await judgeEnginePid(4242, deps(null, "linux"))).toEqual({ signal: true });
+    expect((await judgeEnginePid(4242, deps(null, "darwin"))).signal).toBe(false);
+    expect((await judgeEnginePid(4242, deps(null, "linux"))).signal).toBe(false);
   });
 });
 
@@ -107,7 +109,7 @@ describe("dropNonEnginePid", () => {
     const { pidPath, logPath } = files();
     expect(await dropNonEnginePid(4242, pidPath, logPath, deps("C:\\Windows\\explorer.exe"))).toBe(true);
     expect(existsSync(pidPath)).toBe(false);
-    expect(readFileSync(logPath, "utf-8")).toContain("recorded pid 4242 is explorer.exe, not llama-server");
+    expect(readFileSync(logPath, "utf-8")).toContain("recorded pid 4242: not-engine; not signalled");
   });
 
   it("leaves the pid file of our llama-server for the stop to handle", async () => {

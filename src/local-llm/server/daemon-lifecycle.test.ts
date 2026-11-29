@@ -19,6 +19,12 @@ vi.mock("node:child_process", () => ({
   execSync: execSyncMock,
   execFile: execFileMock,
 }));
+// These launch fixtures return synthetic PIDs. OS identity capture is covered by
+// the native registered-identity suite, rather than probing unrelated host PIDs.
+vi.mock("./engine-pid-identity.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./engine-pid-identity.js")>();
+  return { ...actual, recordEnginePid: vi.fn(async () => undefined) };
+});
 /** Physical RAM as the launch reads it (`os.totalmem`); 16 GB unless a test says otherwise. */
 const totalmemMock = vi.hoisted(() => vi.fn(() => 16 * 1024 ** 3));
 vi.mock("node:os", async (importOriginal) => {

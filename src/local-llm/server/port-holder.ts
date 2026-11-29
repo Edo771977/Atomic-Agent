@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { existsSync, readlinkSync } from "node:fs";
+import { existsSync } from "node:fs";
+import { readlink as readlinkAsync } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 
 import { resolveVersionFilePath } from "../backend-paths.js";
@@ -41,7 +42,7 @@ export type RunCommand = (
 /** `execFile` with a short deadline; `null` when the tool is missing or hung. */
 export const runCommand: RunCommand = (file, args) =>
   new Promise((resolve) => {
-    execFile(
+    const child = execFile(
       file,
       [...args],
       { timeout: 3000, windowsHide: true, maxBuffer: 1024 * 1024 },
@@ -56,6 +57,7 @@ export const runCommand: RunCommand = (file, args) =>
         });
       },
     );
+    child?.stdin?.end();
   });
 
 export interface PortHolderDeps {
@@ -113,7 +115,7 @@ export async function readExecutablePath(
 ): Promise<string | null> {
   if (platform === "linux") {
     try {
-      return (readlink ?? readlinkSync)(`/proc/${pid}/exe`);
+      return await (readlink ?? readlinkAsync)(`/proc/${pid}/exe`);
     } catch {
       return null;
     }

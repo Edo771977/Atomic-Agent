@@ -12,7 +12,7 @@ import { isPortOpen } from "./process-release.js";
 import { readCoreSession } from "../core/core-state.js";
 import { recoverOrphanedCoreSessions, stopCoreSession } from "../core/core-sessions.js";
 import { findPortHolder, isStateDirInUse, type PortHolder } from "./port-holder.js";
-import { judgeEnginePid, type EnginePidDeps } from "./engine-pid-identity.js";
+import { judgeEnginePid, readRecordedEnginePid, type EnginePidDeps } from "./engine-pid-identity.js";
 import { hasOtherLiveSessions } from "./session-registry.js";
 
 /**
@@ -70,7 +70,8 @@ export interface ReclaimDeps {
   servedModels: (port: number) => Promise<string[] | null>;
   stateDirInUse: (atagDataDir: string) => Promise<boolean>;
   liveSessions: (atagDataDir: string) => boolean;
-  stopProcess: (pid: number) => Promise<void>;
+  stopProcess: (pid: number, identity?: EnginePidDeps) => Promise<void>;
+  verifyHolder?: (holder: PortHolder) => Promise<EnginePidDeps | null>;
   portOpen: (port: number) => Promise<boolean>;
   writePidFile: (dataDir: string, role: ReclaimRequest["role"], pid: number) => void;
   samePath: (a: string, b: string) => boolean;
@@ -128,7 +129,10 @@ export async function reclaimManagedPort(
     return move(req, deps, `port ${req.port} is held by Atomic Core's llama-server pid ${verdict.pid}, which Core no longer tracks`);
   }
   if (verdict.kind === "stop") {
-    await deps.stopProcess(verdict.pid);
+    const latest = await deps.findHolder(req.port);
+    const identity = latest?.pid === verdict.pid ? await deps.verifyHolder?.(latest) : null;
+    if (!identity || !(await judgeEnginePid(verdict.pid, identity)).signal) return move(req, deps, "port holder identity changed before stop");
+    await deps.stopProcess(verdict.pid, identity);
     if (await waitClosed(req.port, deps)) {
       return { kind: "stopped", pid: verdict.pid, why: verdict.why };
     }
@@ -165,6 +169,10 @@ async function judgeHolder(
       return { kind: "recover", pid: holder.pid, why: `restarted Atomic Core to stop ${who}, left running by a Core that exited` };
     }
     return { kind: "leave", why: `port ${req.port} is held by ${who}, which Atomic Core of ${holder.atagDataDir} owns` };
+  }
+  const identity = await deps.verifyHolder?.(holder);
+  if (!identity || !(await judgeEnginePid(holder.pid, identity)).signal) {
+    return { kind: "leave", why: `port ${req.port} has no verified managed process identity` };
   }
   if (deps.samePath(holder.atagDataDir, req.ownDataDir)) {
     const served = await deps.servedModels(req.port);
@@ -276,7 +284,7 @@ export async function stopProcess(pid: number, identity: EnginePidDeps = {}): Pr
     await new Promise((r) => setTimeout(r, 100));
   }
   try {
-    process.kill(pid, "SIGKILL");
+    if ((await judgeEnginePid(pid, identity)).signal) process.kill(pid, "SIGKILL");
   } catch {
     /* exited on its own at the last moment */
   }
@@ -296,6 +304,14 @@ function samePath(a: string, b: string): boolean {
 export function defaultReclaimDeps(): ReclaimDeps {
   return {
     findHolder: (port) => findPortHolder(port),
+    verifyHolder: async (holder) => {
+      if (!holder.atagDataDir) return null;
+      for (const path of [resolvePidFilePath(holder.atagDataDir), resolveEmbeddingPidFilePath(holder.atagDataDir)]) {
+        const record = readRecordedEnginePid(path);
+        if (record?.pid === holder.pid) return { record };
+      }
+      return null;
+    },
     servedModels: (port) => fetchServedModelIds(port),
     stateDirInUse: (dir) => isStateDirInUse(dir),
     liveSessions: (dir) => hasOtherLiveSessions(dir),
