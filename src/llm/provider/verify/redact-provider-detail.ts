@@ -29,6 +29,7 @@ const KEY_SHAPED = [
   /\bbearer\s+(?=[A-Za-z0-9._~+\/=-]{8,}(?![A-Za-z0-9._~+\/=-]))(?=[A-Za-z0-9._~+\/=-]*[0-9._~+\/=-])[A-Za-z0-9._~+\/=-]+/gi,
   /\bbearer\s+[A-Za-z]{24,}(?![A-Za-z0-9._~+\/=-])/gi,
 ];
+const KEY_SHAPED_HINT = /sk-|AIza|bearer/i;
 
 const CREDENTIAL_LABEL = String.raw`(?:api[_-]?(?:key|token)|auth_token|access_token|refresh_token|id_token|tokens?|key|authorization|password|secret|credential)`;
 
@@ -58,17 +59,111 @@ export function createProviderRedactor(apiKey: string) {
       patterns.push([new RegExp(`(?<![A-Za-z0-9._~+/-])${literal}${boundary}`, "g"), "***"]);
     }
   }
-  function detail(text: string, maxLen = PROVIDER_DETAIL_MAX_LEN): string {
-    let out = text;
+  function ranges(text: string): Array<[number, number]> {
+    const spans: Array<[number, number]> = [];
     // Most fields do not contain the key, even ignoring letter case.
     if (apiKey && text.toLowerCase().includes(lowerKey)) {
-      if (apiKey.length >= 8) out = out.split(apiKey).join("***");
-      else for (const [pattern, replacement] of patterns) out = out.replace(pattern, replacement);
+      if (apiKey.length >= 8) {
+        for (let at = text.indexOf(apiKey); at !== -1; at = text.indexOf(apiKey, at + apiKey.length)) {
+          spans.push([at, at + apiKey.length]);
+        }
+      } else {
+        for (const [pattern, replacement] of patterns) {
+          for (const match of text.matchAll(pattern)) {
+            spans.push([match.index + (replacement === "$1***" ? match[1]!.length : 0), match.index + match[0].length]);
+          }
+        }
+      }
     }
-    for (const pattern of KEY_SHAPED) out = out.replace(pattern, "***");
-    return out.slice(0, maxLen);
+    for (const pattern of KEY_SHAPED_HINT.test(text) ? KEY_SHAPED : []) {
+      const occupied = mergeRanges([...spans]);
+      let cursor = 0;
+      for (const match of text.matchAll(pattern)) {
+        const end = match.index + match[0].length;
+        // Known-key masking takes precedence, as in the sequential redactor:
+        // it already interrupts a bearer/vendor-shaped token with "***".
+        while (cursor < occupied.length && occupied[cursor]![1] <= match.index) cursor++;
+        if (cursor === occupied.length || occupied[cursor]![0] >= end) spans.push([match.index, end]);
+      }
+    }
+    return spans;
   }
-  return { detail, error: (value: unknown) => redactError(value, detail) };
+  function detail(text: string, maxLen = PROVIDER_DETAIL_MAX_LEN): string {
+    return maskRanges(text, ranges(text)).slice(0, maxLen);
+  }
+  function jsonRanges(text: string, depth = 0): Array<[number, number]> {
+    const spans = ranges(text);
+    let lastEnd = 0;
+    let lastString = "";
+    // Scan source tokens rather than reserializing a parsed object: numbers,
+    // formatting and values beyond the object-visit/depth budgets stay intact.
+    for (const match of text.matchAll(/"(?:[^"\\]|\\[\s\S])*"/g)) {
+      const quoted = match[0];
+      let decoded: string;
+      try { decoded = quoted.includes("\\") ? JSON.parse(quoted) as string : quoted.slice(1, -1); }
+      catch { continue; }
+      const field = /^\s*:\s*$/.test(text.slice(lastEnd, match.index)) ? lastString : "";
+      const prefix = CREDENTIAL_FIELD.test(field) ? `${field}=` : "";
+      const hidden = ranges(prefix + decoded);
+      // OpenRouter raw bodies can themselves be JSON encoded inside a string.
+      // Each additional encoded layer grows exponentially; 16 covers the
+      // entire 64 KiB HTTP body while bounding arbitrary standalone callers.
+      if (depth < 16 && /^[\s]*[\[{]/.test(decoded)) {
+        for (const [start, end] of jsonRanges(decoded, depth + 1)) {
+          hidden.push([start + prefix.length, end + prefix.length]);
+        }
+      }
+      if (hidden.length) {
+        // Each decoded UTF-16 unit maps back to its original JSON spelling.
+        const offsets: number[] = [];
+        for (let at = 1; at < quoted.length - 1;) {
+          offsets.push(at);
+          at += quoted[at] === "\\" ? (quoted[at + 1] === "u" ? 6 : 2) : 1;
+        }
+        offsets.push(quoted.length - 1);
+        for (const [start, end] of hidden) {
+          if (start < prefix.length) continue;
+          spans.push([match.index + offsets[start - prefix.length]!, match.index + offsets[end - prefix.length]!]);
+        }
+      }
+      lastEnd = match.index + quoted.length;
+      lastString = decoded;
+    }
+    return spans;
+  }
+  function json(text: string, maxLen = PROVIDER_DETAIL_MAX_LEN, sourceEnd = text.length): string {
+    const spans = jsonRanges(text);
+    // Decode complete source strings even when the public preview ends inside
+    // one; otherwise escaped credential contexts could survive the cutoff.
+    const bounded = spans.filter(([start]) => start < sourceEnd)
+      .map(([start, end]): [number, number] => [start, Math.min(end, sourceEnd)]);
+    return maskRanges(text.slice(0, sourceEnd), bounded).slice(0, maxLen);
+  }
+  return { detail, json, error: (value: unknown) => redactError(value, detail) };
+}
+
+function maskRanges(text: string, spans: Array<[number, number]>): string {
+  if (!spans.length) return text;
+  const merged = mergeRanges(spans);
+  const parts: string[] = [];
+  let at = 0;
+  for (const [start, end] of merged) {
+    parts.push(text.slice(at, start), "***");
+    at = end;
+  }
+  parts.push(text.slice(at));
+  return parts.join("");
+}
+
+function mergeRanges(spans: Array<[number, number]>): Array<[number, number]> {
+  spans.sort((a, b) => a[0] - b[0]);
+  const merged: Array<[number, number]> = [];
+  for (const span of spans) {
+    const previous = merged.at(-1);
+    if (previous && span[0] < previous[1]) previous[1] = Math.max(previous[1], span[1]);
+    else merged.push([...span]);
+  }
+  return merged;
 }
 
 export function redactProviderDetail(

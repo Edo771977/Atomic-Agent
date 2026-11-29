@@ -1153,15 +1153,15 @@ async function httpErrorFromResponse(
     localKind,
     ...(localKind === null ? {} : { localAdvice: localBadRequestAdvice(localKind, text) }),
   };
-  // Redact decoded JSON strings before serializing public previews. Otherwise
-  // escaped whitespace can hide a credential context or its trailing boundary.
+  // Locate credentials in raw and decoded strings, then mask source ranges.
+  // Preserve the provider's bytes and the parser's decoded metadata.raw tail.
   const redactor = createProviderRedactor(deps.apiKey);
-  let safeText = text;
-  try { safeText = JSON.stringify(redactor.error(JSON.parse(text))); }
-  catch { /* Non-JSON error bodies use the ordinary text redactor. */ }
+  const safeText = redactor.json(text, Number.POSITIVE_INFINITY);
+  const previewLength = Math.min(text.length, parsed.text.length);
   const body: ProviderErrorBody = {
     ...redactor.error(parsed) as ProviderErrorBody,
-    text: redactor.detail(safeText, parsed.text.length),
+    text: redactor.json(text, Number.POSITIVE_INFINITY, previewLength)
+      + redactor.json(parsed.text.slice(previewLength), Number.POSITIVE_INFINITY),
   };
   // The standard `retry-after` header wins; some providers advertise
   // their cooldown only inside the error JSON (Gemini's OpenAI-compat
@@ -1175,7 +1175,7 @@ async function httpErrorFromResponse(
   const keyMissing =
     (res.status === 401 || res.status === 403) && !sentCredential(deps);
   const error = new OpenAiHttpError(
-    `openai provider ${res.status}: ${redactor.detail(safeText, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
+    `openai provider ${res.status}: ${safeText.slice(0, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
     res.status,
     `${deps.baseUrl}${path}`,
     false,

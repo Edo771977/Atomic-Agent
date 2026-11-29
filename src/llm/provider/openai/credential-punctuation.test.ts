@@ -2,12 +2,14 @@ import { inspect } from "node:util";
 import { describe, expect, it, vi } from "vitest";
 import { OpenAiHttpError } from "./openai-http.js";
 import { OpenAiProvider } from "./openai-provider.js";
-import { redactProviderDetail, redactProviderError } from "../verify/redact-provider-detail.js";
+import { parseProviderErrorBody } from "./parse-provider-error-body.js";
+import { createProviderRedactor, redactProviderDetail, redactProviderError } from "../verify/redact-provider-detail.js";
 
 const keys = ["k", "1", "ab", "abc", "Zx9q", "abc123x", "none"];
 
 it.each(["k", "abc", "long-fixture-key"])("bounds regex compilations for a 64 KiB JSON body with %j", key => {
-  const body = JSON.parse(`[${'"",'.repeat(21_800)}"Bearer ${key.toUpperCase()}"]`);
+  const raw = `[${'"",'.repeat(21_800)}"Bearer ${key.length >= 8 ? key : key.toUpperCase()}"]`;
+  const body = JSON.parse(raw);
   const NativeRegExp = RegExp;
   let compilations = 0;
   vi.stubGlobal("RegExp", new Proxy(NativeRegExp, {
@@ -15,7 +17,9 @@ it.each(["k", "abc", "long-fixture-key"])("bounds regex compilations for a 64 Ki
   }));
   try {
     const safe = redactProviderError(body, key) as string[];
+    const preview = createProviderRedactor(key).json(raw, Number.POSITIVE_INFINITY);
     expect(compilations).toBeLessThan(10);
+    expect(preview).toBe(`[${'"",'.repeat(21_800)}"Bearer ***"]`);
     expect(safe.filter(value => value !== undefined).length).toBeLessThanOrEqual(1_024);
     // A bounded preview must drop unvisited nodes, never copy their secrets.
     expect(inspect(safe, { maxArrayLength: Infinity })).not.toContain(`Bearer ${key.toUpperCase()}`);
@@ -129,6 +133,31 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each([
+    '{ "error": {"message":"Provider returned error", "metadata":{"raw":"api_key: k.\\nupstream details"}} }',
+    JSON.stringify({ error: { message: "Provider returned error", metadata: {
+      raw: JSON.stringify({ error: { message: "api_key: k.\nupstream details" } }),
+    } } }),
+    '{ "error": {"message":"api_key: k", "id":12345678901234567890} }',
+    '{"error":{"message":"api_key: k","detail":' + '{"nested":'.repeat(20) + '"Bearer k"' + '}'.repeat(20) + '}}',
+    '{"error":{"message":"api_key: \\u006b.\\ninvalid", "api_key":"\\u006b"}}',
+    '{"error":{"message":"api\\u0020key: \\u006b.\\n' + 'x'.repeat(3_000) + '"}}',
+    // A valid 64 KiB array exceeds the object-visit budget, but its source
+    // text and the credential at the end must still be preserved/masked.
+    `[${'"",'.repeat(21_800)}"Bearer k"]`,
+  ])("preserves original JSON diagnostics and decoded upstream text: %s", async raw => {
+    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: "k",
+      defaultChatModel: "alias", fetchImpl: async () => new Response(raw, { status: 401 }) });
+    let caught: unknown;
+    try { await complete(provider, mode); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(OpenAiHttpError);
+    const error = caught as OpenAiHttpError;
+    const mask = (text: string) => text.replaceAll("\\u006b", "***").replaceAll("api_key: k", "api_key: ***").replaceAll("Bearer k", "Bearer ***");
+    expect(error.body?.text).toBe(mask(parseProviderErrorBody(raw).text));
+    expect(error.message).toBe(`openai provider 401: ${mask(raw).slice(0, 300)}`);
+    expect(error.stack).toContain(error.message);
+    if (raw.includes("metadata")) expect(error.body?.upstreamMessage).toBe("api_key: ***.\nupstream details");
+  });
   it.each(["k", "1", "ab"])("preserves ordinary token prose containing short credential %j", async key => {
     for (const message of [`token ${key} of 3`, `token ${key}-means`, "token limit", "key-value store", "token-based auth"]) {
       expect(redactProviderDetail(message, key)).toBe(message);
@@ -160,6 +189,7 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
       for (const unicode of [false, true]) {
         const json = JSON.stringify({ error: { message } });
         const raw = unicode ? json.replaceAll(" ", "\\u0020").replaceAll("\\n", "\\u000a").replaceAll("\\t", "\\u0009") : json;
+        const safeJson = unicode ? JSON.stringify(safe).replaceAll(" ", "\\u0020").replaceAll("\\n", "\\u000a").replaceAll("\\t", "\\u0009") : JSON.stringify(safe);
         const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
           defaultChatModel: "alias", fetchImpl: async () => new Response(raw, { status: 401 }) });
         let caught: unknown;
@@ -167,9 +197,9 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
         expect(caught).toBeInstanceOf(OpenAiHttpError);
         const error = caught as OpenAiHttpError;
         expect(error.body?.message, raw).toBe(safe);
-        expect(error.body?.text, raw).toContain(JSON.stringify(safe));
-        expect(error.message, raw).toContain(JSON.stringify(safe));
-        expect(error.stack, raw).toContain(JSON.stringify(safe));
+        expect(error.body?.text, raw).toContain(safeJson);
+        expect(error.message, raw).toContain(safeJson);
+        expect(error.stack, raw).toContain(safeJson);
         expect(inspect(error), raw).not.toContain(message);
       }
     }
