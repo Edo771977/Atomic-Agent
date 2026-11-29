@@ -160,10 +160,10 @@ export class FileTriggerManager {
 
   private fireIfOwner(task: FileTriggerFire, claimKey: string): void {
     if (!this.leading) return;
-    if (this.options.confirmLeader && !this.options.confirmLeader()) {
-      this.options.logger?.info("file trigger hit left to the leading process", { trigger: task.trigger });
-      return;
-    }
     this.options.fire(task, claimKey);
+    // A delivered event belongs to its durable claim, even after lock handover.
+    // Observe lost leadership only after committing; the next watcher ignores
+    // files in its initial scan and cannot replace this debounced delivery.
+    this.options.confirmLeader?.();
   }
 }

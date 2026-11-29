@@ -70,6 +70,24 @@ function world() {
 }
 
 describe("file triggers across a leadership hand-over (ATO-2508)", () => {
+  it("keeps the old leader's debounced event when the new leader scans it as pre-existing", async () => {
+    const w = world();
+    const a = w.processOn("A"); const b = w.processOn("B");
+    a.tick(); b.tick(); await settle();
+    a.watches[0]!.listeners.onReady();
+    const file = join(INBOX, "during-debounce.pdf");
+    w.disk.write(file, "%PDF");
+    a.watches[0]!.listeners.onEvent("add", file);
+    const oldWatcher = a.manager.watcher("inbox")!;
+    w.holder.pid = "B";
+    b.tick(); await settle();
+    b.watches[0]!.listeners.onEvent("add", file); // Initial scan, ignored.
+    b.watches[0]!.listeners.onReady();
+    w.time.flush(); await oldWatcher.whenIdle();
+    await b.manager.watcher("inbox")!.whenIdle();
+    expect(a.out.fired.length + b.out.fired.length).toBe(1);
+    await a.scheduler.stop(); await b.scheduler.stop();
+  });
   it("files one task for a file written before the old leader's next tick", async () => {
     const w = world();
     const a = w.processOn("A");
@@ -101,8 +119,7 @@ describe("file triggers across a leadership hand-over (ATO-2508)", () => {
     await bWatcher.whenIdle();
     await settle();
 
-    expect(a.out.fired).toEqual([]);
-    expect(b.out.fired.map((f) => f.userMessage)).toEqual(["add scan.pdf"]);
+    expect([...a.out.fired, ...b.out.fired].map(f => f.userMessage)).toEqual(["add scan.pdf"]);
     // A stood by on the hit itself, not on its next tick.
     expect(a.watches[0]!.closed).toBe(true);
     await a.scheduler.stop();

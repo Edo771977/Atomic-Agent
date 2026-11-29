@@ -16,8 +16,7 @@ import type { StructuredLogger } from "../../tracing/structured-logger.js";
  * and each hit files a task the way a webhook hit does: the trigger
  * never calls `runTurn` itself. `null` when none are configured.
  *
- * Each hit first re-asks leadership (`confirmLeader`, the scheduler's
- * `confirmLeadership`) and commits its claim with its task in tasks.sqlite, so a hit
+ * Each delivered hit commits its claim with its task in tasks.sqlite, so a hit
  * seen by both processes around a hand-over files one task (ATO-2508).
  */
 export function createRuntimeFileTriggers(args: {
