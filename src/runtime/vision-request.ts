@@ -2,6 +2,7 @@ import type { AtomicAgentConfig } from "../config/index.js";
 import { isLoopbackHost, isOfflineNetwork } from "../llm/offline-network.js";
 import { assertProviderAllowed, hasProjectConstraints, type ProviderEndpoint } from "../llm/provider-policy.js";
 import type { LlmProvider } from "../llm/provider/llm-provider.js";
+import { isLocalServerUrl } from "../llm/provider/openai/local-server-url.js";
 import { resolveLlmConfig } from "../llm/provider/registry/provider-types.js";
 import { isPrivacyShieldEnabledForRequest } from "../privacy/index.js";
 import type { FusionTurnBudget } from "../tools/fusion/turn-budget.js";
@@ -14,7 +15,7 @@ import { resolveModelPricingFor } from "./resolve-model-pricing.js";
  * unprotected cloud turn and the same provider/host policy as text. */
 export function createVisionRequestPreparer(deps: {
   readConfig: () => AtomicAgentConfig;
-  endpoint: (provider: LlmProvider) => (ProviderEndpoint & { privacyShield?: "on" | "off" | "auto" }) | undefined;
+  endpoint: (provider: LlmProvider) => (ProviderEndpoint & { kind?: string; privacyShield?: "on" | "off" | "auto" }) | undefined;
   localOnly?: () => boolean;
   turnBudget?: FusionTurnBudget;
   dailyBudget?: () => DailySpendBudget | undefined;
@@ -31,6 +32,10 @@ export function createVisionRequestPreparer(deps: {
       assertProviderAllowed(provider.id, { constraintsActive: () => hasProjectConstraints(config), endpoint: () => endpoint });
       if (loopback) return;
       if (isOfflineNetwork() || config.network?.offline) throw new Error("offline mode refuses remote image requests");
+      // Match text: llama-server is a configured local inference link;
+      // compatible adapters use the shared wildcard/LAN/Docker classifier.
+      // The legacy endpoint.local flag alone also labels public custom URLs.
+      if (endpoint.kind === "llama-server" || isLocalServerUrl(endpoint.url)) return;
       if (ctx.modelMode === "local" || deps.localOnly?.()) throw new Error("a local-only turn cannot send images to a remote host");
       const entry = resolveLlmConfig(config).providers.find(p => p.id === provider.id);
       if (isPrivacyShieldEnabledForRequest(ctx.sessionId) || endpoint.privacyShield === "on" || entry?.privacy?.shield === "on") {

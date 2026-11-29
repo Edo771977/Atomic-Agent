@@ -56,7 +56,7 @@ async function buildOrSkip(
  * was built from.
  */
 export type ConstraintsActive = () => boolean;
-type ImageRequestPolicy = ProviderEndpoint & { privacyShield?: "on" | "off" | "auto" };
+type ImageRequestPolicy = ProviderEndpoint & { kind: LlmProviderConfigEntry["kind"]; privacyShield?: "on" | "off" | "auto" };
 
 /**
  * Most per-turn model copies kept per provider (ATO-1148); the least
@@ -201,7 +201,8 @@ export class ProviderRegistry {
   private rememberImagePolicy(provider: LlmProvider, entry: LlmProviderConfigEntry): void {
     const endpoint = endpointReader(entry);
     const shield = entry.privacy?.shield;
-    this.imagePolicies.set(provider, () => ({ ...endpoint(), ...(shield === undefined ? {} : { privacyShield: shield }) }));
+    const kind = entry.kind;
+    this.imagePolicies.set(provider, () => ({ ...endpoint(), kind, ...(shield === undefined ? {} : { privacyShield: shield }) }));
   }
 
   /** Policy of this loaded handle: an id reload cannot reclassify an in-flight image. */

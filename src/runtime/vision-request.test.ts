@@ -32,6 +32,41 @@ function fixture(url = "https://remote.invalid", turnBudget?: FusionTurnBudget) 
 }
 
 describe("vision preflight before file bytes", () => {
+  it.each([
+    ["llama-server", "http://0.0.0.0:9000", false],
+    ["llama-server", "http://192.0.2.2:9000", false],
+    ["openai-compatible", "http://0.0.0.0:9000", false],
+    ["openai-compatible", "http://ollama:11434", false],
+    ["llama-server", "http://192.0.2.2:9000", true],
+  ] as const)("admits the text-classified local %s at %s (shield=%s)", async (kind, url, shield) => {
+    const f = fixture(url);
+    setPrivacyShieldEnabled(shield);
+    const prepareRequest = createVisionRequestPreparer({ readConfig: () => f.config,
+      endpoint: () => ({ local: true, kind, url }), localOnly: () => true });
+    const tool = buildVisionDescribeTool({ provider: f.provider, prepareRequest, maxImageBytes: 1000, maxImagesPerCall: 2 });
+    expect((await tool.run({ path: f.path, prompt: "describe" }, { ...f.ctx, modelMode: "local" })).status).toBe("ok");
+    expect(f.sent).toHaveBeenCalledOnce();
+  });
+
+  it.each(["local", "shield"])("a legacy local flag cannot admit a public compatible host under %s", async posture => {
+    const f = fixture();
+    setPrivacyShieldEnabled(posture === "shield");
+    const prepareRequest = createVisionRequestPreparer({ readConfig: () => f.config,
+      endpoint: () => ({ local: true, kind: "openai-compatible", url: "https://remote.invalid" }) });
+    const tool = buildVisionDescribeTool({ provider: f.provider, prepareRequest, maxImageBytes: 1000, maxImagesPerCall: 2 });
+    const read = vi.spyOn(imageLoader, "loadImageFile");
+    expect((await tool.run({ path: f.path, prompt: "describe" }, { ...f.ctx, ...(posture === "local" ? { modelMode: "local" as const } : {}) })).status).toBe("error");
+    expect(read).not.toHaveBeenCalled(); expect(f.sent).not.toHaveBeenCalled();
+  });
+
+  it("offline still refuses non-loopback local servers before reading", async () => {
+    const f = fixture("http://ollama:11434"); setOfflineNetwork(true);
+    const read = vi.spyOn(imageLoader, "loadImageFile");
+    const result = await f.tool.run({ path: f.path, prompt: "describe" }, f.ctx);
+    expect(result.status).toBe("error"); expect(result.summary).toContain("offline");
+    expect(read).not.toHaveBeenCalled(); expect(f.sent).not.toHaveBeenCalled();
+  });
+
   it.each(["local", "offline", "shield"])("refuses remote images in %s posture before opening the file", async (posture) => {
     const f = fixture();
     if (posture === "offline") setOfflineNetwork(true);
