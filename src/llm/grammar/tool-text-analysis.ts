@@ -26,7 +26,7 @@ export function createToolTextInspector(inspect: ToolTextAnalyzer = inspectToolT
 interface Frame {
   start: number; object: boolean; keys: Set<string>; name: string; identity: string;
   identities: Record<string, unknown>;
-  pending: string; description: boolean; schema: boolean; schemaContext: boolean;
+  pending: string; description: boolean; schemaTypeObject: boolean; schemaProperties: boolean; schemaContext: boolean;
   parameterOwner?: Frame;
 }
 
@@ -49,7 +49,12 @@ export function inspectToolText(text: string, depth = 0, inspectChild?: ToolText
     frame.pending = key;
     if (key === "action_input") frame.identities.action_input = true;
     if (key === "description") frame.description = true;
-    if (frame.parameterOwner && (key === "type" || key === "properties")) frame.parameterOwner.schema = true;
+    if (frame.parameterOwner && key === "properties") frame.parameterOwner.schemaProperties = true;
+    if (frame.parameterOwner && key === "type") {
+      const at = skipSpace(text, from);
+      const end = stringEnd(text, at);
+      frame.parameterOwner.schemaTypeObject = text.slice(at + 1, end - 1) === "object";
+    }
     if (key === "tool" || key === "name" || key === "action") {
       const at = skipSpace(text, from);
       if (text[at] === '"' || text[at] === "'") {
@@ -66,7 +71,8 @@ export function inspectToolText(text: string, depth = 0, inspectChild?: ToolText
       const parent = stack[stack.length - 1];
       const parameterOwner = ch === "{" && parent?.pending === "parameters" ? parent : undefined;
       stack.push({ start: i, object: ch === "{", keys: new Set(), name: "", identity: "", identities: {}, pending: "",
-        description: false, schema: false, schemaContext: parent?.schemaContext === true || parameterOwner !== undefined, parameterOwner });
+        description: false, schemaTypeObject: false, schemaProperties: false,
+        schemaContext: parent?.schemaContext === true || parameterOwner !== undefined, parameterOwner });
     } else if (ch === "}" || ch === "]") {
       const frame = stack.pop();
       if (frame?.object === (ch === "}")) {
@@ -108,7 +114,8 @@ export function inspectToolText(text: string, depth = 0, inspectChild?: ToolText
     i++;
   }
   for (const frame of stack) finish(frame, text.length, false);
-  for (const { frame, candidate } of named) candidate.schema = frame.schema || frame.schemaContext || frame.description;
+  for (const { frame, candidate } of named) candidate.schema = frame.schemaContext ||
+    (frame.schemaTypeObject && frame.schemaProperties && [...frame.keys].every(key => ["name", "tool", "description", "parameters", "strict"].includes(key)));
   return result;
 }
 

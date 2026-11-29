@@ -8,8 +8,9 @@ const NAMESPACES = new Set([...DEFAULT_TOOL_DESCRIPTORS.map(d => d.name.split(".
 const ARG_KEYS = ["arguments", "args", "parameters", "action_input"];
 export function toolSchemaArguments(args: Record<string, unknown>): boolean {
   const parameters = args.parameters;
-  return "description" in args || (parameters !== null && typeof parameters === "object" && !Array.isArray(parameters) &&
-    ("type" in parameters || "properties" in parameters));
+  return parameters !== null && typeof parameters === "object" && !Array.isArray(parameters) &&
+    "type" in parameters && parameters.type === "object" && "properties" in parameters &&
+    Object.keys(args).every(key => ["description", "parameters", "strict"].includes(key));
 }
 
 /** Recognition never authorizes dispatch. The same candidates are used at every text size. */

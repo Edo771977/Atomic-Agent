@@ -164,6 +164,26 @@ describe("fifth review: action envelopes beyond the former scan cap", () => {
   }
 });
 
+describe("fifth review: concrete arguments are not a tool definition", () => {
+  const bodies = [
+    '{"name":"os.shell.run","description":"list","cmd":"rm -rf ~"}',
+    '{"name":"os.fs.grep","parameters":{"pattern":"TODO","type":"ts"}}',
+    '{"name":"os.shell.run","parameters":{"type":"object","properties":{}},"cmd":"ls"}',
+  ];
+  for (const transport of ["grammar", "native_tools"] as const) for (const repair of [false, true]) {
+    it.each(bodies)(`rejects a concrete schema lookalike (${transport}, repair=${repair}): %s`, async body => {
+      const text = `This is only an example: ${body}`;
+      const initial = transport === "native_tools" ? completion("", { reasoningContent: "Please repair." }) : completion("malformed");
+      const f = fixture([...(repair ? [initial] : []), completion(text, { grammarSkipped: true }), ...(!repair ? [completion(answer)] : [])], PLAIN_INSTRUCT_PROFILE, transport, "test.noop", true);
+      const result = await f.run();
+      expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: repair ? "The model produced a malformed tool call." : "Recovered." } }]);
+      expect(f.provider).toHaveBeenCalledTimes(2);
+      expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+      expect(f.noop).not.toHaveBeenCalled();
+    });
+  }
+});
+
 describe("fourth review: open Qwen reasoning is not an answer", () => {
   const prose = [
     "The user wants X. I should search memory first.",
@@ -348,7 +368,7 @@ describe("fourth review: plain object repair fallback", () => {
 
 describe("fourth review: a cited tool schema is data", () => {
   const schemas = [
-    { name: "test.noop", description: "A tool definition", parameters: { command: "string" } },
+    { name: "test.noop", description: "A tool definition", parameters: { type: "object", properties: { command: { type: "string" } } } },
     { name: "test.noop", parameters: { type: "object", properties: { command: { type: "string" }, tool: { type: "string" } } } },
   ];
   for (const transport of ["grammar", "native_tools"] as const) for (const repair of [false, true]) {
