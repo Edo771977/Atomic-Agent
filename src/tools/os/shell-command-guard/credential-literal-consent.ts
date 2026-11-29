@@ -69,6 +69,7 @@ export function credentialLiteralCodeConsent(input: GuardInput): boolean {
       if (/^\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})(?=$|\$(?:\{IFS\}|IFS\b))/.test(words[0] ?? "")) return true;
       if (["eval", "source", ".", "trap", "exec", "at", "batch", "watch", "sudo"].includes(name)) return true;
       if (name === "env" && args.some(arg => /^-[A-Za-z0-9]*S/.test(arg) || arg === "--split-string" || arg.startsWith("--split-string="))) return true;
+      if (name === "script" && scriptInput) return true;
       if (["script", "su"].includes(name) && args.some(arg => /^(?:-[A-Za-z]*c|--command)$/.test(arg) || arg.startsWith("--command="))) return true;
       if (["find", "gfind"].includes(name) && args.some(arg => ["-exec", "-execdir"].includes(arg))) return true;
       if (name === "parallel" && (words.length > 1 || scriptInput)) return true;

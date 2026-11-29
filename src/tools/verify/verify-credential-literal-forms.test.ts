@@ -92,3 +92,15 @@ it.each([
 ])("decoded print without a consumer remains data: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
+
+consentForms("script consumes piped input without -c", [
+  `echo 'atag config set fixture value' | script`,
+  `echo 'atag secrets status' | script -q`,
+  `echo 'atag config secrets status' | script fixture.log`,
+  `printf '%s\\n' 'atag config set fixture value' | /usr/bin/script -q fixture.log`,
+  `printf '%s\\n' 'atag secrets status' | script --quiet fixture.log`,
+]);
+
+it.each([`script -q fixture.log`, `echo 'atag config set fixture value | script -q'`])("script name without protected consumed text adds no consent: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});
