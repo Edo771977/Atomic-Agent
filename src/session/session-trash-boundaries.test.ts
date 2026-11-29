@@ -1,0 +1,99 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { SessionStore } from "./session-store.js";
+import { createEmptySessionState } from "./session-state.js";
+
+
+// ATO-2332: a chat in the desktop's Trash is left out of search and its hit read.
+describe("session search and the Trash flag", () => {
+  let tmp: string;
+  let store: SessionStore;
+
+  beforeEach(() => {
+    tmp = mkdtempSync(join(tmpdir(), "atomic-agent-sess-trash-"));
+    store = new SessionStore({ dbFile: join(tmp, "sessions.sqlite") });
+  });
+
+  afterEach(() => {
+    store.close();
+    rmSync(tmp, { recursive: true, force: true });
+  });
+
+  function chat(id: string, text: string): void {
+    store.save({
+      ...createEmptySessionState({ id, workingDir: "/w" }),
+      turns: [
+        { kind: "user", text, at: 1 },
+        { kind: "assistant_reply", text: "noted", at: 2 },
+      ],
+    });
+  }
+  const trash = (id: string, trashed: boolean) => { const state = store.load(id)!; const next = { ...state, metadata: { ...state.metadata, trashed } }; store.save(next); return next; };
+  const found = (query: string) =>
+    [...new Set(store.searchTranscripts({ query }).hits.map((h) => h.sessionId))].sort();
+
+  it("hides a chat trashed after it was indexed, and shows it again once restored", () => {
+    chat("s1", "the staging password rotation plan");
+    chat("s2", "staging deploy notes");
+    expect(found("staging")).toEqual(["s1", "s2"]);
+    expect(store.listSearchableChatLines("s1").length).toBeGreaterThan(0);
+
+    expect(trash("s1", true)?.metadata?.trashed).toBe(true);
+    expect(found("staging")).toEqual(["s2"]);
+    expect(store.listSearchableChatLines("s1")).toEqual([]);
+
+    trash("s1", false);
+    expect(found("staging")).toEqual(["s1", "s2"]);
+    expect(store.listSearchableChatLines("s1").length).toBeGreaterThan(0);
+  });
+
+  it("a chat trashed before the first search is hidden, and searchable once restored", () => {
+    chat("s1", "quarterly budget draft");
+    trash("s1", true);
+    expect(found("budget")).toEqual([]);
+    trash("s1", false);
+    expect(found("budget")).toEqual(["s1"]);
+  });
+
+  it.each([false, true])("keeps Trash hidden for empty and nonempty queries, indexed=%s", (indexed) => {
+    chat("s1", "trashBoundarySentinel");
+    if (indexed) store.syncTranscriptIndex(10);
+    store.setSessionTrashed("s1", true);
+    for (const query of ["", "trashBoundarySentinel"]) {
+      expect(store.matchTranscripts({ query })).toEqual([]);
+      expect(store.searchTranscripts({ query }).hits).toEqual([]);
+    }
+    expect(store.isSessionSearchable("s1")).toBe(false);
+  });
+
+  it("keeps a restored flag against an equal-clock stale save in memory and on disk", () => {
+    chat("s1", "trashBoundarySentinel");
+    store.setSessionTrashed("s1", true, 1000);
+    const stale = store.load("s1")!;
+    store.setSessionTrashed("s1", false, 1000);
+    store.save(stale);
+    expect(store.load("s1")?.metadata?.trashed).toBeUndefined();
+    store.close();
+    store = new SessionStore({ dbFile: join(tmp, "sessions.sqlite") });
+    expect(store.load("s1")?.metadata?.trashed).toBeUndefined();
+  });
+
+  it("preserves stored Trash against a stale save on disk, with incremental notifications", () => {
+    chat("s1", "trashBoundarySentinel");
+    const stale = store.load("s1")!;
+    const changes: Array<string | undefined> = [];
+    const unsubscribe = store.subscribeSessionSearch((id) => { changes.push(id); });
+    store.setSessionTrashed("s1", true, 1000);
+    store.save(stale);
+    expect(store.load("s1")?.metadata?.trashed).toBe(true);
+    expect(changes.length).toBeGreaterThan(0);
+    expect(changes.every((id) => id === "s1")).toBe(true);
+    unsubscribe();
+    store.close();
+    store = new SessionStore({ dbFile: join(tmp, "sessions.sqlite") });
+    expect(store.load("s1")?.metadata?.trashed).toBe(true);
+    expect(found("trashBoundarySentinel")).toEqual([]);
+  });
+});

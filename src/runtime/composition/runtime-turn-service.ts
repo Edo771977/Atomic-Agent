@@ -89,7 +89,8 @@ type RuntimeTraces = ReturnType<typeof createRuntimeTraces>;
 
 export interface RuntimeTurnDependencies {
   sessions: {
-    sessionStore: Pick<SessionStore, "save" | "load" | "beginTurn" | "releaseTurn" | "finishTurn" | "checkpointTurn">;
+    sessionStore: Pick<SessionStore, "save" | "load" | "beginTurn" | "releaseTurn" | "finishTurn" | "checkpointTurn">
+      & Partial<Pick<SessionStore, "loadHeadlessResume">>;
     turnContext: RuntimeTraces["turnContext"];
     turnRequests: Map<string, string>;
     /**
@@ -1278,6 +1279,7 @@ export function createRuntimeTurnService(
       eventHook?: TurnEventHook;
       origin?: TurnOrigin;
       requestedByToken?: string;
+      requirePublicSession?: boolean;
       providerId?: string;
       /** See `executeTurn`'s `model`. */
       model?: string;
@@ -1359,7 +1361,10 @@ export function createRuntimeTurnService(
       // behaviour.
       run: () =>
         timeTurn(session.id, origin, () => {
-          const fresh = sessionStore.load(session.id) ?? session;
+          const fresh = runOptions.requirePublicSession === true
+            ? sessionStore.loadHeadlessResume?.(session.id)
+            : sessionStore.load(session.id) ?? session;
+          if (fresh === null || fresh === undefined) throw new Error("chat unavailable");
           // ATO-42: on the copy the turn runs and saves, never before the lock.
           applySessionProject(fresh, runOptions.project);
           return executeTurn(fresh, userMessage, runOptions);
