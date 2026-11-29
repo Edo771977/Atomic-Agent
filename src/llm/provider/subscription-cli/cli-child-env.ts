@@ -52,10 +52,15 @@ function proxyCarriesBlockedSecret(value: string, blocked: ReadonlySet<string>):
   try {
     const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`);
     const raw = [url.username, url.password, url.pathname, url.search, url.hash];
-    const decoded = raw.map(part => decodeURIComponent(part));
-    // A decoded literal '%' is valid proxy auth; decode only remaining escapes.
-    const twice = decoded.map(part => part.replace(/(?:%[0-9a-f]{2})+/gi, escapes => Buffer.from(escapes.replaceAll("%", ""), "hex").toString("utf8")));
-    const content = [...raw, ...decoded, ...twice, ...[raw, decoded, twice].map(parts => `${parts[0]}:${parts[1]}`)];
+    const stages = [raw, raw.map(part => decodeURIComponent(part))];
+    for (let pass = 1; pass < 5; pass++) {
+      const previous = stages.at(-1)!;
+      // A decoded literal '%' is valid proxy auth; decode only remaining escapes.
+      const next = previous.map(part => part.replace(/(?:%[0-9a-f]{2})+/gi, escapes => Buffer.from(escapes.replaceAll("%", ""), "hex").toString("utf8")));
+      if (next.every((part, index) => part === previous[index])) break;
+      stages.push(next);
+    }
+    const content = [...stages.flat(), ...stages.map(parts => `${parts[0]}:${parts[1]}`)];
     return [...blocked].some(secret => secret.length > 0 && (url.hostname.toLowerCase().includes(secret.toLowerCase()) || content.some(part => part.includes(secret))));
   } catch {
     // Ambiguous/malformed proxy content cannot establish independent routing/auth.

@@ -73,6 +73,6 @@ Non-secret operating selectors CLAUDE_CODE_USE_BEDROCK, AWS_REGION, AWS_PROFILE,
 
 AWS_DEFAULT_REGION, ANTHROPIC_VERTEX_PROJECT_ID, CLOUD_ML_REGION and AWS_CONFIG_FILE are retained as operating selectors. npm_config_https_proxy and npm_config_registry are admitted without userinfo and checked for blocked values; npm_config_noproxy preserves its destinations with userinfo removed, like NO_PROXY. These names do not enable credential-prefix passthrough.
 
-Proxy credential checks retain raw, decoded and twice-percent-decoded forms, including combined username/password. A blocked value cannot be forwarded through double-encoded userinfo; independent proxy credentials containing a literal percent remain supported.
+Proxy credential checks retain the raw form and each percent-decoded form until stable, with at most five decoding passes, including combined username/password. A blocked value cannot be forwarded through userinfo encoded three or more times within that bound; independent proxy credentials containing a literal percent remain supported. Decoding is used for admission checks; an admitted proxy retains its original value.
 
 NODE_OPTIONS is retained only when every option is `--use-system-ca` or `--max-old-space-size` with an unsigned integer. A separate heap-size value is normalized to `--max-old-space-size=N`, the form Node accepts in NODE_OPTIONS. Any other option drops the entire variable, including `--require` and `--import`; this never loads an extra Node module through the inherited environment.

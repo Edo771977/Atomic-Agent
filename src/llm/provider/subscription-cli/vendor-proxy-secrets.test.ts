@@ -59,3 +59,10 @@ it.each(["independent%25percent", "independent%2525percent", "independent%25dead
   const HTTPS_PROXY = `http://user:${password}@proxy.invalid:8080`;
   expect(cliChildEnv([], { HTTPS_PROXY }, "claude").HTTPS_PROXY).toBe(HTTPS_PROXY);
 });
+for (const name of ["HTTPS_PROXY", "ALL_PROXY", "HTTP_PROXY"]) for (const scheme of ["", "http://"]) for (const passes of [3, 4, 5]) it.each(["username", "password", "combined"])(`blocks ${passes}-encoded synthetic userinfo in ${name} with scheme ${scheme}: %s`, field => {
+  const secret = field === "combined" ? "synthetic:proxy:sentinel" : "synthetic/proxy-sentinel";
+  let encoded = field === "combined" ? "proxy:sentinel" : secret;
+  for (let pass = 0; pass < passes; pass++) encoded = encodeURIComponent(encoded);
+  const userinfo = field === "username" ? `${encoded}:independent` : field === "password" ? `user:${encoded}` : `synthetic:${encoded}`;
+  expect(cliChildEnv([], { [name]: `${scheme}${userinfo}@proxy.invalid:8080`, AWS_SECRET_ACCESS_KEY: secret }, "claude")[name]).toBeUndefined();
+});
