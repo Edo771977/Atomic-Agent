@@ -34,7 +34,11 @@ export interface ContextUsageState {
   contextWindow: number | null;
   /** Turns `packConversation` dropped to make the transcript fit. */
   droppedTurns: number;
-  /** Tokens the `### conversation` section actually rendered to. */
+  /**
+   * History pressure for the gauge. In cloud mode this includes the
+   * complete journal and summary priced by compaction; section rows
+   * still count the project instructions separately.
+   */
   conversationTokens: number;
   /**
    * Ceiling that section is packed to — `conversationCapEffective`. The
@@ -185,8 +189,12 @@ export function contextUsageFromPrompt(prompt: BuiltPrompt): ContextUsageState {
     tokens: prompt.tokens.total,
     contextWindow: prompt.contextWindow,
     droppedTurns: prompt.droppedTurns,
-    conversationTokens: prompt.tokens.conversation,
-    conversationCap: prompt.conversationCapEffective,
+    conversationTokens: prompt.modelMode?.mode === "cloud"
+      ? prompt.compactionBudget?.activeTokens ?? prompt.tokens.conversation
+      : prompt.tokens.conversation,
+    conversationCap: prompt.modelMode?.mode === "cloud"
+      ? prompt.compactionBudget?.cap ?? prompt.conversationCapEffective
+      : prompt.conversationCapEffective,
     conversationCapConfigured: prompt.limits.conversation,
     conversationCapAuto: prompt.conversationCapAuto,
     conversationPairs: prompt.conversationPairs,
