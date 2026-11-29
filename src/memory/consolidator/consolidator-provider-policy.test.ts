@@ -73,6 +73,25 @@ describe("consolidator under per-folder provider constraints", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it.each([2, 3])("isolates unlinked candidates sharing one tag across constraint keys, %i notes per scope", async (count) => {
+    const scopes = ["scope-a", "scope-b"].map((key) => makeProviderPolicy({ key, allowedProviders: ["cloud"], matchedDir: key }));
+    const ids = scopes.map((scope) => runWithProviderPolicy(scope, () =>
+      Array.from({ length: count }, (_, i) => memoryStore.store({ content: `${scope.key} deploy advice ${i}`, tags: ["deploy"] }, 1000 + i).id)));
+    const result = await job.runOnce();
+    expect(result.clustersConsidered).toBe(count === 3 ? 2 : 0);
+    expect(result.lessonsCreated).toBe(count === 3 ? 2 : 0);
+    for (let i = 0; i < scopes.length; i++) {
+      const lessons = runWithProviderPolicy(scopes[i]!, () => lessonStore.listIndex());
+      if (count === 3) {
+        // listIndex may expose a stricter compatible scope; raw parents are checked independently.
+        const rows = memoryStore.getDatabaseHandleForEmbeddings().prepare("SELECT parent_ids FROM lessons WHERE constraint_scope LIKE ?").all(`%${scopes[i]!.key}%`) as Array<{ parent_ids: string }>;
+        expect(rows).toHaveLength(1);
+        expect(JSON.parse(rows[0]!.parent_ids)).toEqual(ids[i]);
+        expect(lessons.length).toBeGreaterThan(0);
+      }
+    }
+  });
+
   // A cluster is a linked component of notes sharing a tag.
   const seed = (tag: string): void => {
     const ids = [0, 1, 2].map((i) => memoryStore.store({ content: `deploy note ${tag} ${i}`, tags: [tag] }, 1_000 + i).id);

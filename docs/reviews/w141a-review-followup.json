@@ -1,0 +1,244 @@
+{
+  "series": "W14.1a",
+  "pr": 340,
+  "main_merged": "0fc7358489894d337992a2cc0f11968404ff94b8",
+  "merge_commit": "f5e65f3c3",
+  "validated_code_head": "f5e65f3c31aba009e44e8d2f586c9b6e92eef151",
+  "date": "2026-11-29",
+  "node": "26.13.1",
+  "checks": {
+    "lint": "pass",
+    "imports:check": "pass",
+    "typecheck:tests": "pass",
+    "docs:check": "pass"
+  },
+  "test_type_debt": 666,
+  "new_type_diagnostics": 0,
+  "command": "npx vitest run src/prompt src/session src/tui src/http scripts/run-windows-core-tests.test.ts",
+  "execution": "Both complete selections use --maxWorkers=2 and JSON reporting; no exclusions added.",
+  "windows": {
+    "report": "w141a-windows-full.json",
+    "passed": 8505,
+    "failed": 14,
+    "skipped": 16,
+    "files": 746,
+    "failures": [
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      }
+    ]
+  },
+  "linux": {
+    "report": "w141a-linux-final.json",
+    "passed": 8518,
+    "failed": 0,
+    "skipped": 17,
+    "files": 746,
+    "failures": []
+  },
+  "windows_failures_reproduced_on_main": true,
+  "baseline": {
+    "report": "main-windows-comparison.json",
+    "passed": 104,
+    "failed": 20,
+    "skipped": 2,
+    "files": 8,
+    "failures": [
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      },
+      {
+        "file": "project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "backend-installer-stable-repo.test.ts",
+        "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+      },
+      {
+        "file": "core-contract.test.ts",
+        "test": "Core host contract accepts its own data folder reported through a symlinked path"
+      },
+      {
+        "file": "runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ]
+  },
+  "points": [
+    {
+      "point": "1: conteggio doppio nella riga cloud",
+      "commit": "413bb2756",
+      "red": [
+        "w141a-counts-red"
+      ],
+      "green": [
+        "w141a-counts-green"
+      ],
+      "detail": "I quattro casi local/cloud con istruzioni piccole/grandi confrontano lo scarto righe/totale col prompt senza progetto (tolleranza 2 token), misurano il corpo realmente inviato e confrontano gli hash del prefisso stabile. Prima della correzione falliscono i due casi cloud; i casi local passano già.",
+      "red_reports": [
+        {
+          "report": "w141a-counts-red.json",
+          "passed": 3,
+          "failed": 2,
+          "skipped": 0,
+          "files": 1,
+          "failures": [
+            {
+              "file": "project-instruction-counts.test.ts",
+              "test": "project instruction accounting without prompt diagnostics counts project content in one row only: cloud=true, size=20"
+            },
+            {
+              "file": "project-instruction-counts.test.ts",
+              "test": "project instruction accounting without prompt diagnostics counts project content in one row only: cloud=true, size=12000"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "w141a-counts-green.json",
+          "passed": 5,
+          "failed": 0,
+          "skipped": 0,
+          "files": 1,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "2: dimensione effettivamente inviata in local e cloud",
+      "commit": "c215f0b08",
+      "red": [],
+      "green": [
+        "w141a-large-contract"
+      ],
+      "detail": "Scelta documentata nel README: local mantiene PROJECT_SECTION_MAX_TOKENS = 1500; cloud conserva tutto il corpo. tokens.project misura il testo effettivamente inviato, quindi per istruzioni grandi i valori possono differire. Il test di contratto è stato eseguito prima della documentazione e passava già: questo punto non cambia il codice di produzione e non ha un fail-before artificiale.",
+      "red_reports": [],
+      "green_reports": [
+        {
+          "report": "w141a-large-contract.json",
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0,
+          "files": 1,
+          "failures": []
+        }
+      ]
+    }
+  ]
+}
