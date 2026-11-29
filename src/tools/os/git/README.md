@@ -5,8 +5,12 @@ Owner: src/tools/os/git/
 
 Git read and remote-mutation operations have different resource/approval classes. Preserve subprocess argument handling, host/path validation, credential headers and scope of destructive operations. Credentials must not persist in remote URLs or tool summaries.
 
-A model-supplied revision, range, remote, branch or URL that starts with `-` is refused before git runs ([git-arg-guard.ts](git-arg-guard.ts)); paths always go after `--`. Git would otherwise read the value as an option, such as `--output=<file>` on a read-only `show`.
+W33.1 imports ATO-2731 and applies the shared [argument guard](git-arg-guard.ts) to all fifteen tools. Original input bytes are checked before trimming, repository probes or approvals, without caller/owner exceptions. Every supplied positional operand, path, repository path, message and identity value refuses a leading `-` (including after whitespace), a leading U+2212/U+2013 dash lookalike, or any NUL/LF/CR. This deliberately also excludes multiline commit messages. Refusals name the tool and field with fixed text and never echo the value. `branch.pattern` is a local display filter and is not passed to Git.
+
+Pathspecs always follow `--`. Bare `-x` and `--foo` are consistently refused even there; use `./-x` or `./--foo` for actual files. Normal revision syntax remains usable, including `HEAD~1`, `HEAD^`, `main..feature`, `@{u}`, tags, SHAs and `:/messaggio`.
+
+Direct and resolved remotes refuse `ext::`, `fd::` and all `file:` URLs, even with URL-data checks disabled. Refusing all file URLs is conservative: use an ordinary local path instead, with the existing clone read-scope check. Configured URLs and `insteadOf` rewrites are inspected without contacting a server before fetch/pull/clone; push checks its resolved push URL. Remote-sync consent, organization policy, mutation approvals, read scope, protected inputs and B1/egress remain separate requirements. The guard does not analyze arbitrary Git config, hooks or external helper programs; the existing sandbox contracts still apply.
 
 Read [tool instructions](../../AGENTS.md), [Git API helpers](../../../github/README.md), [git registry](index.ts), and adjacent git tests. Remote fetch/pull/push/clone behavior must be checked separately from read-only status/diff/log.
 
-The read tools (`status`, `branch`, `show`, `log`, `blame`, `diff`) are read-scope tools: `repo` and every pathspec, resolved against `repo`, are read targets. A `revision`/`revisionRange` reaches git before `--`, so one starting with `-` is refused (`revisionArg` in `git-runner.ts`) rather than becoming an option such as `--no-index`, `--contents=` or `--output=`.
+The read tools (`status`, `branch`, `show`, `log`, `blame`, `diff`) are read-scope tools: `repo` and every pathspec, resolved against `repo`, are read targets. Revision validation in `git-runner.ts` delegates to the shared guard; read-scope and protected-file checks still run at dispatch.

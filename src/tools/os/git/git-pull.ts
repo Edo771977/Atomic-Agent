@@ -16,7 +16,7 @@ import {
   type GitRemoteToolOptions,
 } from "./git-remote-policy.js";
 import { requireGitSuccess, runGit } from "./git-runner.js";
-import { refuseOptionLike } from "./git-arg-guard.js";
+import { refuseGitOperands, refuseUnsafeGitTransport } from "./git-arg-guard.js";
 
 const TOOL = "os.git.pull";
 const NETWORK_TIMEOUT_MS = 120_000;
@@ -36,12 +36,12 @@ export function buildOsGitPullTool(
       "Pull from a remote branch (default: the current branch's upstream on origin). Fast-forward only unless `rebase: true`. Needs Remote sync on; asks for approval.",
     readonly: false,
     async run(rawArgs, ctx) {
+      refuseGitOperands("os.git.pull", rawArgs, ["repo", "remote", "branch"]);
       const repo = optionalString(rawArgs.repo);
       const remote = optionalString(rawArgs.remote) ?? "origin";
+      refuseUnsafeGitTransport(TOOL, "remote", remote);
       const branch = optionalString(rawArgs.branch);
       const rebase = rawArgs.rebase === true;
-      refuseOptionLike(TOOL, "remote", remote);
-      refuseOptionLike(TOOL, "branch", branch);
       const refused = refuseWhenRemoteSyncOff(TOOL, options, { remote, branch });
       if (refused) return refused;
 

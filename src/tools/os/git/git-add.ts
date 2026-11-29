@@ -1,3 +1,4 @@
+import { refuseGitOperands } from "./git-arg-guard.js";
 import { gitIndexPolicyPaths } from "./git-policy-plan.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
@@ -40,6 +41,7 @@ export function buildOsGitAddTool(
       "Stage changes: `all: true` runs `git add -A`, `paths` runs `git add -- <paths>`. `unstage: true` reverses it (`git restore --staged`). One of `all` / `paths` is required. Requires approval like a file write in the repository.",
     readonly: false,
     async run(rawArgs, ctx) {
+      refuseGitOperands("os.git.add", rawArgs, ["repo", "paths"]);
       const parsed = parseArgs(rawArgs);
       if (!parsed.ok) return buildGitErrorResult(TOOL, parsed.message);
       const args = parsed.value;

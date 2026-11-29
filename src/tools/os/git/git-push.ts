@@ -1,3 +1,4 @@
+import { refuseGitOperands, refuseUnsafeGitTransport } from "./git-arg-guard.js";
 import { authorizeGitPolicyMutation } from "./git-mutation-approval.js";
 import { resolveGitToplevel } from "./git-repo-probe.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
@@ -43,11 +44,13 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
       "Push a branch to a remote. Args: `remote` (default origin), `branch` (default: current branch), `setUpstream` (default true — `-u` so later pushes need no args), `repo` (optional path). Uses the GitHub token from the Integrations tab for github.com remotes. Needs Remote sync on (Integrations \u2192 GitHub). No force-push. Asks for approval \u2014 this is the moment a repository leaves the machine.",
     readonly: false,
     async run(rawArgs, ctx) {
+      refuseGitOperands("os.git.push", rawArgs, ["repo", "remote", "branch"]);
       const repo = typeof rawArgs.repo === "string" ? rawArgs.repo : undefined;
       const remote =
         typeof rawArgs.remote === "string" && rawArgs.remote.trim()
           ? requireBranchName(rawArgs.remote, "os.git.push")
           : "origin";
+      refuseUnsafeGitTransport("os.git.push", "remote", remote);
       const branch =
         rawArgs.branch === undefined || rawArgs.branch === null
           ? await currentBranch(repo, ctx)
@@ -78,6 +81,7 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
       if (!mutationRoot.ok) throw new Error("Cannot inspect Git metadata for organization policy");
       await authorizeGitPolicyMutation(options, "os.git.push", mutationRoot.root, [], ctx);
       const remoteUrl = await readRemoteUrl(repo, ctx, remote);
+      refuseUnsafeGitTransport("os.git.push", "remote", remoteUrl);
       const invocation = buildPushInvocation({
         remote,
         branch,
@@ -193,7 +197,7 @@ async function currentBranch(
       "os.git.push: HEAD is detached — pass `branch` explicitly or check out a branch first",
     );
   }
-  return branch;
+  return requireBranchName(branch, "os.git.push");
 }
 
 async function hasUpstream(

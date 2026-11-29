@@ -1,3 +1,4 @@
+import { refuseGitOperands } from "./git-arg-guard.js";
 import { gitIndexPolicyPaths } from "./git-policy-plan.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
@@ -32,6 +33,7 @@ export function buildOsGitCommitTool(
       "Stage and commit. Args: `message` (required), `paths` (stage these paths first), `all` (stage every change incl. untracked; default false), `repo` (optional path). With neither `paths` nor `all` only what is already staged is committed. May require approval.",
     readonly: false,
     async run(rawArgs, ctx) {
+      refuseGitOperands("os.git.commit", rawArgs, ["repo", "message", "paths"]);
       const repo = typeof rawArgs.repo === "string" ? rawArgs.repo : undefined;
       const message = parseMessage(rawArgs.message);
       const paths = parsePaths(rawArgs.paths);
@@ -150,13 +152,6 @@ function parsePaths(raw: unknown): string[] {
   const paths = (raw as string[])
     .map((p) => p.trim())
     .filter((p) => p.length > 0);
-  for (const p of paths) {
-    if (p.startsWith("-")) {
-      throw new Error(
-        `os.git.commit: path ${JSON.stringify(p)} must not start with '-'`,
-      );
-    }
-  }
   return paths;
 }
 

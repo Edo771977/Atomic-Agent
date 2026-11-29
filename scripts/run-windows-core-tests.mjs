@@ -14,6 +14,10 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  // W33.1: upstream guard, complete operand inventory and resolved transports.
+  'src/tools/os/git/git-arg-guard.test.ts',
+  'src/tools/os/git/git-operands.test.ts',
+  'src/tools/os/git/git-transport-guard.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
   'src/local-llm/core/core-process-identity-windows.test.ts',
   // W15.1: every launch regression is a whole-file critical check.

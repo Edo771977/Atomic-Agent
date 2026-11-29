@@ -1,4 +1,5 @@
 import { authorizeGitPolicyMutation } from "./git-mutation-approval.js";
+import { refuseOptionLike, refuseUnsafeGitTransport } from "./git-arg-guard.js";
 import { resolveUserPath } from "../expand-home.js";
 import { activePolicy } from "../../../policy/policy-active.js";
 import { requirePolicyWebUrl } from "../../../policy/policy-web.js";
@@ -117,8 +118,11 @@ export async function runGitRemote(
     const root = resolveUserPath(verb === "clone" ? run.args.at(-1)! : run.repo ?? run.workingDir, run.workingDir);
     await authorizeGitPolicyMutation(options, `os.git.${verb}`, root, verb === "clone" || verb === "pull" ? [root] : [], run);
   }
+  // Resolve even with URL-data and organization URL policies disabled:
+  // insteadOf and configured remotes may hide an executable transport.
+  const urls = await remotePolicyUrls(run);
+  for (const url of urls) refuseUnsafeGitTransport(`os.git.${verb}`, "url", url);
   if (activePolicy().rules.some(rule => rule.action === "webfetch" && rule.effect !== "allow") || (options.urlDataGuard ?? DEFAULT_URL_DATA_GUARD) !== "off") {
-    const urls = await remotePolicyUrls(run);
     for (const url of urls.filter(value => /^https?:\/\//i.test(value))) {
       const sessionId = run.sessionId ?? "git-no-session";
       const mode = options.urlDataGuard ?? DEFAULT_URL_DATA_GUARD;
@@ -198,6 +202,7 @@ async function remotePolicyUrls(run: Omit<GitRunOptions, "env">): Promise<string
   const remotes = run.args.includes("--all") ? await inspect(["remote"]) : [run.args.find((arg, index) => index > 0 && !arg.startsWith("-")) ?? "origin"];
   const urls: string[] = [];
   for (const remote of remotes) {
+    refuseOptionLike(`os.git.${verb}`, "remote", remote);
     if (/^https?:\/\//i.test(remote)) urls.push(...await inspect(["ls-remote", "--get-url", "--", remote]));
     else {
       const configured = await runGit({ ...run, args: ["remote", "get-url", "--all", remote] });

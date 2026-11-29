@@ -10,15 +10,16 @@
  * The tool's read-only flag and its approval preview would both say
  * something harmless.
  *
- * So every such value is refused when it starts with `-`, for the owner
- * as well as for a channel guest (guests were already covered by
- * `read-scope/guest-reads.ts`). No real revision, range or ref starts
+ * So every such value is refused when it starts with `-`, with no
+ * caller or role exemption. No real revision, range or ref starts
  * with `-`: `git check-ref-format` forbids it, and a range always starts
  * with a revision (or `^`). Leading whitespace is skipped before the
  * check so `" --output=x"` cannot slip past a later trim.
  *
- * Paths are not checked here: every tool that takes a path puts it
- * after `--`, where git reads nothing as an option.
+ * The fork also checks paths (even after `--`), config values and
+ * messages before any normalization or repository probe. Use `./-x`
+ * to name a dash-prefixed file. NUL/CR/LF and leading Unicode dash
+ * lookalikes are refused conservatively; errors never echo the value.
  *
  * Rejecting instead of inserting `--end-of-options` keeps the tools
  * working with any git version (that flag needs git 2.24+) and gives the
@@ -34,9 +35,34 @@ export function refuseOptionLike(
   value: string | undefined,
 ): void {
   if (value === undefined) return;
-  if (value.trimStart().startsWith("-")) {
+  if (/^[\s]*[-\u2212\u2013]/u.test(value)) {
     throw new Error(
       `${tool}: \`${field}\` must not start with '-' (git would read it as an option)`,
     );
+  }
+  if (/[\0\r\n]/.test(value)) {
+    throw new Error(`${tool}: \`${field}\` must not contain NUL, LF or CR`);
+  }
+}
+
+/** Validate original input bytes before a parser can trim them away. */
+export function refuseGitOperands(
+  tool: string,
+  args: Record<string, unknown>,
+  fields: readonly string[],
+): void {
+  for (const field of fields) {
+    const values = Array.isArray(args[field]) ? args[field] : [args[field]];
+    for (const value of values) {
+      if (typeof value === "string") refuseOptionLike(tool, field, value);
+    }
+  }
+}
+
+/** Git helper protocols can execute programs; file URLs hide local reads. */
+export function refuseUnsafeGitTransport(tool: string, field: string, value: string | undefined): void {
+  refuseOptionLike(tool, field, value);
+  if (value !== undefined && /^(?:ext|fd|file):/i.test(value.trimStart())) {
+    throw new Error(`${tool}: \`${field}\` uses a refused Git transport`);
   }
 }

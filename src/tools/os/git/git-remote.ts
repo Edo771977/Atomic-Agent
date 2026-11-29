@@ -10,7 +10,7 @@ import {
   type GitRemoteToolOptions,
 } from "./git-remote-policy.js";
 import { requireGitSuccess, runGit } from "./git-runner.js";
-import { refuseOptionLike } from "./git-arg-guard.js";
+import { refuseGitOperands, refuseUnsafeGitTransport } from "./git-arg-guard.js";
 
 const TOOL = "os.git.remote";
 type RemoteAction = "list" | "add" | "remove" | "set-url";
@@ -39,6 +39,7 @@ export function buildOsGitRemoteTool(
       "Manage remotes. `action`: \"list\" (default, read-only), \"add\" {name, url}, \"set-url\" {name, url}, \"remove\" {name}. Adding or re-pointing a remote needs Remote sync on and asks for approval; URLs with embedded credentials are refused.",
     readonly: false,
     async run(rawArgs, ctx) {
+      refuseGitOperands("os.git.remote", rawArgs, ["repo", "url"]);
       const repo = optionalString(rawArgs.repo);
       const action = parseAction(rawArgs.action);
       if (action === null) {
@@ -52,17 +53,22 @@ export function buildOsGitRemoteTool(
       if (action === "list") return listRemotes(repo, ctx);
 
       const name = optionalString(rawArgs.name);
-      if (!name || !/^[A-Za-z0-9._][A-Za-z0-9._-]*$/.test(name)) {
+      try {
+        refuseGitOperands(TOOL, rawArgs, ["name"]);
+      } catch (error) {
+        return compressToolResult({ tool: TOOL, status: "error", output: (error as Error).message, details: { refused: true } });
+      }
+      if (!name || !/^[A-Za-z0-9._-]+$/.test(name)) {
         return compressToolResult({
           tool: TOOL,
           status: "error",
           output: `${TOOL}: \`name\` must be a plain remote name (letters, digits, . _ -, not starting with -)`,
-          details: { action, name: name ?? null },
+          details: { action, refused: true },
         });
       }
       const url = action === "remove" ? undefined : optionalString(rawArgs.url);
       if (action !== "remove") {
-        refuseOptionLike(TOOL, "url", url);
+        refuseUnsafeGitTransport(TOOL, "url", url);
         if (!url) {
           return compressToolResult({
             tool: TOOL,

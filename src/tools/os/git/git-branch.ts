@@ -1,7 +1,7 @@
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import { listingResultCaps } from "../../../compressor/listing-caps.js";
 import type { ToolDefinition } from "../../tool-registry.js";
-import { refuseOptionLike } from "./git-arg-guard.js";
+import { refuseGitOperands, refuseOptionLike } from "./git-arg-guard.js";
 import { requireGitSuccess, runGit } from "./git-runner.js";
 
 /**
@@ -29,6 +29,7 @@ export const osGitBranchTool: ToolDefinition = {
     "List branches. Args (all optional): `includeRemote` (default false), `contains` (commit-ish — filter branches containing the commit), `pattern` (shell-glob filter applied by git).",
   readonly: true,
   async run(rawArgs, ctx) {
+    refuseGitOperands("os.git.branch", rawArgs, ["repo"]);
     const repo = typeof rawArgs.repo === "string" ? rawArgs.repo : undefined;
     const includeRemote = rawArgs.includeRemote === true;
     const contains =

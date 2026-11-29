@@ -94,7 +94,7 @@ describe("os.git.commit", () => {
       approvalRequired: true,
     });
     await tool
-      .run({ message: "fix: a\n\nlonger body" }, makeCtx(repo))
+      .run({ message: "fix: a" }, makeCtx(repo))
       .catch(() => {});
     // The reason names the repository too, so an approval prompt for a
     // commit in some other checkout cannot be mistaken for this one.

@@ -1,3 +1,4 @@
+import { refuseGitOperands, refuseUnsafeGitTransport } from "./git-arg-guard.js";
 import { stat } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
@@ -31,7 +32,9 @@ export function buildOsGitCloneTool(
       "Clone a repository. `url` required; `dest` defaults to the repo name under the working directory; optional `branch`, `depth`. Needs Remote sync on; asks for approval. URLs with embedded credentials are refused.",
     readonly: false,
     async run(rawArgs, ctx) {
+      refuseGitOperands("os.git.clone", rawArgs, ["url", "dest", "branch"]);
       const url = optionalString(rawArgs.url);
+      refuseUnsafeGitTransport(TOOL, "url", url);
       if (!url) {
         return compressToolResult({
           tool: TOOL,

@@ -44,14 +44,14 @@ describe("git read tools refuse revisions that are options", () => {
         { revisionRange: "--no-index", paths: [join(outside, "key"), "a"] },
         makeCtx(repo),
       ),
-    ).rejects.toThrow(/revisionRange.*must not start with "-"/);
+    ).rejects.toThrow(/revisionRange.*must not start with '-'/);
   });
 
   it("os.git.diff refuses --output= as a revisionRange", async () => {
     const target = join(outside, "written");
     await expect(
       osGitDiffTool.run({ revisionRange: `--output=${target}` }, makeCtx(repo)),
-    ).rejects.toThrow(/must not start with "-"/);
+    ).rejects.toThrow(/must not start with '-'/);
     expect(existsSync(target)).toBe(false);
   });
 
@@ -61,17 +61,17 @@ describe("git read tools refuse revisions that are options", () => {
         { revision: `--contents=${join(outside, "key")}`, path: "a" },
         makeCtx(repo),
       ),
-    ).rejects.toThrow(/revision.*must not start with "-"/);
+    ).rejects.toThrow(/revision.*must not start with '-'/);
   });
 
   it("os.git.show and os.git.log refuse option-shaped revisions", async () => {
     const target = join(outside, "written");
     await expect(
       osGitShowTool.run({ revision: `--output=${target}` }, makeCtx(repo)),
-    ).rejects.toThrow(/must not start with "-"/);
+    ).rejects.toThrow(/must not start with '-'/);
     await expect(
       osGitLogTool.run({ revisionRange: `--output=${target}` }, makeCtx(repo)),
-    ).rejects.toThrow(/must not start with "-"/);
+    ).rejects.toThrow(/must not start with '-'/);
     expect(existsSync(target)).toBe(false);
   });
 
