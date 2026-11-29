@@ -28,6 +28,19 @@ export class MessageRouter {
     this.handlers.set(type, handler as RouteHandler);
   }
 
+  /** Parameter-reading routes opt into object validation; parameterless routes stay permissive. */
+  registerObjectPayload<TPayload, TResult>(
+    type: HostRequestType,
+    handler: RouteHandler<TPayload, TResult>,
+  ): void {
+    this.register<TPayload, TResult>(type, request => {
+      if (typeof request.payload !== "object" || request.payload === null || Array.isArray(request.payload)) {
+        throw new SidecarRequestError("invalid_params");
+      }
+      return handler(request);
+    });
+  }
+
   private async dispatch(request: HostRequest): Promise<void> {
     const handler = this.handlers.get(request.type);
     if (!handler) {
@@ -38,10 +51,7 @@ export class MessageRouter {
       return;
     }
     try {
-      if (request.payload === null || typeof request.payload !== "object" || Array.isArray(request.payload)) {
-        throw new SidecarRequestError("invalid_params");
-      }
-      const result = await handler(request);
+      const result = await handler({ ...request, payload: request.payload ?? {} });
       this.protocol.respond(request.id, result);
     } catch (err) {
       // Keep the thrown value inside the runtime. A transport error may

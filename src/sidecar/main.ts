@@ -319,7 +319,7 @@ export async function bootstrapSidecar(): Promise<{
     version: getAppVersion(),
   }));
 
-  router.register<StartSessionPayload, { sessionId: string }>(
+  router.registerObjectPayload<StartSessionPayload, { sessionId: string }>(
     "start_session",
     async (request) => {
       await disposeActive();
@@ -367,7 +367,7 @@ export async function bootstrapSidecar(): Promise<{
     },
   );
 
-  router.register<
+  router.registerObjectPayload<
     SendMessagePayload,
     { reason: string; turnCount: number; stepCount: number }
   >("send_message", async (request) => {
@@ -437,7 +437,7 @@ export async function bootstrapSidecar(): Promise<{
     };
   });
 
-  router.register<ApprovalResponsePayload, { resolved: boolean }>(
+  router.registerObjectPayload<ApprovalResponsePayload, { resolved: boolean }>(
     "approval_response",
     (request) => {
       if (!active) return { resolved: false };
@@ -449,7 +449,7 @@ export async function bootstrapSidecar(): Promise<{
     },
   );
 
-  router.register<SteerMessagePayload, { steered: boolean }>(
+  router.registerObjectPayload<SteerMessagePayload, { steered: boolean }>(
     "steer_message",
     (request) => {
       const { sessionId, text } = request.payload;
@@ -463,7 +463,7 @@ export async function bootstrapSidecar(): Promise<{
     },
   );
 
-  router.register<CancelPayload, { cancelled: boolean }>(
+  router.registerObjectPayload<CancelPayload, { cancelled: boolean }>(
     "cancel",
     (request) => {
       if (!active) return { cancelled: false };
@@ -474,7 +474,7 @@ export async function bootstrapSidecar(): Promise<{
     },
   );
 
-  router.register<CompactSessionPayload, Awaited<ReturnType<AgentRuntime["compactSession"]>>>("compact_session", async (request) => {
+  router.registerObjectPayload<CompactSessionPayload, Awaited<ReturnType<AgentRuntime["compactSession"]>>>("compact_session", async (request) => {
     const id = requireSessionId(request.payload.sessionId);
     if (!active) throw new SidecarRequestError("invalid_request");
     const { instructions } = request.payload;
@@ -482,13 +482,13 @@ export async function bootstrapSidecar(): Promise<{
     if (invalid) throw new SidecarRequestError("invalid_params");
     return active.runtime.compactSession(id, typeof instructions === "string" ? { instructions } : {});
   });
-  router.register<GetSessionPayload, ReturnType<AgentRuntime["getSessionCompaction"]>>("get_compaction", (request) => {
+  router.registerObjectPayload<GetSessionPayload, ReturnType<AgentRuntime["getSessionCompaction"]>>("get_compaction", (request) => {
     const id = requireSessionId(request.payload.sessionId);
     if (!active) throw new SidecarRequestError("invalid_request");
     return active.runtime.getSessionCompaction(id);
   });
 
-  router.register<GetSessionPayload, SessionState | null>(
+  router.registerObjectPayload<GetSessionPayload, SessionState | null>(
     "get_session",
     (request) => {
       requireSessionId(request.payload.sessionId);
@@ -506,7 +506,7 @@ export async function bootstrapSidecar(): Promise<{
   // Like the HTTP route, a restriction carries `channelsAllowed`: whether
   // the session's content may go to a chat channel or phone push now
   // (false without the runtime's egress check: fail closed).
-  router.register<GetSessionPayload, (ProviderRestriction & { channelsAllowed: boolean }) | null>(
+  router.registerObjectPayload<GetSessionPayload, (ProviderRestriction & { channelsAllowed: boolean }) | null>(
     "get_provider_restriction",
     (request) => {
       const id = requireSessionId(request.payload.sessionId);
@@ -523,7 +523,7 @@ export async function bootstrapSidecar(): Promise<{
   );
 
   // Issue #39: the fusion project card's view and the person's verdict.
-  router.register<GetProjectPayload, { sessionId: string; view: ProjectGateView | null }>(
+  router.registerObjectPayload<GetProjectPayload, { sessionId: string; view: ProjectGateView | null }>(
     "get_project",
     (request) => {
       const id = requireSessionId(request.payload.sessionId);
@@ -533,7 +533,7 @@ export async function bootstrapSidecar(): Promise<{
     },
   );
 
-  router.register<ProjectDecisionPayload, ProjectDecisionResult>(
+  router.registerObjectPayload<ProjectDecisionPayload, ProjectDecisionResult>(
     "project_decision",
     async (request) => {
       const payload = (request.payload ?? {}) as unknown as Record<string, unknown>;
@@ -556,7 +556,7 @@ export async function bootstrapSidecar(): Promise<{
   );
 
   // Issue #111 review: the person's call on a backlog item.
-  router.register<ProjectBacklogDecisionPayload, ProjectBacklogDecisionResult>(
+  router.registerObjectPayload<ProjectBacklogDecisionPayload, ProjectBacklogDecisionResult>(
     "project_backlog_decision",
     async (request) => {
       const payload = (request.payload ?? {}) as unknown as Record<string, unknown>;
@@ -583,12 +583,12 @@ export async function bootstrapSidecar(): Promise<{
     return { schema: 1, projects: listed.rows, registryProblem: listed.registryProblem ?? null };
   });
 
-  router.register<ForgetProjectPayload, ForgetProjectResult>("forget_project", (request) => {
+  router.registerObjectPayload<ForgetProjectPayload, ForgetProjectResult>("forget_project", (request) => {
     const folder = requireProjectFolder(request.payload?.folder);
     return { schema: 1, folder, forgotten: forgetProjectFolder(config.paths.stateDir, folder) };
   });
 
-  router.register<ResumeProjectPayload, ResumeProjectResult>("resume_project", async (request) => {
+  router.registerObjectPayload<ResumeProjectPayload, ResumeProjectResult>("resume_project", async (request) => {
     const asked = requireProjectFolder(request.payload?.folder);
     const stateDir = config.paths.stateDir;
     const folder = listedProjectFolder(stateDir, asked);
@@ -621,13 +621,13 @@ export async function bootstrapSidecar(): Promise<{
     };
   });
 
-  router.register<GetProjectProblemPayload, GetProjectProblemResult>("get_project_problem", (request) => {
+  router.registerObjectPayload<GetProjectProblemPayload, GetProjectProblemResult>("get_project_problem", (request) => {
     const id = requireSessionId(request.payload.sessionId);
     if (!active) throw new SidecarRequestError("invalid_request");
     return { sessionId: id, problem: active.runtime.sessionStore.load(id)?.projectProblem ?? null };
   });
 
-  router.register<SkillInstallPayload, { name: string; installedAt: string }>(
+  router.registerObjectPayload<SkillInstallPayload, { name: string; installedAt: string }>(
     "skill_install",
     async (request) => {
       if (!active)
@@ -646,7 +646,7 @@ export async function bootstrapSidecar(): Promise<{
     },
   );
 
-  router.register<SkillUninstallPayload, { removed: boolean }>(
+  router.registerObjectPayload<SkillUninstallPayload, { removed: boolean }>(
     "skill_uninstall",
     async (request) => {
       if (!active)
