@@ -57,6 +57,15 @@ function dependencies(llmComplete: SubcallComplete = async () => unexpected()) {
 }
 
 describe("runtime memory services composition", () => {
+  it("never constructs a tag consolidator when notes are disabled even if lessons and consolidation are enabled", () => {
+    config.memory.notes.enabled = false;
+    config.memory.lessons.enabled = true;
+    config.memory.consolidation.enabled = true;
+    const llm = vi.fn(async () => unexpected());
+    job = createRuntimeMemoryConsolidator({ ...dependencies(llm), traceBus: null });
+    expect(job).toBeNull();
+    expect(llm).not.toHaveBeenCalled();
+  });
   it("skips disabled layers without resolving a slot or invoking completion", () => {
     config.memory.profile.enabled = false; config.memory.notes.enabled = false;
     const slot = vi.fn(unexpected); const llm = vi.fn(async () => unexpected());
