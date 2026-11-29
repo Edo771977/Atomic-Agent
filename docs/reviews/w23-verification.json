@@ -1,0 +1,105 @@
+{
+  "base": "624a424f9",
+  "node": "26.13.1",
+  "upstream": [
+    "ab33407346fca8a40597a00d22af2f044c4d1d11",
+    "3b5f8ccfeb7a0f633a920b6ab97b53c36288ee34"
+  ],
+  "testFirst": {
+    "beforeImport": {
+      "files": 4,
+      "passed": 2,
+      "failed": 7,
+      "skipped": 0,
+      "failures": [
+        "Scheduler.confirmLeadership (ATO-2508) answers false as soon as the lock moved, and stands this process by without waiting for a tick",
+        "Scheduler.confirmLeadership (ATO-2508) never takes leadership it did not already have",
+        "Scheduler.confirmLeadership (ATO-2508) is false once stop began",
+        "Scheduler.confirmLeadership (ATO-2508) is true for a single process without a gate",
+        "atomic durable file-trigger tasks creates exactly one task across independent connections and a restart, without TTL expiry",
+        "atomic durable file-trigger tasks rolls a claim back when task validation fails, allowing the new leader to retry",
+        "atomic durable file-trigger tasks rolls a task back when claim insertion fails; storage errors never fail open"
+      ]
+    },
+    "beforeAtomicAdaptation": {
+      "files": 1,
+      "passed": 0,
+      "failed": 5,
+      "skipped": 0,
+      "failures": [
+        "atomic durable file-trigger tasks rolls back a real process crash before task insertion, then retries after restart",
+        "atomic durable file-trigger tasks rolls back a real process crash after task insertion, then retries after restart",
+        "atomic durable file-trigger tasks creates exactly one task across independent connections and a restart, without TTL expiry",
+        "atomic durable file-trigger tasks rolls a claim back when task validation fails, allowing the new leader to retry",
+        "atomic durable file-trigger tasks rolls a task back when claim insertion fails; storage errors never fail open"
+      ]
+    }
+  },
+  "windows": {
+    "full": {
+      "files": 170,
+      "passed": 1842,
+      "failed": 4,
+      "skipped": 1,
+      "failures": [
+        "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks",
+        "cloud project instructions loads a rule file once when another tool's file links to an own root rule",
+        "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it",
+        "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      ]
+    },
+    "mainSymlinkComparison": {
+      "files": 2,
+      "passed": 36,
+      "failed": 3,
+      "skipped": 1,
+      "failures": [
+        "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks",
+        "cloud project instructions loads a rule file once when another tool's file links to an own root rule",
+        "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      ]
+    },
+    "mainOtherComparison": {
+      "files": 3,
+      "passed": 31,
+      "failed": 3,
+      "skipped": 0,
+      "failures": [
+        "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry",
+        "Core host contract accepts its own data folder reported through a symlinked path",
+        "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      ]
+    }
+  },
+  "linux": {
+    "full": {
+      "files": 170,
+      "passed": 1846,
+      "failed": 0,
+      "skipped": 1,
+      "failures": []
+    }
+  },
+  "checks": {
+    "npm ci": {
+      "passed": true,
+      "summary": "557 packages installed from package-lock.json"
+    },
+    "lint": {
+      "passed": true,
+      "summary": "> tsc -p tsconfig.json --noEmit"
+    },
+    "imports:check": {
+      "passed": true,
+      "summary": "imports:check: 2776 modules, 11615 local edges, 0 runtime cycles, 0 exceptions"
+    },
+    "typecheck:tests": {
+      "passed": true,
+      "summary": "test types: 5483 roots, 133 test TSX; 666 explicit debt diagnostics; no new errors"
+    },
+    "docs:check": {
+      "passed": true,
+      "summary": "docs: 398 active files, 21 instruction files; maximum chain 8795/24576 bytes; links, metadata, pointers and archive coverage passed"
+    }
+  }
+}

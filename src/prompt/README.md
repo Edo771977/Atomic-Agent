@@ -31,3 +31,6 @@ Read README.md and docs/assembly.md for prompt/budget edits; ../tools/AGENTS.md 
 `npx vitest run src/prompt`; `npm run lint`; `npm run docs:check`. The production typecheck excludes tests; see [development checks](../../docs/development.md).
 
 Context diagnostics only expose counts and fixed labels. MCP names come from `BuiltPrompt.contextMcpServers`, captured from structured descriptors by `buildPrompt`; text in a skill or tool summary cannot authorize a new namespace. Unknown header-looking content receives the fixed label `other prompt section`. Measurement changes no model-visible bytes.
+
+
+Project instruction counts measure the body actually sent. Local mode applies PROJECT_SECTION_MAX_TOKENS (1,500 estimated tokens); cloud mode preserves the complete body and may therefore report a larger tokens.project value for the same project. Equal sent bodies have equal counts. In cloud diagnostics the current project body is subtracted from the conversation row because it has its own project instructions row. The complete append-only journal remains in the model input, total, pair costs and compaction budget; diagnostics add no prompt bytes.
