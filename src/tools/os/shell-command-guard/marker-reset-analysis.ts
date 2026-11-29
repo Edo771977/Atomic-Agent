@@ -13,10 +13,10 @@ const MARKER = "ATOMIC_AGENT_TOOL_CHILD";
 const MARKER_PREFIX = "ATOMIC_AGENT_TOOL";
 
 /** Bounded static brace alternatives/sequences; no shell expansion is executed. */
-function markerWordEvidence(word: string): boolean {
+function markerWordEvidence(word: string, resetOperand = false): boolean {
   const pending = [word];
   let completed = 0;
-  const conservative = (current: string) => [word, current, ...pending].some(value => value.includes("ATOMIC_AGENT_"));
+  const conservative = (current: string) => resetOperand || [word, current, ...pending].some(value => value.includes("ATOMIC_AGENT_"));
   while (pending.length) {
     const current = pending.pop()!;
     if (current.includes(MARKER_PREFIX)) return true;
@@ -54,12 +54,12 @@ function markerWordEvidence(word: string): boolean {
 /** Literal evidence only; no variable, alias, function or dynamic-scope evaluation. */
 export function literalMarkerMention(input: GuardInput, mode: MarkerLiteralMode = "all"): boolean {
   const line = markerLiteralSource(input, mode);
-  return markerTextMention(line);
+  return markerTextMention(line, mode === "reset");
 }
 
-export function markerTextMention(line: string): boolean {
+export function markerTextMention(line: string, resetOperand = false): boolean {
   const normalized = line.replace(/\\\r?\n/g, "").replace(/["'\\]/g, "");
-  return normalized.split(/\s+/).some(markerWordEvidence);
+  return normalized.split(/\s+/).some(word => markerWordEvidence(word, resetOperand));
 }
 
 /** Keep only current-shell syntax; substitution bodies cannot mutate the parent. */

@@ -16,10 +16,9 @@ const negatives = [
   'unset ATOMIC_AGENT_TOO{J..N..3}_CHILD; $X run x',
   'unset {B..Z}TOMIC_AGENT_TOOL_CHILD; $X run x',
   'unset ATOMIC_AGENT_TO{0..255}; $X run x',
-  'unset OTHER{0..999}; $X run x',
   'unset ATOMIC_AGENT_TO{1..16} OTHER{1..17}; $X run x',
 ];
-const cases = [...positiveNames.flatMap(name => [`unset ${name}; atag run x`, `unset ${name}; $X run x`]).map(line => [line, true] as const), ...negatives.map(line => [line, false] as const)];
+const cases = [...positiveNames.flatMap(name => [`unset ${name}; atag run x`, `unset ${name}; $X run x`]).map(line => [line, true] as const), ['unset OTHER{0..999}; $X run x', true] as const, ...negatives.map(line => [line, false] as const)];
 for (const surface of ["shell", "verify"] as const) for (const level of [1, 5] as const) it.each(cases)(`${surface} L${level} reads bounded brace sequences: %s`, async (line, explicit) => {
   const [cmd, ...rawArgs] = line.split(/\s+/);
   const verdict = surface === "shell" ? checkShellCommandGuard({ cmd: cmd!, rawArgs, shellLine: line, shellQuoting: "posix", cwd: process.cwd() }) : guardVerifyCommand(line, [], process.cwd());

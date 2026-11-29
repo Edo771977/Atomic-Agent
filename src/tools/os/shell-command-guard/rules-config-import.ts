@@ -119,7 +119,7 @@ export const configImportRule: Rule = {
   match(_input, raw) {
     const top = topLevelSegments(raw);
     const source = analyzeMarkerResetSource(raw);
-    const literalReset = markerTextMention(source.evidence.join(" "));
+    const literalReset = markerTextMention(source.evidence.join(" "), true);
     const segments = [...top, ...credentialCommandSegments(raw)].map(words => [...compoundWords(words)]).filter(words => words.length > 0).flatMap(words => [words, ...findCommands(words)]);
     if (literalReset) {
       segments.push(...literalBodyCandidates(segments));
