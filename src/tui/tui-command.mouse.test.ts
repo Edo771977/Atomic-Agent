@@ -86,6 +86,16 @@ vi.mock("../runtime/bootstrap.js", () => ({
     config: { telegram: { enabled: false } },
     // The interview invite (ATO-1467) asks at startup whether a turn runs.
     turnController: { busySessionIds: () => [] },
+    // The picker now owns a store-change subscription at mount time.
+    sessionStore: {
+      sessionSearchVersion: () => "fixture",
+      subscribeSessionSearch: () => () => {},
+      isSessionSearchable: () => false,
+      isArchived: () => false,
+      syncTranscriptIndex: () => 0,
+      matchTranscripts: () => [],
+      listSearchableChatLines: () => [],
+    },
   }),
 }));
 

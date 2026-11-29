@@ -1,0 +1,293 @@
+{
+  "series": "W14.2",
+  "base": "eba996c77301eebe7c9592f6969fc4497566edc9",
+  "origin": "https://github.com/Edo771977/Atomic-Agent.git",
+  "upstream": "https://github.com/AtomicBot-ai/atomic-agent.git",
+  "upstream_cherry_picks": [
+    "1df404a1afe726ae50d938291f9ced966782bc49"
+  ],
+  "independent_base": "main",
+  "author_email": "209531336+Edo771977@users.noreply.github.com",
+  "npm_ci": {
+    "exit": 0,
+    "packages": 557
+  },
+  "red": {
+    "store_and_keystroke": {
+      "tests": 12,
+      "failed": 8,
+      "passed": 4
+    },
+    "upstream_controller": {
+      "tests": 11,
+      "failed": 10,
+      "passed": 1
+    },
+    "normalization": {
+      "long_lowercase_calls_during_two_queries": 800,
+      "expected": 0
+    },
+    "empty_query": {
+      "result": "failed before fix"
+    },
+    "loaded_row_beyond_text_cap": {
+      "result": "failed before fix"
+    },
+    "mid_query_visibility": {
+      "result": "failed before fix",
+      "reason": "local matched title survived store invalidation during the FTS call"
+    }
+  },
+  "focused": {
+    "rail_and_store_passed": 149,
+    "privacy_transition_cases": 14,
+    "session_search_privacy_cases": 11,
+    "responsive_cases": 3,
+    "failed": 0
+  },
+  "storage": {
+    "tui_cache": "memory only",
+    "existing_fts": "sessions SQLite, eligible current lines only",
+    "text_cache_sessions": 400,
+    "chars_per_session": 200000,
+    "query_cache": 100,
+    "eligibility_batch": 25,
+    "text_reads_per_tick": 8,
+    "fts_sync_per_build": 500
+  },
+  "deferred_unchanged": [
+    "#1570 previousReplies",
+    "#281 export"
+  ],
+  "checks": [
+    {
+      "command": "npm run lint",
+      "exit": 0
+    },
+    {
+      "command": "npm run imports:check",
+      "exit": 0
+    },
+    {
+      "command": "npm run typecheck:tests",
+      "exit": 0
+    },
+    {
+      "command": "npm run docs:check",
+      "exit": 0
+    }
+  ],
+  "restricted_full_selection": {
+    "numPassedTests": 9311,
+    "numFailedTests": 804,
+    "numPendingTests": 49,
+    "numTotalTests": 10164,
+    "note": "First run could not access loopback listeners or create Windows links. Repeated with real local-process permissions; not treated as a passing run."
+  },
+  "full_selection_before_mouse_fixture_update": {
+    "numPassedTests": 10072,
+    "numFailedTests": 45,
+    "numPendingTests": 47,
+    "numTotalTests": 10164,
+    "workers": 4,
+    "note": "No exclusions. 29 names shared with main; 16 mouse-fixture failures fixed by adding the newly required SessionStore subscription seam to the test stand-in."
+  },
+  "baseline_full_selection": {
+    "numPassedTests": 10049,
+    "numFailedTests": 29,
+    "numPendingTests": 47,
+    "numTotalTests": 10125,
+    "workers": 4
+  },
+  "remaining_failures_reproduced_on_main": [
+    {
+      "file": "src/cli/http-command.test.ts",
+      "name": "atag http tokens (ATO-583) accepts --role=<role>"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "name": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "name": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "name": "refuses token management from an agent tool child"
+    },
+    {
+      "file": "src/cli/memory-backup.test.ts",
+      "name": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+    },
+    {
+      "file": "src/cli/memory-backup.test.ts",
+      "name": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+    },
+    {
+      "file": "src/cli/serve-auth-process.test.ts",
+      "name": "rejects closed stdin before starting serve"
+    },
+    {
+      "file": "src/cli/serve-auth-process.test.ts",
+      "name": "rejects empty stdin before starting serve"
+    },
+    {
+      "file": "src/cli/serve-auth-process.test.ts",
+      "name": "rejects invalid stdin before starting serve"
+    },
+    {
+      "file": "src/cli/serve-auth-process.test.ts",
+      "name": "rejects oversized stdin before starting serve"
+    },
+    {
+      "file": "src/cli/serve-auth-process.test.ts",
+      "name": "rejects short stdin before starting serve"
+    },
+    {
+      "file": "src/cli/serve-auth-process.test.ts",
+      "name": "rejects unterminated stdin before starting serve"
+    },
+    {
+      "file": "src/cli/serve-command.test.ts",
+      "name": "registers the active serve key for masking (undefined)"
+    },
+    {
+      "file": "src/cli/serve-command.test.ts",
+      "name": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+    },
+    {
+      "file": "src/cli/skill-history-command.test.ts",
+      "name": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "name": "does not store a bearer token accidentally supplied as a name"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "name": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "name": "http token store (ATO-583) never writes over a broken file"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "name": "http token store (ATO-583) refuses a duplicate name and a bad name"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "name": "http token store (ATO-583) remove drops one token and reports an unknown name"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "name": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+    },
+    {
+      "file": "src/http/http-token-store.test.ts",
+      "name": "http token store (ATO-583) two tokens never come out the same"
+    },
+    {
+      "file": "src/http/mcp-http-deferred.test.ts",
+      "name": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+    },
+    {
+      "file": "src/http/mcp-http-deferred.test.ts",
+      "name": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+    },
+    {
+      "file": "src/http/mcp-http-deferred.test.ts",
+      "name": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+    },
+    {
+      "file": "src/http/mcp-http-deferred.test.ts",
+      "name": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+    },
+    {
+      "file": "src/http/mcp-http-deferred.test.ts",
+      "name": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+    },
+    {
+      "file": "src/http/mcp-http-deferred.test.ts",
+      "name": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+    },
+    {
+      "file": "src/http/scoped-auth.test.ts",
+      "name": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+    }
+  ],
+  "fixture_only_failures_fixed": [
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring --no-mouse still wires the source so /mouse on can turn it on"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring a drag intent suspends, says to drag again, and auto-resumes"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring a second signal restores the terminal and exits instead of hanging"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring a shift-modified press opens the selection window instead of clicking"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring an alt-modified press opens the selection window instead of clicking"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring auto-disables mouse support when reports leak through as text"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring delivers clicks again once the selection window expires"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring delivers clicks to the mounted source after /mouse on"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring hands Ink the render options it was built with"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring hands TuiApp a mouse source even when mouse support starts off"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring keeps /mouse off during the selection window off for good"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring starts with mouse reporting off on the classic Windows console (ATO-249)"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring step budget hands the orchestrator no maxSteps without --max-steps"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring step budget passes --max-steps through as the operator's ceiling"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring stops delivering clicks after /mouse off"
+    },
+    {
+      "file": "src/tui/tui-command.mouse.test.ts",
+      "name": "tuiCommand mouse wiring survives a full off \u2192 on cycle"
+    }
+  ],
+  "mouse_fixture_rerun": {
+    "numPassedTests": 16,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "numTotalTests": 16
+  },
+  "validation_note": "The complete selection precedes the final fixture update and mid-query guard. Their affected rail/store tests (149) and mount/mouse tests (16) were rerun and all pass. No final full-selection rerun is claimed."
+}
