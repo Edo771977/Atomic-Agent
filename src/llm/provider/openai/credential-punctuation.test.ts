@@ -181,6 +181,35 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(["literal", "solidus", "unicode", "backslash", "vendor-unicode"] as const)("masks encoded credentials when the JSON scan budget expires (%s)", async spelling => {
+    const key = spelling === "vendor-unicode" ? "absent-credential" : spelling === "backslash" ? "abcd\\efgh1234" : "abcd/efgh1234";
+    const echoed = spelling === "vendor-unicode" ? "sk-fixture-123456" : key;
+    const unescape = (value: string) => {
+      for (let depth = 0; depth < 16; depth++) {
+        const next = value.replace(/\\u([0-9a-f]{4})/gi, (_match, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)))
+          .replace(/\\([\\/])/g, "$1");
+        if (next === value) break;
+        value = next;
+      }
+      return value;
+    };
+    for (const padding of [58_000, 40_000]) {
+      for (const levels of [3, 4, 5, 6]) {
+        let text = JSON.stringify({ error: { message: `invalid api_key: ${echoed}. upstream`, pad: "p".repeat(padding) } });
+        if (spelling === "solidus") text = text.replaceAll("/", String.raw`\/`);
+        if (spelling === "unicode" || spelling === "vendor-unicode") text = text.replaceAll(echoed, Array.from(echoed, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`).join(""));
+        for (let depth = 0; depth < levels; depth++) text = JSON.stringify({ error: { message: "wrapped", metadata: { raw: text } } });
+        const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+          defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+        let caught: unknown;
+        try { await complete(provider, mode); } catch (error) { caught = error; }
+        expect(caught).toBeInstanceOf(OpenAiHttpError);
+        const preview = (caught as OpenAiHttpError).body!.text;
+        expect(unescape(preview), `${spelling}, ${levels} levels, ${padding} pad`).not.toContain(echoed);
+        expect(preview).toContain("***");
+      }
+    }
+  });
   it.each(["k", "1", "ab", "abc"])("redacts escaped credential contexts at the message cutoff for %j", async key => {
     const prefix = '{"error":{"message":"';
     for (const form of [String.raw`api_key:\tKboard`, String.raw`Bearer\nKboard`, String.raw`api_key:\u0020\u0020Kboard`, "api_key:  Kboard"]) {

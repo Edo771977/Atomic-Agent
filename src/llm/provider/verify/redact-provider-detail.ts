@@ -37,6 +37,7 @@ const CREDENTIAL_FIELD = new RegExp(`^${CREDENTIAL_LABEL}$`, "i");
 const MAX_ERROR_NODES = 1_024;
 const MAX_JSON_SOURCE_CHARS = 65_536;
 const MAX_JSON_SCAN_CHARS = 4 * MAX_JSON_SOURCE_CHARS;
+const MAX_JSON_DECODE_DEPTH = 16;
 const ERROR_FIELDS = ["message", "code", "status", "stack", "cause"];
 const FUNCTION_WORDS = new Set("a an the am is are was were be been being has have had do does did not no of to in on at by for from with as and or but if it its this that these those can could may might must shall should will would so".split(" "));
 
@@ -118,8 +119,7 @@ export function createProviderRedactor(apiKey: string) {
   function jsonRanges(text: string, budget: { remaining: number }, depth = 0): Array<[number, number]> {
     if (text.length > budget.remaining) {
       // Exhaustion alone must not destroy key-free diagnostic text.
-      const sensitive = (apiKey && text.toLowerCase().includes(lowerKey)) || KEY_SHAPED_HINT.test(text);
-      return sensitive ? [[0, text.length]] : [];
+      return sensitiveAfterUnescaping(text) ? [[0, text.length]] : [];
     }
     budget.remaining -= text.length;
     const spans = ranges(text);
@@ -137,7 +137,7 @@ export function createProviderRedactor(apiKey: string) {
       // OpenRouter raw bodies can themselves be JSON encoded inside a string.
       // Each additional encoded layer grows exponentially; 16 covers the
       // entire 64 KiB HTTP body while bounding arbitrary standalone callers.
-      if (depth < 16 && /^[\s]*[\[{]/.test(decoded)) {
+      if (depth < MAX_JSON_DECODE_DEPTH && /^[\s]*[\[{]/.test(decoded)) {
         for (const [from, to] of jsonRanges(decoded, budget, depth + 1)) {
           hidden.push([from + prefix.length, to + prefix.length]);
         }
@@ -152,6 +152,19 @@ export function createProviderRedactor(apiKey: string) {
       lastString = decoded;
     }
     return spans;
+  }
+  function sensitiveAfterUnescaping(text: string): boolean {
+    // A budget stop can occur before an encoded key has become literal.
+    // Inspect successive spellings with bounded linear passes, preserving
+    // the key-free fallback when decoding reaches a stable representation.
+    for (let depth = 0; depth <= MAX_JSON_DECODE_DEPTH; depth++) {
+      if ((apiKey && text.toLowerCase().includes(lowerKey)) || KEY_SHAPED_HINT.test(text)) return true;
+      if (depth === MAX_JSON_DECODE_DEPTH || !text.includes("\\")) break;
+      const { decoded } = decodeJsonString('"' + text, text.length + 1);
+      if (decoded === text) break;
+      text = decoded;
+    }
+    return false;
   }
   function json(text: string, sourceEnd = text.length, suffix = ""): { text: string; preview: string } {
     const source = text.slice(0, MAX_JSON_SOURCE_CHARS);
