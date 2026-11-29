@@ -1,3 +1,4 @@
+import { engineStopWarning } from "./engine-stop-warning.js";
 import { readManagedChatPid } from "./managed-chat-pid.js";
 import { loadCoreSession, recoverOrphanedCoreSessions, stopCoreSession, coreSessionStatus } from "../core/core-sessions.js";
 import { coreSessionPath, orphanedCoreSession, type ManagedEngine } from "../core/core-state.js";
@@ -1733,10 +1734,20 @@ function readConfiguredApiKey(): string | null {
   }
 }
 
+export interface DaemonNotStopped {
+  kind: "not-stopped";
+  pid: number;
+  port: number | null;
+  message: string;
+}
+function notStopped(pid: number, port: number | null): DaemonNotStopped {
+  return { kind: "not-stopped", pid, port, message: engineStopWarning(port, pid, "stop not performed: no verified managed process identity") };
+}
+
 export async function stopDaemon(
   dataDir: string,
   opts?: StopDaemonOptions,
-): Promise<void> {
+): Promise<void | DaemonNotStopped> {
   await savePromptCachesBeforeStop(dataDir, opts);
   if (await stopCoreSession(dataDir, "chat", { releaseWaitMs: opts?.timeoutMs })) return;
   const pidPath = resolvePidFilePath(dataDir);
@@ -1758,8 +1769,9 @@ export async function stopDaemon(
 
   const child = ownedEngineChild(pidPath, pid);
   if (child) {
-    await stopOwnedChild(child, pidPath, opts?.port ?? configuredPort("chat"), opts?.timeoutMs ?? 3000);
-    return;
+    const port = opts?.port ?? configuredPort("chat");
+    await stopOwnedChild(child, pidPath, port, opts?.timeoutMs ?? 3000);
+    return child.exitCode === null && child.signalCode === null ? notStopped(pid, port) : undefined;
   }
 
   const liveness = classifyPidLiveness(pid);
@@ -1776,7 +1788,7 @@ export async function stopDaemon(
   }
 
   // A reused pid is not ours to signal (ATO-2766).
-  if (await dropNonEnginePid(pid, pidPath, resolveLogFilePath(dataDir))) return;
+  if (await dropNonEnginePid(pid, pidPath, resolveLogFilePath(dataDir))) return notStopped(pid, opts?.port ?? configuredPort("chat"));
   const timeoutMs = opts?.timeoutMs ?? 3000;
   if (process.platform === "win32") {
     try {
@@ -2064,7 +2076,7 @@ async function startCoreModuleEmbedding(
  * or a pid file naming it: kill it if it is still up (a child that
  * loaded but serves the wrong thing) and forget it either way.
  */
-async function stopOwnedChild(child: import("node:child_process").ChildProcess, pidPath: string, port: number, timeoutMs: number): Promise<void> {
+async function stopOwnedChild(child: import("node:child_process").ChildProcess, pidPath: string, port: number | null, timeoutMs: number): Promise<void> {
   const pid = child.pid!;
   try { child.kill("SIGTERM"); } catch { /* exited meanwhile */ }
   await waitForProcessRelease(pid, port, { timeoutMs });
@@ -2087,7 +2099,7 @@ function abandonChild(pid: number, pidPath: string): void {
 export async function stopEmbeddingDaemon(
   dataDir: string,
   opts?: StopDaemonOptions,
-): Promise<void> {
+): Promise<void | DaemonNotStopped> {
   // Core's embedding module first: a model switch may leave either kind.
   await stopCoreEmbedding(dataDir, opts?.timeoutMs === undefined ? {} : { waitMs: opts.timeoutMs });
   if (await stopCoreSession(dataDir, "embedding", { releaseWaitMs: opts?.timeoutMs })) return;
@@ -2110,8 +2122,9 @@ export async function stopEmbeddingDaemon(
 
   const child = ownedEngineChild(pidPath, pid);
   if (child) {
-    await stopOwnedChild(child, pidPath, opts?.port ?? configuredPort("embedding"), opts?.timeoutMs ?? 3000);
-    return;
+    const port = opts?.port ?? configuredPort("embedding");
+    await stopOwnedChild(child, pidPath, port, opts?.timeoutMs ?? 3000);
+    return child.exitCode === null && child.signalCode === null ? notStopped(pid, port) : undefined;
   }
 
   const liveness = classifyPidLiveness(pid);
@@ -2127,7 +2140,7 @@ export async function stopEmbeddingDaemon(
     throw new ForeignDaemonError(pid);
   }
 
-  if (await dropNonEnginePid(pid, pidPath, resolveEmbeddingLogFilePath(dataDir))) return;
+  if (await dropNonEnginePid(pid, pidPath, resolveEmbeddingLogFilePath(dataDir))) return notStopped(pid, opts?.port ?? configuredPort("embedding"));
   const timeoutMs = opts?.timeoutMs ?? 3000;
   if (process.platform === "win32") {
     try {
@@ -2317,12 +2330,14 @@ export async function stopChatAndEmbeddingDaemons(
   // callers still learn that the stop was not fully successful.
   const errors: unknown[] = [];
   try {
-    await stopEmbeddingDaemon(dataDir, opts);
+    const result = await stopEmbeddingDaemon(dataDir, opts);
+    if (result) errors.push(new Error(result.message));
   } catch (e) {
     errors.push(e);
   }
   try {
-    await stopDaemon(dataDir, opts);
+    const result = await stopDaemon(dataDir, opts);
+    if (result) errors.push(new Error(result.message));
   } catch (e) {
     errors.push(e);
   }

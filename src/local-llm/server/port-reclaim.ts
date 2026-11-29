@@ -1,3 +1,4 @@
+import { engineStopWarning } from "./engine-stop-warning.js";
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
@@ -311,8 +312,7 @@ export async function stopProcess(pid: number, identity: EnginePidDeps = {}): Pr
 }
 
 function manualStop(port: number, pid: number, reason: string): string {
-  const command = process.platform === "win32" ? `taskkill /PID ${pid}` : `kill -TERM ${pid}`;
-  return `${reason}; pid ${pid} still holds port ${port}; inspect it and stop it manually with: ${command}`;
+  return engineStopWarning(port, pid, reason);
 }
 
 function samePath(a: string, b: string): boolean {

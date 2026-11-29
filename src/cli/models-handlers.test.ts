@@ -596,6 +596,13 @@ describe("runLocalModelsStop --chat-only", () => {
     expect(localLlm.stopDaemon).not.toHaveBeenCalled();
   });
 
+  it("exits 1 and displays not-stopped details instead of claiming success", async () => {
+    writeConfig(true);
+    vi.mocked(localLlm.stopDaemon).mockResolvedValue({ kind: "not-stopped", pid: 4242, port: 19091, message: "pid 4242 still holds port 19091; inspect it and stop it manually with: kill -TERM 4242" });
+    await expect(runLocalModelsStop({ chatOnly: true })).resolves.toBe(1);
+    expect(stdoutChunks.join("")).not.toMatch(/stopped/);
+    expect(vi.mocked(process.stderr.write).mock.calls.map(([chunk]) => String(chunk)).join("")).toContain("pid 4242 still holds port 19091");
+  });
   it("exits 1 when the chat stop fails", async () => {
     writeConfig(true);
     vi.mocked(localLlm.stopDaemon).mockRejectedValue(new Error("pid 7 belongs to another user"));

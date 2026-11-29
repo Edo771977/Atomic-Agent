@@ -44,6 +44,16 @@ async function fixture(alias?: string) {
 }
 
 describe.skipIf(!["linux", "win32"].includes(process.platform))("native registered PID safety, real OS and subprocesses", () => {
+  it("reports not-stopped with PID, port and manual command for an unknown legacy stop", async () => {
+    const f = await fixture("legacy-alias");
+    writeFileSync(f.pidPath, String(f.pid));
+    const result = await stopDaemon(f.dir, { port: f.port, savePromptCache: false, timeoutMs: 100 });
+    expect(result).toMatchObject({ kind: "not-stopped", pid: f.pid, port: f.port });
+    expect(result && result.message).toContain(String(f.pid));
+    expect(result && result.message).toContain(String(f.port));
+    expect(result && result.message).toContain(process.platform === "win32" ? `taskkill /PID ${f.pid}` : `kill -TERM ${f.pid}`);
+    expect(await isPortOpen(f.port)).toBe(true);
+  }, 30_000);
   it("removes both PID and identity records after a verified stop", async () => {
     const f = await fixture();
     await recordEnginePid(f.pidPath, f.pid, f.bin); writeFileSync(f.pidPath, String(f.pid));
