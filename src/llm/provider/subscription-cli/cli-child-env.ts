@@ -29,15 +29,16 @@ const CLI_OPERATING_ENV = new Set([
 ]);
 const CLI_PROXY_ENV = new Set(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"]);
 
-function admittedNodeOptions(value: string): boolean {
+function admittedNodeOptions(value: string): string | undefined {
   const words = value.trim().split(/\s+/);
+  const normalized: string[] = [];
   for (let i = 0; i < words.length; i++) {
     const word = words[i]!;
-    if (word === "--use-system-ca" || /^--max-old-space-size=\d+$/.test(word)) continue;
-    if (word === "--max-old-space-size" && /^\d+$/.test(words[i + 1] ?? "")) { i++; continue; }
-    return false;
+    if (word === "--use-system-ca" || /^--max-old-space-size=\d+$/.test(word)) { normalized.push(word); continue; }
+    if (word === "--max-old-space-size" && /^\d+$/.test(words[i + 1] ?? "")) { normalized.push(`${word}=${words[++i]}`); continue; }
+    return undefined;
   }
-  return true;
+  return normalized.join(" ");
 }
 
 function hasUrlCredentials(value: string): boolean {
@@ -113,11 +114,13 @@ export function cliChildEnv(
     if (value === undefined || value.startsWith("()") || drop.has(name) || excluded.has(name) ||
         !isCliTelemetryOptOut(name) && isCredentialAliasValue(value) && blockedValues.has(value)) continue;
     if (!CLI_OPERATING_ENV.has(name) && !CLI_PROXY_ENV.has(name) && name !== ownToken) continue;
-    if (name === "NODE_OPTIONS" && !admittedNodeOptions(value)) continue;
+    const nodeOptions = name === "NODE_OPTIONS" ? admittedNodeOptions(value) : value;
+    if (nodeOptions === undefined) continue;
     if (!CLI_PROXY_ENV.has(name) && hasUrlCredentials(value)) continue;
     if (name === "NPM_CONFIG_PROXY" && (hasUrlCredentials(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`) || proxyCarriesBlockedSecret(value, blockedValues))) continue;
-    const forwarded = name === "NO_PROXY" ? withoutNoProxyUserinfo(value) : value;
+    const forwarded = name === "NO_PROXY" ? withoutNoProxyUserinfo(value) : nodeOptions;
     if (CLI_PROXY_ENV.has(name) && (name === "NO_PROXY" ? noProxyCarriesBlockedSecret(forwarded, blockedValues) : proxyCarriesBlockedSecret(value, blockedValues))) continue;
+    if (!isCliTelemetryOptOut(name) && isCredentialAliasValue(forwarded) && blockedValues.has(forwarded)) continue;
     env[name === ownToken ? ownToken : key] = forwarded;
   }
   return markAgentToolChild(env, base);
