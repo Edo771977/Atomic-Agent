@@ -52,17 +52,19 @@ export function createProviderRedactor(apiKey: string) {
     const tiny = apiKey.length <= 2;
     const plainLabel = tiny ? String.raw`(?:key|credential)` : CREDENTIAL_LABEL;
     const delimitedLabel = tiny ? String.raw`(?!tokens?\b)${CREDENTIAL_LABEL}` : CREDENTIAL_LABEL;
-    const hyphen = tiny ? String.raw`(?=-[A-Za-z][A-Za-z0-9_]*\b)` : String.raw`(?=-(?:revoked|expired|invalid|disabled|inactive)\b)`;
+    const status = tiny ? String.raw`(?:revoked|expired|invalid|disabled|inactive|rotated|rejected)` : String.raw`(?:revoked|expired|invalid|disabled|inactive)`;
+    const hyphen = String.raw`(?=-${status}\b)`;
     const context = String.raw`(?:\bbearer(?:\s*:\s*|\s+)${quote}?|\b${delimitedLabel}${quote}?\s*[:=]\s*${quote}?(?:(?:Bearer|Basic)\s+${quote}?)?|\bprovided\s*:\s*${quote}?|\b${plainLabel}\s+${quote}?|\b(?:invalid|expired|revoked|rejected)\s+tokens?\s+${quote}?)`;
     patterns.push([new RegExp(`(${context})${literal}(?:${boundary}|${hyphen})`, "gi"), "$1***"]);
     if (apiKey.length <= 2) {
-      // Bare "token 1 of 3" and "token k-means" are ordinary prose. A tiny
-      // value needs a closed value, punctuation, or an authentication status.
-      const tokenEnd = String.raw`(?=\s*$|${quote}|[.,;:!?…)'"\]”’»>]|&gt;|(?:\s+|-)(?:expired|invalid|revoked|disabled|inactive|rotated|rejected)\b)`;
-      // Keep legacy singular token credentials when closed or status-labelled,
-      // without admitting plural token counts or compound max-token labels.
-      const tokenContext = String.raw`(?:\btokens?\s+|(?<![A-Za-z0-9_-])token\s*[:=]\s*)${quote}?`;
-      patterns.push([new RegExp(`(${tokenContext})${literal}(?:${boundary}|(?=-[A-Za-z][A-Za-z0-9_]*\\b))${tokenEnd}`, "gi"), "$1***"]);
+      // A status word alone is also prose ("token is expired"). Bare tiny
+      // tokens need a closed value, punctuation, or a hyphenated status.
+      const closed = String.raw`\s*$|${quote}|[.,;:!?…)'"\]”’»>]|&gt;`;
+      const tokenEnd = String.raw`(?=${closed}|-${status}\b)`;
+      patterns.push([new RegExp(`(\\btokens?\\s+${quote}?)${literal}(?:${boundary}|${hyphen})${tokenEnd}`, "gi"), "$1***"]);
+      // Delimiters retain the stronger legacy singular-token evidence.
+      const delimited = String.raw`(?<![A-Za-z0-9_-])token${quote}?\s*[:=]\s*${quote}?`;
+      patterns.push([new RegExp(`(${delimited})${literal}(?:${boundary}|${hyphen})(?=${closed}|(?:\\s+|-)${status}\\b)`, "gi"), "$1***"]);
     }
     if (apiKey.length > 2) {
       patterns.push([new RegExp(`(?<![A-Za-z0-9._~+/-])${literal}${boundary}`, "g"), "***"]);

@@ -158,6 +158,24 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each([
+    ["k", "a key k-means model"], ["1", "a key 1-means model"], ["ab", "a key ab-means model"],
+    ["is", "token is expired"], ["is", "tokens is expired"],
+  ] as const)("preserves tiny-key prose for %j in %j", async (key, message) => {
+    expect(redactProviderDetail(message, key)).toBe(message);
+    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+      defaultChatModel: "alias", fetchImpl: async () => new Response(JSON.stringify({ error: { message } }), { status: 401 }) });
+    let caught: unknown;
+    try { await complete(provider, mode); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(OpenAiHttpError);
+    const error = caught as OpenAiHttpError;
+    expect(error.body?.message).toBe(message);
+    expect(error.body?.text).toBe(JSON.stringify({ error: { message } }));
+    expect(error.message).toContain(message);
+    expect(error.stack).toContain(message);
+    expect(inspect(error)).toContain(message);
+    expect((redactProviderError(transportError(message), key) as Error).message).toBe(message);
+  });
   it.each(["k", "abc", "long-fixture-key"])("bounds escaped-quote scanning to 50 ms for %j", async key => {
     const prefix = '{"error":{"message":"';
     for (const text of [
@@ -273,7 +291,7 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
     ]);
   });
   it.each(keys)("masks decoded JSON whitespace for %j", async key => {
-    for (const form of ["Incorrect API key provided: K.\nYou can find…", "api_key: K..\tinvalid", "token\tK expired", "bearer\nK", "key K.\u2003invalid"]) {
+    for (const form of ["Incorrect API key provided: K.\nYou can find…", "api_key: K..\tinvalid", key.length <= 2 ? "invalid token\tK expired" : "token\tK expired", "bearer\nK", "key K.\u2003invalid"]) {
       const message = form.replace("K", key);
       const safe = form.replace("K", "***");
       for (const unicode of [false, true]) {
@@ -303,7 +321,7 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
         .map(suffix => `${context}${suffix}`)));
   });
   it.each(keys)("masks space-delimited token credentials for %j", async key => {
-    await checkPublicSurfaces(key, mode, ["token K", "token K expired", "token K-invalid now", 'token "K"']);
+    await checkPublicSurfaces(key, mode, ["token K", key.length <= 2 ? "invalid token K expired" : "token K expired", "token: K expired", "token K-invalid now", 'token "K"']);
   });
   it.each(keys)("preserves ordinary provider prose for %j", async key => {
     for (const message of ["(1)", "must be 1", "a valid number", "only 1 is allowed",
