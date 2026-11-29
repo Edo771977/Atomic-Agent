@@ -19,6 +19,8 @@ With `memory.notes.reconcile` on (off by default), [note reconciliation](../reco
 
 Writes under a per-folder provider constraint carry it in `constraint_scope`; the consolidator and the embedding backfill run one pass per scope under that row's policy ([memory scoping](../../llm/docs/provider-policy.md#memory-scoping), [background jobs](../../llm/docs/provider-policy.md#background-jobs)).
 
+Both clustering passes compare topic and lifecycle tags with ASCII case folded to lowercase; stored tags and Unicode lookalikes remain unchanged. See the [module guide](../README.md#ownership-and-dependencies) for the external-content provenance limitation.
+
 ## Sources
 
 - [Reflection](../reflection/reflection-runner.ts), [profile history](../profile-store.ts), [evolution](../evolution/index.ts), [links](../links/index.ts).

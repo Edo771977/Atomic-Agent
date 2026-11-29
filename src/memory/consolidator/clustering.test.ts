@@ -257,4 +257,17 @@ describe("clusterEpisodes (phase 5)", () => {
     );
     expect(clusters).toEqual([]);
   });
+
+  it("uses the same ASCII tag identity in link and tag passes, with link priority", () => {
+    const linked = ["Deploy", "deploy", "DEPLOY"].map((tag, i) => seed(h, `linked deploy ${i}`, [tag]));
+    const unlinked = [0, 1, 2].map((i) => seed(h, `unlinked deploy ${i}`, ["deploy"]));
+    h.linkStore.add({ fromId: linked[0]!.id, toId: linked[1]!.id, kind: "RELATES_TO" });
+    h.linkStore.add({ fromId: linked[1]!.id, toId: linked[2]!.id, kind: "RELATES_TO" });
+    expect(clusterEpisodes([...linked, ...unlinked],
+      { minClusterSize: 3, requireSharedTag: true, maxClusters: 5 }, { linkStore: h.linkStore }))
+      .toEqual([
+        { members: linked.map((entry) => entry.id), sharedTags: ["deploy"] },
+        { members: unlinked.map((entry) => entry.id), sharedTags: ["deploy"] },
+      ]);
+  });
 });

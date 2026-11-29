@@ -46,6 +46,26 @@ describe("clusterByTag (#903)", () => {
     expect(clusterByTag([note(1, [tag]), note(2, [tag]), note(3, [tag])], 3, 5)).toEqual([]);
   });
 
+  it("groups ASCII case variants of a topic using one canonical tag", () => {
+    expect(clusterByTag([note(1, ["Deploy"]), note(2, ["deploy"]), note(3, ["DEPLOY"])], 3, 5))
+      .toEqual([{ members: [1, 2, 3], sharedTags: ["deploy"] }]);
+  });
+
+  it("counts a note only once after folding ASCII case", () => {
+    expect(clusterByTag([note(1, ["Deploy", "deploy", "DEPLOY"]), note(2, ["deploy"]), note(3, ["git"])], 3, 5))
+      .toEqual([]);
+  });
+
+  it.each(["depl\u043ey", "\uff44eploy"])("does not fold Unicode lookalike %s into deploy", (lookalike) => {
+    expect(clusterByTag([note(1, ["deploy"]), note(2, ["deploy"]), note(3, [lookalike])], 3, 5))
+      .toEqual([]);
+  });
+
+  it("does not use Unicode case folding for the Kelvin sign", () => {
+    expect(clusterByTag([note(1, ["kelvin"]), note(2, ["kelvin"]), note(3, ["\u212aelvin"])], 3, 5))
+      .toEqual([]);
+  });
+
   it("takes the rarer tag first and puts each note in one group only", () => {
     // `docker` is held by 3 notes, `build` by 6. Notes 1-3 carry both;
     // they go to the narrower `docker` group, and `build` is left with

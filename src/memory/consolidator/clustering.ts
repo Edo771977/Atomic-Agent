@@ -1,7 +1,7 @@
 import type { MemoryEntry } from "../memory-store.js";
 import type { LinkStore } from "../links/link-store.js";
 
-import { clusterByTag, isTopicTag } from "./tag-clusters.js";
+import { clusterByTag, isTopicTag, normalizeClusteringTag } from "./tag-clusters.js";
 
 /**
  * Memory-v2 phase 5. Cluster cold-path consolidation candidates into
@@ -176,7 +176,7 @@ function trimByMajorityTag(
   for (const id of ids) {
     const entry = byId.get(id);
     if (!entry) continue;
-    for (const tag of entry.tags) {
+    for (const tag of new Set(entry.tags.map(normalizeClusteringTag))) {
       // `reflection` is on every reflected note; it must not bind a
       // cluster of unrelated notes (#903).
       if (!isTopicTag(tag)) continue;
@@ -200,7 +200,7 @@ function trimByMajorityTag(
   for (const id of ids) {
     const entry = byId.get(id);
     if (!entry) continue;
-    if (entry.tags.includes(bestTag)) filtered.push(id);
+    if (entry.tags.some((tag) => normalizeClusteringTag(tag) === bestTag)) filtered.push(id);
   }
   filtered.sort((a, b) => a - b);
   return {

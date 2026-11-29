@@ -36,8 +36,12 @@ const NON_TOPIC_TAGS: ReadonlySet<string> = new Set([
 
 /** False for provenance/lifecycle tags that do not name a topic. */
 export function isTopicTag(tag: string): boolean {
-  const asciiLower = tag.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-  return tag.length > 0 && !NON_TOPIC_TAGS.has(asciiLower);
+  return tag.length > 0 && !NON_TOPIC_TAGS.has(normalizeClusteringTag(tag));
+}
+
+/** Clustering identity only: fold ASCII case, never Unicode lookalikes. */
+export function normalizeClusteringTag(tag: string): string {
+  return tag.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
 
 export interface TagCluster {
@@ -53,7 +57,7 @@ export function clusterByTag(
   if (maxClusters <= 0 || entries.length < minSize) return [];
   const holders = new Map<string, { tag: string; workingDir: string | null; ids: number[] }>();
   for (const entry of entries) {
-    for (const tag of new Set(entry.tags)) {
+    for (const tag of new Set(entry.tags.map(normalizeClusteringTag))) {
       if (!isTopicTag(tag)) continue;
       const key = JSON.stringify([tag, entry.workingDir]);
       const group = holders.get(key);
