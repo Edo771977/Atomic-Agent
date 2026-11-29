@@ -43,9 +43,10 @@ function literalCredentialText(line: string, segments: readonly (readonly string
   }
   variants.push(printed.join(""));
   return variants.some(text => {
-    const normalized = text.replace(/[\x00-\x20]+/g, " ").toLowerCase();
-    const cli = /(?:^|[\s/\\;=(])(?:atag|atomic-agent)(?:\.exe|\.cmd)?(?=@|\s|[;|&()<>]|$)/.test(normalized)
-      || /(?:^|[\s/\\])cli[/\\]index\.[cm]?js(?=\s|[;|&()<>]|$)/.test(normalized);
+    const normalized = text.replace(/\{,([^{}]*)\}|\{([^{}]*),\}/g, (_whole, after: string | undefined, before: string | undefined) => after ?? before ?? "")
+      .replace(/[\x00-\x20]+/g, " ").toLowerCase();
+    const cli = /(?:^|[\s/\\;=()|&{}<>`,])(?:atag|atomic-agent)(?:\.exe|\.cmd)?(?=@|\s|[;|&(){}<>`,]|$)/.test(normalized)
+      || /(?:^|[\s/\\;=()|&{}<>`,])cli[/\\]index\.[cm]?js(?=\s|[;|&(){}<>`,]|$)/.test(normalized);
     return cli && /(?:^|\s)(?:secrets|import)(?=\s|[;|&()<>]|$)|\bconfig\s+set\b/.test(normalized);
   });
 }

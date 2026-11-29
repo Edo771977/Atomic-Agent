@@ -1,0 +1,48 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ApprovalGate, type ApprovalRequest } from "../../approval/approval-gate.js";
+import * as jobs from "../../sandbox/command-job.js";
+import { checkShellCommandGuard } from "../os/shell-command-guard/index.js";
+import { buildOsShellTool } from "../os/shell/shell.js";
+import { buildVerifyRunTool } from "./verify-run.js";
+import { runVerify } from "./run-verify.js";
+
+vi.mock("./run-verify.js", () => ({ runVerify: vi.fn(async () => ({ ok: true, kind: "command", isolated: true, durationMs: 0, summary: "inert fixture" })) }));
+beforeEach(() => vi.clearAllMocks());
+afterEach(() => vi.restoreAllMocks());
+const verdict = (shellLine: string) => checkShellCommandGuard({ cmd: "sh", rawArgs: [], shellLine, shellQuoting: "posix", cwd: process.cwd() });
+
+function consentForms(family: string, forms: readonly string[]): void {
+  for (const level of [1, 5] as const) for (const surface of ["shell", "verify"] as const) {
+    it.each(forms)(`${family}: one-shot before ${surface} dispatch at ${level}: %s`, async cmd => {
+      expect(verdict(cmd)).toMatchObject({ requireExplicitDecision: true });
+      vi.spyOn(jobs, "startCommandJob").mockImplementation(() => { throw Error("inert dispatch stub"); });
+      const seen: ApprovalRequest[] = [];
+      const gate = new ApprovalGate({ level, emit: req => { seen.push(req); gate.resolve({ approvalId: req.approvalId, approved: false }); } });
+      gate.setRules({ list: () => [{ id: "fixture", createdAt: "", source: "user", decision: "allow", tool: surface === "shell" ? "os.shell.run" : "verify.run" }], add: () => { throw Error("must not persist"); }, remove: () => false });
+      const context = { workingDir: process.cwd(), sessionId: "fixture", stepIndex: 0, signal: new AbortController().signal };
+      const tool = surface === "shell" ? buildOsShellTool({ approvals: gate, approvalRequired: true }) : buildVerifyRunTool({ approvals: gate, approvalRequired: true, config: {} as never });
+      await expect(tool.run({ ...(surface === "verify" ? { kind: "command" } : {}), cmd }, context)).rejects.toMatchObject({ name: "ApprovalDeniedError" });
+      expect(seen).toHaveLength(1);
+      expect(seen[0]).toMatchObject({ category: "shell_dangerous", oneShot: true });
+      expect(jobs.startCommandJob).not.toHaveBeenCalled();
+      expect(runVerify).not.toHaveBeenCalled();
+    });
+  }
+}
+
+const adjacent = (command: string) => [
+  `true|${command}`, `true&&${command}`, `true||${command}`, `true&${command}`,
+  `true;${command}`, `(${command})`, `{ ${command}; }`,
+  `echo \`${command}\``, `echo $(${command})`, `cat <(${command})`,
+  command.replace(/^(atag|atomic-agent)/, "{,$1}"),
+  command.replace(/^(atag|atomic-agent)/, "$1{,}"),
+  command.replace(/^(atag|atomic-agent)/, "{$1,}"),
+  command.replace(/^(at|atomic-)/, "$1{,}"),
+];
+consentForms("adjacent CLI boundaries", ["atag", "atomic-agent"].flatMap(cli =>
+  ["config set fixture value", "secrets status", "config secrets status"].flatMap(verb =>
+    adjacent(`${cli} ${verb}`).map(body => `sh -c '${body}'`))));
+
+it.each(["myatag", "atagish", "atomic-agentish", "not-atomic-agent"])("does not match an embedded CLI name: %s", name => {
+  expect(verdict(`sh -c '${name} config set fixture value'`).requireExplicitDecision).not.toBe(true);
+});
