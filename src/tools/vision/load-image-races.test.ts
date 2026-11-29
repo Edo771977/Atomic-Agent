@@ -84,6 +84,12 @@ describe("vision pins the admitted image file across path replacement", () => {
     expect(race.opened).toBe(0); expect(race.reads).toEqual([]);
   });
 
+  it("labels an initial oversize measurement as bytes on disk without reading", async () => {
+    appendFileSync(path, Buffer.alloc(4000));
+    const result = await run();
+    expect(result.summary).toContain("bytes on disk"); expect(race.reads).toEqual([]); expect(sent).not.toHaveBeenCalled();
+  });
+
   it.each(["before dispatch", "after admission"])("reports a missing image %s without inviting an empty retry", async timing => {
     if (timing === "before dispatch") rmSync(path);
     else beforeInvoke = () => rmSync(path);
@@ -118,6 +124,7 @@ describe("vision pins the admitted image file across path replacement", () => {
     race.beforeRead = () => appendFileSync(path, Buffer.alloc(4000, 0x61));
     const result = await run();
     expect(result.status).toBe("error"); expect(result.summary).toContain("exceeds maxImageBytes=1000");
+    expect(result.summary).toContain("1001 bytes read"); expect(result.summary).not.toContain("bytes on disk");
     expect(race.bytes.reduce((sum, bytes) => sum + bytes.byteLength, 0)).toBeLessThanOrEqual(1001);
     expect(sent).not.toHaveBeenCalled(); expect(race.closed).toBe(race.opened);
   });

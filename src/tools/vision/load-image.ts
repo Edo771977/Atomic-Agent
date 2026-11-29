@@ -78,9 +78,9 @@ export class UnsupportedImageFormatError extends Error {
  * file that grows between the two.
  */
 export class ImageTooLargeError extends Error {
-  constructor(path: string, size: number, maxBytes: number) {
+  constructor(path: string, size: number, maxBytes: number, measurement: "disk" | "read" = "disk") {
     super(
-      `image ${path} exceeds maxImageBytes=${maxBytes} (${size} bytes on disk)`,
+      `image ${path} exceeds maxImageBytes=${maxBytes} (${size} bytes ${measurement === "read" ? "read" : "on disk"})`,
     );
     this.name = "ImageTooLargeError";
   }
@@ -207,8 +207,8 @@ async function readPinnedImage(absolute: string, options: LoadImageOptions): Pro
   const before = await lstat(actual, { bigint: true });
   if (!before.isFile()) throw new NotARegularFileError(absolute);
   if (options.admittedFile && !sameFile(before, options.admittedFile)) throw changed();
-  const checkSize = (size: number) => {
-    if (options.maxBytes !== undefined && size > options.maxBytes) throw new ImageTooLargeError(absolute, size, options.maxBytes);
+  const checkSize = (size: number, measurement: "disk" | "read" = "disk") => {
+    if (options.maxBytes !== undefined && size > options.maxBytes) throw new ImageTooLargeError(absolute, size, options.maxBytes, measurement);
   };
   checkSize(Number(before.size));
   const file = await open(actual, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
@@ -219,7 +219,7 @@ async function readPinnedImage(absolute: string, options: LoadImageOptions): Pro
     if (await realpath(absolute) !== actual || !sameFile(opened, await lstat(actual, { bigint: true }))) throw changed();
     checkSize(Number(opened.size));
     const buffer = options.maxBytes === undefined ? await file.readFile() : await readAtMost(file, options.maxBytes + 1);
-    checkSize(buffer.byteLength);
+    checkSize(buffer.byteLength, "read");
     const after = await file.stat({ bigint: true });
     if (await realpath(absolute) !== actual || !sameFile(opened, await lstat(actual, { bigint: true })) ||
         !sameFile(opened, after) || opened.size !== after.size || opened.mtimeNs !== after.mtimeNs || opened.ctimeNs !== after.ctimeNs) throw changed();
