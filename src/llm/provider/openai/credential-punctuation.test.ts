@@ -158,6 +158,21 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(["k", "1", "ab", "abc"])("redacts credential contexts created by the message cutoff for %j", async key => {
+    const prefix = '{"error":{"message":"';
+    const text = prefix + "x".repeat(300 - prefix.length - " api_key: ".length - key.length)
+      + ` api_key: ${key}board"}}`;
+    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+      defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+    let caught: unknown;
+    try { await complete(provider, mode); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(OpenAiHttpError);
+    const error = caught as OpenAiHttpError;
+    expect(error.message).toMatch(/api_key: \*{1,3}$/);
+    expect(error.message.length).toBeLessThanOrEqual("openai provider 401: ".length + 300);
+    expect(error.stack).toContain(error.message);
+    expect(redactProviderDetail(`api_key: ${key}board`, key, "api_key: ".length + key.length)).toMatch(/api_key: \*{1,3}$/);
+  });
   it.each([
     ["k", "a key k-means model"], ["1", "a key 1-means model"], ["ab", "a key ab-means model"],
     ["is", "token is expired"], ["is", "tokens is expired"],

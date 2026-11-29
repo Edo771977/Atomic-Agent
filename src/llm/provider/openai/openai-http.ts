@@ -1175,7 +1175,7 @@ async function httpErrorFromResponse(
   const keyMissing =
     (res.status === 401 || res.status === 403) && !sentCredential(deps);
   const error = new OpenAiHttpError(
-    `openai provider ${res.status}: ${safe.text.slice(0, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
+    `openai provider ${res.status}: ${redactor.detail(safe.text, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
     res.status,
     `${deps.baseUrl}${path}`,
     false,

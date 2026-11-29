@@ -100,7 +100,11 @@ export function createProviderRedactor(apiKey: string) {
     return spans;
   }
   function detail(text: string, maxLen = PROVIDER_DETAIL_MAX_LEN): string {
-    return maskRanges(text, ranges(text)).slice(0, maxLen);
+    const masked = maskRanges(text, ranges(text));
+    const bounded = masked.slice(0, maxLen);
+    // Cutting ordinary text can create a closed credential context at the
+    // boundary ("api_key: keyboard" -> "api_key: k"). Mask that context too.
+    return masked.length > maxLen ? maskRanges(bounded, ranges(bounded)).slice(0, maxLen) : bounded;
   }
   function jsonRanges(text: string, budget: { remaining: number }, depth = 0): Array<[number, number]> {
     if (text.length > budget.remaining) return [[0, text.length]];
