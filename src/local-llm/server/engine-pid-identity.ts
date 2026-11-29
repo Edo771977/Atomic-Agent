@@ -1,3 +1,5 @@
+import type { ChildProcess } from "node:child_process";
+import { basename, dirname, join } from "node:path";
 import { appendFileSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { readCoreProcessIdentityAsync, type CoreProcessIdentity } from "../core/core-process-identity.js";
 import { PENDING_EXIT_MAX_AGE_MS } from "../core/core-pending-exit.js";
@@ -67,8 +69,75 @@ export function removeEnginePidFiles(pidPath: string, pid: number): void {
   try { if (readRecordedEnginePid(pidPath)?.pid === pid) unlinkSync(`${pidPath}.identity.json`); }
   catch { /* already gone or cannot remove */ }
 }
+interface OwnedEngineChild {
+  child: ChildProcess;
+  deadline: number;
+  attempt: number;
+  timer?: ReturnType<typeof setTimeout>;
+  refreshing?: Promise<boolean>;
+}
+// Process-local authority comes only from the actual spawn handle, never a PID
+// file. Exit clears it; it cannot be reconstructed after this process restarts.
+const ownedChildren = new Map<string, OwnedEngineChild>();
+const RETRY_DELAYS_MS = [100, 250, 500, 1000, 2000, 4000, 8000, 16000, 30000];
+function childKey(pidPath: string): string {
+  const path = join(canonicalImage(dirname(pidPath)), basename(pidPath));
+  return process.platform === "win32" ? path.replaceAll("\\", "/").toLowerCase() : path;
+}
+export function ownedEngineChild(pidPath: string, pid: number): ChildProcess | undefined {
+  const child = ownedChildren.get(childKey(pidPath))?.child;
+  return child?.pid === pid && child.exitCode === null && child.signalCode === null ? child : undefined;
+}
+function rememberEngineChild(pidPath: string, child: ChildProcess): void {
+  const key = childKey(pidPath);
+  const previous = ownedChildren.get(key);
+  if (previous?.timer) clearTimeout(previous.timer);
+  const owned: OwnedEngineChild = { child, deadline: Date.now() + 90_000, attempt: 0 };
+  ownedChildren.set(key, owned);
+  child.once("exit", () => {
+    if (owned.timer) clearTimeout(owned.timer);
+    if (ownedChildren.get(key) === owned) ownedChildren.delete(key);
+  });
+}
+/** Read again after readiness; concurrent retry/readiness probes share one read. */
+export async function refreshEngineChildIdentity(pidPath: string): Promise<boolean> {
+  const owned = ownedChildren.get(childKey(pidPath));
+  const pid = owned?.child.pid;
+  if (!owned || !pid || !ownedEngineChild(pidPath, pid)) return false;
+  if (owned.refreshing) return owned.refreshing;
+  const refresh = async () => {
+    const before = readRecordedEnginePid(pidPath);
+    if (before?.pid !== pid) return false;
+    if (sameStart(before, before, process.platform)) return true;
+    const current = await readEngineIdentity(pid);
+    if (!ownedEngineChild(pidPath, pid) || readRecordedEnginePid(pidPath)?.pid !== pid) return false;
+    if (!sameStart(current, current, process.platform)) return false;
+    writeRecordedEnginePid(pidPath, { ...before, ...current, pid });
+    return true;
+  };
+  owned.refreshing = refresh();
+  try { return await owned.refreshing; }
+  finally { delete owned.refreshing; }
+}
+function scheduleChildIdentityRetry(pidPath: string): void {
+  const owned = ownedChildren.get(childKey(pidPath));
+  const pid = owned?.child.pid;
+  const record = readRecordedEnginePid(pidPath);
+  if (!owned || !pid || !ownedEngineChild(pidPath, pid) || owned.timer ||
+      Date.now() >= owned.deadline || owned.attempt >= RETRY_DELAYS_MS.length ||
+      (record && sameStart(record, record, process.platform))) return;
+  owned.timer = setTimeout(() => {
+    delete owned.timer;
+    void refreshEngineChildIdentity(pidPath).catch(() => false).then(complete => {
+      if (!complete) scheduleChildIdentityRetry(pidPath);
+    });
+  }, RETRY_DELAYS_MS[owned.attempt++]!);
+  owned.timer.unref();
+}
+
 /** Called only for the child just spawned from the known managed executable. */
-export async function recordEnginePid(pidPath: string, pid: number, executable: string): Promise<void> {
+export async function recordEnginePid(pidPath: string, pid: number, executable: string, child?: ChildProcess): Promise<void> {
+  if (child?.pid === pid) rememberEngineChild(pidPath, child);
   // Tracking exists before any bounded OS probe (including a cold PowerShell).
   const initial: RecordedEnginePid = { pid, pidExecutable: canonicalImage(executable) };
   const file = `${pidPath}.identity.json`;
@@ -77,6 +146,7 @@ export async function recordEnginePid(pidPath: string, pid: number, executable: 
   // Missing/mismatched image evidence cannot erase a child we just launched.
   // Without a readable start identity this remains tracked but cannot be killed.
   writeFileSync(file, JSON.stringify({ ...initial, ...current, pid }), { mode: 0o600 });
+  scheduleChildIdentityRetry(pidPath);
 }
 export async function judgeEnginePid(pid: number, deps: EnginePidDeps = {}): Promise<EnginePidVerdict> {
   if (pid === (deps.selfPid ?? process.pid)) return { signal: false, why: "self", image: null };
@@ -106,6 +176,7 @@ export async function judgeEnginePid(pid: number, deps: EnginePidDeps = {}): Pro
 }
 /** Unknown identity never permits a signal; retain it only for the existing ten-minute ceiling. */
 export async function dropNonEnginePid(pid: number, pidPath: string, logPath: string, deps: EnginePidDeps = {}): Promise<boolean> {
+  if (ownedEngineChild(pidPath, pid)) return false;
   const verdict = await judgeEnginePid(pid, { ...deps, record: deps.record ?? readRecordedEnginePid(pidPath) });
   if (verdict.signal) return false;
   let drop = verdict.why !== "unknown";

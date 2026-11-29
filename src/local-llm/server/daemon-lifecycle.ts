@@ -113,7 +113,7 @@ import {
   type LoraAdapter,
 } from "./lora-adapter.js";
 import { noteReleaseTimeout, waitForProcessRelease } from "./process-release.js";
-import { dropNonEnginePid, judgeEnginePid, readRecordedEnginePid, recordEnginePid, removeEnginePidFiles } from "./engine-pid-identity.js";
+import { dropNonEnginePid, judgeEnginePid, readRecordedEnginePid, recordEnginePid, removeEnginePidFiles, ownedEngineChild, refreshEngineChildIdentity } from "./engine-pid-identity.js";
 import {
   buildDaemonEnv,
   resolveManagedServerApiKey,
@@ -1577,7 +1577,7 @@ async function startDaemonNow(
       throw new Error("spawn failed: no pid");
     }
     try {
-      await recordEnginePid(pidPath, child.pid, binPath);
+      await recordEnginePid(pidPath, child.pid, binPath, child);
       writeFileSync(pidPath, String(child.pid), "utf-8");
       await waitForOwnDaemon({
         signal: opts.signal,
@@ -1590,6 +1590,7 @@ async function startDaemonNow(
         readLog: () => readFileSync(resolveLogFilePath(opts.dataDir), "utf-8"),
         makeHealthError: (m) => new DaemonHealthError(m),
       });
+      await refreshEngineChildIdentity(pidPath);
     } catch (err) {
       abandonChild(child.pid, pidPath);
       throw err;
@@ -1752,6 +1753,12 @@ export async function stopDaemon(
     } catch {
       /* ignore */
     }
+    return;
+  }
+
+  const child = ownedEngineChild(pidPath, pid);
+  if (child) {
+    await stopOwnedChild(child, pidPath, opts?.port ?? configuredPort("chat"), opts?.timeoutMs ?? 3000);
     return;
   }
 
@@ -1992,7 +1999,7 @@ export async function startEmbeddingDaemon(
       throw new Error("spawn failed: no pid");
     }
     try {
-      await recordEnginePid(pidPath, child.pid, binPath);
+      await recordEnginePid(pidPath, child.pid, binPath, child);
       writeFileSync(pidPath, String(child.pid), "utf-8");
       await waitForOwnDaemon({
         signal: opts.signal,
@@ -2006,6 +2013,7 @@ export async function startEmbeddingDaemon(
           readFileSync(resolveEmbeddingLogFilePath(opts.dataDir), "utf-8"),
         makeHealthError: (m) => new Error(m),
       });
+      await refreshEngineChildIdentity(pidPath);
     } catch (err) {
       abandonChild(child.pid, pidPath);
       throw err;
@@ -2056,6 +2064,17 @@ async function startCoreModuleEmbedding(
  * or a pid file naming it: kill it if it is still up (a child that
  * loaded but serves the wrong thing) and forget it either way.
  */
+async function stopOwnedChild(child: import("node:child_process").ChildProcess, pidPath: string, port: number, timeoutMs: number): Promise<void> {
+  const pid = child.pid!;
+  try { child.kill("SIGTERM"); } catch { /* exited meanwhile */ }
+  await waitForProcessRelease(pid, port, { timeoutMs });
+  if (child.exitCode === null && child.signalCode === null) {
+    try { child.kill("SIGKILL"); } catch { /* exited meanwhile */ }
+    await waitForProcessRelease(pid, port, { timeoutMs });
+  }
+  if (child.exitCode !== null || child.signalCode !== null) removeEnginePidFiles(pidPath, pid);
+}
+
 function abandonChild(pid: number, pidPath: string): void {
   try {
     process.kill(pid, "SIGKILL");
@@ -2086,6 +2105,12 @@ export async function stopEmbeddingDaemon(
     } catch {
       /* ignore */
     }
+    return;
+  }
+
+  const child = ownedEngineChild(pidPath, pid);
+  if (child) {
+    await stopOwnedChild(child, pidPath, opts?.port ?? configuredPort("embedding"), opts?.timeoutMs ?? 3000);
     return;
   }
 

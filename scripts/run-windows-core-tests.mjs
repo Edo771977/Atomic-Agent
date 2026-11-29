@@ -21,6 +21,7 @@ export const externalCriticalFiles = [
   // W4.3a: whole-file PID safety and real Windows process tests.
   'src/local-llm/server/engine-pid-identity.test.ts',
   'src/local-llm/server/engine-child-registration.test.ts',
+  'src/local-llm/server/engine-owned-child.test.ts',
   'src/local-llm/server/engine-registered-identity.test.ts',
   'src/local-llm/server/engine-registered-identity-native.test.ts',
   // W15.1: every launch regression is a whole-file critical check.
