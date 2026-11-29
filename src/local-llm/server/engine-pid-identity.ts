@@ -1,4 +1,5 @@
 import { readWindowsEngineIdentity } from "./windows-engine-identity.js";
+import { remainingStopMs, withinStopDeadline } from "./engine-stop-budget.js";
 import { resolvePidFilePath, resolveEmbeddingPidFilePath, resolveServerBinPath, resolveVersionFilePath } from "../backend-paths.js";
 import type { ChildProcess } from "node:child_process";
 import { basename, dirname, join } from "node:path";
@@ -17,6 +18,7 @@ export interface RecordedEnginePid extends CoreProcessIdentity {
   recordedAtMs?: number;
 }
 export interface EnginePidDeps {
+  deadlineMs?: number;
   platform?: NodeJS.Platform;
   selfPid?: number;
   parentPid?: number;
@@ -165,7 +167,7 @@ export async function judgeEnginePid(pid: number, deps: EnginePidDeps = {}): Pro
   if (!Number.isSafeInteger(pid) || pid <= 0) return { signal: false, why: "unknown", image: null };
   const platform = deps.platform ?? process.platform;
   let current: CoreProcessIdentity;
-  try { current = await (deps.readIdentity ?? ((p: number) => readEngineIdentity(p, platform)))(pid); }
+  try { current = await withinStopDeadline(() => (deps.readIdentity ?? ((p: number) => readEngineIdentity(p, platform, remainingStopMs(deps.deadlineMs, 3000))))(pid), deps.deadlineMs, {}); }
   catch { current = {}; }
   const image = current.pidExecutable ?? null;
   if (image !== null && !isEngineImage(image)) return { signal: false, why: "not-engine", image };
@@ -194,18 +196,19 @@ export function recordedEngineHolderIdentity(pid: number, dataDir: string): Engi
   return null;
 }
 /** Shared by reclaim and stop diagnostics: previous paths need recorded proof. */
-export function findRegisteredEnginePortHolder(port: number): Promise<PortHolder | null> {
-  return findPortHolder(port, { verifyRelocation: async (pid, dataDir) => {
+export function findRegisteredEnginePortHolder(port: number, deadlineMs?: number): Promise<PortHolder | null> {
+  return withinStopDeadline(() => findPortHolder(port, { run: (file, args) => runCommand(file, args, remainingStopMs(deadlineMs, 3000)), verifyRelocation: async (pid, dataDir) => {
     const identity = recordedEngineHolderIdentity(pid, dataDir);
-    return identity !== null && (await judgeEnginePid(pid, identity)).signal;
-  } });
+    return identity !== null && (await judgeEnginePid(pid, { ...identity, deadlineMs })).signal;
+  } }), deadlineMs, null);
 }
 
 /** Stop-time recovery is limited to an incomplete record for this installation. */
-export async function engineStopIdentity(pid: number, pidPath: string, dataDir: string): Promise<EnginePidDeps> {
-  if (process.platform !== "win32") return {};
-  const readIdentity = (p: number) => readEngineIdentity(p, "win32", 10_000);
-  const fallback = { readIdentity };
+export async function engineStopIdentity(pid: number, pidPath: string, dataDir: string, deps: EnginePidDeps = {}): Promise<EnginePidDeps> {
+  if (process.platform !== "win32") return deps;
+  const deadlineMs = deps.deadlineMs ?? Date.now() + 10_000;
+  const readIdentity = (p: number) => withinStopDeadline(() => (deps.readIdentity ?? ((id: number) => readEngineIdentity(id, process.platform, remainingStopMs(deadlineMs))))(p), deadlineMs, {});
+  const fallback = { ...deps, deadlineMs, readIdentity };
   const record = readRecordedEnginePid(pidPath);
   if (!record || record.pid !== pid || sameStart(record, record, "win32")) return fallback;
   const bin = resolveServerBinPath(dataDir, "llama-server.exe");
@@ -232,11 +235,11 @@ export async function engineStopIdentity(pid: number, pidPath: string, dataDir: 
               readFileSync(`${pidPath}.identity.json`, "utf8") !== original) return fallback;
           const recovered = { ...record, ...latest, pid };
           writeRecordedEnginePid(pidPath, recovered);
-          return { record: recovered, readIdentity: async () => latest };
+          return { ...fallback, record: recovered, readIdentity: async () => latest };
         } catch { return fallback; }
       }
     }
-    if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 250));
+    if (attempt === 0 && remainingStopMs(deadlineMs) > 0) await new Promise(resolve => setTimeout(resolve, Math.min(250, remainingStopMs(deadlineMs) / 4)));
   }
   return fallback;
 }

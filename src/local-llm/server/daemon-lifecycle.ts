@@ -117,6 +117,7 @@ import {
 } from "./lora-adapter.js";
 import { noteReleaseTimeout, waitForProcessRelease } from "./process-release.js";
 import { findRegisteredEnginePortHolder, engineStopIdentity, inspectEnginePidStop, judgeEnginePid, readRecordedEnginePid, recordEnginePid, removeEnginePidFiles, ownedEngineChild, refreshEngineChildIdentity } from "./engine-pid-identity.js";
+import { withinStopDeadline } from "./engine-stop-budget.js";
 import {
   buildDaemonEnv,
   resolveManagedServerApiKey,
@@ -1646,7 +1647,7 @@ async function startDaemonNow(
 }
 
 export interface StopDaemonOptions {
-  /** POSIX: SIGTERM grace before SIGKILL. Windows: bound on the wait after `taskkill`. */
+  /** Windows: shared identity/diagnostic read budget. All platforms: release grace. Default 3 s. */
   timeoutMs?: number;
   /** The port the daemon listens on; the configured one when omitted. */
   port?: number;
@@ -1742,9 +1743,9 @@ export interface DaemonNotStopped {
   port: number | null;
   message: string;
 }
-async function notStopped(pid: number, port: number | null, dataDir: string, owned = false): Promise<DaemonNotStopped> {
+async function notStopped(pid: number, port: number | null, dataDir: string, owned = false, deadlineMs?: number): Promise<DaemonNotStopped> {
   let managedCandidate = owned;
-  const holder = port !== null ? await findRegisteredEnginePortHolder(port).catch(() => null) : null;
+  const holder = port !== null ? await withinStopDeadline(() => findRegisteredEnginePortHolder(port, deadlineMs).catch(() => null), deadlineMs, null) : null;
   const holdsPort = holder?.pid === pid;
   if (!managedCandidate) {
     if (holder?.pid === pid && holder.atagDataDir) {
@@ -1767,6 +1768,7 @@ export async function stopDaemon(
 ): Promise<void | DaemonNotStopped> {
   await savePromptCachesBeforeStop(dataDir, opts);
   if (await stopCoreSession(dataDir, "chat", { releaseWaitMs: opts?.timeoutMs })) return;
+  const deadlineMs = process.platform === "win32" ? Date.now() + Math.max(0, opts?.timeoutMs ?? 3000) : undefined;
   const pidPath = resolvePidFilePath(dataDir);
   let raw: string;
   try {
@@ -1788,7 +1790,7 @@ export async function stopDaemon(
   if (child) {
     const port = opts?.port ?? configuredPort("chat");
     await stopOwnedEngineChild(child, pidPath, port, opts?.timeoutMs ?? 3000);
-    return child.exitCode === null && child.signalCode === null ? notStopped(pid, port, dataDir, true) : undefined;
+    return child.exitCode === null && child.signalCode === null ? notStopped(pid, port, dataDir, true, deadlineMs) : undefined;
   }
 
   const liveness = classifyPidLiveness(pid);
@@ -1805,10 +1807,10 @@ export async function stopDaemon(
   }
 
   // A reused pid is not ours to signal (ATO-2766).
-  const checked = await inspectEnginePidStop(pid, pidPath, resolveLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir));
+  const checked = await inspectEnginePidStop(pid, pidPath, resolveLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir, { deadlineMs }));
   if (!checked.allowed) {
     if (checked.discarded && (checked.verdict.why === "not-engine" || checked.verdict.why === "different")) return;
-    return notStopped(pid, opts?.port ?? configuredPort("chat"), dataDir);
+    return notStopped(pid, opts?.port ?? configuredPort("chat"), dataDir, false, deadlineMs);
   }
   const timeoutMs = opts?.timeoutMs ?? 3000;
   if (process.platform === "win32") {
@@ -1846,7 +1848,7 @@ export async function stopDaemon(
     }
     try {
       process.kill(pid, 0);
-      if ((await judgeEnginePid(pid, { record: readRecordedEnginePid(pidPath) })).signal) process.kill(pid, "SIGKILL");
+      if ((await judgeEnginePid(pid, { record: readRecordedEnginePid(pidPath), deadlineMs })).signal) process.kill(pid, "SIGKILL");
     } catch {
       /* already dead */
     }
@@ -2114,6 +2116,7 @@ export async function stopEmbeddingDaemon(
   // Core's embedding module first: a model switch may leave either kind.
   await stopCoreEmbedding(dataDir, opts?.timeoutMs === undefined ? {} : { waitMs: opts.timeoutMs });
   if (await stopCoreSession(dataDir, "embedding", { releaseWaitMs: opts?.timeoutMs })) return;
+  const deadlineMs = process.platform === "win32" ? Date.now() + Math.max(0, opts?.timeoutMs ?? 3000) : undefined;
   const pidPath = resolveEmbeddingPidFilePath(dataDir);
   let raw: string;
   try {
@@ -2135,7 +2138,7 @@ export async function stopEmbeddingDaemon(
   if (child) {
     const port = opts?.port ?? configuredPort("embedding");
     await stopOwnedEngineChild(child, pidPath, port, opts?.timeoutMs ?? 3000);
-    return child.exitCode === null && child.signalCode === null ? notStopped(pid, port, dataDir, true) : undefined;
+    return child.exitCode === null && child.signalCode === null ? notStopped(pid, port, dataDir, true, deadlineMs) : undefined;
   }
 
   const liveness = classifyPidLiveness(pid);
@@ -2151,10 +2154,10 @@ export async function stopEmbeddingDaemon(
     throw new ForeignDaemonError(pid);
   }
 
-  const checked = await inspectEnginePidStop(pid, pidPath, resolveEmbeddingLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir));
+  const checked = await inspectEnginePidStop(pid, pidPath, resolveEmbeddingLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir, { deadlineMs }));
   if (!checked.allowed) {
     if (checked.discarded && (checked.verdict.why === "not-engine" || checked.verdict.why === "different")) return;
-    return notStopped(pid, opts?.port ?? configuredPort("embedding"), dataDir);
+    return notStopped(pid, opts?.port ?? configuredPort("embedding"), dataDir, false, deadlineMs);
   }
   const timeoutMs = opts?.timeoutMs ?? 3000;
   if (process.platform === "win32") {
@@ -2191,7 +2194,7 @@ export async function stopEmbeddingDaemon(
     }
     try {
       process.kill(pid, 0);
-      if ((await judgeEnginePid(pid, { record: readRecordedEnginePid(pidPath) })).signal) process.kill(pid, "SIGKILL");
+      if ((await judgeEnginePid(pid, { record: readRecordedEnginePid(pidPath), deadlineMs })).signal) process.kill(pid, "SIGKILL");
     } catch {
       /* already dead */
     }

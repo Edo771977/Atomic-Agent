@@ -37,15 +37,17 @@ export interface PortHolder {
 export type RunCommand = (
   file: string,
   args: readonly string[],
+  timeoutMs?: number,
 ) => Promise<{ code: number; stdout: string } | null>;
 
 /** `execFile` with a short deadline; `null` when the tool is missing or hung. */
-export const runCommand: RunCommand = (file, args) =>
+export const runCommand: RunCommand = (file, args, timeoutMs = 3000) =>
   new Promise((resolve) => {
+    if (timeoutMs <= 0) { resolve(null); return; }
     const child = execFile(
       file,
       [...args],
-      { timeout: 3000, windowsHide: true, maxBuffer: 1024 * 1024 },
+      { timeout: timeoutMs, windowsHide: true, maxBuffer: 1024 * 1024 },
       (err, stdout) => {
         if (err && typeof (err as { code?: unknown }).code !== "number") {
           resolve(null);

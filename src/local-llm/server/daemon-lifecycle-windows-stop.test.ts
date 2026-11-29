@@ -135,6 +135,43 @@ afterEach(async () => {
 });
 
 describe("stopDaemon on Windows", () => {
+  it("preserves the POSIX identity recheck before escalation after the SIGTERM grace", async () => {
+    onPlatform("linux"); const dir = dataDir(); writeFileSync(resolvePidFilePath(dir), "4242");
+    const signals = fakeProcess(Infinity);
+    await stopDaemon(dir, { savePromptCache: false, timeoutMs: 10 });
+    expect(signals).toContain("SIGTERM"); expect(signals).toContain("SIGKILL");
+  });
+  it.each([stopDaemon, stopEmbeddingDaemon])("bounds a stalled diagnostic after a quick unknown identity: %s", async stop => {
+    onPlatform("win32"); const dir = dataDir(); const path = stop === stopDaemon ? resolvePidFilePath(dir) : resolveEmbeddingPidFilePath(dir);
+    const pid = stop === stopDaemon ? 4242 : 5151; writeFileSync(path, String(pid));
+    fakeProcess(Infinity); startIdentityMock.mockResolvedValue({});
+    registeredHolderMock.mockImplementation(() => new Promise(() => {})); vi.useFakeTimers();
+    try {
+      let complete = false;
+      const pending = stop(dir, { port: 19821, timeoutMs: 100, savePromptCache: false }).then(result => { complete = true; return result; });
+      await vi.advanceTimersByTimeAsync(101); expect(complete).toBe(true);
+      expect(await pending).toMatchObject({ kind: "not-stopped", pid });
+      expect(execSyncMock).not.toHaveBeenCalled(); expect(existsSync(path)).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+  it.each([stopDaemon, stopEmbeddingDaemon])("bounds all stalled Windows identity and diagnostic reads by the caller budget: %s", async stop => {
+    onPlatform("win32"); const dir = dataDir(); const path = stop === stopDaemon ? resolvePidFilePath(dir) : resolveEmbeddingPidFilePath(dir);
+    const pid = stop === stopDaemon ? 4242 : 5151;
+    mkdirSync(join(dir, "backend")); const bin = join(dir, "backend", "llama-server.exe"); writeFileSync(bin, "fixture");
+    writeFileSync(join(dir, "backend", "backend-version.json"), "{}"); writeFileSync(path, String(pid));
+    writeFileSync(`${path}.identity.json`, JSON.stringify({ pid, pidExecutable: bin, recordedAtMs: Date.now() }));
+    fakeProcess(Infinity); startIdentityMock.mockImplementation(() => new Promise(() => {}));
+    registeredHolderMock.mockImplementation(() => new Promise(() => {}));
+    vi.useFakeTimers();
+    try {
+      let complete = false;
+      const pending = stop(dir, { port: 19821, timeoutMs: 100, savePromptCache: false }).then(result => { complete = true; return result; });
+      await vi.advanceTimersByTimeAsync(101);
+      expect(complete).toBe(true);
+      expect(await pending).toMatchObject({ kind: "not-stopped", pid });
+      expect(execSyncMock).not.toHaveBeenCalled(); expect(existsSync(path)).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
   it("stops the owned Windows child tree with one taskkill instead of child.kill", async () => {
     onPlatform("win32"); const dir = dataDir(); const path = resolvePidFilePath(dir);
     const fake = Object.assign(new EventEmitter(), { pid: 4242, exitCode: null as number | null, signalCode: null as NodeJS.Signals | null, kill: vi.fn(() => false) });
@@ -157,7 +194,7 @@ describe("stopDaemon on Windows", () => {
     writeFileSync(resolvePidFilePath(dir), "4242"); fakeProcess(1000); startIdentityMock.mockResolvedValue({});
     registeredHolderMock.mockResolvedValue({ pid: 4242, executable: join(dir, "backend.old", "llama-server.exe"), atagDataDir: dir });
     const result = await stopDaemon(dir, { port, savePromptCache: false, timeoutMs: 100 });
-    expect(registeredHolderMock).toHaveBeenCalledWith(port);
+    expect(registeredHolderMock).toHaveBeenCalledWith(port, expect.any(Number));
     expect(result && result.message).toContain("taskkill /PID 4242");
   });
   it("reports an owned child that survived termination as a stop failure, not an identity failure", async () => {
@@ -185,8 +222,13 @@ describe("stopDaemon on Windows", () => {
     let alive = true;
     vi.spyOn(process, "kill").mockImplementation(() => { if (alive) return true; throw Object.assign(new Error("gone"), { code: "ESRCH" }); });
     execSyncMock.mockImplementation(() => { alive = false; });
-    const result = await stopDaemon(dir, { port: await freePort(), savePromptCache: false, timeoutMs: 100 });
-    expect(result).toBeUndefined();
+    const port = await freePort();
+    vi.useFakeTimers();
+    try {
+      const pending = stopDaemon(dir, { port, savePromptCache: false, timeoutMs: 100 });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await pending).toBeUndefined();
+    } finally { vi.useRealTimers(); }
     expect(execSyncMock).toHaveBeenCalledTimes(1);
     expect(startIdentityMock).toHaveBeenCalledTimes(3);
     expect(existsSync(pidPath)).toBe(false);
