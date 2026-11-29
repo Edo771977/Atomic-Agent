@@ -47,7 +47,7 @@ export function parseStepBatch(args: StepBatchParsingArgs): ToolCallBatchParseRe
   parsed = admitRepairedJson(args, completion, parsed);
   parsed = admitProseWithoutGrammar(args, completion, parsed);
   if (completion.grammarSkipped === true) {
-    parsed = requireRepairFormat(args, completion, parseDepsFor(completion, deps), parsed);
+    parsed = requireRepairFormat(args, completion, parseDepsFor(completion, deps), parsed, true);
   }
   parsed = rewriteParsedBatch(args, parsed);
   if (parsed.ok) {
@@ -193,6 +193,7 @@ function requireRepairFormat(
   completion: CompletionResult,
   parseDeps: ParseDeps,
   parsed: ToolCallBatchParseResult,
+  allowSingleObject = false,
 ): ToolCallBatchParseResult {
   if (!parsed.ok) return parsed;
   if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return parsed;
@@ -209,7 +210,9 @@ function requireRepairFormat(
   }
   const foreignArray = completion.grammarSkipped === true && value !== null &&
     typeof value === "object" && "tool_calls" in value && Array.isArray(value.tool_calls);
-  return Array.isArray(value) || foreignArray
+  const singleCall = allowSingleObject && parsed.batch.kind === "single" &&
+    value !== null && typeof value === "object" && !Array.isArray(value);
+  return Array.isArray(value) || foreignArray || singleCall
     ? parsed
     : { ok: false, error: new Error("repair text is not a complete tool-call array") };
 }

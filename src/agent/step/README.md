@@ -14,3 +14,5 @@ Tool-name resolution happens at the first parsed-batch policy boundary, before t
 For a cut-answer continuation, names are resolved before the reply rewrite; its joined text reaches progress-note extraction on both initial and repaired parse paths. The rewrite does not change the provider payload or prepared stable prompt.
 
 Format evidence keeps the entire suffix after reasoning. With an unclosed think block, call JSON must start on its own line (or occupy the whole think tail); an explicit reasoning close tag is also accepted. Trailing prose is retained for the format check, never discarded by the parser's JSON salvage.
+
+The initial response may use a complete single call object as well as an array, including when `grammarSkipped` is true. Repair still requires an array (or the supported foreign envelope when grammar was skipped). A clean array or an array-only code fence passes; an array followed by a sentence does not establish execution intent and goes to the one-shot repair.

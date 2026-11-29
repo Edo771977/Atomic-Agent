@@ -84,9 +84,9 @@ describe("parseStepBatch on a completion served without the grammar (ATO-1675)",
     expect(run(content, { grammarSkipped: true }).parsed.ok).toBe(false);
   });
 
-  it("sends a bare registered call without the grammar to repair", () => {
+  it("preserves a complete bare registered call on the initial response without grammar", () => {
     const { parsed } = run('{"name":"os.fs.read","path":"a.ts"}', { grammarSkipped: true });
-    expect(parsed.ok).toBe(false);
+    expect(parsed).toMatchObject({ ok: true, batch: { calls: [{ tool: "os.fs.read", args: { path: "a.ts" } }] } });
   });
 
   it.each(["grammar", "native_tools"] as const)("sends a call embedded in first-response prose without the grammar to repair (%s)", (toolTransport) => {

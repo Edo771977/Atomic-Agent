@@ -119,3 +119,38 @@ describe("executeStep redacts every call-shaped repair reply", () => {
     },
   );
 });
+
+describe("executeStep keeps complete first-response objects compatible", () => {
+  const objects = [
+    '{"tool":"test.noop","args":{}}',
+    '{"name":"test.noop","arguments":{}}',
+    '{"name":"test.noop","command":"do nothing"}',
+  ];
+  it.each(objects)("dispatches a complete initial object with one provider request: %s", async (body) => {
+    const f = fixture([completion(body, { grammarSkipped: true })]);
+    const outcome = await f.run();
+    expect(outcome.terminal).toBeNull();
+    expect(outcome.toolCalls[0]?.tool).toBe("test.noop");
+    expect(f.provider).toHaveBeenCalledTimes(1);
+    expect(f.noop).toHaveBeenCalledTimes(1);
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["test.noop"]);
+  });
+
+  it.each(objects)("repairs the same object inside prose and closes with the repaired answer: %s", async (body) => {
+    const f = fixture([completion(`Example: ${body} Do not run it.`, { grammarSkipped: true }), completion(answer)]);
+    const outcome = await f.run();
+    expect(outcome.terminal).toBe("turn");
+    expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text: "Recovered." } }]);
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+
+  it.each(objects)("still rejects a bare object in repair: %s", async (body) => {
+    const f = fixture([completion("malformed"), completion(body, { grammarSkipped: true })]);
+    await expect(f.run()).rejects.toMatchObject({ name: "GrammarError", path: "repair_failed" });
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch).not.toHaveBeenCalled();
+  });
+});
