@@ -8,6 +8,7 @@ import {
 } from "../native/load-keyring.js";
 import { processSecrets, replaceConfiguredSecrets } from "../error-reporting/process-secrets.js";
 import type { KnownSecret } from "../error-reporting/secret-detector.js";
+import { configuredOwnerSecret } from "./configured-owner-secret.js";
 import { isLaunchOnlySecretName } from "./launch-only-secret.js";
 import { writeOwnerOnlyFileAtomicSync } from "./owner-only-file.js";
 
@@ -259,8 +260,9 @@ export function loadKeychainSecrets(
         if (!read.ok) {
           maskingReadFailed = true;
           result.unavailable.push(key);
-        } else if (read.value !== null && read.value.length > 0) {
-          maskingOnly.push({ label: key, value: read.value, exact: true });
+        } else if (read.value !== null) {
+          const secret = configuredOwnerSecret(key, read.value);
+          if (secret) maskingOnly.push(secret);
         }
       }
       continue;

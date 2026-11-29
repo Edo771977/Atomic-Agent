@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { replaceConfiguredSecrets } from "../error-reporting/process-secrets.js";
 import type { KnownSecret } from "../error-reporting/secret-detector.js";
+import { configuredOwnerSecret } from "./configured-owner-secret.js";
 import { isLaunchOnlySecretName } from "./launch-only-secret.js";
 import { describeMalformedApiKey, isSecretVariableName, STRICT_CLOUD_KEY_VARS } from "./api-key-shape.js";
 import {
@@ -418,7 +419,8 @@ function loadDotenvFile(
     // An ingress credential is launch-only. Reloading config must never put
     // serve's owner key back into the ambient environment of child processes.
     if (isLaunchOnlySecretName(key)) {
-      if (value.length > 0) maskingOnly.push({label: key, value, exact: true});
+      const secret = configuredOwnerSecret(key, value);
+      if (secret) maskingOnly.push(secret);
       result.skipped.push(key);
       continue;
     }

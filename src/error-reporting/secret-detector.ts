@@ -378,7 +378,7 @@ const ASSIGNMENT_RULE: Rule = {
  * name says secret can still hold a setting (`CREDENTIAL_HELPER=osxkeychain`),
  * and masking that word everywhere would shred ordinary output.
  */
-function usableKnownValue(value: string): boolean {
+export function isUsableKnownSecretValue(value: string): boolean {
   if (!looksLikeSecretValue(value, "strong")) return false;
   return hasDigit(value) || (/[a-z]/.test(value) && /[A-Z]/.test(value)) || /[^A-Za-z0-9_-]/.test(value);
 }
@@ -390,7 +390,7 @@ function usableKnownSecrets(known: readonly KnownSecret[]): KnownSecret[] {
   for (const secret of known) {
     const value = secret.exact ? secret.value : secret.value.trim();
     if (seen.has(value)) continue;
-    if (!value || (!secret.exact && !usableKnownValue(value))) continue;
+    if (!value || (!secret.exact && !isUsableKnownSecretValue(value))) continue;
     seen.add(value);
     out.push({ ...secret, value });
   }
