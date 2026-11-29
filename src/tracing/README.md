@@ -18,6 +18,8 @@ This area owns traces and observability. Read [AGENTS.md](AGENTS.md) before chan
 
 Trace events record inference, tools, memory and lifecycle observations. TraceWriter owns persistence/rotation, with schema helpers defining replayable records; analysis and replay consume those records. Runtime supplies session/turn attribution, and provider/step code supplies measured completion data. Logging must preserve redaction and event ordering.
 
+Active serve keys use the shared process-secret registration: structured records are masked before every sink and trace records before emission, including prompt/completion strings and tool arguments. This specific credential guarantee does not make local traces free of other sensitive content.
+
 ## OpenTelemetry export
 
 Trace events can also go out as OpenTelemetry spans ([otel/](otel/)), to Langfuse, Phoenix, Jaeger, W&B Weave, Grafana Tempo or any OTLP collector. It is off by default and turns on when an endpoint is known: `tracing.otel.endpoint` in `config.json`, or the standard `OTEL_EXPORTER_OTLP_ENDPOINT` (base URL, `/v1/traces` is appended) / `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` (used as given). The environment wins over the config. `OTEL_EXPORTER_OTLP_HEADERS` / `OTEL_EXPORTER_OTLP_TRACES_HEADERS` (`key=value,key2=value2`, percent-encoded) add request headers to `tracing.otel.headers`; `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` set the resource. `tracing.otel.enabled: false`, `OTEL_SDK_DISABLED=true` or `OTEL_TRACES_EXPORTER=none` keep it off. It works with the local NDJSON traces on or off.

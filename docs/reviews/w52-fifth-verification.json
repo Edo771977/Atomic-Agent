@@ -1,0 +1,799 @@
+{
+  "base": "0fc7358489894d337992a2cc0f11968404ff94b8",
+  "testedProductionCommit": "097aea1d3",
+  "explicitEnvironmentDocumentationCommit": "c8232f8c6",
+  "checks": [
+    {
+      "exit": 0,
+      "command": "npm run lint"
+    },
+    {
+      "exit": 0,
+      "command": "npm run imports:check"
+    },
+    {
+      "exit": 0,
+      "command": "npm run typecheck:tests"
+    },
+    {
+      "exit": 0,
+      "command": "npm run docs:check"
+    }
+  ],
+  "requiredCommand": "npx vitest run src/cli src/http src/config src/compressor src/tracing src/memory src/agent/step scripts/run-windows-core-tests.test.ts",
+  "requiredSuite": {
+    "passed": 5641,
+    "failed": 23,
+    "skipped": 37,
+    "failedSuites": 13,
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      }
+    ]
+  },
+  "sameMainSelectedFiles": {
+    "passed": 91,
+    "failed": 24,
+    "skipped": 5,
+    "failedSuites": 14,
+    "failures": [
+      {
+        "file": "src/cli/composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      }
+    ]
+  },
+  "sameFailureNamesOnMain": 23,
+  "unclassifiedFailures": [],
+  "redBeforeCode": {
+    "passed": 9,
+    "failed": 57,
+    "skipped": 0,
+    "failedSuites": 1,
+    "failures": [
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "warns once per process for discarded weak snapshots across dotenv and legacy reloads, without their values"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'dotenv' 'test' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'dotenv' 'x' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'dotenv' 'changeme' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'dotenv' '12345' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'dotenv' 'secret' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'dotenv' 'ordinaryword' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'dotenv' ' test ' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'keychain' 'test' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'keychain' 'x' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'keychain' 'changeme' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'keychain' '12345' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'keychain' 'secret' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'keychain' 'ordinaryword' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "memory: 'keychain' ' test ' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'dotenv' 'test' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'dotenv' 'x' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'dotenv' 'changeme' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'dotenv' '12345' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'dotenv' 'secret' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'dotenv' 'ordinaryword' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'dotenv' ' test ' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'keychain' 'test' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'keychain' 'x' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'keychain' 'changeme' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'keychain' '12345' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'keychain' 'secret' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'keychain' 'ordinaryword' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "text: 'keychain' ' test ' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'dotenv' 'test' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'dotenv' 'x' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'dotenv' 'changeme' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'dotenv' '12345' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'dotenv' 'secret' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'dotenv' 'ordinaryword' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'dotenv' ' test ' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'keychain' 'test' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'keychain' 'x' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'keychain' 'changeme' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'keychain' '12345' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'keychain' 'secret' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'keychain' 'ordinaryword' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "compressor: 'keychain' ' test ' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'dotenv' 'test' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'dotenv' 'x' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'dotenv' 'changeme' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'dotenv' '12345' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'dotenv' 'secret' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'dotenv' 'ordinaryword' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'dotenv' ' test ' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'keychain' 'test' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'keychain' 'x' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'keychain' 'changeme' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'keychain' '12345' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'keychain' 'secret' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'keychain' 'ordinaryword' retains main's inferred-secret admission"
+      },
+      {
+        "file": "src/config/serve-key-weak-snapshots.test.ts",
+        "test": "deep: 'keychain' ' test ' retains main's inferred-secret admission"
+      }
+    ]
+  },
+  "greenFocused": {
+    "passed": 179,
+    "failed": 0,
+    "skipped": 0,
+    "failedSuites": 0,
+    "failures": []
+  },
+  "notes": [
+    "No exclusions, timeout changes or new skips. The required selection is not green.",
+    "Main comparison is the selected known-failure files, not a complete second suite. Its extra Composio spawn failure passes in the complete branch selection.",
+    "The new 66-case regression suite compares both configured sources with normal environment inference across memory/text/compression/deep structure, warning dedupe and an active-short-key control.",
+    "Production was unchanged during the complete selection. Main was merged before tests and code; CLI README conflict retained both adjacent paragraphs."
+  ],
+  "boundaryTests": {
+    "serve-key-startup.test.ts": [
+      {
+        "test": "real serve handles a env key, clears its parent env and starts children without it",
+        "status": "passed"
+      },
+      {
+        "test": "real serve handles a file key, clears its parent env and starts children without it",
+        "status": "passed"
+      },
+      {
+        "test": "real serve handles a stdin key, clears its parent env and starts children without it",
+        "status": "passed"
+      },
+      {
+        "test": "real serve handles a env-and-dotenv key, clears its parent env and starts children without it",
+        "status": "passed"
+      },
+      {
+        "test": "real serve handles a dotenv-only key, clears its parent env and starts children without it",
+        "status": "passed"
+      },
+      {
+        "test": "real serve handles a keychain key, clears its parent env and starts children without it",
+        "status": "passed"
+      }
+    ],
+    "launch-runtime-boundaries.test.ts": [
+      {
+        "test": "a launch HTTP request still enforces B1 before a server shell tool executes",
+        "status": "passed"
+      },
+      {
+        "test": "a launch HTTP request keeps the server's egress restriction",
+        "status": "passed"
+      },
+      {
+        "test": "a launch HTTP request cannot read outside its server read scope without consent",
+        "status": "passed"
+      },
+      {
+        "test": "a launch HTTP request cannot replace the person's named input file",
+        "status": "passed"
+      },
+      {
+        "test": "launch tokens cannot enter the owner's incognito chat and preserve private chat cleanup",
+        "status": "passed"
+      },
+      {
+        "test": "launch token shapes are masked in log/error text and nested trace payloads",
+        "status": "passed"
+      }
+    ],
+    "serve-key-weak-snapshots.test.ts": [
+      {
+        "test": "warns once per process for discarded weak snapshots across dotenv and legacy reloads, without their values",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'dotenv' 'test' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'dotenv' 'x' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'dotenv' 'changeme' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'dotenv' '12345' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'dotenv' 'secret' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'dotenv' 'ordinaryword' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'dotenv' ' test ' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'dotenv' 'OpaqueOwner_573qNzStrong' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'keychain' 'test' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'keychain' 'x' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'keychain' 'changeme' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'keychain' '12345' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'keychain' 'secret' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'keychain' 'ordinaryword' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'keychain' ' test ' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "memory: 'keychain' 'OpaqueOwner_573qNzStrong' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'dotenv' 'test' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'dotenv' 'x' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'dotenv' 'changeme' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'dotenv' '12345' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'dotenv' 'secret' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'dotenv' 'ordinaryword' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'dotenv' ' test ' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'dotenv' 'OpaqueOwner_573qNzStrong' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'keychain' 'test' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'keychain' 'x' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'keychain' 'changeme' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'keychain' '12345' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'keychain' 'secret' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'keychain' 'ordinaryword' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'keychain' ' test ' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "text: 'keychain' 'OpaqueOwner_573qNzStrong' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'dotenv' 'test' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'dotenv' 'x' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'dotenv' 'changeme' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'dotenv' '12345' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'dotenv' 'secret' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'dotenv' 'ordinaryword' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'dotenv' ' test ' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'dotenv' 'OpaqueOwner_573qNzStrong' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'keychain' 'test' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'keychain' 'x' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'keychain' 'changeme' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'keychain' '12345' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'keychain' 'secret' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'keychain' 'ordinaryword' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'keychain' ' test ' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "compressor: 'keychain' 'OpaqueOwner_573qNzStrong' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'dotenv' 'test' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'dotenv' 'x' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'dotenv' 'changeme' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'dotenv' '12345' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'dotenv' 'secret' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'dotenv' 'ordinaryword' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'dotenv' ' test ' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'dotenv' 'OpaqueOwner_573qNzStrong' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'keychain' 'test' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'keychain' 'x' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'keychain' 'changeme' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'keychain' '12345' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'keychain' 'secret' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'keychain' 'ordinaryword' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'keychain' ' test ' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "deep: 'keychain' 'OpaqueOwner_573qNzStrong' retains main's inferred-secret admission",
+        "status": "passed"
+      },
+      {
+        "test": "still masks an explicitly registered active serve key even when it is short",
+        "status": "passed"
+      }
+    ]
+  }
+}
