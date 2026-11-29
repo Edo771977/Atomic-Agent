@@ -48,3 +48,14 @@ it("refuses a busy turn and performs the mutation inside the turn controller", a
   expect((await call(session.id)).status).toBe(200);
   expect(setter).toHaveBeenCalledOnce();
 });
+
+it("returns 409 when a live owner is discovered inside the store write lock", async () => {
+  h = await startTestHarness({ apiKey: "owner" });
+  const session = h.runtime.createSession();
+  const store = h.runtime.sessionStore;
+  let checks = 0;
+  vi.spyOn(store, "liveTurnElsewhere").mockImplementation(() => ++checks >= 3);
+  expect((await call(session.id)).status).toBe(409);
+  expect(checks).toBe(3);
+  expect(store.load(session.id)?.metadata?.trashed).toBeUndefined();
+});

@@ -374,6 +374,11 @@ SELECT 1 AS hit
    AND json_valid(payload)
    AND json_type(payload, '$.metadata.archived') = 'true'`;
 
+/** A Trash mutation found a live owner after acquiring the database write lock. */
+export class SessionTurnInProgressError extends Error {
+  constructor() { super("this chat has a turn in progress"); this.name = "SessionTurnInProgressError"; }
+}
+
 /**
  * Durable session persistence. The SessionState is serialised as JSON,
  * optimising for developer iteration over schema stability, except for the
@@ -1190,7 +1195,8 @@ export class SessionStore {
     now: number = Date.now(),
   ): SessionState | null {
     return this.inWriteTransaction(() => {
-      if (!this.isSessionTrashVisible(id) || this.liveTurnElsewhere(id)) return null;
+      if (!this.isSessionTrashVisible(id)) return null;
+      if (this.liveTurnElsewhere(id)) throw new SessionTurnInProgressError();
       return this.editStored(id, (current) => withSessionTrashed(
         current, trashed, Math.max(now, (readSessionTrashedSetAt(current.metadata) ?? -1) + 1),
       ));

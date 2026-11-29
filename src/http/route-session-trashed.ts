@@ -1,3 +1,4 @@
+import { SessionTurnInProgressError } from "../session/session-store.js";
 import { readSessionTrashed } from "../session/session-trashed.js";
 import { openaiError } from "./openai-errors.js";
 import {
@@ -59,9 +60,14 @@ export function createSetSessionTrashedHandler(): HttpHandler {
         sendError(res, 409, openaiError("this chat has a turn in progress", "invalid_request_error", null, "turn_in_progress"));
         return;
       }
-      const saved = ctx.runtime.sessionStore.setSessionTrashed(id, body.trashed as boolean);
-      if (saved === null) return notFound();
-      sendJson(res, 200, { id, trashed: readSessionTrashed(saved.metadata) });
+      try {
+        const saved = ctx.runtime.sessionStore.setSessionTrashed(id, body.trashed as boolean);
+        if (saved === null) return notFound();
+        sendJson(res, 200, { id, trashed: readSessionTrashed(saved.metadata) });
+      } catch (error) {
+        if (!(error instanceof SessionTurnInProgressError)) throw error;
+        sendError(res, 409, openaiError(error.message, "invalid_request_error", null, "turn_in_progress"));
+      }
     } });
   };
 }
