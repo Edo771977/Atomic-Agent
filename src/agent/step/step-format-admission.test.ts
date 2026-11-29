@@ -132,6 +132,23 @@ describe("fifth review: action arguments do not overwrite call identity", () => 
   });
 });
 
+describe("fifth review: named data inside prose stays intact", () => {
+  const texts = [
+    'Here is your package.json:\n```json\n{"name":"my-app","version":"1.0.0","scripts":{"build":"tsc"}}\n```',
+    'The API returns {"name":"Alice","age":30} for that user.',
+    'OpenAI documentation:\n```json\n{"name":"get_weather","arguments":{"city":"Rome"}}\n```',
+  ];
+  for (const transport of ["grammar", "native_tools"] as const) it.each(texts)(`keeps data with one request (${transport}): %s`, async text => {
+    const f = fixture([completion(text), completion(answer)], PLAIN_INSTRUCT_PROFILE, transport);
+    const result = await f.run();
+    expect(result.terminal).toBe("turn");
+    expect(result.toolCalls).toEqual([{ tool: "reply", args: { text } }]);
+    expect(f.provider).toHaveBeenCalledTimes(1);
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+    expect(f.noop).not.toHaveBeenCalled();
+  });
+});
+
 describe("fourth review: open Qwen reasoning is not an answer", () => {
   const prose = [
     "The user wants X. I should search memory first.",

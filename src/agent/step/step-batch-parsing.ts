@@ -44,7 +44,7 @@ export function parseStepBatch(args: StepBatchParsingArgs): ToolCallBatchParseRe
   const { deps, completion, policy } = args;
   let parsed = parseCompletion(args, completion, parseDepsFor(completion, deps));
   parsed = readForeignShapes(args, completion, parsed);
-  parsed = admitNamedData(args, completion, parsed);
+  parsed = admitNamedData(args, completion, parsed, true);
   parsed = admitRepairedJson(args, completion, parsed);
   parsed = admitProseWithoutGrammar(args, completion, parsed);
   parsed = requireToolCallFormat(args, completion, parseDepsFor(completion, deps), parsed, true);
@@ -290,10 +290,16 @@ function rewriteParsedBatch(args: StepBatchParsingArgs, parsed: ToolCallBatchPar
 }
 
 /** A name in a data object is not a request to invoke an unknown tool. */
-function admitNamedData(args: StepBatchParsingArgs, completion: CompletionResult, parsed: ToolCallBatchParseResult): ToolCallBatchParseResult {
+function admitNamedData(args: StepBatchParsingArgs, completion: CompletionResult, parsed: ToolCallBatchParseResult, allowArgumentExamples = false): ToolCallBatchParseResult {
   if (completion.toolCalls?.length && parseDepsFor(completion, args.deps).toolTransport === "native_tools") return parsed;
   const text = completionFreeText(completion, args.deps.profile, args.assumesOpenReasoning(completion), args.inspectText);
   if (parsed.ok && parsed.batch.kind === "single" && toolSchemaArguments(parsed.batch.calls[0]!.args) &&
+    !callLike(text, args.deps.registry, args.ctx.toolDescriptors, args.inspectText)) {
+    return { ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text } }] } };
+  }
+  const candidates = (args.inspectText ??= createToolTextInspector(inspectToolText))(text).candidates;
+  if (candidates.some(call => call.identity === "name" && resolveToolName(call.name, args.deps.registry) === null &&
+    (allowArgumentExamples || !["args", "arguments", "parameters", "action_input"].some(key => call.keys.has(key)))) &&
     !callLike(text, args.deps.registry, args.ctx.toolDescriptors, args.inspectText)) {
     return { ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text } }] } };
   }
