@@ -3,7 +3,7 @@ import type Database from "better-sqlite3";
 import { Database as DatabaseCtor } from "../native/load-better-sqlite3.js";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import type { LlmFailureCategory } from "../llm/reliability/index.js";
 import { sessionIdError } from "../session/session-id.js";
@@ -44,6 +44,9 @@ import {
   type TaskStatus,
   type TriggerSource,
 } from "./task-types.js";
+
+/** Delivered file events are deduplicated for one day, not forever. */
+export const FILE_TRIGGER_RECEIPT_TTL_MS = 24 * 60 * 60 * 1000;
 
 export interface TaskStoreOptions {
   dbFile: string;
@@ -252,6 +255,28 @@ export class TaskStore {
       this.ownerProbe = options.ownerProbe ?? currentTurnOwnerProbe();
       this.dbIdentity = databaseIdentity(options.dbFile);
       this.runLog = new TaskRunLog(this.db);
+      this.db.transaction(() => {
+        this.db.exec(`CREATE TABLE IF NOT EXISTS task_file_trigger_claims (
+          event_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL,
+          file_hash TEXT, task_id TEXT
+        )`);
+        const columns = new Set((this.db.prepare("PRAGMA table_info(task_file_trigger_claims)").all() as Array<{ name: string }>).map(c => c.name));
+        for (const name of ["file_hash", "task_id"]) {
+          if (!columns.has(name)) this.db.exec(`ALTER TABLE task_file_trigger_claims ADD COLUMN ${name} TEXT`);
+        }
+        // The first version had no task association. Do not retain unpurgeable receipts.
+        if (!columns.has("task_id")) this.db.exec("DELETE FROM task_file_trigger_claims");
+        this.db.exec(`CREATE INDEX IF NOT EXISTS file_claim_age ON task_file_trigger_claims(created_at);
+          CREATE INDEX IF NOT EXISTS file_claim_path ON task_file_trigger_claims(file_hash);
+          CREATE INDEX IF NOT EXISTS file_claim_task ON task_file_trigger_claims(task_id);
+          CREATE TRIGGER IF NOT EXISTS delete_file_claim AFTER DELETE ON tasks BEGIN
+            DELETE FROM task_file_trigger_claims WHERE task_id = OLD.id;
+          END;
+          CREATE TRIGGER IF NOT EXISTS cancel_file_claim AFTER UPDATE OF status ON tasks WHEN NEW.status = 'cancelled' BEGIN
+            DELETE FROM task_file_trigger_claims WHERE task_id = NEW.id;
+          END;`);
+        this.pruneFileTriggerClaims();
+      }).immediate();
 
       this.insertStmt = this.db.prepare(
         `INSERT INTO tasks (
@@ -531,6 +556,35 @@ export class TaskStore {
     };
     this.insertStmt.run(this.bindRow(row));
     return rowToRecord(row);
+  }
+
+  /** Claim and task commit together, or neither survives a crash. Never fails open. */
+  createFileTrigger(key: string, input: TaskCreateInput, now: number = Date.now(), fileKey?: string): TaskRecord | null {
+    if (input.triggerSource !== "file" || input.schedule) {
+      throw new TaskValidationError("schedule", "file trigger claims require a one-shot file task");
+    }
+    const hash = createHash("sha256").update(key).digest("hex");
+    return this.db.transaction(() => {
+      this.pruneFileTriggerClaims(now);
+      const claimed = this.db.prepare(
+        "INSERT INTO task_file_trigger_claims (event_hash, created_at, file_hash) VALUES (?, ?, ?) ON CONFLICT(event_hash) DO NOTHING",
+      ).run(hash, now, fileKey === undefined ? null : createHash("sha256").update(fileKey).digest("hex"));
+      if (claimed.changes === 0) return null;
+      const task = this.create(input, now);
+      this.db.prepare("UPDATE task_file_trigger_claims SET task_id = ? WHERE event_hash = ?").run(task.id, hash);
+      return task;
+    }).immediate();
+  }
+
+  /** Also called at startup and by scheduler ticks, even without new file events. */
+  pruneFileTriggerClaims(now: number = Date.now()): number {
+    return this.db.prepare("DELETE FROM task_file_trigger_claims WHERE created_at <= ?").run(now - FILE_TRIGGER_RECEIPT_TTL_MS).changes;
+  }
+
+  /** Forget all delivered signatures for a removed file; no plaintext path is retained. */
+  forgetFileTrigger(fileKey: string): void {
+    const hash = createHash("sha256").update(fileKey).digest("hex");
+    this.db.prepare("DELETE FROM task_file_trigger_claims WHERE file_hash = ?").run(hash);
   }
 
   /**
