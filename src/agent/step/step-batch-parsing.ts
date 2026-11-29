@@ -53,6 +53,7 @@ export function parseStepBatch(args: StepBatchParsingArgs): ToolCallBatchParseRe
     args.repairText ??= createJsonRepairer(repairJsonText),
   );
   parsed = readForeignShapes(args, completion, parsed);
+  parsed = admitNamedData(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
   parsed = admitProseWithoutGrammar(args, completion, parsed);
   parsed = requireToolCallFormat(args, completion, parseDepsFor(completion, deps), parsed, true);
@@ -276,6 +277,19 @@ function rewriteParsedBatch(args: StepBatchParsingArgs, parsed: ToolCallBatchPar
   return rewritten === null
     ? { ok: false, error: new Error("the batch was not accepted by the step's rewrite") }
     : { ok: true, batch: rewritten };
+}
+
+/** A name in a data object is not a request to invoke an unknown tool. */
+function admitNamedData(args: StepBatchParsingArgs, completion: CompletionResult, parsed: ToolCallBatchParseResult): ToolCallBatchParseResult {
+  if (completion.toolCalls?.length && parseDepsFor(completion, args.deps).toolTransport === "native_tools") return parsed;
+  const text = completionFreeText(completion, args.deps.profile, args.assumesOpenReasoning(completion));
+  let value: unknown;
+  try { value = JSON.parse(text); } catch { return parsed; }
+  if (value === null || typeof value !== "object" || Array.isArray(value) || !("name" in value) ||
+    typeof value.name !== "string" || resolveToolName(value.name, args.deps.registry) !== null ||
+    ["tool", "action", "function", "tool_calls", "args", "arguments", "parameters", "action_input"].some(key => key in value)) return parsed;
+  if (callLike(text, args.deps.registry, args.ctx.toolDescriptors)) return parsed;
+  return { ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text } }] } };
 }
 
 /**

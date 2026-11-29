@@ -173,6 +173,20 @@ describe("fourth review: malformed registered flat calls", () => {
   });
 });
 
+describe("fourth review: named data on unconstrained initial transports", () => {
+  it.each(["grammar", "native_tools"].flatMap(transport => [
+    '{"name":"my-app","version":"1.0.0"}', '{"name":"Alice"}', '{"name":"Alice","age":3}',
+  ].map(body => ({ transport: transport as ToolCallTransport, body }))))("keeps data intact in one request ($transport): $body", async ({ transport, body }) => {
+    const f = fixture([completion(body), completion(answer)], PLAIN_INSTRUCT_PROFILE, transport);
+    const result = await f.run();
+    expect(result.terminal).toBe("turn");
+    expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: body } }]);
+    expect(f.provider).toHaveBeenCalledTimes(1);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+});
+
 describe("executeStep format evidence under an open Qwen think", () => {
   const prose = [
     `I could run ${call} but I will not.`,
