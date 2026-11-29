@@ -545,5 +545,117 @@
       "testsFailed": 6,
       "testsSkipped": 6
     }
+  },
+  "sixthReview": {
+    "baseCommit": "0fc7358489894d337992a2cc0f11968404ff94b8",
+    "codeHead": "f2e04337062c7554c90643d87123952ac92dc7c2",
+    "mainIntegration": "Fetch and merge before verification reported Already up to date; main is already included by 86ea71191.",
+    "points": [
+      {
+        "point": "Preserve text mode and separate vision policy",
+        "commit": "6dffdc76b",
+        "failedBefore": 6,
+        "tests": [
+          "src/runtime/vision-request.test.ts > keeps text legacy local (four configurations)",
+          "src/config/model-mode.test.ts > preserves cloud text policy (v74 and v80)"
+        ],
+        "evidence": "Four parsed OpenRouter/API OpenAI configurations retain local/source legacy while image requests send. A current explicit-local control keeps local text and refuses before loading. Two saved-cloud controls preserve text mode/source through migration. Text resolver and snapshot match main byte-for-byte; image admission uses resolveVisionLocalOnly. Migration/import remove only redundant local defaults and retain saved cloud settings. Downgrading the version reapplies local-default removal, documented and tested."
+      },
+      {
+        "point": "Resolve effective turn mode against its provider pin",
+        "commit": "f2e043370",
+        "failedBefore": 1,
+        "tests": [
+          "src/runtime/vision-real-turn.test.ts > a cloud turn pin supersedes saved Local"
+        ],
+        "evidence": "Real bootstrap/runTurn and HTTP capture: stored Local, active embed llama-server, remote compatible cloud/vis-1 turn pin. Image sends without config changes; next unpinned turn refuses without reads/sends. Both turn-service resolution and async ambient admission use the turn pin, with separate worker frames."
+      }
+    ],
+    "textResolverBlob": "622624f9613799747068c8c5fc9dd3b261027d48",
+    "textResolverMatchesMainExactly": true,
+    "checks": {
+      "lint": "passed",
+      "imports:check": "passed; 2785 modules, 11661 local edges, 0 runtime cycles, 0 exceptions",
+      "typecheck:tests": "passed; 665 explicit existing debt diagnostics, no new errors",
+      "docs:check": "passed"
+    },
+    "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent src/config src/tui/providers scripts/run-windows-core-tests.test.ts --maxWorkers=2 --reporter=default --reporter=json",
+    "areaResult": {
+      "filesPassed": 615,
+      "filesFailed": 6,
+      "testsPassed": 8805,
+      "testsFailed": 8,
+      "testsSkipped": 6
+    },
+    "baselineResult": {
+      "testsPassed": 101,
+      "testsFailed": 6,
+      "testsSkipped": 1
+    },
+    "baselineEvidence": "The prior isolated baseline is on the exact same unchanged main 0fc735848; its six file/test failure identities match six failures in this run. It is reused rather than claimed as rerun in this review.",
+    "failuresReproducedOnMain": [
+      {
+        "file": "src/agent-profiles/profile-loader.test.ts",
+        "test": "loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/agent/progress/read-coverage.test.ts",
+        "test": "read-coverage detection end to end sees a symlink and its target as one file"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ],
+    "newAreaFailures": [
+      {
+        "file": "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+        "test": "keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state",
+        "error": "spawnSync node.exe ETIMEDOUT",
+        "resolution": "All three tests in subscription-signin-deferred.test.ts pass in a standalone rerun."
+      },
+      {
+        "file": "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+        "test": "keeps copilot login/logout absent offline and in a marked child, with no token or chat state",
+        "error": "spawnSync node.exe ETIMEDOUT",
+        "resolution": "All three tests in subscription-signin-deferred.test.ts pass in a standalone rerun."
+      }
+    ],
+    "unresolvedNewAreaFailures": [],
+    "subprocessStartupRetry": {
+      "file": "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+      "passed": 3,
+      "failed": 0,
+      "note": "The broad run recorded two spawnSync ETIMEDOUT failures; the standalone rerun passes every case. The broad run is still reported with eight failures."
+    },
+    "focusedChecks": {
+      "textConfigImportAdmissionPassed": 168,
+      "configDowngradeControlFilePassed": 6,
+      "pinSelectedRunModePassed": 3,
+      "overlap": "Focused counts overlap and are not added to the area count."
+    },
+    "consumerChecks": {
+      "passed": 37,
+      "files": [
+        "src/prompt/model-mode-baseline.test.ts",
+        "src/tui/commands/model-mode-command.test.ts",
+        "src/memory/reflection/reflection-runner.test.ts"
+      ]
+    },
+    "downgradeDecision": "Deferred persistent last-seen-version watermark; portable document parsing/import/restore needs a separate cross-process/backup contract. An approved raw write lowering version can rerun migration and remove a manual local setting equal to the default.",
+    "testClassification": "No new test files in this review; extensions use existing classified modules. vision-local-only.ts is production code.",
+    "noreply": "Both problem commits use the owner noreply address."
   }
 }
