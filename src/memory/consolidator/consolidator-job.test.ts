@@ -11,6 +11,9 @@ import { AgentMetrics } from "../../tracing/agent-metrics.js";
 
 import { ConsolidatorJob } from "./consolidator-job.js";
 import { DistillRunner } from "./distill-runner.js";
+import { createEmptySessionState, recordTurn } from "../../session/session-state.js";
+import { assistantReplyTurn, userTurn } from "../../session/conversation-turn.js";
+import { finalizeAgentTurn, type TurnFinalizationContext } from "../../agent/turn/turn-finalization.js";
 
 type Event = { name: string; value: number; tags?: Record<string, string> };
 
@@ -229,6 +232,34 @@ describe("ConsolidatorJob (phase 5, scenario 5.A)", () => {
     });
   });
 
+  it.each([false, true])("compares candidate formation with incognito=%s against the same ordinary reply", async (incognito) => {
+    h.dispose();
+    h = makeHarness({ requireSharedTag: true });
+    let state = createEmptySessionState({
+      id: "deployment-cluster", workingDir: "/w",
+      ...(incognito ? { incognito: { since: 1, owner: "{}" } } : {}),
+    });
+    state = recordTurn(state, userTurn("deployment advice"));
+    state = recordTurn(state, assistantReplyTurn("Use the deployment checklist."));
+    const context: TurnFinalizationContext = {
+      state, options: { maxSteps: 3, signal: new AbortController().signal, userMessage: "deployment advice" },
+      reason: "reply", stepsTaken: 1, turnIndex: 0, turnStartedAt: 10, taskStartedAt: 10, stepCeiling: 3,
+      stopCause: "step_ceiling", creditStop: null, endedOnFinalizationStep: false,
+      surfacedLessonIds: new Set(), surfacedProcedureIds: new Set(), surfacedNoteIds: new Set(),
+    };
+    let reflections = 0;
+    finalizeAgentTurn(context, { reflectionRunner: { abortPending() {}, reflect: async () => {
+      reflections++;
+      for (let i = 0; i < 3; i++) h.memoryStore.store({ content: `deployment advice ${i}`, tags: ["deployment"], workingDir: "/w" });
+    } } }, () => []);
+    expect(reflections).toBe(incognito ? 0 : 1);
+    expect(h.memoryStore.list()).toHaveLength(incognito ? 0 : 3);
+    const result = await h.job.runOnce();
+    expect(result.clustersConsidered).toBe(incognito ? 0 : 1);
+    expect(result.lessonsCreated).toBe(incognito ? 0 : 1);
+    expect(h.llmCalls).toBe(incognito ? 0 : 1);
+  });
+
   it("promotes a 3-episode CC into one lesson and archives parents (5.A.1, 5.A.2, 5.A.3, 5.A.5, 5.A.8)", async () => {
     const a = h.memoryStore.store({ content: "note A pnpm", source: "agent" });
     const b = h.memoryStore.store({ content: "note B pnpm", source: "agent" });
@@ -409,6 +440,145 @@ describe("ConsolidatorJob (phase 5, scenario 5.A)", () => {
     expect(h.memoryStore.getConsolidatedInto(a.id)).not.toBeNull();
     expect(h.memoryStore.getConsolidatedInto(b.id)).not.toBeNull();
     expect(h.memoryStore.getConsolidatedInto(c.id)).not.toBeNull();
+  });
+
+  it("writes a lesson from notes that share a tag but have no links, with default requireSharedTag=true (#903)", async () => {
+    h.dispose();
+    h = makeHarness({ requireSharedTag: true });
+
+    const a = h.memoryStore.store({ content: "pnpm install failed on lockfile", source: "agent", tags: ["reflection", "pnpm"] });
+    const b = h.memoryStore.store({ content: "pnpm workspace filter syntax", source: "agent", tags: ["reflection", "pnpm"] });
+    const c = h.memoryStore.store({ content: "pnpm store path on CI", source: "agent", tags: ["reflection", "pnpm"] });
+    h.memoryStore.store({ content: "git rebase onto main", source: "agent", tags: ["reflection", "git"] });
+
+    const result = await h.job.runOnce();
+    expect(result.outcome).toBe("ok");
+    expect(result.lessonsCreated).toBe(1);
+    expect(h.llmCalls).toBe(1);
+    expect(h.memoryStore.getConsolidatedInto(a.id)).not.toBeNull();
+    expect(h.memoryStore.getConsolidatedInto(b.id)).not.toBeNull();
+    expect(h.memoryStore.getConsolidatedInto(c.id)).not.toBeNull();
+  });
+
+  it.each(["/proj/b", null])("does not borrow a deploy note from %s to consolidate /proj/a", async (otherDir) => {
+    h.dispose();
+    h = makeHarness({ requireSharedTag: true });
+    const notes = ["/proj/a", "/proj/a", otherDir].map((workingDir, i) =>
+      h.memoryStore.store({ content: `deploy advice ${i}`, tags: ["deploy"], workingDir }),
+    );
+    expect(await h.job.runOnce()).toMatchObject({ clustersConsidered: 0, lessonsCreated: 0 });
+    expect(h.llmCalls).toBe(0);
+    expect(h.lessonStore.listIndex()).toEqual([]);
+    for (const entry of notes) {
+      expect(h.memoryStore.getConsolidatedInto(entry.id)).toBeNull();
+      expect(h.memoryStore.get(entry.id)?.workingDir).toBe(entry.workingDir);
+    }
+    // Crossing the size floor within A is enough, without borrowing B/global.
+    const third = h.memoryStore.store({ content: "third deploy advice", tags: ["deploy"], workingDir: "/proj/a" });
+    expect(await h.job.runOnce()).toMatchObject({ clustersConsidered: 1, lessonsCreated: 1 });
+    expect(h.llmCalls).toBe(1);
+    const lesson = h.lessonStore.getById(h.lessonStore.listIndex()[0]!.id)!;
+    expect(lesson.parentIds.sort()).toEqual([notes[0]!.id, notes[1]!.id, third.id]);
+    expect(lesson.workingDir).toBe("/proj/a");
+    expect(h.memoryStore.getConsolidatedInto(notes[2]!.id)).toBeNull();
+  });
+
+  it.each([
+    { label: "ASCII variants across projects", dirs: ["/proj/a", "/proj/a", "/proj/b"], tags: ["Deploy", "deploy", "deploy"] },
+    { label: "identical tags across projects", dirs: ["/proj/a", "/proj/a", "/proj/b"], tags: ["deploy", "deploy", "deploy"] },
+    { label: "a project plus a global note", dirs: ["/proj/a", "/proj/a", null], tags: ["deploy", "deploy", "deploy"] },
+    { label: "global notes plus a project", dirs: [null, null, "/proj/a"], tags: ["deploy", "deploy", "deploy"] },
+  ])("does not consolidate linked $label", async ({ dirs, tags }) => {
+    h.dispose();
+    h = makeHarness({ requireSharedTag: true });
+    const notes = dirs.map((workingDir, i) => h.memoryStore.store({
+      content: `linked deploy advice ${i}`, workingDir, tags: [tags[i]!],
+    }));
+    h.linkStore.add({ fromId: notes[0]!.id, toId: notes[1]!.id, kind: "RELATES_TO" });
+    h.linkStore.add({ fromId: notes[1]!.id, toId: notes[2]!.id, kind: "RELATES_TO" });
+    expect(await h.job.runOnce()).toMatchObject({ clustersConsidered: 0, lessonsCreated: 0 });
+    expect(h.llmCalls).toBe(0);
+    expect(h.lessonStore.listIndex()).toEqual([]);
+    for (const note of notes) expect(h.memoryStore.getConsolidatedInto(note.id)).toBeNull();
+    expect(h.memoryStore.listIndex({ excludeArchived: true })).toHaveLength(3);
+  });
+
+  it.each(["/proj/b", null, "/proj/a/", "/PROJ/a", "/proj/./a"])(
+    "does not borrow linked notes from %s in link-only mode",
+    async (otherDir) => {
+      h.dispose();
+      h = makeHarness({ requireSharedTag: false });
+      const notes = ["/proj/a", "/proj/a", otherDir].map((workingDir, i) =>
+        h.memoryStore.store({ content: `link-only deploy advice ${i}`, tags: ["deploy"], workingDir }),
+      );
+      h.linkStore.add({ fromId: notes[0]!.id, toId: notes[1]!.id, kind: "RELATES_TO" });
+      h.linkStore.add({ fromId: notes[1]!.id, toId: notes[2]!.id, kind: "RELATES_TO" });
+
+      expect(await h.job.runOnce()).toMatchObject({ clustersConsidered: 0, lessonsCreated: 0 });
+      expect(h.llmCalls).toBe(0);
+      expect(h.lessonStore.listIndex()).toEqual([]);
+      for (const note of notes) expect(h.memoryStore.getConsolidatedInto(note.id)).toBeNull();
+      expect(h.memoryStore.listIndex({ excludeArchived: true })).toHaveLength(3);
+
+      const third = h.memoryStore.store({ content: "third linked deploy advice", tags: ["deploy"], workingDir: "/proj/a" });
+      h.linkStore.add({ fromId: notes[0]!.id, toId: third.id, kind: "RELATES_TO" });
+      expect(await h.job.runOnce()).toMatchObject({ clustersConsidered: 1, lessonsCreated: 1 });
+      const lesson = h.lessonStore.getById(h.lessonStore.listIndex()[0]!.id)!;
+      expect(lesson.parentIds.slice().sort((a, b) => a - b)).toEqual([notes[0]!.id, notes[1]!.id, third.id]);
+      expect(lesson.workingDir).toBe("/proj/a");
+      expect(h.memoryStore.getConsolidatedInto(notes[2]!.id)).toBeNull();
+    },
+  );
+
+  it.each([true, false])("consolidates three linked deploy notes from one project (requireSharedTag=%s)", async (requireSharedTag) => {
+    h.dispose();
+    h = makeHarness({ requireSharedTag });
+    const notes = ["Deploy", "deploy", "DEPLOY"].map((tag, i) => h.memoryStore.store({
+      content: `project deploy advice ${i}`, workingDir: "/proj/a", tags: [tag],
+    }));
+    h.linkStore.add({ fromId: notes[0]!.id, toId: notes[1]!.id, kind: "RELATES_TO" });
+    h.linkStore.add({ fromId: notes[1]!.id, toId: notes[2]!.id, kind: "RELATES_TO" });
+    expect(await h.job.runOnce()).toMatchObject({ clustersConsidered: 1, lessonsCreated: 1 });
+    expect(h.llmCalls).toBe(1);
+    const lesson = h.lessonStore.getById(h.lessonStore.listIndex()[0]!.id)!;
+    expect(lesson.workingDir).toBe("/proj/a");
+    expect(lesson.parentIds.sort()).toEqual(notes.map((note) => note.id));
+  });
+
+  it.each([true, false])("keeps complete linked project and global groups separate (requireSharedTag=%s)", async (requireSharedTag) => {
+    h.dispose();
+    h = makeHarness({ requireSharedTag });
+    const notes = ["/proj/a", "/proj/a", "/proj/a", null, null, null].map((workingDir, i) => h.memoryStore.store({
+      content: `separate deploy advice ${i}`, workingDir, tags: ["deploy"],
+    }));
+    for (let i = 1; i < notes.length; i++) {
+      h.linkStore.add({ fromId: notes[i - 1]!.id, toId: notes[i]!.id, kind: "RELATES_TO" });
+    }
+    expect(await h.job.runOnce()).toMatchObject({ clustersConsidered: 2, lessonsCreated: 2 });
+    expect(h.llmCalls).toBe(2);
+    const lessons = h.lessonStore.listIndex().map(({ id }) => h.lessonStore.getById(id)!);
+    expect(lessons.map((lesson) => lesson.parentIds.slice().sort()).sort((a, b) => a[0]! - b[0]!))
+      .toEqual([notes.slice(0, 3).map((note) => note.id), notes.slice(3).map((note) => note.id)]);
+    for (const lesson of lessons) {
+      expect(lesson.parentIds).toHaveLength(3);
+      for (const id of lesson.parentIds) expect(h.memoryStore.get(id)!.workingDir).toBe(lesson.workingDir);
+    }
+  });
+
+  it("forms the deploy lesson before deploy prod when linked groups tie", async () => {
+    h.dispose();
+    h = makeHarness({ requireSharedTag: true, maxClustersPerTick: 1 });
+    const notes = ["deploy prod", "deploy prod", "deploy prod", "deploy", "deploy", "deploy"].map((tag, i) =>
+      h.memoryStore.store({ content: `tied deploy advice ${i}`, tags: [tag], workingDir: "/proj/a" }),
+    );
+    for (let i = 1; i < notes.length; i++) {
+      h.linkStore.add({ fromId: notes[i - 1]!.id, toId: notes[i]!.id, kind: "RELATES_TO" });
+    }
+    expect(await h.job.runOnce()).toMatchObject({ clustersConsidered: 1, lessonsCreated: 1 });
+    const lesson = h.lessonStore.getById(h.lessonStore.listIndex()[0]!.id)!;
+    expect(lesson.parentIds.slice().sort((a, b) => a - b)).toEqual(notes.slice(3).map((note) => note.id));
+    expect(lesson.workingDir).toBe("/proj/a");
+    for (const note of notes.slice(0, 3)) expect(h.memoryStore.getConsolidatedInto(note.id)).toBeNull();
   });
 
   it("respects cooldownMs — episodes younger than cooldown are not eligible", async () => {

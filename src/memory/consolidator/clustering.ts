@@ -1,6 +1,8 @@
 import type { MemoryEntry } from "../memory-store.js";
 import type { LinkStore } from "../links/link-store.js";
 
+import { clusterByTag, isTopicTag, normalizeClusteringTag } from "./tag-clusters.js";
+
 /**
  * Memory-v2 phase 5. Cluster cold-path consolidation candidates into
  * connected components of the link graph, optionally requiring that
@@ -18,10 +20,18 @@ import type { LinkStore } from "../links/link-store.js";
  *      this is **subgraph clustering**, not the full graph.
  *   3. Apply the size floor `minClusterSize`. Smaller components
  *      drop out.
- *   4. If `requireSharedTag` is `true`, split each CC by tag
- *      cohesion: pick the most-common tag among the CC's members,
- *      then **keep only the members that carry that tag**. The
+ *   4. In link-only mode, partition each CC by exact workingDir
+ *      (null is a separate group) and reapply the size floor.
+ *      If `requireSharedTag` is `true`, split each CC by tag
+ *      cohesion: pick the most-common (tag, workingDir) pair,
+ *      then **keep only members of that pair**. Global notes
+ *      (workingDir=null) stay separate from project notes. The
  *      truncated component then re-applies the size floor.
+ *   5. If `requireSharedTag` is `true` and the cap is not reached,
+ *      group the candidates no link cluster claimed by shared tag
+ *      (`clusterByTag`, rarest tag first, bounded size). The link
+ *      graph is usually far too thin for step 3 alone to reach the
+ *      floor, so without this step no lesson ever formed (#903).
  *
  * The reason for the "majority tag, then filter" step is so a CC of
  * `[E1, E2, E3, E4]` where three share `pnpm` and one is an
@@ -36,7 +46,7 @@ import type { LinkStore } from "../links/link-store.js";
  */
 export interface ClusteringOptions {
   minClusterSize: number;
-  /** When `true`, every member must share the majority tag. */
+  /** When `true`, every member shares the majority tag/workingDir pair. */
   requireSharedTag: boolean;
   /** Hard cap on how many clusters we emit per call. */
   maxClusters: number;
@@ -103,10 +113,17 @@ export function clusterEpisodes(
     const component = bfsCc(seed, adjacency, visited);
     if (component.length < minSize) continue;
     if (!opts.requireSharedTag) {
-      components.push({
-        members: component.sort((a, b) => a - b),
-        sharedTags: [],
-      });
+      const byWorkingDir = new Map<string | null, number[]>();
+      for (const id of component) {
+        const workingDir = byId.get(id)!.workingDir;
+        const members = byWorkingDir.get(workingDir);
+        if (members) members.push(id);
+        else byWorkingDir.set(workingDir, [id]);
+      }
+      for (const members of byWorkingDir.values()) {
+        if (members.length < minSize) continue;
+        components.push({ members: members.sort((a, b) => a - b), sharedTags: [] });
+      }
       continue;
     }
     const trimmed = trimByMajorityTag(component, byId);
@@ -115,7 +132,23 @@ export function clusterEpisodes(
   }
 
   components.sort((a, b) => a.members[0]! - b.members[0]!);
-  return components.slice(0, opts.maxClusters);
+  const linked = components.slice(0, opts.maxClusters);
+  if (!opts.requireSharedTag || linked.length >= opts.maxClusters) {
+    return linked;
+  }
+  // Link clusters keep priority; tag groups fill the remaining slots
+  // from the notes no link cluster claimed (#903).
+  const claimed = new Set<number>();
+  for (const cluster of linked) {
+    for (const id of cluster.members) claimed.add(id);
+  }
+  const unclaimed = candidates.filter((entry) => !claimed.has(entry.id));
+  const byTag = clusterByTag(
+    unclaimed,
+    minSize,
+    opts.maxClusters - linked.length,
+  );
+  return [...linked, ...byTag];
 }
 
 function bfsCc(
@@ -140,45 +173,44 @@ function bfsCc(
   return result;
 }
 
-/**
- * Pick the most-common tag among CC members, then return the
- * subset of members that carry it. Ties broken by lexicographic
- * order so the choice stays deterministic.
+/** Pick one exact (topic tag, workingDir) group from the component.
+ * Ties compare the tag first, then workingDir (global notes first).
  */
 function trimByMajorityTag(
   ids: readonly number[],
   byId: Map<number, MemoryEntry>,
 ): MemoryCluster {
-  const counts = new Map<string, number>();
+  type Group = { tag: string; workingDir: string | null; members: number[] };
+  const groups = new Map<string, Group>();
   for (const id of ids) {
     const entry = byId.get(id);
     if (!entry) continue;
-    for (const tag of entry.tags) {
-      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    for (const tag of new Set(entry.tags.map(normalizeClusteringTag))) {
+      // `reflection` is on every reflected note; it must not bind a
+      // cluster of unrelated notes (#903).
+      if (!isTopicTag(tag)) continue;
+      const key = JSON.stringify([tag, entry.workingDir]);
+      const group = groups.get(key);
+      if (group) group.members.push(id);
+      else groups.set(key, { tag, workingDir: entry.workingDir, members: [id] });
     }
   }
-  if (counts.size === 0) {
+  if (groups.size === 0) {
     return { members: [], sharedTags: [] };
   }
-  let bestTag = "";
-  let bestCount = 0;
-  const sortedTags = [...counts.keys()].sort();
-  for (const tag of sortedTags) {
-    const c = counts.get(tag)!;
-    if (c > bestCount) {
-      bestTag = tag;
-      bestCount = c;
-    }
+  let best: Group | undefined;
+  const ordered = [...groups.values()].sort((a, b) => {
+    if (a.tag !== b.tag) return a.tag < b.tag ? -1 : 1;
+    if (a.workingDir === b.workingDir) return 0;
+    if (a.workingDir === null) return -1;
+    if (b.workingDir === null) return 1;
+    return a.workingDir < b.workingDir ? -1 : 1;
+  });
+  for (const group of ordered) {
+    if (!best || group.members.length > best.members.length) best = group;
   }
-  const filtered: number[] = [];
-  for (const id of ids) {
-    const entry = byId.get(id);
-    if (!entry) continue;
-    if (entry.tags.includes(bestTag)) filtered.push(id);
-  }
-  filtered.sort((a, b) => a - b);
   return {
-    members: filtered,
-    sharedTags: bestTag.length > 0 ? [bestTag] : [],
+    members: best!.members.slice().sort((a, b) => a - b),
+    sharedTags: [best!.tag],
   };
 }
