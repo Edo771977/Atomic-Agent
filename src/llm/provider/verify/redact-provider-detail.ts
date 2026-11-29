@@ -50,7 +50,7 @@ export function createProviderRedactor(apiKey: string) {
     const plainLabel = tiny ? String.raw`(?:key|credential)` : CREDENTIAL_LABEL;
     const delimitedLabel = tiny ? String.raw`(?!tokens?\b)${CREDENTIAL_LABEL}` : CREDENTIAL_LABEL;
     const hyphen = tiny ? String.raw`(?=-[A-Za-z][A-Za-z0-9_]*\b)` : String.raw`(?=-(?:revoked|expired|invalid|disabled|inactive)\b)`;
-    const context = String.raw`(?:\bbearer(?:\s*:\s*|\s+)|\b${delimitedLabel}${quote}?\s*[:=]\s*${quote}?(?:(?:Bearer|Basic)\s+)?|\bprovided\s*:\s*${quote}?|\b${plainLabel}\s+${quote}?|\b(?:invalid|expired|revoked|rejected)\s+tokens?\s+${quote}?)`;
+    const context = String.raw`(?:\bbearer(?:\s*:\s*|\s+)${quote}?|\b${delimitedLabel}${quote}?\s*[:=]\s*${quote}?(?:(?:Bearer|Basic)\s+${quote}?)?|\bprovided\s*:\s*${quote}?|\b${plainLabel}\s+${quote}?|\b(?:invalid|expired|revoked|rejected)\s+tokens?\s+${quote}?)`;
     patterns.push([new RegExp(`(${context})${literal}(?:${boundary}|${hyphen})`, "gi"), "$1***"]);
     if (apiKey.length <= 2) {
       // Bare "token 1 of 3" and "token k-means" are ordinary prose. A tiny

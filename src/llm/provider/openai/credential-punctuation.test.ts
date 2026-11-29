@@ -133,6 +133,11 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(["k", "1", "ab", "is"])("masks quoted tiny bearer/basic credential %j", async key => {
+    await checkPublicSurfaces(key, mode,
+      ["Bearer K", "Bearer: K", "authorization: Basic K", "authorization: Bearer K"].flatMap(context =>
+        ["'K'", '"K"', "`K`", "«K»", "<K>", "&lt;K&gt;"].map(quoted => context.replace("K", quoted))));
+  });
   it.each([
     ["1", ["tokens: 1 used", "max-tokens: 1", "Requested tokens: 1, limit 0", "tokens=1 used", "token: 1 used"]],
     ["is", ["Authorization is required", "password is required", "secret is missing", "api_token is missing"]],
