@@ -5,6 +5,9 @@ Owner: docs/reviews/
 
 Base: origin/main `624a424f9`, fetched 29 November 2026. Upstream #1953 source `26b27a38338ed779d32ead31964fe83c9041a76d` imported with `cherry-pick -x`.
 
+
+**Initial import snapshot.** The behavior and validation below describe the first import, before review corrections. For the current contracts, commits and final results, see the [W4.3a review follow-up](w43a-review-followup.md).
+
 ## Fork adaptations
 
 The upstream name check and non-Windows fail-open behavior are insufficient. The fork requires an identity recorded for the child just spawned from its known managed executable. A separate identity sidecar records PID, start time, full executable path and Linux's stable boot/start ID where available. Two asynchronous start reads surround the executable read. Both starts must agree; a missing field or read failure never permits a signal. Registration only occurs when the actual image matches the known launch path. A bare process name cannot authorize a stop.

@@ -4,7 +4,7 @@ import { PENDING_EXIT_MAX_AGE_MS } from "../core/core-pending-exit.js";
 
 import { readExecutablePath, runCommand, type RunCommand } from "./port-holder.js";
 
-/** Signal only a process whose recorded start identity and executable still match. */
+/** Signal only a registered process with a verified matching start identity. */
 
 export type ReadImage = (pid: number) => Promise<string | null>;
 
