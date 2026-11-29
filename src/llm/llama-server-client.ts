@@ -2530,7 +2530,10 @@ export function keyRefusedError(
       "for your own server, check localModels.apiKey or ATOMIC_AGENT_LLAMA_API_KEY."
     : "The local model server needs an API key and the agent has none for it. " +
       "Set ATOMIC_AGENT_LLAMA_API_KEY (or localModels.apiKey) to the key the server was started with.";
-  if (ownEngine === "gone") return new LlamaServerError(advice, 401, err.url, false, err.code);
+  if (ownEngine === "gone") {
+    const type = safeProviderErrorType(err.code);
+    return new LlamaServerError(advice, 401, err.url, false, err.code, type ? { body: { type } } : undefined);
+  }
   return new LlamaServerError(
     `${err.message}. ${advice}`,
     401,
