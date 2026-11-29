@@ -140,7 +140,7 @@ export function finishStepBatchRepair(
       deps.profile,
       assumesOpenReasoning(completion),
     );
-    if (fallback === null && !(parsed.error instanceof BatchValidationError) && (parsed.error instanceof MalformedFlatCallError || assumesOpenReasoning(completion) || /^\s*\[/.test(completion.content)) && callLike(
+    if (fallback === null && !(parsed.error instanceof BatchValidationError) && callLike(
       completionToolFormatText(completion, deps.profile, assumesOpenReasoning(completion)), deps.registry, ctx.toolDescriptors,
     )) {
       fallback = { kind: "batch", calls: [{ tool: "reply", args: { text: "The model produced a malformed tool call." } }] };

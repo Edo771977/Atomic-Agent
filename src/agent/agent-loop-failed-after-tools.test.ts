@@ -35,7 +35,9 @@ function completion(content: string): CompletionResult {
 }
 
 const sendCall = JSON.stringify([{ tool: "test.send", args: { to: "x" } }]);
-const broken = '{"tool":"reply","args":{"text":';
+// Registered malformed calls close with a fixed reply; this fixture
+// needs a genuine parse failure to test failure records and rollback.
+const broken = '[1]';
 
 const TOOLS: ToolDescriptor[] = [
   { name: "reply", summary: "Reply to the user.", argsSchema: '{"text": string}' },

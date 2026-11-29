@@ -2689,13 +2689,13 @@ describe("AgentLoop end-to-end with mock LLM", () => {
     expect(result.session.stepCount).toBe(1);
   });
 
-  it("marks the session as failed when the LLM emits a botched tool call", async () => {
+  it("marks the session as failed when the LLM emits a nonsensical call array", async () => {
     const registry = buildDefaultToolRegistry();
     const loop = new AgentLoop({
       registry,
       slotManager: new SlotManager(2),
       grammar: 'root ::= "ok"',
-      llmComplete: async () => makeCompletion('{"tool":"reply","args":{'),
+      llmComplete: async () => makeCompletion('[1]'),
       toolDescriptors: TOOLS,
       capabilities: CAPS,
       skillCatalog: SKILLS,
@@ -4096,7 +4096,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       grammar: 'root ::= "ok"',
       llmComplete: async () => {
         llmCalls += 1;
-        return makeCompletion('{"tool":"reply","args":{"text":');
+        return makeCompletion('[1]');
       },
       toolDescriptors: TOOLS,
       capabilities: CAPS,
@@ -4148,11 +4148,11 @@ describe("AgentLoop end-to-end with mock LLM", () => {
         llmCalls += 1;
         prompts.push(params.prompt);
         // The first step and its in-step repair both come back
-        // unparseable — the shape a large `os.fs.write` produces when
-        // the repair's own token cap cannot fit the argument again.
+        // unparseable. Registered malformed calls now close with a fixed
+        // reply, so use an array with no call shape for parse recovery.
         return llmCalls <= 2
           ? makeCompletion(
-              '{"tool":"os.fs.write","args":{"path":"/tmp/x","content":"aaa',
+              '[1]',
             )
           : makeCompletion(
               JSON.stringify({ tool: "reply", args: { text: "done" } }),
@@ -4199,7 +4199,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       slotManager: new SlotManager(2),
       grammar: 'root ::= "ok"',
       llmComplete: async () =>
-        makeCompletion('{"tool":"reply","args":{"text":'),
+        makeCompletion('[1]'),
       toolDescriptors: TOOLS,
       capabilities: CAPS,
       skillCatalog: SKILLS,
@@ -4590,7 +4590,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       grammar: 'root ::= "ok"',
       llmComplete: async () => {
         llmCalls += 1;
-        return makeCompletion('{"tool":"reply","args":{"text":');
+        return makeCompletion('[1]');
       },
       toolDescriptors: TOOLS,
       capabilities: CAPS,

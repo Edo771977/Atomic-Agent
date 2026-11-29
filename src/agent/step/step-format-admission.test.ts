@@ -214,6 +214,21 @@ describe("fourth review: consistent mechanical single-quote repair", () => {
   });
 });
 
+describe("fourth review: plain object repair fallback", () => {
+  it.each([undefined, true].flatMap(grammarSkipped => [
+    '{"tool":"test.noop","args":{}}', '{"name":"test.noop","command":"example"}',
+    '{tool:"test.noop",args:{}}', "{'tool':'test.noop','args':{}}",
+  ].map(body => ({ grammarSkipped: grammarSkipped as true | undefined, body }))))("uses the fixed reply for object intent ($grammarSkipped): $body", async ({ grammarSkipped, body }) => {
+    const f = fixture([completion("malformed"), completion(body, { grammarSkipped })]);
+    const result = await f.run();
+    expect(result.terminal).toBe("turn");
+    expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+});
+
 describe("executeStep format evidence under an open Qwen think", () => {
   const prose = [
     `I could run ${call} but I will not.`,
@@ -315,10 +330,11 @@ describe("executeStep keeps complete first-response objects compatible", () => {
 
   it.each(objects)("still rejects a bare object in repair: %s", async (body) => {
     const f = fixture([completion("malformed"), completion(body, { grammarSkipped: true })]);
-    await expect(f.run()).rejects.toMatchObject({ name: "GrammarError", path: "repair_failed" });
+    const result = await f.run();
+    expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
     expect(f.provider).toHaveBeenCalledTimes(2);
     expect(f.noop).not.toHaveBeenCalled();
-    expect(f.dispatch).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
   });
 });
 
@@ -403,7 +419,7 @@ describe("executeStep stage-neutral format errors", () => {
   });
 
   it("uses the same format refusal after repair", async () => {
-    const f = fixture([completion("malformed"), completion('{"tool":"test.noop","args":{}}')]);
+    const f = fixture([completion("malformed"), completion('{"name":"missing.fixture","args":{}}')]);
     await expect(f.run()).rejects.toMatchObject({ name: "GrammarError", path: "repair_failed", message });
     expect(f.provider).toHaveBeenCalledTimes(2);
     expect(f.noop).not.toHaveBeenCalled();
