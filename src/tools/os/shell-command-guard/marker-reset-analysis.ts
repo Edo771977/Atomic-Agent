@@ -2,7 +2,7 @@ import { programName, splitCommandSegments } from "./command-segments.js";
 import { isComputedWord, liftSubstitutions } from "./command-substitution.js";
 import { lexShellLine } from "./shell-line-lexer.js";
 import type { GuardInput } from "./guard-types.js";
-import { markerLiteralSource } from "./marker-literal-source.js";
+import { markerLiteralSource, type MarkerLiteralMode } from "./marker-literal-source.js";
 
 // Object identity and lexer spans prevent input words from forging scope syntax.
 const OPEN = new WeakSet<readonly string[]>(), CLOSE = new WeakSet<readonly string[]>();
@@ -44,8 +44,8 @@ function markerStates(text: string, initial: ReadonlySet<number>, depth = 0): Se
 }
 
 /** Literal evidence only; no variable, alias, function or dynamic-scope evaluation. */
-export function literalMarkerMention(input: GuardInput, omitEnvironmentReads = false): boolean {
-  const line = markerLiteralSource(input, omitEnvironmentReads);
+export function literalMarkerMention(input: GuardInput, mode: MarkerLiteralMode = "all"): boolean {
+  const line = markerLiteralSource(input, mode);
   const normalized = line.replace(/\\\r?\n/g, "").replace(/["'\\]/g, "");
   return markerStates(normalized, new Set([0])).has(MARKER_PREFIX.length);
 }

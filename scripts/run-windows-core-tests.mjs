@@ -82,6 +82,7 @@ export const criticalFiles = [
   'src/tools/verify/time-marker-consent.test.ts',
   'src/tools/verify/literal-marker-consent.test.ts',
   'src/tools/verify/literal-consumer-consent.test.ts',
+  'src/tools/verify/textual-reset-consent.test.ts',
   'src/tools/verify/brace-marker-consent.test.ts',
   'src/tools/verify/list-marker-consent.test.ts',
   'src/tools/verify/marker-mention-controls.test.ts',

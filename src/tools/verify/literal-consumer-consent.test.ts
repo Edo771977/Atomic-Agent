@@ -4,7 +4,6 @@ import { checkShellCommandGuard } from "../os/shell-command-guard/index.js";
 import { guardVerifyCommand } from "./verify-run-guard.js";
 
 const negatives = [
-  "name=ATOMIC_AGENT_TOOL; trap '\"$CLI\" config get' EXIT",
   'printf ATOMIC_AGENT_TOOL; "$CLI" config get',
   'grep ATOMIC_AGENT_TOOL_CHILD notes.txt; "$EDITOR" file',
   'printf ATOMIC_AGENT_TOOL_CHILD; $EDITOR file',
@@ -20,6 +19,7 @@ const negatives = [
   'for CLI in atag; do printf ATOMIC_AGENT_TOOL_CHILD; "$CLI" config get; done',
 ];
 const positives = [
+  "name=ATOMIC_AGENT_TOOL; trap '\"$CLI\" config get' EXIT",
   'unset ATOMIC_AGENT_TOOL_CHILD; "$EDITOR" file',
   'env -u ATOMIC_AGENT_TOOL_CHILD $CLI config get',
   'CLI=atag; printf ATOMIC_AGENT_TOOL_CHILD; "$CLI" config get',

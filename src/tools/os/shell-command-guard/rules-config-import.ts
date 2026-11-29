@@ -8,7 +8,7 @@ import { credentialEnvCommand } from "./credential-env-command.js";
 import { interpreterScript } from "../shell/org-script-operands.js";
 import { credentialIdentityCommand, credentialIdentityFreshEnvironment, credentialIdentityResets } from "./credential-identity-wrapper.js";
 import { matchDangerousArgv } from "./rules-dangerous-argv.js";
-import { markerCommandParameter, markerParameterBindings } from "./marker-command-bindings.js";
+import { credentialCommandParameter, credentialParameterBindings } from "./credential-parameters.js";
 
 const cliName = (word: string) => /^(?:atag|atomic-agent)(?:\.cmd)?(?:@[^\s/]+)?$/.test(programName(word));
 const cliEntry = (word: string) => cliName(word) || /(?:^|[\\/])dist[\\/]cli[\\/]index\.[cm]?js$/i.test(word);
@@ -50,7 +50,7 @@ function literalBodyCandidates(segments: readonly (readonly string[])[]): string
 }
 
 function boundCommand(word: string, names: ReadonlySet<string>): boolean {
-  const parameter = markerCommandParameter(word);
+  const parameter = credentialCommandParameter(word);
   return parameter !== undefined && (parameter.positional || parameter.assigns || names.has(parameter.name));
 }
 function invocationTarget(words: readonly string[], depth = 0, boundary?: { reset: boolean }): readonly string[] {
@@ -128,8 +128,8 @@ export const configImportRule: Rule = {
     const localTargets = new Set<string>();
     const persistent = markerResetSegments(top, command => localTargets.add(JSON.stringify(invocationTarget(command))));
     const scoped = resetTargets(segments);
-    const bindings = markerParameterBindings(raw.shellLine ?? [raw.cmd, ...raw.rawArgs].join(" "));
-    const literalReset = literal && (persistent || localTargets.size > 0 || scoped.explicit.size > 0);
+    const bindings = credentialParameterBindings(raw.shellLine ?? [raw.cmd, ...raw.rawArgs].join(" "));
+    const literalReset = literal && (persistent || localTargets.size > 0 || scoped.explicit.size > 0 || literalMarkerMention(raw, "reset"));
     for (const words of [...segments, ...scoped.nested]) {
       const target = invocationTarget(words);
       const key = JSON.stringify(target);
@@ -156,7 +156,7 @@ export const configImportRule: Rule = {
       const list = words.some(word => ["xargs", "parallel"].includes(programName(word)));
       const existingMatch = indeterminate || reset || verb === "import" || verb === "launch" || verb !== undefined && isComputedWord(verb) || verb === undefined && list;
       const informational = target.length === i + 2 && ["--version", "-v", "--help"].includes(target[i + 1] ?? "");
-      const literalConsumer = literal && (!informational || reset || literalReset || literalMarkerMention(raw, true));
+      const literalConsumer = literal && (!informational || reset || literalReset || literalMarkerMention(raw, "environment"));
       if (literalConsumer || existingMatch) {
         // Preserve #307's precise credential reason without losing reset consent.
         const precise = matchDangerousArgv(_input);
