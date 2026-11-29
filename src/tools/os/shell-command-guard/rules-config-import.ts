@@ -155,7 +155,9 @@ export const configImportRule: Rule = {
       const verb = target.slice(i + 1).find(word => !word.startsWith("-"));
       const list = words.some(word => ["xargs", "parallel"].includes(programName(word)));
       const existingMatch = indeterminate || reset || verb === "import" || verb === "launch" || verb !== undefined && isComputedWord(verb) || verb === undefined && list;
-      if (literal || existingMatch) {
+      const informational = target.length === i + 2 && ["--version", "-v", "--help"].includes(target[i + 1] ?? "");
+      const literalConsumer = literal && (!informational || reset || literalReset || literalMarkerMention(raw, true));
+      if (literalConsumer || existingMatch) {
         // Preserve #307's precise credential reason without losing reset consent.
         const precise = matchDangerousArgv(_input);
         const tail = target.slice(i + 2).filter(word => !word.startsWith("-"));
