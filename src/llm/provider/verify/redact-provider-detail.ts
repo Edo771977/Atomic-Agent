@@ -45,11 +45,12 @@ const FUNCTION_WORDS = new Set(["is", "be"]);
 interface JsonScanCache {
   matches: Map<string, Array<[number, number]>>;
   residualMatches: Map<string, Array<[number, number]>>;
+  containers: Map<string, boolean>;
   strings: Map<string, { decoded: string; offsets: number[] }>;
 }
 
 function jsonScanCache(): JsonScanCache {
-  return { matches: new Map(), residualMatches: new Map(), strings: new Map() };
+  return { matches: new Map(), residualMatches: new Map(), containers: new Map(), strings: new Map() };
 }
 
 /** Compile once for this credential and reuse across every field of an error. */
@@ -115,6 +116,10 @@ export function createProviderRedactor(apiKey: string) {
   }
   function detail(text: string, maxLen = PROVIDER_DETAIL_MAX_LEN): string {
     const masked = maskRanges(text, residualRanges(text, jsonScanCache()));
+    return boundedDetail(masked, maxLen);
+  }
+  /** Bound already masked text; only the newly created cutoff needs matching. */
+  function boundedDetail(masked: string, maxLen = PROVIDER_DETAIL_MAX_LEN): string {
     const bounded = masked.slice(0, maxLen);
     // Cutting ordinary text can create a closed credential context at the
     // boundary ("api_key: keyboard" -> "api_key: k"). Mask that context too.
@@ -139,6 +144,7 @@ export function createProviderRedactor(apiKey: string) {
     return found;
   }
   function residualRanges(text: string, cache: JsonScanCache): Array<[number, number]> {
+    if (!text.includes("\\")) return cachedRanges(text, cache);
     const previous = cache.residualMatches.get(text);
     if (previous !== undefined) return previous;
     const spans = [...cachedRanges(text, cache)];
@@ -158,13 +164,28 @@ export function createProviderRedactor(apiKey: string) {
     cache.residualMatches.set(text, spans);
     return spans;
   }
+  function decodedRanges(text: string, cache: JsonScanCache, scansContainer = true): Array<[number, number]> {
+    if (!text.includes("\\")) return cachedRanges(text, cache);
+    // A valid nested JSON container is scanned token by token below. Decode
+    // residual escapes only in its leaves, instead of remapping every layer.
+    // Invalid containers still need tolerant matching over their whole text.
+    if (scansContainer && /^\s*[\[{]/.test(text)) {
+      let container = cache.containers.get(text);
+      if (container === undefined) {
+        try { JSON.parse(text); container = true; } catch { container = false; }
+        cache.containers.set(text, container);
+      }
+      if (container) return cachedRanges(text, cache);
+    }
+    return residualRanges(text, cache);
+  }
   function jsonRanges(text: string, budget: { remaining: number }, depth = 0, cache = jsonScanCache()): Array<[number, number]> {
     if (text.length > budget.remaining) {
       // Exhaustion alone must not destroy key-free diagnostic text.
       return sensitiveAfterUnescaping(text) ? [[0, text.length]] : [];
     }
     budget.remaining -= text.length;
-    const spans = [...cachedRanges(text, cache)];
+    const spans = [...decodedRanges(text, cache)];
     let lastEnd = 0;
     let lastString = "";
     // Scan source tokens rather than reserializing a parsed object: numbers,
@@ -178,13 +199,21 @@ export function createProviderRedactor(apiKey: string) {
         cache.strings.set(quoted, decodedString);
       }
       const { decoded, offsets } = decodedString;
-      const field = /^\s*:\s*$/.test(text.slice(lastEnd, start)) ? lastString : "";
+      let field = /^\s*:\s*$/.test(text.slice(lastEnd, start)) ? lastString : "";
+      // Retain credential context when the field name itself was escaped
+      // twice; container-wide residual decoding used to supply this context.
+      for (let pass = 0; pass < MAX_RESIDUAL_JSON_PASSES && RESIDUAL_JSON_ESCAPE.test(field); pass++) {
+        const { decoded: next } = decodeJsonString('"' + field, field.length + 1);
+        if (next === field) break;
+        field = next;
+      }
       const prefix = CREDENTIAL_FIELD.test(field) ? credentialPrefix(field) : "";
-      let hidden = residualRanges(prefix + decoded, cache);
+      const nested = depth < MAX_JSON_DECODE_DEPTH && /^[\s]*[\[{]/.test(decoded);
+      let hidden = decodedRanges(prefix + decoded, cache, nested);
       // OpenRouter raw bodies can themselves be JSON encoded inside a string.
       // Each additional encoded layer grows exponentially; 16 covers the
       // entire 64 KiB HTTP body while bounding arbitrary standalone callers.
-      if (depth < MAX_JSON_DECODE_DEPTH && /^[\s]*[\[{]/.test(decoded)) {
+      if (nested) {
         hidden = [...hidden];
         for (const [from, to] of jsonRanges(decoded, budget, depth + 1, cache)) {
           hidden.push([from + prefix.length, to + prefix.length]);
@@ -245,12 +274,15 @@ export function createProviderRedactor(apiKey: string) {
     if (boundary < text.length && (apiKey.length < 8 || !original.some(([start, end]) => start < boundary && end >= boundary))) {
       preview.push(...cutoffRanges(source.slice(0, boundary), cache));
     }
+    const maskedPreview = maskRanges(source.slice(0, boundary) + tail, preview);
+    // Joining an independently decoded tail can create a credential context
+    // across the seam. Source-only previews need no second matching pass.
     return {
       text: maskRanges(source, original),
-      preview: detail(maskRanges(source.slice(0, boundary) + tail, preview), Number.POSITIVE_INFINITY),
+      preview: tail ? maskRanges(maskedPreview, residualRanges(maskedPreview, cache)) : maskedPreview,
     };
   }
-  return { detail, json, error: (value: unknown) => redactError(value, detail) };
+  return { detail, boundedDetail, json, error: (value: unknown) => redactError(value, detail) };
 }
 
 /** Consume each source character once, including an unterminated final string. */

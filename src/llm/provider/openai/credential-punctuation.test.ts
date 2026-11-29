@@ -8,6 +8,49 @@ import { createProviderRedactor, redactProviderDetail, redactProviderError } fro
 
 const keys = ["k", "1", "ab", "abc", "Zx9q", "abc123x", "none", "abcdefgh"];
 
+const fallbackCostForms = ["bs16", "u-chain", "brace"] as const;
+const fallbackCostCases = fallbackCostForms.flatMap(form => [8_000, 30_000, 45_000].flatMap(head =>
+  ["k", "abc", "long-fixture-key-123"].map(key => ({ form, head, key }))));
+function fallbackCostBody(form: typeof fallbackCostForms[number], head: number): string {
+  // Exact cost-fb units: the first JSON decode yields 16 backslashes,
+  // double-escaped Unicode backslashes, or escaped object-key quotes.
+  const unit = form === "bs16" ? '"{' + "\\".repeat(32) + 'x}",'
+    : form === "u-chain" ? '"{' + ("\\".repeat(4) + "u005c").repeat(8) + '}",'
+      : '"{' + "\\".repeat(3) + '"a' + "\\".repeat(3) + '":1}",';
+  let inner = JSON.stringify({ m: "p".repeat(head) });
+  for (let depth = 0; depth < 4; depth++) inner = JSON.stringify({ raw: inner });
+  let text = "[" + JSON.stringify(inner) + ",";
+  while (text.length < 65_400) text += unit;
+  text += '\"\"]';
+  expect(text.length).toBeLessThanOrEqual(65_536);
+  return text;
+}
+
+it.each(fallbackCostCases)("bounds residual offset work for a 64 KiB fallback body (%j)", ({ form, head, key }) => {
+  const text = fallbackCostBody(form, head);
+  const nativeMap = Array.prototype.map;
+  let mapped = 0;
+  const spy = vi.spyOn(Array.prototype, "map").mockImplementation(function (this: number[], callback, thisArg) {
+    if (this.length >= 32_000 && typeof this[0] === "number") mapped += this.length;
+    return nativeMap.call(this, callback, thisArg);
+  });
+  try {
+    const safe = createProviderRedactor(key).json(text, 2_000);
+    expect(safe.text).toBe(text);
+    expect(safe.preview).toBe(text.slice(0, 2_000));
+    expect(mapped).toBeLessThanOrEqual(3 * text.length);
+  } finally { spy.mockRestore(); }
+});
+
+it.each(["k", "abc", "long-fixture-key"])("masks credential contexts created by joining a source preview and tail for %j", key => {
+  for (const escaped of [false, true]) {
+    const prefix = escaped ? String.raw`api_key:\u0020` : "api_key: ";
+    const tail = escaped ? Array.from(key, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`).join("") : key;
+    const safe = createProviderRedactor(key).json(prefix + key + "board", prefix.length, tail);
+    expect(safe.preview).toBe(prefix + "***");
+  }
+});
+
 it.each(["k", "abc", "long-fixture-key"])("bounds regex compilations for a 64 KiB JSON body with %j", key => {
   const raw = `[${'"",'.repeat(21_800)}"Bearer ${key.length >= 8 ? key : key.toUpperCase()}"]`;
   const body = JSON.parse(raw);
@@ -205,6 +248,45 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each([String.raw`api\u005fkey`, String.raw`to\u006ben`, String.raw`author\u0069zation`])("preserves residual credential-field contexts for %s", async field => {
+    const text = JSON.stringify({ error: { [field]: "k" } });
+    const safe = JSON.stringify({ error: { [field]: "***" } });
+    expect(createProviderRedactor("k").json(text).text).toBe(safe);
+    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: "k",
+      defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+    let caught: unknown;
+    try { await complete(provider, mode); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(OpenAiHttpError);
+    expect((caught as OpenAiHttpError).body?.text).toBe(safe);
+  });
+  it.each(["plain", "brace", "json"] as const)("keeps residual credentials masked in a decoded upstream tail (%s)", async form => {
+    const key = "abcd/efgh1234";
+    const message = String.raw`invalid api_key: abcd\/efgh1234. upstream`;
+    const raw = form === "plain" ? message : form === "brace" ? "{ " + message : JSON.stringify({ error: { message } });
+    const text = JSON.stringify({ error: { message: "wrapped", metadata: { raw } } });
+    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+      defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+    let caught: unknown;
+    try { await complete(provider, mode); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(OpenAiHttpError);
+    const error = caught as OpenAiHttpError;
+    expect(error.body?.text).toContain("***");
+    expect(error.body?.text).not.toContain("abcd");
+    expect(error.body?.upstreamMessage).not.toContain("abcd");
+    expect(inspect(error)).not.toContain("abcd");
+  });
+  it.each(fallbackCostCases)("bounds 64 KiB fallback diagnostics to 50 ms (%j)", async ({ form, head, key }) => {
+    const text = fallbackCostBody(form, head);
+    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+      defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+    const started = performance.now();
+    let caught: unknown;
+    try { await complete(provider, mode); } catch (error) { caught = error; }
+    const elapsed = performance.now() - started;
+    expect(caught).toBeInstanceOf(OpenAiHttpError);
+    expect((caught as OpenAiHttpError).body?.text).toBe(text.slice(0, 2_000));
+    expect(elapsed, form).toBeLessThan(50);
+  });
   it("masks a short key containing a vendor shape at the preview cutoff", async () => {
     const key = "a.sk-ab";
     const message = "api_key: a.sk-abcdefgh";
