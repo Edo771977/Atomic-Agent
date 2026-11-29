@@ -13,6 +13,8 @@ Local destination classification for Privacy Shield and local-only posture match
 
 Incognito limits persistence, not transmission. Like text, an image may reach the selected remote provider in an otherwise admitted cloud turn; incognito creates no local image copy. To prevent remote image transmission, use a local-only turn, offline mode or Privacy Shield. These checks also apply in incognito.
 
+A provider override `privacy.shield: "on"` forces protection even when global Shield is disabled or the destination is local/loopback. Text is masked there; registered `vision.describe` calls refuse image bytes before loading, because pixels cannot be masked. This explicit refusal also applies to local forwarding gateways. Auto mode still permits genuine local destinations.
+
 Registered `vision.describe` calls resolve `path` and every `paths` entry to the real filesystem target before read scope. Dispatch preserves taint and organization policy for both the named path and its target; image loading uses the checked target. A link inside the working directory pointing outside therefore requires the usual outside-read approval. This stricter rule is limited to vision; other filesystem tools retain the fork's lexical-or-canonical read-scope behavior (see [tools](../README.md)).
 
 In `meter` mode, spend is checked after a reply rather than reserved in advance. Without pricing or reported cost, an image request is charged zero and the USD cap cannot protect that call. Configure verified model pricing to enable advance spend enforcement on a budget-capable provider. Time limits, image byte/count limits and admission still apply; no minimum image fee is invented.

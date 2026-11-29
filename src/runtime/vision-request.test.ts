@@ -32,6 +32,16 @@ function fixture(url = "https://remote.invalid", turnBudget?: FusionTurnBudget) 
 }
 
 describe("vision preflight before file bytes", () => {
+  it.each(["http://127.0.0.1:9000", "http://192.168.1.25:9000"])("forced-on Shield refuses compatible image bytes even at %s", async url => {
+    const f = fixture(url); setPrivacyShieldEnabled(false);
+    const prepareRequest = createVisionRequestPreparer({ readConfig: () => f.config, endpoint: () => ({ local: true, kind: "openai-compatible", url, privacyShield: "on" }) });
+    const tool = buildVisionDescribeTool({ provider: f.provider, prepareRequest, maxImageBytes: 1000, maxImagesPerCall: 2 });
+    const read = vi.spyOn(imageLoader, "loadImageFile");
+    const result = await tool.run({ path: f.path, prompt: "person@example.test" }, f.ctx);
+    expect(result.status).toBe("error"); expect(result.summary).toContain("Privacy Shield");
+    expect(read).not.toHaveBeenCalled(); expect(f.sent).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["llama-server", "http://0.0.0.0:9000", false],
     ["llama-server", "http://192.168.1.25:9000", false],

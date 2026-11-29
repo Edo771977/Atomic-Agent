@@ -30,14 +30,19 @@ export function createVisionRequestPreparer(deps: {
       try { loopback = isLoopbackHost(new URL(endpoint.url).hostname); }
       catch { throw new Error("vision is not available: invalid provider endpoint"); }
       assertProviderAllowed(provider.id, { constraintsActive: () => hasProjectConstraints(config), endpoint: () => endpoint });
+      const entry = resolveLlmConfig(config).providers.find(p => p.id === provider.id);
+      // An explicit on also protects a local gateway, as on the text path.
+      // Pixels cannot be masked, so refuse before any local fast path.
+      if (endpoint.privacyShield === "on" || entry?.privacy?.shield === "on") {
+        throw new Error("Privacy Shield refuses images because this provider forces protection and image bytes cannot be masked");
+      }
       if (loopback) return;
       if (isOfflineNetwork() || config.network?.offline) throw new Error("offline mode refuses remote image requests");
       // Privacy and local-only posture follow the actual URL, as text does.
       // Neither a provider kind nor the legacy local flag proves locality.
       if (isLocalServerUrl(endpoint.url)) return;
       if (ctx.modelMode === "local" || deps.localOnly?.()) throw new Error("a local-only turn cannot send images to a remote host");
-      const entry = resolveLlmConfig(config).providers.find(p => p.id === provider.id);
-      if (isPrivacyShieldEnabledForRequest(ctx.sessionId) || endpoint.privacyShield === "on" || entry?.privacy?.shield === "on") {
+      if (isPrivacyShieldEnabledForRequest(ctx.sessionId)) {
         throw new Error("Privacy Shield refuses remote images because image bytes cannot be masked");
       }
     };

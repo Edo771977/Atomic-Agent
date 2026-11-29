@@ -16,22 +16,32 @@ const LOCAL = ["http://192.168.1.25:9000", "http://10.0.0.1:9000", "http://ollam
 const roots: string[] = [];
 afterEach(() => { vi.restoreAllMocks(); resetPrivacyVaults(); setPrivacyShieldEnabled(false); for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
-function fixture(url: string, localOnly = false) {
+function fixture(url: string, localOnly = false, privacyShield?: "on") {
   const root = mkdtempSync(join(tmpdir(), "vision-shield-url-")); roots.push(root);
   const path = join(root, "image.png"); writeFileSync(path, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   const complete = vi.fn<LlamaServerClient["complete"]>().mockResolvedValue({ content: "done", reasoningContent: "", stop: true, truncated: false,
     timing: { promptMs: 0, predictedMs: 0, promptTokens: 0, predictedTokens: 0 }, cacheHitTokens: 0, slotId: -1, modelId: null });
   const sent = vi.fn(async () => new Response(JSON.stringify({ choices: [{ message: { content: "picture" } }] }), { headers: { "content-type": "application/json" } }));
   const provider = new LlamaServerProvider({ complete, textRequestBaseUrl: url } as unknown as LlamaServerClient, {
-    id: "llama-url", baseUrlOverride: url, getProfile: () => PLAIN_INSTRUCT_PROFILE,
+    id: "llama-url", baseUrlOverride: url, getProfile: () => PLAIN_INSTRUCT_PROFILE, ...(privacyShield ? { privacyShield } : {}),
     visionEnabledByConfig: true, visionAutoDetect: false, maxImageBytes: 1000, maxImagesPerCall: 1, requestTimeoutMs: 1000, fetchImpl: sent as typeof fetch,
   });
-  const prepareRequest = createVisionRequestPreparer({ readConfig: getConfig, endpoint: () => ({ kind: "llama-server", local: true, url }), localOnly: () => localOnly });
+  const prepareRequest = createVisionRequestPreparer({ readConfig: getConfig, endpoint: () => ({ kind: "llama-server", local: true, url, ...(privacyShield ? { privacyShield } : {}) }), localOnly: () => localOnly });
   return { root, path, provider, complete, sent, tool: buildVisionDescribeTool({ provider, prepareRequest, maxImageBytes: 1000, maxImagesPerCall: 1 }),
     ctx: { workingDir: root, sessionId: "shield-url", stepIndex: 0, signal: new AbortController().signal } };
 }
 
 describe("llama-server image protection uses the same URL classification as text", () => {
+  it.each([...LOCAL, "http://127.0.0.1:9000"])("forced-on Shield masks local text and refuses local image bytes at %s", async url => {
+    setPrivacyShieldEnabled(false);
+    const f = fixture(url, false, "on"); const read = vi.spyOn(images, "loadImageFile");
+    await f.provider.complete({ prompt: "person@example.test", sessionId: f.ctx.sessionId });
+    expect(f.complete.mock.calls[0]![0].prompt).not.toContain("person@example.test");
+    const result = await f.tool.run({ path: f.path, prompt: "person@example.test" }, f.ctx);
+    expect(result.status).toBe("error"); expect(result.summary).toContain("Privacy Shield");
+    expect(read).not.toHaveBeenCalled(); expect(f.sent).not.toHaveBeenCalled();
+  });
+
   it.each([...PUBLIC.map(url => [url, false] as const), ...LOCAL.map(url => [url, true] as const)])("text and vision agree at %s (local=%s)", async (url, local) => {
     setPrivacyShieldEnabled(true);
     const f = fixture(url); const read = vi.spyOn(images, "loadImageFile");
