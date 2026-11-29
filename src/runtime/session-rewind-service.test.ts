@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { TurnController } from "./turn-controller.js";
 import type { ConversationTurn } from "../session/conversation-turn.js";
@@ -24,9 +24,9 @@ describe("session rewind service (ATO-2467)", () => {
   let work: string;
   let clock: number;
   let checkpoints: FileCheckpointStore;
-  let save: ReturnType<typeof vi.fn>;
-  let clearTurnProgress: ReturnType<typeof vi.fn>;
-  let cancel: ReturnType<typeof vi.fn>;
+  let save: Mock<(state: SessionState) => boolean>;
+  let clearTurnProgress: Mock<(id: string) => void>;
+  let cancel: Mock<(sessionId: string) => boolean>;
   let deps: SessionRewindDeps;
   let a: string;
   let b: string;
@@ -36,9 +36,9 @@ describe("session rewind service (ATO-2467)", () => {
     work = mkdtempSync(join(tmpdir(), "aa-rwsvc-work-"));
     clock = 110;
     checkpoints = new FileCheckpointStore(fileCheckpointsRoot(stateDir), () => clock);
-    save = vi.fn(() => true);
-    clearTurnProgress = vi.fn();
-    cancel = vi.fn(() => false);
+    save = vi.fn<(state: SessionState) => boolean>(() => true);
+    clearTurnProgress = vi.fn<(id: string) => void>();
+    cancel = vi.fn<(sessionId: string) => boolean>(() => false);
     deps = { sessionStore: { load: () => session(), save, clearTurnProgress }, turnController: new TurnController(), origin: "tui", cancelSessionCompaction: cancel, checkpoints };
     a = join(work, "a.txt");
     b = join(work, "b.txt");
