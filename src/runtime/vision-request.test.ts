@@ -155,6 +155,17 @@ describe("vision preflight before file bytes", () => {
     expect(refused.status).toBe("error"); expect(f.sent).not.toHaveBeenCalled();
   });
 
+  it("documents the zero-charge meter limitation for an image without pricing or reported cost", async () => {
+    const budget = new FusionTurnBudget(); budget.begin("owner", 0, { usd: 0.0000001 });
+    const f = fixture("https://remote.invalid", budget);
+    f.config.llm = { ...f.config.llm, activeTextProvider: "vision-fixture", activeEmbeddingProvider: "vision-fixture", toolTransport: "auto", providers: [{ id: "vision-fixture", kind: "openai-compatible", baseUrl: "https://remote.invalid", defaultChatModel: "fixture", userModels: [{ id: "fixture", kind: "chat" }] }] };
+    expect((await f.tool.run({ path: f.path, prompt: "describe" }, f.ctx)).status).toBe("ok");
+    expect(f.sent).toHaveBeenCalledOnce();
+    expect(budget.check("owner", { usd: 0 })!.spentUsd).toBe(0);
+    const guide = readFileSync(new URL("../tools/vision/README.md", import.meta.url), "utf8");
+    expect(guide).toMatch(/Without pricing or reported cost,.*zero/);
+  });
+
   it("keeps the owning turn time budget before reading", async () => {
     let clock = 0;
     const budget = new FusionTurnBudget(() => clock);
