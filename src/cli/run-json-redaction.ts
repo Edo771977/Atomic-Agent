@@ -3,10 +3,31 @@ import { posix, win32 } from "node:path";
 import { maskSecrets, type KnownSecret } from "../error-reporting/secret-detector.js";
 import type { RunJsonEvent } from "./run-json-events.js";
 
-// Quoted locations include spaces. Bare continuations count only when the next
-// word contains another path separator, so ordinary prose remains outside.
+// Quoted locations are unambiguous; bare paths use bounded word-by-word admission.
 const QUOTED_PATH = /(["'])((?:[A-Za-z]:[\\/]|\\\\|\/)[^\r\n]*?)\1/g;
-const PUBLIC_LOCATION = /https?:\/\/[^\s"'<>`]+|\b[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s"'<>`]+(?:[ \t]+(?![A-Za-z][A-Za-z0-9+.-]*:\/\/)(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*|(?<![A-Za-z])[A-Za-z]:[\\/][^\s"'<>`]+(?:[ \t]+(?![A-Za-z][A-Za-z0-9+.-]*:\/\/)(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*|\\\\[^\s"'<>`]+(?:[ \t]+(?![A-Za-z][A-Za-z0-9+.-]*:\/\/)(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*|(?<![\w/])\/[^\s"'<>`]+(?:[ \t]+(?![A-Za-z][A-Za-z0-9+.-]*:\/\/)(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*/gi;
+const LOCATION_HEAD = /https?:\/\/[^\s"'<>`]+|\b[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s"'<>`]+|(?<![A-Za-z])[A-Za-z]:[\\/][^\s"'<>`]+|\\\\[^\s"'<>`]+|(?<![\w/])\/[^\s"'<>`]+/gi;
+const PROSE_WORD = /^(?:and|then|for|in|to|with|or|but|from|as|at|by|on|of|is|are|was|were|a|an|the|please|continue|open|see|use|read|next|now|more|after|before|also|done|details)\b/;
+const SYSTEM_FOLDER = /(?:^|[\\/])(?:Users|home|Program(?: Files)?|Documents)(?:[\\/]|$)/i;
+
+function barePathEnd(input: string, start: number, end: number): number {
+  const head = input.slice(start, end);
+  const systemFolder = SYSTEM_FOLDER.test(head);
+  let word = head;
+  while (end < input.length) {
+    const following = /^[ \t]([^\s"'<>`]+)/.exec(input.slice(end));
+    if (!following) break; // A newline, two spaces or a quoting boundary ends the path.
+    const next = following[1]!;
+    if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(next) || PROSE_WORD.test(next)) break;
+    if (/[.,;:!?…]$/.test(word) && /^\p{Ll}/u.test(next)) break;
+    // A complete filename does not consume title-cased prose after it.
+    const filename = word.split(/[\\/]/).at(-1) ?? word;
+    const completeFile = /\.[\p{L}\p{N}]{1,12}[.,;!?…)]?$/u.test(filename);
+    if (!/[\\/]/.test(next) && !(systemFolder && !completeFile && /^(?:\p{Lu}|\()/u.test(next))) break;
+    end += following[0].length;
+    word = next;
+  }
+  return end;
+}
 
 function hideHttpUserinfo(value: string, marker: string): string {
   // Authority ends before the path/query/fragment; userinfo ends at its LAST @.
@@ -26,12 +47,23 @@ function redactHttpUrl(value: string): string {
 }
 
 function redactLocations(value: string): string {
-  return value.replace(QUOTED_PATH, (_all, quote: string) => `${quote}[redacted:path]${quote}`)
-    .replace(PUBLIC_LOCATION, match => {
-      if (/^https?:\/\//i.test(match)) return redactHttpUrl(match);
-      const punctuation = match.match(/[.,;:!?…\)\]\}]+$/)?.[0] ?? "";
-      return `[redacted:path]${punctuation}`;
-    });
+  const input = value.replace(QUOTED_PATH, (_all, quote: string) => `${quote}[redacted:path]${quote}`);
+  let result = "", cursor = 0;
+  for (const match of input.matchAll(LOCATION_HEAD)) {
+    const start = match.index;
+    if (start < cursor) continue;
+    let end = start + match[0].length;
+    result += input.slice(cursor, start);
+    if (/^https?:\/\//i.test(match[0])) result += redactHttpUrl(match[0]);
+    else {
+      end = barePathEnd(input, start, end);
+      const path = input.slice(start, end);
+      const punctuation = path.match(path.includes("(") ? /[.,;:!?…\]\}]+$/ : /[.,;:!?…\)\]\}]+$/)?.[0] ?? "";
+      result += `[redacted:path]${punctuation}`;
+    }
+    cursor = end;
+  }
+  return result + input.slice(cursor);
 }
 
 // start.cwd: home and descendants use ~ (forward slashes); other locations
