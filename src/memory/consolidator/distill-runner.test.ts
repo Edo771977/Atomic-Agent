@@ -4,6 +4,7 @@ import type { CompletionResult } from "../../llm/llama-server-client.js";
 import type { MemoryEntry } from "../memory-store.js";
 
 import { DistillRunner, type DistillTraceEvent } from "./distill-runner.js";
+import { buildDistillPrompt, DISTILL_TAGS_PREVIEW_CAP } from "./distill-prompt.js";
 
 function completion(content: string): CompletionResult {
   return {
@@ -38,6 +39,32 @@ const CLUSTER: readonly MemoryEntry[] = [
   episode(2, "pnpm install is faster"),
   episode(3, "pnpm in CI too"),
 ];
+
+describe("distillation tag previews", () => {
+  const leadingTags = ["first", "second", "third", "fourth", "fifth", "sixth"];
+
+  it.each(["deploy", "DePlOy", "DEPLOY"])("shows a shared tag beyond the preview cap with stored spelling %s", (storedTag) => {
+    const entry = { ...episode(1, "deployment advice"), tags: [...leadingTags, storedTag] };
+    const prompt = buildDistillPrompt({ episodes: [entry], sharedTags: ["deploy"] });
+    expect(prompt.split("\n").find((line) => line.startsWith("#1 ")))
+      .toBe(`#1 [${[...leadingTags.slice(0, 5), storedTag].join(",")}] deployment advice`);
+    expect(DISTILL_TAGS_PREVIEW_CAP).toBe(6);
+    expect(entry.tags).toEqual([...leadingTags, storedTag]);
+  });
+
+  it("keeps the stored order when the shared tag is already visible", () => {
+    const tags = ["first", "DePlOy", ...leadingTags.slice(1)];
+    const prompt = buildDistillPrompt({ episodes: [{ ...episode(1, "advice"), tags }], sharedTags: ["deploy"] });
+    expect(prompt).toContain(`#1 [${tags.slice(0, 6).join(",")}] advice`);
+  });
+
+  it.each([{ sharedTags: [] }, { sharedTags: ["deploy"] }])("keeps the first six tags when no stored tag matches $sharedTags", ({ sharedTags }) => {
+    const tags = [...leadingTags, "dеploy"]; // Cyrillic е does not match ASCII e.
+    const prompt = buildDistillPrompt({ episodes: [{ ...episode(1, "advice"), tags }], sharedTags });
+    expect(prompt).toContain(`#1 [${leadingTags.join(",")}] advice`);
+    expect(prompt).not.toContain("dеploy");
+  });
+});
 
 describe("DistillRunner trace emission", () => {
   it("emits an `ok` trace event with clusterSize on a well-formed LESSON", async () => {
