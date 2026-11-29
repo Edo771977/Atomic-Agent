@@ -21,6 +21,19 @@ SSH uses `sshBatchEnv` for every network verb, including push: the default `GIT_
 
 This is not a general scrubber of operator `GIT_*` variables. Outside independent Safe Mode filtering, `GIT_CONFIG_PARAMETERS`/`GIT_CONFIG_COUNT` remain trusted configuration inputs; the targeted barriers above do not disable arbitrary hooks or credential helpers. `GIT_EXEC_PATH` remains trusted and can replace implementations of otherwise allowed helpers/standard pack programs. Explicit operator SSH commands can execute operator-selected programs. The barrier constrains repository/model-selected transports, not an operator who controls those launch variables. Remote-sync, organization policy, protected inputs, B1/egress, mutation approval and the OS sandbox remain independent restrictions.
 
+Configured programs outside the operand/network barrier retain Git's current behavior. Depending on authentication, changed refs and integration mode, these supported tools can invoke:
+
+| Configured program / hook | Tools |
+| --- | --- |
+| credential.helper | fetch, pull, push, clone |
+| pre-push | push |
+| reference-transaction | init, add, checkout, commit, remote, fetch, pull, push, clone |
+| post-merge | pull |
+| core.fsmonitor | status, diff, add, checkout, commit, pull |
+
+The reference-transaction entries for add and remote include unstage-all (`reset`) and remote removal, respectively; inert hook probes confirm both. A read-only diff against the working tree can consult fsmonitor too. Hooks can be selected through `core.hooksPath`, including in a local destination repository; reference transactions can therefore execute there as well. Clone's initial checkout can also consult index helpers, depending on the Git implementation. Other Git hooks keep their existing behavior, including commit and checkout hooks. These programs are outside this barrier's targeted pack/transport restrictions. The optional **workspace sandbox** is the separate mitigation: its Git prefix neutralizes `core.hooksPath`, `credential.helper` and `core.fsmonitor`, filters configured Git launch overrides and applies OS workspace confinement. Its availability and existing fail-closed policy still apply.
+
+
 Read [tool instructions](../../AGENTS.md), [Git API helpers](../../../github/README.md), [git registry](index.ts), and adjacent git tests. Remote fetch/pull/push/clone behavior must be checked separately from read-only status/diff/log.
 
 The read tools (`status`, `branch`, `show`, `log`, `blame`, `diff`) are read-scope tools: `repo` and every pathspec, resolved against `repo`, are read targets. Revision validation in `git-runner.ts` delegates to the shared guard; read-scope and protected-file checks still run at dispatch.
