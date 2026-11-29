@@ -187,6 +187,33 @@ describe("fourth review: named data on unconstrained initial transports", () => 
   });
 });
 
+describe("fourth review: consistent mechanical single-quote repair", () => {
+  it.each(["grammar", "skipped", "native_tools"].flatMap(path => [
+    { body: "[{'tool':'test.noop','args':{}}]", tool: "test.noop" },
+    { body: "{'tool':'test.noop','args':{}}", tool: "test.noop" },
+    { body: "[{'tool':'reply','args':{'text':'ok'}}]", tool: "reply" },
+  ].map(item => ({ ...item, path }))))("accepts a complete mechanical repair in one request ($path): $body", async ({ body, tool, path }) => {
+    const f = fixture([completion(body, path === "skipped" ? { grammarSkipped: true } : {}), completion(answer)],
+      PLAIN_INSTRUCT_PROFILE, path === "native_tools" ? "native_tools" : "grammar");
+    const result = await f.run();
+    expect(result.toolCalls).toEqual([{ tool, args: tool === "reply" ? { text: "ok" } : {} }]);
+    expect(f.provider).toHaveBeenCalledTimes(1);
+    expect(f.noop).toHaveBeenCalledTimes(tool === "reply" ? 0 : 1);
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual([tool]);
+  });
+  it.each(["grammar", "native_tools"] as const)("preserves an explicitly repaired reply on %s", async transport => {
+    const text = `Example: ${call}`;
+    const body = `[{'tool':'reply','args':{'text':'${text}'}}]`;
+    const initial = transport === "native_tools" ? completion("", { reasoningContent: "Please repair." }) : completion("malformed");
+    const f = fixture([initial, completion(body)], PLAIN_INSTRUCT_PROFILE, transport);
+    const result = await f.run();
+    expect(result.toolCalls).toEqual([{ tool: "reply", args: { text } }]);
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+});
+
 describe("executeStep format evidence under an open Qwen think", () => {
   const prose = [
     `I could run ${call} but I will not.`,
@@ -501,11 +528,9 @@ describe("third review: Qwen reasoning before the last complete call array", () 
 
 describe("third review: malformed calls never become implicit raw replies", () => {
   const bodies = [
-    "[{'tool':'test.noop','args':{}}]",
     '[{tool:"test.noop",args:{}}]',
     `${"a".repeat(20_000)} ${call} ${"b".repeat(20_000)}`,
     `${"a".repeat(270_000)} ${call} ${"b".repeat(1_000)}`,
-    "[{'tool':'reply','args':{'text':'Example'}}]",
   ];
   for (const profile of [PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE]) for (const transport of ["grammar", "native_tools"] as const) {
     for (const repair of [false, true]) {

@@ -17,7 +17,7 @@ import { GrammarError } from "../../llm/index.js";
 import { parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
 import { completionAssumesOpenReasoning, completionFreeText, completionToolFormatText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
 import { judgeRepairedBatch, repairRefusedError } from "./step-json-repair.js";
-import { createJsonRepairer, repairJsonText, type JsonRepairer } from "../../llm/grammar/repair-tool-call-json.js";
+import { createJsonRepairer, repairJsonText, mergeJsonRepair, type JsonRepairer } from "../../llm/grammar/repair-tool-call-json.js";
 
 class MalformedFlatCallError extends Error {}
 
@@ -39,19 +39,8 @@ export interface StepBatchParsingArgs {
 }
 
 export function parseStepBatch(args: StepBatchParsingArgs): ToolCallBatchParseResult {
-  const { deps, prepared, completion, policy } = args;
-  const { stepDescriptors, thinkingOff } = prepared;
-
-  let parsed = tryParseToolCalls(
-    completion,
-    deps.profile,
-    parseDepsFor(completion, deps),
-    // The list the REQUEST was built from — the strict-widened map must
-    // come from the same array the wire payload did.
-    stepDescriptors,
-    thinkingOff,
-    args.repairText ??= createJsonRepairer(repairJsonText),
-  );
+  const { deps, completion, policy } = args;
+  let parsed = parseCompletion(args, completion, parseDepsFor(completion, deps));
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitNamedData(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
@@ -95,19 +84,8 @@ export function finishStepBatchRepair(
   completion: CompletionResult,
   retryParseDeps: ParseDeps,
 ): { ok: true; batch: ToolCallBatch } {
-  const { ctx, deps, prepared, policy, assumesOpenReasoning } = args;
-  // The descriptors the request was BUILT from, as in the first parse:
-  // the strict-widened and wire-name maps must match the wire.
-  const { stepDescriptors, thinkingOff } = prepared;
-
-  let parsed = tryParseToolCalls(
-    completion,
-    deps.profile,
-    retryParseDeps,
-    stepDescriptors,
-    thinkingOff,
-    args.repairText ??= createJsonRepairer(repairJsonText),
-  );
+  const { ctx, deps, policy, assumesOpenReasoning } = args;
+  let parsed = parseCompletion(args, completion, retryParseDeps);
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
   // Repair prose uses the same admission rule before the fork continuation rewriter.
@@ -190,16 +168,48 @@ export function finishStepBatchRepair(
   return parsed;
 }
 
+/** Repair a whole candidate before salvage can select JSON inside a quoted reply. */
+function parseCompletion(args: StepBatchParsingArgs, completion: CompletionResult, parseDeps: ParseDeps): ToolCallBatchParseResult {
+  const repairText = args.repairText ??= createJsonRepairer(repairJsonText);
+  let fixed: ReturnType<JsonRepairer> = null;
+  let input = completion;
+  if (!(parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length)) {
+    const reasoningOnly = parseDeps.toolTransport === "native_tools" && completion.content.trim().length === 0;
+    const original = reasoningOnly ? completion.reasoningContent : completion.content;
+    const text = formatText(args, completion, parseDeps);
+    try { JSON.parse(text); } catch {
+      if (/^(?:\[|\{|```)/.test(text)) fixed = repairText(text);
+    }
+    const at = fixed === null ? -1 : original.lastIndexOf(text);
+    if (fixed !== null && at >= 0) {
+      const canonical = original.slice(0, at) + fixed.text + original.slice(at + text.length);
+      input = reasoningOnly ? { ...completion, reasoningContent: canonical } : { ...completion, content: canonical };
+    }
+    else fixed = null;
+  }
+  // Use the descriptor list the request was built from on both attempts.
+  const parsed = tryParseToolCalls(input, args.deps.profile, parseDeps, args.prepared.stepDescriptors, args.prepared.thinkingOff, repairText);
+  return parsed.ok && fixed !== null
+    ? { ok: true, batch: { ...parsed.batch, jsonRepair: mergeJsonRepair(parsed.batch.jsonRepair, fixed) } }
+    : parsed;
+}
+
+function formatText(args: StepBatchParsingArgs, completion: CompletionResult, parseDeps: ParseDeps): string {
+  const reasoningOnly = parseDeps.toolTransport === "native_tools" && completion.content.trim().length === 0;
+  const source = reasoningOnly ? { ...completion, content: completion.reasoningContent } : completion;
+  return completionToolFormatText(source, args.deps.profile, reasoningOnly ? false : args.assumesOpenReasoning(completion));
+}
+
 /** A complete explicit reply owns its literal text, including JSON examples. */
 function explicitReply(args: StepBatchParsingArgs, completion: CompletionResult, parseDeps: ParseDeps, parsed: ToolCallBatchParseResult): boolean {
   if (!parsed.ok || !parsed.batch.calls.every(call => resolveToolName(call.tool, args.deps.registry) === "reply")) return false;
   if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return true;
-  const text = completionToolFormatText(completion, args.deps.profile, args.assumesOpenReasoning(completion));
+  const text = formatText(args, completion, parseDeps);
   let value: unknown;
   try { value = JSON.parse(text); } catch { value = (args.repairText ??= createJsonRepairer(repairJsonText))(text)?.value; }
   if (!Array.isArray(value) && !(completion.grammarSkipped === true && value !== null && typeof value === "object" && "tool_calls" in value)) return false;
   try {
-    return parseToolCalls(text, {}, { repairJson: true, repairJsonText: args.repairText, foreignShapes: completion.grammarSkipped === true }).calls.every(call => resolveToolName(call.tool, args.deps.registry) === "reply");
+    return parseToolCalls(JSON.stringify(value), {}, { repairJson: true, repairJsonText: args.repairText, foreignShapes: completion.grammarSkipped === true }).calls.every(call => resolveToolName(call.tool, args.deps.registry) === "reply");
   } catch { return false; }
 }
 
@@ -229,23 +239,18 @@ function requireToolCallFormat(
   if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return parsed;
   // Native reasoning-only salvage must prove the complete source channel,
   // rather than rejecting a clean array merely because content is empty.
-  const reasoningOnly = parseDeps.toolTransport === "native_tools" && completion.content.trim().length === 0;
-  const source = reasoningOnly ? { ...completion, content: completion.reasoningContent } : completion;
-  const text = completionToolFormatText(source, args.deps.profile, reasoningOnly ? false : args.assumesOpenReasoning(completion));
+  const text = formatText(args, completion, parseDeps);
   // Native content can already have been wrapped as an implicit reply.
   // Call-shaped prose must reach the safe repair fallback too; an explicit
   // reply array remains valid and may deliberately contain JSON examples.
   if (parsed.batch.calls.every((call) => call.tool === "reply") && !callLike(text, args.deps.registry, args.ctx.toolDescriptors)) return parsed;
   let value: unknown;
-  let malformedArray = false;
   try {
     value = JSON.parse(text);
   } catch {
     const fixed = (args.repairText ??= createJsonRepairer(repairJsonText))(text);
     value = fixed?.value;
-    malformedArray = Array.isArray(value) && fixed!.fixes.some(fix => fix !== "code fence");
   }
-  if (malformedArray) return { ok: false, error: new Error("tool-call text is not a complete supported call value") };
   if (value !== null && typeof value === "object" && !Array.isArray(value) &&
     ("name" in value || "action" in value) && !("args" in value) && !("arguments" in value)) {
     const emitted = "name" in value ? value.name : value.action;

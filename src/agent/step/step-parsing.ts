@@ -255,11 +255,12 @@ export function tryParseToolCalls(
       const replyText = completion.content;
       if (typeof replyText === "string" && replyText.trim().length > 0) {
         try {
-          // No repair here: content that is not a clean call array is
-          // delivered as a reply below, as before.
+          // Mechanical repairs retain their report and pass the step's
+          // registry/schema admission, like grammar completions.
           const grammarBatch = parseToolCalls(
             normalizeContent(completion, profile, assumeOpenReasoning),
             getReasoningTagOptions(profile),
+            repairOptions,
           );
           if (grammarBatch.calls.length > 0) {
             // The model copied the escaped function names from the OpenAI
