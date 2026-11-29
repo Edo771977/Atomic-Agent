@@ -439,7 +439,7 @@ export function createRuntimeMemoryConsolidator(args: Omit<MemoryServiceDependen
   // when no slot was reserved (memory.reflection disabled or only one
   // llama-server slot) we fall back to slotId=-1 (no KV-cache reuse).
   let consolidatorJob: ConsolidatorJob | null = null;
-  if (config.memory.lessons.enabled && config.memory.consolidation.enabled) {
+  if (config.memory.notes.enabled && config.memory.lessons.enabled && config.memory.consolidation.enabled) {
     // One monotonic counter shared by every consolidator-origin trace
     // event (distill outcome + lesson/procedure deprecation) so the
     // synthetic `consolidator.ndjson` file stays totally ordered across
