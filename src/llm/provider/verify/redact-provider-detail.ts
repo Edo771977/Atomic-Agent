@@ -40,6 +40,14 @@ const MAX_JSON_SCAN_CHARS = 4 * MAX_JSON_SOURCE_CHARS;
 const MAX_JSON_DECODE_DEPTH = 16;
 const ERROR_FIELDS = ["message", "code", "status", "stack", "cause"];
 const FUNCTION_WORDS = new Set(["is", "be"]);
+interface JsonScanCache {
+  matches: Map<string, Array<[number, number]>>;
+  strings: Map<string, { decoded: string; offsets: number[] }>;
+}
+
+function jsonScanCache(): JsonScanCache {
+  return { matches: new Map(), strings: new Map() };
+}
 
 /** Compile once for this credential and reuse across every field of an error. */
 export function createProviderRedactor(apiKey: string) {
@@ -116,13 +124,21 @@ export function createProviderRedactor(apiKey: string) {
     }
     return maskRanges(bounded, spans).slice(0, maxLen);
   }
-  function jsonRanges(text: string, budget: { remaining: number }, depth = 0): Array<[number, number]> {
+  function cachedRanges(text: string, cache: JsonScanCache): Array<[number, number]> {
+    let found = cache.matches.get(text);
+    if (found === undefined) {
+      found = ranges(text);
+      cache.matches.set(text, found);
+    }
+    return found;
+  }
+  function jsonRanges(text: string, budget: { remaining: number }, depth = 0, cache = jsonScanCache()): Array<[number, number]> {
     if (text.length > budget.remaining) {
       // Exhaustion alone must not destroy key-free diagnostic text.
       return sensitiveAfterUnescaping(text) ? [[0, text.length]] : [];
     }
     budget.remaining -= text.length;
-    const spans = ranges(text);
+    const spans = [...cachedRanges(text, cache)];
     let lastEnd = 0;
     let lastString = "";
     // Scan source tokens rather than reserializing a parsed object: numbers,
@@ -130,15 +146,21 @@ export function createProviderRedactor(apiKey: string) {
     for (const { start, end, closed } of jsonStrings(text)) {
       const quoted = text.slice(start, end);
       const valueEnd = quoted.length - (closed ? 1 : 0);
-      const { decoded, offsets } = decodeJsonString(quoted, valueEnd);
+      let decodedString = cache.strings.get(quoted);
+      if (decodedString === undefined) {
+        decodedString = decodeJsonString(quoted, valueEnd);
+        cache.strings.set(quoted, decodedString);
+      }
+      const { decoded, offsets } = decodedString;
       const field = /^\s*:\s*$/.test(text.slice(lastEnd, start)) ? lastString : "";
       const prefix = CREDENTIAL_FIELD.test(field) ? credentialPrefix(field) : "";
-      const hidden = ranges(prefix + decoded);
+      let hidden = cachedRanges(prefix + decoded, cache);
       // OpenRouter raw bodies can themselves be JSON encoded inside a string.
       // Each additional encoded layer grows exponentially; 16 covers the
       // entire 64 KiB HTTP body while bounding arbitrary standalone callers.
       if (depth < MAX_JSON_DECODE_DEPTH && /^[\s]*[\[{]/.test(decoded)) {
-        for (const [from, to] of jsonRanges(decoded, budget, depth + 1)) {
+        hidden = [...hidden];
+        for (const [from, to] of jsonRanges(decoded, budget, depth + 1, cache)) {
           hidden.push([from + prefix.length, to + prefix.length]);
         }
       }
@@ -174,11 +196,12 @@ export function createProviderRedactor(apiKey: string) {
     // plus its complete decoded upstream tail. Map original source offsets,
     // never offsets measured after redaction has changed the string's length.
     const budget = { remaining: MAX_JSON_SCAN_CHARS };
-    const spans = jsonRanges(source + tail, budget);
+    const cache = jsonScanCache();
+    const spans = jsonRanges(source + tail, budget, 0, cache);
     // A dangling source quote must not absorb independently decoded upstream
     // JSON. Reuse the same work budget, but reset its lexical string state.
     if (tail) {
-      for (const [start, end] of jsonRanges(tail, budget)) spans.push([source.length + start, source.length + end]);
+      for (const [start, end] of jsonRanges(tail, budget, 0, cache)) spans.push([source.length + start, source.length + end]);
     }
     const original: Array<[number, number]> = [];
     const preview: Array<[number, number]> = [];

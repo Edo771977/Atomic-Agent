@@ -42,6 +42,28 @@ it("caps standalone JSON source scanning before unvisited credential text", () =
   expect(createProviderRedactor("k").json(text).text.length).toBeLessThanOrEqual(65_536);
 });
 
+it("bounds repeated content matching within one JSON scan", () => {
+  const nativeMatchAll = String.prototype.matchAll;
+  let evaluations = 0;
+  const spy = vi.spyOn(String.prototype, "matchAll").mockImplementation(function (this: string, pattern: RegExp) {
+    if (String(this) === "k") evaluations++;
+    return nativeMatchAll.call(this, pattern);
+  });
+  try {
+    const text = "[" + '"k",'.repeat(16_383) + '""]';
+    expect(createProviderRedactor("k").json(text).text).toBe(text);
+    expect(evaluations).toBeLessThan(20);
+  } finally { spy.mockRestore(); }
+});
+
+it("keeps repeated JSON content isolated by credential context and invocation", () => {
+  const redact = createProviderRedactor("k");
+  const text = String.raw`["k","k",{"api_key":"\u006b"},"k",{"token":"\u006b"}]`;
+  const safe = String.raw`["k","k",{"api_key":"***"},"k",{"token":"***"}]`;
+  expect(redact.json(text).text).toBe(safe);
+  expect(redact.json('["k","k"]').text).toBe('["k","k"]');
+});
+
 it.each(["Zx9q", "sk-fixture-12345"])("keeps the scan-budget fallback for credential-bearing text %j", key => {
   const value = key === "Zx9q" ? key.toUpperCase() : key;
   let data = value + "v".repeat(59_000);
@@ -344,10 +366,12 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
   });
   it.each(["k", "abc", "long-fixture-key"])("bounds escaped-quote scanning to 50 ms for %j", async key => {
     const prefix = '{"error":{"message":"';
+    const repeated = JSON.stringify(key) + ",";
     for (const text of [
       '\\"'.repeat(32_768),
       prefix + '\\"'.repeat(Math.floor((65_536 - prefix.length) / 2)),
       JSON.stringify({ error: { message: '"'.repeat(32_700) } }),
+      "[" + repeated.repeat(Math.floor(65_532 / repeated.length)) + '""]',
     ]) {
       const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
         defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
