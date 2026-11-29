@@ -246,6 +246,7 @@ export class LlamaServerProvider implements LlmProvider {
       maxImagesPerCall: this.maxImagesPerCall,
       requestTimeoutMs: this.requestTimeoutMs,
       fetchImpl: this.fetchImpl,
+      privacyShield: this.privacyShield,
     });
   }
 

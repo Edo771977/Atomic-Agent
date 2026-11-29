@@ -147,6 +147,7 @@ export const criticalFiles = [
 export const supplementalFiles = [
   'src/runtime/vision-request.test.ts',
   'src/runtime/vision-shield-routing.test.ts',
+  'src/llm/provider/llama-server/llama-server-vision-privacy.test.ts',
   'src/runtime/vision-real-turn.test.ts',
   'src/tools/vision/read-paths.test.ts',
   'src/sidecar/payload-compatibility.test.ts',
