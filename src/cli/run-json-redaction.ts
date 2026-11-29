@@ -6,7 +6,7 @@ import type { RunJsonEvent } from "./run-json-events.js";
 // Quoted locations include spaces. Bare continuations count only when the next
 // word contains another path separator, so ordinary prose remains outside.
 const QUOTED_PATH = /(["'])((?:[A-Za-z]:[\\/]|\\\\|\/)[^\r\n]*?)\1/g;
-const PUBLIC_LOCATION = /https?:\/\/[^\s"'<>`]+|\b[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s"'<>`]+(?:[ \t]+(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*|(?<![A-Za-z])[A-Za-z]:[\\/][^\s"'<>`]+(?:[ \t]+(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*|\\\\[^\s"'<>`]+(?:[ \t]+(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*|(?<![\w/])\/[^\s"'<>`]+(?:[ \t]+(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*/gi;
+const PUBLIC_LOCATION = /https?:\/\/[^\s"'<>`]+|\b[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s"'<>`]+(?:[ \t]+(?![A-Za-z][A-Za-z0-9+.-]*:\/\/)(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*|(?<![A-Za-z])[A-Za-z]:[\\/][^\s"'<>`]+(?:[ \t]+(?![A-Za-z][A-Za-z0-9+.-]*:\/\/)(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*|\\\\[^\s"'<>`]+(?:[ \t]+(?![A-Za-z][A-Za-z0-9+.-]*:\/\/)(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*|(?<![\w/])\/[^\s"'<>`]+(?:[ \t]+(?![A-Za-z][A-Za-z0-9+.-]*:\/\/)(?=[^\s"'<>`]*[\\/])[^\s"'<>`]+)*/gi;
 
 function hideHttpUserinfo(value: string, marker: string): string {
   // Authority ends before the path/query/fragment; userinfo ends at its LAST @.

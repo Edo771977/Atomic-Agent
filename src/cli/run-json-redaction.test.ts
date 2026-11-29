@@ -56,3 +56,10 @@ it("masks spaced filesystem URLs without consuming prose or a following HTTP URL
     "[redacted:path] and more https://example.com/docs then [redacted:path]",
   );
 });
+
+it("stops a bare path before a following URL scheme", () => {
+  for (const url of ["https://example.com/report", "http://example.com/report"]) {
+    expect(redactRunJsonEvent({ type: "message", text: `Saved to /home/alice/out.txt ${url}` }, []).text)
+      .toBe(`Saved to [redacted:path] ${url}`);
+  }
+});

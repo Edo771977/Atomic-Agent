@@ -197,3 +197,5 @@ Prompt-file input has a 4 MiB (4,194,304 byte) limit for both regular files and 
 When the configured OS home is a filesystem root (for example `/`), `start.cwd` uses the final folder name rather than `~/...`; a root with no folder name is masked.
 
 `run -o` validates protected, linked/non-regular and existing destinations before starting a turn. Existing files require `--force`. The writer rechecks at publication time; if a race or I/O error then prevents writing, JSON still contains the reply in `result`, sets `isError: true`, and includes `outputError`. Output diagnostics name `--output-last-message`.
+
+A bare filesystem path stops before a following URL scheme, so `Saved to /home/alice/out.txt https://example.com/report` preserves the link separately.
