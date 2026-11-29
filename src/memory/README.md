@@ -14,7 +14,7 @@ This area owns durable cross-session memory. Read [AGENTS.md](AGENTS.md) before 
 
 ## Ownership and dependencies
 
-MemoryStore and specialized profile/link/lesson/procedure/vote stores own persistence. The context provider retrieves bounded prompt material; reflection and its runners form or curate durable data; consolidator owns scheduled distillation. Runtime supplies provider/slot posture and shutdown; prompt owns placement and budgets. Read retrieval and formation independently.
+MemoryStore and specialized profile/link/lesson/procedure/vote stores own persistence. The context provider retrieves bounded prompt material; reflection and its runners form or curate durable data; consolidator owns scheduled distillation. Unlinked shared-tag candidates stay within the existing exact row-scope passes; disabling notes prevents consolidator construction. Incognito turns produce no candidates. Runtime supplies provider/slot posture and shutdown; prompt owns placement and budgets. Read retrieval and formation independently.
 
 Each model completion in these runners uses a fresh Privacy Shield archive. Each distilled cluster owns its archive even though all clusters retain the `consolidator` routing partition. Reflection, rewriting, links, votes and reconciliation likewise keep routing identity separate from the per-call archive; concurrent clusters or calls cannot restore another call's private placeholders.
 
