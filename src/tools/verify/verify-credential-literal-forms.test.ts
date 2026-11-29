@@ -137,3 +137,28 @@ consentForms("wrapped command parameters", protectedVerbs.flatMap(verb =>
   ["exec", "command", "nohup", "env", "time"].flatMap(wrapper =>
     quotedParameters(["${CMD:-atag}", "${CMD[0]}", "$@", "$1"]).map(word =>
       `${word.includes("CMD") ? "CMD=atag" : "set -- atag"}; ${wrapper} ${word} ${verb}`))));
+
+const ifsVerbs = ["config secrets env", "import fixture", "config set fixture value"];
+consentForms("literal IFS word separators", [",", ":", ";", "|"].flatMap(separator =>
+  ifsVerbs.flatMap(verb => {
+    const command = `atag ${verb}`.replaceAll(" ", separator);
+    return [`IFS='${separator}'; CMD='${command}'; $CMD`, `export IFS='${separator}'; CMD='${command}'; \${CMD:-atag}`];
+  })));
+consentForms("literal IFS with explicit expansions", ifsVerbs.map(verb =>
+  `IFS=','; CMD=atag; $CMD\${IFS}${verb.replaceAll(" ", "${IFS}")}`));
+consentForms("multiple literal IFS characters", [
+  `IFS=',:'; CMD='atag,config:set,fixture:value'; $CMD`,
+]);
+const quoteShellBody = (body: string) => `'${body.replaceAll("'", "'\"'\"'")}'`;
+consentForms("literal IFS in consumed quoted bodies", [",", ":", ";", "|"].flatMap(separator =>
+  ifsVerbs.flatMap(verb => {
+    const body = quoteShellBody(`IFS='${separator}'; CMD='atag${separator}${verb.replaceAll(" ", separator)}'; $CMD`);
+    return [`sh -c ${body}`, `eval ${body}`, `script -c ${body} fixture.log`];
+  })));
+it.each([
+  `echo 'IFS=,'; CMD='atag,config,set,fixture,value'; $CMD`,
+  `IFS=$OTHER; CMD='atag,config,set,fixture,value'; $CMD`,
+  `IFS=','; echo 'atag,config,set,fixture,value'`,
+])("does not infer literal IFS from data or an external value: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});

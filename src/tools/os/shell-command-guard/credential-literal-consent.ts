@@ -2,7 +2,7 @@ import type { GuardInput } from "./guard-types.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
 import { credentialPrintfOutput } from "./credential-printf-output.js";
 import { credentialShellSegments } from "./credential-shell-segments.js";
-import { credentialCommandParameter } from "./credential-parameters.js";
+import { credentialCommandParameter, credentialLiteralIfs } from "./credential-parameters.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 
 function commandWords(segment: readonly string[]): string[] {
@@ -30,6 +30,7 @@ function characterEscapes(text: string): string {
 }
 
 function literalCredentialText(line: string, segments: readonly (readonly string[])[]): boolean {
+  const separators = credentialLiteralIfs(line);
   const source = line.normalize("NFKC").replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").replace(/\\\r?\n/g, "")
     .replace(/\$(?:\{IFS\}|IFS\b)/g, " ");
   const ansi = source.replace(/\$'((?:\\.|[^'\\])*)'/gs, (_whole, body: string) => characterEscapes(body));
@@ -46,7 +47,7 @@ function literalCredentialText(line: string, segments: readonly (readonly string
   }
   variants.push(printed.join(""));
   return variants.some(text => {
-    const normalized = text.replace(/\$(?:\{IFS\}|IFS\b)/g, " ")
+    const normalized = [...text].map(char => separators.has(char) ? " " : char).join("").replace(/\$(?:\{IFS\}|IFS\b)/g, " ")
       .replace(/\{,([^{}]*)\}|\{([^{}]*),\}/g, (_whole, after: string | undefined, before: string | undefined) => after ?? before ?? "")
       .replace(/[\x00-\x20]+/g, " ").toLowerCase();
     const cli = /(?:^|[\s/\\;=()|&{}<>`,])(?:atag|atomic-agent)(?:\.exe|\.cmd)?(?=@|\s|[;|&(){}<>`,]|$)/.test(normalized)

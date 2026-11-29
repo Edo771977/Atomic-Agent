@@ -1,4 +1,8 @@
-import { matchingClose } from "./command-substitution.js";
+import { liftSubstitutions, matchingClose } from "./command-substitution.js";
+import { maskHeredocBodies } from "./heredoc-bodies.js";
+import { lexShellLine, type ShellWord } from "./shell-line-lexer.js";
+import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions } from "./command-segments.js";
+import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 
 export interface CredentialCommandParameter {
   name: string;
@@ -28,4 +32,50 @@ export function credentialCommandParameter(word: string): CredentialCommandParam
     positional: /^(?:\d+|[@*])$/.test(root[1]!),
     assigns: /^(?:\[[\s\S]*\])?:?=/.test(body.slice(root[0].length)),
   };
+}
+
+function parameterCommandWords(line: string, depth = 0): ShellWord[][] {
+  if (depth >= 8) return [];
+  const masked = maskHeredocBodies(line).text;
+  const outer = liftSubstitutions(masked, true, false, true)?.outer ?? masked;
+  const tokens = lexShellLine(outer, "posix", undefined, false, true, true) ?? [];
+  const result: ShellWord[][] = [];
+  let words: ShellWord[] = [], skip = false;
+  for (const token of tokens) {
+    if (token.kind === "word") {
+      if (!skip) words.push(token);
+      skip = false;
+    } else if (token.kind === "redirect") skip = true;
+    else { if (words.length) result.push(words); words = []; skip = false; }
+  }
+  if (words.length) result.push(words);
+  for (const command of [...result]) {
+    const words = command.map(word => word.text);
+    while (["{", "then", "do", "else", "elif", "if", "while", "until", "!"].includes(words[0] ?? "")) words.shift();
+    for (const target of shellWrapperSegments(words)) {
+      const name = programName(target[0] ?? ""), args = target.slice(1), bodies: string[] = [];
+      if (NESTED_SHELL_PROGRAMS.includes(name)) bodies.push(...scanNestedShellOptions(args, name).scripts);
+      if (name === "eval") bodies.push(args.join(" "));
+      if (["script", "su", "flock"].includes(name)) for (let i = 0; i < args.length; i++) {
+        if (/^(?:-[A-Za-z]*c|--command)$/.test(args[i] ?? "") && args[i + 1] !== undefined) bodies.push(args[i + 1]!);
+        else if (args[i]!.startsWith("--command=")) bodies.push(args[i]!.slice(10));
+      }
+      for (const body of bodies) result.push(...parameterCommandWords(body, depth + 1));
+    }
+  }
+  return result;
+}
+
+/** Literal assignments only; quoted data and inherited IFS never set separators. */
+export function credentialLiteralIfs(line: string): ReadonlySet<string> {
+  const separators = new Set<string>();
+  for (const words of parameterCommandWords(line)) {
+    for (const word of words) {
+      if (["{", "then", "do", "else", "if", "while", "until", "export", "readonly", "declare", "typeset", "local", "env"].includes(word.text) || word.text.startsWith("-")) continue;
+      const assignment = /^([A-Za-z_]\w*)=(.*)$/s.exec(word.text);
+      if (!assignment) break;
+      if (assignment[1] === "IFS" && !word.dynamic) for (const char of assignment[2]!) separators.add(char);
+    }
+  }
+  return separators;
 }
