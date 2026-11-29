@@ -61,6 +61,15 @@ describe.skipIf(!["linux", "win32"].includes(process.platform))("native register
     expect(existsSync(f.pidPath)).toBe(false);
     expect(existsSync(`${f.pidPath}.identity.json`)).toBe(false);
   }, 30_000);
+  it("adopts a healthy engine in its own backend without a PID file, then records and stops it", async () => {
+    const f = await fixture("untracked-alias");
+    expect(existsSync(f.pidPath)).toBe(false);
+    expect(await reclaimManagedPort({ port: f.port, role: "chat", ownDataDir: f.dir, alias: "untracked-alias", avoidPorts: [] })).toEqual({ kind: "adopted", pid: f.pid });
+    expect(readRecordedEnginePid(f.pidPath)?.pidStartTimeMs).toBeGreaterThan(0);
+    expect(existsSync(f.pidPath)).toBe(true);
+    await stopDaemon(f.dir, { port: f.port, timeoutMs: 500 });
+    expect(await isPortOpen(f.port)).toBe(false);
+  }, 30_000);
   it("adopts a healthy legacy server on its recorded port, registers it, then stops it", async () => {
     const f = await fixture("legacy-alias");
     writeFileSync(f.pidPath, String(f.pid));

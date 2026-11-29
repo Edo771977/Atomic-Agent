@@ -1,10 +1,12 @@
 import { engineStopWarning } from "./engine-stop-warning.js";
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
 import {
   resolveEmbeddingPidFilePath,
+  resolveServerBinPath,
+  resolveVersionFilePath,
   resolveLaunchFilePath,
   resolvePidFilePath,
 } from "../backend-paths.js";
@@ -340,8 +342,11 @@ export function defaultReclaimDeps(): ReclaimDeps {
     },
     legacyIdentity: async (req, holder) => {
       const pidPath = req.role === "embedding" ? resolveEmbeddingPidFilePath(req.ownDataDir) : resolvePidFilePath(req.ownDataDir);
-      try { if (Number(readFileSync(pidPath, "utf8").trim()) !== holder.pid) return null; } catch { return null; }
-      if (!holder.executable || !isEngineImage(holder.executable)) return null;
+      try { if (Number(readFileSync(pidPath, "utf8").trim()) !== holder.pid) return null; }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") return null; }
+      if (!holder.executable || !isEngineImage(holder.executable) ||
+          !existsSync(resolveVersionFilePath(req.ownDataDir)) ||
+          !samePath(holder.executable, resolveServerBinPath(req.ownDataDir, process.platform === "win32" ? "llama-server.exe" : "llama-server"))) return null;
       const current = await readEngineIdentity(holder.pid);
       if (!current.pidExecutable || !samePath(current.pidExecutable, holder.executable)) return null;
       const record = { ...current, pid: holder.pid };
