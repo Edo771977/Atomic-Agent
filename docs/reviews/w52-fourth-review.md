@@ -20,3 +20,17 @@ Both new legacy-keychain tests failed before the change: the warning repeated ac
 A stronger real-startup probe forbids querying the legacy owner from serve. It found a first-config-load window before the serve registration existed. Serve now resolves the state path without loading config, resolves/registers its owner once, and only then loads config (including tunnel preflight), with the same finally release. The fake-keychain suites, all six real startups and launch-runtime-boundaries pass 39 tests; the #327 read-scope case passes too.
 
 An additional denied-keychain probe failed before the unavailable-name warning was filtered: the generic unavailable list repeated the owner name after its one-time notice. Legacy failures now retain their names in the structured result but do not emit that repeated notice; the last successful masking snapshot remains effective.
+
+## Commits and checks
+
+| Point | Commit | Red-first evidence |
+| --- | --- | --- |
+| 1. Shared catalog | `fea69dcf7` | Configured-value consumer matrix, valid activation/principle lesson probes, persisted step/compaction boundaries and registered-owner memory guard |
+| 2. Deep data retention | `7cab797ad` | Harmless 40-level content, unusable short values and unrelated deep sibling were removed |
+| 3. Legacy keychain | `23af90092` | Repeated notices, absent masking-only value, denied-keychain retry notices; intermediate first-config bootstrap probe caught a forbidden legacy read |
+
+The consolidated tree was compared exactly with the tested backup. All four static/documentation checks pass with 666 existing test-type diagnostics and no new errors. The final focused run passes 54 tests, including the six real serve startups and all six launch-runtime boundary cases. In particular the #327 outside-read-scope case passes on both this branch and the same main.
+
+## Complete required selection
+
+The exact requested selection (now also including memory and step persistence) completed with **10,221 passed, 28 failed and 193 skipped**. All 28 failure names reproduce on main `624a424f9`: 27 in the selected known-failure files and the real-child Composio spawn failure in its additional isolated main run. The isolated branch Composio rerun passes. The selected main baseline also contains one TUI failure outside this PR selection; it is not a complete main-suite run. No new skip, timeout change or exclusion was introduced. **The complete selection is not green.** See [normalized results and red-first probes](w52-fourth-verification.json).

@@ -1,0 +1,524 @@
+{
+  "base": "624a424f9bea659dda6ef5fe2d45139519b63ffb",
+  "testedCodeCommit": "23af90092",
+  "problemCommits": {
+    "sharedCatalog": "fea69dcf7",
+    "contentAwareDepth": "7cab797ad",
+    "legacyKeychain": "23af90092"
+  },
+  "checks": [
+    {
+      "command": "npm run lint",
+      "exit": 0
+    },
+    {
+      "command": "npm run imports:check",
+      "exit": 0
+    },
+    {
+      "command": "npm run typecheck:tests",
+      "exit": 0
+    },
+    {
+      "command": "npm run docs:check",
+      "exit": 0
+    }
+  ],
+  "requiredCommand": "npx vitest run src/cli src/http src/config src/compressor src/tracing src/tools/os src/mcp src/runtime src/memory src/agent/step scripts/run-windows-core-tests.test.ts",
+  "requiredSuite": {
+    "passed": 10221,
+    "failed": 28,
+    "skipped": 193,
+    "failedSuites": 20,
+    "failures": [
+      {
+        "file": "src/cli/composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ]
+  },
+  "mainKnownFailureFiles": {
+    "passed": 154,
+    "failed": 28,
+    "skipped": 6,
+    "failedSuites": 21,
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "src/http/http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "src/http/scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/tui/tui-command.mouse.test.ts",
+        "test": "tuiCommand mouse wiring hands Ink the render options it was built with"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ]
+  },
+  "composioIsolated": {
+    "branch": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "failedSuites": 0,
+      "failures": []
+    },
+    "sameMain": {
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "failedSuites": 1,
+      "failures": [
+        {
+          "file": "src/cli/composio-accounts-deferred.test.ts",
+          "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+        }
+      ]
+    }
+  },
+  "sameFailureNamesOnMain": 28,
+  "fullRunOnlyFailures": [],
+  "redFirst": {
+    "w52-r4-consumers-red.json": {
+      "passed": 0,
+      "failed": 14,
+      "skipped": 0,
+      "failedSuites": 1,
+      "failures": [
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "offers configured-only secrets to every environment-catalog consumer without restoring the variable"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "rejects configured-only values at the durable memory guard"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "refuses a lesson with the configured-only value in activation"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "refuses a lesson with the configured-only value in principle"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "redacts configured-only values from issue report text"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "redacts configured-only values from ntfy even with an explicit child-safe env"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "redacts configured-only values from verify output tails"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "scrubs configured-only values from the dataset command output file"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "scrubs configured-only values from markdown chat exports"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "scrubs configured-only values from html chat exports"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "scrubs configured-only values from pdf chat exports"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "scrubs configured-only values from docx chat exports"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "scrubs configured-only values from Fusion evidence and full-output promotion"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "also refuses a registered serve owner at durable-memory boundaries without an ambient variable"
+        }
+      ]
+    },
+    "w52-r4-catalog-red.json": {
+      "passed": 43,
+      "failed": 13,
+      "skipped": 0,
+      "failedSuites": 3,
+      "failures": [
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "offers configured-only secrets to every environment-catalog consumer without restoring the variable"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "rejects configured-only values at the durable memory guard"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "redacts configured-only values from issue report text"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "redacts configured-only values from ntfy even with an explicit child-safe env"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "redacts configured-only values from verify output tails"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "scrubs configured-only values from the dataset command output file"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "scrubs configured-only values from markdown chat exports"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "scrubs configured-only values from html chat exports"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "scrubs configured-only values from pdf chat exports"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "scrubs configured-only values from docx chat exports"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "scrubs configured-only values from Fusion evidence and full-output promotion"
+        },
+        {
+          "file": "src/runtime/compaction-memory-flush.test.ts",
+          "test": "does not flush a configured-only dotenv owner value to durable notes"
+        },
+        {
+          "file": "src/agent/step/step-batch-lifecycle.test.ts",
+          "test": "masks configured-only dotenv owner values in committed session details"
+        }
+      ]
+    },
+    "w52-r4-lessons-red.json": {
+      "passed": 0,
+      "failed": 2,
+      "skipped": 11,
+      "failedSuites": 1,
+      "failures": [
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "refuses a lesson with the configured-only value in activation"
+        },
+        {
+          "file": "src/error-reporting/configured-secret-consumers.test.ts",
+          "test": "refuses a lesson with the configured-only value in principle"
+        }
+      ]
+    },
+    "w52-r4-depth-red.json": {
+      "passed": 5,
+      "failed": 3,
+      "skipped": 0,
+      "failedSuites": 1,
+      "failures": [
+        {
+          "file": "src/error-reporting/secret-detector-boundaries.test.ts",
+          "test": "preserves a harmless 40-level subtree with an unrelated GITHUB_TOKEN"
+        },
+        {
+          "file": "src/error-reporting/secret-detector-boundaries.test.ts",
+          "test": "does not withhold a deep subtree for short unusable inferred secrets"
+        },
+        {
+          "file": "src/error-reporting/secret-detector-boundaries.test.ts",
+          "test": "keeps an unrelated deep branch while masking a known value elsewhere"
+        }
+      ]
+    },
+    "w52-r4-keychain-red.json": {
+      "passed": 0,
+      "failed": 2,
+      "skipped": 0,
+      "failedSuites": 1,
+      "failures": [
+        {
+          "file": "src/config/serve-key-keychain-legacy-mask.test.ts",
+          "test": "warns once per process across repeated reloads and keychain instances without printing a value"
+        },
+        {
+          "file": "src/config/serve-key-keychain-legacy-mask.test.ts",
+          "test": "uses a legacy keychain value only for masking outside serve and skips reading it while serve is active"
+        }
+      ]
+    },
+    "w52-r4-keychain-bootstrap-red.json": {
+      "passed": 0,
+      "failed": 1,
+      "skipped": 5,
+      "failedSuites": 1,
+      "failures": [
+        {
+          "file": "src/cli/serve-key-startup.test.ts",
+          "test": "real serve handles a keychain key, clears its parent env and starts children without it"
+        }
+      ]
+    },
+    "w52-r4-keychain-unavailable-red.json": {
+      "passed": 2,
+      "failed": 1,
+      "skipped": 0,
+      "failedSuites": 1,
+      "failures": [
+        {
+          "file": "src/config/serve-key-keychain-legacy-mask.test.ts",
+          "test": "retains the last masking snapshot and does not repeat the owner warning when the keychain becomes unavailable"
+        }
+      ]
+    }
+  },
+  "greenFocused": {
+    "w52-r4-catalog-green.json": {
+      "passed": 499,
+      "failed": 0,
+      "skipped": 0,
+      "failedSuites": 0,
+      "failures": []
+    },
+    "w52-r4-depth-green.json": {
+      "passed": 798,
+      "failed": 0,
+      "skipped": 0,
+      "failedSuites": 0,
+      "failures": []
+    },
+    "w52-r4-final-focused.json": {
+      "passed": 54,
+      "failed": 0,
+      "skipped": 0,
+      "failedSuites": 0,
+      "failures": []
+    }
+  },
+  "notes": [
+    "No timeouts, exclusions or skips were added. Required suite is not green.",
+    "Main selected failure-file baseline includes one TUI failure outside the required W5.2 selection; this is not a full-main-suite run.",
+    "Composio real-child spawn failure reproduces on main and passes the isolated branch rerun.",
+    "The bootstrap forbidden-read probe was red on the intermediate legacy-snapshot implementation before first config load was moved after serve registration.",
+    "Initial catalog matrix lesson cases had empty parentIds; valid lesson probes were corrected and proven red separately before code.",
+    "All six launch-runtime-boundaries cases, including #327 read scope, pass on branch and same main."
+  ]
+}
