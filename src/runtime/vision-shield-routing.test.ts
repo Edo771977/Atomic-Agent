@@ -32,6 +32,14 @@ function fixture(url: string, localOnly = false, privacyShield?: "on") {
 }
 
 describe("llama-server image protection uses the same URL classification as text", () => {
+  it.each(PUBLIC)("reports Shield first when a protected public %s also has explicit local posture", async url => {
+    setPrivacyShieldEnabled(true);
+    const f = fixture(url, true); const read = vi.spyOn(images, "loadImageFile");
+    const result = await f.tool.run({ path: f.path, prompt: "describe" }, { ...f.ctx, modelMode: "local", modelModeSource: "provider" });
+    expect(result.status).toBe("error"); expect(result.summary).toContain("Privacy Shield");
+    expect(result.summary).not.toContain("local-only"); expect(read).not.toHaveBeenCalled(); expect(f.sent).not.toHaveBeenCalled();
+  });
+
   it.each([...LOCAL, "http://127.0.0.1:9000"])("forced-on Shield masks local text and refuses local image bytes at %s", async url => {
     setPrivacyShieldEnabled(false);
     const f = fixture(url, false, "on"); const read = vi.spyOn(images, "loadImageFile");

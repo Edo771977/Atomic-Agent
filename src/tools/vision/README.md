@@ -17,6 +17,8 @@ Incognito limits persistence, not transmission. Like text, an image may reach th
 
 A provider override `privacy.shield: "on"` forces protection even when global Shield is disabled or the destination is local/loopback. Text is masked there; registered `vision.describe` calls refuse image bytes before loading, because pixels cannot be masked. This explicit refusal also applies to local forwarding gateways. Auto mode still permits genuine local destinations.
 
+When both Shield and an explicit local choice forbid a public image destination, the refusal names Privacy Shield rather than misreporting only the local posture.
+
 The llama-server image adapter masks prompt text and restores replies with a fresh request archive, matching the compatible adapter, including concurrent calls. These adapter-level text protections complement the runtime's pixel refusal; they do not inspect image contents. Auto local destinations retain original prompt text, and explicit `off` retains the text adapter's behavior.
 
 Registered `vision.describe` calls resolve `path` and every `paths` entry to the real filesystem target before read scope. Dispatch preserves taint and organization policy for both the named path and its target; image loading uses the checked target. A link inside the working directory pointing outside therefore requires the usual outside-read approval. This stricter rule is limited to vision; other filesystem tools retain the fork's lexical-or-canonical read-scope behavior (see [tools](../README.md)).

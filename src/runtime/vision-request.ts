@@ -42,13 +42,13 @@ export function createVisionRequestPreparer(deps: {
       // URL locality matches text. A legacy model/run-mode deduction is
       // descriptive; only the person's explicit local choice forbids egress.
       if (isLocalServerUrl(endpoint.url)) return;
+      if (isPrivacyShieldEnabledForRequest(ctx.sessionId)) {
+        throw new Error("Privacy Shield refuses remote images because image bytes cannot be masked");
+      }
       const explicitMode = ctx.modelMode === undefined
         ? entry?.modelModes?.[ctx.model ?? provider.chatModelId ?? ""] ?? entry?.modelMode
         : ctx.modelModeSource === "legacy" ? undefined : ctx.modelMode;
       if (explicitMode === "local" || deps.localOnly?.()) throw new Error("a local-only turn cannot send images to a remote host");
-      if (isPrivacyShieldEnabledForRequest(ctx.sessionId)) {
-        throw new Error("Privacy Shield refuses remote images because image bytes cannot be masked");
-      }
     };
     check();
     const config = deps.readConfig();
