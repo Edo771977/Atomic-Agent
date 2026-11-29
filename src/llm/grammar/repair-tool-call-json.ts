@@ -64,18 +64,7 @@ export function repairJsonText(input: string): JsonRepairResult | null {
     fixes.add(JSON_FIX.codeFence);
   }
 
-  const out: string[] = [];
-  let lastNonSpace = -1;
-  const append = (chunk: string): void => {
-    out.push(chunk);
-    if (/\S/.test(chunk)) lastNonSpace = out.length - 1;
-  };
-  const dropTrailingComma = (): void => {
-    if (out[lastNonSpace] !== ",") return;
-    out.length = lastNonSpace;
-    while (--lastNonSpace >= 0 && !/\S/.test(out[lastNonSpace]!)) { /* previous token */ }
-    fixes.add(JSON_FIX.trailingComma);
-  };
+  let out = "";
   const stack: Array<"}" | "]"> = [];
   let quote: '"' | "'" | null = null;
   for (let i = 0; i < text.length; i += 1) {
@@ -86,75 +75,83 @@ export function repairJsonText(input: string): JsonRepairResult | null {
         if (next === undefined) break;
         // `\'` is not a JSON escape; inside a single-quoted string it
         // just means a quote.
-        append(quote === "'" && next === "'" ? "'" : `\\${next}`);
+        out += quote === "'" && next === "'" ? "'" : `\\${next}`;
         i += 1;
         continue;
       }
       if (ch === quote) {
-        append('"');
+        out += '"';
         quote = null;
         continue;
       }
       if (ch === '"') {
-        append('\\"');
+        out += '\\"';
         continue;
       }
       if (ch === "\n" || ch === "\r" || ch === "\t") {
-        append(ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : "\\t");
+        out += ch === "\n" ? "\\n" : ch === "\r" ? "\\r" : "\\t";
         fixes.add(JSON_FIX.rawControl);
         continue;
       }
-      append(ch);
+      out += ch;
       continue;
     }
     if (ch === '"' || ch === "'") {
       if (ch === "'") fixes.add(JSON_FIX.singleQuotes);
       quote = ch;
-      append('"');
+      out += '"';
       continue;
+    }
+    // Look ahead in the input instead of trimming the growing output at
+    // every closer. Each whitespace run is visited at most twice.
+    if (ch === ",") {
+      let end = i + 1;
+      while (end < text.length && /\s/.test(text[end]!)) end++;
+      if (text[end] === "}" || text[end] === "]" || (end === text.length && stack.length > 0)) {
+        fixes.add(JSON_FIX.trailingComma);
+        i = end - 1;
+        continue;
+      }
     }
     if (ch === "{" || ch === "[") {
       stack.push(ch === "{" ? "}" : "]");
-      append(ch);
+      out += ch;
       continue;
     }
     if (ch === "}" || ch === "]") {
       if (stack.pop() !== ch) return null;
-      dropTrailingComma();
-      append(ch);
+      out += ch;
       continue;
     }
-    append(ch);
+    out += ch;
   }
 
   let closedString = false;
   if (quote !== null) {
-    append('"');
+    out += '"';
     closedString = true;
     fixes.add(JSON_FIX.unclosedString);
   }
   if (stack.length > 0) {
-    dropTrailingComma();
     // A key waiting for its value has nothing honest to close with.
-    if (out[lastNonSpace] === ":") return null;
+    if (/:\s*$/.test(out)) return null;
     // A number right before the cut may itself be cut (`"pid": 12` of
     // `1234`, `"limit": 1` of `100`); closing it would run a different
     // value, and no later check can tell.
-    if (/\d/.test(out[lastNonSpace] ?? "")) return null;
-    while (stack.length > 0) append(stack.pop()!);
+    if (/\d\s*$/.test(out)) return null;
+    while (stack.length > 0) out += stack.pop();
     fixes.add(JSON_FIX.unclosedBrackets);
   }
   const closedBrackets = fixes.has(JSON_FIX.unclosedBrackets);
 
   if (fixes.size === 0) return null;
-  const repairedText = out.join("");
   let value: unknown;
   try {
-    value = JSON.parse(repairedText);
+    value = JSON.parse(out);
   } catch {
     return null;
   }
-  return { text: repairedText, value, fixes: [...fixes], closedString, closedBrackets };
+  return { text: out, value, fixes: [...fixes], closedString, closedBrackets };
 }
 
 /** Merge one repair into a running report (several args strings in one batch). */
@@ -169,3 +166,4 @@ export function mergeJsonRepair(
     closedBrackets: into.closedBrackets || next.closedBrackets,
   };
 }
+
