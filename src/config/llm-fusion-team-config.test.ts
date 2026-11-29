@@ -38,6 +38,16 @@ describe("llm.runMode.fusion.team", () => {
       .toEqual(["local-llama:org/model:q4"]);
   });
 
+  it.each(["directors", "workers", "reviewers", "planReviewer"] as const)("rejects whitespace in %s members during config validation", role => {
+    for (const member of ["codex-cli: gpt-5-codex", "codex-cli:gpt-5-codex ", "codex-cli:gpt 5-codex", "codex-cli:gpt\t5-codex"]) {
+      const team = { directors: ["anthropic:model-a"], [role]: role === "planReviewer" ? member : [member] };
+      expect(() => parse(team)).toThrow(/team\..*: member must not contain whitespace/);
+    }
+    const member = "codex-cli:gpt-5-codex";
+    const team = { directors: ["anthropic:model-a"], [role]: role === "planReviewer" ? member : [member] };
+    expect(parse(team).fusion!.team).toEqual(team);
+  });
+
   it.each([
     [null, /team: expected object/],
     [[], /team: expected object/],

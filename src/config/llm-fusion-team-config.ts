@@ -153,6 +153,7 @@ function parseMember(
   }
   const split = splitTeamMemberRef(value);
   if (split === null) throw new ConfigValidationError(at, `empty model in ${JSON.stringify(value)}`);
+  if (/\s/.test(value)) throw new ConfigValidationError(at, "member must not contain whitespace; use <providerId>:<model>");
   if (!providerIds.has(split.providerId)) {
     throw new ConfigValidationError(at, `unknown provider id ${JSON.stringify(split.providerId)}`);
   }
