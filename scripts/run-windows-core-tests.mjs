@@ -146,6 +146,7 @@ export const criticalFiles = [
 export const supplementalFiles = [
   'src/runtime/vision-request.test.ts',
   'src/runtime/vision-real-turn.test.ts',
+  'src/tools/vision/read-paths.test.ts',
   'src/llm/provider/openai/credential-punctuation.test.ts',
   'src/runtime/ripgrep-resolver.test.ts',
   'src/tools/os/fs/fs-grep.test.ts',

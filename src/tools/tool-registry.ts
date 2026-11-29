@@ -3,6 +3,7 @@ import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import { compressToolResult, fullToolResult } from "../compressor/result-compressor.js";
 import { readArgumentAliases, withAliasNote } from "./argument-aliases.js";
 import { coerceToolArgs } from "./coerce-tool-args.js";
+import { resolveVisionReadPaths } from "./vision/read-paths.js";
 import { resolveUserPath } from "./os/expand-home.js";
 import { markUntrustedResult } from "./untrusted-tool-output.js";
 import {
@@ -302,15 +303,20 @@ export class ToolRegistry {
       // number as "200000", an array as "[\"a.png\"]"). Unwrap those
       // before dispatch; anything that cannot be coerced is passed
       // through untouched so the tool reports its own error.
-      const runArgs = coerceToolArgs(name, aliased?.args ?? args);
-      const policy = ctx.organizationPolicy!.refusal(name, runArgs);
+      const sourceArgs = coerceToolArgs(name, aliased?.args ?? args);
+      // Images are checked and loaded through the same real paths. Keep
+      // the general filesystem tools' lexical-or-canonical scope contract.
+      const runArgs = name === "vision.describe" ? resolveVisionReadPaths(sourceArgs, ctx.workingDir) : sourceArgs;
+      const policy = ctx.organizationPolicy!.refusal(name, sourceArgs) ??
+        (runArgs === sourceArgs ? null : ctx.organizationPolicy!.refusal(name, runArgs));
       if (policy !== null) throw new Error(policy);
       // Read taint first (a read inside a constrained folder narrows the
       // session's policy), then the egress guard against that narrowed
       // policy: the backstop for callers that did not ask
       // `refusalBeforeDispatch`, and the check for a call that both reads
       // and sends.
-      this.observeDispatch(name, runArgs, ctx);
+      this.observeDispatch(name, sourceArgs, ctx);
+      if (runArgs !== sourceArgs) this.observeDispatch(name, runArgs, ctx);
       const refused = this.dispatchGuard?.(name, runArgs, ctx) ?? null;
       if (refused !== null && !this.canRunResearchOffline(name, runArgs, refused)) throw refused;
       // Checkpoint hook (ATO-1056) after the guards: a refused call saves
