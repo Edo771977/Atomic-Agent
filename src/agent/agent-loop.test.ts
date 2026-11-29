@@ -2740,7 +2740,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
     const registry = buildDefaultToolRegistry();
     const responses = [
       "{{garbage",
-      JSON.stringify({ tool: "finish", args: { summary: "recovered" } }),
+      JSON.stringify([{ tool: "finish", args: { summary: "recovered" } }]),
     ];
     let calls = 0;
     const stepEventTypes: string[] = [];

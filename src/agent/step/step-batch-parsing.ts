@@ -186,9 +186,11 @@ function requireRepairFormat(
   } catch {
     value = repairJsonText(text)?.value;
   }
-  return value !== null && typeof value === "object"
+  const foreignArray = completion.grammarSkipped === true && value !== null &&
+    typeof value === "object" && "tool_calls" in value && Array.isArray(value.tool_calls);
+  return Array.isArray(value) || foreignArray
     ? parsed
-    : { ok: false, error: new Error("repair text is not a complete tool-call value") };
+    : { ok: false, error: new Error("repair text is not a complete tool-call array") };
 }
 
 function rewriteParsedBatch(args: StepBatchParsingArgs, parsed: ToolCallBatchParseResult): ToolCallBatchParseResult {

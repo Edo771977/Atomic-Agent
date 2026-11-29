@@ -76,6 +76,24 @@ function thrown(fn: () => unknown): unknown {
 }
 
 describe("finishStepBatchRepair on a repair served without the grammar (ATO-2422)", () => {
+  it.each([true, undefined] as const)("rejects a bare call object in repair (grammarSkipped=%s)", (grammarSkipped) => {
+    const err = thrown(() => repair('{"tool":"os.fs.read","args":{"path":"example.txt"}}', { grammarSkipped }));
+    expect(err).toBeInstanceOf(GrammarError);
+    expect((err as GrammarError).path).toBe("repair_failed");
+  });
+
+  it.each([true, undefined] as const)("accepts a complete production array in repair (grammarSkipped=%s)", (grammarSkipped) => {
+    expect(repair('[{"tool":"os.fs.read","args":{"path":"example.txt"}}]', { grammarSkipped }).batch.calls)
+      .toEqual([{ tool: "os.fs.read", args: { path: "example.txt" } }]);
+  });
+
+  it("accepts the foreign tool_calls array only when the grammar was skipped", () => {
+    const body = '{"tool_calls":[{"name":"os.fs.read","arguments":{"path":"example.txt"}}]}';
+    expect(repair(body, { grammarSkipped: true }).batch.calls)
+      .toEqual([{ tool: "os.fs.read", args: { path: "example.txt" } }]);
+    expect(thrown(() => repair(body))).toBeInstanceOf(GrammarError);
+  });
+
   it.each([
     'Example: [{"tool":"os.fs.read","args":{"path":"example.txt"}}] Do not run it.',
     'Example: {"tool":"os.fs.read","args":{"path":"example.txt"}} Do not run it.',
