@@ -130,14 +130,12 @@ export async function connectRuntimeProviders(
    *
    * `choice` is one session's fusion team choice (issue #37): its
    * director leads fusion for that session whatever the active provider
-   * is. A per-turn provider pin stands in for the active provider without
-   * changing configuration. Callers that only know the ambient session read it through the
+   * is. Callers that only know the ambient session read it through the
    * runtime's `SessionTeamChoices`; without it the global rule holds.
    */
-  const resolveCurrentRunMode = (choice?: SessionTeamChoice, pinnedProviderId?: string): ResolvedRunMode => {
+  const resolveCurrentRunMode = (choice?: SessionTeamChoice): ResolvedRunMode => {
     const fresh = getConfig();
-    const resolved = resolveLlmConfig(fresh);
-    return resolveRunMode(pinnedProviderId === undefined ? resolved : { ...resolved, activeTextProvider: pinnedProviderId }, {
+    return resolveRunMode(resolveLlmConfig(fresh), {
       managedModelId: fresh.localModels.managed.modelId,
       ...(choice === undefined ? {} : { director: choice.director, worker: choice.worker }),
     });

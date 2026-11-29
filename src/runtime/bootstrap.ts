@@ -1,3 +1,4 @@
+import { resolveVisionRunLocalOnly } from "./vision-local-only.js";
 import { createVisionRequestPreparer } from "./vision-request.js";
 import { readOsSandboxSettings, warmLinuxSystemInventory } from "../sandbox/os-sandbox.js";
 import { SecretKeychain } from "../config/secret-store.js";
@@ -562,10 +563,8 @@ export async function createAgentRuntime(
   // turn service sets and releases it; this is the one live run mode the
   // rest of the runtime reads.
   const sessionTeam = createSessionTeamChoices();
-  const resolveSessionRunMode = (): ResolvedRunMode => {
-    const frame = turnContext.getStore();
-    return resolveCurrentRunMode(sessionTeam.get(frame?.sessionId), frame?.pinnedProviderId);
-  };
+  const resolveSessionRunMode = (): ResolvedRunMode =>
+    resolveCurrentRunMode(sessionTeam.get(turnContext.getStore()?.sessionId));
   builtProviderIds = () => providerRegistry.listIds();
 
   const bootstrapLlmSlice = resolveActiveLlmSlice();
@@ -636,10 +635,7 @@ export async function createAgentRuntime(
   registerRuntimeVisionTools({ config, toolRegistry, resolveCurrentVisionProvider, resolveTurnVisionProvider: modelContext.resolveTurnVisionProvider,
     prepareVisionRequest: createVisionRequestPreparer({ readConfig: getConfig, turnBudget: fusionTurnBudget,
       dailyBudget: () => dailySpendLimit.budget,
-      localOnly: () => {
-        const mode = resolveSessionRunMode();
-        return mode.stored === "local" && mode.effective === "local";
-      },
+      localOnly: () => resolveVisionRunLocalOnly(resolveLlmConfig(getConfig()), turnContext.getStore()?.pinnedProviderId),
       endpoint: provider => providerRegistry.getImageRequestPolicy(provider),
     }), logger });
   registerRuntimeImageTools({ toolRegistry, dangerous, getAnalytics: observability.getAnalytics, emitAgentLoopEventFor });

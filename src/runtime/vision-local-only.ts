@@ -1,3 +1,5 @@
+import { resolveRunMode } from "../llm/run-mode/index.js";
+import type { ResolvedLlmConfig } from "../llm/provider/registry/provider-types.js";
 import type { UserLlmProviderEntry } from "../config/llm-config.js";
 import type { ToolContext } from "../tools/tool-registry.js";
 
@@ -14,4 +16,10 @@ export function resolveVisionLocalOnly(
     return ctx.modelMode === "local" && ctx.modelModeSource !== "legacy";
   }
   return (entry?.modelModes?.[ctx.model ?? providerModel ?? ""] ?? entry?.modelMode) === "local";
+}
+
+/** Pins change only pixel admission; general turn routing stays as on main. */
+export function resolveVisionRunLocalOnly(resolved: ResolvedLlmConfig, pinnedProviderId?: string): boolean {
+  const mode = resolveRunMode(pinnedProviderId === undefined ? resolved : { ...resolved, activeTextProvider: pinnedProviderId });
+  return mode.stored === "local" && mode.effective === "local";
 }

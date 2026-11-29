@@ -868,7 +868,7 @@ export function createRuntimeTurnService(
     // the local run mode, Fusion or a turn that is already pinned. Set
     // every turn (null when nothing routed), so a turn that threw before
     // its `finally` cannot leave its head on the next one.
-    const turnRunMode = resolveCurrentRunMode(teamChoice, runOptions.providerId);
+    const turnRunMode = resolveCurrentRunMode(teamChoice);
     // The director leads only while it makes fusion effective.
     const director = runOptions.providerId === undefined ? turnRunMode.director : undefined;
     const routedProviderId = routeTurnProvider({

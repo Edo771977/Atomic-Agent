@@ -34,6 +34,9 @@ const cases: Case[] = [
   { id: "writer-fusion-setup", writer: "setup" },
   { id: "writer-fusion-setup-image-leg", writer: "setup", setupOtherDirector: true, image: true },
   { id: "writer-wizard", writer: "wizard", image: true },
+  { id: "local-then-cloud-pin", active: "embed", pin: "remote", prior: true, mode: "cloud" },
+  { id: "stored-local-cloud-pin", active: "embed", pin: "remote", runMode: "local", mode: "cloud", image: true },
+  { id: "fusion-other-pin", pin: "other", runMode: "fusion", mode: "cloud" },
 ];
 interface Reference { sha256: string; bytes: number; roles: string[]; tools: string[]; error?: string }
 const references: { mainCommit: string; normalization: string; cases: Record<string, Reference> } = capture
