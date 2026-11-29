@@ -575,7 +575,7 @@ describe("fusion.delegate", () => {
 
   it("runs a local worker in the parent's folder, with that folder's workspace once the folder changed (issue #1121, ATO-1601)", async () => {
     // The real factory: bootstrap folder /boot, parent switched live to /selected.
-    const factories = createRuntimeSessionFactories("/boot", { save: () => {} }, () => null);
+    const factories = createRuntimeSessionFactories("/boot", { save: () => true }, () => null);
     const create = vi.fn(factories.createEphemeralSession);
     const runTurn = vi.fn(async (session: SessionState) => {
       expect(session.workingDir).toBe("/selected");
@@ -604,7 +604,7 @@ describe("fusion.delegate", () => {
   });
 
   it("runs a local worker in the startup folder without inheriting a workspace (issue #1121)", async () => {
-    const factories = createRuntimeSessionFactories("/boot", { save: () => {} }, () => null);
+    const factories = createRuntimeSessionFactories("/boot", { save: () => true }, () => null);
     const create = vi.fn(factories.createEphemeralSession);
     const runTurn = vi.fn(async (session: SessionState) => {
       expect(session.workingDir).toBe("/boot");

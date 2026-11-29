@@ -5,6 +5,7 @@ import { dirname } from "node:path";
 import { getConfig } from "../config/index.js";
 import {
   stripEphemeral,
+  sessionBirthId,
   type SessionState,
   type SessionStatus,
 } from "./session-state.js";
@@ -227,11 +228,18 @@ function endingParams(ending: TurnEnding): {
 
 export const SESSION_TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
+const TOMBSTONE_SCHEMA = `CREATE TABLE IF NOT EXISTS session_tombstones (
+  id TEXT NOT NULL, birth_id TEXT NOT NULL DEFAULT 'legacy', deleted_at INTEGER NOT NULL,
+  PRIMARY KEY (id, birth_id))`;
+const STORED_BIRTH = `CASE WHEN json_valid(payload) THEN
+  CASE WHEN json_type(payload, '$.birthId') = 'text' THEN COALESCE(NULLIF(json_extract(payload, '$.birthId'), ''), 'legacy')
+  ELSE 'legacy' END ELSE 'legacy' END`;
+
 interface SessionTombstoneStatements {
   remember: Database.Statement;
   exists: Database.Statement;
   forget: Database.Statement;
-  newerBirth: Database.Statement;
+  currentBirth: Database.Statement;
   prune: Database.Statement;
 }
 
@@ -413,7 +421,7 @@ export class SessionStore {
   private readonly countUnreadableStmt: Database.Statement;
   private readonly chatLinesStmt: Database.Statement;
   private readonly deleteStmt: Database.Statement;
-  private readonly discardedIncognito = new Map<string, number>();
+  private readonly discardedIncognito = new Map<string, Set<string>>();
   private tombstoneStatements: SessionTombstoneStatements | null = null;
   private readonly finishTurnStmt: Database.Statement;
   /**
@@ -666,8 +674,8 @@ export class SessionStore {
    * row a turn has marked. Only the turn's own end — `finishTurn` or
    * `releaseTurn` — moves it, and takes the mark off.
    */
-  save(state: SessionState): void {
-    this.write(state, false);
+  save(state: SessionState): boolean {
+    return this.write(state, false);
   }
 
   /**
@@ -953,8 +961,7 @@ export class SessionStore {
     endsTurn: boolean,
     onlyExisting = false,
   ): boolean {
-    const discardedAt = this.discardedIncognito.get(state.id);
-    if (discardedAt !== undefined && state.createdAt <= discardedAt) return false;
+    if (this.discardedIncognito.get(state.id)?.has(sessionBirthId(state))) return false;
     if (isIncognitoSession(state)) {
       this.openIncognito.add(state.id);
       const mark = state.incognito!;
@@ -985,7 +992,6 @@ export class SessionStore {
         status === state.status ? state : { ...state, status };
       if (stored === undefined) {
         this.insertStmt.run(this.serialize(next, archive));
-        this.sessionTombstones().forget.run(next.id);
         this.invalidateSessionSearch(next.id);
         return true;
       }
@@ -1133,7 +1139,6 @@ export class SessionStore {
             this.serialize(endLiveTurn(state), null),
           ) as { changes: number };
           if (result.changes > 0) {
-            this.sessionTombstones().forget.run(state.id);
             this.invalidateSessionSearch(state.id);
             inserted.push(state.id);
           }
@@ -1547,25 +1552,33 @@ export class SessionStore {
     return deleted;
   }
 
-  /** createdAt identifies the birth; updatedAt never authorizes resurrection. */
+  /** Timestamps are descriptive; only the opaque birth identity authorizes writes. */
   private acceptSessionBirth(state: SessionState): boolean {
-    const discardedAt = this.discardedIncognito.get(state.id);
-    if (discardedAt !== undefined && state.createdAt <= discardedAt) return false;
+    const birthId = sessionBirthId(state);
+    if (this.discardedIncognito.get(state.id)?.has(birthId)) return false;
     const statements = this.sessionTombstones();
-    const deleted = statements.exists.get(state.id) as { deletedAt: number } | undefined;
-    if (!Number.isFinite(state.createdAt) || (deleted && state.createdAt <= deleted.deletedAt)) return false;
-    // A new birth consumed its tombstone: old copies still cannot replace it.
-    return statements.newerBirth.get(state.id, state.createdAt) === undefined;
+    if (statements.exists.get(state.id, birthId) !== undefined) return false;
+    const current = statements.currentBirth.get(state.id) as { birthId: string } | undefined;
+    return current === undefined || current.birthId === birthId;
   }
 
   private sessionTombstones(): SessionTombstoneStatements {
     if (this.tombstoneStatements !== null) return this.tombstoneStatements;
-    this.db.exec("CREATE TABLE IF NOT EXISTS session_tombstones (id TEXT PRIMARY KEY, deleted_at INTEGER NOT NULL)");
+    this.db.exec(TOMBSTONE_SCHEMA);
+    const hasBirthColumn = () => (this.db.prepare("PRAGMA table_info(session_tombstones)").all() as { name: string }[])
+      .some(column => column.name === "birth_id");
+    if (!hasBirthColumn()) this.db.transaction(() => {
+      if (hasBirthColumn()) return; // Another connection may have migrated while we waited.
+      this.db.exec("ALTER TABLE session_tombstones RENAME TO session_tombstones_legacy");
+      this.db.exec(TOMBSTONE_SCHEMA);
+      this.db.exec("INSERT INTO session_tombstones (id, birth_id, deleted_at) SELECT id, 'legacy', deleted_at FROM session_tombstones_legacy");
+      this.db.exec("DROP TABLE session_tombstones_legacy");
+    }).immediate();
     return this.tombstoneStatements = {
-      remember: this.db.prepare("INSERT OR IGNORE INTO session_tombstones (id, deleted_at) SELECT id, ? FROM sessions WHERE id = ?"),
-      exists: this.db.prepare("SELECT deleted_at AS deletedAt FROM session_tombstones WHERE id = ?"),
+      remember: this.db.prepare(`INSERT OR IGNORE INTO session_tombstones (id, birth_id, deleted_at) SELECT id, ${STORED_BIRTH}, ? FROM sessions WHERE id = ?`),
+      exists: this.db.prepare("SELECT 1 FROM session_tombstones WHERE id = ? AND birth_id = ?"),
       forget: this.db.prepare("DELETE FROM session_tombstones WHERE id = ?"),
-      newerBirth: this.db.prepare("SELECT 1 FROM sessions WHERE id = ? AND created_at > ?"),
+      currentBirth: this.db.prepare(`SELECT ${STORED_BIRTH} AS birthId FROM sessions WHERE id = ?`),
       prune: this.db.prepare("DELETE FROM session_tombstones WHERE deleted_at < ?"),
     };
   }
@@ -1574,8 +1587,10 @@ export class SessionStore {
     const incognito = this.openIncognito.has(id) || storedSessionIsIncognito(this.db, id);
     if (incognito) this.setSecureDelete(true);
     let before: string | undefined, after: string | undefined;
+    let discardedBirth: string | undefined;
     this.db.transaction(() => {
       before = this.sessionSearchVersion();
+      if (incognito) discardedBirth = (this.sessionTombstones().currentBirth.get(id) as { birthId: string } | undefined)?.birthId;
       const now = Date.now();
       this.sessionTombstones().prune.run(now - SESSION_TOMBSTONE_TTL_MS);
       if (incognito) this.sessionTombstones().forget.run(id);
@@ -1589,7 +1604,11 @@ export class SessionStore {
     })();
     this.notifySessionSearch(id, before, after);
     if (!incognito) return;
-    this.discardedIncognito.set(id, Date.now());
+    if (discardedBirth !== undefined) {
+      const retired = this.discardedIncognito.get(id) ?? new Set<string>();
+      retired.add(discardedBirth);
+      this.discardedIncognito.set(id, retired);
+    }
     this.openIncognito.delete(id);
     this.ownedIncognitoMarks.delete(id);
     // ATO-586: the zeroed pages reach the database file and the WAL that

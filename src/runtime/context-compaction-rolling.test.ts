@@ -48,7 +48,7 @@ function fixture(options: { state?: SessionState; facts?: CompactionRouteFacts; 
   let stored = options.state ?? history();
   const config: CompactionConfig = { ...createCompactionDefaults(), summaryMaxTokens: 250, ...options.config };
   const complete = vi.fn(async (_params: LlmStreamParams) => completion());
-  const save = vi.fn((next: SessionState) => { stored = next; });
+  const save = vi.fn((next: SessionState) => { stored = next; return true; });
   const route = vi.fn((_id: string, providerId?: string) => ({ providerId: providerId ?? "current", transport: "grammar" as const, serverTemplate: true, ...options.facts }));
   const turnController = new TurnController();
   const sessionStore = { load: (id: string) => id === stored.id ? stored : null, save };

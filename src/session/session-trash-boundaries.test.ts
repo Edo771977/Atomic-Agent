@@ -143,7 +143,7 @@ describe("session search and the Trash flag", () => {
     else store[writer](fresh);
     expect(store.load(fresh.id)?.turns).toEqual(fresh.turns);
     const db = new DatabaseCtor(join(tmp, "sessions.sqlite"));
-    try { expect(db.prepare("SELECT id FROM session_tombstones WHERE id = ?").get(fresh.id)).toBeUndefined(); }
+    try { expect(db.prepare("SELECT id FROM session_tombstones WHERE id = ?").get(fresh.id)).toEqual({ id: fresh.id }); }
     finally { db.close(); }
     store.save({ ...stale, updatedAt: 5000 });
     store.finishTurn(stale);
@@ -186,6 +186,22 @@ describe("session search and the Trash flag", () => {
       chat("new-delete", "hello"); store.delete("new-delete");
       expect(db.prepare("SELECT id FROM session_tombstones ORDER BY id").all()).toEqual([{ id: "new-delete" }]);
     } finally { db.close(); }
+  });
+
+  it.each([1000, 500])("allows a genuinely new birth at clock %s without a pause", clock => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+    chat("same-clock", "old"); const stale = store.load("same-clock")!;
+    store.delete(stale.id);
+    now.mockReturnValue(clock);
+    const fresh = createEmptySessionState({ id: stale.id, workingDir: "/w" });
+    store.save(fresh);
+    expect(store.load(stale.id)?.birthId).toBe(fresh.birthId);
+    expect(store.load(stale.id)).not.toBeNull();
+    store.save({ ...stale, createdAt: 9999999999999, updatedAt: 9999999999999 });
+    expect(store.load(stale.id)?.birthId).toBe(fresh.birthId);
+    store.delete(fresh.id);
+    store.save({ ...stale, createdAt: 9999999999999 });
+    expect(store.load(stale.id)).toBeNull();
   });
 
   it("preserves stored Trash against a stale save on disk, with incremental notifications", () => {

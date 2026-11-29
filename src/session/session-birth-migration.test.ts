@@ -1,0 +1,27 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Database as DatabaseCtor } from "../native/load-better-sqlite3.js";
+import { SessionStore } from "./session-store.js";
+import { createEmptySessionState } from "./session-state.js";
+let store: SessionStore | undefined;
+let dir: string | undefined;
+afterEach(() => { store?.close(); if (dir) rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
+it("migrates timestamp-only tombstones and blocks legacy copies with forged timestamps", () => {
+  vi.spyOn(Date, "now").mockReturnValue(1000);
+  dir = mkdtempSync(join(tmpdir(), "session-birth-migration-"));
+  const file = join(dir, "sessions.sqlite");
+  const db = new DatabaseCtor(file);
+  db.exec("CREATE TABLE session_tombstones (id TEXT PRIMARY KEY, deleted_at INTEGER NOT NULL); INSERT INTO session_tombstones VALUES ('legacy', 1000)");
+  db.close();
+  store = new SessionStore({ dbFile: file });
+  const legacy = createEmptySessionState({ id: "legacy", workingDir: "/w" });
+  delete legacy.birthId;
+  store.save({ ...legacy, createdAt: 999999999 });
+  expect(store.load(legacy.id)).toBeNull();
+  const fresh = createEmptySessionState({ id: "legacy", workingDir: "/w" });
+  store.save(fresh);
+  expect(store.load(legacy.id)).not.toBeNull();
+  expect(store.load(legacy.id)?.birthId).toBe(fresh.birthId);
+});

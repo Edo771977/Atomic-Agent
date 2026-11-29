@@ -18,7 +18,7 @@ function fakeStore() {
       const row = rows.get(id);
       return row === undefined ? null : (JSON.parse(row) as SessionState);
     },
-    save: (state: SessionState): void => { rows.set(state.id, JSON.stringify(state)); },
+    save: (state: SessionState): boolean => { rows.set(state.id, JSON.stringify(state)); return true; },
   };
 }
 

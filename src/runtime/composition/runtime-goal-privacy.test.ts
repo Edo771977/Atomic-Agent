@@ -22,7 +22,7 @@ it("isolates the goal judge for Y from the real chat goal-judge:Y, including aft
     },
   });
   const runner = createRuntimeGoalRunner({
-    sessionStore: { load: () => null, save: () => {} },
+    sessionStore: { load: () => null, save: () => true },
     llmComplete: request => provider.complete(request),
     slotManager: { sideCallSlotId: () => -1 }, resolveTransport: () => "grammar",
     logger: new StructuredLogger({ level: "error", sinks: [] }),
