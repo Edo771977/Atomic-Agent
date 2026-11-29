@@ -55,7 +55,7 @@ export async function remotePolicyUrls(run: Omit<GitRunOptions, "env">): Promise
   const inspect = async (args: string[]): Promise<string[]> => {
     const result = await runGit({ ...run, args });
     if (result.exitCode !== 0 || result.timedOut || result.truncated) throw new Error("Cannot inspect complete Git destinations for organization policy");
-    return result.stdout.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    return result.stdout.split(/\r?\n/).filter(Boolean);
   };
   const verb = run.args[0];
   if (verb === "clone") {
@@ -79,7 +79,7 @@ export async function remotePolicyUrls(run: Omit<GitRunOptions, "env">): Promise
       // Git accepts repository paths, SSH URLs and insteadOf aliases as
       // operands too. --get-url resolves those without contacting a server;
       // an unknown bare name is refused rather than treated as a group.
-      if (configured.exitCode === 0) urls.push(...configured.stdout.split(/\r?\n/).map(value => value.trim()).filter(Boolean));
+      if (configured.exitCode === 0) urls.push(...configured.stdout.split(/\r?\n/).filter(Boolean));
       else {
         await requireLiteralDestination(run, remote);
         urls.push(...await inspect(["ls-remote", "--get-url", "--", remote]));

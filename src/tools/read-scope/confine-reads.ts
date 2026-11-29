@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import { checkLocalGitSource } from "./git-local-read-scope.js";
 import { isInside } from "../../approval/fanout-scope.js";
-import type { DangerousToolOptions } from "../../approval/dangerous-tool.js";
+import { requireApproval, type DangerousToolOptions } from "../../approval/dangerous-tool.js";
 import { compressToolResult, type CompressedToolResult } from "../../compressor/result-compressor.js";
 import type { ReadScope } from "../../config/index.js";
 import { isFusionWorkerSessionId } from "../../session/fusion-worker-session.js";
@@ -279,7 +279,14 @@ export function confineReads(
             await checkLocalGitSource(url, repoRoot, async path => {
               const refused = await checkReadTarget(name, { path }, ctx, "os.fs.read");
               if (refused !== null) throw new Error(refused.summary);
-            });
+            }, { approveMore: async () => {
+              if (isFusionWorkerSessionId(ctx.sessionId) || options.approvals === undefined) throw new Error("Local Git inspection limit cannot be extended without operator approval");
+              await requireApproval({ ...options.approvals, approvalRequired: true }, {
+                sessionId: ctx.sessionId, tool: name, category: "fs_read_outside",
+                reason: "Local Git inspection exceeds 4096 path inspections. Approve one bounded extension up to 16384 inspections; every path still requires its existing read scope and protected-file checks.",
+                affectedResources: [url],
+              }, ctx.signal);
+            } });
           }
           await ctx.checkGitRemoteRead?.(urls, repoRoot);
         } });
