@@ -36,7 +36,8 @@ const NON_TOPIC_TAGS: ReadonlySet<string> = new Set([
 
 /** False for provenance/lifecycle tags that do not name a topic. */
 export function isTopicTag(tag: string): boolean {
-  return tag.length > 0 && !NON_TOPIC_TAGS.has(tag);
+  const asciiLower = tag.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+  return tag.length > 0 && !NON_TOPIC_TAGS.has(asciiLower);
 }
 
 export interface TagCluster {

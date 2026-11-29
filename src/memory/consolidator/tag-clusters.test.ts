@@ -42,6 +42,10 @@ describe("clusterByTag (#903)", () => {
     expect(out).toEqual([]);
   });
 
+  it.each(["Reflection", "REFLECTION", "Superseded", "SUPERSEDED"])("never uses case variant %s as a topic", (tag) => {
+    expect(clusterByTag([note(1, [tag]), note(2, [tag]), note(3, [tag])], 3, 5)).toEqual([]);
+  });
+
   it("takes the rarer tag first and puts each note in one group only", () => {
     // `docker` is held by 3 notes, `build` by 6. Notes 1-3 carry both;
     // they go to the narrower `docker` group, and `build` is left with
