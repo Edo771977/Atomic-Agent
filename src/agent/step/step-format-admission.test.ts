@@ -50,6 +50,30 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
   return { run: () => executeStep(ctx, deps), noop, dispatch, provider, events, registry, descriptors: ctx.toolDescriptors };
 }
 
+describe("fourth review: open Qwen reasoning is not an answer", () => {
+  const prose = [
+    "The user wants X. I should search memory first.",
+    "Hello there…",
+    "The user wants X. I should search memory first. ".repeat(12_000),
+  ];
+  it.each(prose.map((content, index) => ({ content, index })))("repairs reasoning-only initial content ($index)", async ({ content }) => {
+    const f = fixture([completion(content, { grammarSkipped: true }), completion(`</think>${answer}`)], QWEN_THINK_PROFILE);
+    const result = await f.run();
+    expect(result.terminal).toBe("turn");
+    expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: "Recovered." } }]);
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+  it.each(prose.map((content, index) => ({ content, index })))("rejects reasoning-only repair content ($index)", async ({ content }) => {
+    const f = fixture([completion("malformed"), completion(content, { grammarSkipped: true })], QWEN_THINK_PROFILE);
+    await expect(f.run()).rejects.toMatchObject({ name: "GrammarError", path: "repair_failed" });
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch).not.toHaveBeenCalled();
+  });
+});
+
 describe("executeStep format evidence under an open Qwen think", () => {
   const prose = [
     `I could run ${call} but I will not.`,

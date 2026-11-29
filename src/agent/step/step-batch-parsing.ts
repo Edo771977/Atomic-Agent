@@ -13,7 +13,7 @@ import { tryParseToolCalls, parseDepsFor, rawPreview, logTextPreview, replyFallb
 import { validateBatch } from "./step-batch-policy.js";
 import { GrammarError } from "../../llm/index.js";
 import { parseToolCalls } from "../../llm/grammar/tool-call-grammar.js";
-import { completionAssumesOpenReasoning, completionToolFormatText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
+import { completionAssumesOpenReasoning, completionFreeText, completionToolFormatText, getReasoningTagOptions, normalizeContent, resolveReasoning } from "./step-reasoning.js";
 import { judgeRepairedBatch, repairRefusedError } from "./step-json-repair.js";
 import { repairJsonText } from "../../llm/grammar/repair-tool-call-json.js";
 
@@ -314,6 +314,9 @@ function admitProseWithoutGrammar(
   if (completion.toolCalls?.length && parseDepsFor(completion, args.deps).toolTransport === "native_tools") return parsed;
   const { profile } = args.deps;
   const assumeOpen = args.assumesOpenReasoning(completion);
+  // Format evidence may retain an unclosed reasoning tail for rejecting
+  // embedded calls. It must never turn that tail into a visible answer.
+  if (completionFreeText(completion, profile, assumeOpen).trim().length === 0) return parsed;
   const text = completionToolFormatText(completion, profile, assumeOpen);
   if (parsed.ok && parsed.batch.calls.some(call => resolveToolName(call.tool, args.deps.registry) !== null) &&
     callLike(text, args.deps.registry, args.ctx.toolDescriptors)) return parsed;
