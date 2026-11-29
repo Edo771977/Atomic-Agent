@@ -153,6 +153,9 @@ function parseMember(
   }
   const split = splitTeamMemberRef(value);
   if (split === null) throw new ConfigValidationError(at, `empty model in ${JSON.stringify(value)}`);
+  if (split.providerId !== split.providerId.trim() || split.model !== split.model.trim() || /[\r\n\0\u200b]/.test(value)) {
+    throw new ConfigValidationError(at, `member must not contain surrounding whitespace or invisible characters: ${JSON.stringify(value)}`);
+  }
   if (!providerIds.has(split.providerId)) {
     throw new ConfigValidationError(at, `unknown provider id ${JSON.stringify(split.providerId)}`);
   }
