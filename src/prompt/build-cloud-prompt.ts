@@ -65,7 +65,10 @@ export function buildCloudPrompt(input: BuildPromptInput, stablePrefix: string, 
       loadedTools: prefixTokens("tool:"), sessionFacts: sectionTokens("session-facts"),
       profile: sectionTokens("profile"), worldSnapshot: sectionTokens("world"),
       recalled: sectionTokens("recalled"), memoryIndex: sectionTokens("memory-index"),
-      taskPolicy: sectionTokens("task-policy"), conversation: historyTokens, compaction: summaryTokens,
+      taskPolicy: sectionTokens("task-policy"),
+      // The project has its own diagnostic row; its bytes already live in the journal.
+      // Keep the complete history in the actual total, budgets and compaction accounting.
+      conversation: Math.max(0, historyTokens - sectionTokens("project")), compaction: summaryTokens,
       ...(sectionTokens("project") > 0 ? { project: sectionTokens("project") } : {}),
       ...(schemaTokens > 0 ? { toolSchema: schemaTokens } : {}), total },
     limits: defaultBudget(window ?? Number.MAX_SAFE_INTEGER, { conversation: cap, session: cap, worldSnapshot: cap }),

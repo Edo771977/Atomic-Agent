@@ -19,6 +19,20 @@ function input(cloud = false): BuildPromptInput {
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 
 describe("project instruction accounting without prompt diagnostics", () => {
+  it.each([false, true].flatMap(cloud => [20, 12_000].map(size => ({ cloud, size }))))(
+    "counts project content in one row only: cloud=$cloud, size=$size", ({ cloud, size }) => {
+      const i = input(cloud);
+      const plain = buildPrompt(i);
+      const rowGap = (p: ReturnType<typeof buildPrompt>) => contextUsageFromPrompt(p).sections.reduce((sum, row) => sum + row.tokens, 0) - p.tokens.total;
+      applySessionProject(i.session, { name: "scope", instructions: "policy ".repeat(size) });
+      const prompt = buildPrompt(i);
+      expect(Math.abs(rowGap(prompt) - rowGap(plain))).toBeLessThanOrEqual(2);
+      expect(hash(prompt.stablePrefix)).toBe(hash(plain.stablePrefix));
+      const body = cloud ? renderSessionProjectBody(i.session)! : prompt.tail.split("### project\n")[1]!.split("\n\n### ")[0]!;
+      expect(prompt.text).toContain(body);
+      expect(prompt.tokens.project).toBe(estimateTokens(body));
+    },
+  );
   it("counts the same instructions locally and in cloud while preserving all prefix hashes", () => {
     const counts: number[] = [];
     const hashes: string[] = [];
