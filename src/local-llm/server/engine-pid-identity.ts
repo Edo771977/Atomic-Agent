@@ -56,6 +56,17 @@ export function readRecordedEnginePid(pidPath: string): RecordedEnginePid | unde
 export function writeRecordedEnginePid(pidPath: string, record: RecordedEnginePid): void {
   writeFileSync(`${pidPath}.identity.json`, JSON.stringify(record), { mode: 0o600 });
 }
+/** Remove only this instance's tracking, including a partially registered child. */
+export function removeEnginePidFiles(pidPath: string, pid: number): void {
+  try {
+    if (readFileSync(pidPath, "utf8").trim() !== String(pid)) return;
+    unlinkSync(pidPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") return;
+  }
+  try { if (readRecordedEnginePid(pidPath)?.pid === pid) unlinkSync(`${pidPath}.identity.json`); }
+  catch { /* already gone or cannot remove */ }
+}
 /** Called only for the child just spawned from the known managed executable. */
 export async function recordEnginePid(pidPath: string, pid: number, executable: string): Promise<void> {
   // Tracking exists before any bounded OS probe (including a cold PowerShell).

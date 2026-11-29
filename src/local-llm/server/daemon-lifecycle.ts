@@ -113,7 +113,7 @@ import {
   type LoraAdapter,
 } from "./lora-adapter.js";
 import { noteReleaseTimeout, waitForProcessRelease } from "./process-release.js";
-import { dropNonEnginePid, judgeEnginePid, readRecordedEnginePid, recordEnginePid } from "./engine-pid-identity.js";
+import { dropNonEnginePid, judgeEnginePid, readRecordedEnginePid, recordEnginePid, removeEnginePidFiles } from "./engine-pid-identity.js";
 import {
   buildDaemonEnv,
   resolveManagedServerApiKey,
@@ -1812,11 +1812,7 @@ export async function stopDaemon(
     }
   }
 
-  try {
-    unlinkSync(pidPath);
-  } catch {
-    /* ignore */
-  }
+  removeEnginePidFiles(pidPath, pid);
 }
 
 export async function getDaemonStatus(
@@ -2066,11 +2062,7 @@ function abandonChild(pid: number, pidPath: string): void {
   } catch {
     /* already gone */
   }
-  try {
-    unlinkSync(pidPath);
-  } catch {
-    /* never written or already dropped */
-  }
+  removeEnginePidFiles(pidPath, pid);
 }
 
 export async function stopEmbeddingDaemon(
@@ -2152,11 +2144,7 @@ export async function stopEmbeddingDaemon(
     }
   }
 
-  try {
-    unlinkSync(pidPath);
-  } catch {
-    /* ignore */
-  }
+  removeEnginePidFiles(pidPath, pid);
 }
 
 export async function getEmbeddingDaemonStatus(
