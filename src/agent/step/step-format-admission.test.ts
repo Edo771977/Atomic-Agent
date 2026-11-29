@@ -125,6 +125,28 @@ describe("fourth review: complete-step parsing budget", () => {
   });
 });
 
+describe("fourth review: over-budget registered identities", () => {
+  it.each(['{"name":"test.noop","cmd":"ls"}', '{"tool":"test.noop"}'])("redacts a middle registered call beyond the structural budget: %s", async (body) => {
+    const text = `${"ordinary prose ".repeat(20_000)}${body}${" more prose".repeat(30_000)}`;
+    const f = fixture([completion("malformed"), completion(text, { grammarSkipped: true })]);
+    const result = await f.run();
+    expect(result.toolCalls).toEqual([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+
+  it("does not combine unrelated name and args prose tokens", async () => {
+    const text = `Note {data}. ${"ordinary prose ".repeat(20_000)}The label name: Alice is data. Later args: means arguments.`;
+    const f = fixture([completion(text, { grammarSkipped: true })]);
+    const result = await f.run();
+    expect(result.toolCalls).toEqual([{ tool: "reply", args: { text } }]);
+    expect(f.provider).toHaveBeenCalledTimes(1);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+});
+
 describe("executeStep format evidence under an open Qwen think", () => {
   const prose = [
     `I could run ${call} but I will not.`,
@@ -461,9 +483,10 @@ describe("third review: malformed calls never become implicit raw replies", () =
     }
   }
   it("scans middle calls and unquoted keys within the full bounded text", () => {
+    const { registry } = fixture([]);
     expect(callLike(`${"a".repeat(20_000)} ${call} ${"b".repeat(20_000)}`)).toBe(true);
     expect(callLike('[{tool:"test.noop",args:{}}]')).toBe(true);
-    expect(callLike(`${"a".repeat(270_000)} ${call} suffix`)).toBe(true);
+    expect(callLike(`${"a".repeat(270_000)} ${call} suffix`, registry)).toBe(true);
     expect(callLike(`${"a".repeat(270_000)} {"name":"my-app","version":"1"}`)).toBe(false);
   });
 });

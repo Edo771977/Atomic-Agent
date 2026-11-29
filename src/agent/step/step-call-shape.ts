@@ -87,9 +87,11 @@ export function callLike(text: string, registry?: Pick<ToolRegistry, "has" | "li
   };
   if (!text.includes("{")) return false;
   if (text.length <= SCAN_CHARS) return scan(text, true, 0);
-  // Beyond the structural budget use two linear token searches, never a gap regex.
-  const name = /["']?\b(?:tool|name)["']?\s*:/.exec(text);
-  if (name && /["']?\b(?:args|arguments)["']?\s*:/.test(text.slice(name.index + name[0].length))) return true;
+  // Beyond the structural budget match an actual registered identity.
+  // Unrelated name/args words in prose do not establish a call shape.
+  for (const match of text.matchAll(/["']?\b(?:tool|name)["']?\s*:\s*(["'])([^"'\\\r\n]+)\1/g)) {
+    if (registry ? resolveToolName(match[2]!, registry) !== null : identity(match[2]!) !== null) return true;
+  }
   return scan(text.slice(0, SCAN_CHARS), false, 0);
 }
 function skipSpace(text: string, from: number): number { while (from < text.length && /\s/.test(text[from]!)) from++; return from; }
