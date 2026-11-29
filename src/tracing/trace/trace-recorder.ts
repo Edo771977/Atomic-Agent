@@ -1,3 +1,4 @@
+import { processSecrets } from "../../error-reporting/process-secrets.js";
 import type { AgentLoopEvent } from "../../agent/agent-contract.js";
 import type { StepEvent } from "../../agent/step-events.js";
 import type { ToolCallPayload } from "../../llm/grammar/tool-call-grammar.js";
@@ -253,7 +254,11 @@ export function createTraceRecorder(
   } | null = null;
 
   const nextSeq = (): number => seq++;
-  const push = (event: TraceEvent): void => options.emit(event);
+  const push = (event: TraceEvent): void => {
+    const held = processSecrets();
+    // All emitted fields, including prompt/completion text and tool arguments.
+    options.emit(held.length > 0 ? maskSecretsDeep(event, held) : event);
+  };
 
   const onStepEvent = (inner: StepEvent): void => {
     if (currentStepIndex === null) return;

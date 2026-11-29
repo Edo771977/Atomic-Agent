@@ -20,7 +20,9 @@ import { clusterByTag, isTopicTag, normalizeClusteringTag } from "./tag-clusters
  *      this is **subgraph clustering**, not the full graph.
  *   3. Apply the size floor `minClusterSize`. Smaller components
  *      drop out.
- *   4. If `requireSharedTag` is `true`, split each CC by tag
+ *   4. In link-only mode, partition each CC by exact workingDir
+ *      (null is a separate group) and reapply the size floor.
+ *      If `requireSharedTag` is `true`, split each CC by tag
  *      cohesion: pick the most-common (tag, workingDir) pair,
  *      then **keep only members of that pair**. Global notes
  *      (workingDir=null) stay separate from project notes. The
@@ -111,10 +113,17 @@ export function clusterEpisodes(
     const component = bfsCc(seed, adjacency, visited);
     if (component.length < minSize) continue;
     if (!opts.requireSharedTag) {
-      components.push({
-        members: component.sort((a, b) => a - b),
-        sharedTags: [],
-      });
+      const byWorkingDir = new Map<string | null, number[]>();
+      for (const id of component) {
+        const workingDir = byId.get(id)!.workingDir;
+        const members = byWorkingDir.get(workingDir);
+        if (members) members.push(id);
+        else byWorkingDir.set(workingDir, [id]);
+      }
+      for (const members of byWorkingDir.values()) {
+        if (members.length < minSize) continue;
+        components.push({ members: members.sort((a, b) => a - b), sharedTags: [] });
+      }
       continue;
     }
     const trimmed = trimByMajorityTag(component, byId);
@@ -165,13 +174,14 @@ function bfsCc(
 }
 
 /** Pick one exact (topic tag, workingDir) group from the component.
- * Ties use the lexicographic JSON pair key for deterministic prompts.
+ * Ties compare the tag first, then workingDir (global notes first).
  */
 function trimByMajorityTag(
   ids: readonly number[],
   byId: Map<number, MemoryEntry>,
 ): MemoryCluster {
-  const groups = new Map<string, { tag: string; members: number[] }>();
+  type Group = { tag: string; workingDir: string | null; members: number[] };
+  const groups = new Map<string, Group>();
   for (const id of ids) {
     const entry = byId.get(id);
     if (!entry) continue;
@@ -182,15 +192,21 @@ function trimByMajorityTag(
       const key = JSON.stringify([tag, entry.workingDir]);
       const group = groups.get(key);
       if (group) group.members.push(id);
-      else groups.set(key, { tag, members: [id] });
+      else groups.set(key, { tag, workingDir: entry.workingDir, members: [id] });
     }
   }
   if (groups.size === 0) {
     return { members: [], sharedTags: [] };
   }
-  let best: { tag: string; members: number[] } | undefined;
-  for (const key of [...groups.keys()].sort()) {
-    const group = groups.get(key)!;
+  let best: Group | undefined;
+  const ordered = [...groups.values()].sort((a, b) => {
+    if (a.tag !== b.tag) return a.tag < b.tag ? -1 : 1;
+    if (a.workingDir === b.workingDir) return 0;
+    if (a.workingDir === null) return -1;
+    if (b.workingDir === null) return 1;
+    return a.workingDir < b.workingDir ? -1 : 1;
+  });
+  for (const group of ordered) {
     if (!best || group.members.length > best.members.length) best = group;
   }
   return {

@@ -1,3 +1,4 @@
+import { setLiveSecretEnv } from "./launch-only-secret.js";
 import { setDotenvKey } from "./dotenv-writer.js";
 import { ConfigValidationError, type UserConfigFile } from "./config-schema.js";
 import { ensureUserConfigFileSync, writeUserConfigFileSync } from "./config-file.js";
@@ -149,7 +150,7 @@ export function writeProviderApiKeyToDotenv(
   // Always mirror into the live environment, not only when unset: key
   // resolution reads `process.env`, so a session that just rewrote .env
   // must start using the new key now, not after a restart.
-  process.env[envKey] = trimmed;
+  setLiveSecretEnv(envKey, trimmed);
 }
 
 function mergeProviderIntoBlock(
