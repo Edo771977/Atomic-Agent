@@ -61,8 +61,8 @@ function transportError(message: string): Error {
 
 async function checkPublicSurfaces(key: string, mode: "complete" | "completeStream", corpus: string[]): Promise<void> {
   for (const form of corpus) {
-    const message = form.replace("K", key);
-    const safe = form.replace("K", "***");
+    const message = form.replace(/K(?=[^K]*$)/, () => key);
+    const safe = form.replace(/K(?=[^K]*$)/, "***");
     expect(redactProviderDetail(message, key), form).toBe(safe);
     const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
       defaultChatModel: "alias", fetchImpl: async () => new Response(JSON.stringify({ error: { message } }), { status: 401 }) });
@@ -103,6 +103,14 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(keys)("masks additional credential labels and quotes for %j", async key => {
+    await checkPublicSurfaces(key, mode, [
+      ...["tokens", "api_token", "auth_token", "refresh_token", "id_token", "password", "secret", "apikey", "API_KEY"]
+        .flatMap(label => [`${label}: K`, `${label} K`]),
+      "Authorization K", "authorization: Basic K", "Bearer: K",
+      ...["`K`", "«K»", "<K>", "&lt;K&gt;"].flatMap(quoted => [`key ${quoted}`, `api_key: ${quoted}`]),
+    ]);
+  });
   it.each(keys)("masks decoded JSON whitespace for %j", async key => {
     for (const form of ["Incorrect API key provided: K.\nYou can find…", "api_key: K..\tinvalid", "token\tK expired", "bearer\nK", "key K.\u2003invalid"]) {
       const message = form.replace("K", key);
