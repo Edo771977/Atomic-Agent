@@ -13,6 +13,7 @@ import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
 import { maskSecrets } from "./secret-detector.js";
 import { extractAnswerFailureTags } from "./answer-failure-tag.js";
 import { extractSubscriptionCliFailureTags } from "./subscription-cli-failure-tag.js";
+import { extractGrammarFailureTags } from "./grammar-failure-tag.js";
 import { extractUpstreamErrorDetail } from "./upstream-error-detail.js";
 import { safeProviderErrorType } from "./provider-error-type.js";
 
@@ -149,6 +150,8 @@ export interface ScrubbedErrorEvent {
    * `llmFailureTags`: they stay out of the fingerprint.
    */
   cliFailureTags?: Record<string, string>;
+  /** `grammar_path` / `grammar_skipped` (`grammar-failure-tag.ts`, ATO-2422). */
+  grammarFailureTags?: Record<string, string>;
   /** Path-stripped stack frames (basenames only — no home dir / username). */
   frames: SentryStackFrame[];
 }
@@ -539,5 +542,7 @@ export function scrubError(
   if (cliFailureTags !== undefined) {
     event.cliFailureTags = cliFailureTags;
   }
+  const grammarFailureTags = extractGrammarFailureTags(err);
+  if (grammarFailureTags !== undefined) event.grammarFailureTags = grammarFailureTags;
   return event;
 }
