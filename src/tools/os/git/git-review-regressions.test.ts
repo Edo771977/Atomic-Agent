@@ -52,6 +52,35 @@ describe("review 1: every effective destination", () => {
   });
 });
 
+describe("review 6: resolved destination approval", () => {
+  it.each(["fetch", "pull"])("%s rejects a resolved unsafe transport before approval", async verb => {
+    const root = mkdtempSync(join(tmpdir(), "git-review-approval-"));
+    try {
+      vi.spyOn(runner, "runGit").mockImplementation(async input => result(input, input.args.includes("get-url") ? "ext::inert-sentinel" : root));
+      const config = options();
+      const ask = vi.spyOn(config.approvals, "request");
+      const tool = verb === "pull" ? buildOsGitPullTool(config) : buildOsGitFetchTool(config);
+      await expect(tool.run({ remote: "origin" }, makeCtx(root))).rejects.toThrow(/refused Git transport/);
+      expect(ask).not.toHaveBeenCalled();
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
+  it.each(["fetch", "pull"])("%s previews its resolved URL without userinfo", async verb => {
+    const root = mkdtempSync(join(tmpdir(), "git-review-preview-"));
+    try {
+      vi.spyOn(runner, "runGit").mockImplementation(async input => result(input, input.args.includes("get-url") ? "https://user:secret@inert.invalid/repo" : root));
+      const config = options();
+      const ask = vi.spyOn(config.approvals, "request");
+      const tool = verb === "pull" ? buildOsGitPullTool(config) : buildOsGitFetchTool(config);
+      await tool.run({ remote: "origin" }, makeCtx(root));
+      const prompt = JSON.stringify(ask.mock.calls);
+      expect(prompt).toContain("https://inert.invalid/repo");
+      expect(prompt).not.toContain("secret");
+      expect(prompt).not.toContain("user:");
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
+
 describe("review 4: local fetch and pull sources", () => {
   it.each(["fetch", "pull"])("%s scopes direct and configured local sources before transfer", async verb => {
     const root = mkdtempSync(join(tmpdir(), "git-review-scope-"));

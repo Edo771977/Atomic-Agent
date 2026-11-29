@@ -1,4 +1,4 @@
-import { remotePolicyUrls, standardGitRemoteArgs } from "./git-remote-destinations.js";
+import { remotePolicyUrls, standardGitRemoteArgs, gitDestinationDisplay } from "./git-remote-destinations.js";
 import type { ToolContext } from "../../tool-registry.js";
 export { remotePolicyUrls } from "./git-remote-destinations.js";
 import { authorizeGitPolicyMutation } from "./git-mutation-approval.js";
@@ -101,7 +101,7 @@ export async function requireGitRemoteApproval(
       category: "git_remote",
       reason: request.reason,
       preview: request.preview,
-      affectedResources: request.affectedResources,
+      affectedResources: request.affectedResources.map(gitDestinationDisplay),
     },
     signal,
   );
@@ -112,9 +112,25 @@ export async function requireGitRemoteApproval(
  * github.com only, SSH in batch mode, and every byte of output scrubbed
  * of the token before it can reach the transcript or the trace.
  */
+export type GitRemoteRunOptions = Omit<GitRunOptions, "env"> & {
+  sessionId?: string;
+  checkGitRemoteRead?: ToolContext["checkGitRemoteRead"];
+  expectedRemoteUrls?: readonly string[];
+};
+
+export async function validateGitRemoteDestinations(run: GitRemoteRunOptions): Promise<string[]> {
+  const urls = await remotePolicyUrls(run);
+  for (const url of urls) refuseUnsafeGitTransport(`os.git.${run.args[0]}`, "url", url);
+  if (run.expectedRemoteUrls !== undefined && JSON.stringify(urls) !== JSON.stringify(run.expectedRemoteUrls)) {
+    throw new Error("Git destinations changed after approval; request a new decision");
+  }
+  if (run.args[0] === "fetch" || run.args[0] === "pull") await run.checkGitRemoteRead?.(urls, run.repo ?? run.workingDir);
+  return urls;
+}
+
 export async function runGitRemote(
   options: GitRemoteToolOptions,
-  run: Omit<GitRunOptions, "env"> & { sessionId?: string; checkGitRemoteRead?: ToolContext["checkGitRemoteRead"] },
+  run: GitRemoteRunOptions,
 ): Promise<GitRunResult> {
   const verb = run.args[0];
   if (verb === "clone" || verb === "fetch" || verb === "pull") {
@@ -123,9 +139,7 @@ export async function runGitRemote(
   }
   // Resolve even with URL-data and organization URL policies disabled:
   // insteadOf and configured remotes may hide an executable transport.
-  const urls = await remotePolicyUrls(run);
-  for (const url of urls) refuseUnsafeGitTransport(`os.git.${verb}`, "url", url);
-  if (verb === "fetch" || verb === "pull") await run.checkGitRemoteRead?.(urls, run.repo ?? run.workingDir);
+  const urls = await validateGitRemoteDestinations(run);
   if (activePolicy().rules.some(rule => rule.action === "webfetch" && rule.effect !== "allow") || (options.urlDataGuard ?? DEFAULT_URL_DATA_GUARD) !== "off") {
     for (const url of urls.filter(value => /^https?:\/\//i.test(value))) {
       const sessionId = run.sessionId ?? "git-no-session";

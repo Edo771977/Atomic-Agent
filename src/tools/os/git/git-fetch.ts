@@ -1,3 +1,4 @@
+import { gitDestinationDisplay } from "./git-remote-destinations.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
 import {
@@ -11,6 +12,7 @@ import {
   refuseWhenRemoteSyncOff,
   requireGitRemoteApproval,
   runGitRemote,
+  validateGitRemoteDestinations,
   type GitRemoteToolOptions,
 } from "./git-remote-policy.js";
 import { requireGitSuccess, runGit } from "./git-runner.js";
@@ -51,19 +53,20 @@ export function buildOsGitFetchTool(
       if (prune) args.push("--prune");
       if (all) args.push("--all");
       else args.push(remote);
-      const preview = `git ${args.join(" ")}`;
+      const remoteUrls = await validateGitRemoteDestinations({ repo: repoRoot, workingDir: ctx.workingDir, signal: ctx.signal, args, checkGitRemoteRead: ctx.checkGitRemoteRead });
+      const preview = `git ${args.map(gitDestinationDisplay).join(" ")}\nremote: ${remoteUrls.map(gitDestinationDisplay).join("\nremote: ")}`;
       await requireGitRemoteApproval(
         options,
         {
           sessionId: ctx.sessionId,
           tool: TOOL,
-          reason: `fetch ${all ? "all remotes" : remote} in ${repoRoot}`,
+          reason: `fetch ${all ? "all remotes" : gitDestinationDisplay(remote)} in ${repoRoot}`,
           preview,
-          affectedResources: [repoRoot],
+          affectedResources: [repoRoot, ...remoteUrls],
         },
         ctx.signal,
       );
-      const result = await runGitRemote(options, { checkGitRemoteRead: ctx.checkGitRemoteRead,
+      const result = await runGitRemote(options, { checkGitRemoteRead: ctx.checkGitRemoteRead, expectedRemoteUrls: remoteUrls,
         sessionId: ctx.sessionId,
         repo: repoRoot,
         workingDir: ctx.workingDir,

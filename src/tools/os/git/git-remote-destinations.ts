@@ -1,6 +1,19 @@
 import { runGit, type GitRunOptions } from "./git-runner.js";
 import { refuseOptionLike } from "./git-arg-guard.js";
 
+/** Display destinations without credentials; policy and transfer keep the original URL. */
+export function gitDestinationDisplay(value: string): string {
+  try {
+    const url = new URL(value);
+    if (!url.username && !url.password) return value;
+    url.username = "";
+    url.password = "";
+    return url.href;
+  } catch {
+    return value.replace(/^[^/@\s]+@(?=[^/]+:)/, "");
+  }
+}
+
 /** Repository-defined remote programs must not select an executable. */
 export async function standardGitRemoteArgs(run: Omit<GitRunOptions, "env">): Promise<string[]> {
   if (!["fetch", "pull", "push"].includes(run.args[0] ?? "")) return run.args;
