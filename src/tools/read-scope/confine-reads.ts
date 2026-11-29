@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { checkLocalGitSource } from "./git-local-read-scope.js";
 import { isInside } from "../../approval/fanout-scope.js";
 import type { DangerousToolOptions } from "../../approval/dangerous-tool.js";
 import { compressToolResult, type CompressedToolResult } from "../../compressor/result-compressor.js";
@@ -272,11 +273,13 @@ export function confineReads(
     install(name, async (args, ctx) => {
       const refusal = await checkReadTarget(name, args, ctx);
       if (refusal !== null) return refusal;
-      if (name === "os.git.fetch" || name === "os.git.pull") {
+      if (name === "os.git.fetch" || name === "os.git.pull" || name === "os.git.clone") {
         return inner.run(args, { ...ctx, checkGitRemoteRead: async (urls, repoRoot) => {
           for (const url of urls) {
-            const refused = await checkReadTarget(name, { url }, { ...ctx, workingDir: repoRoot }, "os.git.clone");
-            if (refused !== null) throw new Error(refused.summary);
+            await checkLocalGitSource(url, repoRoot, async path => {
+              const refused = await checkReadTarget(name, { path }, ctx, "os.fs.read");
+              if (refused !== null) throw new Error(refused.summary);
+            });
           }
           await ctx.checkGitRemoteRead?.(urls, repoRoot);
         } });

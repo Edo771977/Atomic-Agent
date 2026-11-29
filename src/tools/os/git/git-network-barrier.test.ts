@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { runCommand } from "../../../sandbox/command-runner.js";
 import { buildOsGitFetchTool } from "./git-fetch.js";
 import { buildOsGitPullTool } from "./git-pull.js";
@@ -9,6 +9,10 @@ import { buildOsGitPushTool } from "./git-push.js";
 import { buildOsGitCloneTool } from "./git-clone.js";
 import { makeApprovingGate, makeCtx, runGitRaw } from "./test-helpers.js";
 import { runGit } from "./git-runner.js";
+import { ToolRegistry } from "../../tool-registry.js";
+import { confineReads } from "../../read-scope/index.js";
+import * as scratchPaths from "../../read-scope/scratch-paths.js";
+import { makeDenyingGate } from "./test-helpers.js";
 
 const roots: string[] = [];
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
@@ -57,6 +61,55 @@ describe("round 3.1: command-line pack programs with real Git", () => {
     const trace = readFileSync(f.trace, "utf8");
     expect(trace).toContain(verb === "push" ? "--receive-pack=git-receive-pack" : "--upload-pack=git-upload-pack");
     expect(trace).not.toContain(`remote.${remote}.${property}=git-`);
+  });
+});
+
+function confined(verb: string) {
+  vi.spyOn(scratchPaths, "scratchDirs").mockReturnValue([]);
+  const registry = new ToolRegistry(), selected = tool(verb); registry.register(selected);
+  confineReads(registry, { grantedDirs: () => [], readScope: () => "working-dir", approvals: { approvals: makeDenyingGate(), approvalRequired: true } });
+  return { registry, selected };
+}
+
+describe("round 3.5: physical local Git sources", () => {
+  it.each(["path", "gitfile"])("keeps symlink/.. semantics for a relative %s", async kind => {
+    const f = await fixture(), privateRoot = join(f.root, "private"), alias = join(f.work, "alias.git");
+    mkdirSync(join(privateRoot, "deep"), { recursive: true }); mkdirSync(alias);
+    await runGitRaw(f.work, ["clone", "--bare", "-q", f.bare, join(privateRoot, "source")]);
+    await runGitRaw(f.work, ["clone", "--bare", "-q", f.bare, join(f.work, "source")]);
+    symlinkSync(process.platform === "win32" ? join(privateRoot, "deep") : relative(f.work, join(privateRoot, "deep")), join(f.work, "link"), process.platform === "win32" ? "junction" : "dir");
+    writeFileSync(join(alias, ".git"), "gitdir: ../link/../source\n");
+    const remote = kind === "path" ? "link/../source" : "alias.git";
+    expect((await runGitRaw(f.work, ["ls-remote", remote, "HEAD"])).stdout).toContain("HEAD");
+    const { registry, selected } = confined("fetch");
+    const refused = await registry.invoke(selected.name, { remote }, makeCtx(f.work)).then(value => value.status === "error", () => true);
+    expect(refused).toBe(true);
+  });
+  it.each(["fetch", "pull", "clone"].flatMap(verb => ["link", "gitfile", "gitfile-link"].flatMap(kind => ["explicit", "configured"].map(mode => ({ verb, kind, mode })))))("$verb rejects $mode $kind escaping the read scope", async ({ verb, kind, mode }) => {
+    const f = await fixture(), alias = join(f.work, "alias.git");
+    const link = join(f.work, "link.git");
+    if (kind !== "gitfile") symlinkSync(process.platform === "win32" ? f.bare : relative(f.work, f.bare), link, process.platform === "win32" ? "junction" : "dir");
+    if (kind === "link") {
+      symlinkSync(process.platform === "win32" ? f.bare : relative(f.work, f.bare), alias, process.platform === "win32" ? "junction" : "dir");
+    } else { mkdirSync(alias); writeFileSync(join(alias, ".git"), `gitdir: ${posix(relative(alias, kind === "gitfile-link" ? link : f.bare))}\n`); }
+    const source = relative(f.work, alias);
+    expect((await runGitRaw(f.work, ["ls-remote", source, "HEAD"])).stdout).toContain("HEAD");
+    if (mode === "configured") await runGitRaw(f.work, ["remote", "set-url", "origin", source]);
+    if (mode === "configured" && verb === "clone") await runGitRaw(f.work, ["config", `url.${posix(alias)}.insteadOf`, "scope-source:"]);
+    const { registry, selected } = confined(verb); vi.stubEnv("GIT_TRACE", f.trace);
+    const args = verb === "clone" ? { url: mode === "configured" ? "scope-source:" : source, dest: join(f.work, "cloned") } : { remote: mode === "configured" ? "origin" : source, branch: "main" };
+    const refused = await registry.invoke(selected.name, args, makeCtx(f.work)).then(value => value.status === "error", () => true);
+    expect(refused).toBe(true);
+    const trace = existsSync(f.trace) ? readFileSync(f.trace, "utf8") : "";
+    expect(trace).not.toMatch(/built-in: git (?:-c \S+ )*(?:fetch|pull|clone) /);
+  });
+
+  it.each(["fetch", "pull", "clone"])("%s still transfers an in-scope local repository", async verb => {
+    const f = await fixture(), inside = join(f.work, "inside.git"); await runGitRaw(f.work, ["clone", "--bare", "-q", f.bare, inside]);
+    await runGitRaw(f.work, ["remote", "set-url", "origin", inside]);
+    const { registry, selected } = confined(verb);
+    const actual = await registry.invoke(selected.name, { remote: "origin", branch: "main", url: inside, dest: join(f.work, "cloned") }, makeCtx(f.work));
+    expect(actual.status).toBe("ok");
   });
 });
 

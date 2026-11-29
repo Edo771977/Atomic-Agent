@@ -16,6 +16,7 @@ import {
   refuseWhenRemoteSyncOff,
   requireGitRemoteApproval,
   runGitRemote,
+  validateGitRemoteDestinations,
   type GitRemoteToolOptions,
 } from "./git-remote-policy.js";
 
@@ -89,6 +90,7 @@ export function buildOsGitCloneTool(
       if (branch) args.push("--branch", branch);
       if (depth !== undefined) args.push("--depth", String(depth));
       args.push("--", url, dest);
+      const remoteUrls = await validateGitRemoteDestinations({ repo: parent, workingDir: ctx.workingDir, signal: ctx.signal, args, checkGitRemoteRead: ctx.checkGitRemoteRead });
       const preview = `git ${args.join(" ")}`;
       await requireGitRemoteApproval(
         options,
@@ -102,6 +104,7 @@ export function buildOsGitCloneTool(
         ctx.signal,
       );
       const result = await runGitRemote(options, {
+        checkGitRemoteRead: ctx.checkGitRemoteRead, expectedRemoteUrls: remoteUrls,
         sessionId: ctx.sessionId,
         repo: parent,
         workingDir: ctx.workingDir,

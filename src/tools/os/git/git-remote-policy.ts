@@ -124,7 +124,7 @@ export async function validateGitRemoteDestinations(run: GitRemoteRunOptions): P
   if (run.expectedRemoteUrls !== undefined && JSON.stringify(urls) !== JSON.stringify(run.expectedRemoteUrls)) {
     throw new Error("Git destinations changed after approval; request a new decision");
   }
-  if (run.args[0] === "fetch" || run.args[0] === "pull") await run.checkGitRemoteRead?.(urls, run.repo ?? run.workingDir);
+  if (["fetch", "pull", "clone"].includes(run.args[0] ?? "")) await run.checkGitRemoteRead?.(urls, run.repo ?? run.workingDir);
   return urls;
 }
 
