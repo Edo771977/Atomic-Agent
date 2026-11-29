@@ -60,6 +60,33 @@ describe("round 3.1: command-line pack programs with real Git", () => {
   });
 });
 
+describe("round 3.3: remote groups are refused atomically", () => {
+  it.each(["origin", "./bundle.git"])("rejects an overlapping group named %s", async remote => {
+    const f = await fixture(); mkdirSync(join(f.work, "bundle.git"));
+    await runGitRaw(f.work, ["remote", "add", "first", f.bare]);
+    await runGitRaw(f.work, ["remote", "add", "other", `ext::${f.sentinel}`]);
+    await runGitRaw(f.work, ["config", "--add", `remotes.${remote}`, "first"]);
+    await runGitRaw(f.work, ["config", "--add", `remotes.${remote}`, "other"]);
+    const message = await tool("fetch").run({ remote }, makeCtx(f.work)).then(value => value.summary, (error: Error) => error.message);
+    expect(message).toMatch(/group.*refused/i);
+    expect((await runCommand("git", ["show-ref", "--verify", "refs/remotes/first/main"], { cwd: f.work, env: process.env })).exitCode).not.toBe(0);
+  });
+  it.each(["fetch", "pull"].flatMap(verb => ["single", "multiple"].map(kind => ({ verb, kind }))))("$verb refuses $kind remotes group before its first member", async ({ verb, kind }) => {
+    const f = await fixture();
+    const before = (await runGitRaw(f.work, ["rev-parse", "refs/remotes/origin/main"])).stdout.trim();
+    await runGitRaw(f.work, ["-c", "commit.gpgsign=false", "commit", "--allow-empty", "-qm", "advance"]);
+    await runGitRaw(f.work, ["push", "--receive-pack=git-receive-pack", "-q", "origin", "main"]);
+    await runGitRaw(f.work, ["update-ref", "refs/remotes/origin/main", before]);
+    await runGitRaw(f.work, ["remote", "add", "other", `ext::${f.sentinel}`]);
+    await runGitRaw(f.work, ["config", "--add", "remotes.bundle", kind === "single" ? "origin other" : "origin"]);
+    if (kind === "multiple") await runGitRaw(f.work, ["config", "--add", "remotes.bundle", "other"]);
+    const message = await tool(verb).run({ remote: "bundle" }, makeCtx(f.work)).then(value => value.summary, (error: Error) => error.message);
+    const after = (await runGitRaw(f.work, ["rev-parse", "refs/remotes/origin/main"])).stdout.trim();
+    expect(after, "a refused group must not fetch its first member").toBe(before);
+    expect(message).toMatch(/group.*refused/i); expect(existsSync(f.marker)).toBe(false);
+  });
+});
+
 function installHelper(f: Awaited<ReturnType<typeof fixture>>, name: string) {
   const bin = join(f.root, "bin"); mkdirSync(bin, { recursive: true });
   const helper = join(bin, `git-remote-${name}`);

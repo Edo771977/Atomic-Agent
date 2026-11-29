@@ -8,7 +8,7 @@ import * as runner from "./git-runner.js";
 
 afterEach(() => { installPolicy(null); vi.restoreAllMocks(); });
 describe("independent Git URL decisions", () => {
-  it.each(["origin", "git@fixture.test:repo.git", "./fixture.git"])("preserves ordinary Git outcomes for %s when it is not a configured remote name", async target => {
+  it.each(["git@fixture.test:repo.git", "./fixture.git"])("preserves ordinary Git outcomes for %s when it is not a configured remote name", async target => {
     installPolicy({ sources: [], mcpAllowlists: [], rules: [] });
     const calls: string[][] = [];
     vi.spyOn(runner, "runGit").mockImplementation(async input => {
@@ -23,6 +23,20 @@ describe("independent Git URL decisions", () => {
     expect(result.exitCode).toBe(128);
     expect(result.stderr).toBe("fixture Git outcome");
     expect(calls.at(-1)).toContain("fetch");
+  });
+  it("refuses an unknown bare operand before transfer or approval", async () => {
+    installPolicy({ sources: [], mcpAllowlists: [], rules: [] });
+    const calls: string[][] = [];
+    vi.spyOn(runner, "runGit").mockImplementation(async input => {
+      const metadata = gitTestMetadataProbe(input);
+      if (metadata !== undefined) return metadata;
+      calls.push(input.args);
+      return { exitCode: 2, stdout: "", stderr: "missing remote", timedOut: false, truncated: false, args: input.args } as never;
+    });
+    const { options, prompts } = recordingGate(true);
+    await expect(runGitRemote({ ...options, isRemoteSyncEnabled: () => true, env: {} }, { args: ["fetch", "w331-nonexistent-remote"], repo: tmpdir(), workingDir: tmpdir(), sessionId: "fixture", signal: new AbortController().signal })).rejects.toThrow("Git `remote` must identify a configured remote, URL or local path");
+    expect(calls.every(args => args[0] !== "fetch")).toBe(true);
+    expect(prompts).toHaveLength(0);
   });
   it("checks URL data after resolving a Git URL rewrite instead of a configured remote", async () => {
     installPolicy({ sources: [], mcpAllowlists: [], rules: [] });
