@@ -85,6 +85,26 @@ describe("vision through a real runTurn and HTTP transport", () => {
     expect(traffic.filter(body => JSON.stringify(body.messages ?? []).includes("image_url"))).toEqual([]);
   });
 
+  it("a cloud turn pin supersedes saved Local without changing or leaking the configured route", async () => {
+    const path = getUserConfigPath(join(root, "state"));
+    const config = JSON.parse(readFileSync(path, "utf8"));
+    config.llm.activeTextProvider = "embed"; config.llm.activeEmbeddingProvider = "embed";
+    config.llm.runMode = { mode: "local" };
+    config.llm.providers.push({ id: "embed", kind: "llama-server", url: "http://192.0.2.2:9000" });
+    config.localModels.url = "http://192.0.2.2:9000";
+    writeUserConfigFileSync(path, config); resetConfigCache();
+    runtime = await createAgentRuntime({ workingDir: join(root, "work"), approvalLevel: 5, overrides: { browserBackend: new FakeBrowserBackend(), disableStreaming: true } });
+    const read = vi.spyOn(images, "loadImageFile");
+    await runtime.runTurn(runtime.createSession(), "Inspect shot.png", { providerId: "remote", model: "vis-1" });
+    expect(traffic.filter(body => JSON.stringify(body.messages ?? []).includes("image_url"))).toHaveLength(1);
+    expect(read).toHaveBeenCalledOnce();
+    expect(JSON.parse(readFileSync(path, "utf8")).llm).toMatchObject({ activeTextProvider: "embed", runMode: { mode: "local" } });
+    traffic.length = 0; read.mockClear();
+    await runtime.runTurn(runtime.createSession(), "Inspect shot.png");
+    expect(traffic.filter(body => JSON.stringify(body.messages ?? []).includes("image_url"))).toHaveLength(0);
+    expect(read).not.toHaveBeenCalled();
+  });
+
   for (const kind of ["openai-compatible", "llama-server"] as const) {
     it.each(["derived", "provider-local", "run-local", "model-pin", "shield", "shield-off", "upsert-default", "saved-default", "unloaded-off"] as const)(`${kind} on a public URL follows explicit posture (%s)`, async posture => {
       const url = "http://192.0.2.2:9000";

@@ -562,8 +562,10 @@ export async function createAgentRuntime(
   // turn service sets and releases it; this is the one live run mode the
   // rest of the runtime reads.
   const sessionTeam = createSessionTeamChoices();
-  const resolveSessionRunMode = (): ResolvedRunMode =>
-    resolveCurrentRunMode(sessionTeam.get(turnContext.getStore()?.sessionId));
+  const resolveSessionRunMode = (): ResolvedRunMode => {
+    const frame = turnContext.getStore();
+    return resolveCurrentRunMode(sessionTeam.get(frame?.sessionId), frame?.pinnedProviderId);
+  };
   builtProviderIds = () => providerRegistry.listIds();
 
   const bootstrapLlmSlice = resolveActiveLlmSlice();
