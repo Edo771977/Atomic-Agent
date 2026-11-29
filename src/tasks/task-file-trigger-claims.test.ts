@@ -18,6 +18,18 @@ beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "w23-atomic-")); stores = []
 afterEach(() => { for (const store of stores) store.close(); rmSync(dir, { recursive: true, force: true }); });
 
 describe("atomic durable file-trigger tasks", () => {
+  it("prunes without a write lock when no receipt is expired", () => {
+    const a = open(); const now = Date.now();
+    a.createFileTrigger("fresh", input, now);
+    const writer = new Database(join(dir, "tasks.sqlite"));
+    try {
+      writer.exec("BEGIN IMMEDIATE");
+      expect(a.pruneFileTriggerClaims(now + 1)).toBe(0);
+    } finally { writer.exec("ROLLBACK"); writer.close(); }
+    // No throttle may defer a receipt that is actually due.
+    expect(a.pruneFileTriggerClaims(now + 86_400_000)).toBe(1);
+  });
+
   it("expires and prunes receipts after 24 hours", () => {
     const a = open(); const now = Date.now();
     a.createFileTrigger("expired", input, now - 86_400_001);

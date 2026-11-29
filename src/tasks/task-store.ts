@@ -582,7 +582,10 @@ export class TaskStore {
 
   /** Also called at startup and by scheduler ticks, even without new file events. */
   pruneFileTriggerClaims(now: number = Date.now()): number {
-    return this.db.prepare("DELETE FROM task_file_trigger_claims WHERE created_at <= ?").run(now - FILE_TRIGGER_RECEIPT_TTL_MS).changes;
+    const cutoff = now - FILE_TRIGGER_RECEIPT_TTL_MS;
+    // Indexed read: idle ticks must not contend with the task queue's writer.
+    if (!this.db.prepare("SELECT 1 FROM task_file_trigger_claims WHERE created_at <= ? LIMIT 1").get(cutoff)) return 0;
+    return this.db.prepare("DELETE FROM task_file_trigger_claims WHERE created_at <= ?").run(cutoff).changes;
   }
 
   /** Forget all delivered signatures for a removed file; no plaintext path is retained. */
