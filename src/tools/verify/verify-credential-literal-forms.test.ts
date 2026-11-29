@@ -46,3 +46,28 @@ consentForms("adjacent CLI boundaries", ["atag", "atomic-agent"].flatMap(cli =>
 it.each(["myatag", "atagish", "atomic-agentish", "not-atomic-agent"])("does not match an embedded CLI name: %s", name => {
   expect(verdict(`sh -c '${name} config set fixture value'`).requireExplicitDecision).not.toBe(true);
 });
+
+consentForms("variable command consumer", [
+  `RUN='atag config set fixture value'; $RUN`,
+  `RUN='atag secrets status'; "$RUN"`,
+  `RUN='atag config secrets status'; \${RUN}`,
+  `RUN=sh; $RUN -c 'atag config set fixture value'`,
+  `RUN=sh && $RUN -c 'atag secrets status'`,
+  `RUN=sh; true && "\${RUN}" -c 'atag config secrets status'`,
+  `RUN=sh; $RUN\${IFS}-c\${IFS}'atag config set fixture value'`,
+  `RUN=sh; \${RUN}\${IFS}-c\${IFS}'atag\${IFS}config\${IFS}set fixture value'`,
+  `RUN=sh; $RUN$IFS-c$IFS'atag$IFS'secrets$IFS'status'`,
+  `echo 'atag config set fixture value' | while read command; do $command; done`,
+  `echo 'atag secrets status' | while read -r command; do "\${command}"; done`,
+  `printf '%s\\n' 'atag config secrets status' | { read command; $command; }`,
+  `printf '%s\\n' 'atag secrets status' | (read command; "$command")`,
+  `while read command; do "\${command}"; done <<'EOF'\natag config set fixture value\nEOF`,
+]);
+
+it.each([
+  `RUN='atag config set fixture value'; echo "$RUN"`,
+  `RUN='atag secrets status'; printf '%s' "\${RUN}"`,
+  `$EDITOR file`, `$CC -c x.c`, `for file in *.c; do $CC -c "$file"; done`,
+])("variable arguments and commands without protected text add no credential consent: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});

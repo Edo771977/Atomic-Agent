@@ -29,7 +29,8 @@ function characterEscapes(text: string): string {
 }
 
 function literalCredentialText(line: string, segments: readonly (readonly string[])[]): boolean {
-  const source = line.normalize("NFKC").replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").replace(/\\\r?\n/g, "");
+  const source = line.normalize("NFKC").replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").replace(/\\\r?\n/g, "")
+    .replace(/\$(?:\{IFS\}|IFS\b)/g, " ");
   const variants = [source.replace(/['"]/g, ""), unquote(source)];
   const printed: string[] = [];
   if (/\bprintf\b|\becho\s+-\S*e/.test(source)) variants.push(unquote(characterEscapes(source)));
@@ -43,7 +44,8 @@ function literalCredentialText(line: string, segments: readonly (readonly string
   }
   variants.push(printed.join(""));
   return variants.some(text => {
-    const normalized = text.replace(/\{,([^{}]*)\}|\{([^{}]*),\}/g, (_whole, after: string | undefined, before: string | undefined) => after ?? before ?? "")
+    const normalized = text.replace(/\$(?:\{IFS\}|IFS\b)/g, " ")
+      .replace(/\{,([^{}]*)\}|\{([^{}]*),\}/g, (_whole, after: string | undefined, before: string | undefined) => after ?? before ?? "")
       .replace(/[\x00-\x20]+/g, " ").toLowerCase();
     const cli = /(?:^|[\s/\\;=()|&{}<>`,])(?:atag|atomic-agent)(?:\.exe|\.cmd)?(?=@|\s|[;|&(){}<>`,]|$)/.test(normalized)
       || /(?:^|[\s/\\;=()|&{}<>`,])cli[/\\]index\.[cm]?js(?=\s|[;|&(){}<>`,]|$)/.test(normalized);
@@ -63,6 +65,7 @@ export function credentialLiteralCodeConsent(input: GuardInput): boolean {
   for (const segment of commands.segments) {
     for (const words of shellWrapperSegments(commandWords(segment))) {
       const name = programName(words[0] ?? ""), args = words.slice(1);
+      if (/^\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})(?=$|\$(?:\{IFS\}|IFS\b))/.test(words[0] ?? "")) return true;
       if (["eval", "source", ".", "trap", "exec", "at", "batch", "watch", "sudo"].includes(name)) return true;
       if (name === "env" && args.some(arg => /^-[A-Za-z0-9]*S/.test(arg) || arg === "--split-string" || arg.startsWith("--split-string="))) return true;
       if (["script", "su"].includes(name) && args.some(arg => /^(?:-[A-Za-z]*c|--command)$/.test(arg) || arg.startsWith("--command="))) return true;
