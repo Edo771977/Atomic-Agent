@@ -3,7 +3,7 @@ import { redactRunJsonEvent } from "./run-json-redaction.js";
 import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
 import { isSecretEnvName } from "../sandbox/command-env.js";
 
-import { statSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import {
@@ -123,6 +123,9 @@ const HELP =
     '  atomic-agent run [options] "<goal>"  one turn with this message; stdin only answers approvals',
     "",
     "Options:",
+    "  --prompt-file <path|->  Read one prompt from a UTF-8 file (relative to --cwd), or all stdin",
+    "                       With -, stdin cannot answer approvals; unavailable requests are denied",
+    "                       Prompt arguments are visible in ps and /proc/<pid>/cmdline; prefer a file",
     "  --cwd <dir>          Working directory for OS tools (default: current directory)",
     "  --working-dir <dir>  Alias for --cwd",
     "  --max-steps <n>      Hard step ceiling for one task (default: agent.task.maxSteps)",
@@ -1006,6 +1009,21 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     process.stderr.write(`${parsed.error}\n`);
     return 2;
   }
+  if (parsed.promptFile !== null) {
+    try {
+      if (parsed.promptFile === "-") {
+        const chunks: Buffer[] = [];
+        for await (const chunk of process.stdin) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+        parsed.prompt = Buffer.concat(chunks).toString("utf8");
+      } else {
+        parsed.prompt = readFileSync(resolve(parsed.workingDir, parsed.promptFile), "utf8");
+      }
+      if (parsed.prompt.trim().length === 0) throw new Error("the prompt file is empty");
+    } catch (err) {
+      process.stderr.write(`Cannot read prompt: ${err instanceof Error ? err.message : String(err)}\n`);
+      return 2;
+    }
+  }
   // Issue #106: on only with ATOMIC_AGENT_RUN_MEMORY_TRACE; it samples until
   // the process ends, so the exit path is in it too.
   const trace = "memoryTrace" in options ? options.memoryTrace ?? null : startRunMemoryTrace(process.env, { argv: args });
@@ -1176,7 +1194,9 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       exitCode = step.kind === "updated" ? PROJECT_GATE_EXIT : 1;
       return exitCode;
     }
-    stdinLines = createStdinLineQueue({
+    stdinLines = parsed.promptFile === "-" ? {
+      next: async () => null, peek: async () => null, close: () => {},
+    } : createStdinLineQueue({
       input: process.stdin,
       output: process.stderr,
       terminal: process.stdin.isTTY === true,

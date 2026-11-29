@@ -65,3 +65,11 @@ describe("run headless flags", () => {
     expect(parseRunArgs(["  "])).toEqual({ error: "the prompt argument is empty" });
   });
 });
+
+it("accepts prompt files and refuses mixing input sources", () => {
+  expect(parseRunArgs(["--prompt-file", "-"])).toMatchObject({ promptFile: "-", prompt: null });
+  expect(parseRunArgs(["--prompt-file", "task.txt"])).toMatchObject({ promptFile: "task.txt" });
+  expect(parseRunArgs(["--prompt-file"])).toHaveProperty("error");
+  expect(parseRunArgs(["--prompt-file", "a", "words"])).toHaveProperty("error");
+  expect(parseRunArgs(["--prompt-file", "a", "--prompt-file", "b"])).toHaveProperty("error");
+});

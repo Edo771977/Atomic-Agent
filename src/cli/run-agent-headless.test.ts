@@ -171,6 +171,27 @@ describe("run in headless mode (ATO-2307)", () => {
     expect(model.calls).toBe(before);
   }, 60_000);
 
+  it("reads one multiline prompt from a file while keeping stdin for approvals", async () => {
+    const prompt = "first line\nsecond line\n";
+    writeFileSync(join(workingDir, "prompt.txt"), prompt);
+    feedStdin(["must not become another turn\n"]);
+    expect(await runAgentCommand([...base(), "--prompt-file", "prompt.txt"])).toBe(0);
+    expect(turnMessages).toEqual([prompt]);
+  }, 60_000);
+
+  it("reads all stdin as one prompt with --prompt-file -", async () => {
+    feedStdin(["first line\n", "second line\n"]);
+    expect(await runAgentCommand([...base(), "--prompt-file", "-"])).toBe(0);
+    expect(turnMessages).toEqual(["first line\nsecond line\n"]);
+  }, 60_000);
+
+  it("rejects empty or missing prompt files before running a turn", async () => {
+    writeFileSync(join(workingDir, "empty.txt"), "  ");
+    expect(await runAgentCommand([...base(), "--prompt-file", "empty.txt"])).toBe(2);
+    expect(await runAgentCommand([...base(), "--prompt-file", "missing.txt"])).toBe(2);
+    expect(turnMessages).toEqual([]);
+  }, 60_000);
+
   it("runs one turn with the prompt argument and leaves stdin lines alone", async () => {
     feedStdin(["a piped line\n"]);
     const code = await runAgentCommand([...base(), "say", "hi"]);

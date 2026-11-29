@@ -1086,3 +1086,5 @@ Built on the shoulders of giants:
 - [grammY](https://github.com/grammyjs/grammY): the Telegram channel
 - [pdf.js](https://github.com/mozilla/pdf.js): PDF text extraction, by Mozilla
 - [Tauri](https://github.com/tauri-apps/tauri): the desktop shell the agent runs inside as a sidecar
+
+For `atag run`, prompt arguments are visible to other local processes through `ps` and `/proc/<pid>/cmdline`. Prefer `--prompt-file <path>` for sensitive prompts: it reads one UTF-8 prompt, preserving newlines, relative to `--cwd`, and leaves stdin for approvals. `--prompt-file -` reads all stdin as one prompt until EOF; stdin is then unavailable for approvals and requests needing a response are denied. Empty input and combining a prompt file with positional prompt words are usage errors. Without this option, piped stdin still sends one turn per line.

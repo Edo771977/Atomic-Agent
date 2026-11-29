@@ -18,6 +18,7 @@ export interface RunHeadlessArgs {
   outputLastMessage: string | null;
   /** Positional words: one turn with this message, stdin is not read as messages. */
   prompt: string | null;
+  promptFile: string | null;
 }
 
 export function emptyHeadlessArgs(): RunHeadlessArgs {
@@ -27,6 +28,7 @@ export function emptyHeadlessArgs(): RunHeadlessArgs {
     resume: null,
     outputLastMessage: null,
     prompt: null,
+    promptFile: null,
   };
 }
 
@@ -49,6 +51,13 @@ export function readHeadlessFlag(
     return next === undefined || next.length === 0 ? null : next;
   };
   switch (flag) {
+    case "--prompt-file": {
+      const v = value();
+      if (v === null || (v.startsWith("-") && v !== "-")) return { error: "--prompt-file needs a file path or -" };
+      if (acc.promptFile !== null) return { error: "--prompt-file may only be given once" };
+      acc.promptFile = v;
+      return i + 1;
+    }
     case "--output-format": {
       const v = value();
       if (v === null || !FORMATS.includes(v as RunOutputFormat)) {
@@ -97,6 +106,7 @@ export function headlessArgsConflict(
   acc: RunHeadlessArgs,
   incognito: boolean,
 ): string | null {
+  if (acc.promptFile !== null && acc.prompt !== null) return "--prompt-file cannot be combined with a prompt argument";
   if (acc.resume !== null && incognito) {
     return "--incognito starts a new chat, so it cannot run with --resume or --continue";
   }
