@@ -183,7 +183,7 @@ export function createProviderRedactor(apiKey: string) {
     // Inspect successive spellings with bounded linear passes, preserving
     // the key-free fallback when decoding reaches a stable representation.
     for (let depth = 0; depth <= MAX_JSON_DECODE_DEPTH; depth++) {
-      if ((apiKey && text.toLowerCase().includes(lowerKey)) || KEY_SHAPED_HINT.test(text)) return true;
+      if ((apiKey && text.toLowerCase().includes(lowerKey)) || KEY_SHAPED.some(pattern => text.search(pattern) !== -1)) return true;
       if (depth === MAX_JSON_DECODE_DEPTH || !text.includes("\\")) break;
       const { decoded } = decodeJsonString('"' + text, text.length + 1);
       if (decoded === text) break;

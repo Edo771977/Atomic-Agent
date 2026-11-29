@@ -203,6 +203,34 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(["task-runner", "disk-usage", "ask-me"])("preserves key-free path %s when the JSON scan budget expires", async name => {
+    for (const levels of [4, 5]) {
+      let text = JSON.stringify({ error: { message: `file C:\\Users\\dev\\${name}\\log.txt not found`, pad: "p".repeat(58_000) } });
+      for (let depth = 0; depth < levels; depth++) text = JSON.stringify({ error: { message: "wrapped", metadata: { raw: text } } });
+      const safe = createProviderRedactor("absent-credential").json(text, 2_000);
+      expect(safe.text, `${levels} levels`).toBe(text);
+      expect(safe.preview, `${levels} levels`).toBe(text.slice(0, 2_000));
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: "absent-credential",
+        defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      expect((caught as OpenAiHttpError).body?.text).toBe(text.slice(0, 2_000));
+    }
+  });
+  it.each(["sk-fixture-123456", "AIzaFixtureKey123456", "Bearer fixture-token123456"])("keeps vendor-key fallback for %s including escapes", value => {
+    for (const escaped of [false, true]) {
+      for (const levels of [4, 5]) {
+        let text = JSON.stringify({ error: { message: value, pad: "p".repeat(58_000) } });
+        if (escaped) text = text.replaceAll(value, Array.from(value, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`).join(""));
+        for (let depth = 0; depth < levels; depth++) text = JSON.stringify({ error: { message: "wrapped", metadata: { raw: text } } });
+        const safe = createProviderRedactor("absent-credential").json(text, 2_000);
+        expect(safe.text).toContain("***");
+        expect(safe.preview).toContain("***");
+        expect(safe.text).not.toContain(escaped ? "u0046" : value);
+      }
+    }
+  });
   it.each(["k", "1", "ab", "abc"])("redacts escaped credential contexts at the body cutoff for %j", async key => {
     const prefix = '{"error":{"message":"';
     for (const form of [String.raw`api_key:\tKboard`, String.raw`Bearer\nKboard`, String.raw`api_key:\u0020\u0020Kboard`, "api_key:  Kboard"]) {
