@@ -16,12 +16,22 @@ const additional = [
   "API_TIMEOUT_MS", "API_FORCE_IDLE_TIMEOUT", "BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS", "BASH_MAX_OUTPUT_LENGTH", "MAX_STRUCTURED_OUTPUT_RETRIES",
   "DISABLE_AUTOUPDATER", "DISABLE_UPDATES", "DISABLE_TELEMETRY", "DISABLE_ERROR_REPORTING", "DO_NOT_TRACK",
   "CODEX_SQLITE_HOME", "CODEX_CA_CERTIFICATE", "RUST_LOG",
+  "CLAUDE_CODE_GIT_BASH_PATH", "NODE_USE_SYSTEM_CA", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "npm_config_cafile", "EDITOR", "GNUPGHOME", "GPG_TTY",
 ];
 const variables = [...new Set([...MCP_INHERITED_ENV_VARS, ...additional])];
 for (const vendor of ["claude", "codex"] as const) it.each(variables)(`${vendor} retains main's non-secret operating value: %s`, name => {
   const base = { [name]: `synthetic-${name.toLowerCase()}` };
   expect(buildApiKeyCommandEnv(base)[name]).toBe(base[name]);
   expect(cliChildEnv([], base, vendor)[name]).toBe(base[name]);
+});
+it.each(["1", "true", "00000001"])("retains ordinary operating switches when a credential has value %s", value => {
+  config.llm.providers = [{ apiKey: value }];
+  const env = cliChildEnv([], { OPENAI_API_KEY: value, CLAUDE_CONFIG_DIR: value, NODE_USE_SYSTEM_CA: "1", DISABLE_TELEMETRY: "1" }, "claude");
+  expect(env).toMatchObject({ CLAUDE_CONFIG_DIR: value, NODE_USE_SYSTEM_CA: "1", DISABLE_TELEMETRY: "1" });
+  expect(env.OPENAI_API_KEY).toBeUndefined();
+});
+it.each(["ANTHROPIC_BASE_URL", "OPENAI_BASE_URL"])("keeps provider endpoint overrides excluded: %s", name => {
+  for (const value of ["https://vendor.invalid", "https://user:sentinel@vendor.invalid"]) expect(cliChildEnv([], { [name]: value }, "claude")[name]).toBeUndefined();
 });
 it("uses the same Claude config root for file status and the spawned environment", () => {
   const base = { HOME: "/synthetic/home", CLAUDE_CONFIG_DIR: "/synthetic/claude" };

@@ -1,6 +1,6 @@
 import { posix, win32 } from "node:path";
 import { getConfig } from "../../../config/index.js";
-import { apiKeyCommandCredentials } from "../openai/api-key-command-credentials.js";
+import { apiKeyCommandCredentials, isCliTelemetryOptOut, isCredentialAliasValue } from "../openai/api-key-command-credentials.js";
 import { isSecretEnvName, markAgentToolChild } from "../../../sandbox/command-env.js";
 import { MCP_INHERITED_ENV_VARS } from "../../../mcp/mcp-stdio-env.js";
 
@@ -23,6 +23,7 @@ const CLI_OPERATING_ENV = new Set([
   "API_TIMEOUT_MS", "API_FORCE_IDLE_TIMEOUT", "BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS", "BASH_MAX_OUTPUT_LENGTH", "MAX_STRUCTURED_OUTPUT_RETRIES",
   "DISABLE_AUTOUPDATER", "DISABLE_UPDATES", "DISABLE_TELEMETRY", "DISABLE_ERROR_REPORTING", "DO_NOT_TRACK",
   "CODEX_HOME", "CODEX_SQLITE_HOME", "CODEX_CA_CERTIFICATE", "RUST_LOG",
+  "CLAUDE_CODE_GIT_BASH_PATH", "NODE_USE_SYSTEM_CA", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "NPM_CONFIG_CAFILE", "EDITOR", "GNUPGHOME", "GPG_TTY",
 ]);
 const CLI_PROXY_ENV = new Set(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"]);
 
@@ -96,7 +97,8 @@ export function cliChildEnv(
   }
   for (const [key, value] of Object.entries(base)) {
     const name = key.toUpperCase();
-    if (value === undefined || value.startsWith("()") || drop.has(name) || excluded.has(name) || blockedValues.has(value)) continue;
+    if (value === undefined || value.startsWith("()") || drop.has(name) || excluded.has(name) ||
+        !isCliTelemetryOptOut(name) && isCredentialAliasValue(value) && blockedValues.has(value)) continue;
     if (!CLI_OPERATING_ENV.has(name) && !CLI_PROXY_ENV.has(name) && name !== ownToken) continue;
     if (!CLI_PROXY_ENV.has(name) && hasUrlCredentials(value)) continue;
     const forwarded = name === "NO_PROXY" ? withoutNoProxyUserinfo(value) : value;

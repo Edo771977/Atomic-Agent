@@ -20,12 +20,14 @@ const owner = "owner-sentinel-never-in-client";
 const token = "atag_" + "L".repeat(43);
 it.each(["1", "true", "yes", "00000001"])("short credential value %s preserves ordinary settings and telemetry opt-outs", value => {
   vi.mocked(getConfig).mockReturnValue({ llm: { providers: [{ apiKey: value }] } } as never);
-  const base = { OPENAI_API_KEY: value, CUSTOM_TOKEN: value, ORDINARY_SETTING: value,
+  const base = { OPENAI_API_KEY: value, CUSTOM_TOKEN: value, ORDINARY_SETTING: value, CLAUDE_CONFIG_DIR: value,
     DISABLE_TELEMETRY: "1", DO_NOT_TRACK: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" };
   for (const env of [cliChildEnv(undefined, base), launchChildEnv(base, value)]) {
-    expect(env).toMatchObject({ ORDINARY_SETTING: value, DISABLE_TELEMETRY: "1", DO_NOT_TRACK: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" });
+    expect(env).toMatchObject({ CLAUDE_CONFIG_DIR: value, DISABLE_TELEMETRY: "1", DO_NOT_TRACK: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" });
     expect(env.OPENAI_API_KEY).toBeUndefined(); expect(env.CUSTOM_TOKEN).toBeUndefined();
   }
+  expect(launchChildEnv(base, value).ORDINARY_SETTING).toBe(value);
+  expect(cliChildEnv(undefined, base).ORDINARY_SETTING).toBeUndefined();
 });
 it("filters long credential aliases while always preserving documented telemetry opt-outs", () => {
   vi.mocked(getConfig).mockReturnValue({ llm: { providers: [{ apiKey: "long-secret" }] } } as never);
