@@ -397,6 +397,48 @@ function usableKnownSecrets(known: readonly KnownSecret[]): KnownSecret[] {
   return out.sort((a, b) => b.value.length - a.value.length);
 }
 
+/** Apply only known values, with the same token boundaries as the full masker. */
+function maskKnownValues(text: string, known: readonly KnownSecret[]): string {
+  let out = text;
+  for (const secret of known) {
+    if (!out.includes(secret.value)) continue;
+    const marker = redactedMarker(secret.label);
+    if (secret.exact && secret.value.length < 16) {
+      const literal = secret.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      out = out.replace(new RegExp("(?<![\\p{L}\\p{N}_])" + literal + "(?![\\p{L}\\p{N}_])", "gu"), () => marker);
+    } else {
+      out = out.split(secret.value).join(marker);
+    }
+  }
+  return out;
+}
+
+/** Inspect JSON-like data iteratively: JSON escaping must not hide a key/value. */
+function subtreeContainsKnownValue(root: object, known: readonly KnownSecret[]): boolean {
+  const pending: unknown[] = [root];
+  const seen = new WeakSet<object>();
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (typeof node === "string") {
+      if (maskKnownValues(node, known) !== node) return true;
+      continue;
+    }
+    if (node === null || typeof node !== "object" || seen.has(node)) continue;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const child of node) pending.push(child);
+    } else {
+      const proto = Object.getPrototypeOf(node) as unknown;
+      if (proto !== Object.prototype && proto !== null) continue;
+      for (const [key, child] of Object.entries(node)) {
+        if (maskKnownValues(key, known) !== key) return true;
+        pending.push(child);
+      }
+    }
+  }
+  return false;
+}
+
 const PROJECTED_PREFIXES = [...new Set([
   ...SHAPE_RULES.flatMap(rule => rule.projectionNeedles ?? []), "PRIVATEKEY-----",
 ].map(needle => needle.toLowerCase()))];
@@ -431,16 +473,7 @@ export function maskSecrets(text: string, known: readonly KnownSecret[] = []): s
   if (out.includes("PRIVATE KEY-----")) {
     out = out.replace(PEM_PRIVATE_KEY, redactedMarker("private-key"));
   }
-  for (const secret of usableKnownSecrets(known)) {
-    if (!out.includes(secret.value)) continue;
-    const marker = redactedMarker(secret.label);
-    if (secret.exact && secret.value.length < 16) {
-      const literal = secret.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      out = out.replace(new RegExp("(?<![\\p{L}\\p{N}_])" + literal + "(?![\\p{L}\\p{N}_])", "gu"), () => marker);
-    } else {
-      out = out.split(secret.value).join(marker);
-    }
-  }
+  out = maskKnownValues(out, usableKnownSecrets(known));
   for (const rule of SHAPE_RULES) {
     if (rule.applies(out)) out = rule.apply(out);
   }
@@ -468,7 +501,7 @@ export function knownSecretsFromEnv(
   return out;
 }
 
-/** Deepest nesting {@link maskSecretsDeep} walks; deeper containers are withheld. */
+/** Deepest nesting {@link maskSecretsDeep} walks; deeper containers holding a usable known value are withheld. */
 const MAX_MASK_DEPTH = 32;
 
 /**
@@ -479,7 +512,7 @@ const MAX_MASK_DEPTH = 32;
  * reference back into its own ancestors (a cycle) becomes the string
  * `"[circular]"`, since the original there would carry the unmasked
  * strings and a trace row cannot hold a cycle anyway. Object keys are masked
- * too, and containers beyond the depth budget become a marker only with a nonempty known-secret list. Returns `value` itself when nothing was masked, and copies only
+ * too, and containers beyond the depth budget become a marker only when an iterative check finds a usable known value in that subtree. Returns `value` itself when nothing was masked, and copies only
  * the containers on the path to a masked string otherwise, so the input
  * is never mutated (ATO-1176: a tool result's `details` before the trace
  * writes it to disk).
@@ -490,10 +523,19 @@ export function maskSecretsDeep<T>(value: T, known: readonly KnownSecret[] = [])
   // same copy is reused; `active` holds the ancestors being walked.
   const done = new Map<object, unknown>();
   const active = new Set<object>();
+  const deepMatches = new WeakMap<object, boolean>();
   const walk = (node: unknown, depth: number): unknown => {
     if (typeof node === "string") return maskSecrets(node, usable);
     if (node === null || typeof node !== "object") return node;
-    if (depth >= MAX_MASK_DEPTH) return known.length > 0 ? "[redacted:depth-limit]" : node;
+    if (depth >= MAX_MASK_DEPTH) {
+      if (usable.length === 0) return node;
+      let contains = deepMatches.get(node);
+      if (contains === undefined) {
+        contains = subtreeContainsKnownValue(node, usable);
+        deepMatches.set(node, contains);
+      }
+      return contains ? "[redacted:depth-limit]" : node;
+    }
     if (done.has(node)) return done.get(node);
     if (active.has(node)) return "[circular]";
     active.add(node);
