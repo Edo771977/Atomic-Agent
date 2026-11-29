@@ -16,6 +16,8 @@ import { createRuntimeSessionFactories } from "./runtime-session-services.js";
 import { createSessionProviderPolicy } from "../session-provider-policy.js";
 import { runWithProviderPolicy } from "../../llm/provider-policy.js";
 import { enablePushNotifications } from "../../notifications/index.js";
+import { TurnController } from "../turn-controller.js";
+import { makeProviderPolicy, toProviderPolicyStamp } from "../../llm/provider-policy.js";
 
 let dir: string;
 let config: AtomicAgentConfig;
@@ -54,6 +56,38 @@ function runnerFixture(runTurn: TaskRunnerRuntime["runTurn"] = async (session) =
 }
 
 describe("runtime task service phases", () => {
+  it("keeps a file task's stored read taint while waiting for the W2.1 turn lock", async () => {
+    config.projects.constraints = { [join(dir, "restricted")]: { allowedProviders: ["local-llama"] } };
+    const controller = new TurnController();
+    let release!: () => void;
+    let ran = false;
+    const owner = controller.enqueue({ sessionId: "bound-file-chat", origin: "http", run: () => new Promise<void>(done => { release = done; }) });
+    await new Promise<void>(done => setImmediate(done));
+    const t = runnerFixture((session, _message, options) => controller.enqueue({
+      sessionId: session.id, origin: options?.origin ?? "scheduler", signal: options?.signal,
+      run: async () => {
+        ran = true;
+        expect(session.metadata?.providerReadTaint).toEqual(stamp);
+        expect(policy.effectivePolicyForSession(session.id)?.allows("openai")).toBe(false);
+        expect(policy.effectivePolicyForSession(session.id)?.allows("local-llama")).toBe(true);
+        return { session, reason: "reply" as const, stepCount: 1 };
+      },
+    }));
+    const stamp = toProviderPolicyStamp(makeProviderPolicy({ key: "restricted", allowedProviders: ["local-llama"], matchedDir: dir }));
+    const bound = createEmptySessionState({ id: "bound-file-chat", workingDir: dir, metadata: { providerReadTaint: stamp } });
+    t.sessions.set(bound.id, bound);
+    const policy = createSessionProviderPolicy({ readConfig: () => config, loadSession: id => t.sessions.get(id) ?? null });
+    const task = t.runner.createFileTrigger("tainted-event", { sessionId: bound.id, userMessage: "file content", origin: "scheduler", triggerSource: "file", maxAttempts: 1 })!;
+    const running = t.runner.runOne(task.id);
+    await new Promise<void>(done => setImmediate(done));
+    expect(ran).toBe(false);
+    release();
+    await owner;
+    const finished = await running;
+    expect(finished?.status, finished?.lastError ?? JSON.stringify(records)).toBe("completed");
+    expect(ran).toBe(true);
+    expect(t.runner.createFileTrigger("tainted-event", { sessionId: bound.id, userMessage: "file content", origin: "scheduler", triggerSource: "file", maxAttempts: 1 })).toBeNull();
+  });
   it("constructs durable stores even with tasks disabled and recovers interrupted claims before a runner exists", () => {
     const old = new TaskStore({ dbFile: config.paths.tasksDbFile });
     const task = old.create({ userMessage: "orphan", origin: "cli", maxAttempts: 2 });
