@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { SessionStore } from "../session/session-store.js";
 import { createEmptySessionState } from "../session/session-state.js";
 import { handoffToCommand, parseHandoffToArgs, type HandoffToStore } from "./handoff-command.js";
 
@@ -15,8 +16,8 @@ function chat() {
 function storeWith(state = chat()): HandoffToStore {
   return {
     load: (id: string) => (id === state.id ? state : null),
-    listByWorkingDir: () => [state],
-    listRecent: () => [state],
+    listSummaryPage: () => [{ id: state.id, workingDir: state.workingDir }],
+    isSessionSearchable: () => true,
   } as unknown as HandoffToStore;
 }
 
@@ -138,4 +139,25 @@ describe("handoffToCommand keeps what export keeps out", () => {
     expect(await handoffToCommand(["--to", "claude", "--out", "x.md", "--force"], { ...quiet, store: storeWith(), cwd: dir })).toBe(0);
     expect(readFileSync(join(dir, "x.md"), "utf8")).toContain("Ship the fix");
   });
+});
+
+it("implicit handoff skips archived and Trash chats across pages, but explicit ids are allowed", async () => {
+  const dir = tempDir();
+  const store = new SessionStore({ dbFile: join(dir, "sessions.sqlite") });
+  try {
+    store.save({ ...chat(), id: "active", updatedAt: 1 });
+    for (let n = 0; n < 205; n++) store.save({ ...chat(), id: `excluded-${n}`, updatedAt: n + 2,
+      metadata: n === 1 ? { archived: true } : { trashed: true } });
+    let text = "";
+    const load = store.load.bind(store);
+    const loaded: string[] = [];
+    store.load = (id) => { loaded.push(id); return load(id); };
+    const deps = { store, cwd: "/work", stdout: (s: string) => { text += s; }, stderr: () => {} };
+    expect(await handoffToCommand(["--to", "codex"], deps)).toBe(0);
+    expect(loaded).toContain("active");
+    expect(loaded).not.toContain("excluded-204");
+    expect(text).toContain("Ship the fix");
+    expect(await handoffToCommand(["--to", "codex", "--session", "excluded-0"], deps)).toBe(0);
+    expect(await handoffToCommand(["--to", "codex", "--session", "excluded-1"], deps)).toBe(0);
+  } finally { store.close(); }
 });

@@ -179,3 +179,5 @@ For `atag run`, prompt arguments are visible to other local processes through `p
 `run --resume`, `--session` and `--continue` refuse archived chats and chats in Trash, including exact ids and prefixes. Visibility is checked again when the resumed turn acquires ownership. Restore or unarchive the chat before continuing it.
 
 `run -o <path>` / `--output-last-message <path>` resolves relative paths against `--cwd`. It writes the last reply only after a successful run with a reply; failed, cancelled, gated runs and runs without a reply leave the destination untouched. Existing files require `--force`; writes use the same exclusive creation or atomic replacement and protected-destination checks as chat export. A write failure exits 1.
+
+Implicit chat selection in `atag export --last` and `atag handoff --to claude|codex` (omitted session or `--session latest`) excludes archived chats and Trash and pages past excluded rows. Handoff prefers the current folder, then the newest eligible chat anywhere. Explicit ids may still export or hand off archived chats and chats in Trash; other existing eligibility checks still apply.
