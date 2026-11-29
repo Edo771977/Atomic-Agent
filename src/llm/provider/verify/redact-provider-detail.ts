@@ -30,6 +30,8 @@ const KEY_SHAPED = [
   /\bbearer\s+[A-Za-z]{24,}(?![A-Za-z0-9._~+\/=-])/gi,
 ];
 
+const CREDENTIAL_LABEL = String.raw`(?:api[_-]?(?:key|token)|auth_token|access_token|refresh_token|id_token|tokens?|key|authorization|password|secret|credential)`;
+
 export function redactProviderDetail(
   detail: string,
   apiKey = "",
@@ -42,10 +44,17 @@ export function redactProviderDetail(
     const literal = apiKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // Punctuation can close a sentence or quoted value without extending the
     // credential. Accept JSON-escaped quotes too, before the body is parsed.
-    const quote = String.raw`(?:\\?['"])`;
-    const boundary = String.raw`(?:(?![A-Za-z0-9._~+/-])|(?=[_.,;\-)'\"](?:\s|$|${quote})))`;
-    const context = String.raw`(?:\bbearer\s+|\b(?:api[_-]?key|key|authorization|access_token|token|credential)${quote}?\s*[:=]\s*${quote}?(?:Bearer\s+)?|\bprovided\s*:\s*${quote}?|\b(?:credential|key)\s+${quote}?)`;
-    out = out.replace(new RegExp(`(${context})${literal}(?:${boundary}|(?=-revoked\\b))`, "gi"), "$1***");
+    const quote = String.raw`(?:\\?['"\x60]|«|<|&lt;)`;
+    const boundary = String.raw`(?:(?![A-Za-z0-9._~+/-])|(?=[_.,;:!?…\-)'"\]”’]+(?:\s|$|${quote}|[()[\]{}])))`;
+    const plainLabel = apiKey.length <= 2 ? String.raw`(?!tokens?\b)${CREDENTIAL_LABEL}` : CREDENTIAL_LABEL;
+    const context = String.raw`(?:\bbearer(?:\s*:\s*|\s+)|\b${CREDENTIAL_LABEL}${quote}?\s*[:=]\s*${quote}?(?:(?:Bearer|Basic)\s+)?|\bprovided\s*:\s*${quote}?|\b${plainLabel}\s+${quote}?|\b(?:invalid|expired|revoked|rejected)\s+tokens?\s+${quote}?)`;
+    out = out.replace(new RegExp(`(${context})${literal}(?:${boundary}|(?=-[A-Za-z][A-Za-z0-9_]*\\b))`, "gi"), "$1***");
+    if (apiKey.length <= 2) {
+      // Bare "token 1 of 3" and "token k-means" are ordinary prose. A tiny
+      // value needs a closed value, punctuation, or an authentication status.
+      const tokenEnd = String.raw`(?=\s*$|${quote}|[.,;:!?…)'"\]”’»>]|&gt;|(?:\s+|-)(?:expired|invalid|revoked|disabled|rotated|rejected)\b)`;
+      out = out.replace(new RegExp(`(\\btokens?\\s+${quote}?)${literal}(?:${boundary}|(?=-[A-Za-z][A-Za-z0-9_]*\\b))${tokenEnd}`, "gi"), "$1***");
+    }
     if (apiKey.length > 2) {
       out = out.replace(new RegExp(`(?<![A-Za-z0-9._~+/-])${literal}${boundary}`, "g"), "***");
     }
@@ -59,7 +68,7 @@ export function redactProviderError(error: unknown, apiKey: string): unknown {
   const seen = new WeakMap<object, object>();
   function visit(value: unknown, depth: number, field = ""): unknown {
     if (typeof value === "string") {
-      if (/^(?:api[_-]?key|key|authorization|access_token|token|credential)$/i.test(field)) {
+      if (new RegExp(`^${CREDENTIAL_LABEL}$`, "i").test(field)) {
         const prefix = `${field}=`;
         return redactProviderDetail(prefix + value, apiKey, Number.POSITIVE_INFINITY).slice(prefix.length);
       }

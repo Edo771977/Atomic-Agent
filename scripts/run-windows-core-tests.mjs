@@ -29,6 +29,7 @@ export const externalCriticalFiles = [
   'src/tools/os/shell/shell-credential-literal-bypasses.test.ts',
   'src/tools/os/shell-command-guard/credential-no-literal.test.ts',
   'src/tools/os/shell/shell-credential-groups.test.ts',
+  'src/local-llm/core/core-process-identity-windows.test.ts',
   // W15.1: every launch regression is a whole-file critical check.
   'src/cli/launch-command.test.ts',
   'src/cli/launch-integrations.test.ts',
@@ -161,6 +162,11 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/sidecar/payload-compatibility.test.ts',
+  'src/sidecar/session-replacement.test.ts',
+  // Learning source labels are deterministic and portable.
+  'src/skills/learning/local-content-sources.test.ts',
+  'src/skills/learning/draft-preview-secrets.test.ts',
   'src/llm/provider/openai/credential-punctuation.test.ts',
   'src/runtime/ripgrep-resolver.test.ts',
   'src/tools/os/fs/fs-grep.test.ts',

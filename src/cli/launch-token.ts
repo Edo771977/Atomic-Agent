@@ -1,12 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { addHttpToken, removeHttpToken } from "../http/http-token-store.js";
-import { readCoreProcessIdentity } from "../local-llm/core/core-process-identity.js";
+import { readCoreProcessIdentitySync } from "../local-llm/core/core-process-identity.js";
 
 export type LaunchTokenResult = { ok: true; token: string; release: () => void } | { ok: false; error: string };
 
 /** Same protected registry as named tokens; unknown process identity fails closed. */
 export function issueLaunchToken(stateDir: string, serverPid: number): LaunchTokenResult {
-  const identity = readCoreProcessIdentity(process.pid);
+  const identity = readCoreProcessIdentitySync(process.pid);
   if (identity.pidStartTimeMs === undefined) return { ok: false, error: "cannot verify the launch process identity" };
   const name = `launch-${process.pid}-${randomBytes(8).toString("hex")}`;
   const result = addHttpToken(stateDir, name, "member", () => new Date(), {

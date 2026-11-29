@@ -1,3 +1,4 @@
+import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
 import { listStarterSkillNames } from "../skills/seed-starter-skills.js";
 import { learnedSkillScope, learnedTurnRunning, withLearnedDecision } from "../skills/learning/learn-scope.js";
 import { SessionStore } from "../session/session-store.js";
@@ -59,6 +60,7 @@ export async function handleSkillLearned(args: string[]): Promise<number> {
   const result = await runLearnCommand(
     command,
     { ...scope,
+      knownSecrets: () => runtimeKnownSecrets(config),
       activationRefusal: () => {
         const origin = projectDecisionOriginRefusal();
         if (origin) return origin;

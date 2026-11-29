@@ -163,6 +163,8 @@ describe("sidecar approval payloads (ATO-1270)", () => {
       expect(() =>
         resolveApprovalResponse({ approvalId: request.approvalId, approved: true, grant }, gate),
       ).toThrow(/still pending/);
+      expect(() => resolveApprovalResponse({ approvalId: request.approvalId, approved: true, grant }, gate))
+        .toThrowError(expect.objectContaining({ code: "invalid_params" }));
     }
     expect(gate.isPending(request.approvalId)).toBe(true);
   });
