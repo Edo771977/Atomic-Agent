@@ -1,0 +1,172 @@
+{
+  "base": "624a424f9bea659dda6ef5fe2d45139519b63ffb",
+  "node": "26.13.1",
+  "upstream": [
+    "ca17fdb5e1564e9ab99838c4e6b648b45e3f6398"
+  ],
+  "testFirst": {
+    "beforeImport": {
+      "files": 3,
+      "passed": 113,
+      "failed": 5,
+      "skipped": 0,
+      "failures": [
+        "POST /api/context-preview keeps the preview scope and conceals private chats for viewer",
+        "POST /api/context-preview keeps the preview scope and conceals private chats for member",
+        "POST /api/context-preview keeps the preview scope and conceals private chats for operator",
+        "POST /api/context-preview keeps the preview scope and conceals private chats for admin",
+        "project instruction accounting without prompt diagnostics counts the same instructions locally and in cloud while preserving all prefix hashes"
+      ]
+    },
+    "upstreamSessionTestsBeforeImport": {
+      "files": 1,
+      "passed": 108,
+      "failed": 2,
+      "skipped": 0,
+      "failures": [
+        "project instructions in the prompt local: the block is counted in tokens.total and gets its own /context row (ATO-2452)",
+        "project instructions in the prompt cloud: the project section is reported on tokens and as a /context row (ATO-2452)"
+      ]
+    }
+  },
+  "windows": {
+    "full": {
+      "files": 742,
+      "passed": 8469,
+      "failed": 14,
+      "skipped": 16,
+      "failures": [
+        "http token store (ATO-583) add returns the token once and stores only its hash, owner-only",
+        "http token store (ATO-583) two tokens never come out the same",
+        "http token store (ATO-583) refuses a duplicate name and a bad name",
+        "http token store (ATO-583) remove drops one token and reports an unknown name",
+        "http token store (ATO-583) never writes over a broken file",
+        "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens",
+        "does not store a bearer token accidentally supplied as a name",
+        "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for member until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced",
+        "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      ]
+    },
+    "singleWorkerRecheck": {
+      "files": 3,
+      "passed": 37,
+      "failed": 14,
+      "skipped": 1,
+      "failures": [
+        "http token store (ATO-583) add returns the token once and stores only its hash, owner-only",
+        "http token store (ATO-583) two tokens never come out the same",
+        "http token store (ATO-583) refuses a duplicate name and a bad name",
+        "http token store (ATO-583) remove drops one token and reports an unknown name",
+        "http token store (ATO-583) never writes over a broken file",
+        "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens",
+        "does not store a bearer token accidentally supplied as a name",
+        "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for member until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced",
+        "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      ]
+    },
+    "cleanMainComparison": {
+      "files": 3,
+      "passed": 37,
+      "failed": 14,
+      "skipped": 1,
+      "failures": [
+        "http token store (ATO-583) add returns the token once and stores only its hash, owner-only",
+        "http token store (ATO-583) two tokens never come out the same",
+        "http token store (ATO-583) refuses a duplicate name and a bad name",
+        "http token store (ATO-583) remove drops one token and reports an unknown name",
+        "http token store (ATO-583) never writes over a broken file",
+        "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens",
+        "does not store a bearer token accidentally supplied as a name",
+        "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for member until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced",
+        "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced",
+        "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      ]
+    }
+  },
+  "linux": {
+    "full": {
+      "files": 742,
+      "passed": 8482,
+      "failed": 0,
+      "skipped": 17,
+      "failures": []
+    },
+    "cleanMainHttpComparison": {
+      "files": 3,
+      "passed": 52,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    }
+  },
+  "stablePrefix": {
+    "base": "624a424f9",
+    "equal": true,
+    "results": [
+      {
+        "repo": "atomic-w11-series-baseline-20261129",
+        "mode": "local",
+        "sha256": "60dde284a3531a126958ad23cdaaf07b0f5d088aaaf08e6e837abbb9a83a779a",
+        "bytes": 7586,
+        "projectTokens": null
+      },
+      {
+        "repo": "atomic-w11-series-baseline-20261129",
+        "mode": "cloud",
+        "sha256": "60dde284a3531a126958ad23cdaaf07b0f5d088aaaf08e6e837abbb9a83a779a",
+        "bytes": 7586,
+        "projectTokens": null
+      },
+      {
+        "repo": "atomic-w141a-20261129",
+        "mode": "local",
+        "sha256": "60dde284a3531a126958ad23cdaaf07b0f5d088aaaf08e6e837abbb9a83a779a",
+        "bytes": 7586,
+        "projectTokens": 95
+      },
+      {
+        "repo": "atomic-w141a-20261129",
+        "mode": "cloud",
+        "sha256": "60dde284a3531a126958ad23cdaaf07b0f5d088aaaf08e6e837abbb9a83a779a",
+        "bytes": 7586,
+        "projectTokens": 95
+      }
+    ]
+  },
+  "checks": {
+    "npm ci": {
+      "passed": true,
+      "summary": "added 557 packages in 41s"
+    },
+    "lint": {
+      "passed": true,
+      "summary": "> tsc -p tsconfig.json --noEmit"
+    },
+    "imports:check": {
+      "passed": true,
+      "summary": "imports:check: 2774 modules, 11609 local edges, 0 runtime cycles, 0 exceptions"
+    },
+    "typecheck:tests": {
+      "passed": true,
+      "summary": "test types: 5479 roots, 133 test TSX; 666 explicit debt diagnostics; no new errors"
+    },
+    "docs:check": {
+      "passed": true,
+      "summary": "docs: 398 active files, 21 instruction files; maximum chain 8795/24576 bytes; links, metadata, pointers and archive coverage passed"
+    }
+  }
+}
