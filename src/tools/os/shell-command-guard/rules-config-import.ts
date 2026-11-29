@@ -8,6 +8,7 @@ import { credentialEnvCommand } from "./credential-env-command.js";
 import { interpreterScript } from "../shell/org-script-operands.js";
 import { credentialIdentityCommand, credentialIdentityFreshEnvironment, credentialIdentityResets } from "./credential-identity-wrapper.js";
 import { matchDangerousArgv } from "./rules-dangerous-argv.js";
+import { markerCommandParameter, markerParameterBindings } from "./marker-command-bindings.js";
 
 const cliName = (word: string) => /^(?:atag|atomic-agent)(?:\.cmd)?(?:@[^\s/]+)?$/.test(programName(word));
 const cliEntry = (word: string) => cliName(word) || /(?:^|[\\/])dist[\\/]cli[\\/]index\.[cm]?js$/i.test(word);
@@ -46,6 +47,11 @@ function literalBodyCandidates(segments: readonly (readonly string[])[]): string
     result.push(...pending.map(words => [...words]));
   }
   return result;
+}
+
+function boundCommand(word: string, names: ReadonlySet<string>): boolean {
+  const parameter = markerCommandParameter(word);
+  return parameter !== undefined && (parameter.positional || parameter.assigns || names.has(parameter.name));
 }
 function invocationTarget(words: readonly string[], depth = 0, boundary?: { reset: boolean }): readonly string[] {
   if (depth >= 8) return ["atag", "$__computed__"];
@@ -106,6 +112,8 @@ export const configImportRule: Rule = {
     const localTargets = new Set<string>();
     const persistent = markerResetSegments(top, command => localTargets.add(JSON.stringify(invocationTarget(command))));
     const scoped = resetTargets(segments);
+    const bindings = markerParameterBindings(raw.shellLine ?? [raw.cmd, ...raw.rawArgs].join(" "));
+    const literalReset = literal && (persistent || localTargets.size > 0 || scoped.explicit.size > 0);
     for (const words of [...segments, ...scoped.nested]) {
       const target = invocationTarget(words);
       const key = JSON.stringify(target);
@@ -115,7 +123,7 @@ export const configImportRule: Rule = {
       const program = programName(target[0] ?? "");
       // A calculated executable can be the agent under any spelling. Do not
       // resolve variables/assignments or execute substitutions to guess it.
-      let indeterminate = (explicitReset || literal) && isComputedWord(target[0] ?? "");
+      let indeterminate = (explicitReset || literalReset || literal && boundCommand(target[0] ?? "", bindings)) && isComputedWord(target[0] ?? "");
       if (["npx", "bunx", "npm", "pnpm", "yarn"].includes(program)) {
         i = target.findIndex((word, index) => cliEntry(word) && !["-p", "--package"].includes(target[index - 1] ?? ""));
       } else if (program === "node" || program === "nodejs") {
@@ -124,7 +132,7 @@ export const configImportRule: Rule = {
         i = entry === undefined ? -1 : target.indexOf(entry);
         const knownAgent = entry !== undefined && (/(?:^|[\\/])cli[\\/]index\.[cm]?js$/i.test(entry) || /(?:^|[\\/])\.bin[\\/](?:atag|atomic-agent)(?:\.cmd)?$/i.test(entry));
         const informational = target.length === 2 && ["-v", "--version", "--help"].includes(target[1]!);
-        indeterminate ||= (reset || literal) && !informational && (entry === undefined || isComputedWord(entry));
+        indeterminate ||= !informational && ((reset || literalReset) && (entry === undefined || isComputedWord(entry)) || literal && entry !== undefined && isComputedWord(entry) && boundCommand(entry, bindings));
         if (!knownAgent && !indeterminate) continue;
       }
       if (!indeterminate && (i < 0 || !["node", "nodejs"].includes(program) && !cliEntry(target[i] ?? ""))) continue;
