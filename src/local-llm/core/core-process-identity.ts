@@ -13,11 +13,15 @@ export async function readCoreProcessIdentity(pid: number, platform = process.pl
   if (!Number.isSafeInteger(pid) || pid <= 0) return {};
   if (platform === "win32") {
     try {
-      const raw = await new Promise<string>((resolve, reject) => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
-        `Get-Process -Id ${pid} -ErrorAction Stop | ForEach-Object { $start = $null; try { $start = ([DateTimeOffset]$_.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds() } catch {}; [pscustomobject]@{ start = $start; executable = $_.ProcessName } } | ConvertTo-Json -Compress`,
-      ], { encoding: "utf8", timeout: 2000, maxBuffer: 4096, windowsHide: true }, (error, stdout) => {
-        if (error) reject(error); else resolve(stdout);
-      }));
+      const raw = await new Promise<string>((resolve, reject) => {
+        const child = execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+          `Get-Process -Id ${pid} -ErrorAction Stop | ForEach-Object { $start = $null; try { $start = ([DateTimeOffset]$_.StartTime.ToUniversalTime()).ToUnixTimeMilliseconds() } catch {}; [pscustomobject]@{ start = $start; executable = $_.ProcessName } } | ConvertTo-Json -Compress`,
+        ], { encoding: "utf8", timeout: 2000, maxBuffer: 4096, windowsHide: true }, (error, stdout) => {
+          if (error) reject(error); else resolve(stdout);
+        });
+        // PowerShell 5.1 can wait for EOF even with -NonInteractive.
+        child.stdin?.end();
+      });
       const row = JSON.parse(raw) as { start?: unknown; executable?: unknown };
       return {
         ...(typeof row.start === "number" && Number.isFinite(row.start) && row.start > 0 ? { pidStartTimeMs: row.start } : {}),

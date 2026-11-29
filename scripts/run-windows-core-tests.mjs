@@ -13,7 +13,10 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 /** Directories whose test files must each be classified below. */
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
-export const externalCriticalFiles = ['src/runtime/composition/runtime-tool-catalog.test.ts'];
+export const externalCriticalFiles = [
+  'src/runtime/composition/runtime-tool-catalog.test.ts',
+  'src/local-llm/core/core-process-identity-windows.test.ts',
+];
 /** Whole files the native Windows gate runs. */
 export const criticalFiles = [
   'src/tools/fusion/plan-checks.test.ts',

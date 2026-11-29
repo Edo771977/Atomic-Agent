@@ -2,12 +2,13 @@ import { execFile, execFileSync } from "node:child_process";
 import { afterEach, expect, it, vi } from "vitest";
 import { readCoreProcessIdentity, withCoreProcessIdentity } from "./core-process-identity.js";
 
-const probe = vi.hoisted(() => ({ raw: "", error: null as Error | null, hold: false, finish: undefined as ((error: Error | null, stdout: string, stderr: string) => void) | undefined }));
+const probe = vi.hoisted(() => ({ stdinEnd: vi.fn(), raw: "", error: null as Error | null, hold: false, finish: undefined as ((error: Error | null, stdout: string, stderr: string) => void) | undefined }));
 vi.mock("node:child_process", () => ({
   execFileSync: vi.fn(),
   execFile: vi.fn((_file: unknown, _args: unknown, _options: unknown, callback: NonNullable<typeof probe.finish>) => {
     if (probe.hold) probe.finish = callback;
     else callback(probe.error, probe.raw, "");
+    return { stdin: { end: probe.stdinEnd } };
   }),
 }));
 afterEach(() => {
@@ -50,4 +51,10 @@ it("preserves already captured identity instead of recapturing a reused pid afte
   await expect(withCoreProcessIdentity({ pid: 123, pidStartTimeMs: 1000 })).resolves.toEqual({ pid: 123, pidStartTimeMs: 1000 });
   expect(execFile).not.toHaveBeenCalled();
   expect(execFileSync).not.toHaveBeenCalled();
+});
+
+it("closes PowerShell stdin instead of leaving the identity probe waiting for input", async () => {
+  probe.raw = '{"start":1000,"executable":"node"}';
+  await expect(readCoreProcessIdentity(123, "win32")).resolves.toEqual({ pidStartTimeMs: 1000, pidExecutable: "node" });
+  expect(probe.stdinEnd).toHaveBeenCalledOnce();
 });
