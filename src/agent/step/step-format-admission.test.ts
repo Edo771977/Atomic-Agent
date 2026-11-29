@@ -5,9 +5,10 @@ import type { CompletionResult, ToolCallTransport } from "../../llm/provider/com
 import { SlotManager } from "../../llm/slot-manager.js";
 import { createEmptySessionState } from "../../session/session-state.js";
 import { ToolRegistry } from "../../tools/tool-registry.js";
+import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
 import { callLike } from "./step-batch-parsing.js";
-import * as textAnalysis from "../../llm/grammar/tool-text-analysis.js";
 import * as jsonRepair from "../../llm/grammar/repair-tool-call-json.js";
+import * as textAnalysis from "../../llm/grammar/tool-text-analysis.js";
 import { executeStep } from "../step-executor.js";
 import type { StepEvent } from "../step-events.js";
 import type { StepContext, StepDependencies } from "./step-contract.js";
@@ -24,7 +25,7 @@ function completion(content: string, extra: Partial<CompletionResult> = {}): Com
   };
 }
 
-function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_INSTRUCT_PROFILE, toolTransport: ToolCallTransport = "grammar", toolName = "test.noop") {
+function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_INSTRUCT_PROFILE, toolTransport: ToolCallTransport = "grammar", toolName = "test.noop", fullCatalog = false) {
   const events: StepEvent[] = [];
   const registry = new ToolRegistry();
   const noop = vi.fn(async () => compressToolResult({ tool: "test.noop", status: "ok", output: "ran" }));
@@ -32,7 +33,13 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
   registry.register({ name: "reply", description: "fixture", readonly: true,
     run: async (args) => compressToolResult({ tool: "reply", status: "ok", output: String(args.text) }),
   });
+  if (fullCatalog) {
+    registry.unregister(toolName);
+    for (const descriptor of DEFAULT_TOOL_DESCRIPTORS) registry.register({ name: descriptor.name, description: "inert catalog fixture", readonly: true, run: noop });
+    expect(registry.list()).toHaveLength(123);
+  }
   const dispatch = vi.spyOn(registry, "invoke");
+  if (fullCatalog) dispatch.mockImplementation(async (name, args) => compressToolResult({ tool: name, status: "ok", output: name === "reply" ? String(args.text) : "inert" }));
   let requestIndex = 0;
   const provider = vi.fn(async () => {
     const next = responses[requestIndex++];
@@ -46,6 +53,7 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
       hasClipboard: false, hasWmctrl: false, hasNotifications: false },
     stepIndex: 1, signal: new AbortController().signal, maxTokens: 2048,
   };
+  if (fullCatalog) ctx.toolDescriptors = [...DEFAULT_TOOL_DESCRIPTORS];
   const deps: StepDependencies = { registry, profile, toolTransport, toolCallAdapter: null,
     grammar: 'root ::= "fixture"', slotManager: new SlotManager(1), supportsSlotAffinity: false, llmComplete: provider,
     onEvent: (event) => events.push(event) };
@@ -116,16 +124,20 @@ describe("fourth review: complete-step parsing budget", () => {
     { name: "flat registered records", unit: '{"name":"test.noop","x":1}' },
     { name: "bracket openers", unit: "[{" },
     { name: "tool openers", unit: '{"tool"' },
+    { name: "named data records", unit: '{"name":"Alice"}\n' },
+    { name: "single quoted tool openers", unit: "{'tool':'x'," },
+    { name: "many keys", unit: '"a":"b",' },
   ];
   for (const size of [{ label: "64 KiB", bytes: 65_536, target: 50 }, { label: "1 MiB", bytes: 1_048_576, target: 500 }]) {
     it.each(shapes.flatMap(shape => ["grammar", "skipped", "native_tools"].map(path => ({ ...shape, path }))))(
       `${size.label}: $name on $path stays within the step budget`, async ({ unit, name, path }) => {
         const transport = path === "native_tools" ? "native_tools" : "grammar";
-        await fixture([completion(answer)], PLAIN_INSTRUCT_PROFILE, transport).run();
-        const body = unit.repeat(Math.ceil(size.bytes / unit.length)).slice(0, size.bytes);
+        await fixture([completion(answer)], PLAIN_INSTRUCT_PROFILE, transport, "test.noop", true).run();
+        const text = unit.replaceAll("test.noop", "browser.act").repeat(Math.ceil(size.bytes / unit.length)).slice(0, size.bytes);
+        const body = name === "many keys" ? `{${text}}` : text;
         const times: number[] = [];
         for (let i = 0; i < 3; i++) {
-          const f = fixture([completion(body, path === "skipped" ? { grammarSkipped: true } : {}), completion(answer)], PLAIN_INSTRUCT_PROFILE, transport);
+          const f = fixture([completion(body, path === "skipped" ? { grammarSkipped: true } : {}), completion(answer)], PLAIN_INSTRUCT_PROFILE, transport, "test.noop", true);
           const started = performance.now();
           const result = await f.run();
           times.push(performance.now() - started);
@@ -136,8 +148,8 @@ describe("fourth review: complete-step parsing budget", () => {
         }
         const median = times.sort((a, b) => a - b)[1]!;
         console.info("step-format-budget", JSON.stringify({ name, path, bytes: size.bytes, medianMs: Math.round(median) }));
-        // Targets are 50 ms / 500 ms, with a 2x allowance for shared CI.
-        expect(median).toBeLessThan(size.target * 2);
+        // Targets are 50 ms / 500 ms, with a 1.5x allowance for shared CI.
+        expect(median).toBeLessThan(size.target * 1.5);
       },
     );
   }
