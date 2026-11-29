@@ -43,10 +43,14 @@ const cases: Case[] = [
   { id: "model-local-stream", pin: "remote", mode: "cloud", perModel: "local", image: true, stream: true },
 ];
 interface Reference { sha256: string; bytes: number; roles: string[]; tools: string[]; error?: string }
-const references: { mainCommit: string; normalization: string; cases: Record<string, Reference> } = capture
-  ? { mainCommit, normalization: "Fixed Date; fixture/checkout paths and this session id replaced; all other body bytes and key order retained.", cases: {} }
+const references: { mainCommit: string; platform: NodeJS.Platform; normalization: string; cases: Record<string, Reference> } = capture
+  ? { mainCommit, platform: process.platform, normalization: "Fixed Date; fixture/checkout paths and this session id replaced; all other body bytes and key order retained.", cases: {} }
   : JSON.parse(readFileSync(snapshotPath, "utf8"));
-const onRecordedMain = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim() === mainCommit;
+const checkoutCommit = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+const onRecordedMain = checkoutCommit === mainCommit;
+// Read-only verification on a later main checks bodies, not the new pixel policy.
+const verifyMain = process.env.W121_VERIFY_MAIN;
+if (verifyMain && checkoutCommit !== verifyMain) throw new Error("W121_VERIFY_MAIN must name the exact checked-out main commit");
 if (capture && !onRecordedMain) throw new Error("Capture requires the recorded main commit");
 
 let root: string;
@@ -62,11 +66,13 @@ beforeEach(async () => {
   vi.stubEnv("ATOMIC_AGENT_STATE_DIR", join(root, "state"));
   vi.stubEnv("ATOMIC_AGENT_GRAMMARS_DIR", join(process.cwd(), "grammars"));
   vi.stubEnv("OPENROUTER_API_KEY", "fixture");
+  vi.stubEnv("TZ", "UTC");
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-01-02T03:04:05Z"));
   resetConfigCache(); traffic.length = 0; step = 0; vision = false;
   server = createServer(async (req, res) => {
     res.setHeader("content-type", "application/json");
     if (req.method !== "POST") { res.end(JSON.stringify(req.url === "/props" ? LLAMA3_PROPS : { status: "ok", data: [] })); return; }
+    req.setEncoding("utf8");
     let raw = ""; for await (const chunk of req) raw += String(chunk);
     const body = JSON.parse(raw) as { messages?: Array<{ role: string }>; prompt?: string; stream?: boolean; model?: string };
     // Only inference endpoints enter the snapshot. In particular the
@@ -112,7 +118,9 @@ afterAll(() => {
   }
 });
 
-it.each(cases)("keeps the main text body: $id", async c => {
+// Golden prompt/catalog bytes include platform-specific shell instructions.
+// The Windows gate owns this corpus; portable image checks also run in vision-real-turn.
+it.runIf(process.platform === references.platform).each(cases)("keeps the main text body: $id", async c => {
   const url = c.loopback ? "http://127.0.0.1:9123" : "http://192.0.2.2:9123";
   const models = [{ id: "vis-1", kind: "chat" as const, supportsVision: true }, { id: "vis-2", kind: "chat" as const, supportsVision: true }];
   const remote = { id: "remote", kind: "openai-compatible", baseUrl: url, apiKey: "fixture", defaultChatModel: "vis-1", userModels: models,
@@ -143,23 +151,24 @@ it.each(cases)("keeps the main text body: $id", async c => {
   try { await runtime.runTurn(session, "Inspect shot.png for person@example.test", c.pin ? { providerId: c.pin, model: c.perModel ? "vis-2" : "vis-1" } : {}); }
   catch (e) { error = (e as Error).message; }
   if (c.pin !== "missing") expect(error).toBeUndefined();
-  const replace = (value: unknown): unknown => {
-    if (typeof value === "string") return value.replaceAll(root, "<fixture>").replaceAll(root.replaceAll("\\", "/"), "<fixture>").replaceAll(process.cwd(), "<checkout>").replaceAll(process.cwd().replaceAll("\\", "/"), "<checkout>").replaceAll(session.id, "<session>");
-    if (Array.isArray(value)) return value.map(replace);
-    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, replace(v)]));
-    return value;
-  };
   // Ignore auxiliary calls left by the preceding turn; snapshot this user request.
   const first = traffic.find(row => !row.image && row.raw.includes("Inspect shot.png") && (c.llama ? row.path === "/completion" : row.path.endsWith("/chat/completions")));
   if (c.pin !== "missing") expect(first).toBeDefined();
-  const parsed = first ? replace(JSON.parse(first.raw)) as { messages?: Array<{ role: string }>; tools?: Array<{ function?: { name: string } }> } : {};
-  const bytes = first ? JSON.stringify(parsed) : "";
+  const escape = (value: string) => JSON.stringify(value).slice(1, -1);
+  let bytes = first?.raw ?? "";
+  for (const [from, to] of [[root, "<fixture>"], [root.replaceAll("\\", "/"), "<fixture>"],
+    [process.cwd(), "<checkout>"], [process.cwd().replaceAll("\\", "/"), "<checkout>"], [session.id, "<session>"]] as const) {
+    bytes = bytes.replaceAll(escape(from), escape(to));
+  }
+  // Parse only for diagnostics; hashing retains the original wire whitespace,
+  // escapes and key order, apart from the named nondeterministic values above.
+  const parsed = bytes ? JSON.parse(bytes) as { messages?: Array<{ role: string }>; tools?: Array<{ function?: { name: string } }> } : {};
   const reference: Reference = { sha256: createHash("sha256").update(bytes).digest("hex"), bytes: Buffer.byteLength(bytes), roles: parsed.messages?.map(m => m.role) ?? [], tools: parsed.tools?.map(t => t.function?.name ?? "") ?? [], ...(error ? { error } : {}) };
   if (capture) references.cases[c.id] = reference;
   else {
     expect(references.mainCommit).toBe(mainCommit);
     expect(reference).toEqual(references.cases[c.id]);
     if (c.writer) expect(JSON.parse(readFileSync(path, "utf8")).llm.providers.find((p: { id: string }) => p.id === writerId).modelMode).toBe("cloud");
-    if (c.image) expect(traffic.filter(row => row.image)).toHaveLength(c.perModel === "local" && !onRecordedMain ? 0 : 1);
+    if (c.image && !onRecordedMain && !verifyMain) expect(traffic.filter(row => row.image)).toHaveLength(c.perModel === "local" ? 0 : 1);
   }
 }, 60_000);

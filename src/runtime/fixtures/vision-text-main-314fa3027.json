@@ -1,5 +1,6 @@
 {
   "mainCommit": "314fa30274608091cd9b59b8c231870350904388",
+  "platform": "win32",
   "normalization": "Fixed Date; fixture/checkout paths and this session id replaced; all other body bytes and key order retained.",
   "cases": {
     "loopback-legacy": {

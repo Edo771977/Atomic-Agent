@@ -657,5 +657,147 @@
     "downgradeDecision": "Deferred persistent last-seen-version watermark; portable document parsing/import/restore needs a separate cross-process/backup contract. An approved raw write lowering version can rerun migration and remove a manual local setting equal to the default.",
     "testClassification": "No new test files in this review; extensions use existing classified modules. vision-local-only.ts is production code.",
     "noreply": "Both problem commits use the owner noreply address."
+  },
+  "seventhReview": {
+    "baseCommit": "de4b40a0d2016a049b75ca2f02c18183c9ca5b05",
+    "codeHead": "54134a4651d6b537e9854184c9c951c4d4a39caa",
+    "mainIntegration": [
+      {
+        "commit": "314fa30274608091cd9b59b8c231870350904388",
+        "merge": "aed31cffe",
+        "note": "Includes #338 and #340, merged before work."
+      },
+      {
+        "commit": "de4b40a0d2016a049b75ca2f02c18183c9ca5b05",
+        "merge": "54134a465",
+        "note": "Latest main merged before final area checks; remote main verified unchanged before publication."
+      }
+    ],
+    "points": [
+      {
+        "point": "Retain cloud defaults for new connections",
+        "commit": "33f4efb8e",
+        "failedBefore": 6,
+        "tests": [
+          "src/runtime/vision-text-main-parity.test.ts > writer-upsert-router / writer-upsert-openai / writer-fusion-setup / writer-fusion-setup-image-leg / writer-wizard",
+          "src/config/provider-mode-defaults.test.ts > upsert ... openrouter"
+        ],
+        "evidence": "Five actual HTTP/runTurn body comparisons and a persistence guard failed before the fix. Upsert/Fusion/wizard now save cloud defaults as main and omit only inferred local. Main body format and admitted images are preserved; actual Fusion keeps its orchestrator catalog while a standalone image-leg setup tests sending."
+      },
+      {
+        "point": "Pin affects only vision local-only admission",
+        "commit": "26bb70670",
+        "failedBefore": 2,
+        "tests": [
+          "src/runtime/vision-text-main-parity.test.ts > local-then-cloud-pin / fusion-other-pin"
+        ],
+        "evidence": "General current/session/turn run-mode resolution is restored to main. Only resolveVisionRunLocalOnly substitutes the turn provider pin; route note, catalog, availability, budgets and plan context remain main. Stored Local/cloud pin sends an image; the following unpinned local turn refuses."
+      },
+      {
+        "point": "Keep main text link policy and isolate actual image-model policy",
+        "commit": "d2716126e",
+        "failedBefore": 5,
+        "tests": [
+          "src/runtime/vision-text-main-parity.test.ts > model-cloud/local unary/stream",
+          "src/agent/dispatch/batch-scheduler-egress.test.ts > isolates the served image route"
+        ],
+        "evidence": "Four body comparisons plus one dispatch-context guard failed before the fix. Prompt/request/served text mode keep main default-model resolution. Actual loaded identity travels as servedVisionModelMode and is projected only for canonical vision.describe. vis-2 local refuses before reading, cloud sends; other tools retain main provider pin and text mode."
+      }
+    ],
+    "mainTextInvariants": {
+      "modelModeResolverByteIdentical": true,
+      "generalRunModeResolversIdentical": true,
+      "turnRunModeExpressionMatchesMain": true,
+      "linkPrepareParamsIdentical": true
+    },
+    "requestCorpus": {
+      "fixture": "src/runtime/fixtures/vision-text-main-314fa3027.json",
+      "fixtureSha256": "8dcb9840bc8d3deb209b1cd54393fcbd7ec01d308a931724739118f8c2824e92",
+      "generatedOnMain": "314fa30274608091cd9b59b8c231870350904388",
+      "verifiedOnMain": "de4b40a0d2016a049b75ca2f02c18183c9ca5b05",
+      "platform": "win32",
+      "cases": 19,
+      "prRawWireChecksPassed": 19,
+      "mainRawWireChecksPassed": 19,
+      "normalization": "Fixed Date/UTC; literal JSON-escaped fixture/checkout paths and known session id replaced. Raw UTF-8 HTTP bytes retain whitespace, escapes and key order; parse only for diagnostics.",
+      "source": "Actual bootstrap/runTurn and HTTP servers on main, not an emulated prompt builder. Inference endpoints only, excluding probes/prior auxiliary calls.",
+      "platformScope": "Golden shell instructions/path syntax are Windows-specific and enforced by the Windows supplemental gate. Portable vision/link/dispatch tests remain active elsewhere."
+    },
+    "checks": {
+      "lint": "passed",
+      "imports:check": "passed; 2788 modules, 11675 local edges, 0 runtime cycles, 0 exceptions",
+      "typecheck:tests": "passed; 5517 roots, 133 TSX, 665 existing debt diagnostics, no new errors",
+      "docs:check": "passed"
+    },
+    "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent src/config src/tui/providers scripts/run-windows-core-tests.test.ts --maxWorkers=2 --reporter=default --reporter=json",
+    "areaResult": {
+      "filesPassed": 616,
+      "filesFailed": 6,
+      "testsPassed": 8828,
+      "testsFailed": 7,
+      "testsSkipped": 6
+    },
+    "baselineResult": {
+      "testsPassed": 120,
+      "testsFailed": 6,
+      "testsSkipped": 1,
+      "note": "Includes 19 matching main text-body cases plus 101 passing existing failure-fixture controls."
+    },
+    "failuresReproducedOnMain": [
+      {
+        "file": "src/agent-profiles/profile-loader.test.ts",
+        "test": "loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/agent/progress/read-coverage.test.ts",
+        "test": "read-coverage detection end to end sees a symlink and its target as one file"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ],
+    "newAreaFailures": [
+      {
+        "file": "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+        "test": "keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state",
+        "error": "spawnSync node.exe ETIMEDOUT",
+        "resolution": "Standalone subscription-signin-deferred retry passes all three cases."
+      }
+    ],
+    "unresolvedNewAreaFailures": [],
+    "subprocessStartupRetry": {
+      "file": "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+      "passed": 3,
+      "failed": 0,
+      "note": "One spawnSync ETIMEDOUT in broad run; raw broad-run count remains seven failures."
+    },
+    "targetedChecks": {
+      "writerConfigWizardPassed": 101,
+      "runModeRealTurnPassed": 39,
+      "modelLinkStepDispatchBodyPassed": 278,
+      "note": "Overlapping focused counts are not added to the area count."
+    },
+    "verificationOrder": "All functional fixes and latest main precede the broad run. Subsequent changes only harden test capture/platform verification; final raw-wire corpus rerun passes 19 on both PR and current main, with test types rechecked.",
+    "compatibilityDecisions": [
+      "Mixed old build can write automatic local into an already-v81 file; without origin metadata this remains an explicit restriction. Documented inherit remedy; origin tracking deferred.",
+      "Direct unversioned config is current; external unversioned import uses old-source local-default normalization.",
+      "Approved version downgrade can rerun migration; persistent watermark remains deferred.",
+      "Main text default-model/per-turn inconsistency is retained; image policy is separate."
+    ],
+    "testClassification": "New src/runtime/vision-text-main-parity.test.ts explicitly classified in Windows supplementalFiles; other additions extend existing classified files. No quarantine exception added.",
+    "noreply": "All three problem commits and local main merges use the owner noreply address."
   }
 }
