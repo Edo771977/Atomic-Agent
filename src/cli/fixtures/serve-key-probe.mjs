@@ -16,7 +16,10 @@ if (process.argv.includes("--test-keychain")) {
   fake.store.set(`${KEYCHAIN_SERVICE}/ATOMIC_AGENT_API_KEY`, "w52LegacyKeychain_only_71823");
   writeFileSync(join(process.env.ATOMIC_AGENT_STATE_DIR, "secrets-store.json"), JSON.stringify({store: "keychain", keychainKeys: ["ATOMIC_AGENT_API_KEY"]}));
   const injected = new SecretKeychain(() => fake.module);
-  defaultSecretKeychain().read = injected.read.bind(injected);
+  defaultSecretKeychain().read = name => {
+    if (name === "ATOMIC_AGENT_API_KEY") throw new Error("serve must not query a legacy owner keychain entry");
+    return injected.read(name);
+  };
 }
 const hasKey = "process.stdout.write(String(Object.keys(process.env).some(k => k.toUpperCase() === 'ATOMIC_AGENT_API_KEY')))";
 const child = env => {

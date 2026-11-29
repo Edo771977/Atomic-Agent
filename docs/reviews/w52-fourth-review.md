@@ -12,3 +12,11 @@ The red-first probes reproduced leaks from committed session details, the durabl
 ## 2. Content-aware depth boundary
 
 Three new tests failed before the change: harmless 40-level MCP content with an unrelated GITHUB_TOKEN was removed; an unusable short inferred secret also caused removal; and a known value in a shallow sibling removed an unrelated deep branch. The cutoff now checks only usable known values actually present in that subtree, with the same token-boundary rules as normal masking. An iterative graph walk avoids recursion overflow, terminates on shared/cyclic references and checks raw property names/strings so JSON escaping cannot conceal a credential. Only a subtree containing such a value is withheld. Known values at level 35 and escaped deep property-name probes remain masked. The complete detector/compressor/step selection passes 798 tests.
+
+## 3. Legacy keychain snapshots and one process warning
+
+Both new legacy-keychain tests failed before the change: the warning repeated across reloads/instances and the value never reached the masking catalog. Outside an active serve registration, the loader now reads the legacy owner only into its replaceable masking-only snapshot, never into process.env. The warning dedupe is explicitly process-scoped and contains names only. Failed reads retain the last successful masking snapshot.
+
+A stronger real-startup probe forbids querying the legacy owner from serve. It found a first-config-load window before the serve registration existed. Serve now resolves the state path without loading config, resolves/registers its owner once, and only then loads config (including tunnel preflight), with the same finally release. The fake-keychain suites, all six real startups and launch-runtime-boundaries pass 39 tests; the #327 read-scope case passes too.
+
+An additional denied-keychain probe failed before the unavailable-name warning was filtered: the generic unavailable list repeated the owner name after its one-time notice. Legacy failures now retain their names in the structured result but do not emit that repeated notice; the last successful masking snapshot remains effective.

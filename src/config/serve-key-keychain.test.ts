@@ -1,3 +1,4 @@
+import { clearProcessSecretsForTests, registerProcessSecret } from "../error-reporting/process-secrets.js";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,6 +24,7 @@ function setup() {
 }
 afterEach(() => {
   vi.restoreAllMocks();
+  clearProcessSecretsForTests();
   if (original === undefined) delete process.env[name]; else process.env[name] = original;
   if (originalState === undefined) delete process.env.ATOMIC_AGENT_STATE_DIR; else process.env.ATOMIC_AGENT_STATE_DIR = originalState;
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -46,6 +48,7 @@ it("ignores a legacy keychain owner entry on every reload with a value-free warn
   const {dir, fake, kc} = setup();
   fake.store.set(`${KEYCHAIN_SERVICE}/${name}`, sentinel);
   writeFileSync(join(dir, "secrets-store.json"), JSON.stringify({store: "keychain", keychainKeys: [name]}));
+  registerProcessSecret("serve-api-key", "ActualServeOwner_842kLmOpaque");
   const warnings: string[] = [];
   vi.spyOn(process.stderr, "write").mockImplementation(chunk => { warnings.push(String(chunk)); return true; });
   delete process.env[name];

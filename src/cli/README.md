@@ -175,3 +175,5 @@ The launched CLI cannot present approvals. A server started by launch refuses re
 Launch server logs live in `<stateDir>/logs/launch-serve-<port>.log`; startup keeps the current log and the nine newest other launch logs (best effort for files still open on Windows). Unrelated logs are retained.
 
 No client config files are written. Codex uses transient `-c` provider overrides; OpenCode reads its transient inline config; Claude uses its base URL/auth environment. The token is never put in arguments, diagnostic messages or launch logs. Owner-key probes accept only literal loopback HTTP origins, reject userinfo, and refuse redirects. See [launch-command.ts](launch-command.ts), [launch-serve.ts](launch-serve.ts) and the [HTTP token contract](../http/README.md#named-http-tokens).
+
+Serve resolves its state path without loading config and registers the resolved owner credential before the first full config/keychain load, including tunnel preflight. Legacy keychain owner entries are never read while that registration is active; outside serve they are retained only for masking, with one name-only warning per process.

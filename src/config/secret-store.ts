@@ -6,6 +6,8 @@ import {
   type KeyringEntry,
   type KeyringModule,
 } from "../native/load-keyring.js";
+import { processSecrets, replaceConfiguredSecrets } from "../error-reporting/process-secrets.js";
+import type { KnownSecret } from "../error-reporting/secret-detector.js";
 import { isLaunchOnlySecretName } from "./launch-only-secret.js";
 import { writeOwnerOnlyFileAtomicSync } from "./owner-only-file.js";
 
@@ -214,6 +216,9 @@ export function defaultSecretKeychain(): SecretKeychain {
   return shared;
 }
 
+/** Names only; warning dedupe lasts for this process, across keychain instances. */
+const warnedLaunchOnlyEntries = new Set<string>();
+
 export interface KeychainLoadResult {
   loaded: string[];
   skipped: string[];
@@ -233,12 +238,31 @@ export function loadKeychainSecrets(
   env: NodeJS.ProcessEnv = process.env,
 ): KeychainLoadResult | null {
   const state = readSecretsStoreState(stateDir);
-  if (state.store !== "keychain" || state.keychainKeys.length === 0) return null;
+  const maskingSource = secretsStorePath(stateDir);
+  if (state.store !== "keychain" || state.keychainKeys.length === 0) {
+    replaceConfiguredSecrets(maskingSource, []);
+    return null;
+  }
+  const serving = processSecrets().some(secret => secret.label === "serve-api-key");
+  const maskingOnly: KnownSecret[] = [];
+  let maskingReadFailed = false;
   const result: KeychainLoadResult = { loaded: [], skipped: [], unavailable: [] };
   for (const key of state.keychainKeys) {
     if (isLaunchOnlySecretName(key)) {
       result.skipped.push(key);
-      warnDefault(`${key} is launch-only; ignoring the saved OS keychain entry.`);
+      if (!warnedLaunchOnlyEntries.has(key)) {
+        warnedLaunchOnlyEntries.add(key);
+        warnDefault(`${key} is launch-only; its saved OS keychain entry is never loaded into the environment.`);
+      }
+      if (!serving) {
+        const read = keychain.read(key);
+        if (!read.ok) {
+          maskingReadFailed = true;
+          result.unavailable.push(key);
+        } else if (read.value !== null && read.value.length > 0) {
+          maskingOnly.push({ label: key, value: read.value, exact: true });
+        }
+      }
       continue;
     }
     const existing = env[key];
@@ -255,9 +279,13 @@ export function loadKeychainSecrets(
     env[key] = read.value;
     result.loaded.push(key);
   }
-  if (result.unavailable.length > 0) {
+  // On read failure retain the last successful masking snapshot. Serve never
+  // reads a legacy owner entry and does not inherit an earlier snapshot.
+  if (serving || !maskingReadFailed) replaceConfiguredSecrets(maskingSource, maskingOnly);
+  const unavailable = result.unavailable.filter(key => !isLaunchOnlySecretName(key));
+  if (unavailable.length > 0) {
     warnDefault(
-      `keys saved in the OS keychain were not loaded this run: ${result.unavailable.join(", ")}.`,
+      `keys saved in the OS keychain were not loaded this run: ${unavailable.join(", ")}.`,
     );
   }
   return result;
