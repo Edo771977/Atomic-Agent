@@ -238,9 +238,11 @@ export function createProviderRedactor(apiKey: string) {
     }
     // The body source was cut before detail(..., Infinity), so explicitly
     // check its new boundary, independently of a following upstream tail.
-    // An existing match covering the cutoff already masks its credential.
-    // Rechecking a partial key as a vendor shape would also hide "Bearer".
-    if (boundary < text.length && !original.some(([start, end]) => start < boundary && end >= boundary)) {
+    // An existing match covering the cutoff already masks a long credential.
+    // Rechecking it as a partial vendor shape would also hide "Bearer".
+    // Short keys can instead become credential evidence only at the cutoff,
+    // even when a longer vendor-shaped substring already crosses it.
+    if (boundary < text.length && (apiKey.length < 8 || !original.some(([start, end]) => start < boundary && end >= boundary))) {
       preview.push(...cutoffRanges(source.slice(0, boundary), cache));
     }
     return {

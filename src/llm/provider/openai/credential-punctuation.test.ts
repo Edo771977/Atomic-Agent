@@ -205,6 +205,23 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it("masks a short key containing a vendor shape at the preview cutoff", async () => {
+    const key = "a.sk-ab";
+    const message = "api_key: a.sk-abcdefgh";
+    const cutoff = "api_key: ".length + key.length;
+    expect(createProviderRedactor(key).json(message, cutoff).preview).toBe("api_key: ***");
+    const prefix = '{"error":{"message":"';
+    const head = prefix + "x".repeat(2_000 - prefix.length - 1 - cutoff) + " ";
+    const text = head + message + '"}}';
+    const safe = head + "api_key: ***";
+    expect(createProviderRedactor(key).json(text, 2_000).preview).toBe(safe);
+    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+      defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+    let caught: unknown;
+    try { await complete(provider, mode); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(OpenAiHttpError);
+    expect((caught as OpenAiHttpError).body?.text).toBe(safe);
+  });
   it.each([false, true])("preserves Bearer at a preview cutoff inside a known key (escaped: %j)", async escaped => {
     const key = "long-fixture-key";
     const prefix = '{"error":{"message":"';
