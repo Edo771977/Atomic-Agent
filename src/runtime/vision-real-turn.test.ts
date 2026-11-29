@@ -1,5 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,7 @@ import { FakeBrowserBackend } from "../http/test-harness.js";
 import * as images from "../tools/vision/load-image.js";
 import { createAgentRuntime } from "./bootstrap.js";
 import { LLAMA3_PROPS } from "../llm/model-profile.fixtures.js";
+import { upsertLlmProvider, setActiveTextProviderInConfig } from "../config/llm-provider-commands.js";
 
 describe("vision through a real runTurn and HTTP transport", () => {
   let root: string;
@@ -85,11 +86,12 @@ describe("vision through a real runTurn and HTTP transport", () => {
   });
 
   for (const kind of ["openai-compatible", "llama-server"] as const) {
-    it.each(["derived", "provider-local", "run-local", "model-pin", "shield", "shield-off"] as const)(`${kind} on a public URL follows explicit posture (%s)`, async posture => {
+    it.each(["derived", "provider-local", "run-local", "model-pin", "shield", "shield-off", "upsert-default", "saved-default"] as const)(`${kind} on a public URL follows explicit posture (%s)`, async posture => {
       const url = "http://192.0.2.2:9000";
       const model = kind === "llama-server" ? "llama-3.1-8b-instruct" : "vis-1";
       writeUserConfigFileSync(getUserConfigPath(join(root, "state")), {
         ...USER_CONFIG_DEFAULTS, analytics: { enabled: false, errorReports: false },
+        ...(posture === "saved-default" ? { version: 80 } : {}),
         privacy: { shield: { enabled: posture === "shield" || posture === "shield-off" } },
         vision: { ...USER_CONFIG_DEFAULTS.vision, autoDetect: false },
         localModels: { ...USER_CONFIG_DEFAULTS.localModels, mode: "external", url },
@@ -97,12 +99,21 @@ describe("vision through a real runTurn and HTTP transport", () => {
           ...(posture === "run-local" ? { runMode: { mode: "local" } } : {}),
           providers: [{ id: "fixture", kind, ...(kind === "llama-server" ? { url } : { baseUrl: url }), defaultChatModel: model,
             userModels: [{ id: model, kind: "chat", supportsVision: true }],
-            ...(posture === "provider-local" ? { modelMode: "local" } : {}),
+            ...(posture === "provider-local" || posture === "saved-default" ? { modelMode: "local" } : {}),
             ...(posture === "model-pin" ? { modelModes: { [model]: "local" } } : {}),
             ...(posture === "shield-off" ? { privacy: { shield: "off" } } : {}),
           }] },
       });
       resetConfigCache();
+      if (posture === "saved-default") {
+        const path = getUserConfigPath(join(root, "state"));
+        writeFileSync(path, JSON.stringify({ ...JSON.parse(readFileSync(path, "utf8")), version: 80 }));
+      }
+      if (posture === "upsert-default") {
+        upsertLlmProvider({ id: "added", kind, ...(kind === "llama-server" ? { url } : { baseUrl: url }), defaultChatModel: model,
+          userModels: [{ id: model, kind: "chat", supportsVision: true }] });
+        setActiveTextProviderInConfig("added");
+      }
       runtime = await createAgentRuntime({ workingDir: join(root, "work"), approvalLevel: 5, overrides: { browserBackend: new FakeBrowserBackend(), disableStreaming: true } });
       const read = vi.spyOn(images, "loadImageFile");
       if (kind === "llama-server" && posture === "model-pin") {
@@ -112,7 +123,7 @@ describe("vision through a real runTurn and HTTP transport", () => {
       await runtime.runTurn(runtime.createSession(), "Inspect shot.png for person@example.test", posture === "model-pin" ? { providerId: "fixture", model } : {});
       expect(traffic.filter(body => body.prompt !== undefined || body.tools?.length).length).toBeGreaterThan(0);
       const imageCalls = traffic.filter(body => JSON.stringify(body.messages ?? []).includes("image_url"));
-      const admitted = posture === "derived" || posture === "shield-off";
+      const admitted = posture === "derived" || posture === "shield-off" || posture === "upsert-default" || posture === "saved-default";
       expect(imageCalls).toHaveLength(admitted ? 1 : 0);
       expect(read).toHaveBeenCalledTimes(admitted ? 1 : 0);
       if (posture === "shield-off") {

@@ -7,7 +7,7 @@ import { defaultProviderModelMode } from "./model-mode.js";
 
 describe("model mode configuration", () => {
   const provider = { id: "remote", kind: "openrouter", defaultChatModel: "large" };
-  it.each([75, 76, undefined])("does not reclassify missing policies at version %s", version => {
+  it.each([75, 76, undefined])("keeps missing policies implicit at version %s", version => {
     const parsed = parseUserConfigFile({ version, llm: {
       activeTextProvider: "remote", activeEmbeddingProvider: "remote", providers: [provider],
     } });
@@ -15,7 +15,7 @@ describe("model mode configuration", () => {
     expect(entry).not.toHaveProperty("modelMode");
     expect(entry).not.toHaveProperty("modelModes");
     // The policy resolver needs only the explicitly typed llm block.
-    expect(resolveModelMode(captureModelModePolicy({ ...parsed.llm!, providers: [...parsed.llm!.providers] })).mode).toBe("local");
+    expect(resolveModelMode(captureModelModePolicy({ ...parsed.llm!, providers: [...parsed.llm!.providers] })).mode).toBe("cloud");
   });
   it.each([66, 74])("migrates known cloud services from v%s without mutating the input", version => {
     const providers: UserLlmProviderEntry[] = [
@@ -35,7 +35,7 @@ describe("model mode configuration", () => {
     const parsed = parseUserConfigFile(raw);
     expect(parsed.version).toBe(USER_CONFIG_VERSION);
     expect(parsed.llm!.providers).toHaveLength(providers.length);
-    for (const entry of parsed.llm!.providers) expect(entry.modelMode).toBe("cloud");
+    for (const entry of parsed.llm!.providers) expect(entry.modelMode).toBeUndefined();
     expect(resolveModelMode(captureModelModePolicy(parsed.llm!)).mode).toBe("cloud");
     expect(JSON.stringify(raw)).toBe(original);
     expect(parseUserConfigFile(parsed)).toEqual(parsed);
@@ -57,8 +57,7 @@ describe("model mode configuration", () => {
     const llm = { activeTextProvider: "remote", activeEmbeddingProvider: "local", providers };
     const migrated = parseUserConfigFile({ version: 74, llm }).llm!;
     const unchanged = parseUserConfigFile({ version: 75, llm }).llm!;
-    expect(migrated).toEqual({ ...unchanged, providers: unchanged.providers.map(entry =>
-      entry.id === "remote" ? { ...entry, modelMode: "cloud" } : entry) });
+    expect(migrated).toEqual(unchanged);
     const policy = captureModelModePolicy(migrated);
     expect(resolveModelMode(policy, "remote", "small")).toMatchObject({ mode: "local", source: "model" });
     expect(resolveModelMode(policy, "remote", "other").mode).toBe("cloud");
@@ -87,10 +86,10 @@ describe("model mode configuration", () => {
     const raw = (modelMode: unknown) => ({ version: 74, llm: {
       activeTextProvider: "remote", providers: [{ ...provider, modelMode }],
     } });
-    expect(parseUserConfigFile(raw(null)).llm!.providers[0]!.modelMode).toBe("cloud");
+    expect(parseUserConfigFile(raw(null)).llm!.providers[0]!.modelMode).toBeUndefined();
     expect(() => parseUserConfigFile(raw(false))).toThrow(/modelMode/);
     // ATO-1241: a mode string this build does not know reads as absent, like null.
-    expect(parseUserConfigFile(raw("auto")).llm!.providers[0]!.modelMode).toBe("cloud");
+    expect(parseUserConfigFile(raw("auto")).llm!.providers[0]!.modelMode).toBeUndefined();
   });
   it("round-trips overrides without creating a catalog metadata override", () => {
     const parsed = parseLlmProviderEntry({ ...provider, modelMode: "cloud", modelModes: { large: "local", "vendor/model": "cloud" } }, "provider");

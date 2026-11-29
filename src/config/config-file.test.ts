@@ -178,7 +178,7 @@ describe("user config file IO", () => {
     const warn = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     try {
       // Read-only loading returns migrated values without rewriting the old file.
-      expect(readUserConfigFileSync(path)?.llm?.providers[0]?.modelMode).toBe("cloud");
+      expect(readUserConfigFileSync(path)?.llm?.providers[0]?.modelMode).toBeUndefined();
       expect(readFileSync(path, "utf8")).toBe(raw);
       const migrated = ensureUserConfigFileSync(path);
       const stored = JSON.parse(readFileSync(path, "utf8"));
@@ -187,7 +187,7 @@ describe("user config file IO", () => {
       expect(stored.llm).toEqual({
         activeTextProvider: "remote", activeEmbeddingProvider: "local", toolTransport: "auto",
         providers: [
-          { id: "remote", kind: "openrouter", apiKey: "fixture-key", defaultChatModel: "large", modelMode: "cloud", modelModes: { small: "local" } },
+          { id: "remote", kind: "openrouter", apiKey: "fixture-key", defaultChatModel: "large", modelModes: { small: "local" } },
           { id: "manual", kind: "gemini", modelMode: "local" },
           { id: "local", kind: "llama-server", url: "http://127.0.0.1:8080" },
         ],

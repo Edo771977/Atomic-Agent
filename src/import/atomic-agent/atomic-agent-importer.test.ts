@@ -100,6 +100,22 @@ describe("AtomicAgentImporter", () => {
     ]);
   });
 
+  it.each([80, 81])("does not promote old defaults or erase current explicit choices on import (v%s)", async version => {
+    writeFileSync(join(sourceDir, "config.json"), JSON.stringify({ version, llm: { providers: [
+      { id: "old-local", kind: "llama-server", url: "http://127.0.0.1:9000", modelMode: "local" },
+      { id: "old-cloud", kind: "openrouter", modelMode: "cloud" },
+      { id: "manual-local", kind: "openrouter", modelMode: "local" },
+    ] } }));
+    await importer().run({ options: ["providers"], execute: true, overwrite: false });
+    const config = JSON.parse(readFileSync(join(targetDir, "config.json"), "utf8")) as { llm: { providers: Array<{ id: string; modelMode?: string }> } };
+    for (const [id, mode] of [["old-local", "local"], ["old-cloud", "cloud"]]) {
+      const entry = config.llm.providers.find(p => p.id === id);
+      if (version < 81) expect(entry).not.toHaveProperty("modelMode");
+      else expect(entry!.modelMode).toBe(mode);
+    }
+    expect(config.llm.providers.find(p => p.id === "manual-local")!.modelMode).toBe("local");
+  });
+
   it("previews without writing, then brings chats with their project and folder, once", async () => {
     const options = resolveAtomicAgentOptions();
     expect(options).toEqual(["sessions", "memory", "skills", "mcp", "providers"]);

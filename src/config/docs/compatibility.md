@@ -5,7 +5,7 @@ Owner: src/config/
 
 ## Authority
 
-`USER_CONFIG_DEFAULTS`, `parseUserConfigFile` and `loadConfig` are the current authority for defaults, migration and precedence. The current schema version is 80; documentation-only changes do not bump it. Inspect the source rather than reconstructing defaults from historical rollout phases.
+`USER_CONFIG_DEFAULTS`, `parseUserConfigFile` and `loadConfig` are the current authority for defaults, migration and precedence. The current schema version is 81; documentation-only changes do not bump it. Inspect the source rather than reconstructing defaults from historical rollout phases.
 
 The checked primitive-value snapshots live in [user defaults](user-defaults.md) and [operational/helper defaults](operational-defaults.md). Read only the relevant surface for a defaults change.
 
@@ -15,9 +15,11 @@ Memory embeddings are off by default; query rewriting, links, evolution, lessons
 
 ## Cloud model mode migration
 
-For input versions below 75, validated providers without `modelMode` receive `cloud` when the shared [provider classification](../model-mode.ts) recognizes a cloud service. This uses the same rule as adding a connection. Explicit `local`/`cloud` settings and per-model overrides remain intact; local and unknown endpoints are left as they were. Null is parsed as absent before migration. Provider IDs, models, credentials and numerical limits are not changed by this migration.
+Version 81 removes a saved provider `modelMode` equal to the current shared [provider classification](../model-mode.ts) from files at version 80 or older. Earlier connection writers stored inferred defaults, so these values cannot establish a user choice for image admission. New connections and Fusion setup leave defaults absent; imports from version 80 or older (and unversioned sources) also discard redundant defaults; version 81+ imports preserve explicit saved modes. Resolution still uses the same inferred local/cloud policy for text. Per-model overrides and non-default provider modes survive.
 
-[Config loading](../config-file.ts) persists the upgraded version through its existing atomic owner-only writer. Read-only parsing returns migrated values without writing. Version 75 or newer does not reapply classification: manual `local` or `inherit` choices survive later loads and provider edits. A missing version follows the existing current-version rule. [Mode tests](../model-mode.test.ts), [file IO tests](../config-file.test.ts) and [provider commands](../llm-provider-commands.test.ts) cover classification, persistence, restart and manual precedence.
+An old manual choice identical to the inferred default is indistinguishable from an automatically saved value and is removed once too. Select that mode again after upgrading to make it explicit. Current-version files and subsequent explicit choices retain their saved modes. In particular, public custom/llama-server endpoints with only an inferred local mode may receive images, while an explicit local policy refuses remote images. Shield and offline checks remain independent.
+
+The earlier v75 migration classified recognized cloud services in older files; v81 normalizes its duplicate defaults too. [Config loading](../config-file.ts) persists migration through its atomic owner-only writer. Missing versions follow the existing current-version rule. [Default migration tests](../provider-mode-defaults.test.ts) cover persistence and explicit choices; [import tests](../../import/atomic-agent/atomic-agent-importer.test.ts) cover imported defaults.
 
 ## Atomic Core default engine migration
 

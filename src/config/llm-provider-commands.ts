@@ -10,7 +10,6 @@ import {
   type UserLlmProviderEntry,
 } from "./llm-config.js";
 import { scrubRunModeProviderPins } from "./llm-run-mode-config.js";
-import { defaultProviderModelMode } from "./model-mode.js";
 
 /** Provider kinds accepted by credential persistence, independent of any UI. */
 export type ProviderCredentialKind =
@@ -164,7 +163,7 @@ function mergeProviderIntoBlock(
   return { ...base, providers };
 }
 
-/** Preserve saved policy on updates; assign a default only to new connections. */
+/** Preserve saved policy on updates; new defaults remain implicit. */
 export function upsertLlmProvider(
   entry: UserLlmProviderEntry,
   opts?: {
@@ -175,8 +174,7 @@ export function upsertLlmProvider(
   const file = ensureUserConfigFileSync(path);
   const base = readLlmBlockOrDefault(file);
   const existing = base.providers.find((provider) => provider.id === entry.id);
-  const modelMode = entry.modelMode ?? existing?.modelMode ??
-    (existing ? undefined : defaultProviderModelMode(entry));
+  const modelMode = entry.modelMode ?? existing?.modelMode;
   const modelModes = entry.modelModes ?? existing?.modelModes;
   const savedEntry = {
     ...entry,

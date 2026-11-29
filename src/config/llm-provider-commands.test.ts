@@ -111,12 +111,12 @@ describe("upsertLlmProvider model mode defaults", () => {
     })),
   ];
 
-  it.each(cloudEntries)("persists cloud for a new $id connection and exposes it to runtime", entry => {
-    expect(upsertLlmProvider(entry)).toMatchObject({ modelMode: "cloud" });
-    expect(savedProvider(entry.id)).toMatchObject({ modelMode: "cloud" });
+  it.each(cloudEntries)("keeps cloud implicit for a new $id connection and exposes it to runtime", entry => {
+    expect(upsertLlmProvider(entry)).not.toHaveProperty("modelMode");
+    expect(savedProvider(entry.id)).not.toHaveProperty("modelMode");
     resetConfigCache();
     expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), entry.id))
-      .toMatchObject({ mode: "cloud", source: "provider" });
+      .toMatchObject({ mode: "cloud", source: "legacy" });
   });
 
   it.each([
@@ -129,8 +129,8 @@ describe("upsertLlmProvider model mode defaults", () => {
     { id: "lookalike", kind: "openai-compatible", baseUrl: "https://api.openai.com.example.com" },
     { id: "custom-kind", kind: "extension-provider" },
   ])("keeps a new local or unknown $id connection local", entry => {
-    expect(upsertLlmProvider(entry)).toMatchObject({ modelMode: "local" });
-    expect(savedProvider(entry.id)).toMatchObject({ modelMode: "local" });
+    expect(upsertLlmProvider(entry)).not.toHaveProperty("modelMode");
+    expect(savedProvider(entry.id)).not.toHaveProperty("modelMode");
   });
 
   it("honors explicit modes in both directions and exact model overrides", () => {
@@ -162,7 +162,7 @@ describe("upsertLlmProvider model mode defaults", () => {
     expect(savedProvider("old")).not.toHaveProperty("modelMode");
     expect(savedProvider("manual")).toMatchObject({ modelMode: "local", modelModes: { big: "cloud" } });
     expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), "old"))
-      .toMatchObject({ mode: "local", source: "legacy" });
+      .toMatchObject({ mode: "cloud", source: "legacy" });
   });
 
   it("migrates an existing installation on load and allows manual local or inherit afterward", () => {
@@ -175,11 +175,11 @@ describe("upsertLlmProvider model mode defaults", () => {
     });
     const currentMode = () => resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig()))).mode;
     expect(currentMode()).toBe("cloud");
-    expect(savedProvider("remote")?.modelMode).toBe("cloud");
+    expect(savedProvider("remote")?.modelMode).toBeUndefined();
     for (const mode of ["local", null] as const) {
       setModelModeInConfig({ providerId: "remote", mode });
       resetConfigCache();
-      expect(currentMode()).toBe("local");
+      expect(currentMode()).toBe(mode ?? "cloud");
       expect(savedProvider("remote")?.modelMode).toBe(mode ?? undefined);
     }
   });
@@ -189,7 +189,7 @@ describe("upsertLlmProvider model mode defaults", () => {
     setModelModeInConfig({ providerId: "remote", mode: null });
     upsertLlmProvider({ id: "remote", kind: "openrouter", defaultChatModel: "other" });
     expect(savedProvider("remote")).not.toHaveProperty("modelMode");
-    expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), "remote").mode).toBe("local");
+    expect(resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig())), "remote").mode).toBe("cloud");
   });
 });
 
