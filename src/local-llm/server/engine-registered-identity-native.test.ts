@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -42,6 +42,19 @@ async function fixture() {
 }
 
 describe.skipIf(!["linux", "win32"].includes(process.platform))("native registered PID safety, real OS and subprocesses", () => {
+  it("registers and stops its child through a real data-directory symlink or junction", async () => {
+    const f = await fixture();
+    const link = join(f.dir, "alias");
+    symlinkSync(f.dir, link, process.platform === "win32" ? "junction" : "dir");
+    const pidPath = resolvePidFilePath(link);
+    try {
+      await recordEnginePid(pidPath, f.pid, join(link, "backend", process.platform === "win32" ? "llama-server.exe" : "llama-server"));
+      writeFileSync(pidPath, String(f.pid));
+      expect(readRecordedEnginePid(pidPath)?.pidStartTimeMs).toBeGreaterThan(0);
+      await stopDaemon(link, { port: f.port, timeoutMs: 2000 });
+      expect(await isPortOpen(f.port)).toBe(false);
+    } finally { rmSync(link); }
+  }, 30_000);
   it("does not signal an unregistered process named llama-server, including its real occupied port", async () => {
     const f = await fixture();
     const identity = await readEngineIdentity(f.pid);

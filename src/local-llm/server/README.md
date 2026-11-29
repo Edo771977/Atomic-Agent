@@ -47,3 +47,6 @@ budget remains 30 seconds. A newer TUI selection can cancel this wait.
 
 
 W4.3a records legacy child identity at spawn in `<pid file>.identity.json`. Stops require the recorded PID, start identity (Linux boot UUID/start ticks where available) and full executable path to match asynchronous OS probes. A name alone never grants permission to signal. Unknown identity is retained for at most the existing ten-minute ceiling and never signalled; a changed identity discards the stale record. Port reclaim requires that same registered identity before an authenticated model probe, adoption or direct stop of a legacy holder, and rechecks it immediately before stopping. Core remains controlled through its existing authenticated lifecycle. [Verification](../../../docs/reviews/w43a-registered-pid-identity.md).
+
+
+Child registration writes a tracking record before OS probes. Canonical executable paths use realpath.native, resolving symlinks, junctions and Windows short names before case/separator comparison. A failed image read does not discard the child's readable start identity. A slow or timed-out PowerShell probe leaves the initial PID/executable record in place; it never permits a signal without a subsequently verified identity. A healthy legacy/provisional daemon can be recovered by the checked adoption path.

@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { readCoreProcessIdentityAsync, type CoreProcessIdentity } from "../core/core-process-identity.js";
 import { PENDING_EXIT_MAX_AGE_MS } from "../core/core-pending-exit.js";
@@ -27,7 +27,7 @@ export type EnginePidVerdict =
 /** Same reader as W4.1/#327, with the executable path and a second start check. */
 export async function readEngineIdentity(pid: number, platform = process.platform): Promise<CoreProcessIdentity> {
   const before = await readCoreProcessIdentityAsync(pid, platform);
-  const executable = await readExecutablePath(pid, runCommand, platform, undefined);
+  const executable = await readExecutablePath(pid, runCommand, platform, undefined).catch(() => null);
   const after = await readCoreProcessIdentityAsync(pid, platform);
   if (!sameStart(before, after, platform)) return {};
   return { ...after, ...(executable ? { pidExecutable: executable } : {}) };
@@ -40,7 +40,11 @@ function sameStart(a: CoreProcessIdentity, b: CoreProcessIdentity, platform: Nod
     typeof b.pidStartTimeMs === "number" && Number.isFinite(b.pidStartTimeMs) &&
     Math.abs(a.pidStartTimeMs - b.pidStartTimeMs) <= (platform === "linux" ? 10 : 0);
 }
+function canonicalImage(path: string): string {
+  try { return realpathSync.native(path); } catch { return path; }
+}
 function sameImage(a: string, b: string, platform: NodeJS.Platform): boolean {
+  a = canonicalImage(a); b = canonicalImage(b);
   return platform === "win32" ? a.replaceAll("\\", "/").toLowerCase() === b.replaceAll("\\", "/").toLowerCase() : a === b;
 }
 export function readRecordedEnginePid(pidPath: string): RecordedEnginePid | undefined {
@@ -52,9 +56,14 @@ export function readRecordedEnginePid(pidPath: string): RecordedEnginePid | unde
 }
 /** Called only for the child just spawned from the known managed executable. */
 export async function recordEnginePid(pidPath: string, pid: number, executable: string): Promise<void> {
+  // Tracking exists before any bounded OS probe (including a cold PowerShell).
+  const initial: RecordedEnginePid = { pid, pidExecutable: canonicalImage(executable) };
+  const file = `${pidPath}.identity.json`;
+  writeFileSync(file, JSON.stringify(initial), { mode: 0o600 });
   const current = await readEngineIdentity(pid);
-  if (!current.pidExecutable || !isEngineImage(current.pidExecutable) || !sameImage(current.pidExecutable, executable, process.platform)) return;
-  writeFileSync(`${pidPath}.identity.json`, JSON.stringify({ ...current, pid }), { mode: 0o600 });
+  // Missing/mismatched image evidence cannot erase a child we just launched.
+  // Without a readable start identity this remains tracked but cannot be killed.
+  writeFileSync(file, JSON.stringify({ ...initial, ...current, pid }), { mode: 0o600 });
 }
 export async function judgeEnginePid(pid: number, deps: EnginePidDeps = {}): Promise<EnginePidVerdict> {
   if (pid === (deps.selfPid ?? process.pid)) return { signal: false, why: "self", image: null };
