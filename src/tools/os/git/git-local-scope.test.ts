@@ -1,3 +1,4 @@
+import * as localReadScope from "../../read-scope/git-local-read-scope.js";
 import { buildOsGitPullTool } from "./git-pull.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -43,19 +44,19 @@ describe.skipIf(process.platform === "win32")("round 4.3: individual Git metadat
   });
 });
 describe("round 4.3: bounded inspection approval",()=>{
-  it.each([false,true])("requires an explicit approval to extend a bounded scan, approved=%s",async approved=>{
+  it.each([false,true])("requires an explicit read-scope decision for an incomplete scan, approved=%s",async approved=>{
     const f=await fixture();mkdirSync(join(f.source,"objects/aa"),{recursive:true});for(let i=0;i<5;i++)writeFileSync(join(f.source,"objects/aa",`inert-${i}`),"");
-    const approveMore=vi.fn(async()=>{if(!approved)throw new Error("inspection declined");});
+    const approveIncomplete=vi.fn(async()=>{if(!approved)throw new Error("inspection declined");});
     const check=checkLocalGitSource;
-    const result=check(f.source,f.work,async()=>undefined,{entryLimit:8,approveMore});
+    const result=check(f.source,f.work,async()=>undefined,{entryLimit:8,approveIncomplete});
     if(approved)await result;else await expect(result).rejects.toThrow("inspection declined");
-    expect(approveMore).toHaveBeenCalledOnce();
+    expect(approveIncomplete).toHaveBeenCalledOnce();
   });
-  it("refuses after the absolute ceiling even if an extension was approved",async()=>{
+  it("accepts an incomplete scan after one explicit decision",async()=>{
     const f=await fixture();mkdirSync(join(f.source,"objects/aa"),{recursive:true});for(let i=0;i<80;i++)writeFileSync(join(f.source,"objects/aa",`inert-${i}`),"");
-    const approveMore=vi.fn(async()=>undefined),check=checkLocalGitSource;
-    await expect(check(f.source,f.work,async()=>undefined,{entryLimit:8,approveMore})).rejects.toThrow(/inspection limit/);
-    expect(approveMore).toHaveBeenCalledOnce();
+    const approveIncomplete=vi.fn(async()=>undefined),check=checkLocalGitSource;
+    await expect(check(f.source,f.work,async()=>undefined,{entryLimit:8,approveIncomplete})).resolves.toBeUndefined();
+    expect(approveIncomplete).toHaveBeenCalledOnce();
   });
 });
 
@@ -68,24 +69,26 @@ it("follows nested local alternates without granting their outside target",async
 });
 it("asks the dispatch approval gate before extending inspection and transfers nothing if declined",async()=>{
   const f=await fixture();mkdirSync(join(f.source,"objects/aa"),{recursive:true});
-  for(let i=0;i<4100;i++)writeFileSync(join(f.source,"objects/aa",`inert-${i}`),"");
+  for(let i=0;i<30;i++)writeFileSync(join(f.source,"objects/aa",`inert-${i}`),"");
   vi.spyOn(scratch,"scratchDirs").mockReturnValue([]);
+  const actualInspector=localReadScope.checkLocalGitSource;
+  vi.spyOn(localReadScope,"checkLocalGitSource").mockImplementation((url,root,check,options)=>actualInspector(url,root,check,{...options,entryLimit:8}));
   const gate=makeDenyingGate(),request=vi.spyOn(gate,"request"),registry=new ToolRegistry();
   registry.register(buildOsGitFetchTool({approvals:makeApprovingGate(),approvalRequired:true,isRemoteSyncEnabled:()=>true,env:{},urlDataGuard:"off"}));
   confineReads(registry,{grantedDirs:()=>[],readScope:()=>"working-dir",approvals:{approvals:gate,approvalRequired:true}});
   const trace=join(f.root,"trace");vi.stubEnv("GIT_TRACE",trace);
   const refused=await registry.invoke("os.git.fetch",{remote:f.source},makeCtx(f.work)).then(result=>result.status==="error",()=>true);
   expect(refused).toBe(true);expect(request).toHaveBeenCalledOnce();
-  expect(request.mock.calls[0]?.[0]).toMatchObject({category:"fs_read_outside",reason:expect.stringContaining("4096")});
+  expect(request.mock.calls[0]?.[0]).toMatchObject({category:"fs_read_outside",reason:expect.stringContaining("200000")});
   expect(existsSync(trace)?readFileSync(trace,"utf8"):"").not.toMatch(/built-in: git fetch /);
 },60000);
 
-it("counts absent alternate targets towards the absolute inspection ceiling",async()=>{
+it("refuses absent alternate targets even with an incomplete-scan decision",async()=>{
   const f=await fixture();
   writeFileSync(join(f.source,"objects/info/alternates"),Array.from({length:80},(_,i)=>`missing-${i}`).join("\n"));
-  const approveMore=vi.fn(async()=>undefined);
-  await expect(checkLocalGitSource(f.source,f.work,async()=>undefined,{entryLimit:8,approveMore})).rejects.toThrow(/inspection limit/);
-  expect(approveMore).toHaveBeenCalledOnce();
+  const approveIncomplete=vi.fn(async()=>undefined);
+  await expect(checkLocalGitSource(f.source,f.work,async()=>undefined,{entryLimit:8,approveIncomplete})).rejects.toThrow(/physical local Git source/);
+  expect(approveIncomplete).not.toHaveBeenCalled();
 });
 
 it("checks the exact configured local path bytes, including a leading space",async()=>{

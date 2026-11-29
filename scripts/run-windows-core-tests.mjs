@@ -17,6 +17,7 @@ export const externalCriticalFiles = [
   // W33.1: upstream guard, complete operand inventory and resolved transports.
   'src/tools/os/git/git-network-barrier.test.ts',
   'src/tools/os/git/git-local-scope.test.ts',
+  'src/tools/os/git/git-local-scale.test.ts',
   'src/tools/os/git/git-security-docs.test.ts',
   'src/tools/os/git/git-review-regressions.test.ts',
   'src/tools/os/git/git-arg-guard.test.ts',
