@@ -41,6 +41,15 @@ async function requireLiteralDestination(run: Omit<GitRunOptions, "env">, remote
   throw new Error("Git `remote` must identify a configured remote, URL or local path");
 }
 
+/** Enumerate once, without spawning Git's unprotected fetch --all children. */
+export async function configuredGitRemotes(run: Omit<GitRunOptions, "env">): Promise<string[]> {
+  const result = await runGit({ ...run, args: ["remote"] });
+  if (result.exitCode !== 0 || result.timedOut || result.truncated) throw new Error("Cannot inspect complete Git remote list");
+  const names = result.stdout.split(/\r?\n/).filter(Boolean);
+  for (const name of names) refuseOptionLike("os.git.fetch", "remote", name);
+  return names;
+}
+
 /** Read-only URL resolution, including configured insteadOf rewrites, never a network probe. */
 export async function remotePolicyUrls(run: Omit<GitRunOptions, "env">): Promise<string[]> {
   const inspect = async (args: string[]): Promise<string[]> => {
@@ -57,7 +66,7 @@ export async function remotePolicyUrls(run: Omit<GitRunOptions, "env">): Promise
     return inspect(["ls-remote", "--get-url", "--", url]);
   }
   if (verb !== "fetch" && verb !== "pull" && verb !== "push") return [];
-  const remotes = run.args.includes("--all") ? await inspect(["remote"]) : [run.args.find((arg, index) => index > 0 && !arg.startsWith("-")) ?? "origin"];
+  const remotes = run.args.includes("--all") ? await configuredGitRemotes(run) : [run.args.find((arg, index) => index > 0 && !arg.startsWith("-")) ?? "origin"];
   const urls: string[] = [];
   for (const remote of remotes) {
     refuseOptionLike(`os.git.${verb}`, "remote", remote);

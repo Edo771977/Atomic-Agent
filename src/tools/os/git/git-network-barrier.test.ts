@@ -287,3 +287,33 @@ describe("round 3.2: protocol environment and remote.vcs", () => {
     expect(existsSync(f.marker)).toBe(false);
   });
 });
+
+
+describe("round 4.1: fetch all has no unprotected children", () => {
+  it("fetches each remote with the standard pack program, never its configured sentinel", async () => {
+    const f = await fixture(), second = join(f.root, "second.git"), marker2 = join(f.root, "sentinel2");
+    await runGitRaw(f.root, ["clone", "--bare", "-q", f.bare, second]);
+    await runGitRaw(f.work, ["remote", "add", "second", second]);
+    const secondScript = join(f.root, "second.sh"); writeFileSync(secondScript, `#!/bin/sh\nprintf second > ${quote(marker2)}\nexit 9\n`);
+    await runGitRaw(f.work, ["config", "remote.origin.uploadpack", f.sentinel]);
+    await runGitRaw(f.work, ["config", "remote.second.uploadpack", `sh ${quote(secondScript)}`]);
+    await runCommand("git", ["fetch", "--all"], { cwd: f.work, env: process.env, timeoutMs: 5000 });
+    expect(existsSync(f.marker)).toBe(true); expect(existsSync(marker2)).toBe(true); rmSync(f.marker); rmSync(marker2);
+    vi.stubEnv("GIT_TRACE", f.trace);
+    const result = await tool("fetch").run({ all: true }, makeCtx(f.work));
+    expect(result.status).toBe("ok"); expect(existsSync(f.marker)).toBe(false); expect(existsSync(marker2)).toBe(false);
+    const trace = readFileSync(f.trace, "utf8"); expect(trace).not.toMatch(/built-in: git fetch [^\r\n]*--all(?: |$)/);
+    expect((await runGitRaw(f.work, ["rev-parse", "refs/remotes/second/main"])).stdout).toMatch(/[a-f0-9]{40}/);
+  });
+  it.each(["vcs", "group", "transport"])("validates the last remote's %s before any transfer", async kind => {
+    const f = await fixture(); await runGitRaw(f.work, ["remote", "add", "zzz", f.bare]);
+    if (kind === "vcs") await runGitRaw(f.work, ["config", "remote.zzz.vcs", "https"]);
+    if (kind === "group") await runGitRaw(f.work, ["config", "remotes.zzz", "origin"]);
+    if (kind === "transport") await runGitRaw(f.work, ["remote", "set-url", "zzz", "ext::inert"]);
+    vi.stubEnv("GIT_TRACE", f.trace); const config = options(), ask = vi.spyOn(config.approvals, "request");
+    await expect(tool("fetch", config).run({ all: true }, makeCtx(f.work))).rejects.toThrow();
+    expect(ask).not.toHaveBeenCalled();
+    const trace = existsSync(f.trace) ? readFileSync(f.trace, "utf8") : "";
+    expect(trace).not.toMatch(/built-in: git .*fetch /);
+  });
+});
