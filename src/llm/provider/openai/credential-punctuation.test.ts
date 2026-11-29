@@ -66,11 +66,13 @@ it("keeps repeated JSON content isolated by credential context and invocation", 
 
 it.each(["Zx9q", "sk-fixture-12345"])("keeps the scan-budget fallback for credential-bearing text %j", key => {
   const value = key === "Zx9q" ? key.toUpperCase() : key;
-  let data = value + "v".repeat(59_000);
+  let data = value + ". details " + "v".repeat(59_000);
   for (let depth = 0; depth < 4; depth++) data = JSON.stringify({ data });
   const safe = createProviderRedactor(key === "Zx9q" ? key : "absent-credential").json(JSON.stringify({ data }));
   expect(safe.text).not.toContain(value);
   expect(safe.text).toContain("***");
+  expect(safe.text).not.toContain("v".repeat(128));
+  expect(safe.text.length).toBeLessThan(1_000);
 });
 
 it("preserves transport cause chains before spending the node budget on extra properties", () => {
@@ -269,7 +271,10 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
         const safe = createProviderRedactor("absent-credential").json(text, 2_000);
         expect(safe.text).toContain("***");
         expect(safe.preview).toContain("***");
-        expect(safe.text).not.toContain(escaped ? "u0046" : value);
+        expect(safe.text).not.toContain("p".repeat(128));
+        expect(safe.text.length).toBeLessThan(1_000);
+        if (!escaped) expect(safe.text).not.toContain(value);
+        if (escaped && value === "AIzaFixtureKey123456") expect(safe.text).not.toContain("u0046");
       }
     }
   });
