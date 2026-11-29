@@ -42,6 +42,15 @@ it("caps standalone JSON source scanning before unvisited credential text", () =
   expect(createProviderRedactor("k").json(text).text.length).toBeLessThanOrEqual(65_536);
 });
 
+it.each(["Zx9q", "sk-fixture-12345"])("keeps the scan-budget fallback for credential-bearing text %j", key => {
+  const value = key === "Zx9q" ? key.toUpperCase() : key;
+  let data = value + "v".repeat(59_000);
+  for (let depth = 0; depth < 4; depth++) data = JSON.stringify({ data });
+  const safe = createProviderRedactor(key === "Zx9q" ? key : "absent-credential").json(JSON.stringify({ data }));
+  expect(safe.text).not.toContain(value);
+  expect(safe.text).toContain("***");
+});
+
 it("preserves transport cause chains before spending the node budget on extra properties", () => {
   const make = (cause?: Error) => {
     const error = Object.assign(new Error("Bearer k"), { payload: Array.from({ length: 2_000 }, () => "Bearer k") });
@@ -158,6 +167,18 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(["k", "never-used-fixture-key"])("preserves key-free multiply encoded JSON at the scan budget for %j", async key => {
+    let data = "v".repeat(59_000);
+    for (let depth = 0; depth < 4; depth++) data = JSON.stringify({ data });
+    const text = JSON.stringify({ error: { message: data } });
+    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+      defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+    let caught: unknown;
+    try { await complete(provider, mode); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(OpenAiHttpError);
+    expect((caught as OpenAiHttpError).body?.text).toBe(text.slice(0, 2_000));
+    expect((caught as OpenAiHttpError).body?.text).toHaveLength(2_000);
+  });
   it.each(["k", "abc", "long-fixture-key"])("bounds invalid JSON escape decoding to 50 ms for %j", async key => {
     const array = (item: string) => "[" + (item + ",").repeat(Math.floor(65_532 / (item.length + 1))) + '""]';
     for (const text of [String.raw`"\x"`.repeat(16_384), array(String.raw`"\x"`), array(String.raw`"\u00"`), array('"\\n\u0001"')]) {

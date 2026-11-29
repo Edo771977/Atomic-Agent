@@ -109,7 +109,11 @@ export function createProviderRedactor(apiKey: string) {
     return masked.length > maxLen ? maskRanges(bounded, ranges(bounded)).slice(0, maxLen) : bounded;
   }
   function jsonRanges(text: string, budget: { remaining: number }, depth = 0): Array<[number, number]> {
-    if (text.length > budget.remaining) return [[0, text.length]];
+    if (text.length > budget.remaining) {
+      // Exhaustion alone must not destroy key-free diagnostic text.
+      const sensitive = (apiKey && text.toLowerCase().includes(lowerKey)) || KEY_SHAPED_HINT.test(text);
+      return sensitive ? [[0, text.length]] : [];
+    }
     budget.remaining -= text.length;
     const spans = ranges(text);
     let lastEnd = 0;
