@@ -213,6 +213,18 @@ describe("fifth review: truncated final Qwen arrays require repair", () => {
   }
 });
 
+describe("fifth review: native Qwen reasoning close without an opener", () => {
+  for (const repair of [false, true]) it(`accepts the final array (repair=${repair})`, async () => {
+    const initial = completion("", { reasoningContent: "Please repair." });
+    const f = fixture([...(repair ? [initial] : []), completion(`X.</think>${call}`), completion(answer)], QWEN_THINK_PROFILE, "native_tools");
+    const result = await f.run();
+    expect(result.toolCalls).toEqual([{ tool: "test.noop", args: {} }]);
+    expect(f.provider).toHaveBeenCalledTimes(repair ? 2 : 1);
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["test.noop"]);
+    expect(f.noop).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("fourth review: open Qwen reasoning is not an answer", () => {
   const prose = [
     "The user wants X. I should search memory first.",

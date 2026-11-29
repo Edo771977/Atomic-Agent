@@ -161,7 +161,14 @@ export function completionToolFormatText(
   const close = tags.closeTag ?? "</think>";
   const escape = (tag: string) => tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const paired = new RegExp(`${escape(open)}[\\s\\S]*?${escape(close)}`, "g");
-  const body = normalizeContent(completion, profile, assumeOpenReasoning).replace(paired, "").trim();
+  let body = normalizeContent(completion, profile, assumeOpenReasoning).replace(paired, "").trim();
+  const closeAt = body.indexOf(close);
+  const firstRoot = body.search(/[[{]/);
+  // Native Qwen can omit its opener while still closing reasoning before
+  // the call. A close tag inside a JSON string is literal reply content.
+  if (profile.requiresPromptThinkPrefix && !body.includes(open) && closeAt >= 0 && (firstRoot < 0 || closeAt < firstRoot)) {
+    body = body.slice(closeAt + close.length).trim();
+  }
   const openAt = body.indexOf(open);
   if (openAt < 0) return body;
   // Text outside an unclosed think block is not reasoning to discard.
