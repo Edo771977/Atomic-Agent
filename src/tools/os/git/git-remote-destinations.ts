@@ -1,6 +1,31 @@
 import { runGit, type GitRunOptions } from "./git-runner.js";
 import { refuseOptionLike } from "./git-arg-guard.js";
 
+/** Repository-defined remote programs must not select an executable. */
+export async function standardGitRemoteArgs(run: Omit<GitRunOptions, "env">): Promise<string[]> {
+  if (!["fetch", "pull", "push"].includes(run.args[0] ?? "")) return run.args;
+  let remotes = [run.args.find((arg, index) => index > 0 && !arg.startsWith("-")) ?? "origin"];
+  if (run.args.includes("--all")) {
+    const listed = await runGit({ ...run, args: ["remote"] });
+    if (listed.exitCode !== 0 || listed.timedOut || listed.truncated) throw new Error("Cannot inspect complete Git remotes for standard programs");
+    remotes = listed.stdout.split(/\r?\n/).filter(Boolean);
+  }
+  const config: string[] = [];
+  for (const remote of remotes) {
+    refuseOptionLike(`os.git.${run.args[0]}`, "remote", remote);
+    // -c splits on the first '='. Anonymous URLs containing query '='
+    // have no matching remote config; a configured name must fail closed.
+    if (remote.includes("=")) {
+      const listed = await runGit({ ...run, args: ["remote"] });
+      if (listed.exitCode !== 0 || listed.timedOut || listed.truncated) throw new Error("Cannot inspect complete Git remotes for standard programs");
+      if (listed.stdout.split(/\r?\n/).includes(remote)) throw new Error(`os.git.${run.args[0]}: \`remote\` cannot pin standard Git programs`);
+      continue;
+    }
+    config.push("-c", `remote.${remote}.uploadpack=git-upload-pack`, "-c", `remote.${remote}.receivepack=git-receive-pack`);
+  }
+  return [...config, ...run.args];
+}
+
 /** Read-only URL resolution, including configured insteadOf rewrites, never a network probe. */
 export async function remotePolicyUrls(run: Omit<GitRunOptions, "env">): Promise<string[]> {
   const inspect = async (args: string[]): Promise<string[]> => {

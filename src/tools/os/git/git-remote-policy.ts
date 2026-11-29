@@ -1,4 +1,4 @@
-import { remotePolicyUrls } from "./git-remote-destinations.js";
+import { remotePolicyUrls, standardGitRemoteArgs } from "./git-remote-destinations.js";
 export { remotePolicyUrls } from "./git-remote-destinations.js";
 import { authorizeGitPolicyMutation } from "./git-mutation-approval.js";
 import { refuseUnsafeGitTransport } from "./git-arg-guard.js";
@@ -138,7 +138,7 @@ export async function runGitRemote(
   const injection = buildCredentialInjection(token);
   const result = await runGit({
     ...run,
-    args: [...injection.args, ...run.args],
+    args: [...injection.args, ...await standardGitRemoteArgs(run)],
     env: { ...sshBatchEnv(env), ...injection.env },
   });
   return {

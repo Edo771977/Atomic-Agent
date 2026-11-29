@@ -1,4 +1,4 @@
-import { remotePolicyUrls } from "./git-remote-destinations.js";
+import { remotePolicyUrls, standardGitRemoteArgs } from "./git-remote-destinations.js";
 import { refuseGitOperands, refuseUnsafeGitTransport } from "./git-arg-guard.js";
 import { authorizeGitPolicyMutation } from "./git-mutation-approval.js";
 import { resolveGitToplevel } from "./git-repo-probe.js";
@@ -91,6 +91,7 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
         remoteUrl,
         token: resolveToken(),
       });
+      invocation.args = await standardGitRemoteArgs({ repo, workingDir: ctx.workingDir, signal: ctx.signal, args: invocation.args });
       // `git_remote`, not `shell`: this is the moment a repository
       // leaves the machine, and a session grant answered on an
       // unrelated shell prompt must not be able to silence it.

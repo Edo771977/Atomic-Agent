@@ -138,7 +138,7 @@ describe("os.git remote sync tools", () => {
     ]);
     // The preview names the refspec explicitly (never leaning on
     // push.default) and the URL the branch is about to travel to.
-    expect(prompts[1]?.preview).toContain("git push -u origin main:main");
+    expect(prompts[1]?.preview).toContain("git -c remote.origin.uploadpack=git-upload-pack -c remote.origin.receivepack=git-receive-pack push -u origin main:main");
     expect(prompts[1]?.preview).toContain(`remote: ${bare}`);
   });
 

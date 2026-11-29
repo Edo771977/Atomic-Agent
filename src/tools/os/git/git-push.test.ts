@@ -105,7 +105,7 @@ describe("os.git.push", () => {
       approvalRequired: true,
     });
     await tool.run({}, makeCtx(repo));
-    expect(preview).toContain("git push -u origin main:main");
+    expect(preview).toContain("git -c remote.origin.uploadpack=git-upload-pack -c remote.origin.receivepack=git-receive-pack push -u origin main:main");
     expect(preview).toContain(`remote: ${bare}`);
     expect(preview).not.toContain("auth:");
   });
