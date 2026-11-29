@@ -4954,12 +4954,11 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       initialModelId: "qwen3-30b-a3b-instruct-2507",
     });
 
-    // Pre-close both reasoning channels so the completion parses
-    // regardless of whether Qwen or Gemma tags are active when the step
-    // runs — the assertion that matters is the manager state after the
-    // turn completes.
+    // A clean production array works under either profile. Do not mix
+    // Qwen and Gemma close tags: that is not a valid completion format.
+    // This test asserts the manager state after the turn completes.
     const toolCall = (name: string, args: Record<string, unknown>) =>
-      `</think><channel|>${JSON.stringify({ tool: name, args })}`;
+      JSON.stringify([{ tool: name, args }]);
 
     const loop = new AgentLoop({
       registry,
@@ -5022,7 +5021,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
     });
 
     const toolCall = (name: string, args: Record<string, unknown>) =>
-      `</think><channel|>${JSON.stringify({ tool: name, args })}`;
+      JSON.stringify([{ tool: name, args }]);
 
     const completions: CompletionResult[] = [
       // Step 0: served by Qwen still (modelId matches baseline).

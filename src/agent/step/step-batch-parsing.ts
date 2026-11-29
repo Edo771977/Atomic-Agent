@@ -46,9 +46,7 @@ export function parseStepBatch(args: StepBatchParsingArgs): ToolCallBatchParseRe
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
   parsed = admitProseWithoutGrammar(args, completion, parsed);
-  if (completion.grammarSkipped === true) {
-    parsed = requireRepairFormat(args, completion, parseDepsFor(completion, deps), parsed, true);
-  }
+  parsed = requireRepairFormat(args, completion, parseDepsFor(completion, deps), parsed, true);
   parsed = rewriteParsedBatch(args, parsed);
   if (parsed.ok) {
     const taken = policy.takeProgressNote(parsed.batch, completion);
@@ -197,7 +195,11 @@ function requireRepairFormat(
 ): ToolCallBatchParseResult {
   if (!parsed.ok) return parsed;
   if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return parsed;
-  const text = completionToolFormatText(completion, args.deps.profile, args.assumesOpenReasoning(completion));
+  // Native reasoning-only salvage must prove the complete source channel,
+  // rather than rejecting a clean array merely because content is empty.
+  const reasoningOnly = parseDeps.toolTransport === "native_tools" && completion.content.trim().length === 0;
+  const source = reasoningOnly ? { ...completion, content: completion.reasoningContent } : completion;
+  const text = completionToolFormatText(source, args.deps.profile, reasoningOnly ? false : args.assumesOpenReasoning(completion));
   // Native content can already have been wrapped as an implicit reply.
   // Call-shaped prose must reach the safe repair fallback too; an explicit
   // reply array remains valid and may deliberately contain JSON examples.

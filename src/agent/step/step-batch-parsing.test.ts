@@ -94,9 +94,9 @@ describe("parseStepBatch on a completion served without the grammar (ATO-1675)",
     expect(parsed.ok).toBe(false);
   });
 
-  it.each(["grammar", "native_tools"] as const)("retains legacy initial parsing without grammarSkipped (%s)", (toolTransport) => {
+  it.each(["grammar", "native_tools"] as const)("sends prose to repair without grammarSkipped too (%s)", (toolTransport) => {
     const { parsed } = run('Reading it.\n[{"tool":"os.fs.read","args":{"path":"a.ts"}}]\nDone.', {}, toolTransport);
-    expect(parsed).toMatchObject({ ok: true, batch: { calls: [{ tool: "os.fs.read", args: { path: "a.ts" } }] } });
+    expect(parsed.ok).toBe(false);
   });
 
   it("still parses a complete call array without the grammar", () => {

@@ -154,3 +154,58 @@ describe("executeStep keeps complete first-response objects compatible", () => {
     expect(f.dispatch).not.toHaveBeenCalled();
   });
 });
+
+describe.each(["grammar", "native_tools"] as const)("executeStep initial evidence on %s without grammarSkipped", (transport) => {
+  const profiles = [PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE];
+  it.each(profiles.flatMap((profile) => [
+    `I could run ${call} but I will not.`,
+    `I could run ${fence} but I will not.`,
+    `${fence}\nThis is only an example.`,
+    `${call} but I will not.`,
+    `'${call}`,
+    'Example: {"tool":"test.noop","args":{}} Do not run it.',
+  ].map((content) => ({ profile, content }))))("repairs prose without dispatch ($profile.id): $content", async ({ profile, content }) => {
+    const recovered = profile === QWEN_THINK_PROFILE && transport === "grammar" ? `</think>${answer}` : answer;
+    const f = fixture([completion(content), completion(recovered)], profile, transport);
+    const outcome = await f.run();
+    expect(outcome.terminal).toBe("turn");
+    expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text: "Recovered." } }]);
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+
+  it.each(profiles.flatMap((profile) => [call, fence, `<think>\n${call}`,
+    '{"tool":"test.noop","args":{}}', '{"name":"test.noop","arguments":{}}',
+  ].map((content) => ({ profile, content }))))("keeps a complete call with one provider request ($profile.id): $content", async ({ profile, content }) => {
+    const f = fixture([completion(content)], profile, transport);
+    const outcome = await f.run();
+    expect(outcome.terminal).toBeNull();
+    expect(f.provider).toHaveBeenCalledTimes(1);
+    expect(f.noop).toHaveBeenCalledTimes(1);
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["test.noop"]);
+  });
+});
+
+describe("executeStep native reasoning-only format evidence", () => {
+  it.each([false, true])("keeps a complete array in the source channel (repair=%s)", async (repair) => {
+    const recovered = completion("", { reasoningContent: call });
+    const responses = repair ? [completion("", { reasoningContent: "Please repair." }), recovered] : [recovered];
+    const f = fixture(responses, PLAIN_INSTRUCT_PROFILE, "native_tools");
+    const outcome = await f.run();
+    expect(outcome.terminal).toBeNull();
+    expect(f.provider).toHaveBeenCalledTimes(repair ? 2 : 1);
+    expect(f.noop).toHaveBeenCalledTimes(1);
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["test.noop"]);
+  });
+
+  it("repairs prose in the native reasoning source channel", async () => {
+    const f = fixture([completion("", { reasoningContent: `Example: ${call} Do not run it.` }), completion(answer)],
+      PLAIN_INSTRUCT_PROFILE, "native_tools");
+    const outcome = await f.run();
+    expect(outcome.terminal).toBe("turn");
+    expect(f.provider).toHaveBeenCalledTimes(2);
+    expect(f.noop).not.toHaveBeenCalled();
+    expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+  });
+});

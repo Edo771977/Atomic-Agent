@@ -116,18 +116,18 @@ describe("AgentLoop — local profile probes are gated on the active route", () 
       profile: QWEN_THINK_PROFILE,
       profileManager,
       ...(localBackend ? { localBackend } : {}),
-      // Pre-closed reasoning channel so the reply parses under either
-      // profile — what is under test is the probe count, not parsing.
+      // A clean production array parses under either profile; do not mix
+      // Qwen and Gemma close tags. This test asserts the probe count.
       // The completion echoes the model the manager already believes is
       // loaded, so nothing here marks it stale: staleness has its own
       // reactive-refresh tests, and letting it leak in would add probes
       // that the gate is not responsible for.
       llmComplete: async () =>
         makeCompletion(
-          `</think><channel|>${JSON.stringify({
+          JSON.stringify([{
             tool: "finish",
             args: { summary: "done" },
-          })}`,
+          }]),
           "qwen3-30b-a3b-instruct-2507",
         ),
       toolDescriptors: TOOLS,
@@ -328,10 +328,10 @@ describe("AgentLoop — sustained cloud→local fallover keeps the profile live"
     const localServe = async (): Promise<CompletionResult> => {
       servedWithProfile.push(profileManager.getProfile().id);
       return makeCompletion(
-        `</think><channel|>${JSON.stringify({
+        JSON.stringify([{
           tool: "finish",
           args: { summary: "done" },
-        })}`,
+        }]),
         loaded.modelId,
       );
     };
