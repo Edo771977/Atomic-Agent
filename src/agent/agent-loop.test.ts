@@ -2695,7 +2695,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       registry,
       slotManager: new SlotManager(2),
       grammar: 'root ::= "ok"',
-      llmComplete: async () => makeCompletion('[{"tool":"reply","args":{'),
+      llmComplete: async () => makeCompletion('{"tool":"reply","args":{'),
       toolDescriptors: TOOLS,
       capabilities: CAPS,
       skillCatalog: SKILLS,
@@ -4096,7 +4096,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       grammar: 'root ::= "ok"',
       llmComplete: async () => {
         llmCalls += 1;
-        return makeCompletion('[{"tool":"reply","args":{"text":');
+        return makeCompletion('{"tool":"reply","args":{"text":');
       },
       toolDescriptors: TOOLS,
       capabilities: CAPS,
@@ -4152,7 +4152,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
         // the repair's own token cap cannot fit the argument again.
         return llmCalls <= 2
           ? makeCompletion(
-              '[{"tool":"os.fs.write","args":{"path":"/tmp/x","content":"aaa',
+              '{"tool":"os.fs.write","args":{"path":"/tmp/x","content":"aaa',
             )
           : makeCompletion(
               JSON.stringify({ tool: "reply", args: { text: "done" } }),
@@ -4199,7 +4199,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       slotManager: new SlotManager(2),
       grammar: 'root ::= "ok"',
       llmComplete: async () =>
-        makeCompletion('[{"tool":"reply","args":{"text":'),
+        makeCompletion('{"tool":"reply","args":{"text":'),
       toolDescriptors: TOOLS,
       capabilities: CAPS,
       skillCatalog: SKILLS,
@@ -4590,7 +4590,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
       grammar: 'root ::= "ok"',
       llmComplete: async () => {
         llmCalls += 1;
-        return makeCompletion('[{"tool":"reply","args":{"text":');
+        return makeCompletion('{"tool":"reply","args":{"text":');
       },
       toolDescriptors: TOOLS,
       capabilities: CAPS,

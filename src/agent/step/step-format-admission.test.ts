@@ -359,3 +359,36 @@ describe("third review: Qwen reasoning before the last complete call array", () 
     });
   }
 });
+
+
+describe("third review: malformed calls never become implicit raw replies", () => {
+  const bodies = [
+    "[{'tool':'test.noop','args':{}}]",
+    '[{tool:"test.noop",args:{}}]',
+    `${"a".repeat(20_000)} ${call} ${"b".repeat(20_000)}`,
+    `${"a".repeat(270_000)} ${call} ${"b".repeat(1_000)}`,
+    "[{'tool':'reply','args':{'text':'Example'}}]",
+  ];
+  for (const profile of [PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE]) for (const transport of ["grammar", "native_tools"] as const) {
+    for (const repair of [false, true]) {
+      it.each(bodies.map((body, index) => ({ body, index })))(`keeps malformed call $index off the wire reply (${profile.id}/${transport}, repair=${repair})`, async ({ body }) => {
+        const content = transport === "grammar" && profile === QWEN_THINK_PROFILE ? `</think>${body}` : body;
+        const invalid = completion(content, { grammarSkipped: true });
+        const initial = transport === "native_tools" ? completion("", { reasoningContent: "Please repair." }) : completion("malformed");
+        const recovered = completion(transport === "grammar" && profile === QWEN_THINK_PROFILE ? `</think>${answer}` : answer);
+        const f = fixture(repair ? [initial, invalid] : [invalid, recovered], profile, transport);
+        const outcome = await f.run();
+        expect(outcome.toolCalls).toEqual([{ tool: "reply", args: { text: repair ? "The model produced a malformed tool call." : "Recovered." } }]);
+        expect(f.provider).toHaveBeenCalledTimes(2);
+        expect(f.noop).not.toHaveBeenCalled();
+        expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+      });
+    }
+  }
+  it("scans middle calls and unquoted keys within the full bounded text", () => {
+    expect(callLike(`${"a".repeat(20_000)} ${call} ${"b".repeat(20_000)}`)).toBe(true);
+    expect(callLike('[{tool:"test.noop",args:{}}]')).toBe(true);
+    expect(callLike(`${"a".repeat(270_000)} ${call} suffix`)).toBe(true);
+    expect(callLike(`${"a".repeat(270_000)} {"name":"my-app","version":"1"}`)).toBe(false);
+  });
+});

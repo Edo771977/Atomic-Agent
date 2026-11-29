@@ -8,7 +8,7 @@ import { resolveToolName } from "../tool-name-resolution.js";
 const NAMESPACES = new Set([...DEFAULT_TOOL_DESCRIPTORS.map(d => d.name.split(".")[0]), "mcp"]);
 const CALL_KEYS = new Set(["tool", "function", "tool_calls"]);
 const ARG_KEYS = new Set(["arguments", "args", "parameters"]);
-const SCAN_CHARS = 16_000;
+const SCAN_CHARS = 256 * 1024;
 interface Frame { object: boolean; keys: string[]; name: string; args: boolean }
 
 /** Recognition only: registration/schema checks here never authorize dispatch. */
@@ -32,6 +32,19 @@ export function callLike(text: string, registry?: Pick<ToolRegistry, "has" | "li
   };
   const scan = (part: string, endsText: boolean, depth: number): boolean => {
     const stack: Frame[] = [];
+    const keySeen = (top: Frame, key: string, from: number): boolean => {
+      if (CALL_KEYS.has(key)) return true;
+      top.keys.push(key);
+      if (ARG_KEYS.has(key)) top.args = true;
+      if (key === "name" || key === "action") {
+        const at = skipSpace(part, from);
+        if (part[at] === '"' || part[at] === "'") {
+          const to = stringEnd(part, at);
+          top.name = part.slice(at + 1, to - 1);
+        }
+      }
+      return top.args && identity(top.name) !== null;
+    };
     let previous = "";
     for (let i = 0; i < part.length;) {
       const ch = part[i]!;
@@ -40,24 +53,13 @@ export function callLike(text: string, registry?: Pick<ToolRegistry, "has" | "li
         let top: Frame | undefined;
         do { top = stack.pop(); if (top?.object && named(top)) return true; }
         while (top && top.object !== (ch === "}"));
-      } else if ((ch === '"' || (ch === "'" && previous.length > 0 && "{,: [".includes(previous)))) {
+      } else if (ch === '"' || (ch === "'" && previous.length > 0 && "{,: [".includes(previous))) {
         const end = stringEnd(part, i);
         const top = stack[stack.length - 1];
         const colon = skipSpace(part, end);
         if (top?.object && (previous === "{" || previous === ",") && ARG_KEYS.has(part.slice(i + 1, end - 1)) && identity(top.name)) return true;
         if (top?.object && part[end - 1] === ch && part[colon] === ":") {
-          const key = part.slice(i + 1, end - 1);
-          if (CALL_KEYS.has(key)) return true;
-          top.keys.push(key);
-          if (ARG_KEYS.has(key)) top.args = true;
-          if (key === "name" || key === "action") {
-            const at = skipSpace(part, colon + 1);
-            if (part[at] === '"' || part[at] === "'") {
-              const to = stringEnd(part, at);
-              top.name = part.slice(at + 1, to - 1);
-            }
-          }
-          if (top.args && identity(top.name)) return true;
+          if (keySeen(top, part.slice(i + 1, end - 1), colon + 1)) return true;
         } else if (depth < 3 && ch === '"') {
           try {
             const decoded: unknown = JSON.parse(part.slice(i, end));
@@ -68,14 +70,27 @@ export function callLike(text: string, registry?: Pick<ToolRegistry, "has" | "li
         i = end;
         continue;
       }
+      const top = stack[stack.length - 1];
+      if (top?.object && (previous === "{" || previous === ",") && /[A-Za-z_$]/.test(ch)) {
+        let end = i + 1;
+        while (end < part.length && /[A-Za-z0-9_$]/.test(part[end]!)) end++;
+        const colon = skipSpace(part, end);
+        if (part[colon] === ":" && keySeen(top, part.slice(i, end), colon + 1)) return true;
+        previous = part[end - 1]!;
+        i = end;
+        continue;
+      }
       if (!/\s/.test(ch)) previous = ch;
       i++;
     }
     return endsText && stack.some(top => top.object && identity(top.name) !== null && (top.args || top.keys[0] === "name"));
   };
   if (!text.includes("{")) return false;
-  return text.length <= SCAN_CHARS * 2 ? scan(text, true, 0)
-    : scan(text.slice(0, SCAN_CHARS), false, 0) || scan(text.slice(-SCAN_CHARS), true, 0);
+  if (text.length <= SCAN_CHARS) return scan(text, true, 0);
+  // Beyond the structural budget use two linear token searches, never a gap regex.
+  const name = /["']?\b(?:tool|name)["']?\s*:/.exec(text);
+  if (name && /["']?\b(?:args|arguments)["']?\s*:/.test(text.slice(name.index + name[0].length))) return true;
+  return scan(text.slice(0, SCAN_CHARS), false, 0);
 }
 function skipSpace(text: string, from: number): number { while (from < text.length && /\s/.test(text[from]!)) from++; return from; }
 function stringEnd(text: string, from: number): number {

@@ -103,10 +103,10 @@ describe("parseStepBatch with a repaired completion", () => {
     return { parsed, logs };
   }
 
-  it("runs a trailing-comma call and logs the repair", () => {
+  it("routes syntax-repaired arrays to the one-shot repair and logs the mechanical repair", () => {
     const { parsed, logs } = run('[{"tool":"os.fs.read","args":{"path":"a.ts",}}]');
-    expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(parsed.batch.calls).toEqual([{ tool: "os.fs.read", args: { path: "a.ts" } }]);
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.error.message).toBe("tool-call text is not a complete supported call value");
     expect(logs).toContainEqual({
       message: "tool-call JSON repaired",
       context: { sessionId: "s-1", stepIndex: 3, fixes: "trailing comma", tools: "os.fs.read" },

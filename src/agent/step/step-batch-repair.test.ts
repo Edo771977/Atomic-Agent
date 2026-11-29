@@ -143,8 +143,13 @@ describe("finishStepBatchRepair on a repair served without the grammar (ATO-2422
     expect(parsed.batch.calls).toEqual([{ tool: "reply", args: { text: answer } }]);
   });
 
+  it("uses the neutral reply for a truncated repair array without echoing it", () => {
+    expect(repair('[{"tool":"os.fs.read","args":', { grammarSkipped: true }).batch.calls)
+      .toEqual([{ tool: "reply", args: { text: "The model produced a malformed tool call." } }]);
+  });
+
   it("still fails a call-looking repair body, tagged as repair_failed without the grammar", () => {
-    const err = thrown(() => repair('[{"tool": "os.fs.read", "args": ', { grammarSkipped: true }));
+    const err = thrown(() => repair('{"tool": "os.fs.read", "args": ', { grammarSkipped: true }));
     expect(err).toBeInstanceOf(GrammarError);
     const grammar = err as GrammarError;
     expect(grammar.path).toBe("repair_failed");

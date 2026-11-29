@@ -1,3 +1,4 @@
+import { BatchValidationError } from "./step-errors.js";
 import { callLike } from "./step-call-shape.js";
 export { callLike } from "./step-call-shape.js";
 import { resolveToolName } from "../tool-name-resolution.js";
@@ -153,8 +154,8 @@ export function finishStepBatchRepair(
       deps.profile,
       assumesOpenReasoning(completion),
     );
-    if (fallback === null && assumesOpenReasoning(completion) && callLike(
-      completionToolFormatText(completion, deps.profile, true), deps.registry, ctx.toolDescriptors,
+    if (fallback === null && !(parsed.error instanceof BatchValidationError) && (assumesOpenReasoning(completion) || /^\s*\[/.test(completion.content)) && callLike(
+      completionToolFormatText(completion, deps.profile, assumesOpenReasoning(completion)), deps.registry, ctx.toolDescriptors,
     )) {
       fallback = { kind: "batch", calls: [{ tool: "reply", args: { text: "The model produced a malformed tool call." } }] };
     }
@@ -228,11 +229,15 @@ function requireToolCallFormat(
   // reply array remains valid and may deliberately contain JSON examples.
   if (parsed.batch.calls.every((call) => call.tool === "reply") && !callLike(text, args.deps.registry, args.ctx.toolDescriptors)) return parsed;
   let value: unknown;
+  let malformedArray = false;
   try {
     value = JSON.parse(text);
   } catch {
-    value = repairJsonText(text)?.value;
+    const fixed = repairJsonText(text);
+    value = fixed?.value;
+    malformedArray = Array.isArray(value) && fixed!.fixes.some(fix => fix !== "code fence");
   }
+  if (malformedArray) return { ok: false, error: new Error("tool-call text is not a complete supported call value") };
   const foreignArray = completion.grammarSkipped === true && value !== null &&
     typeof value === "object" && "tool_calls" in value && Array.isArray(value.tool_calls);
   const singleCall = allowSingleObject && parsed.batch.kind === "single" &&

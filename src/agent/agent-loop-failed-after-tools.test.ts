@@ -35,7 +35,7 @@ function completion(content: string): CompletionResult {
 }
 
 const sendCall = JSON.stringify([{ tool: "test.send", args: { to: "x" } }]);
-const broken = '[{"tool":"reply","args":{"text":';
+const broken = '{"tool":"reply","args":{"text":';
 
 const TOOLS: ToolDescriptor[] = [
   { name: "reply", summary: "Reply to the user.", argsSchema: '{"text": string}' },
