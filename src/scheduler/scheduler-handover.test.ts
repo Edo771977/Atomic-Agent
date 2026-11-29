@@ -6,7 +6,7 @@ import type { SchedulerLeadership } from "./scheduler-leadership.js";
 // ATO-2508: what a former leader does between losing the lock and its
 // next tick (file trigger hits re-ask leadership; sidecar ticks abort).
 
-const outcome: DrainOutcome = { drained: 0, completed: 0, failed: 0, blocked: 0, cancelled: 0, retried: 0 };
+const outcome: DrainOutcome = { drained: 0, completed: 0, failed: 0, blocked: 0, cancelled: 0, retried: 0, retryPending: 0, nextRetryAt: null };
 
 function setup(options: { gate?: boolean; sidecar?: (now: number, signal: AbortSignal) => Promise<void> } = {}) {
   const handlers: Array<() => void> = [];

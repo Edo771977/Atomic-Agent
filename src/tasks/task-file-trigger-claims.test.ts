@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TaskStore, type TaskCreateInput } from "./task-store.js";
 import { Database } from "../native/load-better-sqlite3.js";
+import { spawnSync } from "node:child_process";
 
 let dir: string;
 let stores: TaskStore[];
@@ -17,6 +18,28 @@ beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "w23-atomic-")); stores = []
 afterEach(() => { for (const store of stores) store.close(); rmSync(dir, { recursive: true, force: true }); });
 
 describe("atomic durable file-trigger tasks", () => {
+  it.each(["before", "after"])("rolls back a real process crash %s task insertion, then retries after restart", (phase) => {
+    open().close(); stores = [];
+    const script = `
+      import { TaskStore } from ${JSON.stringify(new URL("./task-store.ts", import.meta.url).href)};
+      const store = new TaskStore({dbFile: ${JSON.stringify(join(dir, "tasks.sqlite"))}});
+      const create = store.create.bind(store);
+      store.create = (...args) => {
+        if (${JSON.stringify(phase)} === 'before') process.exit(23);
+        create(...args);
+        process.exit(23);
+      };
+      store.createFileTrigger('crashed-event', ${JSON.stringify(input)});
+    `;
+    const child = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], {
+      cwd: new URL("../../", import.meta.url), stdio: ["ignore", "pipe", "pipe"], timeout: 10_000,
+    });
+    expect(child.status, child.stderr?.toString()).toBe(23);
+    const restarted = open();
+    expect(restarted.list()).toEqual([]);
+    expect(restarted.createFileTrigger("crashed-event", input)).not.toBeNull();
+    expect(restarted.createFileTrigger("crashed-event", input)).toBeNull();
+  });
   it("creates exactly one task across independent connections and a restart, without TTL expiry", () => {
     const a = open();
     const b = open();

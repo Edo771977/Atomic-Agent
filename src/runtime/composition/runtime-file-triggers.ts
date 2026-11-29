@@ -3,7 +3,6 @@ import type { AtomicAgentConfig } from "../../config/index.js";
 import type { TaskRunner } from "../../tasks/index.js";
 import {
   chokidarWatcherFactory,
-  createFileTriggerClaims,
   FileTriggerManager,
   nodeFileTriggerFs,
   realFileTriggerClock,
@@ -18,12 +17,12 @@ import type { StructuredLogger } from "../../tracing/structured-logger.js";
  * never calls `runTurn` itself. `null` when none are configured.
  *
  * Each hit first re-asks leadership (`confirmLeader`, the scheduler's
- * `confirmLeadership`) and takes a claim under the state dir, so a hit
+ * `confirmLeadership`) and commits its claim with its task in tasks.sqlite, so a hit
  * seen by both processes around a hand-over files one task (ATO-2508).
  */
 export function createRuntimeFileTriggers(args: {
   config: Pick<AtomicAgentConfig, "tasks" | "paths" | "fileTriggers">;
-  taskRunner: Pick<TaskRunner, "create">;
+  taskRunner: Pick<TaskRunner, "createFileTrigger">;
   logger: StructuredLogger;
   confirmLeader: () => boolean;
 }): FileTriggerManager | null {
@@ -38,10 +37,9 @@ export function createRuntimeFileTriggers(args: {
     homeDir: homedir(),
     logger,
     confirmLeader,
-    claims: createFileTriggerClaims({ stateDir: config.paths.stateDir }),
-    fire: (task: FileTriggerFire) => {
+    fire: (task: FileTriggerFire, claimKey: string) => {
       try {
-        const created = taskRunner.create({
+        const created = taskRunner.createFileTrigger(claimKey, {
           ...(task.sessionId ? { sessionId: task.sessionId } : {}),
           userMessage: task.userMessage,
           origin: "scheduler",
@@ -49,6 +47,7 @@ export function createRuntimeFileTriggers(args: {
           maxAttempts: config.tasks.maxAttempts,
           maxSteps: null,
         });
+        if (created === null) return;
         logger.info("file trigger filed a task", { trigger: task.trigger, taskId: created.id });
       } catch (err) {
         logger.warn("file trigger could not file a task", {

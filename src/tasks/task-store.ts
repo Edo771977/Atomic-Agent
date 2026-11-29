@@ -3,7 +3,7 @@ import type Database from "better-sqlite3";
 import { Database as DatabaseCtor } from "../native/load-better-sqlite3.js";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import type { LlmFailureCategory } from "../llm/reliability/index.js";
 import { sessionIdError } from "../session/session-id.js";
@@ -252,6 +252,10 @@ export class TaskStore {
       this.ownerProbe = options.ownerProbe ?? currentTurnOwnerProbe();
       this.dbIdentity = databaseIdentity(options.dbFile);
       this.runLog = new TaskRunLog(this.db);
+      // Content-free receipts outlive task deletion: a committed event stays consumed.
+      this.db.exec(`CREATE TABLE IF NOT EXISTS task_file_trigger_claims (
+        event_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL
+      )`);
 
       this.insertStmt = this.db.prepare(
         `INSERT INTO tasks (
@@ -531,6 +535,21 @@ export class TaskStore {
     };
     this.insertStmt.run(this.bindRow(row));
     return rowToRecord(row);
+  }
+
+  /** Claim and task commit together, or neither survives a crash. Never fails open. */
+  createFileTrigger(key: string, input: TaskCreateInput, now: number = Date.now()): TaskRecord | null {
+    if (input.triggerSource !== "file" || input.schedule) {
+      throw new TaskValidationError("schedule", "file trigger claims require a one-shot file task");
+    }
+    const hash = createHash("sha256").update(key).digest("hex");
+    return this.db.transaction(() => {
+      const claimed = this.db.prepare(
+        "INSERT INTO task_file_trigger_claims (event_hash, created_at) VALUES (?, ?) ON CONFLICT(event_hash) DO NOTHING",
+      ).run(hash, now);
+      if (claimed.changes === 0) return null;
+      return this.create(input, now);
+    }).immediate();
   }
 
   /**

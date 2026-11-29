@@ -312,6 +312,15 @@ export class TaskRunner {
    *    lazily at the first execution.
    */
   create(input: TaskCreateInput, now: number = Date.now()): TaskRecord {
+    return this.createTask(input, now)!;
+  }
+
+  /** Persist an event exactly once; enqueue execution only after its transaction commits. */
+  createFileTrigger(key: string, input: TaskCreateInput, now: number = Date.now()): TaskRecord | null {
+    return this.createTask(input, now, key);
+  }
+
+  private createTask(input: TaskCreateInput, now: number, fileTriggerKey?: string): TaskRecord | null {
     const schedule = input.schedule ?? null;
     const minIntervalMs = this.options.minIntervalMs;
     if (
@@ -350,7 +359,10 @@ export class TaskRunner {
       });
     }
 
-    const record = this.options.store.create(
+    const persist = fileTriggerKey === undefined
+      ? this.options.store.create.bind(this.options.store)
+      : (task: TaskCreateInput, at: number) => this.options.store.createFileTrigger(fileTriggerKey, task, at);
+    const record = persist(
       {
         ...input,
         sessionId,
@@ -359,6 +371,7 @@ export class TaskRunner {
       },
       now,
     );
+    if (record === null) return null;
     this.options.metrics?.recordTaskCreated({
       taskId: record.id,
       sessionId: record.sessionId ?? "<unassigned>",

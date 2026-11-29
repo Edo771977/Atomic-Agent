@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { DrainOutcome } from "../tasks/task-runner.js";
-import { createFileTriggerClaims, type FileTriggerClaims } from "./file-trigger-claims.js";
+import { TaskStore } from "../tasks/task-store.js";
 import { FileTriggerManager } from "./file-trigger-manager.js";
 import { Scheduler, type SchedulerClock } from "./scheduler.js";
 import type { SchedulerLeadership } from "./scheduler-leadership.js";
@@ -16,14 +16,23 @@ import { fakeWatcherFactory, manualClock, memoryFs, recorder, triggerConfig } fr
 
 const HOME = resolve("/home/user");
 const INBOX = join(HOME, "Inbox");
-const outcome: DrainOutcome = { drained: 0, completed: 0, failed: 0, blocked: 0, cancelled: 0, retried: 0 };
+const outcome: DrainOutcome = { drained: 0, completed: 0, failed: 0, blocked: 0, cancelled: 0, retried: 0, retryPending: 0, nextRetryAt: null };
 const settle = () => new Promise<void>((done) => setImmediate(done));
 
 let stateDir: string;
+const stores: TaskStore[] = [];
+function durableFire(out: ReturnType<typeof recorder>) {
+  const store = new TaskStore({ dbFile: join(stateDir, "tasks.sqlite") });
+  stores.push(store);
+  return (task: Parameters<typeof out.fire>[0], key: string) => {
+    if (store.createFileTrigger(key, { userMessage: task.userMessage, origin: "scheduler", triggerSource: "file", maxAttempts: 1 })) out.fire(task);
+  };
+}
 beforeEach(() => {
   stateDir = mkdtempSync(join(tmpdir(), "file-trigger-handover-"));
 });
 afterEach(() => {
+  for (const store of stores.splice(0)) store.close();
   rmSync(stateDir, { recursive: true, force: true });
 });
 
@@ -34,7 +43,7 @@ function world() {
   const holder = { pid: "A" };
   const definitions = { inbox: triggerConfig({ path: "~/Inbox", events: ["add"] }) };
 
-  const processOn = (pid: string, claims: FileTriggerClaims) => {
+  const processOn = (pid: string) => {
     const handlers: Array<() => void> = [];
     const clock: SchedulerClock = {
       now: () => 0,
@@ -45,9 +54,8 @@ function world() {
     const out = recorder();
     let scheduler: Scheduler | null = null;
     const manager = new FileTriggerManager({
-      definitions, factory, fs: disk.fs, clock: time.clock, homeDir: HOME, fire: out.fire,
+      definitions, factory, fs: disk.fs, clock: time.clock, homeDir: HOME, fire: durableFire(out),
       confirmLeader: () => scheduler?.confirmLeadership() ?? false,
-      claims,
     });
     const leadership: SchedulerLeadership = { isLeader: () => holder.pid === pid, release: () => {} };
     scheduler = new Scheduler({
@@ -64,8 +72,8 @@ function world() {
 describe("file triggers across a leadership hand-over (ATO-2508)", () => {
   it("files one task for a file written before the old leader's next tick", async () => {
     const w = world();
-    const a = w.processOn("A", createFileTriggerClaims({ stateDir }));
-    const b = w.processOn("B", createFileTriggerClaims({ stateDir }));
+    const a = w.processOn("A");
+    const b = w.processOn("B");
     a.tick();
     b.tick();
     await settle();
@@ -108,9 +116,8 @@ describe("file triggers across a leadership hand-over (ATO-2508)", () => {
       const out = recorder();
       const manager = new FileTriggerManager({
         definitions: { inbox: triggerConfig({ path: "~/Inbox", events: ["add"] }) },
-        factory, fs: w.disk.fs, clock: w.time.clock, homeDir: HOME, fire: out.fire,
+        factory, fs: w.disk.fs, clock: w.time.clock, homeDir: HOME, fire: durableFire(out),
         confirmLeader: () => true,
-        claims: createFileTriggerClaims({ stateDir }),
       });
       return { manager, watches, out };
     };
