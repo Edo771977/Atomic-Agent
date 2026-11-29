@@ -13,7 +13,21 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 /** Directories whose test files must each be classified below. */
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
-export const externalCriticalFiles = ['src/runtime/composition/runtime-tool-catalog.test.ts'];
+export const externalCriticalFiles = [
+  'src/runtime/composition/runtime-tool-catalog.test.ts',
+  // W15.1: every launch regression is a whole-file critical check.
+  'src/cli/launch-command.test.ts',
+  'src/cli/launch-integrations.test.ts',
+  'src/cli/launch-serve.test.ts',
+  'src/cli/serve-refuse-approvals.test.ts',
+  'src/cli/launch-security.test.ts',
+  'src/cli/launch-consent.test.ts',
+  'src/cli/launch-process.test.ts',
+  'src/http/http-launch-binding.test.ts',
+  'src/local-llm/core/core-process-identity.test.ts',
+  'src/http/launch-token.test.ts',
+  'src/http/launch-runtime-boundaries.test.ts',
+];
 /** Whole files the native Windows gate runs. */
 export const criticalFiles = [
   'src/tools/fusion/plan-checks.test.ts',
@@ -131,6 +145,7 @@ export const criticalFiles = [
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
   'src/runtime/vision-request.test.ts',
+  'src/llm/provider/openai/credential-punctuation.test.ts',
   'src/runtime/ripgrep-resolver.test.ts',
   'src/tools/os/fs/fs-grep.test.ts',
   'src/session/project-receipts.test.ts',
@@ -166,6 +181,10 @@ export const supplementalFiles = [
   'src/llm/provider/subscription-cli/host-environment.test.ts',
   'src/llm/provider/subscription-cli/windows-cli-shim.test.ts',
   'src/llm/provider/subscription-cli/windows-wiring.test.ts',
+  // W10.1: wire text, profile/grammar/parser/transport and actual TUI rendering.
+  'src/llm/grammar/text-contract.test.ts',
+  'src/llm/provider/openai/think-tag-safe.test.ts',
+  'src/tui/chat/user-bubble.test.tsx',
   'src/tui/open-terminal-window.test.ts',
   'src/tui/components/logo-art.generated.test.ts',
   'src/tui/skills/skill-slash-live.test.tsx',

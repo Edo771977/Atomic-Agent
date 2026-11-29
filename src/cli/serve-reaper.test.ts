@@ -78,6 +78,11 @@ async function reap(
 }
 
 describe("registerServe / readServeRecords", () => {
+  it("captures the registering server start identity for authenticated reuse", () => {
+    const saved = record({ pid: process.pid });
+    registerServe(stateDir, saved);
+    expect(readServeRecords(stateDir)[0]?.record.pidStartTimeMs).toBeGreaterThan(0);
+  });
   it("round-trips a record and releases it idempotently", () => {
     const written = seed();
     expect(readServeRecords(stateDir).map((r) => r.record)).toEqual([written]);

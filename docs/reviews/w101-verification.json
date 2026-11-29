@@ -1,0 +1,26 @@
+{
+  "baseCommit": "624fef99806dace8ede5d2bad21bdbd46ac884d5",
+  "platform": "Windows",
+  "node": "26.13.1",
+  "setup": "npm ci passed",
+  "checks": {
+    "lint": "passed",
+    "imports:check": "passed",
+    "typecheck:tests": "passed",
+    "docs:check": "passed"
+  },
+  "areaCommand": "npx vitest run src/llm src/prompt src/agent src/tools/memory scripts/run-windows-core-tests.test.ts --maxWorkers=2",
+  "areaSummary": [
+    "Test Files  3 failed | 427 passed (430)",
+    "Tests  4 failed | 5655 passed | 3 skipped (5662)"
+  ],
+  "failuresReproducedOnMain": [
+    "src/agent-profiles/profile-loader.test.ts > loadAgentProfiles (ATO-566) > does not follow a project profile folder out of the workspace",
+    "src/agent/progress/read-coverage.test.ts > read-coverage detection end to end > sees a symlink and its target as one file",
+    "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts > keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state",
+    "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts > keeps copilot login/logout absent offline and in a marked child, with no token or chat state"
+  ],
+  "failuresNotReproducedOnMain": [],
+  "focused": "332 passed before fixture/comment corrections; 98 passed after corrections; final text/actual TUI/Windows gate comparison: 16 passed",
+  "snapshotEvidence": "History, TUI projection and stable prefix captured before production import; actual Ink TUI frame captured on main and matched unchanged after the import."
+}
