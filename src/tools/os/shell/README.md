@@ -30,19 +30,21 @@ Shell declarations `declare`, `typeset` and `local` with `+x` or `-n` on `ATOMIC
 
 Marker reset, indeterminate identity and every calculated agent verb carry an explicit `requireExplicitDecision` verdict flag through shell and verification approval. A more precise credential reason, including `skill_approval_origin` for a calculated verb before `secrets status`, retains that flag and still asks once at level 5. Credential rules mark this explicitly; consumers use the flag rather than interpreting a diagnostic rule prefix.
 
-Bash nameref declarations also count when their value names the marker. An unresolved nameref followed in the same shell body by `unset`, `export -n` or a declaration removing its export is treated conservatively as a reset; references to a known unrelated variable retain their ordinary decision.
+Literal evidence takes precedence over scope inference: if the line contains ATOMIC_AGENT_TOOL_CHILD or at least its ATOMIC_AGENT_TOOL prefix, after removing quotes, backslash escapes and line continuations, an agent command, a calculated command or a known agent entry requires one-shot consent. This includes function/dynamic-scope, trap/alias, global/local nameref and brace forms; it does not emulate Bash scope or execute the referenced code. Existing precise credential reasons are preserved. Ordinary known non-agent Node files and marker text without a qualifying command retain their decision.
 
-Persistent resets include recursive literal eval bodies and unset/export/declarations prefixed by builtin or command. These run in the current shell; the same changes inside a child shell remain confined to that child invocation.
+Without literal marker evidence, existing reset rules remain: recursive literal eval bodies, unset/export/declarations with builtin/command prefixes, env -i, identity wrappers and scoped child-shell changes. Unresolved namerefs followed by removal retain their existing conservative handling; unrelated names remain ordinary.
 
 The reserved word time, including -p and --, is read before a reset too. Eval consumes its optional -- delimiter, including after builtin; quoting and continued/multiline forms use the same classification.
 
-The marker-only syntax analysis follows namerefs through if/while/for/case compounds, function declarations, eval and builtin/command prefixes. Compounds share their shell's references; function-local references end at return, and subshell resets affect only commands in that subshell. Local removal of the marker's export still requires explicit consent for an agent invocation inside the function. The analysis never executes a condition, function, substitution or protected operation.
+Names assembled entirely at run time or read from files may contain no recognizable literal prefix. The classifier cannot establish those identities by executing expansions or reading arbitrary scripts; the CLI's independent refusal of agent-tool children remains part of the boundary. A shell approval does not replace that CLI admission check.
 
 New-environment wrappers include runuser login (`-l` or `-`), systemd-run services (including `--pipe --wait`) and machinectl shell. Their reset follows only the executed command/body. systemd-run `--scope` inherits the caller environment and does not imply removal by itself.
 
 The credential-specific wrapper reader distinguishes runuser's flag-only login switch from its user/shell values, machinectl's host from quiet/uid/setenv options and command separators, and systemd-run timer values. Unknown options make the target indeterminate and require a one-shot decision; personal command-rule parsing remains separate.
 
 Calculated executables under runuser login, systemd-run services and machinectl shell are indeterminate after their environment reset, including pipe forwarding with wait. This does not turn a plain identity wrapper or an inherited systemd scope into an environment reset for an unrelated calculated editor command.
+
+The fresh-environment rule deliberately also asks for an unresolved ordinary command such as an editor. It does not infer variable values or restrict the check to variables assigned on the same line: an unresolved executable can still be the agent. That conservative choice is separate from ordinary literal editor invocations.
 
 The same credential-only identity boundary covers `pkexec`, `run0` and `runuser`, including option values and `--` before the target. A directly invoked agent `dist/cli/index.js` after removal is recognized as an agent entry too. Ordinary literal Node files under those wrappers retain ordinary classification; personal saved-rule wrapper parsing is unchanged.
 

@@ -2,7 +2,7 @@ import type { GuardInput, Rule } from "./guard-types.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions } from "./command-segments.js";
 import { credentialCommandSegments } from "./credential-command-segments.js";
 import { isComputedWord } from "./command-substitution.js";
-import { builtinWords, compoundWords, markerResetSegments, outerSegments } from "./marker-reset-analysis.js";
+import { builtinWords, compoundWords, literalMarkerMention, markerResetSegments, outerSegments } from "./marker-reset-analysis.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { credentialEnvCommand } from "./credential-env-command.js";
 import { interpreterScript } from "../shell/org-script-operands.js";
@@ -17,11 +17,16 @@ function topLevelSegments(input: GuardInput): string[][] {
   return line === undefined ? [[input.cmd, ...input.rawArgs]] : outerSegments(line);
 }
 
-function literalScripts(words: readonly string[]): string[] {
+function literalScripts(words: readonly string[], literalEvidence = false): string[] {
   words = builtinWords(words);
   const name = programName(words[0] ?? ""), args = words.slice(1);
   if (NESTED_SHELL_PROGRAMS.includes(name)) return scanNestedShellOptions(args, name).scripts;
   if (name === "eval") return [(args[0] === "--" ? args.slice(1) : args).join(" ")];
+  if (literalEvidence && name === "alias") return args.flatMap(arg => arg.includes("=") ? [arg.slice(arg.indexOf("=") + 1)] : []);
+  if (literalEvidence && name === "trap") {
+    const values = args[0] === "--" ? args.slice(1) : args;
+    return values[0] && !values[0].startsWith("-") && values.length > 1 ? [values[0]] : [];
+  }
   const flag = name === "cmd" ? args.findIndex(arg => /^\/[ck]$/i.test(arg))
     : ["pwsh", "powershell"].includes(name) ? args.findIndex(arg => /^-(?:c|command)$/i.test(arg)) : -1;
   if (flag >= 0) return [args.slice(flag + 1).join(" ")];
@@ -29,6 +34,18 @@ function literalScripts(words: readonly string[]): string[] {
     /^(?:-[A-Za-z]*c|--command)$/.test(arg) && args[i + 1] !== undefined ? [args[i + 1]!]
       : arg.startsWith("--command=") ? [arg.slice(10)] : []);
   return [];
+}
+
+function literalBodyCandidates(segments: readonly (readonly string[])[]): string[][] {
+  const result: string[][] = [], seen = new Set<string>();
+  let pending = segments;
+  for (let depth = 0; depth < 8 && pending.length; depth++) {
+    const bodies = pending.flatMap(words => literalScripts(words, true)).filter(body => { if (seen.has(body)) return false; seen.add(body); return true; });
+    pending = bodies.flatMap(body => [...outerSegments(body), ...credentialCommandSegments({ cmd: body, rawArgs: [], cwd: "" })])
+      .map(words => [...compoundWords(words)]).filter(words => words.length > 0);
+    result.push(...pending.map(words => [...words]));
+  }
+  return result;
 }
 function invocationTarget(words: readonly string[], depth = 0, boundary?: { reset: boolean }): readonly string[] {
   if (depth >= 8) return ["atag", "$__computed__"];
@@ -83,7 +100,9 @@ export const configImportRule: Rule = {
   layer: "dangerous",
   match(_input, raw) {
     const top = topLevelSegments(raw);
+    const literal = literalMarkerMention(raw);
     const segments = [...top, ...credentialCommandSegments(raw)].map(words => [...compoundWords(words)]).filter(words => words.length > 0);
+    if (literal) segments.push(...literalBodyCandidates(segments));
     const localTargets = new Set<string>();
     const persistent = markerResetSegments(top, command => localTargets.add(JSON.stringify(invocationTarget(command))));
     const scoped = resetTargets(segments);
@@ -96,7 +115,7 @@ export const configImportRule: Rule = {
       const program = programName(target[0] ?? "");
       // A calculated executable can be the agent under any spelling. Do not
       // resolve variables/assignments or execute substitutions to guess it.
-      let indeterminate = explicitReset && isComputedWord(target[0] ?? "");
+      let indeterminate = (explicitReset || literal) && isComputedWord(target[0] ?? "");
       if (["npx", "bunx", "npm", "pnpm", "yarn"].includes(program)) {
         i = target.findIndex((word, index) => cliEntry(word) && !["-p", "--package"].includes(target[index - 1] ?? ""));
       } else if (program === "node" || program === "nodejs") {
@@ -105,13 +124,14 @@ export const configImportRule: Rule = {
         i = entry === undefined ? -1 : target.indexOf(entry);
         const knownAgent = entry !== undefined && (/(?:^|[\\/])cli[\\/]index\.[cm]?js$/i.test(entry) || /(?:^|[\\/])\.bin[\\/](?:atag|atomic-agent)(?:\.cmd)?$/i.test(entry));
         const informational = target.length === 2 && ["-v", "--version", "--help"].includes(target[1]!);
-        indeterminate ||= reset && !informational && (entry === undefined || isComputedWord(entry));
+        indeterminate ||= (reset || literal) && !informational && (entry === undefined || isComputedWord(entry));
         if (!knownAgent && !indeterminate) continue;
       }
       if (!indeterminate && (i < 0 || !["node", "nodejs"].includes(program) && !cliEntry(target[i] ?? ""))) continue;
       const verb = target.slice(i + 1).find(word => !word.startsWith("-"));
       const list = words.some(word => ["xargs", "parallel"].includes(programName(word)));
-      if (indeterminate || reset || verb === "import" || verb === "launch" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) {
+      const existingMatch = indeterminate || reset || verb === "import" || verb === "launch" || verb !== undefined && isComputedWord(verb) || verb === undefined && list;
+      if (literal || existingMatch) {
         // Preserve #307's precise credential reason without losing reset consent.
         const precise = matchDangerousArgv(_input);
         const tail = target.slice(i + 2).filter(word => !word.startsWith("-"));
@@ -121,7 +141,7 @@ export const configImportRule: Rule = {
         };
         return {
           action: "approval_required", rule: "dangerous.secrets_config_import", requireExplicitDecision: true,
-          reason: indeterminate ? "indeterminate program identity after removing the agent child boundary" : reset ? "invoke the agent CLI after removing its child boundary" : "import or dynamically choose an agent CLI operation",
+          reason: indeterminate ? "indeterminate program identity after removing the agent child boundary" : reset ? "invoke the agent CLI after removing its child boundary" : !existingMatch ? "literal agent child-boundary reference requires explicit consent" : "import or dynamically choose an agent CLI operation",
         };
       }
     }

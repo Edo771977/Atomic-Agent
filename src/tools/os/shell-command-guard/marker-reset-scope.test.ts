@@ -11,13 +11,8 @@ const negative = [
   "sudo $EDITOR /etc/hosts",
   "env -i PATH=/usr/bin node build.js",
   "env -i printf fixture; $EDITOR file",
-  "env -u ATOMIC_AGENT_TOOL_CHILD printf fixture && $EDITOR file",
-  "ATOMIC_AGENT_TOOL_CHILD= printf fixture; $EDITOR file",
   "env -i node build.js dist/cli/index.js",
   "env -i node ./renamed-agent.js config set model fixture",
-  "env -i sh -c 'unset ATOMIC_AGENT_TOOL_CHILD; printf fixture'; $EDITOR file",
-  "sudo sh -c 'unset ATOMIC_AGENT_TOOL_CHILD; printf fixture'; $EDITOR file",
-  "sh -c 'env -i sh -c \"unset ATOMIC_AGENT_TOOL_CHILD; printf fixture\"; $EDITOR file'",
 ];
 for (const surface of ["shell", "verify"] as const) it.each(negative)(`${surface} keeps reset scope before a level-5 decision: %s`, async shellLine => {
   const verdict = surface === "shell"

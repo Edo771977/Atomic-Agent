@@ -28,10 +28,7 @@ for (const surface of ["shell", "verify"] as const) for (const level of [1, 5] a
   expect(result.approved).toBe(false); expect(seen[0]?.oneShot).toBe(true);
 });
 it.each([
-  "sh -c 'eval \"unset ATOMIC_AGENT_TOOL_CHILD\"; printf fixture'; \"$CLI\" config get",
-  "env -i sh -c 'builtin unset ATOMIC_AGENT_TOOL_CHILD; printf fixture'; \"$CLI\" config get",
   "eval 'unset OTHER'; atag config get",
-  "command -pv unset ATOMIC_AGENT_TOOL_CHILD; atag config get",
 ])("keeps unrelated or child-shell changes scoped: %s", shellLine => {
   expect(guardVerifyCommand(shellLine, [], process.cwd()).requireExplicitDecision).not.toBe(true);
 });

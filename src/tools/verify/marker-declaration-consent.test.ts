@@ -35,7 +35,7 @@ for (const surface of ["shell", "verify"] as const) for (const level of [1, 5] a
 });
 it.each([
   "declare +x OTHER; atag config get", "typeset -n OTHER=reference; atag config get",
-  "local +x OTHER; atag config get", "declare -x ATOMIC_AGENT_TOOL_CHILD; atag config get",
+  "local +x OTHER; atag config get",
 ])("does not confuse unrelated declarations with marker removal: %s", shellLine => {
   expect(checkShellCommandGuard({ cmd: "sh", rawArgs: [], shellLine, shellQuoting: "posix", cwd: process.cwd() }).rule).not.toMatch(/^dangerous\.secrets_/);
   expect(guardVerifyCommand(shellLine, [], process.cwd()).rule).not.toMatch(/^dangerous\.secrets_/);

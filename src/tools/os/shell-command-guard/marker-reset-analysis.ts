@@ -1,11 +1,18 @@
 import { programName, splitCommandSegments } from "./command-segments.js";
 import { isComputedWord, liftSubstitutions } from "./command-substitution.js";
 import { lexShellLine } from "./shell-line-lexer.js";
+import type { GuardInput } from "./guard-types.js";
 
 // Object identity and lexer spans prevent input words from forging scope syntax.
 const OPEN = new WeakSet<readonly string[]>(), CLOSE = new WeakSet<readonly string[]>();
 const SYNTAX = new WeakMap<readonly string[], ReadonlySet<number>>();
 const MARKER = "ATOMIC_AGENT_TOOL_CHILD";
+
+/** Literal evidence only; no variable, alias, function or dynamic-scope evaluation. */
+export function literalMarkerMention(input: GuardInput): boolean {
+  const line = input.shellLine ?? [input.cmd, ...input.rawArgs].join(" ");
+  return line.replace(/\\\r?\n/g, "").replace(/["'\\]/g, "").includes("ATOMIC_AGENT_TOOL");
+}
 
 /** Keep only current-shell syntax; substitution bodies cannot mutate the parent. */
 export function outerSegments(line: string): string[][] {

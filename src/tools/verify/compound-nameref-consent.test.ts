@@ -40,10 +40,7 @@ for (const surface of ["shell", "verify"] as const) for (const level of [1, 5] a
 });
 it.each([
   'function fixture { local -n ref="$NAME"; }; fixture; unset ref; atag config get',
-  'fixture() { local -n ref=ATOMIC_AGENT_TOOL_CHILD; }; fixture; unset ref; atag config get',
-  'function fixture { local +x ATOMIC_AGENT_TOOL_CHILD; }; fixture; atag config get',
   'sh -c \'if fixture_condition; then declare -n ref="$NAME"; unset ref; fi\'; atag config get',
-  '(declare -n ref=ATOMIC_AGENT_TOOL_CHILD; unset ref); atag config get',
   'if fixture_condition; then declare -n ref=OTHER; fi; unset ref; atag config get',
 ])("keeps function locals and child changes outside parent scope: %s", cmd => {
   expect(guardVerifyCommand(cmd, [], process.cwd()).requireExplicitDecision).not.toBe(true);
