@@ -34,6 +34,8 @@ Literal evidence takes precedence over scope inference: if the line contains ATO
 
 Without a recognized reset, a calculated executable qualifies for literal co-presence only when it references a variable assigned on the line or a positional parameter. Inherited editor/compiler/build-tool variables alone do not qualify. A Node inline expression merely reading process.env.ATOMIC_AGENT_TOOL_CHILD does not establish an agent consumer. With a recognized reset, unresolved executables and inline Node code retain the conservative decision; literal evidence also conservatively retains resets found in nested bodies rather than attempting dynamic-scope execution.
 
+Internal brace alternatives, including empty and nested alternatives, count when any alternative contains the marker prefix. The reader tracks prefix states without running a shell or enumerating the Cartesian expansion. More than 32 nested alternative groups retain conservative literal evidence.
+
 Without literal marker evidence, existing reset rules remain: recursive literal eval bodies, unset/export/declarations with builtin/command prefixes, env -i, identity wrappers and scoped child-shell changes. Unresolved namerefs followed by removal retain their existing conservative handling; unrelated names remain ordinary.
 
 The reserved word time, including -p and --, is read before a reset too. Eval consumes its optional -- delimiter, including after builtin; quoting and continued/multiline forms use the same classification.

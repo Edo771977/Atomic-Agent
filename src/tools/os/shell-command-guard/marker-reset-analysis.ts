@@ -7,11 +7,46 @@ import type { GuardInput } from "./guard-types.js";
 const OPEN = new WeakSet<readonly string[]>(), CLOSE = new WeakSet<readonly string[]>();
 const SYNTAX = new WeakMap<readonly string[], ReadonlySet<number>>();
 const MARKER = "ATOMIC_AGENT_TOOL_CHILD";
+const MARKER_PREFIX = "ATOMIC_AGENT_TOOL";
+
+/** Track prefix states through alternatives instead of a Cartesian expansion. */
+function markerStates(text: string, initial: ReadonlySet<number>, depth = 0): Set<number> {
+  if (depth >= 32) return new Set([MARKER_PREFIX.length]);
+  let states = new Set(initial);
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "{" && text[i - 1] !== "$") {
+      let nesting = 1, end = i + 1;
+      const separators = [i];
+      for (; end < text.length && nesting; end++) {
+        if (text[end] === "{") nesting++;
+        else if (text[end] === "}") nesting--;
+        else if (text[end] === "," && nesting === 1) separators.push(end);
+      }
+      if (!nesting && separators.length > 1) {
+        separators.push(end - 1);
+        const alternatives = new Set<number>();
+        for (let n = 1; n < separators.length; n++) {
+          for (const state of markerStates(text.slice(separators[n - 1]! + 1, separators[n]), states, depth + 1)) alternatives.add(state);
+        }
+        states = alternatives; i = end - 1; continue;
+      }
+    }
+    states = new Set([...states].map(state => {
+      if (state === MARKER_PREFIX.length) return state;
+      const tail = MARKER_PREFIX.slice(0, state) + text[i];
+      let length = Math.min(MARKER_PREFIX.length, tail.length);
+      while (length > 0 && !tail.endsWith(MARKER_PREFIX.slice(0, length))) length--;
+      return length;
+    }));
+  }
+  return states;
+}
 
 /** Literal evidence only; no variable, alias, function or dynamic-scope evaluation. */
 export function literalMarkerMention(input: GuardInput): boolean {
   const line = input.shellLine ?? [input.cmd, ...input.rawArgs].join(" ");
-  return line.replace(/\\\r?\n/g, "").replace(/["'\\]/g, "").includes("ATOMIC_AGENT_TOOL");
+  const normalized = line.replace(/\\\r?\n/g, "").replace(/["'\\]/g, "");
+  return markerStates(normalized, new Set([0])).has(MARKER_PREFIX.length);
 }
 
 /** Keep only current-shell syntax; substitution bodies cannot mutate the parent. */
