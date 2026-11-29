@@ -110,6 +110,9 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
     await checkPublicSurfaces(key, mode, contexts.flatMap(context =>
       ["-expired", "-invalid now", "-revoked", "-disabled", "-rotated later"].map(suffix => `${context}${suffix}`)));
   });
+  it.each(keys)("masks space-delimited token credentials for %j", async key => {
+    await checkPublicSurfaces(key, mode, ["token K", "token K expired", "token K-invalid now", 'token "K"']);
+  });
   it.each(keys)("preserves ordinary provider prose for %j", async key => {
     for (const message of ["(1)", "must be 1", "a valid number", "only 1 is allowed",
       "Bearer authentication is required", "keyboard", "monkey"]) {
