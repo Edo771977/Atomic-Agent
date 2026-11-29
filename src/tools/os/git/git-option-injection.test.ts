@@ -1,3 +1,4 @@
+import { gitTestMetadataProbe } from "./test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -107,6 +108,8 @@ describe("git read tools refuse revisions that are options", () => {
     const calls: string[][] = [];
     const original = runner.runGit;
     vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
       calls.push(input.args);
       return original(input);
     });

@@ -1,3 +1,4 @@
+import { gitTestMetadataProbe } from "./test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +18,8 @@ describe("Git network commands retain local mutation policy", () => {
       installPolicy({ sources: [], mcpAllowlists: [], rules: [{ source: "system", index: 0, action: "edit", resource: "*", effect: "deny" }] });
       const calls: string[][] = [];
       vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
         calls.push(input.args);
         return { repoRoot: root, command: "fake-git", args: input.args, exitCode: 0, signal: null, stdout: input.args.includes("get-url") ? "https://fixture.test/repo" : root, stderr: "", durationMs: 0, timedOut: false, truncated: false, inputTruncated: false };
       });

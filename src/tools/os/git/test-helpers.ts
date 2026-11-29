@@ -7,6 +7,16 @@ import {
 } from "../../../approval/approval-gate.js";
 import { runCommand } from "../../../sandbox/command-runner.js";
 import type { ToolContext } from "../../tool-registry.js";
+import type { GitRunOptions, GitRunResult } from "./git-runner.js";
+
+/** Neutral repository metadata for runner fakes; real transport tests never use this helper. */
+export function gitTestMetadataProbe(input: GitRunOptions): GitRunResult | undefined {
+  const key = input.args[2] ?? "";
+  const absent = input.args[0] === "config" && input.args[1] === "--get-all" && (key.startsWith("remotes.") || /^remote\..*\.vcs$/.test(key));
+  if (!absent) return undefined;
+  return { repoRoot: input.repo ?? input.workingDir, command: "fixture-git", args: input.args, exitCode: 1,
+    signal: null, stdout: "", stderr: "", durationMs: 0, timedOut: false, truncated: false, inputTruncated: false };
+}
 
 /** Gate that approves every request. */
 export function makeApprovingGate(): ApprovalGate {

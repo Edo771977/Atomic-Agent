@@ -20,6 +20,12 @@ export async function standardGitRemoteArgs(run: Omit<GitRunOptions, "env">): Pr
   return networkGitArgs(run.args);
 }
 
+async function refuseRemoteVcs(run: Omit<GitRunOptions, "env">, remote: string): Promise<void> {
+  const configured = await runGit({ ...run, args: ["config", "--get-all", `remote.${remote}.vcs`] });
+  if (configured.timedOut || configured.truncated || configured.exitCode !== 0 && configured.exitCode !== 1) throw new Error("Cannot inspect Git remote vcs configuration");
+  if (configured.exitCode === 0) throw new Error(`os.git.${run.args[0]}: \`remote\` has a refused vcs override`);
+}
+
 /** Read-only URL resolution, including configured insteadOf rewrites, never a network probe. */
 export async function remotePolicyUrls(run: Omit<GitRunOptions, "env">): Promise<string[]> {
   const inspect = async (args: string[]): Promise<string[]> => {
@@ -29,6 +35,7 @@ export async function remotePolicyUrls(run: Omit<GitRunOptions, "env">): Promise
   };
   const verb = run.args[0];
   if (verb === "clone") {
+    await refuseRemoteVcs(run, "origin");
     const at = run.args.indexOf("--");
     const url = at === -1 ? undefined : run.args[at + 1];
     if (url === undefined) throw new Error("Cannot inspect Git clone destination for organization policy");
@@ -44,6 +51,7 @@ export async function remotePolicyUrls(run: Omit<GitRunOptions, "env">): Promise
       const configured = await runGit({ ...run, args: ["remote", "get-url", ...(verb === "push" ? ["--push"] : []), "--all", remote] });
       if (configured.timedOut || configured.truncated) throw new Error("Cannot inspect complete Git destinations for organization policy");
       if (verb === "push" && configured.exitCode !== 0) throw new Error("os.git.push: `remote` is not configured");
+      if (configured.exitCode === 0) await refuseRemoteVcs(run, remote);
       // Git accepts repository paths, SSH URLs and insteadOf aliases as
       // operands too. --get-url resolves those without contacting a server;
       // a missing name retains Git's ordinary eventual error.

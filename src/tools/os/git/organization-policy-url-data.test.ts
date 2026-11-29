@@ -1,3 +1,4 @@
+import { gitTestMetadataProbe } from "./test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { tmpdir } from "node:os";
 import { installPolicy } from "../../../policy/policy-active.js";
@@ -11,6 +12,8 @@ describe("independent Git URL decisions", () => {
     installPolicy({ sources: [], mcpAllowlists: [], rules: [] });
     const calls: string[][] = [];
     vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
       calls.push(input.args);
       return { exitCode: input.args[0] === "remote" ? 2 : input.args[0] === "ls-remote" ? 0 : 128,
         stdout: input.args[0] === "ls-remote" ? target : "", stderr: "fixture Git outcome", timedOut: false, truncated: false, args: input.args } as never;
@@ -26,6 +29,8 @@ describe("independent Git URL decisions", () => {
     const url = `https://fixture.test/repo.git?fixture=${"x".repeat(250)}`;
     let transported = false;
     vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
       if (input.args[0] === "fetch") transported = true;
       return { exitCode: input.args[0] === "remote" ? 2 : 0, stdout: input.args[0] === "ls-remote" ? url : "", stderr: "", timedOut: false, truncated: false, args: input.args } as never;
     });
@@ -38,7 +43,9 @@ describe("independent Git URL decisions", () => {
     installPolicy({ sources: [], mcpAllowlists: [], rules: [{ source: "system", index: 0, action: "webfetch", resource: "*", effect }] });
     const url = `https://fixture.test/repo.git?fixture=${"x".repeat(250)}`;
     const calls: string[][] = [];
-    vi.spyOn(runner, "runGit").mockImplementation(async input => { calls.push(input.args); return { exitCode: 0, stdout: input.args.includes("get-url") ? url : "", stderr: "", timedOut: false, truncated: false, args: input.args } as never; });
+    vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata; calls.push(input.args); return { exitCode: 0, stdout: input.args.includes("get-url") ? url : "", stderr: "", timedOut: false, truncated: false, args: input.args } as never; });
     const { options, prompts } = recordingGate(true);
     await runGitRemote({ ...options, isRemoteSyncEnabled: () => true, env: {} }, { args: ["fetch", "origin"], repo: tmpdir(), workingDir: tmpdir(), sessionId: "fixture", signal: new AbortController().signal });
     expect(prompts.filter(prompt => prompt.category === "http_write")).toHaveLength(1);

@@ -13,3 +13,9 @@ export function networkGitArgs(args: readonly string[]): string[] {
   if (args.includes(option)) return [...args];
   return [...args.slice(0, at + 1), option, ...args.slice(at + 1)];
 }
+
+/** This is imposed after caller/operator environment overrides. Local reads are scoped separately. */
+export function networkGitEnv(args: readonly string[], env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  if (gitNetworkVerbIndex(args) < 0) return env;
+  return { ...env, GIT_ALLOW_PROTOCOL: "https:http:ssh:git:file" };
+}

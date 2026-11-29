@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runCommand } from "../../../sandbox/command-runner.js";
@@ -8,6 +8,7 @@ import { buildOsGitPullTool } from "./git-pull.js";
 import { buildOsGitPushTool } from "./git-push.js";
 import { buildOsGitCloneTool } from "./git-clone.js";
 import { makeApprovingGate, makeCtx, runGitRaw } from "./test-helpers.js";
+import { runGit } from "./git-runner.js";
 
 const roots: string[] = [];
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
@@ -56,5 +57,36 @@ describe("round 3.1: command-line pack programs with real Git", () => {
     const trace = readFileSync(f.trace, "utf8");
     expect(trace).toContain(verb === "push" ? "--receive-pack=git-receive-pack" : "--upload-pack=git-upload-pack");
     expect(trace).not.toContain(`remote.${remote}.${property}=git-`);
+  });
+});
+
+function installHelper(f: Awaited<ReturnType<typeof fixture>>, name: string) {
+  const bin = join(f.root, "bin"); mkdirSync(bin, { recursive: true });
+  const helper = join(bin, `git-remote-${name}`);
+  writeFileSync(helper, `#!/bin/sh\nprintf helper > ${quote(f.marker)}\nexit 9\n`); chmodSync(helper, 0o755);
+  vi.stubEnv("GIT_EXEC_PATH", bin);
+}
+
+describe("round 3.2: protocol environment and remote.vcs", () => {
+  it.each(["fetch", "pull", "push", "clone"])("%s forces the protocol allowlist at the real child", async verb => {
+    const f = await fixture(); installHelper(f, "inert");
+    const args = verb === "clone" ? [verb, "inert::repo", join(f.root, "cloned")] : [verb, "inert::repo", ...(verb === "push" ? ["main:main"] : ["main"])];
+    const env = { ...process.env, GIT_ALLOW_PROTOCOL: "inert" };
+    await runCommand("git", args, { cwd: f.work, env, timeoutMs: 5000 });
+    expect(existsSync(f.marker), "real helper control").toBe(true); rmSync(f.marker);
+    const blocked = await runGit({ workingDir: f.work, args, env, signal: new AbortController().signal });
+    expect(blocked.exitCode).not.toBe(0); expect(existsSync(f.marker)).toBe(false);
+    expect(blocked.stderr).toMatch(/transport.*not allowed/i);
+  });
+
+  it.each(["fetch", "pull", "push", "clone"])("%s refuses configured vcs before its helper can run", async verb => {
+    const f = await fixture(); installHelper(f, "https");
+    await runGitRaw(f.work, ["config", "remote.origin.vcs", "https"]);
+    // The helper name is an otherwise allowed protocol, so the URL allowlist alone is insufficient.
+    await runCommand("git", ["fetch", "origin"], { cwd: f.work, env: process.env, timeoutMs: 5000 });
+    expect(existsSync(f.marker), "vcs helper control").toBe(true); rmSync(f.marker);
+    if (verb === "clone") await runGitRaw(f.work, ["config", "--global", "remote.origin.vcs", "https"]);
+    await expect(tool(verb).run({ remote: "origin", branch: "main", setUpstream: false, url: f.bare, dest: join(f.root, "cloned") }, makeCtx(f.work))).rejects.toThrow(/vcs/);
+    expect(existsSync(f.marker)).toBe(false);
   });
 });

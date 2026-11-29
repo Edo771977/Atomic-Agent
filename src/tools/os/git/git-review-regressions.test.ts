@@ -12,7 +12,7 @@ import { buildOsGitCloneTool } from "./git-clone.js";
 import { buildOsGitRemoteTool } from "./git-remote.js";
 import { runGitRemote } from "./git-remote-policy.js";
 import * as runner from "./git-runner.js";
-import { makeApprovingGate, makeDenyingGate, makeCtx, makeGitRepo, runGitRaw } from "./test-helpers.js";
+import { gitTestMetadataProbe, makeApprovingGate, makeDenyingGate, makeCtx, makeGitRepo, runGitRaw } from "./test-helpers.js";
 
 const options = () => ({ approvals: makeApprovingGate(), approvalRequired: true, isRemoteSyncEnabled: () => true, env: {}, urlDataGuard: "off" as const });
 function result(input: runner.GitRunOptions, stdout = ""): runner.GitRunResult {
@@ -32,6 +32,8 @@ describe("review 1: every effective destination", () => {
       const original = runner.runGit;
       const transfer = vi.fn();
       vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
         if (input.args.includes("push")) { transfer(); return result(input); }
         return original(input);
       });
@@ -45,6 +47,8 @@ describe("review 1: every effective destination", () => {
     try {
       const transfer = vi.fn();
       vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
         if (input.args.includes("push")) { transfer(); return result(input); }
         return result(input, input.args.includes("--all") ? "https://inert.invalid/first\nfd::inert-sentinel\n" : "https://inert.invalid/first\n");
       });
@@ -83,6 +87,8 @@ describe("review 7: arbitrary helper syntax", () => {
     try {
       const transfer = vi.fn();
       vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
         if (input.args.includes("fetch")) { transfer(); return result(input); }
         return result(input, input.args.includes("get-url") ? "custom::inert" : root);
       });
@@ -96,7 +102,7 @@ describe("review 6: resolved destination approval", () => {
   it.each(["fetch", "pull"])("%s rejects a resolved unsafe transport before approval", async verb => {
     const root = mkdtempSync(join(tmpdir(), "git-review-approval-"));
     try {
-      vi.spyOn(runner, "runGit").mockImplementation(async input => result(input, input.args.includes("get-url") ? "ext::inert-sentinel" : root));
+      vi.spyOn(runner, "runGit").mockImplementation(async input => gitTestMetadataProbe(input) ?? result(input, input.args.includes("get-url") ? "ext::inert-sentinel" : root));
       const config = options();
       const ask = vi.spyOn(config.approvals, "request");
       const tool = verb === "pull" ? buildOsGitPullTool(config) : buildOsGitFetchTool(config);
@@ -108,7 +114,7 @@ describe("review 6: resolved destination approval", () => {
   it.each(["fetch", "pull"])("%s previews its resolved URL without userinfo", async verb => {
     const root = mkdtempSync(join(tmpdir(), "git-review-preview-"));
     try {
-      vi.spyOn(runner, "runGit").mockImplementation(async input => result(input, input.args.includes("get-url") ? "https://user:secret@inert.invalid/repo" : root));
+      vi.spyOn(runner, "runGit").mockImplementation(async input => gitTestMetadataProbe(input) ?? result(input, input.args.includes("get-url") ? "https://user:secret@inert.invalid/repo" : root));
       const config = options();
       const ask = vi.spyOn(config.approvals, "request");
       const tool = verb === "pull" ? buildOsGitPullTool(config) : buildOsGitFetchTool(config);
@@ -129,6 +135,8 @@ describe("review 4: local fetch and pull sources", () => {
       for (const remote of [join(root, "private", "repo.git"), "origin"]) {
         const transfer = vi.fn();
         vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
           if (input.args.includes(verb)) { transfer(); return result(input); }
           return result(input, input.args.includes("get-url") ? join(root, "private", "repo.git") : join(root, "work"));
         });
@@ -154,6 +162,8 @@ describe("review 3: repository program overrides", () => {
       const original = runner.runGit;
       const transfers: string[][] = [];
       vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
         if (input.args.includes(verb)) { transfers.push(input.args); return result(input); }
         return original(input);
       });

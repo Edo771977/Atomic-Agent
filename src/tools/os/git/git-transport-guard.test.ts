@@ -7,7 +7,7 @@ import { buildOsGitFetchTool } from "./git-fetch.js";
 import { buildOsGitPullTool } from "./git-pull.js";
 import { buildOsGitPushTool } from "./git-push.js";
 import * as runner from "./git-runner.js";
-import { makeApprovingGate, makeCtx } from "./test-helpers.js";
+import { gitTestMetadataProbe, makeApprovingGate, makeCtx } from "./test-helpers.js";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -20,6 +20,8 @@ describe("resolved Git destinations retain transport checks with URL-data guard 
       for (const url of ["ext::secret", "fd::secret", "file:///outside/secret", "--upload-pack=secret"]) {
         const calls: string[][] = [];
         vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
           const args = input.args;
           calls.push(args);
           const stdout = args.includes("get-url") || args.includes("--get-url") ? url : args.length === 1 && args[0] === "remote" ? "origin\nsecond\n" : root;

@@ -1,3 +1,4 @@
+import { gitTestMetadataProbe } from "./test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +16,8 @@ describe("policy pull retains the configured upstream when branch is omitted", (
       const calls: string[][] = [];
       let configuredRemote = "origin";
       vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
         calls.push(input.args);
         const stdout = input.args.includes("--show-toplevel") ? root : input.args[0] === "symbolic-ref" ? "fixture-local" : input.args[0] === "config" ? input.args[2]?.endsWith(".remote") ? configuredRemote : "refs/heads/fixture-upstream" : input.args[0] === "rev-parse" ? "a".repeat(40) : "";
         return { repoRoot: root, command: "fake", args: input.args, exitCode: 0, signal: null, stdout, stderr: "", durationMs: 0, timedOut: false, truncated: false, inputTruncated: false };
