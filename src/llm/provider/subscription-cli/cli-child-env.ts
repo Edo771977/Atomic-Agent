@@ -25,6 +25,7 @@ const CLI_OPERATING_ENV = new Set([
   "CODEX_HOME", "CODEX_SQLITE_HOME", "CODEX_CA_CERTIFICATE", "RUST_LOG",
   "CLAUDE_CODE_GIT_BASH_PATH", "NODE_USE_SYSTEM_CA", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "NPM_CONFIG_CAFILE", "EDITOR", "GNUPGHOME", "GPG_TTY",
   "NODE_OPTIONS",
+  "CLAUDE_CODE_USE_BEDROCK", "AWS_REGION", "AWS_PROFILE", "KUBECONFIG", "VOLTA_HOME", "NVM_DIR", "PNPM_HOME", "PWD", "HOSTNAME", "NPM_CONFIG_PROXY",
 ]);
 const CLI_PROXY_ENV = new Set(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"]);
 
@@ -114,6 +115,7 @@ export function cliChildEnv(
     if (!CLI_OPERATING_ENV.has(name) && !CLI_PROXY_ENV.has(name) && name !== ownToken) continue;
     if (name === "NODE_OPTIONS" && !admittedNodeOptions(value)) continue;
     if (!CLI_PROXY_ENV.has(name) && hasUrlCredentials(value)) continue;
+    if (name === "NPM_CONFIG_PROXY" && (hasUrlCredentials(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`) || proxyCarriesBlockedSecret(value, blockedValues))) continue;
     const forwarded = name === "NO_PROXY" ? withoutNoProxyUserinfo(value) : value;
     if (CLI_PROXY_ENV.has(name) && (name === "NO_PROXY" ? noProxyCarriesBlockedSecret(forwarded, blockedValues) : proxyCarriesBlockedSecret(value, blockedValues))) continue;
     env[name === ownToken ? ownToken : key] = forwarded;

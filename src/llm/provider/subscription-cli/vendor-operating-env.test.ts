@@ -17,6 +17,7 @@ const additional = [
   "DISABLE_AUTOUPDATER", "DISABLE_UPDATES", "DISABLE_TELEMETRY", "DISABLE_ERROR_REPORTING", "DO_NOT_TRACK",
   "CODEX_SQLITE_HOME", "CODEX_CA_CERTIFICATE", "RUST_LOG",
   "CLAUDE_CODE_GIT_BASH_PATH", "NODE_USE_SYSTEM_CA", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "npm_config_cafile", "EDITOR", "GNUPGHOME", "GPG_TTY",
+  "CLAUDE_CODE_USE_BEDROCK", "AWS_REGION", "AWS_PROFILE", "KUBECONFIG", "VOLTA_HOME", "NVM_DIR", "PNPM_HOME", "PWD", "HOSTNAME",
 ];
 const variables = [...new Set([...MCP_INHERITED_ENV_VARS, ...additional])];
 for (const vendor of ["claude", "codex"] as const) it.each(variables)(`${vendor} retains main's non-secret operating value: %s`, name => {
@@ -32,6 +33,18 @@ it.each(["1", "true", "00000001"])("retains ordinary operating switches when a c
 });
 it.each(["ANTHROPIC_BASE_URL", "OPENAI_BASE_URL"])("keeps provider endpoint overrides excluded: %s", name => {
   for (const value of ["https://vendor.invalid", "https://user:sentinel@vendor.invalid"]) expect(cliChildEnv([], { [name]: value }, "claude")[name]).toBeUndefined();
+});
+for (const vendor of ["claude", "codex"] as const) it.each(["http://proxy.invalid:8080", "proxy.invalid:8080"])(`${vendor} retains npm_config_proxy without userinfo: %s`, value => {
+  expect(cliChildEnv([], { npm_config_proxy: value }, vendor).npm_config_proxy).toBe(value);
+});
+it.each(["http://user:sentinel@proxy.invalid:8080", "user:sentinel@proxy.invalid:8080"])("excludes npm proxy userinfo: %s", value => {
+  expect(cliChildEnv([], { npm_config_proxy: value }, "claude").npm_config_proxy).toBeUndefined();
+});
+it("excludes the credential-file selector and cloud keys while restoring ordinary cloud settings", () => {
+  const base = { AWS_REGION: "synthetic-region", AWS_PROFILE: "synthetic-profile", GOOGLE_APPLICATION_CREDENTIALS: "/synthetic/credential-file.json", AWS_SECRET_ACCESS_KEY: "synthetic-secret", AWS_SESSION_TOKEN: "synthetic-session" };
+  const env = cliChildEnv([], base, "claude");
+  expect(env).toMatchObject({ AWS_REGION: base.AWS_REGION, AWS_PROFILE: base.AWS_PROFILE });
+  for (const name of ["GOOGLE_APPLICATION_CREDENTIALS", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"]) expect(env[name]).toBeUndefined();
 });
 it("uses the same Claude config root for file status and the spawned environment", () => {
   const base = { HOME: "/synthetic/home", CLAUDE_CONFIG_DIR: "/synthetic/claude" };
