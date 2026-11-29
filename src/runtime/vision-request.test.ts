@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -122,6 +122,16 @@ describe("vision preflight before file bytes", () => {
     const result = await f.tool.run({ path: f.path, prompt: "describe" }, { ...f.ctx, incognito: true, modelMode: "local" });
     expect(result.status).toBe("ok"); expect(f.sent).toHaveBeenCalledOnce();
     expect(readdirSync(f.root, { recursive: true })).toEqual(before);
+  });
+
+  it("documents and preserves persistence-only incognito for an admitted remote image", async () => {
+    const f = fixture();
+    const before = readdirSync(f.root, { recursive: true });
+    const result = await f.tool.run({ path: f.path, prompt: "describe" }, { ...f.ctx, incognito: true, modelMode: "cloud" });
+    expect(result.status).toBe("ok"); expect(f.sent).toHaveBeenCalledOnce();
+    expect(readdirSync(f.root, { recursive: true })).toEqual(before);
+    const guide = readFileSync(new URL("../tools/vision/README.md", import.meta.url), "utf8");
+    expect(guide).toMatch(/Incognito limits persistence, not transmission/);
   });
 
   it("the loaded shield override still refuses remote images", async () => {
