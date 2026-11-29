@@ -6,6 +6,7 @@ import { VisionUnsupportedError, type VisionRequest, type VisionResult, type Llm
 import type { StructuredLogger } from "../../tracing/structured-logger.js";
 import type { ToolContext, ToolDefinition } from "../tool-registry.js";
 import {
+  ImageFileNotFoundError,
   ImageTooLargeError,
   loadImageFile,
   NotARegularFileError,
@@ -222,6 +223,9 @@ export function buildVisionDescribeTool(
               path: loaded.path,
             });
           } catch (error) {
+            if (error instanceof ImageFileNotFoundError) {
+              return errorResult(error.message, { reason: "image-file-not-found", retryable: false, path: error.path });
+            }
             if (
               error instanceof UnsupportedImageFormatError ||
               error instanceof ImageTooLargeError ||

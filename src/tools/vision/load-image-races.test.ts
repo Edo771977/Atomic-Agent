@@ -67,6 +67,16 @@ describe("vision pins the admitted image file across path replacement", () => {
     symlinkSync(outside, parent, process.platform === "win32" ? "junction" : "dir");
   };
 
+  it.each(["before dispatch", "after admission"])("reports a missing image %s without inviting an empty retry", async timing => {
+    if (timing === "before dispatch") rmSync(path);
+    else beforeInvoke = () => rmSync(path);
+    const result = await run();
+    expect(result.status).toBe("error"); expect(result.summary).toContain("image file not found");
+    expect(result.summary).not.toContain("retry with the current path");
+    expect(result.details).toMatchObject({ reason: "image-file-not-found", retryable: false, path });
+    expect(sent).not.toHaveBeenCalled(); expect(race.reads).toEqual([]); expect(race.closed).toBe(race.opened);
+  });
+
   it.each(["file", "parent"])("refuses a %s swapped after stat before reading any bytes", async kind => {
     race.afterStat = kind === "file" ? replaceFile : replaceParent;
     const result = await run();

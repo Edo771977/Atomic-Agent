@@ -50,6 +50,13 @@ export interface LoadImageOptions {
   maxBytes?: number | undefined;
 }
 
+export class ImageFileNotFoundError extends Error {
+  constructor(readonly path: string) {
+    super(`image file not found: ${path}`);
+    this.name = "ImageFileNotFoundError";
+  }
+}
+
 export class UnsupportedImageFormatError extends Error {
   constructor(path: string, ext: string) {
     super(
@@ -141,7 +148,13 @@ export async function loadImageFile(
   const absolute = resolveUserPath(inputPath, workingDir);
   const ext = extname(absolute).toLowerCase();
   const fromExtension = MIME_BY_EXT.get(ext);
-  const buffer = await readPinnedImage(absolute, options);
+  let buffer: Buffer;
+  try { buffer = await readPinnedImage(absolute, options); }
+  catch (error) {
+    const code = (error as NodeJS.ErrnoException | null)?.code;
+    if (code === "ENOENT" || code === "ENOTDIR") throw new ImageFileNotFoundError(absolute);
+    throw error;
+  }
   const bytes = new Uint8Array(
     buffer.buffer,
     buffer.byteOffset,
@@ -182,8 +195,8 @@ function sameFile(a: Pick<BigIntStats, "dev" | "ino">, b: Pick<BigIntStats, "dev
 /** Read the verified descriptor, never reopen the pathname after its check. */
 async function readPinnedImage(absolute: string, options: LoadImageOptions): Promise<Buffer> {
   const changed = () => new Error(`image ${absolute} changed after read admission; retry with the current path`);
-  if (options.admittedFile === null) throw changed();
   const actual = await realpath(absolute);
+  if (options.admittedFile === null) throw changed();
   if (options.admittedFile && actual !== options.admittedFile.path) throw changed();
   const before = await lstat(actual, { bigint: true });
   if (!before.isFile()) throw new NotARegularFileError(absolute);
