@@ -7,12 +7,13 @@ import { USER_CONFIG_DEFAULTS, getUserConfigPath, resetConfigCache, writeUserCon
 import { FakeBrowserBackend } from "../http/test-harness.js";
 import * as images from "../tools/vision/load-image.js";
 import { createAgentRuntime } from "./bootstrap.js";
+import { LLAMA3_PROPS } from "../llm/model-profile.fixtures.js";
 
 describe("vision through a real runTurn and HTTP transport", () => {
   let root: string;
   let server: Server;
   let runtime: Awaited<ReturnType<typeof createAgentRuntime>> | undefined;
-  const traffic: Array<{ model?: string; messages?: Array<{ role: string; content?: unknown }>; tools?: unknown[]; stream?: boolean }> = [];
+  const traffic: Array<{ model?: string; prompt?: string; messages?: Array<{ role: string; content?: unknown }>; tools?: unknown[]; stream?: boolean }> = [];
   beforeEach(async () => {
     root = mkdtempSync(join(tmpdir(), "vision-real-turn-"));
     mkdirSync(join(root, "work", ".atomic-agent", "skills"), { recursive: true });
@@ -21,8 +22,18 @@ describe("vision through a real runTurn and HTTP transport", () => {
     process.env.ATOMIC_AGENT_GRAMMARS_DIR = join(process.cwd(), "grammars");
     resetConfigCache(); traffic.length = 0;
     server = createServer(async (req, res) => {
+      if (req.method !== "POST") {
+        res.writeHead(req.url === "/props" || req.url === "/health" ? 200 : 404, { "content-type": "application/json" });
+        res.end(JSON.stringify(req.url === "/props" ? LLAMA3_PROPS : { status: "ok" })); return;
+      }
       let body = ""; for await (const chunk of req) body += String(chunk);
       const parsed = JSON.parse(body) as typeof traffic[number]; traffic.push(parsed);
+      if (req.url === "/completion") {
+        const first = traffic.filter(call => call.prompt !== undefined).length === 1;
+        const content = JSON.stringify([first ? { tool: "vision.describe", args: { path: "shot.png", prompt: "person@example.test" } } : { tool: "reply", args: { text: "done" } }]);
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ content, stop: true, model: "llama-3.1-8b-instruct", timings: { prompt_n: 10, predicted_n: 5 } })); return;
+      }
       const image = JSON.stringify(parsed.messages).includes("image_url");
       const answered = parsed.messages?.some(message => message.role === "tool");
       const call = { id: "vision-call", type: "function", function: { name: "vision__describe", arguments: JSON.stringify({ path: "shot.png", prompt: "Describe the image" }) } };
@@ -41,7 +52,7 @@ describe("vision through a real runTurn and HTTP transport", () => {
     const originalFetch = globalThis.fetch;
     vi.stubGlobal("fetch", ((input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
-      return url.hostname === "remote.invalid"
+      return url.hostname === "remote.invalid" || url.hostname === "192.0.2.2"
         ? originalFetch(`http://127.0.0.1:${address.port}${url.pathname}`, init)
         : Promise.resolve(new Response("{}", { status: 404 }));
     }) as typeof fetch);
@@ -52,6 +63,25 @@ describe("vision through a real runTurn and HTTP transport", () => {
       llm: { activeTextProvider: "remote", activeEmbeddingProvider: "remote", toolTransport: "native_tools", providers: [{ id: "remote", kind: "openai-compatible", baseUrl: "https://remote.invalid", apiKey: "fixture", modelMode: "cloud", defaultChatModel: "vis-1", userModels: [{ id: "vis-1", kind: "chat", supportsVision: true }, { id: "vis-2", kind: "chat", supportsVision: true }, { id: "txt-1", kind: "chat", supportsVision: false }] }] },
     });
     resetConfigCache();
+  });
+
+  it("masks real llama-server turn text and refuses public-host image bytes under Shield", async () => {
+    const baseUrl = "http://192.0.2.2:9000";
+    writeUserConfigFileSync(getUserConfigPath(join(root, "state")), {
+      ...USER_CONFIG_DEFAULTS, analytics: { enabled: false, errorReports: false },
+      privacy: { shield: { enabled: true } }, vision: { ...USER_CONFIG_DEFAULTS.vision, autoDetect: false },
+      localModels: { ...USER_CONFIG_DEFAULTS.localModels, mode: "external", url: baseUrl },
+      llm: { activeTextProvider: "local-llama", activeEmbeddingProvider: "local-llama", toolTransport: "grammar", providers: [{ id: "local-llama", kind: "llama-server", url: baseUrl }] },
+    });
+    resetConfigCache();
+    runtime = await createAgentRuntime({ workingDir: join(root, "work"), approvalLevel: 5, overrides: { browserBackend: new FakeBrowserBackend(), disableStreaming: true } });
+    const read = vi.spyOn(images, "loadImageFile");
+    await runtime.runTurn(runtime.createSession(), "Inspect shot.png for person@example.test");
+    const text = traffic.filter(body => body.prompt !== undefined);
+    expect(text.length).toBeGreaterThanOrEqual(2);
+    expect(text[0]!.prompt).toContain("[EMAIL_1]"); expect(text[0]!.prompt).not.toContain("person@example.test");
+    expect(read).not.toHaveBeenCalled();
+    expect(traffic.filter(body => JSON.stringify(body.messages ?? []).includes("image_url"))).toEqual([]);
   });
   afterEach(async () => {
     await runtime?.shutdown(); runtime = undefined;
@@ -64,7 +94,7 @@ describe("vision through a real runTurn and HTTP transport", () => {
   it.each([false, true])("keeps vis-2 on the image wire (streaming=%s)", async streaming => {
     runtime = await createAgentRuntime({ workingDir: join(root, "work"), approvalLevel: 5, overrides: { browserBackend: new FakeBrowserBackend(), disableStreaming: !streaming } });
     await runtime.runTurn(runtime.createSession(), "Inspect shot.png", { providerId: "remote", model: "vis-2" });
-    const imageCalls = traffic.filter(body => JSON.stringify(body.messages).includes("image_url"));
+    const imageCalls = traffic.filter(body => JSON.stringify(body.messages ?? []).includes("image_url"));
     expect(traffic.filter(body => body.tools?.length).every(body => body.model === "vis-2")).toBe(true);
     expect(imageCalls.map(body => body.model)).toEqual(["vis-2"]);
   });
@@ -75,6 +105,6 @@ describe("vision through a real runTurn and HTTP transport", () => {
     await runtime.runTurn(runtime.createSession(), "Inspect shot.png", { providerId: "remote", model: "txt-1" });
     expect(traffic.filter(body => body.tools?.length).every(body => body.model === "txt-1")).toBe(true);
     expect(read).not.toHaveBeenCalled();
-    expect(traffic.filter(body => JSON.stringify(body.messages).includes("image_url"))).toEqual([]);
+    expect(traffic.filter(body => JSON.stringify(body.messages ?? []).includes("image_url"))).toEqual([]);
   });
 });

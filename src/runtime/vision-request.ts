@@ -32,10 +32,9 @@ export function createVisionRequestPreparer(deps: {
       assertProviderAllowed(provider.id, { constraintsActive: () => hasProjectConstraints(config), endpoint: () => endpoint });
       if (loopback) return;
       if (isOfflineNetwork() || config.network?.offline) throw new Error("offline mode refuses remote image requests");
-      // Match text: llama-server is a configured local inference link;
-      // compatible adapters use the shared wildcard/LAN/Docker classifier.
-      // The legacy endpoint.local flag alone also labels public custom URLs.
-      if (endpoint.kind === "llama-server" || isLocalServerUrl(endpoint.url)) return;
+      // Privacy and local-only posture follow the actual URL, as text does.
+      // Neither a provider kind nor the legacy local flag proves locality.
+      if (isLocalServerUrl(endpoint.url)) return;
       if (ctx.modelMode === "local" || deps.localOnly?.()) throw new Error("a local-only turn cannot send images to a remote host");
       const entry = resolveLlmConfig(config).providers.find(p => p.id === provider.id);
       if (isPrivacyShieldEnabledForRequest(ctx.sessionId) || endpoint.privacyShield === "on" || entry?.privacy?.shield === "on") {

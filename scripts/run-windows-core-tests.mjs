@@ -146,6 +146,7 @@ export const criticalFiles = [
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
   'src/runtime/vision-request.test.ts',
+  'src/runtime/vision-shield-routing.test.ts',
   'src/runtime/vision-real-turn.test.ts',
   'src/tools/vision/read-paths.test.ts',
   'src/sidecar/payload-compatibility.test.ts',

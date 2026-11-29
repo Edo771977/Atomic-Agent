@@ -34,10 +34,10 @@ function fixture(url = "https://remote.invalid", turnBudget?: FusionTurnBudget) 
 describe("vision preflight before file bytes", () => {
   it.each([
     ["llama-server", "http://0.0.0.0:9000", false],
-    ["llama-server", "http://192.0.2.2:9000", false],
+    ["llama-server", "http://192.168.1.25:9000", false],
     ["openai-compatible", "http://0.0.0.0:9000", false],
     ["openai-compatible", "http://ollama:11434", false],
-    ["llama-server", "http://192.0.2.2:9000", true],
+    ["llama-server", "http://192.168.1.25:9000", true],
   ] as const)("admits the text-classified local %s at %s (shield=%s)", async (kind, url, shield) => {
     const f = fixture(url);
     setPrivacyShieldEnabled(shield);
