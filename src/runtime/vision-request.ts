@@ -32,9 +32,10 @@ export function createVisionRequestPreparer(deps: {
       catch { throw new Error("vision is not available: invalid provider endpoint"); }
       assertProviderAllowed(provider.id, { constraintsActive: () => hasProjectConstraints(config), endpoint: () => endpoint });
       const entry = resolveLlmConfig(config).providers.find(p => p.id === provider.id);
+      const shieldMode = endpoint.privacyShield ?? entry?.privacy?.shield;
       // An explicit on also protects a local gateway, as on the text path.
       // Pixels cannot be masked, so refuse before any local fast path.
-      if (endpoint.privacyShield === "on" || entry?.privacy?.shield === "on") {
+      if (shieldMode === "on") {
         throw new Error("Privacy Shield refuses images because this provider forces protection and image bytes cannot be masked");
       }
       if (loopback) return;
@@ -42,7 +43,7 @@ export function createVisionRequestPreparer(deps: {
       // URL locality matches text. A legacy model/run-mode deduction is
       // descriptive; only the person's explicit local choice forbids egress.
       if (isLocalServerUrl(endpoint.url)) return;
-      if (isPrivacyShieldEnabledForRequest(ctx.sessionId)) {
+      if (shieldMode !== "off" && isPrivacyShieldEnabledForRequest(ctx.sessionId)) {
         throw new Error("Privacy Shield refuses remote images because image bytes cannot be masked");
       }
       const explicitMode = ctx.modelMode === undefined

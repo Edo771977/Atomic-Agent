@@ -19,6 +19,8 @@ A provider override `privacy.shield: "on"` forces protection even when global Sh
 
 When both Shield and an explicit local choice forbid a public image destination, the refusal names Privacy Shield rather than misreporting only the local posture.
 
+An explicit provider `privacy.shield: "off"` disables Shield for images as it does for text, even when global Shield is enabled. The loaded provider override takes precedence over a later unreloaded configuration value. This permits an otherwise admitted image to the provider's public URL; it does not bypass offline, an explicit local choice, capability, provider/host policy, taint, read scope or budget checks.
+
 The llama-server image adapter masks prompt text and restores replies with a fresh request archive, matching the compatible adapter, including concurrent calls. These adapter-level text protections complement the runtime's pixel refusal; they do not inspect image contents. Auto local destinations retain original prompt text, and explicit `off` retains the text adapter's behavior.
 
 Registered `vision.describe` calls resolve `path` and every `paths` entry to the real filesystem target before read scope. Dispatch preserves taint and organization policy for both the named path and its target; image loading uses the checked target. A link inside the working directory pointing outside therefore requires the usual outside-read approval. This stricter rule is limited to vision; other filesystem tools retain the fork's lexical-or-canonical read-scope behavior (see [tools](../README.md)).

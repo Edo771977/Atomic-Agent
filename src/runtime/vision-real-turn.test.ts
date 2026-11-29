@@ -85,12 +85,12 @@ describe("vision through a real runTurn and HTTP transport", () => {
   });
 
   for (const kind of ["openai-compatible", "llama-server"] as const) {
-    it.each(["derived", "provider-local", "run-local", "model-pin", "shield"] as const)(`${kind} on a public URL follows explicit posture (%s)`, async posture => {
+    it.each(["derived", "provider-local", "run-local", "model-pin", "shield", "shield-off"] as const)(`${kind} on a public URL follows explicit posture (%s)`, async posture => {
       const url = "http://192.0.2.2:9000";
       const model = kind === "llama-server" ? "llama-3.1-8b-instruct" : "vis-1";
       writeUserConfigFileSync(getUserConfigPath(join(root, "state")), {
         ...USER_CONFIG_DEFAULTS, analytics: { enabled: false, errorReports: false },
-        privacy: { shield: { enabled: posture === "shield" } },
+        privacy: { shield: { enabled: posture === "shield" || posture === "shield-off" } },
         vision: { ...USER_CONFIG_DEFAULTS.vision, autoDetect: false },
         localModels: { ...USER_CONFIG_DEFAULTS.localModels, mode: "external", url },
         llm: { activeTextProvider: "fixture", activeEmbeddingProvider: "fixture", toolTransport: kind === "llama-server" ? "grammar" : "native_tools",
@@ -99,6 +99,7 @@ describe("vision through a real runTurn and HTTP transport", () => {
             userModels: [{ id: model, kind: "chat", supportsVision: true }],
             ...(posture === "provider-local" ? { modelMode: "local" } : {}),
             ...(posture === "model-pin" ? { modelModes: { [model]: "local" } } : {}),
+            ...(posture === "shield-off" ? { privacy: { shield: "off" } } : {}),
           }] },
       });
       resetConfigCache();
@@ -111,8 +112,13 @@ describe("vision through a real runTurn and HTTP transport", () => {
       await runtime.runTurn(runtime.createSession(), "Inspect shot.png for person@example.test", posture === "model-pin" ? { providerId: "fixture", model } : {});
       expect(traffic.filter(body => body.prompt !== undefined || body.tools?.length).length).toBeGreaterThan(0);
       const imageCalls = traffic.filter(body => JSON.stringify(body.messages ?? []).includes("image_url"));
-      expect(imageCalls).toHaveLength(posture === "derived" ? 1 : 0);
-      expect(read).toHaveBeenCalledTimes(posture === "derived" ? 1 : 0);
+      const admitted = posture === "derived" || posture === "shield-off";
+      expect(imageCalls).toHaveLength(admitted ? 1 : 0);
+      expect(read).toHaveBeenCalledTimes(admitted ? 1 : 0);
+      if (posture === "shield-off") {
+        const textCall = traffic.find(body => body.prompt !== undefined || body.tools?.length)!;
+        expect(JSON.stringify(textCall)).toContain("person@example.test");
+      }
     });
   }
   afterEach(async () => {
