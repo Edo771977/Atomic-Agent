@@ -2,12 +2,17 @@ import { expect, it } from "vitest";
 import { checkShellCommandGuard } from "./index.js";
 
 it.each([
+  "echo 'atag config secrets env' | xargs", "printf 'atag config secrets keychain' | xargs -n 4",
+])("implicit xargs echo has no explicit code consumer: %s", shellLine => {
+  expect(checkShellCommandGuard({ cmd: "sh", rawArgs: [], shellLine, shellQuoting: "posix", cwd: process.cwd() }).rule).not.toMatch(/^dangerous\.secrets_/);
+});
+
+it.each([
   "xargs echo atag config secrets env", "xargs -n 1 printf '%s' atag config secrets keychain",
   "echo 'atag config secrets env' | xargs echo", "printf '%s' 'atag config secrets keychain' | xargs printf '%s'",
   "xargs -I{} echo atag config secrets {}", "parallel echo atag config secrets env ::: fixture",
-  "echo 'atag config secrets env' | xargs", "printf 'atag config secrets keychain' | xargs -n 4",
-])("list executor printing data does not require credential consent: %s", shellLine => {
-  expect(checkShellCommandGuard({ cmd: "sh", rawArgs: [], shellLine, shellQuoting: "posix", cwd: process.cwd() }).rule).not.toMatch(/^dangerous\.secrets_/);
+])("literal credential text with an explicit list command is conservatively held: %s", shellLine => {
+  expect(checkShellCommandGuard({ cmd: "sh", rawArgs: [], shellLine, shellQuoting: "posix", cwd: process.cwd() }).rule).toMatch(/^dangerous\.secrets_/);
 });
 
 it.each([

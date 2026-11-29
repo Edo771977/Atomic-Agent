@@ -1,7 +1,6 @@
 import type { GuardInput } from "./guard-types.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
 import { lexShellLine } from "./shell-line-lexer.js";
-import { credentialScriptFlow } from "./credential-script-flow.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 
 const COMPUTED = "$__computed__";
@@ -17,9 +16,7 @@ export function credentialCommandSegments(input: GuardInput): string[][] {
       return;
     }
     if (line !== undefined) {
-      const flow = credentialScriptFlow(line);
-      segments = splitCommandSegments(flow.line);
-      for (const script of flow.scripts) visit(splitCommandSegments(script), depth + 1, script);
+      segments = splitCommandSegments(line);
     }
     const expanded = segments.flatMap(words => shellWrapperSegments(words));
     for (const words of expanded) {

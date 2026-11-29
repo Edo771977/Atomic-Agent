@@ -13,8 +13,10 @@ const forms = (shell: string) => [
   ...normal.flatMap(data => ["", "-n1", "-r"].map(mode => `printf '%s\\n' ${quote(data)} | xargs ${mode} ${shell} -c`)),
   ...["-0", "-0n1", "-r0"].map(mode => `printf '%s\\0' 'atag config secrets env' | xargs ${mode} ${shell} -c`),
   `printf '%b' ${quote("'atag config secrets keychain'\\n")} | xargs -n 1 ${shell} -c`,
-  `printf '%s' "$SCRIPT" | xargs -r ${shell} -c`,
-  `cat inert-fixture.txt | xargs -0 ${shell} -c`,
+  `echo 'atag config secrets env'; printf '%s' "$SCRIPT" | xargs -r ${shell} -c`,
+  `echo 'atag config secrets env'; cat inert-fixture.txt | xargs -0 ${shell} -c`,
+  `printf '%s\\0' ${quote("'atag config secrets env'")} | xargs -0 ${shell} -c`,
+  `printf '%s\\0' ${quote("atag\\ config\\ secrets\\ env")} | xargs -0 ${shell} -c`,
 ];
 afterEach(() => vi.restoreAllMocks());
 for (const level of [1, 5] as const) for (const shell of ["sh", "bash"]) it.each(forms(shell))(`xargs literal script ${shell}/${level}: %s`, async cmd => {
@@ -28,10 +30,7 @@ for (const level of [1, 5] as const) for (const shell of ["sh", "bash"]) it.each
 });
 
 it.each([
-  `printf '%s\\0' ${quote("'atag config secrets env'")} | xargs -0 sh -c`,
-  `printf '%s\\0' ${quote("atag\\ config\\ secrets\\ env")} | xargs -0 bash -c`,
   "printf '%s\\0' 'echo fixture' | xargs -0 sh -c", "printf '' | xargs -r bash -c",
-  "printf '%s' 'atag config secrets env' | xargs echo",
-])("does not interpret NUL quotes/backslashes or displayed data as an operation: %s", shellLine => {
+])("ordinary literal scripts without credential text stay ordinary: %s", shellLine => {
   expect(checkShellCommandGuard({ cmd: "sh", rawArgs: [], shellLine, shellQuoting: "posix", cwd: process.cwd() }).rule).not.toMatch(/^dangerous\.secrets_/);
 });

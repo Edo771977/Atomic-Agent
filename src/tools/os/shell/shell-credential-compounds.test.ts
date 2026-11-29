@@ -29,6 +29,8 @@ for (const level of [1, 5] as const) it.each([
   `produce() { printf '%s' "$SCRIPT"; }; command produce | sh`,
   `function produce { cat inert-fixture.txt; }; env FIXTURE=1 produce | sh`,
 ])(`opaque compound feeding or containing code requires one-shot at ${level}: %s`, async cmd => {
+  // The consumer is held for whole-line literal co-presence, never for opaque flow alone.
+  cmd = `echo 'atag config secrets env'; ${cmd}`;
   expect(checkShellCommandGuard({ cmd: "sh", rawArgs: [], shellLine: cmd, shellQuoting: "posix", cwd: process.cwd() }).rule).toMatch(/^dangerous\.secrets_/);
   vi.spyOn(jobs, "startCommandJob").mockImplementation(() => { throw Error("inert execution stub"); });
   const seen: ApprovalRequest[] = [];

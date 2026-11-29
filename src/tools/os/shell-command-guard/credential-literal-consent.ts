@@ -3,6 +3,12 @@ import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitComman
 import { credentialPrintfOutput } from "./credential-printf-output.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 
+function commandWords(segment: readonly string[]): string[] {
+  const words = [...segment];
+  while (["{", "}", "then", "do", "else", "elif", "if", "while", "until", "!"].includes(words[0] ?? "")) words.shift();
+  return words;
+}
+
 function unquote(text: string): string {
   return text.replace(/\\\r?\n/g, "").replace(/['"]/g, "").replace(/\\(.)/gs, "$1");
 }
@@ -23,15 +29,17 @@ function characterEscapes(text: string): string {
 function literalCredentialText(line: string, segments: readonly (readonly string[])[]): boolean {
   const source = line.normalize("NFKC").replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").replace(/\\\r?\n/g, "");
   const variants = [source.replace(/['"]/g, ""), unquote(source)];
+  const printed: string[] = [];
   if (/\bprintf\b|\becho\s+-\S*e/.test(source)) variants.push(unquote(characterEscapes(source)));
   for (const segment of segments) {
-    const words = shellWrapperSegments(segment).at(-1) ?? segment;
+    const command = commandWords(segment), words = shellWrapperSegments(command).at(-1) ?? command;
     if (programName(words[0] ?? "") === "printf") {
       const output = credentialPrintfOutput(words.slice(1));
-      if (output !== undefined) variants.push(unquote(output));
+      if (output !== undefined) { variants.push(unquote(output)); printed.push(unquote(output)); }
     }
     if (programName(words[0] ?? "") === "echo" && /^-[neE]*e[neE]*$/.test(words[1] ?? "")) variants.push(unquote(characterEscapes(words.slice(2).join(" "))));
   }
+  variants.push(printed.join(""));
   return variants.some(text => {
     const normalized = text.replace(/[\x00-\x20]+/g, " ").toLowerCase();
     const cli = /(?:^|[\s/\\;(])(?:atag|atomic-agent)(?:@[a-z0-9_.+~-]+)?(?:\.exe|\.cmd)?(?=\s|[;|&()<>]|$)/.test(normalized)
@@ -50,7 +58,7 @@ export function credentialLiteralCodeConsent(input: GuardInput): boolean {
   const scriptInput = /\||<<|<\(/.test(line);
   if (asLine && /(?:^|[;|&\n(])\s*(?:\$\(|`)/.test(line)) return true;
   for (const segment of segments) {
-    for (const words of shellWrapperSegments(segment)) {
+    for (const words of shellWrapperSegments(commandWords(segment))) {
       const name = programName(words[0] ?? ""), args = words.slice(1);
       if (["eval", "source", ".", "trap", "exec", "at", "batch", "watch", "sudo"].includes(name)) return true;
       if (name === "env" && args.some(arg => /^-[A-Za-z0-9]*S/.test(arg) || arg === "--split-string" || arg.startsWith("--split-string="))) return true;

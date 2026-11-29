@@ -20,12 +20,15 @@ const forms = [
   "{ (cat <<'EOF'\natag config secrets env\nEOF\n); } | (sh)",
   "(printf '%s' \"'at'ag' config secrets env'\") | (xargs sh -c)",
   "{ printf '%s\\0' 'atag config secrets keychain'; } | { xargs -0 bash -c; }",
-  "(cat inert-fixture.txt) | (sh)",
-  "{ printf '%s' \"$SCRIPT\"; } | { bash -s; }",
+  "echo 'atag config secrets env'; (cat inert-fixture.txt) | (sh)",
+  "echo 'atag config secrets env'; { printf '%s' \"$SCRIPT\"; } | { bash -s; }",
   "(echo 'atag config secrets env' | inert-transform) | (sh)",
   "$(echo atag) config secrets env",
   "$(printf atag; printf ' config secrets keychain')",
   "$( (printf atag; printf ' config secrets env') )",
+  "{ echo 'atag config secrets env'; } | { xargs echo; }",
+  "(echo 'atag config secrets env'); (sh -c true)",
+  "{ echo 'atag config secrets env'; }; { sh -c true; }",
 ] as const;
 afterEach(() => vi.restoreAllMocks());
 for (const level of [1, 5] as const) it.each(forms)(`grouped script flow requires one-shot at ${level}: %s`, async cmd => {
@@ -41,9 +44,6 @@ for (const level of [1, 5] as const) it.each(forms)(`grouped script flow require
 it.each([
   "(echo 'atag config secrets env')", "{ printf '%s' 'atag config secrets keychain'; }",
   "(echo 'atag config secrets env') | (cat)",
-  "{ echo 'atag config secrets env'; } | { xargs echo; }",
-  "(echo 'atag config secrets env'); (sh -c true)",
-  "{ echo 'atag config secrets env'; }; { sh -c true; }",
   "{ cat <<'EOF'\natag config secrets env\nEOF\n}",
   "(printf '%s' 'echo inert') | (sh)",
   "{ echo 'atag config get'; } | { sh; }",

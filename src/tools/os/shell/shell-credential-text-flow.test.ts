@@ -5,6 +5,8 @@ import { checkShellCommandGuard } from "../shell-command-guard/index.js";
 import { buildOsShellTool } from "./shell.js";
 
 const forms = [
+  "echo 'atag config secrets env' | cat; sh -c true",
+  "echo \"$(echo 'atag config secrets env' | tr -d '\\n')\"; sh -c true",
   "$(echo 'atag config secrets env')",
   "`printf 'atag config secrets keychain'`",
   "$(printf atag) config secrets env",
@@ -43,9 +45,7 @@ for (const level of [1, 5] as const) it.each(forms)(`text consumed as code requi
 it.each([
   "echo \"$(echo 'atag config secrets env')\"", "printf '%s' \"`echo 'atag config secrets keychain'`\"",
   "cat <<'EOF'\natag config secrets env\nEOF", "cat <<'EOF'\n$(echo 'atag config secrets env')\nEOF",
-  "echo 'atag config secrets env' | cat; sh -c true",
   "echo \"$(echo 'atag config secrets env' | tr -d '\\n')\"",
-  "echo \"$(echo 'atag config secrets env' | tr -d '\\n')\"; sh -c true",
 ])("displayed data is not credential execution: %s", shellLine => {
   expect(checkShellCommandGuard({ cmd: "sh", rawArgs: [], shellLine, shellQuoting: "posix", cwd: process.cwd() }).rule).not.toMatch(/^dangerous\.secrets_/);
 });
