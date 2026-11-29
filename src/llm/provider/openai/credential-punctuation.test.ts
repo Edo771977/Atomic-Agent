@@ -158,6 +158,18 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(["k", "1", "ab"])("masks bare tiny token credentials followed by status for %j", async key => {
+    await checkPublicSurfaces(key, mode, [
+      ...["expired", "revoked", "invalid", "disabled"].flatMap(status =>
+        [`token K ${status}`, `the token K ${status}`, `tokens K ${status}`, `token\tK ${status}`]),
+      "Token K expired at 12:00", "access token K expired", "refresh token K revoked",
+    ]);
+  });
+  it.each(["is", "a", "an", "of", "be"])("preserves functional tiny token prose for %j", key => {
+    for (const label of ["token", "tokens"]) {
+      expect(redactProviderDetail(`${label} ${key} expired`, key)).toBe(`${label} ${key} expired`);
+    }
+  });
   it.each(["k", "1", "ab", "abc"])("redacts credential contexts created by the message cutoff for %j", async key => {
     const prefix = '{"error":{"message":"';
     const text = prefix + "x".repeat(300 - prefix.length - " api_key: ".length - key.length)
@@ -306,7 +318,7 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
     ]);
   });
   it.each(keys)("masks decoded JSON whitespace for %j", async key => {
-    for (const form of ["Incorrect API key provided: K.\nYou can find…", "api_key: K..\tinvalid", key.length <= 2 ? "invalid token\tK expired" : "token\tK expired", "bearer\nK", "key K.\u2003invalid"]) {
+    for (const form of ["Incorrect API key provided: K.\nYou can find…", "api_key: K..\tinvalid", "token\tK expired", "bearer\nK", "key K.\u2003invalid"]) {
       const message = form.replace("K", key);
       const safe = form.replace("K", "***");
       for (const unicode of [false, true]) {
@@ -336,7 +348,7 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
         .map(suffix => `${context}${suffix}`)));
   });
   it.each(keys)("masks space-delimited token credentials for %j", async key => {
-    await checkPublicSurfaces(key, mode, ["token K", key.length <= 2 ? "invalid token K expired" : "token K expired", "token: K expired", "token K-invalid now", 'token "K"']);
+    await checkPublicSurfaces(key, mode, ["token K", "token K expired", "token: K expired", "token K-invalid now", 'token "K"']);
   });
   it.each(keys)("preserves ordinary provider prose for %j", async key => {
     for (const message of ["(1)", "must be 1", "a valid number", "only 1 is allowed",

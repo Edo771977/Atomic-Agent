@@ -38,10 +38,12 @@ const MAX_ERROR_NODES = 1_024;
 const MAX_JSON_SOURCE_CHARS = 65_536;
 const MAX_JSON_SCAN_CHARS = 4 * MAX_JSON_SOURCE_CHARS;
 const ERROR_FIELDS = ["message", "code", "status", "stack", "cause"];
+const FUNCTION_WORDS = new Set("a an the am is are was were be been being has have had do does did not no of to in on at by for from with as and or but if it its this that these those can could may might must shall should will would so".split(" "));
 
 /** Compile once for this credential and reuse across every field of an error. */
 export function createProviderRedactor(apiKey: string) {
   const lowerKey = apiKey.toLowerCase();
+  const bareTokenStatus = !FUNCTION_WORDS.has(lowerKey);
   const patterns: Array<[RegExp, string]> = [];
   if (apiKey.length > 0 && apiKey.length < 8) {
     const literal = apiKey.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -57,10 +59,10 @@ export function createProviderRedactor(apiKey: string) {
     const context = String.raw`(?:\bbearer(?:\s*:\s*|\s+)${quote}?|\b${delimitedLabel}${quote}?\s*[:=]\s*${quote}?(?:(?:Bearer|Basic)\s+${quote}?)?|\bprovided\s*:\s*${quote}?|\b${plainLabel}\s+${quote}?|\b(?:invalid|expired|revoked|rejected)\s+tokens?\s+${quote}?)`;
     patterns.push([new RegExp(`(${context})${literal}(?:${boundary}|${hyphen})`, "gi"), "$1***"]);
     if (apiKey.length <= 2) {
-      // A status word alone is also prose ("token is expired"). Bare tiny
-      // tokens need a closed value, punctuation, or a hyphenated status.
+      // "token k expired" is credential evidence, but "token is expired"
+      // uses an English auxiliary. Decide that exception once for this key.
       const closed = String.raw`\s*$|${quote}|[.,;:!?…)'"\]”’»>]|&gt;`;
-      const tokenEnd = String.raw`(?=${closed}|-${status}\b)`;
+      const tokenEnd = String.raw`(?=${closed}|${bareTokenStatus ? "(?:\\s+|-)" : "-"}${status}\b)`;
       patterns.push([new RegExp(`(\\btokens?\\s+${quote}?)${literal}(?:${boundary}|${hyphen})${tokenEnd}`, "gi"), "$1***"]);
       // Delimiters retain the stronger legacy singular-token evidence.
       const delimited = String.raw`(?<![A-Za-z0-9_-])token${quote}?\s*[:=]\s*${quote}?`;
