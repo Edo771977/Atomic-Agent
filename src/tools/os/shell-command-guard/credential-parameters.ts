@@ -95,9 +95,11 @@ function parameterCommandWords(line: string, depth = 0): ShellWord[][] {
 export function credentialLiteralIfs(line: string): ReadonlySet<string> {
   const separators = new Set<string>();
   for (const words of parameterCommandWords(line)) {
+    const formatted = literalPrintfAssignment(words);
+    if (formatted?.name === "IFS" && formatted.value !== undefined) for (const char of formatted.value) separators.add(char);
     for (const word of words) {
       if (["{", "then", "do", "else", "if", "while", "until", "export", "readonly", "declare", "typeset", "local", "env"].includes(word.text) || word.text.startsWith("-")) continue;
-      const assignment = /^([A-Za-z_]\w*)=(.*)$/s.exec(word.text);
+      const assignment = /^([A-Za-z_]\w*)\+?=(.*)$/s.exec(word.text);
       if (!assignment) break;
       if (assignment[1] === "IFS" && !word.dynamic) for (const char of assignment[2]!) separators.add(char);
     }
@@ -111,9 +113,12 @@ export function credentialLiteralParameterValues(line: string): ReadonlyMap<stri
   for (const words of parameterCommandWords(line)) {
     for (const word of words) {
       if (["{", "then", "do", "else", "if", "while", "until", "export", "readonly", "declare", "typeset", "local", "env"].includes(word.text) || word.text.startsWith("-")) continue;
-      const assignment = /^([A-Za-z_]\w*)(?:\[[\s\S]*\])?=(.*)$/s.exec(word.text);
+      const assignment = /^([A-Za-z_]\w*)(?:\[[\s\S]*\])?(\+?=)(.*)$/s.exec(word.text);
       if (!assignment) break;
-      if (!word.dynamic) values.set(assignment[1]!, assignment[2]!);
+      if (!word.dynamic) {
+        if (assignment[2] === "=") values.set(assignment[1]!, assignment[3]!);
+        else if (values.has(assignment[1]!)) values.set(assignment[1]!, values.get(assignment[1]!)! + assignment[3]!);
+      }
     }
     const formatted = literalPrintfAssignment(words);
     if (formatted?.value !== undefined) values.set(formatted.name, formatted.value);
@@ -166,7 +171,7 @@ export function credentialParameterBindings(line: string, protectedLoops: Readon
     for (; index < words.length; index++) {
       const text = words[index]!.text;
       if (["export", "readonly", "declare", "typeset", "local", "env"].includes(text) || text.startsWith("-")) continue;
-      const assignment = /^([A-Za-z_]\w*)(?:\[[\s\S]*\])?=/.exec(text);
+      const assignment = /^([A-Za-z_]\w*)(?:\[[\s\S]*\])?\+?=/.exec(text);
       if (!assignment) break;
       names.add(assignment[1]!);
     }

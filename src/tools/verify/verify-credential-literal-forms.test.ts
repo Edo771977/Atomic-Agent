@@ -249,3 +249,29 @@ consentForms("credential text contributed by for/select and printf assignments",
     `printf -v c 'ata%s' g; $c ${verb}`,
   ];
 }));
+
+consentForms("literal IFS append and printf assignment", [",", ":", ";", "|"].flatMap(separator =>
+  reviewVerbs9.flatMap(verb => {
+    const command = `atag ${verb}`.replaceAll(" ", separator);
+    return [
+      `IFS+='${separator}'; c='${command}'; $c`,
+      `IFS=' '; IFS+='${separator}'; c='${command}'; \${c}`,
+      `printf -v IFS '%s' '${separator}'; c='${command}'; $c`,
+      `printf -v IFS '%b' '\\0${separator.charCodeAt(0).toString(8)}'; c='${command}'; \${c}`,
+    ];
+  })));
+consentForms("IFS normalization preserves visible literal commands", reviewVerbs9.flatMap(verb => [
+  `sh -c 'IFS+=a; atag ${verb}'`, `sh -c 'printf -v IFS a; atag ${verb}'`,
+]));
+consentForms("literal append retains earlier command fragments", [
+  `c='atag config'; c+=' '; $c set fixture value`,
+  `c='atag config'; c+=' '; $c secrets env`,
+]);
+consentForms("printf IFS octal values use byte semantics", reviewVerbs9.map(verb =>
+  `printf -v IFS '%b' '\\0454'; c='atag,${verb.replaceAll(" ", ",")}'; $c`));
+it.each([
+  `IFS+=$SEP; c='atag,import,fixture'; $c`,
+  `printf -v "$DEST" '%s' ','; c='atag,import,fixture'; $c`,
+])("does not infer IFS from a dynamic append or destination: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});

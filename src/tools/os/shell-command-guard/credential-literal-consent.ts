@@ -47,8 +47,8 @@ function literalCredentialText(line: string, segments: readonly (readonly string
     if (programName(words[0] ?? "") === "echo") variants.push(unquote(characterEscapes(words.slice(1).join(" "))));
   }
   variants.push(printed.join(""));
-  return variants.some(text => {
-    const normalized = [...text].map(char => separators.has(char) ? " " : char).join("").replace(/\$(?:\{IFS\}|IFS\b)/g, " ")
+  return variants.flatMap(text => separators.size ? [text, [...text].map(char => separators.has(char) ? " " : char).join("")] : [text]).some(text => {
+    const normalized = text.replace(/\$(?:\{IFS\}|IFS\b)/g, " ")
       .replace(/\{,([^{}]*)\}|\{([^{}]*),\}/g, (_whole, after: string | undefined, before: string | undefined) => after ?? before ?? "")
       .replace(/[\x00-\x20]+/g, " ").toLowerCase();
     const cli = /(?:^|[\s/\\;=()|&{}<>`,])(?:atag|atomic-agent)(?:\.exe|\.cmd)?(?=@|\s|[;|&(){}<>`,]|$)/.test(normalized)

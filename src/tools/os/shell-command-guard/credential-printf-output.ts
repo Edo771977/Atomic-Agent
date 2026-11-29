@@ -4,7 +4,7 @@ export function credentialPrintfOutput(args: readonly string[]): string | undefi
   if (values[0] === "--") values.shift();
   const format = values.shift() ?? "";
   const escape = (text: string): string | undefined => {
-    if (/^\\0[0-7]{0,3}$/.test(text)) return String.fromCharCode(parseInt(text.slice(2) || "0", 8));
+    if (/^\\0[0-7]{0,3}$/.test(text)) return String.fromCharCode(parseInt(text.slice(2) || "0", 8) & 0xff);
     if (/^\\x[0-9a-fA-F]{1,2}$/.test(text)) return String.fromCharCode(parseInt(text.slice(2), 16));
     const known: Record<string, string> = { "\\n": "\n", "\\t": "\t", "\\r": "\r", "\\\\": "\\", "\\a": "\x07", "\\b": "\b", "\\f": "\f", "\\v": "\v" };
     return known[text];

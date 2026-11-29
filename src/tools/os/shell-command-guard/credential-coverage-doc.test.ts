@@ -8,6 +8,11 @@ it("states when for/select lists and printf assign protected command text", () =
   expect(text).not.toContain("An implicit for-loop value alone is not a local assignment for this rule");
 });
 
+it("documents literal IFS append and named printf assignments", () => {
+  const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
+  for (const term of ["IFS+=", "printf -v IFS"]) expect(text).toContain(term);
+});
+
 it("documents static echo options, octal and ANSI-C normalization", () => {
   const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
   for (const term of ["zero-prefixed octal", "ANSI-C", "echo options"]) expect(text).toContain(term);
