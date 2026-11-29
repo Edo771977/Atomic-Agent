@@ -1,0 +1,22 @@
+import { expect, it, vi } from "vitest";
+import { cliChildEnv } from "./cli-child-env.js";
+vi.mock("../../../config/index.js", () => ({ getConfig: () => ({}) }));
+for (const vendor of ["claude", "codex"] as const) {
+  it.each([
+    "--use-system-ca", "--max-old-space-size=4096", "--max-old-space-size 4096",
+    "--use-system-ca --max-old-space-size=2048", "--max-old-space-size=1024 --use-system-ca",
+  ])(`${vendor} retains only admitted Node options: %s`, NODE_OPTIONS => {
+    expect(cliChildEnv([], { NODE_OPTIONS }, vendor).NODE_OPTIONS).toBe(NODE_OPTIONS);
+  });
+  it.each([
+    "--require ./fixture.cjs", "--import ./fixture.mjs", "--use-system-ca --require ./fixture.cjs",
+    "--max-old-space-size=2048 --import=./fixture.mjs", "--inspect", "--eval=fixture",
+    "--max-old-space-size=4096suffix", "--max-old-space-size=-1", "--max-old-space-size",
+    "--use-system-ca\n--require ./fixture.cjs", "--use-system-ca;fixture", "--use-system-ca --trace-warnings",
+  ])(`${vendor} drops an entire unsafe Node option value: %s`, NODE_OPTIONS => {
+    expect(cliChildEnv([], { NODE_OPTIONS }, vendor).NODE_OPTIONS).toBeUndefined();
+  });
+  it(`${vendor} applies the Node option policy case-insensitively`, () => {
+    expect(cliChildEnv([], { node_options: "--use-system-ca" }, vendor).node_options).toBe("--use-system-ca");
+  });
+}

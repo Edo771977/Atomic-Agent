@@ -24,8 +24,20 @@ const CLI_OPERATING_ENV = new Set([
   "DISABLE_AUTOUPDATER", "DISABLE_UPDATES", "DISABLE_TELEMETRY", "DISABLE_ERROR_REPORTING", "DO_NOT_TRACK",
   "CODEX_HOME", "CODEX_SQLITE_HOME", "CODEX_CA_CERTIFICATE", "RUST_LOG",
   "CLAUDE_CODE_GIT_BASH_PATH", "NODE_USE_SYSTEM_CA", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "NPM_CONFIG_CAFILE", "EDITOR", "GNUPGHOME", "GPG_TTY",
+  "NODE_OPTIONS",
 ]);
 const CLI_PROXY_ENV = new Set(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"]);
+
+function admittedNodeOptions(value: string): boolean {
+  const words = value.trim().split(/\s+/);
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!;
+    if (word === "--use-system-ca" || /^--max-old-space-size=\d+$/.test(word)) continue;
+    if (word === "--max-old-space-size" && /^\d+$/.test(words[i + 1] ?? "")) { i++; continue; }
+    return false;
+  }
+  return true;
+}
 
 function hasUrlCredentials(value: string): boolean {
   try { const url = new URL(value); return !!(url.username || url.password); }
@@ -100,6 +112,7 @@ export function cliChildEnv(
     if (value === undefined || value.startsWith("()") || drop.has(name) || excluded.has(name) ||
         !isCliTelemetryOptOut(name) && isCredentialAliasValue(value) && blockedValues.has(value)) continue;
     if (!CLI_OPERATING_ENV.has(name) && !CLI_PROXY_ENV.has(name) && name !== ownToken) continue;
+    if (name === "NODE_OPTIONS" && !admittedNodeOptions(value)) continue;
     if (!CLI_PROXY_ENV.has(name) && hasUrlCredentials(value)) continue;
     const forwarded = name === "NO_PROXY" ? withoutNoProxyUserinfo(value) : value;
     if (CLI_PROXY_ENV.has(name) && (name === "NO_PROXY" ? noProxyCarriesBlockedSecret(forwarded, blockedValues) : proxyCarriesBlockedSecret(value, blockedValues))) continue;
