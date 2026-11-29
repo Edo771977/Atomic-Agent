@@ -1,4 +1,4 @@
-import { linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, linkSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,9 +20,13 @@ vi.mock("node:fs/promises", async importOriginal => {
     },
     open: async (...args: Parameters<typeof fs.open>) => {
       const file = await fs.open(...args); race.opened++;
-      const read = file.readFile.bind(file); const close = file.close.bind(file);
+      const read = file.readFile.bind(file); const readChunk = file.read.bind(file); const close = file.close.bind(file);
       vi.spyOn(file, "readFile").mockImplementation(async (...options) => {
         beforeRead(); race.reads.push(`fd:${file.fd}`); const result = await read(...options); race.bytes.push(Buffer.from(result)); return result;
+      });
+      vi.spyOn(file, "read").mockImplementation(async (...options) => {
+        beforeRead(); race.reads.push(`fd:${file.fd}`); const result = await readChunk(...options);
+        race.bytes.push(Buffer.from(new Uint8Array(result.buffer.buffer, result.buffer.byteOffset, result.bytesRead))); return result;
       });
       vi.spyOn(file, "close").mockImplementation(async () => { race.closed++; return close(); });
       return file;
@@ -95,6 +99,14 @@ describe("vision pins the admitted image file across path replacement", () => {
     expect((await run()).status).toBe("error"); expect(sent).not.toHaveBeenCalled();
     expect(race.bytes.every(bytes => !bytes.includes("OUTSIDE_PRIVATE"))).toBe(true);
     expect(race.closed).toBe(race.opened);
+  });
+
+  it("reads at most maxImageBytes plus one even when the admitted file grows during reading", async () => {
+    race.beforeRead = () => appendFileSync(path, Buffer.alloc(4000, 0x61));
+    const result = await run();
+    expect(result.status).toBe("error"); expect(result.summary).toContain("exceeds maxImageBytes=1000");
+    expect(race.bytes.reduce((sum, bytes) => sum + bytes.byteLength, 0)).toBeLessThanOrEqual(1001);
+    expect(sent).not.toHaveBeenCalled(); expect(race.closed).toBe(race.opened);
   });
 
   it("reads the unchanged admitted descriptor and closes it on success", async () => {

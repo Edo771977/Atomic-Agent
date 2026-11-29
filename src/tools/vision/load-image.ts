@@ -1,5 +1,5 @@
 import { constants, type BigIntStats } from "node:fs";
-import { lstat, open, realpath } from "node:fs/promises";
+import { lstat, open, realpath, type FileHandle } from "node:fs/promises";
 import { extname } from "node:path";
 import type { StructuredLogger } from "../../tracing/structured-logger.js";
 import { resolveUserPath } from "../os/expand-home.js";
@@ -212,11 +212,25 @@ async function readPinnedImage(absolute: string, options: LoadImageOptions): Pro
     // Also covers a swapped parent on systems without O_NOFOLLOW (Windows).
     if (await realpath(absolute) !== actual || !sameFile(opened, await lstat(actual, { bigint: true }))) throw changed();
     checkSize(Number(opened.size));
-    const buffer = await file.readFile();
+    const buffer = options.maxBytes === undefined ? await file.readFile() : await readAtMost(file, options.maxBytes + 1);
     checkSize(buffer.byteLength);
     const after = await file.stat({ bigint: true });
     if (await realpath(absolute) !== actual || !sameFile(opened, await lstat(actual, { bigint: true })) ||
         !sameFile(opened, after) || opened.size !== after.size || opened.mtimeNs !== after.mtimeNs || opened.ctimeNs !== after.ctimeNs) throw changed();
     return buffer;
   } finally { await file.close(); }
+}
+
+/** Bound bytes obtained from a growing file as well as allocations per read. */
+async function readAtMost(file: FileHandle, limit: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  while (size < limit) {
+    const chunk = Buffer.allocUnsafe(Math.min(64 * 1024, limit - size));
+    const { bytesRead } = await file.read({ buffer: chunk, offset: 0, length: chunk.byteLength, position: null });
+    if (bytesRead === 0) break;
+    chunks.push(chunk.subarray(0, bytesRead));
+    size += bytesRead;
+  }
+  return Buffer.concat(chunks, size);
 }
