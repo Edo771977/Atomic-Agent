@@ -25,3 +25,15 @@ export function networkGitEnv(args: readonly string[], env: NodeJS.ProcessEnv): 
   if (gitNetworkVerbIndex(args) < 0) return env;
   return { ...env, ...sshBatchEnv(env), GIT_ALLOW_PROTOCOL: "https:http:ssh:git:file", GIT_PROXY_COMMAND: "" };
 }
+
+/** Worktree-changing Git children must not inherit repository recursion settings. */
+export function nonRecursiveGitArgs(args: readonly string[]): string[] {
+  let at = 0;
+  while (args[at] === "-c") at += 2;
+  const verb = args[at];
+  if (!["pull", "checkout", "reset", "restore", "merge", "rebase"].includes(verb ?? "")) return [...args];
+  const prefix = args.slice(0, at);
+  if (!prefix.some((value, index) => value === "-c" && prefix[index + 1] === "submodule.recurse=false")) prefix.push("-c", "submodule.recurse=false");
+  const option = ["pull", "checkout", "reset", "restore"].includes(verb!) ? "--no-recurse-submodules" : undefined;
+  return [...prefix, verb!, ...(option && !args.slice(at + 1, args.indexOf("--", at + 1) < 0 ? undefined : args.indexOf("--", at + 1)).includes(option) ? [option] : []), ...args.slice(at + 1)];
+}

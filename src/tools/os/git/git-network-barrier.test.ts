@@ -1,3 +1,4 @@
+import { buildOsGitCheckoutTool } from "./git-checkout.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -316,4 +317,48 @@ describe("round 4.1: fetch all has no unprotected children", () => {
     const trace = existsSync(f.trace) ? readFileSync(f.trace, "utf8") : "";
     expect(trace).not.toMatch(/built-in: git .*fetch /);
   });
+});
+
+
+async function recursivePullFixture() {
+  const f = await fixture(), subbare = join(f.root, "sub.git"), seed = join(f.root, "sub-seed");
+  vi.stubEnv("GIT_ALLOW_PROTOCOL", "file");
+  await runGitRaw(f.root, ["init", "--bare", "-q", "--initial-branch=main", subbare]);
+  await runGitRaw(f.root, ["clone", "-q", subbare, seed]);
+  for (const [key,value] of [["user.name","Inert"],["user.email","inert@invalid.test"]]) await runGitRaw(seed, ["config",key!,value!]);
+  writeFileSync(join(seed, "a"), "seed"); await runGitRaw(seed, ["add", "."]); await runGitRaw(seed, ["-c","commit.gpgsign=false","commit","-qm","seed"]); await runGitRaw(seed,["push","-q","origin","main"]);
+  await runGitRaw(f.work,["submodule","add","-q",subbare,"sub"]); await runGitRaw(f.work,["-c","commit.gpgsign=false","commit","-qam","submodule"]); await runGitRaw(f.work,["push","-q","origin","main"]);
+  const receiver=join(f.root,"receiver"); await runGitRaw(f.root,["clone","-q","--recurse-submodules",f.bare,receiver]);
+  const before=(await runGitRaw(receiver,["rev-parse","HEAD"])).stdout.trim(), subBefore=(await runGitRaw(join(receiver,"sub"),["rev-parse","HEAD"])).stdout;
+  const sub=join(f.work,"sub");
+  await runGitRaw(sub,["config","user.name","Inert"]); await runGitRaw(sub,["config","user.email","inert@invalid.test"]);
+  writeFileSync(join(sub,"external-content"),"must not arrive"); await runGitRaw(sub,["add","."]); await runGitRaw(sub,["-c","commit.gpgsign=false","commit","-qm","external revision"]); await runGitRaw(sub,["push","-q","origin","main"]);
+  const missing=(await runGitRaw(sub,["rev-parse","HEAD"])).stdout.trim();
+  await runGitRaw(f.work,["add","sub"]); await runGitRaw(f.work,["-c","commit.gpgsign=false","commit","-qm","advance gitlink"]); await runGitRaw(f.work,["-c","push.recurseSubmodules=no","push","-q","origin","main"]);
+  await runGitRaw(receiver,["config","submodule.recurse","true"]); await runGitRaw(receiver,["config","fetch.recurseSubmodules","false"]);
+  await runGitRaw(join(receiver,"sub"),["config","remote.origin.uploadpack",f.sentinel]);
+  return {...f,receiver,before,subBefore,missing};
+}
+describe("round 4.2: no worktree recursion after integration", () => {
+  it("pull merges the superproject without fetching or updating a missing submodule revision", async () => {
+    const f=await recursivePullFixture();
+    const control=await runCommand("git",["-c","fetch.recurseSubmodules=no","pull","--ff-only","origin","main"],{cwd:f.receiver,env:process.env,timeoutMs:10000});
+    expect(existsSync(f.marker),control.stderr).toBe(true); rmSync(f.marker);
+    await runGitRaw(f.receiver,["-c","submodule.recurse=false","reset","--hard",f.before]);
+    const actual=await tool("pull").run({branch:"main"},makeCtx(f.receiver));
+    expect(actual.status).toBe("ok"); expect(existsSync(f.marker)).toBe(false);
+    expect((await runGitRaw(join(f.receiver,"sub"),["rev-parse","HEAD"])).stdout).toBe(f.subBefore);
+    expect(existsSync(join(f.receiver,"sub","external-content"))).toBe(false);
+    expect((await runCommand("git",["cat-file","-e",f.missing],{cwd:join(f.receiver,"sub"),env:process.env})).exitCode).not.toBe(0);
+  },30000);
+  it("checkout ignores submodule.recurse even when the target gitlink revision is missing",async()=>{
+    const f=await recursivePullFixture(); await runGitRaw(f.receiver,["fetch","--no-recurse-submodules","origin","main"]); await runGitRaw(f.receiver,["branch","advanced","FETCH_HEAD"]);
+    const control=await runCommand("git",["checkout","advanced"],{cwd:f.receiver,env:process.env,timeoutMs:10000});
+    expect(control.exitCode).not.toBe(0);
+    await runGitRaw(f.receiver,["-c","submodule.recurse=false","checkout","main"]);
+    const actual=await buildOsGitCheckoutTool(options()).run({branch:"advanced"},makeCtx(f.receiver));
+    expect(actual.status).toBe("ok"); expect(existsSync(f.marker)).toBe(false);
+    expect((await runGitRaw(join(f.receiver,"sub"),["rev-parse","HEAD"])).stdout).toBe(f.subBefore);
+    expect(existsSync(join(f.receiver,"sub","external-content"))).toBe(false);
+  },30000);
 });
