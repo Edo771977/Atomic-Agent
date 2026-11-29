@@ -1,35 +1,35 @@
 {
   "base": "0fc7358489894d337992a2cc0f11968404ff94b8",
   "originalPrHead": "d8fa1c619408bb00df8873fefe019187bac7e046",
-  "testedTree": "e7223a714",
+  "testedTree": "426d436df237310df9041455ecaeee1a977aacb6",
   "commits": {
-    "namedDataAndExplicitReply": "3cd3c7aa6",
-    "malformedArraysAndFullScan": "6a5adc383",
-    "lastQwenArray": "c49084fab",
-    "qwenNeutralFallback": "16c39e454",
-    "trailingTaggedReasoningDocs": "e7223a714"
+    "namedDataAndExplicitReply": "9ab9befcd",
+    "malformedArraysAndFullScan": "e6ca65609",
+    "lastQwenArray": "c46cb3276",
+    "qwenNeutralFallback": "7447a12ef",
+    "trailingTaggedReasoningDocs": "84ee7c725"
   },
   "checks": [
     {
-      "exit": 0,
-      "command": "npm run lint"
+      "command": "npm run lint",
+      "exit": 0
     },
     {
-      "exit": 0,
-      "command": "npm run imports:check"
+      "command": "npm run imports:check",
+      "exit": 0
     },
     {
-      "exit": 0,
-      "command": "npm run typecheck:tests"
+      "command": "npm run typecheck:tests",
+      "exit": 0
     },
     {
-      "exit": 0,
-      "command": "npm run docs:check"
+      "command": "npm run docs:check",
+      "exit": 0
     }
   ],
   "requiredCommand": "npx vitest run src/agent src/llm src/prompt src/error-reporting scripts/run-windows-core-tests.test.ts",
   "requiredSuite": {
-    "passed": 6340,
+    "passed": 6348,
     "failed": 2,
     "skipped": 3,
     "failedSuites": 4,
@@ -326,6 +326,54 @@
           "test": "third review: malformed calls never become implicit raw replies scans middle calls and unquoted keys within the full bounded text"
         }
       ]
+    },
+    "registeredMetadataBoundary": {
+      "passed": 0,
+      "failed": 4,
+      "skipped": 167,
+      "failedSuites": 2,
+      "failures": [
+        {
+          "file": "src/agent/step/step-format-admission.test.ts",
+          "test": "third review: a registered name still needs accepted call fields keeps a registered name plus unrelated metadata as data (plain-instruct/grammar)"
+        },
+        {
+          "file": "src/agent/step/step-format-admission.test.ts",
+          "test": "third review: a registered name still needs accepted call fields keeps a registered name plus unrelated metadata as data (plain-instruct/native_tools)"
+        },
+        {
+          "file": "src/agent/step/step-format-admission.test.ts",
+          "test": "third review: a registered name still needs accepted call fields keeps a registered name plus unrelated metadata as data (qwen-think/grammar)"
+        },
+        {
+          "file": "src/agent/step/step-format-admission.test.ts",
+          "test": "third review: a registered name still needs accepted call fields keeps a registered name plus unrelated metadata as data (qwen-think/native_tools)"
+        }
+      ]
+    },
+    "structuredNativeIntermediateBoundary": {
+      "passed": 0,
+      "failed": 4,
+      "skipped": 171,
+      "failedSuites": 2,
+      "failures": [
+        {
+          "file": "src/agent/step/step-format-admission.test.ts",
+          "test": "third review: structured native calls remain authoritative over ordinary content keeps the structured call (plain-instruct, repair=false)"
+        },
+        {
+          "file": "src/agent/step/step-format-admission.test.ts",
+          "test": "third review: structured native calls remain authoritative over ordinary content keeps the structured call (plain-instruct, repair=true)"
+        },
+        {
+          "file": "src/agent/step/step-format-admission.test.ts",
+          "test": "third review: structured native calls remain authoritative over ordinary content keeps the structured call (qwen-think, repair=false)"
+        },
+        {
+          "file": "src/agent/step/step-format-admission.test.ts",
+          "test": "third review: structured native calls remain authoritative over ordinary content keeps the structured call (qwen-think, repair=true)"
+        }
+      ]
     }
   },
   "greenEvidence": {
@@ -337,7 +385,7 @@
       "failures": []
     },
     "allAffectedContractFiles": {
-      "passed": 499,
+      "passed": 507,
       "failed": 0,
       "skipped": 0,
       "failedSuites": 0,
@@ -438,11 +486,12 @@
     "The grammarSkipped test fixture was corrected to true-or-absent instead of an invalid boolean; no new type debt remains (666 existing diagnostics).",
     "Trailing-think controls use normal profile framing: Qwen grammar closes the prefilled block before the call. This point changes documentation/tests only.",
     "The initial named-data native repair fixture was refined to force repair with empty content/reasoning. The normalized original-head red proof uses the final valid fixture.",
-    "Production code was unchanged throughout the final required run. Consolidated commit trees were compared exactly with tested backups."
+    "Production code was unchanged throughout the final required run. Consolidated commit trees were compared exactly with tested backups.",
+    "Two additional four-case boundary matrices were red during implementation: registered name plus unrelated metadata, and authoritative native structured calls during shortcut refinement. Both are included in the final 507-case contract selection and final full run."
   ],
   "criticalFiles": {
     "src/agent/step/step-format-admission.test.ts": {
-      "passed": 167,
+      "passed": 175,
       "failed": 0
     },
     "scripts/run-windows-core-tests.test.ts": {
