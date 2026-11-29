@@ -39,7 +39,7 @@ import { requestSizeEvidence } from "../../reliability/request-size-evidence.js"
 import { structuredOutputRefused } from "./structured-output-evidence.js";
 import { nativeShapeRejected } from "./native-shape-evidence.js";
 import { OFFLINE_ERROR_CODE, offlineRefusal } from "../../offline-network.js";
-import { redactProviderDetail, redactProviderError } from "../verify/redact-provider-detail.js";
+import { createProviderRedactor, redactProviderDetail, redactProviderError } from "../verify/redact-provider-detail.js";
 import { invalidSamplingParameter } from "./invalid-parameter.js";
 import {
   ATOMIC_CHAT_KEY_ADVICE,
@@ -1155,12 +1155,13 @@ async function httpErrorFromResponse(
   };
   // Redact decoded JSON strings before serializing public previews. Otherwise
   // escaped whitespace can hide a credential context or its trailing boundary.
+  const redactor = createProviderRedactor(deps.apiKey);
   let safeText = text;
-  try { safeText = JSON.stringify(redactProviderError(JSON.parse(text), deps.apiKey)); }
+  try { safeText = JSON.stringify(redactor.error(JSON.parse(text))); }
   catch { /* Non-JSON error bodies use the ordinary text redactor. */ }
   const body: ProviderErrorBody = {
-    ...redactProviderError(parsed, deps.apiKey) as ProviderErrorBody,
-    text: redactProviderDetail(safeText, deps.apiKey, parsed.text.length),
+    ...redactor.error(parsed) as ProviderErrorBody,
+    text: redactor.detail(safeText, parsed.text.length),
   };
   // The standard `retry-after` header wins; some providers advertise
   // their cooldown only inside the error JSON (Gemini's OpenAI-compat
@@ -1174,7 +1175,7 @@ async function httpErrorFromResponse(
   const keyMissing =
     (res.status === 401 || res.status === 403) && !sentCredential(deps);
   const error = new OpenAiHttpError(
-    `openai provider ${res.status}: ${redactProviderDetail(safeText, deps.apiKey, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
+    `openai provider ${res.status}: ${redactor.detail(safeText, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
     res.status,
     `${deps.baseUrl}${path}`,
     false,

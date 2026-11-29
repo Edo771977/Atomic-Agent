@@ -1,10 +1,36 @@
 import { inspect } from "node:util";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { OpenAiHttpError } from "./openai-http.js";
 import { OpenAiProvider } from "./openai-provider.js";
 import { redactProviderDetail, redactProviderError } from "../verify/redact-provider-detail.js";
 
 const keys = ["k", "1", "ab", "abc", "Zx9q", "abc123x", "none"];
+
+it.each(["k", "abc", "long-fixture-key"])("bounds regex compilations for a 64 KiB JSON body with %j", key => {
+  const body = JSON.parse(`[${'"",'.repeat(21_800)}"Bearer ${key.toUpperCase()}"]`);
+  const NativeRegExp = RegExp;
+  let compilations = 0;
+  vi.stubGlobal("RegExp", new Proxy(NativeRegExp, {
+    construct(target, args) { compilations++; return Reflect.construct(target, args); },
+  }));
+  try {
+    const safe = redactProviderError(body, key) as string[];
+    expect(compilations).toBeLessThan(10);
+    expect(safe.filter(value => value !== undefined).length).toBeLessThanOrEqual(1_024);
+    // A bounded preview must drop unvisited nodes, never copy their secrets.
+    expect(inspect(safe, { maxArrayLength: Infinity })).not.toContain(`Bearer ${key.toUpperCase()}`);
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("bounds visits through wide nested provider errors", () => {
+  const body = Array.from({ length: 10_000 }, () => ({ message: "Bearer k" }));
+  const descriptors = vi.spyOn(Object, "getOwnPropertyDescriptors");
+  try {
+    const safe = redactProviderError(body, "k");
+    expect(descriptors.mock.calls.length).toBeLessThanOrEqual(1_024);
+    expect(inspect(safe, { depth: null, maxArrayLength: Infinity })).not.toContain("Bearer k");
+  } finally { descriptors.mockRestore(); }
+});
 const forms = [
   "Incorrect API key provided: K. You can find your API key at …",
   "Invalid token: Bearer K.", "api_key: K.", "key K-revoked",
