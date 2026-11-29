@@ -25,13 +25,13 @@ function commandWords(words: readonly string[]): readonly string[] {
   return builtinWords(words);
 }
 
-function parse(source: string): { stages: Stage[]; bodies: string[]; ambiguous: boolean } {
+function parse(source: string, ansiCQuotes: boolean): { stages: Stage[]; bodies: string[]; ambiguous: boolean } {
   const masked = maskHeredocBodies(source);
   const lifted = liftSubstitutions(masked.text.replace(/\\\r?\n/g, ""), true, false, true);
   const outer = lifted?.outer ?? source;
-  let tokens = lifted && lexShellLine(outer, "posix", undefined, true, false, true);
+  let tokens = lifted && lexShellLine(outer, "posix", undefined, true, false, true, ansiCQuotes);
   if (!tokens) {
-    const recovered = lifted && lexShellLine(outer, "posix", undefined, true, true, true);
+    const recovered = lifted && lexShellLine(outer, "posix", undefined, true, true, true, ansiCQuotes);
     const last = recovered?.filter(token => token.kind === "word").at(-1);
     if (last?.kind === "word" && last.span && /^[\s;|&()]*$/.test(outer.slice(last.span[1]))) tokens = recovered;
   }
@@ -71,6 +71,13 @@ function formatLiteral(args: readonly string[]): string | undefined {
 
 /** Recognize only syntactic reset operands and code inputs, not arbitrary data. */
 export function analyzeMarkerResetSource(input: GuardInput): { evidence: string[]; scripts: string[] } {
+  const standard = analyzeMode(input, true);
+  if (!(input.shellLine ?? [input.cmd, ...input.rawArgs].join(" ")).includes("$'")) return standard;
+  const alternative = analyzeMode(input, false);
+  return { evidence: [...new Set([...standard.evidence, ...alternative.evidence])], scripts: [...new Set([...standard.scripts, ...alternative.scripts])] };
+}
+
+function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: string[]; scripts: string[] } {
   const evidence: string[] = [], scripts: string[] = [];
   const values = new Map<string, string>();
   let remaining = 2048;
@@ -88,7 +95,7 @@ export function analyzeMarkerResetSource(input: GuardInput): { evidence: string[
   const expanded = (part: Stage, index: number, depth: number) => resolve(part.words[index] ?? "", part.dynamic.has(index), part.substitutions.get(index), depth);
   const literalOutput = (body: string, depth: number): string | undefined => {
     if (depth >= 8) return undefined;
-    const parsed = parse(body);
+    const parsed = parse(body, ansiCQuotes);
     if (parsed.ambiguous || parsed.stages.length !== 1) return undefined;
     const part = parsed.stages[0]!;
     const target = shellWrapperSegments(commandWords(part.words)).at(-1) ?? [];
@@ -100,7 +107,7 @@ export function analyzeMarkerResetSource(input: GuardInput): { evidence: string[
   };
   const visit = (source: string, depth: number, directWords?: readonly string[]): void => {
     if (depth >= 8 || remaining <= 0) { evidence.push(source); return; }
-    const parsed = directWords ? { stages: [{ ...stage(), words: [...directWords], dynamic: new Set(directWords.flatMap((word, index) => isComputedWord(word) ? [index] : [])) }], bodies: [], ambiguous: false } : parse(source);
+    const parsed = directWords ? { stages: [{ ...stage(), words: [...directWords], dynamic: new Set(directWords.flatMap((word, index) => isComputedWord(word) ? [index] : [])) }], bodies: [], ambiguous: false } : parse(source, ansiCQuotes);
     // Collect only actual assignments and loop lists; data arguments never bind.
     for (const part of parsed.stages) {
       const words = commandWords(part.words), offset = part.words.length - words.length;

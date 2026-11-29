@@ -119,6 +119,7 @@ export function lexShellLine(
   keepHeredocs = false,
   recoverPrefix = false,
   keepInputFlow = false,
+  ansiCQuotes = true,
 ): ShellToken[] | null {
   const tokens: ShellToken[] = [];
   const incomplete = (): ShellToken[] | null => {
@@ -206,7 +207,7 @@ export function lexShellLine(
     }
     // POSIX command substitution; PowerShell's escape character.
     if (c === "`") return incomplete();
-    if (dialect === "posix" && c === "$" && line[i + 1] === "'") {
+    if (dialect === "posix" && ansiCQuotes && c === "$" && line[i + 1] === "'") {
       openQuote(line[i + 2]);
       let j = i + 2;
       for (;;) {
