@@ -4,6 +4,7 @@ import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import { compressToolResult, fullToolResult } from "../compressor/result-compressor.js";
 import { readArgumentAliases, withAliasNote } from "./argument-aliases.js";
 import { coerceToolArgs } from "./coerce-tool-args.js";
+import { resolveVisionReadPaths, type VisionReadFile } from "./vision/read-paths.js";
 import { resolveUserPath } from "./os/expand-home.js";
 import { markUntrustedResult } from "./untrusted-tool-output.js";
 import {
@@ -21,12 +22,17 @@ import type { FileReadVersions } from "./os/fs/fs-read-freshness.js";
 import { fileStem, type ToolOutputSpill } from "./tool-output-spill.js";
 import { activePolicy } from "../policy/policy-active.js";
 import { policyCallRefusal, createPolicyEvaluation } from "../policy/policy-enforce.js";
+import type { ResolvedModelMode } from "../llm/model-mode.js";
 
 export interface ToolContext {
+  /** Internal dispatch-only identities of image files admitted through real paths. */
+  visionReadFiles?: ReadonlyMap<string, VisionReadFile | null>;
   /** Internal, fresh for this invocation; never a saved grant or session decision. */
   organizationPolicy?: ReturnType<typeof createPolicyEvaluation>;
   workspaceSkills?: import("../skills/workspace-skills.js").WorkspaceSkills;
   modelMode?: "local" | "cloud";
+  /** A legacy deduction is not an explicit local-only choice. */
+  modelModeSource?: ResolvedModelMode["source"];
   /**
    * Context window (tokens) of the model serving this step, when known.
    * `browser.*` picks its page view and size from it (ATO-956).
@@ -77,6 +83,8 @@ export interface ToolContext {
    * to the provider serving the step, not the one active at boot.
    */
   providerId?: string;
+  /** Model selected for the serving turn, including pinned workers. */
+  model?: string;
   /**
    * What `os.fs.read` last saw of each file this turn, so `os.fs.write`,
    * `os.fs.edit` and `os.fs.patch` can say when their target changed
@@ -308,15 +316,22 @@ export class ToolRegistry {
       // number as "200000", an array as "[\"a.png\"]"). Unwrap those
       // before dispatch; anything that cannot be coerced is passed
       // through untouched so the tool reports its own error.
-      const runArgs = coerceToolArgs(name, aliased?.args ?? args);
-      const policy = ctx.organizationPolicy!.refusal(name, runArgs);
+      const sourceArgs = coerceToolArgs(name, aliased?.args ?? args);
+      // Images are checked and loaded through the same real paths. Keep
+      // the general filesystem tools' lexical-or-canonical scope contract.
+      const vision = name === "vision.describe" ? resolveVisionReadPaths(sourceArgs, ctx.workingDir) : undefined;
+      const runArgs = vision?.args ?? sourceArgs;
+      if (vision) ctx = { ...ctx, visionReadFiles: vision.files };
+      const policy = ctx.organizationPolicy!.refusal(name, sourceArgs) ??
+        (runArgs === sourceArgs ? null : ctx.organizationPolicy!.refusal(name, runArgs));
       if (policy !== null) throw new Error(policy);
       // Read taint first (a read inside a constrained folder narrows the
       // session's policy), then the egress guard against that narrowed
       // policy: the backstop for callers that did not ask
       // `refusalBeforeDispatch`, and the check for a call that both reads
       // and sends.
-      this.observeDispatch(name, runArgs, ctx);
+      this.observeDispatch(name, sourceArgs, ctx);
+      if (runArgs !== sourceArgs) this.observeDispatch(name, runArgs, ctx);
       const refused = this.dispatchGuard?.(name, runArgs, ctx) ?? null;
       if (refused !== null && !this.canRunResearchOffline(name, runArgs, refused)) throw refused;
       // Checkpoint hook (ATO-1056) after the guards: a refused call saves
