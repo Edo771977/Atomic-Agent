@@ -69,6 +69,20 @@ it("preserves transport cause chains before spending the node budget on extra pr
   }
   expect(inspect(redactProviderError(error, "k"), { depth: null, maxArrayLength: Infinity })).not.toContain("Bearer k");
 });
+
+it.each([false, true])("preserves cause before wide properties on plain transport objects (Error cause: %j)", asError => {
+  const leaf = asError ? Object.assign(new Error("Bearer k"), { code: "ECONNRESET", status: 502 })
+    : { message: "Bearer k", code: "ECONNRESET", status: 502 };
+  const inner = { details: Array.from({ length: 5_000 }, () => "Bearer k"), cause: leaf };
+  const outer = { details: Array.from({ length: 5_000 }, () => "Bearer k"), cause: inner };
+  const safe = redactProviderError(outer, "k") as typeof outer;
+  expect(safe.cause).toBeDefined();
+  expect(safe.cause.cause).toBeDefined();
+  expect(safe.cause.cause.message).toBe("Bearer ***");
+  expect(safe.cause.cause.code).toBe("ECONNRESET");
+  expect(safe.cause.cause.status).toBe(502);
+  expect(inspect(safe, { depth: null, maxArrayLength: Infinity })).not.toContain("Bearer k");
+});
 const forms = [
   "Incorrect API key provided: K. You can find your API key at …",
   "Invalid token: Bearer K.", "api_key: K.", "key K-revoked",

@@ -288,7 +288,8 @@ function redactError(error: unknown, redact: (text: string, maxLen: number) => s
     const fields = Object.keys(descriptors);
     // Visit each error's diagnostic fields and cause before wide auxiliary
     // payloads can exhaust the shared budget. Cause depth remains bounded.
-    const ordered = value instanceof Error ? [...ERROR_FIELDS, ...fields.filter(key => !ERROR_FIELDS.includes(key))] : fields;
+    const ordered = value instanceof Error ? [...ERROR_FIELDS, ...fields.filter(key => !ERROR_FIELDS.includes(key))]
+      : fields.includes("cause") ? ["cause", ...fields.filter(key => key !== "cause")] : fields;
     for (const key of ordered) {
       if (nodes >= MAX_ERROR_NODES) break;
       const descriptor = descriptors[key];
