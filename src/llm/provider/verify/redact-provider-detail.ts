@@ -116,13 +116,16 @@ export function createProviderRedactor(apiKey: string) {
     // Cutting ordinary text can create a closed credential context at the
     // boundary ("api_key: keyboard" -> "api_key: k"). Mask that context too.
     if (masked.length <= maxLen) return bounded;
-    const spans = bounded.includes("\\") ? jsonRanges(bounded, { remaining: MAX_JSON_SCAN_CHARS }) : ranges(bounded);
-    if (bounded.includes("\\")) {
+    return maskRanges(bounded, cutoffRanges(bounded)).slice(0, maxLen);
+  }
+  function cutoffRanges(text: string, cache = jsonScanCache()): Array<[number, number]> {
+    const spans = text.includes("\\") ? jsonRanges(text, { remaining: MAX_JSON_SCAN_CHARS }, 0, cache) : [...cachedRanges(text, cache)];
+    if (text.includes("\\")) {
       // Also cover raw escaped fragments without an opening JSON quote.
-      const { decoded, offsets } = decodeJsonString('"' + bounded, bounded.length + 1);
-      for (const [start, end] of ranges(decoded)) spans.push([offsets[start]! - 1, offsets[end]! - 1]);
+      const { decoded, offsets } = decodeJsonString('"' + text, text.length + 1);
+      for (const [start, end] of cachedRanges(decoded, cache)) spans.push([offsets[start]! - 1, offsets[end]! - 1]);
     }
-    return maskRanges(bounded, spans).slice(0, maxLen);
+    return spans;
   }
   function cachedRanges(text: string, cache: JsonScanCache): Array<[number, number]> {
     let found = cache.matches.get(text);
@@ -210,6 +213,9 @@ export function createProviderRedactor(apiKey: string) {
       if (start < boundary) preview.push([start, Math.min(end, boundary)]);
       if (end > source.length) preview.push([boundary + Math.max(start - source.length, 0), boundary + end - source.length]);
     }
+    // The body source was cut before detail(..., Infinity), so explicitly
+    // check its new boundary, independently of a following upstream tail.
+    if (boundary < text.length) preview.push(...cutoffRanges(source.slice(0, boundary), cache));
     return {
       text: maskRanges(source, original),
       preview: detail(maskRanges(source.slice(0, boundary) + tail, preview), Number.POSITIVE_INFINITY),

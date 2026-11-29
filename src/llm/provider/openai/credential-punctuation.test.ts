@@ -203,6 +203,21 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each(["k", "1", "ab", "abc"])("redacts escaped credential contexts at the body cutoff for %j", async key => {
+    const prefix = '{"error":{"message":"';
+    for (const form of [String.raw`api_key:\tKboard`, String.raw`Bearer\nKboard`, String.raw`api_key:\u0020\u0020Kboard`, "api_key:  Kboard"]) {
+      const value = form.replace("K", key);
+      const text = prefix + "x".repeat(2_000 - prefix.length - 1 - form.indexOf("K") - key.length) + " " + value + '"}}';
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      const error = caught as OpenAiHttpError;
+      expect(error.body?.text, form).toMatch(/\*{1,3}$/);
+      expect(createProviderRedactor(key).json(text, 2_000).preview, form).toBe(error.body?.text);
+    }
+  });
   it.each(["literal", "solidus", "unicode", "backslash", "vendor-unicode"] as const)("masks encoded credentials when the JSON scan budget expires (%s)", async spelling => {
     const key = spelling === "vendor-unicode" ? "absent-credential" : spelling === "backslash" ? "abcd\\efgh1234" : "abcd/efgh1234";
     const echoed = spelling === "vendor-unicode" ? "sk-fixture-123456" : key;
