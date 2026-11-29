@@ -225,11 +225,14 @@ function endingParams(ending: TurnEnding): {
   };
 }
 
+export const SESSION_TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
 interface SessionTombstoneStatements {
   remember: Database.Statement;
   exists: Database.Statement;
   forget: Database.Statement;
   newerBirth: Database.Statement;
+  prune: Database.Statement;
 }
 
 /** What a write needs to know about the row it is about to replace. ATO-2332: and its Trash flag. */
@@ -497,7 +500,7 @@ export class SessionStore {
     this.dbIdentity = databaseIdentity(file);
     // A locked legacy database must still open for reads. Retry before any write;
     // if tombstones cannot be checked, fail that write rather than resurrect data.
-    try { this.sessionTombstones(); } catch { /* Deferred until the next write. */ }
+    try { this.sessionTombstones().prune.run(Date.now() - SESSION_TOMBSTONE_TTL_MS); } catch { /* Deferred until the next write. */ }
     this.insertStmt = this.db.prepare(
       `INSERT INTO sessions (id, working_dir, status, payload, created_at, updated_at)
        VALUES (@id, @working_dir, @status, @payload, @created_at, @updated_at)`,
@@ -1563,6 +1566,7 @@ export class SessionStore {
       exists: this.db.prepare("SELECT deleted_at AS deletedAt FROM session_tombstones WHERE id = ?"),
       forget: this.db.prepare("DELETE FROM session_tombstones WHERE id = ?"),
       newerBirth: this.db.prepare("SELECT 1 FROM sessions WHERE id = ? AND created_at > ?"),
+      prune: this.db.prepare("DELETE FROM session_tombstones WHERE deleted_at < ?"),
     };
   }
 
@@ -1572,8 +1576,10 @@ export class SessionStore {
     let before: string | undefined, after: string | undefined;
     this.db.transaction(() => {
       before = this.sessionSearchVersion();
+      const now = Date.now();
+      this.sessionTombstones().prune.run(now - SESSION_TOMBSTONE_TTL_MS);
       if (incognito) this.sessionTombstones().forget.run(id);
-      else this.sessionTombstones().remember.run(Date.now(), id);
+      else this.sessionTombstones().remember.run(now, id);
       this.deleteStmt.run(id);
       this.archiveStatements?.clear.run(id);
       // A deleted chat's text leaves the search index with it.

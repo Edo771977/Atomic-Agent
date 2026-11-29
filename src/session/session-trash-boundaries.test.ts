@@ -169,6 +169,25 @@ describe("session search and the Trash flag", () => {
     expect(store.load(state.id)?.createdAt).toBe(fresh.createdAt);
   });
 
+  it("prunes tombstones older than 30 days on open and deletion, preserving the boundary", () => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    const ttl = 30 * 24 * 60 * 60 * 1000;
+    const db = new DatabaseCtor(join(tmp, "sessions.sqlite"));
+    try {
+      const insert = db.prepare("INSERT INTO session_tombstones (id, deleted_at) VALUES (?, ?)");
+      insert.run("expired", now - ttl - 1);
+      insert.run("boundary", now - ttl);
+      insert.run("recent", now);
+      store.close();
+      store = new SessionStore({ dbFile: join(tmp, "sessions.sqlite") });
+      expect(db.prepare("SELECT id FROM session_tombstones ORDER BY id").all()).toEqual([{ id: "boundary" }, { id: "recent" }]);
+      clock.mockReturnValue(now + ttl + 1);
+      chat("new-delete", "hello"); store.delete("new-delete");
+      expect(db.prepare("SELECT id FROM session_tombstones ORDER BY id").all()).toEqual([{ id: "new-delete" }]);
+    } finally { db.close(); }
+  });
+
   it("preserves stored Trash against a stale save on disk, with incremental notifications", () => {
     chat("s1", "trashBoundarySentinel");
     const stale = store.load("s1")!;
