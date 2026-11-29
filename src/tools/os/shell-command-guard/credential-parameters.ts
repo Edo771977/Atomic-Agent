@@ -3,11 +3,20 @@ import { maskHeredocBodies } from "./heredoc-bodies.js";
 import { lexShellLine, type ShellWord } from "./shell-line-lexer.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions } from "./command-segments.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
+import { credentialPrintfOutput } from "./credential-printf-output.js";
+
+/** A named Bash printf target and the format/value arguments after it. */
+export function credentialPrintfAssignment(words: readonly string[]): { name: string; args: string[] } | undefined {
+  if (programName(words[0] ?? "") !== "printf" || words[1] !== "-v") return undefined;
+  const name = /^([A-Za-z_]\w*)(?:\[[^\]]+\])?$/.exec(words[2] ?? "")?.[1];
+  return name ? { name, args: words.slice(3) } : undefined;
+}
 
 export interface CredentialCommandParameter {
   name: string;
   positional: boolean;
   assigns: boolean;
+  end: number;
 }
 
 /** Recognize syntax only: never resolve a parameter or consult the process environment. */
@@ -31,7 +40,23 @@ export function credentialCommandParameter(word: string): CredentialCommandParam
     name: root[1]!,
     positional: /^(?:\d+|[@*])$/.test(root[1]!),
     assigns: /^(?:\[[\s\S]*\])?:?=/.test(body.slice(root[0].length)),
+    end,
   };
+}
+
+function controlWords(group: readonly ShellWord[]): ShellWord[] {
+  const words = [...group];
+  while (["{", "then", "do", "else", "elif", "if", "while", "until", "!"].includes(words[0]?.text ?? "")) words.shift();
+  return words;
+}
+
+function literalPrintfAssignment(group: readonly ShellWord[]): { name: string; value: string | undefined } | undefined {
+  const words = controlWords(group), target = shellWrapperSegments(words.map(word => word.text)).at(-1) ?? [];
+  const assignment = credentialPrintfAssignment(target);
+  if (!assignment) return undefined;
+  const offset = words.length - target.length;
+  const literal = offset >= 0 && words.slice(offset + 3).every(word => !word.dynamic);
+  return { name: assignment.name, value: literal ? credentialPrintfOutput(assignment.args) : undefined };
 }
 
 function parameterCommandWords(line: string, depth = 0): ShellWord[][] {
@@ -90,17 +115,49 @@ export function credentialLiteralParameterValues(line: string): ReadonlyMap<stri
       if (!assignment) break;
       if (!word.dynamic) values.set(assignment[1]!, assignment[2]!);
     }
+    const formatted = literalPrintfAssignment(words);
+    if (formatted?.value !== undefined) values.set(formatted.name, formatted.value);
   }
   return values;
 }
 
-/** Local assignments/read targets, not inherited environment or implicit for-loop values. */
-export function credentialParameterBindings(line: string): ReadonlySet<string> {
+/** Static command fragments from an explicit value or a contributing loop list. */
+export function credentialAssignedCommands(line: string): Array<{ name: string; value: string; text: string; loop: boolean }> {
+  const groups = parameterCommandWords(line), values = credentialLiteralParameterValues(line);
+  const loops = new Map<string, string[]>();
+  for (const group of groups) {
+    const words = controlWords(group);
+    if (!words[0]?.literal || !["for", "select"].includes(words[0].text) || words[2]?.text !== "in" || !/^[A-Za-z_]\w*$/.test(words[1]?.text ?? "")) continue;
+    const name = words[1]!.text;
+    loops.set(name, [...(loops.get(name) ?? []), ...words.slice(3).filter(word => !word.dynamic).map(word => word.text)]);
+  }
+  const commands: Array<{ name: string; value: string; text: string; loop: boolean }> = [];
+  for (const group of groups) for (const target of shellWrapperSegments(controlWords(group).map(word => word.text))) {
+    const parameter = credentialCommandParameter(target[0] ?? "");
+    if (!parameter) continue;
+    const assigned = values.get(parameter.name);
+    for (const source of [...(assigned === undefined ? [] : [{ value: assigned, loop: false }]), ...(loops.get(parameter.name) ?? []).map(value => ({ value, loop: true }))]) {
+      commands.push({ ...source, name: parameter.name, text: [source.value + target[0]!.slice(parameter.end), ...target.slice(1)].join(" ") });
+    }
+  }
+  return commands;
+}
+
+/** Local assignments/read targets and contributing loop lists, never inherited values. */
+export function credentialParameterBindings(line: string, protectedLoops: ReadonlySet<string> = new Set()): ReadonlySet<string> {
   const names = new Set<string>();
   const target = (word: string) => /^([A-Za-z_]\w*)(?:\[[\s\S]*\])?$/.exec(word)?.[1];
-  for (const group of parameterCommandWords(line)) {
-    const words = [...group];
-    while (["{", "then", "do", "else", "elif", "if", "while", "until", "!"].includes(words[0]?.text ?? "")) words.shift();
+  const groups = parameterCommandWords(line);
+  for (const group of groups) {
+    const words = controlWords(group);
+    if (words[0]?.literal && ["for", "select"].includes(words[0].text) && words[2]?.text === "in") {
+      const name = target(words[1]?.text ?? "");
+      if (name && protectedLoops.has(name)) names.add(name);
+    }
+    for (const command of shellWrapperSegments(words.map(word => word.text))) {
+      const assignment = credentialPrintfAssignment(command);
+      if (assignment) names.add(assignment.name);
+    }
     for (const word of words) {
       const parameter = word.dynamic ? credentialCommandParameter(word.text) : undefined;
       if (parameter?.assigns) names.add(parameter.name);

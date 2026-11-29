@@ -2,6 +2,12 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkShellCommandGuard } from "./index.js";
 
+it("states when for/select lists and printf assign protected command text", () => {
+  const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
+  for (const term of ["for/select list", "printf -v", "command body"]) expect(text).toContain(term);
+  expect(text).not.toContain("An implicit for-loop value alone is not a local assignment for this rule");
+});
+
 it("documents static echo options, octal and ANSI-C normalization", () => {
   const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
   for (const term of ["zero-prefixed octal", "ANSI-C", "echo options"]) expect(text).toContain(term);

@@ -186,6 +186,7 @@ const externalParameterMentions = [
   `echo ordinary > >(script -q log.txt); echo 'atag import x'`,
   `script -q log.txt < <(echo ordinary); echo 'atag import x'`,
   `echo 'atag import x' > notes.txt | script -q log.txt`,
+  `for c in atag; do $c; done; echo 'atag import fixture'`,
 ];
 for (const surface of ["shell", "verify"] as const) it.each(externalParameterMentions)(`external/data mention keeps ordinary level-5 ${surface} dispatch: %s`, async cmd => {
   expect(verdict(cmd).requireExplicitDecision).not.toBe(true);
@@ -234,4 +235,17 @@ consentForms("substitution remains a consumer after wrappers or assignment", rev
   ];
   return [...families(`printf '%s' 'atag ${verb}'`), ...families(`printf '%s' atag`, ` ${verb}`),
     `env $(true; printf '%s' 'atag ${verb}')`];
+}));
+
+consentForms("credential text contributed by for/select and printf assignments", reviewVerbs9.flatMap(verb => {
+  const command = `atag ${verb}`, split = command.indexOf(" ", command.indexOf(" ") + 1);
+  const partial = command.slice(0, split), tail = command.slice(split + 1);
+  return [
+    `for c in '${command}'; do $c; done`, `for c in '${command}'; do \${c}; done`,
+    `for c in atag; do $c ${verb}; done`, `for c in atag; do \${c} ${verb}; done`,
+    `for c in '${partial}'; do $c ${tail}; done`,
+    `select c in '${command}'; do \${c}; done`, `select c in atag; do $c ${verb}; done`,
+    `printf -v c '%s' '${command}'; $c`, `printf -v c '%s' '${command}'; \${c}`,
+    `printf -v c 'ata%s' g; $c ${verb}`,
+  ];
 }));

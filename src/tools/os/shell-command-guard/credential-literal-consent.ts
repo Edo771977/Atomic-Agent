@@ -2,7 +2,7 @@ import type { GuardInput } from "./guard-types.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
 import { credentialPrintfOutput } from "./credential-printf-output.js";
 import { credentialShellSegments } from "./credential-shell-segments.js";
-import { credentialCommandParameter, credentialLiteralIfs, credentialLiteralParameterValues, credentialParameterBindings } from "./credential-parameters.js";
+import { credentialAssignedCommands, credentialCommandParameter, credentialLiteralIfs, credentialLiteralParameterValues, credentialParameterBindings, credentialPrintfAssignment } from "./credential-parameters.js";
 import { credentialScriptPipe } from "./credential-script-pipe.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { PRINTED_PLACEHOLDER, SUBSTITUTION_PLACEHOLDER } from "./command-substitution.js";
@@ -31,7 +31,7 @@ function characterEscapes(text: string): string {
   });
 }
 
-function literalCredentialText(line: string, segments: readonly (readonly string[])[], separators = credentialLiteralIfs(line)): boolean {
+function literalCredentialText(line: string, segments: readonly (readonly string[])[], separators = credentialLiteralIfs(line), requireOperation = true): boolean {
   const source = line.normalize("NFKC").replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "").replace(/\\\r?\n/g, "")
     .replace(/\$(?:\{IFS\}|IFS\b)/g, " ");
   const ansi = source.replace(/\$'((?:\\.|[^'\\])*)'/gs, (_whole, body: string) => characterEscapes(body));
@@ -41,7 +41,7 @@ function literalCredentialText(line: string, segments: readonly (readonly string
   for (const segment of segments) {
     const command = commandWords(segment), words = shellWrapperSegments(command).at(-1) ?? command;
     if (programName(words[0] ?? "") === "printf") {
-      const output = credentialPrintfOutput(words.slice(1));
+      const output = credentialPrintfOutput(credentialPrintfAssignment(words)?.args ?? words.slice(1));
       if (output !== undefined) { variants.push(unquote(output)); printed.push(unquote(output)); }
     }
     if (programName(words[0] ?? "") === "echo") variants.push(unquote(characterEscapes(words.slice(1).join(" "))));
@@ -53,7 +53,7 @@ function literalCredentialText(line: string, segments: readonly (readonly string
       .replace(/[\x00-\x20]+/g, " ").toLowerCase();
     const cli = /(?:^|[\s/\\;=()|&{}<>`,])(?:atag|atomic-agent)(?:\.exe|\.cmd)?(?=@|\s|[;|&(){}<>`,]|$)/.test(normalized)
       || /(?:^|[\s/\\;=()|&{}<>`,])cli[/\\]index\.[cm]?js(?=\s|[;|&(){}<>`,]|$)/.test(normalized);
-    return cli && /(?:^|\s)(?:secrets|import)(?=\s|[;|&()<>]|$)|\bconfig\s+set\b/.test(normalized);
+    return cli && (!requireOperation || /(?:^|\s)(?:secrets|import)(?=\s|[;|&()<>]|$)|\bconfig\s+set\b/.test(normalized));
   });
 }
 
@@ -63,8 +63,11 @@ export function credentialLiteralCodeConsent(input: GuardInput): boolean {
   const asLine = input.shellLine !== undefined || /\s/.test(input.cmd) && input.rawArgs.length === 0;
   const segments = asLine ? splitCommandSegments(line) : [[input.cmd, ...input.rawArgs]];
   const separators = credentialLiteralIfs(line);
-  if (!literalCredentialText(line, segments, separators)) return false;
-  const bindings = credentialParameterBindings(line);
+  const assigned = credentialAssignedCommands(line).filter(command =>
+    (!command.loop || literalCredentialText(command.value, [[command.value]], separators, false)) &&
+    literalCredentialText(command.text, splitCommandSegments(command.text), separators));
+  if (!literalCredentialText(line, segments, separators) && assigned.length === 0) return false;
+  const bindings = credentialParameterBindings(line, new Set(assigned.filter(command => command.loop).map(command => command.name)));
   const literalValues = credentialLiteralParameterValues(line);
   const commands = asLine ? credentialShellSegments(line) : { codeLine: line, segments };
   const scriptInput = /\||<<|[<>]\(/.test(commands.codeLine);
