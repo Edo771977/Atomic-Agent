@@ -203,6 +203,23 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each([false, true])("preserves Bearer at a preview cutoff inside a known key (escaped: %j)", async escaped => {
+    const key = "long-fixture-key";
+    const prefix = '{"error":{"message":"';
+    const label = escaped ? String.raw`Bearer\u0020` : "Bearer ";
+    for (const visible of [1, 8, key.length - 1]) {
+      const head = prefix + "x".repeat(2_000 - prefix.length - 1 - label.length - visible) + " " + label;
+      const text = head + key + '. upstream"}}';
+      const safe = head + "***";
+      expect(createProviderRedactor(key).json(text, 2_000).preview, `${visible} visible characters`).toBe(safe);
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      expect((caught as OpenAiHttpError).body?.text).toBe(safe);
+    }
+  });
   it.each(["solidus", "unicode", "backslash"] as const)("masks residual JSON credential escapes without exhausting the budget (%s)", async spelling => {
     const key = spelling === "backslash" ? "abcd\\efgh1234" : "abcd/efgh1234";
     let encoded = spelling === "solidus" ? String.raw`abcd\/efgh1234`

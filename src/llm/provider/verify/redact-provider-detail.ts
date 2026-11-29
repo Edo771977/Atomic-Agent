@@ -238,7 +238,11 @@ export function createProviderRedactor(apiKey: string) {
     }
     // The body source was cut before detail(..., Infinity), so explicitly
     // check its new boundary, independently of a following upstream tail.
-    if (boundary < text.length) preview.push(...cutoffRanges(source.slice(0, boundary), cache));
+    // An existing match covering the cutoff already masks its credential.
+    // Rechecking a partial key as a vendor shape would also hide "Bearer".
+    if (boundary < text.length && !original.some(([start, end]) => start < boundary && end >= boundary)) {
+      preview.push(...cutoffRanges(source.slice(0, boundary), cache));
+    }
     return {
       text: maskRanges(source, original),
       preview: detail(maskRanges(source.slice(0, boundary) + tail, preview), Number.POSITIVE_INFINITY),
