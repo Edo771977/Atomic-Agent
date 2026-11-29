@@ -229,6 +229,28 @@ describe("fourth review: plain object repair fallback", () => {
   });
 });
 
+describe("fourth review: a cited tool schema is data", () => {
+  const schemas = [
+    { name: "test.noop", description: "A tool definition", parameters: { command: "string" } },
+    { name: "test.noop", parameters: { type: "object", properties: { command: { type: "string" }, tool: { type: "string" } } } },
+  ];
+  for (const transport of ["grammar", "native_tools"] as const) for (const repair of [false, true]) {
+    it.each(([undefined, true] as const).flatMap(grammarSkipped => schemas.map((schema, index) => ({ grammarSkipped, schema, index }))))(
+      `preserves a schema citation (${transport}, repair=${repair}, $grammarSkipped/$index)`, async ({ grammarSkipped, schema }) => {
+        const text = `A tool schema: ${JSON.stringify(schema)}`;
+        const initial = transport === "native_tools" ? completion("", { reasoningContent: "Please repair." }) : completion("malformed");
+        const f = fixture(repair ? [initial, completion(text, { grammarSkipped })] : [completion(text, { grammarSkipped }), completion(answer)], PLAIN_INSTRUCT_PROFILE, transport);
+        const result = await f.run();
+        expect(result.terminal).toBe("turn");
+        expect(result.toolCalls).toEqual([{ tool: "reply", args: { text } }]);
+        expect(f.provider).toHaveBeenCalledTimes(repair ? 2 : 1);
+        expect(f.noop).not.toHaveBeenCalled();
+        expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+      },
+    );
+  }
+});
+
 describe("executeStep format evidence under an open Qwen think", () => {
   const prose = [
     `I could run ${call} but I will not.`,

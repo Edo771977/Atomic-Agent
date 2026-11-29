@@ -1,5 +1,5 @@
 import { BatchValidationError } from "./step-errors.js";
-import { callLike } from "./step-call-shape.js";
+import { callLike, toolSchemaArguments } from "./step-call-shape.js";
 export { callLike } from "./step-call-shape.js";
 import { resolveToolName } from "../tool-name-resolution.js";
 import { resolveBatchToolNames } from "./step-unknown-tools.js";
@@ -87,6 +87,7 @@ export function finishStepBatchRepair(
   const { ctx, deps, policy, assumesOpenReasoning } = args;
   let parsed = parseCompletion(args, completion, retryParseDeps);
   parsed = readForeignShapes(args, completion, parsed);
+  parsed = admitNamedData(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
   // Repair prose uses the same admission rule before the fork continuation rewriter.
   parsed = admitProseWithoutGrammar(args, completion, parsed);
@@ -288,6 +289,10 @@ function rewriteParsedBatch(args: StepBatchParsingArgs, parsed: ToolCallBatchPar
 function admitNamedData(args: StepBatchParsingArgs, completion: CompletionResult, parsed: ToolCallBatchParseResult): ToolCallBatchParseResult {
   if (completion.toolCalls?.length && parseDepsFor(completion, args.deps).toolTransport === "native_tools") return parsed;
   const text = completionFreeText(completion, args.deps.profile, args.assumesOpenReasoning(completion));
+  if (parsed.ok && parsed.batch.kind === "single" && toolSchemaArguments(parsed.batch.calls[0]!.args) &&
+    !callLike(text, args.deps.registry, args.ctx.toolDescriptors)) {
+    return { ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text } }] } };
+  }
   let value: unknown;
   try { value = JSON.parse(text); } catch { return parsed; }
   if (value === null || typeof value !== "object" || Array.isArray(value) || !("name" in value) ||
