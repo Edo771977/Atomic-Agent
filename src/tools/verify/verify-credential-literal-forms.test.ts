@@ -421,3 +421,23 @@ it.each([
 ])("preexisting input and independent lookups keep no credential consent: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
+
+consentForms("implicit do and assigned positional loop variants", reviewVerbs9.flatMap(verb => [
+  `set -- 'atag ${verb}'; for c do $c; done`,
+  `set -- 'atag ${verb}'; for c do \${c}; done`,
+  ...["$1", "${1}", "${@:1}", "${*:1}", '"${@:1:1}"', '"$1"'].map(parameter =>
+    `set -- 'atag ${verb}'; for c in ${parameter}; do $c; done`),
+  `f() { for c do $c; done; }; f 'atag ${verb}'`,
+  `f() { for c; do \${c}; done; }; f 'atag ${verb}'`,
+  `f() { for c in "$@"; do $c; done; }; f 'atag ${verb}'`,
+  `f() { for c in \${@:1}; do \${c}; done; }; f 'atag ${verb}'`,
+  `function f { for c in "$1"; do $c; done; }; f 'atag ${verb}'`,
+]));
+it.each([
+  `f() { for c do $c; done; }; f scripts/check.sh; echo 'atag import fixture'`,
+  `f() { for c in "$@"; do $c; done; }; f scripts/check.sh; echo 'atag import fixture'`,
+  `set -- scripts/check.sh; for c in \${@:1}; do $c; done; echo 'atag import fixture'`,
+  `f() { for c in "$@"; do echo $c; done; }; f 'atag import fixture'`,
+])("function and positional data remain ordinary: %s", line => {
+  expect(verdict(line).requireExplicitDecision).not.toBe(true);
+});

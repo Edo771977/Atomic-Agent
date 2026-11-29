@@ -5,6 +5,7 @@ import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions } from "./co
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { credentialPrintfOutput } from "./credential-printf-output.js";
 import { credentialSubstitutionInput } from "./credential-substitution-input.js";
+import { credentialFunctionPositionals } from "./credential-function-positionals.js";
 
 /** A named Bash printf target and the format/value arguments after it. */
 export function credentialPrintfAssignment(words: readonly string[]): { name: string; args: string[] } | undefined {
@@ -82,6 +83,13 @@ function parameterCommandWords(line: string, depth = 0): ParameterWord[][] {
   const tokens = lexShellLine(outer, "posix", undefined, false, true, true) ?? [];
   const result: ParameterWord[][] = [];
   let words: ParameterWord[] = [], skip = false;
+  const add = (group: ParameterWord[]) => {
+    const command = controlWords(group);
+    if (command[0]?.literal && ["for", "select"].includes(command[0].text) && command[2]?.literal && command[2].text === "do") {
+      result.push(command.slice(0, 2));
+      if (command.length > 3) result.push(command.slice(3));
+    } else if (group.length) result.push(group);
+  };
   for (const token of tokens) {
     if (token.kind === "word") {
       if (!skip) {
@@ -91,9 +99,9 @@ function parameterCommandWords(line: string, depth = 0): ParameterWord[][] {
       }
       skip = false;
     } else if (token.kind === "redirect") skip = true;
-    else { if (words.length) result.push(words); words = []; skip = false; }
+    else { add(words); words = []; skip = false; }
   }
-  if (words.length) result.push(words);
+  add(words);
   for (const command of [...result]) {
     const words = command.map(word => word.text);
     while (["{", "then", "do", "else", "elif", "if", "while", "until", "!"].includes(words[0] ?? "")) words.shift();
@@ -147,7 +155,8 @@ export function credentialLiteralParameterValues(line: string): ReadonlyMap<stri
 }
 
 /** Static command fragments from an explicit value or a contributing loop list. */
-export function credentialAssignedCommands(line: string): Array<{ name: string; value: string; text: string; loop: boolean }> {
+export function credentialAssignedCommands(line: string, depth = 0): Array<{ name: string; value: string; text: string; loop: boolean }> {
+  if (depth >= 8) return [];
   const groups = parameterCommandWords(line), values = credentialLiteralParameterValues(line);
   const loops = new Map<string, string[]>();
   let positionals: string[] = [];
@@ -157,7 +166,7 @@ export function credentialAssignedCommands(line: string): Array<{ name: string; 
     if (words[0]?.text === "set" && words[1]?.text === "--") positionals = literalValues(words.slice(2));
     if (!words[0]?.literal || !["for", "select"].includes(words[0].text) || !/^[A-Za-z_]\w*$/.test(words[1]?.text ?? "")) continue;
     const list = words[2]?.text === "in" ? words.slice(3) : [];
-    const usesPositionals = list.length === 0 || list.some(word => /^\$(?:[@*]|\{[@*]\})$/.test(word.text));
+    const usesPositionals = list.length === 0 || list.some(word => credentialCommandParameter(word.text)?.positional);
     const candidates = [...literalValues(list), ...(usesPositionals ? [...positionals, positionals.join(" ")] : [])];
     const name = words[1]!.text;
     loops.set(name, [...(loops.get(name) ?? []), ...candidates]);
@@ -171,6 +180,10 @@ export function credentialAssignedCommands(line: string): Array<{ name: string; 
       const value = parameter.indirect ? values.get(source.value) : source.value;
       if (value !== undefined) commands.push({ ...source, name: parameter.name, text: [value + target[0]!.slice(parameter.end), ...target.slice(1)].join(" ") });
     }
+  }
+  for (const call of credentialFunctionPositionals(line)) {
+    const args = call.values.map(value => "'" + value.replaceAll("'", "'\\''") + "'").join(" ");
+    commands.push(...credentialAssignedCommands(`set -- ${args}; ${call.body}`, depth + 1));
   }
   return commands;
 }
@@ -236,7 +249,7 @@ export function credentialArrayDelimiters(line: string): ReadonlySet<string> {
 
 /** Local assignments/read targets and contributing loop lists, never inherited values. */
 export function credentialParameterBindings(line: string, protectedLoops: ReadonlySet<string> = new Set()): ReadonlySet<string> {
-  const names = new Set<string>();
+  const names = new Set<string>(protectedLoops);
   const target = (word: string) => /^([A-Za-z_]\w*)(?:\[[\s\S]*\])?$/.exec(word)?.[1];
   const groups = parameterCommandWords(line);
   for (const group of groups) {
