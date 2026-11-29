@@ -77,3 +77,5 @@ C1b treats the subagent turn origin as Fusion for human-turn analytics, suggesti
 The profile loader receives the live tool catalog and worker ceiling. Loading a profile never grants tool execution: the worker filter, dispatch, approval, original-input and provider guards still apply.
 
 B7b3 keeps the external llama.cpp `/props` served-model callback unavailable. Existing provider policy and configured routing remain in place; a future probe must pass provider/host/project egress/offline admission before the request and retain credential origin and response limits. [Review](../../docs/reviews/b7b3-external-llama.md).
+
+Headless resume uses runTurn with requirePublicSession: after acquiring the ordinary TurnController lock, the turn service loads visibility and transcript from one SessionStore snapshot and refuses an unavailable chat without using the caller's stale copy. This flag only narrows admission; it grants no tool, approval or read permission.

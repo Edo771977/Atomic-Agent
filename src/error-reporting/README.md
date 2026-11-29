@@ -11,6 +11,8 @@ B7a3 adds provider-refusal reason, structural request path and code tags. Reason
 
 Prompt-budget and truncation tags report numeric token counts for the failed request (ATO-1678).
 
+[Grammar failure tags](grammar-failure-tag.ts) add `grammar_path` (`server_refused_grammar`, `server_refused_request`, `parse_failed`, `repair_failed`) to a `GrammarError` and, for `repair_failed`, `grammar_skipped` (`yes` / `no`), outside the fingerprint (ATO-2422).
+
 Checks: `npx vitest run src/error-reporting` when tests are present; `npm run lint`; `npm run docs:check`.
 Expected Fusion budget and worker stops are excluded from crash reports by their named cause; unrelated failures still report (`fusion-stop.ts`, ATO-1677).
 `cli_reason` is a fixed word derived locally for subscription CLI failures (ATO-1679); raw CLI output is never included in that tag.
