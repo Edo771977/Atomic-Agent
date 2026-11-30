@@ -29,16 +29,13 @@ function hideHttpUserinfo(value: string, marker: string): string {
   const match = /^(https?:\/\/)([^/?#]*)/i.exec(value);
   if (!match) return value;
   const scheme = match[1]!, authority = match[2]!;
-  const at = authority.lastIndexOf("@");
-  if (at >= 0) return scheme + `${marker}@${authority.slice(at + 1)}` + value.slice(match[0].length);
-  // Malformed, credential-shaped authorities can contain unescaped / or # in
-  // their password. A numeric host port is ordinary URL syntax, not userinfo.
-  const hint = /^[^:@\[\]]+:([^/?#]*)$/.exec(authority);
-  if (hint && !/^\d+$/.test(hint[1]!)) {
-    const query = value.indexOf("?", match[0].length);
-    const lastAt = value.lastIndexOf("@", (query < 0 ? value.length : query) - 1);
-    if (lastAt >= match[0].length) return scheme + `${marker}@${value.slice(lastAt + 1)}`;
-  }
+  // With a credential-shaped prefix, malformed separators and spaces are
+  // ambiguous. Prefer masking through the last @ on this line over leaking
+  // a suffix of the password. A colon plus a later @ is ambiguous even
+  // when the prefix could otherwise be interpreted as a numeric port.
+  if (!authority.includes("@") && !/^[^:@\[\]\s]+:/.test(authority)) return value;
+  const at = value.lastIndexOf("@");
+  if (at >= scheme.length) return scheme + `${marker}@${value.slice(at + 1)}`;
   return value;
 }
 
@@ -88,7 +85,7 @@ const SECRET_FIELD = /api.?key|password|authorization|cookie|secret|^owner$|toke
 
 export function redactRunJsonEvent(event: RunJsonEvent, known: readonly KnownSecret[]): RunJsonEvent {
   const active = new Set<object>();
-  const text = (value: string): string => redactLocations(maskSecrets(value.replace(/https?:\/\/[^\s"'<>`]+/gi,
+  const text = (value: string): string => redactLocations(maskSecrets(value.replace(/https?:\/\/[^\s"'<>`/?#:@]+:[^\r\n"'<>`]*/gi,
     url => hideHttpUserinfo(url, "[redacted]")), known));
   const walk = (value: unknown, depth: number): unknown => {
     if (typeof value === "string") return text(value);

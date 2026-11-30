@@ -69,7 +69,29 @@ it("stops a bare path before a following URL scheme", () => {
 it.each(["https://u:p#ss@host/x", "https://u:p/ss@host/x"])("masks malformed userinfo completely in %s", text => {
   expect(redactRunJsonEvent({ type: "message", text }, []).text).toBe("https://[redacted:credential]@host/x");
 });
-it("preserves ordinary host ports and at signs in paths or fragments", () => {
-  expect(redactRunJsonEvent({ type: "message", text: "https://example.com:8443/path@team" }, []).text).toBe("https://example.com:8443/path@team");
-  expect(redactRunJsonEvent({ type: "message", text: "https://u:p@host/a#email@team" }, []).text).toBe("https://[redacted:credential]@host/a#email@team");
+it("preserves ordinary ports without userinfo and masks ambiguous colon plus at signs", () => {
+  expect(redactRunJsonEvent({ type: "message", text: "https://example.com:8443/path" }, []).text).toBe("https://example.com:8443/path");
+  expect(redactRunJsonEvent({ type: "message", text: "https://u:p@host/a#email@team" }, []).text).toBe("https://[redacted:credential]@team");
+});
+
+it.each([
+  "https://u:p?ss@host.example/x",
+  "https://u:p@ss#frag@host.example/x",
+  "https://user:pa ss@host.example/x",
+  "https://u:p#ss@host.example/x",
+  "https://u:p/ss@host.example/x",
+  "https://alice:p@ss@host.example/x",
+])("redacts malformed same-line userinfo through the final at sign: %s", text => {
+  expect(redactRunJsonEvent({ type: "message", text }, []).text).toBe("https://[redacted:credential]@host.example/x");
+});
+it("does not join credentials or at signs across line boundaries", () => {
+  const text = "https://user:private\ncontact@host.example";
+  expect(redactRunJsonEvent({ type: "message", text }, []).text).toContain("\ncontact@host.example");
+});
+
+it.each([
+  "https://u:123?ss@host.example/x",
+  "https://example.com:8443/path https://user:pa ss@host.example/x",
+])("does not let a numeric prefix bypass same-line credential masking: %s", text => {
+  expect(redactRunJsonEvent({ type: "message", text }, []).text).not.toMatch(/123|pa ss/);
 });
