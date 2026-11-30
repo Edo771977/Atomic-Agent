@@ -88,6 +88,7 @@ export const criticalFiles = [
   'src/tools/verify/marker-data-context.test.ts',
   'src/tools/verify/marker-reset-operation.test.ts',
   'src/tools/verify/heredoc-file-marker.test.ts',
+  'src/tools/verify/known-marker-limits.test.ts',
   'src/tools/verify/interpreted-marker-consent.test.ts',
   'src/tools/verify/marker-comment-lexer.test.ts',
   'src/tools/verify/posix-ansi-comments.test.ts',
