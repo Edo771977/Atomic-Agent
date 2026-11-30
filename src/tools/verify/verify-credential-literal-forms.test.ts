@@ -456,3 +456,41 @@ it.each([
 ])("boundary normalization does not execute displayed text or independent programs: %s", line => {
   expect(verdict(line).requireExplicitDecision).not.toBe(true);
 });
+
+const q4bOriginForms = ["import x", "config set k v", "secrets status", "config secrets env"].flatMap(v => {
+  const a = `atag ${v}`;
+  return [
+    `echo '${a}' > f; $(cat f)`, `echo '${a}' > f; env $(cat f)`,
+    `printf '${a}' > f; $(< f)`, `echo atag > f; $(cat f) ${v}`,
+    `c='${a}'; $(echo $c)`, `c='${a}'; env $(echo "$c")`,
+    `c=atag; $(echo $c) ${v}`, `c=atag; env $(printf %s "$c") ${v}`,
+    `export c='${a}'; $(printenv c)`, `echo '${a}' > f; \`cat f\``,
+  ];
+});
+consentForms("q4b_origin_file_var: exact 40 supplied forms", q4bOriginForms);
+
+const ordinaryInputOrigins = [
+  `$(printenv EDITOR) README.md; grep -n 'atag import' README.md`,
+  `$(printenv SHELL) -c 'echo hi'; grep 'atag import' README.md`,
+  `echo node > p.txt; $(cat p.txt) -v; grep 'atag import' README.md`,
+  `which node | tee node.txt; $(cat node.txt) app.js; grep 'atag import' README.md`,
+  `npm test 2>&1 | tee log.txt; $(tail -1 log.txt); grep 'atag import' README.md`,
+  `echo "$(cat VERSION)" > out.txt; $(cat out.txt); echo 'atag secrets status'`,
+  `git rev-parse HEAD > h.txt; $(cat h.txt); grep 'atag import' README.md`,
+];
+for (const level of [1, 5] as const) for (const surface of ["shell", "verify"] as const) it.each(ordinaryInputOrigins)(`ordinary input provenance keeps allow at ${level}/${surface}: %s`, async cmd => {
+  expect(verdict(cmd).requireExplicitDecision).not.toBe(true);
+  vi.spyOn(jobs, "startCommandJob").mockImplementation(() => { throw Error("inert ordinary dispatch"); });
+  const seen: ApprovalRequest[] = [];
+  const gate = new ApprovalGate({ level, emit: req => { seen.push(req); gate.resolve({ approvalId: req.approvalId, approved: false }); } });
+  if (level === 1) gate.setRules({ list: () => [{ id: "fixture", createdAt: "", source: "user", decision: "allow", tool: surface === "shell" ? "os.shell.run" : "verify.run" }], add: () => { throw Error("must not persist"); }, remove: () => false });
+  const context = { workingDir: process.cwd(), sessionId: "fixture", stepIndex: 0, signal: new AbortController().signal };
+  if (surface === "shell") {
+    await expect(buildOsShellTool({ approvals: gate, approvalRequired: true }).run({ cmd }, context)).rejects.toThrow("inert ordinary dispatch");
+    expect(jobs.startCommandJob).toHaveBeenCalledOnce();
+  } else {
+    await buildVerifyRunTool({ approvals: gate, approvalRequired: true, config: {} as never }).run({ kind: "command", cmd }, context);
+    expect(runVerify).toHaveBeenCalledOnce();
+  }
+  expect(seen).toHaveLength(0);
+});

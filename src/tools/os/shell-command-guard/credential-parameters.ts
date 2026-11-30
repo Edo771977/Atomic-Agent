@@ -189,8 +189,8 @@ export function credentialAssignedCommands(line: string, depth = 0): Array<{ nam
 }
 
 /** Provenance of a substituted program, plus operands belonging to that command. */
-export function credentialSubstitutionCommands(line: string): Array<{ source: string; text: string; readsInput: boolean }> {
-  const values = credentialLiteralParameterValues(line), commands: Array<{ source: string; text: string; readsInput: boolean }> = [];
+export function credentialSubstitutionCommands(line: string): Array<{ source: string; text: string }> {
+  const values = credentialLiteralParameterValues(line), commands: Array<{ source: string; text: string }> = [];
   for (const group of parameterCommandWords(line)) {
     const words = controlWords(group);
     const stages = shellWrapperSegments(words.map(word => word.text));
@@ -200,9 +200,9 @@ export function credentialSubstitutionCommands(line: string): Array<{ source: st
       for (const body of word?.origins ?? []) {
         const referenced = [...body.matchAll(/\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))/g)]
           .flatMap(match => { const value = values.get(match[1] ?? match[2]!); return value === undefined ? [] : [value]; });
-        const source = [body, ...referenced].join(" ");
         const envDataSlot = target.length > 1 && !["import", "config", "secrets"].includes(target[1]!) && stages.some(stage => programName(stage[0] ?? "") === "env");
-        commands.push({ source, text: [source, ...target.slice(1)].join(" "), readsInput: credentialSubstitutionInput(line, body, envDataSlot) });
+        const source = [body, ...referenced, ...credentialSubstitutionInput(line, body, envDataSlot, values, word?.span)].join(" ");
+        commands.push({ source, text: [source, ...target.slice(1)].join(" ") });
       }
     }
   }
