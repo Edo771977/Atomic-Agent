@@ -125,7 +125,7 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
       return output === undefined ? undefined : output + (flags.includes("n") ? "" : "\n");
     }
     if (programName(target[0] ?? "") === "cat") {
-      if (!args.length) return stdin;
+      if (!args.length) return part.inputs.at(-1) ?? stdin;
       const content = args.map(path => files.get(posix.normalize(path)));
       return content.some(text => text === undefined) ? undefined : content.join("");
     }
