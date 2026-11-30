@@ -3,28 +3,24 @@ import { posix, win32 } from "node:path";
 import { maskSecrets, type KnownSecret } from "../error-reporting/secret-detector.js";
 import type { RunJsonEvent } from "./run-json-events.js";
 
-// Quoted locations are unambiguous; bare paths use bounded word-by-word admission.
+// Quotes delimit paths; unquoted locations keep main's conservative extent.
 const QUOTED_PATH = /(["'])((?:[A-Za-z]:[\\/]|\\\\|\/)[^\r\n]*?)\1/g;
 const LOCATION_HEAD = /https?:\/\/[^\s"'<>`]+|\b[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s"'<>`]+|(?<![A-Za-z])[A-Za-z]:[\\/][^\s"'<>`]+|\\\\[^\s"'<>`]+|(?<![\w/])\/[^\s"'<>`]+/gi;
-const PROSE_WORD = /^(?:and|then|for|in|to|with|or|but|from|as|at|by|on|of|is|are|was|were|a|an|the|please|continue|open|see|use|read|next|now|more|after|before|also|done|details)\b/;
-const SYSTEM_FOLDER = /(?:^|[\\/])(?:Users|home|Program(?: Files)?|Documents)(?:[\\/]|$)/i;
+const CONJUNCTION = /^(?:and|then|for|in|to|with|or|but)$/;
 
 function barePathEnd(input: string, start: number, end: number): number {
-  const head = input.slice(start, end);
-  const systemFolder = SYSTEM_FOLDER.test(head);
-  let word = head;
-  while (end < input.length) {
-    const following = /^[ \t]([^\s"'<>`]+)/.exec(input.slice(end));
-    if (!following) break; // A newline, two spaces or a quoting boundary ends the path.
+  // Match main's conservative extent: Windows through the line, POSIX one
+  // additional word. Do not infer filenames from case or folder names.
+  const windows = /(?<![A-Za-z])[A-Za-z]:[\\/]|^\\\\/.test(input.slice(start, end));
+  let remaining = windows ? Infinity : 1;
+  while (remaining-- > 0 && end < input.length) {
+    const following = /^[ \t]+([^\s"'<>`]+)/.exec(input.slice(end));
+    if (!following) break;
     const next = following[1]!;
-    if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(next) || PROSE_WORD.test(next)) break;
-    if (/[.,;:!?…]$/.test(word) && /^\p{Ll}/u.test(next)) break;
-    // A complete filename does not consume title-cased prose after it.
-    const filename = word.split(/[\\/]/).at(-1) ?? word;
-    const completeFile = /\.[\p{L}\p{N}]{1,12}[.,;!?…)]?$/u.test(filename);
-    if (!/[\\/]/.test(next) && !(systemFolder && !completeFile && /^(?:\p{Lu}|\()/u.test(next))) break;
-    end += following[0].length;
-    word = next;
+    if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(next)) break;
+    const after = end + following[0].length;
+    if (CONJUNCTION.test(next) && /^[ \t]+\S/.test(input.slice(after))) break;
+    end = after;
   }
   return end;
 }
