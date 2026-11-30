@@ -5,6 +5,8 @@ Owner: src/tools/os/shell/
 
 This area owns the implementation of `os.shell.run`, including its command, jobs, wait and kill forms. Read the inherited [tool instructions](../../AGENTS.md) and [tool contract](../../docs/contracts.md) before changing dispatch behavior. Registration stays in the [OS registry](../index.ts).
 
+An existing textual credential/CLI one-shot carries host-only `runtimeCredentialConsent` metadata to the [runtime boundary](../../../cli/docs/tool-runtime-boundary.md). The host can reuse that decision once for the same registered execution without classifying the command a second time. This metadata does not change any textual rule or approval category.
+
 ## Code and resource owners
 
 - [shell.ts](shell.ts) validates calls, chooses direct argv or subshell execution, requests approval through the existing guard policy and handles timeout/abort outcomes. [shell-interpretation.ts](shell-interpretation.ts) owns argument coercion, interpretation decisions and the approval preview, which quotes direct-exec argv the way the platform shell would need it and shows a subshell line exactly as it runs; [expand-shell-glob-args.ts](expand-shell-glob-args.ts) expands supported structured argv globs. Shared user-path expansion stays in [expand-home.ts](../expand-home.ts).

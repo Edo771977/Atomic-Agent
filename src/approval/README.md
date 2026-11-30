@@ -10,6 +10,7 @@ This area owns approval policy and routing. Read [AGENTS.md](AGENTS.md) before c
 - [coding-mode.ts](coding-mode.ts): shared default/plan/auto/bypass mapping and mode metadata; frontends adapt its policy to their controls.
 - [approval-gate.ts](approval-gate.ts)
 - [approval-router.ts](approval-router.ts)
+- [tool-execution-context.ts](tool-execution-context.ts): host-only asynchronous ownership and one-use textual consent credits for the [CLI runtime boundary](../cli/docs/tool-runtime-boundary.md). Runtime requests use the existing gate with `requireExplicitDecision`, retain the worker's refuse policy, and cannot save a session/always grant. Credits never come from the child environment or an on-disk approval flag.
 - [dangerous-tool.ts](dangerous-tool.ts)
 - [read-scope-grants.ts](read-scope-grants.ts)
 - [approval-rules.ts](approval-rules.ts): saved allow / ask / deny rules (ATO-1141): parse, validate, `matchRules` (deny > ask > allow; an allow never applies to a category `isGrantableCategory` rejects), and the rule "Allow always" saves (`buildAlwaysRule`, `canGrantAlways`, `describeAlwaysRule`). A rule's optional `origin` matches the request's `grantKey`; an "Allow always" on `os.http.request` saves its target origin there, so it covers one host only (ATO-1471). Pure.

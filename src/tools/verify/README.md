@@ -5,6 +5,8 @@ Owner: src/tools/verify/
 
 `verify.syntax` syntax-checks files. `verify.run` runs commands, services and pages against a throwaway copy of the working directory, and checks individual documents and spreadsheets from a file snapshot. It evaluates `checks` on the result. Fusion contract checks are `verify.run` specs run through [`runChecks`](run-verify.ts). Read [tool instructions](../AGENTS.md) and the adjacent tests before changing behavior.
 
+Each authorized spec carries a separate host-only execution context into `runVerify` and contract checks. Marked command/service spawns use the [registered runner and local CLI consent channel](../../cli/docs/tool-runtime-boundary.md), including when the command later erases its environment. A textual one-shot supplies one execution credit; levels and saved rules cannot substitute for a required runtime decision. Verification copying, existing textual rules and OS sandbox checks remain independent.
+
 ## Entry points
 
 - [verify-run-args.ts](verify-run-args.ts): argument parsing and bounds; errors name the field.

@@ -5,6 +5,8 @@ Owner: src/sidecar/
 
 Owns stdin/stdout transport and host event forwarding. Preserve protocol shapes, request/session ownership and the already-acquired turn lock seam.
 
+Child CLI consent uses the existing owning session's `approval_request` / `approval_response` flow through ApprovalGate. The [runtime boundary](../cli/docs/tool-runtime-boundary.md) adds a request-only local channel to the agent; it adds no NDJSON method that lets a shell child resolve its own approval. An unavailable host or a worker refuse policy denies the sensitive CLI operation.
+
 Entry point: [main.ts](main.ts). Read the root instruction route and the underlying domain instructions before cross-domain changes.
 
 `skill_list` uses the active cloud session's workspace and includes disabled reasons and selected source paths. Independent local sessions retain their existing registry. See [cloud workspace](../runtime/docs/cloud-workspace.md).
