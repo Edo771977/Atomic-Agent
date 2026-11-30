@@ -98,7 +98,7 @@ export interface ImportAtomicDesktopOptions {
   /** Count what would be merged without writing to the targets. */
   dryRun?: boolean;
   /** Each session / task id met, and whether it is (or would be) new here. */
-  onItem?: (part: "sessions" | "tasks", id: string, imported: boolean) => void;
+  onItem?: (part: "sessions" | "tasks", id: string, imported: boolean, reason?: "deleted") => void;
 }
 
 const DEFAULT_BATCH_SIZE = 200;
@@ -243,7 +243,7 @@ function importSessions(
   result: AtomicDesktopImportResult,
   batchSize: number,
   dryRun = false,
-  onItem: (part: "sessions", id: string, imported: boolean) => void = () => {},
+  onItem: (part: "sessions", id: string, imported: boolean, reason?: "deleted") => void = () => {},
 ): void {
   const counts = result.sessions;
   const db = new DatabaseCtor(snapshotFile, { fileMustExist: true });
@@ -260,7 +260,11 @@ function importSessions(
           ? batch.filter((s) => store.load(s.id) === null).map((s) => s.id)
           : store.insertMissing(batch.map(withNewSessionBirth)),
       );
-      for (const s of batch) onItem("sessions", s.id, inserted.has(s.id));
+      for (const s of batch) {
+        const imported = inserted.has(s.id);
+        if (!imported && !dryRun && store.load(s.id) === null) onItem("sessions", s.id, false, "deleted");
+        else onItem("sessions", s.id, imported);
+      }
       counts.imported += inserted.size;
       counts.skipped += batch.length - inserted.size;
       batch = [];

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -113,6 +113,20 @@ describe("importAtomicDesktop", () => {
       ...extra,
     });
   }
+
+  it("reports deleted when insertMissing refuses an absent session", async () => {
+    src().sessionStore.save(createEmptySessionState({ id: "refused", workingDir: sourceDir }));
+    closeSource();
+    const refusal = vi.spyOn(target.sessionStore, "insertMissing").mockReturnValue([]);
+    const onItem = vi.fn();
+    try {
+      const report = await importAtomicDesktop({ sourceDir, targetStateDir: targetDir,
+        targets: target, scratchParent: root, parts: { sessions: true, tasks: false, memory: false }, onItem });
+      expect(report.sessions).toEqual({ imported: 0, skipped: 1 });
+      expect(onItem).toHaveBeenCalledWith("sessions", "refused", false, "deleted");
+      expect(target.sessionStore.load("refused")).toBeNull();
+    } finally { refusal.mockRestore(); }
+  });
 
   it("explicit reimport restores a deleted desktop chat as a new birth", async () => {
     src().sessionStore.save({ ...createEmptySessionState({ id: "desktop-reimport", workingDir: sourceDir }), createdAt: 1 });

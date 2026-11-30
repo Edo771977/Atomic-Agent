@@ -93,6 +93,16 @@ describe("AtomicAgentImporter", () => {
     });
   }
 
+  it("reports skipped deleted for desktop session inserts refused by the store", async () => {
+    const refusal = vi.spyOn(target.sessionStore, "insertMissing").mockReturnValue([]);
+    try {
+      const report = await importer().run({ options: ["sessions"], execute: true, overwrite: false });
+      const sessions = report.items.filter(item => item.kind === "sessions");
+      expect(sessions).toHaveLength(2);
+      expect(sessions.every(item => item.status === "skipped" && item.reason === "deleted")).toBe(true);
+    } finally { refusal.mockRestore(); }
+  });
+
   it("refuses this app's own data folder", async () => {
     const report = await importer(targetDir).run({ options: resolveAtomicAgentOptions(), execute: true, overwrite: false });
     expect(report.items).toEqual([

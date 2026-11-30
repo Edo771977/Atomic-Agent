@@ -179,14 +179,14 @@ export class AtomicAgentImporter {
         memory: selected.has("memory"),
       },
       dryRun: !options.execute,
-      onItem: (part, id, imported) => {
+      onItem: (part, id, imported, reason) => {
         if (part === "sessions") sessionIds.add(id);
         items.push({
           kind: part === "sessions" ? "sessions" : "cron",
           source: id,
           destination: id,
           status: imported ? "migrated" : "skipped",
-          ...(imported ? {} : { reason: "already here" }),
+          ...(imported ? {} : { reason: reason ?? "already here" }),
         });
       },
     });
