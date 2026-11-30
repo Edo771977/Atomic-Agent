@@ -1,0 +1,278 @@
+{
+  "main_merged": "711271afb586cd7d0f80dd5050a78cd6b31c3875",
+  "code_head": "5b42a0bb9e07783deafc676658e5d9ec4b056b63",
+  "points": [
+    {
+      "point": "Importante: PowerShell freddo senza timeoutMs",
+      "commit": "37322768e",
+      "red": [
+        {
+          "report": "1-red.json",
+          "passed": 2,
+          "failed": 8,
+          "skipped": 27,
+          "files": 1,
+          "failures": [
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows allows cold PowerShell without an explicit caller timeout: 'chat: provisional 1.6s'"
+            },
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows allows cold PowerShell without an explicit caller timeout: 'chat: provisional 2.5s'"
+            },
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows allows cold PowerShell without an explicit caller timeout: 'chat: complete 3.5s'"
+            },
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows allows cold PowerShell without an explicit caller timeout: 'chat: two nearly ten-second reads'"
+            },
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows allows cold PowerShell without an explicit caller timeout: 'embedding: provisional 1.6s'"
+            },
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows allows cold PowerShell without an explicit caller timeout: 'embedding: provisional 2.5s'"
+            },
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows allows cold PowerShell without an explicit caller timeout: 'embedding: complete 3.5s'"
+            },
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows allows cold PowerShell without an explicit caller timeout: 'embedding: two nearly ten-second reads'"
+            }
+          ]
+        }
+      ],
+      "green": [
+        {
+          "report": "1-green.json",
+          "passed": 37,
+          "failed": 0,
+          "skipped": 0,
+          "files": 1,
+          "failures": []
+        }
+      ],
+      "detail": "Chat ed embedding usano un budget predefinito di 25 secondi per tutte le letture Windows di identità, conferma e diagnostica. Il singolo comando resta limitato a 10 secondi. Un timeoutMs esplicito prevale sul default. Otto fail-before coprono entrambi i daemon: record provvisorio con letture da 1,6 e 2,5 s, record completo con lettura da 3,5 s e due snapshot da 9,5 s. Due casi aggiuntivi mantengono il tetto esplicito di 4 s, senza segnali dopo la scadenza. Le prove usano un orologio controllato."
+    },
+    {
+      "point": "Minore: timeout nullo o negativo",
+      "commit": "edbe6a0a7",
+      "red": [
+        {
+          "report": "2-red.json",
+          "passed": 3,
+          "failed": 3,
+          "skipped": 0,
+          "files": 1,
+          "failures": [
+            {
+              "file": "windows-engine-identity.test.ts",
+              "test": "does not launch PowerShell for an exhausted identity timeout: 0"
+            },
+            {
+              "file": "windows-engine-identity.test.ts",
+              "test": "does not launch PowerShell for an exhausted identity timeout: -1"
+            },
+            {
+              "file": "windows-engine-identity.test.ts",
+              "test": "does not launch PowerShell for an exhausted identity timeout: -10000"
+            }
+          ]
+        }
+      ],
+      "green": [
+        {
+          "report": "2-green.json",
+          "passed": 6,
+          "failed": 0,
+          "skipped": 0,
+          "files": 1,
+          "failures": []
+        }
+      ],
+      "detail": "readWindowsEngineIdentity restituisce subito {} se timeoutMs è minore o uguale a zero. Non avvia PowerShell e non passa mai a execFile il valore 0 che Node interpreta come assenza di limite. Tre fail-before coprono 0, -1 e -10000."
+    },
+    {
+      "point": "Minore: reclaim con CIM appeso",
+      "commit": "ec75d173b",
+      "red": [
+        {
+          "report": "3-red.json",
+          "passed": 0,
+          "failed": 2,
+          "skipped": 3,
+          "files": 1,
+          "failures": [
+            {
+              "file": "port-reclaim-provisional.test.ts",
+              "test": "Windows reclaim of a provisional record from another process bounds hung CIM verification to three seconds before the separate adoption probe: chat"
+            },
+            {
+              "file": "port-reclaim-provisional.test.ts",
+              "test": "Windows reclaim of a provisional record from another process bounds hung CIM verification to three seconds before the separate adoption probe: embedding"
+            }
+          ]
+        }
+      ],
+      "green": [
+        {
+          "report": "3-green.json",
+          "passed": 27,
+          "failed": 0,
+          "skipped": 0,
+          "files": 2,
+          "failures": []
+        }
+      ],
+      "detail": "Il recupero di un record provvisorio nel verifyHolder riceve una scadenza esplicita di 3 s. La successiva lettura di adozione senza segnali ha il proprio tetto di 3 s: le letture di identità appese durano al massimo 6 s prima di moved. I due fail-before coprono chat ed embedding, verificando l’avviso e l’assenza di segnali/taskkill."
+    },
+    {
+      "point": "Minore: dipendenza readIdentity riservata ai test",
+      "commit": "5b42a0bb9",
+      "red": [],
+      "green": [],
+      "detail": "Scelta l’alternativa documentale autorizzata dalla revisione. README e JSDoc di entrambi gli stop definiscono il terzo argomento come dipendenza attendibile riservata ai test: i chiamanti di produzione devono ometterlo e non possono popolarlo da configurazione, CLI, HTTP o altro input runtime. Il comportamento resta invariato. Nessun fail-before dichiarato per questa modifica solo documentale; i test nativi senza handle già esistenti verificano la dipendenza."
+    }
+  ],
+  "windows": {
+    "report": "windows-final.json",
+    "passed": 2956,
+    "failed": 12,
+    "skipped": 53,
+    "files": 246,
+    "failures": [
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "backend-installer-stable-repo.test.ts",
+        "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+      },
+      {
+        "file": "core-contract.test.ts",
+        "test": "Core host contract accepts its own data folder reported through a symlinked path"
+      },
+      {
+        "file": "core-detached-handles.test.ts",
+        "test": "a Core started by a short-lived process (issue #102) keeps running while the starter exits and its pipes close in bounded time"
+      }
+    ]
+  },
+  "node25": {
+    "report": "windows-node25.json",
+    "passed": 66,
+    "failed": 0,
+    "skipped": 4,
+    "files": 7,
+    "failures": []
+  },
+  "main_windows": {
+    "report": "main-windows-final.json",
+    "passed": 79,
+    "failed": 11,
+    "skipped": 4,
+    "files": 6,
+    "failures": [
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "backend-installer-stable-repo.test.ts",
+        "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+      },
+      {
+        "file": "core-contract.test.ts",
+        "test": "Core host contract accepts its own data folder reported through a symlinked path"
+      }
+    ]
+  },
+  "core_focused": {
+    "report": "core-detached-focused.json",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "files": 1,
+    "failures": []
+  },
+  "main_core_focused": {
+    "report": "main-core-detached-focused.json",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "files": 1,
+    "failures": []
+  },
+  "test_types": "Local ledger text mismatch: CompletionResult becomes ... in two existing occurrences, reproduced on clean main in the sixth review. The affected source and ledger remain unchanged on main 711271afb; no allowances added."
+}

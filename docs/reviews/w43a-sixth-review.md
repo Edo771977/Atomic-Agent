@@ -3,6 +3,8 @@
 Status: current
 Owner: docs/reviews/
 
+**Snapshot della sesta revisione.** La [settima revisione](w43a-seventh-review.md) aggiorna il default dello stop senza timeoutMs, i budget non positivi, il limite del reclaim e la documentazione del lettore per i test.
+
 La sesta revisione recupera il record provvisorio anche nel reclaim da un processo nuovo, limita le letture Windows al budget del chiamante, prova lo stop nativo senza handle e conserva i record quando taskkill non ferma il processo.
 
 Upstream #1953 resta importata con `cherry-pick -x` da `26b27a38338ed779d32ead31964fe83c9041a76d`. Main con #326/#343 è stata unita prima del lavoro (`4683bbe93`); prima della pubblicazione è stata unita anche `7c8d56e0f` (#346, documentazione/test memoria). Le aree di test richieste non cambiano in questo ultimo aggiornamento. I quattro problemi hanno quattro commit del fork con indirizzo noreply.
