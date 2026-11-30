@@ -99,6 +99,7 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
   const values = new Map<string, string>();
   const files = new Map<string, string>();
   const fileHints = new Map<string, string>();
+  let lineContext = "";
   let remaining = 2048;
   const resolve = (word: string, dynamic: boolean, bodies: readonly string[] = [], depth = 0): string => {
     let result = word;
@@ -153,6 +154,11 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
   const visit = (source: string, depth: number, directWords?: readonly string[]): void => {
     if (depth >= 8 || remaining <= 0) { evidence.push(source); return; }
     const parsed = directWords ? { stages: [{ ...stage(), words: [...directWords] }], bodies: [], ambiguous: false } : parse(source, ansiCQuotes);
+    // A real reset/reinterpretation operation may receive its target indirectly.
+    // Keep data-only lines separate: a quoted program argument is never an op.
+    const context = parsed.stages.flatMap(part => [...part.words, ...part.inputs, ...[...part.substitutions.values()].flat()]).join(" ");
+    if (depth === 0) lineContext = context;
+    const contextEvidence = () => { const text = context + " " + lineContext; if (text.replace(/["'\\]/g, "").includes(MARKER)) evidence.push(text); };
     // Collect only actual assignments and loop lists; data arguments never bind.
     for (const part of parsed.stages) {
       const words = commandWords(part.words), offset = part.words.length - words.length;
@@ -162,6 +168,7 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
         const assigned = assignment.exec(words[i]!);
         if (!assigned) { if (!declaration) break; continue; }
         values.set(assigned[1]!, resolve(assigned[2]!, part.dynamic.has(offset + i), part.substitutions.get(offset + i), depth));
+        if (["BASH_ENV", "ENV"].includes(assigned[1]!)) contextEvidence();
       }
       if (["for", "select"].includes(words[0] ?? "") && words[2] === "in" && words[1]) values.set(words[1], words.slice(3).map((_word, index) => expanded(part, offset + index + 3, depth)).join(" "));
       for (const target of shellWrapperSegments(words)) if (programName(target[0] ?? "") === "env") {
@@ -171,6 +178,7 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
           const assigned = assignment.exec(target[i]!);
           if (!assigned) continue;
           values.set(assigned[1]!, resolve(assigned[2]!, part.dynamic.has(start + i), part.substitutions.get(start + i), depth));
+          if (["BASH_ENV", "ENV"].includes(assigned[1]!)) contextEvidence();
           if (assigned[1] === MARKER && (assigned[2] === "" || part.dynamic.has(start + i))) evidence.push(MARKER);
         }
       }
@@ -194,18 +202,28 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
       for (const target of shellWrapperSegments(words)) {
         const offset = part.words.length - target.length, name = programName(target[0] ?? ""), args = target.slice(1);
         const end = args.indexOf("--"), options = end < 0 ? args : args.slice(0, end);
+        const hasFlag = (flag: string) => options.some(option => /^-[A-Za-z]+$/.test(option) && option.slice(1).includes(flag));
         const declarationReset = ["declare", "typeset", "local"].includes(name) && options.some(option => /^\+[A-Za-z]*x[A-Za-z]*$|^-[A-Za-z]*n[A-Za-z]*$/.test(option));
-        if (name === "unset" || name === "export" && options.includes("-n") || declarationReset) {
+        const declarationCommand = ["export", "declare", "typeset", "local", "readonly"].includes(name);
+        const query = (hasFlag("p") || hasFlag("f") || hasFlag("F")) && !hasFlag("n") && !declarationReset;
+        const onlyExport = ["declare", "typeset", "local"].includes(name) && options.some(option => /^-[A-Za-z]*x[A-Za-z]*$/.test(option)) && !declarationReset && !hasFlag("a") && !hasFlag("A");
+        const operands = args.filter(arg => !arg.startsWith("-") && !arg.startsWith("+"));
+        const dataAssignments = operands.length > 0 && operands.every(arg => { const value = assignment.exec(arg); return value && value[2] !== "" && (value[1] !== MARKER || !part.dynamic.has(offset + target.indexOf(arg))); });
+        const readingMarker = [...args, ...part.inputs].some(word => word.includes(MARKER) || isComputedWord(word));
+        if (name === "unset" || ["read", "mapfile", "readarray"].includes(name) && !args.includes("--help") && readingMarker || declarationCommand && !query && !onlyExport && (!dataAssignments || declarationReset)) contextEvidence();
+        if (name === "unset" || name === "export" && hasFlag("n") || declarationReset) {
           for (let i = 1; i < target.length; i++) if (!target[i]!.startsWith("-") && !target[i]!.startsWith("+")) evidence.push(expanded(part, offset + i, depth));
         }
         if (name === "local" && !options.some(option => /^-[A-Za-z]*[pfF]/.test(option))) for (const arg of args) if (!arg.startsWith("-") && !arg.startsWith("+") && !arg.includes("=")) evidence.push(arg);
         if (name === "set") for (const arg of args) { const value = /^([^=]+)=(.*)$/s.exec(arg); if (value && (value[2] === "" || isComputedWord(value[2]!))) evidence.push(value[1]!); }
         if (name === "remove-item") for (const arg of args) if (/^env:ATOMIC_AGENT_TOOL_CHILD$/i.test(arg)) evidence.push(arg);
         if (name === "env") for (let i = 0; i < args.length; i++) {
+          if (i >= args.length - credentialEnvCommand(args).command.length) break;
           const arg = args[i]!;
-          if (arg === "--unset" || /^-[i]*u$/.test(arg)) evidence.push(expanded(part, offset + ++i + 1, depth));
-          else if (arg.startsWith("--unset=")) evidence.push(resolve(arg.slice(8), part.dynamic.has(offset + i + 1), part.substitutions.get(offset + i + 1), depth));
-          else { const unset = /^-[A-Za-z]*u(.+)$/.exec(arg); if (unset) evidence.push(resolve(unset[1]!, part.dynamic.has(offset + i + 1), [], depth)); }
+          const retained = args.slice(0, args.length - credentialEnvCommand(args).command.length).some((word, index) => /^ATOMIC_AGENT_TOOL_CHILD=.+$/s.test(word) && !part.dynamic.has(offset + index + 1));
+          if (arg === "--unset" || /^-[i]*u$/.test(arg)) { if (!retained) contextEvidence(); evidence.push(expanded(part, offset + ++i + 1, depth)); }
+          else if (arg.startsWith("--unset=")) { if (!retained) contextEvidence(); evidence.push(resolve(arg.slice(8), part.dynamic.has(offset + i + 1), part.substitutions.get(offset + i + 1), depth)); }
+          else { const unset = /^-[A-Za-z]*u(.+)$/.exec(arg); if (unset) { if (!retained) contextEvidence(); evidence.push(resolve(unset[1]!, part.dynamic.has(offset + i + 1), [], depth)); } }
         }
         const formatted = credentialPrintfAssignment(target);
         if (formatted) {
@@ -216,7 +234,14 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
         const code = (body: string) => { scripts.push(body); visit(body, depth + 1); };
         if (name === "eval") {
           for (let i = 1; i < target.length; i++) if (expanded(part, offset + i, depth).includes("$__computed__")) for (const body of part.substitutions.get(offset + i) ?? []) opaqueCode(body);
-          code(args.map((_arg, index) => expanded(part, offset + index + 1, depth)).filter((arg, index) => index !== 0 || arg !== "--").join(" "));
+          const body = args.map((_arg, index) => expanded(part, offset + index + 1, depth)).filter((arg, index) => index !== 0 || arg !== "--").join(" ");
+          if (isComputedWord(body)) contextEvidence();
+          code(body);
+        }
+        if (isComputedWord(target[0] ?? "") && scanNestedShellOptions(args, "sh").scripts.length === 0) {
+          const parameter = credentialCommandParameter(target[0]!);
+          const body = parameter ? values.get(parameter.name) : undefined;
+          if ([body ?? "", ...args].some(word => word.replace(/["'\\]/g, "").includes(MARKER))) contextEvidence();
         }
         if (NESTED_SHELL_PROGRAMS.includes(name) || isComputedWord(target[0] ?? "")) for (const body of scanNestedShellOptions(args, name).scripts) code(body);
         const sourceCommand = name === "." || name === "source";
@@ -230,7 +255,7 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
             const path = expanded(part, index, depth);
             const content = files.get(posix.normalize(path));
             if (content !== undefined) code(content);
-            else { const hint = fileHints.get(posix.normalize(path)); if (hint !== undefined) opaqueCode(hint); }
+            else { if (sourceCommand) contextEvidence(); const hint = fileHints.get(posix.normalize(path)); if (hint !== undefined) opaqueCode(hint); }
             if (["/dev/stdin", "/dev/fd/0"].includes(path)) { for (const body of part.inputs) code(body); if (stdin !== undefined) code(stdin); }
           }
           if (shell?.readsStdin) {
@@ -239,8 +264,8 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
             else if (stageIndex > 0 && parsed.stages[stageIndex - 1]!.pipe) opaqueCode(parsed.stages[stageIndex - 1]!.words.join(" "));
           }
         }
-        if (name === "trap") { const index = args[0] === "--" ? 1 : 0; if (args[index] && !args[index]!.startsWith("-") && args.length > index + 1) code(args[index]!); }
-        if (name === "alias") for (const arg of args) { const equals = arg.indexOf("="); if (equals >= 0) code(arg.slice(equals + 1)); }
+        if (name === "trap") { const index = args[0] === "--" ? 1 : 0; if (args[index] && !args[index]!.startsWith("-") && args.length > index + 1) { if (isComputedWord(args[index]!)) contextEvidence(); code(args[index]!); } }
+        if (name === "alias") for (const arg of args) { const equals = arg.indexOf("="); if (equals >= 0) { const body = arg.slice(equals + 1); if (isComputedWord(body)) contextEvidence(); code(body); } }
       }
       previousOutput = outputOf(part, depth, stdin);
       for (const destination of part.outputs) {

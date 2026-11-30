@@ -156,9 +156,10 @@ export function markerResetSegments(segments: readonly (readonly string[])[], sc
       const end = args.indexOf("--"), options = end < 0 ? args : args.slice(0, end);
       const nameref = declaration && options.some(arg => /^-[A-Za-z]*n[A-Za-z]*$/.test(arg));
       const removesExport = options.some(arg => /^\+[A-Za-z]*x[A-Za-z]*$/.test(arg));
+      const exportRemoval = name === "export" && options.some(arg => /^-[A-Za-z]*n[A-Za-z]*$/.test(arg));
       if (scope.kind === "function" && declaration && direct) scope.localMarker = true;
-      const removal = name === "unset" || name === "export" && options.includes("-n") || declaration && removesExport;
-      const directReset = direct && (name === "unset" || name === "export" && options.includes("-n") || declaration && (removesExport || nameref)) ||
+      const removal = name === "unset" || exportRemoval || declaration && removesExport;
+      const directReset = direct && (name === "unset" || exportRemoval || declaration && (removesExport || nameref)) ||
         name === "set" && args.some(arg => /^ATOMIC_AGENT_TOOL_CHILD=$/i.test(arg)) ||
         name === "exec" && args.includes("-c") ||
         name === "remove-item" && args.some(arg => /^env:ATOMIC_AGENT_TOOL_CHILD$/i.test(arg)) ||
