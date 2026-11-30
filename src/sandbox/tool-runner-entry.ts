@@ -28,6 +28,11 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
       ...(payload.shell ? { shell: payload.shell } : {}),
       ...(payload.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
     });
+    if (child.pid !== undefined) {
+      try {
+        writeFileSync(join(payload.stateDir, "tool-runners", `${payload.executionId}.command.json`), JSON.stringify({ pid: child.pid }), { flag: "wx", mode: 0o600 });
+      } catch { /* display-only metadata; the runner's identity record is already established */ }
+    }
     const result = await new Promise<number>((resolve, reject) => {
       child.on("error", error => {
         writeFileSync(join(payload.stateDir, "tool-runners", `${payload.executionId}.error.json`), JSON.stringify({ code: (error as NodeJS.ErrnoException).code, message: error.message }), { mode: 0o600, flag: "wx" });

@@ -337,6 +337,13 @@ function userArgsFromArgv(): string[] {
 
 async function main(): Promise<number> {
   const [command, ...rest] = userArgsFromArgv();
+  if (command === "--internal-tool-runner" && isSea() && process.env.ATOMIC_INTERNAL_RUNNER_SECRET) {
+    const payload = JSON.parse(Buffer.from(process.env.ATOMIC_INTERNAL_RUNNER_SECRET, "base64").toString("utf8"));
+    payload.env = Object.fromEntries(payload.env);
+    delete process.env.ATOMIC_INTERNAL_RUNNER_SECRET;
+    await (await import("../sandbox/tool-runner-entry.js")).runToolRunner(payload);
+    return typeof process.exitCode === "number" ? process.exitCode : 0;
+  }
   const boundary = await enforceCliToolBoundary(command === undefined ? [] : [command, ...rest]);
   if (boundary !== undefined) return boundary;
   if (command === "--internal-verify-artifact" && process.send) {

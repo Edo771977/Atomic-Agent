@@ -36,3 +36,19 @@ it.skipIf(process.platform !== "linux")("attests a real env -i indirect process 
   expect(findToolRunner({ pid, registryDirs: [discoveryDir] })?.executionId).toMatch(/^[a-f0-9]{32}$/);
   expect(await done).toBe(0); expect(errors).toBe("");
 }, 15_000);
+it.skipIf(process.platform !== "win32")("terminates detached job members if the runner owner is killed", async () => {
+  const root = mkdtempSync(join(tmpdir(), "atag-job-owner-death-")); roots.push(root);
+  const target = join(root, "pid");
+  const code = `require('node:fs').writeFileSync(${JSON.stringify(target)},String(process.pid));setInterval(()=>{},1000)`;
+  const launcher = `require('node:child_process').spawn(${JSON.stringify(process.execPath)},['-e',${JSON.stringify(code)}],{stdio:'ignore',env:{},detached:true,windowsHide:true}).unref()`;
+  const child = spawnToolRunner(process.execPath, ["-e", launcher], { cwd: root, env: {}, stateDir: root, discoveryDir: join(root, "discovery") });
+  child.stdout!.resume(); child.stderr!.resume(); child.stdin!.end();
+  let pid = 0;
+  const alive = () => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  try {
+    for (let i = 0; i < 100 && !pid; i++) { try { pid = Number(readFileSync(target, "utf8")); } catch { await new Promise(resolve => setTimeout(resolve, 50)); } }
+    expect(pid).toBeGreaterThan(0); child.kill("SIGKILL");
+    for (let i = 0; i < 40 && alive(); i++) await new Promise(resolve => setTimeout(resolve, 50));
+    expect(alive()).toBe(false);
+  } finally { if (pid && alive()) process.kill(pid, "SIGKILL"); child.kill("SIGKILL"); }
+}, 20_000);

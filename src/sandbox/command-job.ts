@@ -1,5 +1,6 @@
 import { type ChildProcess } from "node:child_process";
 import { spawnAttestedCommand } from "./spawn-attested-command.js";
+import { toolRunnerCommandPid } from "./tool-runner.js";
 
 import { CappedOutput } from "./capped-output.js";
 import { buildCommandEnv, withoutServeApiKey } from "./command-env.js";
@@ -197,7 +198,7 @@ export function startCommandJob(
   return {
     command,
     args,
-    pid: child.pid,
+    get pid() { return toolRunnerCommandPid(child) ?? child.pid; },
     startedAt,
     exit: exitPromise,
     exited: () => exit,

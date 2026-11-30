@@ -61,3 +61,20 @@ it("recognizes a reparented POSIX process only in the runner's own session or gr
   const f = fixture(); writeToolRunnerRecord(f.registry, f.record); f.table.get(43)!.ppid = 1;
   expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "darwin" })).toEqual(f.record);
 });
+it("chooses the nearest registered runner for a nested execution", () => {
+  const f = fixture(); writeToolRunnerRecord(f.registry, f.record);
+  const nearest = { ...f.record, pid: 42, startTime: "boot:124", executionId: "b".repeat(32), group: "42", session: "42" };
+  writeToolRunnerRecord(f.registry, nearest);
+  expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "linux" })).toEqual(nearest);
+});
+it("refuses oversized runner metadata before executing anything", () => {
+  const f = fixture();
+  expect(() => writeToolRunnerRecord(f.registry, { ...f.record, policyEnv: { ATOMIC_AGENT_POLICY_FILE_PINS: "x".repeat(70000) } })).toThrow(/metadata.*large/i);
+});
+it("chooses the inner Windows job after detached processes lost their parent chain", () => {
+  const f = fixture(); f.record.job = `Local\\atag-${f.record.executionId}`; writeToolRunnerRecord(f.registry, f.record);
+  const inner = { ...f.record, pid: 42, startTime: "boot:124", executionId: "b".repeat(32), job: `Local\\atag-${"b".repeat(32)}` };
+  writeToolRunnerRecord(f.registry, inner); f.table.get(43)!.ppid = 1;
+  const isInJob = (pid: number, job: string) => pid === 43 || pid === 42 && job === f.record.job;
+  expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "win32", isInJob })).toEqual(inner);
+});

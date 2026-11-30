@@ -53,19 +53,22 @@ export function ensureToolRunnerDir(path: string): void {
   if (!ownerOnlyPath(path, true)) throw new Error("Tool runner directory must be owner-only (0700)");
 }
 export function writeToolRunnerRecord(dir: string, record: ToolRunnerRecord): string {
+  const serialized = JSON.stringify(record);
+  if (Buffer.byteLength(serialized) > 65536) throw new Error("Tool runner metadata is too large");
   ensureToolRunnerDir(dir);
   const path = join(dir, `${record.executionId}.json`);
-  writeFileSync(path, JSON.stringify(record), { flag: "wx", mode: 0o600 });
+  writeFileSync(path, serialized, { flag: "wx", mode: 0o600 });
   restrictToolPath(path, false);
   if (!ownerOnlyPath(path, false)) throw new Error("Tool runner record must be owner-only (0600)");
   return path;
 }
 function readRecord(path: string): ToolRunnerRecord | undefined {
-  if (!ownerOnlyPath(path, false)) return undefined;
+  const entry = lstatSync(path);
+  if (entry.isSymbolicLink() || !entry.isFile()) return undefined;
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
     const stat = fstatSync(fd);
-    if (stat.size > 8192 || !stat.isFile() || (process.platform !== "win32" && (stat.uid !== process.getuid!() || (stat.mode & 0o777) !== 0o600))) return undefined;
+    if (stat.size > 65536 || !stat.isFile() || (process.platform !== "win32" && (stat.uid !== process.getuid!() || (stat.mode & 0o777) !== 0o600))) return undefined;
     const r = JSON.parse(readFileSync(fd, "utf8")) as ToolRunnerRecord;
     if (r.version !== 1 || !Number.isSafeInteger(r.pid) || r.pid <= 0 || typeof r.startTime !== "string" || !r.startTime ||
         !/^[a-f0-9]{32}$/.test(r.executionId) || typeof r.stateDir !== "string" || resolve(r.stateDir) !== r.stateDir ||
@@ -88,28 +91,40 @@ export function findToolRunner(options: {
   const platform = options.platform ?? process.platform;
   const table = options.table ?? readProcessTable();
   const own = table.get(pid);
-  const ancestors = new Set<number>();
+  const ancestors = new Map<number, number>();
   let current = own;
   for (let depth = 0; current && depth < 128 && !ancestors.has(current.pid); depth++) {
-    ancestors.add(current.pid); current = table.get(current.ppid);
+    ancestors.set(current.pid, depth); current = table.get(current.ppid);
   }
   if (current) return undefined;
+  let closest: { record: ToolRunnerRecord; depth: number } | undefined;
+  const accept = (record: ToolRunnerRecord) => {
+    if (closest?.record.executionId === record.executionId) return;
+    const depth = ancestors.get(record.pid) ?? 128;
+    const nestedJob = platform === "win32" && depth === 128 && closest?.depth === 128 &&
+      record.job !== undefined && closest.record.job !== undefined &&
+      (options.isInJob ?? isProcessInToolJob)(record.pid, closest.record.job);
+    if (!closest || depth < closest.depth || nestedJob) closest = { record, depth };
+  };
   for (const dir of dirs) {
     if (!ownerOnlyPath(dir, true)) continue;
     for (const name of readdirSync(dir).filter(name => /^[a-f0-9]{32}\.json$/.test(name)).slice(0, 4096)) {
       try {
         const record = readRecord(join(dir, name));
         if (!record || table.get(record.pid)?.startTime !== record.startTime) continue;
+        // Reject stale identities before the expensive Windows ACL probe. The
+        // parsed bytes are not authority until this permission check succeeds.
+        if (!ownerOnlyPath(join(dir, name), false)) continue;
         if (platform === "win32" && record.job) {
-          if ((options.isInJob ?? isProcessInToolJob)(pid, record.job)) return record;
+          if ((options.isInJob ?? isProcessInToolJob)(pid, record.job)) accept(record);
           continue;
         }
-        if (ancestors.has(record.pid)) return record;
+        if (ancestors.has(record.pid)) { accept(record); continue; }
         // Runner has its own session/group. Never match the agent's terminal group.
         if (record.group === String(record.pid) && own?.group === record.group ||
-            record.session === String(record.pid) && own?.session === record.session) return record;
+            record.session === String(record.pid) && own?.session === record.session) accept(record);
       } catch { /* stale, replaced, inaccessible, malformed: never authority */ }
     }
   }
-  return undefined;
+  return closest?.record;
 }
