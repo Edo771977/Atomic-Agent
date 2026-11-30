@@ -3,7 +3,7 @@
 Status: current
 Owner: docs/reviews/
 
-The eleventh correction round below refines the sixth round's literal credential-consent strategy, which supersedes earlier script-flow decisions. Earlier sections retain the observed RED cycles and verification history; they are not the current coverage contract. The CLI README owns the current coverage and limits.
+The final regression-only correction round below supersedes earlier coverage claims where they differ. Earlier sections retain observed RED cycles and verification history; they do not promise complete textual recognition. The [guard README](../../src/tools/os/shell-command-guard/README.md), including its known-limit families and planned W5.3 runtime barrier, and the CLI README own the current contract.
 
 PR #307 remains independent of #308. Origin is Edo771977/Atomic-Agent and upstream is AtomicBot-ai/atomic-agent. The first correction round merged fork main d9a07c0165e970f71e31d9c30573d8fc077af497. The original upstream cherry-picks retain their individual -x provenance. New commits use the author's GitHub noreply address.
 
@@ -225,3 +225,22 @@ Local function calls contribute bounded literal positional candidates for loops 
 The [eleventh-round record](w51a-review11.json) preserves RED counts/examples, complete-report hashes, intermediate results and final checks. Focused conservation passes 5,773 assertions with 134 platform skips. The requested full suite passes 12,575, fails 0 and skips 171. Lint, imports:check, typecheck:tests and docs:check pass, retaining 666 existing typing diagnostics without new allowances. All 11 separately run deferred-API absence assertions pass.
 
 The original corpus again yields 7,287 decisions per checkout with zero differences against exact main. The [personal comparison](w51a-review11-personal-parity.json) also has zero differences across 348 analyses, 4,176 decisions and 303 structural comparisons. Temporary probes are removed from both checkouts; corpus files have no PR diff. All 18 added test files remain critical, with 145 unique registrations; this round adds cases only to an existing file. The original seven calculated-credential assertions and excluded source areas are unchanged; #260/#261 remain absent and #266 stays open.
+
+## Final regression-only correction round
+
+Main 711271afb586cd7d0f80dd5050a78cd6b31c3875 is merged first without conflicts in 5d315e5f1, including #326, #343, #345, #346 and #347. The verification fetch confirms it unchanged. Per the owner's decision, this round fixes regressions/ordinary-command false positives and adds no recognition rule. The runtime barrier remains planned for W5.3.
+
+| Point | Commit | Observed RED before correction |
+| --- | --- | --- |
+| 1. Producer provenance, q4b conservation | fccad9edb | verify-credential-literal-forms.test.ts: 28 failed, 4,091 controls passed. All seven innocuous lines failed at levels 1/5 on shell/verify; the supplied q4b forms already passed before the change. Final gate tests omit saved rules at level 5 and use saved allow at level 1. |
+| 2. Family-level recognition limits | This commit | credential-coverage-doc.test.ts: one failed, 15 controls passed before the guard README existed. The contract checks coverage-family names, defense in depth and W5.3; it adds no operational bypass test. |
+
+The readsInput shortcut is removed. File writers, pipeline producers and same-name literal environment assignments contribute visible origin text to the existing predicate, rather than bypassing it. That origin plus operands of the same command must form the protected operation; a program-only origin remains supported. Reader families, direct CLI evaluation, B1 precedence, explicit consent metadata and independent calculated-program/origin-marker controls are unchanged. The final focused gate matrix passes 4,127 assertions, including all 160 q4b gate checks and all 28 negative checks.
+
+The user's exact q4b_origin_file_var definitions retain 40/40 one-shot forms, checked at levels 1/5 on shell and verify with saved allow and fake execution. The seven ordinary lines match both exact main and head 82743a193 across 147 real shell/ApprovalGate decisions per checkout with zero differences; all 49 level-5 combinations per checkout dispatch the fake executor without a prompt. The seven-line dataset is separate from the unchanged original corpus. This comparison checkout is detached and shares only the unchanged lockfile dependencies.
+
+The guard README's “Limiti noti del riconoscimento testuale” documents partial file readers, copy/move relations, calculated paths, functions/indirect calls, fragmented text, disk scripts and quoting differences by family only. Recognition is defense in depth, not the W5.3 runtime barrier. No new operational evasion examples or tests requiring an unconsented protected operation to pass are added. The CLI wording is aligned; #266 remains open.
+
+The [final verification record](w51a-review12.json) preserves RED counts/examples, complete-report hashes, q4b and ordinary-command comparisons. The exact requested suite passes 12,764, fails zero and skips 171. Lint, imports:check, typecheck:tests and docs:check pass; current main's 665 explicit type diagnostics remain without a new allowance. All 11 deferred-API absence assertions pass.
+
+The original corpus again yields 7,287 decisions per checkout with zero differences against exact main. The [personal comparison](w51a-review12-personal-parity.json) also has zero differences across 348 analyses, 4,176 decisions and 303 structural comparisons. Transient probes are removed from all three checkouts; corpus files have no PR diff. All 18 added test files remain critical, with 145 unique registrations; this round adds cases to existing files only. Original calculated-credential assertions and excluded source areas remain unchanged relative to main; #260/#261 stay absent.

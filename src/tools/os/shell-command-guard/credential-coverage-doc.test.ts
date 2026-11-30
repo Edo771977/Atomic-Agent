@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkShellCommandGuard } from "./index.js";
 
+it("documents family-level textual limits and the planned runtime barrier", () => {
+  const text = readFileSync(new URL("./README.md", import.meta.url), "utf8");
+  for (const term of ["## Limiti noti del riconoscimento testuale", "difesa in profondità", "W5.3", "lettori di file", "copie e spostamenti", "percorsi calcolati", "funzioni e chiamate indirette", "testo frammentato", "script su disco", "quoting"]) expect(text).toContain(term);
+});
+
 it("states when for/select lists and printf assign protected command text", () => {
   const text = readFileSync(new URL("../../../cli/README.md", import.meta.url), "utf8");
   for (const term of ["for/select list", "printf -v", "command body"]) expect(text).toContain(term);
