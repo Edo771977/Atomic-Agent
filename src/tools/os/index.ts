@@ -4,6 +4,7 @@ import type { ToolRegistry } from "../tool-registry.js";
 import type { DangerousToolOptions } from "../../approval/dangerous-tool.js";
 import type { AtomicAgentConfig } from "../../config/index.js";
 import { buildOsShellTool } from "./shell/shell.js";
+import { withToolRuntimeBoundary } from "../tool-runtime-boundary.js";
 import type { ShellGuardPolicy } from "./shell-command-guard/index.js";
 import type { ShellJobRegistry } from "./shell/shell-jobs.js";
 import { osFsReadTool } from "./fs/fs-read.js";
@@ -268,7 +269,7 @@ export function registerOsTools(
         })
       : undefined;
   registry.register(
-    buildOsShellTool({
+    withToolRuntimeBoundary(buildOsShellTool({
       approvals: options.approvals,
       approvalRequired: options.approvalRequired,
       defaultTimeoutMs: options.config.tools.shell.defaultTimeoutMs,
@@ -280,7 +281,7 @@ export function registerOsTools(
         ? {}
         : { shellPolicy: options.shellPolicy }),
       ...(options.shellJobs === undefined ? {} : { jobs: options.shellJobs }),
-    }),
+    }), options.approvals, options.stateDir),
   );
   // One option bag for every tool that replaces file content, so the
   // write, the edit, the patch and the restore share the store that

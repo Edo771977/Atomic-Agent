@@ -384,6 +384,7 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
           sessionId: ctx.sessionId,
           tool: "os.shell.run",
           category: dangerous ? "shell_dangerous" : "shell",
+          ...(guardVerdict.rule.startsWith("dangerous.secrets_") ? { runtimeCredentialConsent: true as const } : {}),
           reason:
             `${guardVerdict.reason} in ${cwd}` +
             // The user approves the lifetime too: a background command

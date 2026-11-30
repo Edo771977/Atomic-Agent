@@ -1,4 +1,5 @@
 import { requirePolicyWebUrl } from "../../policy/policy-web.js";
+import { createToolExecution, runInToolExecution, VERIFY_TOOL_EXECUTION } from "../../approval/tool-execution-context.js";
 import { verifyPageFolderKey } from "../../approval/verify-page-folder.js";
 import { activePolicy } from "../../policy/policy-active.js";
 import { policyCallRefusal, policyCallAsks } from "../../policy/policy-enforce.js";
@@ -274,6 +275,7 @@ export async function authorizeVerifyBatch(
     const prompt = {
       sessionId: ctx.sessionId, tool: "verify.run",
       category: dangerous ? "shell_dangerous" as const : ui ? "verify_ui_detector" as const : isLocalPageProbe(logical, cwd, project) ? "verify_page_local" as const : "shell" as const,
+      ...(credentialConsent ? { runtimeCredentialConsent: true as const } : {}),
       reason: logical.kind === "files" ? `verify file names and types in ${maskVerificationSecrets(cwd, previewKnown)}`
         : ui
         ? `verify UI with ${maskVerificationSecrets(detector!.file, previewKnown)} on ${maskVerificationSecrets(uiTarget!, previewKnown)}`
@@ -355,6 +357,8 @@ export async function authorizeVerifyBatch(
     }
   }
   for (const { prompt, cwd, logical, spec, detector, serviceUrl, urls, credentialConsent } of plans) {
+    const execution = createToolExecution({ approvals: options.approvals, sessionId: ctx.sessionId, tool: "verify.run", workdir: project, signal: ctx.signal });
+    Object.defineProperty(spec, VERIFY_TOOL_EXECUTION, { value: execution });
     ctx.signal.throwIfAborted();
     if (uiVerificationUnavailable(spec) !== undefined) continue;
     if (logical.kind === "ui" && options.continueOnUiApprovalDenial && options.approvalRequired &&
@@ -403,7 +407,7 @@ export async function authorizeVerifyBatch(
       ? options.approvals.offerVerifyPageTurnGrant?.(ctx.sessionId, cwd)
       : undefined;
     try {
-      const outcome = await requireApproval(organizationAsk ? { ...options, approvalRequired: true } : options, prompt, ctx.signal, organizationAsk || credentialConsent ? true : undefined);
+      const outcome = await runInToolExecution(execution, () => requireApproval(organizationAsk ? { ...options, approvalRequired: true } : options, prompt, ctx.signal, organizationAsk || credentialConsent ? true : undefined));
       const actualArgs = Array.isArray(spec.args) ? spec.args : [];
       const pin = outcome.pinnedExec;
       if (logical.kind === "ui" || pin === undefined || pin.argv.length !== actualArgs.length + 1 ||

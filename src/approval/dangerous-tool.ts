@@ -17,6 +17,8 @@ export interface DangerousToolOptions {
 }
 
 export interface ApprovalPrompt {
+  /** Host-only provenance: the existing textual credential/CLI guard requested this one-shot. */
+  runtimeCredentialConsent?: true;
   sessionId: string;
   tool: string;
   /** Request category — decides at which approval level the prompt goes silent. */
@@ -229,7 +231,7 @@ export async function requireApproval(
       declinedEarlier: decision.declinedEarlier === true,
     });
   }
-  if (requireExplicitDecision && prompt.category === "shell_dangerous" && decision.automatic !== true) noteExplicitToolConsent();
+  if (requireExplicitDecision && prompt.runtimeCredentialConsent && decision.automatic !== true) noteExplicitToolConsent();
   // A retarget is only meaningful for a request that offered one. A host
   // that returns `pathOverride` for a call with no `redirectablePath` is
   // answering a question nobody asked, so it is dropped here rather than

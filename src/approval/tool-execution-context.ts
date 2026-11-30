@@ -8,6 +8,9 @@ export interface ToolExecutionContext {
   tool: string;
   workdir: string;
   signal: AbortSignal;
+  stateDir?: string;
+  /** Host-only test seam; never taken from tool arguments or the child environment. */
+  discoveryDir?: string;
   explicitCredits: number;
 }
 const store = new AsyncLocalStorage<ToolExecutionContext>();

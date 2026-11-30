@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawnAttestedCommand } from "./spawn-attested-command.js";
 
 import { buildCommandEnv } from "./command-env.js";
 import { killProcessTree } from "./kill-process-tree.js";
@@ -99,7 +99,7 @@ export async function runCommand(
   const timeoutMs = options.timeoutMs ?? 60_000;
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   return new Promise<CommandResult>((resolve, reject) => {
-    const child = spawn(command, args, {
+    const child = spawnAttestedCommand(command, args, {
       cwd: options.cwd,
       env: options.env ?? buildCommandEnv(process.env),
       shell: options.shell ?? false,

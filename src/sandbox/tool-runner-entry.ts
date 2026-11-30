@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { unlinkSync } from "node:fs";
+import { unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readProcessTable } from "./tool-process-identity.js";
 import { writeToolRunnerRecord, type ToolRunnerRecord } from "./tool-runner-registry.js";
@@ -8,31 +8,37 @@ import type { ToolRunnerPayload } from "./tool-runner.js";
 /** Internal entry. All launch configuration comes from the host, never model args. */
 export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
   const windows = process.platform === "win32";
-  const pid = windows ? process.ppid : process.pid;
-  const identity = readProcessTable().get(pid);
-  if (!identity) throw new Error("Cannot establish the runner's process start time");
-  const record: ToolRunnerRecord = {
-    version: 1, pid, startTime: identity.startTime, executionId: payload.executionId,
-    stateDir: payload.stateDir, endpoint: payload.endpoint ?? "",
-    ...(identity.group === undefined ? {} : { group: identity.group }),
-    ...(identity.session === undefined ? {} : { session: identity.session }),
-    ...(windows ? { job: `Local\\atag-${payload.executionId}` } : {}),
-  };
+  // Source-mode loaders may already own a compiler helper. It is part of the
+  // trusted runner, not a command descendant whose completion we must await.
+  const initialTable = windows ? undefined : readProcessTable();
+  const initialChildren = new Set([...(initialTable?.values() ?? [])].filter(p => p.ppid === process.pid).map(p => `${p.pid}:${p.startTime}`));
   const paths: string[] = [];
   try {
-    for (const dir of new Set([join(payload.stateDir, "tool-runners"), payload.discoveryDir])) paths.push(writeToolRunnerRecord(dir, record));
+    if (!windows) {
+      const identity = initialTable?.get(process.pid);
+      if (!identity) throw new Error("Cannot establish the runner's process start time");
+      const record: ToolRunnerRecord = {
+        version: 1, ...identity, executionId: payload.executionId, stateDir: payload.stateDir, endpoint: payload.endpoint ?? "",
+        policyEnv: Object.fromEntries(Object.entries(payload.env).filter(([key, value]) => key.startsWith("ATOMIC_AGENT_POLICY_") && typeof value === "string")) as Record<string, string>,
+      };
+      for (const dir of new Set([join(payload.stateDir, "tool-runners"), payload.discoveryDir])) paths.push(writeToolRunnerRecord(dir, record));
+    }
     const child = spawn(payload.command, payload.args, {
       cwd: payload.cwd, env: payload.env, stdio: "inherit", windowsHide: true,
+      ...(payload.shell ? { shell: payload.shell } : {}),
       ...(payload.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
     });
     const result = await new Promise<number>((resolve, reject) => {
-      child.on("error", reject);
+      child.on("error", error => {
+        writeFileSync(join(payload.stateDir, "tool-runners", `${payload.executionId}.error.json`), JSON.stringify({ code: (error as NodeJS.ErrnoException).code, message: error.message }), { mode: 0o600, flag: "wx" });
+        reject(error);
+      });
       child.on("exit", (code, signal) => resolve(code ?? (signal ? 128 : 1)));
     });
     if (process.platform === "linux") {
       // A subreaper adopts orphaned grandchildren even after setsid/double fork.
       // Keep its attestation live until the last non-zombie descendant exits.
-      while ([...readProcessTable().values()].some(p => p.ppid === process.pid)) await new Promise(resolve => setTimeout(resolve, 50));
+      while ([...readProcessTable().values()].some(p => p.ppid === process.pid && !initialChildren.has(`${p.pid}:${p.startTime}`))) await new Promise(resolve => setTimeout(resolve, 50));
     }
     process.exitCode = result;
   } finally {

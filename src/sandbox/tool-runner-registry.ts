@@ -14,6 +14,7 @@ export interface ToolRunnerRecord {
   group?: string;
   session?: string;
   job?: string;
+  policyEnv?: Record<string, string>;
 }
 /** OS account home, not HOME/USERPROFILE/XDG or any child-supplied environment. */
 export function toolRunnerDiscoveryDir(): string {
@@ -79,6 +80,10 @@ export function findToolRunner(options: {
   platform?: NodeJS.Platform;
   isInJob?: (pid: number, job: string) => boolean;
 } = {}): ToolRunnerRecord | undefined {
+  const dirs = (options.registryDirs ?? [toolRunnerDiscoveryDir()]).filter(dir => {
+    try { return readdirSync(dir).some(name => /^[a-f0-9]{32}\.json$/.test(name)); } catch { return false; }
+  });
+  if (!dirs.length) return undefined;
   const pid = options.pid ?? process.pid;
   const platform = options.platform ?? process.platform;
   const table = options.table ?? readProcessTable();
@@ -89,7 +94,7 @@ export function findToolRunner(options: {
     ancestors.add(current.pid); current = table.get(current.ppid);
   }
   if (current) return undefined;
-  for (const dir of options.registryDirs ?? [toolRunnerDiscoveryDir()]) {
+  for (const dir of dirs) {
     if (!ownerOnlyPath(dir, true)) continue;
     for (const name of readdirSync(dir).filter(name => /^[a-f0-9]{32}\.json$/.test(name)).slice(0, 4096)) {
       try {

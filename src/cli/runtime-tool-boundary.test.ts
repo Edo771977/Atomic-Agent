@@ -1,0 +1,60 @@
+import { afterEach, expect, it } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawn } from "node:child_process";
+import { createToolExecution, runInToolExecution } from "../approval/tool-execution-context.js";
+import { ApprovalGate } from "../approval/approval-gate.js";
+import { spawnAttestedCommand } from "../sandbox/spawn-attested-command.js";
+import { requireApproval } from "../approval/dangerous-tool.js";
+
+const roots: string[] = [];
+afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
+function fixture() {
+  const root = mkdtempSync(join(tmpdir(), "atag-cli-boundary-")); roots.push(root);
+  const discoveryDir = join(root, "discovery");
+  const module = new URL("./runtime-tool-boundary.ts", import.meta.url).href;
+  const code = `import(${JSON.stringify(module)}).then(async m=>{const result=await m.enforceCliToolBoundary(['import','--help'],{registryDirs:[${JSON.stringify(discoveryDir)}]});console.log(result===undefined?'allowed':'refused');process.exitCode=result??0})`;
+  return { root, discoveryDir, args: ["--import", import.meta.resolve("tsx"), "--input-type=module", "-e", code] };
+}
+function collect(child: ReturnType<typeof spawn>) {
+  let stdout = "", stderr = "";
+  child.stdout!.on("data", bytes => { stdout += bytes; }); child.stderr!.on("data", bytes => { stderr += bytes; });
+  child.stdin?.end();
+  return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+    child.on("error", reject); child.on("close", code => resolve({ code, stdout, stderr }));
+  });
+}
+it("outside a tool runner the inert CLI operation needs no consent", async () => {
+  const f = fixture();
+  expect(await collect(spawn(process.execPath, f.args, { cwd: f.root, env: {}, windowsHide: true }))).toMatchObject({ code: 0, stdout: "allowed\n" });
+}, 30_000);
+it("an environment-cleared indirect CLI requests one real approval", async () => {
+  const f = fixture(); let prompts = 0;
+  const gate = new ApprovalGate({ level: 5, emit: req => { prompts++; gate.resolve({ approvalId: req.approvalId, approved: true }); } });
+  const context = createToolExecution({ approvals: gate, sessionId: "fixture", tool: "os.shell.run", workdir: f.root, stateDir: f.root, discoveryDir: f.discoveryDir, signal: new AbortController().signal });
+  const indirect = `require('node:child_process').spawnSync(${JSON.stringify(process.execPath)},${JSON.stringify(f.args)},{env:{},stdio:'inherit'});`;
+  const child = runInToolExecution(context, () => spawnAttestedCommand(process.execPath, ["-e", indirect], { cwd: f.root, env: { ATOMIC_AGENT_TOOL_CHILD: "1" } }));
+  expect(await collect(child)).toMatchObject({ code: 0, stdout: "allowed\n", stderr: "" });
+  expect(prompts).toBe(1);
+}, 45_000);
+it("a headless registered runner refuses before the inert operation", async () => {
+  const f = fixture();
+  const gate = new ApprovalGate({ level: 5, emit: () => { throw new Error("no host"); } });
+  gate.setSessionPolicy("fixture", { onPrompt: "refuse", reason: "headless" });
+  const context = createToolExecution({ approvals: gate, sessionId: "fixture", tool: "verify.run", workdir: f.root, stateDir: f.root, discoveryDir: f.discoveryDir, signal: new AbortController().signal });
+  const child = runInToolExecution(context, () => spawnAttestedCommand(process.execPath, f.args, { cwd: f.root, env: { ATOMIC_AGENT_TOOL_CHILD: "1" } }));
+  const result = await collect(child);
+  expect(result.code).toBe(77); expect(result.stdout).toBe("refused\n"); expect(result.stderr).toContain("consent");
+}, 45_000);
+it("a textual one-shot is reused once by the same real execution", async () => {
+  const f = fixture(); let prompts = 0;
+  const gate = new ApprovalGate({ level: 5, emit: req => { prompts++; gate.resolve({ approvalId: req.approvalId, approved: true }); } });
+  const context = createToolExecution({ approvals: gate, sessionId: "fixture", tool: "os.shell.run", workdir: f.root, stateDir: f.root, discoveryDir: f.discoveryDir, signal: new AbortController().signal });
+  const result = await runInToolExecution(context, async () => {
+    await requireApproval({ approvals: gate, approvalRequired: true }, { sessionId: "fixture", tool: "os.shell.run", category: "shell_dangerous", reason: "import or dynamically choose an agent CLI operation", commandSegments: [["atag", "import", "--help"]] }, context.signal, true);
+    return collect(spawnAttestedCommand(process.execPath, f.args, { cwd: f.root, env: { ATOMIC_AGENT_TOOL_CHILD: "1" } }));
+  });
+  expect(result).toMatchObject({ code: 0, stdout: "allowed\n", stderr: "" });
+  expect(prompts).toBe(1);
+}, 45_000);

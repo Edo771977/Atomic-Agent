@@ -1,4 +1,5 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { type ChildProcess } from "node:child_process";
+import { spawnAttestedCommand } from "./spawn-attested-command.js";
 
 import { CappedOutput } from "./capped-output.js";
 import { buildCommandEnv, withoutServeApiKey } from "./command-env.js";
@@ -144,7 +145,7 @@ export function startCommandJob(
 ): CommandJob {
   const startedAt = Date.now();
   const cap = options.maxOutputBytes ?? DEFAULT_JOB_OUTPUT_BYTES;
-  const child = spawn(command, args, {
+  const child = spawnAttestedCommand(command, args, {
     cwd: options.cwd,
     env: options.env ? withoutServeApiKey(options.env) : buildCommandEnv(process.env),
     stdio: ["pipe", "pipe", "pipe"],
