@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import type { DrainOutcome } from "../tasks/task-runner.js";
 import { TaskStore } from "../tasks/task-store.js";
+import { StructuredLogger, type LogRecord } from "../tracing/structured-logger.js";
 import { FileTriggerManager } from "./file-trigger-manager.js";
 import { Scheduler, type SchedulerClock } from "./scheduler.js";
 import type { SchedulerLeadership } from "./scheduler-leadership.js";
@@ -35,6 +36,7 @@ beforeEach(() => {
   stateDir = mkdtempSync(join(tmpdir(), "file-trigger-handover-"));
 });
 afterEach(() => {
+  vi.useRealTimers();
   for (const store of stores.splice(0)) store.close();
   rmSync(stateDir, { recursive: true, force: true });
 });
@@ -55,24 +57,134 @@ function world() {
     };
     const { factory, watches } = fakeWatcherFactory();
     const out = recorder();
+    const records: LogRecord[] = [];
     let scheduler: Scheduler | null = null;
     const manager = new FileTriggerManager({
       definitions, factory, fs: disk.fs, clock: time.clock, homeDir: HOME, ...durableFire(out),
       confirmLeader: () => scheduler?.confirmLeadership() ?? false,
+      logger: new StructuredLogger({ level: "debug", sinks: [record => records.push(record)] }),
     });
-    const leadership: SchedulerLeadership = { isLeader: () => holder.pid === pid, release: () => {} };
+    const release = vi.fn();
+    const leadership: SchedulerLeadership = { isLeader: () => holder.pid === pid, release };
     scheduler = new Scheduler({
       taskRunner: { runDue: vi.fn().mockResolvedValue(outcome) },
       tickMs: 5_000, batch: 1, clock, leadership,
       onLeadershipChange: (leading) => manager.setLeader(leading),
     });
     scheduler.start();
-    return { scheduler, manager, watches, out, tick: () => handlers[0]!() };
+    return { scheduler, manager, watches, out, records, release, tick: () => handlers[0]!() };
   };
   return { disk, time, holder, processOn };
 }
 
 describe("file triggers across a leadership hand-over (ATO-2508)", () => {
+  it.each(["pending", "in-flight"])("bounds scheduler shutdown with a blocked %s stat and releases leadership", async (phase) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const w = world(); const a = w.processOn("A");
+    a.tick(); await settle(); a.watches[0]!.listeners.onReady();
+    const file = join(INBOX, "blocked.pdf"); w.disk.write(file, "%PDF");
+    const originalStat = w.disk.fs.stat;
+    let finishStat!: (value: Awaited<ReturnType<typeof originalStat>>) => void;
+    w.disk.fs.stat = path => path === file
+      ? new Promise(resolve => { finishStat = resolve; }) : originalStat(path);
+    a.watches[0]!.listeners.onEvent("add", file);
+    const oldWatcher = a.manager.watcher("inbox")!;
+    const forget = vi.spyOn(stores[stores.length - 1]!, "forgetFileTrigger");
+    if (phase === "in-flight") {
+      w.time.flush(); await settle();
+      // This callback is queued behind the blocked stat, and must be abandoned too.
+      a.watches[0]!.listeners.onEvent("unlink", join(INBOX, "removed.pdf"));
+    }
+    const stopped = vi.fn();
+    const stopping = a.scheduler.stop().then(stopped);
+    await settle();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(stopped).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(stopped).toHaveBeenCalledOnce();
+    expect(a.release).toHaveBeenCalledOnce();
+    expect(oldWatcher.isStopped).toBe(true);
+    expect(a.records.some(record => record.level === "warn" && /stop grace expired/.test(record.message))).toBe(true);
+    expect(w.time.pending()).toBe(0);
+    // Finishing an abandoned native operation must not file a late task.
+    finishStat(await originalStat(file));
+    await oldWatcher.whenIdle(); await stopping;
+    expect(a.out.fired).toEqual([]);
+    expect(forget).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("can reacquire leadership after abandoning a blocked pending stat", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const w = world(); const a = w.processOn("A");
+    a.tick(); await settle(); a.watches[0]!.listeners.onReady();
+    const file = join(INBOX, "blocked-handover.pdf"); w.disk.write(file, "%PDF");
+    const originalStat = w.disk.fs.stat;
+    let finishStat!: (value: Awaited<ReturnType<typeof originalStat>>) => void;
+    w.disk.fs.stat = path => path === file
+      ? new Promise(resolve => { finishStat = resolve; }) : originalStat(path);
+    a.watches[0]!.listeners.onEvent("add", file);
+    const oldWatcher = a.manager.watcher("inbox")!;
+    const lost = a.manager.setLeader(false);
+    const resumed = vi.fn();
+    const regained = a.manager.setLeader(true).then(resumed);
+    await settle(); await vi.advanceTimersByTimeAsync(2000);
+    expect(resumed).toHaveBeenCalledOnce();
+    expect(a.watches).toHaveLength(2);
+    expect(a.watches[0]!.closed).toBe(true);
+    finishStat(await originalStat(file));
+    await oldWatcher.whenIdle(); await lost; await regained;
+    expect(a.out.fired).toEqual([]);
+    a.watches[1]!.listeners.onReady();
+    const next = join(INBOX, "after-reacquire.pdf"); w.disk.write(next, "%PDF");
+    a.watches[1]!.listeners.onEvent("add", next);
+    w.time.flush(); await a.manager.watcher("inbox")!.whenIdle();
+    expect(a.out.fired).toHaveLength(1);
+    await a.scheduler.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("delivers pending events on scheduler stop without consuming the stop grace", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const w = world(); const a = w.processOn("A");
+    a.tick(); await settle(); a.watches[0]!.listeners.onReady();
+    const file = join(INBOX, "pending-at-shutdown.pdf"); w.disk.write(file, "%PDF");
+    a.watches[0]!.listeners.onEvent("add", file);
+    const stopped = vi.fn();
+    const stopping = a.scheduler.stop().then(stopped);
+    await settle();
+    expect(stopped).toHaveBeenCalledOnce();
+    expect(a.release).toHaveBeenCalledOnce();
+    expect(a.out.fired).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+    await stopping;
+  });
+
+  it("delivers pending events when the old leader ticks before debounce finishes", async () => {
+    const w = world();
+    const a = w.processOn("A"); const b = w.processOn("B");
+    a.tick(); b.tick(); await settle();
+    a.watches[0]!.listeners.onReady();
+    const file = join(INBOX, "pending-at-loss.pdf");
+    w.disk.write(file, "%PDF");
+    a.watches[0]!.listeners.onEvent("add", file);
+    const oldWatcher = a.manager.watcher("inbox")!;
+    w.holder.pid = "B";
+    b.tick(); await settle();
+    b.watches[0]!.listeners.onEvent("add", file); // Initial scan, ignored.
+    b.watches[0]!.listeners.onReady();
+    a.tick(); await settle(); // Loss noticed before the debounce timer.
+    w.time.flush(); await oldWatcher.whenIdle();
+    expect(a.watches[0]!.closed).toBe(true);
+    expect(a.out.fired.length + b.out.fired.length).toBe(1);
+
+    // A late delivery from B must lose the atomic claim.
+    b.watches[0]!.listeners.onEvent("add", file);
+    w.time.flush(); await b.manager.watcher("inbox")!.whenIdle();
+    expect(a.out.fired.length + b.out.fired.length).toBe(1);
+    await a.scheduler.stop(); await b.scheduler.stop();
+  });
+
   it("forgets the durable receipt when a file is removed and restored with identical metadata", async () => {
     const w = world(); const a = w.processOn("A");
     a.tick(); await settle(); a.watches[0]!.listeners.onReady();

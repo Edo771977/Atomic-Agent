@@ -1,8 +1,10 @@
-import { readFile, stat } from "node:fs/promises";
+import { constants, type BigIntStats } from "node:fs";
+import { lstat, open, realpath, stat, type FileHandle } from "node:fs/promises";
 import { extname } from "node:path";
 import type { StructuredLogger } from "../../tracing/structured-logger.js";
 import { resolveUserPath } from "../os/expand-home.js";
 import { sniffImageType } from "./sniff-image-type.js";
+import type { VisionReadFile } from "./read-paths.js";
 
 const MIME_BY_EXT: ReadonlyMap<string, string> = new Map([
   [".png", "image/png"],
@@ -27,6 +29,8 @@ export interface LoadedImage {
 }
 
 export interface LoadImageOptions {
+  /** Fresh registry stamp; null means no file could be sealed at dispatch. */
+  admittedFile?: VisionReadFile | null;
   /**
    * Optional — used only to warn when the extension contradicts the
    * bytes. The load succeeds either way; this is a breadcrumb for the
@@ -44,6 +48,13 @@ export interface LoadImageOptions {
    * guard, for callers with no cap of their own.
    */
   maxBytes?: number | undefined;
+}
+
+export class ImageFileNotFoundError extends Error {
+  constructor(readonly path: string) {
+    super(`image file not found: ${path}`);
+    this.name = "ImageFileNotFoundError";
+  }
 }
 
 export class UnsupportedImageFormatError extends Error {
@@ -67,9 +78,9 @@ export class UnsupportedImageFormatError extends Error {
  * file that grows between the two.
  */
 export class ImageTooLargeError extends Error {
-  constructor(path: string, size: number, maxBytes: number) {
+  constructor(path: string, size: number, maxBytes: number, measurement: "disk" | "read" = "disk") {
     super(
-      `image ${path} exceeds maxImageBytes=${maxBytes} (${size} bytes on disk)`,
+      `image ${path} exceeds maxImageBytes=${maxBytes} (${size} bytes ${measurement === "read" ? "read" : "on disk"})`,
     );
     this.name = "ImageTooLargeError";
   }
@@ -137,14 +148,20 @@ export async function loadImageFile(
   const absolute = resolveUserPath(inputPath, workingDir);
   const ext = extname(absolute).toLowerCase();
   const fromExtension = MIME_BY_EXT.get(ext);
-  const stats = await stat(absolute);
-  if (!stats.isFile()) {
-    throw new NotARegularFileError(absolute);
+  let buffer: Buffer;
+  try { buffer = await readPinnedImage(absolute, options); }
+  catch (error) {
+    const code = (error as NodeJS.ErrnoException | null)?.code;
+    if (code === "ELOOP") throw imageChanged(absolute);
+    if (code === "ENOENT" || code === "ENOTDIR") {
+      // Proc/dev aliases can stat successfully although realpath cannot name
+      // their pipe:[inode] target. Check metadata only; never open/read it.
+      const metadata = await stat(absolute).catch(() => undefined);
+      if (metadata && !metadata.isFile()) throw new NotARegularFileError(absolute);
+      throw new ImageFileNotFoundError(absolute);
+    }
+    throw error;
   }
-  if (options.maxBytes !== undefined && stats.size > options.maxBytes) {
-    throw new ImageTooLargeError(absolute, stats.size, options.maxBytes);
-  }
-  const buffer = await readFile(absolute);
   const bytes = new Uint8Array(
     buffer.buffer,
     buffer.byteOffset,
@@ -176,4 +193,55 @@ export async function loadImageFile(
     mimeType,
     mimeTypeSource: fromBytes !== null ? "bytes" : "extension",
   };
+}
+
+function imageChanged(path: string): Error {
+  return new Error(`image ${path} changed after read admission; retry with the current path`);
+}
+
+function sameFile(a: Pick<BigIntStats, "dev" | "ino">, b: Pick<BigIntStats, "dev" | "ino">): boolean {
+  return a.dev === b.dev && a.ino === b.ino;
+}
+
+/** Read the verified descriptor, never reopen the pathname after its check. */
+async function readPinnedImage(absolute: string, options: LoadImageOptions): Promise<Buffer> {
+  const changed = () => imageChanged(absolute);
+  const actual = await realpath(absolute);
+  if (options.admittedFile === null) throw changed();
+  if (options.admittedFile && actual !== options.admittedFile.path) throw changed();
+  const before = await lstat(actual, { bigint: true });
+  if (!before.isFile()) throw new NotARegularFileError(absolute);
+  if (options.admittedFile && !sameFile(before, options.admittedFile)) throw changed();
+  const checkSize = (size: number, measurement: "disk" | "read" = "disk") => {
+    if (options.maxBytes !== undefined && size > options.maxBytes) throw new ImageTooLargeError(absolute, size, options.maxBytes, measurement);
+  };
+  checkSize(Number(before.size));
+  const file = await open(actual, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const opened = await file.stat({ bigint: true });
+    if (!opened.isFile() || !sameFile(before, opened) || (options.admittedFile && !sameFile(opened, options.admittedFile))) throw changed();
+    // Also covers a swapped parent on systems without O_NOFOLLOW (Windows).
+    if (await realpath(absolute) !== actual || !sameFile(opened, await lstat(actual, { bigint: true }))) throw changed();
+    checkSize(Number(opened.size));
+    const buffer = options.maxBytes === undefined ? await file.readFile() : await readAtMost(file, options.maxBytes + 1);
+    checkSize(buffer.byteLength, "read");
+    const after = await file.stat({ bigint: true });
+    if (await realpath(absolute) !== actual || !sameFile(opened, await lstat(actual, { bigint: true })) ||
+        !sameFile(opened, after) || opened.size !== after.size || opened.mtimeNs !== after.mtimeNs || opened.ctimeNs !== after.ctimeNs) throw changed();
+    return buffer;
+  } finally { await file.close(); }
+}
+
+/** Bound bytes obtained from a growing file as well as allocations per read. */
+async function readAtMost(file: FileHandle, limit: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  while (size < limit) {
+    const chunk = Buffer.allocUnsafe(Math.min(64 * 1024, limit - size));
+    const { bytesRead } = await file.read({ buffer: chunk, offset: 0, length: chunk.byteLength, position: null });
+    if (bytesRead === 0) break;
+    chunks.push(chunk.subarray(0, bytesRead));
+    size += bytesRead;
+  }
+  return Buffer.concat(chunks, size);
 }

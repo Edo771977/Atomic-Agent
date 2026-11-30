@@ -4,6 +4,7 @@ import type { StructuredLogger } from "../tracing/structured-logger.js";
 import { isInIgnoredDir, matchesTriggerGlob } from "./file-trigger-guard.js";
 import { LogTail, type FileTriggerReader } from "./file-trigger-tail.js";
 import { renderFileTriggerTemplate } from "./file-trigger-template.js";
+import { settleWithGrace } from "./scheduler-settle.js";
 
 /**
  * One running file trigger (ATO-441): a filesystem watcher on one path,
@@ -82,11 +83,14 @@ export interface FileTriggerWatcherOptions {
 
 /** How many `path|mtime|size` signatures one trigger remembers. */
 const SEEN_LIMIT = 2_000;
+/** Bound pending delivery and handle closure, even on an unreachable mount. */
+const FILE_TRIGGER_STOP_GRACE_MS = 2_000;
 
 export class FileTriggerWatcher {
   private handle: FileWatchHandle | null = null;
   private ready = false;
   private stopped = false;
+  private stopping = false;
   private readonly known = new Set<string>();
   private readonly pending = new Map<string, { kind: WatchEventKind; timer: unknown }>();
   private readonly seen = new Map<string, string>();
@@ -133,23 +137,40 @@ export class FileTriggerWatcher {
     return this.work;
   }
 
-  async stop(): Promise<void> {
-    this.stopped = true;
-    for (const { timer } of this.pending.values()) this.options.clock.clearTimeout(timer);
+  async stop(deliverPending = false): Promise<void> {
+    this.stopping = true;
+    for (const [path, { kind, timer }] of this.pending) {
+      this.options.clock.clearTimeout(timer);
+      if (deliverPending) this.enqueueWork(() => this.process(path, kind));
+    }
     this.pending.clear();
+    // Stop intake first, then finish delivered events through the atomic claim.
+    // Ordinary stop/reload/error still discards pending and in-flight work.
     const handle = this.handle;
     this.handle = null;
-    if (handle) {
-      try {
-        await handle.close();
-      } catch {
-        // a watcher that fails to close has nothing left to tell us
-      }
+    // Close intake concurrently: closing the native watcher may itself stall.
+    const closing = Promise.resolve().then(() => handle?.close()).catch(() => {});
+    if (!deliverPending) this.stopped = true;
+    let finished = false;
+    const finishing = (async () => {
+      if (deliverPending) await this.work;
+      this.stopped = true;
+      await closing;
+      finished = true;
+    })();
+    await settleWithGrace(finishing, FILE_TRIGGER_STOP_GRACE_MS);
+    // Fence late stat/read completions and queued callbacks before returning.
+    this.stopped = true;
+    if (!finished) {
+      this.options.logger?.warn("file trigger: stop grace expired; discarding remaining events", {
+        trigger: this.options.name,
+        graceMs: FILE_TRIGGER_STOP_GRACE_MS,
+      });
     }
   }
 
   private onEvent(kind: WatchEventKind, path: string): void {
-    if (this.stopped) return;
+    if (this.stopped || this.stopping) return;
     const { root, config, rootIsFile } = this.options;
     if (isInIgnoredDir(root, path)) return;
     if (!rootIsFile && !matchesTriggerGlob(root, path, config.glob)) return;
@@ -188,7 +209,7 @@ export class FileTriggerWatcher {
   }
 
   private enqueueWork(job: () => Promise<void>): void {
-    this.work = this.work.then(job).catch((err: unknown) => {
+    this.work = this.work.then(() => this.stopped ? undefined : job()).catch((err: unknown) => {
       this.options.logger?.warn("file trigger: handling a file failed", {
         trigger: this.options.name,
         error: err instanceof Error ? err.message : String(err),

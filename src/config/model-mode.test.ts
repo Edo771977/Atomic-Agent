@@ -104,3 +104,8 @@ describe("model mode configuration", () => {
     expect(() => parseLlmProviderEntry({ ...provider, modelModes: value }, "provider")).toThrow(/provider.modelModes/);
   });
 });
+
+it.each([74, 80])("preserves cloud text policy through the vision migration (v%s)", version => {
+  const parsed = parseUserConfigFile({ version, llm: { activeTextProvider: "remote", providers: [{ id: "remote", kind: "openrouter", modelMode: "cloud" }] } });
+  expect(resolveModelMode(captureModelModePolicy(parsed.llm!))).toMatchObject({ mode: "cloud", source: "provider" });
+});

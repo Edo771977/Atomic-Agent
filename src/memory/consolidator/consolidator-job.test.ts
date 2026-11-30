@@ -581,6 +581,33 @@ describe("ConsolidatorJob (phase 5, scenario 5.A)", () => {
     for (const note of notes.slice(0, 3)) expect(h.memoryStore.getConsolidatedInto(note.id)).toBeNull();
   });
 
+  it.each(["project", "global"])("forms the global deploy lesson first when linked groups tie (%s notes inserted first)", async (firstGroup) => {
+    h.dispose();
+    h = makeHarness({ requireSharedTag: true, maxClustersPerTick: 1 });
+    const directories = firstGroup === "project"
+      ? ["/proj/a", "/proj/a", "/proj/a", null, null, null]
+      : [null, null, null, "/proj/a", "/proj/a", "/proj/a"];
+    const notes = directories.map((workingDir, i) => h.memoryStore.store({
+      content: `tied global deploy advice ${i}`, tags: ["deploy"],
+      ...(workingDir === null ? {} : { workingDir }),
+    }));
+    for (let i = 1; i < notes.length; i++) {
+      h.linkStore.add({ fromId: notes[i - 1]!.id, toId: notes[i]!.id, kind: "RELATES_TO" });
+    }
+
+    expect(await h.job.runOnce()).toMatchObject({ clustersConsidered: 1, lessonsCreated: 1 });
+    expect(h.llmCalls).toBe(1);
+    const lessons = h.lessonStore.listIndex();
+    expect(lessons).toHaveLength(1);
+    const lesson = h.lessonStore.getById(lessons[0]!.id)!;
+    expect(lesson.workingDir).toBeNull();
+    expect(lesson.parentIds.slice().sort((a, b) => a - b))
+      .toEqual(notes.filter((note) => note.workingDir === null).map((note) => note.id));
+    for (const note of notes) {
+      expect(h.memoryStore.getConsolidatedInto(note.id)).toBe(note.workingDir === null ? lesson.id : null);
+    }
+  });
+
   it("respects cooldownMs — episodes younger than cooldown are not eligible", async () => {
     // Build a fresh harness with a cooldown of 1h.
     h.dispose();

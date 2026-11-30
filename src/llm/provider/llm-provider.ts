@@ -164,6 +164,8 @@ export interface LlmProvider {
   readonly chatModelId?: string | undefined;
   /** Actual text client's effective base when observable; internal identity metadata, never a logged URL. */
   readonly textRequestBaseUrl?: string | undefined;
+  /** Loaded destination used for image sends, including built-in endpoint defaults. */
+  readonly imageRequestBaseUrl?: string | undefined;
   /**
    * Native tool mapper. Absent for grammar-only llama-server providers
    * where GBNF enforces the wire shape instead.

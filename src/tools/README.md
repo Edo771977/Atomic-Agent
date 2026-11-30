@@ -3,6 +3,8 @@
 Status: current
 Owner: src/tools/
 
+Read scope for general filesystem tools accepts a path inside the roots either lexically or through its real path, preserving linked dependency directories. Consequently a link inside the workspace may refer outside those roots; this is scope discipline rather than filesystem isolation. [Vision](vision/README.md) applies a stricter rule: registered image calls resolve their real targets before scope and use those same targets for loading. This change does not alter `os.fs.read` or other tools' link behavior.
+
 This area owns tool registry and adapters. Read [AGENTS.md](AGENTS.md) before changing it.
 
 ## Entry points

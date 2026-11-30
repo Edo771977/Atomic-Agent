@@ -1,0 +1,803 @@
+{
+  "baseCommit": "624fef99806dace8ede5d2bad21bdbd46ac884d5",
+  "platform": "Windows",
+  "node": "26.13.1",
+  "setup": "npm ci passed",
+  "checks": {
+    "lint": "passed",
+    "imports:check": "passed",
+    "typecheck:tests": "passed",
+    "docs:check": "passed"
+  },
+  "typeDebt": "One resolved diagnostic: grouped count 2 -> 1; total 666 -> 665. Other metadata and allowances unchanged.",
+  "preImportUpstreamTests": {
+    "failed": 6,
+    "passed": 35
+  },
+  "originalMainAdmissionBehavior": {
+    "failed": 10,
+    "passed": 2,
+    "compatibility": "Original main tool has no request-preparer hook; its absent dependency is represented by undefined. The tool, provider, registry, taint and read-scope production code are unchanged main."
+  },
+  "finalFocusedTests": {
+    "files": 4,
+    "passed": 224
+  },
+  "additionalRedRegressions": [
+    "Built-in provider default image URL must be read from its loaded adapter.",
+    "A same-id reload cannot reclassify an in-flight handle or drop its loaded shield override."
+  ],
+  "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent scripts/run-windows-core-tests.test.ts --maxWorkers=2",
+  "areaResult": {
+    "filesPassed": 509,
+    "filesFailed": 5,
+    "testsPassed": 6608,
+    "testsSkipped": 5,
+    "testsFailed": 6
+  },
+  "failuresReproducedOnMain": [
+    "src/agent-profiles/profile-loader.test.ts > loadAgentProfiles (ATO-566) > does not follow a project profile folder out of the workspace",
+    "src/agent/progress/read-coverage.test.ts > read-coverage detection end to end > sees a symlink and its target as one file",
+    "src/runtime/composition/runtime-egress-guard.test.ts > runtime egress guard (issue #33) > adds the write-out rule, exempting only a fusion worker's own temp copy",
+    "src/runtime/project-instructions.test.ts > cloud project instructions > expands relative imports once, reports cycles and skips external imports/symlinks",
+    "src/runtime/project-instructions.test.ts > cloud project instructions > loads a rule file once when another tool's file links to an own root rule",
+    "src/runtime/project-trust.test.ts > project folder trust (ATO-298 soft trust) > keys the answer by the real folder: a symlink alias or another letter case shares it"
+  ],
+  "newAreaFailures": [],
+  "requirements": {
+    "turnModel": "vision-route.test.ts, describe.test.ts, step-executor.test.ts: model and completion-owned serving identity through dispatch",
+    "beforeRead": "vision-request.test.ts: local, offline, Privacy Shield, provider, host, taint, worker read scope",
+    "beforeSend": "vision-request.test.ts: posture changed after reading; media transport repeats admission",
+    "budget": "vision-request.test.ts: owning turn time and spend, same scope passed to physical media send",
+    "incognito": "vision-request.test.ts: no new file or image copy",
+    "loadedIdentity": "provider-registry.model-variant.test.ts: immutable loaded policy, built-in default endpoint and same-id reload"
+  },
+  "reviewFollowup": {
+    "date": "2026-11-29",
+    "baseCommit": "8015dd2a0b5af13fede35f723651f72c40c6c72e",
+    "mergeCommit": "30ef60213",
+    "manifestConflict": "Kept vision-request.test.ts and credential-punctuation.test.ts; both new test files explicitly classified.",
+    "fixes": [
+      {
+        "point": "effective turn model",
+        "commit": "101a44ff2",
+        "test": "src/runtime/vision-real-turn.test.ts",
+        "failedBefore": 4,
+        "evidence": "Real runTurn and local HTTP server; unary and streaming vis-2 image wire and txt-1 refusal before load."
+      },
+      {
+        "point": "text-equivalent local classification",
+        "commit": "2ed3b459c",
+        "tests": [
+          "src/runtime/vision-request.test.ts",
+          "src/llm/provider/registry/provider-registry.model-variant.test.ts"
+        ],
+        "failedBefore": 6,
+        "evidence": "Five local URL/shield cases plus loaded provider kind. Public compatible URLs still refused; offline remains loopback-only."
+      },
+      {
+        "point": "incognito decision",
+        "commit": "2d3a402b3",
+        "test": "src/runtime/vision-request.test.ts > documents and preserves persistence-only incognito for an admitted remote image",
+        "failedBefore": 1,
+        "evidence": "Behavior already held; README contract assertion was red. Incognito limits persistence, not transmission; no new image files."
+      },
+      {
+        "point": "real target read scope",
+        "commit": "acf5185a0",
+        "test": "src/tools/vision/read-paths.test.ts",
+        "failedBefore": 3,
+        "evidence": "Real directory links/junctions outside scratch, rejected/approved reads, mixed batches and inward links. Original and real target both retain taint/policy."
+      },
+      {
+        "point": "unpriced meter limitation",
+        "commit": "9b2af5d96",
+        "test": "src/runtime/vision-request.test.ts > documents the zero-charge meter limitation for an image without pricing or reported cost",
+        "failedBefore": 1,
+        "evidence": "Zero-charge behavior already held; README contract assertion was red. No invented minimum image cost."
+      }
+    ],
+    "checks": {
+      "lint": "passed",
+      "imports:check": "passed",
+      "typecheck:tests": "passed; 665 explicit debt diagnostics, no new errors",
+      "docs:check": "passed"
+    },
+    "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent scripts/run-windows-core-tests.test.ts --maxWorkers=2 --reporter=default --reporter=json",
+    "areaResult": {
+      "filesPassed": 513,
+      "filesFailed": 6,
+      "testsPassed": 6685,
+      "testsFailed": 7,
+      "testsSkipped": 5
+    },
+    "baselineResult": {
+      "testsPassed": 101,
+      "testsFailed": 6,
+      "testsSkipped": 1
+    },
+    "failuresReproducedOnMergedMain": [
+      {
+        "file": "agent-profiles/profile-loader.test.ts",
+        "test": "loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace"
+      },
+      {
+        "file": "runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "agent/progress/read-coverage.test.ts",
+        "test": "read-coverage detection end to end sees a symlink and its target as one file"
+      },
+      {
+        "file": "runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ],
+    "additionalAreaFailures": [
+      {
+        "file": "llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+        "test": "keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state",
+        "reason": "spawnSync node.exe ETIMEDOUT at the existing 20-second subprocess limit",
+        "isolatedRerun": "3/3 passed on both the PR branch and merged main"
+      }
+    ],
+    "dispatchSeamTests": {
+      "passed": 151,
+      "files": [
+        "src/tools/vision/read-paths.test.ts",
+        "src/tools/tool-egress.test.ts",
+        "src/tools/tool-output-secrets.test.ts",
+        "src/runtime/read-taint-egress.test.ts"
+      ]
+    },
+    "newDeterministicFailures": [],
+    "noreply": "All new review commits use the owner noreply address."
+  },
+  "thirdReview": {
+    "date": "2026-11-29",
+    "testedHead": "2528f6cae491ef2bd4d4bf65d542f98bb99c5de2",
+    "baseCommit": "624a424f9bea659dda6ef5fe2d45139519b63ffb",
+    "merges": [
+      "64f69314e",
+      "2528f6cae"
+    ],
+    "manifestConflict": "Kept all W12.1, sidecar and skills test entries; all three new test modules explicitly classified.",
+    "fixes": [
+      {
+        "point": "Località URL per Shield e modalità locale",
+        "commit": "92c37a339",
+        "tests": [
+          "src/runtime/vision-shield-routing.test.ts",
+          "src/runtime/vision-real-turn.test.ts"
+        ],
+        "failedBefore": 19,
+        "evidence": "18 casi URL/postura e 1 runTurn reale con HTTP: il testo maschera l'email e la vision non legge né invia immagini. Gli URL pubblici richiesti sono rifiutati; LAN private, Docker e wildcard funzionano."
+      },
+      {
+        "point": "Shield on sui provider locali",
+        "commit": "4b1f1885f",
+        "tests": [
+          "src/runtime/vision-shield-routing.test.ts",
+          "src/runtime/vision-request.test.ts"
+        ],
+        "failedBefore": 7,
+        "evidence": "Con Shield globale disabilitato, privacy.shield on maschera il testo e rifiuta le immagini prima del loader anche su loopback, LAN e Docker. Scelta di rifiuto documentata."
+      },
+      {
+        "point": "Prompt vision di llama-server",
+        "commit": "af9a76d1f",
+        "tests": [
+          "src/llm/provider/llama-server/llama-server-vision-privacy.test.ts"
+        ],
+        "failedBefore": 3,
+        "evidence": "Confronto dei body reali con compatible in auto/on/off, ripristino della risposta e archivi freschi per chiamate concorrenti. Un placeholder successivo non ripristina email di altre richieste."
+      },
+      {
+        "point": "Fixture esterna fuori da cwd e scratch",
+        "commit": "56580120c",
+        "tests": [
+          "src/tools/vision/read-paths.test.ts"
+        ],
+        "failedBefore": 3,
+        "evidence": "Riproduzione con workspace sotto OS scratch; il bersaglio esterno è creato fuori sia da cwd sia da scratch, anche quando il checkout è sotto /tmp. Junction reali senza privilegi per file symlink su Windows."
+      },
+      {
+        "point": "TOCTOU e limite hard link",
+        "commit": "a5c626061",
+        "tests": [
+          "src/tools/vision/load-image-races.test.ts"
+        ],
+        "failedBefore": 6,
+        "evidence": "Sostituzioni di file/cartella dopo stat, dopo ammissione e appena prima della lettura. Identità dev/ino sigillata dal dispatcher e verificata sul descrittore; lettura dal descrittore, controlli di realpath/identità e chiusura su ogni esito. Hard link già presenti e modifica in place hanno il limite documentato."
+      },
+      {
+        "point": "Contatori giornalieri in incognito",
+        "commit": "0d98e55c9",
+        "tests": [
+          "src/runtime/vision-request.test.ts > documents incognito daily-spend persistence containing counters only"
+        ],
+        "failedBefore": 1,
+        "evidence": "La scrittura dei soli day/usd/pricedCalls/unpricedCalls già funzionava; l'asserzione di documentazione falliva prima. Il test esclude ID di sessione, prompt, percorsi e byte dell'immagine dal registro."
+      }
+    ],
+    "checks": {
+      "lint": "passed",
+      "imports:check": "passed; 0 runtime cycles, 0 exceptions",
+      "typecheck:tests": "passed; 665 explicit existing debt diagnostics, no new errors",
+      "docs:check": "passed"
+    },
+    "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent scripts/run-windows-core-tests.test.ts --maxWorkers=2 --reporter=default --reporter=json",
+    "initialAreaBeforeFinalMainMerge": {
+      "filesPassed": 517,
+      "filesFailed": 5,
+      "testsPassed": 6737,
+      "testsFailed": 6,
+      "testsSkipped": 5
+    },
+    "areaResult": {
+      "filesPassed": 517,
+      "filesFailed": 5,
+      "testsPassed": 6851,
+      "testsFailed": 6,
+      "testsSkipped": 5
+    },
+    "baselineResult": {
+      "filesPassed": 0,
+      "filesFailed": 5,
+      "testsPassed": 101,
+      "testsFailed": 6,
+      "testsSkipped": 1
+    },
+    "failuresReproducedOnMergedMain": [
+      {
+        "file": "agent-profiles/profile-loader.test.ts",
+        "test": "loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace"
+      },
+      {
+        "file": "runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "agent/progress/read-coverage.test.ts",
+        "test": "read-coverage detection end to end sees a symlink and its target as one file"
+      },
+      {
+        "file": "runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ],
+    "newAreaFailures": [],
+    "limits": [
+      "Hard links already present at admission have no outside pathname that realpath can detect.",
+      "File identity is not protection against another process modifying file contents in place.",
+      "Incognito retains only aggregate daily spend counters; no image copy is created."
+    ],
+    "noreply": "All six problem commits and both main merges use the owner noreply address."
+  },
+  "fourthReview": {
+    "date": "2026-11-29",
+    "testedHead": "93d78f149",
+    "baseCommit": "624a424f9bea659dda6ef5fe2d45139519b63ffb",
+    "mainIntegration": "git fetch/merge origin/main before work reported already up to date; refreshed and confirmed ancestry before publication.",
+    "fixes": [
+      {
+        "point": "Modalità locale esplicita, distinta dalla deduzione",
+        "commit": "67e63df6a",
+        "tests": [
+          "src/runtime/vision-real-turn.test.ts > public URL follows explicit posture"
+        ],
+        "failedBefore": 2,
+        "evidence": "Due runTurn reali con HTTP, compatible e llama-server su 192.0.2.2 senza modelMode/Shield: immagini ammesse come il testo. Restano i rifiuti per provider-local, run mode locale selezionata, pin locale e Shield; il pin per-turno llama-server conserva il rifiuto cloud-only preesistente. Step/batch trasmettono modelModeSource e il runtime distingue stored da effective."
+      },
+      {
+        "point": "Motivo Shield prioritario",
+        "commit": "f5f2814ed",
+        "tests": [
+          "src/runtime/vision-shield-routing.test.ts > reports Shield first"
+        ],
+        "failedBefore": 6,
+        "evidence": "Con Shield e locale esplicito entrambi attivi, tutte le sei forme di URL pubblici riportano Privacy Shield; letture e invii restano zero."
+      },
+      {
+        "point": "Override Shield off allineato al testo",
+        "commit": "e075cd467",
+        "tests": [
+          "src/runtime/vision-real-turn.test.ts > public URL follows explicit posture (shield-off)"
+        ],
+        "failedBefore": 2,
+        "evidence": "Compatible e llama-server con Shield globale on e override del provider off: il testo è in chiaro e l'immagine raggiunge lo stesso host. La policy caricata prevale; offline, locale esplicito e gli altri guard restano attivi."
+      },
+      {
+        "point": "Errore chiaro per file mancanti",
+        "commit": "94b52e640",
+        "tests": [
+          "src/tools/vision/load-image-races.test.ts > reports a missing image"
+        ],
+        "failedBefore": 2,
+        "evidence": "Mancante prima del dispatch o rimosso dopo l'ammissione: image-file-not-found, retryable false e percorso chiaro, senza il consiglio di riprovare a vuoto. Nessuna lettura o trasmissione."
+      },
+      {
+        "point": "Lettura limitata anche se il file cresce",
+        "commit": "93d78f149",
+        "tests": [
+          "src/tools/vision/load-image-races.test.ts > reads at most maxImageBytes plus one"
+        ],
+        "failedBefore": 1,
+        "evidence": "Prima: 4016 byte letti con cap 1000. Dopo: non più di 1001 byte dal descrittore verificato, chunk fino a 64 KiB, rifiuto dell'eccesso e chiusura del descrittore. Scope, identità e controlli dopo lettura restano attivi."
+      }
+    ],
+    "checks": {
+      "lint": "passed",
+      "imports:check": "passed; 0 runtime cycles, 0 exceptions",
+      "typecheck:tests": "passed; 665 explicit existing debt diagnostics, no new errors",
+      "docs:check": "passed"
+    },
+    "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent scripts/run-windows-core-tests.test.ts --maxWorkers=2 --reporter=default --reporter=json",
+    "areaResult": {
+      "filesPassed": 517,
+      "filesFailed": 5,
+      "testsPassed": 6872,
+      "testsFailed": 6,
+      "testsSkipped": 5
+    },
+    "baselineResult": {
+      "filesPassed": 0,
+      "filesFailed": 5,
+      "testsPassed": 101,
+      "testsFailed": 6,
+      "testsSkipped": 1
+    },
+    "baselineEvidence": "The existing isolated baseline was run on the exact same unchanged main commit 624a424f9; failure names match the fourth review run exactly.",
+    "failuresReproducedOnMain": [
+      {
+        "file": "agent-profiles/profile-loader.test.ts",
+        "test": "loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace"
+      },
+      {
+        "file": "runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "agent/progress/read-coverage.test.ts",
+        "test": "read-coverage detection end to end sees a symlink and its target as one file"
+      },
+      {
+        "file": "runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ],
+    "newAreaFailures": [],
+    "loaderConsumerTests": {
+      "passed": 35,
+      "files": [
+        "src/tools/video/generate.test.ts",
+        "src/tools/os/media-text/media-text.test.ts"
+      ]
+    },
+    "testClassification": "No new test files; additions extend the existing Windows-classified vision-real-turn, vision-shield-routing and load-image-races modules.",
+    "noreply": "All five problem commits use the owner noreply address."
+  },
+  "fifthReview": {
+    "baseCommit": "0fc7358489894d337992a2cc0f11968404ff94b8",
+    "mainMerge": "86ea71191",
+    "codeHead": "86ea71191",
+    "points": [
+      {
+        "point": "Automatically saved defaults",
+        "commit": "d68fa0ef8",
+        "failedBefore": 11,
+        "tests": [
+          "src/config/provider-mode-defaults.test.ts",
+          "src/runtime/vision-real-turn.test.ts > upsert-default/saved-default",
+          "src/import/atomic-agent/atomic-agent-importer.test.ts > old defaults/current explicit choices"
+        ],
+        "evidence": "Six config, four real-turn and one old-import regression; six config probes independently fail on main. V81 migration removes redundant old defaults; new writers omit defaults; old/unversioned imports normalize while v81+ explicit choices survive. An old manual choice equal to the default must be selected again."
+      },
+      {
+        "point": "Superseded local run mode",
+        "commit": "593c84484",
+        "failedBefore": 1,
+        "tests": [
+          "src/runtime/vision-real-turn.test.ts > openai-compatible ... (run-local)"
+        ],
+        "evidence": "Saved Local then a manual provider switch to cloud: require stored and effective Local; actual image send now follows text."
+      },
+      {
+        "point": "Unreloaded Shield off",
+        "commit": "24c072b47",
+        "failedBefore": 2,
+        "tests": [
+          "src/runtime/vision-real-turn.test.ts > ... (unloaded-off)"
+        ],
+        "evidence": "Both provider kinds: loaded absence means auto, not a later config override; masked text and zero image reads/sends."
+      },
+      {
+        "point": "Nonregular aliases",
+        "commit": "978bd00fd",
+        "failedBefore": 2,
+        "tests": [
+          "src/tools/vision/load-image-races.test.ts > reports an existing nonregular alias"
+        ],
+        "evidence": "Controlled realpath-ENOENT/stat-nonregular fixtures for dev/stdin and proc/self/fd/0. Return NotARegularFileError without opening."
+      },
+      {
+        "point": "Read versus on-disk size",
+        "commit": "031630e45",
+        "failedBefore": 1,
+        "tests": [
+          "src/tools/vision/load-image-races.test.ts > reads at most maxImageBytes plus one"
+        ],
+        "evidence": "Growing-file overflow says bytes read; initial metadata overflow says bytes on disk."
+      },
+      {
+        "point": "Normalize nofollow race",
+        "commit": "ac3097f3a",
+        "failedBefore": 1,
+        "tests": [
+          "src/tools/vision/load-image-races.test.ts > normalizes O_NOFOLLOW ELOOP"
+        ],
+        "evidence": "Open-time ELOOP is a changed admitted path, with no reads/sends."
+      }
+    ],
+    "checks": {
+      "lint": "passed",
+      "imports:check": "passed; 2784 modules, 11658 local edges, 0 runtime cycles, 0 exceptions",
+      "typecheck:tests": "passed; 665 explicit existing debt diagnostics, no new errors",
+      "docs:check": "passed"
+    },
+    "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent src/config src/tui/providers scripts/run-windows-core-tests.test.ts --maxWorkers=2 --reporter=default --reporter=json",
+    "areaResult": {
+      "filesPassed": 616,
+      "filesFailed": 5,
+      "testsPassed": 8799,
+      "testsFailed": 6,
+      "testsSkipped": 6
+    },
+    "baselineResult": {
+      "filesPassed": 0,
+      "filesFailed": 5,
+      "testsPassed": 101,
+      "testsFailed": 6,
+      "testsSkipped": 1
+    },
+    "baselineEvidence": "Known-failure fixtures rerun on isolated main 0fc735848 after merging the Trash/headless imports; all six file/test identities match the repeated complete area suite. Six new config regression probes separately failed as expected on isolated main 96778c9ed.",
+    "newConfigProbesOnMain": {
+      "testsFailedAsExpected": 6,
+      "file": "src/config/provider-mode-defaults.test.ts",
+      "mainCommit": "96778c9ed"
+    },
+    "failuresReproducedOnMain": [
+      {
+        "file": "src/agent-profiles/profile-loader.test.ts",
+        "test": "loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/agent/progress/read-coverage.test.ts",
+        "test": "read-coverage detection end to end sees a symlink and its target as one file"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ],
+    "newAreaFailures": [],
+    "consumerChecks": {
+      "testsPassed": 82,
+      "files": [
+        "src/import/atomic-agent/atomic-agent-importer.test.ts",
+        "src/tools/video/generate.test.ts",
+        "src/tools/os/media-text/media-text.test.ts",
+        "src/tui/commands/model-mode-command.test.ts",
+        "src/prompt/model-mode-baseline.test.ts",
+        "src/memory/reflection/reflection-runner.test.ts"
+      ]
+    },
+    "importAfterCurrentVersionRefinement": {
+      "testsPassed": 11,
+      "testsFailed": 0
+    },
+    "verificationOrder": "Complete area suite rerun after final main merge 86ea71191 on main 0fc735848. All functional changes, including current-version import preservation, were already present. Static checks rerun on the merged tree. One unpublished commit per problem; docs-only changes follow the checks.",
+    "testClassification": "src/config/provider-mode-defaults.test.ts explicitly added to the Windows supplemental manifest; all other additions extend existing classified modules.",
+    "noreply": "All six problem commits and the main merge use the owner noreply address.",
+    "firstMergedMain": "96778c9ed97e64d067a5966814da66578791d354",
+    "firstMainMerge": "cb1e25c43b503bf64e2115bece2a5add72f8539d",
+    "firstAreaResult": {
+      "filesPassed": 616,
+      "filesFailed": 5,
+      "testsPassed": 8799,
+      "testsFailed": 6,
+      "testsSkipped": 6
+    }
+  },
+  "sixthReview": {
+    "baseCommit": "0fc7358489894d337992a2cc0f11968404ff94b8",
+    "codeHead": "f2e04337062c7554c90643d87123952ac92dc7c2",
+    "mainIntegration": "Fetch and merge before verification reported Already up to date; main is already included by 86ea71191.",
+    "points": [
+      {
+        "point": "Preserve text mode and separate vision policy",
+        "commit": "6dffdc76b",
+        "failedBefore": 6,
+        "tests": [
+          "src/runtime/vision-request.test.ts > keeps text legacy local (four configurations)",
+          "src/config/model-mode.test.ts > preserves cloud text policy (v74 and v80)"
+        ],
+        "evidence": "Four parsed OpenRouter/API OpenAI configurations retain local/source legacy while image requests send. A current explicit-local control keeps local text and refuses before loading. Two saved-cloud controls preserve text mode/source through migration. Text resolver and snapshot match main byte-for-byte; image admission uses resolveVisionLocalOnly. Migration/import remove only redundant local defaults and retain saved cloud settings. Downgrading the version reapplies local-default removal, documented and tested."
+      },
+      {
+        "point": "Resolve effective turn mode against its provider pin",
+        "commit": "f2e043370",
+        "failedBefore": 1,
+        "tests": [
+          "src/runtime/vision-real-turn.test.ts > a cloud turn pin supersedes saved Local"
+        ],
+        "evidence": "Real bootstrap/runTurn and HTTP capture: stored Local, active embed llama-server, remote compatible cloud/vis-1 turn pin. Image sends without config changes; next unpinned turn refuses without reads/sends. Both turn-service resolution and async ambient admission use the turn pin, with separate worker frames."
+      }
+    ],
+    "textResolverBlob": "622624f9613799747068c8c5fc9dd3b261027d48",
+    "textResolverMatchesMainExactly": true,
+    "checks": {
+      "lint": "passed",
+      "imports:check": "passed; 2785 modules, 11661 local edges, 0 runtime cycles, 0 exceptions",
+      "typecheck:tests": "passed; 665 explicit existing debt diagnostics, no new errors",
+      "docs:check": "passed"
+    },
+    "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent src/config src/tui/providers scripts/run-windows-core-tests.test.ts --maxWorkers=2 --reporter=default --reporter=json",
+    "areaResult": {
+      "filesPassed": 615,
+      "filesFailed": 6,
+      "testsPassed": 8805,
+      "testsFailed": 8,
+      "testsSkipped": 6
+    },
+    "baselineResult": {
+      "testsPassed": 101,
+      "testsFailed": 6,
+      "testsSkipped": 1
+    },
+    "baselineEvidence": "The prior isolated baseline is on the exact same unchanged main 0fc735848; its six file/test failure identities match six failures in this run. It is reused rather than claimed as rerun in this review.",
+    "failuresReproducedOnMain": [
+      {
+        "file": "src/agent-profiles/profile-loader.test.ts",
+        "test": "loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/agent/progress/read-coverage.test.ts",
+        "test": "read-coverage detection end to end sees a symlink and its target as one file"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ],
+    "newAreaFailures": [
+      {
+        "file": "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+        "test": "keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state",
+        "error": "spawnSync node.exe ETIMEDOUT",
+        "resolution": "All three tests in subscription-signin-deferred.test.ts pass in a standalone rerun."
+      },
+      {
+        "file": "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+        "test": "keeps copilot login/logout absent offline and in a marked child, with no token or chat state",
+        "error": "spawnSync node.exe ETIMEDOUT",
+        "resolution": "All three tests in subscription-signin-deferred.test.ts pass in a standalone rerun."
+      }
+    ],
+    "unresolvedNewAreaFailures": [],
+    "subprocessStartupRetry": {
+      "file": "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+      "passed": 3,
+      "failed": 0,
+      "note": "The broad run recorded two spawnSync ETIMEDOUT failures; the standalone rerun passes every case. The broad run is still reported with eight failures."
+    },
+    "focusedChecks": {
+      "textConfigImportAdmissionPassed": 168,
+      "configDowngradeControlFilePassed": 6,
+      "pinSelectedRunModePassed": 3,
+      "overlap": "Focused counts overlap and are not added to the area count."
+    },
+    "consumerChecks": {
+      "passed": 37,
+      "files": [
+        "src/prompt/model-mode-baseline.test.ts",
+        "src/tui/commands/model-mode-command.test.ts",
+        "src/memory/reflection/reflection-runner.test.ts"
+      ]
+    },
+    "downgradeDecision": "Deferred persistent last-seen-version watermark; portable document parsing/import/restore needs a separate cross-process/backup contract. An approved raw write lowering version can rerun migration and remove a manual local setting equal to the default.",
+    "testClassification": "No new test files in this review; extensions use existing classified modules. vision-local-only.ts is production code.",
+    "noreply": "Both problem commits use the owner noreply address."
+  },
+  "seventhReview": {
+    "baseCommit": "de4b40a0d2016a049b75ca2f02c18183c9ca5b05",
+    "codeHead": "54134a4651d6b537e9854184c9c951c4d4a39caa",
+    "mainIntegration": [
+      {
+        "commit": "314fa30274608091cd9b59b8c231870350904388",
+        "merge": "aed31cffe",
+        "note": "Includes #338 and #340, merged before work."
+      },
+      {
+        "commit": "de4b40a0d2016a049b75ca2f02c18183c9ca5b05",
+        "merge": "54134a465",
+        "note": "Latest main merged before final area checks; remote main verified unchanged before publication."
+      }
+    ],
+    "points": [
+      {
+        "point": "Retain cloud defaults for new connections",
+        "commit": "33f4efb8e",
+        "failedBefore": 6,
+        "tests": [
+          "src/runtime/vision-text-main-parity.test.ts > writer-upsert-router / writer-upsert-openai / writer-fusion-setup / writer-fusion-setup-image-leg / writer-wizard",
+          "src/config/provider-mode-defaults.test.ts > upsert ... openrouter"
+        ],
+        "evidence": "Five actual HTTP/runTurn body comparisons and a persistence guard failed before the fix. Upsert/Fusion/wizard now save cloud defaults as main and omit only inferred local. Main body format and admitted images are preserved; actual Fusion keeps its orchestrator catalog while a standalone image-leg setup tests sending."
+      },
+      {
+        "point": "Pin affects only vision local-only admission",
+        "commit": "26bb70670",
+        "failedBefore": 2,
+        "tests": [
+          "src/runtime/vision-text-main-parity.test.ts > local-then-cloud-pin / fusion-other-pin"
+        ],
+        "evidence": "General current/session/turn run-mode resolution is restored to main. Only resolveVisionRunLocalOnly substitutes the turn provider pin; route note, catalog, availability, budgets and plan context remain main. Stored Local/cloud pin sends an image; the following unpinned local turn refuses."
+      },
+      {
+        "point": "Keep main text link policy and isolate actual image-model policy",
+        "commit": "d2716126e",
+        "failedBefore": 5,
+        "tests": [
+          "src/runtime/vision-text-main-parity.test.ts > model-cloud/local unary/stream",
+          "src/agent/dispatch/batch-scheduler-egress.test.ts > isolates the served image route"
+        ],
+        "evidence": "Four body comparisons plus one dispatch-context guard failed before the fix. Prompt/request/served text mode keep main default-model resolution. Actual loaded identity travels as servedVisionModelMode and is projected only for canonical vision.describe. vis-2 local refuses before reading, cloud sends; other tools retain main provider pin and text mode."
+      }
+    ],
+    "mainTextInvariants": {
+      "modelModeResolverByteIdentical": true,
+      "generalRunModeResolversIdentical": true,
+      "turnRunModeExpressionMatchesMain": true,
+      "linkPrepareParamsIdentical": true
+    },
+    "requestCorpus": {
+      "fixture": "src/runtime/fixtures/vision-text-main-314fa3027.json",
+      "fixtureSha256": "8dcb9840bc8d3deb209b1cd54393fcbd7ec01d308a931724739118f8c2824e92",
+      "generatedOnMain": "314fa30274608091cd9b59b8c231870350904388",
+      "verifiedOnMain": "de4b40a0d2016a049b75ca2f02c18183c9ca5b05",
+      "platform": "win32",
+      "cases": 19,
+      "prRawWireChecksPassed": 19,
+      "mainRawWireChecksPassed": 19,
+      "normalization": "Fixed Date/UTC; literal JSON-escaped fixture/checkout paths and known session id replaced. Raw UTF-8 HTTP bytes retain whitespace, escapes and key order; parse only for diagnostics.",
+      "source": "Actual bootstrap/runTurn and HTTP servers on main, not an emulated prompt builder. Inference endpoints only, excluding probes/prior auxiliary calls.",
+      "platformScope": "Golden shell instructions/path syntax are Windows-specific and enforced by the Windows supplemental gate. Portable vision/link/dispatch tests remain active elsewhere."
+    },
+    "checks": {
+      "lint": "passed",
+      "imports:check": "passed; 2788 modules, 11675 local edges, 0 runtime cycles, 0 exceptions",
+      "typecheck:tests": "passed; 5517 roots, 133 TSX, 665 existing debt diagnostics, no new errors",
+      "docs:check": "passed"
+    },
+    "areaCommand": "npx vitest run src/runtime src/tools/vision src/llm src/agent src/config src/tui/providers scripts/run-windows-core-tests.test.ts --maxWorkers=2 --reporter=default --reporter=json",
+    "areaResult": {
+      "filesPassed": 616,
+      "filesFailed": 6,
+      "testsPassed": 8828,
+      "testsFailed": 7,
+      "testsSkipped": 6
+    },
+    "baselineResult": {
+      "testsPassed": 120,
+      "testsFailed": 6,
+      "testsSkipped": 1,
+      "note": "Includes 19 matching main text-body cases plus 101 passing existing failure-fixture controls."
+    },
+    "failuresReproducedOnMain": [
+      {
+        "file": "src/agent-profiles/profile-loader.test.ts",
+        "test": "loadAgentProfiles (ATO-566) does not follow a project profile folder out of the workspace"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "src/runtime/project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "src/runtime/project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "src/agent/progress/read-coverage.test.ts",
+        "test": "read-coverage detection end to end sees a symlink and its target as one file"
+      },
+      {
+        "file": "src/runtime/composition/runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ],
+    "newAreaFailures": [
+      {
+        "file": "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+        "test": "keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state",
+        "error": "spawnSync node.exe ETIMEDOUT",
+        "resolution": "Standalone subscription-signin-deferred retry passes all three cases."
+      }
+    ],
+    "unresolvedNewAreaFailures": [],
+    "subprocessStartupRetry": {
+      "file": "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+      "passed": 3,
+      "failed": 0,
+      "note": "One spawnSync ETIMEDOUT in broad run; raw broad-run count remains seven failures."
+    },
+    "targetedChecks": {
+      "writerConfigWizardPassed": 101,
+      "runModeRealTurnPassed": 39,
+      "modelLinkStepDispatchBodyPassed": 278,
+      "note": "Overlapping focused counts are not added to the area count."
+    },
+    "verificationOrder": "All functional fixes and latest main precede the broad run. Subsequent changes only harden test capture/platform verification; final raw-wire corpus rerun passes 19 on both PR and current main, with test types rechecked.",
+    "compatibilityDecisions": [
+      "Mixed old build can write automatic local into an already-v81 file; without origin metadata this remains an explicit restriction. Documented inherit remedy; origin tracking deferred.",
+      "Direct unversioned config is current; external unversioned import uses old-source local-default normalization.",
+      "Approved version downgrade can rerun migration; persistent watermark remains deferred.",
+      "Main text default-model/per-turn inconsistency is retained; image policy is separate."
+    ],
+    "testClassification": "New src/runtime/vision-text-main-parity.test.ts explicitly classified in Windows supplementalFiles; other additions extend existing classified files. No quarantine exception added.",
+    "noreply": "All three problem commits and local main merges use the owner noreply address."
+  }
+}

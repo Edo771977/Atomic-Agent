@@ -352,6 +352,8 @@ export type CompletionEarlyStop =
     };
 
 export interface CompletionResult {
+  /** Image-only serving identity/policy; never used to pack or retain text. */
+  servedVisionModelMode?: import("../model-mode.js").ResolvedModelMode;
   servedModelMode?: import("../model-mode.js").ResolvedModelMode;
   content: string;
   reasoningContent: string;
