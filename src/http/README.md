@@ -412,3 +412,5 @@ C2a keeps upstream #1570 deferred: previous-replies and restore-previous-reply r
 The Trash mutation (`POST /api/sessions/{id}/trashed`) requires admin scope. Unknown, private, hidden, withheld, internal, subagent, worker and incognito chats return the same 404 before transcript loading, including for the owner. A live turn returns 409. The change runs under the turn controller and one immediate store transaction; it sends only that session's existing search invalidation, without a global picker reset. Trash retention/purge remains a separate desktop responsibility.
 
 Trash mutation returns `409` / `turn_in_progress` for a live turn, including one detected inside the database write lock. `404` remains reserved for an unknown or invisible session; no flag is changed on a busy refusal.
+
+GET /api/sessions/{id} omits the store-internal birthId. The persisted birth identity remains unchanged; clients neither supply it nor use it to authorize writes.
