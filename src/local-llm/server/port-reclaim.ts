@@ -373,7 +373,7 @@ export function defaultReclaimDeps(): ReclaimDeps {
       if (req && samePath(holder.atagDataDir, req.ownDataDir)) {
         for (const path of [resolvePidFilePath(req.ownDataDir), resolveEmbeddingPidFilePath(req.ownDataDir)]) {
           const record = readRecordedEnginePid(path);
-          if (record?.pid === holder.pid) return { ...await engineStopIdentity(holder.pid, path, req.ownDataDir), record: readRecordedEnginePid(path) };
+          if (record?.pid === holder.pid) return { ...await engineStopIdentity(holder.pid, path, req.ownDataDir, { deadlineMs: Date.now() + 3000 }), record: readRecordedEnginePid(path) };
         }
       }
       return recordedEngineHolderIdentity(holder.pid, holder.atagDataDir);

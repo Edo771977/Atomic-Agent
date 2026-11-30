@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resolvePidFilePath, resolveVersionFilePath } from "../backend-paths.js";
+import { resolveEmbeddingPidFilePath, resolvePidFilePath, resolveVersionFilePath } from "../backend-paths.js";
 import { defaultReclaimDeps, reclaimManagedPort } from "./port-reclaim.js";
 
 const identity = vi.hoisted(() => vi.fn());
@@ -13,6 +13,29 @@ const dirs: string[] = [];
 afterEach(() => { vi.restoreAllMocks(); vi.clearAllMocks(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
 describe("Windows reclaim of a provisional record from another process", () => {
+  it.each(["chat", "embedding"] as const)("bounds hung CIM verification to three seconds before the separate adoption probe: %s", async role => {
+    vi.spyOn(process, "platform", "get").mockReturnValue("win32");
+    const dir = mkdtempSync(join(tmpdir(), "reclaim-cim-bound-")); dirs.push(dir);
+    mkdirSync(join(dir, "backend")); const bin = join(dir, "backend", "llama-server.exe"); writeFileSync(bin, "fixture");
+    writeFileSync(resolveVersionFilePath(dir), "{}"); const pid = 4242; const port = 19821;
+    const path = role === "chat" ? resolvePidFilePath(dir) : resolveEmbeddingPidFilePath(dir);
+    writeFileSync(path, String(pid)); writeFileSync(`${path}.identity.json`, JSON.stringify({ pid, pidExecutable: bin, recordedAtMs: Date.now() }));
+    identity.mockImplementation((_pid: number, timeoutMs: number) => new Promise(resolve => setTimeout(() => resolve({}), timeoutMs)));
+    const kill = vi.spyOn(process, "kill").mockImplementation(() => true);
+    const deps = { ...defaultReclaimDeps(), findHolder: async () => ({ pid, executable: bin, atagDataDir: dir }),
+      portOpen: async (p: number) => p === port, servedModels: async () => ["m1"], healthy: async () => true };
+    vi.useFakeTimers();
+    try {
+      let settled = false;
+      const pending = reclaimManagedPort({ port, role, ownDataDir: dir, alias: "m2", avoidPorts: [] }, deps).then(result => { settled = true; return result; });
+      await vi.advanceTimersByTimeAsync(3001);
+      expect(identity.mock.calls[0]?.[1]).toBe(3000);
+      await vi.advanceTimersByTimeAsync(3000); expect(settled).toBe(true);
+      const result = await pending; expect(result.kind).toBe("moved");
+      expect(result.kind === "moved" && result.why).toContain("no verified managed process identity");
+      expect(execFileSync).not.toHaveBeenCalled(); expect(kill).not.toHaveBeenCalled();
+    } finally { vi.useRealTimers(); }
+  });
   it.each(["m1", "m2", "unreadable"])("recovers or refuses the provisional holder: %s", async requested => {
     vi.spyOn(process, "platform", "get").mockReturnValue("win32");
     const dir = mkdtempSync(join(tmpdir(), "reclaim-provisional-")); dirs.push(dir);
