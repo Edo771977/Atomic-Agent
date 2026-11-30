@@ -3,6 +3,7 @@ import { isAbsolute } from "node:path";
 
 import type { ApprovalGate, PinnedExec, RuleCheck } from "./approval-gate.js";
 import type { ApprovalCategory } from "./approval-level.js";
+import { noteExplicitToolConsent } from "./tool-execution-context.js";
 
 export interface DangerousToolOptions {
   approvals: ApprovalGate;
@@ -228,6 +229,7 @@ export async function requireApproval(
       declinedEarlier: decision.declinedEarlier === true,
     });
   }
+  if (requireExplicitDecision && prompt.category === "shell_dangerous" && decision.automatic !== true) noteExplicitToolConsent();
   // A retarget is only meaningful for a request that offered one. A host
   // that returns `pathOverride` for a call with no `redirectablePath` is
   // answering a question nobody asked, so it is dropped here rather than
