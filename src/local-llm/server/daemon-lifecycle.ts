@@ -117,7 +117,7 @@ import {
 } from "./lora-adapter.js";
 import { noteReleaseTimeout, waitForProcessRelease } from "./process-release.js";
 import { findRegisteredEnginePortHolder, engineStopIdentity, inspectEnginePidStop, judgeEnginePid, readRecordedEnginePid, recordEnginePid, removeEnginePidFiles, ownedEngineChild, refreshEngineChildIdentity } from "./engine-pid-identity.js";
-import { withinStopDeadline } from "./engine-stop-budget.js";
+import { DEFAULT_STOP_IDENTITY_TIMEOUT_MS, withinStopDeadline } from "./engine-stop-budget.js";
 import type { EnginePidDeps } from "./engine-pid-identity.js";
 import {
   buildDaemonEnv,
@@ -1648,7 +1648,7 @@ async function startDaemonNow(
 }
 
 export interface StopDaemonOptions {
-  /** Windows: shared identity/diagnostic read budget. All platforms: release grace. Default 3 s. */
+  /** Windows identity/diagnostic budget (default 25 s); release grace (default 3 s). */
   timeoutMs?: number;
   /** The port the daemon listens on; the configured one when omitted. */
   port?: number;
@@ -1770,7 +1770,7 @@ export async function stopDaemon(
 ): Promise<void | DaemonNotStopped> {
   await savePromptCachesBeforeStop(dataDir, opts);
   if (await stopCoreSession(dataDir, "chat", { releaseWaitMs: opts?.timeoutMs })) return;
-  const deadlineMs = process.platform === "win32" ? Date.now() + Math.max(0, opts?.timeoutMs ?? 3000) : undefined;
+  const deadlineMs = process.platform === "win32" ? Date.now() + Math.max(0, opts?.timeoutMs ?? DEFAULT_STOP_IDENTITY_TIMEOUT_MS) : undefined;
   const pidPath = resolvePidFilePath(dataDir);
   let raw: string;
   try {
@@ -2118,7 +2118,7 @@ export async function stopEmbeddingDaemon(
   // Core's embedding module first: a model switch may leave either kind.
   await stopCoreEmbedding(dataDir, opts?.timeoutMs === undefined ? {} : { waitMs: opts.timeoutMs });
   if (await stopCoreSession(dataDir, "embedding", { releaseWaitMs: opts?.timeoutMs })) return;
-  const deadlineMs = process.platform === "win32" ? Date.now() + Math.max(0, opts?.timeoutMs ?? 3000) : undefined;
+  const deadlineMs = process.platform === "win32" ? Date.now() + Math.max(0, opts?.timeoutMs ?? DEFAULT_STOP_IDENTITY_TIMEOUT_MS) : undefined;
   const pidPath = resolveEmbeddingPidFilePath(dataDir);
   let raw: string;
   try {

@@ -60,6 +60,7 @@ import {
 } from "../backend-paths.js";
 import { stopDaemon, stopEmbeddingDaemon } from "./daemon-lifecycle.js";
 import { isPortOpen } from "./process-release.js";
+import * as release from "./process-release.js";
 
 /**
  * ATO-304: on Windows `taskkill /F` returns before the server has exited
@@ -135,6 +136,53 @@ afterEach(async () => {
 });
 
 describe("stopDaemon on Windows", () => {
+  const stops = [{ role: "chat", stop: stopDaemon, pid: 4242 }, { role: "embedding", stop: stopEmbeddingDaemon, pid: 5151 }];
+  const slowCases = [
+    { label: "provisional 1.6s", delayMs: 1600, complete: false },
+    { label: "provisional 2.5s", delayMs: 2500, complete: false },
+    { label: "complete 3.5s", delayMs: 3500, complete: true },
+    { label: "two nearly ten-second reads", delayMs: 9500, complete: false },
+  ];
+  it.each(stops.flatMap(s => slowCases.map(c => ({ ...s, ...c, label: `${s.role}: ${c.label}` }))))("allows cold PowerShell without an explicit caller timeout: $label", async ({ stop, role, pid, delayMs, complete }) => {
+    onPlatform("win32"); const dir = dataDir();
+    const path = role === "chat" ? resolvePidFilePath(dir) : resolveEmbeddingPidFilePath(dir);
+    mkdirSync(join(dir, "backend")); const bin = join(dir, "backend", "llama-server.exe"); writeFileSync(bin, "fixture");
+    writeFileSync(join(dir, "backend", "backend-version.json"), "{}"); writeFileSync(path, String(pid));
+    writeFileSync(`${path}.identity.json`, JSON.stringify({ pid, pidExecutable: bin, recordedAtMs: Date.now(), ...(complete ? { pidStartTimeMs: 1700000000000 } : {}) }));
+    imageMock.mockResolvedValue(bin);
+    startIdentityMock.mockImplementation(() => new Promise(resolve => setTimeout(() => resolve({ pidStartTimeMs: 1700000000000 }), delayMs)));
+    let alive = true;
+    vi.spyOn(process, "kill").mockImplementation(() => { if (alive) return true; throw Object.assign(new Error("gone"), { code: "ESRCH" }); });
+    execSyncMock.mockImplementation(() => { alive = false; });
+    vi.spyOn(release, "waitForProcessRelease").mockResolvedValue({ released: true, waitedMs: 0 });
+    vi.useFakeTimers();
+    try {
+      let settled = false;
+      const pending = stop(dir, { port: 19821, savePromptCache: false }).then(result => { settled = true; return result; });
+      await vi.advanceTimersByTimeAsync(delayMs * (complete ? 1 : 2) + 1);
+      expect(settled).toBe(true); expect(await pending).toBeUndefined();
+      expect(execSyncMock).toHaveBeenCalledTimes(1);
+      expect(existsSync(path)).toBe(false); expect(existsSync(`${path}.identity.json`)).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+  it.each(stops)("keeps an explicit four-second cap for cold PowerShell: $role", async ({ stop, role, pid }) => {
+    onPlatform("win32"); const dir = dataDir();
+    const path = role === "chat" ? resolvePidFilePath(dir) : resolveEmbeddingPidFilePath(dir);
+    mkdirSync(join(dir, "backend")); const bin = join(dir, "backend", "llama-server.exe"); writeFileSync(bin, "fixture");
+    writeFileSync(join(dir, "backend", "backend-version.json"), "{}"); writeFileSync(path, String(pid));
+    writeFileSync(`${path}.identity.json`, JSON.stringify({ pid, pidExecutable: bin, recordedAtMs: Date.now() }));
+    imageMock.mockResolvedValue(bin); fakeProcess(Infinity);
+    startIdentityMock.mockImplementation(() => new Promise(resolve => setTimeout(() => resolve({ pidStartTimeMs: 1700000000000 }), 2500)));
+    vi.useFakeTimers();
+    try {
+      let settled = false;
+      const pending = stop(dir, { port: 19821, savePromptCache: false, timeoutMs: 4000 }).then(result => { settled = true; return result; });
+      await vi.advanceTimersByTimeAsync(3999); expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1); expect(settled).toBe(true);
+      expect(await pending).toMatchObject({ kind: "not-stopped", pid });
+      expect(execSyncMock).not.toHaveBeenCalled(); expect(existsSync(path)).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
   it("preserves the POSIX identity recheck before escalation after the SIGTERM grace", async () => {
     onPlatform("linux"); const dir = dataDir(); writeFileSync(resolvePidFilePath(dir), "4242");
     const signals = fakeProcess(Infinity);
