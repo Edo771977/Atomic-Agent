@@ -24,3 +24,8 @@ it("returns unknown when PowerShell is absent or its bounded read fails", async 
   probe.error = Object.assign(new Error("unavailable"), { code: "ENOENT" });
   expect(await readEngineIdentity(4242, "win32", 10_000)).toEqual({});
 });
+it.each([0, -1, -10_000])("does not launch PowerShell for an exhausted identity timeout: %s", async timeoutMs => {
+  expect(await readEngineIdentity(4242, "win32", timeoutMs)).toEqual({});
+  expect(probe.exec).not.toHaveBeenCalled();
+  expect(probe.end).not.toHaveBeenCalled();
+});

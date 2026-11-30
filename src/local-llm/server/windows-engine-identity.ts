@@ -4,7 +4,7 @@ import type { CoreProcessIdentity } from "../core/core-process-identity.js";
 
 /** One CIM snapshot, instead of launching PowerShell for each identity field. */
 export async function readWindowsEngineIdentity(pid: number, timeoutMs = 3000): Promise<CoreProcessIdentity> {
-  if (!Number.isSafeInteger(pid) || pid <= 0) return {};
+  if (!Number.isSafeInteger(pid) || pid <= 0 || timeoutMs <= 0) return {};
   try {
     const raw = await new Promise<string>((resolve, reject) => {
       const child = execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
