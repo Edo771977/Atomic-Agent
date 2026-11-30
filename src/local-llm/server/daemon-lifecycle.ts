@@ -1763,6 +1763,12 @@ async function notStopped(pid: number, port: number | null, dataDir: string, own
   return { kind: "not-stopped", pid, port, message: engineStopWarning(port, pid, reason, managedCandidate, holdsPort) };
 }
 
+/**
+ * Stop the recorded chat daemon.
+ * @param identity Trusted test-only dependency seam for deterministic OS reads.
+ * Production callers must omit it; never populate it from configuration, CLI,
+ * HTTP or other runtime input. The supplied reader is authoritative in tests.
+ */
 export async function stopDaemon(
   dataDir: string,
   opts?: StopDaemonOptions,
@@ -2110,6 +2116,12 @@ function abandonChild(pid: number, pidPath: string): void {
   removeEnginePidFiles(pidPath, pid);
 }
 
+/**
+ * Stop the recorded embedding daemon.
+ * @param identity Trusted test-only dependency seam for deterministic OS reads.
+ * Production callers must omit it; never populate it from configuration, CLI,
+ * HTTP or other runtime input. The supplied reader is authoritative in tests.
+ */
 export async function stopEmbeddingDaemon(
   dataDir: string,
   opts?: StopDaemonOptions,
