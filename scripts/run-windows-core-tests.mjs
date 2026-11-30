@@ -197,6 +197,7 @@ export const supplementalFiles = [
   'src/llm/provider/subscription-cli/vendor-proxy-secrets.test.ts',
   'src/llm/provider/subscription-cli/vendor-operating-env.test.ts',
   'src/tools/os/shell-command-guard/marker-reset-scope.test.ts',
+  'src/tools/os/shell-command-guard/marker-bindings-module.test.ts',
   'src/llm/provider/subscription-cli/vendor-cli-env.test.ts',
   'src/runtime/vision-request.test.ts',
   'src/runtime/vision-text-main-parity.test.ts',

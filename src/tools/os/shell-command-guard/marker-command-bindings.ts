@@ -6,13 +6,13 @@ import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 
 
 /** A named Bash printf target and the format/value arguments after it. */
-export function credentialPrintfAssignment(words: readonly string[]): { name: string; args: string[] } | undefined {
+export function markerPrintfAssignment(words: readonly string[]): { name: string; args: string[] } | undefined {
   if (programName(words[0] ?? "") !== "printf" || words[1] !== "-v") return undefined;
   const name = /^([A-Za-z_]\w*)(?:\[[^\]]+\])?$/.exec(words[2] ?? "")?.[1];
   return name ? { name, args: words.slice(3) } : undefined;
 }
 
-export interface CredentialCommandParameter {
+export interface MarkerCommandParameter {
   name: string;
   positional: boolean;
   assigns: boolean;
@@ -21,7 +21,7 @@ export interface CredentialCommandParameter {
 }
 
 /** Recognize syntax only: never resolve a parameter or consult the process environment. */
-export function credentialCommandParameter(word: string): CredentialCommandParameter | undefined {
+export function markerCommandParameter(word: string): MarkerCommandParameter | undefined {
   let body: string, end: number;
   if (word.startsWith("${")) {
     const close = matchingClose(word, 2, "{", "}");
@@ -87,7 +87,7 @@ function parameterCommandWords(line: string, depth = 0): ShellWord[][] {
 }
 
 /** Local assignments/read targets and contributing loop lists, never inherited values. */
-export function credentialParameterBindings(line: string, protectedLoops: ReadonlySet<string> = new Set()): ReadonlySet<string> {
+export function markerParameterBindings(line: string, protectedLoops: ReadonlySet<string> = new Set()): ReadonlySet<string> {
   const names = new Set<string>();
   const target = (word: string) => /^([A-Za-z_]\w*)(?:\[[\s\S]*\])?$/.exec(word)?.[1];
   const groups = parameterCommandWords(line);
@@ -98,11 +98,11 @@ export function credentialParameterBindings(line: string, protectedLoops: Readon
       if (name && protectedLoops.has(name)) names.add(name);
     }
     for (const command of shellWrapperSegments(words.map(word => word.text))) {
-      const assignment = credentialPrintfAssignment(command);
+      const assignment = markerPrintfAssignment(command);
       if (assignment) names.add(assignment.name);
     }
     for (const word of words) {
-      const parameter = word.dynamic ? credentialCommandParameter(word.text) : undefined;
+      const parameter = word.dynamic ? markerCommandParameter(word.text) : undefined;
       if (parameter?.assigns) names.add(parameter.name);
     }
     let index = 0;

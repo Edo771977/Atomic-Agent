@@ -3,7 +3,7 @@ import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitComman
 import { isComputedWord, liftSubstitutions } from "./command-substitution.js";
 import { lexShellLine } from "./shell-line-lexer.js";
 import { maskHeredocBodies } from "./heredoc-bodies.js";
-import { credentialCommandParameter, credentialPrintfAssignment } from "./credential-parameters.js";
+import { markerCommandParameter, markerPrintfAssignment } from "./marker-command-bindings.js";
 import { credentialEnvCommand } from "./credential-env-command.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { builtinWords } from "./marker-command-prefix.js";
@@ -108,7 +108,7 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
       if (output !== undefined) result = result.replace(/\$__computed__(?:printed__)?/, output.replace(/\n+$/, ""));
     }
     if (!dynamic) return result;
-    const parameter = credentialCommandParameter(result);
+    const parameter = markerCommandParameter(result);
     if (parameter?.indirect) return values.get(values.get(parameter.name) ?? "") ?? result;
     return result.replace(/\$(?:\{([A-Za-z_]\w*)(?:\[[^\]]*\])?\}|([A-Za-z_]\w*))/g, (whole, braced: string, bare: string) => values.get(braced ?? bare) ?? whole);
   };
@@ -129,7 +129,7 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
       const content = args.map(path => files.get(posix.normalize(path)));
       return content.some(text => text === undefined) ? undefined : content.join("");
     }
-    return programName(target[0] ?? "") === "printf" && !credentialPrintfAssignment(target) ? formatLiteral(args) : undefined;
+    return programName(target[0] ?? "") === "printf" && !markerPrintfAssignment(target) ? formatLiteral(args) : undefined;
   };
   const literalOutput = (body: string, depth: number): string | undefined => {
     if (depth >= 8) return undefined;
@@ -225,7 +225,7 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
           else if (arg.startsWith("--unset=")) { if (!retained) contextEvidence(); evidence.push(resolve(arg.slice(8), part.dynamic.has(offset + i + 1), part.substitutions.get(offset + i + 1), depth)); }
           else { const unset = /^-[A-Za-z]*u(.+)$/.exec(arg); if (unset) { if (!retained) contextEvidence(); evidence.push(resolve(unset[1]!, part.dynamic.has(offset + i + 1), [], depth)); } }
         }
-        const formatted = credentialPrintfAssignment(target);
+        const formatted = markerPrintfAssignment(target);
         if (formatted) {
           const output = formatted.args.some((word, index) => part.dynamic.has(offset + index + 3) && isComputedWord(word)) ? undefined : formatLiteral(formatted.args);
           if (output !== undefined) values.set(formatted.name, output);
@@ -239,7 +239,7 @@ function analyzeMode(input: GuardInput, ansiCQuotes: boolean): { evidence: strin
           code(body);
         }
         if (isComputedWord(target[0] ?? "") && scanNestedShellOptions(args, "sh").scripts.length === 0) {
-          const parameter = credentialCommandParameter(target[0]!);
+          const parameter = markerCommandParameter(target[0]!);
           const body = parameter ? values.get(parameter.name) : undefined;
           if ([body ?? "", ...args].some(word => word.replace(/["'\\]/g, "").includes(MARKER))) contextEvidence();
         }
