@@ -117,6 +117,23 @@ describe("session search and the Trash flag", () => {
     expect(store.load("fresh-id")).not.toBeNull();
   });
 
+  it.each([undefined, ""])("blocks a forged stale copy with birthId=%s against any deleted birth", birthId => {
+    chat("forged-birth", "deletedSentinel");
+    const stale = { ...store.load("forged-birth")!, birthId };
+    store.delete(stale.id);
+    expect(store.save(stale)).toBe(false);
+    store.finishTurn(stale);
+    expect(store.insertMissing([stale])).toEqual([]);
+    expect(store.load(stale.id)).toBeNull();
+    store.close();
+    store = new SessionStore({ dbFile: join(tmp, "sessions.sqlite") });
+    expect(store.save(stale)).toBe(false);
+    expect(store.load(stale.id)).toBeNull();
+    const fresh = createEmptySessionState({ id: stale.id, workingDir: "/w" });
+    expect(store.save(fresh)).toBe(true);
+    expect(store.load(stale.id)?.birthId).toBe(fresh.birthId);
+  });
+
   it("a stale finish preserves ownership of the newer birth", () => {
     const now = vi.spyOn(Date, "now").mockReturnValue(1000);
     chat("reused", "old"); const stale = store.load("reused")!;

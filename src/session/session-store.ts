@@ -961,7 +961,9 @@ export class SessionStore {
     endsTurn: boolean,
     onlyExisting = false,
   ): boolean {
-    if (this.discardedIncognito.get(state.id)?.has(sessionBirthId(state))) return false;
+    const retired = this.discardedIncognito.get(state.id);
+    const birthId = sessionBirthId(state);
+    if (retired?.has(birthId) || (birthId === "legacy" && retired !== undefined && retired.size > 0)) return false;
     if (isIncognitoSession(state)) {
       this.openIncognito.add(state.id);
       const mark = state.incognito!;
@@ -1555,9 +1557,10 @@ export class SessionStore {
   /** Timestamps are descriptive; only the opaque birth identity authorizes writes. */
   private acceptSessionBirth(state: SessionState): boolean {
     const birthId = sessionBirthId(state);
-    if (this.discardedIncognito.get(state.id)?.has(birthId)) return false;
+    const retired = this.discardedIncognito.get(state.id);
+    if (retired?.has(birthId) || (birthId === "legacy" && retired !== undefined && retired.size > 0)) return false;
     const statements = this.sessionTombstones();
-    if (statements.exists.get(state.id, birthId) !== undefined) return false;
+    if (statements.exists.get(state.id, birthId, birthId) !== undefined) return false;
     const current = statements.currentBirth.get(state.id) as { birthId: string } | undefined;
     return current === undefined || current.birthId === birthId;
   }
@@ -1576,7 +1579,7 @@ export class SessionStore {
     }).immediate();
     return this.tombstoneStatements = {
       remember: this.db.prepare(`INSERT OR IGNORE INTO session_tombstones (id, birth_id, deleted_at) SELECT id, ${STORED_BIRTH}, ? FROM sessions WHERE id = ?`),
-      exists: this.db.prepare("SELECT 1 FROM session_tombstones WHERE id = ? AND birth_id = ?"),
+      exists: this.db.prepare("SELECT 1 FROM session_tombstones WHERE id = ? AND (birth_id = ? OR ? = 'legacy')"),
       forget: this.db.prepare("DELETE FROM session_tombstones WHERE id = ?"),
       currentBirth: this.db.prepare(`SELECT ${STORED_BIRTH} AS birthId FROM sessions WHERE id = ?`),
       prune: this.db.prepare("DELETE FROM session_tombstones WHERE deleted_at < ?"),
