@@ -410,6 +410,8 @@ interface PendingEntry {
  */
 export class ApprovalGate {
   private readonly pending = new Map<string, PendingEntry>();
+  /** Read-only prompt guards are retired when the operator clears session grants. */
+  private pendingGrantContexts = new WeakMap<PendingEntry, object>();
   private readonly emitter: ApprovalEmitter;
   private level: ApprovalLevel;
   /**
@@ -745,6 +747,10 @@ export class ApprovalGate {
    * worker's links to its parent (`followDeclined`, `followTaint`), go with them.
    */
   clearSessionGrants(sessionId?: string): void {
+    if (sessionId === undefined) this.pendingGrantContexts = new WeakMap();
+    else for (const entry of this.pending.values()) {
+      if (entry.request.sessionId === sessionId) this.pendingGrantContexts.delete(entry);
+    }
     this.readScopeGrants.clear(sessionId);
     if (sessionId === undefined) {
       this.grantsBySession.clear();
@@ -1562,6 +1568,20 @@ export class ApprovalGate {
    */
   pendingRequest(approvalId: string): ApprovalRequest | null {
     return this.pending.get(approvalId)?.request ?? null;
+  }
+
+  /** Capture validity only: this never approves a request or creates a grant.
+   * A reset, abort or another surface's answer permanently retires the capture.
+   */
+  capturePendingGrantContext(approvalId: string): (() => boolean) | null {
+    const entry = this.pending.get(approvalId);
+    if (entry === undefined) return null;
+    let token = this.pendingGrantContexts.get(entry);
+    if (token === undefined) {
+      token = {};
+      this.pendingGrantContexts.set(entry, token);
+    }
+    return () => this.pending.get(approvalId) === entry && this.pendingGrantContexts.get(entry) === token;
   }
 
   /**
