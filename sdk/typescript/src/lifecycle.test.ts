@@ -1,0 +1,286 @@
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+// Test local source; the red phase points at an independently transpiled,
+// otherwise unchanged upstream artifact.
+const source = process.env.W401_SDK_FIXTURE;
+const artifact = source ? pathToFileURL(join(source, "index.mjs")).href : new URL("../dist/index.js", import.meta.url).href;
+const sdk: typeof import("./index.js") = source ? await import(/* @vite-ignore */ artifact) : await import("./index.js");
+const peer = fileURLToPath(new URL("../test/serial-sidecar.mjs", import.meta.url));
+const upstreamPeer = process.env.W401_UPSTREAM_PEER ?? fileURLToPath(new URL("../test/fake-sidecar.mjs", import.meta.url));
+const agents: InstanceType<typeof sdk.AtomicAgent>[] = [];
+function agent(options: Record<string, unknown> = {}, binary = peer) {
+  const value = new sdk.AtomicAgent({ binary, ...options });
+  agents.push(value);
+  return value;
+}
+afterEach(async () => { await Promise.allSettled(agents.splice(0).map(a => a.close(500))); vi.unstubAllEnvs(); });
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(yes => { resolve = yes; });
+  return { promise, resolve };
+}
+const userEvents = (result: { events: Array<{ type: string; payload: unknown }> }) => result.events
+  .filter(e => e.type === "user_message").map(e => (e.payload as { text: string }).text);
+async function entered(run: { events: AsyncIterable<unknown> }) {
+  const iterator = run.events[Symbol.asyncIterator]();
+  await iterator.next();
+  return iterator;
+}
+
+describe("W40.1 turn ownership", () => {
+  it.each(["serial", "upstream"])("isolates two concurrent runs and one approval with the %s peer", async mode => {
+    const gate = deferred<boolean>();
+    const approval = vi.fn(() => gate.promise);
+    const a = agent({ onApprovalRequest: approval }, mode === "upstream" ? (upstreamPeer ?? peer) : peer);
+    const thread = await a.startThread();
+    const first = thread.run(mode === "upstream" ? "needs approval" : "approval");
+    const second = thread.run("hello");
+    await vi.waitFor(() => expect(approval).toHaveBeenCalled(), { timeout: 5000 });
+    const callbacksBeforeAnswer = approval.mock.calls.length;
+    gate.resolve(false);
+    const [one, two] = await Promise.all([first, second]);
+    expect(callbacksBeforeAnswer).toBe(1);
+    expect(userEvents(one)).toEqual([mode === "upstream" ? "needs approval" : "approval"]);
+    expect(userEvents(two)).toEqual(["hello"]);
+  });
+
+  it("answers a duplicated approval ID only once and never forwards persistent grants", async () => {
+    const approval = vi.fn(() => ({ approved: true, grant: "always" }));
+    const a = agent({ onApprovalRequest: approval });
+    const thread = await a.startThread();
+    const result = await thread.run("approval-duplicate");
+    const state = await thread.getSession() as { answers: unknown[] };
+    expect(approval).toHaveBeenCalledOnce();
+    expect(state.answers).toEqual([{ approvalId: "approval-0", approved: false }]);
+    expect(result.finalResponse).toBe("denied");
+  });
+
+  it("denies absent and rejected approval handlers once", async () => {
+    for (const options of [{}, { onApprovalRequest: () => { throw new Error("fixture"); } }]) {
+      const thread = await agent(options).startThread();
+      expect((await thread.run("approval-duplicate")).finalResponse).toBe("denied");
+      expect((await thread.getSession() as { answers: unknown[] }).answers).toHaveLength(1);
+    }
+  });
+
+  it("aborts a client-queued run without sending cancel or stopping its predecessor", async () => {
+    const thread = await agent().startThread();
+    const first = thread.runStreamed("gate");
+    await entered(first);
+    const abort = new AbortController();
+    const second = thread.run("after", { signal: abort.signal });
+    const settled = second.then(() => "resolved", error => error.name);
+    abort.abort();
+    await vi.waitFor(async () => expect(await Promise.race([settled, Promise.resolve("pending")])).toBe("AbortError"));
+    expect(await thread.getSession()).toMatchObject({ sends: 1, cancels: 0 });
+    await thread.steer("release");
+    expect((await first.result).reason).toBe("reply");
+  });
+
+  it("serializes start_session replacement and refuses stale handles without crossing events", async () => {
+    const a = agent();
+    const old = await a.startThread();
+    const first = old.runStreamed("gate");
+    await entered(first);
+    const replacement = a.startThread();
+    const stale = old.run("stale").then(() => "resolved", error => error.code);
+    await old.steer("release");
+    expect((await first.result).reason).toBe("reply");
+    const next = await replacement;
+    expect(await stale).toBe("thread_replaced");
+    expect(userEvents(await next.run("after"))).toEqual(["after"]);
+    await expect(old.run("stale")).rejects.toMatchObject({ code: "thread_replaced" });
+  });
+
+  it("awaits cancel acknowledgement before dispatching the next turn", async () => {
+    const thread = await agent({ env: { W401_CANCEL_DELAY: "80" } }).startThread();
+    const abort = new AbortController();
+    const first = thread.runStreamed("gate", { signal: abort.signal });
+    await entered(first);
+    abort.abort();
+    await thread.steer("release");
+    const second = thread.runStreamed("gate");
+    await first.result;
+    await entered(second);
+    await new Promise(resolve => setTimeout(resolve, 120));
+    await thread.steer("release");
+    expect((await second.result).reason).toBe("reply");
+  });
+
+  it.each([["closed-error", "invalid_params", "Invalid request parameters."], ["unknown-error", "handler_failed", "The request failed."]])("preserves closed errors without reflecting remote text: %s", async (prompt, code, message) => {
+    const thread = await agent().startThread();
+    const error = await thread.run(prompt!).catch(e => e);
+    expect(error).toBeInstanceOf(sdk.AtomicAgentError);
+    expect(error.code).toBe(code);
+    expect(error.message).toBe(message);
+    expect(JSON.stringify(error)).not.toContain("private-fixture-token");
+  });
+
+  it.each(["binary", "cwd"])("closes synchronous launch errors without leaking %s values", async field => {
+    const a = agent({ [field]: "private-fixture-token\0/sidecar.js" });
+    const error = await a.ping().catch(e => e);
+    expect(error).toBeInstanceOf(sdk.SidecarExitedError);
+    expect(error.message).not.toContain("private-fixture-token");
+    await expect(a.ping()).rejects.toBe(error);
+  });
+
+  it("refuses marked child launch before spawn, even if env tries to clear the marker", async () => {
+    vi.stubEnv("ATOMIC_AGENT_TOOL_CHILD", "1");
+    const a = agent({ env: { ATOMIC_AGENT_TOOL_CHILD: undefined } });
+    await expect(a.ping()).rejects.toMatchObject({ code: "tool_child" });
+  });
+});
+
+describe("W40.1 bounded SDK ownership", () => {
+  it("returning a queued stream drops only that operation", async () => {
+    const thread = await agent().startThread();
+    const first = thread.runStreamed("gate");
+    await entered(first);
+    const second = thread.runStreamed("after");
+    const settled = second.result.catch(error => error.name);
+    await second.events[Symbol.asyncIterator]().return!();
+    await vi.waitFor(async () => expect(await Promise.race([settled, Promise.resolve("pending")])).toBe("AbortError"));
+    expect(await thread.getSession()).toMatchObject({ sends: 1, cancels: 0 });
+    await thread.steer("release");
+    expect((await first.result).reason).toBe("reply");
+  });
+
+  it("returning an active stream cancels once and releases the next owner", async () => {
+    const thread = await agent().startThread();
+    const first = thread.runStreamed("gate");
+    const iterator = await entered(first);
+    const next = thread.run("after");
+    await iterator.return!();
+    expect((await first.result).reason).toBe("cancelled");
+    expect((await next).finalResponse).toBe("after");
+    expect(await thread.getSession()).toMatchObject({ sends: 2, cancels: 1 });
+  });
+
+  it.each(["buffer", "history"])("enforces the %s byte budget independently of the event count", async kind => {
+    const thread = await agent({ limits: kind === "buffer" ? { maxBufferedEventBytes: 300 } : { maxRunEventBytes: 400 } }).startThread();
+    const run = thread.runStreamed("overflow-events");
+    if (kind === "history") {
+      const drain = (async () => { for await (const event of run.events) void event; })();
+      await expect(drain).rejects.toMatchObject({ code: "event_limit" });
+    }
+    await expect(run.result).rejects.toMatchObject({ code: "event_limit" });
+    expect((await thread.run("after")).finalResponse).toBe("after");
+  });
+
+  it("rejects an oversized queued prompt before it can retain or dispatch it", async () => {
+    const thread = await agent({ limits: { maxFrameBytes: 1024 } }).startThread();
+    const first = thread.runStreamed("gate");
+    await entered(first);
+    const outcome = thread.run("x".repeat(2048)).then(() => "resolved", error => error.code);
+    await vi.waitFor(async () => expect(await Promise.race([outcome, Promise.resolve("pending")])).toBe("protocol_error"));
+    expect(await thread.getSession()).toMatchObject({ sends: 1, cancels: 0 });
+    await thread.steer("release");
+    await first.result;
+  });
+
+  it("expires an unanswered request and rejects later calls with the same closed error", async () => {
+    const a = agent({ env: { W401_IGNORE_PING: "1" }, limits: { requestTimeoutMs: 1000 } });
+    await a.startThread();
+    const error = await a.ping().catch(e => e);
+    expect(error.code).toBe("request_timeout");
+    await expect(a.ping()).rejects.toBe(error);
+  });
+
+  it("invalidates a late approval and bounds callbacks that ignore cancellation", async () => {
+    const gate = deferred<boolean>();
+    const callback = vi.fn(() => gate.promise);
+    const a = agent({ onApprovalRequest: callback, limits: { maxApprovalHandlers: 1 } });
+    const thread = await a.startThread();
+    const abort = new AbortController();
+    const first = thread.run("approval", { signal: abort.signal });
+    await vi.waitFor(() => expect(callback).toHaveBeenCalledOnce());
+    abort.abort();
+    expect((await first).reason).toBe("cancelled");
+    // The outstanding user promise still occupies its single slot.
+    expect((await thread.run("approval")).finalResponse).toBe("denied");
+    expect(callback).toHaveBeenCalledOnce();
+    gate.resolve(true);
+    await new Promise(resolve => setImmediate(resolve));
+    expect((await thread.getSession() as { answers: unknown[] }).answers).toEqual([{ approvalId: "approval-1", approved: false }]);
+  });
+
+  it("closing settles active and queued streams without orphaning their result promises", async () => {
+    const a = agent();
+    const thread = await a.startThread();
+    const first = thread.runStreamed("gate");
+    await entered(first);
+    const second = thread.run("after");
+    const results = Promise.allSettled([first.result, second]);
+    await a.close(500);
+    const settled = await results;
+    expect(settled[1]).toMatchObject({ status: "rejected", reason: { code: "closed" } });
+    const active = settled[0]!;
+    expect(["cancelled", "closed"]).toContain(active.status === "fulfilled" ? active.value.reason : active.reason.code);
+    await expect(thread.getSession()).rejects.toMatchObject({ code: "closed" });
+  });
+
+  it.each(["large-frame", "malformed"])("fails closed on %s and settles queued work", async prompt => {
+    const a = agent({ limits: { maxFrameBytes: 1024 } });
+    const thread = await a.startThread();
+    const one = thread.run(prompt).catch(e => e);
+    const two = thread.run("after").catch(e => e);
+    const errors = await Promise.all([one, two]);
+    expect(errors.map(e => e.code)).toEqual(["protocol_error", "protocol_error"]);
+    expect(JSON.stringify(errors)).not.toContain("private-fixture-token");
+  });
+
+  it.each(["overflow-events", "overflow-history"])("bounds %s and cancels before the next dispatch", async prompt => {
+    const thread = await agent({ limits: { maxBufferedEvents: 4, maxRunEvents: 12 } }).startThread();
+    if (prompt === "overflow-events") {
+      const run = thread.runStreamed(prompt);
+      await expect(run.result).rejects.toMatchObject({ code: "event_limit" });
+      await expect(run.events[Symbol.asyncIterator]().next()).rejects.toMatchObject({ code: "event_limit" });
+    } else await expect(thread.run(prompt)).rejects.toMatchObject({ code: "event_limit" });
+    expect((await thread.run("after")).finalResponse).toBe("after");
+  });
+
+  it("rejects excess queued work while its active turn remains usable", async () => {
+    const thread = await agent({ limits: { maxQueuedRuns: 1 } }).startThread();
+    const first = thread.runStreamed("gate");
+    await entered(first);
+    const queued = thread.run("after");
+    const excess = thread.run("excess");
+    await expect(excess).rejects.toMatchObject({ code: "queue_limit" });
+    await thread.steer("release");
+    await first.result;
+    expect((await queued).finalResponse).toBe("after");
+  });
+
+  it("bounds unanswered requests and invalidates the process on overflow", async () => {
+    const a = agent({ env: { W401_IGNORE_PING: "1" }, limits: { maxPendingRequests: 2, requestTimeoutMs: 200 } });
+    const all = await Promise.allSettled([a.ping(), a.ping(), a.ping()]);
+    expect(all.every(r => r.status === "rejected")).toBe(true);
+    expect(all.map(r => r.status === "rejected" ? r.reason.code : null)).toContain("request_limit");
+  });
+
+  it("bounds stderr bytes and does not append diagnostics to closed exit errors", async () => {
+    const thread = await agent().startThread();
+    const error = await thread.run("exit").catch(e => e);
+    expect(error).toBeInstanceOf(sdk.SidecarExitedError);
+    expect(error.exitCode).toBe(3);
+    expect(Buffer.byteLength(error.stderr ?? "")).toBeLessThanOrEqual(8192);
+    expect(error.message).not.toContain("private-fixture-token");
+    expect(JSON.stringify(error)).not.toContain("private-fixture-token");
+  });
+
+  it("retains at most 8 KiB of multibyte stderr, and releases it on exit", async () => {
+    const a = agent();
+    const thread = await a.startThread();
+    const run = thread.runStreamed("stderr-live");
+    await entered(run);
+    const connection = Reflect.get(a, "connection");
+    await vi.waitFor(() => expect(Buffer.byteLength(Reflect.get(connection, "stderrTail"))).toBeGreaterThan(0));
+    expect(Buffer.byteLength(Reflect.get(connection, "stderrTail"))).toBeLessThanOrEqual(8192);
+    await thread.steer("release");
+    await run.result;
+    await a.close(500);
+    expect(Buffer.byteLength(Reflect.get(connection, "stderrTail"))).toBe(0);
+  });
+});

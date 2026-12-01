@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: [
+      "sdk/typescript/src/**/*.test.ts",
       "src/**/*.test.ts",
       "src/**/*.test.tsx",
       // The pure part of the Linux packaging (deb/rpm/AUR, the apt/dnf
