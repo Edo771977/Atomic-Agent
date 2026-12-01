@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { basenameCommand, checkShellCommandGuard } from "./index.js";
 import { ASK_EVERY_LEVEL_CONFIDENCE } from "./arg-scan-finding.js";
 
@@ -226,4 +226,19 @@ describe("dangerous.read_credentials (ATO-2126)", () => {
     expect(guard("git", ["reset", "--hard"])).toMatchObject({ confidence: 1 });
     expect(guard("git", ["reset", "--hard"]).askEveryLevel).toBeUndefined();
   });
+});
+import { secretPathUnderGlob } from "./secret-path-glob.js";
+
+it("bounds compilation for an oversized incomplete glob and keeps long plain names distinct", () => {
+  const compilations = vi.spyOn(globalThis, "RegExp");
+  try {
+    const oversized = "/." + "[".repeat(1024);
+    const result = secretPathUnderGlob(oversized);
+    const count = compilations.mock.calls.length;
+    expect(result).not.toBeNull();
+    expect(count).toBe(0);
+    expect(secretPathUnderGlob("/." + "a".repeat(1024))).toBeNull();
+  } finally {
+    compilations.mockRestore();
+  }
 });

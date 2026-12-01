@@ -23,12 +23,13 @@ export interface SecretGlobMatch {
 export function secretPathUnderGlob(rest: string): SecretGlobMatch | null {
   const parts = rest.split("/").filter((part) => part.length > 0 && part !== ".");
   if (parts.length === 0) return null;
+  const compiled = new Map<string, RegExp>();
   for (const secret of SECRET_HOME_PATHS) {
     const names = secret.toLowerCase().split("/");
     const shared = Math.min(parts.length, names.length);
     let reaches = true;
     for (let i = 0; i < shared; i += 1) {
-      if (!partMatches(parts[i]!, names[i]!)) {
+      if (!partMatches(parts[i]!, names[i]!, compiled)) {
         reaches = false;
         break;
       }
@@ -40,9 +41,18 @@ export function secretPathUnderGlob(rest: string): SecretGlobMatch | null {
   return null;
 }
 
-function partMatches(pattern: string, name: string): boolean {
+function partMatches(pattern: string, name: string, compiled: Map<string, RegExp>): boolean {
   if (name.startsWith(".") && !pattern.startsWith(".") && !pattern.startsWith("{")) return false;
-  return globRegex(pattern).test(name);
+  if (!/[*?\[{]/.test(pattern)) return pattern === name;
+  // Long ambiguous components are a possible match. Limit the work before
+  // looking up bracket/brace partners or constructing a regular expression.
+  if (pattern.length > 255) return true;
+  let regex = compiled.get(pattern);
+  if (regex === undefined) {
+    regex = globRegex(pattern);
+    compiled.set(pattern, regex);
+  }
+  return regex.test(name);
 }
 
 const escapeRegex = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
