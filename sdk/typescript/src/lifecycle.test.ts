@@ -182,6 +182,47 @@ describe("W40.1 turn ownership", () => {
 });
 
 describe("W40.1 bounded SDK ownership", () => {
+  it.each(["close", "capacity"])("R1 rechecks transport state after serialization hooks: %s", async mode => {
+    const c = new sdk.SidecarConnection({ binary: peer, args: [], limits: { maxPendingRequests: 1, requestTimeoutMs: 100 } });
+    let nested: Promise<unknown> | undefined;
+    let outcome = "pending";
+    try {
+      void c.request("approval_response", { toJSON() {
+        nested = mode === "close" ? c.close() : c.request("ping", {}).catch(error => error.code);
+        return { approvalId: "reentrant", approved: false };
+      } }).then(() => { outcome = "forwarded"; }, error => { outcome = error.code; });
+      await vi.waitFor(() => expect(outcome).toBe(mode === "close" ? "closed" : "request_limit"));
+      if (mode === "capacity") expect(await nested).toBe("request_limit");
+    } finally { await c.close(500); }
+  });
+
+  it("R1 validates the serialized approval payload once, without a hook or getter TOCTOU", async () => {
+    const c = new sdk.SidecarConnection({ binary: peer, args: [] });
+    try {
+      for (const [field, value] of [["grant", "always"], ["grantHost", "fixture.example"]]) {
+        const toJSON = vi.fn(() => ({ approvalId: "forbidden", approved: true, [field!]: value }));
+        const outcome = await c.request("approval_response", { toJSON }).then(() => "forwarded", error => error.code);
+        const state = await c.request<{ answers: unknown[] }>("get_session", {});
+        expect({ outcome, answers: state.answers }).toEqual({ outcome: "invalid_options", answers: [] });
+        expect(toJSON).toHaveBeenCalledOnce();
+      }
+      const decision: Record<string, unknown> = { approvalId: "once", approved: false };
+      let calls = 0;
+      const pending = c.request("approval_response", { toJSON() {
+        return ++calls === 1 ? decision : { approvalId: "once", approved: true, grant: "always" };
+      } });
+      decision.approved = true; decision.grant = "always";
+      await pending;
+      expect(calls).toBe(1);
+      let reads = 0;
+      await c.request("approval_response", { approvalId: "getter", get approved() { reads++; return false; } });
+      expect(reads).toBe(1);
+      expect((await c.request<{ answers: unknown[] }>("get_session", {})).answers).toEqual([
+        { approvalId: "once", approved: false }, { approvalId: "getter", approved: false },
+      ]);
+    } finally { await c.close(500); }
+  });
+
   it.each(["oversized", "cyclic"])("denies an unserializable or oversized approval decision once: %s", async kind => {
     const answer: Record<string, unknown> = {}; answer.self = answer;
     const thread = await agent({ limits: { maxFrameBytes: 1024 }, onApprovalRequest: () => kind === "oversized"

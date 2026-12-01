@@ -92,7 +92,7 @@ export class SidecarConnection {
   request<TResult = unknown, TPayload = unknown>(type: HostRequestType, payload: TPayload): Promise<TResult> {
     try { this.start(); } catch (error) { return Promise.reject(error); }
     if (this.failure) return Promise.reject(this.failure);
-    if (!HOST_REQUEST_TYPES.includes(type) || (type === "approval_response" && record(payload) && ("grant" in payload || "grantHost" in payload))) {
+    if (!HOST_REQUEST_TYPES.includes(type)) {
       return Promise.reject(new SdkError("invalid_options"));
     }
     if (this.pending.size >= this.limits.maxPendingRequests) {
@@ -102,7 +102,22 @@ export class SidecarConnection {
     let frame: string;
     try { frame = JSON.stringify({ kind: "request", id, type, payload }) + "\n"; }
     catch { return Promise.reject(new SdkError("invalid_options")); }
+    if (this.failure) return Promise.reject(this.failure);
     if (Buffer.byteLength(frame) > this.limits.maxFrameBytes) return Promise.reject(new SdkError("protocol_error"));
+    // Validate the one serialization that will actually be written. Hooks and
+    // getters are never run a second time; later caller mutations cannot change it.
+    let wire: unknown;
+    try { wire = JSON.parse(frame); } catch { return Promise.reject(new SdkError("invalid_options")); }
+    if (!record(wire) || !Object.hasOwn(wire, "kind") || !Object.hasOwn(wire, "id") || !Object.hasOwn(wire, "type")
+      || wire.kind !== "request" || wire.id !== id || wire.type !== type) return Promise.reject(new SdkError("invalid_options"));
+    const serializedPayload = Object.hasOwn(wire, "payload") ? wire.payload : undefined;
+    if (type === "approval_response" && (!record(serializedPayload) || Object.hasOwn(serializedPayload, "grant") || Object.hasOwn(serializedPayload, "grantHost"))) {
+      return Promise.reject(new SdkError("invalid_options"));
+    }
+    // Serialization hooks can reenter this connection, filling capacity.
+    if (this.pending.size >= this.limits.maxPendingRequests) {
+      const error = new SdkError("request_limit"); this.fail(error); return Promise.reject(error);
+    }
     return new Promise<TResult>((resolve, reject) => {
       const timer = setTimeout(() => this.fail(new SdkError("request_timeout")), this.limits.requestTimeoutMs);
       this.pending.set(id, { type, resolve: resolve as (v: unknown) => void, reject, timer });
