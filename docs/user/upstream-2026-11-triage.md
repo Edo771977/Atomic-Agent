@@ -9,7 +9,7 @@ Inventario di 115 rami core e 62 rami della linea Desktop. Include le punte con 
 
 I commit e i file sono relativi a `upstream/main`, quindi includono eventuali prerequisiti delle PR impilate. Il rischio deriva da `git merge-tree --write-tree --name-only origin/main <sha>`. Un esito pulito indica compatibilità testuale. Le sovrapposizioni derivano da percorsi e dagli incroci dei file con #171, #183 e #184, e richiedono una verifica semantica prima del port.
 
-Aggiornamento del 29 novembre: upstream `main` è avanzato fino a `16063dff069853c07dfeede7789407df908f5d0b` (merge [#2132](https://github.com/AtomicBot-ai/atomic-agent/pull/2132), `int/w11-main`). Il [lotto w11](#lotto-di-integrazione-upstream-w11-28-29-novembre) riconcilia i 527 commit dopo la release v0.10.0: 122 PR funzionali, più un port parziale Desktop e il contenitore. Le sezioni [#1740](#lotto-di-integrazione-upstream-1740-23-novembre) e [w8-w10](#lotti-di-integrazione-upstream-w8-w9-e-w10-25-27-novembre) restano la base storica; w11 prevale soltanto sugli stati e sui requisiti qui riesaminati. Nessun codice importato in questo aggiornamento.
+Aggiornamento osservato il 1 dicembre 2026: upstream `main` è a [`d2905606b39d3a3402a64090a11cc131c52340de`](https://github.com/AtomicBot-ai/atomic-agent/commit/d2905606b39d3a3402a64090a11cc131c52340de), release v0.11.0, un solo commit successivo al limite w11 `16063dff069853c07dfeede7789407df908f5d0b`. Il [seguito dopo w11](#avanzamento-upstream-successivo-a-w11) distingue questo aggiornamento di versione dai port funzionali. Il [lotto w11](#lotto-di-integrazione-upstream-w11-28-29-novembre) resta ancorato al merge [#2132](https://github.com/AtomicBot-ai/atomic-agent/pull/2132), `int/w11-main`, e riconcilia i 527 commit dopo la release v0.10.0: 122 PR funzionali, più un port parziale Desktop e il contenitore. Le sezioni [#1740](#lotto-di-integrazione-upstream-1740-23-novembre) e [w8-w10](#lotti-di-integrazione-upstream-w8-w9-e-w10-25-27-novembre) restano la base storica; w11 prevale soltanto sugli stati e sui requisiti qui riesaminati. Gli stati importato, parziale e rinviato restano distinti; nessun codice importato in questo aggiornamento.
 
 ## Core
 
@@ -1186,3 +1186,31 @@ npm run docs:check
 ```
 
 **Verifica:** `npm run docs:check` passato: 396 file attivi, 21 file di istruzioni, catena massima 8.795/24.576 byte; link/metadati/puntatori/copertura archivio validi. Su Windows il primo controllo segnalava checksum dei 12 archivi per conversione LF→CRLF del checkout: riletti i byte originali Git nell'area isolata, nessun delta archivio nella PR. `git diff --check` passato. Il blocco Python riproduce tutte le 122 catene e i conteggi file, zero SHA mancanti/duplicate nelle 510 delle catene, tutti i 527 oggetti coperti con INT/contenitore. Verificate 121 assegnazioni uniche nel piano (esclusa #1982 già equivalente; il port #1993 è accodato a W28.2a). Le sezioni precedenti, esclusa la singola riga dell'avviso iniziale, coincidono byte per byte con la base fissata; nessun altro file è parte del diff. Nessun test di codice di produzione dichiarato eseguito per questa PR di sola analisi.
+
+## Avanzamento upstream successivo a w11
+
+Osservazione del 1 dicembre 2026, dopo `git fetch upstream main`, da checkout dedicato del fork basato su `054301c2bb22d6499856cfd4465d7437a8b0b69e`. La punta osservata è distinta dalla data del commit: autore e committer riportano entrambi **1 dicembre 2026, 12:52:13 +03:00** (`2026-12-01T09:52:13Z`, 10:52:13 a Roma).
+
+| Commit successivo al limite w11 | File e modifica | Riconciliazione e raccomandazione |
+| --- | --- | --- |
+| [`d2905606b39d3a3402a64090a11cc131c52340de`](https://github.com/AtomicBot-ai/atomic-agent/commit/d2905606b39d3a3402a64090a11cc131c52340de), `atomic-agent: release v0.11.0` | `package.json` e `package-lock.json`: soltanto le tre occorrenze della versione del pacchetto, da `0.10.0` a `0.11.0`; 2 file, +3/-3. Nessuna dipendenza o sorgente cambiata. | Un unico commit S, con unico genitore `16063dff069853c07dfeede7789407df908f5d0b`, senza ulteriori merge o port funzionali. Valutare la versione e la release del fork in un lavoro separato; nessun bump, cherry-pick o rilascio del fork in questo aggiornamento. |
+
+Il lotto w11 resta limitato a `e89b59033db3494c0ffa6a3bc1786ba17c4ba894` escluso → `16063dff069853c07dfeede7789407df908f5d0b` incluso. Il commit di release si aggiunge dopo quell'intervallo e non ne cambia i conteggi, le catene o gli stati di importazione. Questa osservazione non dichiara tutto upstream importato: i port parziali e i rinvii conservano i requisiti documentati nelle rispettive voci.
+
+Comandi PowerShell riproducibili, con limiti fissati; l'ultimo comando controlla separatamente eventuali avanzamenti dopo la punta osservata:
+
+```powershell
+git fetch upstream main
+$w11 = '16063dff069853c07dfeede7789407df908f5d0b'
+$observed = 'd2905606b39d3a3402a64090a11cc131c52340de'
+git log --reverse --format='%H %P %aI %cI %s' "$w11..$observed"
+@(git log --format=%H "$w11..$observed").Count            # 1
+@(git log --no-merges --format=%H "$w11..$observed").Count # 1 S
+@(git log --merges --format=%H "$w11..$observed").Count    # 0
+git rev-parse "${observed}^"                              # limite w11, $w11
+git diff --name-only $w11 $observed                       # soltanto i due package JSON
+git diff --stat $w11 $observed                            # 2 file, +3/-3
+git diff $w11 $observed -- package.json package-lock.json # soltanto le versioni
+git log --reverse --format='%H %P %aI %cI %s' "$observed..upstream/main"
+# Vuoto all'osservazione; ogni nuovo commit richiede triage, senza import automatico.
+```
