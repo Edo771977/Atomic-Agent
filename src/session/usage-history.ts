@@ -164,6 +164,8 @@ function safeId(value: unknown): value is string {
 
 /** A deliberately coarse projection: aggregation may merge hidden IDs; counts survive. */
 function projectId(value: string, known: readonly KnownSecret[]): string {
-  if (/^(?:[a-z]:|[\\/]|[a-z][a-z0-9+.-]*:\/\/)/i.test(value)) return "[hidden-id]";
+  // Schemes, drive roots and UNC references can occur inside provider labels.
+  // A rooted POSIX path starts a token; publisher/model remains a readable ID.
+  if (/(?:[a-z][a-z0-9+.-]*:\/\/|[a-z]:[\\/]|\\\\|(?:^|[^\p{L}\p{N}._-])[\\/]|^[a-z]:)/iu.test(value)) return "[hidden-id]";
   return maskSecrets(value, known) === value ? value : "[redacted-id]";
 }

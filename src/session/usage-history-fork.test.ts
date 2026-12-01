@@ -50,6 +50,35 @@ describe("fork usage history boundaries", () => {
     expect(store.read().days["2026-11-12"]?.reduce((sum, row) => sum + row.calls, 0)).toBe(4);
   });
 
+  it.each([
+    "served at https://private.example.invalid/models/secret-project",
+    "model (C:\\private\\sensitive-project\\weights.gguf)",
+    "model from /home/private/secret-project/weights.gguf",
+    "served from \\\\private-server\\secret-project\\weights.gguf",
+    "source=file:///private/secret-project/weights.gguf",
+    "served@/private/secret-project/weights.gguf",
+    "model «/private/secret-project/weights.gguf»",
+    "model (\\private\\secret-project\\weights.gguf)",
+    "C:private\\secret-project\\weights.gguf",
+  ])("projects embedded locations from both provider and model labels: %s", label => {
+    for (const field of ["providerId", "modelId"] as const) {
+      const path = pathForTest();
+      const store = new UsageHistoryStore({ path, now: () => now });
+      expect(store.record({ ...call, [field]: label })).toBe(true);
+      const text = readFileSync(path, "utf8");
+      expect(text).not.toContain("private");
+      expect(text).not.toContain("secret-project");
+      const row = store.read().days["2026-11-12"]?.[0];
+      expect(row?.[field === "modelId" ? "model" : "providerId"]).toBe("[hidden-id]");
+    }
+  });
+
+  it.each(["org/model-v1", "hf:org/model", "model:quant-q4_K_M", "model - draft"])("keeps ordinary model labels readable: %s", modelId => {
+    const store = new UsageHistoryStore({ path: pathForTest(), now: () => now });
+    expect(store.record({ ...call, modelId })).toBe(true);
+    expect(store.read().days["2026-11-12"]?.[0]?.model).toBe(modelId);
+  });
+
   it.each(["x".repeat(300), "model\u001b[31m", "__proto__"])("rejects unsafe or unbounded identifiers %s", modelId => {
     const store = new UsageHistoryStore({ path: pathForTest(), now: () => now });
     store.record({ ...call, modelId });
