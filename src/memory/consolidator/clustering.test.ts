@@ -128,6 +128,26 @@ describe("clusterEpisodes (phase 5)", () => {
     expect(clusters[0]?.sharedTags).toEqual(["pnpm"]);
   });
 
+  it.each(["project", "global"])("breaks linked pair ties by tag before workingDir (%s notes inserted first)", (firstGroup) => {
+    const groups = firstGroup === "project"
+      ? [{ tag: "a", workingDir: "/proj" }, { tag: "b", workingDir: null }]
+      : [{ tag: "b", workingDir: null }, { tag: "a", workingDir: "/proj" }];
+    const notes = groups.flatMap(({ tag, workingDir }) => [0, 1, 2].map((i) =>
+      h.memoryStore.store({ content: `tied ${tag} advice ${i}`, tags: [tag], workingDir }),
+    ));
+    // One component forces the link pass to choose between equal-size pairs.
+    for (let i = 1; i < notes.length; i += 1) {
+      h.linkStore.add({ fromId: notes[i - 1]!.id, toId: notes[i]!.id, kind: "RELATES_TO" });
+    }
+
+    expect(clusterEpisodes(notes,
+      { minClusterSize: 3, requireSharedTag: true, maxClusters: 1 }, { linkStore: h.linkStore }))
+      .toEqual([{
+        members: notes.filter((entry) => entry.workingDir === "/proj").map((entry) => entry.id),
+        sharedTags: ["a"],
+      }]);
+  });
+
   it("drops CCs that have no shared tag at all when requireSharedTag=true", () => {
     const a = seed(h, "note A");
     const b = seed(h, "note B");

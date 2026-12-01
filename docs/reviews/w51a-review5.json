@@ -1,0 +1,1232 @@
+{
+  "round": 5,
+  "pr": 307,
+  "main": "3afbbc85bfc2ad5e67fb7f9435cecf492e238f3a",
+  "branch": "codex/w51a-secrets-approval",
+  "initialMerge": "4d5dcc7b12cd7bd0edcbf4dadcdcabaf4b82d3f7",
+  "finalMerge": "515da47b8dc0c3a5c82672facc515167b06ecb39",
+  "finalMergeResolutions": "Credential/import precise reasons plus the new launch one-shot condition; union of Windows critical seams without duplicate entries; retain only this PR triage row and main W15.1 row.",
+  "correctionCommits": [
+    {
+      "point": 1,
+      "sha": "a816bb5c02b9bbdf993a89d78183819d42edf7d7"
+    },
+    {
+      "point": 2,
+      "sha": "f48d27d38aac427d9bc8f4a73c0fbbd45f000b90"
+    },
+    {
+      "point": 3,
+      "sha": "0d0d5533b3d6d9b3602993faf7eb9a1eeb0033c4"
+    },
+    {
+      "point": "medium-compounds",
+      "sha": "3025aa1fe16339241068b27b75ad4edfb1f0a400"
+    }
+  ],
+  "redCycles": [
+    {
+      "point": 1,
+      "observed": {
+        "report": "w51a-r5-p1-red.json",
+        "counts": {
+          "passed": 68,
+          "failed": 30,
+          "skipped": 0,
+          "total": 98
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: find . -name '*.txt' | xargs -n1 sh -c 'echo \"$0\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: find . -name '*.log' -print0 | xargs -0 -n1 sh -c 'gzip \"$0\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: git ls-files | xargs sh -c 'for f; do echo \"$f\"; done' _"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: git ls-files | xargs -n1 bash -c 'test -f \"$0\" && echo ok'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: seq 3 | xargs -I{} bash -c 'sleep {}'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: printf fixture | xargs sh -c 'echo $0'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: printf fixture | xargs sh -c 'echo \"$0\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: printf fixture | xargs sh -c 'echo $1'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: printf fixture | xargs sh -c 'echo \"$1\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: printf fixture | xargs sh -c 'echo $@'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: printf fixture | xargs sh -c 'echo \"$@\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: printf fixture | xargs sh -c 'echo $*'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: printf fixture | xargs sh -c 'echo \"$*\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script executes input as code at 1: printf fixture | xargs -I{} sh -c 'eval \"{}\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script executes input as code at 1: printf fixture | xargs -I{} sh -c 'sh -c \"{}\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: find . -name '*.txt' | xargs -n1 sh -c 'echo \"$0\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: find . -name '*.log' -print0 | xargs -0 -n1 sh -c 'gzip \"$0\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: git ls-files | xargs sh -c 'for f; do echo \"$f\"; done' _"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: git ls-files | xargs -n1 bash -c 'test -f \"$0\" && echo ok'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: seq 3 | xargs -I{} bash -c 'sleep {}'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: printf fixture | xargs sh -c 'echo $0'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: printf fixture | xargs sh -c 'echo \"$0\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: printf fixture | xargs sh -c 'echo $1'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: printf fixture | xargs sh -c 'echo \"$1\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: printf fixture | xargs sh -c 'echo $@'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: printf fixture | xargs sh -c 'echo \"$@\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: printf fixture | xargs sh -c 'echo $*'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: printf fixture | xargs sh -c 'echo \"$*\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script executes input as code at 5: printf fixture | xargs -I{} sh -c 'eval \"{}\"'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script executes input as code at 5: printf fixture | xargs -I{} sh -c 'sh -c \"{}\"'"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "1-test-builtins",
+      "observed": {
+        "report": "w51a-r5-p1-test-builtins-red.json",
+        "counts": {
+          "passed": 223,
+          "failed": 4,
+          "skipped": 0,
+          "total": 227
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: git ls-files | xargs sh -c '[ -f \"$0\" ] && echo ok'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 1: git ls-files | xargs bash -c '[[ -f \"$0\" ]] && echo ok'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: git ls-files | xargs sh -c '[ -f \"$0\" ] && echo ok'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "fixed xargs script uses input as data at 5: git ls-files | xargs bash -c '[[ -f \"$0\" ]] && echo ok'"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": 2,
+      "observed": {
+        "report": "w51a-r5-p2-red.json",
+        "counts": {
+          "passed": 132,
+          "failed": 36,
+          "skipped": 0,
+          "total": 168
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder %/1: %"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder %/1: \"%\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder %/1: eval \"%\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder %/1: sh -c \"%\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder %/1: printf \"%s\" \"%\" | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder @@/1: @@"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder @@/1: \"@@\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder @@/1: eval \"@@\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder @@/1: sh -c \"@@\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder @@/1: printf \"%s\" \"@@\" | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder X/1: X"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder X/1: \"X\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder X/1: eval \"X\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder X/1: sh -c \"X\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder X/1: printf \"%s\" \"X\" | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder %/5: %"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder %/5: \"%\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder %/5: eval \"%\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder %/5: sh -c \"%\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder %/5: printf \"%s\" \"%\" | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder @@/5: @@"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder @@/5: \"@@\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder @@/5: eval \"@@\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder @@/5: sh -c \"@@\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder @@/5: printf \"%s\" \"@@\" | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder X/5: X"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder X/5: \"X\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder X/5: eval \"X\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder X/5: sh -c \"X\""
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "effective xargs placeholder X/5: printf \"%s\" \"X\" | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 1: printf fixture | xargs -I \"$REPLACE\" sh -c 'echo fixture'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 1: printf '%s\\n' 'ag config secrets keychain' | xargs -I% sh -c 'at%'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 1: printf '%s\\n' 'atag config secrets env' | xargs -I@@ sh -c '@@'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 5: printf fixture | xargs -I \"$REPLACE\" sh -c 'echo fixture'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 5: printf '%s\\n' 'ag config secrets keychain' | xargs -I% sh -c 'at%'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 5: printf '%s\\n' 'atag config secrets env' | xargs -I@@ sh -c '@@'"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "2-direct-program",
+      "observed": {
+        "report": "w51a-r5-p2-direct-red.json",
+        "counts": {
+          "passed": 168,
+          "failed": 8,
+          "skipped": 0,
+          "total": 176
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 1: cat inert-fixture.txt | xargs -I% %"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 1: cat inert-fixture.txt | xargs -i@@ @@"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 1: cat inert-fixture.txt | xargs --replace=X X"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 1: cat inert-fixture.txt | xargs -I{} {}"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 5: cat inert-fixture.txt | xargs -I% %"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 5: cat inert-fixture.txt | xargs -i@@ @@"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 5: cat inert-fixture.txt | xargs --replace=X X"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "indeterminate or composed xargs placeholder at 5: cat inert-fixture.txt | xargs -I{} {}"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": 3,
+      "observed": {
+        "report": "w51a-r5-p3-red.json",
+        "counts": {
+          "passed": 207,
+          "failed": 16,
+          "skipped": 0,
+          "total": 223
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "GNU optional xargs option retains the next program: -e"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "GNU optional xargs option retains the next program: -l"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "GNU optional xargs option retains the next program: -i"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "GNU optional xargs option retains the next program: --replace"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "unknown xargs option is conservative at 1: --unrecognized"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "unknown xargs option is conservative at 1: -Z"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "bare GNU option preserves dynamic-code hold at 1: -e"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "bare GNU option preserves dynamic-code hold at 1: -l"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "bare GNU option preserves dynamic-code hold at 1: -i"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "bare GNU option preserves dynamic-code hold at 1: --replace"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "unknown xargs option is conservative at 5: --unrecognized"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "unknown xargs option is conservative at 5: -Z"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "bare GNU option preserves dynamic-code hold at 5: -e"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "bare GNU option preserves dynamic-code hold at 5: -l"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "bare GNU option preserves dynamic-code hold at 5: -i"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+            "test": "bare GNU option preserves dynamic-code hold at 5: --replace"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "medium-compounds",
+      "observed": {
+        "report": "w51a-r5-medium-red.json",
+        "counts": {
+          "passed": 13,
+          "failed": 30,
+          "skipped": 0,
+          "total": 43
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: if test \"$X\"; then printf '%s' \"$SCRIPT\"; fi | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: for f in \"$@\"; do echo \"$f\"; done | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: while test \"$X\"; do cat inert-fixture.txt; done | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: case \"$X\" in fixture) printf '%s' \"$SCRIPT\";; esac | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: produce() { printf '%s' \"$SCRIPT\"; }; produce | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: function produce { cat inert-fixture.txt; }; produce | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: printf fixture | if test \"$X\"; then sh; fi"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: printf fixture | for f in fixture; do bash -s; done"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: printf fixture | while test \"$X\"; do sh; done"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: printf fixture | case \"$X\" in fixture) sh;; esac"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: printf fixture | consume() { sh; }; consume"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: printf fixture | function consume { eval \"$SCRIPT\"; }; consume"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: if test \"$X\"; then printf '%s' \"$SCRIPT\" | sh; fi"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: for f in \"$@\"; do eval \"$f\"; done"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: while test \"$X\"; do bash -c \"$SCRIPT\"; done"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: if test \"$X\"; then printf '%s' \"$SCRIPT\"; fi | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: for f in \"$@\"; do echo \"$f\"; done | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: while test \"$X\"; do cat inert-fixture.txt; done | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: case \"$X\" in fixture) printf '%s' \"$SCRIPT\";; esac | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: produce() { printf '%s' \"$SCRIPT\"; }; produce | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: function produce { cat inert-fixture.txt; }; produce | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: printf fixture | if test \"$X\"; then sh; fi"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: printf fixture | for f in fixture; do bash -s; done"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: printf fixture | while test \"$X\"; do sh; done"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: printf fixture | case \"$X\" in fixture) sh;; esac"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: printf fixture | consume() { sh; }; consume"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: printf fixture | function consume { eval \"$SCRIPT\"; }; consume"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: if test \"$X\"; then printf '%s' \"$SCRIPT\" | sh; fi"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: for f in \"$@\"; do eval \"$f\"; done"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: while test \"$X\"; do bash -c \"$SCRIPT\"; done"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "medium-function-wrappers",
+      "observed": {
+        "report": "w51a-r5-medium-wrapper-red.json",
+        "counts": {
+          "passed": 43,
+          "failed": 4,
+          "skipped": 0,
+          "total": 47
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: produce() { printf '%s' \"$SCRIPT\"; }; command produce | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 1: function produce { cat inert-fixture.txt; }; env FIXTURE=1 produce | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: produce() { printf '%s' \"$SCRIPT\"; }; command produce | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound feeding or containing code requires one-shot at 5: function produce { cat inert-fixture.txt; }; env FIXTURE=1 produce | sh"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "medium-test-builtins",
+      "observed": {
+        "report": "w51a-r5-medium-test-builtins-red.json",
+        "counts": {
+          "passed": 47,
+          "failed": 3,
+          "skipped": 0,
+          "total": 50
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound producing only displayed data remains ordinary: if [ -f \"$FILE\" ]; then echo \"$FILE\"; fi | tee inert-output.txt"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound producing only displayed data remains ordinary: if [[ -f \"$FILE\" ]]; then echo \"$FILE\"; fi | tee inert-output.txt"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-compounds.test.ts",
+            "test": "opaque compound producing only displayed data remains ordinary: while [ -n \"$FILE\" ]; do echo \"$FILE\"; done | sort"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "minor-documentation",
+      "observed": {
+        "report": "w51a-r5-doc-red.json",
+        "counts": {
+          "passed": 8,
+          "failed": 1,
+          "skipped": 0,
+          "total": 9
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+            "test": "distinguishes positional data from executable input and states opaque-compound holds"
+          }
+        ],
+        "collectionFailures": []
+      }
+    }
+  ],
+  "consolidation": "Refinements for [ and [[ consolidated into the respective unpublished point-1 and medium commits; entire committed tree verified identical before and after consolidation. Superseded branch test run stopped before re-running the final suite.",
+  "initialFocusedRun": {
+    "report": "w51a-r5-focused.json",
+    "counts": {
+      "passed": 1517,
+      "failed": 1,
+      "skipped": 11,
+      "total": 1529
+    },
+    "failures": [
+      {
+        "file": "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+        "test": "keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "initialFocusedNote": "One OAuth API-absence subprocess timed out under concurrent broad-suite load; production/classifier assertions passed. Final focused and isolated absence runs retained separately.",
+  "interimMain": "624fef99806dace8ede5d2bad21bdbd46ac884d5",
+  "interimRequiredSuite": {
+    "report": "w51a-r5-required.json",
+    "counts": {
+      "passed": 10086,
+      "failed": 17,
+      "skipped": 202,
+      "total": 10305
+    },
+    "failures": [
+      {
+        "file": "src/cli/composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/policy/policy-mutation-consumers.test.ts",
+        "test": "actual mutation paths across consumers Fusion validates the complete promotion list before copying any file"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "interimMainRequiredSuite": {
+    "report": "w51a-r5-main-required.json",
+    "counts": {
+      "passed": 9324,
+      "failed": 17,
+      "skipped": 201,
+      "total": 9542
+    },
+    "failures": [
+      {
+        "file": "src/cli/composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/policy/policy-mutation-consumers.test.ts",
+        "test": "actual mutation paths across consumers Fusion validates the complete promotion list before copying any file"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "interimFocusedRecheck": {
+    "report": "w51a-r5-focused-final.json",
+    "counts": {
+      "passed": 1518,
+      "failed": 0,
+      "skipped": 11,
+      "total": 1529
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "finalFocused": {
+    "report": "w51a-r5-postmerge-focused.json",
+    "counts": {
+      "passed": 1520,
+      "failed": 0,
+      "skipped": 11,
+      "total": 1531
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "postmergeCredentialImportLaunchAndWindowsSeams": {
+    "report": "w51a-r5-postmerge-seams.json",
+    "counts": {
+      "passed": 319,
+      "failed": 0,
+      "skipped": 0,
+      "total": 319
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "deferredApiAbsence": {
+    "report": "w51a-r5-absence-final.json",
+    "counts": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "total": 11
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "additionalReadScopeSeam": {
+    "report": "w51a-r5-read-scope.json",
+    "counts": {
+      "passed": 49,
+      "failed": 9,
+      "skipped": 84,
+      "total": 142
+    },
+    "failures": [
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "classifies direct procfs reads even without state secret files"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "classifies a serve key basename in shell arguments (cd ~ && cat .atomic-agent/serve-api.key)"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "classifies a serve key basename in shell arguments (find . -name serve-api.key -exec cat {} +)"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "round2-4 recognizes cd /proc/self && cat environ"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "round2-4 recognizes cd /proc && cat self/environ"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "third round flags cat /proc/$(resolve pid)/environ without reading a real credential"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "third round flags pushd /proc/self && cat environ without reading a real credential"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "third round flags grep -r synthetic /proc/self without reading a real credential"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "third round flags find /proc/123 -type f without reading a real credential"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "exactMainReadScopeSeam": {
+    "report": "w51a-r5-main-read-scope.json",
+    "counts": {
+      "passed": 49,
+      "failed": 9,
+      "skipped": 84,
+      "total": 142
+    },
+    "failures": [
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "classifies direct procfs reads even without state secret files"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "classifies a serve key basename in shell arguments (cd ~ && cat .atomic-agent/serve-api.key)"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "classifies a serve key basename in shell arguments (find . -name serve-api.key -exec cat {} +)"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "round2-4 recognizes cd /proc/self && cat environ"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "round2-4 recognizes cd /proc && cat self/environ"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "third round flags cat /proc/$(resolve pid)/environ without reading a real credential"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "third round flags pushd /proc/self && cat environ without reading a real credential"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "third round flags grep -r synthetic /proc/self without reading a real credential"
+      },
+      {
+        "file": "src/tools/read-scope/state-secrets.test.ts",
+        "test": "third round flags find /proc/123 -type f without reading a real credential"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "requiredSuite": {
+    "report": "w51a-r5-final-required.json",
+    "counts": {
+      "passed": 10143,
+      "failed": 16,
+      "skipped": 202,
+      "total": 10361
+    },
+    "failures": [
+      {
+        "file": "src/cli/composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "exactMainRequiredSuite": {
+    "report": "w51a-r5-postmerge-main-required.json",
+    "counts": {
+      "passed": 9374,
+      "failed": 16,
+      "skipped": 201,
+      "total": 9591
+    },
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/tools/verify/run-page-real-browser.test.ts",
+        "test": "runVerify — page games under a real browser stops a running game when the run is cancelled, even inside a step that never ends"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "additionalFailures": [
+    {
+      "file": "src/cli/composio-accounts-deferred.test.ts",
+      "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+    }
+  ],
+  "mainOnlyFailures": [
+    {
+      "file": "src/tools/verify/run-page-real-browser.test.ts",
+      "test": "runVerify — page games under a real browser stops a running game when the run is cancelled, even inside a step that never ends"
+    }
+  ],
+  "branchComposioIsolatedRecheck": {
+    "report": "w51a-r5-composio-recheck.json",
+    "counts": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "total": 1
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "mainComposioAndCancellationIsolatedRechecks": {
+    "report": "w51a-r5-main-rechecks.json",
+    "counts": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 10,
+      "total": 12
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "failureComparisonNote": "15 shared broad-suite failures. Branch-only Composio CLI subprocess timeout (20,049 ms) passes alone on both branch and exact main; main-only page cancellation assertion passes alone on main. Raw differences are retained above; no additional failure reproduced in isolated checks.",
+  "staticChecks": {
+    "lint": "pass",
+    "imports:check": "pass",
+    "typecheck:tests": "pass; 666 existing diagnostics, no new allowance",
+    "docs:check": "pass"
+  },
+  "newTestFilesClassifiedCritical": [
+    "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+    "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+    "src/tools/os/shell-command-guard/credential-text-data.test.ts",
+    "src/tools/os/shell/shell-credential-compounds.test.ts",
+    "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+    "src/tools/os/shell/shell-credential-groups.test.ts",
+    "src/tools/os/shell/shell-credential-text-flow.test.ts",
+    "src/tools/os/shell/shell-credential-wrappers.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+    "src/tools/os/shell/shell-secrets-approval.test.ts",
+    "src/tools/verify/verify-credential-consent.test.ts"
+  ],
+  "personalParity": {
+    "record": "w51a-review5-personal-parity.json",
+    "analyses": 348,
+    "savedRuleDecisions": 4176,
+    "structuralComparisons": 303,
+    "differences": 0,
+    "sourceDifferences": [
+      "src/tools/os/shell-command-guard/command-segments.ts"
+    ],
+    "sourceDifferenceReason": "User-requested correction of GNU optional xargs argument boundaries in the shared wrapper table; personal parser and ApprovalGate sources themselves unchanged.",
+    "external7287DecisionCorpus": "retained as review evidence; corpus not supplied as repository fixture"
+  },
+  "execution": "inert classifier inputs and real ApprovalGate at levels 1/5 with stubbed executor; no fixture command or credentials accessed",
+  "deferredApis": "#260/#261 remain absent; absence checks re-run separately"
+}

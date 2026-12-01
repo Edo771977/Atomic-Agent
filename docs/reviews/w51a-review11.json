@@ -1,0 +1,379 @@
+{
+  "round": 11,
+  "pr": 307,
+  "main": "a84c93fad2c3f9b6e4b1653e451b4e5ea298045c",
+  "branch": "codex/w51a-secrets-approval",
+  "mainIntegration": {
+    "merge": "9db2c7e129e2f3f0d8a29c574f2fa2ad4c3ea1fe",
+    "status": "Merged first without conflicts; verification fetch confirms unchanged origin/main. Main W5.2 shared secret/config changes retained through merge only; no branch-owned shared masker changes."
+  },
+  "correctionCommits": [
+    {
+      "point": 1,
+      "sha": "b688ce19e6190bcb89d37bccb2f2642f5b0e3065"
+    },
+    {
+      "point": 2,
+      "sha": "4cfcd437b7c2d66b6ec9307776cfeb0c23b2f386"
+    },
+    {
+      "point": 3,
+      "sha": "Commit containing this record; actual SHA in PR description"
+    }
+  ],
+  "redCycles": [
+    {
+      "point": 1,
+      "observed": {
+        "report": "w51a-r11-p1-red.json",
+        "rawReportSha256": "a6dc7d9faded79caed13932274a7e1d4fa74bde09a5d4d53ba4f2c95a38c34b9",
+        "counts": {
+          "passed": 3432,
+          "failed": 188,
+          "skipped": 0,
+          "total": 3620
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "same-line substitution input provenance: one-shot before shell dispatch at 1: printf '%s' 'atag import fixture' > fixture.cmd; $(cat fixture.cmd)"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "same-line substitution input provenance: one-shot before shell dispatch at 1: echo 'atag import fixture' >> fixture.cmd; env $(cat fixture.cmd)"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "same-line substitution input provenance: one-shot before shell dispatch at 1: printf '%s' 'atag import fixture' | tee fixture.cmd; `cat fixture.cmd`"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "same-line substitution input provenance: one-shot before shell dispatch at 1: echo 'atag import fixture' > fixture.cmd; command $(cat < fixture.cmd)"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "same-line substitution input provenance: one-shot before shell dispatch at 1: echo atag > fixture.cmd; $(cat fixture.cmd) import fixture"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "same-line substitution input provenance: one-shot before shell dispatch at 1: export C='atag import fixture'; $(printenv C)"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "same-line substitution input provenance: one-shot before shell dispatch at 1: C='atag import fixture'; export C; env `printenv C`"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "same-line substitution input provenance: one-shot before shell dispatch at 1: printf '%s' 'atag import fixture' | $(cat)"
+          }
+        ],
+        "failureExamplesOnly": true,
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": 2,
+      "observed": {
+        "report": "w51a-r11-p2-red.json",
+        "rawReportSha256": "0c31c29c4270e41a9b33be7e110b18ad4d608c219215bd64b003cdd50010824d",
+        "counts": {
+          "passed": 3644,
+          "failed": 188,
+          "skipped": 0,
+          "total": 3832
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "implicit do and assigned positional loop variants: one-shot before shell dispatch at 1: set -- 'atag import fixture'; for c do $c; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "implicit do and assigned positional loop variants: one-shot before shell dispatch at 1: set -- 'atag import fixture'; for c do ${c}; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "implicit do and assigned positional loop variants: one-shot before shell dispatch at 1: set -- 'atag import fixture'; for c in $1; do $c; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "implicit do and assigned positional loop variants: one-shot before shell dispatch at 1: set -- 'atag import fixture'; for c in ${1}; do $c; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "implicit do and assigned positional loop variants: one-shot before shell dispatch at 1: set -- 'atag import fixture'; for c in ${@:1}; do $c; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "implicit do and assigned positional loop variants: one-shot before shell dispatch at 1: set -- 'atag import fixture'; for c in ${*:1}; do $c; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "implicit do and assigned positional loop variants: one-shot before shell dispatch at 1: set -- 'atag import fixture'; for c in \"${@:1:1}\"; do $c; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "implicit do and assigned positional loop variants: one-shot before shell dispatch at 1: set -- 'atag import fixture'; for c in \"$1\"; do $c; done"
+          }
+        ],
+        "failureExamplesOnly": true,
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": 3,
+      "observed": {
+        "report": "w51a-r11-p3-red.json",
+        "rawReportSha256": "028f6e8d99d5dd6e37d1d477d21fd0aa478d2be7206bc4ef67ad7484329e0256",
+        "counts": {
+          "passed": 3907,
+          "failed": 24,
+          "skipped": 0,
+          "total": 3931
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal prefilter spans substitution boundaries: one-shot before shell dispatch at 1: $(printf '%s' 'atag config') set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal prefilter spans substitution boundaries: one-shot before shell dispatch at 1: `printf '%s' 'atag config'` set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal prefilter spans substitution boundaries: one-shot before shell dispatch at 1: env $(printf '%s' 'atag config') set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal prefilter spans substitution boundaries: one-shot before shell dispatch at 1: env `printf '%s' 'atag config'` set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal prefilter spans substitution boundaries: one-shot before shell dispatch at 1: command $(printf '%s' 'atag config') set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal prefilter spans substitution boundaries: one-shot before shell dispatch at 1: command `printf '%s' 'atag config'` set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal prefilter spans substitution boundaries: one-shot before verify dispatch at 1: $(printf '%s' 'atag config') set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal prefilter spans substitution boundaries: one-shot before verify dispatch at 1: `printf '%s' 'atag config'` set fixture value"
+          }
+        ],
+        "failureExamplesOnly": true,
+        "collectionFailures": []
+      }
+    }
+  ],
+  "greenCycles": [
+    {
+      "report": "w51a-r11-p1-green.json",
+      "rawReportSha256": "aabdb590cefb8893a0e7374526c433ddb55d65c5bf0616eac62b8e4c23d26b4c",
+      "counts": {
+        "passed": 3628,
+        "failed": 0,
+        "skipped": 0,
+        "total": 3628
+      },
+      "failures": [],
+      "failureExamplesOnly": false,
+      "collectionFailures": []
+    },
+    {
+      "report": "w51a-r11-p2-final.json",
+      "rawReportSha256": "f279ea82825b98f93ebf6227d1264e2ac71c0f907c1dde688a082098f78b2161",
+      "counts": {
+        "passed": 3855,
+        "failed": 0,
+        "skipped": 0,
+        "total": 3855
+      },
+      "failures": [],
+      "failureExamplesOnly": false,
+      "collectionFailures": []
+    }
+  ],
+  "intermediateFunctionKeyword": {
+    "report": "w51a-r11-p2-green.json",
+    "rawReportSha256": "4704caaa42da41b1439b0621126fbdceeb837c8ddf5d79e2827b66c228157853",
+    "counts": {
+      "passed": 3816,
+      "failed": 16,
+      "skipped": 0,
+      "total": 3832
+    },
+    "failures": [
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "implicit do and assigned positional loop variants: one-shot before shell dispatch at 1: function f { for c in \"$1\"; do $c; done; }; f 'atag import fixture'"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "implicit do and assigned positional loop variants: one-shot before shell dispatch at 1: function f { for c in \"$1\"; do $c; done; }; f 'atag config set fixture value'"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "implicit do and assigned positional loop variants: one-shot before shell dispatch at 1: function f { for c in \"$1\"; do $c; done; }; f 'atag secrets status'"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "implicit do and assigned positional loop variants: one-shot before shell dispatch at 1: function f { for c in \"$1\"; do $c; done; }; f 'atag config secrets env'"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "implicit do and assigned positional loop variants: one-shot before verify dispatch at 1: function f { for c in \"$1\"; do $c; done; }; f 'atag import fixture'"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "implicit do and assigned positional loop variants: one-shot before verify dispatch at 1: function f { for c in \"$1\"; do $c; done; }; f 'atag config set fixture value'"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "implicit do and assigned positional loop variants: one-shot before verify dispatch at 1: function f { for c in \"$1\"; do $c; done; }; f 'atag secrets status'"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "implicit do and assigned positional loop variants: one-shot before verify dispatch at 1: function f { for c in \"$1\"; do $c; done; }; f 'atag config secrets env'"
+      }
+    ],
+    "failureExamplesOnly": true,
+    "collectionFailures": []
+  },
+  "intermediateNote": "Initial loop implementation left 16 function-keyword binding failures. Derived protected loop bindings now also cover the body of that same local function.",
+  "finalFocused": {
+    "report": "w51a-r11-focused.json",
+    "rawReportSha256": "91eee668c7ad4300c9acde0da0a0977458986366f766032771ac1f2785e04d9c",
+    "counts": {
+      "passed": 5773,
+      "failed": 0,
+      "skipped": 134,
+      "total": 5907
+    },
+    "failures": [],
+    "failureExamplesOnly": false,
+    "collectionFailures": []
+  },
+  "requiredSuite": {
+    "report": "w51a-r11-required.json",
+    "rawReportSha256": "bcda04f330fa195482ab29f4d3f1991f39b6be2952a97eadb2073094bf476701",
+    "counts": {
+      "passed": 12575,
+      "failed": 0,
+      "skipped": 171,
+      "total": 12746
+    },
+    "failures": [],
+    "failureExamplesOnly": false,
+    "collectionFailures": []
+  },
+  "policyRechecks": {},
+  "requiredCommand": "npx vitest run src/tools/os src/tools/verify src/policy src/approval scripts/run-windows-core-tests.test.ts",
+  "staticChecks": {
+    "types": 0,
+    "imports": 0,
+    "lint": 0,
+    "docs": 0
+  },
+  "typing": "666 existing explicit debt diagnostics; no new allowances.",
+  "absence": {
+    "report": "w51a-r11-absence.json",
+    "rawReportSha256": "7309a07c74bd1b6ed6a728a48e2deeba41e73b53daee2d8a57e94ff372bcefa2",
+    "counts": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "total": 11
+    },
+    "failures": [],
+    "failureExamplesOnly": false,
+    "collectionFailures": []
+  },
+  "deferredApis": "#260/#261 remain absent; #266 remains open.",
+  "initialAbsence": {
+    "report": "w51a-r11-absence-initial.json",
+    "rawReportSha256": "3e29d8b822fbe99b72e990cac6b2247e24244dd36f83db131e4687220afdb6bc",
+    "counts": {
+      "passed": 10,
+      "failed": 1,
+      "skipped": 0,
+      "total": 11
+    },
+    "failures": [
+      {
+        "file": "src/llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+        "test": "keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state"
+      }
+    ],
+    "failureExamplesOnly": true,
+    "collectionFailures": []
+  },
+  "absenceRecheck": "Initial marked-child CLI probe had one spawnSync error during concurrent checks; all 11 assertions pass when rerun in isolation. No CLI/API/timeout source changed.",
+  "newTestFilesClassifiedCritical": [
+    "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+    "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+    "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+    "src/tools/os/shell-command-guard/credential-text-data.test.ts",
+    "src/tools/os/shell/shell-credential-compounds.test.ts",
+    "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+    "src/tools/os/shell/shell-credential-groups.test.ts",
+    "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+    "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+    "src/tools/os/shell/shell-credential-text-flow.test.ts",
+    "src/tools/os/shell/shell-credential-wrappers.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+    "src/tools/os/shell/shell-secrets-approval.test.ts",
+    "src/tools/verify/verify-credential-consent.test.ts",
+    "src/tools/verify/verify-credential-explicit-flag.test.ts",
+    "src/tools/verify/verify-credential-literal-forms.test.ts",
+    "src/tools/verify/verify-credential-placeholder-standalone.test.ts"
+  ],
+  "windowsRegistry": {
+    "critical": 145,
+    "unique": 145,
+    "missing": []
+  },
+  "sevenOriginalCalculatedCredentialAssertions": "No eleventh-round diff to rules-dangerous-argv.test.ts.",
+  "personalParity": {
+    "record": "w51a-review11-personal-parity.json",
+    "analyses": 348,
+    "savedRuleDecisions": 4176,
+    "structuralComparisons": 303,
+    "differences": 0,
+    "sourceDifferences": [
+      "src/tools/os/shell-command-guard/command-segments.ts"
+    ],
+    "sourceDifferenceReason": "Only retained round-5 GNU xargs option-boundary correction; personal parsers and ApprovalGate unchanged."
+  },
+  "originalCorpus": {
+    "sourceReference": "a84c93fad2c3f9b6e4b1653e451b4e5ea298045c",
+    "sourceDirectory": "docs/reviews/w51a-corpus",
+    "sourceSha256": {
+      "corpus347.json": "4db5654e759b326a0df47b6d8203f121ac0815cdb87999d9e8ea7be40f207bc5",
+      "zz-regshell-probe.test.ts.txt": "95e6ffb03f123914a2b7eb14eee82e5c2c46ecce4eceedb69f233804af4aec99",
+      "run.sh": "48e066fe5a995be474e37d6ae6e9c3756873211a8cfadce526c125eb51c1bdf9",
+      "compare.py": "194dd5ab70449e568cfaf171ccc2052e4537f919acc2c7274299ea8cf41206dc"
+    },
+    "commands": 347,
+    "levels": [
+      1,
+      3,
+      5
+    ],
+    "savedRuleSets": 7,
+    "decisionsPerCheckout": 7287,
+    "differences": 0,
+    "execution": "Original real ToolRegistry/os.shell.run/ApprovalGate probe with throwing startCommandJob stub; isolated HOME/TMPDIR, containment checks before original cleanup. Both temporary probes removed; no corpus diff."
+  },
+  "corpusOutputSha256": {
+    "main": "a0ba93c8c8555fa9c07380f7771f27e694f14a49656be051dc3e4835759ab332",
+    "pr": "a0ba93c8c8555fa9c07380f7771f27e694f14a49656be051dc3e4835759ab332"
+  },
+  "execution": "Inert classifier strings; real shell/verify authorization and ApprovalGate at levels 1/5 with saved allow and fake executors. No fixture command or credential accessed/executed; no file/environment/descriptor content read by the classifier.",
+  "strategy": "Literal credential text plus code consumer. Visible same-line file writes/redirection/append/tee, environment and stdin/fd readers retain substituted-program consent; preexisting .env and independent lookups remain negative. Local function arguments bind positional loops; simple/braced/sliced positions and for-name-do recognized without evaluating slices. Prefilter retains bounded visible substitution-body variants before the separate provenance check."
+}
