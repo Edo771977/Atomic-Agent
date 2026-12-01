@@ -1,10 +1,12 @@
-import { parseChartSpec, type ChartSpec } from "../ooxml/ooxml-chart.js";
+import { MAX_CHART_POINTS, MAX_CHART_SERIES, parseChartSpec, type ChartSpec } from "../ooxml/ooxml-chart.js";
 import { PPTX_LAYOUTS, type PptxLayout } from "./pptx-layout.js";
+import { MAX_NOTES_CHARS, PptxTextBudget } from "./pptx-budget.js";
 
 /**
  * The deck a model asks `os.fs.write_pptx` for, validated. Everything
  * the builder needs is decided here — limits, theme name, bullet levels
- * — so `pptx-build.ts` only renders and never has to refuse.
+ * — before rendering. The builder also enforces expanded package and
+ * post-layout notes budgets, since XML expansion/overflow can add work.
  */
 
 export const PPTX_THEMES = ["light", "dark", "blue", "warm"] as const;
@@ -13,7 +15,7 @@ export type PptxThemeName = (typeof PPTX_THEMES)[number];
 export const MAX_SLIDES = 200;
 export const MAX_BULLETS_PER_SLIDE = 40;
 export const MAX_TEXT_CHARS = 2_000;
-export const MAX_NOTES_CHARS = 20_000;
+export { MAX_NOTES_CHARS } from "./pptx-budget.js";
 /** Deepest bullet level PowerPoint shows by default styles (0-based). */
 export const MAX_BULLET_LEVEL = 4;
 /** A slide table is read at a glance: past this it belongs in a spreadsheet. */
@@ -132,6 +134,7 @@ function parseSlide(entry: unknown, index: number): PptxSlideSpec {
     );
   }
   const table = raw.table === undefined || raw.table === null ? undefined : parseTable(raw.table, where);
+  checkChartText(raw.chart, where);
   const chart =
     raw.chart === undefined || raw.chart === null ? undefined : parseChartSpec(raw.chart, `${TOOL}: ${where}chart.`);
   // One picture, table or chart per slide: it takes the right half next
@@ -152,6 +155,27 @@ function parseSlide(entry: unknown, index: number): PptxSlideSpec {
     ...(notes === undefined ? {} : { notes }),
     ...(layout === undefined ? {} : { layout: layout as PptxLayout }),
   };
+}
+
+/** PPTX labels share the ordinary text cap before shared chart coercion/trim work. */
+function checkChartText(value: unknown, where: string): void {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return;
+  const chart = value as Record<string, unknown>;
+  const check = (text: unknown) => {
+    if (typeof text === "string" && text.length > MAX_TEXT_CHARS) {
+      throw new Error(`${TOOL}: ${where}chart text is longer than ${MAX_TEXT_CHARS} characters`);
+    }
+  };
+  check(chart.title);
+  if (Array.isArray(chart.categories) && chart.categories.length <= MAX_CHART_POINTS) chart.categories.forEach(check);
+  if (Array.isArray(chart.series) && chart.series.length <= MAX_CHART_SERIES) {
+    for (const raw of chart.series) {
+      if (typeof raw !== "object" || raw === null) continue;
+      const series = raw as Record<string, unknown>;
+      check(series.name);
+      if (Array.isArray(series.values) && series.values.length <= MAX_CHART_POINTS) series.values.forEach(check);
+    }
+  }
 }
 
 /**
@@ -224,7 +248,12 @@ export function parseDeckSpec(raw: Record<string, unknown>): PptxDeckSpec {
       `${TOOL}: at most ${MAX_SLIDES} slides per deck (got ${rawSlides.length})`,
     );
   }
-  const slides = rawSlides.map(parseSlide);
+  const budget = new PptxTextBudget();
+  const slides = rawSlides.map((entry, index) => {
+    const slide = parseSlide(entry, index);
+    budget.addSlide(slide);
+    return slide;
+  });
   const themeRaw = optionalString(raw, "theme", "");
   const theme = (themeRaw ?? "light").toLowerCase();
   if (!(PPTX_THEMES as readonly string[]).includes(theme)) {
@@ -236,6 +265,7 @@ export function parseDeckSpec(raw: Record<string, unknown>): PptxDeckSpec {
   const font = optionalString(raw, "font", "", 64);
   const title = optionalString(raw, "title", "");
   const author = optionalString(raw, "author", "", 256);
+  for (const text of [path, title, author, font]) budget.addText(text);
   return {
     path: path.trim(),
     slides,

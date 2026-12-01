@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { lstat, mkdir, open, realpath, rename, rm, stat } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
@@ -21,6 +22,7 @@ import { buildPptx, type BuildPptxResult, type PptxImageInput } from "./pptx-bui
 import { OS_FS_WRITE_PPTX_CONTRACT } from "./pptx-contract.js";
 import { MAX_IMAGE_BYTES, sniffImage } from "./pptx-image.js";
 import { parseDeckSpec, type PptxDeckSpec } from "./pptx-spec.js";
+import { MAX_DECK_IMAGE_BYTES } from "./pptx-budget.js";
 
 const TOOL = OS_FS_WRITE_PPTX_CONTRACT.name;
 
@@ -45,6 +47,7 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
     description: OS_FS_WRITE_PPTX_CONTRACT.description,
     readonly: OS_FS_WRITE_PPTX_CONTRACT.readonly,
     async run(rawArgs, ctx) {
+      ctx.signal.throwIfAborted();
       const spec = parseDeckSpec(rawArgs);
       const absolute = resolveUserPath(spec.path, ctx.workingDir);
       const exists = await targetExists(absolute);
@@ -53,6 +56,7 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
           `${TOOL}: ${spec.path} already exists; pass overwrite: true to replace it, or pick another path`,
         );
       }
+      const destination = await destinationVersion(absolute);
       // A deck the request names as an input (or a fan-out declared) is
       // not replaced, whatever `overwrite` says: the same rule, and the
       // same refusal, as `os.fs.write` (F51, ATO-851). Decided before the
@@ -74,8 +78,8 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
         });
         if (refused !== null) return refuseInputReplacement(TOOL, refused);
       }
-      const images = await loadImages(spec, ctx.workingDir);
-      const built = await buildPptx({ spec, images });
+      const images = await loadImages(spec, ctx.workingDir, ctx.signal);
+      const built = await buildPptx({ spec, images, signal: ctx.signal });
 
       await requireFsApproval(
         options,
@@ -98,19 +102,31 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
         ctx.signal,
       );
 
-      // What is there now, read after the prompt (the user may have saved
-      // the deck while it was open): the bytes the restore copy keeps.
+      ctx.signal.throwIfAborted();
+      await checkDestinationVersion(absolute, destination);
+
+      // Re-read the unchanged approved file for the restore copy. A save
+      // or replacement while the prompt was pending requires a fresh call.
       const replacing = exists ? binaryPrior(await readPriorFile(absolute)) : null;
       await mkdir(dirname(absolute), { recursive: true });
       // Written beside the target and renamed into place, so a reader
       // (or a crash) never sees half a zip under the real name.
-      const temp = join(dirname(absolute), `.${basename(absolute)}.${process.pid}.tmp`);
+      const temp = join(dirname(absolute), `.${basename(absolute)}.${randomUUID()}.tmp`);
+      let temporaryOwned = false;
       try {
-        await writeFile(temp, built.data);
+        await checkDestinationVersion(absolute, destination);
+        // Exclusive creation never follows/clobbers another call's temporary file.
+        const handle = await open(temp, "wx", 0o600);
+        temporaryOwned = true;
+        try { await handle.writeFile(built.data, { signal: ctx.signal }); }
+        finally { await handle.close(); }
+        ctx.signal.throwIfAborted();
+        await checkDestinationVersion(absolute, destination);
+        // Keep the existing adjacent-temp + rename publication; no hard-link
+        // capability is required from the destination filesystem.
         await rename(temp, absolute);
-      } catch (err) {
-        await rm(temp, { force: true });
-        throw err;
+      } finally {
+        if (temporaryOwned) await rm(temp, { force: true });
       }
       const restoreNote =
         replacing === null
@@ -240,12 +256,42 @@ async function targetExists(absolute: string): Promise<boolean> {
   }
 }
 
+async function resolvedParent(path: string): Promise<string> {
+  try { return await realpath(path); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT" || dirname(path) === path) throw error;
+    return join(await resolvedParent(dirname(path)), basename(path));
+  }
+}
+
+/** Approval covers the original directory and file identity, not a later link/replace. */
+async function destinationVersion(path: string): Promise<string> {
+  const parent = await resolvedParent(dirname(path));
+  try {
+    const info = await lstat(path);
+    if (!info.isFile() || info.isSymbolicLink() || info.nlink > 1) {
+      throw new Error(`${TOOL}: linked or non-regular destination`);
+    }
+    return JSON.stringify([parent, info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs]);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    return JSON.stringify([parent, null]);
+  }
+}
+
+async function checkDestinationVersion(path: string, version: string): Promise<void> {
+  if (await destinationVersion(path) !== version) throw new Error(`${TOOL}: destination changed while approval or writing was pending; retry`);
+}
+
 async function loadImages(
   spec: PptxDeckSpec,
   workingDir: string,
+  signal: AbortSignal,
 ): Promise<Map<number, PptxImageInput>> {
   const images = new Map<number, PptxImageInput>();
+  let total = 0;
   for (const [index, slide] of spec.slides.entries()) {
+    signal.throwIfAborted();
     if (slide.image === undefined) continue;
     const where = `slides[${index}].image`;
     const path = resolveUserPath(slide.image, workingDir);
@@ -262,7 +308,23 @@ async function loadImages(
         `${TOOL}: ${where}: ${slide.image} is larger than ${MAX_IMAGE_BYTES / (1024 * 1024)} MB`,
       );
     }
-    const data = await readFile(path);
+    if (total + size > MAX_DECK_IMAGE_BYTES) throw new Error(`${TOOL}: aggregate image byte budget exceeds 32 MiB`);
+    // Bound the read itself, including a file which grows after the stat.
+    const handle = await open(path, "r");
+    let data: Buffer;
+    try {
+      const buffer = Buffer.alloc(size + 1);
+      let offset = 0;
+      while (offset < buffer.length) {
+        signal.throwIfAborted();
+        const { bytesRead } = await handle.read(buffer, offset, buffer.length - offset, offset);
+        if (bytesRead === 0) break;
+        offset += bytesRead;
+      }
+      if (offset !== size) throw new Error(`${TOOL}: ${where}: picture changed while reading; retry`);
+      data = buffer.subarray(0, offset);
+    } finally { await handle.close(); }
+    total += data.length;
     const info = sniffImage(data);
     if (info === null) {
       throw new Error(

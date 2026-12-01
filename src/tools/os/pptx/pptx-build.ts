@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import { setImmediate } from "node:timers/promises";
 import { CHART_WORKBOOK_SHEET, chartWorkbook, chartXml } from "../ooxml/ooxml-chart.js";
 import { packZip } from "../ooxml/ooxml-package.js";
 import {
@@ -20,6 +21,7 @@ import { isTitleSlide, notesSlideXml, slideXml, type PlacedImage } from "./pptx-
 import type { PptxDeckSpec } from "./pptx-spec.js";
 import { resolvePalette, themeXml } from "./pptx-theme.js";
 import { relationships } from "./pptx-xml.js";
+import { MAX_DECK_IMAGE_BYTES, MAX_PPTX_PACKAGE_BYTES, pptxPartWriter } from "./pptx-budget.js";
 
 /**
  * Assemble a deck into PPTX bytes. Pure: pictures arrive already read
@@ -42,6 +44,7 @@ export interface BuildPptxInput {
   /** Picture per slide index (0-based); slides without one are absent. */
   images?: ReadonlyMap<number, PptxImageInput>;
   now?: Date;
+  signal?: AbortSignal;
 }
 
 export interface BuildPptxResult {
@@ -58,18 +61,25 @@ export interface BuildPptxResult {
 const EXTENSION: Record<PptxImageInfo["kind"], string> = { png: "png", jpeg: "jpeg", gif: "gif" };
 
 export async function buildPptx(input: BuildPptxInput): Promise<BuildPptxResult> {
+  input.signal?.throwIfAborted();
   const { spec } = input;
   const images = input.images ?? new Map<number, PptxImageInput>();
+  let imageBytes = 0;
+  for (const image of images.values()) {
+    imageBytes += image.data.length;
+    if (imageBytes > MAX_DECK_IMAGE_BYTES) throw new Error("os.fs.write_pptx: aggregate image byte budget exceeds 32 MiB");
+  }
   const palette = resolvePalette(spec);
   const slideCount = spec.slides.length;
   const notesSlides: number[] = [];
   const zip = new JSZip();
+  const addPart = pptxPartWriter((path, data) => { zip.file(path, data); });
   // [Content_Types].xml goes first: some readers sniff the zip's first
   // entry. Its content is filled in at the end (it lists the notes);
   // re-setting an entry keeps its place in JSZip's order.
-  zip.file("[Content_Types].xml", "");
+  addPart("[Content_Types].xml", "");
 
-  zip.file(
+  addPart(
     "_rels/.rels",
     relationships([
       { id: "rId1", type: "officeDocument", target: "ppt/presentation.xml" },
@@ -81,29 +91,29 @@ export async function buildPptx(input: BuildPptxInput): Promise<BuildPptxResult>
       { id: "rId3", type: "extended-properties", target: "docProps/app.xml" },
     ]),
   );
-  zip.file("ppt/presentation.xml", presentationXml(slideCount));
-  zip.file("ppt/_rels/presentation.xml.rels", relationships(presentationRels(slideCount)));
-  zip.file("ppt/presProps.xml", PRES_PROPS_XML);
-  zip.file("ppt/viewProps.xml", VIEW_PROPS_XML);
-  zip.file("ppt/tableStyles.xml", TABLE_STYLES_XML);
-  zip.file("ppt/theme/theme1.xml", themeXml(palette));
+  addPart("ppt/presentation.xml", presentationXml(slideCount));
+  addPart("ppt/_rels/presentation.xml.rels", relationships(presentationRels(slideCount)));
+  addPart("ppt/presProps.xml", PRES_PROPS_XML);
+  addPart("ppt/viewProps.xml", VIEW_PROPS_XML);
+  addPart("ppt/tableStyles.xml", TABLE_STYLES_XML);
+  addPart("ppt/theme/theme1.xml", themeXml(palette));
   // The notes master needs a theme of its own; the deck's is fine.
-  zip.file("ppt/theme/theme2.xml", themeXml(palette));
-  zip.file("ppt/slideMasters/slideMaster1.xml", slideMasterXml(palette));
-  zip.file(
+  addPart("ppt/theme/theme2.xml", themeXml(palette));
+  addPart("ppt/slideMasters/slideMaster1.xml", slideMasterXml(palette));
+  addPart(
     "ppt/slideMasters/_rels/slideMaster1.xml.rels",
     relationships([
       { id: "rId1", type: "slideLayout", target: "../slideLayouts/slideLayout1.xml" },
       { id: "rId2", type: "theme", target: "../theme/theme1.xml" },
     ]),
   );
-  zip.file("ppt/slideLayouts/slideLayout1.xml", slideLayoutXml());
-  zip.file(
+  addPart("ppt/slideLayouts/slideLayout1.xml", slideLayoutXml());
+  addPart(
     "ppt/slideLayouts/_rels/slideLayout1.xml.rels",
     relationships([{ id: "rId1", type: "slideMaster", target: "../slideMasters/slideMaster1.xml" }]),
   );
-  zip.file("ppt/notesMasters/notesMaster1.xml", notesMasterXml());
-  zip.file(
+  addPart("ppt/notesMasters/notesMaster1.xml", notesMasterXml());
+  addPart(
     "ppt/notesMasters/_rels/notesMaster1.xml.rels",
     relationships([{ id: "rId1", type: "theme", target: "../theme/theme2.xml" }]),
   );
@@ -113,6 +123,7 @@ export async function buildPptx(input: BuildPptxInput): Promise<BuildPptxResult>
   let tableCount = 0;
   const layouts: BuildPptxResult["layouts"] = [];
   for (const [index, asked] of spec.slides.entries()) {
+    await setImmediate(undefined, { signal: input.signal });
     const n = index + 1;
     // Layout picked (or the model's kept), and bullets the layout cannot
     // hold moved to the speaker notes, before anything is written.
@@ -123,8 +134,8 @@ export async function buildPptx(input: BuildPptxInput): Promise<BuildPptxResult>
     if (slide.notes !== undefined) {
       notesSlides.push(n);
       rels.push({ id: "rId2", type: "notesSlide", target: `../notesSlides/notesSlide${n}.xml` });
-      zip.file(`ppt/notesSlides/notesSlide${n}.xml`, notesSlideXml(slide.notes));
-      zip.file(
+      addPart(`ppt/notesSlides/notesSlide${n}.xml`, notesSlideXml(slide.notes));
+      addPart(
         `ppt/notesSlides/_rels/notesSlide${n}.xml.rels`,
         relationships([
           { id: "rId1", type: "notesMaster", target: "../notesMasters/notesMaster1.xml" },
@@ -139,7 +150,7 @@ export async function buildPptx(input: BuildPptxInput): Promise<BuildPptxResult>
     if (picture && !isTitleSlide(slide)) {
       imageCount += 1;
       const media = `image${imageCount}.${EXTENSION[picture.info.kind]}`;
-      zip.file(`ppt/media/${media}`, picture.data);
+      addPart(`ppt/media/${media}`, picture.data);
       rels.push({ id: "rId3", type: "image", target: `../media/${media}` });
       placed = { info: picture.info, relId: "rId3", name: picture.name };
     }
@@ -150,27 +161,29 @@ export async function buildPptx(input: BuildPptxInput): Promise<BuildPptxResult>
       // way PowerPoint and python-pptx save it.
       chartCount += 1;
       const workbook = `Microsoft_Excel_Worksheet${chartCount}.xlsx`;
-      zip.file(`ppt/embeddings/${workbook}`, await chartWorkbook(slide.chart));
-      zip.file(
+      addPart(`ppt/embeddings/${workbook}`, await chartWorkbook(slide.chart));
+      addPart(
         `ppt/charts/chart${chartCount}.xml`,
         chartXml(slide.chart, { sheet: CHART_WORKBOOK_SHEET, row: 1, col: 1 }, "rId1"),
       );
-      zip.file(
+      addPart(
         `ppt/charts/_rels/chart${chartCount}.xml.rels`,
         relationships([{ id: "rId1", type: "package", target: `../embeddings/${workbook}` }]),
       );
       chartRelId = "rId4";
       rels.push({ id: chartRelId, type: "chart", target: `../charts/chart${chartCount}.xml` });
     }
-    zip.file(`ppt/slides/slide${n}.xml`, slideXml(slide, palette, placed, chartRelId));
-    zip.file(`ppt/slides/_rels/slide${n}.xml.rels`, relationships(rels));
+    addPart(`ppt/slides/slide${n}.xml`, slideXml(slide, palette, placed, chartRelId));
+    addPart(`ppt/slides/_rels/slide${n}.xml.rels`, relationships(rels));
   }
 
   const deckTitle = spec.title ?? spec.slides[0]?.title ?? "Presentation";
-  zip.file("docProps/core.xml", corePropsXml(deckTitle, spec.author ?? "Atomic Agent", input.now ?? new Date()));
-  zip.file("docProps/app.xml", appPropsXml(slideCount, notesSlides.length));
-  zip.file("[Content_Types].xml", contentTypesXml(slideCount, notesSlides, chartCount));
+  addPart("docProps/core.xml", corePropsXml(deckTitle, spec.author ?? "Atomic Agent", input.now ?? new Date()));
+  addPart("docProps/app.xml", appPropsXml(slideCount, notesSlides.length));
+  addPart("[Content_Types].xml", contentTypesXml(slideCount, notesSlides, chartCount));
 
   const data = await packZip(zip);
+  input.signal?.throwIfAborted();
+  if (data.length > MAX_PPTX_PACKAGE_BYTES) throw new Error("os.fs.write_pptx: ZIP exceeds the 64 MiB byte budget");
   return { data, slideCount, notesCount: notesSlides.length, imageCount, tableCount, chartCount, layouts };
 }

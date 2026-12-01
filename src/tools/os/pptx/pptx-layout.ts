@@ -1,4 +1,5 @@
 import type { PptxBullet, PptxSlideSpec } from "./pptx-spec.js";
+import { checkNotesBudget } from "./pptx-budget.js";
 
 /**
  * Slide layouts for `os.fs.write_pptx` and the two pure decisions around
@@ -126,6 +127,7 @@ export interface FittedSlide {
  * slide empty).
  */
 export function fitSlideText(slide: PptxSlideSpec, layout: PptxLayout): FittedSlide {
+  checkNotesBudget(slide.notes);
   const cap = textCap(layout, slide);
   let keep = 0;
   let chars = 0;
@@ -139,6 +141,7 @@ export function fitSlideText(slide: PptxSlideSpec, layout: PptxLayout): FittedSl
   if (overflow.length === 0) return { slide, moved: 0 };
   const extra = `${MOVED_NOTES_HEADING}\n${bulletLines(overflow)}`;
   const notes = slide.notes === undefined ? extra : `${slide.notes}\n\n${extra}`;
+  checkNotesBudget(notes);
   return { slide: { ...slide, bullets: slide.bullets.slice(0, keep), notes }, moved: overflow.length };
 }
 
