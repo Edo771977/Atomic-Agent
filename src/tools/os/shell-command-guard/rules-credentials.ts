@@ -4,7 +4,7 @@ import { SECRET_HOME_PATHS } from "../../../sandbox/os-sandbox.js";
 import type { GuardInput, NormalisedCommand } from "./guard-types.js";
 import type { ArgScanFinding } from "./arg-scan-finding.js";
 import { PREFIX_COMMANDS, programName, splitCommandSegments } from "./command-segments.js";
-import { ShellPathTracker, type CdStep } from "./shell-path-tracker.js";
+import { posixShellPath, ShellPathTracker, type CdStep } from "./shell-path-tracker.js";
 import { secretPathUnderGlob } from "./secret-path-glob.js";
 
 /**
@@ -52,7 +52,7 @@ const LOW_CONFIDENCE = 0.6;
 
 const escapeRegex = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** The real home folder too, for a home outside `/Users` or `/home`. */
-const HOME_PREFIX = String.raw`(?:~|\$home|\$\{home\}|/users/[^/\s]+|/home/[^/\s]+|/root|${escapeRegex(homedir().toLowerCase().replace(/\/+$/, ""))})`;
+const HOME_PREFIX = String.raw`(?:~|\$home|\$\{home\}|/users/[^/\s]+|/home/[^/\s]+|/root|${escapeRegex(posixShellPath(homedir()).toLowerCase().replace(/\/+$/, ""))})`;
 const SECRET_ALTERNATION = SECRET_HOME_PATHS.map((path) => escapeRegex(path.toLowerCase())).join("|");
 /** `~/.ssh/id_rsa`, `$HOME/.aws`, `--file=~/.netrc`, `@~/.aws/credentials`, `host:~/.ssh/x`. */
 const HOME_SECRET = new RegExp(
@@ -149,7 +149,7 @@ function operandFinding(
   paths: ShellPathTracker,
   cwdIsHome: boolean,
 ): ArgScanFinding | null {
-  const direct = credentialWord(word, cwdIsHome);
+  const direct = credentialWord(posixShellPath(word), cwdIsHome);
   if (direct !== null || !PATH_WORD.test(word)) return direct;
   const expanded = paths.expand(word);
   if (expanded !== word) {

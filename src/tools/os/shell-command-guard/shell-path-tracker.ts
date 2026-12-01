@@ -34,15 +34,20 @@ export interface CdStep {
   word: string;
 }
 
+/** Project a Windows drive path into the absolute namespace of this POSIX-only parser. */
+export function posixShellPath(path: string): string {
+  return /^[A-Za-z]:[\\/]/.test(path) ? "/" + path.replaceAll("\\", "/") : path;
+}
+
 export class ShellPathTracker {
   private dir: string | null;
   private readonly vars = new Map<string, string>();
 
   constructor(
     cwd: string,
-    private readonly home: string = homedir(),
+    private readonly home: string = posixShellPath(homedir()),
   ) {
-    this.dir = cwd.length > 0 ? posix.normalize(cwd) : null;
+    this.dir = cwd.length > 0 ? posix.normalize(posixShellPath(cwd)) : null;
   }
 
   /**
@@ -78,7 +83,7 @@ export class ShellPathTracker {
    * word starts with an unknown variable.
    */
   absolute(word: string): string | null {
-    const expanded = this.expand(word);
+    const expanded = posixShellPath(this.expand(word));
     if (expanded.startsWith("/")) return posix.normalize(expanded);
     if (this.dir === null || expanded.startsWith("$")) return null;
     return posix.join(this.dir, expanded);
