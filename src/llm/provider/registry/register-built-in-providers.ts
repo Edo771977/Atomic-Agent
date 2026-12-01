@@ -227,6 +227,8 @@ export function registerBuiltInProviderKinds(): void {
       id: entry.id,
       privacy: entry.privacy,
       providerKind: "openai-compatible",
+      modelMode: entry.modelMode,
+      modelModes: entry.modelModes,
       baseUrl: entry.baseUrl,
       ...keyOptions(entry, ctx.logger),
       defaultChatModel: entry.defaultChatModel,

@@ -12,4 +12,10 @@ Owner: src/tools/audio/
 - **Conversion.** Every input goes through ffmpeg to 16 kHz mono 16-bit WAV in a temp folder that is removed afterwards (whisper.cpp cannot read OGG/Opus). Without ffmpeg only a `.wav` is tried as is.
 - **Run.** `whisper-cli -m <model> -f <wav> -l <lang|auto> -nt -np`, no shell; stdout is the transcript. Solo in a batch (`approval_gated`): it can run for minutes and asks before a first-use download.
 
+## Speaker diarization (ATO-2514)
+
+Run `atomic-agent diarize install` to authorize downloading sherpa-onnx v1.13.8 and the two pinned models (55-65 MB). Offline mode refuses installation. `status` reports presence and download size. `run <file.wav> [--speakers N]` works offline and verifies the installed engine, libraries and models before execution. `remove` deletes the managed installation. These commands support `--json`. Only `status` is available to marked tool children. [Release pins and platform audit](../../../docs/reviews/w391-diarize.md).
+
+Run from the working directory containing the recording when read scope is restricted. Organization policy and protected-file rules also apply. The engine receives a private copy of an admitted mono 16 kHz, 16-bit PCM WAV (64 MiB and 30 minutes maximum). Normal completion, cancellation and errors remove the temporary copy. An abrupt termination of the parent process can leave its owner-only temporary recording on disk. The native process has a five-minute deadline and a 1 MiB output budget. The command emits speaker numbers and timestamps, progress and fixed failure messages. It passes only the system runtime and installed-library search paths to the engine.
+
 The `audio-transcribe` starter skill keeps the Python `openai-whisper` route as a fallback. Read [tool instructions](../AGENTS.md) and the adjacent tests before changing arguments, the model list or where models are stored.

@@ -155,6 +155,8 @@ export interface CompletionRequestBudget {
 }
 
 export interface CompletionRequest {
+  /** Internal destination admission rechecked immediately before each physical send. */
+  beforeSend?: () => void;
   /** Internal active-turn budget owner; never serialized or used for provider routing. */
   budgetOwnerSessionId?: string;
   requestBudget?: CompletionRequestBudget;
