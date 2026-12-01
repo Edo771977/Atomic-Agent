@@ -78,6 +78,7 @@ import { createInterviewInviteController } from "./interview-invite/interview-in
 import { detectKittyKeyboard } from "./detect-kitty-keyboard.js";
 import { setShiftEnterNewline } from "./shift-enter-support.js";
 import { makeTuiEventBus, TuiApp } from "./tui-app.js";
+import { captureUsageOperatorContext } from "../sandbox/usage-operator-context.js";
 import { INDEXED_SEARCH_LIMIT } from "./session-rail/session-search.js";
 import { createSessionPickerSearchIndex } from "./session-rail/session-search-index.js";
 import { createHerdrReporter } from "./herdr-reporter.js";
@@ -558,6 +559,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
       ...(initialLayout ? { initialLayout } : {}),
       ...(herdrReporter ? { herdrReporter } : {}),
       callbacks: {
+        usageOperatorContext: captureUsageOperatorContext(),
         onAbort: () => orchestrator.abortCurrentTurn(),
         onQuit: () => orchestrator.quit(),
         onApprovalDecision: (approvalId, approved, grant) => {

@@ -8,6 +8,7 @@ import {
   type UsageReferenceProviders,
 } from "../session/usage-report-defaults.js";
 import { formatUsageReportText } from "../session/usage-report-format.js";
+import { captureUsageOperatorContext, canReadGlobalUsage, type UsageOperatorContext } from "../sandbox/usage-operator-context.js";
 
 /**
  * ATO-2352, ATO-2442: `atag usage`: tokens and cloud cost per day,
@@ -19,6 +20,8 @@ import { formatUsageReportText } from "../session/usage-report-format.js";
 const HELP = usageHelp("atomic-agent usage");
 
 export interface UsageCommandDeps {
+  /** Optional host-created context; never parsed from CLI/model arguments. */
+  operatorContext?: UsageOperatorContext;
   write?: (text: string) => void;
   writeErr?: (text: string) => void;
   /** Defaults to the history in the resolved state dir. */
@@ -32,7 +35,7 @@ export interface UsageCommandDeps {
 export async function usageCommand(args: string[], deps: UsageCommandDeps = {}): Promise<number> {
   const write = deps.write ?? ((t: string) => { process.stdout.write(t); });
   const writeErr = deps.writeErr ?? ((t: string) => { process.stderr.write(t); });
-  if (process.env.ATOMIC_AGENT_TOOL_CHILD !== undefined) {
+  if (!canReadGlobalUsage(deps.operatorContext ?? captureUsageOperatorContext())) {
     writeErr("usage history is operator-only; run atomic-agent usage from your terminal\n");
     return 1;
   }

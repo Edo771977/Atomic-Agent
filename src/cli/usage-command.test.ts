@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("../sandbox/tool-process-identity.js", () => ({ readProcessTable: () => new Map([[process.pid, { pid: process.pid, ppid: 1, startTime: "fixture" }]]) }));
+vi.mock("../sandbox/tool-runner-registry.js", () => ({ findToolRunner: () => undefined }));
 
 import type { UsageHistoryFile } from "../session/usage-history.js";
 import { usageCommand } from "./usage-command.js";

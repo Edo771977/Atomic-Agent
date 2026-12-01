@@ -442,7 +442,8 @@ export function runSlashCommand(
   if (result.triggerWhySnapshot) {
     dispatch({ type: "system_message", text: formatWhy(state) });
   }
-  if (result.usageHistoryArgs !== undefined) runUsageHistoryCommand(result.usageHistoryArgs, dispatch);   // ATO-2442
+  if (result.usageHistoryArgs !== undefined) runUsageHistoryCommand(result.usageHistoryArgs, dispatch,
+    { operatorContext: callbacks.usageOperatorContext });
   if (result.runModeVerb)
     runRunModeVerb(result.runModeVerb, state, dispatch, callbacks);
   if (result.modelModeCommand) {

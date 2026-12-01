@@ -4,6 +4,9 @@ import type { UsageHistoryFile } from "../../session/usage-history.js";
 import type { TuiAction } from "../tui-action.js";
 import { dispatchSlashCommand } from "./slash-command-handler.js";
 import { runUsageHistoryCommand } from "./usage-history-command.js";
+import { captureUsageOperatorContext } from "../../sandbox/usage-operator-context.js";
+vi.mock("../../sandbox/tool-process-identity.js", () => ({ readProcessTable: () => new Map([[process.pid, { pid: process.pid, ppid: 1, startTime: "fixture" }]]) }));
+vi.mock("../../sandbox/tool-runner-registry.js", () => ({ findToolRunner: () => undefined }));
 
 afterEach(() => vi.unstubAllEnvs());
 
@@ -25,7 +28,7 @@ function run(args: string, readHistory: () => UsageHistoryFile = () => HISTORY):
   const said: string[] = [];
   runUsageHistoryCommand(args, (a: TuiAction) => {
     if (a.type === "system_message") said.push(a.text);
-  }, { readHistory, today: () => "2026-11-12", providers: () => ({ providers: [] }) });
+  }, { operatorContext: captureUsageOperatorContext(), readHistory, today: () => "2026-11-12", providers: () => ({ providers: [] }) });
   return said;
 }
 
@@ -34,7 +37,7 @@ describe("/usage", () => {
     vi.stubEnv("ATOMIC_AGENT_TOOL_CHILD", marker);
     const readHistory = vi.fn(() => HISTORY); const providers = vi.fn(() => ({ providers: [] })); const today = vi.fn(() => "2026-11-12");
     const dispatch = vi.fn();
-    runUsageHistoryCommand("--all --json --projects", dispatch, { readHistory, providers, today });
+    runUsageHistoryCommand("--all --json --projects", dispatch, { operatorContext: captureUsageOperatorContext(), readHistory, providers, today });
     expect(dispatch).toHaveBeenCalledWith({ type: "system_message", text: expect.stringContaining("operator-only") });
     for (const read of [readHistory, providers, today]) expect(read).not.toHaveBeenCalled();
   });

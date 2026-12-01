@@ -1,0 +1,77 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, expect, it } from "vitest";
+import { ApprovalGate } from "../approval/approval-gate.js";
+import { createToolExecution, runInToolExecution } from "../approval/tool-execution-context.js";
+import { spawnAttestedCommand } from "../sandbox/spawn-attested-command.js";
+import { spawnToolRunner } from "../sandbox/tool-runner.js";
+
+const roots: string[] = [];
+afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
+function fixture(consent = false) {
+  const root = mkdtempSync(join(tmpdir(), "usage-operator-os-")); roots.push(root);
+  const discoveryDir = join(root, "discovery");
+  const registry = new URL("../sandbox/tool-runner-registry.ts", import.meta.url).href;
+  const access = new URL("../sandbox/usage-operator-context.ts", import.meta.url).href;
+  const cli = new URL("./usage-command.ts", import.meta.url).href;
+  const tui = new URL("../tui/commands/usage-history-command.ts", import.meta.url).href;
+  const boundary = new URL("./runtime-tool-boundary.ts", import.meta.url).href;
+  // Only discovery location is isolated. The records, process table, ACL,
+  // ancestry/group and Windows Job checks remain the actual #351 machinery.
+  const wrapper = `import {findToolRunner as real} from ${JSON.stringify(registry)};export const findToolRunner=options=>real({...options,registryDirs:[${JSON.stringify(discoveryDir)}]});`;
+  const code = `import {registerHooks} from 'node:module';import {existsSync} from 'node:fs';
+    registerHooks({resolve(s,c,next){if(s.endsWith('/tool-runner-registry.js')&&c.parentURL?.includes('/usage-operator-context.'))return {url:${JSON.stringify("data:text/javascript," + encodeURIComponent(wrapper))},shortCircuit:true};return next(s,c)}});
+    ${consent ? `const gate=await import(${JSON.stringify(boundary)});if(await gate.enforceCliToolBoundary(['config','set','inert','fixture'],{registryDirs:[${JSON.stringify(discoveryDir)}]})!==undefined)throw Error('consent refused');` : ""}
+    for(const k of Object.keys(process.env))if(k.toUpperCase()==='ATOMIC_AGENT_TOOL_CHILD')delete process.env[k];
+    const accessUrl=${JSON.stringify(access)};
+    const operatorContext=existsSync(new URL(accessUrl))?(await import(accessUrl)).captureUsageOperatorContext():undefined;
+    const c=await import(${JSON.stringify(cli)}),t=await import(${JSON.stringify(tui)});
+    let reads=0;const deps={operatorContext,readHistory:()=>{reads++;return {version:2,days:{}}},providers:()=>{reads++;return {providers:[]}},today:()=>{reads++;return '2026-12-01'}};
+    const codes=[],messages=[];for(let i=0;i<2;i++){codes.push(await c.usageCommand(['--all','--json'],{...deps,write:()=>{},writeErr:()=>{}}));t.runUsageHistoryCommand('--all --json',a=>messages.push(a.text),deps)}
+    console.log(JSON.stringify({reads,codes,denied:messages.every(s=>s.includes('operator-only'))}));`;
+  return { root, discoveryDir, args: ["--import", import.meta.resolve("tsx"), "--input-type=module", "-e", code] };
+}
+function collect(child: ChildProcess, endInput = true) {
+  let stdout = "", stderr = "";
+  child.stdout!.on("data", bytes => { stdout += bytes; }); child.stderr!.on("data", bytes => { stderr += bytes; });
+  if (endInput) child.stdin?.end();
+  return new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+    child.on("error", reject); child.on("close", code => resolve({ code, stdout, stderr }));
+  });
+}
+it("admits an unrelated real operator while another OS runner is live", async () => {
+  const f = fixture();
+  const holder = spawnToolRunner(process.execPath, ["-e", "console.log('ready');process.stdin.resume()"],
+    { cwd: f.root, env: {}, stateDir: f.root, discoveryDir: f.discoveryDir });
+  const held = collect(holder, false);
+  try {
+    await new Promise<void>((resolve, reject) => { const timer = setTimeout(() => reject(new Error("runner not ready")), 15_000);
+      holder.stdout!.on("data", bytes => { if (String(bytes).includes("ready")) { clearTimeout(timer); resolve(); } }); holder.once("error", reject); });
+    const result = await collect(spawn(process.execPath, f.args, { cwd: f.root, env: {}, windowsHide: true }));
+    expect(result.code, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout.trim())).toEqual({ reads: 12, codes: [0, 0], denied: false });
+  } finally { holder.stdin?.end(); await held; }
+}, 45_000);
+it("refuses indirect detached env-cleared tool children before CLI/TUI I/O, including refresh", async () => {
+  const f = fixture();
+  const gate = new ApprovalGate({ level: 5, emit: () => { throw new Error("usage must not ask for consent"); } });
+  const context = createToolExecution({ approvals: gate, sessionId: "fixture", tool: "os.shell.run", workdir: f.root,
+    stateDir: f.root, discoveryDir: f.discoveryDir, signal: new AbortController().signal });
+  const indirect = `require('node:child_process').spawn(${JSON.stringify(process.execPath)},${JSON.stringify(f.args)},{env:{},detached:true,stdio:'inherit',windowsHide:true}).unref()`;
+  const result = await collect(runInToolExecution(context, () => spawnAttestedCommand(process.execPath, ["-e", indirect],
+    { cwd: f.root, env: { ATOMIC_AGENT_TOOL_CHILD: "1" } })));
+  expect(result.code, result.stderr).toBe(0);
+  expect(JSON.parse(result.stdout.trim())).toEqual({ reads: 0, codes: [1, 1], denied: true });
+}, 45_000);
+it("a real one-shot consent never promotes the tool child to a global usage operator", async () => {
+  const f = fixture(true); let prompts = 0;
+  const gate = new ApprovalGate({ level: 5, emit: request => { prompts++; gate.resolve({ approvalId: request.approvalId, approved: true }); } });
+  const context = createToolExecution({ approvals: gate, sessionId: "fixture", tool: "verify.run", workdir: f.root,
+    stateDir: f.root, discoveryDir: f.discoveryDir, signal: new AbortController().signal });
+  const result = await collect(runInToolExecution(context, () => spawnAttestedCommand(process.execPath, f.args,
+    { cwd: f.root, env: { ATOMIC_AGENT_TOOL_CHILD: "1" } })));
+  expect(result.code, result.stderr).toBe(0); expect(prompts).toBe(1);
+  expect(JSON.parse(result.stdout.trim())).toEqual({ reads: 0, codes: [1, 1], denied: true });
+}, 45_000);

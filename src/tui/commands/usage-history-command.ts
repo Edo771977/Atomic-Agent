@@ -9,6 +9,7 @@ import {
 } from "../../session/usage-report-defaults.js";
 import { formatUsageReportText } from "../../session/usage-report-format.js";
 import type { TuiAction } from "../tui-action.js";
+import { canReadGlobalUsage, type UsageOperatorContext } from "../../sandbox/usage-operator-context.js";
 
 /**
  * `/usage [options]` (ATO-2442): the TUI's view of the per-day history,
@@ -18,6 +19,8 @@ import type { TuiAction } from "../tui-action.js";
  * once per command. Precedent: Claude Code `/usage`, Codex `/status`.
  */
 export interface UsageHistoryCommandDeps {
+  /** Captured by the frontend host, never obtained from slash/model arguments. */
+  operatorContext?: UsageOperatorContext;
   readHistory?: () => UsageHistoryFile;
   today?: () => string;
   providers?: () => UsageReferenceProviders;
@@ -31,7 +34,7 @@ export function runUsageHistoryCommand(
   deps: UsageHistoryCommandDeps = {},
 ): void {
   const say = (text: string): void => dispatch({ type: "system_message", text });
-  if (process.env.ATOMIC_AGENT_TOOL_CHILD !== undefined) {
+  if (!canReadGlobalUsage(deps.operatorContext)) {
     say("usage history is operator-only; run atomic-agent usage from your terminal");
     return;
   }

@@ -253,6 +253,8 @@ export type LastTurnRollbackOutcome =
   | { ok: false; code: LastTurnRollbackRefusal };
 
 export interface TuiAppCallbacks {
+  /** OS-bound host identity for global usage; absent means no global read. */
+  usageOperatorContext?: import("../sandbox/usage-operator-context.js").UsageOperatorContext;
   /**
    * Whether a phone push about the visible session must go out generic
    * (incognito, or restricted by a per-folder constraint, issue #33).
