@@ -1008,6 +1008,8 @@ describe("the state's secret files (ATO-877)", () => {
       coreSessionPath(paths.localModelsDataDir, "chat"),
       coreSessionPath(paths.localModelsDataDir, "embedding"),
       resolveSessionPath(stateDir),
+      join(stateDir, "usage-history.json"),
+      join(stateDir, "usage-history-write") + sep,
       // A directory entry: the saved prompt caches hold whole prompts' tokens.
       resolvePromptCacheDir(paths.localModelsDataDir) + sep,
     ]);

@@ -32,7 +32,7 @@ import { turnProgressWanted } from "./turn-progress-opt-in.js";
 import type { StreamParser, StreamParseEvent } from "../../llm/grammar/stream-parser.js";
 import { createStreamParser } from "../../llm/grammar/stream-parser.js";
 import { reasoningOpenEmittedByModel } from "../../llm/model-profile.js";
-import { estimateTokens } from "../../prompt/token-budget.js";
+import { measureToolSchema, toolSchemaPromptInput, type ToolSchemaMeasure } from "../../prompt/tool-schema-parts.js";
 import { assertContextCapacity } from "../../llm/provider/context-capacity.js";
 import { reconcileCloudSkills } from "../../session/workspace-context.js";
 
@@ -123,12 +123,10 @@ export function prepareStepPrompt(ctx: StepContext, deps: StepDependencies) {
     // The `tools` array a native-tools link sends beside the text takes
     // window room in every model mode. Local packing holds the role's
     // reserve steady when a terminal or restricted step narrows the wire.
-    ...(deps.toolTransport === "native_tools" ? {
-      toolSchemaTokens: nativeToolSchemaTokens(
-        deps.modelMode?.mode === "cloud" ? stepDescriptors : roleToolDescriptors,
-        deps,
-      ),
-    } : {}),
+    ...(deps.toolTransport === "native_tools"
+      ? toolSchemaPromptInput(nativeToolSchema(
+        deps.modelMode?.mode === "cloud" ? stepDescriptors : roleToolDescriptors, deps,
+      )) : {}),
     // An unbounded turn still falls back to the configured packing reserve.
     ...(reasoningBound !== undefined ? { reasoningBudgetTokens: reasoningBound } : {}),
     ...(ctx.toolRole !== undefined ? { toolRole: ctx.toolRole } : {}),
@@ -214,12 +212,14 @@ export function prepareStepPrompt(ctx: StepContext, deps: StepDependencies) {
  * `tools` array, so none is budgeted (ATO-1678). Exported for the tests.
  */
 export function grammarFallbackPromptInput(promptInput: BuildPromptInput): BuildPromptInput {
-  return {
+  const input: BuildPromptInput = {
     ...promptInput,
     toolTransport: "grammar",
     toolSchemaTokens: 0,
     suppressReasoningPrefill: false,
   };
+  delete input.toolSchemaParts;
+  return input;
 }
 
 /**
@@ -231,9 +231,16 @@ export function nativeToolSchemaTokens(
   descriptors: readonly ToolDescriptor[],
   deps: Pick<StepDependencies, "toolCallAdapter" | "strictTools">,
 ): number {
+  return nativeToolSchema(descriptors, deps).tokens;
+}
+
+/** The same array, also split by MCP server for `/context` (ATO-2453). */
+export function nativeToolSchema(
+  descriptors: readonly ToolDescriptor[],
+  deps: Pick<StepDependencies, "toolCallAdapter" | "strictTools">,
+): ToolSchemaMeasure {
   const adapter = deps.toolCallAdapter ?? openAiToolCallAdapter;
-  const tools = adapter.descriptorsToTools(descriptors, { strict: deps.strictTools === true });
-  return tools.length > 0 ? estimateTokens(JSON.stringify(tools)) : 0;
+  return measureToolSchema(adapter, descriptors, { strict: deps.strictTools === true });
 }
 
 export function prepareStepInference(ctx: StepContext, deps: StepDependencies) {
@@ -368,6 +375,7 @@ export function prepareStepInference(ctx: StepContext, deps: StepDependencies) {
     return grammarLinkBound ? grammarLinkBound.tokens : primaryBound;
   };
   const llmParams: LlmStreamParams = {
+    usageHistoryOwnerSessionId: ctx.session.id,
     ...(prompt.contextBudget ? { contextBudget: prompt.contextBudget } : {}),
     ...buildLlmStreamParams({
       promptText: prompt.text,
@@ -451,14 +459,14 @@ export function prepareStepInference(ctx: StepContext, deps: StepDependencies) {
       const linkPromptInput: BuildPromptInput = { ...(linked?.promptInput ?? promptInput) };
       delete linkPromptInput.compactPrompt;
       delete linkPromptInput.compactPromptWindow;
+      delete linkPromptInput.toolSchemaParts;
       const next = buildPrompt({ ...linkPromptInput, session: ctx.session, modelMode: link.modelMode,
         toolTransport: link.transport, contextWindow: link.contextWindow, profileWindowApplies: false,
-        toolSchemaTokens: link.transport === "native_tools"
-          ? linked?.promptInput.toolSchemaTokens ?? nativeToolSchemaTokens(
-            link.modelMode.mode === "cloud" ? linkDescriptors : roleToolDescriptors,
-            linkDeps,
-          )
-          : 0,
+        ...(link.transport === "native_tools"
+          ? toolSchemaPromptInput(linked?.promptInput.toolSchemaTokens !== undefined
+            ? { tokens: linked.promptInput.toolSchemaTokens, parts: linked.promptInput.toolSchemaParts ?? [] }
+            : nativeToolSchema(link.modelMode.mode === "cloud" ? linkDescriptors : roleToolDescriptors, linkDeps))
+          : { toolSchemaTokens: 0 }),
         suppressReasoningPrefill: link.transport === "native_tools" || template.useServerTemplate,
         completionMaxTokens: link.maxTokens ?? ctx.maxOutputTokens ?? getConfig().localModels.completionMaxTokens,
       });

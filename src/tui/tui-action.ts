@@ -32,6 +32,8 @@ import type { FallbackPanelAction } from "./llm-panel/fallback/fallback-panel-ac
 import type { WhileBusySubmitMode } from "../config/index.js";
 import type {
   ChatMessage,
+  RewindChoiceFacts,
+  RewindChoiceConfirmation,
   SessionPickerEntry,
   TuiTab,
   TuiUiMode,
@@ -189,6 +191,10 @@ export type TuiAction =
   | { type: "rewind_picker_cursor_moved"; delta: 1 | -1 }
   /** Put the rewind picker highlight on an absolute row (mouse click). */
   | { type: "rewind_picker_cursor_set"; row: number }
+  /** ATO-2467: a point was picked; ask what to take back while its files are checked. */
+  | { type: "rewind_choice_requested"; point: RewindPoint }
+  /** ATO-2467: what a rewind to `turnIndex` would touch; shows the choices. */
+  | { type: "rewind_choice_ready"; turnIndex: number; facts: RewindChoiceFacts; confirmation: RewindChoiceConfirmation }
   | { type: "coding_mode_menu_opened" }
   | { type: "coding_mode_menu_closed" }
   | { type: "coding_mode_menu_cursor_moved"; delta: number }
@@ -248,6 +254,8 @@ export type TuiAction =
   | { type: "show_steps_set"; on: boolean }
   /** `/verbose on|off`: one plain note per finished step (ATO-34). */
   | { type: "verbose_steps_set"; on: boolean }
+  /** `/pet on|off`: the terminal pet in the top bar (ATO-2513). */
+  | { type: "pet_set"; on: boolean }
   /** `/vim on|off`: vim keys in the composer (`tui.vimMode`). */
   | { type: "vim_mode_set"; on: boolean }
   /** Open the slash palette with a leading-slash query. */
@@ -260,6 +268,10 @@ export type TuiAction =
   | { type: "menu_closed" }
   /** Flip the composer's context detail panel (chip click, `/context`). */
   | { type: "context_panel_toggled" }
+  /** `/context detail`: open the panel with each MCP server's tools listed (ATO-2453). */
+  | { type: "context_panel_detail_shown" }
+  /** `d` in the open panel: list or fold the per-tool rows (ATO-2453). */
+  | { type: "context_panel_detail_toggled" }
   /** `/usage`: print the session's spend and limits (ATO-569). `now` keeps the reducer pure. */
   | { type: "usage_report_requested"; now: number }
   | { type: "context_panel_closed" }

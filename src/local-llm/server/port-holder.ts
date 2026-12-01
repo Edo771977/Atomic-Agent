@@ -63,6 +63,8 @@ export const runCommand: RunCommand = (file, args, timeoutMs = 3000) =>
   });
 
 export interface PortHolderDeps {
+  /** Credential probes cannot choose one of several IPv4/IPv6 listeners. */
+  requireSingleOwner?: boolean;
   run?: RunCommand;
   platform?: NodeJS.Platform;
   exists?: (path: string) => boolean;
@@ -77,7 +79,7 @@ export async function findPortHolder(
 ): Promise<PortHolder | null> {
   const run = deps.run ?? runCommand;
   const platform = deps.platform ?? process.platform;
-  const pid = await findListeningPid(port, run, platform);
+  const pid = await findListeningPid(port, run, platform, deps.requireSingleOwner);
   if (pid === null) return null;
   const executable = await readExecutablePath(pid, run, platform, deps.readlink);
   const coreDir = executable ? coreDataDirOf(executable, deps.exists) : null;
@@ -98,21 +100,47 @@ async function findListeningPid(
   port: number,
   run: RunCommand,
   platform: NodeJS.Platform,
+  requireSingleOwner = false,
 ): Promise<number | null> {
   if (platform === "win32") {
     const out = await run("netstat", ["-ano", "-p", "TCP"]);
+    if (requireSingleOwner) {
+      if (!out || out.code !== 0) return null;
+      const rows = out.stdout.split(/\r?\n/).map(line => line.trim().split(/\s+/))
+        .filter(cols => cols[0]?.toUpperCase() === "TCP" && cols[1]?.endsWith(`:${port}`) && cols[3]?.toUpperCase() === "LISTENING");
+      if (rows.some(cols => !/^[1-9]\d*$/.test(cols[4] ?? ""))) return null;
+      return singlePid(rows.map(cols => Number(cols[4])));
+    }
     return out ? parseNetstatListeningPid(out.stdout, port) : null;
+  }
+  if (requireSingleOwner && platform === "linux") {
+    const ss = await run("ss", ["-ltnpH", `sport = :${port}`]);
+    if (ss?.code === 0) {
+      const rows = ss.stdout.split(/\r?\n/).filter(line => line.trim());
+      if (rows.some(line => !/pid=\d+/.test(line))) return null;
+      return singlePid([...ss.stdout.matchAll(/pid=(\d+)/g)].map(match => Number(match[1])));
+    }
   }
   const lsof = await run("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"]);
   if (lsof && lsof.code === 0) {
     const pids = parseLsofPids(lsof.stdout);
+    if (requireSingleOwner) {
+      if (lsof.stdout.split(/\r?\n/).some(line => line.trim() && !/^[1-9]\d*$/.test(line.trim()))) return null;
+      return singlePid(pids);
+    }
     if (pids.length > 0) return pids[0]!;
   }
-  if (platform === "linux") {
+  if (platform === "linux" && !requireSingleOwner) {
     const ss = await run("ss", ["-ltnpH", `sport = :${port}`]);
     return ss ? parseSsPid(ss.stdout) : null;
   }
   return null;
+}
+
+function singlePid(pids: number[]): number | null {
+  if (pids.some(pid => !Number.isSafeInteger(pid) || pid <= 0)) return null;
+  const unique = [...new Set(pids)];
+  return unique.length === 1 ? unique[0]! : null;
 }
 
 /** The executable of `pid` (path, or `null` when unreadable); shared with the stop's pid check. */

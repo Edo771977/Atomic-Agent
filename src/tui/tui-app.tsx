@@ -1,3 +1,4 @@
+import type { QueueSnapshot } from "./queue-order.js";
 import { ContextChip } from "./context/context-chip.js";
 import { UsageReadout, usageReadoutLabel } from "./context/usage-readout.js";
 import {
@@ -320,6 +321,12 @@ export interface TuiAppCallbacks {
   /** Drop every message parked behind the running turn (`/queue clear`). */
   onQueueClearRequested?(): void;
   /**
+   * Move parked message `from` to place `to`, 0-based (`/queue next`,
+   * `/queue move`, ATO-2476). False when the orchestrator's queue has no
+   * such message or place.
+   */
+  onQueueMoveRequested?(from: number, to: number, expected: QueueSnapshot): boolean;
+  /**
    * Fold a message into the turn already running (`steer` mode). The
    * orchestrator falls back to the queue when the runtime refuses —
    * the turn may have ended between the keypress and the dispatch.
@@ -350,16 +357,29 @@ export interface TuiAppCallbacks {
    * nothing to go back to).
    */
   onRewindPickerRequested?(): void;
+  /** Esc/backdrop/submit invalidates pending previews, without applying them. */
+  onRewindPickerClosed?(): void;
   /** `/export [format] [path]` (ATO-1054): write the open chat to a file and say where. */
   onChatExportRequested?(request: import("./commands/export-command.js").ChatExportRequest): void;
   /**
-   * Take the chat back to just before the question at `turnIndex` of
-   * the session's turns: the session (held and saved) keeps only what
-   * came before it, the transcript is rebuilt and the question goes back
-   * in the composer. `expectText` is the question the picker showed; a
-   * different row there is refused.
+   * A question was picked in the `/rewind` list: check what a rewind to
+   * the question at `turnIndex` of the session's turns would touch and
+   * offer the choices (ATO-2467), or say in the chat why it cannot.
+   * `expectText` is the question the picker showed; a different row
+   * there is refused.
    */
   onRewindRequested?(turnIndex: number, expectText: string): void;
+  /**
+   * ATO-2467: the person chose what to take back for that question:
+   * `all` puts the files back and cuts the chat, `conversation` cuts
+   * the chat only, `files` puts the files back only.
+   */
+  onRewindScopeChosen?(
+    turnIndex: number,
+    expectText: string,
+    scope: import("../runtime/session-rewind-service.js").RewindScope,
+    confirmation: import("./tui-state.js").RewindChoiceConfirmation,
+  ): void;
   /** Ask the orchestrator to swap to an existing persisted session. */
   onSessionSwitchRequested?(sessionId: string): void;
   /**
@@ -426,6 +446,8 @@ export interface TuiAppCallbacks {
   onVimModePersistRequested?(on: boolean): void;
   /** Persist verbose step notes into `tui.verboseSteps` (`/verbose`). */
   onVerboseStepsPersistRequested?(on: boolean): void;
+  /** Persist the terminal pet into `tui.pet` (`/pet`, ATO-2513). */
+  onPetPersistRequested?(on: boolean): void;
   /**
    * `/mouse on|off` — flip terminal mouse reporting live. `null` asks
    * for the current state to be reported without changing it. The
@@ -1749,6 +1771,7 @@ export function TuiApp({
     ) {
       setActiveTheme(THEMES[state.themePickerOriginal]);
     }
+    if (dismissal.type === "rewind_picker_closed") callbacks.onRewindPickerClosed?.();
     dispatch(dismissal);
     return true;
   };
@@ -2015,6 +2038,7 @@ export function TuiApp({
       return;
     }
     if (state.rewindPicker) {
+      callbacks.onRewindPickerClosed?.();
       dispatch({ type: "rewind_picker_closed" });
       return;
     }
@@ -2775,6 +2799,7 @@ export function TuiApp({
                       reservedForReply={state.session.completionMaxTokens}
                       pairsDraft={state.contextPanelPairsDraft}
                       onStepPairs={stepConversationPairs}
+                      detail={state.contextPanelDetail}
                     />
                   ) : null}
                   <ComposerSwitchPopup
@@ -2889,6 +2914,7 @@ export function TuiApp({
                     <RewindPicker
                       points={state.rewindPicker.points}
                       cursor={state.rewindPicker.cursor}
+                      choice={state.rewindPicker.choice ?? null}
                     />
                   </Box>
                 ) : null}

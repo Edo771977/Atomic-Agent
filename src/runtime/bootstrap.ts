@@ -24,6 +24,7 @@ import { prepareRuntimeSessionStore, installRuntimeSessionDelete, createRuntimeS
 import { createInterruptedTurns } from "./interrupted-turns.js";
 import { prepareRuntimeTurnState, createRuntimeTurnService } from "./composition/runtime-turn-service.js";
 import { createIncognitoSessions } from "./incognito-sessions.js";
+import { createUsageHistoryPrivacy } from "./usage-history-privacy.js";
 import { installApprovalPendingNotifier } from "./composition/runtime-approval-pending.js";
 import { eraseManagedChatSlots, markPromptCachePrivate } from "../local-llm/index.js";
 import { createRuntimeKeepAwake, createRuntimeTaskStores, createRuntimeTaskRunner, createRuntimeScheduler } from "./composition/runtime-task-services.js";
@@ -65,7 +66,7 @@ import { currentProviderPolicy } from "../llm/provider-policy.js";
 import { describeLocalModelsValueSources } from "../config/load-config.js";
 import type { SessionState } from "../session/session-state.js";
 import type { CompletionResult } from "../llm/provider/completion-types.js";
-import { estimateTokens } from "../prompt/token-budget.js";
+import { NO_TOOL_SCHEMA, measureToolSchema } from "../prompt/tool-schema-parts.js";
 
 import { TurnController } from "./turn-controller.js";
 import { SteeringInbox } from "./steering-inbox.js";
@@ -111,6 +112,7 @@ import { resolveLlmConfig } from "../llm/provider/index.js";
 import { CostAccumulator } from "../llm/provider/cost-accumulator.js";
 import { SessionUsageLedger, forwardWorkerUsage } from "../session/usage-meter.js";
 import { DAILY_SPEND_FILE_NAME, DailySpendStore, dailySpendViewFor } from "../session/daily-spend.js";
+import { USAGE_HISTORY_FILE_NAME, UsageHistoryStore } from "../session/usage-history.js";
 import { hasPricedCloudLink } from "./resolve-model-pricing.js";
 
 import { ProviderFallbackChain } from "../llm/fallback/index.js";
@@ -611,6 +613,12 @@ export async function createAgentRuntime(
     path: join(config.paths.stateDir, DAILY_SPEND_FILE_NAME),
     resetHourUtc: () => getConfig().llm?.costTracking?.dailyResetHourUtc ?? 0,
   });
+  // ATO-2352: tokens and spend per day and model, for `atomic-agent usage`.
+  const usageHistory = new UsageHistoryStore({
+    path: join(config.paths.stateDir, USAGE_HISTORY_FILE_NAME),
+    resetHourUtc: () => getConfig().llm?.costTracking?.dailyResetHourUtc ?? 0,
+    knownSecrets: () => runtimeKnownSecrets(getConfig()),
+  });
   const sessionUsage = new SessionUsageLedger({
     onChange: (sessionId, usage) => {
       // Only when a configured cloud link has a known price: with none,
@@ -665,12 +673,13 @@ export async function createAgentRuntime(
   }
 
   const budgetNotices = new RequestBudgetNotices(emitAgentLoopEventFor);
-  const { prepareLocalLink, llmComplete, llmCompleteStream, dailySpendLimit } = connectRuntimeFallback(options, {
+  let captureUsageHistory: (id: string | undefined) => (() => boolean) | undefined = () => undefined;
+  const { prepareLocalLink, llmComplete, llmCompleteStream, dailySpendLimit, beginUsageHistory } = connectRuntimeFallback(options, {
     fallbackChain, resolveActiveLlmSlice, localBackend: connectedLocal.localBackend, profileManager,
     costAccumulator, turnUsageMeter, sessionUsage, dailySpend, resolveModelPricing, resolveCatalogContextWindow,
     turnBudget: fusionTurnBudget, budgetNotices,
     providerPolicy: { constraintsActive: sessionProviderPolicy.constraintsActive, policyForSession: (id) => sessionProviderPolicy.effectivePolicyForSession(id) },
-    providerRegistry,
+    providerRegistry, usageHistory, captureUsageHistory: id => captureUsageHistory(id),
     // Only the director's link receives its model override.
     turnModel: (sessionId, providerId) => {
       const director = sessionTeam.get(sessionId)?.director;
@@ -714,10 +723,9 @@ export async function createAgentRuntime(
       id ? fallbackChain.standingOverrideFor(id) ?? undefined : undefined,
     ),
     resolveToolTransport: (id?: string) => resolveActiveLlmSlice(id ? fallbackChain.standingOverrideFor(id) ?? undefined : undefined).transport,
-    resolveToolSchemaTokens: (id: string, descriptors: readonly ToolDescriptor[]) => {
+    resolveToolSchema: (id: string, descriptors: readonly ToolDescriptor[]) => {
       const slice = resolveActiveLlmSlice(fallbackChain.standingOverrideFor(id) ?? undefined);
-      const tools = slice.adapter?.descriptorsToTools(descriptors, { strict: slice.strictTools });
-      return tools && tools.length > 0 ? estimateTokens(JSON.stringify(tools)) : 0;
+      return slice.adapter ? measureToolSchema(slice.adapter, descriptors, { strict: slice.strictTools }) : NO_TOOL_SCHEMA;
     },
     profileWindowApplies: (id?: string) => resolveActiveLlmSlice(id ? fallbackChain.standingOverrideFor(id) ?? undefined : undefined).isLlamaServer,
     resolveCatalogContextWindow: (id?: string) => resolveCatalogContextWindow(id ? fallbackChain.standingOverrideFor(id) ?? undefined : undefined),
@@ -1187,6 +1195,8 @@ export async function createAgentRuntime(
       .filter((slot): slot is number => slot !== null && slot >= 0),
   });
   // Issue #29: no error report leaves while an incognito chat is open.
+  captureUsageHistory = createUsageHistoryPrivacy({ ledger: sessionUsage,
+    snapshot: id => sessionStore.getSessionUsageIdentity(id), activePrivate: incognitoSessions.hasOpenMark });
   observability.setErrorReportGate(incognitoSessions.anyOpen);
   const runTurn: typeof runQueuedTurn = (session, ...rest) => {
     incognitoSessions.noteTurn(session);
@@ -1229,6 +1239,7 @@ export async function createAgentRuntime(
     sessionUsage,
     costAccumulator,
     dailySpendLimit,
+    beginUsageHistory,
     liveWorkers: fusionLiveWorkers,
     runCheckpoints: fusionRuns,
     outcomeLog: fusionOutcomes.outcomeLog,

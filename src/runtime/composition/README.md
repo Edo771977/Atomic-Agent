@@ -31,6 +31,8 @@ The catalog compares cloud request identity against the provider registry's succ
 
 Each component receives the shared handles it actually needs. The channel recipe intentionally receives the complete public facade; other recipes use named handles and narrow callbacks. [Normal teardown](../docs/lifecycle.md) preserves current order and limitations, including the absence of universal startup rollback.
 
+W27.1 local usage history observes new unary/streamed text replies and direct Fusion escalation/judge replies. Before inference, each observer captures an explicit owner and a permit for one stored chat birth. At completion it revalidates that birth, privacy and active incognito mark. Normal steps and /btw declare history ownership; draft /btw declares none. Routing/breaker IDs never authorize persistence. Bootstrap resolves workers only through the ledger's bounded explicit mapping; no prefix is stripped. History does not subscribe to ledger changes, session rehydration or checkpoint restoration. Daily request-budget settlement and /btw routing/budget behavior remain unchanged. Anonymous/background calls without explicit ownership and vision-only requests are outside this report. The [session guide](../../session/README.md) owns storage limits and failure semantics; this adds no shutdown resource, analytics or telemetry.
+
 ## Checks
 
 `pluginAgentProfiles` passes valid profiles and structured parsing rejections from one plugin listing to the profile loader. It preserves absent versus explicitly empty tools and source-relative display labels; a rejected plugin basename cannot expose a wider same-name copy.

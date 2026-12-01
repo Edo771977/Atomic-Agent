@@ -162,6 +162,7 @@ export type SideQuestionResult =
 export interface SideQuestionDeps {
   complete: (
     params: CompletionRequest & {
+      usageHistoryOwnerSessionId?: string | null;
       grammar: string;
       slotId: number;
       sessionId: string;
@@ -244,6 +245,7 @@ function buildSideQuestionRequest(
   signal: AbortSignal,
 ): Parameters<SideQuestionDeps["complete"]>[0] {
   const sessionId = sideQuestionPartition(deps.sessionId);
+  const ownership = { usageHistoryOwnerSessionId: deps.sessionId ?? null };
   if (deps.toolTransport === "native_tools") {
     return {
       ...buildCloudSubcallRequest({
@@ -255,6 +257,7 @@ function buildSideQuestionRequest(
         maxTokens: SIDE_QUESTION_MAX_TOKENS,
       }),
       sessionId,
+      ...ownership,
       grammar: "",
       slotId: -1,
       signal,
@@ -263,6 +266,7 @@ function buildSideQuestionRequest(
   return {
     prompt,
     sessionId,
+    ...ownership,
     grammar: "",
     slotId: deps.slotId(),
     maxTokens: SIDE_QUESTION_MAX_TOKENS,

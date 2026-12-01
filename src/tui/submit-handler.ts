@@ -6,6 +6,7 @@ import {
 import { runRunModeVerb } from "./commands/run-mode-verb.js";
 import { runModelModeCommand } from "./commands/model-mode-command.js";
 import { runPersonaCommand } from "./commands/persona-command.js";
+import { queueMoveLine } from "./commands/queue-move-command.js";
 import { describeThinkLevel } from "./commands/think-command.js";
 import {
   parseSlashCommand,
@@ -230,10 +231,12 @@ function handleSessionPickerSubmit(
 }
 
 /**
- * Enter on the `/rewind` picker (ATO-1057). The orchestrator does the
- * cut, rebuilds the transcript and puts the question back in the
- * composer, or says in the chat why it could not; either way the picker
- * closes here.
+ * Enter on the `/rewind` picker (ATO-1057). On the list it picks the
+ * highlighted question and asks the orchestrator what a rewind there
+ * would touch; the box then offers "Chat and files / Chat only / Files
+ * only" (ATO-2467). Enter on a choice closes the box and hands it to
+ * the orchestrator, which does it or says in the chat why it could not.
+ * Enter while the files are still being checked does nothing.
  */
 function handleRewindPickerSubmit(
   state: TuiState,
@@ -241,11 +244,27 @@ function handleRewindPickerSubmit(
   callbacks: TuiAppCallbacks,
 ): void {
   const picker = state.rewindPicker;
-  const point = picker ? picker.points[picker.cursor] : undefined;
-  dispatch({ type: "rewind_picker_closed" });
-  if (point && callbacks.onRewindRequested) {
-    callbacks.onRewindRequested(point.turnIndex, point.text);
+  if (!picker) return;
+  const choice = picker.choice;
+  if (choice) {
+    if (choice.facts === null || !choice.confirmation) return;
+    const scope = choice.options[choice.cursor];
+    // The host consumes the exact proofs before dismissal invalidates them.
+    if (scope !== undefined) {
+      callbacks.onRewindScopeChosen?.(choice.point.turnIndex, choice.point.text, scope, choice.confirmation);
+    }
+    callbacks.onRewindPickerClosed?.();
+    dispatch({ type: "rewind_picker_closed" });
+    return;
   }
+  const point = picker.points[picker.cursor];
+  if (!point || !callbacks.onRewindRequested) {
+    callbacks.onRewindPickerClosed?.();
+    dispatch({ type: "rewind_picker_closed" });
+    return;
+  }
+  dispatch({ type: "rewind_choice_requested", point });
+  callbacks.onRewindRequested(point.turnIndex, point.text);
 }
 
 /**
@@ -407,6 +426,13 @@ export function runSlashCommand(
   }
   if (result.queueVerb)
     runQueueVerb(result.queueVerb, state, dispatch, callbacks);
+  if (result.queueMove) {
+    // ATO-2476: `/queue next` / `/queue move` reorder what is parked.
+    const line = queueMoveLine(result.queueMove, state.queuedMessages, (from, to) =>
+      callbacks.onQueueMoveRequested?.(from, to, { sessionId: state.session.sessionId, queued: state.queuedMessages }) ?? false);
+    dispatch({ type: "runtime_info", line });
+    dispatch({ type: "system_message", text: line });
+  }
   if (result.triggerStatusSnapshot) {
     const text = formatTuiStatus(state, Date.now());
     dispatch({ type: "runtime_info", line: text.split("\n")[0] ?? text });
@@ -570,6 +596,18 @@ export function runSlashCommand(
       text: on
         ? "verbose steps on: each finished step gets a plain note under its tool card (/verbose off to hide)"
         : "verbose steps off",
+    });
+  }
+  // `/pet` (ATO-2513): same shape as `/verbose`, written to `tui.pet`.
+  if (result.petVerb) {
+    const on = result.petVerb === "toggle" ? !state.pet : result.petVerb === "on";
+    dispatch({ type: "pet_set", on });
+    callbacks.onPetPersistRequested?.(on);
+    dispatch({
+      type: "system_message",
+      text: on
+        ? "pet on: it sits in the top bar and shows what the agent is doing (/pet off to hide)"
+        : "pet off",
     });
   }
   // `/vim`: same shape as `/steps`, written to `tui.vimMode` (ATO-662).
@@ -826,7 +864,9 @@ export function formatQueueListing(queued: readonly string[]): string {
   const lines = queued.map(
     (text, i) => `  ${i + 1}. ${text.replace(/\s+/g, " ").trim()}`,
   );
-  return [header, ...lines].join("\n");
+  // ATO-2476: the numbers above are the ones the reorder verbs take.
+  const hint = queued.length > 1 ? ["  reorder: /queue next <n> | /queue move <n> <place>"] : [];
+  return [header, ...lines, ...hint].join("\n");
 }
 
 function runTelegramVerb(

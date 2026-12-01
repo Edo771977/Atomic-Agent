@@ -64,6 +64,8 @@ function frameCovers(frameSession: string | undefined, sessionId: string): boole
  * fallback loop and the `servedTransport` stamp.
  */
 export interface FallbackSeamDeps extends LinkAttemptDeps {
+  /** Capture a completion observer before inference; its closure revalidates the original owner. */
+  observeCompletion?: (params: LlmStreamParams) => ((result: CompletionResult, providerId: string) => void);
   fallbackChain: ProviderFallbackChain;
   /**
    * Awaited once per attempt, before the completion is sent, with the
@@ -149,6 +151,7 @@ export function createFallbackCompleter(
   const attempt = async (
     providerId: string,
     params: LlmStreamParams,
+    observed: ReturnType<NonNullable<FallbackSeamDeps["observeCompletion"]>> | undefined,
   ): Promise<CompletionResult> => {
     let served: Awaited<ReturnType<typeof completeOnLink>>;
     try {
@@ -158,20 +161,23 @@ export function createFallbackCompleter(
     }
     const { result, transport } = served;
     deps.recordUnaryUsage(params, result, providerId);
+    observed?.(result, providerId);
     return { ...result, servedTransport: transport,
       ...(params.modelModePolicy ? { servedModelMode: resolveModelMode(params.modelModePolicy, providerId) } : {}),
       ...(served.visionModelMode ? { servedVisionModelMode: served.visionModelMode } : {}) };
   };
-  return async (params) =>
-    withSessionPolicy(deps, params.sessionId, () =>
+  return async (params) => {
+    const observed = deps.observeCompletion?.(params);
+    return withSessionPolicy(deps, params.sessionId, () =>
       params.providerId !== undefined
-        ? onPinnedLink(params.providerId, (id) => attempt(id, params))
+        ? onPinnedLink(params.providerId, (id) => attempt(id, params, observed))
         : runWithFallback(
             deps.fallbackChain,
-            (providerId) => attempt(providerId, params),
+            (providerId) => attempt(providerId, params, observed),
             params.sessionId,
             params.signal,
           ));
+  };
 }
 
 /**
@@ -196,6 +202,7 @@ export function createFallbackStreamer(
 ) => AsyncGenerator<StreamChunk, CompletionResult, void> {
   return (params) => {
     async function* run(): AsyncGenerator<StreamChunk, CompletionResult, void> {
+      const observed = deps.observeCompletion?.(params);
       const opened = await withSessionPolicy(deps, params.sessionId, async () =>
         params.providerId !== undefined
           ? await onPinnedLink(params.providerId, async (id) => ({
@@ -228,6 +235,7 @@ export function createFallbackStreamer(
         throw err;
       }
       deps.recordStreamUsage(params.sessionId, result, providerId, Date.now() - firstChunkAt);
+      observed?.(result, providerId);
       return { ...result, servedTransport: transport,
         ...(params.modelModePolicy ? { servedModelMode: resolveModelMode(params.modelModePolicy, providerId) } : {}),
         ...(opened.visionModelMode ? { servedVisionModelMode: opened.visionModelMode } : {}) };

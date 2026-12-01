@@ -15,6 +15,7 @@ import { renderToolsOverview, renderToolsSearch } from "./tools-listing.js";
 import { renderSettingsOverview, renderSettingsSearch } from "./settings-listing.js";
 import { parseModelModeCommand, MODEL_MODE_USAGE, type ModelModeCommand } from "./model-mode-command.js";
 import { parseGoalCommand, type GoalCommand } from "./goal-command.js";
+import { parseQueueMoveCommand, type QueueMove } from "./queue-move-command.js";
 import { compactionInstructionsError, normalizeCompactionInstructions } from "../../runtime/compaction-instructions.js";
 import { parsePersonaCommand, type PersonaCommand } from "./persona-command.js";
 import { parseLearnCommand, type LearnCommand } from "../../skills/learning/learn-command.js";
@@ -176,6 +177,8 @@ export interface SlashDispatchResult {
    * orchestrator to drop its own copy of the queue.
    */
   readonly queueVerb?: "list" | "clear";
+  /** `/queue next <n>` / `/queue move <n> <place>` (ATO-2476): reorder the parked messages. */
+  readonly queueMove?: QueueMove;
   /**
    * `/steer <msg>` or `/queue <msg>`: land this one message in the given
    * mode without touching the persisted default. Ignored when no turn is
@@ -209,6 +212,11 @@ export interface SlashDispatchResult {
    * `/verbose` is `toggle`; the caller sets `TuiState.verboseSteps`.
    */
   readonly verboseStepsVerb?: "on" | "off" | "toggle";
+  /**
+   * `/pet [on|off]` (ATO-2513): the terminal pet in the top bar. Bare
+   * `/pet` is `toggle`; the caller sets `TuiState.pet` and writes `tui.pet`.
+   */
+  readonly petVerb?: "on" | "off" | "toggle";
   /**
    * `/vim [on|off]` — vim keys in the composer (ATO-662). Bare `/vim` is
    * `toggle`. The caller sets `TuiState.vimMode` and writes
@@ -506,7 +514,13 @@ export function dispatchSlashCommand(buffer: string, skills: readonly SlashComma
         clearBuffer: false,
       });
     case "context":
-      return pureActions([{ type: "context_panel_toggled" }]);
+      // ATO-2453: `/context detail` opens it with each MCP server's
+      // tools listed, as Claude Code's `/context` lists MCP tools.
+      return pureActions([
+        /^details?$/i.test(parsed.args.trim())
+          ? { type: "context_panel_detail_shown" }
+          : { type: "context_panel_toggled" },
+      ]);
     case "usage":
       return pureActions([{ type: "usage_report_requested", now: Date.now() }]);
     case "chat":
@@ -554,6 +568,8 @@ export function dispatchSlashCommand(buffer: string, skills: readonly SlashComma
       return dispatchStepsSub(parsed.args);
     case "verbose":
       return dispatchVerboseSub(parsed.args);
+    case "pet":
+      return dispatchPetSub(parsed.args);
     case "vim":
       return dispatchVimSub(parsed.args);
     case "session":
@@ -695,6 +711,8 @@ function dispatchQueueSub(args: string): SlashDispatchResult {
       systemMessage: "Enter now queues behind the running turn",
     });
   }
+  const move = parseQueueMoveCommand(raw);
+  if (move) return pureActions([], { queueMove: move });
   if (raw.length > 0) {
     return pureActions([], {
       submitWhileBusy: { mode: "queue", text: raw },
@@ -812,6 +830,7 @@ function pureActions(
     telegramVerb: undefined,
     analyticsVerb: undefined,
     queueVerb: undefined,
+    queueMove: undefined,
     submitWhileBusy: undefined,
     setWhileBusyMode: undefined,
     runModeVerb: undefined,
@@ -865,6 +884,16 @@ function dispatchStepsSub(rawArgs: string): SlashDispatchResult {
   if (verb === "off") return pureActions([], { showStepsVerb: "off" });
   return pureActions([], {
     systemMessage: `usage: /steps [on|off] (got "${rawArgs.trim()}")`,
+  });
+}
+
+/** `/pet` toggles the terminal pet (ATO-2513); `on` / `off` set it. */
+function dispatchPetSub(rawArgs: string): SlashDispatchResult {
+  const verb = rawArgs.trim().toLowerCase();
+  if (verb.length === 0) return pureActions([], { petVerb: "toggle" });
+  if (verb === "on" || verb === "off") return pureActions([], { petVerb: verb });
+  return pureActions([], {
+    systemMessage: `usage: /pet [on|off] (got "${rawArgs.trim()}")`,
   });
 }
 

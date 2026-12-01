@@ -2,7 +2,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { getConfig, resetConfigCache, getSkillWriteProtectionPaths, getStateSecretPaths, getTrustConfigPaths } from "../../config/index.js";
+import { getConfig, resetConfigCache, getSkillWriteProtectionPaths, getStateSecretDirectories, getStateSecretPaths, getTrustConfigPaths } from "../../config/index.js";
 import type { CreateAgentRuntimeOptions } from "../runtime-contract.js";
 import { StructuredLogger } from "../../tracing/structured-logger.js";
 import { ApprovalGate } from "../../approval/approval-gate.js";
@@ -466,7 +466,7 @@ describe("runtime tool assembly phases and live MCP catalog", () => {
     expect(wired.resolveRoutingIdentity?.("missing")).toBeUndefined();
     expect(protectedReads.approvals).toBe(dangerous);
     // The secret-file guard gets the state's own list (ATO-877).
-    expect(protectedReads.stateSecrets).toEqual({ stateDir: config.paths.stateDir, files: getStateSecretPaths(config.paths), skillWritePaths: getSkillWriteProtectionPaths(config.paths), trustDeletePaths: getTrustConfigPaths(config.paths) });
+    expect(protectedReads.stateSecrets).toEqual({ stateDir: config.paths.stateDir, files: getStateSecretPaths(config.paths), secretDirectories: getStateSecretDirectories(config.paths.stateDir), skillWritePaths: getSkillWriteProtectionPaths(config.paths), trustDeletePaths: getTrustConfigPaths(config.paths) });
     config.agent.readScope = "unrestricted"; expect(protectedReads.readScope?.()).toBe("unrestricted");
     config.agent.readScope = "working-dir"; expect(protectedReads.readScope?.()).toBe("working-dir");
     expect(toolRegistry.list().map(tool => tool.name)).toEqual(["os.fs.read", "fusion.delegate", "project.brief", "project.plan", "project.milestone", "project.backlog.add", "project.lesson.propose"]);
@@ -629,6 +629,8 @@ describe("fusion escalation calls against the daily spend limit (ATO-649)", () =
       const approvals = new ApprovalGate({ emit: () => {}, level: 5 });
       const builder = vi.spyOn(fusionTools, "buildFusionDelegateTool");
       const store = new DailySpendStore({ path: join(directory, "daily-spend.json") });
+      const recordUsageHistory = vi.fn();
+      const beginUsageHistory = vi.fn((owner: string | undefined) => (result: unknown, providerId: string) => recordUsageHistory(result, providerId, owner));
       const budget = createDailySpendBudget(store, () => ({ dailyLimitUsd: 0.3 }));
       const enforce = vi.fn((providerId: string) => {
         if (store.today().usd >= 0.3) throw new DailySpendLimitError({ spentUsd: store.today().usd, limitUsd: 0.3, providerId });
@@ -639,7 +641,7 @@ describe("fusion escalation calls against the daily spend limit (ATO-649)", () =
         resolveOriginalRequest: () => undefined, runTurn: async () => externalOperation(), createEphemeralSession: () => createEmptySessionState({ id: "worker", workingDir: directory }),
         prepareLocalLink: async () => {}, emitAgentLoopEventFor: () => {}, resolveCurrentRunMode: () => resolveRunMode(resolveLlmConfig(config)),
         providerRegistry: { getProvider: () => provider as never }, llama: { measuredTokensPerSecond: () => null, fetchSlots: async () => ({ slots: [] }), probeHealth: async () => "answered" as const },
-        slotManager: { poolSize: () => 2 }, workingDir: directory, logger, dailySpendLimit: { enforce, budget } });
+        slotManager: { poolSize: () => 2 }, workingDir: directory, logger, dailySpendLimit: { enforce, budget }, beginUsageHistory });
       const wired = builder.mock.calls.at(-1)?.[0];
       if (!wired?.escalationComplete) throw new Error("escalation seam missing");
       const signal = new AbortController().signal;
@@ -650,6 +652,9 @@ describe("fusion escalation calls against the daily spend limit (ATO-649)", () =
       await expect(wired.escalationComplete({ providerId: "cloud", prompt: "p", maxOutputTokens: 100, signal })).rejects.toBeInstanceOf(DailySpendLimitError);
       expect(provider.complete).toHaveBeenCalledTimes(2);
       expect(enforce).toHaveBeenCalledWith("cloud");
+      expect(recordUsageHistory).toHaveBeenCalledTimes(2);
+      expect(beginUsageHistory.mock.invocationCallOrder[0]).toBeLessThan(provider.complete.mock.invocationCallOrder[0]!);
+      expect(recordUsageHistory.mock.calls.map(args => args[2])).toEqual(["s-1", undefined]);
     } finally {
       vi.restoreAllMocks();
       await rm(directory, { recursive: true, force: true });

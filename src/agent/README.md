@@ -15,7 +15,7 @@ This area owns agent turn and step execution. Read [AGENTS.md](AGENTS.md) before
 
 ## Ownership and dependencies
 
-[agent-contract.ts](agent-contract.ts) and [step contracts](step/step-contract.ts) own the public data interfaces without loading executors. AgentLoop and executeStep remain the orchestration entry points; their existing root exports stay compatible.
+[agent-contract.ts](agent-contract.ts) and [step contracts](step/step-contract.ts) own the public data interfaces without loading executors. AgentLoop and executeStep remain the orchestration entry points; their existing root exports stay compatible. Normal step requests declare their usage-history owner explicitly; routing IDs alone confer no persistence permission. Repair/continuation requests retain this metadata. It is not copied into provider requests; runtime validates the owner birth and privacy at admission and completion.
 
 - [Turn](turn/README.md): preparation, memory context, retry decisions, mutable turn state and finalization.
 - [Step](step/README.md): request/stream, synchronous parse/repair, batch policy, evidence admission and ordered commit.
