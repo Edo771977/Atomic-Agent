@@ -1,3 +1,4 @@
+import { normaliseOpenAiChatResponse } from "../../llm/provider/openai/openai-normalise-response.js";
 import {
   ApprovalGate,
   type ApprovalDecision,
@@ -10,6 +11,7 @@ import { homedir, tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { join, parse, resolve } from "node:path";
 
+import type { AgentLoopEvent } from "../../agent/agent-contract.js";
 import type { RunTurnResult } from "../../agent/agent-loop.js";
 import { resetConfigCache } from "../../config/index.js";
 import type { ResolvedRunMode } from "../../llm/run-mode/index.js";
@@ -139,6 +141,195 @@ const TASKS = [
   { id: "t1", title: "One", instructions: "Do one" },
   { id: "t2", title: "Two", instructions: "Do two" },
 ];
+
+describe("W40.2a measured worker throughput", () => {
+  function measured(options: Parameters<FusionDelegateDeps["runTurn"]>[2], modelId: string | null, predictedMs = 2_000, tokens = 60) {
+    options.eventHook?.({ type: "llm_event", event: { type: "llm_completed", completion: {
+      content: "", reasoningContent: "", stop: true, truncated: false, cacheHitTokens: 0, slotId: 0, modelId,
+      timing: { promptMs: 0, predictedMs, promptTokens: 0, predictedTokens: tokens },
+    } } });
+    options.eventHook?.({ type: "llm_event", event: { type: "assistant_reply", text: "Complete." } });
+  }
+
+  it("keeps equal model names on different providers distinct", async () => {
+    const result = await buildFusionDelegateTool(deps({
+      workerSupportsSlotAffinity: () => false,
+      resolveRunMode: () => fusionMode({ workerProviderId: "base", workerModel: "shared", roles: {
+        byRole: { review: { providerId: "reviewer", model: "shared", local: false } }, mixLocalModels: false, localLegProviderIds: [],
+      } }),
+      runTurn: async (_session, _brief, options) => { measured(options, "shared"); return turnResult(); },
+    })).run({ tasks: [{ id: "one", instructions: "Read" }, { id: "two", role: "review", instructions: "Read" }] }, ctx());
+    expect(result.summary).toContain("base:shared");
+    expect(result.summary).toContain("reviewer:shared");
+    expect(result.summary).toContain("(decode)");
+  });
+
+  it.each(["openrouter/auto", "openrouter"])("W40.2a R8 omits the real adapter's automatic fallback from planner and journal with label %s", async model => {
+    let clock = 0;
+    const monotonic = vi.spyOn(performance, "now").mockImplementation(() => clock);
+    const append = vi.fn();
+    const budget = new FusionTurnBudget(() => clock); budget.begin("s-parent");
+    try {
+      const result = await buildFusionDelegateTool(deps({ turnBudget: budget, outcomeJournal: { append },
+        workerSupportsSlotAffinity: () => false,
+        resolveRunMode: () => fusionMode({ workerProviderId: "openrouter", workerModel: model }),
+        runTurn: async (_session, _brief, options) => {
+          options.eventHook?.({ type: "llm_event", event: { type: "prompt_built", prompt: {}, slotId: -1 } } as AgentLoopEvent);
+          clock += 2_000;
+          const completion = normaliseOpenAiChatResponse({
+            choices: [{ message: { content: "fixture" }, finish_reason: "stop" }],
+            usage: { prompt_tokens: 40, completion_tokens: 60, total_tokens: 100 },
+          }, "openrouter/auto");
+          options.eventHook?.({ type: "llm_event", event: { type: "llm_completed", completion } });
+          options.eventHook?.({ type: "llm_event", event: { type: "assistant_reply", text: "Complete." } });
+          return turnResult();
+        },
+      })).run({ tasks: [{ id: "adapter", instructions: "Read" }] }, ctx());
+      expect(result.status).toBe("ok");
+      expect(result.summary).not.toContain("Measured speed this turn:");
+      expect(budget.speeds("s-parent")).toEqual([]);
+      expect(append).toHaveBeenCalledOnce();
+      expect(append.mock.calls[0]?.[0]).toMatchObject({ status: "ok", outputTokens: 60 });
+      expect(append.mock.calls[0]?.[0]).not.toHaveProperty("tokensPerSecond");
+    } finally { monotonic.mockRestore(); }
+  });
+
+  it("W40.2a R3 journals distinct provider provenance for equal cloud model labels", async () => {
+    const append = vi.fn();
+    const result = await buildFusionDelegateTool(deps({ outcomeJournal: { append },
+      workerSupportsSlotAffinity: () => false,
+      resolveRunMode: () => fusionMode({ workerProviderId: "base", workerModel: "shared", roles: {
+        byRole: { review: { providerId: "reviewer", model: "shared", local: false } }, mixLocalModels: false, localLegProviderIds: [],
+      } }),
+      runTurn: async (_session, _brief, options) => { measured(options, "shared", 2_000, options.providerId === "base" ? 60 : 4); return turnResult(); },
+    })).run({ tasks: [{ id: "one", instructions: "Read" }, { id: "two", role: "review", instructions: "Read" }] }, ctx());
+    expect(result.status).toBe("ok");
+    const rows = append.mock.calls.map(([row]) => row);
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ leg: "cloud", model: "shared", speedProviderId: "base", tokensPerSecond: 30 }),
+      expect.objectContaining({ leg: "cloud", model: "shared", speedProviderId: "reviewer", tokensPerSecond: 2 }),
+    ]));
+    expect(new Set(rows.map(row => row.speedIdentity)).size).toBe(2);
+    expect(rows.every(row => /^[a-f0-9]{64}$/.test(row.speedIdentity))).toBe(true);
+  });
+
+  it("W40.2a R2 separates observed model identities behind one automatic alias", async () => {
+    const budget = new FusionTurnBudget(() => 0); budget.begin("s-parent");
+    let response = "vendor/fast";
+    const tool = buildFusionDelegateTool(deps({ turnBudget: budget, workerSupportsSlotAffinity: () => false,
+      resolveRunMode: () => fusionMode({ workerProviderId: "openrouter", workerModel: "openrouter/auto" }),
+      runTurn: async (_session, _brief, options) => { measured(options, response, 2_000, response === "vendor/fast" ? 60 : 4); return turnResult(); },
+    }));
+    await tool.run({ tasks: [{ id: "fast", instructions: "Read" }] }, ctx());
+    response = "vendor/slow";
+    await tool.run({ tasks: [{ id: "slow", instructions: "Read" }] }, ctx());
+    const speeds = budget.speeds("s-parent");
+    expect(speeds.map(speed => speed.tokensPerSecond).sort((a, b) => a - b)).toEqual([2, 30]);
+    expect(new Set(speeds.map(speed => speed.label)).size).toBe(2);
+    expect(speeds.every(speed => speed.tasks === 1)).toBe(true);
+  });
+
+  it.each([
+    ["shared-" + "x".repeat(90) + "-one", "shared-" + "x".repeat(90) + "-two"],
+    ["/private-one/shared.gguf", "/private-two/shared.gguf"],
+  ])("W40.2a R2 preserves distinct safe labels for %s and %s", async (one, two) => {
+    const budget = new FusionTurnBudget(() => 0); budget.begin("s-parent");
+    let configured = one;
+    const tool = buildFusionDelegateTool(deps({ turnBudget: budget,
+      resolveRunMode: () => fusionMode({ workerProviderId: "same", workerModel: configured, workerPinModel: configured }),
+      runTurn: async (_session, _brief, options) => { measured(options, configured); return turnResult(); },
+    }));
+    await tool.run({ tasks: [{ id: "one", instructions: "Read" }] }, ctx());
+    configured = two;
+    await tool.run({ tasks: [{ id: "two", instructions: "Read" }] }, ctx());
+    const labels = budget.speeds("s-parent").map(speed => speed.label);
+    expect(labels).toHaveLength(2);
+    expect(labels[0]).not.toBe(labels[1]);
+    expect(labels.every(label => label.length <= 240 && !label.includes("/private-") && !/[\r\n]/.test(label))).toBe(true);
+  });
+
+  it("W40.2a R2 omits an automatic alias without an observed model identity", async () => {
+    const budget = new FusionTurnBudget(() => 0); budget.begin("s-parent");
+    await buildFusionDelegateTool(deps({ turnBudget: budget,
+      resolveRunMode: () => fusionMode({ workerProviderId: "openrouter", workerModel: "openrouter/auto" }),
+      runTurn: async (_session, _brief, options) => { measured(options, null); return turnResult(); },
+    })).run({ tasks: [{ id: "unknown", instructions: "Read" }] }, ctx());
+    expect(budget.speeds("s-parent")).toEqual([]);
+  });
+
+  it.each(["replaced", "ended"])("does not write late measurements into a %s owning turn", async change => {
+    const budget = new FusionTurnBudget(() => 0); budget.begin("s-parent");
+    await buildFusionDelegateTool(deps({ turnBudget: budget, runTurn: async (_session, _brief, options) => {
+      if (change === "replaced") budget.begin("s-parent"); else budget.end("s-parent");
+      measured(options, "small"); return turnResult();
+    } })).run({ tasks: [{ id: "late", instructions: "Read" }] }, ctx());
+    expect(budget.speeds("s-parent")).toEqual([]);
+  });
+
+  it("keeps decode and request-wall samples separate across fan-outs", async () => {
+    let clock = 0;
+    const time = vi.spyOn(Date, "now").mockImplementation(() => clock);
+    const monotonic = vi.spyOn(performance, "now").mockImplementation(() => clock);
+    const budget = new FusionTurnBudget(() => clock); budget.begin("s-parent");
+    let requestWall = false;
+    try {
+      const tool = buildFusionDelegateTool(deps({ turnBudget: budget, runTurn: async (_session, _brief, options) => {
+        if (requestWall) {
+          options.eventHook?.({ type: "llm_event", event: { type: "prompt_built", prompt: {}, slotId: 0 } } as unknown as Parameters<NonNullable<typeof options.eventHook>>[0]);
+          clock += 4_000;
+        }
+        measured(options, "small", requestWall ? 0 : 2_000); return turnResult();
+      } }));
+      await tool.run({ tasks: [{ id: "decode", instructions: "Read" }] }, ctx());
+      requestWall = true;
+      const result = await tool.run({ tasks: [{ id: "request", instructions: "Read" }] }, ctx());
+      expect(result.summary).toContain("local-llama:small (decode) 30 tok/s (1 task)");
+      expect(result.summary).toContain("local-llama:small (request wall, includes prefill) 15 tok/s (1 task)");
+    } finally { time.mockRestore(); monotonic.mockRestore(); }
+  });
+
+  it("does not turn a configured probe or task estimate into an observed sample", async () => {
+    const result = await buildFusionDelegateTool(deps({ localTokensPerSecond: () => 99 })).run(
+      { tasks: [{ id: "estimate", instructions: "Read", outputTokens: 100 }] }, ctx());
+    expect(result.summary).not.toContain("Measured speed this turn:");
+    expect(result.details.estimates).toBeDefined();
+  });
+
+  it("keeps incognito measurements in memory without a journal write", async () => {
+    const append = vi.fn();
+    const result = await buildFusionDelegateTool(deps({ outcomeJournal: { append }, runTurn: async (_session, _brief, options) => {
+      measured(options, "small"); return turnResult();
+    } })).run({ tasks: [{ id: "private", instructions: "Read" }] }, ctx({ incognito: true }));
+    expect(result.summary).toContain("Measured speed this turn:");
+    expect(append).not.toHaveBeenCalled();
+  });
+
+  it("reports measured local speed to the planner without changing worker selection", async () => {
+    let clock = 0;
+    const time = vi.spyOn(Date, "now").mockImplementation(() => clock);
+    const journal = vi.fn();
+    try {
+      const runTurn = vi.fn<FusionDelegateDeps["runTurn"]>(async (_session, _brief, options) => {
+        expect(options.providerId).toBe("local-llama");
+        options.eventHook?.({ type: "llm_event", event: { type: "assistant_delta", text: "Working" } });
+        clock += 10_000;
+        options.eventHook?.({ type: "llm_event", event: { type: "llm_completed", completion: {
+          content: "", reasoningContent: "", stop: true, truncated: false, cacheHitTokens: 0, slotId: 0, modelId: "small",
+          timing: { promptMs: 0, predictedMs: 10_000, promptTokens: 100, predictedTokens: 60 },
+          usage: { promptTokens: 100, completionTokens: 60, totalTokens: 160 },
+        } } });
+        options.eventHook?.({ type: "llm_event", event: { type: "assistant_reply", text: "Completed the task." } });
+        return turnResult();
+      });
+      const result = await buildFusionDelegateTool(deps({ runTurn, outcomeJournal: { append: journal } })).run(
+        { tasks: [{ id: "speed", instructions: "Read and report." }] }, ctx());
+      expect(result.status).toBe("ok");
+      expect(runTurn).toHaveBeenCalledOnce();
+      expect(result.summary).toContain("Measured speed this turn: local-llama:small (decode) 6 tok/s (1 task)");
+      expect(journal).toHaveBeenCalledOnce();
+    } finally { time.mockRestore(); }
+  });
+});
 
 describe("C1 fourth review: parse failures reserve basenames", () => {
   const invalid = [
@@ -500,7 +691,7 @@ describe("fusion.delegate measured routing", () => {
       const run = store.start({ sessionId: "s-parent", workingDir: REPO, tasks, waveCount: 1,
         args: { tasks, contract: { checks: [{ task: "carried", type: "command", command: "test" }] } } });
       run.recordTask({ id: "carried", title: "Old output", status: "ok", reply: "completed before restart", stepCount: 2,
-        durationMs: 700, tools: { calls: 0, errors: 0, writes: 0, byTool: {} } });
+        durationMs: 700, tools: { calls: 0, errors: 0, writes: 0, byTool: {} }, generation: { tokens: 600, ms: 5_000, basis: "decode" } });
       run.finish("interrupted");
       const logged: OutcomeRecord[] = [];
       const { pins, result } = await route({}, tasks, { runCheckpoints: store,
@@ -509,6 +700,7 @@ describe("fusion.delegate measured routing", () => {
       }, false, { resume: run.runId });
       expect(pins).toEqual([]);
       expect(logged).toEqual([]);
+      expect(result.summary).not.toContain("Measured speed this turn:");
       expect(result.details.routing).toEqual([]);
       expect((result.details.tasks as WorkerTaskResult[])[0]?.checks).toMatchObject({ total: 1, failed: 0 });
     } finally { rmSync(state, { recursive: true, force: true }); }

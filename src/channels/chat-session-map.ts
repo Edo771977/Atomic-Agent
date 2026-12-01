@@ -38,6 +38,8 @@ import { dirname } from "node:path";
  */
 export interface ChatSessionEntry {
   current: string | null;
+  /** An owner-DM session born on this binding. Switching or rotating clears the proof. */
+  dmBirthId?: string;
   /** Rotated-away ids, newest first, capped at `HISTORY_LIMIT`. */
   history?: readonly string[];
   /** Human label for `/sessions` — chat title, channel id, "DM". */
@@ -149,7 +151,7 @@ export class ChatSessionMap {
    * Point `chatKey` at `sessionId`. A different previous `current` is
    * pushed into history so `/switch` never loses the session it left.
    */
-  setCurrent(chatKey: string, sessionId: string, label?: string): void {
+  setCurrent(chatKey: string, sessionId: string, label?: string, dmBirthId?: string): void {
     const data = this.read();
     const prev = data.chats[chatKey] ?? EMPTY_ENTRY;
     // Free the target's own slot *before* capping, so switching back to
@@ -160,6 +162,7 @@ export class ChatSessionMap {
         ? pushHistory(prev.current, rest)
         : rest;
     data.chats[chatKey] = buildEntry(sessionId, history, label ?? prev.label);
+    if (dmBirthId) data.chats[chatKey]!.dmBirthId = dmBirthId;
     this.write(data);
   }
 
@@ -284,6 +287,7 @@ function parseEntry(obj: Record<string, unknown>): ChatSessionEntry {
     (s): s is string => typeof s === "string" && s.length > 0,
   );
   const entry: ChatSessionEntry = { current };
+  if (current && typeof obj.dmBirthId === "string" && obj.dmBirthId.length > 0) entry.dmBirthId = obj.dmBirthId;
   if (history.length > 0) entry.history = history;
   if (typeof obj.label === "string" && obj.label.length > 0) {
     entry.label = obj.label;
@@ -317,6 +321,7 @@ function pushHistory(
 
 function serializeEntry(entry: ChatSessionEntry): Record<string, unknown> {
   const out: Record<string, unknown> = { current: entry.current };
+  if (entry.dmBirthId) out.dmBirthId = entry.dmBirthId;
   if (entry.history && entry.history.length > 0) {
     out.history = [...entry.history];
   }

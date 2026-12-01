@@ -106,7 +106,9 @@ import {
   renderSplitInstructions,
 } from "./task-tree.js";
 import { newFusionRunId, type FusionRunRecorder, type FusionRunStore } from "./run-checkpoint.js";
-import { outcomeRowFor, type FusionOutcomeJournal } from "./outcome-journal.js";
+import { cleanModelLabel, outcomeRowFor, type FusionOutcomeJournal } from "./outcome-journal.js";
+import { measuredLegIdentity } from "./measurement-identity.js";
+import { renderLegSpeedLine, workerSpeedSample } from "./leg-speed.js";
 import {
   outcomeLogPath,
   rowCostUsd,
@@ -114,6 +116,7 @@ import {
   taskOutcomeRecord,
   criteriaOutcome,
   gamesOutcome,
+  outcomeLabel,
   shotsOutcome,
   type TaskOutcomeContext,
   type FusionOutcomeSink,
@@ -644,6 +647,7 @@ export function buildFusionDelegateTool(
       // approval, the checkpoint unchanged, adds nothing; new spend on the
       // checkpoint adds only its increment.
       const runAccounting = turnBudget.openRunAccounting(ctx.sessionId);
+      const speedMeasurements = turnBudget.openSpeedMeasurements(ctx.sessionId);
       if (resume !== undefined && resume.carriedSpendUsd > 0) {
         runAccounting.importCarried(resume.runId, resume.carriedSpendUsd);
       }
@@ -2079,6 +2083,7 @@ export function buildFusionDelegateTool(
             redactPrivacyEvidence(ctx.sessionId, outcomeRowFor({
               result,
               task: briefs.get(result.id),
+              providerId,
               leg,
               model,
               costUsd:
@@ -2110,6 +2115,12 @@ export function buildFusionDelegateTool(
             }
             checkpoint.onTaskFinished?.(result);
             logOutcome(result);
+            const sample = awaitsExpansion(result) ? null : workerSpeedSample(result);
+            if (sample !== null) {
+              const label = `${cleanModelLabel(outcomeLabel(providerId))}:${cleanModelLabel(outcomeLabel(result.model ?? model))}`;
+              const identity = measuredLegIdentity(providerId, result.model ?? model, label, sample.modelKey);
+              if (identity !== null) speedMeasurements.note(JSON.stringify([identity.key, sample.basis ?? "decode"]), { ...sample, label: identity.label });
+            }
           },
         };
       };
@@ -3942,7 +3953,7 @@ export function buildFusionDelegateTool(
               noReviewVerdict.length === 0
                 ? ""
                 : `\n\nno review verdict: ${noReviewVerdict.map((n) => `${n.taskId} (${n.reason})`).join("; ")}. To get one, re-delegate each with its own task id (the plan row's): a fix under another id does not count.`
-            }${treeNote}${replan === undefined ? "" : renderReplanBlock(replan)}${renderMergeBlock(merges)}${resumeNote}${checkpointNote}${budgetNote}${breakerNote}${
+            }${renderLegSpeedLine(speedMeasurements.speeds())}${treeNote}${replan === undefined ? "" : renderReplanBlock(replan)}${renderMergeBlock(merges)}${resumeNote}${checkpointNote}${budgetNote}${breakerNote}${
               sizeWarnings.length === 0
                 ? ""
                 : `\n\nWarning: ${sizeWarnings.join("; ")}.`

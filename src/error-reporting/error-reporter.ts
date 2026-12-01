@@ -1,5 +1,6 @@
 import { isBrokenPipeError } from "./broken-pipe.js";
 import { isFusionStopError } from "./fusion-stop.js";
+import { isPersonRefusal } from "./person-refusal.js";
 import { isLoopbackPeerGone, socketErrorTags } from "./socket-error.js";
 import { survivesLoopbackReset } from "./loopback-reset.js";
 import type { LoopbackResetPolicy } from "./loopback-reset.js";
@@ -80,6 +81,7 @@ export function captureError(
         });
   const scrubbed = scrubError(error, opts);
   if (scrubbed.category === "cancelled") return;
+  if (isPersonRefusal(scrubbed)) return;
   if (isGlobalSource(opts.source)) {
     const socketTags = socketErrorTags(err);
     if (socketTags !== undefined) scrubbed.socketTags = socketTags;

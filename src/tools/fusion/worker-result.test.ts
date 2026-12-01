@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { AgentLoopEvent } from "../../agent/agent-loop.js";
+import { workerSpeedSample } from "./leg-speed.js";
 import {
   WORKER_HINT_CONTEXT,
   WORKER_HINT_IDLE_SERVER,
@@ -86,6 +87,135 @@ function completed(
     },
   };
 }
+
+describe("W40.2a generation measurements", () => {
+  const prompt = { type: "llm_event", event: { type: "prompt_built", prompt: {}, slotId: 0 } } as unknown as AgentLoopEvent;
+  const finish = (collector: WorkerRunCollector) => collector.finish({ id: "speed", title: "speed", reason: "reply", stepCount: 2, durationMs: 60_000 });
+  const decode = (tokens: number, ms: number): AgentLoopEvent => ({ type: "llm_event", event: { type: "llm_completed", completion: {
+    content: "", reasoningContent: "", stop: true, truncated: false, cacheHitTokens: 0, slotId: 0, modelId: "model",
+    timing: { promptMs: 0, promptTokens: 100, predictedTokens: tokens, predictedMs: ms },
+  } } });
+
+  it.each([1.5, Number.MAX_VALUE, Number.MAX_SAFE_INTEGER + 2])("W40.2a R5 rejects unsafe completion token counts %s without changing usage", tokens => {
+    const collector = new WorkerRunCollector();
+    collector.observe(decode(tokens, 2_000));
+    const row = finish(collector);
+    expect(row.localTokens?.predictedTokens).toBe(tokens);
+    expect(row.generation).toBeUndefined();
+  });
+
+  it("W40.2a R5 omits a task whose accumulated token count is unsafe", () => {
+    const collector = new WorkerRunCollector();
+    collector.observe(decode(Number.MAX_SAFE_INTEGER, 2_000));
+    collector.observe(decode(2, 2_000));
+    expect(finish(collector).generation).toBeUndefined();
+  });
+
+  it("W40.2a R4 measures request wall time monotonically across a partial wall-clock rollback", () => {
+    let wall = 10_000;
+    let monotonic = 100;
+    const date = vi.spyOn(Date, "now").mockImplementation(() => wall);
+    const performanceClock = vi.spyOn(performance, "now").mockImplementation(() => monotonic);
+    try {
+      const collector = new WorkerRunCollector();
+      collector.observe(prompt);
+      monotonic += 5_000;
+      wall += 2_000; // Five seconds elapsed; the calendar was corrected back three.
+      collector.observe(decode(60, 0));
+      expect(finish(collector).generation).toMatchObject({ tokens: 60, ms: 5_000, basis: "request-wall" });
+    } finally { date.mockRestore(); performanceClock.mockRestore(); }
+  });
+
+  it("W40.2a R1 omits the whole sample if a repair completion has no observable span", () => {
+    const collector = new WorkerRunCollector();
+    collector.observe(decode(60, 2_000));
+    collector.observe(decode(100, 0));
+    const row = finish(collector);
+    expect(row.localTokens?.predictedTokens).toBe(160);
+    expect(row.generation).toBeUndefined();
+  });
+
+  it("W40.2a R1 retains measurable zero-output spans in the task time", () => {
+    const collector = new WorkerRunCollector();
+    collector.observe(decode(60, 2_000));
+    collector.observe(decode(0, 2_000));
+    expect(finish(collector).generation).toMatchObject({ tokens: 60, ms: 4_000 });
+  });
+
+  it("sums decode spans rather than task and tool wall time, without synthetic usage", () => {
+    let clock = 0;
+    const collector = new WorkerRunCollector({ now: () => clock });
+    collector.observe(prompt); clock += 30_000; collector.observe(decode(40, 8_000));
+    clock += 20_000; collector.observe(prompt); clock += 5_000; collector.observe(decode(20, 2_000));
+    const row = finish(collector);
+    expect(row.generation).toMatchObject({ tokens: 60, ms: 10_000 });
+    expect(row.usage).toBeUndefined();
+    expect(row.localTokens?.predictedTokens).toBe(60);
+  });
+
+  it("measures cloud request spans independently of time between requests", () => {
+    let clock = 0;
+    const collector = new WorkerRunCollector({ now: () => clock });
+    collector.observe(prompt); clock += 2_000;
+    const event = completed({ promptTokens: 100, completionTokens: 96, totalTokens: 196 });
+    if (event.type === "llm_event" && event.event.type === "llm_completed") {
+      event.event.completion.timing = { promptMs: 0, predictedMs: 0, promptTokens: 0, predictedTokens: 0 };
+    }
+    collector.observe(event);
+    clock += 40_000;
+    expect(finish(collector).generation).toMatchObject({ tokens: 96, ms: 2_000 });
+  });
+
+  it("does not present a failed task as a successful leg speed sample", () => {
+    const collector = new WorkerRunCollector();
+    collector.observe(completed({ promptTokens: 100, completionTokens: 60, totalTokens: 160 }));
+    const row = collector.finish({ id: "speed", title: "speed", reason: "max_steps", stepCount: 2, durationMs: 10_000 });
+    expect(workerSpeedSample(row)).toBeNull();
+  });
+
+  it("identifies request wall time rather than calling it server decode time", () => {
+    let clock = 0;
+    const collector = new WorkerRunCollector({ now: () => clock });
+    collector.observe(prompt); clock += 2_000; collector.observe(decode(60, 0));
+    expect(finish(collector).generation).toMatchObject({ tokens: 60, ms: 2_000, basis: "request-wall" });
+  });
+
+  it("does not pool unlike timing bases into one decode speed", () => {
+    let clock = 0;
+    const collector = new WorkerRunCollector({ now: () => clock });
+    collector.observe(prompt); clock += 2_000; collector.observe(decode(60, 1_000));
+    collector.observe(prompt); clock += 2_000; collector.observe(decode(60, 0));
+    const row = finish(collector);
+    expect(row.status).toBe("ok");
+    expect(workerSpeedSample(row)).toBeNull();
+  });
+
+  it("leaves a provider-switched worker unattributed", () => {
+    const collector = new WorkerRunCollector();
+    collector.observe(decode(60, 2_000));
+    collector.observe({ type: "provider_switched", from: "one", to: "two", direction: "away", reason: "inert fixture" });
+    expect(finish(collector).generation).toBeUndefined();
+  });
+
+  it("leaves changing completion model identities unattributed", () => {
+    const collector = new WorkerRunCollector();
+    collector.observe(decode(60, 2_000));
+    const changed = decode(60, 2_000);
+    if (changed.type === "llm_event" && changed.event.type === "llm_completed") changed.event.completion.modelId = "other";
+    collector.observe(changed);
+    expect(finish(collector).generation).toBeUndefined();
+  });
+
+  it("W40.2a R2 carries an opaque observation identity without persisting the raw model path", () => {
+    const collector = new WorkerRunCollector();
+    const event = decode(60, 2_000);
+    if (event.type === "llm_event" && event.event.type === "llm_completed") event.event.completion.modelId = "/private/model/shared.gguf";
+    collector.observe(event);
+    const generation = finish(collector).generation;
+    expect(generation).toMatchObject({ modelKey: expect.stringMatching(/^[a-f0-9]{64}$/) });
+    expect(JSON.stringify(generation)).not.toContain("/private/");
+  });
+});
 
 describe("WorkerRunCollector", () => {
   it("collects the reply, the tool tally and the summed usage", () => {
