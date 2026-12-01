@@ -604,7 +604,7 @@ Procedere una sottoserie alla volta; ogni riga numerata è un port separato, con
 | W19.1, forme shell/until | #1769, #1792 | Dopo B1 e C1; ownership job/dispatch comuni. |
 | W19.2, input TTY | #1861 | Dopo W19.1, W7.4; una revisione per ogni input successivo. |
 | W20, grant Telegram | #1859 | Dopo C1 e W7; decisione persona per chat/turno. |
-| W21.1, canali fork | #1820 | Incognito, taint e folder constraints prima del clone. |
+| W21.1, canali fork | #1820 | Port parziale nelle DM Telegram autenticate del proprietario, sulla stessa origine. Nuova identità, visibilità, incognito, taint e vincoli di cartella. Slack rinviato finché il puntatore DM distingue i thread reali dai messaggi principali. Topic e thread pubblici richiedono la verifica del pubblico destinatario. |
 | W21.2, Discord catch-up | #1843 | Dopo W21.1; replay/dedup bounded e nessun invio offline. |
 | W22.1, Linear | #1840 | Autonoma: ingresso verificato, credenziali e consenso a pubblicare. |
 | W22.2, ospiti Telegram | #1863 | Dopo W22.1, W20 e C1; puro sottoinsieme dei permessi owner. |
