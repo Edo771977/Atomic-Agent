@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 
-const timing = vi.hoisted(() => ({ phases: [] as { phase: string; at: number }[], blockCompiler: false }));
+const timing = vi.hoisted(() => ({ phases: [] as { phase: string; at: number }[], blockCompiler: false, disableUtility: false }));
 vi.mock("node:child_process", async importOriginal => {
   const actual = await importOriginal<typeof import("node:child_process")>();
   return { ...actual, spawn: ((command: string, args: string[], options: object) => {
@@ -15,6 +15,11 @@ vi.mock("node:child_process", async importOriginal => {
         .replace("# Native job API ready", mark("native-api") + "# Native job API ready")
         .replace("'@\n$job=", "'@\n" + mark("native-api") + "$job=")
         .replace("try {\n  $pipe=", "try {\n" + mark("job-owner") + "  $pipe=")
+        .replace("    $pipe.Connect(15000)", mark("pipe-created") + "    $pipe.Connect(15000)\n" + mark("pipe-connected"))
+        .replace("    $writer=", mark("utf8-created") + "    $writer=")
+        .replace("    $writer.WriteLine", mark("writer-created") + "    $writer.WriteLine")
+        .replace("    $reader=", mark("token-flushed") + "    $reader=")
+        .replace("    $payload=ConvertFrom-Json ($reader.ReadToEnd())", mark("reader-created") + "    $fixtureBody=$reader.ReadToEnd()\n" + mark("body-read") + "    $payload=ConvertFrom-Json $fixtureBody\n" + mark("json-decoded"))
         .replace("  $files=@", mark("owner-pipe") + "  $files=@")
         .replace("  $policy=@{}", mark("identity") + "  $policy=@{}")
         .replace("  $node=", mark("records-acl") + "  $node=")
@@ -23,19 +28,37 @@ vi.mock("node:child_process", async importOriginal => {
       if (timing.blockCompiler) args[index + 1] = args[index + 1]!
         .replace(/Add-Type -TypeDefinition @'[\s\S]*?'@/, "throw 'Fixture compiler unavailable'")
         .replace(/Get-CimInstance Win32_Process -Filter "ProcessId=\$PID"/g, "$(throw 'Fixture writer WMI unavailable')");
+      if (timing.disableUtility) args[index + 1] = "$PSModuleAutoLoadingPreference='None'\n" + args[index + 1];
     }
     return actual.spawn(command, args, options);
   }) as typeof actual.spawn };
 });
 vi.mock("node:net", async importOriginal => {
   const actual = await importOriginal<typeof import("node:net")>();
-  return { ...actual, createServer: ((listener: (socket: import("node:net").Socket) => void) => actual.createServer(socket => {
+  return { ...actual, createServer: ((listener: (socket: import("node:net").Socket) => void) => {
+    const server = actual.createServer(socket => {
+    timing.phases.push({ phase: "accept", at: Date.now() });
+    let handshake = "", role: string | undefined;
     socket.on("data", chunk => {
-      const role = /:(owner|runner)\n$/.exec(chunk.toString())?.[1];
-      if (role) timing.phases.push({ phase: role + "-request", at: Date.now() });
+      handshake += chunk.toString();
+      role = /:(owner|runner)\r?\n$/.exec(handshake)?.[1];
+      if (role) timing.phases.push({ phase: role + "-token", at: Date.now() });
     });
+    const end = socket.end.bind(socket);
+    socket.end = ((...args: any[]) => {
+      timing.phases.push({ phase: (role ?? "unknown") + "-write", at: Date.now() });
+      const callbackIndex = args.findIndex(arg => typeof arg === "function");
+      if (callbackIndex >= 0) {
+        const callback = args[callbackIndex];
+        args[callbackIndex] = (...values: any[]) => { timing.phases.push({ phase: (role ?? "unknown") + "-end", at: Date.now() }); callback(...values); };
+      }
+      return (end as (...values: any[]) => import("node:net").Socket)(...args);
+    }) as typeof socket.end;
     listener(socket);
-  })) as typeof actual.createServer };
+    });
+    server.once("listening", () => timing.phases.push({ phase: "listener-ready", at: Date.now() }));
+    return server;
+  }) as typeof actual.createServer };
 });
 import { spawnToolRunner } from "./tool-runner.js";
 
@@ -56,7 +79,7 @@ it.skipIf(process.platform !== "win32").each(["cold", "second", "third"])("measu
       .sort((a, b) => a.at - b.at).map(p => ({ phase: p.phase, elapsedMs: p.at - started }));
     console.log("Windows inert startup " + label + ": " + JSON.stringify({ totalMs: Date.now() - started, code, phases }));
     expect(code, errors).toBe(0);
-    expect(phases.map(p => p.phase)).toEqual(expect.arrayContaining(["powershell", "native-api", "job-owner", "owner-pipe", "identity", "records-acl", "job-created", "runner-request", "command"]));
+    expect(phases.map(p => p.phase)).toEqual(expect.arrayContaining(["powershell", "native-api", "job-owner", "pipe-created", "pipe-connected", "reader-created", "body-read", "json-decoded", "owner-token", "owner-write", "owner-end", "owner-pipe", "identity", "records-acl", "job-created", "runner-token", "command"]));
   } finally { rmSync(root, { recursive: true, force: true }); }
 }, 60_000);
 
@@ -70,4 +93,16 @@ it.skipIf(process.platform !== "win32")("executes an inert command with the exte
     const code = await new Promise((resolve, reject) => { child.on("close", resolve); child.on("error", reject); });
     expect({ code, output: output.trim() }, errors).toEqual({ code: 0, output: "inert" });
   } finally { timing.blockCompiler = false; rmSync(root, { recursive: true, force: true }); }
+}, 30_000);
+
+it.skipIf(process.platform !== "win32")("executes an inert command with Utility autoload disabled", async () => {
+  const root = mkdtempSync(join(tmpdir(), "atag-no-utility-"));
+  timing.disableUtility = true;
+  try {
+    const child = spawnToolRunner(process.execPath, ["-e", "console.log('inert')"], { cwd: root, stateDir: root, discoveryDir: join(root, "discovery"), env: {} });
+    let output = "", errors = "";
+    child.stdin!.end(); child.stdout!.on("data", chunk => { output += chunk; }); child.stderr!.on("data", chunk => { errors += chunk; });
+    const code = await new Promise((resolve, reject) => { child.on("close", resolve); child.on("error", reject); });
+    expect({ code, output: output.trim() }, errors).toEqual({ code: 0, output: "inert" });
+  } finally { timing.disableUtility = false; rmSync(root, { recursive: true, force: true }); }
 }, 30_000);
