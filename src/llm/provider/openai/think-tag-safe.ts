@@ -17,51 +17,11 @@
  * Remove once the upstream bugs are fixed.
  */
 
-import { isLocalServerUrl } from "./local-server-url.js";
+import { isOllamaCloudHost, isOllamaCloudRelay } from "../ollama/model-destination.js";
+export { isOllamaCloudHost, isOllamaCloudModel, isOllamaDaemon } from "../ollama/model-destination.js";
+
 
 const THINK_TAG = /<(\/?)(think|thinking)>/g;
-
-/** Whether the base URL is Ollama's hosted API (the `ollama-cloud` preset). */
-export function isOllamaCloudHost(baseUrl: string | undefined): boolean {
-  if (!baseUrl) return false;
-  try {
-    const host = new URL(baseUrl).hostname.toLowerCase();
-    return host === "ollama.com" || host.endsWith(".ollama.com");
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Whether a model id is one Ollama serves from its cloud: the `:cloud`
- * tag (`deepseek-v4-flash:cloud`) or a `-cloud` tag suffix
- * (`gpt-oss:120b-cloud`). Only meaningful on an Ollama endpoint.
- */
-export function isOllamaCloudModel(model: string | undefined): boolean {
-  if (!model) return false;
-  const id = model.trim().toLowerCase();
-  return id.endsWith(":cloud") || id.endsWith("-cloud");
-}
-
-/**
- * Whether a provider entry is an Ollama daemon rather than the hosted
- * API: the `ollama` preset id, or a server on this machine or network on
- * Ollama's default port 11434. Same rule as `isOllamaEntry`
- * (`ollama/ollama-context-window.ts`) and `isExternalEngineEntry`.
- */
-export function isOllamaDaemon(
-  id: string | undefined,
-  baseUrl: string | undefined,
-): boolean {
-  if (!baseUrl || isOllamaCloudHost(baseUrl)) return false;
-  if (id === "ollama") return true;
-  if (!isLocalServerUrl(baseUrl)) return false;
-  try {
-    return new URL(baseUrl).port === "11434";
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Whether outgoing tags must be neutralized for this provider and model:
@@ -71,11 +31,10 @@ export function needsThinkTagSafe(entry: {
   id?: string | undefined;
   baseUrl?: string | undefined;
   model?: string | undefined;
+  kind?: string | undefined;
 }): boolean {
   if (isOllamaCloudHost(entry.baseUrl)) return true;
-  return (
-    isOllamaDaemon(entry.id, entry.baseUrl) && isOllamaCloudModel(entry.model)
-  );
+  return (entry.kind === undefined || entry.kind === "openai-compatible") && isOllamaCloudRelay(entry.id, entry.baseUrl, entry.model);
 }
 
 /** `<think>` to `[think]`, `</thinking>` to `[/thinking]`; other text unchanged. */

@@ -111,3 +111,51 @@ describe("OpenAiProvider thinking tags for Ollama cloud models on the local daem
     }
   });
 });
+
+it.each([
+  ["qwen:7b", "gemma4:cloud", "keep [think] and [/thinking] as written"],
+  ["gemma4:cloud", "qwen:7b", PROMPT],
+])("uses image model %s -> %s for the on-wire tags", async (base, pin, expected) => {
+  const { fetchImpl, raw } = recordingFetch("ok");
+  await provider("ollama", DAEMON, base, fetchImpl).describeImage({
+    model: pin, prompt: PROMPT, images: [{ id: 1, bytes: Uint8Array.of(1), mimeType: "image/png" }],
+  });
+  expect(JSON.parse(raw()).model).toBe(pin);
+  expect(raw()).toContain(expected);
+});
+
+it("leaves a different provider kind on the same host and port byte-identical", async () => {
+  const bodies: string[] = [];
+  for (const baseUrl of [DAEMON, "http://localhost:9000"]) {
+    const { fetchImpl, raw } = recordingFetch("ok");
+    await new OpenAiProvider({ baseUrl, defaultChatModel: "fixture:cloud", apiKey: "", id: "fixture",
+      providerKind: "qwen-openai-compatible", fetchImpl }).complete({ prompt: PROMPT, maxTokens: 32 });
+    bodies.push(raw());
+  }
+  expect(bodies[0]).toBe(bodies[1]);
+  expect(bodies[0]).toContain(PROMPT);
+});
+
+it("rewrites a hosted daemon on the standard port with the same destination rule as admission", async () => {
+  for (const raw of await sentOnEveryPath("remote", "https://vps.example:11434", "gemma4:cloud")) {
+    expect(raw).toContain("keep [think] and [/thinking] as written");
+  }
+});
+
+it.each(["native", "flat"] as const)("preserves the input, wire bytes outside tags, and physical budget for %s streams", async shape => {
+  const request = { prompt: PROMPT, maxTokens: 32 };
+  const raws: string[] = [];
+  for (const baseUrl of ["http://localhost:9000", DAEMON]) {
+    const { fetchImpl, raw } = recordingFetch("ok");
+    const client = provider("fixture", baseUrl, "gemma4:cloud", fetchImpl, shape);
+    const budget = { beforeSend: vi.fn(), onResponse: vi.fn() };
+    const stream = client.completeStream({ ...request, requestBudget: budget });
+    for await (const _chunk of stream) { /* drive the entire stream */ }
+    expect(budget.beforeSend).toHaveBeenCalledTimes(1);
+    expect(budget.onResponse).toHaveBeenCalledWith(200);
+    raws.push(raw());
+  }
+  expect(raws[0]).toContain(PROMPT);
+  expect(raws[1]).toBe(raws[0]!.replaceAll(PROMPT, "keep [think] and [/thinking] as written"));
+  expect(request.prompt).toBe(PROMPT);
+});

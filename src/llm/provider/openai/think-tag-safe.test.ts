@@ -102,7 +102,7 @@ describe("Ollama cloud models through a local daemon (ATO-2771)", () => {
     expect(isOllamaDaemon("vllm", "http://127.0.0.1:8000")).toBe(false);
     expect(isOllamaDaemon("ollama-cloud", "https://ollama.com")).toBe(false);
     expect(isOllamaDaemon("ollama", "https://ollama.com")).toBe(false);
-    expect(isOllamaDaemon("remote", "https://example.com:11434")).toBe(false);
+    expect(isOllamaDaemon("remote", "https://example.com:11434")).toBe(true);
     expect(isOllamaDaemon("ollama", undefined)).toBe(false);
   });
 

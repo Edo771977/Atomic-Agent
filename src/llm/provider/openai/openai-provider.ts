@@ -380,6 +380,7 @@ export class OpenAiProvider implements LlmProvider {
         id: options.id,
         baseUrl: options.baseUrl,
         model: options.defaultChatModel,
+        kind: options.providerKind,
       })
         ? { thinkTagSafe: true }
         : {}),
@@ -1334,7 +1335,7 @@ export class OpenAiProvider implements LlmProvider {
             ? { modelParams: this.bodyOptions.modelParams }
             : {}),
           ...(this.wire ? { wire: this.wire } : {}),
-          ...(this.bodyOptions.thinkTagSafe ? { thinkTagSafe: true } : {}),
+          ...(needsThinkTagSafe({ id: this.id, baseUrl: this.http.baseUrl, model, kind: this.relaySettings.providerKind }) ? { thinkTagSafe: true } : {}),
         },
       );
     } catch (error) {
