@@ -11,6 +11,8 @@ An OpenAI-compatible provider named `ollama`, or a compatible endpoint on the da
 
 Offline mode and explicit local-only routing refuse the cloud hop. Privacy Shield masks outgoing text and refuses opaque image or audio bytes when protection applies. These checks use the selected model, including an image pin, and repeat before the transport sends. A local alias with an arbitrary name cannot attest where a custom server sends its requests. Operators can disable cloud features on the daemon when local execution is required.
 
+On the outgoing chat and media wire for these cloud models, literal `<think>` and `<thinking>` tags and their closing forms use visible square brackets. Stored conversation history, tool schemas and the cached prompt prefix retain their original bytes.
+
 ## API (for callers and later work)
 
 - `resolveProjectConstraint(config, workingDir)` → `ProviderPolicy | undefined`: `{ key, allowedProviders, allowedEgress, matchedDir, allows(providerId), allowsEgress(class) }`, or `undefined` when no entry covers the folder. `hasProjectConstraints(config)` says whether any entry exists. `toProviderPolicyStamp` / `providerPolicyFromStamp` carry a policy through session metadata.

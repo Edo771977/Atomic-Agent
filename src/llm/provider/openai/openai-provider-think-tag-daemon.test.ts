@@ -159,3 +159,22 @@ it.each(["native", "flat"] as const)("preserves the input, wire bytes outside ta
   expect(raws[1]).toBe(raws[0]!.replaceAll(PROMPT, "keep [think] and [/thinking] as written"));
   expect(request.prompt).toBe(PROMPT);
 });
+
+it("keeps the native-tools catalog and stored history intact while rewriting message bytes", async () => {
+  const request = {
+    prompt: "flat",
+    tools: [{ type: "function", function: { name: "fixture", description: "schema <think>" } }],
+    messages: { system: "stable fixture prefix", droppedSummary: null, turns: [{ kind: "user" as const, text: PROMPT }], tail: "continue" },
+  };
+  const initial = JSON.stringify(request);
+  const bodies: string[] = [];
+  for (const baseUrl of ["http://localhost:9000", DAEMON]) {
+    const { fetchImpl, raw } = recordingFetch("ok");
+    await provider("fixture", baseUrl, "gemma4:cloud", fetchImpl).complete(request);
+    bodies.push(raw());
+  }
+  expect(bodies[0]).toContain(PROMPT);
+  expect(bodies[1]).toBe(bodies[0]!.replace(PROMPT, "keep [think] and [/thinking] as written"));
+  expect(JSON.parse(bodies[1]!).tools).toEqual(request.tools);
+  expect(JSON.stringify(request)).toBe(initial);
+});
