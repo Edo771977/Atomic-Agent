@@ -29,6 +29,7 @@ import { readSessionArchived } from "../session/session-archived.js";
 import { readSessionTrashed } from "../session/session-trashed.js";
 import { classifySessionForSearch } from "../session/session-search.js";
 import { runSessionsTrash, type SessionsTrashRequest } from "./session-trash/session-trash-command.js";
+import type { TrashedSessionSummary } from "../session/session-trash-list.js";
 import { readSessionTitle } from "../session/session-title.js";
 import { isIncognitoSession } from "../session/incognito.js";
 import {
@@ -273,6 +274,12 @@ const INCOGNITO_CLOSE_FAILED_NOTICE =
  */
 export class ChatOrchestrator {
   private session: SessionState | null = null;
+  /** One displayed Trash list, bound to its issuing chat birth. */
+  private trashListing: {
+    sessionId: string | undefined;
+    birthId: string | undefined;
+    rows: readonly TrashedSessionSummary[];
+  } | null = null;
   private currentController: AbortController | null = null;
   private quitting = false;
   private started = false;
@@ -1979,11 +1986,17 @@ export class ChatOrchestrator {
   async sessionsTrash(request: SessionsTrashRequest): Promise<void> {
     const issuerId = this.session?.id, issuerBirth = this.session?.birthId;
     const stillActive = () => this.session?.id === issuerId && this.session?.birthId === issuerBirth;
+    const listing = this.trashListing?.sessionId === issuerId && this.trashListing?.birthId === issuerBirth
+      ? this.trashListing?.rows : undefined;
     const out = await runSessionsTrash(this.runtime.sessionStore, request, Date.now(), {
-      turnController: this.runtime.turnController, stillActive,
+      turnController: this.runtime.turnController, stillActive, listing,
     });
     if (out.restoredId !== undefined) this.refreshRecentSessions();
-    if (stillActive()) this.bus.emit({ type: "system_message", text: out.text });
+    if (stillActive()) {
+      // Capture only the list actually shown here, after the lifetime check.
+      if (out.listing !== undefined) this.trashListing = { sessionId: issuerId, birthId: issuerBirth, rows: out.listing };
+      this.bus.emit({ type: "system_message", text: out.text });
+    }
   }
 
   /**

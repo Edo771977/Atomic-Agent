@@ -1,6 +1,6 @@
 # W14.3a — Trash lists and terminal restore
 
-Status: implementation prepared for independent review; no merge performed.
+Status: implementation prepared for second independent review; no merge performed.
 Owner: src/session/, src/tui/, src/http/
 
 ## Source and fork baseline
@@ -83,3 +83,11 @@ Focused checks ran serially through one worker on native Windows: 9 files / 62 t
 | `node scripts/run-tests.selftest.mjs` | 10 registry checks pass; no quarantine changes |
 
 The full CI/Windows gate is not claimed as run locally. Publication waits for W35.2–4 main integration; merge-candidate CI and independent review remain separate steps.
+
+## Independent review follow-ups
+
+The first independent local review tested head `5e98e1796e9838e2a82a590a31e350220e94977b`. Its external evidence package `W143a-1969-review-20261201.zip` is read-only input and remains unchanged (SHA-256 `F39F7EC69C290CD3914C42A7285D73B511FC7F6DB78BFABEBE71CDF1797D3ED1`).
+
+P2 ordinal selection: `src/tui/session-trash/session-trash-ordinal-snapshot.test.ts` first failed 3/4 tests. A second SQLite connection moved Beta into Trash after Alpha was shown as number 1, and both the helper and cross-chat orchestrator path restored Beta. The no-list case also restored a row. The fix returns the displayed snapshot from the list helper and records it only when the issuing chat still receives that list. Numeric restore uses that chat-birth-bound snapshot, never a new order; absent snapshots trigger an explicit relist instruction. Full-ID/prefix selection and the existing locked birth/event/folder checks remain. The refresh-list control continues to select Beta when it is actually shown as number 1. The whole regression file is registered beside the other terminal Trash tests in the Windows manifest.
+
+After the ordinal fix, ten focused files passed 85/85 tests, including all four new ordinal cases and the existing command, lock/snapshot boundary, routing, rail and cache regressions. The existing numeric-command fixture now explicitly displays the list before restoring its number.

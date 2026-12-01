@@ -104,7 +104,8 @@ describe("runSessionsTrash against the store", () => {
   it("restores by number: the chat is back on the summary page and out of Trash", async () => {
     store.setSessionTrashed("s1", true, 1_000);
     expect(store.listSummaryPage({ limit: 10 }).map((r) => r.id)).toEqual(["s2"]);
-    const out = await runSessionsTrash(store, { verb: "restore", target: "1" }, 2_000, { turnController: controller });
+    const shown = await runSessionsTrash(store, { verb: "list" }, 1_000, { turnController: controller });
+    const out = await runSessionsTrash(store, { verb: "restore", target: "1" }, 2_000, { turnController: controller, listing: shown.listing });
     expect(out.restoredId).toBe("s1");
     expect(out.text).toContain("Restored Chat s1");
     expect(store.load("s1")?.metadata?.trashed).toBeUndefined();

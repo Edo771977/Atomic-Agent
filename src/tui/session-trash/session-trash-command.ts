@@ -46,6 +46,8 @@ type TrashStore = Pick<SessionStore, "listTrashed" | "restoreSessionFromTrash" |
 
 export interface SessionsTrashContext {
   turnController: Pick<TurnController, "isBusy" | "enqueue">;
+  /** Numbered rows last shown in this issuing chat, never a freshly ordered list. */
+  listing?: readonly TrashedSessionSummary[];
   /** Optional narrower caller scope; the local operator can use the whole profile. */
   workingDir?: string;
   /** Rechecked inside the queue before any mutation or reply. */
@@ -87,7 +89,7 @@ export function formatTrashList(rows: readonly TrashedSessionSummary[], now: num
 }
 
 /**
- * The chat `target` names: a number from the list as it reads now, the
+ * The chat `target` names: a number from the supplied displayed list, the
  * whole id, or a start of it that only one chat in Trash has.
  */
 export function resolveTrashTarget(
@@ -114,14 +116,22 @@ export async function runSessionsTrash(
   request: SessionsTrashRequest,
   now: number = Date.now(),
   context: SessionsTrashContext,
-): Promise<{ text: string; restoredId?: string }> {
+): Promise<{ text: string; restoredId?: string; listing?: readonly TrashedSessionSummary[] }> {
   const unavailable = { text: "That chat is no longer available in Trash. Run /sessions --deleted again." };
   if (!context?.turnController || context.stillActive?.() === false) return unavailable;
   const scope = context.workingDir === undefined ? {} : { workingDir: context.workingDir };
-  let rows: TrashedSessionSummary[];
-  try { rows = store.listTrashed(scope); }
-  catch { return { text: "Could not read Trash just now. Try again in a moment." }; }
-  if (request.verb === "list") return { text: formatTrashList(rows, now) };
+  const numbered = request.verb === "restore" && /^\d+$/.test(request.target);
+  let rows: readonly TrashedSessionSummary[];
+  if (numbered) {
+    if (context.listing === undefined) {
+      return { text: "No numbered Trash list is available for this chat. Run /sessions --deleted first, or use a chat id." };
+    }
+    rows = context.listing;
+  } else {
+    try { rows = store.listTrashed(scope); }
+    catch { return { text: "Could not read Trash just now. Try again in a moment." }; }
+  }
+  if (request.verb === "list") return { text: formatTrashList(rows, now), listing: rows };
   let found: TrashedSessionSummary | { error: string };
   if (/^\d+$/.test(request.target)) found = resolveTrashTarget(rows, request.target);
   else {
@@ -133,6 +143,7 @@ export async function runSessionsTrash(
   }
   if ("error" in found) return { text: found.error };
   const selected = found;
+  if (context.workingDir !== undefined && selected.workingDir !== context.workingDir) return unavailable;
   const busy = { text: "That chat has a turn in progress. Stop it and try again." };
   if (context.turnController.isBusy(selected.id) || store.liveTurnElsewhere(selected.id)) return busy;
   try {

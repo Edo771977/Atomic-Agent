@@ -82,6 +82,7 @@ export const externalCriticalFiles = [
   'src/tui/rail-session-trash.test.ts',
   'src/tui/session-rail/session-search-trash.test.ts',
   'src/tui/session-trash/session-trash-command.test.ts',
+  'src/tui/session-trash/session-trash-ordinal-snapshot.test.ts',
   'src/tui/session-trash/session-trash-boundaries.test.ts',
   'src/tui/commands/sessions-trash-routing.test.ts',
   'src/tui/commands/slash-command-handler.test.ts',
