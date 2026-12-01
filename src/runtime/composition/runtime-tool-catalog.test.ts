@@ -482,8 +482,6 @@ describe("runtime tool assembly phases and live MCP catalog", () => {
       workingDir: directory, signal: new AbortController().signal,
       inputIntegrity: { begin: async actualDir => { actualCopies.push(actualDir); return completed; } },
     });
-    // Print immediately: a later job cancellation can omit Vitest's final diff.
-    if (!checks.ok) console.error("Inert catalog verification failed:", JSON.stringify(checks));
     expect(checks.ok, checks.ok ? undefined : JSON.stringify(checks)).toBe(true); expect(completed).toHaveBeenCalledTimes(2);
     expect(actualCopies).toHaveLength(2); expect(new Set(actualCopies).size).toBe(2);
     expect(actualCopies.every(path => path !== directory)).toBe(true);

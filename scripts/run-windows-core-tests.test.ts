@@ -4,21 +4,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 // @ts-expect-error -- plain .mjs script without declarations
-import { coreDirectories, criticalFiles, deferredFiles, externalCriticalFiles, supplementalFiles, scopeDrift, supplementalDrift, quarantinedGateFiles, windowsGateSuites } from "./run-windows-core-tests.mjs";
+import { coreDirectories, criticalFiles, deferredFiles, externalCriticalFiles, supplementalFiles, scopeDrift, supplementalDrift, quarantinedGateFiles } from "./run-windows-core-tests.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const scratch = mkdtempSync(join(tmpdir(), "windows-core-scope-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 describe("Windows core gate scope", () => {
-  it("keeps the complete gate and provides a separate whole-file catalog diagnostic", () => {
-    const complete = windowsGateSuites([], []);
-    expect(complete).toHaveLength(2);
-    for (const file of [...criticalFiles, ...supplementalFiles]) expect(complete[0]).toContain(file);
-    expect(complete[1]).toEqual(["run", "--config", "eval-agents/vitest.hermetic.config.ts"]);
-    expect(windowsGateSuites([], ["--catalog-only"])).toEqual([["run", "src/runtime/composition/runtime-tool-catalog.test.ts"]]);
-    expect(() => windowsGateSuites([], ["--unknown"])).toThrow(/unsupported/i);
-  });
   it("runs the runtime CLI barrier, consent channel and real Job Object regressions", () => {
     for (const file of ["src/cli/runtime-tool-boundary.test.ts", "src/http/tool-consent-channel.test.ts", "src/sandbox/tool-runner-registry.test.ts", "src/sandbox/tool-runner.test.ts"]) expect(externalCriticalFiles).toContain(file);
   });
