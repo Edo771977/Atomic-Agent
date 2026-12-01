@@ -158,12 +158,15 @@ export function searchTerms(query: string): string[] {
 
 async function searchRecords(records: readonly ConversationTurn[], args: Record<string, unknown>, signal: AbortSignal, mask: Mask) {
   const terms = searchTerms(args.query as string);
+  // Search-only normalization must precede every field/JSON/record cut.
+  // Mask the original too: normalization must not destroy an exact secret match.
+  const searchMask: Mask = text => mask(mask(text).replace(/\s+/g, " "));
   const limit = Math.min(coercePositiveInt(args.limit, "limit") ?? SEARCH_DEFAULT_LIMIT, SEARCH_MAX_LIMIT);
   const scored: Array<{ index: number; score: number; text: string; at: number }> = [];
   const scanned = Math.min(records.length, SCAN_MAX_RECORDS);
   for (let index = 0; index < scanned; index++) {
     if (index % 32 === 0) await yieldForCancel(signal);
-    const text = renderRecord(records[index]!, mask);
+    const text = renderRecord(records[index]!, searchMask);
     const lower = text.toLowerCase();
     let score = 0; let at = -1;
     for (const term of terms) {

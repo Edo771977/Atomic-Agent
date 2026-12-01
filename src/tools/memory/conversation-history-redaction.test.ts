@@ -101,3 +101,25 @@ it("preserves nonsecret CRLF inside rendered JSON arguments", async () => {
     { kind: "tool_result", tool: "fixture", status: "ok", summary: "done", at: 2 }], { from: 0 }, "local");
   expect(result.summary).toContain('first\\r\\nsecond');
 });
+
+
+for (const mode of ["local", "cloud"] as const) {
+  it.each(["user", "reply", "result", "tool", "argument", "argument-key"])("normalizes and masks the complete search %s before its first cut in " + mode, async surface => {
+    const key = "aB8sZ0tF4mR9 X7pQ2nL6wV3jH5d";
+    const padded = (length: number) => "x".repeat(length) + " needle " + key.replace(" ", "  ") + " suffix";
+    const turns: ConversationTurn[] = surface === "user" ? [{ kind: "user", text: padded(3966), at: 1 }]
+      : surface === "reply" ? [{ kind: "assistant_reply", text: padded(3966), at: 1 }]
+      : surface === "result" ? [{ kind: "tool_result", tool: "fixture", status: "ok", summary: padded(3966), at: 1 }]
+      : [{ kind: "assistant_tool_call", tool: surface === "tool" ? padded(80) : "fixture",
+        args: surface === "argument-key" ? { [padded(60)]: "value" } : { text: surface === "argument" ? padded(165) : "ordinary" }, at: 1 }];
+    if (turns[0]?.kind === "assistant_tool_call") turns.push({ kind: "tool_result", tool: "fixture", status: "ok", summary: "done", at: 2 });
+    const result = await invoke(turns, { query: "needle" }, mode, key);
+    expect(result.summary).toContain("needle");
+    for (const shown of [result.summary, result.fullOutput ?? result.summary]) expect(shown).not.toContain(key.slice(0, 10));
+  });
+}
+it("preserves original whitespace when rereading a record instead of searching it", async () => {
+  const text = "first  second\tthird";
+  const result = await invoke([{ kind: "user", text, at: 1 }], { from: 0 }, "local");
+  expect(result.summary).toContain(text);
+});
