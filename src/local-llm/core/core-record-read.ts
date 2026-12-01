@@ -48,17 +48,15 @@ function pidAlive(pid: number): boolean {
 
 /**
  * Whether a Core session record of ours claims loopback `port`. Read only,
- * sync, for judging a 401: Core's own model server on that port is then the
- * likely one that answered, not another program.
+ * sync, for judging a 401. This is diagnostic evidence only: credential
+ * sends and key refresh require separate asynchronous OS/listener proof.
  *
  * - A record that is there and cannot be read claims it (it may well name
  *   the port): the ATO-2460 case.
  * - A readable record claims it only when it names the port, its server's
  *   pid is alive and Core has not already unloaded it (`awaitingExit`). A
- *   dead pid is not ours answering: the 401 already went through the key
- *   refresh, which reads Core's live session, so a live session on that
- *   port would have given the current key. Another program it stays
- *   (ATO-1277, ATO-1732).
+ *   dead pid cannot identify our responding server. A refused key is never
+ *   permission to refresh an unverified port (ATO-1277, ATO-1732).
  */
 export function coreRecordClaimsPort(
   dataDir: string,

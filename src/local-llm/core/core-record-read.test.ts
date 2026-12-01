@@ -2,6 +2,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// This suite owns retry semantics; OS authorization is covered by the listener seam suites.
+vi.mock("../server/managed-listener-identity.js", () => ({ managedListenerAllowsCredentials: vi.fn(async () => true) }));
 import { CORE_VERSION, coreSessionPath } from "./core-state.js";
 import { coreRecordClaimsPort, readCoreRecordSettled } from "./core-record-read.js";
 import { refreshCoreKeyForUrl } from "./core-sessions.js";
@@ -49,7 +51,11 @@ describe("refreshCoreKeyForUrl with a record that did not read at first", () => 
   it("still asks Core for the session's current key (null without the re-read)", async () => {
     const path = put("chat", "");
     setTimeout(() => writeFileSync(path, JSON.stringify(record)), 20);
-    const status = vi.fn(async () => ({ ...record, api_key: "current-key" }));
+    const status = vi.fn(async () => {
+      const current = { ...record, api_key: "current-key" };
+      writeFileSync(path, JSON.stringify(current));
+      return current;
+    });
     await expect(refreshCoreKeyForUrl(dir, "http://127.0.0.1:19091/completion", status as never)).resolves.toBe("current-key");
     expect(status).toHaveBeenCalledWith(dir, "chat");
   });

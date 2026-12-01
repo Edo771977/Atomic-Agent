@@ -1,5 +1,6 @@
 import { coreKeyForUrl } from "../local-llm/core/core-state.js";
 import { refreshCoreKeyForUrl } from "../local-llm/core/core-sessions.js";
+import { managedListenerAllowsCredentials } from "../local-llm/server/managed-listener-identity.js";
 import { ENV_DEFAULTS } from "../config/config-schema.js";
 import { getConfig } from "../config/index.js";
 import { llamaEndpointUrl } from "./llama-endpoint-url.js";
@@ -815,7 +816,24 @@ export class LlamaServerClient {
     );
     this.streamTotalTimeoutMs =
       options.streamTotalTimeoutMs ?? config.localModels.streamTotalTimeoutMs;
-    this.fetchImpl = options.fetchImpl ?? fetch;
+    const fetchImpl = options.fetchImpl ?? fetch;
+    this.fetchImpl = async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+      const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+      if (!(await this.credentialsAllowed(url, signal ?? undefined))) {
+        headers.delete("authorization");
+        // The retry/error path owns this record too: withheld is not "sent".
+        if (init?.headers && !(init.headers instanceof Headers) && !Array.isArray(init.headers)) {
+          for (const key of Object.keys(init.headers)) {
+            if (key.toLowerCase() === "authorization") delete (init.headers as Record<string, string>)[key];
+          }
+        }
+      }
+      init = { ...init, headers: Object.fromEntries(headers) };
+      signal?.throwIfAborted();
+      return fetchImpl(input, init);
+    };
     this.progressWatch = options.progressWatch ?? true;
     this.slotsPollIntervalMs =
       options.slotsPollIntervalMs ?? SLOTS_POLL_INTERVAL_MS;
@@ -2183,12 +2201,21 @@ export class LlamaServerClient {
    * Put the server's current key into `headers`. True when it is a
    * different key from the one just refused, so a replay can succeed.
    */
-  private async refreshKey(url: string, headers: Record<string, string>): Promise<boolean> {
+  private async refreshKey(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<boolean> {
+    if (!(await this.credentialsAllowed(url, signal))) return false;
     let key: string | null;
     try { key = await this.refreshApiKey(url); } catch { key = null; }
+    if (!(await this.credentialsAllowed(url, signal))) return false;
     if (!key || headers.authorization === `Bearer ${key}`) return false;
     headers.authorization = `Bearer ${key}`;
     return true;
+  }
+
+  private async credentialsAllowed(url: string, signal?: AbortSignal): Promise<boolean> {
+    const config = getConfig();
+    if (config.localModels.mode !== "managed" ||
+        (!isLoopbackUrlOnPort(url, managedPortsOf(config.localModels)) && coreKeyForUrl(config.paths.localModelsDataDir, url) === null)) return true;
+    return managedListenerAllowsCredentials(config.paths.localModelsDataDir, Number(new URL(url).port || 80), signal);
   }
 
   /** `ownEngineState` that never throws: a failed read keeps the key words. */
@@ -2246,7 +2273,7 @@ export class LlamaServerClient {
           if (ownEngine === "gone") throw keyRefusedError(err, false, ownEngine);
           if (!keyRefreshed) {
             keyRefreshed = true;
-            if (await this.refreshKey(url, headers)) {
+            if (await this.refreshKey(url, headers, signal)) {
               i -= 1;
               continue;
             }
@@ -2533,6 +2560,8 @@ export function keyRefusedError(
 ): LlamaServerError {
   const advice = ownEngine === "gone"
     ? `${FOREIGN_KEY_REFUSAL_MESSAGE} ${FOREIGN_KEY_REFUSAL_ADVICE}`
+    : ownEngine === "core_session" && !keySent
+    ? "The local Core session could not be authenticated. Restart the model (atomic-agent models stop, then atomic-agent models start)."
     : keySent
     ? "The local model server refused the agent's key. " +
       "For the model the agent runs, restart it (atomic-agent models stop, then atomic-agent models start); " +

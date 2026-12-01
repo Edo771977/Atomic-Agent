@@ -67,3 +67,5 @@ Mechanical JSON repair keeps main's accepted forms. It skips a trailing comma an
 ## Non coperto da questa PR
 
 Initial native content and grammar responses without grammarSkipped keep main's permissive salvage, including calls inside prose. Named data (package.json, Alice), schemas, action/action_input, single quotes, truncated arrays and quoted JSON strings have no new recognition or exemption rules. callLike still scans main's head/tail windows; this PR adds no search beyond its budget, including beyond 256 KB. Those paths may still show raw call JSON or take main's existing error/dispatch path. They are known limits of main, not guarantees added here. The paired corpus pins outcomes and provider counts for these forms; recognition extensions belong in a separate PR.
+
+W4.3c retains the local Core authentication error when `core_session` diagnostic evidence exists, even if the PID mirror is missing. This tag grants no key or process authority and does not change retry ceilings, cancellation, dispatch checks or session turn locking. A dead or already unloaded readable Core record cannot supply that claim.

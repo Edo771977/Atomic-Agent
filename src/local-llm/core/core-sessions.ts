@@ -10,6 +10,7 @@ import { noteReleaseTimeout, RELEASE_WAIT_MS, waitForProcessRelease } from "../s
 import { settlePendingExit, settleUnloadedSession, waitForPendingExitOnPort } from "./core-pending-exit.js";
 import { withCoreProcessIdentity } from "./core-process-identity.js";
 import { readCoreRecordSettled } from "./core-record-read.js";
+import { managedListenerAllowsCredentials } from "../server/managed-listener-identity.js";
 
 /**
  * These host arguments are owned by the control contract, never duplicated in extra_args.
@@ -279,8 +280,18 @@ export async function refreshCoreKeyForUrl(dataDir: string, url: string, status:
     const record = await readCoreRecordSettled(coreSessionPath(dataDir, role));
     if (!record || record.awaitingExit || String(record.port) !== port) continue;
     try {
+      if (!(await managedListenerAllowsCredentials(dataDir, record.port, undefined, record))) return null;
       const session = await status(dataDir, role);
-      return typeof session?.api_key === "string" && session.api_key ? session.api_key : null;
+      if (!session) return null;
+      // Status may refresh under its own operation lock. Never nest that call.
+      return await withCoreOperation(dataDir, async () => {
+        const current = readCoreJson<CoreSessionRecord>(coreSessionPath(dataDir, role));
+        if (!current || current.awaitingExit || current.pid !== session.pid || current.port !== session.port ||
+            current.generation !== session.generation || current.model_id !== session.model_id ||
+            current.model_path !== session.model_path || current.provider !== session.provider || current.api_key !== session.api_key ||
+            !(await managedListenerAllowsCredentials(dataDir, current.port, undefined, current))) return null;
+        return typeof current.api_key === "string" && current.api_key ? current.api_key : null;
+      }, { waitMs: 0 });
     } catch { return null; }
   }
   return null;

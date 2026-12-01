@@ -15,6 +15,21 @@ import {
 const hasVersionFile = (dirs: string[]) => (path: string) =>
   dirs.some((d) => path === join(d, "backend", "backend-version.json"));
 
+describe("credential probes require an unambiguous listener owner", () => {
+  it.each(["win32", "darwin"] as const)("rejects multiple listener PIDs on %s", async platform => {
+    const run: RunCommand = async file => ({ code: 0, stdout: file === "netstat"
+      ? "TCP 127.0.0.1:19091 0.0.0.0:0 LISTENING 42000\nTCP [::1]:19091 [::]:0 LISTENING 42001\n"
+      : file === "lsof" ? "42000\n42001\n" : "/fixture/backend/llama-server" });
+    expect(await findPortHolder(19091, { run, platform, requireSingleOwner: true, exists: () => true })).toBeNull();
+  });
+  it.each(["users:((\"other\",pid=42001,fd=5))", ""])("does not authorize from one Linux listener while another is present: %s", async other => {
+    const run: RunCommand = async file => file === "ss" ? { code: 0, stdout:
+      `LISTEN 0 128 127.0.0.1:19091 0.0.0.0:* users:(("llama-server",pid=42000,fd=3))\nLISTEN 0 128 [::1]:19091 [::]:* ${other}\n` }
+      : { code: 0, stdout: "42000\n" };
+    expect(await findPortHolder(19091, { run, platform: "linux", requireSingleOwner: true, readlink: () => "/fixture/backend/llama-server", exists: () => true })).toBeNull();
+  });
+});
+
 describe("output parsers", () => {
   it("lsof -t", () => {
     expect(parseLsofPids("46051\n")).toEqual([46051]);
