@@ -83,6 +83,7 @@ describe("recipe inspection file and transport boundaries", () => {
   it("rejects a special-file snapshot without reading it", async () => {
     vi.mocked(fs.statSync).mockImplementation(((path, options) => {
       const stat = real.statSync(path, options);
+      if (!stat) throw new Error("Missing fixture file");
       return String(path) === file ? Object.assign(Object.create(stat), { isFile: () => false, size: 0 }) : stat;
     }) as typeof fs.statSync);
     vi.mocked(fs.fstatSync).mockImplementation(((fd, options) => Object.assign(Object.create(real.fstatSync(fd, options)), { isFile: () => false, size: 0 })) as typeof fs.fstatSync);
@@ -107,7 +108,8 @@ describe("recipe inspection file and transport boundaries", () => {
     expect(vi.mocked(fs.readFileSync).mock.calls.filter(([path]) => String(path) === file)).toEqual([]);
     const reads = vi.mocked(fs.readSync).mock.calls;
     expect(reads.length).toBeGreaterThan(0);
-    expect(reads.reduce((sum, args) => sum + Number(args[3] ?? 0), 0)).toBeLessThanOrEqual(RECIPE_FILE_MAX_BYTES + 1);
+    expect(reads.every(([, buffer]) => buffer.byteLength <= RECIPE_FILE_MAX_BYTES + 1)).toBe(true);
+    expect(vi.mocked(fs.readSync).mock.results.reduce((sum, result) => sum + Number(result.value ?? 0), 0)).toBeLessThanOrEqual(RECIPE_FILE_MAX_BYTES + 1);
     expect(fs.closeSync).toHaveBeenCalled();
   });
   it("reads a bounded zero-size regular snapshot without trusting its reported size", async () => {

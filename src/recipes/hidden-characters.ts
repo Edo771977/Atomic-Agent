@@ -23,6 +23,13 @@ export interface HiddenCharacter {
   codePoint: string;
 }
 
+/** Human reports expose controls visibly; stored recipe text is never rewritten. */
+export function escapeRecipeTerminalText(text: string): string {
+  const visible = (char: string) => `[U+${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}]`;
+  // eslint-disable-next-line no-control-regex
+  return text.replace(HIDDEN_RE, visible).replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, visible);
+}
+
 /** Every hidden character in the text, in order (at most `limit`). */
 export function findHiddenCharacters(text: string, limit = 50): HiddenCharacter[] {
   const out: HiddenCharacter[] = [];

@@ -32,8 +32,8 @@ export interface RecipeCheckResult {
   verdict: SkillScanVerdict;
   findings: RecipeFinding[];
   /**
-   * Binds a "yes" to this exact recipe and these findings: any change to the
-   * text or to a finding gives a new id, so a stale approval does not count.
+   * Identifies this recipe and these findings. It is not approval, a signature,
+   * a permission grant or evidence that the person confirmed anything.
    */
   scanId: string;
   /** What opening the recipe does, one sentence each. */

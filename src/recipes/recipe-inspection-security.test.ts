@@ -8,6 +8,20 @@ describe("base recipe inspection is data, never authority", () => {
   it("returns an error for a cyclic YAML version without throwing", () => {
     expect(parseRecipe("version: &v [*v]\ntitle: T\nprompt: Say hello\n")).toMatchObject({ ok: false });
   });
+  it("returns an error for a parameter key that cannot be converted to text", () => {
+    expect(parseRecipe(JSON.stringify({ title: "T", prompt: "Say hello", params: [{ key: { toString: null, valueOf: null } }] }))).toMatchObject({ ok: false });
+  });
+  it("rejects unknown YAML tags without emitting a warning outside the report", () => {
+    const warning = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    try {
+      const parsed = parseRecipe("title: !unrecognized safe\nprompt: Say hello\n");
+      expect(warning).not.toHaveBeenCalled();
+      expect(parsed.ok).toBe(false);
+    } finally { warning.mockRestore(); }
+  });
+  it("continues to reject multiple YAML documents", () => {
+    expect(parseRecipe("title: First\nprompt: Say hello\n---\ntitle: Second\nprompt: Another task\n").ok).toBe(false);
+  });
   it.each(["title", "description", "prompt"])("refuses an unpaired surrogate in %s", field => {
     expect(parseRecipe(JSON.stringify({ title: "T", prompt: "Say hello", [field]: "X\ud800" })).ok).toBe(false);
   });

@@ -1,0 +1,70 @@
+diff --git a/src/cli/recipe-command-boundaries.test.ts b/src/cli/recipe-command-boundaries.test.ts
+index 8e8682df3..810efe9a3 100644
+--- a/src/cli/recipe-command-boundaries.test.ts
++++ b/src/cli/recipe-command-boundaries.test.ts
+@@ -80,13 +80,16 @@ describe("recipe inspection file and transport boundaries", () => {
+     fs.writeFileSync(file, GOOD + " ".repeat(RECIPE_FILE_MAX_BYTES - Buffer.byteLength(GOOD)));
+     expect((await inspect(["check", file])).code).toBe(0);
+   });
+-  it("rejects a special-file snapshot before opening it", async () => {
++  it("rejects a special-file snapshot without reading it", async () => {
+     vi.mocked(fs.statSync).mockImplementation(((path, options) => {
+       const stat = real.statSync(path, options);
++      if (!stat) throw new Error("Missing fixture file");
+       return String(path) === file ? Object.assign(Object.create(stat), { isFile: () => false, size: 0 }) : stat;
+     }) as typeof fs.statSync);
++    vi.mocked(fs.fstatSync).mockImplementation(((fd, options) => Object.assign(Object.create(real.fstatSync(fd, options)), { isFile: () => false, size: 0 })) as typeof fs.fstatSync);
+     expect((await inspect(["check", file])).code).toBe(1);
+-    expect(vi.mocked(fs.openSync).mock.calls.filter(([path]) => String(path) === file)).toEqual([]);
++    expect(fs.readSync).not.toHaveBeenCalled();
++    expect(vi.mocked(fs.readFileSync).mock.calls.filter(([path]) => String(path) === file)).toEqual([]);
+   });
+   it("rechecks the opened descriptor and closes it when its type changed", async () => {
+     vi.mocked(fs.fstatSync).mockImplementation(((fd, options) => Object.assign(Object.create(real.fstatSync(fd, options)), { isFile: () => false })) as typeof fs.fstatSync);
+@@ -105,7 +108,8 @@ describe("recipe inspection file and transport boundaries", () => {
+     expect(vi.mocked(fs.readFileSync).mock.calls.filter(([path]) => String(path) === file)).toEqual([]);
+     const reads = vi.mocked(fs.readSync).mock.calls;
+     expect(reads.length).toBeGreaterThan(0);
+-    expect(reads.reduce((sum, args) => sum + Number(args[3] ?? 0), 0)).toBeLessThanOrEqual(RECIPE_FILE_MAX_BYTES + 1);
++    expect(reads.every(([, buffer]) => buffer.byteLength <= RECIPE_FILE_MAX_BYTES + 1)).toBe(true);
++    expect(vi.mocked(fs.readSync).mock.results.reduce((sum, result) => sum + Number(result.value ?? 0), 0)).toBeLessThanOrEqual(RECIPE_FILE_MAX_BYTES + 1);
+     expect(fs.closeSync).toHaveBeenCalled();
+   });
+   it("reads a bounded zero-size regular snapshot without trusting its reported size", async () => {
+diff --git a/src/cli/recipe-dispatch.test.ts b/src/cli/recipe-dispatch.test.ts
+index a70398625..60b0ddb27 100644
+--- a/src/cli/recipe-dispatch.test.ts
++++ b/src/cli/recipe-dispatch.test.ts
+@@ -4,6 +4,6 @@ import { expect, it } from "vitest";
+ it("registers only inert recipe inspection after the existing runtime boundary", () => {
+   const source = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+   expect(source).toContain('name: "recipe"');
+-  expect(source).toContain("run: recipeCommand");
++  expect(source).toMatch(/run:\s*(?:recipeCommand|\(args\)\s*=>\s*recipeCommand\(args\))/);
+   expect(source.indexOf("await enforceCliToolBoundary(")).toBeLessThan(source.indexOf("return descriptor.run(rest)"));
+ });
+diff --git a/src/recipes/recipe-inspection-security.test.ts b/src/recipes/recipe-inspection-security.test.ts
+index a7252a18b..daae93473 100644
+--- a/src/recipes/recipe-inspection-security.test.ts
++++ b/src/recipes/recipe-inspection-security.test.ts
+@@ -8,6 +8,20 @@ describe("base recipe inspection is data, never authority", () => {
+   it("returns an error for a cyclic YAML version without throwing", () => {
+     expect(parseRecipe("version: &v [*v]\ntitle: T\nprompt: Say hello\n")).toMatchObject({ ok: false });
+   });
++  it("returns an error for a parameter key that cannot be converted to text", () => {
++    expect(parseRecipe(JSON.stringify({ title: "T", prompt: "Say hello", params: [{ key: { toString: null, valueOf: null } }] }))).toMatchObject({ ok: false });
++  });
++  it("rejects unknown YAML tags without emitting a warning outside the report", () => {
++    const warning = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
++    try {
++      const parsed = parseRecipe("title: !unrecognized safe\nprompt: Say hello\n");
++      expect(warning).not.toHaveBeenCalled();
++      expect(parsed.ok).toBe(false);
++    } finally { warning.mockRestore(); }
++  });
++  it("continues to reject multiple YAML documents", () => {
++    expect(parseRecipe("title: First\nprompt: Say hello\n---\ntitle: Second\nprompt: Another task\n").ok).toBe(false);
++  });
+   it.each(["title", "description", "prompt"])("refuses an unpaired surrogate in %s", field => {
+     expect(parseRecipe(JSON.stringify({ title: "T", prompt: "Say hello", [field]: "X\ud800" })).ok).toBe(false);
+   });

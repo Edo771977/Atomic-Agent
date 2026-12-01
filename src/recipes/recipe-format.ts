@@ -1,4 +1,4 @@
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
+import { parseDocument, stringify as stringifyYaml } from "yaml";
 
 /**
  * A recipe (ATO-1070, recipe v1 decided in ATO-1615): a shareable task. It is
@@ -56,6 +56,7 @@ const LINE_CONTROL_RE = /[\u0000-\u001f\u007f]/;
 // The text may hold tab and line breaks, nothing else below space.
 // eslint-disable-next-line no-control-regex
 const TEXT_CONTROL_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+const UNPAIRED_SURROGATE_RE = /[\uD800-\uDFFF]/u;
 
 const TOP_KEYS = new Set(["version", "title", "name", "description", "prompt", "params"]);
 const PARAM_KEYS = new Set(["key", "default", "description"]);
@@ -91,7 +92,15 @@ export function parseRecipe(text: string): RecipeParseResult {
   if (!body.trim()) return { ok: false, error: "The recipe file is empty." };
   let data: unknown;
   try {
-    data = body.trimStart().startsWith("{") ? JSON.parse(body) : parseYaml(body);
+    if (body.trimStart().startsWith("{")) data = JSON.parse(body);
+    else {
+      // YAML.parse emits warnings directly, outside the CLI's safe reporting.
+      // Inspect a document instead; do not use logLevel:silent (it drops errors).
+      const doc = parseDocument(body, { prettyErrors: false });
+      if (doc.errors.length > 0) throw doc.errors[0];
+      if (doc.warnings.length > 0) throw doc.warnings[0];
+      data = doc.toJS({ maxAliasCount: 100 });
+    }
   } catch (err) {
     return { ok: false, error: `The recipe is not valid YAML or JSON: ${err instanceof Error ? err.message : String(err)}` };
   }
@@ -113,7 +122,7 @@ export function recipeFromObject(data: Record<string, unknown>): RecipeParseResu
     return { ok: false, error: `The recipe has a key Atomic Agent does not read ("${unknown.slice(0, 40)}"). Recipe keys are version, title, description, prompt and params.` };
   }
   if (data.version !== undefined && data.version !== RECIPE_VERSION) {
-    return { ok: false, error: `This app reads recipe version ${RECIPE_VERSION}; the file says ${JSON.stringify(data.version)}.` };
+    return { ok: false, error: `This app reads recipe version ${RECIPE_VERSION}; the file gives another value.` };
   }
   if (data.title !== undefined && data.name !== undefined) return { ok: false, error: "The recipe gives both a title and a name; give one." };
   const title = optionalText(data.title ?? data.name, "title");
@@ -127,6 +136,7 @@ export function recipeFromObject(data: Record<string, unknown>): RecipeParseResu
   if (LINE_CONTROL_RE.test(description.value)) return { ok: false, error: "The recipe description must be one line without control characters." };
   if (typeof data.prompt !== "string" || !data.prompt.trim()) return { ok: false, error: "The recipe has no prompt (the task text)." };
   const prompt = data.prompt.replace(/\r\n?/g, "\n").trim();
+  if (UNPAIRED_SURROGATE_RE.test(prompt)) return { ok: false, error: "The recipe prompt is not well-formed Unicode." };
   if (prompt.length > RECIPE_PROMPT_MAX) return { ok: false, error: `The recipe prompt is longer than ${RECIPE_PROMPT_MAX} characters.` };
   if (TEXT_CONTROL_RE.test(prompt)) return { ok: false, error: "The recipe prompt holds control characters." };
   const params = readParams(data.params);
@@ -155,6 +165,7 @@ type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
 function optionalText(value: unknown, what: string): Checked<string> {
   if (value === undefined || value === null) return { ok: true, value: "" };
   if (typeof value !== "string") return { ok: false, error: `The recipe ${what} must be text.` };
+  if (UNPAIRED_SURROGATE_RE.test(value)) return { ok: false, error: `The recipe ${what} is not well-formed Unicode.` };
   return { ok: true, value: value.trim() };
 }
 
@@ -172,7 +183,7 @@ function readParams(raw: unknown): Checked<RecipeParam[]> {
     if (odd !== undefined) return { ok: false, error: `A param has a key Atomic Agent does not read ("${odd.slice(0, 40)}"); use key, default and description.` };
     const key = typeof entry.key === "string" ? entry.key.trim() : "";
     if (!RECIPE_PARAM_KEY_RE.test(key)) {
-      return { ok: false, error: `The parameter name ${JSON.stringify(String(entry.key ?? "").slice(0, 40))} can use lowercase letters, digits and _ (up to 32, starting with a letter).` };
+      return { ok: false, error: `The parameter name ${JSON.stringify(key.slice(0, 40))} can use lowercase letters, digits and _ (up to 32, starting with a letter).` };
     }
     if (out.some((p) => p.key === key)) return { ok: false, error: `The parameter ${key} is given twice.` };
     const param: RecipeParam = { key };
@@ -180,6 +191,7 @@ function readParams(raw: unknown): Checked<RecipeParam[]> {
       // YAML reads `default: 5` as a number; a field holds text either way.
       const def = typeof entry.default === "number" || typeof entry.default === "boolean" ? String(entry.default) : entry.default;
       if (typeof def !== "string") return { ok: false, error: `The default for ${key} must be text.` };
+      if (UNPAIRED_SURROGATE_RE.test(def)) return { ok: false, error: `The default for ${key} is not well-formed Unicode.` };
       if (def.length > RECIPE_PARAM_DEFAULT_MAX) return { ok: false, error: `The default for ${key} is longer than ${RECIPE_PARAM_DEFAULT_MAX} characters.` };
       if (LINE_CONTROL_RE.test(def)) return { ok: false, error: `The default for ${key} must be one line without control characters.` };
       if (def !== "") param.default = def;

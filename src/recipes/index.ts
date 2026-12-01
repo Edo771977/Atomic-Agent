@@ -30,5 +30,5 @@ export type { RecipeLinkResult } from "./recipe-link.js";
 export { checkRecipe, recipeScanIdOf } from "./recipe-check.js";
 export type { RecipeCheckResult, RecipeFinding } from "./recipe-check.js";
 
-export { findHiddenCharacters } from "./hidden-characters.js";
+export { findHiddenCharacters, escapeRecipeTerminalText } from "./hidden-characters.js";
 export type { HiddenCharacter } from "./hidden-characters.js";

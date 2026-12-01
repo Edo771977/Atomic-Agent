@@ -99,7 +99,7 @@ export function parseRecipeLink(raw: string): RecipeParseResult {
     return { ok: false, error: `A recipe link cannot choose the model, tools, servers, skills or permissions ("${refused}"). Only its text and parameters are used.` };
   }
   for (const [key, list] of values) {
-    const max = LINK_KEYS[key];
+    const max = Object.prototype.hasOwnProperty.call(LINK_KEYS, key) ? LINK_KEYS[key] : undefined;
     if (max === undefined) return { ok: false, error: `The link has a parameter Atomic Agent does not take here ("${key}").` };
     if (list.length > max) return { ok: false, error: max === 1 ? `The parameter "${key}" is given more than once.` : `The parameter "${key}" is given more than ${max} times.` };
   }

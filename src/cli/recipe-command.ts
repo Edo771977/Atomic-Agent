@@ -1,11 +1,12 @@
-import { readFileSync, statSync } from "node:fs";
+import { readRecipeFile, readRecipeStdin } from "./recipe-input.js";
+import { AGENT_TOOL_CHILD_ENV } from "../sandbox/command-env.js";
 
 import {
   checkRecipe,
   parseRecipe,
   parseRecipeLink,
   recipeToLink,
-  RECIPE_FILE_MAX_BYTES,
+  escapeRecipeTerminalText,
   type RecipeCheckResult,
   type RecipeParseResult,
 } from "../recipes/index.js";
@@ -37,6 +38,9 @@ const HELP = [
   "        recipe; a caution is printed on stderr.",
   "",
   "`-` reads the recipe from stdin. Web addresses are not fetched.",
+  "Inspection only: no chat is created or sent, no code runs and no trust is granted.",
+  "Agent tool processes may inspect stdin or a self-contained link; files require the operator's terminal.",
+  "Input: at most 32 KiB of UTF-8; stdin must finish within 10 seconds.",
 ].join("\n");
 
 export interface RecipeCommandDeps {
@@ -45,12 +49,15 @@ export interface RecipeCommandDeps {
   /** Defaults to reading the file with a size cap. */
   readFile?: (path: string) => string;
   /** Defaults to reading process.stdin with a size cap. */
-  readStdin?: () => Promise<string>;
+  readStdin?: (signal: AbortSignal) => Promise<string>;
 }
 
 export async function recipeCommand(args: string[], deps: RecipeCommandDeps = {}): Promise<number> {
   const write = deps.write ?? ((t: string) => { process.stdout.write(t); });
-  const writeErr = deps.writeErr ?? ((t: string) => { process.stderr.write(t); });
+  const writeErr = (text: string) => (deps.writeErr ?? ((t: string) => { process.stderr.write(t); }))(escapeRecipeTerminalText(text));
+  // Escaping JSON code units preserves the exact decoded recipe while keeping
+  // bidi, terminal controls and hidden instructions out of the terminal stream.
+  const writeJson = (value: unknown) => write(`${JSON.stringify(value).replace(/[^\x20-\x7e]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`)}\n`);
   const [sub, ...rest] = args;
   if (!sub || sub === "-h" || sub === "--help") {
     write(`${HELP}\n`);
@@ -76,20 +83,20 @@ export async function recipeCommand(args: string[], deps: RecipeCommandDeps = {}
     return 2;
   }
   const source = positional[0]!;
-  if (/^https?:\/\//i.test(source)) {
-    writeErr("recipes are not downloaded: a v1 recipe travels inside its atomicagent://recipe/open link. Save the file and pass its path, or pass the link itself to `recipe check`.\n");
+  if ((/^[a-z][a-z0-9+.-]*:/i.test(source) && !/^[a-z]:[\\/]/i.test(source) && !/^atomicagent:\/\//i.test(source)) || /^(?:\\\\|\/\/)/.test(source)) {
+    writeErr("recipes are not downloaded: use a local file, stdin, or a self-contained atomicagent://recipe/open link. Network/device paths and other URI schemes are refused.\n");
     return 2;
   }
   const parsed = await load(source, sub === "check", deps);
   if (!parsed.ok) {
-    if (json) write(`${JSON.stringify({ ok: false, error: parsed.error })}\n`);
+    if (json) writeJson({ ok: false, error: parsed.error });
     else writeErr(`${parsed.error}\n`);
     return 1;
   }
   const check = checkRecipe(parsed.recipe);
   if (sub === "check") {
-    if (json) write(`${JSON.stringify({ ok: true, recipe: parsed.recipe, ...check })}\n`);
-    else write(formatCheck(parsed.recipe.title, check));
+    if (json) writeJson({ ok: true, recipe: parsed.recipe, ...check });
+    else write(escapeRecipeTerminalText(formatCheck(parsed.recipe.title, check)));
     return check.verdict === "dangerous" ? 1 : 0;
   }
   if (check.verdict === "dangerous") {
@@ -113,37 +120,27 @@ async function load(source: string, allowLink: boolean, deps: RecipeCommandDeps)
     if (!allowLink) return { ok: false, error: "recipe link takes a recipe file; this is already a link." };
     return parseRecipeLink(source);
   }
+  // CLI startup #351 restores this marker from OS evidence even after env -i.
+  // A standalone inspection command has no parent read-scope/input capability.
+  // Supplied text is inert; a new arbitrary filesystem reader would bypass it.
+  if (source !== "-" && Object.keys(process.env).some(key => key.toUpperCase() === AGENT_TOOL_CHILD_ENV)) {
+    return { ok: false, error: "Recipe file inputs are operator-only. Use the person's terminal, or inspect already supplied text on stdin or a self-contained link." };
+  }
   let text: string;
   try {
     text = source === "-"
-      ? await (deps.readStdin ?? readStdinCapped)()
-      : (deps.readFile ?? readFileCapped)(source);
+      ? await readRecipeStdin(deps.readStdin)
+      : (deps.readFile ?? readRecipeFile)(source);
   } catch (err) {
     return { ok: false, error: `cannot read ${source === "-" ? "stdin" : source}: ${err instanceof Error ? err.message : String(err)}` };
   }
   return parseRecipe(text);
 }
 
-function readFileCapped(path: string): string {
-  // Checked before reading, so a huge file is never pulled into memory.
-  if (statSync(path).size > RECIPE_FILE_MAX_BYTES) throw new Error(`larger than ${RECIPE_FILE_MAX_BYTES / 1024} KiB`);
-  return readFileSync(path, "utf8");
-}
-
-async function readStdinCapped(): Promise<string> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of process.stdin) {
-    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-    size += buf.length;
-    if (size > RECIPE_FILE_MAX_BYTES) throw new Error(`larger than ${RECIPE_FILE_MAX_BYTES / 1024} KiB`);
-    chunks.push(buf);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
-
 function formatCheck(title: string, check: RecipeCheckResult): string {
-  const lines = [`Recipe: ${title}`, `Verdict: ${check.verdict}`, check.note, "", "What it will do:"];
+  const lines = [`Recipe: ${title}`, `Verdict: ${check.verdict}`, check.note,
+    "Inspection only: no chat is created or sent; no code runs and no permission or trust is granted.",
+    "", "What opening it in a compatible client would do:"];
   for (const line of check.willDo) lines.push(`  - ${line}`);
   if (check.findings.length > 0) {
     lines.push("", "Findings:");
