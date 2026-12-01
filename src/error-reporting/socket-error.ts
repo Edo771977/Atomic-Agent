@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+
 /**
  * Socket failures that reach the process-global handlers (ATO-1735).
  *
@@ -62,6 +64,14 @@ const UNDICI_FUNCTION_RE =
 
 export type SocketPeer = "loopback" | "remote" | "unknown";
 
+/** Project diagnostic labels onto the vocabulary accepted by the wire format. */
+export function copySocketTags(input: Record<string, string>, output: Record<string, string>): void {
+  const { socket_error_code: code, socket_peer: peer, undici_frame: frame } = input;
+  if (code && (SOCKET_ERROR_CODES.has(code) || code === "other")) output.socket_error_code = code;
+  if (peer === "loopback" || peer === "remote" || peer === "unknown") output.socket_peer = peer;
+  if (frame === "yes" || frame === "no") output.undici_frame = frame;
+}
+
 /**
  * True when `err` (or its `cause` chain) is the peer of a socket to a
  * loopback address closing or resetting it. A peer that cannot be
@@ -69,11 +79,11 @@ export type SocketPeer = "loopback" | "remote" | "unknown";
  */
 export function isLoopbackPeerGone(err: unknown): boolean {
   const links = causeChain(err);
-  const gone = links.some((link) => {
+  if (socketPeer(links) !== "loopback") return false;
+  return links.some((link) => {
     const code = (link as { code?: unknown }).code;
-    return typeof code === "string" && PEER_GONE_CODES.has(code);
+    return typeof code === "string" && PEER_GONE_CODES.has(code) && socketPeer([link]) === "loopback";
   });
-  return gone && socketPeer(links) === "loopback";
 }
 
 /**
@@ -116,39 +126,24 @@ function firstSocketCode(links: readonly object[]): string | undefined {
 }
 
 function socketPeer(links: readonly object[]): SocketPeer {
+  let local = false;
   for (const link of links) {
-    const address = peerAddress(link);
-    if (address !== undefined) {
-      return isLoopbackAddress(address) ? "loopback" : "remote";
+    const { address, socket } = link as { address?: unknown; socket?: { remoteAddress?: unknown } };
+    for (const peer of [address, socket?.remoteAddress]) {
+      if (typeof peer !== "string" || !peer.length) continue;
+      if (!isLoopbackAddress(peer)) return "remote";
+      local = true;
     }
   }
-  return "unknown";
-}
-
-/** `address` of a Node net error, or undici's `socket.remoteAddress`. */
-function peerAddress(link: object): string | undefined {
-  const address = (link as { address?: unknown }).address;
-  if (typeof address === "string" && address.length > 0) return address;
-  const socket = (link as { socket?: unknown }).socket;
-  if (typeof socket === "object" && socket !== null) {
-    const remote = (socket as { remoteAddress?: unknown }).remoteAddress;
-    if (typeof remote === "string" && remote.length > 0) return remote;
-  }
-  return undefined;
+  return local ? "loopback" : "unknown";
 }
 
 export function isLoopbackAddress(address: string): boolean {
-  const host = address
-    .toLowerCase()
-    .replace(/^\[|\]$/g, "")
-    .replace(/^::ffff:/, "");
-  if (host === "::1" || host === "localhost") return true;
-  const parts = host.split(".");
-  return (
-    parts.length === 4 &&
-    parts[0] === "127" &&
-    parts.every((p) => /^\d{1,3}$/.test(p) && Number(p) <= 255)
-  );
+  const host = address.startsWith("[") && address.endsWith("]") ? address.slice(1, -1) : address;
+  if (isIP(host) === 4) return host.startsWith("127.");
+  if (isIP(host) !== 6 || host.includes("%")) return false;
+  const canonical = new URL(`http://[${host}]`).hostname;
+  return canonical === "[::1]" || /^\[::ffff:7f[0-9a-f]{2}:[0-9a-f]{1,4}\]$/.test(canonical);
 }
 
 function hasUndiciFrame(link: object): boolean {

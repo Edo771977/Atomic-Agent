@@ -17,6 +17,22 @@ function fetchSocketError(remoteAddress: string): Error {
 }
 
 describe("isLoopbackPeerGone", () => {
+  it("requires the reset and its local peer to belong to the same error", () => {
+    const reset = Object.assign(new Error("reset"), { code: "ECONNRESET" });
+    const outer = Object.assign(new Error("local operation failed", { cause: reset }), {
+      address: "127.0.0.1",
+    });
+    expect(isLoopbackPeerGone(outer)).toBe(false);
+  });
+
+  it("keeps a failure with conflicting local and remote socket evidence", () => {
+    const remote = fetchSocketError("203.0.113.7");
+    const local = Object.assign(new Error("local operation failed", { cause: remote }), {
+      code: "ECONNRESET", address: "127.0.0.1",
+    });
+    expect(isLoopbackPeerGone(local)).toBe(false);
+  });
+
   it("claims a socket to a local server closed under the request", () => {
     expect(isLoopbackPeerGone(fetchSocketError("127.0.0.1"))).toBe(true);
     expect(isLoopbackPeerGone(fetchSocketError("::1"))).toBe(true);
@@ -103,10 +119,10 @@ describe("socketErrorTags", () => {
 
 describe("isLoopbackAddress", () => {
   it("reads loopback forms and rejects the rest", () => {
-    for (const a of ["127.0.0.1", "127.1.2.3", "::1", "[::1]", "localhost"]) {
+    for (const a of ["127.0.0.1", "127.1.2.3", "::1", "[::1]", "::ffff:7f00:1"]) {
       expect(isLoopbackAddress(a)).toBe(true);
     }
-    for (const a of ["10.0.0.1", "192.168.1.2", "fe80::1", "127.0.0.999"]) {
+    for (const a of ["localhost", "10.0.0.1", "192.168.1.2", "fe80::1", "127.0.0.999"]) {
       expect(isLoopbackAddress(a)).toBe(false);
     }
   });
