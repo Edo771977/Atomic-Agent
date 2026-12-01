@@ -108,6 +108,15 @@ try {
     [IO.Directory]::SetAccessControl($dir,$acl)
     $stream=New-Object IO.FileStream($file,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
     try { $bytes=[Text.Encoding]::UTF8.GetBytes($record); $stream.Write($bytes,0,$bytes.Length) } finally { $stream.Dispose() }
+    # Elevated tokens can default new-file ownership to Administrators; a
+    # secured parent DACL does not imply the leaf's exact user ownership.
+    $fileAcl=New-Object Security.AccessControl.FileSecurity
+    $fileAcl.SetOwner($sid); $fileAcl.SetAccessRuleProtection($true,$false)
+    $fileAcl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid,'FullControl','Allow')))
+    [IO.File]::SetAccessControl($file,$fileAcl)
+    $secured=[IO.File]::GetAccessControl($file)
+    $rules=$secured.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])
+    if($secured.GetOwner([Security.Principal.SecurityIdentifier]) -ne $sid -or @($rules | Where-Object { $_.AccessControlType -eq 'Allow' -and $_.IdentityReference -ne $sid }).Count) { throw 'Tool runner record must be owner-only' }
   }
   $node=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encodedNode}'))
   $line=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encodedLine}'))

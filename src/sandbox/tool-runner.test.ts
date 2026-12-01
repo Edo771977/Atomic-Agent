@@ -37,6 +37,18 @@ it("registers before executing real code, survives empty env and removes its rec
   expect(readdirSync(discoveryDir).filter(name => name.endsWith(".json"))).toEqual([]);
 }, 30_000);
 
+it.skipIf(process.platform !== "win32")("publishes exact user ownership on each Windows record before command code", async () => {
+  const root = mkdtempSync(join(tmpdir(), "atag-record-owner-")); roots.push(root);
+  const discoveryDir = join(root, "discovery"), executionId = "a".repeat(32);
+  const module = new URL("./tool-runner-registry.ts", import.meta.url).href;
+  const paths = [join(discoveryDir, `${executionId}.json`), join(root, "tool-runners", `${executionId}.json`)];
+  const code = `import(${JSON.stringify(module)}).then(m=>console.log(${JSON.stringify(paths)}.every(path=>m.ownerOnlyPath(path,false))))`;
+  const child = spawnToolRunner(process.execPath, ["--import", import.meta.resolve("tsx"), "--input-type=module", "-e", code], { cwd: root, env: {}, stateDir: root, discoveryDir, executionId });
+  let output = "", error = ""; child.stdout!.on("data", bytes => { output += bytes; }); child.stderr!.on("data", bytes => { error += bytes; }); child.stdin!.end();
+  const status = await new Promise((resolve, reject) => { child.on("close", resolve); child.on("error", reject); });
+  expect({ status, output: output.trim(), error }).toEqual({ status: 0, output: "true", error: "" });
+}, 30_000);
+
 it.skipIf(process.platform !== "linux")("attests a real env -i indirect process and a setsid double fork under the subreaper", async () => {
   const root = mkdtempSync(join(tmpdir(), "atag-subreeper-real-")); roots.push(root);
   const discoveryDir = join(root, "discovery");

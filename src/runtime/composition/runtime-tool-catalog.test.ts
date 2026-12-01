@@ -482,7 +482,7 @@ describe("runtime tool assembly phases and live MCP catalog", () => {
       workingDir: directory, signal: new AbortController().signal,
       inputIntegrity: { begin: async actualDir => { actualCopies.push(actualDir); return completed; } },
     });
-    expect(checks.ok).toBe(true); expect(completed).toHaveBeenCalledTimes(2);
+    expect(checks.ok, checks.ok ? undefined : JSON.stringify(checks)).toBe(true); expect(completed).toHaveBeenCalledTimes(2);
     expect(actualCopies).toHaveLength(2); expect(new Set(actualCopies).size).toBe(2);
     expect(actualCopies.every(path => path !== directory)).toBe(true);
   });

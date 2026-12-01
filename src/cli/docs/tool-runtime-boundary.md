@@ -15,7 +15,10 @@ publishes a record containing its PID, process start identity, execution ID,
 configured state directory, local consent endpoint and platform containment
 metadata. Records are exclusive-created at `<stateDir>/tool-runners/<id>.json`.
 Files require mode 0600 and directories 0700 on POSIX. Windows uses and checks an
-owner-only ACL; POSIX permission bits alone are insufficient there.
+owner-only ACL; POSIX permission bits alone are insufficient there. The Windows
+bootstrap explicitly sets both user ownership and a protected DACL on every
+record before launching command code. Directory inheritance alone is insufficient:
+an elevated token can default a new file's owner to the Administrators group.
 
 An identical discovery record lives under the OS account's home directory at
 `.atomic-agent/tool-runners`. This fixed state directory is necessary when a
