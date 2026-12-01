@@ -271,6 +271,28 @@ describe("ChatOrchestrator /rewind", () => {
     expect(lastNote(h.actions)).not.toContain(work);
   });
 
+  it.each(["all", "conversation", "files"] as const)("keeps the confirmed preview bound in the terminal: %s", async (scope) => {
+    const a = await agentChangedFile();
+    const h = makeHarness();
+    await h.orchestrator.openRewindChoice(2, "second question");
+    writeFileSync(a, "edited after the choice appeared");
+    h.actions.length = 0;
+    await h.orchestrator.rewindTo(2, "second question", scope);
+    expect(h.save).not.toHaveBeenCalled();
+    expect(readFileSync(a, "utf8")).toBe("edited after the choice appeared");
+    expect(lastNote(h.actions)).toContain("changed since the preview");
+  });
+
+  it.each(["all", "conversation", "files"] as const)("does not resurrect a removed terminal chat: %s", async (scope) => {
+    const a = await agentChangedFile();
+    const h = makeHarness();
+    h.stored.delete("s-a");
+    await h.orchestrator.rewindTo(2, "second question", scope);
+    expect(h.save).not.toHaveBeenCalled();
+    expect(readFileSync(a, "utf8")).toBe("v1");
+    expect(lastNote(h.actions)).toContain("no longer available");
+  });
+
   it("keeps the turns before the picked question", async () => {
     const h = makeHarness();
     await h.orchestrator.rewindTo(2, "second question", "conversation");

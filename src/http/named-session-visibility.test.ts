@@ -1,6 +1,6 @@
 import { seedLegacyRetry } from "../tasks/idea-legacy-fixture.js";
 import { IdeaStore } from "../tasks/idea-store.js";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { hashHttpToken } from "./http-token-store.js";
 import { startTestHarness, type Harness } from "./test-harness.js";
 

@@ -156,7 +156,7 @@ export async function applySessionRewind(
 }
 
 function transcriptRev(chat: SessionState, turnIndex: number): string {
-  return sha256Of(Buffer.from(JSON.stringify({ rows: chat.turns.length, after: chat.turns.slice(turnIndex) }), "utf8"));
+  return sha256Of(Buffer.from(JSON.stringify({ birth: sessionBirthId(chat), rows: chat.turns.length, after: chat.turns.slice(turnIndex) }), "utf8"));
 }
 function hashOf(files: Awaited<ReturnType<typeof planFileRestore>>, chat: SessionState, turnIndex: number, text: string): string {
   const priorQuestions = chat.turns.slice(0, turnIndex).filter((row) => row.kind === "user" && row.steered !== true).length;

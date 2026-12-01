@@ -89,6 +89,16 @@ describe.each(["all", "conversation", "files"] as RewindScope[])("shared rewind 
     expect(await applySessionRewind(deps, initial, 0, scope)).toMatchObject({ ok: false, code: "point_mismatch" });
     expect(readFileSync(path, "utf8")).toBe("after");
   });
+  it("refuses an old HTTP preview after an identical transcript is reborn under the same id", async () => {
+    const preview = await previewSessionRewind(deps, initial, 0);
+    if (!preview.ok) throw new Error(preview.code);
+    chat = { ...initial, birthId: "replacement-birth" };
+    const done = await applySessionRewind(deps, chat, 0, scope, undefined, {
+      expectPlanHash: preview.value.planHash, expectTranscriptRev: preview.value.transcriptRev,
+    });
+    expect(done).toMatchObject({ ok: false, code: "plan_changed" });
+    expect(readFileSync(path, "utf8")).toBe("after");
+  });
   it("does not claim success or drop copies when persistence rejects a stale birth", async () => {
     deps.sessionStore.save = vi.fn(() => false);
     const before = await deps.checkpoints.since("chat", 100);
