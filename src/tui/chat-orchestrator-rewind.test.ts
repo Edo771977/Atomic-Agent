@@ -461,5 +461,100 @@ describe("rewind callback/reducer races", () => {
     expect(h.save).not.toHaveBeenCalled();
   });
 
+  it("does not close B's picker or post A's preview exception into B", async () => {
+    const h = makeHarness();
+    const ui = wireRewindUi(h);
+    const gate = blockFirstPlan(true);
+    h.orchestrator.openRewindPicker();
+    ui.enter();
+    await gate.entered.promise;
+    h.stored.set("s-b", { ...twoTurnSession(), id: "s-b" });
+    h.orchestrator.switchSession("s-b");
+    h.orchestrator.openRewindPicker();
+    h.actions.length = 0;
+    gate.release.resolve();
+    await ui.previews[0];
+    expect(ui.state().session.sessionId).toBe("s-b");
+    expect(ui.state().rewindPicker).not.toBeNull();
+    expect(h.actions.filter((action) => action.type === "system_message")).toEqual([]);
+  });
+
+  it.each([[false, false], [true, false], [false, true], [true, true]])(
+    "does not publish a late apply error after selection changes (throws: %s, return: %s)", async (throws, returnToOriginal) => {
+    const h = makeHarness();
+    const ui = wireRewindUi(h);
+    h.orchestrator.openRewindPicker();
+    ui.enter();
+    await ui.previews[0];
+    const gate = blockFirstPlan(throws);
+    ui.enter();
+    await gate.entered.promise;
+    h.stored.set("s-b", { ...twoTurnSession(), id: "s-b" });
+    h.orchestrator.switchSession("s-b");
+    h.orchestrator.openRewindPicker();
+    if (returnToOriginal) h.orchestrator.switchSession("s-a");
+    h.stored.delete("s-a");
+    h.actions.length = 0;
+    gate.release.resolve();
+    await ui.applied();
+    expect(ui.state().session.sessionId).toBe(returnToOriginal ? "s-a" : "s-b");
+    expect(h.actions.filter((action) => action.type === "system_message")).toEqual([]);
+  });
+  it("does not close a newer choice after a canceled preview throws in the same chat", async () => {
+    const h = makeHarness();
+    const ui = wireRewindUi(h);
+    const gate = blockFirstPlan(true);
+    h.orchestrator.openRewindPicker();
+    ui.enter();
+    await gate.entered.promise;
+    h.orchestrator.closeRewindPicker();
+    ui.dispatch({ type: "rewind_picker_closed" });
+    h.orchestrator.openRewindPicker();
+    ui.enter();
+    await ui.previews[1];
+    const currentChoice = ui.state().rewindPicker;
+    h.actions.length = 0;
+    gate.release.resolve();
+    await ui.previews[0];
+    expect(ui.state().rewindPicker).toEqual(currentChoice);
+    expect(h.actions.filter((action) => action.type === "system_message")).toEqual([]);
+  });
+
+  it("does not deliver a preview exception to a new birth with the same id", async () => {
+    const h = makeHarness();
+    const ui = wireRewindUi(h);
+    const gate = blockFirstPlan(true);
+    h.orchestrator.openRewindPicker();
+    ui.enter();
+    await gate.entered.promise;
+    h.stored.set("s-a", twoTurnSession());
+    h.orchestrator.switchSession("s-a");
+    h.orchestrator.openRewindPicker();
+    h.actions.length = 0;
+    gate.release.resolve();
+    await ui.previews[0];
+    expect(ui.state().rewindPicker).not.toBeNull();
+    expect(h.actions.filter((action) => action.type === "system_message")).toEqual([]);
+  });
+
+  it.each(["preview", "apply"] as const)("still shows a current-view %s exception", async (phase) => {
+    const h = makeHarness();
+    const ui = wireRewindUi(h);
+    h.orchestrator.openRewindPicker();
+    if (phase === "apply") {
+      ui.enter();
+      await ui.previews[0];
+    }
+    const gate = blockFirstPlan(true);
+    ui.enter();
+    await gate.entered.promise;
+    h.actions.length = 0;
+    gate.release.resolve();
+    if (phase === "apply") await ui.applied();
+    else await ui.previews[0];
+    expect(h.actions.filter((action) => action.type === "system_message")).toHaveLength(1);
+    expect(ui.state().session.sessionId).toBe("s-a");
+    expect(h.save).not.toHaveBeenCalled();
+  });
 
 });

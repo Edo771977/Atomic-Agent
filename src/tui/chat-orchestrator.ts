@@ -2029,6 +2029,7 @@ export class ChatOrchestrator {
     try {
       preview = await previewSessionRewind(sessionRewindDeps(this.runtime), session, turnIndex, expectText);
     } catch {
+      if (!this.isCurrentRewindRequest(request)) return;
       return refuse(REWIND_CHECK_FAILED_TEXT);
     }
     if (!this.isCurrentRewindRequest(request)) return;
@@ -2068,25 +2069,28 @@ export class ChatOrchestrator {
     }
     // Consume once. There is deliberately no unconfirmed/default-options path.
     this.closeRewindPicker();
+    const selection = this.rewindSelection;
     this.rewindApplying = true;
     let done: Awaited<ReturnType<typeof applySessionRewind>>;
     try {
       done = await applySessionRewind(sessionRewindDeps(this.runtime), preview.session, turnIndex, scope, expectText,
         { expectPlanHash: confirmation.planHash, expectTranscriptRev: confirmation.transcriptRev });
     } catch {
+      if (!this.isCurrentRewindView(session, selection)) return;
       this.bus.emit({ type: "system_message", text: REWIND_FAILED_TEXT });
       return;
     } finally {
       this.rewindApplying = false;
     }
+    // Refusals, exceptions and success all belong to the view that started
+    // the operation, including A -> B -> A and reborn sessions with one id.
+    if (!this.isCurrentRewindView(session, selection)) return;
     if (!done.ok) {
       this.bus.emit({ type: "system_message", text: done.partial && done.value
         ? `${rewindRefusalText(done.code)} ${rewindDoneText("files", done.value)}`
         : rewindRefusalText(done.code) });
       return;
     }
-    // Switched to another chat meanwhile: the rewind landed in the store.
-    if (this.session?.id !== session.id) return;
     const cut = done.value.state;
     if (cut !== null) {
       this.session = cut;
@@ -2134,9 +2138,12 @@ export class ChatOrchestrator {
   }
 
   private isCurrentRewindRequest(request: NonNullable<ChatOrchestrator["rewindRequest"]>): boolean {
-    return this.rewindRequest === request && !this.quitting
-      && this.rewindSelection === request.selection && this.session?.id === request.session.id
-      && sessionBirthId(this.session) === sessionBirthId(request.session);
+    return this.rewindRequest === request && this.isCurrentRewindView(request.session, request.selection);
+  }
+
+  private isCurrentRewindView(session: SessionState, selection: number): boolean {
+    return !this.quitting && this.rewindSelection === selection
+      && this.session?.id === session.id && sessionBirthId(this.session) === sessionBirthId(session);
   }
 
   /**
@@ -2724,6 +2731,7 @@ export class ChatOrchestrator {
   quit(): void {
     if (this.quitting) return;
     this.quitting = true;
+    this.closeRewindPicker();
     this.cancelPromptEnhance();
     this.cancelSideQuestion();
     this.clearQueue();

@@ -45,3 +45,9 @@ On reviewed SHA `deb9245a7`, permanent callback/root-reducer tests reproduce the
 The correction gives each request an identity scoped to the current session birth/selection. The reducer carries the displayed preview's request id and fingerprints into submit; the orchestrator requires an exact match, consumes it once and always passes both fingerprints to the shared runtime service. Reopening, a newer request, Escape/backdrop dismissal and session switch invalidate pending previews. Further coverage checks a canceled request of the same point and completion after dismissal/replay of a consumed proof. The service boundary is unchanged. W17 manifest entries are placed beside their respective runtime/TUI/HTTP modules, preserving all other registrations.
 
 First-correction focused verification: 115 tests passed across the orchestrator callback/reducer, choice state, submit and Windows manifest suites.
+
+## Independent-review correction: late errors
+
+After the first correction, seven permanent callback/root-reducer tests fail in RED: a preview exception closes another chat's picker; apply refusal and exception appear in another chat or after returning to the original view; a canceled preview exception closes a newer same-chat choice; and a preview exception reaches a new birth using the same id. These extend the independent review's three reproductions without modifying its external checkout or processes.
+
+Preview catch now checks the same request/selection/birth identity as success and refusal. Apply captures its originating selection and checks it after await on every branch (success, typed refusal and thrown exception), including A -> B -> A. Quit invalidates pending choices. The shared runtime admission, lock, restore and save boundary stays unchanged.

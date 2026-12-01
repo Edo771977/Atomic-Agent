@@ -26,3 +26,5 @@ The choice keeps the preview's planHash and transcriptRev. Changed files or mess
 Rewind fingerprints include a digest of the session birth as well as the transcript. A preview from a deleted birth cannot authorize a reimport with the same id, rows, timestamps and copies. The birth id itself is not exposed. Older fingerprints require a fresh preview.
 
 The terminal carries the displayed preview's request id, planHash and transcriptRev through the reducer and submit callback. Confirmation requires an exact match and consumes it once; no unconfirmed fallback reaches the runtime service. A newer request, picker reopening, dismissal or session switch invalidates older pending previews. Esc and backdrop dismissal share the host invalidation callback.
+
+Every preview/apply completion checks its originating selection and session birth before publishing, including refusals and exceptions. Returning to the original chat does not revive an operation from an earlier selection. Late errors cannot close another picker or enter another chat.
