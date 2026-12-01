@@ -39,6 +39,7 @@ async function handle(r) {
         const approvalId = `approval-${turns}`;
         const decision = new Promise(resolve => approvals.set(approvalId, resolve));
         const payload = { sessionId: ownSession, approvalId, tool: 'fixture', reason: 'One explicit decision', canAlways: true };
+        if (p.text === 'approval-unowned') delete payload.sessionId;
         emit('approval_request', payload);
         if (p.text === 'approval-duplicate') emit('approval_request', payload);
         const answer = await Promise.race([decision, waitAbort(signal).then(() => ({ approved: false }))]);

@@ -66,7 +66,7 @@ describe("AtomicAgent over the NDJSON sidecar", () => {
     const agent = makeAgent({
       onApprovalRequest: (request) => {
         asked.push(request);
-        return { approved: true, grant: "session" };
+        return { approved: true };
       },
     });
     const thread = await agent.startThread();
@@ -77,7 +77,6 @@ describe("AtomicAgent over the NDJSON sidecar", () => {
     const tool = result.events.find((e) => e.type === "tool_call_result");
     expect(tool?.type === "tool_call_result" && JSON.parse(tool.payload.summary)).toMatchObject({
       approved: true,
-      grant: "session",
       approvalId: asked[0]?.approvalId,
     });
   });
@@ -105,10 +104,10 @@ describe("AtomicAgent over the NDJSON sidecar", () => {
     const error = await thread.run("fail").catch((e: unknown) => e);
     expect(error).toBeInstanceOf(AtomicAgentError);
     expect((error as AtomicAgentError).code).toBe("handler_failed");
-    expect((error as AtomicAgentError).message).toBe("model exploded");
+    expect((error as AtomicAgentError).message).toBe("The request failed.");
   });
 
-  it("a crashed sidecar rejects the stream with its stderr", async () => {
+  it("a crashed sidecar rejects the stream without publishing its stderr", async () => {
     const agent = makeAgent();
     const thread = await agent.startThread();
     const { events, result } = thread.runStreamed("crash");
@@ -118,7 +117,7 @@ describe("AtomicAgent over the NDJSON sidecar", () => {
     await expect(consume).rejects.toBeInstanceOf(SidecarExitedError);
     const error = (await result.catch((e: unknown) => e)) as SidecarExitedError;
     expect(error.exitCode).toBe(3);
-    expect(error.stderr).toContain("crashed on purpose");
+    expect(error.stderr).toBe("");
   });
 
   it("a missing binary fails with a hint", async () => {

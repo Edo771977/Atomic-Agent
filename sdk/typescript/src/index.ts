@@ -10,4 +10,6 @@ export type {
 } from "./thread.js";
 export { AtomicAgentError, SidecarConnection, SidecarExitedError } from "./transport.js";
 export type { SidecarConnectionOptions } from "./transport.js";
+export { SdkError, DEFAULT_LIMITS } from "./limits.js";
+export type { SdkLimits, SdkErrorCode } from "./limits.js";
 export * from "./protocol.js";

@@ -30,6 +30,14 @@ async function entered(run: { events: AsyncIterable<unknown> }) {
 }
 
 describe("W40.1 turn ownership", () => {
+  it("never invokes approval callbacks for a prompt without its owning session", async () => {
+    const approval = vi.fn(() => false);
+    const thread = await agent({ onApprovalRequest: approval }).startThread();
+    await expect(thread.run("approval-unowned")).rejects.toMatchObject({ code: "protocol_error" });
+    expect(approval).not.toHaveBeenCalled();
+    expect((await thread.getSession() as { answers: unknown[] }).answers).toEqual([]);
+  });
+
   it.each(["serial", "upstream"])("isolates two concurrent runs and one approval with the %s peer", async mode => {
     const gate = deferred<boolean>();
     const approval = vi.fn(() => gate.promise);
@@ -134,6 +142,23 @@ describe("W40.1 turn ownership", () => {
 });
 
 describe("W40.1 bounded SDK ownership", () => {
+  it.each(["oversized", "cyclic"])("denies an unserializable or oversized approval decision once: %s", async kind => {
+    const answer: Record<string, unknown> = {}; answer.self = answer;
+    const thread = await agent({ limits: { maxFrameBytes: 1024 }, onApprovalRequest: () => kind === "oversized"
+      ? { approved: true, reason: "x".repeat(2048) } : { approved: true, answer } }).startThread();
+    expect((await thread.run("approval")).finalResponse).toBe("denied");
+    expect((await thread.getSession() as { answers: unknown[] }).answers).toEqual([{ approvalId: "approval-0", approved: false }]);
+  });
+
+  it("gives the owned sidecar a bounded shutdown opportunity after a fatal frame", async () => {
+    const a = agent({ limits: { maxFrameBytes: 1024 } });
+    const thread = await a.startThread();
+    const child = Reflect.get(Reflect.get(a, "connection"), "child");
+    await expect(thread.run("malformed")).rejects.toMatchObject({ code: "protocol_error" });
+    await a.close(1000);
+    expect(child.exitCode).toBe(0);
+  });
+
   it("returning a queued stream drops only that operation", async () => {
     const thread = await agent().startThread();
     const first = thread.runStreamed("gate");

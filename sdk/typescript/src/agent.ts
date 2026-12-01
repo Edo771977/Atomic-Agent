@@ -1,125 +1,69 @@
-import type {
-  PingResult,
-  StartSessionPayload,
-  StartSessionResult,
-} from "./protocol.js";
-import { SidecarConnection } from "./transport.js";
-import { Thread } from "./thread.js";
-import type { ApprovalHandler } from "./thread.js";
-
+import type { PingResult, StartSessionPayload, StartSessionResult } from "./protocol.js";
+import { SidecarConnection, snapshotPayload } from "./transport.js";
+import { Thread, type ApprovalHandler } from "./thread.js";
+import { OperationQueue, SdkError, type SdkLimits } from "./limits.js";
 export interface AtomicAgentOptions {
-  /**
-   * The sidecar entry to run. Defaults to `atomic-agent-sidecar`, the bin
-   * the npm package installs. A path ending in `.js` / `.mjs` (a source
-   * checkout's `dist/sidecar/main.js`) is run with the current Node.
-   */
-  binary?: string;
-  /** Extra arguments for the sidecar process. */
-  args?: string[];
-  /** Working directory of the process, and the default for `startThread`. */
-  cwd?: string;
-  /** Added on top of `process.env` (for example `ATOMIC_AGENT_STATE_DIR`). */
-  env?: Record<string, string | undefined>;
-  /**
-   * Answers the agent's approval prompts (shell commands, file writes,
-   * `ask_user` questions). Without it every prompt is denied, so a run
-   * never hangs waiting for an answer nobody can give.
-   */
-  onApprovalRequest?: ApprovalHandler;
+  binary?: string; args?: string[]; cwd?: string; env?: Record<string, string | undefined>;
+  onApprovalRequest?: ApprovalHandler; limits?: Partial<SdkLimits>;
 }
-
 export interface StartThreadOptions {
-  /** Directory the agent works in. Defaults to `cwd`, then `process.cwd()`. */
-  workingDir?: string;
-  /** Free-form metadata stored with the session. */
-  metadata?: Record<string, unknown>;
+  workingDir?: string; metadata?: Record<string, unknown>;
+  capabilities?: { project?: boolean }; signal?: AbortSignal;
 }
-
 export const DEFAULT_SIDECAR_BINARY = "atomic-agent-sidecar";
-
-/**
- * A typed client for the atomic-agent NDJSON sidecar.
- *
- * ```ts
- * const agent = new AtomicAgent();
- * const thread = await agent.startThread({ workingDir: "/path/to/repo" });
- * const { finalResponse } = await thread.run("Summarize the README");
- * await agent.close();
- * ```
- *
- * The process starts on the first call. It hosts one session at a time,
- * so `startThread()` replaces the previous thread.
- */
 export class AtomicAgent {
   private readonly connection: SidecarConnection;
+  private readonly queue: OperationQueue;
   private current: Thread | null = null;
   private closed = false;
-
+  private closing: Promise<void> | undefined;
+  private approvalHandlers = 0;
   constructor(private readonly options: AtomicAgentOptions = {}) {
-    this.connection = new SidecarConnection({
-      binary: options.binary ?? DEFAULT_SIDECAR_BINARY,
-      args: options.args ?? [],
-      ...(options.cwd !== undefined ? { cwd: options.cwd } : {}),
-      ...(options.env !== undefined ? { env: options.env } : {}),
+    this.connection = new SidecarConnection({ binary: options.binary ?? DEFAULT_SIDECAR_BINARY,
+      args: options.args ?? [], cwd: options.cwd, env: options.env, limits: options.limits,
+      onFailure: error => { this.current = null; this.queue.close(error); },
     });
+    this.queue = new OperationQueue(this.connection.limits.maxQueuedRuns);
   }
-
-  /** Liveness check: version, state directory and llama-server URL. */
-  async ping(): Promise<PingResult> {
-    this.ensureOpen();
-    return this.connection.request<PingResult>("ping", {});
-  }
-
-  /** Start a new session. Any earlier thread of this agent stops being usable. */
+  async ping(): Promise<PingResult> { this.ensureOpen(); return this.connection.request("ping", {}); }
   async startThread(options: StartThreadOptions = {}): Promise<Thread> {
-    this.ensureOpen();
-    const workingDir = options.workingDir ?? this.options.cwd ?? process.cwd();
-    const payload: StartSessionPayload = {
-      workingDir,
+    const payload: StartSessionPayload = snapshotPayload({ workingDir: options.workingDir ?? this.options.cwd ?? process.cwd(),
       ...(options.metadata ? { metadata: options.metadata } : {}),
-    };
-    const { sessionId } = await this.connection.request<StartSessionResult>(
-      "start_session",
-      payload,
-    );
-    const thread = new Thread(sessionId, workingDir, {
-      connection: this.connection,
-      onApprovalRequest: this.options.onApprovalRequest,
-      isCurrent: (t) => this.current === t,
-      ensureOpen: () => this.ensureOpen(),
-    });
-    this.current = thread;
-    return thread;
+      ...(options.capabilities ? { capabilities: options.capabilities } : {}) }, this.connection.limits.maxFrameBytes);
+    const { workingDir } = payload;
+    return this.queue.enqueue(async () => {
+      this.ensureOpen(); this.current = null;
+      const result = await this.connection.request<StartSessionResult>("start_session", payload);
+      if (!result || typeof result.sessionId !== "string" || !result.sessionId) throw new SdkError("protocol_error");
+      const thread = new Thread(result.sessionId, workingDir, {
+        connection: this.connection, queue: this.queue, onApprovalRequest: this.options.onApprovalRequest,
+        isCurrent: value => this.current === value, ensureOpen: () => this.ensureOpen(),
+        acquireApproval: () => {
+          if (this.approvalHandlers >= this.connection.limits.maxApprovalHandlers) return undefined;
+          this.approvalHandlers++;
+          return () => { this.approvalHandlers--; };
+        },
+      });
+      this.current = thread; return thread;
+    }, options.signal);
   }
-
-  /**
-   * Shut the session down (`shutdown`) and stop the process. Safe to call
-   * more than once; the agent cannot be used afterwards.
-   */
-  async close(timeoutMs = 5000): Promise<void> {
-    if (this.closed) return;
-    this.closed = true;
-    this.current = null;
-    if (!this.connection.isRunning) return;
-    try {
-      await withTimeout(this.connection.request("shutdown", {}), timeoutMs);
-    } catch {
-      // Already gone, or too slow: closing stdin below still stops it.
+  close(timeoutMs = 5000): Promise<void> {
+    this.closing ??= this.stop(timeoutMs); return this.closing;
+  }
+  private async stop(timeoutMs: number): Promise<void> {
+    timeoutMs = Number.isFinite(timeoutMs) ? Math.max(1, Math.min(60_000, timeoutMs)) : 5000;
+    this.closed = true; this.current = null; this.queue.close(new SdkError("closed"));
+    if (this.connection.isRunning) {
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        await Promise.race([this.connection.request("shutdown", {}), new Promise<void>(resolve => { timer = setTimeout(resolve, Math.max(1, Math.min(60_000, timeoutMs))); })]);
+      } catch { /* Closing an already failed process is still idempotent. */ }
+      finally { clearTimeout(timer); }
     }
     await this.connection.close(timeoutMs);
   }
-
   private ensureOpen(): void {
-    if (this.closed) throw new Error("AtomicAgent is closed");
+    if (this.connection.error) throw this.connection.error;
+    if (this.closed) throw new SdkError("closed");
   }
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  return Promise.race([
-    promise,
-    new Promise<T>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("timed out")), ms);
-    }),
-  ]).finally(() => clearTimeout(timer));
 }

@@ -3,6 +3,8 @@
 Status: current
 Owner: docs/reviews/
 
+Update, 1 December 2026: the startup prerequisite was resolved separately by [#372](https://github.com/Edo771977/Atomic-Agent/pull/372), merged as `7738f2cb9113a4c4ebc2921a956de4dd18bda839`. This report and its observations remain the historical #370 deferral. The reopened client is a [separate proposal](w401-typescript-sdk-import.md), not an SDK import performed by #370 or #372.
+
 Decision for #233: **deferred; no SDK source is imported by this PR**. The real Windows sidecar entry point exits with code 0 without reading or answering a ping. Fixing `src/sidecar/main.ts`, changing its argv to force the guard, or invoking `bootstrapSidecar` through a replacement launcher would cross the explicitly excluded server/CLI boundary. This PR records the prerequisite instead.
 
 ## Base and complete source census

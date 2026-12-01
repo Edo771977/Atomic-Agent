@@ -1,0 +1,186 @@
+{
+  "status": "proposal; SDK not recorded as already on main at publication",
+  "base": "7738f2cb9113a4c4ebc2921a956de4dd18bda839",
+  "source": [
+    "ed97e46bb3d0f25e097e88fdd5f92a49851f8c29"
+  ],
+  "source_merge": "664e164270c2ee3ec36057c9e7f47cb8169dae8b",
+  "source_import": "8dbfa23347525100586d4a23e7358cd147c06644",
+  "test_first": "80f844fb2",
+  "source_files": [
+    "sdk/typescript/README.md",
+    "sdk/typescript/package.json",
+    "sdk/typescript/src/agent.test.ts",
+    "sdk/typescript/src/agent.ts",
+    "sdk/typescript/src/index.ts",
+    "sdk/typescript/src/protocol-compat.test.ts",
+    "sdk/typescript/src/protocol.ts",
+    "sdk/typescript/src/thread.ts",
+    "sdk/typescript/src/transport.ts",
+    "sdk/typescript/test/fake-sidecar.mjs",
+    "sdk/typescript/tsconfig.json",
+    "src/sidecar/README.md",
+    "vitest.config.ts"
+  ],
+  "source_sha256": {
+    "agent": "8b9e24e99f059021e0789d815e61b6b552be44bec9275716c19c7c2171da1435",
+    "thread": "50af95ffec3bf37f03bf576675448aca836ba41c8025642fcaa11f5a8f6a6508",
+    "transport": "b266a2a8796270a01b30ed3b8c5db1c7b8ae2a4cc95f1e7161f954227411e04a",
+    "protocol": "46e39334e0b0a37a59db60d098c5d5420f78d9a84025e8c618a0cc75a6b7c847",
+    "index": "7e872b79086e5783a6472117772dbac8223db070502e1e051b96b88b5a5338c5"
+  },
+  "red_fixture": "Exact S via transpileModule ES2022, import suffixes .js -> .mjs only",
+  "commands": {
+    "unit_red": "W401_SDK_FIXTURE=<fresh exact-S artifact> W401_UPSTREAM_PEER=<S fake peer> npx vitest run sdk/typescript/src/lifecycle.test.ts --maxWorkers=1",
+    "real_red": "npm run build; npm run build --prefix sdk/typescript; npx vitest run sdk/typescript/src/real-sidecar.test.ts --maxWorkers=1 (S client before adapters)",
+    "final_green": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run sdk/typescript/src scripts/run-windows-core-tests.test.ts src/sidecar/turn-cancel-scope.test.ts src/cli/import-operator-only.test.ts --maxWorkers=1"
+  },
+  "runs": [
+    {
+      "name": "red",
+      "passed": 0,
+      "failed": 28,
+      "skipped": 0,
+      "files": 1,
+      "failed_cases": [
+        "W40.1 turn ownership isolates two concurrent runs and one approval with the serial peer",
+        "W40.1 turn ownership isolates two concurrent runs and one approval with the upstream peer",
+        "W40.1 turn ownership answers a duplicated approval ID only once and never forwards persistent grants",
+        "W40.1 turn ownership denies absent and rejected approval handlers once",
+        "W40.1 turn ownership aborts a client-queued run without sending cancel or stopping its predecessor",
+        "W40.1 turn ownership serializes start_session replacement and refuses stale handles without crossing events",
+        "W40.1 turn ownership awaits cancel acknowledgement before dispatching the next turn",
+        "W40.1 turn ownership preserves closed errors without reflecting remote text: closed-error",
+        "W40.1 turn ownership preserves closed errors without reflecting remote text: unknown-error",
+        "W40.1 turn ownership closes synchronous launch errors without leaking binary values",
+        "W40.1 turn ownership closes synchronous launch errors without leaking cwd values",
+        "W40.1 turn ownership refuses marked child launch before spawn, even if env tries to clear the marker",
+        "W40.1 bounded SDK ownership returning a queued stream drops only that operation",
+        "W40.1 bounded SDK ownership returning an active stream cancels once and releases the next owner",
+        "W40.1 bounded SDK ownership enforces the buffer byte budget independently of the event count",
+        "W40.1 bounded SDK ownership enforces the history byte budget independently of the event count",
+        "W40.1 bounded SDK ownership rejects an oversized queued prompt before it can retain or dispatch it",
+        "W40.1 bounded SDK ownership expires an unanswered request and rejects later calls with the same closed error",
+        "W40.1 bounded SDK ownership invalidates a late approval and bounds callbacks that ignore cancellation",
+        "W40.1 bounded SDK ownership closing settles active and queued streams without orphaning their result promises",
+        "W40.1 bounded SDK ownership fails closed on large-frame and settles queued work",
+        "W40.1 bounded SDK ownership fails closed on malformed and settles queued work",
+        "W40.1 bounded SDK ownership bounds overflow-events and cancels before the next dispatch",
+        "W40.1 bounded SDK ownership bounds overflow-history and cancels before the next dispatch",
+        "W40.1 bounded SDK ownership rejects excess queued work while its active turn remains usable",
+        "W40.1 bounded SDK ownership bounds unanswered requests and invalidates the process on overflow",
+        "W40.1 bounded SDK ownership bounds stderr bytes and does not append diagnostics to closed exit errors",
+        "W40.1 bounded SDK ownership retains at most 8 KiB of multibyte stderr, and releases it on exit"
+      ]
+    },
+    {
+      "name": "real-red",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "files": 1,
+      "failed_cases": [
+        "drives the actual compiled sidecar offline: ownership, approval, cancel, replacement and closed errors"
+      ]
+    },
+    {
+      "name": "extra-red",
+      "passed": 0,
+      "failed": 2,
+      "skipped": 29,
+      "files": 1,
+      "failed_cases": [
+        "W40.1 bounded SDK ownership denies an unserializable or oversized approval decision once: oversized",
+        "W40.1 bounded SDK ownership denies an unserializable or oversized approval decision once: cyclic"
+      ]
+    },
+    {
+      "name": "teardown-red",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 30,
+      "files": 1,
+      "failed_cases": [
+        "W40.1 bounded SDK ownership gives the owned sidecar a bounded shutdown opportunity after a fatal frame"
+      ]
+    },
+    {
+      "name": "owner-red",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 31,
+      "files": 1,
+      "failed_cases": [
+        "W40.1 turn ownership never invokes approval callbacks for a prompt without its owning session"
+      ]
+    },
+    {
+      "name": "final-green",
+      "passed": 61,
+      "failed": 0,
+      "skipped": 0,
+      "files": 7,
+      "failed_cases": []
+    }
+  ],
+  "gates": {
+    "npm ci": "passed, 557 packages; no root lock/package change",
+    "npm run build": "passed, actual root tsc + starter skill copy, separate from SDK",
+    "npm run build --prefix sdk/typescript": "passed after final code changes",
+    "npm run typecheck:tests --prefix sdk/typescript": "passed; all SDK source/tests explicitly covered",
+    "npm run lint": "passed",
+    "npm run imports:check": "passed",
+    "npm run typecheck:tests": "only pre-existing TS2345 x2 fingerprint drift at src/agent/step-executor.test.ts:6493; byte-identical to clean baseline verified during #370; no ledger change",
+    "npm run docs:check": "passed; checksum-verified archive bytes restored after checkout CRLF; no archive diff"
+  },
+  "baseline_type_log_identical": true,
+  "real_process": {
+    "binary": "root dist/sidecar/main.js",
+    "client": "emitted SDK",
+    "offline": true,
+    "state": "synthetic temporary only",
+    "LLM": "scripted loopback HTTP/SSE, no model",
+    "egress_attempt_log": "empty",
+    "approved_writes": 0,
+    "explicit_denials": 1,
+    "active_cancel_disconnected_held_http": true
+  },
+  "ci_build_policy": "Root build -> SDK build -> SDK test types -> Vitest; both Linux/Windows set #372 prebuilt flag. No per-file SDK build, missing artifacts fail, no skip.",
+  "unchanged_production": [
+    "src/sidecar/main.ts",
+    "src/sidecar/message-router.ts",
+    "src/runtime",
+    "src/cli",
+    "src/llm",
+    "src/local-llm",
+    "src/tools/fusion",
+    "package.json",
+    "package-lock.json"
+  ],
+  "history": "#370 observations and script preserved; #372 prerequisite resolved separately",
+  "not_run": [
+    "full global suite",
+    "full Windows core suite",
+    "live-model/paid-provider evals"
+  ],
+  "independent_review": "not performed; coordinated separately",
+  "artifact_reuse_check": {
+    "command": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run src/sidecar/main-entry.test.ts sdk/typescript/src/real-sidecar.test.ts --maxWorkers=1",
+    "passed": 5,
+    "failed": 0,
+    "root_main_and_sdk_index_hash_and_mtime_unchanged": true
+  },
+  "fatal_shutdown_phase_budget_ms": 5000,
+  "followup_shutdown_check": {
+    "passed": 1,
+    "failed": 0,
+    "reason": "default graceful budget aligned with normal close, above the fork turn grace"
+  },
+  "final_code_retest": {
+    "passed": 61,
+    "failed": 0,
+    "files": 7,
+    "workers": 1,
+    "after_final_sdk_build_and_types": true
+  }
+}

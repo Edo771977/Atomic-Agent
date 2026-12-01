@@ -1,252 +1,179 @@
-import { spawn } from "node:child_process";
-import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { HOST_REQUEST_TYPES, SIDECAR_EVENT_TYPES, type AgentEvent, type HostRequestType } from "./protocol.js";
+import { resolveLimits, SdkError, type SdkLimits } from "./limits.js";
 
-import type {
-  AgentEvent,
-  HostRequest,
-  HostRequestType,
-  SidecarMessage,
-  SidecarResponse,
-} from "./protocol.js";
-
-/** A request the sidecar answered with `ok: false`. */
+// Mirrors the fork's closed request-error vocabulary, never server text.
+export const REQUEST_ERROR_MESSAGES = {
+  invalid_request: "no active runtime — call start_session first", unknown_method: "Unknown request method.",
+  invalid_params: "Invalid request parameters.", session_mismatch: "The requested session is not active.",
+  session_busy: "The active session changed. Submit the request again.", handler_failed: "The request failed.",
+} as const;
 export class AtomicAgentError extends Error {
-  readonly code: string | undefined;
-  readonly requestType: HostRequestType;
-
-  constructor(message: string, requestType: HostRequestType, code?: string) {
-    super(message);
-    this.name = "AtomicAgentError";
-    this.code = code;
-    this.requestType = requestType;
+  readonly code: keyof typeof REQUEST_ERROR_MESSAGES;
+  constructor(readonly requestType: HostRequestType, code: unknown) {
+    const safe = typeof code === "string" && Object.hasOwn(REQUEST_ERROR_MESSAGES, code)
+      ? code as keyof typeof REQUEST_ERROR_MESSAGES : "handler_failed";
+    super(REQUEST_ERROR_MESSAGES[safe]); this.name = "AtomicAgentError"; this.code = safe;
   }
 }
-
-/** The sidecar process could not start, or exited while work was pending. */
 export class SidecarExitedError extends Error {
-  readonly exitCode: number | null;
-  readonly signal: NodeJS.Signals | null;
-  /** The last few KB the process wrote to stderr. */
-  readonly stderr: string;
-
-  constructor(
-    message: string,
-    exitCode: number | null,
-    signal: NodeJS.Signals | null,
-    stderr: string,
-  ) {
-    super(stderr.trim() ? `${message}\n${stderr.trim()}` : message);
+  /** Raw stderr is withheld; retained only as an empty compatibility field. */
+  readonly stderr = "";
+  constructor(readonly exitCode: number | null, readonly signal: NodeJS.Signals | null, startFailed = false) {
+    super(startFailed ? "Could not start the sidecar. Check the executable on PATH or pass binary explicitly." : "The sidecar process exited.");
     this.name = "SidecarExitedError";
-    this.exitCode = exitCode;
-    this.signal = signal;
-    this.stderr = stderr;
   }
 }
-
 export interface SidecarConnectionOptions {
-  /** Command to run. A `.js` / `.mjs` / `.cjs` path is run with the current Node. */
-  binary: string;
-  args: string[];
-  cwd?: string;
-  env?: Record<string, string | undefined>;
+  binary: string; args: string[]; cwd?: string; env?: Record<string, string | undefined>;
+  limits?: Partial<SdkLimits>;
+  /** @internal */ onFailure?: (error: Error) => void;
 }
-
-type EventListener = (event: AgentEvent) => void;
-
-interface Pending {
-  type: HostRequestType;
-  resolve: (payload: unknown) => void;
-  reject: (error: Error) => void;
+type Pending = { type: HostRequestType; resolve: (value: unknown) => void; reject: (error: Error) => void; timer: NodeJS.Timeout };
+const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+/** Freeze the queued operation's JSON value within one wire-frame budget. */
+export function snapshotPayload<T>(value: T, maxBytes: number): T {
+  let json: string;
+  try { json = JSON.stringify(value); } catch { throw new SdkError("invalid_options"); }
+  if (typeof json !== "string") throw new SdkError("invalid_options");
+  // The fixed envelope (UUID, kind and method name) occupies less than 256 bytes.
+  if (Buffer.byteLength(json) > maxBytes - 256) throw new SdkError("protocol_error");
+  return JSON.parse(json) as T;
 }
-
-const STDERR_TAIL_BYTES = 8 * 1024;
-
-/**
- * One `atomic-agent-sidecar` child process and the NDJSON framing over its
- * stdin/stdout. Requests are matched to responses by `correlationId`;
- * every event is handed to the listeners. Mirrors the agent's own
- * `StdioProtocol` (src/sidecar/stdio-protocol.ts) from the host side.
- */
 export class SidecarConnection {
+  readonly limits: Readonly<SdkLimits>;
   private child: ChildProcessWithoutNullStreams | null = null;
-  private buffer = "";
-  private stderrTail = "";
+  private buffer = Buffer.alloc(0);
+  private stderrTail = Buffer.alloc(0);
   private readonly pending = new Map<string, Pending>();
-  private readonly listeners = new Set<EventListener>();
-  private exited: SidecarExitedError | null = null;
-  private exitPromise: Promise<void> | null = null;
-
-  constructor(private readonly options: SidecarConnectionOptions) {}
-
-  get isRunning(): boolean {
-    return this.child !== null && this.exited === null;
-  }
-
-  /** Spawn the process if it is not running yet. Idempotent. */
+  private readonly listeners = new Set<(event: AgentEvent) => void>();
+  private failure: Error | undefined;
+  private exitPromise: Promise<void> | undefined;
+  private didExit = false;
+  private closePromise: Promise<void> | undefined;
+  private shutdownSent = false;
+  constructor(private readonly options: SidecarConnectionOptions) { this.limits = resolveLimits(options.limits); }
+  get isRunning(): boolean { return this.child !== null && !this.failure && !this.didExit; }
+  get error(): Error | undefined { return this.failure; }
   start(): void {
-    if (this.child) {
-      if (this.exited) throw this.exited;
-      return;
+    if (this.failure) throw this.failure;
+    if (this.child) return;
+    if (Object.keys(process.env).some(key => key.toUpperCase() === "ATOMIC_AGENT_TOOL_CHILD" && process.env[key] !== undefined)) {
+      const error = new SdkError("tool_child"); this.fail(error); throw error;
     }
     const { binary, args, cwd, env } = this.options;
-    const runWithNode = /\.(c|m)?js$/i.test(binary);
-    const command = runWithNode ? process.execPath : binary;
-    const argv = runWithNode ? [binary, ...args] : args;
-    const child = spawn(command, argv, {
-      cwd,
-      env: { ...process.env, ...env },
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    this.child = child;
-
-    child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => this.ingest(chunk));
-    child.stderr.setEncoding("utf8");
-    child.stderr.on("data", (chunk: string) => {
-      this.stderrTail = (this.stderrTail + chunk).slice(-STDERR_TAIL_BYTES);
-    });
-    // The child can die between our write and its read; a stdin with no
-    // `error` listener would turn that EPIPE into an uncaught exception.
-    child.stdin.on("error", () => {});
-
-    this.exitPromise = new Promise<void>((resolve) => {
-      child.once("error", (err) => {
-        const hint =
-          (err as NodeJS.ErrnoException).code === "ENOENT"
-            ? ` (is "${binary}" installed and on PATH? pass { binary } to point at it)`
-            : "";
-        this.fail(
-          new SidecarExitedError(
-            `failed to start atomic-agent sidecar: ${err.message}${hint}`,
-            null,
-            null,
-            this.stderrTail,
-          ),
-        );
-        resolve();
-      });
-      child.once("exit", (code, signal) => {
-        this.fail(
-          new SidecarExitedError(
-            `atomic-agent sidecar exited (code ${code ?? "null"}${signal ? `, signal ${signal}` : ""})`,
-            code,
-            signal,
-            this.stderrTail,
-          ),
-        );
-        resolve();
-      });
-    });
-  }
-
-  onEvent(listener: EventListener): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
-  /** Send one request and resolve with the response payload. */
-  request<TResult = unknown, TPayload = unknown>(
-    type: HostRequestType,
-    payload: TPayload,
-  ): Promise<TResult> {
-    this.start();
-    if (this.exited) return Promise.reject(this.exited);
-    const id = randomUUID();
-    const message: HostRequest<HostRequestType, TPayload> = {
-      kind: "request",
-      id,
-      type,
-      payload,
-    };
-    return new Promise<TResult>((resolve, reject) => {
-      this.pending.set(id, {
-        type,
-        resolve: resolve as (payload: unknown) => void,
-        reject,
-      });
-      this.child?.stdin.write(`${JSON.stringify(message)}\n`);
-    });
-  }
-
-  /**
-   * Stop the process: close stdin (the sidecar exits on EOF once its work
-   * is done), then SIGTERM and finally SIGKILL if it is still around.
-   */
-  async close(timeoutMs = 5000): Promise<void> {
-    const child = this.child;
-    if (!child || this.exited) return;
-    child.stdin.end();
-    if (await this.waitForExit(timeoutMs)) return;
-    child.kill("SIGTERM");
-    if (await this.waitForExit(timeoutMs)) return;
-    child.kill("SIGKILL");
-    await this.waitForExit(timeoutMs);
-  }
-
-  private async waitForExit(timeoutMs: number): Promise<boolean> {
-    if (!this.exitPromise) return true;
-    let timer: NodeJS.Timeout | undefined;
-    const timeout = new Promise<false>((resolve) => {
-      timer = setTimeout(() => resolve(false), timeoutMs);
-    });
-    const done = await Promise.race([
-      this.exitPromise.then(() => true as const),
-      timeout,
-    ]);
-    clearTimeout(timer);
-    return done;
-  }
-
-  private fail(error: SidecarExitedError): void {
-    if (this.exited) return;
-    this.exited = error;
-    for (const pending of this.pending.values()) pending.reject(error);
-    this.pending.clear();
-  }
-
-  private ingest(chunk: string): void {
-    this.buffer += chunk;
-    let newline = this.buffer.indexOf("\n");
-    while (newline !== -1) {
-      const line = this.buffer.slice(0, newline).trim();
-      this.buffer = this.buffer.slice(newline + 1);
-      if (line) this.handleLine(line);
-      newline = this.buffer.indexOf("\n");
-    }
-  }
-
-  private handleLine(line: string): void {
-    let message: SidecarMessage;
+    const node = /\.(c|m)?js$/i.test(binary);
+    let child: ChildProcessWithoutNullStreams;
     try {
-      message = JSON.parse(line) as SidecarMessage;
+      child = spawn(node ? process.execPath : binary, node ? [binary, ...args] : args, {
+        cwd, env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
+      });
     } catch {
-      // Not a protocol frame (a stray console.log in the child). Skip it.
-      return;
+      const error = new SidecarExitedError(null, null, true); this.fail(error); throw error;
     }
-    if (message.kind === "response") {
-      this.handleResponse(message);
-    } else if (message.kind === "event") {
-      for (const listener of [...this.listeners]) listener(message as AgentEvent);
+    this.child = child;
+    child.stdout.on("data", (chunk: Buffer) => this.ingest(chunk));
+    child.stdout.on("end", () => { if (this.buffer.length) this.fail(new SdkError("protocol_error")); });
+    child.stderr.on("data", (chunk: Buffer) => { this.stderrTail = Buffer.from(Buffer.concat([this.stderrTail, chunk]).subarray(-8192)); });
+    child.stdin.on("error", () => this.fail(new SidecarExitedError(null, null)));
+    this.exitPromise = new Promise(resolve => {
+      child.once("error", () => { this.didExit = true; this.fail(new SidecarExitedError(null, null, true)); resolve(); });
+      child.once("close", (code, signal) => {
+        this.didExit = true; this.fail(new SidecarExitedError(code, signal)); this.stderrTail = Buffer.alloc(0); resolve();
+      });
+    });
+  }
+  onEvent(listener: (event: AgentEvent) => void): () => void {
+    if (this.failure) throw this.failure;
+    if (this.listeners.size >= this.limits.maxPendingRequests) throw new SdkError("request_limit");
+    this.listeners.add(listener); return () => { this.listeners.delete(listener); };
+  }
+  request<TResult = unknown, TPayload = unknown>(type: HostRequestType, payload: TPayload): Promise<TResult> {
+    try { this.start(); } catch (error) { return Promise.reject(error); }
+    if (this.failure) return Promise.reject(this.failure);
+    if (!HOST_REQUEST_TYPES.includes(type) || (type === "approval_response" && record(payload) && ("grant" in payload || "grantHost" in payload))) {
+      return Promise.reject(new SdkError("invalid_options"));
+    }
+    if (this.pending.size >= this.limits.maxPendingRequests) {
+      const error = new SdkError("request_limit"); this.fail(error); return Promise.reject(error);
+    }
+    const id = randomUUID();
+    let frame: string;
+    try { frame = JSON.stringify({ kind: "request", id, type, payload }) + "\n"; }
+    catch { return Promise.reject(new SdkError("invalid_options")); }
+    if (Buffer.byteLength(frame) > this.limits.maxFrameBytes) return Promise.reject(new SdkError("protocol_error"));
+    return new Promise<TResult>((resolve, reject) => {
+      const timer = setTimeout(() => this.fail(new SdkError("request_timeout")), this.limits.requestTimeoutMs);
+      this.pending.set(id, { type, resolve: resolve as (v: unknown) => void, reject, timer });
+      if (type === "shutdown") this.shutdownSent = true;
+      this.child!.stdin.write(frame, error => { if (error) this.fail(new SidecarExitedError(null, null)); });
+    });
+  }
+  close(timeoutMs = 5000): Promise<void> {
+    if (!this.closePromise) this.closePromise = this.stop(Number.isFinite(timeoutMs) ? Math.max(1, Math.min(60_000, timeoutMs)) : 5000);
+    return this.closePromise;
+  }
+  private async stop(timeoutMs: number): Promise<void> {
+    this.fail(new SdkError("closed"), false);
+    if (!this.child || this.didExit) return;
+    // Reserve one small control frame for teardown, even when pending capacity
+    // was exhausted. The fork still owns cancellation and worker shutdown.
+    const shutdown = !this.shutdownSent && !this.child.stdin.destroyed && !this.child.stdin.writableEnded;
+    if (shutdown) this.shutdownSent = true;
+    this.child.stdin.end(shutdown ? JSON.stringify({ kind: "request", id: randomUUID(), type: "shutdown", payload: {} }) + "\n" : undefined);
+    if (await this.waitExit(timeoutMs)) return;
+    this.child.kill("SIGTERM");
+    if (await this.waitExit(timeoutMs)) return;
+    this.child.kill("SIGKILL");
+    if (!await this.waitExit(timeoutMs)) throw new SidecarExitedError(null, null);
+  }
+  private async waitExit(ms: number): Promise<boolean> {
+    if (!this.exitPromise || this.didExit) return true;
+    let timer: NodeJS.Timeout | undefined;
+    const result = await Promise.race([this.exitPromise.then(() => true), new Promise<false>(resolve => { timer = setTimeout(() => resolve(false), ms); })]);
+    clearTimeout(timer); return result;
+  }
+  private fail(error: Error, kill = true): void {
+    if (this.failure) return;
+    this.failure = error; this.buffer = Buffer.alloc(0);
+    for (const pending of this.pending.values()) { clearTimeout(pending.timer); pending.reject(error); }
+    this.pending.clear(); this.listeners.clear();
+    try { this.options.onFailure?.(error); } catch { /* Observers cannot prevent teardown. */ }
+    if (kill && this.child && !this.didExit) void this.close(5000).catch(() => {});
+  }
+  private ingest(chunk: Buffer): void {
+    if (this.failure) return;
+    let offset = 0;
+    while (offset < chunk.length) {
+      const newline = chunk.indexOf(10, offset);
+      const end = newline < 0 ? chunk.length : newline;
+      if (this.buffer.length + end - offset > this.limits.maxFrameBytes) { this.fail(new SdkError("protocol_error")); return; }
+      this.buffer = Buffer.concat([this.buffer, chunk.subarray(offset, end)]);
+      offset = end + 1;
+      if (newline < 0) return;
+      const line = this.buffer.toString("utf8"); this.buffer = Buffer.alloc(0);
+      if (!line.trim()) continue;
+      // Preserve upstream's bounded boot-log tolerance. A JSON-looking
+      // malformed frame is fatal; arbitrary text is never retained.
+      if (!/^[\s]*[\[{]/.test(line)) continue;
+      try { this.dispatch(JSON.parse(line)); }
+      catch { this.fail(new SdkError("protocol_error")); }
+      if (this.failure) return;
     }
   }
-
-  private handleResponse(response: SidecarResponse): void {
-    const pending = this.pending.get(response.correlationId);
-    if (!pending) return;
-    this.pending.delete(response.correlationId);
-    if (response.ok) {
-      pending.resolve(response.payload);
-    } else {
-      pending.reject(
-        new AtomicAgentError(
-          response.error?.message ?? `${pending.type} failed`,
-          pending.type,
-          response.error?.code,
-        ),
-      );
-    }
+  private dispatch(message: unknown): void {
+    if (!record(message) || typeof message.id !== "string") throw new SdkError("protocol_error");
+    if (message.kind === "response") {
+      if (typeof message.correlationId !== "string" || typeof message.ok !== "boolean") throw new SdkError("protocol_error");
+      const pending = this.pending.get(message.correlationId);
+      if (!pending) return;
+      this.pending.delete(message.correlationId); clearTimeout(pending.timer);
+      if (message.ok) pending.resolve(message.payload);
+      else pending.reject(new AtomicAgentError(pending.type, record(message.error) ? message.error.code : undefined));
+    } else if (message.kind === "event") {
+      if (!SIDECAR_EVENT_TYPES.includes(message.type as never) || !record(message.payload)) throw new SdkError("protocol_error");
+      for (const listener of [...this.listeners]) listener(message as unknown as AgentEvent);
+    } else throw new SdkError("protocol_error");
   }
 }

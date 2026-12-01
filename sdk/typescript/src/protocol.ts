@@ -8,9 +8,8 @@
  * fails when the request/event name lists drift from the source file;
  * update this file in the same change as the sidecar.
  *
- * Fields are copied as the sidecar sends them. A few types the agent
- * keeps elsewhere (approval category, risk level) are widened to `string`
- * here so a newer agent with a new value does not break older SDK users.
+ * Core payloads, approval categories and risk levels match the fork.
+ * Project-specific event views stay opaque in this standalone package.
  */
 
 export const HOST_REQUEST_TYPES = [
@@ -23,6 +22,14 @@ export const HOST_REQUEST_TYPES = [
   "get_session",
   "compact_session",
   "get_compaction",
+  "get_provider_restriction",
+  "get_project",
+  "project_decision",
+  "project_backlog_decision",
+  "list_projects",
+  "forget_project",
+  "resume_project",
+  "get_project_problem",
   "skill_install",
   "skill_uninstall",
   "skill_list",
@@ -33,6 +40,9 @@ export const HOST_REQUEST_TYPES = [
 export type HostRequestType = (typeof HOST_REQUEST_TYPES)[number];
 
 export const SIDECAR_EVENT_TYPES = [
+  "budget_notice",
+  "project_gate",
+  "fusion_director_notice",
   "compaction_started",
   "compaction_progress",
   "compaction_completed",
@@ -110,12 +120,16 @@ export type SidecarMessage = HostRequest | SidecarEvent | SidecarResponse;
 export interface StartSessionPayload {
   workingDir: string;
   metadata?: Record<string, unknown>;
+  capabilities?: { project?: boolean };
 }
 
 export interface SendMessagePayload {
   sessionId: string;
   text: string;
   maxSteps?: number;
+  director?: string;
+  worker?: string;
+  reviewer?: string;
 }
 
 export interface SteerMessagePayload {
@@ -281,13 +295,13 @@ export interface ApprovalRequestPayload {
   approvalId: string;
   sessionId: string;
   tool: string;
-  category?: string;
+  category?: ApprovalCategory;
   reason: string;
   preview?: string;
   affectedResources?: string[];
   commandShape?: string;
   riskNote?: string;
-  riskLevel?: string;
+  riskLevel?: "low" | "medium" | "high";
   riskReason?: string;
   canSession?: boolean;
   grantHost?: string;
@@ -323,6 +337,8 @@ export interface SessionCompletedPayload {
 }
 
 export interface SessionFailedPayload {
+  code?: string;
+  advice?: string;
   sessionId: string;
   error: string;
   category?: string;
@@ -359,6 +375,9 @@ export interface CompactionPayload {
 
 /** Payload type for each event name. */
 export interface SidecarEventPayloads {
+  budget_notice: { type: "budget_notice"; sessionId: string; providerId: string; reason: "soft" | "meter" | "clamp"; text: string };
+  project_gate: { sessionId: string; view: unknown };
+  fusion_director_notice: { type: "fusion_director_notice"; sessionId: string; member: string; reason: "only" | "default" | "codex-direct-tasks" | "fell-over"; text: string };
   compaction_started: CompactionPayload;
   compaction_progress: CompactionPayload;
   compaction_completed: CompactionPayload;
@@ -398,3 +417,5 @@ export interface SidecarEventPayloads {
 export type AgentEvent = {
   [K in SidecarEventType]: SidecarEvent<K, SidecarEventPayloads[K]>;
 }[SidecarEventType];
+
+export type ApprovalCategory = "fs_write_workspace" | "fs_write_home" | "fs_trash" | "http" | "http_write" | "shell" | "shell_dangerous" | "script" | "proc_kill" | "git_remote" | "browser_nonweb" | "browser_commit" | "browser_secret" | "browser_offsite" | "browser_site_tool" | "trust_config" | "publish" | "email" | "fusion_fanout" | "fs_read_outside" | "state_secret" | "paid_generation" | "screen_control" | "screen_capture" | "local_model_restart" | "hook_ask" | "verify_page_local" | "verify_ui_detector" | "user_question" | "session_cross" | "other";

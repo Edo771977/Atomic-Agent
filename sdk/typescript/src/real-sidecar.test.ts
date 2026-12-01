@@ -61,8 +61,9 @@ it("drives the actual compiled sidecar offline: ownership, approval, cancel, rep
       ATOMIC_AGENT_GRAMMARS_DIR: join(root, "grammars"), ATOMIC_AGENT_LLAMA_COMPLETION_RETRIES: "0", ATOMIC_AGENT_LLAMA_HEALTH_RETRIES: "0",
       NODE_OPTIONS: `--import=${pathToFileURL(join(root, "scripts/net-intercept-preload.mjs")).href}`, ATOMIC_AGENT_NET_INTERCEPT_LOG: egress });
     low = new SidecarConnection({ binary, args: [], cwd: workspace, env });
-    await expect(low.request("get_session", { sessionId: "private-fixture-token/path" })).rejects.toMatchObject({
-      name: "AtomicAgentError", code: "invalid_params", message: "Invalid request parameters." });
+    const closedError = await low.request("get_session", { sessionId: "private-fixture-token/path" }).catch(e => e);
+    expect(closedError).toBeInstanceOf(AtomicAgentError);
+    expect(closedError).toMatchObject({ code: "invalid_params", message: "Invalid request parameters." });
     await low.request("shutdown", {}); await low.close(3000);
     const approval = vi.fn(async () => false);
     agent = new AtomicAgent({ binary, cwd: workspace, env, onApprovalRequest: approval, limits: { requestTimeoutMs: 20_000 } });
@@ -89,7 +90,6 @@ it("drives the actual compiled sidecar offline: ownership, approval, cancel, rep
     expect(users(await next.run("replacement"))).toEqual(["replacement"]);
     await agent.close(3000);
     await expect(agent.ping()).rejects.toBeInstanceOf(Error);
-    expect(AtomicAgentError.prototype).toBeInstanceOf(Error);
     expect(readFileSync(egress, "utf8")).toBe("");
   } finally {
     await agent?.close(1000).catch(() => {}); await low?.close(1000).catch(() => {});
