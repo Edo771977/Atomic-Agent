@@ -16,14 +16,14 @@ function completion(content: string, extra: Partial<CompletionResult> = {}): Com
     cacheHitTokens: 0, slotId: -1, modelId: "inert-fixture", ...extra };
 }
 
-async function run(content: string, transport: ToolCallTransport, grammarSkipped = false) {
+async function run(content: string, transport: ToolCallTransport, grammarSkipped = false, extra: Partial<CompletionResult> = {}) {
   const registry = new ToolRegistry();
   for (const name of ["test.noop", "reply", "finish"]) registry.register({
     name, description: "inert fixture", readonly: true,
     run: async args => compressToolResult({ tool: name, status: "ok", output: String(args.text ?? args.summary ?? "fixture") }),
   });
   const dispatch = vi.spyOn(registry, "invoke");
-  const provider = vi.fn(async () => completion(content, grammarSkipped ? { grammarSkipped: true } : {}));
+  const provider = vi.fn(async () => completion(content, { ...extra, ...(grammarSkipped ? { grammarSkipped: true } : {}) }));
   const outcome = await executeStep({
     session: createEmptySessionState({ id: "tagged-admission", workingDir: "/fixture" }),
     toolDescriptors: [], skillCatalog: [], stepIndex: 0, signal: new AbortController().signal,
@@ -37,6 +37,16 @@ async function run(content: string, transport: ToolCallTransport, grammarSkipped
 
 describe("tagged call text stays outside dispatch", () => {
   for (const transport of ["grammar", "native_tools"] as const) {
+    it.each([
+      `\`\`\`\`xml\n${unknownBlock}\n\`\`\``,
+      `~~~xml\n${unknownBlock}\n\`\`\``,
+      "<tool_call>\n<function=unregistered.example>\n<parameter=query>cut",
+    ])(`holds an unclosed or mismatched tagged example (${transport}): %s`, async text => {
+      const { outcome, dispatch } = await run(text, transport, transport === "grammar");
+      expect(outcome.terminal).toBeNull();
+      expect(dispatch).not.toHaveBeenCalled();
+      expect(outcome.trimmedBatchNotice).toContain("<tool_call>");
+    });
     it(`holds an unparsed tagged block (${transport})`, async () => {
       const { outcome, dispatch, provider } = await run(unknownBlock, transport, transport === "grammar");
       expect(outcome.terminal).toBeNull();
@@ -60,4 +70,23 @@ describe("tagged call text stays outside dispatch", () => {
       expect(provider).toHaveBeenCalledTimes(1);
     });
   }
+  it("runs only the genuine native call once and describes the unparsed tagged text honestly", async () => {
+    const { outcome, dispatch, provider } = await run(unknownBlock, "native_tools", false, {
+      toolCalls: [{ id: "real-native", type: "function", function: { name: "test.noop", arguments: "{}" } }],
+    });
+    expect(outcome.terminal).toBeNull();
+    expect(dispatch.mock.calls.map(([name]) => name)).toEqual(["test.noop"]);
+    expect(outcome.toolResults).toHaveLength(1);
+    expect(outcome.toolResults[0]?.status).toBe("ok");
+    expect(outcome.trimmedBatchNotice).toContain("<tool_call>");
+    expect(outcome.trimmedBatchNotice).not.toContain("Nothing ran");
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
+  it("does not hold a native answer whose tagged example is confined to reasoning", async () => {
+    const { outcome, dispatch, provider } = await run("A plain answer.", "native_tools", false, { reasoningContent: unknownBlock });
+    expect(outcome.terminal).toBe("turn");
+    expect(dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+    expect(outcome.toolCalls[0]?.args.text).toBe("A plain answer.");
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
 });
