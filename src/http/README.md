@@ -16,6 +16,7 @@ C3b keeps /api/import/facts/* (#1642) unavailable. No scope or capability is add
 C4a defers the four /api/files folder/status routes from upstream #1697. No scope or capability is added. Reopening requires read/admin classification, per-token visibility and person-mediated folder admission that an inherited owner key cannot forge. [Candidate review](../../docs/reviews/c4a-files-index.md).
 
 - [http-server.ts](http-server.ts)
+- [tool-consent-channel.ts](tool-consent-channel.ts): per-execution HTTP over a local socket/named pipe, for child CLI requests to the existing ApprovalGate. It verifies live process/execution identity and exposes no approval-resolution operation or public serve route. [Contract and platform limits](../cli/docs/tool-runtime-boundary.md).
 - [route-sessions.ts](route-sessions.ts)
 - [route-mcp.ts](route-mcp.ts)
 - [route-offline-mode.ts](route-offline-mode.ts): `GET`/`POST /api/offline-mode`, the network kill switch and its egress counter ([offline mode](../llm/docs/offline-network.md))
