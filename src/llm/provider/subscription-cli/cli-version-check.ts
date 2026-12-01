@@ -189,7 +189,7 @@ async function readVerdict(input: CliVersionCheckInput): Promise<CliVersionVerdi
 export function noteOutdatedCli(err: unknown, verdict: CliVersionVerdict | null): unknown {
   if (!verdict?.outdated || verdict.message === null) return err;
   if (!(err instanceof SubscriptionCliInvocationError)) return err;
-  if (err.failureKind === "limit_reached") return err;
+  if (err.failureKind === "limit_reached" || err.failureKind === "plan_required") return err;
   Object.assign(err, { cliVersionOutdated: true });
   // `cli-exit-hint.ts` already said "may be older" for a refused flag.
   if (!err.message.includes("may be older than this version")) {

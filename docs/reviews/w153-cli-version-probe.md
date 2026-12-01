@@ -24,6 +24,8 @@ Il probe usa soltanto `--version`, senza prompt, extraArgs, login o refresh. Pas
 
 Il deadline condiviso non supera 3 s e annulla il runner quando scade. Un singolo chiamante può annullare la propria attesa senza annullare quella di altri. Offline e cancellazione sono ricontrollati prima del dispatch; il ramo con schema su file ricontrolla anche dopo la scrittura. Un observer che lancia non rende fatale l'avviso. Lo stato confronta il core numerico di una versione con suffisso prerelease.
 
+Dopo i gate verdi del primo candidato, main è avanzata a `5fbd35727`, includendo #399 e la classificazione `plan_required` prima assente. Il conflitto nei test dei tag conserva entrambe le coperture. Una nuova regressione ha osservato **1 FAIL / 14 PASS**: il rifiuto atteso veniva prefissato con consiglio sulla versione. Il guard upstream per quel tipo viene ora ripristinato sulla base che lo supporta; classificazione e soppressione dei rifiuti personali restano di main.
+
 La cache diagnostica è un'eccezione di durata processo già prevista dai sorgenti, distinta dalle credenziali: chiave CLI/binario/cwd/piattaforma, valori normalizzati e nessun output grezzo. Dopo un aggiornamento del binario si riavvia l'agente. Un probe lento dà versione sconosciuta, senza qualificare un backend come disponibile né cambiare modello/provider. I runner conservano le barriere runtime di #351; la CLI continua ad avere i permessi filesystem dell'utente, limite preesistente.
 
 ## Verifiche
