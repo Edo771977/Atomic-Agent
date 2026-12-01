@@ -40,6 +40,27 @@ describe("recipe links (ATO-1070, the shape ATO-1615 opens)", () => {
     expect(back).toEqual({ ok: true, recipe: RECIPE });
   });
 
+  it.each(["%FF", "%C0%AF", "%E2%82", "%ED%A0%80", "%F4%90%80%80", "%E2%28%A1", "%", "%G0"])("refuses malformed percent-encoded UTF-8 rather than replacing it (%s)", bytes => {
+    expect(parseRecipeLink(`atomicagent://recipe/open?title=Review&prompt=notes${bytes}`).ok).toBe(false);
+  });
+
+  it.each(["title", "name", "description", "param"])("also rejects malformed UTF-8 in %s", key => {
+    const title = key === "title" || key === "name" ? "" : "title=Review&";
+    const prompt = key === "param" ? "Hello%20{{who}}" : "Hello";
+    const value = key === "param" ? "who=notes%FF" : "notes%FF";
+    expect(parseRecipeLink(`atomicagent://recipe/open?${title}prompt=${prompt}&${key}=${value}`).ok).toBe(false);
+  });
+
+  it("refuses raw unpaired surrogates before URL normalization replaces them", () => {
+    expect(parseRecipeLink("atomicagent://recipe/open?title=Review&prompt=notes\ud800").ok).toBe(false);
+  });
+
+  it("round-trips valid Unicode including an intentional replacement character", () => {
+    const unicode: Recipe = { version: 1, title: "Caffè 東京 😀", description: "Résumé �", prompt: "Ciao {{who}}. € 中文 😀 � + 100%", params: [{ key: "who", default: "Renée � 😀" }] };
+    expect(parseRecipeLink(link(unicode))).toEqual({ ok: true, recipe: unicode });
+    expect(parseRecipeLink("atomicagent://recipe/open?title=Caf%C3%A9+review&prompt=notes%EF%BF%BD+%F0%9F%98%80+%2B")).toEqual({ ok: true, recipe: { version: 1, title: "Café review", prompt: "notes� 😀 +", params: [] } });
+  });
+
   it("drops a parameter's description, which a link has no room for", () => {
     const withHint: Recipe = { ...RECIPE, params: [{ key: "folder", description: "Where" }, { key: "who" }] };
     const back = parseRecipeLink(link(withHint));

@@ -22,6 +22,17 @@ describe("base recipe inspection is data, never authority", () => {
   it("continues to reject multiple YAML documents", () => {
     expect(parseRecipe("title: First\nprompt: Say hello\n---\ntitle: Second\nprompt: Another task\n").ok).toBe(false);
   });
+  it.each([
+    "? [synthetic-warning-marker]\n: value\n",
+    "params:\n - key: a\n   ? {synthetic-warning-marker: value}\n   : ignored\n",
+    "params: &keys [synthetic-warning-marker]\n? *keys\n: value\n",
+  ])("rejects collection YAML keys before conversion without process warnings (%s)", extra => {
+    const warning = vi.spyOn(process, "emitWarning").mockImplementation(() => {});
+    try {
+      expect(parseRecipe(`title: Review\nprompt: Say hello\n${extra}`).ok).toBe(false);
+      expect(warning).not.toHaveBeenCalled();
+    } finally { warning.mockRestore(); }
+  });
   it.each(["title", "description", "prompt"])("refuses an unpaired surrogate in %s", field => {
     expect(parseRecipe(JSON.stringify({ title: "T", prompt: "Say hello", [field]: "X\ud800" })).ok).toBe(false);
   });
