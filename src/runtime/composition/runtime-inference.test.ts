@@ -17,6 +17,8 @@ import { TurnUsageMeter } from "../../analytics/index.js";
 import { StructuredLogger } from "../../tracing/structured-logger.js";
 import { OpenAiHttpError } from "../../llm/provider/openai/openai-http.js";
 import { DailySpendStore } from "../../session/daily-spend.js";
+import { UsageHistoryStore } from "../../session/usage-history.js";
+import { EMPTY_SESSION_USAGE, SessionUsageLedger } from "../../session/usage-meter.js";
 import { DailySpendLimitError } from "../../llm/reliability/spend-limit-error.js";
 import { connectRuntimeFallback, connectRuntimeProviders, createRuntimeModelContext, createRuntimeProviderReloads, type RuntimeProviders } from "./runtime-inference.js";
 import { FusionTurnBudget } from "../../tools/fusion/turn-budget.js";
@@ -30,7 +32,7 @@ function completion(modelId = "priced-model"): CompletionResult {
   };
 }
 
-const params = { prompt: "request", grammar: "grammar", slotId: -1, sessionId: "turn" };
+const params = { prompt: "request", grammar: "grammar", slotId: -1, sessionId: "turn", usageHistoryOwnerSessionId: "turn" };
 
 describe("runtime provider/context/fallback/reload phases", () => {
   let config: AtomicAgentConfig;
@@ -533,6 +535,110 @@ describe("runtime provider/context/fallback/reload phases", () => {
           content: "answer",
         });
       }
+    });
+  });
+
+  describe("per-day token history (ATO-2352)", () => {
+    function withHistory() {
+      const dir = mkdtempSync(join(tmpdir(), "usage-history-"));
+      const usageHistory = new UsageHistoryStore({ path: join(dir, "usage-history.json"), now: () => Date.UTC(2026, 10, 12, 12) });
+      const fixture = fallback();
+      return { usageHistory, deps: { ...fixture.deps, usageHistory, captureUsageHistory: () => () => true } };
+    }
+
+    it.each([false, true])("classifies a gateway from the served model, not its unpriced default (stream=%s)", async streaming => {
+      config.llm!.providers = config.llm!.providers.map(entry => entry.id === "served"
+        ? { ...entry, baseUrl: "http://127.0.0.1:19001/v1", defaultChatModel: "unpriced-default" } : entry);
+      const fixture = withHistory();
+      const served = providers.providerRegistry.getProvider("served")!;
+      vi.spyOn(served, "complete").mockResolvedValue(completion("priced-model"));
+      vi.spyOn(served, "completeStream").mockImplementation(async function* () { return completion("priced-model"); });
+      const wired = connectRuntimeFallback({}, fixture.deps);
+      if (streaming) { const stream = wired.llmCompleteStream!({ ...params, providerId: "served" }); while (!(await stream.next()).done) { /* drain */ } }
+      else await wired.llmComplete({ ...params, providerId: "served" });
+      expect(fixture.usageHistory.read().days["2026-11-12"]?.[0]).toMatchObject({ billing: "cloud", model: "priced-model", usd: 0,
+        pricedCalls: 0, estimatedCalls: 1, estimatedUsd: 0.00002 });
+    });
+
+    it("does not borrow a priced default for an unpriced served model, but retains a reported bill", async () => {
+      config.llm!.providers = config.llm!.providers.map(entry => entry.id === "served"
+        ? { ...entry, baseUrl: "http://127.0.0.1:19001/v1" } : entry);
+      const fixture = withHistory();
+      const served = providers.providerRegistry.getProvider("served")!;
+      vi.spyOn(served, "complete").mockResolvedValueOnce(completion("unpriced-served"))
+        .mockResolvedValueOnce({ ...completion("unpriced-served"), usage: { ...completion().usage!, costUsd: 0.3 } });
+      const wired = connectRuntimeFallback({}, fixture.deps);
+      await wired.llmComplete({ ...params, providerId: "served" });
+      await wired.llmComplete({ ...params, providerId: "served" });
+      expect(fixture.usageHistory.read().days["2026-11-12"]).toMatchObject([
+        { billing: "local", model: "unpriced-served", usd: 0, estimatedCalls: 0, unpricedCalls: 0 },
+        { billing: "cloud", model: "unpriced-served", usd: 0.3, pricedCalls: 1 },
+      ]);
+    });
+
+    it("does not persist private or unknown owners in unary or streamed completions", async () => {
+      const fixture = withHistory();
+      const allowed = vi.fn(() => undefined);
+      const served = providers.providerRegistry.getProvider("served")!;
+      vi.spyOn(served, "complete").mockResolvedValue(completion());
+      vi.spyOn(served, "completeStream").mockImplementation(async function* () { return completion(); });
+      const wired = connectRuntimeFallback({}, { ...fixture.deps, captureUsageHistory: allowed });
+      await wired.llmComplete({ ...params, providerId: "served", budgetOwnerSessionId: "private-parent" });
+      const stream = wired.llmCompleteStream!({ ...params, providerId: "served", budgetOwnerSessionId: "private-parent" });
+      while (!(await stream.next()).done) { /* drain */ }
+      expect(fixture.usageHistory.read().days).toEqual({});
+      expect(allowed.mock.calls).toEqual([["private-parent"], ["private-parent"]]);
+    });
+
+    it("records the fresh bill once on each resumed/Fusion call without replaying ledger totals", async () => {
+      const fixture = withHistory();
+      const sessionUsage = new SessionUsageLedger();
+      const carried = { ...EMPTY_SESSION_USAGE, costUsd: 9, pricedCalls: 30 };
+      sessionUsage.seed("parent", carried);
+      sessionUsage.forward("worker", "parent");
+      sessionUsage.forward("worker-resumed", "parent");
+      const served = providers.providerRegistry.getProvider("served")!;
+      vi.spyOn(served, "complete").mockResolvedValue({ ...completion(), usage: { ...completion().usage!, costUsd: 0.3 } });
+      const allowed = vi.fn(() => () => true);
+      const wired = connectRuntimeFallback({}, { ...fixture.deps, sessionUsage, captureUsageHistory: allowed });
+      await wired.llmComplete({ ...params, sessionId: "worker", budgetOwnerSessionId: "parent", providerId: "served" });
+      sessionUsage.seed("parent", carried);
+      await wired.llmComplete({ ...params, sessionId: "worker-resumed", budgetOwnerSessionId: "parent", providerId: "served" });
+      expect(fixture.usageHistory.read().days["2026-11-12"]?.[0]).toMatchObject({ calls: 2, usd: 0.6, pricedCalls: 2 });
+      expect(allowed.mock.calls).toEqual([["parent"], ["parent"]]);
+      expect(sessionUsage.get("parent")?.costUsd).toBeCloseTo(9.6);
+    });
+
+    it("records a streamed priced cloud completion's tokens and cost under today", async () => {
+      const fixture = withHistory();
+      const served = providers.providerRegistry.getProvider("served");
+      if (!served) throw new Error("served fixture missing");
+      vi.spyOn(served, "completeStream").mockImplementation(async function* () {
+        yield { delta: "answer", reasoningDelta: "", done: false };
+        return completion();
+      });
+      const wired = connectRuntimeFallback({}, fixture.deps);
+      if (!wired.llmCompleteStream) throw new Error("stream fixture missing");
+      const stream = wired.llmCompleteStream({ ...params, providerId: "served" });
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+      const row = fixture.usageHistory.read().days["2026-11-12"]?.[0];
+      expect(row).toMatchObject({ billing: "cloud", providerId: "served", model: "priced-model", calls: 1, inputTokens: 10, outputTokens: 5, estimatedCalls: 1, pricedCalls: 0, usd: 0 });
+      expect(row?.estimatedUsd).toBeCloseTo(0.00002);
+    });
+
+    it("records a local completion from its timings, as local and unbilled", async () => {
+      const fixture = withHistory();
+      const localLink = providers.providerRegistry.getProvider("local");
+      if (!localLink) throw new Error("local fixture missing");
+      const local: CompletionResult = { ...completion("local-id"), timing: { promptMs: 1, predictedMs: 2, promptTokens: 300, predictedTokens: 20 }, cacheHitTokens: 100 };
+      delete local.usage;
+      vi.spyOn(localLink, "complete").mockResolvedValue(local);
+      const wired = connectRuntimeFallback({}, fixture.deps);
+      await wired.llmComplete({ ...params, providerId: "local" });
+      expect(fixture.usageHistory.read().days["2026-11-12"]?.[0]).toMatchObject({
+        billing: "local", model: "local-id", inputTokens: 300, outputTokens: 20, cachedTokens: 100, usd: 0, unpricedCalls: 0,
+      });
     });
   });
 

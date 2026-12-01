@@ -7,6 +7,8 @@ Owns stdin/stdout transport and host event forwarding. Preserve protocol shapes,
 
 Entry point: [main.ts](main.ts). Read the root instruction route and the underlying domain instructions before cross-domain changes.
 
+Direct execution compares the module URL with `pathToFileURL(argv[1]).href`; absent argv or an unrelated entry keeps the module import-only. The entry guard preserves native Windows paths and URL-encoded characters, including spaces. The existing transport-deadline installation and bootstrap body stay in the direct-entry branch. [Process regression tests](main-entry.test.ts) compile the root sources when needed and exercise the real built entry with temporary offline state, ping/shutdown and import isolation; no session or model is started. After an explicit root build, `ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1` reuses that artifact for the same tests.
+
 `skill_list` uses the active cloud session's workspace and includes disabled reasons and selected source paths. Independent local sessions retain their existing registry. See [cloud workspace](../runtime/docs/cloud-workspace.md).
 
 Checks: `npx vitest run src/sidecar` when tests are present; `npm run lint`; `npm run docs:check`.

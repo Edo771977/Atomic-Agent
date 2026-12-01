@@ -23,6 +23,8 @@ import type { BatchLoopSignal } from "../dispatch/batch-contract.js";
 
 
 export interface LlmStreamParams {
+  /** Explicit history owner, independent of routing. Null disables history for an unowned auxiliary call. Never sent to a provider. */
+  usageHistoryOwnerSessionId?: string | null;
   /** Owning active turn for a sidecall; independent of its routing/breaker partition. */
   budgetOwnerSessionId?: string;
   /** The turn's one report after its USD cap refused (`CompletionRequest.finalReport`). */
@@ -424,6 +426,8 @@ export interface StepContext {
    * result (`batch-executor.ts`), a tail terminal still lands.
    */
   terminalOnly?: boolean;
+  /** One-shot loop-breaker summary: no repair, continuation or text-salvaged calls. */
+  loopSummary?: boolean;
   /**
    * The final report after the fusion turn's USD cap refused a request
    * (issue #29): rides on the step's completions as
