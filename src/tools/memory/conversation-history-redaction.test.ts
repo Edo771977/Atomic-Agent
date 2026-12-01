@@ -160,3 +160,44 @@ for (const mode of ["local", "cloud"] as const) {
     expect(result.details.to).toBe(3);
   });
 }
+
+
+for (const mode of ["local", "cloud"] as const) {
+  it.each(["string", "keys", "array", "key-string", "depth", "nodes", "field-bytes"])("reports internal argument %s loss in page metadata in " + mode, async kind => {
+    const args = kind === "string" ? { text: "X".repeat(1000) }
+      : kind === "keys" ? Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`key${i}`, `value${i}`]))
+      : kind === "array" ? { values: Array.from({ length: 9 }, (_, i) => i) }
+      : kind === "key-string" ? { ["k".repeat(90) + "EXCLUDED-SUFFIX"]: "value" }
+      : kind === "depth" ? { a: { b: { c: { d: { e: "EXCLUDED-DEPTH" } } } } }
+      : kind === "nodes" ? { values: Array.from({ length: 8 }, () => Array.from({ length: 8 }, () => 1)) }
+      : { text: "😀".repeat(20_000) };
+    const result = await invoke([{ kind: "assistant_tool_call", tool: "fixture", args, at: 1 },
+      { kind: "tool_result", tool: "fixture", status: "ok", summary: "done", at: 2 }], { from: 0, count: 40 }, mode);
+    expect(result.truncated).toBe(true);
+    expect(result.details).toMatchObject({ from: 0, to: 3, compacted: 3, truncated: true });
+    if (mode === "local") expect(result.fullOutputTruncated).toBe(true);
+    expect(Buffer.byteLength(result.summary)).toBeLessThanOrEqual(16_000);
+    expect(isWrappedUntrusted(result.summary.slice(result.summary.indexOf("\n") + 1), "EXTERNAL CONTENT")).toBe(true);
+    if (kind === "keys") expect(result.summary).not.toContain('"key8"');
+    if (kind === "array") expect(result.summary).not.toContain(",8]");
+    if (kind === "key-string") expect(result.summary).not.toContain("EXCLUDED-SUFFIX");
+    if (kind === "depth") expect(result.summary).not.toContain("EXCLUDED-DEPTH");
+    if (kind === "field-bytes") expect(result.summary).toContain("[field omitted: redaction budget]");
+  });
+  it("keeps complete short arguments and intentional safe replacements untruncated in " + mode, async () => {
+    let reads = 0;
+    const args = { short: "text", values: [1, true, null], credential: secret, toJSON: () => { throw new Error("must not serialize"); } };
+    Object.defineProperty(args, "accessor", { enumerable: true, get() { reads++; return "excluded getter value"; } });
+    const result = await invoke([{ kind: "assistant_tool_call", tool: "fixture", args, at: 1 },
+      { kind: "tool_result", tool: "fixture", status: "ok", summary: "done", at: 2 }], { from: 0 }, mode);
+    expect(reads).toBe(0);
+    expect(result.truncated).toBe(false);
+    expect(result.details).toMatchObject({ to: 3, truncated: false });
+    if (mode === "local") expect(result.fullOutputTruncated).toBe(false);
+    expect(result.summary).toContain('[1,true,null]');
+    expect(result.summary).toContain("[unreadable]");
+    expect(result.summary).toContain("[unsupported]");
+    expect(result.summary).not.toContain(secret);
+    expect(result.summary).not.toContain("excluded getter value");
+  });
+}

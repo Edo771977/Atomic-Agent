@@ -43,9 +43,12 @@ const FIELD_MASK_MAX_BYTES = 64_000;
 const defaultMask = (text: string) => maskSecrets(text, knownSecretsFromEnv());
 type Mask = (text: string) => string;
 /** Refuse an over-budget field whole, without emitting a potentially split credential. */
-function maskedField(text: unknown, mask: Mask): string {
+function maskedField(text: unknown, mask: Mask, onTruncate?: () => void): string {
   if (typeof text !== "string") return "[invalid stored field]";
-  if (text.length > FIELD_MASK_MAX_BYTES || Buffer.byteLength(text) > FIELD_MASK_MAX_BYTES) return "[field omitted: redaction budget]";
+  if (text.length > FIELD_MASK_MAX_BYTES || Buffer.byteLength(text) > FIELD_MASK_MAX_BYTES) {
+    onTruncate?.();
+    return "[field omitted: redaction budget]";
+  }
   const masked = mask(text);
   const canonical = masked.replace(/\r\n/g, "\n");
   const protectedCanonical = mask(canonical);
@@ -144,12 +147,12 @@ export function renderRecord(turn: ConversationTurn, mask: Mask = defaultMask, o
     return kept;
   };
   switch (turn.kind) {
-    case "user": return `user: ${bounded(maskedField(turn.text, mask), RECORD_MAX_CHARS)}`;
-    case "assistant_reply": return `agent: ${bounded(maskedField(turn.text, mask), RECORD_MAX_CHARS)}`;
-    case "assistant_tool_call": return `call ${bounded(maskedField(turn.tool, mask), 100)} ${bounded(boundedArgs(turn.args, mask), CALL_ARGS_MAX_CHARS)}`;
+    case "user": return `user: ${bounded(maskedField(turn.text, mask, onTruncate), RECORD_MAX_CHARS)}`;
+    case "assistant_reply": return `agent: ${bounded(maskedField(turn.text, mask, onTruncate), RECORD_MAX_CHARS)}`;
+    case "assistant_tool_call": return `call ${bounded(maskedField(turn.tool, mask, onTruncate), 100)} ${bounded(boundedArgs(turn.args, mask, onTruncate), CALL_ARGS_MAX_CHARS)}`;
     case "tool_result": {
       const status = turn.status === "ok" || turn.status === "error" ? turn.status : "unknown";
-      return `result ${bounded(maskedField(turn.tool, mask), 100)} (${status}): ${bounded(maskedField(turn.summary, mask), RECORD_MAX_CHARS)}`;
+      return `result ${bounded(maskedField(turn.tool, mask, onTruncate), 100)} (${status}): ${bounded(maskedField(turn.summary, mask, onTruncate), RECORD_MAX_CHARS)}`;
     }
     default: return "";
   }
@@ -223,7 +226,7 @@ async function readRecords(records: readonly ConversationTurn[], args: Record<st
     // The generic compressor's tail selection could omit an admitted record.
     // This bounded page is already the complete summary, in transcript order.
     const answer: CompressedToolResult = { tool: CONVERSATION_HISTORY_TOOL, status: "ok", summary: output,
-      details: { from, to, compacted: records.length }, truncated };
+      details: { from, to, compacted: records.length, truncated }, truncated };
     Object.defineProperty(answer, "fullOutput", { value: output, enumerable: false });
     Object.defineProperty(answer, "fullOutputTruncated", { value: truncated, enumerable: false });
     return answer;
@@ -273,20 +276,28 @@ function snippet(text: string, at: number, mask: Mask): string {
 }
 
 /** Finite JSON projection: bounded nodes/depth/keys/strings; never calls an input toJSON. */
-function boundedArgs(value: unknown, mask: Mask): string {
+function boundedArgs(value: unknown, mask: Mask, onTruncate?: () => void): string {
   let nodes = 64; let remaining = 1200;
+  const bounded = (text: string, chars: number, bytes: number) => {
+    const kept = clip(text, chars, bytes);
+    if (kept !== text) onTruncate?.();
+    return kept;
+  };
   function visit(item: unknown, depth: number): unknown {
-    if (--nodes < 0 || remaining <= 0 || depth > 4) return "…";
-    if (typeof item === "string") { const text = clip(maskedField(item, mask), Math.min(remaining, 200), Math.min(remaining, 400)); remaining -= Buffer.byteLength(text); return text; }
+    if (--nodes < 0 || remaining <= 0 || depth > 4) { onTruncate?.(); return "…"; }
+    if (typeof item === "string") { const text = bounded(maskedField(item, mask, onTruncate), Math.min(remaining, 200), Math.min(remaining, 400)); remaining -= Buffer.byteLength(text); return text; }
     if (item === null || typeof item === "boolean" || typeof item === "number") return item;
     if (typeof item !== "object") return "[unsupported]";
-    if (Array.isArray(item)) return item.slice(0, 8).map(child => visit(child, depth + 1));
+    if (Array.isArray(item)) {
+      if (item.length > 8) onTruncate?.();
+      return item.slice(0, 8).map(child => visit(child, depth + 1));
+    }
     const out: Record<string, unknown> = Object.create(null);
     let keys = 0;
     for (const key in item) {
       if (!Object.hasOwn(item, key)) continue;
-      if (++keys > 8 || remaining <= 0 || nodes <= 0) break;
-      const short = clip(maskedField(key, mask), 80, 128); remaining -= Buffer.byteLength(short);
+      if (++keys > 8 || remaining <= 0 || nodes <= 0) { onTruncate?.(); break; }
+      const short = bounded(maskedField(key, mask, onTruncate), 80, 128); remaining -= Buffer.byteLength(short);
       const field = Object.getOwnPropertyDescriptor(item, key);
       out[short] = field && "value" in field ? visit(field.value, depth + 1) : "[unreadable]";
     }

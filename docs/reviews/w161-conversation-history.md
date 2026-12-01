@@ -327,3 +327,49 @@ remains the R2 SHA until publication is coordinated.
 The earlier 63 cost measurements remain diagnostic per-case evidence only;
 no local full matrix is repeated. Complete CI on the final published SHA is
 still required, together with the coordinator's independent R3 review.
+
+
+## Independent R3 metadata finding and R4 correction
+
+C2's independent R3 review of `8598f28fa` closes every R1/R2 finding and
+identifies one remaining P2: bounded tool arguments lose a ninth property or
+part of a string without setting the read page's truncation metadata. The
+four frozen local/cloud repros were rerun before implementation and all failed
+with `truncated=false` (Node exit 1). The source regression matrix adds short
+positive controls and key/element/depth/node/field-byte limit cases; no excluded
+field is exposed to make a test pass.
+
+This commit (`fix(history): report bounded argument projection truncation`)
+forwards the existing record callback through boundedArgs and its internal
+resource limits. A bounded read page publishes the resulting boolean in
+`truncated`, `details.truncated` and its ephemeral `fullOutputTruncated`.
+Intentional safe representations of accessors/unsupported values and complete
+secret redaction alone do not claim a budget cut; getters/toJSON are never
+executed. Pagination, framing, projection limits and the registry stay intact.
+No test file is added: the extended redaction file retains its existing Windows
+supplemental classification.
+
+Validation on the corrected sources:
+
+- 104 targeted tests pass in six files, one worker; history budgets, secrets, cursor and Windows manifest remain covered.
+- 16 frozen Node repros pass serially: the original 12 R1/R2 controls plus C2's four metadata cases. Frozen original reports/repros are untouched; copied module paths are the only adaptation.
+- Lint and imports:check pass; 2,851 modules / 11,968 edges, zero cycles or exceptions.
+- typecheck:tests passes: 5,734 roots / 134 test TSX, 663 existing debt diagnostics and no new errors. The ledger Git object is unchanged since R2; no allowance or debt entry is added. The new receipt explicitly records this count, independently of pass counts from earlier author/reviewer selections.
+
+The intersection with main `b30429a071f6c829244807decbb6a21885539694`
+was checked in a separate synthetic merge snapshot, overlaid with the exact two
+corrected source/test files. The combined runtime-turn-service → step → batch
+path retains both the Office publication capability and the owning session
+birth. Five intersection files pass 44 tests with one worker, including real
+HTTP/fake-provider history ownership, Office receipts/request isolation,
+cancellation/revocation/replacement and the Windows manifest. This is targeted
+integration evidence, not a full combined-tree suite or a branch merge.
+
+Each manifest group is exactly the union of both inputs, without duplicates:
+94 external critical, 131 critical and 127 supplemental files. Office's
+publication implementation, HTTP frame adapter and
+`docs/reviews/w181a-office-file-frames.md` are byte-identical to main in that
+snapshot. The Office receipt and either branch remain unmodified; no #351
+content is imported. The new local head is frozen for narrow independent review
+before push. The 63 old cost measurements remain diagnostic; complete CI on the
+final published SHA is mandatory.
