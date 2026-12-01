@@ -592,6 +592,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
         expandFileMentions: (text) => expandFileMentions(text, runtime.capabilities.workingDir),
         onLastTurnRollbackRequested: (expect) => orchestrator.rollbackLastTurn(expect),
         onQueueClearRequested: () => orchestrator.clearQueue(),
+        onQueueMoveRequested: (from, to, expected) => orchestrator.moveQueued(from, to, expected),
         onMessageSteered: (text) => orchestrator.steerMessage(text),
         onWhileBusyModePersistRequested: (mode) =>
           persistWhileBusyMode(mode, bus),
@@ -609,9 +610,14 @@ export async function tuiCommand(args: string[]): Promise<number> {
         onReasoningLevelChanged: (level) => orchestrator.setReasoningLevel(level),
         onSessionPickerRequested: () => orchestrator.openSessionPicker(),
         onRewindPickerRequested: () => orchestrator.openRewindPicker(),
+        onRewindPickerClosed: () => orchestrator.closeRewindPicker(),
         onChatExportRequested: (request) => { void orchestrator.exportOpenChat(request); },
-        onRewindRequested: (turnIndex, expectText) =>
-          orchestrator.rewindTo(turnIndex, expectText),
+        onRewindRequested: (turnIndex, expectText) => {
+          void orchestrator.openRewindChoice(turnIndex, expectText);
+        },
+        onRewindScopeChosen: (turnIndex, expectText, scope, confirmation) => {
+          void orchestrator.rewindTo(turnIndex, expectText, scope, confirmation);
+        },
         onSessionSwitchRequested: (id) => orchestrator.switchSession(id),
         searchSessions: pickerSearch.search,
         sessionSearchStatus: pickerSearch,

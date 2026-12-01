@@ -469,7 +469,7 @@ export const MENU: readonly MenuNode[] = [
   },
   {
     kind: "action", id: "session.rewind", label: "Rewind to a message…", group: "session",
-    slash: { name: "rewind", description: "take the chat back to an earlier message of yours and edit it; files the agent changed stay as they are", rank: 45.5 },
+    slash: { name: "rewind", description: "take the chat back to an earlier message of yours; choose chat and files, chat only or files only", rank: 45.5 },
   },
   {
     // ATO-1054: like Claude Code's `/export <file>`; after /rewind, before /plugins.
@@ -694,7 +694,7 @@ export const MENU: readonly MenuNode[] = [
     slash: {
       name: "queue",
       description:
-        "parked messages: `/queue` list | `/queue <msg>` park one | `/queue clear` | `/queue mode` make Enter queue",
+        "parked messages: `/queue` list | `/queue <msg>` park one | `/queue next <n>` send it next | `/queue move <n> <place>` | `/queue clear` | `/queue mode` make Enter queue",
       rank: 34,
     },
   },

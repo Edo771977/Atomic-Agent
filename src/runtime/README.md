@@ -13,6 +13,7 @@ This area owns runtime assembly and ownership. Read [AGENTS.md](AGENTS.md) befor
 - [turn-controller.ts](turn-controller.ts)
 - [steering-inbox.ts](steering-inbox.ts)
 - [turn-checkpoints.ts](turn-checkpoints.ts)
+- [session-rewind-service.ts](session-rewind-service.ts): taking a chat back to a question with its files (chat and files, chat only, files only), shared by the HTTP rewind routes and the terminal's `/rewind` (ATO-2467).
 - [llm-fallback-seam.ts](llm-fallback-seam.ts)
 - [session-provider-policy.ts](session-provider-policy.ts) and [fusion-policy-degradation.ts](fusion-policy-degradation.ts): the provider-policy frame of each turn, fusion worker stamps and what a folder constraint leaves of Fusion ([provider policy](../llm/docs/provider-policy.md)).
 - [session-workspace.ts](session-workspace.ts): per-session cloud preparation; [workspace contract](docs/cloud-workspace.md).
@@ -79,3 +80,7 @@ The profile loader receives the live tool catalog and worker ceiling. Loading a 
 B7b3 keeps the external llama.cpp `/props` served-model callback unavailable. Existing provider policy and configured routing remain in place; a future probe must pass provider/host/project egress/offline admission before the request and retain credential origin and response limits. [Review](../../docs/reviews/b7b3-external-llama.md).
 
 Headless resume uses runTurn with requirePublicSession: after acquiring the ordinary TurnController lock, the turn service loads visibility and transcript from one SessionStore snapshot and refuses an unavailable chat without using the caller's stale copy. This flag only narrows admission; it grants no tool, approval or read permission.
+
+W17.1 shares [the rewind service](session-rewind-service.ts) between HTTP and the terminal. The service reloads and checks session birth identity, owns the existing TurnController lock for all three scopes, binds preview planHash/transcriptRev and rechecks after file IO. Failed files preserve chat/copies by default; a rejected store save preserves recovery state and reports a stale/partial result. HTTP ingress keeps its own scope/visibility contract; the local operator is not an HTTP role. File-only never saves or truncates chat state. No previous-reply archive is enabled.
+
+Rewind fingerprints include a digest of the session birth as well as the transcript. A preview from a deleted birth cannot authorize a reimport with the same id, rows, timestamps and copies. The birth id itself is not exposed. Older fingerprints require a fresh preview.

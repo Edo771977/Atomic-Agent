@@ -1,4 +1,5 @@
 import { ensureConstraintScopeSchema } from "./memory-constraint-scope.js";
+import { ensureConsolidationBackoffColumns } from "./consolidation-backoff-columns.js";
 
 /**
  * SQLite schema for the cross-session memory store. Lives in a file
@@ -690,6 +691,7 @@ export function applyMigrations(db: MemoryDatabaseLike): void {
   // column and the scope functions every read and insert names.
   ensureConstraintScopeSchema(db);
   ensureDisabledColumns(db);
+  ensureConsolidationBackoffColumns(db);
   if (current === MEMORY_SCHEMA_VERSION) return;
   db.prepare(
     `INSERT INTO schema_meta (key, value) VALUES ('version', ?)
