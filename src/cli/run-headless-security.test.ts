@@ -59,3 +59,19 @@ it("preserves perTurnModelRefusal validation for padded model ids", () => {
   const llm = { activeTextProvider: "codex", providers: [{ id: "codex", kind: "subscription-cli" as const, subscriptionCli: { cli: "codex" as const }, defaultChatModel: "gpt-5" }] };
   expect(resolveRunModel(" gpt-5 ", llm)).toHaveProperty("error");
 });
+
+it.each(["archived", "trashed"])("refuses %s exact and prefix resumes and skips them for continue", (flag) => {
+  const active = createEmptySessionState({ id: "active-chat", workingDir: dir });
+  active.turns = [{ kind: "user", text: "hello", at: 1 }];
+  store.save({ ...active, updatedAt: 1 });
+  const hidden = createEmptySessionState({ id: "excluded-chat", workingDir: dir, metadata: { [flag]: true } });
+  hidden.turns = [{ kind: "user", text: "hidden", at: 2 }];
+  store.save({ ...hidden, updatedAt: 2 });
+  const load = vi.spyOn(store, "load");
+  expect(loadResumeSession(store, hidden.id, dir)).toHaveProperty("error");
+  expect(loadResumeSession(store, "excluded", dir)).toHaveProperty("error");
+  expect(load).not.toHaveBeenCalled();
+  expect(loadResumeSession(store, "latest", dir)).toHaveProperty("id", active.id);
+  expect(store.claimHeadlessResume(hidden.id)).toBe("unavailable");
+  expect(store.loadHeadlessResume(hidden.id)).toBeNull();
+});

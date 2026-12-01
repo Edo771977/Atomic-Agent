@@ -1,9 +1,11 @@
+import { readRunPromptFile, readRunPromptStdin } from "./run-prompt-input.js";
+import { validateExportFile, writeExportFile } from "../session/chat-export-file.js";
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
 import { redactRunJsonEvent } from "./run-json-redaction.js";
 import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
 import { isSecretEnvName } from "../sandbox/command-env.js";
 
-import { statSync, writeFileSync } from "node:fs";
+import { statSync } from "node:fs";
 import { resolve } from "node:path";
 
 import {
@@ -123,6 +125,12 @@ const HELP =
     '  atomic-agent run [options] "<goal>"  one turn with this message; stdin only answers approvals',
     "",
     "Options:",
+    "  --force             Allow -o / --output-last-message to replace an existing file",
+    "                       Output is relative to --cwd and written only after success with a reply",
+    "  --prompt-file <path|->  Read one UTF-8 prompt, at most 4 MiB, from a regular file or stdin",
+    "                       File paths are relative to --cwd; non-regular files are refused",
+    "                       With -, stdin cannot answer approvals; unavailable requests are denied",
+    "                       Prompt arguments are visible in ps and /proc/<pid>/cmdline; prefer a file",
     "  --cwd <dir>          Working directory for OS tools (default: current directory)",
     "  --working-dir <dir>  Alias for --cwd",
     "  --max-steps <n>      Hard step ceiling for one task (default: agent.task.maxSteps)",
@@ -1006,9 +1014,19 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     process.stderr.write(`${parsed.error}\n`);
     return 2;
   }
-  // Issue #106: on only with ATOMIC_AGENT_RUN_MEMORY_TRACE; it samples until
-  // the process ends, so the exit path is in it too.
-  const trace = "memoryTrace" in options ? options.memoryTrace ?? null : startRunMemoryTrace(process.env, { argv: args });
+  if (parsed.promptFile !== null) {
+    try {
+      if (parsed.promptFile === "-") {
+        parsed.prompt = await readRunPromptStdin(process.stdin);
+      } else {
+        parsed.prompt = readRunPromptFile(resolve(parsed.workingDir, parsed.promptFile));
+      }
+      if (parsed.prompt.trim().length === 0) throw new Error("the prompt file is empty");
+    } catch (err) {
+      process.stderr.write(`Cannot read prompt: ${err instanceof Error ? err.message : String(err)}\n`);
+      return 2;
+    }
+  }
   const config = getConfig();
   const approvalLevel = resolveBootApprovalLevel(
     parsed.noApproval,
@@ -1034,6 +1052,18 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     process.stdout.write(`${JSON.stringify(redactRunJsonEvent(event, [...initialOutputSecrets, ...runtimeKnownSecrets(getConfig())]))}\n`);
   };
   const startedAt = Date.now();
+
+  if (parsed.outputLastMessage !== null) {
+    const error = validateExportFile(resolve(parsed.workingDir, parsed.outputLastMessage), parsed.force, [parsed.workingDir], "--output-last-message");
+    if (error !== null) {
+      process.stderr.write(`${error}\n`);
+      if (json) writeJson({ ...runFatalResultEvent(error, Date.now() - startedAt), result: null });
+      return 1;
+    }
+  }
+  // Issue #106: on only with ATOMIC_AGENT_RUN_MEMORY_TRACE; it samples until
+  // the process ends, so the exit path is in it too.
+  const trace = "memoryTrace" in options ? options.memoryTrace ?? null : startRunMemoryTrace(process.env, { argv: args });
 
   let approvalChain: Promise<unknown> = Promise.resolve();
   // Created once the runtime is up (a failed boot must not leave stdin
@@ -1094,7 +1124,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
             }
             try {
               answer =
-                stdinLines === null
+                stdinLines === null || parsed.promptFile === "-"
                   ? { approved: false, unavailable: true }
                   : await promptApproval(request, stdinLines, process.stdin.isTTY === true);
             } catch (err) {
@@ -1104,6 +1134,9 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
               );
               answer = { approved: false, unavailable: true };
             }
+            const promptStdinReason = answer.unavailable && parsed.promptFile === "-"
+              ? "stdin was used for the prompt (--prompt-file -); no approval input remains. " : "";
+            if (promptStdinReason) process.stderr.write(`  approval unavailable: ${promptStdinReason}\n`);
             runtime.approvals.resolve({
               approvalId: request.approvalId,
               approved: answer.approved,
@@ -1111,7 +1144,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
               // the user's own words (see `ApprovalDecision.reason`). An
               // unavailable approval is the system's, and says so.
               ...(answer.approved ? { reason: "cli-approved" } : {}),
-              ...(answer.unavailable ? { automatic: true, unavailable: true, reason: unavailableReason(parsed.allowCommands, request.commandArgv, notPinned) } : {}),
+              ...(answer.unavailable ? { automatic: true, unavailable: true, reason: promptStdinReason + unavailableReason(parsed.allowCommands, request.commandArgv, notPinned) } : {}),
               ...(answer.grant ? { grant: answer.grant } : {}),
               ...(answer.answer ? { answer: answer.answer } : {}),
             });
@@ -1176,7 +1209,9 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       exitCode = step.kind === "updated" ? PROJECT_GATE_EXIT : 1;
       return exitCode;
     }
-    stdinLines = createStdinLineQueue({
+    stdinLines = parsed.promptFile === "-" ? {
+      next: async () => null, peek: async () => null, close: () => {},
+    } : createStdinLineQueue({
       input: process.stdin,
       output: process.stderr,
       terminal: process.stdin.isTTY === true,
@@ -1219,9 +1254,6 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     });
     const finalSession = loop.session;
     if (!parsed.incognito) inPhase(trace, "session-save", () => runtime.sessionStore.save(finalSession));
-    if (parsed.outputLastMessage !== null) {
-      writeFileSync(resolve(parsed.outputLastMessage), lastReply ?? "", "utf8");
-    }
     inPhase(trace, "result-print", () => process.stderr.write(
       `${JSON.stringify(
         {
@@ -1244,14 +1276,19 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     } else if (loop.projectGate === "waiting") {
       exitCode = PROJECT_GATE_EXIT;
     }
+    let outputError: string | null = null;
+    if (exitCode === 0 && !controller.signal.aborted && lastReply !== null && parsed.outputLastMessage !== null) {
+      outputError = writeExportFile(resolve(parsed.workingDir, parsed.outputLastMessage), lastReply, parsed.force, [parsed.workingDir], "--output-last-message");
+      if (outputError !== null) { process.stderr.write(`${outputError}\n`); exitCode = 1; }
+    }
     if (json) {
       writeJson(
-        runResultEvent({
+        { ...runResultEvent({
           session: finalSession,
           reply: lastReply,
           durationMs: Date.now() - startedAt,
           isError: exitCode !== 0,
-        }),
+        }), ...(outputError === null ? {} : { outputError }) },
       );
     }
   } catch (err) {

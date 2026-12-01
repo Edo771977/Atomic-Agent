@@ -192,10 +192,12 @@ export function createGetSessionHandler(): HttpHandler {
       return;
     }
     // `nextStep`: the same fresh-only read the list rows carry (ATO-1093).
-    sendJson(res, 200, {
+    const response = {
       ...withNextStep(withToolCallDoneLines(state)),
       goal: readGoalState(state.metadata),
-    });
+    };
+    delete response.birthId;
+    sendJson(res, 200, response);
   };
 }
 

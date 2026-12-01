@@ -51,7 +51,7 @@ function runnerFixture(runTurn: TaskRunnerRuntime["runTurn"] = async (session) =
   };
   const toolRegistry = new ToolRegistry();
   const resolveTelegram = vi.fn(() => null);
-  const runner = createRuntimeTaskRunner({ config, ...stores, runTurn, sessionStore: { load: (id) => sessions.get(id) ?? null, save: (state) => { sessions.set(state.id, state); saved.push(state); }, readTurnProgress: () => null, clearTurnProgress: () => {} }, createSession, toolRegistry, resolveTelegram, logger, metrics });
+  const runner = createRuntimeTaskRunner({ config, ...stores, runTurn, sessionStore: { load: (id) => sessions.get(id) ?? null, save: (state) => { sessions.set(state.id, state); saved.push(state); return true; }, readTurnProgress: () => null, clearTurnProgress: () => {} }, createSession, toolRegistry, resolveTelegram, logger, metrics });
   return { runner, sessions, saved, toolRegistry, resolveTelegram };
 }
 
@@ -251,7 +251,7 @@ describe("a task scheduled from a constrained session (issue #33)", () => {
     sessions.set(caller.id, caller);
     const sessionStore = {
       load: (id: string) => sessions.get(id) ?? null,
-      save: (state: SessionState) => { sessions.set(state.id, state); },
+      save: (state: SessionState) => { sessions.set(state.id, state); return true; },
       readTurnProgress: () => null, clearTurnProgress: () => {},
     };
     // The runtime's own folder is the home directory, outside every constraint.

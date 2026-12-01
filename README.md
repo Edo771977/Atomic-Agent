@@ -1063,6 +1063,7 @@ A locally compiled binary takes precedence over the prebuilt one. `atomic-agent 
 
 Core docs:
 
+- [CLI guide](src/cli/README.md): headless run, private prompt input, output files and implicit chat selection
 - [PROMPT.md](src/prompt/README.md): prompt anatomy
 - [MEMORY_GUIDE.md](docs/user/memory.md): memory end to end, with worked examples
 - [MEMORY.md](src/memory/README.md): memory and recall internals

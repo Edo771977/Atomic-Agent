@@ -112,7 +112,7 @@ describe("atag handoff --from with per-folder constraints (issue #68)", () => {
   describe("--to claude|codex", () => {
     const run = async (to: string, workingDir: string) => {
       const chat = { ...createEmptySessionState({ id: "s-chat", workingDir }), turns: [{ kind: "user" as const, text: "the acme figures", at: 1 }] };
-      const store = { load: () => chat, listByWorkingDir: () => [chat], listRecent: () => [chat] };
+      const store = { load: () => chat, listSummaryPage: () => [], isSessionSearchable: () => true };
       const written: string[] = [];
       const errors: string[] = [];
       const code = await handoffToCommand(["--to", to, "--session", "s-chat"], {

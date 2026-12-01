@@ -123,6 +123,25 @@ describe("atomic-agent export: what reaches the file", () => {
     ],
   });
 
+  it("--last pages past Trash and archived chats while explicit ids remain exportable", async () => {
+    const active = { ...chat("s-active"), updatedAt: 1, turns: [{ kind: "user" as const, text: "ACTIVE CHAT", at: 1 }] };
+    const store = new SessionStore({ dbFile: getConfig().paths.sessionsDbFile });
+    try {
+      store.save(active);
+      for (let n = 0; n < 205; n++) {
+        store.save({ ...chat(`s-hidden-${n}`), updatedAt: n + 2, metadata: n === 1 ? { archived: true } : { trashed: true },
+          turns: [{ kind: "user", text: "EXCLUDED CHAT", at: 1 }] });
+      }
+    } finally { store.close(); }
+    expect(await exportCommand(["--last"])).toBe(0);
+    expect(stdout).toContain("ACTIVE CHAT");
+    expect(stdout).not.toContain("EXCLUDED CHAT");
+    stdout = "";
+    expect(await exportCommand(["s-hidden-0"])).toBe(0);
+    expect(stdout).toContain("EXCLUDED CHAT");
+    expect(await exportCommand(["s-hidden-1"])).toBe(0);
+  });
+
   it("masks a provider key stored in config.json, not only the .env ones", async () => {
     seed(chat("s-key"));
     expect(await exportCommand(["s-key"])).toBe(0);

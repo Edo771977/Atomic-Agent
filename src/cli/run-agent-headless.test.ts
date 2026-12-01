@@ -9,7 +9,7 @@ import { resetConfigCache } from "../config/index.js";
 
 /** ATO-2307: `atomic-agent run` for scripts, on the production turn path. */
 
-const model = vi.hoisted(() => ({ emits: "", hideBeforeTurn: false, calls: 0 }));
+const model = vi.hoisted(() => ({ emits: "", hideBeforeTurn: false, calls: 0, outputAfterTurn: null as string | null }));
 const turnMessages = vi.hoisted(() => [] as string[]);
 const turnSessions = vi.hoisted(() => [] as string[]);
 
@@ -55,7 +55,9 @@ vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
           if (model.hideBeforeTurn) runtime.sessionStore.save({ ...args[0], metadata: { ...args[0].metadata, private: true } });
           turnSessions.push(args[0].id);
           turnMessages.push(args[1]);
-          return runTurn(...args);
+          const result = await runTurn(...args);
+          if (model.outputAfterTurn !== null) writeFileSync(model.outputAfterTurn, "created during turn");
+          return result;
         },
       });
     },
@@ -83,6 +85,7 @@ describe("run in headless mode (ATO-2307)", () => {
     resetConfigCache();
     model.emits = reply("hello there");
     model.hideBeforeTurn = false;
+    model.outputAfterTurn = null;
     model.calls = 0;
     turnMessages.length = 0;
     turnSessions.length = 0;
@@ -171,6 +174,58 @@ describe("run in headless mode (ATO-2307)", () => {
     expect(model.calls).toBe(before);
   }, 60_000);
 
+  it("reads one multiline prompt from a file while keeping stdin for approvals", async () => {
+    const prompt = "first line\nsecond line\n";
+    writeFileSync(join(workingDir, "prompt.txt"), prompt);
+    feedStdin(["must not become another turn\n"]);
+    expect(await runAgentCommand([...base(), "--prompt-file", "prompt.txt"])).toBe(0);
+    expect(turnMessages).toEqual([prompt]);
+  }, 60_000);
+
+  it("reads all stdin as one prompt with --prompt-file -", async () => {
+    feedStdin(["first line\n", "second line\n"]);
+    expect(await runAgentCommand([...base(), "--prompt-file", "-"])).toBe(0);
+    expect(turnMessages).toEqual(["first line\nsecond line\n"]);
+  }, 60_000);
+
+  it("rejects empty or missing prompt files before running a turn", async () => {
+    writeFileSync(join(workingDir, "empty.txt"), "  ");
+    expect(await runAgentCommand([...base(), "--prompt-file", "empty.txt"])).toBe(2);
+    expect(await runAgentCommand([...base(), "--prompt-file", "missing.txt"])).toBe(2);
+    expect(turnMessages).toEqual([]);
+  }, 60_000);
+
+  it.each(["file", "stdin"])("rejects a finite prompt just above 4 MiB from %s before a turn", async source => {
+    const prompt = "x".repeat(4 * 1024 * 1024 + 1);
+    const path = join(workingDir, "large.txt");
+    if (source === "file") writeFileSync(path, prompt);
+    else feedStdin([prompt]);
+    expect(await runAgentCommand([...base(), "--prompt-file", source === "file" ? path : "-"])).toBe(2);
+    expect(stderr).toMatch(/4 MiB|4194304/);
+    expect(turnMessages).toEqual([]);
+  }, 60_000);
+
+  it("rejects a non-regular prompt file before a turn", async () => {
+    expect(await runAgentCommand([...base(), "--prompt-file", workingDir])).toBe(2);
+    expect(stderr).toMatch(/regular file/);
+    expect(turnMessages).toEqual([]);
+  });
+
+  it("explains that stdin was used for the prompt when approval is unavailable", async () => {
+    writeFileSync(join(workingDir, "approval.cjs"), "require('node:fs').writeFileSync('ran.txt', 'ran');");
+    model.emits = JSON.stringify([{ tool: "os.shell.run", args: { cmd: "node", args: ["approval.cjs"] } }]);
+    feedStdin(["run the marker\n"]);
+    expect(await runAgentCommand(["--cwd", workingDir, "--max-steps", "2", "--json", "--prompt-file", "-"])).toBe(1);
+    expect(stderr).toMatch(/stdin[^\n]*used[^\n]*prompt/i);
+    const notices = stderr.split("\n").filter(line => /^  approval unavailable(?::| \()/.test(line));
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toContain("stdin was used for the prompt");
+    expect(stderr).not.toContain("stdin ended before an answer");
+    expect(existsSync(join(workingDir, "ran.txt"))).toBe(false);
+    expect(turnMessages).toEqual(["run the marker\n"]);
+    expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
+  }, 60_000);
+
   it("runs one turn with the prompt argument and leaves stdin lines alone", async () => {
     feedStdin(["a piped line\n"]);
     const code = await runAgentCommand([...base(), "say", "hi"]);
@@ -183,7 +238,7 @@ describe("run in headless mode (ATO-2307)", () => {
     const code = await runAgentCommand([...base(), "--output-format", "stream-json", "say hi"]);
     expect(code).toBe(0);
     const events = jsonLines();
-    expect(events[0]).toMatchObject({ type: "start", resumed: false, cwd: "[redacted:path]" });
+    expect(events[0]).toMatchObject({ type: "start", resumed: false, cwd: expect.any(String) });
     expect(events.map((e) => e.type)).toContain("turn_started");
     expect(events).toContainEqual(
       expect.objectContaining({ type: "message", text: "hello there", progress: false }),
@@ -217,6 +272,54 @@ describe("run in headless mode (ATO-2307)", () => {
     expect(code).toBe(0);
     expect(readFileSync(out, "utf8")).toBe("line one\nline two");
     expect(stdout).toBe("line one line two\n");
+  }, 60_000);
+
+  it("keeps an existing output without --force and replaces it with --force", async () => {
+    const out = join(workingDir, "last.txt");
+    writeFileSync(out, "keep");
+    expect(await runAgentCommand([...base(), "-o", out, "say hi"])).toBe(1);
+    expect(readFileSync(out, "utf8")).toBe("keep");
+    expect(await runAgentCommand([...base(), "-o", out, "--force", "say hi"])).toBe(0);
+    expect(readFileSync(out, "utf8")).toBe("hello there");
+  }, 60_000);
+
+  it("resolves output relative to --cwd", async () => {
+    const name = `last-${Date.now()}.txt`;
+    try {
+      expect(await runAgentCommand([...base(), "-o", name, "hello"])).toBe(0);
+      expect(readFileSync(join(workingDir, name), "utf8")).toBe("hello there");
+      expect(existsSync(join(process.cwd(), name))).toBe(false);
+    } finally { rmSync(join(process.cwd(), name), { force: true }); }
+  }, 60_000);
+
+  it("does not create output on a failed turn or overwrite it even with --force", async () => {
+    const out = join(workingDir, "failed.txt");
+    model.emits = JSON.stringify([{ tool: "os.fs.read", args: { path: "missing.txt" } }]);
+    expect(await runAgentCommand([...base(), "--max-steps", "1", "-o", out, "hello"])).toBe(1);
+    expect(existsSync(out)).toBe(false);
+    writeFileSync(out, "keep");
+    expect(await runAgentCommand([...base(), "--max-steps", "1", "-o", out, "--force", "hello"])).toBe(1);
+    expect(readFileSync(out, "utf8")).toBe("keep");
+  }, 60_000);
+
+  it.each(["existing", "protected"])("checks %s output before executing a turn", async kind => {
+    const out = join(workingDir, kind === "existing" ? "already.txt" : "AGENTS.md");
+    if (kind === "existing") writeFileSync(out, "keep");
+    expect(await runAgentCommand([...base(), "-o", out, "--json", "hello"])).toBe(1);
+    expect(turnMessages).toEqual([]);
+    expect(jsonLines().at(-1)).toMatchObject({ type: "result", isError: true, result: null });
+    if (kind === "existing") {
+      expect(stderr).toContain("--output-last-message");
+      expect(stderr).not.toMatch(/--out(?:\s|$)/);
+    }
+  });
+
+  it("keeps the reply in the JSON result when output fails after a successful turn", async () => {
+    const out = join(workingDir, "race.txt");
+    model.outputAfterTurn = out;
+    expect(await runAgentCommand([...base(), "-o", out, "--json", "hello"])).toBe(1);
+    expect(jsonLines().at(-1)).toMatchObject({ type: "result", isError: true, result: "hello there", outputError: expect.stringContaining("--output-last-message") });
+    expect(readFileSync(out, "utf8")).toBe("created during turn");
   }, 60_000);
 
   it("--resume and --continue go on with the same saved chat", async () => {

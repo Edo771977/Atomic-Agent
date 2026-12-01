@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { RollingCompactionSummary, SessionCompaction } from "./session-compaction.js";
 import type { MemoryEntry, MemoryIndexEntry } from "../memory/memory-store.js";
 import type { LessonIndexEntry } from "../memory/lessons/lesson-store.js";
@@ -155,6 +156,8 @@ export interface SessionState {
   rollingSummary?: RollingCompactionSummary;
   /** Full conversation transcript in chronological order. */
   turns: ConversationTurn[];
+  /** Opaque identity of this birth; absent only in legacy payloads. */
+  birthId?: string;
   createdAt: number;
   updatedAt: number;
   lastError: string | null;
@@ -305,6 +308,7 @@ export function createEmptySessionState(params: {
   const now = Date.now();
   return {
     id: params.id,
+    birthId: randomUUID(),
     workingDir: params.workingDir,
     status: "pending",
     knownFacts: [],
@@ -322,6 +326,16 @@ export function createEmptySessionState(params: {
     metadata: params.metadata ?? {},
     ...(params.incognito !== undefined ? { incognito: params.incognito } : {}),
   };
+}
+
+/** Legacy snapshots share a stable identity, independent of their timestamps. */
+export function sessionBirthId(state: Pick<SessionState, "birthId">): string {
+  return typeof state.birthId === "string" && state.birthId.length > 0 ? state.birthId : "legacy";
+}
+
+/** An explicit import can retain source dates while starting a genuinely new life. */
+export function withNewSessionBirth(state: SessionState): SessionState {
+  return { ...state, birthId: randomUUID() };
 }
 
 export function appendFact(state: SessionState, fact: KnownFact): SessionState {

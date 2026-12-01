@@ -5,6 +5,7 @@ import { dirname } from "node:path";
 import { getConfig } from "../config/index.js";
 import {
   stripEphemeral,
+  sessionBirthId,
   type SessionState,
   type SessionStatus,
 } from "./session-state.js";
@@ -225,6 +226,22 @@ function endingParams(ending: TurnEnding): {
   };
 }
 
+export const SESSION_TOMBSTONE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+const TOMBSTONE_SCHEMA = `CREATE TABLE IF NOT EXISTS session_tombstones (
+  id TEXT NOT NULL, birth_id TEXT NOT NULL DEFAULT 'legacy', deleted_at INTEGER NOT NULL,
+  PRIMARY KEY (id, birth_id))`;
+const STORED_BIRTH = `CASE WHEN json_valid(payload) THEN
+  CASE WHEN json_type(payload, '$.birthId') = 'text' THEN COALESCE(NULLIF(json_extract(payload, '$.birthId'), ''), 'legacy')
+  ELSE 'legacy' END ELSE 'legacy' END`;
+
+interface SessionTombstoneStatements {
+  remember: Database.Statement;
+  exists: Database.Statement;
+  currentBirth: Database.Statement;
+  prune: Database.Statement;
+}
+
 /** What a write needs to know about the row it is about to replace. ATO-2332: and its Trash flag. */
 interface StoredRow extends StoredTrashed {
   /** The generated title, `null` when there is none. */
@@ -374,6 +391,11 @@ SELECT 1 AS hit
    AND json_valid(payload)
    AND json_type(payload, '$.metadata.archived') = 'true'`;
 
+/** A Trash mutation found a live owner after acquiring the database write lock. */
+export class SessionTurnInProgressError extends Error {
+  constructor() { super("this chat has a turn in progress"); this.name = "SessionTurnInProgressError"; }
+}
+
 /**
  * Durable session persistence. The SessionState is serialised as JSON,
  * optimising for developer iteration over schema stability, except for the
@@ -387,6 +409,7 @@ export class SessionStore {
   private readonly insertIfAbsentStmt: Database.Statement;
   private readonly updateStmt: Database.Statement;
   private readonly selectStmt: Database.Statement;
+  private readonly trashVisibilityStmt: Database.Statement;
   private readonly selectStoredStmt: Database.Statement;
   private readonly selectStoredBareStmt: Database.Statement;
   private readonly listByWorkingDirStmt: Database.Statement;
@@ -397,6 +420,8 @@ export class SessionStore {
   private readonly countUnreadableStmt: Database.Statement;
   private readonly chatLinesStmt: Database.Statement;
   private readonly deleteStmt: Database.Statement;
+  private readonly discardedIncognito = new Map<string, Set<string>>();
+  private tombstoneStatements: SessionTombstoneStatements | null = null;
   private readonly finishTurnStmt: Database.Statement;
   /**
    * `null` while this database has no `turn_owner` column — the open that
@@ -480,6 +505,9 @@ export class SessionStore {
     this.turnOwnerProbe = options.turnOwnerProbe ?? currentTurnOwnerProbe();
     this.projectStore = options.projectStore;
     this.dbIdentity = databaseIdentity(file);
+    // A locked legacy database must still open for reads. Retry before any write;
+    // if tombstones cannot be checked, fail that write rather than resurrect data.
+    try { this.sessionTombstones().prune.run(Date.now() - SESSION_TOMBSTONE_TTL_MS); } catch { /* Deferred until the next write. */ }
     this.insertStmt = this.db.prepare(
       `INSERT INTO sessions (id, working_dir, status, payload, created_at, updated_at)
        VALUES (@id, @working_dir, @status, @payload, @created_at, @updated_at)`,
@@ -499,6 +527,10 @@ export class SessionStore {
     );
     // Every reader takes `status` from the column, beside the payload:
     // see `readPayload`.
+    this.trashVisibilityStmt = this.db.prepare(`SELECT id,
+      json_type(payload, '$.incognito') AS incognitoType,
+      json_extract(payload, '$.metadata') AS metadata
+      FROM sessions WHERE id = ? AND json_valid(payload)`);
     this.selectStmt = this.db.prepare(
       `SELECT id, status, payload FROM sessions WHERE id = ?`,
     );
@@ -641,8 +673,8 @@ export class SessionStore {
    * row a turn has marked. Only the turn's own end — `finishTurn` or
    * `releaseTurn` — moves it, and takes the mark off.
    */
-  save(state: SessionState): void {
-    this.write(state, false);
+  save(state: SessionState): boolean {
+    return this.write(state, false);
   }
 
   /**
@@ -690,7 +722,7 @@ export class SessionStore {
   /** Atomically reserve an idle public chat before a headless frontend resumes it. */
   claimHeadlessResume(id: string): "claimed" | "busy" | "unavailable" {
     return this.inWriteTransaction(() => {
-      if (!this.isSessionSearchable(id)) return "unavailable";
+      if (!this.isSessionSearchable(id) || this.isArchived(id)) return "unavailable";
       if (this.liveTurnElsewhere(id)) return "busy";
       return this.beginTurn(id) ? "claimed" : "unavailable";
     }, "unavailable");
@@ -698,7 +730,7 @@ export class SessionStore {
 
   /** Visibility and transcript are read from one snapshot under the frontend's turn lock. */
   loadHeadlessResume(id: string): SessionState | null {
-    return this.db.transaction(() => this.isSessionSearchable(id) ? this.load(id) : null)();
+    return this.db.transaction(() => this.isSessionSearchable(id) && !this.isArchived(id) ? this.load(id) : null)();
   }
 
   /**
@@ -724,6 +756,7 @@ export class SessionStore {
     // written for a payload that was never stored would not match the
     // payload that is.
     return this.inWriteTransaction(() => {
+      if (!this.acceptSessionBirth(state)) return false;
       const stored = this.storedRow(state.id);
       if (dropsArchivedHistory(state, stored, archive)) {
         warnArchivedWriteSkipped(state.id);
@@ -773,7 +806,7 @@ export class SessionStore {
    * pid no sweep will ever call gone.
    */
   finishTurn(state: SessionState): void {
-    this.write(state, true);
+    if (!this.write(state, true)) return;
     this.ownTurns.delete(state.id);
     // A turn that ended on its own leaves nothing to continue; one that
     // was stopped keeps its marker (`TurnProgress`, "Lifetime").
@@ -927,6 +960,9 @@ export class SessionStore {
     endsTurn: boolean,
     onlyExisting = false,
   ): boolean {
+    const retired = this.discardedIncognito.get(state.id);
+    const birthId = sessionBirthId(state);
+    if (retired?.has(birthId) || (birthId === "legacy" && retired !== undefined && retired.size > 0)) return false;
     if (isIncognitoSession(state)) {
       this.openIncognito.add(state.id);
       const mark = state.incognito!;
@@ -937,6 +973,7 @@ export class SessionStore {
     // One transaction: the archive rows the write adds and the payload
     // that counts them land together or not at all.
     return this.inWriteTransaction(() => {
+      if (!this.acceptSessionBirth(state)) return false;
       const stored = this.storedRow(state.id);
       // An edit of a stored chat (rename, archive) never brings back a row
       // deleted since it was read.
@@ -1098,6 +1135,7 @@ export class SessionStore {
         for (const state of batch) {
           // Stored in full: archiving here would write rows for a copy
           // the `OR IGNORE` may then drop. The next write archives it.
+          if (!this.acceptSessionBirth(state)) continue;
           const result = this.insertIfAbsentStmt.run(
             this.serialize(endLiveTurn(state), null),
           ) as { changes: number };
@@ -1178,7 +1216,8 @@ export class SessionStore {
     now: number = Date.now(),
   ): SessionState | null {
     return this.inWriteTransaction(() => {
-      if (!this.isSessionTrashVisible(id) || this.liveTurnElsewhere(id)) return null;
+      if (!this.isSessionTrashVisible(id)) return null;
+      if (this.liveTurnElsewhere(id)) throw new SessionTurnInProgressError();
       return this.editStored(id, (current) => withSessionTrashed(
         current, trashed, Math.max(now, (readSessionTrashedSetAt(current.metadata) ?? -1) + 1),
       ));
@@ -1187,10 +1226,7 @@ export class SessionStore {
 
   /** Trash admission reads only visibility metadata, never a private transcript. */
   isSessionTrashVisible(id: string): boolean {
-    const row = this.db.prepare(`SELECT id,
-      json_type(payload, '$.incognito') AS incognitoType,
-      json_extract(payload, '$.metadata') AS metadata
-      FROM sessions WHERE id = ? AND json_valid(payload)`).get(id) as
+    const row = this.trashVisibilityStmt.get(id) as
       { id: string; incognitoType: unknown; metadata: unknown } | undefined;
     return row !== undefined && classifySessionForSearch(row) !== null;
   }
@@ -1517,12 +1553,50 @@ export class SessionStore {
     return deleted;
   }
 
+  /** Timestamps are descriptive; only the opaque birth identity authorizes writes. */
+  private acceptSessionBirth(state: SessionState): boolean {
+    const birthId = sessionBirthId(state);
+    const retired = this.discardedIncognito.get(state.id);
+    if (retired?.has(birthId) || (birthId === "legacy" && retired !== undefined && retired.size > 0)) return false;
+    const statements = this.sessionTombstones();
+    if (statements.exists.get(state.id, birthId, birthId) !== undefined) return false;
+    const current = statements.currentBirth.get(state.id) as { birthId: string } | undefined;
+    return current === undefined || current.birthId === birthId;
+  }
+
+  private sessionTombstones(): SessionTombstoneStatements {
+    if (this.tombstoneStatements !== null) return this.tombstoneStatements;
+    this.db.exec(TOMBSTONE_SCHEMA);
+    const hasBirthColumn = () => (this.db.prepare("PRAGMA table_info(session_tombstones)").all() as { name: string }[])
+      .some(column => column.name === "birth_id");
+    if (!hasBirthColumn()) this.db.transaction(() => {
+      if (hasBirthColumn()) return; // Another connection may have migrated while we waited.
+      this.db.exec("ALTER TABLE session_tombstones RENAME TO session_tombstones_legacy");
+      this.db.exec(TOMBSTONE_SCHEMA);
+      this.db.exec("INSERT INTO session_tombstones (id, birth_id, deleted_at) SELECT id, 'legacy', deleted_at FROM session_tombstones_legacy");
+      this.db.exec("DROP TABLE session_tombstones_legacy");
+    }).immediate();
+    return this.tombstoneStatements = {
+      remember: this.db.prepare(`INSERT OR IGNORE INTO session_tombstones (id, birth_id, deleted_at) SELECT id, ${STORED_BIRTH}, ? FROM sessions WHERE id = ?`),
+      exists: this.db.prepare("SELECT 1 FROM session_tombstones WHERE id = ? AND (birth_id = ? OR ? = 'legacy')"),
+      currentBirth: this.db.prepare(`SELECT ${STORED_BIRTH} AS birthId FROM sessions WHERE id = ?`),
+      prune: this.db.prepare("DELETE FROM session_tombstones WHERE deleted_at < ?"),
+    };
+  }
+
   delete(id: string): void {
     const incognito = this.openIncognito.has(id) || storedSessionIsIncognito(this.db, id);
     if (incognito) this.setSecureDelete(true);
     let before: string | undefined, after: string | undefined;
+    let discardedBirth: string | undefined;
     this.db.transaction(() => {
       before = this.sessionSearchVersion();
+      if (incognito) discardedBirth = (this.sessionTombstones().currentBirth.get(id) as { birthId: string } | undefined)?.birthId;
+      const now = Date.now();
+      this.sessionTombstones().prune.run(now - SESSION_TOMBSTONE_TTL_MS);
+      // Private deletion records no private birth, but must retain the
+      // tombstones of earlier public births that happened to reuse this id.
+      if (!incognito) this.sessionTombstones().remember.run(now, id);
       this.deleteStmt.run(id);
       this.archiveStatements?.clear.run(id);
       // A deleted chat's text leaves the search index with it.
@@ -1532,6 +1606,11 @@ export class SessionStore {
     })();
     this.notifySessionSearch(id, before, after);
     if (!incognito) return;
+    if (discardedBirth !== undefined) {
+      const retired = this.discardedIncognito.get(id) ?? new Set<string>();
+      retired.add(discardedBirth);
+      this.discardedIncognito.set(id, retired);
+    }
     this.openIncognito.delete(id);
     this.ownedIncognitoMarks.delete(id);
     // ATO-586: the zeroed pages reach the database file and the WAL that

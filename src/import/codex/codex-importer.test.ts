@@ -99,6 +99,21 @@ describe("CodexImporter", () => {
     );
   }
 
+  it("explicit reimport restores a deleted chat without changing source dates", async () => {
+    seedAll();
+    const runImport = () => buildImporter().run({ options: ["sessions"], execute: true, overwrite: false });
+    await runImport();
+    const first = sessionStore.load("codex:sess-1")!;
+    expect(first).not.toBeNull();
+    sessionStore.delete(first.id);
+    const report = await runImport();
+    expect(report.items.find(item => item.kind === "sessions" && item.destination === first.id)?.status).toBe("migrated");
+    const restored = sessionStore.load(first.id);
+    expect(restored).not.toBeNull();
+    expect(restored?.createdAt).toBe(first.createdAt);
+    expect(restored?.birthId).not.toBe(first.birthId);
+  });
+
   it("imports skills, instructions, sessions and (opt-in) the key", async () => {
     seedAll();
     const report = await buildImporter().run({
