@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnToolRunner } from "./tool-runner.js";
 import { findToolRunner } from "./tool-runner-registry.js";
+import { killProcessTree } from "./kill-process-tree.js";
 
 const roots: string[] = [];
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
@@ -84,3 +85,17 @@ it.skipIf(process.platform === "win32")("keeps fallback group members attested a
   expect(findToolRunner({ pid, registryDirs: [discoveryDir] })?.executionId).toMatch(/^[a-f0-9]{32}$/);
   expect(await done).toBe(0);
 }, 15_000);
+
+it.skipIf(process.platform !== "win32")("closes pipes when cancelled during native bootstrap", async () => {
+  const root = mkdtempSync(join(tmpdir(), "atag-bootstrap-stop-")); roots.push(root);
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const child = spawnToolRunner(process.execPath, ["-e", "setInterval(()=>{},1000)"], { cwd: root, env: {}, stateDir: root, discoveryDir: join(root, "discovery") });
+    child.stdout!.resume(); child.stderr!.resume(); child.stdin!.end();
+    const closed = await new Promise<boolean>((resolve, reject) => {
+      const stop = setTimeout(() => killProcessTree(child, { force: true }), 500);
+      const limit = setTimeout(() => { child.kill("SIGKILL"); child.stdout!.destroy(); child.stderr!.destroy(); resolve(false); }, 3000);
+      child.once("error", reject); child.once("close", () => { clearTimeout(stop); clearTimeout(limit); resolve(true); });
+    });
+    expect(closed, `native bootstrap cancellation attempt ${attempt}`).toBe(true);
+  }
+}, 30_000);

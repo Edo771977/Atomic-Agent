@@ -52,23 +52,35 @@ public static class AtomicToolJob {
   [DllImport("kernel32.dll")] static extern bool IsProcessInJob(IntPtr process, IntPtr job, out bool result);
   [DllImport("kernel32.dll")] public static extern bool CloseHandle(IntPtr handle);
   [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int which);
-  [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool CreateProcess(string app, System.Text.StringBuilder cmd, IntPtr pa, IntPtr ta, bool inherit, uint flags, IntPtr env, string cwd, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+  [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool CreateProcess(string app, System.Text.StringBuilder cmd, IntPtr pa, IntPtr ta, bool inherit, uint flags, IntPtr env, string cwd, ref STARTUPINFOEX si, out PROCESS_INFORMATION pi);
+  [DllImport("kernel32.dll", SetLastError=true)] static extern bool InitializeProcThreadAttributeList(IntPtr list, int count, uint flags, ref IntPtr size);
+  [DllImport("kernel32.dll", SetLastError=true)] static extern bool UpdateProcThreadAttribute(IntPtr list, uint flags, IntPtr attribute, IntPtr value, IntPtr size, IntPtr previous, IntPtr returned);
+  [DllImport("kernel32.dll")] static extern void DeleteProcThreadAttributeList(IntPtr list);
   [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr h, uint ms);
   [DllImport("kernel32.dll")] static extern bool GetExitCodeProcess(IntPtr h, out int code);
   [DllImport("kernel32.dll")] static extern uint ResumeThread(IntPtr thread);
   [DllImport("kernel32.dll")] static extern bool TerminateProcess(IntPtr process, uint code);
   [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)] struct STARTUPINFO { public int cb; public string reserved,desktop,title; public int x,y,cx,cy,charsX,charsY,fill,flags; public short show,cbReserved; public IntPtr reserved2,input,output,error; }
+  [StructLayout(LayoutKind.Sequential)] struct STARTUPINFOEX { public STARTUPINFO startup; public IntPtr attributes; }
   [StructLayout(LayoutKind.Sequential)] struct PROCESS_INFORMATION { public IntPtr process,thread; public int pid,tid; }
   public static int Run(IntPtr job, string executable, string arguments) {
-    STARTUPINFO si=new STARTUPINFO(); si.cb=Marshal.SizeOf(si); si.flags=0x100; si.input=GetStdHandle(-10); si.output=GetStdHandle(-11); si.error=GetStdHandle(-12);
-    PROCESS_INFORMATION pi;
-    if(!CreateProcess(executable,new System.Text.StringBuilder("\""+executable+"\" "+arguments),IntPtr.Zero,IntPtr.Zero,true,0x08000004,IntPtr.Zero,null,ref si,out pi)) throw new Exception("Cannot start tool runner: "+Marshal.GetLastWin32Error());
+    STARTUPINFOEX si=new STARTUPINFOEX(); si.startup.cb=Marshal.SizeOf(si); si.startup.flags=0x100; si.startup.input=GetStdHandle(-10); si.startup.output=GetStdHandle(-11); si.startup.error=GetStdHandle(-12);
+    IntPtr size=IntPtr.Zero; InitializeProcThreadAttributeList(IntPtr.Zero,1,0,ref size);
+    if(size==IntPtr.Zero) throw new Exception("Tool job creation attributes unavailable");
+    si.attributes=Marshal.AllocHGlobal(size); IntPtr jobs=Marshal.AllocHGlobal(IntPtr.Size); bool initialized=false;
     try {
-      if(!AssignProcessToJobObject(job,pi.process)) { TerminateProcess(pi.process,77); throw new Exception("Cannot assign tool process to job"); }
-      if(ResumeThread(pi.thread)==0xffffffff) { TerminateProcess(pi.process,77); throw new Exception("Cannot resume tool process"); }
-      WaitForSingleObject(pi.process,0xffffffff); int code; GetExitCodeProcess(pi.process,out code); return code;
+      initialized=InitializeProcThreadAttributeList(si.attributes,1,0,ref size);
+      if(!initialized) throw new Exception("Cannot initialize tool job attributes");
+      Marshal.WriteIntPtr(jobs,job);
+      // PROC_THREAD_ATTRIBUTE_JOB_LIST: assign during creation, before the
+      // initial thread runs. No suspended child exists between user-mode APIs.
+      if(!UpdateProcThreadAttribute(si.attributes,0,new IntPtr(0x0002000D),jobs,new IntPtr(IntPtr.Size),IntPtr.Zero,IntPtr.Zero)) throw new Exception("Tool job creation-time assignment unavailable");
+      PROCESS_INFORMATION pi;
+      if(!CreateProcess(executable,new System.Text.StringBuilder("\""+executable+"\" "+arguments),IntPtr.Zero,IntPtr.Zero,true,0x08080000,IntPtr.Zero,null,ref si,out pi)) throw new Exception("Cannot start tool runner in job: "+Marshal.GetLastWin32Error());
+      try { WaitForSingleObject(pi.process,0xffffffff); int code; GetExitCodeProcess(pi.process,out code); return code; }
+      finally { CloseHandle(pi.thread); CloseHandle(pi.process); }
     }
-    finally { CloseHandle(pi.thread); CloseHandle(pi.process); }
+    finally { if(initialized) DeleteProcThreadAttributeList(si.attributes); Marshal.FreeHGlobal(si.attributes); Marshal.FreeHGlobal(jobs); }
   }
   [DllImport("kernel32.dll")] static extern bool QueryInformationJobObject(IntPtr job, int info, IntPtr buffer, int size, IntPtr returned);
   public static bool Contains(int pid, string name) {

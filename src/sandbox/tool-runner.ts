@@ -69,8 +69,8 @@ export function spawnToolRunner(command: string, args: string[], options: ToolRu
     return trackCommandPid(child, payload);
   };
   if (process.platform === "win32") {
-    // PowerShell owns the job from outside it. C# creates the runner suspended,
-    // assigns it to the job and only then resumes it. Owner death kills the job.
+    // PowerShell owns the job from outside it. Creation-time job attributes
+    // contain the runner before its first instruction. Owner death kills the job.
     const quote = (s: string): string => `"${s.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"`;
     const nodeLine = nodeArgs.map(quote).join(" ");
     const encodedLine = Buffer.from(nodeLine, "utf8").toString("base64");
