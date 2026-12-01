@@ -28,6 +28,8 @@ La cache diagnostica è un'eccezione di durata processo già prevista dai sorgen
 
 ## Verifiche
 
+La prima review Codex indipendente su `0a5ccf1c3` ha trovato un P2 nella continuazione asincrona dello stream: tra il controllo nel preflight e la ripresa del chiamante può eseguirsi un altro microtask. Il commit test `8d649d233` ha riprodotto **2 FAIL / 7 PASS**, per cancellazione e offline già attivi al dispatch. `e8a6dc3cd` ricontrolla immediatamente dopo l'await: **9/9 PASS**. La review ha verificato autonomamente 81 test in sei file e non ha trovato altri rilievi sul primo SHA. Main successiva è integrata prima del verdetto finale.
+
 Primo controllo mirato Windows: **785 PASS**, 25 file, comprendendo subscription CLI, tag, status TUI e manifest Windows. Ogni nuovo file di test è classificato whole-file critical nel manifest. Nessuna nuova quarantena o deroga ai tipi.
 
 Gate finali, review Codex indipendente e CI Windows/Linux saranno riportati nella PR e in #233 con lo SHA verificato. Questa nota non dichiara anticipatamente il merge della slice.
