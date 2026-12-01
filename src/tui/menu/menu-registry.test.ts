@@ -187,7 +187,7 @@ const V0_2_2_SLASH_COMMANDS = [
   {
     name: "model",
     description:
-      "open chat model picker · subcommands: pull <id> | use <id> | status | <base-url>",
+      "open chat model picker · subcommands: pull <id> | use <id> | status | <base-url> · ctrl+r opens model and run-mode controls",
     aliases: ["models", "local"],
   },
   // Added with the reasoning level (ATO-490).
@@ -305,6 +305,7 @@ const V0_2_2_SLASH_COMMANDS = [
     name: "runmode",
     description:
       "where the chat runs: `/runmode` opens the switch · `/runmode local|cloud|fusion` sets one · `/runmode status`",
+    keywords: ["fusion", "local", "cloud"],
   },
   // The way back into first-run setup once it was skipped or finished.
   {
@@ -367,7 +368,7 @@ const V0_2_2_SLASH_COMMANDS = [
   {
     name: "fusion",
     description:
-      "a fusion run cut off by a restart: `/fusion` lists them · `/fusion resume [id]` continues from the unfinished wave · `/fusion discard [id]` drops it · `/fusion report` shows how the workers did and what the strong side cost",
+      "a fusion run cut off by a restart: `/fusion` lists them · `/fusion resume [id]` continues from the unfinished wave · `/fusion discard [id]` drops it · `/fusion report` shows how the workers did and what the strong side cost · to turn Fusion on, use `/runmode fusion`",
   },
   // ATO-448: a chat reply a restart cut off, continued only by the person.
   {
