@@ -615,7 +615,7 @@ Procedere una sottoserie alla volta; ogni riga numerata è un port separato, con
 | W25.2, CI autofix | #1901 | Dopo W25.1 e W7.4; consenso al push vincolato a repo/branch. |
 | W26.1, CPU MoE | #1781 | Binario verificato e fallback controllato. |
 | W26.2, RPC | #1834 | Dopo W26.1 e B7b; peer remoti e budget di gruppo. |
-| W27.1, usage locale | #1831 | Nessuna persistenza incognito e contabilità del fork. |
+| W27.1, usage locale | #1831 | Candidato sul branch codex/w271-local-usage-20261201; [provenienza, fail-before e limiti](../reviews/w271-local-usage.md). Nessuna persistenza incognito; costi reali separati dalle stime, contabilità del fork e storico bounded protetto. In attesa di review Codex indipendente/merge coordinati w11; non contato importato su main. |
 | W27.2, board | #1884 | Dopo W27.1; scope per token/task e avvio esplicito. |
 | W28.1, detection | #1872 | Dopo B7b, loopback effettivo e vincoli #241. |
 | W28.2, sposta modelli | #1889 | Dopo W28.1; operatore, path protetti e rollback. |
