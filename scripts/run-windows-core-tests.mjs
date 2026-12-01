@@ -306,6 +306,8 @@ export const supplementalFiles = [
   'src/tui/queue-order.test.ts',
   'src/atomic-mail/agent-email-address.test.ts',
   'src/agent/step/window-fit-guard.test.ts',
+  'src/error-reporting/failure-owner.test.ts',
+  'src/error-reporting/failure-owner-evidence.test.ts',
   'src/error-reporting/context-window-too-small-report.test.ts',
   'src/prompt/build-prompt-crowded-window.test.ts',
   'src/prompt/crowded-window.test.ts',
