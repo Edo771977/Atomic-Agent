@@ -1614,11 +1614,15 @@ async function startDaemonNow(
       session = await load();
     }
     writeFileSync(pidPath, String(session.pid), "utf8");
+    // Load and lease release have completed. Keep ownership of the live session
+    // even if the caller cancelled during release.
+    opts.signal?.throwIfAborted();
     const coreShrink = partialOffloadShrinkAfterStart(opts, { contextSize, device });
     if (coreShrink && (!placement || performance.now() < placement.deadline)) {
       const stopped = placement
         ? await stopCoreSession(opts.dataDir, "chat", { resize: { ...placement, pid: session.pid, signal: opts.signal } })
         : !(await stopDaemon(opts.dataDir, { port: opts.port, savePromptCache: false }));
+      opts.signal?.throwIfAborted();
       if (stopped) {
         return startDaemonNow({
           ...opts, listDevices, offloadShrink: coreShrink,
@@ -1649,6 +1653,7 @@ async function startDaemonNow(
     // Core retries a load that fails with the projector once without it and
     // reports `mmproj_path: null`; an older Core omits the field.
     const projectorDropped = Boolean(opts.mmprojFile) && (session.mmproj_path === null || session.mmproj_path === "");
+    opts.signal?.throwIfAborted();
     return { pid: session.pid, contextSize, swaFull, prefixReuse: effectivePrefixReuse, tokensPerSecond,
       autoContextCeiling, cpuMoeLayers: activeLayers, ...(projectorDropped ? { projectorDropped } : {}) };
   }

@@ -199,16 +199,18 @@ export async function loadCoreSession(dataDir: string, options: {
 export async function stopCoreSession(dataDir: string, role: "chat" | "embedding", opts: { waitMs?: number; releaseWaitMs?: number; resize?: { deadline: number; instanceId?: string; pid: number; signal?: AbortSignal } } = {}): Promise<boolean> {
   const resize = opts.resize;
   resize?.signal?.throwIfAborted();
+  const budget = resize ? Math.max(0, Math.ceil(resize.deadline - performance.now())) : undefined;
+  if (budget === 0) return false;
   // Every llama-server stop asks here first. A user who never ran Core has no
   // core folder, and must not contend for its lock. Otherwise skip the lock only
   // when there is no record and no engine operation: a Core load in another
   // process writes its record at the end, so Stop must wait on its lock.
   const root = coreRoot(dataDir);
-  if (!existsSync(root)) return false;
-  if (!existsSync(coreSessionPath(dataDir, role)) &&
-      !existsSync(join(root, "operation.lock")) && !existsSync(join(root, "operation-gate.lock"))) return false;
-  const budget = resize ? Math.max(0, Math.ceil(resize.deadline - performance.now())) : undefined;
-  if (budget === 0) return false;
+  if (!existsSync(root) || (!existsSync(coreSessionPath(dataDir, role)) &&
+      !existsSync(join(root, "operation.lock")) && !existsSync(join(root, "operation-gate.lock")))) {
+    if (resize) throw new Error("Cannot verify the Core session before context resizing.");
+    return false;
+  }
   const deadlineSignal = budget === undefined ? undefined : AbortSignal.timeout(budget);
   const signal = resize?.signal && deadlineSignal ? AbortSignal.any([resize.signal, deadlineSignal]) : deadlineSignal;
   const expired = () => {

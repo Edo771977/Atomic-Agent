@@ -569,3 +569,53 @@ it.each(["caller cancels during connection", "replacement Core returns an empty 
     unloads: 0, live: true, record: { instanceId: "same-owner", generation: "fixture-load" },
   });
 });
+
+it("rejects an optional resize without a local ownership record while its budget is live", async () => {
+  stage();
+  const { stopCoreSession } = await import("./core-sessions.js");
+  await expect(stopCoreSession(dataDir, "chat", {
+    resize: { deadline: performance.now() + 1000, pid: process.pid, instanceId: "same-owner" },
+  })).rejects.toThrow(/Core session changed|cannot verify/i);
+  expect(stubs.connect).not.toHaveBeenCalled();
+});
+
+it("keeps a ready model while rejecting cancellation during the second load lease release", async () => {
+  stage();
+  const { CoreRequestError, withCoreLease } = await import("./core-client.js");
+  const { resolveLogFilePath } = await import("../backend-paths.js");
+  const { coreSessionPath, readCoreJson } = await import("./core-state.js");
+  const { appendFileSync } = await import("node:fs");
+  const owner = client("same-owner");
+  const controller = new AbortController();
+  const reason = new Error("cancel during completed load lease release");
+  let loads = 0;
+  let unloads = 0;
+  stubs.withCoreClient.mockImplementation(async (_data, _version, fn, signal) => withCoreLease(owner as never, fn, signal));
+  const created = {
+    pid: process.pid, port, model_id: model.id, model_path: modelPath, is_embedding: false,
+    api_key: "synthetic-session-key", provider: "llamacpp", pidStartTimeMs: 42, generation: "fixture-load",
+  };
+  owner.call.mockImplementation(async path => {
+    if (path === "/clients") return { client: { id: "fixture-lease" }, heartbeat_interval_ms: 60_000 };
+    if (path === "/clients/fixture-lease") {
+      if (loads === 2) controller.abort(reason);
+      return {};
+    }
+    if (path.endsWith("/unload")) { unloads++; return { success: true }; }
+    if (!path.endsWith("/load")) return { cancelled: true };
+    if (++loads === 1) throw new CoreRequestError(507, "load failed", "OUT_OF_MEMORY");
+    appendFileSync(resolveLogFilePath(dataDir), "load_tensors: offloaded 6/8 layers to GPU\n");
+    return { session: created, created: true };
+  });
+  const result = await startDaemon({
+    engine: "atomic-core", dataDir, modelId: model.id, port, device: "CUDA0", cpuMoe: "auto",
+    listDevices: async () => [{ id: "CUDA0", description: "NVIDIA GPU", freeMemMiB: 5400, totalMemMiB: 5400 }],
+    throughputProbe: false, signal: controller.signal,
+  }).then(value => ({ value }), (error: unknown) => ({ error }));
+  expect(loads).toBe(2);
+  expect(unloads).toBe(0);
+  expect(readCoreJson(coreSessionPath(dataDir, "chat"))).toMatchObject({
+    instanceId: "same-owner", generation: "fixture-load",
+  });
+  expect(result).toEqual({ error: reason });
+});
