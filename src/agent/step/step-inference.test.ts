@@ -116,6 +116,7 @@ describe("step inference owner seams", () => {
       },
     });
     const prepared = prepareStepInference(ctx, deps);
+    expect(prepared.llmParams.usageHistoryOwnerSessionId).toBe(ctx.session.id);
     const result = await runInitialCompletion({ ctx, deps, ...prepared });
     expect(reads).toBe(2);
     expect(result.completion).toBe(final);

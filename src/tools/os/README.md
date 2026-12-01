@@ -30,7 +30,7 @@ Read [tool instructions](../AGENTS.md), [contracts](../docs/contracts.md), [OS r
   validated byte size and available alternative text. The text result does
   not embed the image bytes.
 - Existing [archive](archive/index.ts), [document reading](read-document/index.ts), [git](git/README.md) and [process tools](proc/index.ts) retain their owners.
-- [PowerPoint writing](pptx/index.ts) (`os.fs.write_pptx`) builds an editable deck in-process with JSZip and rides the `os.fs.write` approval funnel; its round-trip test reads the deck back with the PPTX extractor.
+- [PowerPoint writing](pptx/index.ts) (`os.fs.write_pptx`) builds an editable deck in-process with JSZip and rides the `os.fs.write` approval funnel; its round-trip test reads the deck back with the PPTX extractor. Each slide gets a [layout](pptx/pptx-layout.ts) (title, bullets, two-column, quote, big-number, image-full, chart), named by the model or picked from its content, and bullets past the layout's caps move to the speaker notes ([renderers](pptx/pptx-layout-render.ts)).
 
 Root index intentionally composes and exports registrations in the previous order. Clipboard/email/notify/window platform tools and expand-home remain root operations/shared path support; they do not acquire filesystem/shell/web state. Tool names, descriptors, schemas and agent resource classes are unchanged.
 

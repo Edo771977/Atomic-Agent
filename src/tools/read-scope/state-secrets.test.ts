@@ -373,8 +373,12 @@ posix("a secret-file call asks as state_secret, whatever the level grants", () =
     install(4, true);
     const worker = "s-w-shell-history-1";
     gate.setSessionPolicy(worker, { onPrompt: "refuse", reason: FUSION_WORKER_APPROVAL_REFUSED });
+    // Git interprets a date-only --since at the current time of day. A fixture
+    // dated tomorrow stays in that window even if execution crosses a second.
+    const fixtureDate = new Date(Date.now() + 86_400_000).toISOString();
     execFileSync("git", ["-C", s.work, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-      "commit", "--quiet", "--allow-empty", "-m", "Worker log fixture"]);
+      "commit", "--quiet", "--allow-empty", "-m", "Worker log fixture"],
+      { env: { ...process.env, GIT_AUTHOR_DATE: fixtureDate, GIT_COMMITTER_DATE: fixtureDate } });
     const result = await registry.invoke("os.shell.run", { cmd: "git log --since=$(date +%F)" }, ctx(worker));
     expect(result.status).toBe("ok");
     expect(result.summary).toContain("Worker log fixture");

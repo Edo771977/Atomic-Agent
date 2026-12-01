@@ -110,6 +110,8 @@ The official installer (`curl … atomicagent.io/install`) and upstream's releas
 
 Everything below exists only in this fork. Links are to the fork's pull requests.
 
+W27.1 ports upstream #1831 as local usage history with atomic-agent usage. Provider-reported cost and estimates stay separate; session seeds, worker forwarding and resumed Fusion totals are not counted again. Only new text completions with a known ordinary owner can persist; incognito and unknown owners do not write history. History and its artifacts are protected and bounded, with a SQLite transaction serializing successful JSON updates and automatic crash lock release. Optional recording can omit calls on I/O failure or SQLite contention; its 250 ms busy timeout is not an end-to-end time limit. It is not a billing ledger. IDs use a declared privacy projection, and marked tool children cannot read cross-session history. No telemetry or later W27 ports are enabled. [Source map, fail-before and verification](../reviews/w271-local-usage.md).
+
 ## Mailbox-triggered tasks
 
 The TUI lists the fork’s active shortcuts under `/help`; Ctrl+R opens the model and run-mode controls. Searching for Fusion also shows the run-mode switch. See the [terminal interface](tui.md).
@@ -398,6 +400,10 @@ Child process environment filtering depends on the launcher. The shell builder n
 
   See [#76](https://github.com/Edo771977/atomic-agent/pull/76).
 
+## PowerPoint slide layouts
+
+W18.1 ports both upstream #1807 commits separately with `cherry-pick -x`: seven slide layouts, automatic selection and overflow to notes. The fork preserves approved destinations, declared inputs, image read scope/taint and restore behavior, and rejects oversized post-layout notes, aggregate text/images and expanded ZIP parts instead of truncating content. Cancellation prevents publication. Adjacent exclusive temporary files still publish with rename, without requiring hard links; the existing final filesystem race window and Windows ACL limits remain explicit. W18.1a #1976, W18.1b #2070 and W18.1c #2071 wait for sequential review/merge. [Source mapping, failing controls and limits](../reviews/w181-slide-layouts.md).
+
 ## Chat document export
 
 B7a2 imports upstream #1715 PDF export. The TUI requires an explicit --confirm-incognito for each incognito export and --force before overwriting. The CLI and HTTP refuse incognito. All content and generated filenames mask runtime-known configuration credentials. The PDF writer uses no network or active content and adds no dependencies. [Review](../reviews/b7a2-chat-pdf.md).
@@ -441,3 +447,5 @@ C1d imports #1732 (`f60f1141c`, `77fceafae`) with cherry-pick -x. Profiles are r
 C1e keeps upstream #1733 deferred after auditing all 15 specified commits: an unpriced cloud worker escapes a hard spend ceiling, and the bounded ledger evicts active turn child counts. No subagent.run execution, hook alias or grammar surface is enabled. [Reproduction and reopening requirements](../reviews/c1e-subagent-run.md).
 
 W14.1b ([fork #361](https://github.com/Edo771977/Atomic-Agent/pull/361)) imports upstream #1994 as two separate `-x` commits, plus INT `a0f223e45` shared with W2.5. The context readout and HTTP preview carry one finite, nonnegative reply reserve from the actual local/cloud budget, including zero; older or invalid snapshots use the existing fallback. Cloud pressure, project/body counts, session visibility and stable-prefix bytes keep their fork behavior. No #1992 packer is imported.
+
+W14.1c ([fork #371](https://github.com/Edo771977/Atomic-Agent/pull/371)) imports upstream #2013 with two separate cherry-picks after the W14.1b reserve readout. `/context detail` and `d` expand per-tool token costs, including native schemas; short panes fold the remaining tools. The fork additionally authorizes full tool names against structured descriptors, preserves fixed section labels, local role-based schema reserves, zero cost for empty schemas, cloud/project counts and stable-prefix bytes. Tests use sentinels in skills, tool summaries, wire schemas and disabled MCP env/header/argv configuration. The HTTP projection retains its existing chat scope and visibility checks. W2.5's packer is not imported. The independent review found and corrected grapheme truncation in the new tool rows using the already-locked string-width 8.3.0. [Provenance and verification](../reviews/w141c-context-tool-detail.md).
