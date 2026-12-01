@@ -253,7 +253,7 @@
       },
       {
         "issue": "implicit owner/launch environment inheritance",
-        "commit": "this environment correction commit",
+        "commit": "dda41d95bd71ff338bfa630c75262d9110b50b0f",
         "red": {
           "passed": 0,
           "failed": 5
@@ -350,6 +350,86 @@
         "root_docs_check": "passed"
       },
       "no_production_change_after_gates": true
+    }
+  },
+  "r2_spawn_followup": {
+    "base": "dda41d95bd71ff338bfa630c75262d9110b50b0f",
+    "scope": "One pre-existing spawn-lifetime issue discovered by C2 during R2; separate correction after the four R1 commits. No claim that this completes the pending independent R2 report.",
+    "review_repros": "review-382-dda41d95-20261201/env-reentrancy-r1.test.mjs and env-reentrant-peer.mjs; ping reentry started two children and normal close left one alive; close reentry spawned after close.",
+    "red_before_production_change": {
+      "passed": 0,
+      "failed": 4,
+      "cases": [
+        "env getter ping",
+        "env getter close",
+        "env getter close then throw",
+        "args iterator close"
+      ],
+      "report": "w401-r2-spawn-complete-red.json"
+    },
+    "complete_red_replay": {
+      "source": "Exact frozen dda41d95bd71ff338bfa630c75262d9110b50b0f transpilation to mjs; only local import suffixes changed",
+      "passed": 0,
+      "failed": 6,
+      "additional_cases": [
+        "env value coercion close",
+        "marker added during env getter"
+      ],
+      "report": "w401-r2-spawn-all-red.json"
+    },
+    "focused_green": {
+      "passed": 6,
+      "failed": 0,
+      "report": "w401-r2-spawn-all-green.json"
+    },
+    "behavior": "Reserve startup before caller options. Reject synchronous reentrant startup requests with existing invalid_options; original startup can continue. Snapshot caller values once into primitive env/args/cwd/binary values, recheck closed/failure and inherited marker before spawn. Preserve closed error when a closing getter throws. No second getter/coercion/serialization pass, extra queue or changed budget.",
+    "cleanup_oracle": "Inert spawned peers record only their own PID. Assertions check child count, getter/iterator/coercion counts, absence of post-close child reference, and no live child after normal close before test-only orphan cleanup. Failing baseline cleanup terminates only observed fixture PIDs.",
+    "commands": {
+      "focused_red": "npx vitest run sdk/typescript/src/lifecycle.test.ts -t \"R2 owns spawn\" --maxWorkers=1 (before production edit)",
+      "complete_red": "W401_SDK_FIXTURE=<exact frozen dda transpilation> npx vitest run sdk/typescript/src/lifecycle.test.ts -t \"R2 owns spawn\" --maxWorkers=1",
+      "sdk": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run sdk/typescript/src --maxWorkers=1",
+      "paired": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run src/sidecar/main-entry.test.ts sdk/typescript/src/real-sidecar.test.ts --maxWorkers=1"
+    },
+    "gates": {
+      "SDK_build": "passed fresh, separate from root build",
+      "SDK_test_types": "passed",
+      "root_build": "not repeated: same root source/artifact as verified R1; no test-time builder",
+      "root_lint_and_test_types": "not repeated for SDK-only production change; prior R1 canonical-LF gates are recorded separately",
+      "imports_check": "passed, 2854 modules, 11966 local edges, 0 cycles/exceptions",
+      "docs_check": "passed"
+    },
+    "publication": "local only for independent narrow review; no push, self-approval or merge",
+    "unchanged": [
+      "src and root runtime/sidecar/bootstrap/351",
+      "root package/lock and CI",
+      "runTurn/executeTurn and C1/Fusion ownership",
+      "ACK/FIFO and frame/request/queue/event/approval/stderr budgets",
+      "owner/launch filtering and marker restrictions"
+    ],
+    "not_run": [
+      "global suite",
+      "full Windows core suite",
+      "live-model or paid-provider evaluation"
+    ],
+    "verification": {
+      "sdk": {
+        "passed": 66,
+        "failed": 0,
+        "skipped": 0,
+        "files": 4,
+        "workers": 1,
+        "report": "w401-r2-sdk-final-green.json"
+      },
+      "paired": {
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0,
+        "files": 2,
+        "workers": 1,
+        "report": "w401-r2-paired-green.json"
+      },
+      "root_main_sdk_index_and_transport_hashes_and_mtimes_unchanged": true,
+      "loopback_execution": "Same approved synthetic offline loopback responder and non-loopback tripwire as R1; no build during Vitest."
     }
   }
 }

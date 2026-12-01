@@ -25,6 +25,8 @@ The default executable is `atomic-agent-sidecar` on PATH. `.js`, `.mjs` and `.cj
 
 `env` overlays `process.env`, except that stdio launch omits inherited `ATOMIC_AGENT_API_KEY` and `ATOMIC_AGENT_TOKEN`. These serve-owner/launch credentials are unnecessary for stdio: explicitly supplying either name with a defined value rejects with `invalid_options` before spawning; `undefined` is allowed as redundant removal. Matching is case-insensitive, including on Windows, and the parent environment is unchanged. Other environment entries keep their existing overlay behavior; this is not a general environment sandbox. An inherited `ATOMIC_AGENT_TOOL_CHILD` marker refuses launch before evaluating these options, including empty/`0` markers and attempts to clear or overwrite one. This client does not bypass the fork's tool-child or CLI restrictions.
 
+Startup reserves one owner before reading caller options. A synchronous request reentered from an option getter or argument iterator rejects with `invalid_options`, without queuing another launch; the original request can continue. Options are read once into primitive snapshots, including string arguments and string/undefined environment values. Coercion hooks are not used for launch values. A close/failure during option evaluation prevents spawning, and the inherited marker is checked again immediately before spawn. Normal shutdown retains its existing finite phases.
+
 ## Turns, streaming and cancellation
 
 Each `AtomicAgent` has one client FIFO shared by `run()`, `runStreamed()` and `startThread()`. Only the active run installs an event listener and sends `send_message`; waiting runs remain in the client. The sidecar keeps its own existing locked `executeTurn` dispatch. Use separate agents for parallel sessions.

@@ -38,6 +38,7 @@ function sidecarEnvironment(overrides: Record<string, string | undefined> = {}):
   const result: NodeJS.ProcessEnv = Object.create(null);
   for (const [key, value] of Object.entries(process.env)) if (!launchSecret(key)) result[key] = value;
   for (const [key, value] of Object.entries(overrides)) {
+    if (value !== undefined && typeof value !== "string") throw new SdkError("invalid_options");
     if (launchSecret(key)) {
       if (value !== undefined) throw new SdkError("invalid_options");
     } else result[key] = value;
@@ -65,23 +66,43 @@ export class SidecarConnection {
   private didExit = false;
   private closePromise: Promise<void> | undefined;
   private shutdownSent = false;
+  private starting = false;
   constructor(private readonly options: SidecarConnectionOptions) { this.limits = resolveLimits(options.limits); }
   get isRunning(): boolean { return this.child !== null && !this.failure && !this.didExit; }
   get error(): Error | undefined { return this.failure; }
   start(): void {
     if (this.failure) throw this.failure;
     if (this.child) return;
+    if (this.starting) throw new SdkError("invalid_options");
+    // Reserve ownership before any caller getter/iterator can reenter start().
+    this.starting = true;
+    try { this.launch(); } finally { this.starting = false; }
+  }
+  private ensureLaunchAllowed(): void {
+    if (this.failure) throw this.failure;
     if (Object.keys(process.env).some(key => key.toUpperCase() === "ATOMIC_AGENT_TOOL_CHILD" && process.env[key] !== undefined)) {
       const error = new SdkError("tool_child"); this.fail(error); throw error;
     }
-    const { binary, args, cwd, env } = this.options;
-    const node = /\.(c|m)?js$/i.test(binary);
-    let childEnv: NodeJS.ProcessEnv;
-    try { childEnv = sidecarEnvironment(env); }
-    catch { const error = new SdkError("invalid_options"); this.fail(error); throw error; }
+  }
+  private launch(): void {
+    this.ensureLaunchAllowed();
+    let binary: string, args: string[], cwd: string | undefined, childEnv: NodeJS.ProcessEnv, node: boolean;
+    try {
+      const { binary: inputBinary, args: inputArgs, cwd: inputCwd, env } = this.options;
+      if (typeof inputBinary !== "string" || !Array.isArray(inputArgs) || (inputCwd !== undefined && typeof inputCwd !== "string")) throw new SdkError("invalid_options");
+      binary = inputBinary; cwd = inputCwd; node = /\.(c|m)?js$/i.test(binary);
+      childEnv = sidecarEnvironment(env);
+      args = node ? [binary, ...inputArgs] : [...inputArgs];
+      if (args.some(value => typeof value !== "string")) throw new SdkError("invalid_options");
+    } catch {
+      const error = this.failure ?? new SdkError("invalid_options"); this.fail(error); throw error;
+    }
+    // From here spawn sees only our snapshots of primitive launch values.
+    // A close/failure or marker introduced by caller code takes precedence.
+    this.ensureLaunchAllowed();
     let child: ChildProcessWithoutNullStreams;
     try {
-      child = spawn(node ? process.execPath : binary, node ? [binary, ...args] : args, {
+      child = spawn(node ? process.execPath : binary, args, {
         cwd, env: childEnv, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
       });
     } catch {

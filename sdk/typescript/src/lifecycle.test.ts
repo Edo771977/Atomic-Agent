@@ -1,5 +1,7 @@
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Test local source; the red phase points at an independently transpiled,
@@ -202,6 +204,66 @@ describe("W40.1 turn ownership", () => {
 });
 
 describe("W40.1 bounded SDK ownership", () => {
+  it.each(["ping", "close", "close-throw", "args-close", "env-coercion", "marker"])("R2 owns spawn before caller reentry and leaves no child after normal close: %s", async mode => {
+    const parent = resolve(tmpdir());
+    const fixture = mkdtempSync(join(parent, "sdk-spawn-owner-"));
+    const log = join(fixture, "children.ndjson"); writeFileSync(log, "");
+    const childPids = () => readFileSync(log, "utf8").split("\n").filter(Boolean).map(line => (JSON.parse(line) as { pid: number }).pid);
+    const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    const binary = fileURLToPath(new URL("../test/spawn-sidecar.mjs", import.meta.url));
+    let nested: Promise<unknown> | undefined;
+    let reads = 0; let coercions = 0; let argReads = 0;
+    let a: InstanceType<typeof sdk.AtomicAgent>;
+    let c: InstanceType<typeof sdk.SidecarConnection>;
+    const env = { W401_CHILD_START_LOG: log, get W401_REENTRY() {
+      reads++;
+      if (mode === "env-coercion") return { toString() { coercions++; nested = a.close(); return "fixture"; } } as unknown as string;
+      if (mode === "marker") vi.stubEnv("atomic_agent_tool_child", "0");
+      if (!["args-close", "marker"].includes(mode) && reads === 1) nested = (mode === "ping" ? a.ping() : a.close()).catch(error => error);
+      if (mode === "close-throw") throw new Error("private-getter-token/path");
+      return "fixture";
+    } };
+    if (mode === "args-close") {
+      const args: string[] = [];
+      args[Symbol.iterator] = function* () { argReads++; nested = c.close(); return undefined; };
+      c = new sdk.SidecarConnection({ binary, args, env });
+    } else {
+      a = new sdk.AtomicAgent({ binary, env });
+      c = Reflect.get(a, "connection");
+    }
+    const tracked = new Set<number>();
+    try {
+      const outcome = await (mode === "args-close" ? c.request("ping", {}) : a!.ping()).catch(error => error);
+      await nested;
+      const child = Reflect.get(c, "child"); if (child?.pid) tracked.add(child.pid);
+      childPids().forEach(pid => tracked.add(pid));
+      await (mode === "args-close" ? c.close() : a!.close());
+      expect.soft(reads).toBe(1); expect.soft(coercions).toBe(0);
+      expect.soft(argReads).toBe(mode === "args-close" ? 1 : 0);
+      if (mode === "ping") {
+        expect.soft(outcome).toMatchObject({ ok: true });
+        expect.soft(await nested).toMatchObject({ code: "invalid_options" });
+        expect.soft(childPids()).toHaveLength(1);
+      } else {
+        expect.soft(outcome).toBeInstanceOf(sdk.SdkError);
+        expect.soft(outcome).toMatchObject(mode === "env-coercion" ? { code: "invalid_options", message: "Invalid SDK options or request parameters." }
+          : mode === "marker" ? { code: "tool_child", message: "SDK sidecar launch is unavailable in agent tool children." }
+          : { code: "closed", message: "AtomicAgent is closed." });
+        expect.soft(Reflect.get(c, "child")).toBeNull();
+        expect.soft(childPids()).toHaveLength(0);
+      }
+      expect.soft([...tracked].filter(alive)).toEqual([]);
+    } finally {
+      await c.close().catch(() => {});
+      const child = Reflect.get(c, "child"); if (child?.pid) tracked.add(child.pid);
+      childPids().forEach(pid => tracked.add(pid));
+      for (const pid of tracked) if (alive(pid)) process.kill(pid, "SIGTERM");
+      await vi.waitFor(() => expect([...tracked].filter(alive)).toEqual([]));
+      if (dirname(fixture) !== parent) throw new Error("Unexpected spawn fixture directory");
+      rmSync(fixture, { recursive: true, force: true });
+    }
+  });
+
   it.each(["close", "capacity"])("R1 rechecks transport state after serialization hooks: %s", async mode => {
     const c = new sdk.SidecarConnection({ binary: peer, args: [], limits: { maxPendingRequests: 1, requestTimeoutMs: 100 } });
     let nested: Promise<unknown> | undefined;
