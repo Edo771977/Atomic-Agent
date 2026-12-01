@@ -720,7 +720,12 @@ export interface LlamaServerProps {
 /** Completions the rolling throughput mean is taken over. */
 const THROUGHPUT_WINDOW = 8;
 
+type ManagedKeyOrigin = { dataDir: string; port: number };
+
 export class LlamaServerClient {
+  /** Request-local provenance survives record rotation; no metadata goes on the wire. */
+  private readonly managedKeyOrigins = new WeakMap<object, ManagedKeyOrigin>();
+  private readonly refreshUsesCore: boolean;
   /** When set, this fixed base wins; otherwise each request reads `getConfig().llama.url`. */
   private readonly baseUrlOverride: string | undefined;
   /**
@@ -821,7 +826,8 @@ export class LlamaServerClient {
       const url = input instanceof Request ? input.url : String(input);
       const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
       const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-      if (!(await this.credentialsAllowed(url, signal ?? undefined))) {
+      const origin = init?.headers && typeof init.headers === "object" ? this.managedKeyOrigins.get(init.headers) : undefined;
+      if (!(await this.credentialsAllowed(url, signal ?? undefined, origin))) {
         headers.delete("authorization");
         // The retry/error path owns this record too: withheld is not "sent".
         if (init?.headers && !(init.headers instanceof Headers) && !Array.isArray(init.headers)) {
@@ -842,6 +848,7 @@ export class LlamaServerClient {
     this.completionRetriesOverride = options.completionRetries;
     this.completionRetryBackoffMsOverride = options.completionRetryBackoffMs;
     this.sleep = options.sleep ?? defaultSleep;
+    this.refreshUsesCore = options.refreshApiKey === undefined;
     this.refreshApiKey = options.refreshApiKey ??
       ((url, signal) => refreshCoreKeyForUrl(getConfig().paths.localModelsDataDir, url, undefined, signal));
     this.ownEngineState = options.ownEngineState ?? ((url) => readOwnEngineState(url, getConfig()));
@@ -2190,10 +2197,16 @@ export class LlamaServerClient {
       accept: stream ? "text/event-stream" : "application/json",
     };
     const config = getConfig();
-    if (this.readOwnEngine(this.baseUrlOverride ?? config.localModels.url) === "gone") return headers;
-    const coreKey = coreKeyForUrl(config.paths.localModelsDataDir, this.baseUrlOverride ?? config.localModels.url);
+    const url = this.baseUrlOverride ?? config.localModels.url;
+    if (this.readOwnEngine(url) === "gone") return headers;
+    const coreKey = coreKeyForUrl(config.paths.localModelsDataDir, url);
     const apiKey = coreKey ?? this.apiKeyOverride ?? config.localModels.apiKey;
-    if (apiKey) headers.authorization = `Bearer ${apiKey}`;
+    if (apiKey) {
+      headers.authorization = `Bearer ${apiKey}`;
+      if (coreKey !== null || (config.localModels.mode === "managed" && isLoopbackUrlOnPort(url, managedPortsOf(config.localModels)))) {
+        this.managedKeyOrigins.set(headers, { dataDir: config.paths.localModelsDataDir, port: Number(new URL(url).port || 80) });
+      }
+    }
     return headers;
   }
 
@@ -2202,16 +2215,24 @@ export class LlamaServerClient {
    * different key from the one just refused, so a replay can succeed.
    */
   private async refreshKey(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<boolean> {
-    if (!(await this.credentialsAllowed(url, signal))) return false;
+    if (!(await this.credentialsAllowed(url, signal, this.managedKeyOrigins.get(headers)))) return false;
+    const refreshedOrigin = this.refreshUsesCore
+      ? { dataDir: getConfig().paths.localModelsDataDir, port: Number(new URL(url).port || 80) }
+      : this.managedKeyOrigins.get(headers);
     let key: string | null;
     try { key = await (signal ? this.refreshApiKey(url, signal) : this.refreshApiKey(url)); } catch { key = null; }
-    if (!(await this.credentialsAllowed(url, signal))) return false;
+    if (key && refreshedOrigin) this.managedKeyOrigins.set(headers, refreshedOrigin);
+    if (!(await this.credentialsAllowed(url, signal, this.managedKeyOrigins.get(headers)))) return false;
     if (!key || headers.authorization === `Bearer ${key}`) return false;
     headers.authorization = `Bearer ${key}`;
     return true;
   }
 
-  private async credentialsAllowed(url: string, signal?: AbortSignal): Promise<boolean> {
+  private async credentialsAllowed(url: string, signal?: AbortSignal, origin?: ManagedKeyOrigin): Promise<boolean> {
+    if (origin) {
+      if (new URL(url).protocol !== "http:" || !isLoopbackUrlOnPort(url, [origin.port])) return false;
+      return managedListenerAllowsCredentials(origin.dataDir, origin.port, signal);
+    }
     const config = getConfig();
     if (config.localModels.mode !== "managed" ||
         (!isLoopbackUrlOnPort(url, managedPortsOf(config.localModels)) && coreKeyForUrl(config.paths.localModelsDataDir, url) === null)) return true;
@@ -2278,7 +2299,8 @@ export class LlamaServerClient {
               continue;
             }
           }
-          throw keyRefusedError(err, headers.authorization !== undefined, this.readOwnEngine(url));
+          throw keyRefusedError(err, headers.authorization !== undefined, this.readOwnEngine(url),
+            headers.authorization === undefined && this.managedKeyOrigins.has(headers));
         }
         if (!isRetryableLlamaError(err) || i >= maxAttempts) throw err;
         await this.sleep(computeBackoffMs(backoffMs, i));
@@ -2557,11 +2579,12 @@ export function keyRefusedError(
   err: LlamaServerError,
   keySent = true,
   ownEngine: OwnEngineState = "unknown",
+  keyWithheld = false,
 ): LlamaServerError {
   const advice = ownEngine === "gone"
     ? `${FOREIGN_KEY_REFUSAL_MESSAGE} ${FOREIGN_KEY_REFUSAL_ADVICE}`
-    : ownEngine === "core_session" && !keySent
-    ? "The local Core session could not be authenticated. Restart the model (atomic-agent models stop, then atomic-agent models start)."
+    : keyWithheld || (ownEngine === "core_session" && !keySent)
+    ? "The local model session could not be authenticated. Restart the managed model (atomic-agent models stop, then atomic-agent models start)."
     : keySent
     ? "The local model server refused the agent's key. " +
       "For the model the agent runs, restart it (atomic-agent models stop, then atomic-agent models start); " +

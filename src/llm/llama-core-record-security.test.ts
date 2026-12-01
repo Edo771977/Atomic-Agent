@@ -13,6 +13,7 @@ import { getUserConfigPath, writeUserConfigFileSync } from "../config/config-fil
 import { USER_CONFIG_DEFAULTS } from "../config/config-schema.js";
 import { getConfig, resetConfigCache } from "../config/index.js";
 import { coreSessionPath, type CoreSessionRecord } from "../local-llm/core/core-state.js";
+import * as coreState from "../local-llm/core/core-state.js";
 import { refreshCoreKeyForUrl } from "../local-llm/core/core-sessions.js";
 import { findRegisteredEnginePortHolder, readEngineIdentity } from "../local-llm/server/engine-pid-identity.js";
 import { LlamaServerClient, LlamaServerError } from "./llama-server-client.js";
@@ -43,9 +44,35 @@ beforeEach(() => {
   vi.mocked(findRegisteredEnginePortHolder).mockResolvedValue({ pid: record.pid, executable: join(dataDir, "core/versions/v/data/llama-server"), atagDataDir: dataDir, coreManaged: true });
   vi.mocked(readEngineIdentity).mockResolvedValue({ pidStartTimeMs: record.pidStartTimeMs, pidExecutable: join(dataDir, "core/versions/v/data/llama-server") });
 });
-afterEach(() => { vi.resetAllMocks(); delete process.env.ATOMIC_AGENT_STATE_DIR; resetConfigCache(); rmSync(stateDir, { recursive: true, force: true }); });
+afterEach(() => { vi.restoreAllMocks(); vi.resetAllMocks(); delete process.env.ATOMIC_AGENT_STATE_DIR; resetConfigCache(); rmSync(stateDir, { recursive: true, force: true }); });
 
 describe("Core records never authorize a foreign listener", () => {
+  it.each(["managed", "external"] as const)("keeps Core key provenance if its custom-port record disappears in %s mode", async mode => {
+    writeUserConfigFileSync(getUserConfigPath(stateDir), { ...USER_CONFIG_DEFAULTS, localModels: { ...USER_CONFIG_DEFAULTS.localModels, mode } });
+    resetConfigCache(); foreign();
+    // Eligibility checks may read first. Rotate specifically after header selection.
+    let selected = false;
+    vi.spyOn(coreState, "coreKeyForUrl").mockImplementation(() => {
+      if (!selected && new Error().stack?.includes("buildHeaders")) { selected = true; return "core-secret"; }
+      return null;
+    });
+    const request = vi.fn<typeof fetch>(async () => new Response("", { status: 401 }));
+    const refresh = vi.fn(async () => null);
+    const client = new LlamaServerClient({ baseUrl: "http://127.0.0.1:19999", apiKey: "operator-key", ownEngineState: () => "unknown", refreshApiKey: refresh, fetchImpl: request, progressWatch: false });
+    await expect(client.complete({ prompt: "p" })).rejects.toMatchObject({ status: 401 });
+    expect(selected).toBe(true);
+    expect(new Headers(request.mock.calls[0]![1]?.headers).has("authorization")).toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("keeps independent custom-port credentials outside managed mode's owned ports", async () => {
+    vi.spyOn(coreState, "coreKeyForUrl").mockReturnValue(null); foreign();
+    const request = vi.fn<typeof fetch>(async () => Response.json({ content: "ok" }));
+    const client = new LlamaServerClient({ baseUrl: "http://127.0.0.1:19999", apiKey: "operator-key", ownEngineState: () => "unknown", fetchImpl: request, progressWatch: false });
+    await client.complete({ prompt: "p" });
+    expect(new Headers(request.mock.calls[0]![1]?.headers).get("authorization")).toBe("Bearer operator-key");
+    expect(readEngineIdentity).not.toHaveBeenCalled();
+  });
   it.each(["127.0.0.1", "localhost", "[::1]"])("sends the configured key to a verified managed listener at %s", async host => {
     const request = vi.fn<typeof fetch>(async () => Response.json({ content: "ok" }));
     const client = new LlamaServerClient({ baseUrl: `http://${host}:19091`, apiKey: "old-secret", ownEngineState: () => "running", fetchImpl: request, progressWatch: false });
@@ -107,6 +134,15 @@ describe("Core records never authorize a foreign listener", () => {
     await expect(client.complete({ prompt: "p" })).rejects.toMatchObject({ status: 401 });
     expect(new Headers(request.mock.calls[0]![1]?.headers).has("authorization")).toBe(false);
     expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("does not ask for a new key when a running record's credential was withheld", async () => {
+    vi.mocked(readEngineIdentity).mockResolvedValue({});
+    const request = vi.fn<typeof fetch>(async () => new Response("", { status: 401 }));
+    const client = new LlamaServerClient({ baseUrl: URL, apiKey: "old-secret", ownEngineState: () => "running", fetchImpl: request, progressWatch: false });
+    const error = await client.complete({ prompt: "p" }).catch(e => e);
+    expect(error.message).toContain("could not be authenticated");
+    expect(error.message).not.toContain("Set ATOMIC_AGENT_LLAMA_API_KEY");
   });
 
   it.each(["chat", "embedding"] as const)("refreshes a verified %s record outside status's lock, then verifies under the lock", async role => {
