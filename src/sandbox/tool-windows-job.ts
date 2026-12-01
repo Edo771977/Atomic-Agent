@@ -17,7 +17,10 @@ export function windowsProbeEnv(): NodeJS.ProcessEnv {
     TEMP: temp, TMP: temp, PATH: "C:\\Windows\\System32", PSModulePath: join(dirname(powershellPath()), "Modules") };
 }
 export function runWindowsProbe(script: string): string {
-  return execFileSync(powershellPath(), ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")],
+  // Match the runner's direct trusted script transport. EncodedCommand can
+  // return an empty result from a detached caller. Data remains validated IDs
+  // or base64 paths; this never interpolates shell command argv/environment.
+  return execFileSync(powershellPath(), ["-NoProfile", "-NonInteractive", "-Command", script],
     { encoding: "utf8", windowsHide: true, timeout: 15_000, maxBuffer: 8 * 1024 * 1024,
       env: windowsProbeEnv(), stdio: ["ignore", "pipe", "pipe"] });
 }

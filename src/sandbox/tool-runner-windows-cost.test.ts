@@ -12,6 +12,8 @@ vi.mock("node:child_process", async importOriginal => {
       args = [...args];
       args[index + 1] = Buffer.from("$PSModuleAutoLoadingPreference='None'\n" + Buffer.from(args[index + 1]!, "base64").toString("utf16le"), "utf16le").toString("base64");
     }
+    const rawIndex = args.indexOf("-Command");
+    if (timing.disableUtility && rawIndex >= 0) { args = [...args]; args[rawIndex + 1] = "$PSModuleAutoLoadingPreference='None'\n" + args[rawIndex + 1]; }
     return actual.execFileSync(command, args, options);
   }) as typeof actual.execFileSync, spawn: ((command: string, args: string[], options: object) => {
     const index = args.indexOf("-Command");
@@ -26,8 +28,8 @@ vi.mock("node:child_process", async importOriginal => {
         .replace("    $writer=", mark("utf8-created") + "    $writer=")
         .replace("    $writer.WriteLine", mark("writer-created") + "    $writer.WriteLine")
         .replace("    $reader=", mark("token-flushed") + "    $reader=")
-        .replace("    [void][Reflection.Assembly]::Load", mark("reader-created") + "    [void][Reflection.Assembly]::Load")
-        .replace("    $payload=$json.DeserializeObject($reader.ReadToEnd())", mark("json-ready") + "    $fixtureBody=$reader.ReadToEnd()\n" + mark("body-read") + "    $payload=$json.DeserializeObject($fixtureBody)\n" + mark("json-decoded"))
+        .replace("[void][Reflection.Assembly]::Load('System.Web.Extensions", mark("reader-created") + "[void][Reflection.Assembly]::Load('System.Web.Extensions")
+        .replace("    $payload=$atomicJson.DeserializeObject($reader.ReadToEnd())", mark("json-ready") + "    $fixtureBody=$reader.ReadToEnd()\n" + mark("body-read") + "    $payload=$atomicJson.DeserializeObject($fixtureBody)\n" + mark("json-decoded"))
         .replace("    $payload=ConvertFrom-Json ($reader.ReadToEnd())", mark("reader-created") + "    $fixtureBody=$reader.ReadToEnd()\n" + mark("body-read") + "    $payload=ConvertFrom-Json $fixtureBody\n" + mark("json-decoded"))
         .replace("  $files=@", mark("owner-pipe") + "  $files=@")
         .replace("  $files=[", mark("owner-pipe") + "  $files=[")
@@ -130,3 +132,14 @@ it.skipIf(process.platform !== "win32")("secures registry records with Utility a
     expect(ownerOnlyPath(path, false)).toBe(true);
   } finally { timing.disableUtility = false; rmSync(root, { recursive: true, force: true }); }
 }, 30_000);
+
+it.skipIf(process.platform !== "win32")("reads the real process table with Utility autoload disabled", async () => {
+  const { readProcessTable } = await import("./tool-process-identity.js");
+  timing.disableUtility = true;
+  try {
+    const identity = readProcessTable().get(process.pid);
+    expect(identity?.pid).toBe(process.pid);
+    expect(identity?.ppid).toBe(process.ppid);
+    expect(identity?.startTime).toMatch(/^\d+0$/);
+  } finally { timing.disableUtility = false; }
+});

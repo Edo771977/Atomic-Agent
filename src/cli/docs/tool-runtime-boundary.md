@@ -100,6 +100,14 @@ used. Each execution retains its separate owner, job, ACL and payload lifetime.
 The writer reads its own native process creation time through .NET and truncates
 the sub-microsecond FILETIME digit to match the reader's CIM/DMTF identity.
 It does not initialize WMI for each launch; a native test compares both clocks.
+The reader queries the same Win32_Process fields through System.Management and
+converts CreationDate DMTF to UTC FILETIME. It uses CLR JSON without CIM/Utility
+cmdlet autoload. Conversion preserves the original microseconds and signed minute
+offset through DateTimeOffset, independently of host timezone/DateTime.Kind.
+Trusted probe scripts use direct Command transport, as the runner does; invalid
+or empty output never becomes a negative identity decision. The unchanged
+15-second probe ceiling bounds the query; an empty
+or unavailable snapshot refuses attestation instead of granting operator status.
 Native tests cover marshaling metadata, a NULL current-directory pointer,
 existing-job refusal, detached descendants and cancellation before startup.
 The inert cost fixture reports cold and consecutive launch phases.

@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { runWindowsProbe } from "./tool-windows-job.js";
+import { WINDOWS_JSON_API } from "./tool-windows-json.js";
 
 export interface ProcessIdentity {
   pid: number;
@@ -9,6 +10,37 @@ export interface ProcessIdentity {
   group?: string;
   session?: string;
 }
+/** Same Win32_Process/DMTF identity as CIM, without PowerShell cmdlet autoload. */
+export const WINDOWS_PROCESS_API = String.raw`
+[void][Reflection.Assembly]::Load('System.Management, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a')
+function Convert-AtomicDmtfStartTime([string]$text) {
+  if($text -cnotmatch '^[0-9]{14}\.[0-9]{6}[+-][0-9]{3}$') { throw 'Process creation identity is indeterminate' }
+  $date=[DateTime]::ParseExact($text.Substring(0,21),'yyyyMMddHHmmss.ffffff',[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::None)
+  $minutes=[int]$text.Substring(22,3)
+  if($text.Substring(21,1) -eq '-') { $minutes=-$minutes }
+  $instant=[DateTimeOffset]::new([DateTime]::SpecifyKind($date,[DateTimeKind]::Unspecified),[TimeSpan]::FromMinutes($minutes))
+  return $instant.UtcDateTime.ToFileTimeUtc().ToString()
+}
+function Get-AtomicProcessTable {
+  $searcher=[System.Management.ManagementObjectSearcher]::new('\\.\root\cimv2','SELECT ProcessId,ParentProcessId,CreationDate FROM Win32_Process')
+  try {
+    $instances=$searcher.Get()
+    try {
+      $rows=[System.Collections.Generic.List[object]]::new()
+      foreach($instance in $instances) {
+        try {
+          if($instance['CreationDate']) {
+            $created=Convert-AtomicDmtfStartTime ([string]$instance['CreationDate'])
+            $rows.Add(@{pid=[int]$instance['ProcessId'];ppid=[int]$instance['ParentProcessId'];startTime=$created})
+          }
+        } finally { $instance.Dispose() }
+      }
+    } finally { $instances.Dispose() }
+    if(!$rows.Count) { throw 'Process identity snapshot is unavailable' }
+    return $rows.ToArray()
+  } finally { $searcher.Dispose() }
+}
+`;
 export function parseLinuxProcessStat(pid: number, stat: string, boot: string): ProcessIdentity {
   const fields = stat.slice(stat.lastIndexOf(")") + 2).trim().split(/\s+/);
   if (fields.length < 20 || fields[0] === "Z" || fields[0] === "X") throw new Error("Process is not live");
@@ -38,7 +70,9 @@ export function readProcessTable(options: { /** Host-only synthetic snapshot sea
     return parseMacProcessTable(probe.stdout, probe.pid);
   } else if (process.platform === "win32") {
     const data: unknown = JSON.parse(runWindowsProbe(`$ErrorActionPreference='Stop'
-@(Get-CimInstance Win32_Process | ForEach-Object { if ($_.CreationDate) { @{pid=[int]$_.ProcessId;ppid=[int]$_.ParentProcessId;startTime=$_.CreationDate.ToFileTimeUtc().ToString()} } }) | ConvertTo-Json -Compress`));
+${WINDOWS_JSON_API}
+${WINDOWS_PROCESS_API}
+$atomicJson.Serialize(@(Get-AtomicProcessTable))`));
     for (const p of (Array.isArray(data) ? data : [data]) as ProcessIdentity[]) if (Number.isSafeInteger(p.pid)) result.set(p.pid, p);
   } else throw new Error("Tool process identity is unavailable on this platform");
   return result;

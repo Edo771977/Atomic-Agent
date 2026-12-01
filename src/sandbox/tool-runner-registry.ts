@@ -105,6 +105,7 @@ export function findToolRunner(options: {
     ancestors.set(current.pid, depth); current = table.get(current.ppid);
   }
   let indeterminate = current !== undefined || !own;
+  let attestationError: unknown;
   let closest: { record: ToolRunnerRecord; depth: number } | undefined;
   const accept = (record: ToolRunnerRecord) => {
     if (closest?.record.executionId === record.executionId) return;
@@ -133,15 +134,15 @@ export function findToolRunner(options: {
         // Runner has its own session/group. Never match the agent's terminal group.
         if (record.group === String(record.pid) && own?.group === record.group ||
             record.session === String(record.pid) && own?.session === record.session) accept(record);
-      } catch {
+      } catch (error) {
         // Metadata parsing is untrusted; containment probes for a verified live
         // owner are authority checks and cannot turn errors into negative proof.
-        if (liveCandidate) indeterminate = true;
+        if (liveCandidate) { indeterminate = true; attestationError = error; }
       }
     }
   }
   // Keep positive evidence already collected before a cycle/depth boundary.
   // Incomplete traversal must never become permission to run as an operator.
-  if (!closest && indeterminate) throw new Error("Tool runner ancestry is indeterminate");
+  if (!closest && indeterminate) throw new Error("Tool runner ancestry is indeterminate", { cause: attestationError });
   return closest?.record;
 }

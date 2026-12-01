@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { toolRunnerDiscoveryDir } from "./tool-runner-registry.js";
 import { powershellPath, windowsProbeEnv, WINDOWS_JOB_API } from "./tool-windows-job.js";
 import { writeToolRunnerPayload } from "./tool-runner-payload.js";
+import { WINDOWS_JSON_API } from "./tool-windows-json.js";
 
 export interface ToolRunnerOptions {
   cwd: string;
@@ -91,10 +92,8 @@ try {
     $writer=[System.IO.StreamWriter]::new($pipe,$utf8,1024,$true)
     $writer.WriteLine($env:ATOMIC_INTERNAL_RUNNER_TOKEN+':owner'); $writer.Flush()
     $reader=[System.IO.StreamReader]::new($pipe,$utf8)
-    [void][Reflection.Assembly]::Load('System.Web.Extensions, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35')
-    $json=[System.Web.Script.Serialization.JavaScriptSerializer]::new()
-    $json.MaxJsonLength=[int]::MaxValue
-    $payload=$json.DeserializeObject($reader.ReadToEnd())
+    ${WINDOWS_JSON_API}
+    $payload=$atomicJson.DeserializeObject($reader.ReadToEnd())
   } finally { $pipe.Dispose() }
   $files=[System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
   [void]$files.Add([IO.Path]::Combine($payload.discoveryDir,'${executionId}.json'))
@@ -102,7 +101,7 @@ try {
   $startTime=Get-AtomicToolStartTime
   if(!$startTime) { throw 'Tool runner process identity unavailable' }
   $policy=@{}; foreach($p in $payload.env) { if($p[0] -like 'ATOMIC_AGENT_POLICY_*') { $policy[$p[0]]=$p[1] } }
-  $record=$json.Serialize(@{version=1;pid=$PID;startTime=$startTime;executionId='${executionId}';stateDir=$payload.stateDir;endpoint=[string]$payload.endpoint;job='Local\\atag-${executionId}';policyEnv=$policy})
+  $record=$atomicJson.Serialize(@{version=1;pid=$PID;startTime=$startTime;executionId='${executionId}';stateDir=$payload.stateDir;endpoint=[string]$payload.endpoint;job='Local\\atag-${executionId}';policyEnv=$policy})
   if([Text.Encoding]::UTF8.GetByteCount($record) -gt 65536) { throw 'Tool runner metadata is too large' }
   $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User
   foreach($file in $files) {
