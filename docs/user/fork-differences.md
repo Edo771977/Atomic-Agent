@@ -126,6 +126,8 @@ W14.2 imports upstream #1848 with `-x`, retaining the fork's privacy exclusions 
 
 W14.3 imports both upstream #1911 commits separately with `cherry-pick -x`. Trash is excluded from query matches and searchable hit reads; stale saves and checkpoints preserve its stored flag, including equal-clock moves. The mutation requires admin, checks private/incognito visibility before transcript loading, and runs under the turn controller plus an immediate store transaction. Existing incremental search invalidation remains; previousReplies #1570/#282 is still deferred.
 
+W18.2a ports only the canvas part A of upstream #2081: the explicitly partial S1 and two separate canvas test fixes carry source trailers. The diagnostic compiles classic inline scripts without executing them, with aggregate input/output/work bounds, cancellation and checked ownership of a new file. HTML remains data; no renderer, bridge, UI tool, HTTP frame, catalog/grammar change or PPTX refactor is imported. A precedes deferred #1821 host descriptions because it is independent. The UI grammar/summary commits and catalog INT remain deferred, with B/C/D unassigned. [Complete source/hunk map, fail-before and OS limitations](../reviews/w182a-canvas-check.md).
+
 ## Chosen folders and file search
 
 C4a keeps upstream #1697 and its vector-scan, interrupted-scan and grammar follow-ups deferred. No chosen-folder index, /api/files routes or files.search tool is enabled. The candidate bypasses protected-input/session-read boundaries and persists credentials before masking; an inherited owner key can add a folder. Existing filesystem and document tools retain their guards. [Candidate evidence and reopening tests](../reviews/c4a-files-index.md).

@@ -38,6 +38,11 @@ export const externalCriticalFiles = [
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
+  // W18.2a: canvas-only script diagnostics, budgets and owned publication.
+  'src/tools/canvas/canvas-render.test.ts',
+  'src/tools/canvas/canvas-script-check.test.ts',
+  'src/tools/canvas/canvas-render-boundaries.test.ts',
+  'src/tools/canvas/canvas-render-write-races.test.ts',
   'src/runtime/session-rewind-service.test.ts',
   'src/runtime/session-rewind-contract.test.ts',
   'src/tools/os/shell-command-guard/credential-coverage-doc.test.ts',

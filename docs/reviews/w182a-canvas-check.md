@@ -1,0 +1,120 @@
+# W18.2a: canvas-only part A of upstream #2081
+
+Status: current
+Owner: src/tools/canvas/, docs/reviews/
+
+Only A is authorized: compile-only diagnostics, bounded work/bytes, cancellation
+and checked new-file publication. B/C/D (UI data, catalog/TUI, transport/host)
+remain proposals, not assigned implementations. Trash stays frozen separately
+at `3468995b8b33a11e0a135c543bef0012746a6fe4`.
+
+## Baseline and complete provenance
+
+Fresh fork main: `054301c2bb22d6499856cfd4465d7437a8b0b69e`.
+No matching source trailer or adapted checker/UI port was found in the prior
+read-only analysis, current code and open-PR/issue inventory. Existing
+`canvas.render` was retained rather than reimported.
+
+The [complete machine-readable ledger](w182a-canvas-source-map.json) records every
+source file, blob and hunk header, whether retained or omitted, all M parents,
+the separate INT, the original 40-hex source IDs and the fork commits.
+
+| Source S | Fork / disposition |
+| --- | --- |
+| `d49c018f5d0c611f65be8b7e7f9262037647e1cf` | `1674e765fe74d68109eaa981239834b67328ae75` — **PARTIAL** |
+| `b4411398175b953eaabf3f7d28629b023c272d6c` | `bc1bfb52f56326c8b0ce559396c0d24f917c0ed3` — canvas never-executes test strengthening |
+| `06b5c6b59f71ae0b291a9e164f8582523eee5736` | Deferred: UI-driven grammar caps; fork caps and verify exception unchanged |
+| `a170740a935114d65d82c580c6a0083b63791c16` | `b27e310026eacd4779b4584437c1051f4e98ca0f` — V8 diagnostic-line fixture |
+| `d5b1f084417a80b36759d330618a7ad622b1cd03` | Deferred: UI descriptor and UI test, absent from A |
+
+The source branch is five linear S commits, no MB, from
+`e89b59033db3494c0ffa6a3bc1786ba17c4ba894` to S5.
+Its full net diff is 25 files, +741/-8. M edges are
+`4ca3046a8437dad88c8edb231c2f66d189a708e7` (S1/S2),
+`ccdfc04cc5a77a6916ad885d5c592cea7267bcad` (S3/S4), and
+`0bae6222ba6c439a692641b01d3370319c9bfc96` (S5).
+No merge tree is imported. The first M resolved README/worker-policy-test
+conflicts; those UI surfaces remain omitted here.
+
+S1 was applied using `git cherry-pick -n -x`, then all 21 non-canvas paths were
+restored to the fork HEAD before committing only the three canvas paths, with
+original author/date, exact source trailer and an explicitly PARTIAL subject/body.
+This retains **5 hunks** and omits **26 hunks**, fully enumerated in the ledger.
+The other two selected S use separate ordinary `cherry-pick -x` commits.
+Original authors and own committers use noreply addresses.
+
+Omitted surfaces include grammar membership, resource class, all UI modules,
+descriptors/schemas/compact forms, runtime registration, HTTP frame, Fusion
+policy, TUI card renderer and tool catalog count. INT
+`4c46c81f769c0cf68d330e11c586d41604e5fde3` changes 129 to 137 for UI plus
+unrelated app/task tools and is deferred; no 137 count is imposed.
+
+#1821 S `cd935c761a2c7b14e5c6600c2d0584da28c9d9d1`, M
+`d83266675b2c202044629d172440fefee4151fbb`, remains deferred: it advertises
+a host bridge not demonstrated in this fork. The diagnostic has no technical
+dependency on that bridge, so authorized A precedes those descriptions.
+Desktop #1823/#2088, UI rendering, PNG publishing, MCP Apps and auto-send are
+outside A. W18.1/#364 and its PPTX files/contracts are untouched.
+
+## Tests before code and adaptation
+
+Test commit `0802bea0e02d704a50ca9462ce47b6e5048a0c7b` precedes every pick and production edit.
+On the clean baseline, the two complete permanent files produced **13 functional
+failures and two passing controls** (15 tests), outside the sandbox so the
+directory junction was actually switched:
+- `canvas-render-boundaries.test.ts`: Unicode and aggregate input bytes,
+  escaping-expanded page bytes, valid-script count, unterminated blocks,
+  single/aggregate classic-source bytes and invalid JavaScript.
+- `canvas-render-write-races.test.ts`: pre-abort, gate abort, post-write abort,
+  changed parent and foreign replacement.
+- Compile-without-execution and a foreign file created during approval already
+  passed on baseline; they are controls, not claimed fail-before cases.
+
+Pure selected source passed its 17 original tests; the 15 permanent tests then
+had 12 failures and three passes because invalid JS was now refused before the
+gate. Source S2 is test strengthening and S4 a fixture correction, not claimed
+new production fixes.
+
+Adaptation `cf41229b92a8dffdef87eb1c5d6272ab12b6fc07` adds input/page/script work bounds, a monotonic scanner,
+factual source diagnostics without a no-network promise, abort normalization,
+canonical-parent and file-identity checks, owned-handle byte verification and
+a receipt retained through the final asynchronous boundary. All **32 tests in
+four canvas files pass**, including the real switched junction. No browser,
+provider or model was used. The checker only constructs `vm.Script`; it is not
+presented as a security sandbox.
+
+The [module guide](../../src/tools/canvas/README.md) records exact limits,
+normalization, skipped script types, explicit-artifact incognito behavior and
+residual OS/crash/ACL/partial-file limitations. No HTTP/sidecar frame, grammar,
+catalog, approval-policy, shell, verify, vision, memory or PPTX code is changed.
+
+## Setup and final verification
+
+Dependencies were installed from the existing npm cache with
+`npm ci --offline --ignore-scripts --no-audit --no-fund`: 557 packages, no
+download or install script. better-sqlite3 13.2 includes
+`prebuilds/win32-x64.node`; an in-memory SELECT verified it directly.
+No native build, browser install or provider access was needed.
+Package and lockfile are unchanged.
+
+Integration passed 260 tests in eleven complete files: runtime catalog (37),
+catalog conformance (8), existing stream frames (12), worker policy (6),
+egress (131), read scope (10), input guard (17), input identity (6), replacement
+guard (26), reply attachments (2) and Windows manifest (5). Combined with the
+four canvas files, this is **292 tests in fifteen files**, run serially through
+one worker. The quarantine registry self-test passed ten checks. The integration
+selection uses fake browser/provider boundaries and inert Node commands; no
+browser, model/provider, installation or download was started by these checks.
+
+The four canvas files are registered together beside the existing runtime
+catalog entry in the Windows manifest. All existing registrations and thresholds
+are retained. No unrun full CI or independent-review result is claimed.
+
+| Required local check | Result |
+| --- | --- |
+| `npm run lint` | Pass |
+| `npm run imports:check` | Pass: 2,836 modules, 11,899 local edges, zero cycles/exceptions |
+| `npm run typecheck:tests` | Pass: 5,688 roots, 133 test TSX, 665 existing explicit debt diagnostics; no new errors/allowances |
+| `npm run docs:check` | Pass: 426 active files, 21 instruction files; links/metadata/pointers/archive coverage valid |
+
+This is an implementation receipt for independent review, not an approval.
