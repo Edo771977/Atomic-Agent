@@ -155,7 +155,7 @@ export const configImportRule: Rule = {
       const existingMatch = indeterminate || reset || verb === "import" || verb === "launch" || verb !== undefined && isComputedWord(verb) || verb === undefined && list;
       if (literalReset || existingMatch) {
         // Preserve #307's precise credential reason without losing reset consent.
-        const precise = matchDangerousArgv(_input);
+        const precise = matchDangerousArgv(_input, raw);
         const tail = target.slice(i + 2).filter(word => !word.startsWith("-"));
         const credentialStatus = isComputedWord(verb ?? "") && tail[0]?.toLowerCase() === "secrets" && tail[1]?.toLowerCase() === "status";
         if (precise && (["dangerous.secrets_store_move", "dangerous.secrets_value_access"].includes(precise.rule) || credentialStatus && precise.rule === "dangerous.skill_approval_origin")) return {

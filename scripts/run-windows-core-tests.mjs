@@ -17,6 +17,20 @@ export const externalCriticalFiles = [
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
+  'src/tools/os/shell-command-guard/credential-coverage-doc.test.ts',
+  'src/tools/os/shell-command-guard/credential-list-print.test.ts',
+  'src/tools/os/shell-command-guard/credential-text-data.test.ts',
+  'src/tools/os/shell/shell-credential-extra-consumers.test.ts',
+  'src/tools/os/shell/shell-credential-text-flow.test.ts',
+  'src/tools/os/shell/shell-credential-wrappers.test.ts',
+  'src/tools/os/shell/shell-secrets-approval.test.ts',
+  'src/tools/os/shell/shell-credential-xargs-input.test.ts',
+  'src/tools/os/shell/shell-credential-xargs-semantics.test.ts',
+  'src/tools/os/shell/shell-credential-compounds.test.ts',
+  'src/tools/os/shell/shell-credential-literal-consent.test.ts',
+  'src/tools/os/shell/shell-credential-literal-bypasses.test.ts',
+  'src/tools/os/shell-command-guard/credential-no-literal.test.ts',
+  'src/tools/os/shell/shell-credential-groups.test.ts',
   'src/local-llm/core/core-process-identity-windows.test.ts',
   // W15.1: every launch regression is a whole-file critical check.
   'src/cli/launch-command.test.ts',
@@ -51,6 +65,12 @@ export const externalCriticalFiles = [
 /** Whole files the native Windows gate runs. */
 export const criticalFiles = [
   'src/tools/fusion/plan-checks.test.ts',
+  // W5.1a: the credential verification seam is portable on Windows.
+  'src/tools/verify/verify-credential-consent.test.ts',
+  'src/tools/verify/credential-marker-integration.test.ts',
+  'src/tools/verify/verify-credential-explicit-flag.test.ts',
+  'src/tools/verify/verify-credential-literal-forms.test.ts',
+  'src/tools/verify/verify-credential-placeholder-standalone.test.ts',
   'src/tools/fusion/plan-references.test.ts',
   'src/tools/fusion/plan-references-gate.test.ts',
   'src/tools/fusion/plan-reviewer.test.ts',

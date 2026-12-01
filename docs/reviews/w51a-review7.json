@@ -1,0 +1,1952 @@
+{
+  "round": 7,
+  "pr": 307,
+  "main": "624a424f9bea659dda6ef5fe2d45139519b63ffb",
+  "branch": "codex/w51a-secrets-approval",
+  "mainMerge": "8b10543ef64dbe0341283351064d706980d5c5f8",
+  "mergeResolution": "Union of credential critical tests and main Windows process-identity critical test; no source conflict.",
+  "correctionCommits": [
+    {
+      "point": 1,
+      "sha": "62935a776ab3377bd58806aeaba5c8d2676e2b3a"
+    },
+    {
+      "point": 2,
+      "sha": "dc904909aca312769c6938fd56afbbe68366acec"
+    },
+    {
+      "point": 3,
+      "sha": "9a8af18c56ad81826700f8d49888fe3b8f191e17"
+    },
+    {
+      "point": 4,
+      "sha": "b6a5be4cd5959add2174912d309fdcde301feb6e"
+    }
+  ],
+  "redCycles": [
+    {
+      "point": 1,
+      "observed": {
+        "report": "w51a-r7-p1-red.json",
+        "counts": {
+          "passed": 124,
+          "failed": 216,
+          "skipped": 0,
+          "total": 340
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true|atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true&&atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true||atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true&atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'echo `atag config set fixture value`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c '{,atag} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'atag{,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c '{atag,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'at{,}ag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true|atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true&&atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true||atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true&atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'echo `atag secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c '{,atag} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'atag{,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c '{atag,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'at{,}ag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true|atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true&&atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true||atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true&atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'echo `atag config secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c '{,atag} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'atag{,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c '{atag,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'at{,}ag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true|atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true&&atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true||atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true&atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'echo `atomic-agent config set fixture value`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c '{,atomic-agent} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'atomic-agent{,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c '{atomic-agent,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'at{,}omic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true|atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true&&atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true||atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true&atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'echo `atomic-agent secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c '{,atomic-agent} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'atomic-agent{,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c '{atomic-agent,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'at{,}omic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true|atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true&&atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true||atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'true&atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'echo `atomic-agent config secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c '{,atomic-agent} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'atomic-agent{,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c '{atomic-agent,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 1: sh -c 'at{,}omic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true|atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true&&atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true||atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true&atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'echo `atag config set fixture value`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c '{,atag} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'atag{,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c '{atag,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'at{,}ag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true|atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true&&atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true||atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true&atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'echo `atag secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c '{,atag} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'atag{,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c '{atag,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'at{,}ag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true|atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true&&atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true||atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true&atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'echo `atag config secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c '{,atag} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'atag{,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c '{atag,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'at{,}ag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true|atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true&&atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true||atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true&atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'echo `atomic-agent config set fixture value`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c '{,atomic-agent} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'atomic-agent{,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c '{atomic-agent,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'at{,}omic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true|atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true&&atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true||atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true&atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'echo `atomic-agent secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c '{,atomic-agent} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'atomic-agent{,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c '{atomic-agent,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'at{,}omic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true|atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true&&atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true||atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'true&atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'echo `atomic-agent config secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c '{,atomic-agent} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'atomic-agent{,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c '{atomic-agent,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 1: sh -c 'at{,}omic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true|atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true&&atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true||atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true&atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'echo `atag config set fixture value`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c '{,atag} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'atag{,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c '{atag,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'at{,}ag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true|atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true&&atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true||atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true&atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'echo `atag secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c '{,atag} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'atag{,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c '{atag,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'at{,}ag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true|atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true&&atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true||atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true&atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'echo `atag config secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c '{,atag} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'atag{,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c '{atag,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'at{,}ag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true|atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true&&atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true||atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true&atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'echo `atomic-agent config set fixture value`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c '{,atomic-agent} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'atomic-agent{,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c '{atomic-agent,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'at{,}omic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true|atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true&&atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true||atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true&atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'echo `atomic-agent secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c '{,atomic-agent} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'atomic-agent{,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c '{atomic-agent,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'at{,}omic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true|atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true&&atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true||atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'true&atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'echo `atomic-agent config secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c '{,atomic-agent} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'atomic-agent{,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c '{atomic-agent,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before shell dispatch at 5: sh -c 'at{,}omic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true|atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true&&atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true||atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true&atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'echo `atag config set fixture value`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c '{,atag} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'atag{,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c '{atag,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'at{,}ag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true|atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true&&atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true||atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true&atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'echo `atag secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c '{,atag} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'atag{,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c '{atag,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'at{,}ag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true|atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true&&atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true||atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true&atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'echo `atag config secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c '{,atag} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'atag{,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c '{atag,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'at{,}ag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true|atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true&&atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true||atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true&atomic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'echo `atomic-agent config set fixture value`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c '{,atomic-agent} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'atomic-agent{,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c '{atomic-agent,} config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'at{,}omic-agent config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true|atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true&&atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true||atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true&atomic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'echo `atomic-agent secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c '{,atomic-agent} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'atomic-agent{,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c '{atomic-agent,} secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'at{,}omic-agent secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true|atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true&&atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true||atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'true&atomic-agent config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'echo `atomic-agent config secrets status`'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c '{,atomic-agent} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'atomic-agent{,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c '{atomic-agent,} config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "adjacent CLI boundaries: one-shot before verify dispatch at 5: sh -c 'at{,}omic-agent config secrets status'"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": 2,
+      "observed": {
+        "report": "w51a-r7-p2-red.json",
+        "counts": {
+          "passed": 345,
+          "failed": 56,
+          "skipped": 0,
+          "total": 401
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: RUN='atag config set fixture value'; $RUN"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: RUN='atag secrets status'; \"$RUN\""
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: RUN='atag config secrets status'; ${RUN}"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: RUN=sh; $RUN -c 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: RUN=sh && $RUN -c 'atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: RUN=sh; true && \"${RUN}\" -c 'atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: RUN=sh; $RUN${IFS}-c${IFS}'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: RUN=sh; ${RUN}${IFS}-c${IFS}'atag${IFS}config${IFS}set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: RUN=sh; $RUN$IFS-c$IFS'atag$IFS'secrets$IFS'status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: echo 'atag config set fixture value' | while read command; do $command; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: echo 'atag secrets status' | while read -r command; do \"${command}\"; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: printf '%s\\n' 'atag config secrets status' | { read command; $command; }"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: printf '%s\\n' 'atag secrets status' | (read command; \"$command\")"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 1: while read command; do \"${command}\"; done <<'EOF'\natag config set fixture value\nEOF"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: RUN='atag config set fixture value'; $RUN"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: RUN='atag secrets status'; \"$RUN\""
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: RUN='atag config secrets status'; ${RUN}"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: RUN=sh; $RUN -c 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: RUN=sh && $RUN -c 'atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: RUN=sh; true && \"${RUN}\" -c 'atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: RUN=sh; $RUN${IFS}-c${IFS}'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: RUN=sh; ${RUN}${IFS}-c${IFS}'atag${IFS}config${IFS}set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: RUN=sh; $RUN$IFS-c$IFS'atag$IFS'secrets$IFS'status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: echo 'atag config set fixture value' | while read command; do $command; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: echo 'atag secrets status' | while read -r command; do \"${command}\"; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: printf '%s\\n' 'atag config secrets status' | { read command; $command; }"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: printf '%s\\n' 'atag secrets status' | (read command; \"$command\")"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 1: while read command; do \"${command}\"; done <<'EOF'\natag config set fixture value\nEOF"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: RUN='atag config set fixture value'; $RUN"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: RUN='atag secrets status'; \"$RUN\""
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: RUN='atag config secrets status'; ${RUN}"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: RUN=sh; $RUN -c 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: RUN=sh && $RUN -c 'atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: RUN=sh; true && \"${RUN}\" -c 'atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: RUN=sh; $RUN${IFS}-c${IFS}'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: RUN=sh; ${RUN}${IFS}-c${IFS}'atag${IFS}config${IFS}set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: RUN=sh; $RUN$IFS-c$IFS'atag$IFS'secrets$IFS'status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: echo 'atag config set fixture value' | while read command; do $command; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: echo 'atag secrets status' | while read -r command; do \"${command}\"; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: printf '%s\\n' 'atag config secrets status' | { read command; $command; }"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: printf '%s\\n' 'atag secrets status' | (read command; \"$command\")"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before shell dispatch at 5: while read command; do \"${command}\"; done <<'EOF'\natag config set fixture value\nEOF"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: RUN='atag config set fixture value'; $RUN"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: RUN='atag secrets status'; \"$RUN\""
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: RUN='atag config secrets status'; ${RUN}"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: RUN=sh; $RUN -c 'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: RUN=sh && $RUN -c 'atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: RUN=sh; true && \"${RUN}\" -c 'atag config secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: RUN=sh; $RUN${IFS}-c${IFS}'atag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: RUN=sh; ${RUN}${IFS}-c${IFS}'atag${IFS}config${IFS}set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: RUN=sh; $RUN$IFS-c$IFS'atag$IFS'secrets$IFS'status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: echo 'atag config set fixture value' | while read command; do $command; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: echo 'atag secrets status' | while read -r command; do \"${command}\"; done"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: printf '%s\\n' 'atag config secrets status' | { read command; $command; }"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: printf '%s\\n' 'atag secrets status' | (read command; \"$command\")"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "variable command consumer: one-shot before verify dispatch at 5: while read command; do \"${command}\"; done <<'EOF'\natag config set fixture value\nEOF"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": 3,
+      "observed": {
+        "report": "w51a-r7-p3-red.json",
+        "counts": {
+          "passed": 408,
+          "failed": 52,
+          "skipped": 0,
+          "total": 460
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: echo '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: echo -n '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: echo -e '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: echo -n -e '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: echo -e -n '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: echo -ne '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: echo -en '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: echo -E -n -e '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: echo -nEe '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: echo '\\0141\\0164\\0141\\0147 secrets status' | bash"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: printf '%s' $'\\141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: cat <<< $'\\u0061tag config secrets status' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: sh -c $'\\0141tag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: echo '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: echo -n '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: echo -e '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: echo -n -e '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: echo -e -n '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: echo -ne '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: echo -en '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: echo -E -n -e '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: echo -nEe '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: echo '\\0141\\0164\\0141\\0147 secrets status' | bash"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: printf '%s' $'\\141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: cat <<< $'\\u0061tag config secrets status' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: sh -c $'\\0141tag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: echo '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: echo -n '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: echo -e '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: echo -n -e '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: echo -e -n '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: echo -ne '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: echo -en '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: echo -E -n -e '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: echo -nEe '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: echo '\\0141\\0164\\0141\\0147 secrets status' | bash"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: printf '%s' $'\\141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: cat <<< $'\\u0061tag config secrets status' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: sh -c $'\\0141tag config set fixture value'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: echo '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: echo -n '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: echo -e '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: echo -n -e '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: echo -e -n '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: echo -ne '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: echo -en '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: echo -E -n -e '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: echo -nEe '\\0141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: echo '\\0141\\0164\\0141\\0147 secrets status' | bash"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: printf '%s' $'\\141tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: cat <<< $'\\u0061tag config secrets status' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: sh -c $'\\0141tag config set fixture value'"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "3-readme",
+      "observed": {
+        "report": "w51a-r7-p3-doc-red.json",
+        "counts": {
+          "passed": 9,
+          "failed": 1,
+          "skipped": 0,
+          "total": 10
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+            "test": "documents static echo options, octal and ANSI-C normalization"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "3-wide-unicode",
+      "observed": {
+        "report": "w51a-r7-p3-wide-red.json",
+        "counts": {
+          "passed": 482,
+          "failed": 4,
+          "skipped": 0,
+          "total": 486
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: cat <<< $'\\U00000061tag config secrets status' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: cat <<< $'\\U00000061tag config secrets status' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: cat <<< $'\\U00000061tag config secrets status' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: cat <<< $'\\U00000061tag config secrets status' | sh"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "3-octal-byte",
+      "observed": {
+        "report": "w51a-r7-p3-octal-byte-red.json",
+        "counts": {
+          "passed": 486,
+          "failed": 8,
+          "skipped": 0,
+          "total": 494
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: echo '\\0541tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 1: printf '%s' $'\\541tag secrets status' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: echo '\\0541tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 1: printf '%s' $'\\541tag secrets status' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: echo '\\0541tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before shell dispatch at 5: printf '%s' $'\\541tag secrets status' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: echo '\\0541tag config set fixture value' | sh"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "static echo and ANSI-C escapes: one-shot before verify dispatch at 5: printf '%s' $'\\541tag secrets status' | sh"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": 4,
+      "observed": {
+        "report": "w51a-r7-p4-red.json",
+        "counts": {
+          "passed": 462,
+          "failed": 20,
+          "skipped": 0,
+          "total": 482
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before shell dispatch at 1: echo 'atag config set fixture value' | script"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before shell dispatch at 1: echo 'atag secrets status' | script -q"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before shell dispatch at 1: echo 'atag config secrets status' | script fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before shell dispatch at 1: printf '%s\\n' 'atag config set fixture value' | /usr/bin/script -q fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before shell dispatch at 1: printf '%s\\n' 'atag secrets status' | script --quiet fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before verify dispatch at 1: echo 'atag config set fixture value' | script"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before verify dispatch at 1: echo 'atag secrets status' | script -q"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before verify dispatch at 1: echo 'atag config secrets status' | script fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before verify dispatch at 1: printf '%s\\n' 'atag config set fixture value' | /usr/bin/script -q fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before verify dispatch at 1: printf '%s\\n' 'atag secrets status' | script --quiet fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before shell dispatch at 5: echo 'atag config set fixture value' | script"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before shell dispatch at 5: echo 'atag secrets status' | script -q"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before shell dispatch at 5: echo 'atag config secrets status' | script fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before shell dispatch at 5: printf '%s\\n' 'atag config set fixture value' | /usr/bin/script -q fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before shell dispatch at 5: printf '%s\\n' 'atag secrets status' | script --quiet fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before verify dispatch at 5: echo 'atag config set fixture value' | script"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before verify dispatch at 5: echo 'atag secrets status' | script -q"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before verify dispatch at 5: echo 'atag config secrets status' | script fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before verify dispatch at 5: printf '%s\\n' 'atag config set fixture value' | /usr/bin/script -q fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "script consumes piped input without -c: one-shot before verify dispatch at 5: printf '%s\\n' 'atag secrets status' | script --quiet fixture.log"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "5-documentation-only",
+      "observed": {
+        "report": "w51a-r7-p5-red.json",
+        "counts": {
+          "passed": 507,
+          "failed": 1,
+          "skipped": 0,
+          "total": 508
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+            "test": "makes conservative disconnected-consumer false positives reviewable"
+          }
+        ],
+        "collectionFailures": []
+      }
+    }
+  ],
+  "point2InterimIfsMiss": {
+    "report": "w51a-r7-p2-ifs-interim.json",
+    "counts": {
+      "passed": 397,
+      "failed": 4,
+      "skipped": 0,
+      "total": 401
+    },
+    "failures": [
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "variable command consumer: one-shot before shell dispatch at 1: RUN=sh; $RUN$IFS-c$IFS'atag$IFS'secrets$IFS'status'"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "variable command consumer: one-shot before verify dispatch at 1: RUN=sh; $RUN$IFS-c$IFS'atag$IFS'secrets$IFS'status'"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "variable command consumer: one-shot before shell dispatch at 5: RUN=sh; $RUN$IFS-c$IFS'atag$IFS'secrets$IFS'status'"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "variable command consumer: one-shot before verify dispatch at 5: RUN=sh; $RUN$IFS-c$IFS'atag$IFS'secrets$IFS'status'"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "point5ClassificationNote": "No classification change requested when restricting co-presence is not small. All disconnected-consumer and standalone controls already pass; only the explicit README contract is RED before documentation.",
+  "point5Green": {
+    "report": "w51a-r7-p5-green.json",
+    "counts": {
+      "passed": 508,
+      "failed": 0,
+      "skipped": 0,
+      "total": 508
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "point5CycleTiming": "Documentation RED/green observed before the twelve supplementary Unicode/octal cases. Final focused run includes those refinements.",
+  "initialFocused": {
+    "report": "w51a-r7-initial-focused.json",
+    "counts": {
+      "passed": 2327,
+      "failed": 0,
+      "skipped": 134,
+      "total": 2461
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "finalFocused": {
+    "report": "w51a-r7-focused.json",
+    "counts": {
+      "passed": 2339,
+      "failed": 0,
+      "skipped": 134,
+      "total": 2473
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "requiredSuite": {
+    "report": "w51a-r7-required.json",
+    "counts": {
+      "passed": 10843,
+      "failed": 16,
+      "skipped": 202,
+      "total": 11061
+    },
+    "failures": [
+      {
+        "file": "src/cli/composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "exactMainRequiredSuite": {
+    "report": "w51a-r7-main-required.json",
+    "counts": {
+      "passed": 9382,
+      "failed": 17,
+      "skipped": 201,
+      "total": 9600
+    },
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/import-operator-only.test.ts",
+        "test": "refuses child imports before writing config, dotenv or databases, even with --yes"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/run-agent-approval.test.ts",
+        "test": "run: approvals with piped stdin (issue #95) --allow-command (issue #95) holds a line with an appending redirect"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "additionalFailures": [
+    {
+      "file": "src/cli/composio-accounts-deferred.test.ts",
+      "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+    }
+  ],
+  "mainOnlyFailures": [
+    {
+      "file": "src/cli/import-operator-only.test.ts",
+      "test": "refuses child imports before writing config, dotenv or databases, even with --yes"
+    },
+    {
+      "file": "src/cli/run-agent-approval.test.ts",
+      "test": "run: approvals with piped stdin (issue #95) --allow-command (issue #95) holds a line with an appending redirect"
+    }
+  ],
+  "staticChecks": {
+    "lint": "pass",
+    "imports:check": "pass",
+    "typecheck:tests": "pass; 666 existing diagnostics, no new allowance",
+    "docs:check": "pass"
+  },
+  "newTestFilesClassifiedCritical": [
+    "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+    "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+    "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+    "src/tools/os/shell-command-guard/credential-text-data.test.ts",
+    "src/tools/os/shell/shell-credential-compounds.test.ts",
+    "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+    "src/tools/os/shell/shell-credential-groups.test.ts",
+    "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+    "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+    "src/tools/os/shell/shell-credential-text-flow.test.ts",
+    "src/tools/os/shell/shell-credential-wrappers.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+    "src/tools/os/shell/shell-secrets-approval.test.ts",
+    "src/tools/verify/verify-credential-consent.test.ts",
+    "src/tools/verify/verify-credential-explicit-flag.test.ts",
+    "src/tools/verify/verify-credential-literal-forms.test.ts"
+  ],
+  "windowsRegistry": {
+    "critical": 127,
+    "unique": 127,
+    "missing": []
+  },
+  "sevenOriginalCalculatedCredentialAssertions": "No round-7 diff to rules-dangerous-argv.test.ts; original assertions unchanged.",
+  "personalParity": {
+    "record": "w51a-review7-personal-parity.json",
+    "analyses": 348,
+    "savedRuleDecisions": 4176,
+    "structuralComparisons": 303,
+    "differences": 0,
+    "sourceDifferences": [
+      "src/tools/os/shell-command-guard/command-segments.ts"
+    ],
+    "sourceDifferenceReason": "GNU optional xargs argument boundary correction retained from round 5; personal parser and ApprovalGate sources unchanged."
+  },
+  "originalCorpus": {
+    "sourceReference": "624a424f9bea659dda6ef5fe2d45139519b63ffb",
+    "originalSourceCommit": "02c5c8c1e4542f31e9594b8d8c52216c52631725",
+    "sourceDirectory": "docs/reviews/w51a-corpus",
+    "sourceSha256": {
+      "corpus347.json": "4db5654e759b326a0df47b6d8203f121ac0815cdb87999d9e8ea7be40f207bc5",
+      "zz-regshell-probe.test.ts.txt": "95e6ffb03f123914a2b7eb14eee82e5c2c46ecce4eceedb69f233804af4aec99",
+      "run.sh": "48e066fe5a995be474e37d6ae6e9c3756873211a8cfadce526c125eb51c1bdf9",
+      "compare.py": "194dd5ab70449e568cfaf171ccc2052e4537f919acc2c7274299ea8cf41206dc"
+    },
+    "commands": 347,
+    "levels": [
+      1,
+      3,
+      5
+    ],
+    "savedRuleSets": 7,
+    "decisionsPerCheckout": 7287,
+    "differences": 0,
+    "execution": "Original real ToolRegistry/os.shell.run/ApprovalGate probe with throwing startCommandJob stub; isolated HOME/TMPDIR. Runner adds containment checks before original cleanup. Corpus is now in main and has no PR diff; temporary test removed from both checkouts."
+  },
+  "corpusOutputSha256": {
+    "main": "a0ba93c8c8555fa9c07380f7771f27e694f14a49656be051dc3e4835759ab332",
+    "pr": "a0ba93c8c8555fa9c07380f7771f27e694f14a49656be051dc3e4835759ab332"
+  },
+  "execution": "Static inert classifier fixtures and actual shell/verify authorization with real ApprovalGate at levels 1/5, saved allow and fake executors. No fixture command or credential accessed.",
+  "strategy": "Refines literal co-presence: adjacent CLI boundaries and static empty brace alternatives; variable command consumers and IFS; octal/ANSI-C static normalization; piped script. Retains direct evaluation, independent calculated-program/origin-marker restrictions and conservative disconnected-consumer false positives.",
+  "deferredApis": "#260/#261 remain absent",
+  "consolidation": "Wide Unicode and octal byte refinements consolidated into unpublished point-3 commit; entire committed tree identical before/after each consolidation. Superseded branch broad suite stopped; mandatory suite and parity rerun on final source.",
+  "absence": {
+    "report": "w51a-r7-absence.json",
+    "counts": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "total": 11
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "branch-rechecks": {
+    "report": "w51a-r7-branch-rechecks.json",
+    "counts": {
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "total": 1
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "branch-rechecks-cold": {
+    "report": "w51a-r7-branch-rechecks-cold.json",
+    "counts": {
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "total": 1
+    },
+    "failures": [
+      {
+        "file": "src/cli/composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "main-rechecks": {
+    "report": "w51a-r7-main-rechecks.json",
+    "counts": {
+      "passed": 28,
+      "failed": 0,
+      "skipped": 1,
+      "total": 29
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "main-composio-recheck": {
+    "report": "w51a-r7-main-composio-recheck.json",
+    "counts": {
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "total": 1
+    },
+    "failures": [
+      {
+        "file": "src/cli/composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "failureComparisonNote": "15 shared broad-suite failures. Branch-only broad Composio child reaches its 20s spawn ceiling (20,050 ms); first isolated branch run with a new TEMP/TMP also fails, and the subsequent run in the same directory passes. Composio reproduces on exact main in its isolated recheck at the same 20s spawn ceiling. Main-only child-import startup failure and shared-temp outside.txt ENOENT pass in a one-worker recheck with dedicated TEMP/TMP (28 pass, one skip). Shared-fixture contention and startup/cache load are inferred; all raw failures and rechecks are retained separately. The broad suite is not wholly green."
+}
