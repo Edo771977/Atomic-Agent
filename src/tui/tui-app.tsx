@@ -44,6 +44,7 @@ import type { ProjectLessonChoice } from "../session/project-lesson-operations.j
 import type { ProjectBacklogDecision } from "../session/project-backlog.js";
 import type { IssueReportLevel } from "./issue-report/report-levels.js";
 import type { IssueReportToggle } from "./issue-report/issue-report-state.js";
+import type { Translator } from "../i18n/index.js";
 import { OnboardingScreen } from "./onboarding/onboarding-screen.js";
 import { TerminalTooSmall } from "./components/terminal-too-small.js";
 import { ContextPanel } from "./context/context-panel.js";
@@ -1021,6 +1022,7 @@ export interface TuiAppCallbacks {
 }
 
 export interface TuiAppProps {
+  translate?: Translator;
   session: TuiSessionInfo;
   bus: TuiEventBus;
   callbacks: TuiAppCallbacks;
@@ -1097,6 +1099,7 @@ const noSearchStatusSubscribe = (): (() => void) => () => {};
 const noSearchStatusVersion = (): number => 0;
 
 export function TuiApp({
+  translate,
   session,
   bus,
   callbacks,
@@ -2608,6 +2611,7 @@ export function TuiApp({
           >
             <OnboardingScreen
               state={state}
+              translate={translate}
               onboarding={state.onboarding}
               dispatch={dispatch}
               callbacks={callbacks}

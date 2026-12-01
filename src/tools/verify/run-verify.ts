@@ -11,6 +11,7 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { guardVerifyRun } from "./verify-run-guard.js";
+import { runInToolExecution, VERIFY_TOOL_EXECUTION, type ToolExecutionContext } from "../../approval/tool-execution-context.js";
 import { activePolicy } from "../../policy/policy-active.js";
 import { policyCallRefusal } from "../../policy/policy-enforce.js";
 import { checkResearchLinks, probeResearchLink, type ResearchApproval, type ResearchProbe } from "./research-links.js";
@@ -316,6 +317,13 @@ export async function runVerify(
   rawArgs: VerifyRunArgs | Record<string, unknown>,
   ctx: VerifyRunContext,
   service?: ServiceVerification,
+): Promise<VerifyRunResult> {
+  const execution = (rawArgs as { [VERIFY_TOOL_EXECUTION]?: ToolExecutionContext })[VERIFY_TOOL_EXECUTION];
+  return execution === undefined ? runVerifyExecution(rawArgs, ctx, service)
+    : runInToolExecution(execution, () => runVerifyExecution(rawArgs, ctx, service));
+}
+async function runVerifyExecution(
+  rawArgs: VerifyRunArgs | Record<string, unknown>, ctx: VerifyRunContext, service?: ServiceVerification,
 ): Promise<VerifyRunResult> {
   const started = Date.now();
   const parsed = parseVerifyRunArgs(rawArgs as Record<string, unknown>);

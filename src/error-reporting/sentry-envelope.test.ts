@@ -278,6 +278,25 @@ describe("buildEnvelope", () => {
     expect(payload.tags.upstream_error_type).toBeUndefined();
   });
 
+  it("stamps failure_owner as a tag and keeps it out of the fingerprint (ATO-2419)", () => {
+    const base: ScrubbedErrorEvent = {
+      errorType: "TransportError",
+      causeType: "OpenAiHttpError",
+      source: "llm_failure",
+      category: "transport",
+      httpStatus: 402,
+      upstreamReason: "out_of_credit",
+      frames: [{ filename: "openai-http.js", lineno: 519 }],
+    };
+    const plain = parseEventPayload(buildEnvelope(DSN, base, META).body);
+    const owned = parseEventPayload(
+      buildEnvelope(DSN, { ...base, failureOwner: "person" }, META).body,
+    );
+    expect(owned.tags.failure_owner).toBe("person");
+    expect(plain.tags.failure_owner).toBeUndefined();
+    expect(owned.fingerprint).toEqual(plain.fingerprint);
+  });
+
   it("splits two same-status failures whose only difference is the upstream type", () => {
     // Every provider failure shares causeType `OpenAiHttpError`, so the
     // existing discriminator cannot tell these two apart: llama.cpp
@@ -374,5 +393,35 @@ describe("buildEnvelope", () => {
       "exceed_context_size_error",
       "openai-http.js",
     ]);
+  });
+});
+
+describe("buildEnvelope socket tags (ATO-1735)", () => {
+  it("admits only closed socket labels at serialization", () => {
+    const body = buildEnvelope(DSN, {
+      errorType: "TypeError", source: "unhandledRejection", frames: [],
+      socketTags: { socket_error_code: "private-marker", socket_peer: "private-marker:8080",
+        undici_frame: "private-marker", additional: "private-marker" },
+    }, META).body;
+    expect(body).not.toContain("private-marker");
+    expect(parseEventPayload(body).tags).not.toHaveProperty("additional");
+  });
+  it("stamps the socket tags and keeps them out of the fingerprint", () => {
+    const base: ScrubbedErrorEvent = {
+      errorType: "TypeError",
+      source: "unhandledRejection",
+      frames: [],
+    };
+    const socketTags = {
+      socket_error_code: "ECONNRESET",
+      socket_peer: "unknown",
+      undici_frame: "yes",
+    };
+    const plain = parseEventPayload(buildEnvelope(DSN, base, META).body);
+    const tagged = parseEventPayload(
+      buildEnvelope(DSN, { ...base, socketTags }, META).body,
+    );
+    expect(tagged.tags).toMatchObject(socketTags);
+    expect(tagged.fingerprint).toEqual(plain.fingerprint);
   });
 });

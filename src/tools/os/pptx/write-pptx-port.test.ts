@@ -11,6 +11,7 @@ import { confineReads } from "../../read-scope/confine-reads.js";
 import { readTaintTargets } from "../../read-scope/read-taint-targets.js";
 import { isScratchPath } from "../../read-scope/read-scope.js";
 import { isInside } from "../../../approval/fanout-scope.js";
+import { createOfficePublicationScope } from "../office/office-publication.js";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
@@ -137,6 +138,25 @@ describe("W18.1 writer boundaries", () => {
     const hardLink = vi.mocked(fsPromises.link).mockRejectedValue(Object.assign(new Error("unsupported fixture"), { code: "ENOTSUP" }));
     expect((await run(() => true)).status).toBe("ok");
     expect(hardLink).not.toHaveBeenCalled();
+  });
+
+  it("keeps approved progress distinct from delivery when publication fails, then retires late previews", async () => {
+    const scope = createOfficePublicationScope("fixture", () => true, text => text);
+    const call = scope.forCall({ sessionId: "fixture", tool: "os.fs.write_pptx", stepIndex: 0, batchIndex: 0, signal: controller.signal })!;
+    const seen: unknown[] = [];
+    vi.mocked(fsPromises.rename).mockImplementation(async () => {
+      seen.push(...scope.takeSlides(200));
+      throw new Error("inert publication failure");
+    });
+    const gate = new ApprovalGate({ level: 5, emit: () => { throw new Error("unexpected prompt"); } });
+    const tool = buildOsFsWritePptxTool({ approvals: gate, approvalRequired: false });
+    await expect(tool.run({ path: "deck.pptx", slides: [{ title: "Real layout" }] }, {
+      workingDir: work, sessionId: "fixture", stepIndex: 0, signal: controller.signal, officePublication: call,
+    })).rejects.toThrow("inert publication failure");
+    expect(seen).toMatchObject([{ slide: { title: "Real layout" } }]);
+    expect(scope.frame({ tool: "os.fs.write_pptx", status: "ok", summary: "fake", truncated: false, details: {} }, 0, 0)).toEqual({});
+    scope.finishCall(0, 0); call.approveSlides(); expect(scope.takeSlides()).toEqual([]);
+    expect(await readdir(work)).toEqual([]);
   });
 
   it.each(["outside scope", "state secret"])("keeps registered image reads guarded: %s", async (kind) => {
