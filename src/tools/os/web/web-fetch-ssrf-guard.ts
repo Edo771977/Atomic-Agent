@@ -124,37 +124,43 @@ function parseIpv6ToBigInt(value: string): bigint | null {
 const BLOCKED_IPV6: ReadonlyArray<readonly [string, number]> = [
   ["::1", 128], // loopback
   ["::", 128], // unspecified
+  ["100::", 64], // discard-only
+  ["64:ff9b:1::", 48], // NAT64 local-use: operator-private translators
   ["fc00::", 7], // unique-local
   ["fe80::", 10], // link-local
+  ["fec0::", 10], // site-local (deprecated, still routed by some stacks)
   ["ff00::", 8], // multicast
   ["64:ff9b::", 96], // NAT64
   ["2002::", 16], // 6to4
   ["2001:db8::", 32], // documentation
 ];
 
+/** Mapped, translated and compatible addresses carry IPv4 in their low 32 bits.
+ * NAT64 and 6to4 remain blocked as whole prefixes by the fork's IPv6 policy.
+ */
+const EMBEDDED_IPV4_PREFIXES = [
+  "::ffff:0:0", // IPv4-mapped
+  "::ffff:0:0:0", // IPv4-translated (SIIT)
+  "::", // IPv4-compatible
+].map(prefix => parseIpv6ToBigInt(prefix)! >> 32n);
+
+function ipv4FromInt(value: number): string {
+  return [(value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff].join(".");
+}
+
+function ipv6Mask(prefix: number): bigint {
+  return prefix === 0 ? 0n : ((1n << 128n) - 1n) ^ ((1n << BigInt(128 - prefix)) - 1n);
+}
+
 function isBlockedIpv6(value: string): boolean {
   const ip = parseIpv6ToBigInt(value);
   if (ip === null) return false;
-  // IPv4-mapped (::ffff:0:0/96) → re-check the embedded IPv4.
-  const mappedMask = (1n << 128n) - (1n << 32n);
-  const mappedNet = 0xffffn << 32n;
-  if ((ip & mappedMask) === mappedNet) {
-    const embedded = Number(ip & 0xffffffffn) >>> 0;
-    const dotted = [
-      (embedded >>> 24) & 0xff,
-      (embedded >>> 16) & 0xff,
-      (embedded >>> 8) & 0xff,
-      embedded & 0xff,
-    ].join(".");
-    if (isBlockedIpv4(dotted)) return true;
-  }
+  // An IPv6 form that carries an IPv4 → re-check the embedded IPv4.
+  if (EMBEDDED_IPV4_PREFIXES.includes(ip >> 32n) && isBlockedIpv4(ipv4FromInt(Number(ip & 0xffffffffn)))) return true;
   for (const [network, prefix] of BLOCKED_IPV6) {
     const net = parseIpv6ToBigInt(network);
     if (net === null) continue;
-    const mask =
-      prefix === 0
-        ? 0n
-        : ((1n << 128n) - 1n) ^ ((1n << BigInt(128 - prefix)) - 1n);
+    const mask = ipv6Mask(prefix);
     if ((ip & mask) === (net & mask)) return true;
   }
   return false;
