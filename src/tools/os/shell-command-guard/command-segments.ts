@@ -18,17 +18,29 @@ import { lexShellLine } from "./shell-line-lexer.js";
  * Case is kept: `git branch -D` and `-d` differ.
  */
 export function splitCommandSegments(line: string): string[][] {
+  const standard = splitSegments(line, true);
+  if (!line.includes("$'")) return standard;
+  const seen = new Set<string>();
+  return [...standard, ...splitSegments(line, false)].filter(words => {
+    const key = JSON.stringify(words);
+    if (seen.has(key)) return false;
+    seen.add(key); return true;
+  });
+}
+
+/** POSIX sh may not implement Bash ANSI-C quotes; retain either interpretation. */
+function splitSegments(line: string, ansiCQuotes: boolean): string[][] {
   // `$(…)` and backticks come out first: the line around them is read
   // with a placeholder word in their place, and each inner command line
   // adds its own segments after it (ATO-1263).
   const lifted = liftSubstitutions(line);
   if (lifted !== null && lifted.inner.length > 0) {
     return [
-      ...splitCommandSegments(lifted.outer),
-      ...lifted.inner.flatMap((inner) => splitCommandSegments(inner)),
+      ...splitSegments(lifted.outer, ansiCQuotes),
+      ...lifted.inner.flatMap((inner) => splitSegments(inner, ansiCQuotes)),
     ];
   }
-  const tokens = lexShellLine(lifted?.outer ?? line, "posix");
+  const tokens = lexShellLine(lifted?.outer ?? line, "posix", undefined, false, false, false, ansiCQuotes);
   if (tokens === null) return fallbackSegments(line);
   const segments: string[][] = [];
   let current: string[] = [];
@@ -180,7 +192,9 @@ export const PREFIX_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   stdbuf: ["-i", "-o", "-e"],
   unbuffer: [],
   noglob: [],
-  xargs: ["-I", "-i", "-n", "-L", "-l", "-P", "-d", "-E", "-e", "-s", "-a", "--max-args", "--max-procs", "--delimiter", "--arg-file", "--replace"],
+  // GNU -e/-l/-i and --replace take only attached optional arguments.
+  // Their bare forms must leave the following command operand untouched.
+  xargs: ["-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a", "--max-args", "--max-procs", "--delimiter", "--arg-file"],
   watch: ["-n", "-d", "--interval"],
 };
 

@@ -636,6 +636,7 @@
   },
   "identicalPersonalSourceModules": 31,
   "notes": [
+    "Scope correction: the parser and saved-rule matcher comparison does not establish complete tool-authorization parity. The review identifies seven intentional differences from main for marker removal before atag run at level 5, requiring explicit one-shot consent. Historical counts below are not a rerun of that review corpus.",
     "RED cycles are separate runs, not additive. Only test names and relative paths are persisted; runtime error text and secrets are omitted.",
     "The 7287-decision corpus cited by the external review was not supplied as repository fixtures; local B1 comparison counts are reported separately. All 31 transitive personal-parser/ApprovalGate sources are identical to this exact main.",
     "Deferred secret-value and OAuth APIs remain absent; absence tests are included in focused results.",

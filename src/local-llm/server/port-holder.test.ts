@@ -94,6 +94,17 @@ describe("coreDataDirOf", () => {
 });
 
 describe("findPortHolder", () => {
+  it.each(["backend/llama-server (deleted)", "backend.old/llama-server"])("recognizes a previous backend image only with verified start identity: %s", async suffix => {
+    const dir = resolve("/tmp/aa-qa/models");
+    const executable = resolve(dir, suffix);
+    const run: RunCommand = async file => file === "lsof" ? { code: 0, stdout: "777\n" } : null;
+    const base = { platform: "linux" as const, run, readlink: () => executable, exists: hasVersionFile([dir]) };
+    const verified = await findPortHolder(19091, { ...base, verifyRelocation: async (pid, dataDir) => pid === 777 && dataDir === dir });
+    expect(verified?.atagDataDir).toBe(dir);
+    expect((await findPortHolder(19091, { ...base, verifyRelocation: async () => false }))?.atagDataDir).toBeNull();
+    expect((await findPortHolder(19091, base))?.atagDataDir).toBeNull();
+  });
+
   const exists = hasVersionFile([resolve("/tmp/aa-qa/models")]);
 
   it("macOS: lsof for the pid, ps comm for the executable", async () => {

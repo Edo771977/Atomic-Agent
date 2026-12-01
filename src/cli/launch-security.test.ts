@@ -20,12 +20,14 @@ const owner = "owner-sentinel-never-in-client";
 const token = "atag_" + "L".repeat(43);
 it.each(["1", "true", "yes", "00000001"])("short credential value %s preserves ordinary settings and telemetry opt-outs", value => {
   vi.mocked(getConfig).mockReturnValue({ llm: { providers: [{ apiKey: value }] } } as never);
-  const base = { OPENAI_API_KEY: value, CUSTOM_TOKEN: value, ORDINARY_SETTING: value,
+  const base = { OPENAI_API_KEY: value, CUSTOM_TOKEN: value, ORDINARY_SETTING: value, CLAUDE_CONFIG_DIR: value,
     DISABLE_TELEMETRY: "1", DO_NOT_TRACK: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" };
   for (const env of [cliChildEnv(undefined, base), launchChildEnv(base, value)]) {
-    expect(env).toMatchObject({ ORDINARY_SETTING: value, DISABLE_TELEMETRY: "1", DO_NOT_TRACK: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" });
+    expect(env).toMatchObject({ CLAUDE_CONFIG_DIR: value, DISABLE_TELEMETRY: "1", DO_NOT_TRACK: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" });
     expect(env.OPENAI_API_KEY).toBeUndefined(); expect(env.CUSTOM_TOKEN).toBeUndefined();
   }
+  expect(launchChildEnv(base, value).ORDINARY_SETTING).toBe(value);
+  expect(cliChildEnv(undefined, base).ORDINARY_SETTING).toBeUndefined();
 });
 it("filters long credential aliases while always preserving documented telemetry opt-outs", () => {
   vi.mocked(getConfig).mockReturnValue({ llm: { providers: [{ apiKey: "long-secret" }] } } as never);
@@ -48,7 +50,7 @@ function fixture(mode = "exit") {
     return child;
   });
   return { release, issueToken, findServe, spawn, received: () => received, argv: () => argv, output: () => output,
-    deps: { env: { PATH: "/bin", LANG: "it_IT", ATOMIC_AGENT_API_KEY: owner, ANTHROPIC_API_KEY: "anthropic-secret", OPENAI_API_KEY: "openai-secret", AWS_SECRET_ACCESS_KEY: "cloud-secret", AWS_ACCESS_KEY_ID: "cloud-id", GOOGLE_APPLICATION_CREDENTIALS: "/private/credentials", OWNER_ALIAS: owner, CUSTOM_CREDENTIAL: "configured-secret" },
+    deps: { env: { PATH: "/bin", LANG: "it_IT", LAUNCH_OUTPUT: "/synthetic/client-output", ATOMIC_AGENT_API_KEY: owner, ANTHROPIC_API_KEY: "anthropic-secret", OPENAI_API_KEY: "openai-secret", AWS_SECRET_ACCESS_KEY: "cloud-secret", AWS_ACCESS_KEY_ID: "cloud-id", GOOGLE_APPLICATION_CREDENTIALS: "/private/credentials", OWNER_ALIAS: owner, CUSTOM_CREDENTIAL: "configured-secret" },
       stateDir: () => "/fixture", cwd: () => "/work", findBinary: () => "/bin/cli", resolveKey: () => ({ key: owner }),
       checkKey: async () => true, verifyServe: async () => true, findServe, issueToken, spawn,
       write: (t: string) => { output += t; }, writeErr: (t: string) => { output += t; } } };
@@ -59,10 +61,13 @@ it.each(["claude", "codex", "opencode"])("%s receives only a launch token and no
   expect(await launchCommand([agent], f.deps)).toBe(7);
   expect(f.issueToken).toHaveBeenCalledWith("/fixture", 4242);
   expect(Object.values(f.received())).toContain(token);
-  expect(f.received()).toMatchObject({ PATH: "/bin", LANG: "it_IT" });
+  expect(f.received()).toMatchObject({ PATH: "/bin", LANG: "it_IT", LAUNCH_OUTPUT: "/synthetic/client-output" });
   for (const secret of [owner, "anthropic-secret", "openai-secret", "cloud-secret", "cloud-id", "/private/credentials", "configured-secret"]) expect(Object.values(f.received())).not.toContain(secret);
   expect(f.argv().join(" ") + f.output()).not.toContain(token);
   expect(f.output()).not.toContain(owner); expect(f.release).toHaveBeenCalledTimes(1);
+});
+it("keeps authenticated proxy exceptions exclusive to provider CLI runs", () => {
+  expect(launchChildEnv({ HTTPS_PROXY: "http://user:synthetic-password@proxy.invalid" }).HTTPS_PROXY).toBeUndefined();
 });
 it.each(["error", "throw", "signal"])("revokes on child %s without printing credentials", async mode => {
   const { launchCommand } = await command(); const f = fixture(mode);

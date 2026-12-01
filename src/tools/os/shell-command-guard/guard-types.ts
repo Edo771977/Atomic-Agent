@@ -4,6 +4,8 @@ export interface GuardVerdict {
   action: GuardAction;
   rule: string;
   reason: string;
+  /** This invocation needs a one-shot decision regardless of its diagnostic rule. */
+  requireExplicitDecision?: boolean;
 }
 
 export interface GuardInput {

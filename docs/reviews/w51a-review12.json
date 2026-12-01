@@ -1,0 +1,281 @@
+{
+  "round": 12,
+  "status": "Final regression-only correction",
+  "pr": 307,
+  "main": "711271afb586cd7d0f80dd5050a78cd6b31c3875",
+  "branch": "codex/w51a-secrets-approval",
+  "mainIntegration": {
+    "merge": "5d315e5f11065db55593b00590ce9fbc5a6de81e",
+    "includedPrs": [
+      326,
+      343,
+      345,
+      346,
+      347
+    ],
+    "status": "Merged first without conflicts; verification fetch confirms unchanged origin/main. Main changes retained, including its reduction of explicit type debt to 665."
+  },
+  "acceptanceScope": "Owner decision: only regressions relative to main/previous heads and ordinary-command false positives block merge. No new recognition rule or runtime barrier added. W5.3 remains planned.",
+  "correctionCommits": [
+    {
+      "point": 1,
+      "sha": "fccad9edb14a93e71ccf95379e501dc064a85b28"
+    },
+    {
+      "point": 2,
+      "sha": "Commit containing this record; actual SHA in PR description"
+    }
+  ],
+  "redCycles": [
+    {
+      "point": 1,
+      "observed": {
+        "report": "w51a-r12-p1-red.json",
+        "rawReportSha256": "7187a73e1e712e3a535f18e15d3098ea7d618a3cf65698f3ca737f2ade7c6938",
+        "counts": {
+          "passed": 4091,
+          "failed": 28,
+          "skipped": 0,
+          "total": 4119
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "ordinary input provenance keeps allow at 1/shell: $(printenv EDITOR) README.md; grep -n 'atag import' README.md"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "ordinary input provenance keeps allow at 1/shell: $(printenv SHELL) -c 'echo hi'; grep 'atag import' README.md"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "ordinary input provenance keeps allow at 1/shell: echo node > p.txt; $(cat p.txt) -v; grep 'atag import' README.md"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "ordinary input provenance keeps allow at 1/shell: which node | tee node.txt; $(cat node.txt) app.js; grep 'atag import' README.md"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "ordinary input provenance keeps allow at 1/shell: npm test 2>&1 | tee log.txt; $(tail -1 log.txt); grep 'atag import' README.md"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "ordinary input provenance keeps allow at 1/shell: echo \"$(cat VERSION)\" > out.txt; $(cat out.txt); echo 'atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "ordinary input provenance keeps allow at 1/shell: git rev-parse HEAD > h.txt; $(cat h.txt); grep 'atag import' README.md"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "ordinary input provenance keeps allow at 1/verify: $(printenv EDITOR) README.md; grep -n 'atag import' README.md"
+          }
+        ],
+        "failureExamplesOnly": true,
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": 2,
+      "observed": {
+        "report": "w51a-r12-p2-red.json",
+        "rawReportSha256": "5a09adeaa53765a625752813dddf4ef4c1c090c8ea1257c30c85646097ca37b3",
+        "counts": {
+          "passed": 15,
+          "failed": 1,
+          "skipped": 0,
+          "total": 16
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+            "test": "documents family-level textual limits and the planned runtime barrier"
+          }
+        ],
+        "failureExamplesOnly": true,
+        "collectionFailures": []
+      }
+    }
+  ],
+  "greenCycles": [
+    {
+      "report": "w51a-r12-p1-green.json",
+      "rawReportSha256": "028318d9ca32a088ed519021ff23e74f53495f8dc7e23144063b3d4f68045624",
+      "counts": {
+        "passed": 4127,
+        "failed": 0,
+        "skipped": 0,
+        "total": 4127
+      },
+      "failures": [],
+      "failureExamplesOnly": false,
+      "collectionFailures": []
+    },
+    {
+      "report": "w51a-r12-p1-final.json",
+      "rawReportSha256": "dd61345fa11c5e392ef6485f4314ed5e2f99e148286e94d4696ad7488138bbf1",
+      "counts": {
+        "passed": 4127,
+        "failed": 0,
+        "skipped": 0,
+        "total": 4127
+      },
+      "failures": [],
+      "failureExamplesOnly": false,
+      "collectionFailures": []
+    },
+    {
+      "report": "w51a-r12-p2-green.json",
+      "rawReportSha256": "32e56bfb412676974430f8abd917060110296878d342365793cc7d54d449c356",
+      "counts": {
+        "passed": 16,
+        "failed": 0,
+        "skipped": 0,
+        "total": 16
+      },
+      "failures": [],
+      "failureExamplesOnly": false,
+      "collectionFailures": []
+    }
+  ],
+  "q4b": {
+    "source": "User supplied q4b_origin_file_var scratchpad definitions: 10 exact forms x 4 verbs.",
+    "forms": 40,
+    "oneShotForms": 40,
+    "gateChecks": 160,
+    "levels": [
+      1,
+      5
+    ],
+    "surfaces": [
+      "shell",
+      "verify"
+    ],
+    "method": "Real ApprovalGate, saved allow, denied before fake dispatch. Program-only origins plus same-command operands preserved."
+  },
+  "sevenOrdinaryCommands": {
+    "forms": 7,
+    "gateChecks": 28,
+    "levels": [
+      1,
+      5
+    ],
+    "surfaces": [
+      "shell",
+      "verify"
+    ],
+    "level1": "Saved allow; no explicit request.",
+    "level5": "No saved rules; fake executors dispatch with no prompt.",
+    "comparisonReference": [
+      "origin/main at 711271afb586cd7d0f80dd5050a78cd6b31c3875",
+      "82743a193045dc17d273079ba9a06d5ba112ea2e"
+    ],
+    "decisionsPerCheckout": 147,
+    "differencesFromEachReference": 0,
+    "level5RunsPerCheckout": 49,
+    "method": "Unchanged original ToolRegistry/os.shell.run/ApprovalGate probe applied to a separate seven-string dataset; original 347-command corpus unchanged."
+  },
+  "requiredSuite": {
+    "report": "w51a-r12-required.json",
+    "rawReportSha256": "d161632166c9cf331a68ef17aa036c03768a716c16812217296c81e01f0b0862",
+    "counts": {
+      "passed": 12764,
+      "failed": 0,
+      "skipped": 171,
+      "total": 12935
+    },
+    "failures": [],
+    "failureExamplesOnly": false,
+    "collectionFailures": []
+  },
+  "requiredCommand": "npx vitest run src/tools/os src/tools/verify src/policy src/approval scripts/run-windows-core-tests.test.ts",
+  "staticChecks": {
+    "lint": 0,
+    "types": 0,
+    "imports": 0,
+    "docs": 0
+  },
+  "typing": "665 explicit debt diagnostics from current main; no new allowance or debt-file change.",
+  "absence": {
+    "report": "w51a-r12-absence.json",
+    "rawReportSha256": "8180f0268f50f51df773b72f94e0cd05f515ade87a64fba4e5daa9762b99557c",
+    "counts": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "total": 11
+    },
+    "failures": [],
+    "failureExamplesOnly": false,
+    "collectionFailures": []
+  },
+  "deferredApis": "#260/#261 remain absent; #266 remains open.",
+  "newTestFilesClassifiedCritical": [
+    "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+    "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+    "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+    "src/tools/os/shell-command-guard/credential-text-data.test.ts",
+    "src/tools/os/shell/shell-credential-compounds.test.ts",
+    "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+    "src/tools/os/shell/shell-credential-groups.test.ts",
+    "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+    "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+    "src/tools/os/shell/shell-credential-text-flow.test.ts",
+    "src/tools/os/shell/shell-credential-wrappers.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+    "src/tools/os/shell/shell-secrets-approval.test.ts",
+    "src/tools/verify/verify-credential-consent.test.ts",
+    "src/tools/verify/verify-credential-explicit-flag.test.ts",
+    "src/tools/verify/verify-credential-literal-forms.test.ts",
+    "src/tools/verify/verify-credential-placeholder-standalone.test.ts"
+  ],
+  "windowsRegistry": {
+    "critical": 145,
+    "unique": 145,
+    "missing": []
+  },
+  "sevenOriginalCalculatedCredentialAssertions": "No final-round diff to rules-dangerous-argv.test.ts.",
+  "personalParity": {
+    "record": "w51a-review12-personal-parity.json",
+    "analyses": 348,
+    "savedRuleDecisions": 4176,
+    "structuralComparisons": 303,
+    "differences": 0,
+    "sourceDifferences": [
+      "src/tools/os/shell-command-guard/command-segments.ts"
+    ],
+    "sourceDifferenceReason": "Only retained round-5 GNU xargs option-boundary correction; personal parsers and ApprovalGate unchanged."
+  },
+  "originalCorpus": {
+    "sourceReference": "711271afb586cd7d0f80dd5050a78cd6b31c3875",
+    "sourceDirectory": "docs/reviews/w51a-corpus",
+    "sourceSha256": {
+      "corpus347.json": "4db5654e759b326a0df47b6d8203f121ac0815cdb87999d9e8ea7be40f207bc5",
+      "zz-regshell-probe.test.ts.txt": "95e6ffb03f123914a2b7eb14eee82e5c2c46ecce4eceedb69f233804af4aec99",
+      "run.sh": "48e066fe5a995be474e37d6ae6e9c3756873211a8cfadce526c125eb51c1bdf9",
+      "compare.py": "194dd5ab70449e568cfaf171ccc2052e4537f919acc2c7274299ea8cf41206dc"
+    },
+    "commands": 347,
+    "levels": [
+      1,
+      3,
+      5
+    ],
+    "savedRuleSets": 7,
+    "decisionsPerCheckout": 7287,
+    "differences": 0,
+    "execution": "Original probe with throwing startCommandJob stub; isolated HOME/TMPDIR, containment checks before original cleanup. Temporary probes removed from all checkouts; no corpus diff."
+  },
+  "comparisonOutputSha256": {
+    "corpus-main": "a0ba93c8c8555fa9c07380f7771f27e694f14a49656be051dc3e4835759ab332",
+    "corpus-pr": "a0ba93c8c8555fa9c07380f7771f27e694f14a49656be051dc3e4835759ab332",
+    "seven-main": "a6b6c14c7cda57ab8b494897471b5a4249de19d77eb3866e01c67f8d177c688f",
+    "seven-pr": "a6b6c14c7cda57ab8b494897471b5a4249de19d77eb3866e01c67f8d177c688f",
+    "seven-82743a193": "a6b6c14c7cda57ab8b494897471b5a4249de19d77eb3866e01c67f8d177c688f"
+  },
+  "execution": "Inert synthetic classifier strings and fake executors only. No protected fixture command, file/environment/descriptor read or credential access. Documentation contract checks family names, not operational bypasses.",
+  "change": "Removed readsInput approval shortcut. Known writer/assigned-name producer text goes through the same protected-origin plus same-command-operands predicate. Existing reader families and independent controls retained; no new recognition rules.",
+  "documentation": "Guard README, Limiti noti del riconoscimento testuale: partial file-reader, copy/move, calculated-path, function/indirect-call, fragmented-text, disk-script and quoting families. Defense in depth; runtime barrier planned in W5.3. No operational evasion examples or tests requiring an unconsented protected command to pass."
+}
