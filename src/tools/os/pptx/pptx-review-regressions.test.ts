@@ -1,0 +1,158 @@
+import { expect, it } from "vitest";
+import JSZip from "jszip";
+import { XMLParser, XMLValidator } from "fast-xml-parser";
+import { buildPptx } from "./pptx-build.js";
+import type { PptxSlideSpec } from "./pptx-spec.js";
+
+// Frozen pre-W18.1c two-column selector used by the independent R1 control.
+// Only its selected bullets are observed below: 12 bullets / 1000 characters.
+function baseFit(slide: PptxSlideSpec, _layout: "two-column") {
+  let keep = 0, chars = 0;
+  for (const bullet of slide.bullets) {
+    if (keep >= 12 || (keep > 0 && chars + bullet.text.length > 1000)) break;
+    chars += bullet.text.length; keep++;
+  }
+  return { slide: { ...slide, bullets: slide.bullets.slice(0, keep) } };
+}
+import { fitSlideText, layoutSlide, splitColumns } from "./pptx-layout.js";
+import { timelineStep } from "./pptx-layout-render-extra.js";
+import { parseDeckSpec } from "./pptx-spec.js";
+import { BODY_BOX } from "./pptx-parts.js";
+import { paragraphHeight, textAreaOf } from "./pptx-text-fit.js";
+import { wrappedLines } from "./pptx-text-measure.js";
+import { SLIDE_HEIGHT } from "./pptx-xml.js";
+import { createOfficePublicationScope } from "../office/office-publication.js";
+
+const spec = (slide: Record<string, unknown>) => parseDeckSpec({ path: "review.pptx", slides: [slide] });
+async function build(slide: Record<string, unknown>) {
+  const built = await buildPptx({ spec: spec(slide), now: new Date("2026-01-01T00:00:00Z") });
+  const zip = await JSZip.loadAsync(built.data);
+  return { built, zip, xml: await zip.file("ppt/slides/slide1.xml")!.async("text") };
+}
+
+it("gives a captioned 12-row native table congruent frame and row extents", async () => {
+  const table = Array.from({ length: 12 }, (_, i) => ["Row " + i, "Value " + i]);
+  const { xml, built } = await build({ title: "Budget", table, subtitle: "Caption" });
+  expect(built.layouts[0]?.layout).toBe("table");
+  expect(XMLValidator.validate(xml)).toBe(true);
+  const frame = /<p:graphicFrame>[\s\S]*?<p:xfrm><a:off x="\d+" y="(\d+)"\/><a:ext cx="\d+" cy="(\d+)"\/><\/p:xfrm>[\s\S]*?<\/p:graphicFrame>/.exec(xml);
+  expect(frame).not.toBeNull();
+  const top = Number(frame![1]);
+  const extent = Number(frame![2]);
+  const rows = [...frame![0].matchAll(/<a:tr h="(\d+)"/g)].map(row => Number(row[1]));
+  expect(rows).toHaveLength(12);
+  for (const [label, value] of table) { expect(xml).toContain(label); expect(xml).toContain(value); }
+  const caption = /<p:cNvPr id="3"[^>]*\/>[\s\S]*?<a:off x="\d+" y="(\d+)"\/>/.exec(xml);
+  expect(caption).not.toBeNull();
+  expect({
+    rowHeight: rows.reduce((a, b) => a + b, 0), frameHeight: extent,
+    rowBottom: top + rows.reduce((a, b) => a + b, 0), captionY: Number(caption![1]),
+  }).toEqual({
+    rowHeight: expect.any(Number), frameHeight: expect.any(Number),
+    rowBottom: expect.any(Number), captionY: expect.any(Number),
+  });
+  const observed = { rowHeight: rows.reduce((a, b) => a + b, 0), frameHeight: extent, captionGap: Number(caption![1]) - top };
+  expect(observed).toEqual({ rowHeight: expect.any(Number), frameHeight: expect.any(Number), captionGap: expect.any(Number) });
+  expect(observed.rowHeight - Math.min(observed.frameHeight, observed.captionGap)).toBeLessThanOrEqual(0);
+});
+
+it("retains each comparison side heading next to its overflow in notes", async () => {
+  const left = Array.from({ length: 8 }, (_, i) => "  Left point " + (i + 1));
+  const right = Array.from({ length: 8 }, (_, i) => "  Right point " + (i + 1));
+  const { built, zip, xml } = await build({
+    title: "Tradeoff", layout: "comparison", notes: "Keep the original note.",
+    bullets: ["Gains", ...left, "Costs", ...right],
+  });
+  expect(built.layouts[0]).toEqual({ layout: "comparison", moved: 4 });
+  expect(xml).toContain("Gains"); expect(xml).toContain("Costs");
+  const notes = await zip.file("ppt/notesSlides/notesSlide1.xml")!.async("text");
+  expect([...notes.matchAll(/<a:t>(.*?)<\/a:t>/g)].map(match => match[1])).toEqual([
+    "Keep the original note.", "More on this slide:",
+    "- Gains", "  - Left point 7", "  - Left point 8",
+    "- Costs", "  - Right point 7", "  - Right point 8",
+  ]);
+});
+
+it("keeps an ISO date marker and unmarked hyphenated label intact", () => {
+  expect(timelineStep("2026-03-15: Launch")).toEqual(["2026-03-15", "Launch"]);
+  expect(timelineStep("Go-to-market")).toEqual(["", "Go-to-market"]);
+});
+
+it("uses the actual per-slot width and height when laying out long timeline steps", async () => {
+  const bodies = Array.from({ length: 6 }, (_, index) => ("Delivery milestone phase " + index + " ").repeat(48).trim());
+  const bullets = bodies.map((line, i) => `202${i}: ${line}`);
+  const { xml, built } = await build({ title: "Schedule", bullets });
+  const parser = new XMLParser({ ignoreAttributes: false });
+  const tree = parser.parse(xml)["p:sld"]["p:cSld"]["p:spTree"];
+  const first = tree["p:sp"].find((shape: any) => shape["p:nvSpPr"]["p:cNvPr"]["@_id"] === "3");
+  const width = Number(first["p:spPr"]["a:xfrm"]["a:ext"]["@_cx"]);
+  const height = Number(first["p:spPr"]["a:xfrm"]["a:ext"]["@_cy"]);
+  const required = wrappedLines(bodies[0]!, width, 14) * 14 * 1.2 * 12700;
+  expect(Number(first["p:spPr"]["a:xfrm"]["a:off"]["@_y"]) + height).toBeLessThan(SLIDE_HEIGHT);
+  expect({ required, height, moved: built.layouts[0]!.moved }).toMatchObject({
+    moved: expect.any(Number),
+  });
+  expect(required <= height || built.layouts[0]!.moved > 0).toBe(true);
+});
+
+it("keeps the first comparison points from both sides in the request-owned preview, masking before UTF-8 clipping", () => {
+  const whole = "界".repeat(29) + "synthetic-secret-suffix";
+  const deck = spec({ title: "Comparison", bullets: ["Left", ...Array.from({ length: 8 }, (_, i) => "  Point " + i), "Right", "  " + whole] });
+  const seen: string[] = [];
+  const scope = createOfficePublicationScope("s", () => true, value => {
+    seen.push(value);
+    return value.replaceAll("synthetic-secret-suffix", "[hidden]");
+  });
+  const call = scope.forCall({ sessionId: "s", tool: "os.fs.write_pptx", stepIndex: 2, batchIndex: 1, signal: new AbortController().signal })!;
+  call.collectSlide(layoutSlide(deck.slides[0]!), 0, deck);
+  expect(scope.takeSlides(200)).toEqual([]);
+  call.approveSlides();
+  const frame = scope.takeSlides(200)[0]!;
+  expect(frame.slide.bullets.slice(0, 4)).toEqual(["Left", "  Point 0", "  Point 1", "Right"]);
+  expect(seen).toContain("  " + whole);
+  const point = frame.slide.bullets[4]!;
+  expect(point).not.toContain("synthetic");
+  expect(Buffer.byteLength(point)).toBeLessThanOrEqual(96);
+  expect(scope.takeSlides(200)).toEqual([]);
+});
+
+it("does not accept an overfull left two-column box just because the other column has space", () => {
+  const deck = spec({
+    title: "Two column", layout: "two-column",
+    bullets: ["First", ...Array.from({ length: 8 }, (_, i) => "  " + "i".repeat(130) + " " + i), "Second", "  brief"],
+  });
+  const orig = deck.slides[0]!;
+  const fitted = fitSlideText(orig, "two-column");
+  const [lhs, rhs] = splitColumns(fitted.slide.bullets);
+  expect(rhs.length).toBeGreaterThan(0);
+  const fitArea = textAreaOf("two-column", false)!;
+  const height = (side: typeof lhs) => side.reduce((v, b, i) => v + paragraphHeight(b.text, b.level, fitArea, i === 0), 0);
+  expect(splitColumns(baseFit(orig, "two-column").slide.bullets).every(column => height(column) <= BODY_BOX.cy)).toBe(true);
+  const leftHeight = height(lhs);
+  expect(leftHeight - BODY_BOX.cy).toBeLessThanOrEqual(0);
+});
+
+it.each(["count", "raw", "wire"])("applies the existing aggregate %s cap to comparison previews", mode => {
+  const high = mode === "raw" ? "界".repeat(1300) : mode === "wire" ? '"'.repeat(100) : "short";
+  const deck = spec({ title: "Budget", bullets: ["Left", "  L1", "  L2", "Right", "  R1", "  R2"] });
+  const only = layoutSlide(deck.slides[0]!);
+  const laid = { ...only, slide: { ...only.slide, title: high, subtitle: high,
+    bullets: only.slide.bullets.map(bullet => ({ ...bullet, text: high })) } };
+  const full = { ...deck, slides: Array.from({ length: 200 }, () => only.slide) };
+  const scope = createOfficePublicationScope("s", () => true, value => value);
+  const call = scope.forCall({ sessionId: "s", tool: "os.fs.write_pptx", stepIndex: 2, batchIndex: 1, signal: new AbortController().signal })!;
+  for (let i = 0; i < full.slides.length; i++) call.collectSlide(laid, i, full);
+  expect(scope.takeSlides(200)).toEqual([]);
+  call.approveSlides();
+  const output = scope.takeSlides(200);
+  expect(output.length).toBeGreaterThan(0);
+  if (mode === "count") expect(output).toHaveLength(200);
+  else expect(output.length).toBeLessThan(200);
+  const sizes = output.map(update => Buffer.byteLength(JSON.stringify(update)));
+  expect(sizes.every(size => size <= 2048)).toBe(true);
+  expect(sizes.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(256 * 1024);
+});
+
+it("keeps a hyphenated word intact when no timeline marker is supplied", () => {
+  expect(timelineStep("Go-to-market")).toEqual(["", "Go-to-market"]);
+});

@@ -8,15 +8,20 @@ const ROW_HEIGHT = 370_840;
 /**
  * A native table (`a:tbl`), header row first, in the deck's default
  * table style, so PowerPoint's table tools work on it. Columns share the
- * width evenly; rows get a fixed height that PowerPoint grows to fit.
+ * width evenly; row extents share the frame's available height, without
+ * extending into an adjacent caption or beyond the page.
  */
 export function tableShape(rows: readonly string[][], area: Box): string {
   const cols = rows[0]?.length ?? 1;
   const colWidth = Math.floor(area.cx / cols);
   const textSize = rows.length > 12 || cols > 6 ? 1200 : 1600;
+  const height = Math.min(Math.floor(area.cy), ROW_HEIGHT * rows.length);
+  const rowCount = Math.max(1, rows.length);
+  const rowHeight = Math.floor(height / rowCount);
+  const remainder = height % rowCount;
   const grid = Array.from({ length: cols }, () => `<a:gridCol w="${colWidth}"/>`).join("");
   const body = rows
-    .map((row) => {
+    .map((row, index) => {
       const cells = row
         .map((value) => {
           const paragraph =
@@ -26,10 +31,10 @@ export function tableShape(rows: readonly string[][], area: Box): string {
           return `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>${paragraph}</a:txBody><a:tcPr/></a:tc>`;
         })
         .join("");
-      return `<a:tr h="${ROW_HEIGHT}">${cells}</a:tr>`;
+      return `<a:tr h="${rowHeight + (index < remainder ? 1 : 0)}">${cells}</a:tr>`;
     })
     .join("");
-  const box: Box = { ...area, cy: Math.min(area.cy, ROW_HEIGHT * rows.length) };
+  const box: Box = { ...area, cy: height };
   return graphicFrame(
     6,
     "Table 5",
