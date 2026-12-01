@@ -18,7 +18,7 @@ import type { StepDependencies, StepContext, StepOutcome } from "./step/step-con
 export type { LlmStreamParams, LlmCompleteStream, StepDependencies, StepApprovalPostureSource, StepContext, StepTerminal, StepOutcome } from "./step/step-contract.js";
 import { requireWorkerGrammar, toLlmFailure } from "./step/step-errors.js";
 export { BatchValidationError } from "./step/step-errors.js";
-import { completionAssumesOpenReasoning, resolveReasoning } from "./step/step-reasoning.js";
+import { completionAssumesOpenReasoning, cutReadingFor, resolveReasoning } from "./step/step-reasoning.js";
 import { runInitialCompletion } from "./step/step-inference.js";
 import { completionDefectLogFields } from "./step/completion-defect-log.js";
 import { continueCutAnswer, type ContinuedAnswer } from "./step/step-answer-continuation.js";
@@ -150,6 +150,7 @@ async function executeStepInner(
     defaultReplyCap: replyCap,
     stage: "initial",
     contextWindow: deps.contextWindow ?? null,
+    cutReading: cutReadingFor(deps.profile, assumesOpenReasoning(completion)),
   });
   const policy = createStepBatchPolicy(ctx, deps, assumesOpenReasoning);
   // Set when a reply cut at its length limit was continued (ATO-1031):
@@ -291,6 +292,7 @@ async function executeStepInner(
   const visionProvider = visionMode?.providerId ?? deps.providerId;
   const visionModel = completion.servedVisionModelMode?.modelId ?? deps.model ?? visionMode?.modelId;
   const batchOutcome = await runBatch(inputs, deps.registry, {
+    ...(deps.officePublicationScope ? { officePublicationScope: deps.officePublicationScope } : {}),
     ...(ctx.workspace ? { workspaceSkills: ctx.workspace.skills } : {}),
     ...(typeof stepWindow === "number" && stepWindow > 0 ? { contextWindowTokens: stepWindow } : {}),
     ...(servingModelMode ? { modelMode: servingModelMode.mode, modelModeSource: servingModelMode.source } : {}),

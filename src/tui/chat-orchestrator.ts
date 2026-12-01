@@ -28,6 +28,10 @@ import {
   type SessionSummaryCursor,
 } from "../session/session-summary-page.js";
 import { readSessionArchived } from "../session/session-archived.js";
+import { readSessionTrashed } from "../session/session-trashed.js";
+import { classifySessionForSearch } from "../session/session-search.js";
+import { runSessionsTrash, type SessionsTrashRequest } from "./session-trash/session-trash-command.js";
+import type { TrashedSessionSummary } from "../session/session-trash-list.js";
 import { readSessionTitle } from "../session/session-title.js";
 import { isIncognitoSession } from "../session/incognito.js";
 import {
@@ -283,6 +287,12 @@ const INCOGNITO_CLOSE_FAILED_NOTICE =
  */
 export class ChatOrchestrator {
   private session: SessionState | null = null;
+  /** One displayed Trash list, bound to its issuing chat birth. */
+  private trashListing: {
+    sessionId: string | undefined;
+    birthId: string | undefined;
+    rows: readonly TrashedSessionSummary[];
+  } | null = null;
   private currentController: AbortController | null = null;
   private quitting = false;
   private started = false;
@@ -503,10 +513,14 @@ export class ChatOrchestrator {
       // the rail reads one page at a time, is most of the table — the
       // rail fetches it by id and builds the row the page would have.
       (sessionId) => {
+        // Admission precedes transcript loading, even for the open pin.
+        if (!this.runtime.sessionStore.isSessionSearchable(sessionId)) return null;
         const state = this.runtime.sessionStore.load(sessionId);
         if (!state) return null;
         // ATO-1150: an archived chat stays off the rail, pinned or not.
         if (readSessionArchived(state.metadata) && state.id !== this.session?.id) return null;
+        // ATO-2474: so does a chat in Trash; `listSummaryPage` leaves it out too.
+        if (!railSessionVisible(state)) return null;
         // The rail's rows come from a SQL projection now (#367); a
         // pinned thread fetched by id is projected the same way here.
         return toPickerEntry(summariseSessionState(state));
@@ -1097,7 +1111,8 @@ export class ChatOrchestrator {
     for (const [sessionId, entry] of this.pendingRows) {
       // The store caught up: drop the stand-in rather than render the
       // same session twice (the rail keys rows by session id).
-      if (storedIds.has(sessionId)) {
+      if (storedIds.has(sessionId) || (this.runtime.sessionStore.hasSession(sessionId)
+        && !this.runtime.sessionStore.isSessionSearchable(sessionId))) {
         this.pendingRows.delete(sessionId);
         continue;
       }
@@ -1177,7 +1192,7 @@ export class ChatOrchestrator {
    */
   private noteFirstPrompt(text: string): void {
     const session = this.session;
-    if (!session) return;
+    if (!session || !railSessionVisible(session)) return;
     if (this.pendingRows.has(session.id)) return;
     if (hasFirstPrompt(session)) return;
     this.pendingRows.set(session.id, {
@@ -2015,6 +2030,23 @@ export class ChatOrchestrator {
     this.bus.emit({ type: "rewind_picker_opened", points });
   }
 
+  /** Local operator Trash operations use the same per-session FIFO as turns. */
+  async sessionsTrash(request: SessionsTrashRequest): Promise<void> {
+    const issuerId = this.session?.id, issuerBirth = this.session?.birthId;
+    const stillActive = () => this.session?.id === issuerId && this.session?.birthId === issuerBirth;
+    const listing = this.trashListing?.sessionId === issuerId && this.trashListing?.birthId === issuerBirth
+      ? this.trashListing?.rows : undefined;
+    const out = await runSessionsTrash(this.runtime.sessionStore, request, Date.now(), {
+      turnController: this.runtime.turnController, stillActive, listing,
+    });
+    if (out.restoredId !== undefined) this.refreshRecentSessions();
+    if (stillActive()) {
+      // Capture only the list actually shown here, after the lifetime check.
+      if (out.listing !== undefined) this.trashListing = { sessionId: issuerId, birthId: issuerBirth, rows: out.listing };
+      this.bus.emit({ type: "system_message", text: out.text });
+    }
+  }
+
   /**
    * `/export` (ATO-1054): write the open chat, as held now, to a file
    * and say where in the chat. A running turn is exported up to where
@@ -2804,6 +2836,14 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes}B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+}
+
+function railSessionVisible(state: SessionState): boolean {
+  return !readSessionTrashed(state.metadata) && classifySessionForSearch({
+    id: state.id,
+    incognitoType: isIncognitoSession(state) ? "object" : null,
+    metadata: JSON.stringify(state.metadata ?? {}),
+  }) !== null;
 }
 
 /**

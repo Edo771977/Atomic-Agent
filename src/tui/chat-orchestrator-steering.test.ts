@@ -69,6 +69,8 @@ function makeHarness(): Harness {
       listSummaryPage: () => [],
       countUnreadable: () => 0,
       listRecent: () => [],
+      // This harness holds the current chat in memory; no row has been saved.
+      hasSession: () => false,
       load: () => session,
     },
     approvals: { clearSessionGrants: () => undefined },

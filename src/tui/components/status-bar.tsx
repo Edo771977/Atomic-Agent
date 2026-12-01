@@ -14,6 +14,8 @@ import { getAppVersion } from "../../version.js";
 import { Chip, tracked } from "./chip.js";
 import { sessionTitleLine } from "./session-title.js";
 import { planStatusTag } from "./plan-strip.js";
+import { PetChip } from "../pet/pet-chip.js";
+import { PET_CHIP_MAX_CELLS } from "../pet/pet-sprite.js";
 import {
   planUpdateBanner,
   UpdateBanner,
@@ -75,7 +77,8 @@ export function StatusBar({
   // `plan 3/7` beside the title (ATO-486); its cells come out of the
   // budget the chip and the banner share.
   const planTag = planStatusTag(state.plan);
-  const planCells = planTag === null ? 0 : planTag.length + 4;
+  // ATO-2513: the pet (`/pet`, off by default) takes its widest frame and word from the same budget.
+  const planCells = (planTag === null ? 0 : planTag.length + 4) + (state.pet ? PET_CHIP_MAX_CELLS : 0);
   const { columns } = useTerminalSize();
   // The banner outlives the modal (`updateBanner` survives
   // `update_dismissed`) and then narrates the whole lifecycle: the
@@ -128,6 +131,7 @@ export function StatusBar({
           <Sep />
         </>
       ) : null}
+      {state.pet ? <PetChip key={state.session.sessionId} view={state} /> : null}
       {/* Nothing on the chat surface: `RUN` named a place nobody is
           confused about being in, and it sat where the session's own
           name goes. The menu is still Esc, and the rail — restored by

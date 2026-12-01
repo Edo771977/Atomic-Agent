@@ -34,6 +34,7 @@ C3c keeps the dependent chat-export facts review (#1661) unavailable while its e
 - [Coding stance and plan handoff](coding-mode/README.md)
 - [Fusion project card](project/README.md)
 - [Session selection and rail layout](session-rail/README.md)
+- [Chats in Trash](session-trash/README.md)
 - [File mentions in the composer](file-mentions/README.md)
 - [Theme chooser](theme-picker/README.md)
 - [Rewind picker](rewind/README.md)
@@ -44,6 +45,7 @@ C3c keeps the dependent chat-export facts review (#1661) unavailable while its e
 - [Swarm management](swarm/README.md)
 - [Plugins panel](plugins/README.md)
 - [Brand badges](brand/README.md)
+- [Terminal pet](pet/README.md)
 
 B7a5 holds the start-pending marker across the TUI's backend checks, device selection and port clearance, through settled startup or cancellation. A thrown start also clears it. [Lifecycle evidence](../../docs/reviews/b7a5-start-marker.md).
 

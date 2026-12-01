@@ -1,3 +1,4 @@
+import { resolveReplyReadPaths } from "./conversation/reply-read-paths.js";
 import { statSync } from "node:fs";
 import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import { compressToolResult, fullToolResult } from "../compressor/result-compressor.js";
@@ -29,6 +30,10 @@ export interface ToolContext {
   maskToolOutput?: (text: string) => string;
   /** Installed by read-scope decoration; checks resolved fetch/pull/clone sources before transfer. */
   checkGitRemoteRead?: (urls: readonly string[], repoRoot: string) => Promise<void>;
+  /** Trusted channel adapter flag. Guest calls cannot use the web fetch browser fallback. */
+  guest?: boolean;
+  /** Original spellings are checked alongside the real attachment destinations. */
+  replyReadPaths?: readonly string[];
   /** Internal dispatch-only identities of image files admitted through real paths. */
   visionReadFiles?: ReadonlyMap<string, VisionReadFile | null>;
   /** Internal, fresh for this invocation; never a saved grant or session decision. */
@@ -49,6 +54,8 @@ export interface ToolContext {
   sessionBirthId?: string;
   stepIndex: number;
   signal: AbortSignal;
+  /** Host-only receipt capability for this builtin invocation; never tool args. */
+  officePublication?: import("./os/office/office-publication.js").OfficePublicationCall;
   /**
    * The turn's tool role (`tool-roles.ts`), when the step knows it.
    * `tool.view` reads it to tell a tool that is already described in
@@ -321,7 +328,9 @@ export class ToolRegistry {
       // Images are checked and loaded through the same real paths. Keep
       // the general filesystem tools' lexical-or-canonical scope contract.
       const vision = name === "vision.describe" ? resolveVisionReadPaths(sourceArgs, ctx.workingDir) : undefined;
-      const runArgs = vision?.args ?? sourceArgs;
+      const reply = name === "reply" ? resolveReplyReadPaths(sourceArgs, ctx.workingDir) : undefined;
+      const runArgs = vision?.args ?? reply?.args ?? sourceArgs;
+      if (reply) ctx = { ...ctx, replyReadPaths: reply.original };
       if (vision) ctx = { ...ctx, visionReadFiles: vision.files };
       const policy = ctx.organizationPolicy!.refusal(name, sourceArgs) ??
         (runArgs === sourceArgs ? null : ctx.organizationPolicy!.refusal(name, runArgs));

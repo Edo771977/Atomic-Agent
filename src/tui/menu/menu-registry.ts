@@ -448,7 +448,7 @@ export const MENU: readonly MenuNode[] = [
     chord: "u",
     slash: {
       name: "sessions",
-      description: "open session picker to switch threads",
+      description: "open session picker to switch threads · `/sessions --deleted` lists chats in Trash · `/sessions --restore <n>` brings one back",
       rank: 19,
     },
   },
@@ -831,6 +831,19 @@ export const MENU: readonly MenuNode[] = [
         "one plain note per step under its tool card: `/verbose` toggles | `/verbose on` | `/verbose off`",
       // Beside /steps (17.5): both change how much of a turn the chat shows.
       rank: 17.75,
+    },
+  },
+  {
+    kind: "action",
+    id: "run.pet",
+    label: "Terminal pet on/off",
+    group: "run",
+    slash: {
+      name: "pet",
+      description:
+        "a small face in the top bar that shows what the agent is doing: `/pet` toggles | `/pet on` | `/pet off`",
+      // After /verbose (17.75): another display switch.
+      rank: 17.8,
     },
   },
   {

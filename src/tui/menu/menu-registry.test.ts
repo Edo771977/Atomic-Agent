@@ -121,13 +121,19 @@ const V0_2_2_SLASH_COMMANDS = [
     description:
       "one plain note per step under its tool card: `/verbose` toggles | `/verbose on` | `/verbose off`",
   },
+  // ATO-2513: the terminal pet in the top bar.
+  {
+    name: "pet",
+    description:
+      "a small face in the top bar that shows what the agent is doing: `/pet` toggles | `/pet on` | `/pet off`",
+  },
   {
     name: "session",
     description: "show current session id",
   },
   {
     name: "sessions",
-    description: "open session picker to switch threads",
+    description: "open session picker to switch threads · `/sessions --deleted` lists chats in Trash · `/sessions --restore <n>` brings one back",
   },
   {
     name: "new",

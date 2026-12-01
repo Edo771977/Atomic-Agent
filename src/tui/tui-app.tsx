@@ -351,6 +351,8 @@ export interface TuiAppCallbacks {
   onReasoningLevelChanged?(level: ReasoningLevel): void;
   /** Ask the orchestrator to emit the recent-sessions list to the bus. */
   onSessionPickerRequested?(): void;
+  /** `/sessions --deleted | --restore` (ATO-2474): list Trash in the chat, or restore a chat from it. */
+  onSessionsTrashRequested?(request: import("./session-trash/session-trash-command.js").SessionsTrashRequest): void;
   /**
    * `/rewind` (ATO-1057): open the picker of the chat's earlier
    * questions, or say in the chat why it cannot (a turn is running,
@@ -446,6 +448,8 @@ export interface TuiAppCallbacks {
   onVimModePersistRequested?(on: boolean): void;
   /** Persist verbose step notes into `tui.verboseSteps` (`/verbose`). */
   onVerboseStepsPersistRequested?(on: boolean): void;
+  /** Persist the terminal pet into `tui.pet` (`/pet`, ATO-2513). */
+  onPetPersistRequested?(on: boolean): void;
   /**
    * `/mouse on|off` — flip terminal mouse reporting live. `null` asks
    * for the current state to be reported without changing it. The

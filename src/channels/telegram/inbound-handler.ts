@@ -1154,9 +1154,11 @@ async function dispatchToRuntime(
           ? {}
           : { threadId: ref.target.threadId }),
         paths: replyAttachments,
+        withheld,
         logger: toTelegramLogger(ctx.logger),
       });
       for (const failed of delivery.failed) {
+        if (withheld()) break;
         await sendText(ctx, ref.target, formatAttachmentFailure(failed));
       }
     }
