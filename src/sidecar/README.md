@@ -5,6 +5,8 @@ Owner: src/sidecar/
 
 Owns stdin/stdout transport and host event forwarding. Preserve protocol shapes, request/session ownership and the already-acquired turn lock seam.
 
+Child CLI consent uses the existing owning session's `approval_request` / `approval_response` flow through ApprovalGate. The [runtime boundary](../cli/docs/tool-runtime-boundary.md) adds a request-only local channel to the agent; it adds no NDJSON method that lets a shell child resolve its own approval. An unavailable host or a worker refuse policy denies the sensitive CLI operation.
+
 Entry point: [main.ts](main.ts). Read the root instruction route and the underlying domain instructions before cross-domain changes.
 
 Direct execution compares the module URL with `pathToFileURL(argv[1]).href`; absent argv or an unrelated entry keeps the module import-only. The entry guard preserves native Windows paths and URL-encoded characters, including spaces. The existing transport-deadline installation and bootstrap body stay in the direct-entry branch. [Process regression tests](main-entry.test.ts) compile the root sources when needed and exercise the real built entry with temporary offline state, ping/shutdown and import isolation; no session or model is started. After an explicit root build, `ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1` reuses that artifact for the same tests.

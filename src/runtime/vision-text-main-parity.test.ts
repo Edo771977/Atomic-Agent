@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { USER_CONFIG_DEFAULTS, getUserConfigPath, resetConfigCache, writeUserConfigFileSync, type UserConfigFile } from "../config/index.js";
 import { upsertLlmProvider, setActiveTextProviderInConfig } from "../config/llm-provider-commands.js";
 import { applyFusionSetupInConfig } from "../config/fusion-setup-commands.js";
@@ -68,6 +68,13 @@ const verifyMain = process.env.W121_VERIFY_MAIN;
 if (verifyMain && checkoutCommit !== verifyMain) throw new Error("W121_VERIFY_MAIN must name the exact checked-out main commit");
 if (capture && !onRecordedMain) throw new Error("Capture requires the recorded main commit");
 
+// The recorded llama wire body also used this canonical Git grammar input.
+const historicalGrammar = readFileSync(new URL("./fixtures/vision-text-main-314fa3027.gbnf", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+beforeAll(() => {
+  expect(createHash("sha256").update(historicalGrammar).digest("hex"))
+    .toBe("e26fd8c4b5abe6f2bf945ccd5b72ab2dd459495db8554775731b8743f312c21e");
+});
+
 let root: string;
 let server: Server;
 let runtime: Awaited<ReturnType<typeof createAgentRuntime>> | undefined;
@@ -79,7 +86,10 @@ beforeEach(async () => {
   mkdirSync(join(root, "work", ".atomic-agent", "skills"), { recursive: true });
   writeFileSync(join(root, "work", "shot.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   vi.stubEnv("ATOMIC_AGENT_STATE_DIR", join(root, "state"));
-  vi.stubEnv("ATOMIC_AGENT_GRAMMARS_DIR", join(process.cwd(), "grammars"));
+  const grammarDir = join(root, "recorded-grammar");
+  mkdirSync(grammarDir, { recursive: true });
+  writeFileSync(join(grammarDir, "tool-call.gbnf"), historicalGrammar);
+  vi.stubEnv("ATOMIC_AGENT_GRAMMARS_DIR", grammarDir);
   vi.stubEnv("OPENROUTER_API_KEY", "fixture");
   vi.stubEnv("TZ", "UTC");
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-01-02T03:04:05Z"));
@@ -135,7 +145,15 @@ afterAll(() => {
 
 // Golden prompt/catalog bytes include platform-specific shell instructions.
 // The Windows gate owns this corpus; portable image checks also run in vision-real-turn.
-it.runIf(process.platform === references.platform).each(cases)("keeps the main text body: $id", async c => {
+const workingCases: Array<Case & { language?: "en" | "ru" }> = [...cases];
+if (!capture) {
+  // Compare both display languages against the same recorded wire bytes,
+  // including the prompt prefix, tool names, argument keys and roles.
+  for (const language of ["en", "ru"] as const) {
+    workingCases.push({ id: "loopback-legacy", loopback: true, language });
+  }
+}
+it.runIf(process.platform === references.platform).each(workingCases)("keeps the main text body: $id $language", async c => {
   const url = c.loopback ? "http://127.0.0.1:9123" : "http://192.0.2.2:9123";
   const models = [{ id: "vis-1", kind: "chat" as const, supportsVision: true }, { id: "vis-2", kind: "chat" as const, supportsVision: true }];
   const remote = { id: "remote", kind: "openai-compatible", baseUrl: url, apiKey: "fixture", defaultChatModel: "vis-1", userModels: models,
@@ -147,6 +165,7 @@ it.runIf(process.platform === references.platform).each(cases)("keeps the main t
       providers: [{ id: "embed", kind: "llama-server", url }, ...(c.writer === "wizard" ? [{ id: "local-llama", kind: "llama-server", url }] : []), ...(c.writer ? [] : [{ ...remote, ...(c.v80Router ? { kind: "openrouter", baseUrl: undefined } : {}) }]), { ...remote, id: "other", modelMode: "cloud" }],
       ...(c.runMode ? { runMode: { mode: c.runMode, ...(c.runMode === "fusion" ? { fusion: { orchestratorProvider: "remote", workerProvider: "embed" } } : {}) } } : {}),
     } };
+  if (c.language) config.tui = { ...config.tui, language: c.language };
   if (c.v80Router) config.version = 80;
   const path = getUserConfigPath(join(root, "state")); writeUserConfigFileSync(path, config); resetConfigCache();
   let writerId = "remote";

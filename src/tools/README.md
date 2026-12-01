@@ -16,6 +16,7 @@ C4a keeps files.search and its background chosen-folder index unavailable until 
 C4b also leaves automatic sqlite-vec loading and the optional HTTP reranker unavailable. Reopening needs a protected pinned extension location and the ordinary model policy/privacy boundaries; keyword and memory search keep their current behavior. [Candidate audit](../../docs/reviews/c4b-vec-rerank.md).
 
 - [tool-registry.ts](tool-registry.ts): `dispatchGuard` / `refusalBeforeDispatch` refuse a call before hooks, approval and the tool itself
+- [tool-runtime-boundary.ts](tool-runtime-boundary.ts): shell registration's host execution context for runtime CLI attestation and consent. Verification attaches separate contexts to its authorized specs. [CLI protocol](../cli/docs/tool-runtime-boundary.md).
 - [tool-egress.ts](tool-egress.ts): which calls send content off the machine, by `allowedEgress` class, and the per-folder refusal ([provider policy](../llm/docs/provider-policy.md#egress-allowedegress))
 - [URL data guard](os/web/url-data-guard.ts): dispatch checks for data-bearing URLs in HTTP GET, web fetch and explicit browser navigation, with per-hop checks in the guarded curl paths.
 - [tool-roles.ts](tool-roles.ts)
@@ -29,6 +30,8 @@ C4b also leaves automatic sqlite-vec loading and the optional HTTP reranker unav
 - [describe-tool-call.ts](describe-tool-call.ts): a tool call as one readable line ("Read config.ts", "Ran npm test · failed") for the TUI, Telegram and desktop frames
 
 ## Ownership and dependencies
+
+[conversation.history](memory/conversation-history.ts) searches or rereads only the owning birth of the current chat’s valid compacted records, checked before transcript load and after the operation. `query` accepts up to 512 characters / 1,024 UTF-8 bytes; `from` reads a bounded window. The answer is secret-masked, framed as untrusted history and bounded to 16,000 characters / bytes. Search scans at most 2,000 records and reports incomplete scans; no query is echoed in details. Complete fields are masked before trimming; a field above 64,000 characters or UTF-8 bytes is omitted whole with a fixed notice. The 16,000-byte text ceiling includes the final masking and nonce frame; pagination advances only over record rows retained in both summary and full output. It adds no archive/export or incognito writes. [Full limits and provenance](../../docs/reviews/w161-conversation-history.md).
 
 ToolRegistry owns registered definitions and invocation; role predicates and discovery determine offered schemas. OS/browser/memory/conversation tool families implement operations using explicit ToolContext dependencies. Agent dispatch owns approval, batching and progress guards; prompt owns descriptors and LLM adapters own wire schemas. A catalog change crosses these boundaries.
 

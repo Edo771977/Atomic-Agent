@@ -1,3 +1,4 @@
+import { assertOllamaCloudAdmission, isOllamaCloudRelay } from "../llm/provider/ollama/cloud-relay.js";
 import type { AtomicAgentConfig } from "../config/index.js";
 import { isLoopbackHost, isOfflineNetwork } from "../llm/offline-network.js";
 import { assertProviderAllowed, hasProjectConstraints, type ProviderEndpoint } from "../llm/provider-policy.js";
@@ -40,6 +41,11 @@ export function createVisionRequestPreparer(deps: {
       // Pixels cannot be masked, so refuse before any local fast path.
       if (shieldMode === "on") {
         throw new Error("Privacy Shield refuses images because this provider forces protection and image bytes cannot be masked");
+      }
+      if (endpoint.kind === "openai-compatible" && isOllamaCloudRelay(provider.id, endpoint.url, provider.chatModelId ?? ctx.model)) {
+        if (config.network?.offline) throw new Error("offline mode refuses Ollama Cloud image requests");
+        assertOllamaCloudAdmission({ providerId: provider.id, daemonUrl: endpoint.url, media: "image", shield: shieldMode, sessionId: ctx.sessionId,
+          localOnly: resolveVisionLocalOnly(ctx, entry, provider.chatModelId) || deps.localOnly?.() === true });
       }
       if (loopback) return;
       if (isOfflineNetwork() || config.network?.offline) throw new Error("offline mode refuses remote image requests");
