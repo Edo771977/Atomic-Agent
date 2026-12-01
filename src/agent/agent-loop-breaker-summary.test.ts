@@ -8,6 +8,7 @@ import type { AgentLoopDependencies, AgentLoopEvent } from "./agent-loop.js";
 import { ToolRegistry } from "../tools/tool-registry.js";
 import { compressToolResult } from "../compressor/result-compressor.js";
 import { SlotManager } from "../llm/slot-manager.js";
+import { CancelledError } from "../llm/index.js";
 import { createEmptySessionState } from "../session/session-state.js";
 import type { CompletionResult } from "../llm/llama-server-client.js";
 import type {
@@ -228,6 +229,20 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
     expect(last.text).toContain("hit the limit on different arguments");
     expect(breakerEvents(events)).toHaveLength(1);
   });
+  for (const abortSignal of [false, true]) {
+    it(`preserves cancellation during the summary (signal=${abortSignal})`, async () => {
+      const controller = new AbortController();
+      const { run, prompts, events } = setup(() => {
+        if (abortSignal) controller.abort();
+        return new CancelledError("synthetic cancellation");
+      });
+      const result = await run({ signal: controller.signal });
+      expect(prompts).toHaveLength(BREAKER_CALL + 1);
+      expect(result.reason).toBe("cancelled");
+      expect(result.session.status).toBe("cancelled");
+      expect(events.filter(event => event.type === "loop_completed")).toHaveLength(1);
+    });
+  }
   for (const transport of ["grammar", "native_tools"] as const) {
     for (const defect of ["malformed", "truncated"] as const) {
       it(`does not re-ask a ${defect} summary (${transport})`, async () => {
