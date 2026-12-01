@@ -20,12 +20,40 @@ describe("checkPageScripts (ATO-2457)", () => {
     expect(checkPageScripts(page)).toEqual([]);
   });
 
-  it("names the script and the page line of a syntax error", () => {
+  it("names the script and the opening tag's page line without claiming the error location", () => {
     const page = ["<h1>Calc</h1>", "<script>", "let x = 1;", "let y = ;", "x + 1;", "</script>"].join("\n");
     const [p] = checkPageScripts(page);
-    expect(p).toMatchObject({ script: 1, line: 4 });
+    expect(p).toMatchObject({ script: 1, line: 2 });
     expect(p!.message).toBe("classic JavaScript compilation failed");
-    expect(scriptProblemsText([p!])).toContain("- script 1 (page line 4): classic JavaScript compilation failed");
+    expect(scriptProblemsText([p!])).toContain("- script 1 (tag starts at page line 2): classic JavaScript compilation failed");
+  });
+
+  it.each([
+    { label: "an impossible line", suffix: "999999" },
+    { label: "a nonfinite line", suffix: "9".repeat(400) },
+  ])("uses the scanned tag position despite sourceURL claiming $label", ({ suffix }) => {
+    const page = `<p>header</p>\n<script>let broken = ;\n//# sourceURL=file:///private/SourcePathCanary/script-1.js:${suffix}</script>`;
+    expect(page.split("\n")).toHaveLength(3);
+
+    const problems = checkPageScripts(page);
+
+    expect(problems).toEqual([{ script: 1, line: 2, message: "classic JavaScript compilation failed" }]);
+    expect(Number.isFinite(problems[0]!.line)).toBe(true);
+  });
+
+  it.each([
+    { label: "LF", separator: "\n" },
+    { label: "CRLF", separator: "\r\n" },
+    { label: "CR", separator: "\r" },
+    { label: "Unicode line separator", separator: "\u2028" },
+    { label: "Unicode paragraph separator", separator: "\u2029" },
+  ])("locates the opening tag rather than the error after $label line breaks", ({ separator }) => {
+    const page = ["<p>header</p>", '<script type="application/json">{ not JS }</script>',
+      "<div>between</div>", "<script>", "const broken = ;", "</script>"].join(separator);
+
+    expect(checkPageScripts(page)).toEqual([
+      { script: 2, line: 4, message: "classic JavaScript compilation failed" },
+    ]);
   });
 
   it("refuses a script source it cannot check, without claiming network isolation or echoing the URL", () => {
@@ -63,7 +91,7 @@ describe("canvas.render with a broken script", () => {
     const result = await tool.run({ title: "Calc", html: "<button onclick=go()>Go</button><script>function go( { }</script>" }, ctx());
     expect(result.status).toBe("error");
     expect(result.summary).toContain("canvas.render: the page's script has a problem");
-    expect(result.summary).toContain("script 1 (page line 1)");
+    expect(result.summary).toContain("script 1 (tag starts at page line 1)");
     expect(result.summary).toContain("call canvas.render again");
     expect(readdirSync(work)).toEqual([]);
   });
@@ -77,6 +105,29 @@ describe("canvas.render with a broken script", () => {
     }));
     return { registry, onUntrustedOutput };
   }
+
+  it.each([
+    { label: "impossible", suffix: "999999" },
+    { label: "nonfinite", suffix: "9".repeat(400) },
+  ])("labels the real tag start without a sourceURL $label coordinate, locally and in cloud", async ({ suffix }) => {
+    const html = `<p>header</p>\n<script>let broken = ;\n//# sourceURL=file:///private/SourcePathCanary/script-1.js:${suffix}</script>`;
+    const { registry } = registeredTool();
+
+    for (const modelMode of ["local", "cloud"] as const) {
+      const result = await registry.invoke("canvas.render", { title: "Script location", html }, { ...ctx(), modelMode });
+      expect(result.status).toBe("error");
+      expect.soft(result.summary).toContain("script 1 (tag starts at page line 2)");
+      expect(result.summary).toContain("classic JavaScript compilation failed");
+      expect.soft(result.summary).not.toMatch(/SourcePathCanary|file:\/\/|1000000|Infinity/);
+      if (modelMode === "local") {
+        expect(typeof result.fullOutput).toBe("string");
+        expect.soft(result.fullOutput).toContain("script 1 (tag starts at page line 2)");
+        expect.soft(result.fullOutput).not.toMatch(/SourcePathCanary|file:\/\/|1000000|Infinity/);
+      } else expect(result.fullOutput).toBeUndefined();
+      expect(result.details.canvas).toBeUndefined();
+    }
+    expect(readdirSync(work)).toEqual([]);
+  });
 
   it("does not leak a clipped prefix of a long known credential in duplicate-declaration diagnostics", async () => {
     const secret = `CanaryCredential${"AbcDefGhijkLmnopQrstuVwxyz".repeat(22)}`;
@@ -93,7 +144,7 @@ describe("canvas.render with a broken script", () => {
     expect(typeof result.fullOutput).toBe("string");
     expect.soft(result.summary).not.toContain(secret.slice(0, 100));
     expect.soft(result.fullOutput).not.toContain(secret.slice(0, 100));
-    expect(result.summary).toContain("script 1 (page line 1)");
+    expect(result.summary).toContain("script 1 (tag starts at page line 1)");
     expect(result.details.canvas).toBeUndefined();
     expect(readdirSync(work)).toEqual([]);
   });
@@ -114,7 +165,7 @@ describe("canvas.render with a broken script", () => {
         // Cloud promotes fullOutput into summary and drops the transient field.
         expect(result.fullOutput).toBeUndefined();
       }
-      expect(result.summary).toContain("script 1 (page line 1)");
+      expect(result.summary).toContain("script 1 (tag starts at page line 1)");
       expect(result.details.canvas).toBeUndefined();
     }
     // Closed diagnostics carry no outside text needing a frame or taint.

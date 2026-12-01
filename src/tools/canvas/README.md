@@ -25,12 +25,19 @@ unterminated block. Script count and aggregate classic-source bytes are checked
 before compilation. At most three syntax problems are returned. This is not a
 full HTML parser; unusual inert markup can still need editing after a diagnostic.
 
-Script diagnostics use fixed text plus numeric script/line coordinates. V8 messages,
+Script diagnostics use fixed text plus numeric script/tag coordinates. V8 messages,
 source excerpts, identifiers and stacks are never returned: they can contain
 credentials or instructions supplied by an imported page. No source text is
 clipped before masking or promoted as trusted feedback. Since the diagnostics
 carry no outside text, they do not need an untrusted-content fence or taint;
 this does not classify the saved HTML as safe or execute it.
+
+The line is the opening tag's scanner position, labelled `tag starts at page
+line`; it is not the exact JavaScript error line. CRLF counts as one break;
+CR, LF and Unicode line/paragraph separators each count as one. No compiler
+stack or `sourceURL` metadata supplies coordinates, and no content-selected
+number is clamped and presented as a verified location. Script numbering follows
+the scanned tags, including skipped script types.
 
 | Surface | Limit |
 | --- | --- |

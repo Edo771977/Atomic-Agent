@@ -6,7 +6,7 @@ Owner: src/tools/canvas/, docs/reviews/
 Only A is authorized: compile-only diagnostics, bounded work/bytes, cancellation
 and checked new-file publication. B/C/D (UI data, catalog/TUI, transport/host)
 remain proposals, not assigned implementations. Trash #381 stays separately
-frozen at `a4570548102d7500416313a2b550772d4247e12e` during its own review.
+frozen at `aa3179f284002d61bb12d893d99084704f0a98d7` during its own review.
 
 ## Baseline and complete provenance
 
@@ -216,6 +216,57 @@ The GREEN logs are external `w182a-r1-green-canvas.log`,
 No installation, browser, provider, renderer or global suite was used.
 
 | Check repeated for the R1 fix | Result |
+| --- | --- |
+| `npm run lint` | Pass |
+| `npm run imports:check` | Pass: 2,851 modules, 11,954 edges, zero cycles/exceptions |
+| `npm run typecheck:tests` | Pass: 5,726 roots, 134 test TSX, 665 existing debt diagnostics; no new errors/allowances |
+| `npm run docs:check` | Pass: 431 active files, 21 instruction files; links/metadata/pointers/archive coverage valid |
+
+## Independent R2: scanner-owned tag coordinates
+
+W3's R2 on `c4fc6edbcd52a4c4b7b0d40e6f5ff45eb62b0738` confirms the two R1
+leaks closed, then identifies one P2 in the older coordinate extractor. V8
+honors a script's `sourceURL` as its stack resource name; the previous filename
+search interpreted a suffix inside that untrusted name as a compiler line.
+A three-line page therefore reported line 1000000, and a 400-digit suffix
+became Infinity. This coordinate bug preceded the R1 fixed-message change.
+The external read-only report is
+`review-378-r2-c4fc6edb-20261201/review-summary.json` (SHA-256
+`0A4D7717E73DD15DE47223017CD19B160F059D83627D049EEB1040F5615E98C4`).
+
+Before production changed, the existing registered checker test file gained
+nine cases: two direct sourceURL reproductions, two registered-tool cases
+covering both local summary/fullOutput and cloud promotion, and five scanner
+position contract cases covering LF, CRLF, CR and Unicode line/paragraph
+separators with a preceding skipped script. The RED log
+`w182a-r2-red-coordinate.log` has **nine failures and eight passing controls**.
+Four failures reproduce the impossible/nonfinite sourceURL coordinates; five
+pin the intended tag-start position instead of the compiler-error location.
+They all concern the same coordinate contract, not nine independent findings.
+
+The single fix removes stack extraction and never reads the caught compiler
+error. Both script number and tag location come from the bounded scanner.
+The output explicitly says `tag starts at page line N`: this is the opening
+tag's position, not a purported exact error line. CRLF counts once; CR, LF and
+the two Unicode separators each count once. No number supplied through
+sourceURL is parsed or clamped. The former V8-line fixture now expects the
+honestly labelled tag-start anchor. The fixed diagnostic remains unchanged;
+no raw message, stack, identifier, URL or source text returns to the output.
+
+The four Canvas files pass **43/43** tests, including all R1 leak, compile-only,
+budget, cancellation and writer controls. The same six output/contract consumer
+files pass **46/46**; total **89 distinct tests in ten files**, zero skips, one
+worker sequentially, plus **10/10** registry self-checks. Logs are the external
+`w182a-r2-green-{canvas,seams}.log` and
+`w182a-r2-green-quarantine-registry.log`.
+
+The change stays inside the checker, its existing test file, module guide and
+receipts; writer, render pipeline, UI, PPTX, protocol, dependencies, source
+inventory and manifest registrations are unchanged. Trash remains untouched
+on its separate frozen branch. This revision is prepared as a **local frozen
+head for R3 before push**; it is not an independent approval or a port merge.
+
+| Check repeated for the R2 coordinate fix | Result |
 | --- | --- |
 | `npm run lint` | Pass |
 | `npm run imports:check` | Pass: 2,851 modules, 11,954 edges, zero cycles/exceptions |

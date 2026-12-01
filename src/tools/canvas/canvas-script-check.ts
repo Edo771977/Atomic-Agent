@@ -5,7 +5,7 @@ import { CANVAS_LIMITS } from "./canvas-limits.js";
  * ATO-2457: check the script of a page `canvas.render` is about to save,
  * before anyone sees it. A page whose script does not parse draws as a
  * blank or half-built card, and the model never learns why; here the call
- * fails with the line and a fixed diagnostic, so the model fixes it on
+ * fails with the script tag's start line and a fixed diagnostic, so the model fixes it on
  * the next step (Claude artifacts' "Try fixing", Cursor's lint-after-edit).
  *
  * Only parsing: `new vm.Script` compiles the text and runs nothing. Checked
@@ -19,7 +19,7 @@ import { CANVAS_LIMITS } from "./canvas-limits.js";
 export interface ScriptProblem {
   /** 1-based: which `<script>` of the page. */
   script: number;
-  /** 1-based line in the page as the model wrote it; 0 when unknown. */
+  /** 1-based scanner position of the opening tag, not the compiler error; 0 when unknown. */
   line: number;
   message: string;
 }
@@ -35,15 +35,14 @@ function attr(attrs: string, name: string): string | undefined {
 
 function lineAt(text: string, index: number): number {
   let line = 1;
-  for (let i = 0; i < index && i < text.length; i++) if (text.charCodeAt(i) === 10) line++;
+  for (let i = 0; i < index && i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code === 13) {
+      line++;
+      if (text.charCodeAt(i + 1) === 10) i++;
+    } else if (code === 10 || code === 0x2028 || code === 0x2029) line++;
+  }
   return line;
-}
-
-/** The line V8 names in a SyntaxError's stack (`script-2.js:5`), or 0. */
-function errorLine(err: unknown, filename: string): number {
-  const stack = err instanceof Error && typeof err.stack === "string" ? err.stack : "";
-  const m = new RegExp(`${filename.replace(/[.]/g, "\\.")}:(\\d+)`).exec(stack);
-  return m ? Number(m[1]) : 0;
 }
 
 /** The first problems with the page's scripts; empty when every one parses. */
@@ -52,7 +51,7 @@ export function checkPageScripts(html: string, signal?: AbortSignal): ScriptProb
   if (Buffer.byteLength(html, "utf8") > CANVAS_LIMITS.inputBytes) {
     return [{ script: 0, line: 0, message: "page exceeds the 1 MiB UTF-8 input budget" }];
   }
-  const blocks: Array<{ script: number; attrs: string; body: string; tag: number; start: number }> = [];
+  const blocks: Array<{ script: number; attrs: string; body: string; tag: number }> = [];
   const opening = /<script\b/gi;
   const closing = /<\/script\s*>/gi;
   let classicBytes = 0;
@@ -82,11 +81,11 @@ export function checkPageScripts(html: string, signal?: AbortSignal): ScriptProb
       classicBytes += Buffer.byteLength(body, "utf8");
       if (classicBytes > CANVAS_LIMITS.classicScriptBytes) return problem("classic scripts exceed the 256 KiB UTF-8 aggregate budget");
     }
-    blocks.push({ script, attrs, body, tag: match.index, start: end + 1 });
+    blocks.push({ script, attrs, body, tag: match.index });
     opening.lastIndex = finish.index + finish[0].length;
   }
   const problems: ScriptProblem[] = [];
-  for (const { script: n, attrs, body, tag, start } of blocks) {
+  for (const { script: n, attrs, body, tag } of blocks) {
     signal?.throwIfAborted();
     if (problems.length >= SCRIPT_PROBLEMS_MAX) break;
     const src = attr(attrs, "src");
@@ -103,11 +102,10 @@ export function checkPageScripts(html: string, signal?: AbortSignal): ScriptProb
     const filename = `script-${n}.js`;
     try {
       new Script(body, { filename });
-    } catch (err) {
-      const inScript = errorLine(err, filename);
+    } catch {
       problems.push({
         script: n,
-        line: inScript > 0 ? lineAt(html, start) + inScript - 1 : 0,
+        line: lineAt(html, tag),
         // V8 messages can echo credentials or instructions from source. Keep
         // only numeric coordinates and a closed diagnostic, never source text.
         message: "classic JavaScript compilation failed",
@@ -119,7 +117,7 @@ export function checkPageScripts(html: string, signal?: AbortSignal): ScriptProb
 
 /** The tool's error text for the problems: one line each, then what to do. */
 export function scriptProblemsText(problems: readonly ScriptProblem[]): string {
-  const lines = problems.map((p) => `- ${p.script > 0 ? `script ${p.script}` : "page"}${p.line > 0 ? ` (page line ${p.line})` : ""}: ${p.message}`);
+  const lines = problems.map((p) => `- ${p.script > 0 ? `script ${p.script}` : "page"}${p.line > 0 ? ` (tag starts at page line ${p.line})` : ""}: ${p.message}`);
   return [
     `the page's script has ${problems.length === 1 ? "a problem" : "problems"}, so nothing was saved:`,
     ...lines,

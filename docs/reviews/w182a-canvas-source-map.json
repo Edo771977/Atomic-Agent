@@ -667,6 +667,14 @@
     "verification": { "canvasTests": 34, "consumerTests": 46, "totalTests": 80, "totalFiles": 10, "skips": 0, "registryChecks": 10 },
     "scope": "Canvas checker and its existing registered test file only; no dependency on unmerged #368, registry changes, renderer, UI, PPTX or protocol"
   },
+  "coordinateFollowup": {
+    "reviewedHead": "c4fc6edbcd52a4c4b7b0d40e6f5ff45eb62b0738",
+    "finding": "P2: sourceURL controls the stack-derived page line, including Infinity",
+    "fix": "Remove stack extraction; scanner-owned opening-tag line, explicitly labelled tag starts at page line; CRLF counts once, CR/LF/U+2028/U+2029 each once; no content-derived coordinate is clamped",
+    "red": { "file": "src/tools/canvas/canvas-script-check.test.ts", "sourceUrlFailures": 4, "scannerContractFailures": 5, "controls": 8 },
+    "verification": { "canvasTests": 43, "consumerTests": 46, "totalTests": 89, "totalFiles": 10, "skips": 0, "registryChecks": 10 },
+    "scope": "Checker coordinates, existing test file and receipts only; no writer/UI/PPTX/protocol/manifest changes; local R3 head before push"
+  },
   "verification": {
     "sourceTests": 17,
     "baselineFailures": 13,
