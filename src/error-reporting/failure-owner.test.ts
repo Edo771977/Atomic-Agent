@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { classifyFailureOwner, requestIsKnownCloud } from "./failure-owner.js";
+import { classifyFailureOwner, requestFailureOwner } from "./failure-owner.js";
 
 describe("classifyFailureOwner (ATO-2419)", () => {
   it.each([
@@ -34,7 +34,7 @@ describe("classifyFailureOwner (ATO-2419)", () => {
   });
 });
 
-describe("requestIsKnownCloud", () => {
+describe("requestFailureOwner", () => {
   it("reads the first url on the cause chain", () => {
     const local = Object.assign(new Error("wrapper"), {
       cause: Object.assign(new Error("inner"), { url: "http://127.0.0.1:9931/v1/chat/completions" }),
@@ -42,8 +42,8 @@ describe("requestIsKnownCloud", () => {
     const cloud = Object.assign(new Error("wrapper"), {
       status: 401, url: "https://api.deepseek.com/v1/chat/completions",
     });
-    expect(requestIsKnownCloud(local, 401)).toBe(false);
-    expect(requestIsKnownCloud(cloud, 401)).toBe(true);
-    expect(requestIsKnownCloud(new Error("no url"), 401)).toBe(false);
+    expect(requestFailureOwner(local, 401)).toBe("unknown");
+    expect(requestFailureOwner(cloud, 401)).toBe("person");
+    expect(requestFailureOwner(new Error("no url"), 401)).toBe("unknown");
   });
 });
