@@ -38,7 +38,7 @@ export function requestFailureOwner(err: unknown, status: number | undefined): F
   for (let depth = 0; depth < 5 && current !== null && typeof current === "object"; depth++) {
     const link = current as { url?: unknown; status?: unknown; body?: unknown; cause?: unknown };
     if (link.url !== undefined) {
-      if (typeof link.url !== "string") return "unknown";
+      if (typeof link.url !== "string" || !/^https?:\/\//i.test(link.url) || /[\s\\]/u.test(link.url)) return "unknown";
       let url: URL;
       try { url = new URL(link.url); } catch { return "unknown"; }
       if (!["http:", "https:"].includes(url.protocol) || (origin !== undefined && origin !== url.origin)) return "unknown";
