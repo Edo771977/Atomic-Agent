@@ -1,3 +1,4 @@
+import { SESSION_LIST_VISIBLE_SQL } from "./session-list-visibility.js";
 import { ARCHIVED_TURNS_KEY } from "./turn-archive.js";
 import {
   SESSION_TRASHED_METADATA_KEY,
@@ -20,18 +21,25 @@ export const TRASHED_LIST_SQL = `
 SELECT id,
        working_dir AS workingDir,
        updated_at AS updatedAt,
-       json_extract(payload, '$.metadata.title') AS title,
-       COALESCE(
+       substr(json_extract(payload, '$.metadata.title'), 1, 200) AS title,
+       substr(COALESCE(
          json_extract(payload, '$.${ARCHIVED_TURNS_KEY}.firstUserText'),
          (SELECT json_extract(t.value, '$.text')
             FROM json_each(payload, '$.turns') AS t
            WHERE t.type = 'object'
              AND json_extract(t.value, '$.kind') = 'user'
-           LIMIT 1)) AS firstPrompt,
-       json_extract(payload, '$.metadata.${SESSION_TRASHED_SET_AT_KEY}') AS trashedAt
+           LIMIT 1)), 1, 200) AS firstPrompt,
+       json_extract(payload, '$.metadata.${SESSION_TRASHED_SET_AT_KEY}') AS trashedAt,
+       CASE WHEN json_type(payload, '$.birthId') = 'text'
+            THEN COALESCE(NULLIF(json_extract(payload, '$.birthId'), ''), 'legacy')
+            ELSE 'legacy' END AS birthId
   FROM sessions
  WHERE json_valid(payload) AND json_type(payload, '$.turns') = 'array'
    AND json_type(payload, '$.metadata.${SESSION_TRASHED_METADATA_KEY}') = 'true'
+   AND ${SESSION_LIST_VISIBLE_SQL}
+   AND (:workingDir IS NULL OR working_dir = :workingDir)
+   AND (:exactId IS NULL OR id = :exactId)
+   AND (:idPrefix IS NULL OR substr(id, 1, length(:idPrefix)) = :idPrefix)
  ORDER BY COALESCE(json_extract(payload, '$.metadata.${SESSION_TRASHED_SET_AT_KEY}'), updated_at) DESC, id DESC
  LIMIT :limit`;
 
@@ -46,6 +54,8 @@ export interface TrashedSessionSummary {
   firstPrompt: string | null;
   /** When it went to Trash (epoch ms), `null` for a flag with no stamp. */
   trashedAt: number | null;
+  /** Internal snapshot identity, never included in the terminal text. */
+  birthId: string;
 }
 
 export interface TrashedRow {
@@ -55,6 +65,7 @@ export interface TrashedRow {
   title: unknown;
   firstPrompt: unknown;
   trashedAt: unknown;
+  birthId: string;
 }
 
 export function toTrashedSummary(row: TrashedRow): TrashedSessionSummary {
@@ -64,6 +75,7 @@ export function toTrashedSummary(row: TrashedRow): TrashedSessionSummary {
     updatedAt: row.updatedAt,
     title: typeof row.title === "string" && row.title ? row.title : null,
     firstPrompt: typeof row.firstPrompt === "string" ? row.firstPrompt : null,
+    birthId: row.birthId,
     trashedAt:
       typeof row.trashedAt === "number" && Number.isFinite(row.trashedAt)
         ? row.trashedAt
@@ -73,3 +85,11 @@ export function toTrashedSummary(row: TrashedRow): TrashedSessionSummary {
 
 /** Rows at most for one read of Trash. */
 export const TRASHED_LIST_MAX = 200;
+
+/** All filters apply in SQL before the bounded result is projected. */
+export interface TrashedListOptions {
+  limit?: number;
+  workingDir?: string;
+  exactId?: string;
+  idPrefix?: string;
+}

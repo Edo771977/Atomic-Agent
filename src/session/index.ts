@@ -258,4 +258,5 @@ export {
 export {
   TRASHED_LIST_MAX,
   type TrashedSessionSummary,
+  type TrashedListOptions,
 } from "./session-trash-list.js";

@@ -38,9 +38,13 @@ describe("SessionStore.listSummaryPage — Trash boundaries", () => {
 
     const first = store.listSummaryPage({ limit: 2 });
     expect(first.map(row => row.id)).toEqual(["s-5", "s-4"]);
-    const second = store.listSummaryPage({ limit: 2, after: sessionSummaryCursorAfter(first) });
+    const firstCursor = sessionSummaryCursorAfter(first);
+    if (!firstCursor) throw new Error("the first summary page must have a cursor");
+    const second = store.listSummaryPage({ limit: 2, after: firstCursor });
     expect(second.map(row => row.id)).toEqual(["s-2", "s-1"]);
-    const third = store.listSummaryPage({ limit: 2, after: sessionSummaryCursorAfter(second) });
+    const secondCursor = sessionSummaryCursorAfter(second);
+    if (!secondCursor) throw new Error("the second summary page must have a cursor");
+    const third = store.listSummaryPage({ limit: 2, after: secondCursor });
     expect(third.map(row => row.id)).toEqual(["s-0"]);
   });
 

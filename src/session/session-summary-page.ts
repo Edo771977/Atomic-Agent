@@ -1,3 +1,4 @@
+import { SESSION_LIST_VISIBLE_SQL } from "./session-list-visibility.js";
 import type { SessionSummary } from "./session-summary.js";
 import { ARCHIVED_TURNS_KEY } from "./turn-archive.js";
 import { SESSION_TRASHED_METADATA_KEY } from "./session-trashed.js";
@@ -74,7 +75,7 @@ SELECT id,
        json_extract(payload, '$.metadata.archived') AS archived
   FROM sessions
  WHERE json_valid(payload) AND json_type(payload, '$.turns') = 'array'
-   AND json_type(payload, '$.incognito') IS NOT 'object'
+   AND ${SESSION_LIST_VISIBLE_SQL}
    AND json_type(payload, '$.metadata.${SESSION_TRASHED_METADATA_KEY}') IS NOT 'true'
    AND (json_type(payload, '$.${ARCHIVED_TURNS_KEY}.firstUserText') = 'text'
         OR EXISTS (SELECT 1
