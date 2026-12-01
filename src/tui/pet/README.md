@@ -11,7 +11,7 @@ Read the inherited [TUI instructions](../AGENTS.md) and [interface contract](../
 
 ## Ownership and entry points
 
-- [pet-machine.ts](pet-machine.ts): the state machine, the desktop pet's (`desktop/main/pet-state.ts`, ATO-2391) kept twice because the desktop build cannot import `src/`. [pet-machine.fixture.json](pet-machine.fixture.json) is the table of cases both suites replay, so the two cannot drift apart unseen (the desktop half lands with the desktop pet PR).
+- [pet-machine.ts](pet-machine.ts) implements the terminal state machine. The fork replays [the shared fixture](pet-machine.fixture.json) in [pet-machine.test.ts](pet-machine.test.ts). Upstream tracks the desktop counterpart separately under ATO-2391.
 - [pet-inputs.ts](pet-inputs.ts): what the machine reads from `TuiState` (status, the pending approval, tool calls in flight other than the turn's own `reply`/`finish`, the newest `runHistory` entry) and `PetTuiDriver`, one machine per chip.
 - [pet-sprite.ts](pet-sprite.ts): the frames, plain ASCII so conhost and every font draw them; only active states move, so a resting pet never redraws the TUI.
 - [pet-chip.tsx](pet-chip.tsx): the chip the [status bar](../components/status-bar.tsx) mounts while `TuiState.pet` is on.
@@ -20,4 +20,4 @@ Read the inherited [TUI instructions](../AGENTS.md) and [interface contract](../
 
 ## Checks
 
-`npx vitest run src/tui/pet src/tui/commands/slash-command-handler.test.ts src/tui/submit-handler.test.ts src/tui/reduce-ui-actions.test.ts src/config/tui-config.test.ts`, then `npm run lint` and `npm run docs:check`. Desktop side: `desktop/test/pet-fixture.test.mjs` replays the same fixture.
+`npx vitest run src/tui/pet src/tui/commands/slash-command-handler.test.ts src/tui/submit-handler.test.ts src/tui/reduce-ui-actions.test.ts src/config/tui-config.test.ts`, then `npm run lint` and `npm run docs:check`.

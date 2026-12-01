@@ -1,11 +1,7 @@
 /**
- * ATO-2513: the terminal pet's state machine. The same machine as the
- * desktop pet's (`desktop/main/pet-state.ts`, ATO-2391): the desktop is a
- * separate CommonJS build that cannot import `src/`, so the rules are kept
- * twice on purpose and held together by one table of cases,
- * `pet-machine.fixture.json`, which both test suites replay
- * (`pet-machine.test.ts` here, `desktop/test/pet-fixture.test.mjs` there).
- * A change to one machine that is not made to the other fails one of them.
+ * ATO-2513: terminal pet state machine. pet-machine.test.ts replays
+ * pet-machine.fixture.json in this fork. The desktop counterpart belongs
+ * to the separate upstream ATO-2391 change.
  *
  * Pure: no timers of its own. The caller passes the clock and runs step()
  * again at the `nextAt` it returns.
