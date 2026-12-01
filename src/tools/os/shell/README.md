@@ -78,7 +78,7 @@ Il riconoscimento testuale è una difesa in profondità, non un modello completo
 
 La prudenza sui nomi con prefisso simile può produrre falsi positivi. L'esempio innocuo `unset ATOMIC_AGENT_TOOL_DEBUG; atag status` richiede attualmente una decisione one-shot, benché la variabile sia diversa dal marcatore. Il test dei limiti fissa questa scelta; non impone di lasciar passare un reset reale senza consenso. Le normali letture del marcatore, le ricerche e gli altri controlli negativi documentati restano coperti separatamente.
 
-La barriera a runtime è prevista nella **wave W5.3** e non è implementata da questa PR. Dovrà riconoscere l'origine dei comandi al momento dell'esecuzione indipendentemente dalla sola analisi del testo. Nel frattempo il controllo testuale e il rifiuto CLI dei figli identificati restano difese distinte, con i limiti descritti qui.
+La barriera a runtime della **wave W5.3** è ora implementata nel CLI: vedere il [contratto runtime](../../../cli/docs/tool-runtime-boundary.md). Dovrà riconoscere l'origine dei comandi al momento dell'esecuzione indipendentemente dalla sola analisi del testo. Nel frattempo il controllo testuale e il rifiuto CLI dei figli identificati restano difese distinte, con i limiti descritti qui.
 
 ## Validation
 

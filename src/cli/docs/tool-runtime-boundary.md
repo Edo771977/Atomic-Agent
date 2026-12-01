@@ -27,11 +27,15 @@ through a CLI flag or environment setting.
 
 The CLI accepts only owner-only regular records in the protected directory. It
 compares the recorded start identity with the live OS process, bounds ancestry
-to 128 steps, rejects cycles and selects the nearest registered runner when
+to 128 steps and selects the nearest registered runner when
 executions nest. A PID reused with a different start identity supplies no proof.
 Normal completion removes records; abnormal leftovers are ignored once their
-owner is dead or its identity differs. Enumeration is bounded to 4,096 records
-per discovery directory and 65,536 Linux process entries.
+owner is dead or its identity differs. Every discovery record is examined,
+including live records after 4,096 stale entries. Cycles, depth exhaustion and
+unavailable containment probes retain already verified positive evidence;
+without positive evidence they refuse with exit 77 rather than identify an
+operator terminal. A successful negative membership check still permits an
+unrelated terminal. Linux process enumeration is bounded to 65,536 entries.
 Records are capped at 64 KiB; an oversized publication refuses tool launch.
 
 After positive proof, the CLI restores the compatibility marker and the runner's
@@ -39,6 +43,8 @@ state and inherited policy metadata before existing command guards run. Those
 guards keep refusing operator-only project decisions, policy inspection, token
 administration, export and protected settings. A sensitive-operation approval
 does not override a command's independent hard refusal.
+In particular, actual imports remain operator-only even after explicit consent;
+the import command returns 1 without importing anything.
 
 ## One execution, one user decision
 
@@ -64,7 +70,9 @@ from tool arguments, an environment variable or a runtime record. Verification
 specs carry separate, host-only contexts through authorization and execution,
 including contract checks. A later process/request must obtain its own decision.
 The original guard marks that provenance with host-only
-`runtimeCredentialConsent`; the runtime does not repeat textual classification.
+`runtimeCredentialConsent`, derived from `requireExplicitDecision` independently
+of the selected diagnostic reason, including verification UI detector phases;
+the runtime does not repeat textual classification.
 
 Missing records with only the compatibility marker, unreachable channels,
 unavailable/headless approval hosts, expired requests and denials refuse the
@@ -88,12 +96,26 @@ Windows job inheritance and its WMI exception are documented by
 the CLI checks a specific job using
 [`IsProcessInJob`](https://learn.microsoft.com/en-us/windows/win32/api/jobapi/nf-jobapi-isprocessinjob).
 
+The POSIX runner retains its record while live members remain in its private
+group/session, including after the direct launcher exits without a subreaper.
+On macOS each `ps` snapshot excludes exactly its own observer PID and zombie
+members, so the observer cannot keep an otherwise completed runner alive.
+Leaving both ancestry and the private group/session still has the limits above.
+
 The npm build uses the compiled runner module. Node SEA re-enters the bundled
 `--internal-tool-runner` entry rather than looking for a sibling source file or
 passing Node evaluation flags to the executable. Trusted runner bootstrap has a
 minimal environment; command-supplied Node, dynamic-loader or PowerShell options
-do not execute before registration. The internal bootstrap payload is discarded
-before command execution and is never CLI identity evidence.
+do not execute before registration. The bootstrap transfers argv/environment
+through an authenticated local memory channel, independently of command stdin:
+an owner-only Unix socket or a random Windows pipe with a 256-bit capability.
+Each trusted bootstrap role can consume it once. Only the endpoint/capability,
+never the serialized payload, travels in the bootstrap environment. No payload
+spool is written, including in incognito; a crash leaves no argv/environment
+file. Channel clients neither read nor delete arbitrary filesystem paths.
+The channel expires after 30 seconds or closes with its runner; leftover POSIX
+socket names after a host crash contain no payload. This is never CLI identity
+evidence. The command still receives only its requested environment.
 Source checkouts use Node's built-in TypeScript stripping with a resolver scoped
 to the trusted runner directory; they do not start a separate compiler process.
 Shell job displays retain the launched command's PID once available. Internal
@@ -114,9 +136,9 @@ PID namespace or expose a consent socket through Safe Mode. Its independent
 state mounts and existing marker/textual guards remain in force. No stronger
 cross-namespace attestation is claimed.
 
-The textual rules are unchanged. PRs #307 and #320 were still open on the base
-used here, so their branch-specific known-limit tests were not imported or
-rewritten. Runtime regression tests now cover the closed families: erased
+The textual rules from merged PRs #307 and #320 are unchanged. Their static
+analysis limits remain documented separately. Runtime regression tests cover
+the closed families within platform containment: erased
 environment, indirect execution, detached processes, stale/reused PIDs and
 working-directory forgeries. Their textual classifiers remain best-effort.
 
@@ -126,7 +148,10 @@ working-directory forgeries. Their textual classifiers remain best-effort.
   process reuse/death, unrelated terminals, bounded ancestry and nested runners;
   specific-job matching has an injected Windows API seam.
 - [Real runner tests](../../sandbox/tool-runner.test.ts): empty environment and
-  real Linux `env -i`/`setsid`/double-fork adoption; real Windows job lifetime.
+  real Linux `env -i`/`setsid`/double-fork adoption; fallback group lifetime,
+  ordinary termination on macOS, large inert payloads and real Windows job lifetime.
+- [Bootstrap privacy](../../sandbox/tool-runner-payload.test.ts): an unrelated
+  innocent file is never read/deleted as a bootstrap payload.
 - [CLI process tests](../runtime-tool-boundary.test.ts): indirect/erased and
   detached invocation, real textual-guard consent reuse, hard refusal restoration,
   outside-runner behavior and headless refusal.
