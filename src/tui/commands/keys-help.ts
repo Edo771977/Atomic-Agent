@@ -5,13 +5,13 @@
  * the constants the key handlers use.
  */
 export const KEYS_HELP: readonly (readonly [key: string, what: string])[] = [
-  ["esc", "open the menu (with a draft: clear it)"],
+  ["esc", "clear a draft or open the menu; during a turn, press 1 to confirm abort"],
   ["ctrl+g", "menu shortcut: the next key picks an item"],
-  ["tab", "move to the sidebar"],
+  ["tab", "accept a suggestion or move focus"],
   ["ctrl+r", "where the chat runs and on which model"],
   ["ctrl+t", "Enter steers or queues while a turn runs"],
   ["ctrl+n", "open a new terminal window here"],
-  ["ctrl+c", "abort a turn; press twice to quit"],
+  ["ctrl+c", "copy a selection or abort a turn; press twice to quit"],
 ];
 
 export function formatKeysHelp(): string {
