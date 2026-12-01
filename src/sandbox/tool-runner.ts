@@ -84,37 +84,42 @@ ${WINDOWS_JOB_API}
 $job=New-AtomicToolJob 'Local\\atag-${executionId}'
 if($job -eq [IntPtr]::Zero) { throw 'Tool Job Object unavailable' }
 try {
-  $pipe=New-Object IO.Pipes.NamedPipeClientStream('.', $env:ATOMIC_INTERNAL_RUNNER_PAYLOAD.Substring(9), [IO.Pipes.PipeDirection]::InOut)
+  $pipe=[System.IO.Pipes.NamedPipeClientStream]::new('.', $env:ATOMIC_INTERNAL_RUNNER_PAYLOAD.Substring(9), [IO.Pipes.PipeDirection]::InOut)
   try {
     $pipe.Connect(15000)
-    $utf8=New-Object Text.UTF8Encoding($false)
-    $writer=New-Object IO.StreamWriter($pipe,$utf8,1024,$true)
+    $utf8=[System.Text.UTF8Encoding]::new($false)
+    $writer=[System.IO.StreamWriter]::new($pipe,$utf8,1024,$true)
     $writer.WriteLine($env:ATOMIC_INTERNAL_RUNNER_TOKEN+':owner'); $writer.Flush()
-    $reader=New-Object IO.StreamReader($pipe,$utf8)
-    $payload=ConvertFrom-Json ($reader.ReadToEnd())
+    $reader=[System.IO.StreamReader]::new($pipe,$utf8)
+    [void][Reflection.Assembly]::Load('System.Web.Extensions, Version=4.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35')
+    $json=[System.Web.Script.Serialization.JavaScriptSerializer]::new()
+    $json.MaxJsonLength=[int]::MaxValue
+    $payload=$json.DeserializeObject($reader.ReadToEnd())
   } finally { $pipe.Dispose() }
-  $files=@([IO.Path]::Combine($payload.discoveryDir,'${executionId}.json'),[IO.Path]::Combine($payload.stateDir,'tool-runners','${executionId}.json')) | Select-Object -Unique
+  $files=[System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+  [void]$files.Add([IO.Path]::Combine($payload.discoveryDir,'${executionId}.json'))
+  [void]$files.Add([IO.Path]::Combine($payload.stateDir,'tool-runners','${executionId}.json'))
   $startTime=Get-AtomicToolStartTime
   if(!$startTime) { throw 'Tool runner process identity unavailable' }
   $policy=@{}; foreach($p in $payload.env) { if($p[0] -like 'ATOMIC_AGENT_POLICY_*') { $policy[$p[0]]=$p[1] } }
-  $record=@{version=1;pid=$PID;startTime=$startTime;executionId='${executionId}';stateDir=$payload.stateDir;endpoint=[string]$payload.endpoint;job='Local\\atag-${executionId}';policyEnv=$policy} | ConvertTo-Json -Compress
+  $record=$json.Serialize(@{version=1;pid=$PID;startTime=$startTime;executionId='${executionId}';stateDir=$payload.stateDir;endpoint=[string]$payload.endpoint;job='Local\\atag-${executionId}';policyEnv=$policy})
   if([Text.Encoding]::UTF8.GetByteCount($record) -gt 65536) { throw 'Tool runner metadata is too large' }
   $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User
   foreach($file in $files) {
     $dir=[IO.Path]::GetDirectoryName($file)
     [void][IO.Directory]::CreateDirectory($dir)
     if(([IO.File]::GetAttributes($dir) -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'Linked runner directory refused' }
-    $acl=New-Object Security.AccessControl.DirectorySecurity
+    $acl=[System.Security.AccessControl.DirectorySecurity]::new()
     $acl.SetOwner($sid); $acl.SetAccessRuleProtection($true,$false)
-    $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow')))
+    $acl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','ContainerInherit,ObjectInherit','None','Allow'))
     [IO.Directory]::SetAccessControl($dir,$acl)
-    $stream=New-Object IO.FileStream($file,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+    $stream=[System.IO.FileStream]::new($file,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
     try { $bytes=[Text.Encoding]::UTF8.GetBytes($record); $stream.Write($bytes,0,$bytes.Length) } finally { $stream.Dispose() }
     # Elevated tokens can default new-file ownership to Administrators; a
     # secured parent DACL does not imply the leaf's exact user ownership.
-    $fileAcl=New-Object Security.AccessControl.FileSecurity
+    $fileAcl=[System.Security.AccessControl.FileSecurity]::new()
     $fileAcl.SetOwner($sid); $fileAcl.SetAccessRuleProtection($true,$false)
-    $fileAcl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($sid,'FullControl','Allow')))
+    $fileAcl.AddAccessRule([System.Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','Allow'))
     [IO.File]::SetAccessControl($file,$fileAcl)
     $secured=[IO.File]::GetAccessControl($file)
     $rules=$secured.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])

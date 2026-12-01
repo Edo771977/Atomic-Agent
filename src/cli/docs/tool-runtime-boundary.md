@@ -103,6 +103,11 @@ It does not initialize WMI for each launch; a native test compares both clocks.
 Native tests cover marshaling metadata, a NULL current-directory pointer,
 existing-job refusal, detached descendants and cancellation before startup.
 The inert cost fixture reports cold and consecutive launch phases.
+Pipe and record setup uses direct CLR constructors and the strongly named
+System.Web.Extensions JSON serializer supplied by full Windows .NET Framework,
+without Utility cmdlet autoload. That assembly's absence refuses launch. The
+native fixture disables autoload and checks Unicode argv/environment/policy,
+independent stdin, shared discovery/state paths and exact owner ACLs.
 
 The Linux subreaper attribute survives `execve`, but is not inherited across
 fork. See the [Linux manual](https://man7.org/linux/man-pages/man2/PR_SET_CHILD_SUBREAPER.2const.html).

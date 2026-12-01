@@ -47,9 +47,9 @@ function restrictToolPath(path: string, directory: boolean): void {
   runWindowsProbe(`$ErrorActionPreference='Stop'
 $p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}'))
 $s=[Security.Principal.WindowsIdentity]::GetCurrent().User
-$a=New-Object Security.AccessControl.${directory ? "DirectorySecurity" : "FileSecurity"}
+$a=[System.Security.AccessControl.${directory ? "DirectorySecurity" : "FileSecurity"}]::new()
 $a.SetOwner($s); $a.SetAccessRuleProtection($true,$false)
-$r=New-Object Security.AccessControl.FileSystemAccessRule($s,'FullControl',${directory ? "'ContainerInherit,ObjectInherit','None'," : ""}'Allow')
+$r=[System.Security.AccessControl.FileSystemAccessRule]::new($s,'FullControl',${directory ? "'ContainerInherit,ObjectInherit','None'," : ""}'Allow')
 $a.AddAccessRule($r); [IO.${directory ? "Directory" : "File"}]::SetAccessControl($p,$a)`);
 }
 export function ensureToolRunnerDir(path: string): void {
