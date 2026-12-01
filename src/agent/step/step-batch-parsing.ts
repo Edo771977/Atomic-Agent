@@ -46,8 +46,10 @@ export function parseStepBatch(args: StepBatchParsingArgs): ToolCallBatchParseRe
     stepDescriptors,
     thinkingOff,
   );
-  policy.recordNativeParse(completion, parsed.ok && initialParseDeps.toolTransport === "native_tools" && !!completion.toolCalls?.length);
-  parsed = admitTaggedQuotes(args, completion, parsed);
+  if (args.requireInitialFormat || args.ctx.loopSummary) {
+    policy.recordNativeParse(completion, parsed.ok && initialParseDeps.toolTransport === "native_tools" && !!completion.toolCalls?.length);
+    parsed = admitTaggedQuotes(args, completion, parsed);
+  }
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
   parsed = admitProseWithoutGrammar(args, completion, parsed, args.requireInitialFormat === true);
@@ -105,8 +107,10 @@ export function finishStepBatchRepair(
     stepDescriptors,
     thinkingOff,
   );
-  policy.recordNativeParse(completion, parsed.ok && retryParseDeps.toolTransport === "native_tools" && !!completion.toolCalls?.length);
-  parsed = admitTaggedQuotes(args, completion, parsed);
+  if (args.requireInitialFormat || args.ctx.loopSummary) {
+    policy.recordNativeParse(completion, parsed.ok && retryParseDeps.toolTransport === "native_tools" && !!completion.toolCalls?.length);
+    parsed = admitTaggedQuotes(args, completion, parsed);
+  }
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
   // Repair prose uses the same admission rule before the fork continuation rewriter.
@@ -185,7 +189,7 @@ function requireRepairFormat(
   parseDeps: ParseDeps,
   parsed: ToolCallBatchParseResult,
 ): ToolCallBatchParseResult {
-  if (args.policy.isTaggedQuoteReply(completion)) return parsed;
+  if ((args.requireInitialFormat || args.ctx.loopSummary) && args.policy.isTaggedQuoteReply(completion)) return parsed;
   if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return parsed;
   const neutral = (): ToolCallBatchParseResult => ({ ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text: "The model produced a malformed tool call." } }] } });
   if (!parsed.ok) return parsed;
@@ -433,7 +437,7 @@ function admitProseWithoutGrammar(
   checkInitialFormat = false,
 ): ToolCallBatchParseResult {
   if (completion.grammarSkipped !== true) return parsed;
-  if (args.policy.isTaggedQuoteReply(completion)) return parsed;
+  if (checkInitialFormat && args.policy.isTaggedQuoteReply(completion)) return parsed;
   if (parsed.ok && parsed.batch.calls.some((call) =>
     resolveToolName(call.tool, args.deps.registry) !== null
   )) {
