@@ -149,3 +149,20 @@ PPTX code or historical fixtures.
 | `npm run imports:check` | Pass: 2,851 modules, 11,954 local edges, zero cycles/exceptions |
 | `npm run typecheck:tests` | Pass: 5,726 roots, 134 test TSX, 665 existing explicit debt diagnostics; no new errors/allowances |
 | `npm run docs:check` | Pass: 431 active files, 21 instruction files; links/metadata/pointers/archive coverage valid |
+
+## Temporary-directory alias portability
+
+After opening the PR, a real Windows junction used only as the child test
+process's TEMP/TMP reproduced one failure in the existing chart test: its
+expected path retained the alias while the returned path correctly used the
+canonical directory. The fixture now canonicalizes its newly created temporary
+directory with `realpathSync`. Production and the exact record/content assertions
+are unchanged. The RED log is `w182a-red-temp-alias.log` outside the repository;
+the targeted run failed one test with ten deselected tests before this edit.
+After the fixture correction all eleven tests pass with a normal temporary root
+and again through the real junction (zero skips). The alias exists only for the
+child fixture and is removed afterwards; no global TEMP/TMP setting is changed.
+`typecheck:tests` passes again with the same 665 existing diagnostics and no new
+errors; `docs:check` passes again. The earlier production lint/import checks
+remain applicable because this follow-up changes only the test fixture and this
+receipt. The published branch is then frozen for independent review.
