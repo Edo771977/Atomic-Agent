@@ -90,6 +90,7 @@ describe("loopback socket mark (ATO-2767)", () => {
   it("reads loopback from an IP only, never a name", () => {
     expect(isLoopbackIp("127.0.0.1")).toBe(true);
     expect(isLoopbackIp("127.10.0.3")).toBe(true);
+    expect(isLoopbackIp("::ffff:7f00:1")).toBe(true);
     expect(isLoopbackIp("localhost")).toBe(false);
     expect(isLoopbackIp("10.0.0.1")).toBe(false);
   });

@@ -1,6 +1,5 @@
-import { isIP } from "node:net";
-
 import { buildConnector } from "undici";
+import { isLoopbackAddress } from "../error-reporting/socket-error.js";
 
 /**
  * ATO-2767: prove, where the socket is opened, that its peer is this
@@ -28,9 +27,7 @@ type Connector = buildConnector.connector;
 
 /** True for 127.0.0.0/8, ::1 and IPv4-mapped loopback. */
 export function isLoopbackIp(address: string | undefined): boolean {
-  if (typeof address !== "string" || isIP(address) === 0) return false;
-  const host = address.toLowerCase().replace(/^::ffff:/, "");
-  return host === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host);
+  return typeof address === "string" && isLoopbackAddress(address);
 }
 
 /** Mark `err` as having come from a socket whose peer is loopback. */

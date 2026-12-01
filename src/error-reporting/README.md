@@ -3,7 +3,7 @@
 Status: current
 Owner: src/error-reporting/
 
-An unhandled rejection from a closed loopback connection is omitted from reporting. An uncaught exception or a tool failure still reaches the usual error handler. For global socket failures, [socket diagnostics](socket-error.ts) classify the error code, peer and presence of an undici frame. Addresses and ports stay on this machine.
+An unhandled rejection from a closed loopback connection is omitted from reporting. In `serve`, an uncaught reset with a proven local peer writes a fixed line to stderr and keeps the server running. The CLI keeps its usual fatal handling, and individual request failures still reach their caller. For global socket failures, [socket diagnostics](socket-error.ts) classify the error code, peer and presence of an undici frame. Addresses and ports stay on this machine.
 
 Owns outbound error scrubbing/report envelopes and failure-safe delivery. Reports are opt-in: the runtime builds the Sentry client only when `analytics.errorReports` and `analytics.enabled` are both true and no kill switch (`DO_NOT_TRACK`, `ATOMIC_AGENT_ANALYTICS=off`, offline) is on (`buildRuntimeTelemetry`), and its reporter getter answers `null` while an incognito chat is open (`IncognitoSessions.anyOpen`, issue #29). Scrub credentials before external reports; local traces have a different privacy contract.
 
