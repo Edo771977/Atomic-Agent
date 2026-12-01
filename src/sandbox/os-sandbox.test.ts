@@ -312,6 +312,10 @@ describe("wrapWithOsSandbox", () => {
     expect(w.args.slice(0, 2)).toEqual(["--dev", "/dev"]);
     expect(w.args).toContain("--unshare-net");
     expect(w.args).toContain("--unshare-pid");
+    const filter = w.args.indexOf("--seccomp");
+    expect(filter).toBeGreaterThanOrEqual(0);
+    expect(w.args[filter + 1]).toBe("3");
+    expect(w).toHaveProperty("fd3Input", expect.any(Buffer));
     expect(w.args).toContain("--proc");
     expect(w.args.slice(-4)).toEqual(["--", "/bin/sh", "-c", "ls"]);
   });
