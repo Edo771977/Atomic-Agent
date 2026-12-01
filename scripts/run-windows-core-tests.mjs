@@ -84,6 +84,14 @@ export const externalCriticalFiles = [
   // W14.1a: instruction accounting never exposes prompt content.
   'src/prompt/project-instruction-counts.test.ts',
   'src/memory/consolidator/tag-clusters.test.ts',
+  // W11.2b: durable backoff, scoped paging and long-distill leases.
+  'src/memory/consolidator/candidate-window.test.ts',
+  'src/memory/consolidator/consolidation-state-store.test.ts',
+  'src/memory/consolidator/consolidator-abstain-backoff.test.ts',
+  'src/memory/consolidator/consolidation-lease.test.ts',
+  'src/memory/consolidator/evolver-lease.test.ts',
+  'src/memory/consolidator/w112b-import-regression.test.ts',
+  'src/runtime/composition/runtime-memory-services.test.ts',
 ];
 /** Whole files the native Windows gate runs. */
 export const criticalFiles = [
