@@ -146,7 +146,7 @@ describe("runtime tool assembly phases and live MCP catalog", () => {
     const dangerous = { approvals: gate, approvalRequired: true };
     const registry = createRuntimeToolRegistry(config, backend, dangerous);
     registerRuntimeCoreTools({ config, toolRegistry: registry, dangerous, logger,
-      sessionStore: { listRecentWorkingDirs: () => [], listSummaryPage: () => [], listChatLines: () => [], searchTranscripts: () => ({ hits: [], pending: 0 }), listSearchableChatLines: () => [] },
+      sessionStore: { listRecentWorkingDirs: () => [], listSummaryPage: () => [], listChatLines: () => [], searchTranscripts: () => ({ hits: [], pending: 0 }), listSearchableChatLines: () => [], load: () => null },
       resolveOriginalRequest: () => undefined, declaredInputs: new osTools.DeclaredInputsRegistry(), shellJobs,
       skillRegistry: new SkillRegistry({ globalDir: join(directory, "skills"), projectDir: null }), profileStore, notesStore });
     return { config, registry, close: () => { shellJobs.endAll(); notesStore.close(); profileStore.close(); } };
