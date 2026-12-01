@@ -1218,7 +1218,15 @@ git log --reverse --format='%H %P %aI %cI %s' "$observed..upstream/main"
 
 Fotografia fissata a `4571ab42c4d6f1f294226ffd7dc561e103ef8957`, dopo i merge Office [#384](https://github.com/Edo771977/Atomic-Agent/pull/384) e Trash [#381](https://github.com/Edo771977/Atomic-Agent/pull/381). Il seguito operativo e i gate post-merge sono nel [tracking #233](https://github.com/Edo771977/Atomic-Agent/issues/233#issuecomment-7311581922); questa fotografia non si aggiorna implicitamente quando avanzano i branch.
 
-Le tre sezioni #1740, w8-w10 e w11 contengono **344 righe PR e 774 S distinti**. Alla punta fissata, **224 S hanno almeno un trailer `cherry picked from commit` nella storia raggiungibile del fork**. Il numero misura la provenienza: un port parziale può avere il trailer senza tutte le superfici originali; l'assenza del trailer non esclude un adattamento equivalente. Non è il numero di funzioni complete. Le catene e i file originali restano quelli delle tre sezioni; per l'accettazione valgono i receipt, le esclusioni e le review delle singole serie.
+Le tre sezioni #1740, w8-w10 e w11 contengono **344 righe PR e 774 S distinti**. Alla punta fissata, **227 S hanno almeno un trailer `cherry picked from commit` nella storia raggiungibile del fork**. Il numero misura la provenienza: un port parziale può avere il trailer senza tutte le superfici originali; l'assenza del trailer non esclude un adattamento equivalente. Non è il numero di funzioni complete. Le catene e i file originali restano quelli delle tre sezioni; per l'accettazione valgono i receipt, le esclusioni e le review delle singole serie.
+
+Il conteggio iniziale di 224 era incompleto per il confine shallow del clone. La [rettifica cronologica in #233](https://github.com/Edo771977/Atomic-Agent/issues/233#issuecomment-7312655684) aggiunge tre trailer **già storici**, tutti di [upstream #1540](https://github.com/AtomicBot-ai/atomic-agent/pull/1540), con data committer 14 novembre 2026 e autore 13 novembre. Non sono nuovi import di questa milestone; righe e S distinti restano invariati. I tre target sono antenati di ciascun punto rettificato.
+
+| S storico già importato | Commit fork già presente |
+| --- | --- |
+| `00d4d149b924024b9632580960d7769a7a0e6d11` | `d21808366306bca4ce85e8711ac5987d2ffdfc14` |
+| `29c6dc8ea6f35c258259b7980bb50bf7a291810d` | `6c51533d0f6a49bf807a623c5f3e74bf761bdafc` |
+| `6c5be61ef8ec6dba1873397f7b451682741e5423` | `3072463c32521f078b4ddb0314b743648c647409` |
 
 | Ultimi port uniti | S originale → commit fork con `-x` | Prove e limite della fotografia |
 | --- | --- | --- |
@@ -1234,7 +1242,11 @@ La ricognizione W14.4 mantiene rinviata [upstream #1869](https://github.com/Atom
 Dalla radice del repository con la storia completa dei due remote. Lo script legge il documento dal commit fissato, non dal file modificabile del checkout; ricostruisce gli S di #1740 dai merge interni e legge quelli già verificati nelle tabelle w8-w10/w11. I comandi delle sezioni originali riproducono separatamente quelle catene. La mappa dei trailer deriva esclusivamente da `git log` della punta fork, quindi tutti i target sono suoi antenati.
 
 ```powershell
-git fetch origin main
+if ((git rev-parse --is-shallow-repository) -eq 'true') {
+    git fetch --unshallow origin main
+} else {
+    git fetch origin main
+}
 git fetch upstream main
 @'
 import collections, json, re, subprocess
@@ -1280,7 +1292,7 @@ for section in re.split(r"(?m)^## ", doc):
 
 # Ricostruisce anche i gate fix nel contenitore #1740.
 for line in git("log", "--first-parent", "--reverse", "--format=%H%x09%P%x09%s",
-                "89d65615e^1..89d65615e^2").splitlines():
+                "89d65615e36b763b35bc81c1e64304bd2d0e5c7c^1..89d65615e36b763b35bc81c1e64304bd2d0e5c7c^2").splitlines():
     sha, parents, title = line.split("\t", 2)
     match = re.match(r"Merge PR #(\d+)\b", title)
     if not match or int(match[1]) not in rows:
@@ -1301,7 +1313,7 @@ for index in range(0, len(parts) - 1, 2):
         trailers[source].append(target)
 sources = {source for row in rows.values() for source in row["sources"]}
 covered = {source for source in sources if source in trailers}
-assert (len(rows), len(sources), len(covered)) == (344, 774, 224)
+assert (len(rows), len(sources), len(covered)) == (344, 774, 227)
 print(json.dumps({
     "fork": FORK, "upstream_osservato": UPSTREAM,
     "righe_pr": len(rows), "s_distinti": len(sources),
@@ -1313,7 +1325,7 @@ print(json.dumps({
 '@ | python -X utf8 -
 ```
 
-Risultato atteso: `righe_pr=344`, `s_distinti=774`, `s_con_trailer_su_main=224`, `commit_upstream_dopo_w11=1`. Il comando seguente controlla separatamente gli avanzamenti dopo la punta upstream osservata; non estende automaticamente né il lotto w11 né gli stati importato/parziale/rinviato:
+Risultato atteso: `righe_pr=344`, `s_distinti=774`, `s_con_trailer_su_main=227`, `commit_upstream_dopo_w11=1`. Il comando seguente controlla separatamente gli avanzamenti dopo la punta upstream osservata; non estende automaticamente né il lotto w11 né gli stati importato/parziale/rinviato:
 
 ```powershell
 git log --reverse --format='%H %P %aI %cI %s' d2905606b39d3a3402a64090a11cc131c52340de..upstream/main
