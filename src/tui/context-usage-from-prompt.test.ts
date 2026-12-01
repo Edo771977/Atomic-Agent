@@ -191,4 +191,28 @@ describe("contextUsageFromPrompt", () => {
     );
     expect((usage.parts ?? []).some((p) => p.parent === "tool schemas")).toBe(false);
   });
+
+  /**
+   * ATO-2495: the desktop popover drew its own reply reserve from the raw
+   * cap and missed the small-window rule; the readout now carries the
+   * figure the budget held back, local or cloud.
+   */
+  it("carries the reply reserve the budget held back", () => {
+    expect(contextUsageFromPrompt(builtPrompt({ replyReserve: 6_144 })).replyReserve).toBe(6_144);
+    expect(
+      contextUsageFromPrompt(builtPrompt({ contextBudget: { window: 200_000, replyReserve: 16_384 } })).replyReserve,
+    ).toBe(16_384);
+    expect("replyReserve" in contextUsageFromPrompt(builtPrompt())).toBe(false);
+  });
+
+  it("leaves out a reply reserve that is not finite or is negative", () => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -1]) {
+      expect("replyReserve" in contextUsageFromPrompt(builtPrompt({ replyReserve: bad }))).toBe(false);
+      expect(
+        "replyReserve" in
+          contextUsageFromPrompt(builtPrompt({ contextBudget: { window: 200_000, replyReserve: bad } })),
+      ).toBe(false);
+    }
+  });
+
 });

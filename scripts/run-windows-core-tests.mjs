@@ -236,6 +236,7 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/tui/commands/keys-help.test.ts',
   'src/atomic-mail/agent-email-address.test.ts',
   'src/cli/trace-command.test.ts',
   'src/llm/provider/subscription-cli/vendor-node-options.test.ts',

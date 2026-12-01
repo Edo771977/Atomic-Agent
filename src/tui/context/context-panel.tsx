@@ -277,12 +277,13 @@ function renderRow(
   largest: number,
 ): string {
   // A part's label is an MCP server's name and can be any length; cut
-  // it so the numbers stay in their column.
+  // it with an ellipsis so the numbers stay in their column and the cut
+  // shows (ATO-2772).
   const label = (
     row.tool
-      ? `       ${row.label}`.slice(0, LABEL_WIDTH - 1)
+      ? fitToWidth(`       ${row.label}`, LABEL_WIDTH - 1)
       : row.part
-        ? `   · ${row.label}`.slice(0, LABEL_WIDTH - 1)
+        ? fitToWidth(`   · ${row.label}`, LABEL_WIDTH - 1)
         : ` ${row.label}`
   ).padEnd(LABEL_WIDTH);
   const tokens = formatTokens(row.tokens).padStart(TOKENS_WIDTH);
