@@ -39,12 +39,8 @@ const wrap = (err: Error) => new TransportError(err.message, null, "", { cause: 
 describe("isExpectedSubscriptionCliFailure (ATO-2417)", () => {
   it("is a signed-out CLI, a spent limit and a plan without the CLI, also wrapped", () => {
     const signedOut = new SubscriptionCliAuthError("claude", "Run `claude` and complete /login.");
-    const limit = new SubscriptionCliInvocationError("codex turn failed: You've hit your usage limit.", 1, "turn_failed");
-    const plan = new SubscriptionCliInvocationError(
-      "codex turn failed: To use Codex with your ChatGPT plan, upgrade to Plus.",
-      1,
-      "turn_failed",
-    );
+    const limit = failure("You've hit your usage limit.");
+    const plan = failure("To use Codex with your ChatGPT plan, upgrade to Plus.");
     for (const err of [signedOut, limit, plan]) {
       expect(isExpectedSubscriptionCliFailure(err)).toBe(true);
       expect(isExpectedSubscriptionCliFailure(wrap(err))).toBe(true);
@@ -73,10 +69,34 @@ describe("captureError and a subscription CLI's account state (ATO-2417)", () =>
       source: "llm_failure",
       category: "transport",
     });
-    captureError(client, new SubscriptionCliInvocationError("claude reported error: Claude AI usage limit reached", null, "reported_error"), {
+    captureError(client, failure("Claude AI usage limit reached"), {
       source: "llm_failure",
       category: "tool",
     });
+    expect(captured).toHaveLength(0);
+  });
+
+  it.each([
+    ["Failed to parse schema field \"upgrade to Plus\": expected boolean", "plan_required"],
+    ["TypeError: Cannot read property quota of undefined", "limit_reached"],
+    ["Error: unexpected enum authentication_error in parser", undefined],
+  ] as const)("keeps the CLI diagnosis but reports ambiguous text: %s", (detail, kind) => {
+    const { client, captured } = fakeClient();
+    const error = failure(detail);
+    expect(error instanceof SubscriptionCliInvocationError ? error.failureKind : undefined).toBe(kind);
+    captureError(client, wrap(error), { source: "llm_failure" });
+    expect(captured).toHaveLength(1);
+  });
+
+  it.each([
+    "You hit your spend cap set in your workspace. Increase your spend cap to continue.",
+    "Your API key has reached its spend limit.",
+    "Credit balance is too low",
+    'API Error: 401 {"error":{"type":"authentication_error"}}',
+    "Error: not logged in. Please run /login",
+  ])("suppresses a complete account diagnostic: %s", (text) => {
+    const { client, captured } = fakeClient();
+    captureError(client, wrap(failure(text)), { source: "llm_failure" });
     expect(captured).toHaveLength(0);
   });
 

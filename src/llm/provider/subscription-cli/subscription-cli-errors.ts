@@ -62,12 +62,48 @@ export class SubscriptionCliCommandLineError extends Error {
   }
 }
 
+// Account hints help the user even when ambiguous. Dropping a report requires
+// a complete diagnostic from the CLI, independent of the UI classification.
+const ACCOUNT_LIMIT = [
+  /^Claude AI usage limit reached[.!]?$/i,
+  /^You(?:'ve)? hit your (?:usage |weekly )?limit(?:[.!]?| · resets [^\r\n]+|\. Upgrade to Plus to continue using Codex \(https:\/\/chatgpt\.com\/explore\/plus\)\.)$/i,
+  /^You hit your spend cap set in your workspace\.(?: Increase your spend cap to continue\.)?$/i,
+  /^Your API key has reached its spend limit[.!]?$/i,
+  /^Credit balance is too low[.!]?$/i,
+];
+const ACCOUNT_PLAN = /^To use Codex with your ChatGPT plan, upgrade to Plus(?:[.!]?|: https:\/\/chatgpt\.com\/explore\/plus\.?)$/i;
+const ACCOUNT_LOGIN = [
+  /^(?:Error: )?Your access token could not be refreshed because (?:your refresh token (?:has expired|was already used|was revoked)|you have since logged out or signed in to another account)\.(?: Please (?:log out and )?sign in again\.)?$/i,
+  /^(?:Error: )?not logged in\. Please run \/login[.!]?$/i,
+  /^Invalid API key · Please run \/login[.!]?$/i,
+  /^Failed to authenticate: OAuth session expired and could not be refreshed(?: \(authentication_failed\))?[.!]?$/i,
+];
+
+export function confirmedCliLogin(detail: string): boolean {
+  const text = detail.trim();
+  if (ACCOUNT_LOGIN.some((line) => line.test(text))) return true;
+  if (!text.startsWith("API Error: 401 ")) return false;
+  try {
+    const body = JSON.parse(text.slice("API Error: 401 ".length));
+    return body?.error?.type === "authentication_error";
+  } catch {
+    return false;
+  }
+}
+
 export class SubscriptionCliAuthError extends Error {
-  constructor(binary: string, authHint: string, detail?: string) {
+  readonly accountStateConfirmed: boolean;
+  constructor(
+    binary: string,
+    authHint: string,
+    detail?: string,
+    confirmed = detail === undefined || confirmedCliLogin(detail),
+  ) {
     super(
       `"${binary}" is not signed in. ${authHint}${detail ? ` (${detail})` : ""}`,
     );
     this.name = "SubscriptionCliAuthError";
+    this.accountStateConfirmed = confirmed;
   }
 }
 
@@ -141,10 +177,12 @@ export function looksLikeUsageLimit(text: string): boolean {
 export class SubscriptionCliInvocationError extends Error {
   readonly exitCode: number | null;
   readonly failureKind: SubscriptionCliFailureKind;
+  readonly accountStateConfirmed: boolean;
   constructor(
     message: string,
     exitCode: number | null = null,
     failureKind: SubscriptionCliFailureKind = "exited",
+    cliDetail = "",
   ) {
     super(message);
     this.name = "SubscriptionCliInvocationError";
@@ -158,6 +196,10 @@ export class SubscriptionCliInvocationError extends Error {
         : looksLikePlanRequired(message)
           ? "plan_required"
           : failureKind;
+    const diagnostic = cliDetail.trim();
+    this.accountStateConfirmed =
+      (this.failureKind === "limit_reached" && ACCOUNT_LIMIT.some((line) => line.test(diagnostic))) ||
+      (this.failureKind === "plan_required" && ACCOUNT_PLAN.test(diagnostic));
   }
 }
 
@@ -299,7 +341,7 @@ export function mapCliFailure(input: CliFailureInput): Error {
     : tail(stderr || stdout);
   const combined = `${input.stderr}\n${stdout}`;
   if (looksLikeAuthFailure(combined)) {
-    return new SubscriptionCliAuthError(input.binary, input.authHint, detail);
+    return new SubscriptionCliAuthError(input.binary, input.authHint, detail, confirmedCliLogin(reported ?? (stderr || stdout)));
   }
   // The hint below reads `detail`, the same text the message carries, so
   // it agrees with the `cli_reason` the error report reads off the
@@ -322,6 +364,7 @@ export function mapCliFailure(input: CliFailureInput): Error {
     }${exitHint(input.binary, detail)}`,
     input.exitCode,
     "exited",
+    reported ?? (stderr || stdout),
   );
 }
 

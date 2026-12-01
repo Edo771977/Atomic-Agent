@@ -12,7 +12,8 @@
  * the failures that are ours. Same pattern as Atomic Chat not running
  * (ATO-1278) and a fusion stop (ATO-1677).
  *
- * Matched by name and by the fixed `failureKind` word anywhere in the
+ * Requires the provider adapter to confirm a complete account diagnostic.
+ * Matched by name and by the fixed `failureKind` word in the
  * `cause` chain (the step hands the report a wrapper), so this module
  * takes no import from the LLM layer. Every other CLI failure (an exit
  * with an unknown reason, a timeout, a spawn failure, not installed)
@@ -35,10 +36,14 @@ export function isExpectedSubscriptionCliFailure(err: unknown): boolean {
   let current: unknown = err;
   for (let depth = 0; depth < MAX_CAUSE_DEPTH; depth += 1) {
     if (typeof current !== "object" || current === null) return false;
-    const { name, failureKind } = current as { name?: unknown; failureKind?: unknown };
-    if (name === AUTH_ERROR_NAME) return true;
+    const { name, failureKind, accountStateConfirmed } = current as {
+      name?: unknown;
+      failureKind?: unknown;
+      accountStateConfirmed?: unknown;
+    };
+    if (name === AUTH_ERROR_NAME) return accountStateConfirmed === true;
     if (name === INVOCATION_ERROR_NAME) {
-      return typeof failureKind === "string" && ACCOUNT_STATE_KINDS.has(failureKind);
+      return accountStateConfirmed === true && typeof failureKind === "string" && ACCOUNT_STATE_KINDS.has(failureKind);
     }
     const next = (current as { cause?: unknown }).cause;
     if (next === current) return false;
