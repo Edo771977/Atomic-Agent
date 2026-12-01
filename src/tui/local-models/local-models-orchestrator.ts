@@ -3086,7 +3086,8 @@ export class LocalModelsOrchestrator {
           line: `local-llm: stopping embedding daemon (${reason})`,
         });
         try {
-          await stopEmbeddingDaemon(dataDir, { timeoutMs: 4000 });
+          const stopped = await stopEmbeddingDaemon(dataDir, { timeoutMs: 4000 });
+          if (stopped) throw new Error(stopped.message);
         } catch (e) {
           const msg = e instanceof Error ? e.message : String(e);
           this.bus.emit({
@@ -3135,7 +3136,8 @@ export class LocalModelsOrchestrator {
         line: `local-llm: hot-swapping embedding daemon → ${desired.modelId}…`,
       });
       try {
-        await stopEmbeddingDaemon(dataDir, { timeoutMs: 4000 });
+        const stopped = await stopEmbeddingDaemon(dataDir, { timeoutMs: 4000 });
+        if (stopped) throw new Error(stopped.message);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         this.bus.emit({
@@ -3455,9 +3457,12 @@ export class LocalModelsOrchestrator {
         // chat, which is a usability problem mid-conversation. Use
         // the embedding-only stop path instead.
         try {
-          await stopEmbeddingDaemon(dataDir, { timeoutMs: 4000 });
-        } catch {
-          /* best-effort; removal proceeds either way */
+          const stopped = await stopEmbeddingDaemon(dataDir, { timeoutMs: 4000 });
+          if (stopped) throw new Error(stopped.message);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          this.bus.emit({ type: "runtime_info", line: `local-llm: embedding stop failed — ${message}` });
+          // Removal retains its existing best-effort behavior after the warning.
         }
       }
     }

@@ -48,3 +48,5 @@ Send while the current daemon is healthy.
 B7a5 wraps the complete queued public start with the shared start-pending marker, including pre-daemon backend/device/port work. The marker stays until start failure or cancellation settles and is removed in finally. [Tests](start-pending-lifecycle.test.ts).
 
 The TUI writes the start-pending marker only in managed mode; external starts never create the marker directory. The marker surrounds all managed startup work and remains held until a thrown or cancelled operation settles.
+
+Direct embedding stops inspect DaemonNotStopped instead of silently treating it as success. Disable, hot-swap and removal show the diagnostic through runtime_info; a refused hot-swap does not start a replacement daemon. Removal keeps its existing best-effort behavior after the warning.

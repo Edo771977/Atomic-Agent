@@ -1,3 +1,4 @@
+import * as localLlm from "../local-llm/index.js";
 /**
  * `models fit-test` end to end with the model handlers and the daemon
  * status faked: what the run does to the user's model, prompt caches,
@@ -102,6 +103,7 @@ vi.mock("../fit-test/index.js", async (importOriginal) => {
 import { runModelsFitTest } from "./models-fit-test-command.js";
 import { modelsCommand } from "./models-command.js";
 import {
+  createFitModelSwitcher,
   fitRestoreMarkerLive,
   processStartToken,
   recoverInterruptedFitTest,
@@ -195,6 +197,13 @@ describe("models fit-test and the user's prompt caches", () => {
 });
 
 describe("models fit-test and the embedding daemon", () => {
+  it("propagates DaemonNotStopped from embedding restore for the command warning", async () => {
+    fake.emb = true;
+    vi.mocked(localLlm.stopEmbeddingDaemon).mockResolvedValueOnce({ kind: "not-stopped", pid: 4242, port: 19092, message: "embedding restore refused; inspect pid 4242" });
+    const switcher = createFitModelSwitcher({ previous: null, chatRunning: true, embeddingRunning: false });
+    await expect(switcher.restore(false, { restart: false, swapped: false })).rejects.toThrow("embedding restore refused; inspect pid 4242");
+  });
+
   it("keeps memory search up when only the embedding model was running", async () => {
     Object.assign(fake, { chat: false, emb: true });
     expect(await runModelsFitTest(fitArgs())).toBe(0);

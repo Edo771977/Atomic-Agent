@@ -44,7 +44,11 @@ export async function modelsEngineCommand(args: string[]): Promise<number> {
 }
 
 export async function modelsStopEmbedding(): Promise<number> {
-  await stopEmbeddingDaemon(getConfig().paths.localModelsDataDir);
+  const result = await stopEmbeddingDaemon(getConfig().paths.localModelsDataDir);
+  if (result) {
+    process.stderr.write(`${result.message}\n`);
+    return 1;
+  }
   process.stdout.write("embedding model stopped\n");
   return 0;
 }

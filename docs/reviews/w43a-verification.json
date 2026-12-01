@@ -1,0 +1,101 @@
+{
+  "base": "624a424f9",
+  "node": "26.13.1",
+  "upstream": [
+    "26b27a38338ed779d32ead31964fe83c9041a76d"
+  ],
+  "testFirst": {
+    "beforeImport": {
+      "files": 2,
+      "passed": 8,
+      "failed": 4,
+      "skipped": 0,
+      "failures": [
+        "a recorded pid that is not our llama-server any more (ATO-2766) Windows: no taskkill of a reused pid; the pid file is dropped and the log says why",
+        "a recorded pid that is not our llama-server any more (ATO-2766) Windows: an image that cannot be read fails closed",
+        "a recorded pid that is not our llama-server any more (ATO-2766) Windows: the agent's own pid and its parent's are never taskkilled",
+        "a recorded pid that is not our llama-server any more (ATO-2766) macOS: a reused pid gets no SIGTERM"
+      ]
+    },
+    "beforeForkAdaptation": {
+      "files": 1,
+      "passed": 0,
+      "failed": 4,
+      "skipped": 0,
+      "failures": [
+        "registered engine identity, beyond its process name win32: same identity permits signalling; reused or unreadable identity never does",
+        "registered engine identity, beyond its process name linux: same identity permits signalling; reused or unreadable identity never does",
+        "registered engine identity, beyond its process name discards a reused live PID record without authorizing a signal",
+        "registered engine identity, beyond its process name keeps unknown identity bounded by the existing ten-minute ceiling without signalling"
+      ]
+    }
+  },
+  "windows": {
+    "full": {
+      "files": 110,
+      "passed": 1427,
+      "failed": 2,
+      "skipped": 18,
+      "failures": [
+        "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry",
+        "Core host contract accepts its own data folder reported through a symlinked path"
+      ]
+    },
+    "native": {
+      "files": 1,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    },
+    "preexistingFailureComparison": {
+      "files": 3,
+      "passed": 31,
+      "failed": 3,
+      "skipped": 0,
+      "failures": [
+        "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry",
+        "Core host contract accepts its own data folder reported through a symlinked path",
+        "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      ]
+    }
+  },
+  "linux": {
+    "full": {
+      "files": 110,
+      "passed": 1444,
+      "failed": 0,
+      "skipped": 3,
+      "failures": []
+    },
+    "native": {
+      "files": 1,
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "failures": []
+    }
+  },
+  "checks": {
+    "npm ci": {
+      "passed": true,
+      "summary": "added 557 packages in 41s"
+    },
+    "lint": {
+      "passed": true,
+      "summary": "> tsc -p tsconfig.json --noEmit"
+    },
+    "imports:check": {
+      "passed": true,
+      "summary": "imports:check: 2775 modules, 11614 local edges, 0 runtime cycles, 0 exceptions"
+    },
+    "typecheck:tests": {
+      "passed": true,
+      "summary": "test types: 5482 roots, 133 test TSX; 666 explicit debt diagnostics; no new errors"
+    },
+    "docs:check": {
+      "passed": true,
+      "summary": "docs: 398 active files, 21 instruction files; maximum chain 8795/24576 bytes; links, metadata, pointers and archive coverage passed"
+    }
+  }
+}

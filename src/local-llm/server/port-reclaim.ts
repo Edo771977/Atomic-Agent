@@ -1,9 +1,14 @@
+import type { ChildProcess } from "node:child_process";
+import { stopOwnedEngineChild } from "./engine-owned-stop.js";
+import { engineStopWarning } from "./engine-stop-warning.js";
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { basename } from "node:path";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, dirname } from "node:path";
 
 import {
   resolveEmbeddingPidFilePath,
+  resolveServerBinPath,
+  resolveVersionFilePath,
   resolveLaunchFilePath,
   resolvePidFilePath,
 } from "../backend-paths.js";
@@ -11,7 +16,8 @@ import { fetchServedModelIds } from "./daemon-launch-guard.js";
 import { isPortOpen } from "./process-release.js";
 import { readCoreSession } from "../core/core-state.js";
 import { recoverOrphanedCoreSessions, stopCoreSession } from "../core/core-sessions.js";
-import { findPortHolder, isStateDirInUse, type PortHolder } from "./port-holder.js";
+import { atagDataDirOf, isStateDirInUse, type PortHolder } from "./port-holder.js";
+import { engineStopIdentity, readRecordedEnginePid, findRegisteredEnginePortHolder, recordedEngineHolderIdentity, ownedEngineChild, judgeEnginePid, isEngineImage, readEngineIdentity, writeRecordedEnginePid, type RecordedEnginePid, type EnginePidDeps } from "./engine-pid-identity.js";
 import { hasOtherLiveSessions } from "./session-registry.js";
 
 /**
@@ -69,7 +75,11 @@ export interface ReclaimDeps {
   servedModels: (port: number) => Promise<string[] | null>;
   stateDirInUse: (atagDataDir: string) => Promise<boolean>;
   liveSessions: (atagDataDir: string) => boolean;
-  stopProcess: (pid: number) => Promise<void>;
+  stopProcess: (pid: number, identity?: EnginePidDeps) => Promise<void>;
+  verifyHolder?: (holder: PortHolder, req?: ReclaimRequest) => Promise<EnginePidDeps | null>;
+  legacyIdentity?: (req: ReclaimRequest, holder: PortHolder) => Promise<RecordedEnginePid | null>;
+  healthy?: (port: number) => Promise<boolean>;
+  registerIdentity?: (req: ReclaimRequest, record: RecordedEnginePid) => void;
   portOpen: (port: number) => Promise<boolean>;
   writePidFile: (dataDir: string, role: ReclaimRequest["role"], pid: number) => void;
   samePath: (a: string, b: string) => boolean;
@@ -116,8 +126,33 @@ export async function reclaimManagedPort(
   const holder = await deps.findHolder(req.port);
   const verdict = await judgeHolder(req, holder, deps);
   if (verdict.kind === "adopt") {
+    if (verdict.owned) {
+      const latest = await deps.findHolder(req.port);
+      if (latest?.pid !== verdict.pid || ownedEngineChild(ownPidPath(req), verdict.pid) !== verdict.owned) {
+        return move(req, deps, "owned port holder changed before adoption");
+      }
+    }
+    if (verdict.legacy) {
+      const latest = await deps.findHolder(req.port);
+      if (!latest || latest.pid !== verdict.pid || !(await judgeEnginePid(verdict.pid, { record: verdict.legacy })).signal) {
+        return move(req, deps, manualStop(req.port, verdict.pid, "legacy port identity changed before adoption", false, latest?.pid === verdict.pid));
+      }
+      try { deps.registerIdentity!(req, verdict.legacy); }
+      catch { return move(req, deps, manualStop(req.port, verdict.pid, "legacy identity could not be recorded")); }
+    }
     deps.writePidFile(req.ownDataDir, req.role, verdict.pid);
     return { kind: "adopted", pid: verdict.pid };
+  }
+  if (verdict.kind === "stop-owned") {
+    const latest = await deps.findHolder(req.port);
+    if (latest?.pid !== verdict.pid || ownedEngineChild(ownPidPath(req), verdict.pid) !== verdict.child) {
+      return move(req, deps, "owned port holder changed before stop");
+    }
+    await stopOwnedEngineChild(verdict.child, ownPidPath(req), req.port, deps.waitMs ?? 5000);
+    if ((verdict.child.exitCode !== null || verdict.child.signalCode !== null) && await waitClosed(req.port, deps)) {
+      return { kind: "stopped", pid: verdict.pid, why: "stopped our live managed child through its spawn handle for another model or adapter" };
+    }
+    return move(req, deps, `our managed child pid ${verdict.pid} did not exit or release port ${req.port}`);
   }
   if (verdict.kind === "recover") {
     const recovered = await deps.recoverCore?.(req.ownDataDir).catch(() => false);
@@ -127,7 +162,10 @@ export async function reclaimManagedPort(
     return move(req, deps, `port ${req.port} is held by Atomic Core's llama-server pid ${verdict.pid}, which Core no longer tracks`);
   }
   if (verdict.kind === "stop") {
-    await deps.stopProcess(verdict.pid);
+    const latest = await deps.findHolder(req.port);
+    const identity = latest?.pid === verdict.pid ? await deps.verifyHolder?.(latest, req) : null;
+    if (!identity || !(await judgeEnginePid(verdict.pid, identity)).signal) return move(req, deps, "port holder identity changed before stop");
+    await deps.stopProcess(verdict.pid, identity);
     if (await waitClosed(req.port, deps)) {
       return { kind: "stopped", pid: verdict.pid, why: verdict.why };
     }
@@ -137,10 +175,15 @@ export async function reclaimManagedPort(
 }
 
 type Verdict =
-  | { kind: "adopt"; pid: number }
+  | { kind: "adopt"; pid: number; legacy?: RecordedEnginePid; owned?: ChildProcess }
+  | { kind: "stop-owned"; pid: number; child: ChildProcess }
   | { kind: "recover"; pid: number; why: string }
   | { kind: "stop"; pid: number; why: string }
   | { kind: "leave"; why: string };
+
+function ownPidPath(req: ReclaimRequest): string {
+  return req.role === "embedding" ? resolveEmbeddingPidFilePath(req.ownDataDir) : resolvePidFilePath(req.ownDataDir);
+}
 
 async function judgeHolder(
   req: ReclaimRequest,
@@ -154,8 +197,20 @@ async function judgeHolder(
   // state dir — the part that matters for an atomic-agent holder — is
   // named separately below.
   const who = `pid ${holder.pid} (${holder.executable ? basename(holder.executable) : "unknown executable"})`;
+  const child = !holder.coreManaged ? ownedEngineChild(ownPidPath(req), holder.pid) : undefined;
+  if (child) {
+    const served = await deps.servedModels(req.port);
+    if (served?.includes(req.alias) && sameLoraAdapter(req, deps, holder.pid)) return { kind: "adopt", pid: holder.pid, owned: child };
+    return { kind: "stop-owned", pid: holder.pid, child };
+  }
   if (!holder.atagDataDir) {
-    return { kind: "leave", why: `port ${req.port} is held by ${who}, which is not an atomic-agent server` };
+    const image = holder.executable;
+    const previous = image && (image.endsWith(" (deleted)") || basename(dirname(image)).toLowerCase() === "backend.old")
+      ? atagDataDirOf(image, undefined, true) : null;
+    if (previous && deps.samePath(previous, req.ownDataDir)) {
+      return { kind: "leave", why: manualStop(req.port, holder.pid, `port ${req.port} has a previous managed engine image, but no registered start can be verified`) };
+    }
+    return { kind: "leave", why: manualStop(req.port, holder.pid, `port ${req.port} is held by ${who}, which is not an atomic-agent server`, false) };
   }
   if (holder.coreManaged) {
     // Core owns its children: no signal from here. A live session was
@@ -164,6 +219,19 @@ async function judgeHolder(
       return { kind: "recover", pid: holder.pid, why: `restarted Atomic Core to stop ${who}, left running by a Core that exited` };
     }
     return { kind: "leave", why: `port ${req.port} is held by ${who}, which Atomic Core of ${holder.atagDataDir} owns` };
+  }
+  const identity = await deps.verifyHolder?.(holder, req);
+  const verified = identity ? await judgeEnginePid(holder.pid, identity) : null;
+  if (!verified?.signal) {
+    // Adoption sends no signals and probes without credentials. Only an actual
+    // legacy PID record for our own listening engine can enter this recovery.
+    if ((!verified || verified.why === "unknown") && deps.samePath(holder.atagDataDir, req.ownDataDir) && deps.registerIdentity) {
+      const legacy = await deps.legacyIdentity?.(req, holder);
+      if (legacy && await deps.healthy?.(req.port) && (await deps.servedModels(req.port))?.includes(req.alias) && sameLoraAdapter(req, deps, holder.pid)) {
+        return { kind: "adopt", pid: holder.pid, legacy };
+      }
+    }
+    return { kind: "leave", why: manualStop(req.port, holder.pid, `port ${req.port} has no verified managed process identity`, deps.samePath(holder.atagDataDir, req.ownDataDir) && (!verified || verified.why === "unknown")) };
   }
   if (deps.samePath(holder.atagDataDir, req.ownDataDir)) {
     const served = await deps.servedModels(req.port);
@@ -241,8 +309,14 @@ async function move(
 // The port probe lives with the stop's release wait, which uses it too.
 export { isPortOpen };
 
-/** SIGTERM, up to 5 s grace, then SIGKILL (`taskkill /F` on Windows). */
-export async function stopProcess(pid: number): Promise<void> {
+/**
+ * SIGTERM, up to 5 s grace, then SIGKILL (`taskkill /F` on Windows).
+ * The pid is looked at once more first: the holder was named a moment
+ * ago, but a pid that is now this process, its parent or no llama-server
+ * is left alone, and the port check after it moves the port (ATO-2766).
+ */
+export async function stopProcess(pid: number, identity: EnginePidDeps = {}): Promise<void> {
+  if (!(await judgeEnginePid(pid, identity)).signal) return;
   if (process.platform === "win32") {
     try {
       execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], {
@@ -269,26 +343,61 @@ export async function stopProcess(pid: number): Promise<void> {
     await new Promise((r) => setTimeout(r, 100));
   }
   try {
-    process.kill(pid, "SIGKILL");
+    if ((await judgeEnginePid(pid, identity)).signal) process.kill(pid, "SIGKILL");
   } catch {
     /* exited on its own at the last moment */
   }
 }
 
+function manualStop(port: number, pid: number, reason: string, managedCandidate = true, holdsPort = true): string {
+  return engineStopWarning(port, pid, reason, managedCandidate, holdsPort);
+}
+
 function samePath(a: string, b: string): boolean {
   const real = (p: string) => {
     try {
-      return realpathSync(p);
+      return realpathSync.native(p);
     } catch {
       return p;
     }
   };
-  return real(a) === real(b);
+  const normalize = (p: string) => process.platform === "win32" ? real(p).replaceAll("\\", "/").toLowerCase() : real(p);
+  return normalize(a) === normalize(b);
 }
 
 export function defaultReclaimDeps(): ReclaimDeps {
   return {
-    findHolder: (port) => findPortHolder(port),
+    findHolder: findRegisteredEnginePortHolder,
+    verifyHolder: async (holder, req) => {
+      if (!holder.atagDataDir) return null;
+      if (req && samePath(holder.atagDataDir, req.ownDataDir)) {
+        for (const path of [resolvePidFilePath(req.ownDataDir), resolveEmbeddingPidFilePath(req.ownDataDir)]) {
+          const record = readRecordedEnginePid(path);
+          if (record?.pid === holder.pid) return { ...await engineStopIdentity(holder.pid, path, req.ownDataDir, { deadlineMs: Date.now() + 3000 }), record: readRecordedEnginePid(path) };
+        }
+      }
+      return recordedEngineHolderIdentity(holder.pid, holder.atagDataDir);
+    },
+    legacyIdentity: async (req, holder) => {
+      const pidPath = req.role === "embedding" ? resolveEmbeddingPidFilePath(req.ownDataDir) : resolvePidFilePath(req.ownDataDir);
+      try { if (Number(readFileSync(pidPath, "utf8").trim()) !== holder.pid) return null; }
+      catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") return null; }
+      if (!holder.executable || !isEngineImage(holder.executable) ||
+          !existsSync(resolveVersionFilePath(req.ownDataDir)) ||
+          !samePath(holder.executable, resolveServerBinPath(req.ownDataDir, process.platform === "win32" ? "llama-server.exe" : "llama-server"))) return null;
+      const current = await readEngineIdentity(holder.pid);
+      if (!current.pidExecutable || !samePath(current.pidExecutable, holder.executable)) return null;
+      const record = { ...current, pid: holder.pid };
+      return (await judgeEnginePid(holder.pid, { record, readIdentity: async () => current })).signal ? record : null;
+    },
+    healthy: async port => {
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(2000) });
+        await response.body?.cancel();
+        return response.ok;
+      } catch { return false; }
+    },
+    registerIdentity: (req, record) => writeRecordedEnginePid(req.role === "embedding" ? resolveEmbeddingPidFilePath(req.ownDataDir) : resolvePidFilePath(req.ownDataDir), record),
     servedModels: (port) => fetchServedModelIds(port),
     stateDirInUse: (dir) => isStateDirInUse(dir),
     liveSessions: (dir) => hasOtherLiveSessions(dir),
