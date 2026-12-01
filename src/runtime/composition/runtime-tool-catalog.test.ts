@@ -630,6 +630,7 @@ describe("fusion escalation calls against the daily spend limit (ATO-649)", () =
       const builder = vi.spyOn(fusionTools, "buildFusionDelegateTool");
       const store = new DailySpendStore({ path: join(directory, "daily-spend.json") });
       const recordUsageHistory = vi.fn();
+      const beginUsageHistory = vi.fn((owner: string | undefined) => (result: unknown, providerId: string) => recordUsageHistory(result, providerId, owner));
       const budget = createDailySpendBudget(store, () => ({ dailyLimitUsd: 0.3 }));
       const enforce = vi.fn((providerId: string) => {
         if (store.today().usd >= 0.3) throw new DailySpendLimitError({ spentUsd: store.today().usd, limitUsd: 0.3, providerId });
@@ -640,7 +641,7 @@ describe("fusion escalation calls against the daily spend limit (ATO-649)", () =
         resolveOriginalRequest: () => undefined, runTurn: async () => externalOperation(), createEphemeralSession: () => createEmptySessionState({ id: "worker", workingDir: directory }),
         prepareLocalLink: async () => {}, emitAgentLoopEventFor: () => {}, resolveCurrentRunMode: () => resolveRunMode(resolveLlmConfig(config)),
         providerRegistry: { getProvider: () => provider as never }, llama: { measuredTokensPerSecond: () => null, fetchSlots: async () => ({ slots: [] }), probeHealth: async () => "answered" as const },
-        slotManager: { poolSize: () => 2 }, workingDir: directory, logger, dailySpendLimit: { enforce, budget }, recordUsageHistory });
+        slotManager: { poolSize: () => 2 }, workingDir: directory, logger, dailySpendLimit: { enforce, budget }, beginUsageHistory });
       const wired = builder.mock.calls.at(-1)?.[0];
       if (!wired?.escalationComplete) throw new Error("escalation seam missing");
       const signal = new AbortController().signal;
@@ -652,6 +653,7 @@ describe("fusion escalation calls against the daily spend limit (ATO-649)", () =
       expect(provider.complete).toHaveBeenCalledTimes(2);
       expect(enforce).toHaveBeenCalledWith("cloud");
       expect(recordUsageHistory).toHaveBeenCalledTimes(2);
+      expect(beginUsageHistory.mock.invocationCallOrder[0]).toBeLessThan(provider.complete.mock.invocationCallOrder[0]!);
       expect(recordUsageHistory.mock.calls.map(args => args[2])).toEqual(["s-1", undefined]);
     } finally {
       vi.restoreAllMocks();

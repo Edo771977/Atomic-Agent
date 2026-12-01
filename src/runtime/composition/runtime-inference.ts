@@ -445,7 +445,7 @@ export function connectRuntimeFallback(
     /** Tokens and spend per day and model, for `atomic-agent usage` (ATO-2352). */
     usageHistory?: Pick<UsageHistoryStore, "record">;
     /** Fail closed when no ordinary owning session is known. */
-    canRecordUsage?: (sessionId: string | undefined) => boolean;
+    captureUsageHistory?: (sessionId: string | undefined) => (() => boolean) | undefined;
     resolveModelPricing: RuntimeModelContext["resolveModelPricing"];
     resolveCatalogContextWindow?: RuntimeModelContext["resolveCatalogContextWindow"];
     turnBudget?: FusionTurnBudget;
@@ -495,23 +495,25 @@ export function connectRuntimeFallback(
   };
   // ATO-2352: every metered completion's tokens into the per-day
   // history, local ones included (their tokens come from the timings).
-  const recordUsageHistory = (
-    result: CompletionResult,
-    servedProviderId: string,
-    ownerSessionId?: string,
-  ): void => {
-    if (!usageHistory || deps.canRecordUsage?.(ownerSessionId) !== true) return;
-    const metered = completionUsageForTurn(result);
-    if (!metered) return;
-    const model = result.usage ? resolveModelPricing(result.modelId, servedProviderId) : undefined;
-    const billing = spendBilling(servedProviderId);
-    try { usageHistory.record({
-      providerId: servedProviderId,
-      modelId: result.modelId,
-      usage: metered,
-      ...billing,
-      price: priceCompletion({ ...(result.usage ? { usage: result.usage } : {}), ...(model ? { model } : {}), ...billing }),
-    }); } catch { /* Optional reporting must not fail the completion. */ }
+  const beginUsageHistory = (ownerSessionId: string | undefined) => {
+    let permitted: (() => boolean) | undefined;
+    try { permitted = deps.captureUsageHistory?.(ownerSessionId); } catch { /* fail closed */ }
+    return (result: CompletionResult, servedProviderId: string): void => {
+      try {
+        if (!usageHistory || permitted?.() !== true) return;
+        const metered = completionUsageForTurn(result);
+        if (!metered) return;
+        const model = result.usage ? resolveModelPricing(result.modelId, servedProviderId) : undefined;
+        const billing = spendBilling(servedProviderId);
+        usageHistory.record({
+          providerId: servedProviderId,
+          modelId: result.modelId,
+          usage: metered,
+          ...billing,
+          price: priceCompletion({ ...(result.usage ? { usage: result.usage } : {}), ...(model ? { model } : {}), ...billing }),
+        });
+      } catch { /* Optional reporting must not fail the completion. */ }
+    };
   };
   // ATO-649: today's total is a second ledger of the per-send request
   // budget (`request-budget.ts`), next to the turn budget: each send holds
@@ -600,7 +602,6 @@ export function connectRuntimeFallback(
       return;
     }
     const model = result.usage ? resolveModelPricing(result.modelId, servedProviderId) : undefined;
-    recordUsageHistory(result, servedProviderId, params.budgetOwnerSessionId ?? params.sessionId);
     recordSessionUsage(params.sessionId, result, servedProviderId, true, model);
     if (costAccumulator && result.usage) {
       costAccumulator.recordTurn({
@@ -623,7 +624,6 @@ export function connectRuntimeFallback(
     result: CompletionResult,
     servedProviderId: string,
     streamMs?: number,
-    ownerSessionId?: string,
   ): void => {
     if (sessionId) {
       turnUsageMeter.recordServed(sessionId, servedProviderId);
@@ -636,7 +636,6 @@ export function connectRuntimeFallback(
       return;
     }
     const model = result.usage ? resolveModelPricing(result.modelId, servedProviderId) : undefined;
-    recordUsageHistory(result, servedProviderId, ownerSessionId ?? sessionId);
     // ATO-1289: most chat turns stream, so the cost accumulator must see
     // a streamed completion exactly as it sees a unary one (same gate,
     // no session required) — otherwise `costTracking` only ever counts
@@ -681,6 +680,8 @@ export function connectRuntimeFallback(
   });
 
   const fallbackSeamDeps: FallbackSeamDeps = {
+    observeCompletion: params => beginUsageHistory(params.usageHistoryOwnerSessionId === null ? undefined
+      : params.budgetOwnerSessionId ?? params.usageHistoryOwnerSessionId ?? undefined),
     fallbackChain,
     resolveSlice: (providerId, model) => {
       const { provider, transport, isLlamaServer } = resolveActiveLlmSlice(providerId);
@@ -766,7 +767,7 @@ export function connectRuntimeFallback(
 
   return {
     prepareLocalLink,
-    recordUsageHistory,
+    beginUsageHistory,
     llmComplete,
     llmCompleteStream,
     /**

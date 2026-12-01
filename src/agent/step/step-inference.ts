@@ -368,6 +368,7 @@ export function prepareStepInference(ctx: StepContext, deps: StepDependencies) {
     return grammarLinkBound ? grammarLinkBound.tokens : primaryBound;
   };
   const llmParams: LlmStreamParams = {
+    usageHistoryOwnerSessionId: ctx.session.id,
     ...(prompt.contextBudget ? { contextBudget: prompt.contextBudget } : {}),
     ...buildLlmStreamParams({
       promptText: prompt.text,

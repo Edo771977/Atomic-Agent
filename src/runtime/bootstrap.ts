@@ -673,13 +673,13 @@ export async function createAgentRuntime(
   }
 
   const budgetNotices = new RequestBudgetNotices(emitAgentLoopEventFor);
-  let canRecordUsage: (id: string | undefined) => boolean = () => false;
-  const { prepareLocalLink, llmComplete, llmCompleteStream, dailySpendLimit, recordUsageHistory } = connectRuntimeFallback(options, {
+  let captureUsageHistory: (id: string | undefined) => (() => boolean) | undefined = () => undefined;
+  const { prepareLocalLink, llmComplete, llmCompleteStream, dailySpendLimit, beginUsageHistory } = connectRuntimeFallback(options, {
     fallbackChain, resolveActiveLlmSlice, localBackend: connectedLocal.localBackend, profileManager,
     costAccumulator, turnUsageMeter, sessionUsage, dailySpend, resolveModelPricing, resolveCatalogContextWindow,
     turnBudget: fusionTurnBudget, budgetNotices,
     providerPolicy: { constraintsActive: sessionProviderPolicy.constraintsActive, policyForSession: (id) => sessionProviderPolicy.effectivePolicyForSession(id) },
-    providerRegistry, usageHistory, canRecordUsage: id => canRecordUsage(id),
+    providerRegistry, usageHistory, captureUsageHistory: id => captureUsageHistory(id),
     // Only the director's link receives its model override.
     turnModel: (sessionId, providerId) => {
       const director = sessionTeam.get(sessionId)?.director;
@@ -1196,8 +1196,8 @@ export async function createAgentRuntime(
       .filter((slot): slot is number => slot !== null && slot >= 0),
   });
   // Issue #29: no error report leaves while an incognito chat is open.
-  canRecordUsage = createUsageHistoryPrivacy({ ledger: sessionUsage,
-    privacy: id => sessionStore.getSessionPrivacy(id), activePrivate: incognitoSessions.hasOpenMark });
+  captureUsageHistory = createUsageHistoryPrivacy({ ledger: sessionUsage,
+    snapshot: id => sessionStore.getSessionUsageIdentity(id), activePrivate: incognitoSessions.hasOpenMark });
   observability.setErrorReportGate(incognitoSessions.anyOpen);
   const runTurn: typeof runQueuedTurn = (session, ...rest) => {
     incognitoSessions.noteTurn(session);
@@ -1240,7 +1240,7 @@ export async function createAgentRuntime(
     sessionUsage,
     costAccumulator,
     dailySpendLimit,
-    recordUsageHistory,
+    beginUsageHistory,
     liveWorkers: fusionLiveWorkers,
     runCheckpoints: fusionRuns,
     outcomeLog: fusionOutcomes.outcomeLog,

@@ -32,7 +32,7 @@ function completion(modelId = "priced-model"): CompletionResult {
   };
 }
 
-const params = { prompt: "request", grammar: "grammar", slotId: -1, sessionId: "turn" };
+const params = { prompt: "request", grammar: "grammar", slotId: -1, sessionId: "turn", usageHistoryOwnerSessionId: "turn" };
 
 describe("runtime provider/context/fallback/reload phases", () => {
   let config: AtomicAgentConfig;
@@ -543,16 +543,16 @@ describe("runtime provider/context/fallback/reload phases", () => {
       const dir = mkdtempSync(join(tmpdir(), "usage-history-"));
       const usageHistory = new UsageHistoryStore({ path: join(dir, "usage-history.json"), now: () => Date.UTC(2026, 10, 12, 12) });
       const fixture = fallback();
-      return { usageHistory, deps: { ...fixture.deps, usageHistory, canRecordUsage: () => true } };
+      return { usageHistory, deps: { ...fixture.deps, usageHistory, captureUsageHistory: () => () => true } };
     }
 
     it("does not persist private or unknown owners in unary or streamed completions", async () => {
       const fixture = withHistory();
-      const allowed = vi.fn(() => false);
+      const allowed = vi.fn(() => undefined);
       const served = providers.providerRegistry.getProvider("served")!;
       vi.spyOn(served, "complete").mockResolvedValue(completion());
       vi.spyOn(served, "completeStream").mockImplementation(async function* () { return completion(); });
-      const wired = connectRuntimeFallback({}, { ...fixture.deps, canRecordUsage: allowed });
+      const wired = connectRuntimeFallback({}, { ...fixture.deps, captureUsageHistory: allowed });
       await wired.llmComplete({ ...params, providerId: "served", budgetOwnerSessionId: "private-parent" });
       const stream = wired.llmCompleteStream!({ ...params, providerId: "served", budgetOwnerSessionId: "private-parent" });
       while (!(await stream.next()).done) { /* drain */ }
@@ -569,8 +569,8 @@ describe("runtime provider/context/fallback/reload phases", () => {
       sessionUsage.forward("worker-resumed", "parent");
       const served = providers.providerRegistry.getProvider("served")!;
       vi.spyOn(served, "complete").mockResolvedValue({ ...completion(), usage: { ...completion().usage!, costUsd: 0.3 } });
-      const allowed = vi.fn(() => true);
-      const wired = connectRuntimeFallback({}, { ...fixture.deps, sessionUsage, canRecordUsage: allowed });
+      const allowed = vi.fn(() => () => true);
+      const wired = connectRuntimeFallback({}, { ...fixture.deps, sessionUsage, captureUsageHistory: allowed });
       await wired.llmComplete({ ...params, sessionId: "worker", budgetOwnerSessionId: "parent", providerId: "served" });
       sessionUsage.seed("parent", carried);
       await wired.llmComplete({ ...params, sessionId: "worker-resumed", budgetOwnerSessionId: "parent", providerId: "served" });
