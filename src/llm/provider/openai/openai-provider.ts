@@ -64,7 +64,7 @@ import { normalizeOpenAiBaseUrl } from "./normalize-openai-base-url.js";
 import { openAiChatPathPrefix } from "./openai-chat-path.js";
 import type { ApiKeySource } from "./api-key-command.js";
 import { describeImageViaOpenAi } from "./openai-describe-image.js";
-import { isOllamaCloudHost } from "./think-tag-safe.js";
+import { needsThinkTagSafe } from "./think-tag-safe.js";
 import { describeAudioViaOpenAi } from "./openai-describe-audio.js";
 import { isAnthropicHost, isAnthropicModel } from "./prompt-cache-control.js";
 import { isLocalServerUrl } from "./local-server-url.js";
@@ -374,8 +374,16 @@ export class OpenAiProvider implements LlmProvider {
         : {}),
       ...(isDeepSeekHost(options.baseUrl) ? { reasoningRequired: true } : {}),
       ...(isGeminiOpenAiCompatUrl(options.baseUrl) ? { thoughtSignatures: true } : {}),
-      // Ollama Cloud mangles literal thinking tags in content (issue #283).
-      ...(isOllamaCloudHost(options.baseUrl) ? { thinkTagSafe: true } : {}),
+      // Ollama Cloud mangles literal thinking tags in content (issue #283),
+      // also for a cloud model reached through a local daemon (ATO-2771).
+      ...(needsThinkTagSafe({
+        id: options.id,
+        baseUrl: options.baseUrl,
+        model: options.defaultChatModel,
+        kind: options.providerKind,
+      })
+        ? { thinkTagSafe: true }
+        : {}),
     };
     this.http = {
       baseUrl: normalizeOpenAiBaseUrl(options.baseUrl),
@@ -1327,7 +1335,7 @@ export class OpenAiProvider implements LlmProvider {
             ? { modelParams: this.bodyOptions.modelParams }
             : {}),
           ...(this.wire ? { wire: this.wire } : {}),
-          ...(this.bodyOptions.thinkTagSafe ? { thinkTagSafe: true } : {}),
+          ...(needsThinkTagSafe({ id: this.id, baseUrl: this.http.baseUrl, model, kind: this.relaySettings.providerKind }) ? { thinkTagSafe: true } : {}),
         },
       );
     } catch (error) {
