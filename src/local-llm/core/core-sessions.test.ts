@@ -8,6 +8,9 @@ import { CORE_VERSION, coreSessionPath, coreVersionDir, writeCoreJson } from "./
 import { coreSessionStatus, loadCoreSession, recoverOrphanedCoreSessions, refreshCoreKeyForUrl, retireIdleCore, stopCoreSession, stopIdleCore } from "./core-sessions.js";
 import { connectCore, ensureCore } from "./core-client.js";
 
+// Protocol fixtures use this test process as a fake model. OS/listener proof has separate seam tests.
+vi.mock("../server/managed-listener-identity.js", () => ({ managedListenerAllowsCredentials: vi.fn(async () => true) }));
+
 const fake = vi.hoisted(() => ({ call: vi.fn(), snapshot: vi.fn(), instanceId: "owned" }));
 /** The options each `withCoreClient` call passed on to `ensureCore`. */
 const clientOptions = vi.hoisted(() => [] as unknown[]);

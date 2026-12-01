@@ -231,6 +231,8 @@ B7a4 keeps upstream #1576 deferred: no local-fallback question, answer file or H
 
 ## Named HTTP tokens
 
+The state credential inventory protects named and launch token digests, the serve key and sign-in folders including MCP OAuth. The paths for HTTP devices, model sharing, subscription OAuth and WhatsApp are reserved even when those facilities are absent. Direct reads ask for `state_secret` and mutations ask for `trust_config`. A retained owner key file supplied through `--api-key-file` at an arbitrary path outside the inventory keeps the read and sandbox policy of its location. For a temporary input file, `--api-key-file-delete` removes it before runtime startup.
+
 W15.1 launch tokens use the same named-token registry with a PID/start-time and target-server binding. Only the six fixed compatibility route entries in [http-launch-binding.ts](http-launch-binding.ts) are allowed; future member routes cannot expand them. The stored launch digest includes its binding, so an older server sharing the registry cannot accept the bearer by dropping metadata. Process identity is checked on authentication and continuing authorization, independently of the cached registry. `/api/capabilities` advertises `httpLaunchTokens: 1`; launch refuses to reuse a server without that enforcement. These tokens preserve named-caller visibility and incognito rules, without operator decisions or administration. A SIGKILL cannot run cleanup: its leftover digest is unusable when the launch process is gone and can be removed by name from the person's terminal.
 
 
@@ -414,3 +416,7 @@ The Trash mutation (`POST /api/sessions/{id}/trashed`) requires admin scope. Unk
 Trash mutation returns `409` / `turn_in_progress` for a live turn, including one detected inside the database write lock. `404` remains reserved for an unknown or invisible session; no flag is changed on a busy refusal.
 
 GET /api/sessions/{id} omits the store-internal birthId. The persisted birth identity remains unchanged; clients neither supply it nor use it to authorize writes.
+
+W17.1 delegates rewind preview/apply to [the shared runtime service](../runtime/session-rewind-service.ts), also used by terminal `/rewind`. Request/response fields and ingress scope/private-session rules stay in this area. The service rechecks live visibility, session birth identity, transcriptRev/planHash and status under the ordinary turn lock; skipped files, damaged copies and partial restore remain explicit. A rejected chat save preserves copies and progress and reports a stale/partial refusal. No archive or message-version route is added.
+
+Rewind fingerprints include a digest of the session birth as well as the transcript. A preview from a deleted birth cannot authorize a reimport with the same id, rows, timestamps and copies. The birth id itself is not exposed. Older fingerprints require a fresh preview.

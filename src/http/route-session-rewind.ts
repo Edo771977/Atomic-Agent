@@ -1,17 +1,10 @@
-import { releasePrivacyVault } from "../privacy/index.js";
 import type { ServerResponse } from "node:http";
 
-import type { ConversationTurn } from "../session/conversation-turn.js";
 import { planFork, questionRowIndex, type ForkRefusal } from "../session/session-fork.js";
-import { listRewindPoints, planRewind, type RewindRefusal } from "../session/session-rewind.js";
+import { listRewindPoints, type RewindRefusal } from "../session/session-rewind.js";
 import type { SessionState } from "../session/session-state.js";
-import {
-  applyFileRestore,
-  planFileRestore,
-  restorePlanHash,
-  uncoveredToolCalls,
-} from "../tools/os/fs/fs-checkpoint-restore.js";
-import { FileCheckpointStore, fileCheckpointsRoot, sha256Of } from "../tools/os/fs/fs-checkpoint-store.js";
+import { applySessionRewind, previewSessionRewind, sessionRewindDeps, type RewindOutcome } from "../runtime/session-rewind-service.js";
+import { canReadSession, serveWithheld } from "./serve-egress.js";
 import { openaiError } from "./openai-errors.js";
 import { readJsonBody, sendError, sendJson, type HandlerContext, type HttpHandler } from "./request-context.js";
 
@@ -89,7 +82,7 @@ export function createRewindHandler(preview: boolean): HttpHandler {
   return async (req, res, ctx) => {
     const point = await readPoint(req, res, ctx);
     if (point === null) return;
-    const { session, turnIndex, text, at } = point;
+    const { session, turnIndex, text } = point;
     const restoreConversation = point.body.conversation !== false;
     const restoreFiles = point.body.files !== false;
     if (!restoreConversation && !restoreFiles) {
@@ -122,143 +115,35 @@ export function createRewindHandler(preview: boolean): HttpHandler {
       sendError(res, 400, openaiError("expectTranscriptRev must be a non-empty string of at most 200 characters", "invalid_request_error", "expectTranscriptRev"));
       return;
     }
-    const plan = planRewind(session, turnIndex);
-    if (!plan.ok) return refuse(res, plan.code);
-    const store = checkpointStore(ctx);
-    const files = await planFileRestore(store, session.id, at, { skip, cwd: session.workingDir });
-    if (files.unknownSkip.length > 0) {
-      // `unknownSkip`: the paths exactly as sent, so a client need not parse the message (issue #87).
-      sendJson(res, 400, {
-        ...openaiError(
-          `skip names files with no saved copy since that question: ${files.unknownSkip.join(", ")}`,
-          "invalid_request_error",
-          "skip",
-          "skip_unknown",
-        ),
-        unknownSkip: files.unknownSkip,
-      });
+    const deps = sessionRewindDeps(ctx.runtime, "http");
+    // Ingress keeps its existing scope and private/unknown ordering. Recheck
+    // visibility and revocation when the service reloads under the turn lock.
+    deps.canAccess = (chat) => canReadSession(ctx, chat) && !serveWithheld(ctx, chat)() && ctx.stillAuthorized?.() !== false;
+    const options = { skip, acceptFailed: acceptFailed === true,
+      ...(typeof expectPlanHash === "string" ? { expectPlanHash } : {}),
+      ...(typeof expectTranscriptRev === "string" ? { expectTranscriptRev } : {}),
+    };
+    const outcome = preview
+      ? await previewSessionRewind(deps, session, turnIndex, text, options)
+      : await applySessionRewind(deps, session, turnIndex, restoreConversation ? (restoreFiles ? "all" : "conversation") : "files", text, options);
+    if (!outcome.ok) {
+      if (outcome.code === "session_not_found") return notFound(res, session.id);
+      if (outcome.code === "skip_unknown") {
+        sendJson(res, 400, { ...openaiError(
+          `skip names files with no saved copy since that question: ${outcome.unknownSkip!.join(", ")}`,
+          "invalid_request_error", "skip", "skip_unknown"), unknownSkip: outcome.unknownSkip });
+        return;
+      }
+      if (outcome.value === undefined) return refuse(res, outcome.code);
+      const { state: _state, text: _text, ...done } = outcome.value;
+      sendJson(res, 409, { ...openaiError(outcome.code === "restore_failed" ? REFUSAL_MESSAGES[outcome.code]
+        : `${REFUSAL_MESSAGES[outcome.code]} (the chat was not cut, but files were already put back: see restored and deleted)`,
+        "invalid_request_error", null, outcome.code), partial: true, ...done });
       return;
     }
-    const removed = session.turns.slice(turnIndex);
-    // The planHash binds the transcript too (issue #87): a turn another
-    // client completed since the preview changes it.
-    const hashOf = (filePlan: typeof files, chat: SessionState): string =>
-      restorePlanHash(filePlan, { priorQuestions: point.priorQuestions, expectText: text, transcriptRev: transcriptRev(chat, turnIndex) });
-    if (preview) {
-      sendJson(res, 200, {
-        id: session.id,
-        turnIndex,
-        text,
-        removed: removedCounts(removed),
-        // `error`: the file could not be checked now; the rollback would report it in `failed` (issue #80).
-        // `contentUnchecked`: a file not read, fingerprinted by its stat only (issue #87): `contentUncheckedReason` says why.
-        files: files.items.map((item) => ({
-          path: item.path,
-          action: item.action,
-          ...(item.blocked !== undefined ? { error: item.blocked } : {}),
-          ...(item.contentUnchecked ? { contentUnchecked: true, contentUncheckedReason: item.contentUncheckedReason } : {}),
-        })),
-        notRestorable: files.notRestorable,
-        incomplete: files.incomplete,
-        skipped: files.skipped,
-        uncovered: uncoveredToolCalls(removed),
-        filesOnly: true,
-        planHash: hashOf(files, session),
-        transcriptRev: transcriptRev(session, turnIndex),
-      });
-      return;
-    }
-    // `files: false` takes back only the conversation.
-    // Issue #74: the restore and the save run under the chat's turn lock,
-    // so a turn sent meanwhile queues behind the rewind instead of being
-    // overwritten by it. Checked and queued in one tick: nothing can start
-    // between the two.
-    if (ctx.runtime.turnController.isBusy(session.id)) return refuse(res, "turn_in_progress");
-    // The same point on a reloaded chat: refused when its transcript moved
-    // on since the request was checked, or with planRewind's own code.
-    const replan = (chat: SessionState): ReturnType<typeof planRewind> =>
-      sameTranscript(chat, session) ? planRewind(chat, turnIndex, text) : { ok: false, code: "point_mismatch" };
-    let applied = files;
-    const outcome = await ctx.runtime.turnController.enqueue({
-      sessionId: session.id,
-      origin: "http",
-      run: async (): Promise<RewindOutcome> => {
-        // The chat as it is now. Only its transcript matters: an unrelated
-        // write (a next-step suggestion, a title) is no reason to refuse.
-        const current = ctx.runtime.sessionStore.load(session.id);
-        const before = current === null ? null : replan(current);
-        if (current === null || before === null) return { refused: "point_mismatch" };
-        if (!before.ok) return { refused: before.code };
-        // Planned again under the lock (issue #80): the disk may have
-        // changed since the request was checked, a file blocked then (a
-        // lock, a permission) may be free now.
-        if (restoreFiles || expectPlanHash !== undefined) {
-          applied = await planFileRestore(store, session.id, at, { skip, cwd: session.workingDir });
-        }
-        // Issue #83: not what the preview showed; refused before anything changes.
-        if (typeof expectPlanHash === "string" && hashOf(applied, current) !== expectPlanHash) return { refused: "plan_changed" };
-        const checkedRev = transcriptRev(current, turnIndex);
-        if (typeof expectTranscriptRev === "string" && checkedRev !== expectTranscriptRev) return { refused: "plan_changed" };
-        // A compaction started on this chat would summarise the rows removed.
-        if (restoreConversation) ctx.runtime.cancelSessionCompaction(session.id);
-        const done = restoreFiles
-          ? await applyFileRestore(store, session.id, applied)
-          : { restored: [], deleted: [], failed: [] };
-        // Issue #77: a file that did not go back keeps the point and every
-        // copy, so the rollback can be retried; cutting the chat or dropping
-        // the copies now would lose the only way back.
-        if (done.failed.length > 0 && acceptFailed !== true) return { refused: "restore_failed", done };
-        // Planned again from the stored chat right before the save, with no
-        // await between: a turn another process started during the restore
-        // refuses, and a write that left the transcript alone is kept.
-        const latest = ctx.runtime.sessionStore.load(session.id);
-        // Rows after the point rewritten meanwhile by another process, the
-        // count kept, slip past sameTranscript: compare the whole revision
-        // with the one checked above (issue #87).
-        if (latest !== null && transcriptRev(latest, turnIndex) !== checkedRev) return { refused: "plan_changed", done };
-        const final = latest === null ? null : replan(latest);
-        if (final === null || !final.ok) return { refused: final?.code ?? "point_mismatch", done };
-        // Files-only retains all chat state and copies after the same
-        // in-lock transcript and restore checks as an ordinary rewind.
-        if (!restoreConversation) return { done };
-        ctx.runtime.sessionStore.save(final.state);
-        releasePrivacyVault(session.id);
-        ctx.runtime.sessionStore.clearTurnProgress(session.id);
-        // The turns those copies belong to are gone.
-        await store.dropSince(session.id, at);
-        return { done };
-      },
-    });
-    if (outcome.refused !== undefined) {
-      if (outcome.done === undefined) return refuse(res, outcome.refused);
-      // Files were already put back; the chat was not cut. Say both:
-      // unlike every other 409 here, this one changed something.
-      sendJson(res, 409, {
-        ...openaiError(
-          outcome.refused === "restore_failed"
-            ? REFUSAL_MESSAGES[outcome.refused]
-            : `${REFUSAL_MESSAGES[outcome.refused]} (the chat was not cut, but files were already put back: see restored and deleted)`,
-          "invalid_request_error",
-          null,
-          outcome.refused,
-        ),
-        partial: true,
-        ...outcome.done,
-        notRestorable: restoreFiles ? applied.notRestorable : [],
-        incomplete: restoreFiles && applied.incomplete,
-        skipped: restoreFiles ? applied.skipped : [],
-      });
-      return;
-    }
-    sendJson(res, 200, {
-      id: session.id,
-      text,
-      ...outcome.done,
-      ...(!restoreConversation && outcome.done.failed.length > 0 ? { partial: true } : {}),
-      notRestorable: restoreFiles ? applied.notRestorable : [],
-      incomplete: restoreFiles && applied.incomplete,
-      skipped: restoreFiles ? applied.skipped : [],
-    });
+    if (preview) { sendJson(res, 200, { id: session.id, ...outcome.value }); return; }
+    const { state: _state, ...done } = outcome.value as RewindOutcome;
+    sendJson(res, 200, { id: session.id, ...done, ...(!restoreConversation && done.failed.length > 0 ? { partial: true } : {}) });
   };
 }
 
@@ -267,25 +152,6 @@ const MAX_SKIP = 1000;
 function isSkipList(value: unknown): value is string[] {
   return Array.isArray(value) && value.length <= MAX_SKIP && value.every((path) => typeof path === "string" && path.length > 0);
 }
-
-/**
- * The transcript a preview showed (issue #87): how many rows the chat
- * has and a sha256 of every row from the point on (kind, text, tool
- * calls, times). Titles and other metadata are not part of it.
- */
-function transcriptRev(chat: SessionState, turnIndex: number): string {
-  return sha256Of(Buffer.from(JSON.stringify({ rows: chat.turns.length, after: chat.turns.slice(turnIndex) }), "utf8"));
-}
-
-/** Same rows as when the request was checked (a turn appends rows, a compaction or rollback removes some). */
-function sameTranscript(a: SessionState, b: SessionState): boolean {
-  return a.turns.length === b.turns.length && a.turns.at(-1)?.at === b.turns.at(-1)?.at && a.turns.at(-1)?.kind === b.turns.at(-1)?.kind;
-}
-
-type RestoreDone = Awaited<ReturnType<typeof applyFileRestore>>;
-type RewindOutcome =
-  | { refused?: undefined; done: RestoreDone }
-  | { refused: RewindRefusal | "restore_failed" | "plan_changed"; done?: RestoreDone };
 
 export function createForkSessionHandler(): HttpHandler {
   return async (req, res, ctx) => {
@@ -345,20 +211,6 @@ async function readPoint(
     return null;
   }
   return { session, turnIndex, priorQuestions: prior, text: row.text, at: row.at, body: body ?? {} };
-}
-
-function removedCounts(rows: readonly ConversationTurn[]): { questions: number; replies: number } {
-  let questions = 0;
-  let replies = 0;
-  for (const row of rows) {
-    if (row.kind === "user" && row.steered !== true) questions += 1;
-    if (row.kind === "assistant_reply" && row.progressNote !== true && row.stopped !== true) replies += 1;
-  }
-  return { questions, replies };
-}
-
-function checkpointStore(ctx: HandlerContext): FileCheckpointStore {
-  return new FileCheckpointStore(fileCheckpointsRoot(ctx.runtime.config.paths.stateDir));
 }
 
 function refuse(res: ServerResponse, code: Refusal): void {
