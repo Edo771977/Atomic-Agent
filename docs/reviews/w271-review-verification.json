@@ -1,0 +1,116 @@
+{
+  "status": "passed",
+  "reviewed_head": "269b38b135b1d5f36b3f06fa6bc56d9149b05a21",
+  "base_after_merge": "fb3763f975f64e03520bc95d6c158fd6621875ff",
+  "implementation_after_merge": "88dc193b0",
+  "corrections": {
+    "F1": "4594c738a",
+    "F2": "554fa6190",
+    "F3": "62173583a"
+  },
+  "platform": "native Windows",
+  "workers": 1,
+  "checks": {
+    "lint": {
+      "command": "npm run lint",
+      "exit_code": 0
+    },
+    "imports": {
+      "command": "npm run imports:check",
+      "exit_code": 0,
+      "modules": 2835,
+      "edges": 11901,
+      "runtime_cycles": 0,
+      "exceptions": 0
+    },
+    "test_types": {
+      "command": "npm run typecheck:tests",
+      "exit_code": 0,
+      "roots": 5686,
+      "test_tsx": 133,
+      "existing_debt": 665,
+      "new_errors": 0
+    },
+    "docs": {
+      "command": "npm run docs:check",
+      "exit_code": 0,
+      "active_files": 424,
+      "instruction_files": 21
+    },
+    "windows_manifest": {
+      "file": "scripts/run-windows-core-tests.test.ts",
+      "included_in_focused": true
+    }
+  },
+  "not_claimed": [
+    "full Linux suite",
+    "full native Windows manifest run",
+    "live providers",
+    "independent review",
+    "merge approval"
+  ],
+  "node": "v26.13.1",
+  "focused": {
+    "files": 23,
+    "tests": 375,
+    "passed": 375,
+    "failed": 0,
+    "pending": 0,
+    "files_run": [
+      "scripts/run-windows-core-tests.test.ts",
+      "src/cli/usage-command-boundaries.test.ts",
+      "src/cli/usage-command.test.ts",
+      "src/config/config-file.test.ts",
+      "src/http/route-side-question.test.ts",
+      "src/runtime/bootstrap-fusion-seams.test.ts",
+      "src/runtime/incognito-sessions.test.ts",
+      "src/runtime/llm-fallback-seam.test.ts",
+      "src/runtime/side-question.test.ts",
+      "src/runtime/usage-history-ownership.test.ts",
+      "src/runtime/usage-history-privacy.test.ts",
+      "src/session/usage-history-fork.test.ts",
+      "src/session/usage-history-io.test.ts",
+      "src/session/usage-history-report.test.ts",
+      "src/session/usage-history.test.ts",
+      "src/session/usage-meter.test.ts",
+      "src/agent/step/step-answer-continuation.test.ts",
+      "src/agent/step/step-inference.test.ts",
+      "src/agent/step/step-repair-template-execution.test.ts",
+      "src/runtime/composition/runtime-inference.test.ts",
+      "src/runtime/composition/runtime-tool-catalog.test.ts",
+      "src/tools/fusion/fusion-resume-accounting.test.ts",
+      "src/tools/fusion/turn-budget.test.ts"
+    ],
+    "command": "npx vitest run <files_run> --maxWorkers=1 --reporter=json",
+    "loopback_access": true
+  },
+  "final_fixture_check": {
+    "file": "src/runtime/usage-history-ownership.test.ts",
+    "tests": 7,
+    "passed": 7,
+    "reason": "rerun after completing the typed slice fixture; no production behavior change"
+  },
+  "fail_before": {
+    "F1": {
+      "ownership_cases": 7,
+      "step_owner_assertion": 1,
+      "http_sandbox_failure_excluded": true
+    },
+    "F2": {
+      "served_model_cases": 3
+    },
+    "F3": {
+      "initial_embedded_cases": 6,
+      "intermediate_pattern_cases": 3,
+      "readable_controls": 4
+    }
+  },
+  "sqlite_timeout": {
+    "configured_busy_timeout_ms": 250,
+    "end_to_end_ceiling_claimed": false,
+    "independent_review_observed_ms": [
+      343.0553,
+      369.0426
+    ]
+  }
+}

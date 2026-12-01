@@ -110,6 +110,8 @@ The official installer (`curl … atomicagent.io/install`) and upstream's releas
 
 Everything below exists only in this fork. Links are to the fork's pull requests.
 
+W27.1 ports upstream #1831 as local usage history with atomic-agent usage. Provider-reported cost and estimates stay separate; session seeds, worker forwarding and resumed Fusion totals are not counted again. Only new text completions with a known ordinary owner can persist; incognito and unknown owners do not write history. History and its artifacts are protected and bounded, with a SQLite transaction serializing successful JSON updates and automatic crash lock release. Optional recording can omit calls on I/O failure or SQLite contention; its 250 ms busy timeout is not an end-to-end time limit. It is not a billing ledger. IDs use a declared privacy projection, and marked tool children cannot read cross-session history. No telemetry or later W27 ports are enabled. [Source map, fail-before and verification](../reviews/w271-local-usage.md).
+
 ## Mailbox-triggered tasks
 
 The TUI lists the fork’s active shortcuts under `/help`; Ctrl+R opens the model and run-mode controls. Searching for Fusion also shows the run-mode switch. See the [terminal interface](tui.md).
