@@ -443,7 +443,7 @@ export function connectRuntimeFallback(
     /** Today's spend over every session, and the daily ceiling's source (ATO-649). */
     dailySpend?: DailySpendStore;
     /** Tokens and spend per day and model, for `atomic-agent usage` (ATO-2352). */
-    usageHistory?: Pick<UsageHistoryStore, "record">;
+    usageHistory?: Pick<UsageHistoryStore, "record"> & Partial<Pick<UsageHistoryStore, "contextFor">>;
     /** Fail closed when no ordinary owning session is known. */
     captureUsageHistory?: (sessionId: string | undefined) => (() => boolean) | undefined;
     resolveModelPricing: RuntimeModelContext["resolveModelPricing"];
@@ -497,7 +497,13 @@ export function connectRuntimeFallback(
   // history, local ones included (their tokens come from the timings).
   const beginUsageHistory = (ownerSessionId: string | undefined) => {
     let permitted: (() => boolean) | undefined;
-    try { permitted = deps.captureUsageHistory?.(ownerSessionId); } catch { /* fail closed */ }
+    let context: ReturnType<UsageHistoryStore["contextFor"]>;
+    let owner: string | undefined;
+    try {
+      owner = ownerSessionId === undefined ? undefined : sessionUsage?.ownerSessionId(ownerSessionId) ?? ownerSessionId;
+      permitted = deps.captureUsageHistory?.(owner);
+      if (permitted && owner !== undefined) context = usageHistory?.contextFor?.(owner);
+    } catch { permitted = undefined; }
     return (result: CompletionResult, servedProviderId: string): void => {
       try {
         if (!usageHistory || permitted?.() !== true) return;
@@ -511,6 +517,8 @@ export function connectRuntimeFallback(
           providerId: servedProviderId,
           modelId: result.modelId,
           usage: metered,
+          ...(owner !== undefined ? { sessionId: owner } : {}),
+          ...(context !== undefined ? { context } : {}),
           ...billing,
           price: priceCompletion({ ...(result.usage ? { usage: result.usage } : {}), ...(model ? { model } : {}), ...billing }),
         });

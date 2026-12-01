@@ -618,6 +618,7 @@ export async function createAgentRuntime(
     path: join(config.paths.stateDir, USAGE_HISTORY_FILE_NAME),
     resetHourUtc: () => getConfig().llm?.costTracking?.dailyResetHourUtc ?? 0,
     knownSecrets: () => runtimeKnownSecrets(getConfig()),
+    workingDirOf: id => sessionStore.loadPolicySubject(id)?.workingDir,
   });
   const sessionUsage = new SessionUsageLedger({
     onChange: (sessionId, usage) => {
