@@ -120,6 +120,43 @@ implementation checks do not constitute an approval. W18.1a remains waiting.
 
 ## Verification
 
+The second independent review was positive on `4b5d9d30cc329dc9ffc03414260cf7ff704f402a`.
+Its subsequent CI run `46612136467`, job `142519975433`, had 48,549 passes,
+134 skips and one real failure: the historical W10.1 text-contract snapshot was
+using the live catalog. The sole diff was the intended PPTX summary change and
+the corresponding prefix hash (`de6dcd6c...` to `ae8049f3...`). The snapshot was
+not updated or replaced by a current-catalog test.
+
+Shared fixture commit `a3296f1d0f2cb84316811ce77abd95481ed1284a` freezes all 123
+descriptors at the pre-W16/pre-W18 baseline `7e5f3d256d4ac61b5eaeddc0c9e163b1e7283e58`.
+Extraction used the frozen W16 catalog `7ee26e390c3b1bf251f78465956607f46cc75055`,
+omitting only `conversation.history` during extraction, not at test time. Its
+serialized catalog SHA-256 is `dc21fb73ca7de7f6ac0a0b4d6898e680011215f79a723941e2af00b55e44da82`.
+The complete historical snapshot matches byte for byte, including prefix SHA-256
+`de6dcd6c706e5b0504b87c0c00e3d74327fe97f6a289341f683b1bd66f77d374`.
+
+Both ports can import `PRE_W16_W18_TOOL_DESCRIPTORS` from
+`src/llm/grammar/fixtures/pre-w16-w18-tool-descriptors.js`; its adjacent JSON is
+fixed repository data and every nested value is frozen. Loader follow-up
+`e7392be23ef3cd1e900ffa94e849d6c427dcdbb1` uses fixed-file access compatible with
+the fork's ES2022 compilation (JSON import attributes are not supported there).
+The historical test additionally pins descriptor count and the entire catalog
+checksum, with no reads of personal state or real provider calls.
+
+`pptx-catalog-stability.test.ts` separately checks the live PPTX descriptor against
+the explicit approved delta from that baseline: full/compact summaries, args
+sketch and layout schema only. It checks full and compact prompt bytes, unchanged
+prefix bytes across turns, exact OpenAI body serialization and wire name/schema,
+and the existing refusal to enable strict nested-tool conversion. It selects the
+live PPTX descriptor alone, so adding `conversation.history` in W16 does not
+invalidate this control or the historical golden.
+
+Main `13c49e6e77b18b079686eff2412ad6ce31dfd3e7` was integrated exactly once in
+`49a02baafa0c726b24123149907e42559eed5ab6`, alongside the functional historical-test
+fix. Main's CI Windows timeout changes, tests and other series' documentation
+were retained without manual rewrites. The new head requires fresh delta review
+and CI; the earlier positive verdict remains tied to its old SHA.
+
 Use Node >=25.7 and `npm ci`. All targeted Vitest commands use one worker and
 inert fixtures. The final gate and Windows classification are recorded with the
 PR's exact head; no independent approval or merge is claimed here.
@@ -129,5 +166,5 @@ npm run lint
 npm run imports:check
 npm run typecheck:tests
 npm run docs:check
-npx vitest run src/tools/os/pptx src/tools/os/ooxml src/tools/os/fs/fs-checkpoint-store.test.ts src/tools/os/fs/fs-checkpoint-targets.test.ts src/tools/read-scope/office-image-taint.test.ts src/tools/read-scope/read-scope-approval.test.ts src/tools/tool-contract-conformance.test.ts src/tools/os/os-tools.test.ts src/agent/tool-resource-class.test.ts src/llm/grammar/build-grammar.test.ts src/llm/provider/openai/strict-tool-schema.test.ts src/prompt --maxWorkers=1
+npx vitest run src/tools/os/pptx src/tools/os/ooxml src/tools/os/fs/fs-checkpoint-store.test.ts src/tools/os/fs/fs-checkpoint-targets.test.ts src/tools/read-scope/office-image-taint.test.ts src/tools/read-scope/read-scope-approval.test.ts src/tools/tool-contract-conformance.test.ts src/tools/os/os-tools.test.ts src/agent/tool-resource-class.test.ts src/llm/grammar/build-grammar.test.ts src/llm/grammar/text-contract.test.ts src/llm/provider/openai/strict-tool-schema.test.ts src/prompt --maxWorkers=1
 ```
