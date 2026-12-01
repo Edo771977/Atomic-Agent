@@ -24,8 +24,6 @@ import { policyCallRefusal, createPolicyEvaluation } from "../policy/policy-enfo
 import type { ResolvedModelMode } from "../llm/model-mode.js";
 
 export interface ToolContext {
-  /** Host-only receipt capability for this builtin invocation; never tool args. */
-  officePublication?: import("./os/office/office-publication.js").OfficePublicationCall;
   /** Installed by read-scope decoration; checks resolved fetch/pull/clone sources before transfer. */
   checkGitRemoteRead?: (urls: readonly string[], repoRoot: string) => Promise<void>;
   /** Trusted channel adapter flag. Guest calls cannot use the web fetch browser fallback. */
@@ -48,6 +46,8 @@ export interface ToolContext {
   sessionId: string;
   stepIndex: number;
   signal: AbortSignal;
+  /** Host-only receipt capability for this builtin invocation; never tool args. */
+  officePublication?: import("./os/office/office-publication.js").OfficePublicationCall;
   /**
    * The turn's tool role (`tool-roles.ts`), when the step knows it.
    * `tool.view` reads it to tell a tool that is already described in

@@ -103,6 +103,30 @@ and/or manifest paths. Other series' entries are retained, and new Windows
 whole-file tests are adjacent to the HTTP/Office group, not prepended to the
 supplemental list. Final base/head and actual merge-tree checks belong in the PR.
 
+Main `8bf309eb6119270e4efd685de31ab11af504e2eb` was integrated once, without
+conflicts, in `e3067a95166450795cbf27a6ce3a9e3e15f4efa0` after adaptation
+`b7d426652b20df06e51ba88733def68c716fe283`. This retains #375's loop handling,
+#374's guest field and #357's registrations. The final manifest is exactly
+main's multiset plus the five Office test files; no entry or multiplicity was
+dropped. The protected PPTX block from the first signal check through actual
+publication/restore is byte-identical to #364 (SHA-256
+`0d90c35785546d97459980f36ddd4aff5ce0fca5529e86decd1ae20b18a77014`).
+The complete `office-write.ts` helper is also unchanged.
+
+A later open-PR inventory found production overlap with #380
+`e7703fb6cfa166bc0a061820ca55af61b0d17056`, #379
+`4032ce3f60755dc8100131960c5cffa3bc6cc432`, and updated #368
+`11c1344e159e6bff0e7b946288637120b903682b`. The first two merge trees were
+clean. #368 had one declaration-placement conflict: both branches inserted a
+field at the start of ToolContext. Moving only the Office field beside `signal`
+preserves guest, #368's masker and the Office capability. ES2022 transpilation
+before/after is byte-identical (emitted JS SHA-256
+`8a3bbc14d03683e4851b4ff174087215d5819bb0c49a2b73230538f6b2dd0926`).
+Final tree checks are recorded in the PR. Updated #351
+`6ddce8acf0f07616b6ecb1dd65022c24d48be57e` also merges cleanly; its CLI barrier
+is not copied. #378/#381/#382 share documentation/manifest paths only, and
+#383 has no overlapping file.
+
 No filesystem guarantees were strengthened by metadata. The #364 adjacent
 exclusive temporary + rename path, last signal recheck, released temporary
 ownership, byte/ZIP/image limits and documented race/Windows ACL limits remain.
@@ -110,7 +134,7 @@ No hard-link requirement or new parallel publication primitive was introduced.
 
 ## Verification commands
 
-Before integrating the later main, the complete command below finished with
+Before integrating the later main, the initial area selection finished with
 1,834 passed, 14 failed and 65 skipped in 180 files. All 14 failures were in
 unchanged `scoped-auth.test.ts`, `http-token-store.test.ts` and
 `mcp-http-deferred.test.ts`. Running those same three files in a detached,
@@ -125,7 +149,14 @@ files, including all three real writers, same-chat FIFO scopes, multiple roles,
 launch, secret masking, event-stream isolation and late results. Lint, import,
 test-type and docs checks passed, with 665 existing type debts and no new error.
 The quarantine check reported zero active entries. The final integrated head
-requires its own validation and independent review, as recorded in the PR.
+was then tested independently of that initial run: **1,935 passed, the same
+14 failed and 65 skipped in 187 files** on `e3067a951`. This includes all 41
+Office protocol controls, #375's real HTTP seams and tagged/loop tests, #374's
+guest/address tests, and 47 functional W10.2 comparisons. The 65 skips consist
+of its 63 dedicated-CI cost cases and one existing Windows token-store and
+rewind-IO case each. All failed names/initial errors match the exact base.
+Four static gates and quarantine check pass on that integrated code; the final
+declaration-placement/receipt delta receives its own checks as stated in the PR.
 
 The PR records counts, exact head, Windows classifications and any failures;
 this receipt does not turn a skipped or failing broad suite into a green one.
@@ -135,7 +166,7 @@ npm run lint
 npm run imports:check
 npm run typecheck:tests
 npm run docs:check
-npx vitest run src/http src/tools/os/office src/tools/os/pptx src/tools/os/ooxml src/tools/read-scope/office-image-taint.test.ts src/tools/read-scope/read-scope-approval.test.ts src/tools/tool-output-secrets.test.ts src/tools/tool-contract-conformance.test.ts src/agent/batch-executor.test.ts src/agent/dispatch src/agent/step-executor.test.ts src/agent/step/step-main-parity.test.ts src/runtime/turn-controller.test.ts src/runtime/composition/runtime-turn-service.test.ts src/llm/grammar/text-contract.test.ts src/prompt/pptx-catalog-stability.test.ts scripts/run-windows-core-tests.test.ts --maxWorkers=1
+npx vitest run src/http src/tools/os/office src/tools/os/pptx src/tools/os/ooxml src/tools/read-scope/office-image-taint.test.ts src/tools/read-scope/read-scope-approval.test.ts src/tools/tool-output-secrets.test.ts src/tools/tool-contract-conformance.test.ts src/agent/batch-executor.test.ts src/agent/dispatch src/agent/step-executor.test.ts src/agent/step/step-main-parity.test.ts src/agent/agent-loop-breaker-summary.test.ts src/agent/step/tagged-tool-call-admission.test.ts src/agent/step/tagged-tool-call-reply.test.ts src/tools/os/web/web-guest-browser.test.ts src/tools/os/web/web-fetch-ssrf-guard-embedded.test.ts src/runtime/turn-controller.test.ts src/runtime/composition/runtime-turn-service.test.ts src/llm/grammar/text-contract.test.ts src/prompt/pptx-catalog-stability.test.ts scripts/run-windows-core-tests.test.ts --maxWorkers=1
 ```
 
 The W10.2 cost cases run in their dedicated CI job with the unchanged 1.20×
