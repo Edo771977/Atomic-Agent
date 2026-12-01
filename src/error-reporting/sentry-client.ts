@@ -7,7 +7,6 @@ import {
 import type { ScrubbedErrorEvent } from "./error-scrubber.js";
 import {
   buildEnvelope,
-  buildFingerprint,
   buildSentryAuthHeader,
   type ErrorReportDimensions,
 } from "./sentry-envelope.js";
@@ -84,15 +83,14 @@ export class SentryClient {
       // ATO-1286: one install repeating one failure must not flood the
       // project. Keyed on the fingerprint the envelope attaches; dropped
       // before any envelope is built.
-      const key = sentryGroupingKey(buildFingerprint(event));
-      if (!this.rateLimiter.shouldSend(key)) return;
-      const { body } = buildEnvelope(this.options.dsn, event, {
+      const envelope = buildEnvelope(this.options.dsn, event, {
         installId: this.options.installId,
         release: this.options.release,
         platform: this.options.platform,
         ...dimensionMeta(this.options.dimensions),
-      });
-      const promise = this.send(body)
+      }, fingerprint => this.rateLimiter.shouldSend(sentryGroupingKey(fingerprint)));
+      if (!envelope) return;
+      const promise = this.send(envelope.body)
         .catch((err) => {
           this.options.logger?.warn("error-reporting: send failed", {
             error: err instanceof Error ? err.message : String(err),

@@ -37,6 +37,7 @@ export const externalCriticalFiles = [
   'src/tools/os/git/git-transport-guard.test.ts',
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
+  'src/error-reporting/upstream-reason-fingerprint.test.ts',
   'src/error-reporting/subscription-cli-expected.test.ts',
   'src/error-reporting/socket-error.test.ts',
   'src/error-reporting/error-reporter-stdio-guard.test.ts',

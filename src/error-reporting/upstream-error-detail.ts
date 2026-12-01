@@ -34,30 +34,37 @@
  * row, on this machine only.
  */
 
-export type UpstreamReason =
-  | "context_overflow"
-  | "out_of_credit"
-  | "key_refused"
-  | "missing_thought_signature"
-  | "missing_reasoning_content"
-  | "tool_result_missing"
-  | "tool_result_orphan"
-  | "tools_unsupported"
-  | "tool_schema_invalid"
-  | "tool_name_invalid"
-  | "must_end_with_user"
-  | "trailing_whitespace"
-  | "roles_must_alternate"
-  | "empty_content"
-  | "reasoning_param"
-  | "temperature"
-  | "max_tokens"
-  | "unsupported_parameter"
-  | "image_unsupported"
-  | "model_not_found"
-  | "request_too_large"
-  | "malformed_body"
-  | "other";
+const UPSTREAM_REASONS = [
+  "context_overflow",
+  "out_of_credit",
+  "key_refused",
+  "missing_thought_signature",
+  "missing_reasoning_content",
+  "tool_result_missing",
+  "tool_result_orphan",
+  "tools_unsupported",
+  "tool_schema_invalid",
+  "tool_name_invalid",
+  "must_end_with_user",
+  "trailing_whitespace",
+  "roles_must_alternate",
+  "empty_content",
+  "reasoning_param",
+  "temperature",
+  "max_tokens",
+  "unsupported_parameter",
+  "image_unsupported",
+  "model_not_found",
+  "request_too_large",
+  "malformed_body",
+  "other",
+] as const;
+export type UpstreamReason = (typeof UPSTREAM_REASONS)[number];
+const upstreamReasonSet: ReadonlySet<string> = new Set(UPSTREAM_REASONS);
+
+export function isUpstreamReason(value: unknown): value is UpstreamReason {
+  return typeof value === "string" && upstreamReasonSet.has(value);
+}
 
 export interface UpstreamErrorDetail {
   upstreamReason?: UpstreamReason;
