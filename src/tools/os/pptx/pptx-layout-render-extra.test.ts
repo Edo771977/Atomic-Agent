@@ -62,6 +62,18 @@ describe("the ATO-2444 layouts", () => {
 });
 
 describe("helpers", () => {
+  it.each([
+    ["2026-03-15: Launch", ["2026-03-15", "Launch"]],
+    ["2026-03 - Launch", ["2026-03", "Launch"]],
+    ["Q1 2026 - Launch", ["Q1 2026", "Launch"]],
+    ["Step 2: Go-to-market", ["Step 2", "Go-to-market"]],
+    ["2026-03-15", ["", "2026-03-15"]],
+    ["Go-to-market", ["", "Go-to-market"]],
+    ["Step-by-step", ["", "Step-by-step"]],
+    ["Heading: prose", ["", "Heading: prose"]],
+  ])("recognizes only a complete timeline marker in %s", (text, expected) => {
+    expect(timelineStep(text as string)).toEqual(expected);
+  });
   it("splits a comparison at its second heading and a step at its marker", () => {
     const [left, right] = comparisonSides(["A", "  a1", "B", "  b1", "  b2"].map(parseBullet));
     expect(left.map((b) => b.text)).toEqual(["A", "a1"]);

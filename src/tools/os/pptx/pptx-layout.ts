@@ -1,6 +1,7 @@
 import type { PptxBullet, PptxSlideSpec } from "./pptx-spec.js";
 import { checkNotesBudget } from "./pptx-budget.js";
 import { bulletsThatFit, comparisonBulletsThatFit, comparisonSides, textAreaOf, timelineBulletsThatFit, twoColumnBulletsThatFit } from "./pptx-text-fit.js";
+import { timelineStep } from "./pptx-timeline.js";
 export { splitColumns } from "./pptx-text-fit.js";
 
 /**
@@ -35,12 +36,6 @@ const BIG_NUMBER_MAX_CHARS = 12;
 const TABLE_LED_MAX_BULLETS = 2;
 /** A timeline reads at a glance with three to six steps. */
 const TIMELINE_STEPS = { min: 3, max: 6 };
-/** "2024: …", "Q3 - …", "Jan 2026: …", "Step 2: …", "Phase 1: …", "Week 3: …", "v1.0: …" (any dash or a colon). */
-const MONTH = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\.?";
-const STEP_LIKE = new RegExp(
-  `^(?:\\d{4}|[QH][1-4](?:\\s?\\d{2,4})?|${MONTH}(?:\\s\\d{1,4})?|(?:Step|Phase|Stage|Week|Day|Month|Sprint|Milestone)\\s\\d{1,3}|v\\d+(?:\\.\\d+)*)\\s*[:\\-\u2013\u2014]\\s*\\S`,
-  "i",
-);
 
 /** "42%", "$1.2M", "3x", "10,000", "+18 pts", "~2.5bn": a headline that is one figure. */
 const NUMBER_LIKE =
@@ -63,7 +58,7 @@ export function isTimelineLike(bullets: readonly PptxBullet[]): boolean {
   return (
     bullets.length >= TIMELINE_STEPS.min &&
     bullets.length <= TIMELINE_STEPS.max &&
-    bullets.every((b) => b.level === 0 && STEP_LIKE.test(b.text))
+    bullets.every((b) => b.level === 0 && timelineStep(b.text)[0] !== "")
   );
 }
 
