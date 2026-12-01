@@ -18,9 +18,11 @@ import type { PptxBullet, PptxSlideSpec } from "./pptx-spec.js";
 import { tableShape } from "./pptx-table.js";
 import { comparisonSides } from "./pptx-text-fit.js";
 import type { PptxPalette } from "./pptx-theme.js";
-import { SLIDE_HEIGHT, xfrm, type Box } from "./pptx-xml.js";
+import { xfrm, type Box } from "./pptx-xml.js";
+import { timelineGeometry, timelineStep, TIMELINE_LEAD_HEIGHT } from "./pptx-timeline.js";
 
 export { comparisonSides };
+export { timelineStep } from "./pptx-timeline.js";
 
 /**
  * The layouts ATO-2444 added: a section header, a two-sided comparison,
@@ -80,36 +82,26 @@ export function comparisonSlide(slide: PptxSlideSpec, palette: PptxPalette): str
   return shapes.join("");
 }
 
-/** "2024: Launch" → ["2024", "Launch"]; a step without a marker keeps its text whole. */
-export function timelineStep(text: string): [string, string] {
-  const m = /^(.{1,24}?)\s*[:\-–—]\s*(.+)$/su.exec(text);
-  return m ? [m[1]!.trim(), m[2]!.trim()] : ["", text];
-}
-
 /** Steps along a line: a dot per step, its marker above in the accent colour, its text below. */
 export function timelineSlide(slide: PptxSlideSpec, palette: PptxPalette): string {
   const steps = slide.bullets;
   const n = Math.max(1, steps.length);
-  const lineY = BODY_BOX.y + 1_371_600;
-  const slot = BODY_BOX.cx / n;
-  const dot = 228_600;
+  const { lineY } = timelineGeometry(n);
   const shapes = [headerShapes(slide.title, palette), rect(30, "Line 29", { x: BODY_BOX.x, y: lineY - 19_050, cx: BODY_BOX.cx, cy: 38_100 }, palette.muted)];
   const texts: string[] = [];
   steps.forEach((step, i) => {
     const [mark, body] = timelineStep(step.text);
-    const cx = BODY_BOX.x + slot * i + slot / 2;
+    const { dot, cx, markBox, bodyBox, fontPt } = timelineGeometry(n, i);
     shapes.push(rect(31 + i, `Step ${i + 1}`, { x: cx - dot / 2, y: lineY - dot / 2, cx: dot, cy: dot }, palette.accent, "ellipse"));
-    const markBox: Box = { x: BODY_BOX.x + slot * i, y: lineY - 868_680, cx: slot, cy: 640_080 };
-    const bodyBox: Box = { x: markBox.x + 45_720, y: lineY + 274_320, cx: slot - 91_440, cy: SLIDE_HEIGHT - lineY - 594_360 };
     if (mark.length > 0) {
       shapes.push(textBoxShape(40 + i, `Marker ${i + 1}`, markBox, plainParagraph(colouredRun(mark, palette.accent, ' sz="2000" b="1"'), "ctr")));
     }
-    texts.push(plainParagraph(colouredRun(body, palette.text, ` sz="${n > 4 ? 1400 : 1600}"`), "ctr"));
+    texts.push(plainParagraph(colouredRun(body, palette.text, ` sz="${fontPt * 100}"`), "ctr"));
     if (i > 0) shapes.push(textBoxShape(50 + i, `Step text ${i + 1}`, bodyBox, texts[i]!));
     else shapes.push(placeholderShape(3, "Content 2", BODY_PH, bodyBox, `<a:bodyPr anchor="t">${AUTOFIT}</a:bodyPr>`, texts[0]!));
   });
   if (slide.subtitle !== undefined) {
-    shapes.push(textBoxShape(10, "Lead 9", { ...BODY_BOX, cy: 548_640 }, plainParagraph(colouredRun(slide.subtitle, palette.muted, ' sz="2000" i="1"'))));
+    shapes.push(textBoxShape(10, "Lead 9", { ...BODY_BOX, cy: TIMELINE_LEAD_HEIGHT }, plainParagraph(colouredRun(slide.subtitle, palette.muted, ' sz="2000" i="1"'))));
   }
   return shapes.join("");
 }

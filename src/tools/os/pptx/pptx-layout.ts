@@ -1,6 +1,6 @@
 import type { PptxBullet, PptxSlideSpec } from "./pptx-spec.js";
 import { checkNotesBudget } from "./pptx-budget.js";
-import { bulletsThatFit, comparisonBulletsThatFit, comparisonSides, textAreaOf, twoColumnBulletsThatFit } from "./pptx-text-fit.js";
+import { bulletsThatFit, comparisonBulletsThatFit, comparisonSides, textAreaOf, timelineBulletsThatFit, twoColumnBulletsThatFit } from "./pptx-text-fit.js";
 export { splitColumns } from "./pptx-text-fit.js";
 
 /**
@@ -158,7 +158,9 @@ export function fitSlideText(slide: PptxSlideSpec, layout: PptxLayout): FittedSl
 
 function fitInOrder(slide: PptxSlideSpec, layout: PptxLayout): [PptxBullet[], PptxBullet[]] {
   const area = textAreaOf(layout, hasVisual(slide));
-  const keep = layout === "two-column" ? twoColumnBulletsThatFit(slide) : area === null ? 0 : bulletsThatFit(slide, area);
+  const keep = layout === "two-column" ? twoColumnBulletsThatFit(slide)
+    : layout === "timeline" ? timelineBulletsThatFit(slide)
+    : area === null ? 0 : bulletsThatFit(slide, area);
   return [slide.bullets.slice(0, keep), slide.bullets.slice(keep)];
 }
 

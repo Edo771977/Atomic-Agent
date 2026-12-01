@@ -1,6 +1,7 @@
 import { BODY_BOX } from "./pptx-parts.js";
 import type { PptxBullet, PptxSlideSpec } from "./pptx-spec.js";
 import { wrappedLines } from "./pptx-text-measure.js";
+import { timelineGeometry, timelineStep, TIMELINE_LEAD_HEIGHT, TIMELINE_MAX_STEPS } from "./pptx-timeline.js";
 
 /**
  * How many of a slide's bullets its layout holds (ATO-2444), by the
@@ -50,8 +51,8 @@ export function textAreaOf(layout: string, hasVisual: boolean): TextArea | null 
     case "big-number":
       return { widthEmu: BODY_BOX.cx, heightEmu: 1_645_920, maxBullets: 1 };
     case "timeline":
-      // Each step gets its own box under the line; only the count binds.
-      return { widthEmu: BODY_BOX.cx, heightEmu: Number.POSITIVE_INFINITY, maxBullets: 6 };
+      // Slot width and font depend on the retained count; fit separately.
+      return null;
     case "table":
       // tableSlide uses the body placeholder, inheriting the master's 24 pt
       // first level. Do not measure a smaller font than the one it draws.
@@ -128,6 +129,24 @@ export function twoColumnBulletsThatFit(slide: Pick<PptxSlideSpec, "subtitle" | 
   }
   // Retain the existing first-bullet/autofit policy if even one cannot fit.
   return Math.min(1, slide.bullets.length);
+}
+
+/** Keep the largest complete prefix that fits every actual timeline slot.
+ * If none fits, layoutSlide falls back to bullets; text is never shortened.
+ */
+export function timelineBulletsThatFit(slide: Pick<PptxSlideSpec, "subtitle" | "bullets">): number {
+  const height = (text: string, width: number, pt: number) => wrappedLines(text, width, pt) * pt * 1.2 * EMU_PER_PT;
+  if (slide.subtitle !== undefined && height(slide.subtitle, BODY_BOX.cx, 20) > TIMELINE_LEAD_HEIGHT * 0.92) return 0;
+  for (let count = Math.min(TIMELINE_MAX_STEPS, slide.bullets.length); count > 0; count--) {
+    const { markBox, bodyBox, fontPt } = timelineGeometry(count);
+    const fits = slide.bullets.slice(0, count).every(bullet => {
+      const [marker, body] = timelineStep(bullet.text);
+      return height(body, bodyBox.cx, fontPt) <= bodyBox.cy * 0.92
+        && (marker === "" || height(marker, markBox.cx / 1.08, 20) <= markBox.cy * 0.92);
+    });
+    if (fits) return count;
+  }
+  return 0;
 }
 
 
