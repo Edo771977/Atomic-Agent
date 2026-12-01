@@ -469,7 +469,7 @@ export const MENU: readonly MenuNode[] = [
   },
   {
     kind: "action", id: "session.rewind", label: "Rewind to a message…", group: "session",
-    slash: { name: "rewind", description: "take the chat back to an earlier message of yours and edit it; files the agent changed stay as they are", rank: 45.5 },
+    slash: { name: "rewind", description: "take the chat back to an earlier message of yours; choose chat and files, chat only or files only", rank: 45.5 },
   },
   {
     // ATO-1054: like Claude Code's `/export <file>`; after /rewind, before /plugins.
@@ -523,7 +523,8 @@ export const MENU: readonly MenuNode[] = [
     group: "session",
     slash: {
       name: "context",
-      description: "show where this session's context window went",
+      description:
+        "show where this session's context window went · `/context detail` also lists each MCP server's tools",
       rank: 38,
     },
   },
@@ -694,7 +695,7 @@ export const MENU: readonly MenuNode[] = [
     slash: {
       name: "queue",
       description:
-        "parked messages: `/queue` list | `/queue <msg>` park one | `/queue clear` | `/queue mode` make Enter queue",
+        "parked messages: `/queue` list | `/queue <msg>` park one | `/queue next <n>` send it next | `/queue move <n> <place>` | `/queue clear` | `/queue mode` make Enter queue",
       rank: 34,
     },
   },
@@ -830,6 +831,19 @@ export const MENU: readonly MenuNode[] = [
         "one plain note per step under its tool card: `/verbose` toggles | `/verbose on` | `/verbose off`",
       // Beside /steps (17.5): both change how much of a turn the chat shows.
       rank: 17.75,
+    },
+  },
+  {
+    kind: "action",
+    id: "run.pet",
+    label: "Terminal pet on/off",
+    group: "run",
+    slash: {
+      name: "pet",
+      description:
+        "a small face in the top bar that shows what the agent is doing: `/pet` toggles | `/pet on` | `/pet off`",
+      // After /verbose (17.75): another display switch.
+      rank: 17.8,
     },
   },
   {

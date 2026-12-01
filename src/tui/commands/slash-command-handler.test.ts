@@ -620,6 +620,16 @@ describe("dispatchSlashCommand", () => {
     ).toBeUndefined();
   });
 
+  it("/queue next and /queue move reorder the parked messages; other words are still parked (ATO-2476)", () => {
+    const next = dispatchSlashCommand("/queue next 3");
+    expect(next.queueMove).toEqual({ from: 2, to: 0 });
+    expect(next.submitWhileBusy).toBeUndefined();
+    expect(dispatchSlashCommand("/queue move 1 2").queueMove).toEqual({ from: 0, to: 1 });
+    const text = dispatchSlashCommand("/queue next steps for the doc");
+    expect(text.queueMove).toBeUndefined();
+    expect(text.submitWhileBusy).toEqual({ mode: "queue", text: "next steps for the doc" });
+  });
+
   it("/uninstall opens the ladder and asks for a plan — it removes nothing", () => {
     const result = dispatchSlashCommand("/uninstall");
     expect(result.actions).toEqual([{ type: "uninstall_opened" }]);
@@ -759,6 +769,15 @@ describe("/enhance", () => {
     expect(bad.showStepsVerb).toBeUndefined();
     expect(bad.systemMessage).toMatch(/usage: \/steps/);
     expect(dispatchSlashCommand("/steps").forwardAsMessage).toBe(false);
+  });
+
+  it("/pet toggles the terminal pet, on and off set it (ATO-2513)", () => {
+    expect(dispatchSlashCommand("/pet").petVerb).toBe("toggle");
+    expect(dispatchSlashCommand("/pet on").petVerb).toBe("on");
+    expect(dispatchSlashCommand("/pet OFF").petVerb).toBe("off");
+    const bad = dispatchSlashCommand("/pet cat");
+    expect(bad.petVerb).toBeUndefined();
+    expect(bad.systemMessage).toContain("usage: /pet [on|off]");
   });
 
   it("/verbose toggles the step notes, on and off set them (ATO-34)", () => {

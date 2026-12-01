@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -60,6 +60,36 @@ describe("rewind and fork routes (ATO-1056, ATO-1058)", () => {
     await store.capture(id, b, "os.fs.write");
     writeFileSync(b, "new");
   }
+
+  it.each([
+    ["all", {}], ["conversation", { files: false }], ["files", { conversation: false }],
+  ] as const)("rejects a preview from a deleted birth before restoring anything: %s", async (_scope, options) => {
+    const { state, a, b } = seed();
+    await replayFiles(state.id, a, b);
+    const point = { priorQuestions: 1, expectText: "change it" };
+    const preview = await post(`${state.id}/rewind/preview`, point);
+    expect(preview.status).toBe(200);
+    const proofs = await preview.json() as { planHash: string; transcriptRev: string };
+    const store = new FileCheckpointStore(fileCheckpointsRoot(harness.runtime.config.paths.stateDir));
+    const copies = await store.since(state.id, 0);
+    const backup = join(harness.workingDir, "reimport-copies");
+    cpSync(store.sessionDir(state.id), backup, { recursive: true });
+    harness.runtime.sessionStore.delete(state.id);
+    await vi.waitFor(() => expect(existsSync(store.sessionDir(state.id))).toBe(false));
+    // Reimport the identical checkpoint records too, so only birth differs.
+    cpSync(backup, store.sessionDir(state.id), { recursive: true });
+    expect(await store.since(state.id, 0)).toEqual(copies);
+    const reborn = { ...state, birthId: createEmptySessionState({ id: state.id, workingDir: state.workingDir }).birthId };
+    expect(harness.runtime.sessionStore.save(reborn)).toBe(true);
+    const res = await post(`${state.id}/rewind`, { ...point, ...options,
+      expectPlanHash: proofs.planHash, expectTranscriptRev: proofs.transcriptRev });
+    expect(res.status).toBe(409);
+    expect(await codeOf(res)).toBe("plan_changed");
+    expect(harness.runtime.sessionStore.load(state.id)).toEqual(reborn);
+    expect(await store.since(state.id, 0)).toEqual(copies);
+    expect(readFileSync(a, "utf8")).toBe("v2");
+    expect(readFileSync(b, "utf8")).toBe("new");
+  });
 
   it("lists the questions it can go back to, newest first", async () => {
     seed();

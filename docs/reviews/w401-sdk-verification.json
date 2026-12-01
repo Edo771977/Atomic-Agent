@@ -1,0 +1,93 @@
+{
+  "series": "W40.1",
+  "decision": "deferred; no SDK import in this PR",
+  "base": "13c49e6e77b18b079686eff2412ad6ce31dfd3e7",
+  "upstream_source": [
+    "ed97e46bb3d0f25e097e88fdd5f92a49851f8c29"
+  ],
+  "upstream_merge": "664e164270c2ee3ec36057c9e7f47cb8169dae8b",
+  "probe_command": "node docs/reviews/w401-sidecar-startup-probe.mjs",
+  "probe_exit_code": 1,
+  "observed": {
+    "platform": "win32",
+    "node": "v26.13.1",
+    "inheritedToolChildMarker": false,
+    "sourceSha256": "e239cdef5c8d8f615e121f596a0fd4fff5ab6a0295bfdae887a170f3822b0123",
+    "status": "blocked_entrypoint",
+    "deadlineMs": 15000,
+    "maxCaptureBytes": 65536,
+    "guards": {
+      "plain": {
+        "exitCode": 0,
+        "signal": null,
+        "timedOut": false,
+        "spawnFailed": false,
+        "responseReceived": false,
+        "stdoutBytes": 53,
+        "stderrBytes": 0,
+        "guard": {
+          "naiveComparison": false,
+          "canonicalComparison": true
+        }
+      },
+      "with space": {
+        "exitCode": 0,
+        "signal": null,
+        "timedOut": false,
+        "spawnFailed": false,
+        "responseReceived": false,
+        "stdoutBytes": 53,
+        "stderrBytes": 0,
+        "guard": {
+          "naiveComparison": false,
+          "canonicalComparison": true
+        }
+      }
+    },
+    "actualMain": {
+      "exitCode": 0,
+      "signal": null,
+      "timedOut": false,
+      "spawnFailed": false,
+      "responseReceived": false,
+      "stdoutBytes": 0,
+      "stderrBytes": 0
+    }
+  },
+  "gates": {
+    "npm ci": "passed; 557 packages; no dependency or lockfile change",
+    "npm run build": "passed; root production build, not SDK build",
+    "npm run lint": "passed",
+    "npm run imports:check": "passed",
+    "npm run docs:check": "passed; 421 active files, 21 instruction files; archive checkout CRLF restored to checksum-verified Git bytes without content diff",
+    "npm run typecheck:tests": "failed: same pre-existing TS2345 x2 fingerprint drift at src/agent/step-executor.test.ts:6493 on both initial clean main 7e5f3d256 and refreshed main 13c49e6e7; no ledger or test changes",
+    "Windows manifest unit contract": "passed: 5 tests, one worker; all existing registrations unchanged",
+    "complete Windows core gate": "not completed: local experiment stopped after actual entry-point prerequisite failed; no pass claimed",
+    "SDK build": "not applicable to this deferral PR; SDK absent"
+  },
+  "rehearsal_only": {
+    "base": "7e5f3d256d4ac61b5eaeddc0c9e163b1e7283e58",
+    "test_first_commit": "bded4775c",
+    "source_import_local_only": "21e7656a8",
+    "adapter_local_only": "e1df7738f",
+    "source_import_method": "actual git cherry-pick -x; single complete S, 13 files; no textual conflict",
+    "unchanged_source_red_ownership": {
+      "passed": 0,
+      "failed": 6
+    },
+    "unchanged_source_red_bounds_replacement": {
+      "passed": 0,
+      "failed": 10
+    },
+    "focused_sdk_manifest_cancel_scope": {
+      "passed": 52,
+      "failed": 0,
+      "workers": 1
+    },
+    "SDK_build": "passed separately; local experiment only; not a root-build result",
+    "published_as_import": false
+  },
+  "baseline_type_logs_identical": true,
+  "integrated_main": "d95703c62",
+  "integration_note": "Main advanced during publication; retained both W10.2b and W40.1 paragraphs in the sole docs conflict, and every new main test. Startup source unchanged."
+}

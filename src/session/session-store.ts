@@ -1511,6 +1511,16 @@ export class SessionStore {
     return row === undefined ? null : row.incognito === 1;
   }
 
+  /** One snapshot binds optional usage persistence to the stored chat's birth and privacy. */
+  getSessionUsageIdentity(id: string): { birthId: string; incognito: boolean } | null {
+    const row = this.db.prepare(`
+      SELECT ${STORED_BIRTH} AS birthId,
+        json_type(payload, '$.incognito') IN ('object', 'array') AS incognito
+      FROM sessions WHERE id = ? AND CASE WHEN json_valid(payload) THEN json_type(payload) = 'object' ELSE 0 END
+    `).get(id) as { birthId: string; incognito: number | null } | undefined;
+    return row === undefined ? null : { birthId: row.birthId, incognito: row.incognito === 1 };
+  }
+
   /** Ordinary goals from the same recent window as listRecent, without loading transcripts. */
   listRecentGoals(limit: number): Pick<SessionState, "id" | "metadata">[] {
     const rows = this.db.prepare(`

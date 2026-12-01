@@ -35,19 +35,28 @@ export interface StepBatchParsingArgs {
 export function parseStepBatch(args: StepBatchParsingArgs): ToolCallBatchParseResult {
   const { deps, prepared, completion, policy } = args;
   const { stepDescriptors, thinkingOff } = prepared;
+  const initialParseDeps = parseDepsFor(completion, deps);
 
   let parsed = tryParseToolCalls(
     completion,
     deps.profile,
-    parseDepsFor(completion, deps),
+    initialParseDeps,
     // The list the REQUEST was built from — the strict-widened map must
     // come from the same array the wire payload did.
     stepDescriptors,
     thinkingOff,
   );
+  if (args.requireInitialFormat || args.ctx.loopSummary) {
+    policy.recordNativeParse(completion, parsed.ok && initialParseDeps.toolTransport === "native_tools" && !!completion.toolCalls?.length);
+    parsed = admitTaggedQuotes(args, completion, parsed);
+  }
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
   parsed = admitProseWithoutGrammar(args, completion, parsed, args.requireInitialFormat === true);
+  if (args.ctx.loopSummary && parsed.ok && !policy.nativeCallsFrom(completion) && !policy.isTaggedQuoteReply(completion) &&
+    !hasCompleteCallIntent(args, completion, parsed.batch)) {
+    parsed = { ok: false, error: new Error("tool-call text is not a complete supported value") };
+  }
   parsed = rewriteParsedBatch(args, parsed);
   if (parsed.ok) {
     const taken = policy.takeProgressNote(parsed.batch, completion);
@@ -98,6 +107,10 @@ export function finishStepBatchRepair(
     stepDescriptors,
     thinkingOff,
   );
+  if (args.requireInitialFormat || args.ctx.loopSummary) {
+    policy.recordNativeParse(completion, parsed.ok && retryParseDeps.toolTransport === "native_tools" && !!completion.toolCalls?.length);
+    parsed = admitTaggedQuotes(args, completion, parsed);
+  }
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
   // Repair prose uses the same admission rule before the fork continuation rewriter.
@@ -176,13 +189,41 @@ function requireRepairFormat(
   parseDeps: ParseDeps,
   parsed: ToolCallBatchParseResult,
 ): ToolCallBatchParseResult {
+  if ((args.requireInitialFormat || args.ctx.loopSummary) && args.policy.isTaggedQuoteReply(completion)) return parsed;
   if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return parsed;
   const neutral = (): ToolCallBatchParseResult => ({ ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text: "The model produced a malformed tool call." } }] } });
   if (!parsed.ok) return parsed;
+  return hasCompleteCallIntent(args, completion, parsed.batch) ? parsed : neutral();
+}
+
+/** Shared W10.2 evidence; ordinary initial native/CLI parsing stays unchanged. */
+function hasCompleteCallIntent(
+  args: Pick<StepBatchParsingArgs, "deps" | "assumesOpenReasoning">,
+  completion: CompletionResult,
+  batch: ToolCallBatch,
+): boolean {
   const text = formatEvidence(args, completion);
-  if (parsed.batch.calls.every(call => call.tool === "reply") && !callLike(text)) return parsed;
-  if (hasCompleteCallValue(text, parsed.batch)) return parsed;
-  return neutral();
+  return (batch.calls.every(call => call.tool === "reply") && !callLike(text)) || hasCompleteCallValue(text, batch);
+}
+
+/** A closed visible tagged example is data; scratch-space examples never become replies. */
+function admitTaggedQuotes(
+  args: StepBatchParsingArgs,
+  completion: CompletionResult,
+  parsed: ToolCallBatchParseResult,
+): ToolCallBatchParseResult {
+  const { policy } = args;
+  const tagged = policy.taggedTextOf(completion);
+  if (tagged === null || tagged.raw.quotedBlocks === 0 || tagged.raw.unparsedBlocks > 0 || policy.nativeCallsFrom(completion)) return parsed;
+  if ((tagged.visible?.quotedBlocks ?? 0) > 0) {
+    policy.markTaggedQuoteReply(completion);
+    const reasoning = resolveReasoning(completion, args.deps.profile, args.assumesOpenReasoning(completion));
+    return { ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text: tagged.text.trim() }, ...(reasoning ? { reasoning } : {}) }], ...(reasoning ? { reasoning } : {}) } };
+  }
+  // An actual complete final call may follow examples in open reasoning.
+  if (parsed.ok && hasCompleteCallIntent(args, completion, parsed.batch)) return parsed;
+  policy.holdTaggedQuotes(completion);
+  return { ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text: "The model produced an unparsed tagged tool call." } }] } };
 }
 
 /** Use main's mechanical syntax repair only when the parser needed it too. */
@@ -390,19 +431,18 @@ export function callLike(text: string): boolean {
  * repair as before instead of showing raw JSON to the user.
  */
 function admitProseWithoutGrammar(
-  args: Pick<StepBatchParsingArgs, "ctx" | "deps" | "assumesOpenReasoning">,
+  args: Pick<StepBatchParsingArgs, "ctx" | "deps" | "assumesOpenReasoning" | "policy">,
   completion: CompletionResult,
   parsed: ToolCallBatchParseResult,
   checkInitialFormat = false,
 ): ToolCallBatchParseResult {
   if (completion.grammarSkipped !== true) return parsed;
+  if (checkInitialFormat && args.policy.isTaggedQuoteReply(completion)) return parsed;
   if (parsed.ok && parsed.batch.calls.some((call) =>
     resolveToolName(call.tool, args.deps.registry) !== null
   )) {
     if (!checkInitialFormat || (parseDepsFor(completion, args.deps).toolTransport === "native_tools" && completion.toolCalls?.length)) return parsed;
-    const text = formatEvidence(args, completion);
-    if (parsed.batch.calls.every(call => call.tool === "reply") && !callLike(text)) return parsed;
-    return hasCompleteCallValue(text, parsed.batch)
+    return hasCompleteCallIntent(args, completion, parsed.batch)
       ? parsed : { ok: false, error: new Error("tool-call text is not a complete supported value") };
   }
   const { profile } = args.deps;
