@@ -65,3 +65,26 @@ it.skipIf(process.platform !== "linux")("retains attestation after a transient p
   expect(lifecycle.unlink.mock.calls).toEqual([["/state/tool-runners/record.json"], ["/discovery/record.json"]]);
   expect(process.exitCode).toBe(7);
 });
+
+it("preserves macOS rejection when the post-exit process census is unavailable", async () => {
+  vi.useFakeTimers();
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  try {
+    Object.defineProperty(process, "platform", { ...platform, value: "darwin" });
+    lifecycle.table.mockReturnValueOnce(new Map([[process.pid, { pid: process.pid, ppid: 1, startTime: "fixture" }]]))
+      .mockImplementation(() => { throw new Error("ps snapshot unavailable"); });
+    lifecycle.publish.mockImplementation((dir: string) => `${dir}/record.json`);
+    const child = Object.assign(new EventEmitter(), { pid: 99 });
+    lifecycle.spawn.mockReturnValue(child);
+    let failure: unknown;
+    const done = runToolRunner({ command: "synthetic", args: [], cwd: "/fixture", env: {}, stateDir: "/state", discoveryDir: "/discovery", executionId: "a".repeat(32) })
+      .catch(error => { failure = error; });
+    child.emit("exit", 0, null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toBe("ps snapshot unavailable");
+    expect(lifecycle.children).not.toHaveBeenCalled();
+    expect(lifecycle.unlink.mock.calls).toEqual([["/state/tool-runners/record.json"], ["/discovery/record.json"]]);
+    await done;
+  } finally { Object.defineProperty(process, "platform", platform); }
+});

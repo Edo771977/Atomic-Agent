@@ -9,7 +9,7 @@ Entry point: [command-runner.ts](command-runner.ts).
 
 Linux runner cleanup also checks [kernel child lists](tool-runner-lifetime.ts) after a negative whole-process snapshot. It compares all runner threads' child lists around live-state reads so a fork/adoption during enumeration cannot authorize early cleanup. Changed or unavailable evidence retains the record and uses the existing cancellable poll; stable exited single-task children permit completion without waiting indefinitely for adopted zombies. Only exact initial compiler-child start identities are excluded. The deterministic [lifetime tests](tool-runner-lifetime.test.ts) and [exit/cleanup callbacks](tool-runner-entry.test.ts) use simulated I/O; the existing native Linux runner test remains the integration gate.
 
-A failed POSIX process census during completion checks also retains attestation and retries at the next poll. Cleanup requires a subsequent verifiable negative view; a transient read failure does not replace the command's exit status.
+A failed Linux process census during completion checks also retains attestation and retries at the next poll. Cleanup requires a subsequent verifiable negative view; a transient read failure does not replace the command's exit status. macOS retains its existing rejection on a failed process census.
 
 Windows process snapshots query the local Win32_Process provider through System.Management, retain parent PID and DMTF creation identity, and serialize through the shared [CLR JSON setup](tool-windows-json.ts). The reader requires no CIM/Utility cmdlet autoload. The existing 15-second probe bound and refusal on unavailable or empty snapshots remain.
 

@@ -50,7 +50,10 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
           descendantsRemain = [...readProcessTable().values()].some(p => p.pid !== process.pid && !initialChildren.has(`${p.pid}:${p.startTime}`) &&
             (p.ppid === process.pid || p.group === String(process.pid) || p.session === String(process.pid))) ||
             (process.platform === "linux" && linuxRunnerHasChildren(initialChildren));
-        } catch { /* An unavailable census is not proof of completion. */ }
+        } catch (error) {
+          if (process.platform !== "linux") throw error;
+          // An unavailable Linux census is not proof of completion.
+        }
         if (!descendantsRemain) break;
         await new Promise(resolve => setTimeout(resolve, 50));
       }
