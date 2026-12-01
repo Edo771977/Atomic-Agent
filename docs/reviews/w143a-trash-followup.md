@@ -82,7 +82,7 @@ Focused checks ran serially through one worker on native Windows: 9 files / 62 t
 | `scripts/run-windows-core-tests.test.ts` | 5/5 pass; added whole test files beside existing Trash/session/HTTP entries, retaining every existing registration |
 | `node scripts/run-tests.selftest.mjs` | 10 registry checks pass; no quarantine changes |
 
-The full CI/Windows gate is not claimed as run locally. Publication waits for W35.2–4 main integration; merge-candidate CI and independent review remain separate steps.
+The full CI/Windows gate is not claimed as run locally. W35.2 is now integrated through main `d95703c62`; publication still waits for W35.3/4. Merge-candidate CI and independent review remain separate steps.
 
 ## Independent review follow-ups
 
@@ -95,3 +95,23 @@ After the ordinal fix, ten focused files passed 85/85 tests, including all four 
 P2 legacy incognito arrays: `src/session/session-incognito-legacy-array.test.ts` first failed 4/10 tests. Directly injected legacy payloads with `incognito: []` or an array containing an object appeared in the new Trash/summary projections and consumed the one-row limit. The real loader, `getSessionPrivacy` and `listRecent` already treated these rows as private. The new shared projection predicate now excludes both array and object markers before titles, first prompts or LIMIT; null and scalar controls retain their existing visibility. No transcript load is needed for either projection. This change addresses the legacy-data contract of the new lists; it does not change or make a claim about the older search classifier or an ordinary API ingress vector. The whole regression file is registered beside the session Trash boundary tests.
 
 After the legacy-array fix, nine focused files passed 81/81 tests: all ten legacy-marker cases, summaries/Trash lists, the 21 birth/tombstone/incognito boundary cases, store and birth-migration regressions, displayed ordinals and Windows manifest checks. The quarantine registry self-test passed all ten checks, with no registry or gate-threshold changes.
+
+| Follow-up commit | Permanent fail-before file |
+| --- | --- |
+| `41c9e4dc8` — displayed ordinal selection | `src/tui/session-trash/session-trash-ordinal-snapshot.test.ts`: 3 failures / 1 passing refresh control |
+| `3637925f4` — normalized incognito admission | `src/session/session-incognito-legacy-array.test.ts`: 4 array failures / 6 passing object/null/scalar controls |
+
+## Main integration for the second review
+
+After both fixes, origin/main was fetched again. The effective head was `d95703c62b59767e2d1810ac84cb6a5a7fdadf0d`, including #356/#362/#361/#360/#359 and the newly merged #365. Merge `6f8a98e0b1f1fb3004e3c0f73295250e016ddcc9` retains both the Trash parser and W35 keys-help import at the only conflict. All 367 test paths registered by that main's Windows manifest remain present alongside this port's additions. No dependency lockfile changed. Main's CI budget is retained without a threshold change in the W14.3a delta. W35.3/4 remain the publication barrier; this local head is for a second independent review, with no self-approval or merge of the port.
+
+Post-merge verification used the same single worker, sequentially: 12 TUI/P2 files passed 195 tests, then 7 HTTP/session/Fusion/Windows files passed 56 tests. Total: 19 distinct focused files and 251 tests, all passing. This includes the new permanent regressions, both sides of the slash/keys-help import collision, HTTP bootstrap on the integrated main, 21 birth/tombstone/incognito boundary cases, birth migration, project-evidence revision (5/5) and Windows manifest (5/5). The quarantine registry self-test passed all ten checks. No massive directory suite or concurrent test worker was used.
+
+| Required check after main integration | Result |
+| --- | --- |
+| `npm run lint` | Pass |
+| `npm run imports:check` | Pass: 2,827 modules, 11,874 local edges, zero runtime cycles/exceptions |
+| `npm run typecheck:tests` | Pass: 5,676 roots, 133 test TSX, 665 existing explicit debt diagnostics; no new errors or allowances |
+| `npm run docs:check` | Pass: 423 active files, 21 instruction files; links/metadata/pointers/archive coverage valid |
+
+Compared with integrated main, the W14.3a delta leaves the excluded code areas, the three stronger CLI equivalents and workflow thresholds unchanged. The review ZIP digest above is unchanged. Both P2 commits and the integration/evidence commits use the noreply committer. No branch push, PR update, self-approval or port merge was performed for this second-review handoff.
