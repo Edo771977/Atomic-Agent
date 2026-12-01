@@ -15,11 +15,13 @@ import { completionUsageForTurn, generationMsFor, type TurnUsageMeter } from "..
 import type { CostAccumulator } from "../../llm/provider/cost-accumulator.js";
 import type { ResolvedModel } from "../../llm/provider/model-resolver.js";
 import type { SessionUsageLedger } from "../../session/usage-meter.js";
+import { priceCompletion } from "../../session/usage-meter.js";
 import {
   effectiveDailyLimitUsd,
   isOverDailyLimit,
   type DailySpendStore,
 } from "../../session/daily-spend.js";
+import type { UsageHistoryStore } from "../../session/usage-history.js";
 import { DailySpendLimitError } from "../../llm/reliability/spend-limit-error.js";
 import { isLocalServerUrl } from "../../llm/provider/openai/local-server-url.js";
 import { linkSpendBilling, verifiedAdmissionPricing } from "../link-spend-billing.js";
@@ -440,6 +442,10 @@ export function connectRuntimeFallback(
     sessionUsage?: SessionUsageLedger;
     /** Today's spend over every session, and the daily ceiling's source (ATO-649). */
     dailySpend?: DailySpendStore;
+    /** Tokens and spend per day and model, for `atomic-agent usage` (ATO-2352). */
+    usageHistory?: Pick<UsageHistoryStore, "record">;
+    /** Fail closed when no ordinary owning session is known. */
+    captureUsageHistory?: (sessionId: string | undefined) => (() => boolean) | undefined;
     resolveModelPricing: RuntimeModelContext["resolveModelPricing"];
     resolveCatalogContextWindow?: RuntimeModelContext["resolveCatalogContextWindow"];
     turnBudget?: FusionTurnBudget;
@@ -462,6 +468,7 @@ export function connectRuntimeFallback(
     resolveModelPricing,
     sessionUsage,
     dailySpend,
+    usageHistory,
   } = deps;
   const observeScope = (providerId: string, request: CompletionRequest, scope: RequestBudgetScope | undefined) =>
     deps.budgetNotices?.observeScope(providerId, request, scope) ?? scope;
@@ -485,6 +492,30 @@ export function connectRuntimeFallback(
     const billing = linkSpendBilling(entry, entry === undefined ? undefined
       : verifiedAdmissionPricing(resolveModelPricing(entry.defaultChatModel ?? entry.model ?? null, providerId)));
     return { local: billing === "local", plan: billing === "plan" };
+  };
+  // ATO-2352: every metered completion's tokens into the per-day
+  // history, local ones included (their tokens come from the timings).
+  const beginUsageHistory = (ownerSessionId: string | undefined) => {
+    let permitted: (() => boolean) | undefined;
+    try { permitted = deps.captureUsageHistory?.(ownerSessionId); } catch { /* fail closed */ }
+    return (result: CompletionResult, servedProviderId: string): void => {
+      try {
+        if (!usageHistory || permitted?.() !== true) return;
+        const metered = completionUsageForTurn(result);
+        if (!metered) return;
+        const model = result.usage ? resolveModelPricing(result.modelId, servedProviderId) : undefined;
+        const entry = resolveLlmConfig(getConfig()).providers.find(p => p.id === servedProviderId);
+        const kind = linkSpendBilling(entry, verifiedAdmissionPricing(model));
+        const billing = { local: kind === "local", plan: kind === "plan" };
+        usageHistory.record({
+          providerId: servedProviderId,
+          modelId: result.modelId,
+          usage: metered,
+          ...billing,
+          price: priceCompletion({ ...(result.usage ? { usage: result.usage } : {}), ...(model ? { model } : {}), ...billing }),
+        });
+      } catch { /* Optional reporting must not fail the completion. */ }
+    };
   };
   // ATO-649: today's total is a second ledger of the per-send request
   // budget (`request-budget.ts`), next to the turn budget: each send holds
@@ -651,6 +682,8 @@ export function connectRuntimeFallback(
   });
 
   const fallbackSeamDeps: FallbackSeamDeps = {
+    observeCompletion: params => beginUsageHistory(params.usageHistoryOwnerSessionId === null ? undefined
+      : params.budgetOwnerSessionId ?? params.usageHistoryOwnerSessionId ?? undefined),
     fallbackChain,
     resolveSlice: (providerId, model) => {
       const { provider, transport, isLlamaServer } = resolveActiveLlmSlice(providerId);
@@ -736,6 +769,7 @@ export function connectRuntimeFallback(
 
   return {
     prepareLocalLink,
+    beginUsageHistory,
     llmComplete,
     llmCompleteStream,
     /**

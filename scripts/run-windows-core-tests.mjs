@@ -14,6 +14,13 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  'src/llm/llama-core-record-security.test.ts',
+  'src/local-llm/server/port-holder.test.ts',
+  // W4.3c: transient records, closed 401 metadata and turn recovery.
+  'src/local-llm/core/core-record-read.test.ts',
+  'src/llm/llama-own-engine-state.test.ts',
+  'src/llm/llama-server-client-foreign-401.test.ts',
+  'src/agent/turn/turn-recovery-local-engine.test.ts',
   // W4.3b: fixed-port CLI startup and fork ownership regressions.
   'src/cli/models-start-port-clearance.test.ts',
   'src/local-llm/server/port-reclaim.test.ts',
@@ -277,6 +284,9 @@ export const supplementalFiles = [
   'src/tools/vision/load-image-races.test.ts',
   'src/sidecar/payload-compatibility.test.ts',
   'src/sidecar/session-replacement.test.ts',
+  // Canonical direct entry, built-process ping/shutdown and import isolation.
+  'src/sidecar/direct-entry.test.ts',
+  'src/sidecar/main-entry.test.ts',
   // Learning source labels are deterministic and portable.
   'src/skills/learning/local-content-sources.test.ts',
   'src/skills/learning/draft-preview-secrets.test.ts',
@@ -295,6 +305,22 @@ export const supplementalFiles = [
   'src/runtime/tool-contract-composition.test.ts',
   'src/runtime/request-budget-notices.test.ts',
   'src/runtime/daily-budget-fallback.test.ts',
+  // W27.1: local usage history, privacy/ownership, crash recovery and CLI boundary.
+  'src/session/usage-history.test.ts',
+  'src/session/usage-history-fork.test.ts',
+  'src/session/usage-history-io.test.ts',
+  'src/session/usage-history-report.test.ts',
+  'src/session/usage-meter.test.ts',
+  'src/cli/usage-command.test.ts',
+  'src/cli/usage-command-boundaries.test.ts',
+  'src/runtime/usage-history-privacy.test.ts',
+  'src/runtime/usage-history-ownership.test.ts',
+  'src/runtime/side-question.test.ts',
+  'src/agent/step/step-inference.test.ts',
+  'src/runtime/composition/runtime-inference.test.ts',
+  'src/runtime/llm-fallback-seam.test.ts',
+  'src/runtime/incognito-sessions.test.ts',
+  'src/config/config-file.test.ts',
   'src/runtime/request-budget-notice-frontends.test.ts',
   'src/sidecar/budget-notice.test.ts',
   'src/cli/fusion-recovery.test.ts',
@@ -337,6 +363,10 @@ export const supplementalFiles = [
   'src/approval/read-scope-grants.test.ts',
   'src/approval/declined-in-turn.test.ts',
   'src/tools/read-scope/read-scope-approval.test.ts',
+  'src/config/state-credential-paths.test.ts',
+  'src/tools/read-scope/secret-directories.test.ts',
+  'src/tools/read-scope/recursive-readers.test.ts',
+  'src/tools/read-scope/padded-paths.test.ts',
   'src/tools/browser/file-url-scope.test.ts',
   'src/tools/browser/browser-approval-gate.test.ts',
   'src/tools/browser/browser-tools.test.ts',

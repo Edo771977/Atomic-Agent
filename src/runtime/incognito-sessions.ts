@@ -290,5 +290,5 @@ export function createIncognitoSessions(deps: IncognitoSessionsDependencies) {
   /** Whether an incognito chat ran a turn here and is not closed yet: error reports hold (#29). */
   const anyOpen = (): boolean => open.size > 0;
 
-  return { discard, settle, noteTurn, forWorker, anyOpen };
+  return { discard, settle, noteTurn, forWorker, anyOpen, hasOpenMark: (id: string) => open.has(id) };
 }
