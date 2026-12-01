@@ -8,6 +8,49 @@ import { createProviderRedactor, redactProviderDetail, redactProviderError } fro
 
 const keys = ["k", "1", "ab", "abc", "Zx9q", "abc123x", "none", "abcdefgh"];
 
+const fallbackCostForms = ["bs16", "u-chain", "brace"] as const;
+const fallbackCostCases = fallbackCostForms.flatMap(form => [8_000, 30_000, 45_000].flatMap(head =>
+  ["k", "abc", "long-fixture-key-123"].map(key => ({ form, head, key }))));
+function fallbackCostBody(form: typeof fallbackCostForms[number], head: number): string {
+  // Exact cost-fb units: the first JSON decode yields 16 backslashes,
+  // double-escaped Unicode backslashes, or escaped object-key quotes.
+  const unit = form === "bs16" ? '"{' + "\\".repeat(32) + 'x}",'
+    : form === "u-chain" ? '"{' + ("\\".repeat(4) + "u005c").repeat(8) + '}",'
+      : '"{' + "\\".repeat(3) + '"a' + "\\".repeat(3) + '":1}",';
+  let inner = JSON.stringify({ m: "p".repeat(head) });
+  for (let depth = 0; depth < 4; depth++) inner = JSON.stringify({ raw: inner });
+  let text = "[" + JSON.stringify(inner) + ",";
+  while (text.length < 65_400) text += unit;
+  text += '\"\"]';
+  expect(text.length).toBeLessThanOrEqual(65_536);
+  return text;
+}
+
+it.each(fallbackCostCases)("bounds residual offset work for a 64 KiB fallback body (%j)", ({ form, head, key }) => {
+  const text = fallbackCostBody(form, head);
+  const nativeMap = Array.prototype.map;
+  let mapped = 0;
+  const spy = vi.spyOn(Array.prototype, "map").mockImplementation(function (this: number[], callback, thisArg) {
+    if (this.length >= 32_000 && typeof this[0] === "number") mapped += this.length;
+    return nativeMap.call(this, callback, thisArg);
+  });
+  try {
+    const safe = createProviderRedactor(key).json(text, 2_000);
+    expect(safe.text).toBe(text);
+    expect(safe.preview).toBe(text.slice(0, 2_000));
+    expect(mapped).toBeLessThanOrEqual(3 * text.length);
+  } finally { spy.mockRestore(); }
+});
+
+it.each(["k", "abc", "long-fixture-key"])("masks credential contexts created by joining a source preview and tail for %j", key => {
+  for (const escaped of [false, true]) {
+    const prefix = escaped ? String.raw`api_key:\u0020` : "api_key: ";
+    const tail = escaped ? Array.from(key, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`).join("") : key;
+    const safe = createProviderRedactor(key).json(prefix + key + "board", prefix.length, tail);
+    expect(safe.preview).toBe(prefix + "***");
+  }
+});
+
 it.each(["k", "abc", "long-fixture-key"])("bounds regex compilations for a 64 KiB JSON body with %j", key => {
   const raw = `[${'"",'.repeat(21_800)}"Bearer ${key.length >= 8 ? key : key.toUpperCase()}"]`;
   const body = JSON.parse(raw);
@@ -66,11 +109,13 @@ it("keeps repeated JSON content isolated by credential context and invocation", 
 
 it.each(["Zx9q", "sk-fixture-12345"])("keeps the scan-budget fallback for credential-bearing text %j", key => {
   const value = key === "Zx9q" ? key.toUpperCase() : key;
-  let data = value + "v".repeat(59_000);
+  let data = value + ". details " + "v".repeat(59_000);
   for (let depth = 0; depth < 4; depth++) data = JSON.stringify({ data });
   const safe = createProviderRedactor(key === "Zx9q" ? key : "absent-credential").json(JSON.stringify({ data }));
   expect(safe.text).not.toContain(value);
   expect(safe.text).toContain("***");
+  expect(safe.text).not.toContain("v".repeat(128));
+  expect(safe.text.length).toBeLessThan(1_000);
 });
 
 it("preserves transport cause chains before spending the node budget on extra properties", () => {
@@ -203,6 +248,151 @@ async function checkPublicSurfaces(key: string, mode: "complete" | "completeStre
 }
 
 describe.each(["complete", "completeStream"] as const)("short credentials in %s", mode => {
+  it.each([String.raw`api\u005fkey`, String.raw`to\u006ben`, String.raw`author\u0069zation`])("preserves residual credential-field contexts for %s", async field => {
+    const text = JSON.stringify({ error: { [field]: "k" } });
+    const safe = JSON.stringify({ error: { [field]: "***" } });
+    expect(createProviderRedactor("k").json(text).text).toBe(safe);
+    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: "k",
+      defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+    let caught: unknown;
+    try { await complete(provider, mode); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(OpenAiHttpError);
+    expect((caught as OpenAiHttpError).body?.text).toBe(safe);
+  });
+  it.each(["plain", "brace", "json"] as const)("keeps residual credentials masked in a decoded upstream tail (%s)", async form => {
+    const key = "abcd/efgh1234";
+    const message = String.raw`invalid api_key: abcd\/efgh1234. upstream`;
+    const raw = form === "plain" ? message : form === "brace" ? "{ " + message : JSON.stringify({ error: { message } });
+    const text = JSON.stringify({ error: { message: "wrapped", metadata: { raw } } });
+    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+      defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+    let caught: unknown;
+    try { await complete(provider, mode); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(OpenAiHttpError);
+    const error = caught as OpenAiHttpError;
+    expect(error.body?.text).toContain("***");
+    expect(error.body?.text).not.toContain("abcd");
+    expect(error.body?.upstreamMessage).not.toContain("abcd");
+    expect(inspect(error)).not.toContain("abcd");
+  });
+  it.each(fallbackCostCases)("bounds 64 KiB fallback diagnostics relative to an unescaped body (%j)", async ({ form, head, key }) => {
+    const text = fallbackCostBody(form, head);
+    const baseline = '["' + "p".repeat(text.length - 4) + '"]';
+    const bodies = [baseline, text];
+    const providers = bodies.map(body => new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+      defaultChatModel: "alias", fetchImpl: async () => new Response(body, { status: 401 }) }));
+    const samples: number[][] = [[], []];
+    async function measure(index: number): Promise<void> {
+      const started = performance.now();
+      let caught: unknown;
+      try { await complete(providers[index]!, mode); } catch (error) { caught = error; }
+      const elapsed = performance.now() - started;
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      expect((caught as OpenAiHttpError).body?.text).toBe(bodies[index]!.slice(0, 2_000));
+      samples[index]!.push(elapsed);
+    }
+    // Warm both paths, then interleave five samples so suite load affects both.
+    await measure(0);
+    await measure(1);
+    samples.forEach(values => values.length = 0);
+    for (let run = 0; run < 5; run++) {
+      await measure(run % 2);
+      await measure(1 - run % 2);
+    }
+    const [baselineMedian, fallbackMedian] = samples.map(values => values.sort((a, b) => a - b)[2]!);
+    // Allow scheduling/GC noise while detecting repeated whole-body decoding.
+    expect(fallbackMedian! / baselineMedian!, `${mode}: ${JSON.stringify({ form, head, key })}`).toBeLessThan(6);
+  });
+  it("masks a short key containing a vendor shape at the preview cutoff", async () => {
+    const key = "a.sk-ab";
+    const message = "api_key: a.sk-abcdefgh";
+    const cutoff = "api_key: ".length + key.length;
+    expect(createProviderRedactor(key).json(message, cutoff).preview).toBe("api_key: ***");
+    const prefix = '{"error":{"message":"';
+    const head = prefix + "x".repeat(2_000 - prefix.length - 1 - cutoff) + " ";
+    const text = head + message + '"}}';
+    const safe = head + "api_key: ***";
+    expect(createProviderRedactor(key).json(text, 2_000).preview).toBe(safe);
+    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+      defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+    let caught: unknown;
+    try { await complete(provider, mode); } catch (error) { caught = error; }
+    expect(caught).toBeInstanceOf(OpenAiHttpError);
+    expect((caught as OpenAiHttpError).body?.text).toBe(safe);
+  });
+  it.each([false, true])("preserves Bearer at a preview cutoff inside a known key (escaped: %j)", async escaped => {
+    const key = "long-fixture-key";
+    const prefix = '{"error":{"message":"';
+    const label = escaped ? String.raw`Bearer\u0020` : "Bearer ";
+    for (const visible of [1, 8, key.length - 1]) {
+      const head = prefix + "x".repeat(2_000 - prefix.length - 1 - label.length - visible) + " " + label;
+      const text = head + key + '. upstream"}}';
+      const safe = head + "***";
+      expect(createProviderRedactor(key).json(text, 2_000).preview, `${visible} visible characters`).toBe(safe);
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      expect((caught as OpenAiHttpError).body?.text).toBe(safe);
+    }
+  });
+  it.each(["solidus", "unicode", "backslash"] as const)("masks residual JSON credential escapes without exhausting the budget (%s)", async spelling => {
+    const key = spelling === "backslash" ? "abcd\\efgh1234" : "abcd/efgh1234";
+    let encoded = spelling === "solidus" ? String.raw`abcd\/efgh1234`
+      : spelling === "unicode" ? String.raw`abcd\u002fefgh1234` : String.raw`abcd\\efgh1234`;
+    for (let passes = 1; passes <= 3; passes++) {
+      const message = `invalid api_key: ${encoded}. upstream`;
+      const safe = "invalid api_key: ***. upstream";
+      const text = JSON.stringify({ error: { message } });
+      const safeJson = JSON.stringify({ error: { message: safe } });
+      expect(text.length).toBeLessThan(2_000);
+      expect(createProviderRedactor(key).json(text).text, `${passes} passes`).toBe(safeJson);
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+        defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      const error = caught as OpenAiHttpError;
+      expect(error.body?.message, `${passes} passes`).toBe(safe);
+      expect(error.body?.text).toBe(safeJson);
+      expect(error.message).toBe(`openai provider 401: ${safeJson}`);
+      expect(error.stack).toContain(error.message);
+      expect(inspect(error)).not.toContain(encoded);
+      encoded = encoded.replaceAll("\\", "\\\\");
+    }
+  });
+  it.each(["task-runner", "disk-usage", "ask-me"])("preserves key-free path %s when the JSON scan budget expires", async name => {
+    for (const levels of [4, 5]) {
+      let text = JSON.stringify({ error: { message: `file C:\\Users\\dev\\${name}\\log.txt not found`, pad: "p".repeat(58_000) } });
+      for (let depth = 0; depth < levels; depth++) text = JSON.stringify({ error: { message: "wrapped", metadata: { raw: text } } });
+      const safe = createProviderRedactor("absent-credential").json(text, 2_000);
+      expect(safe.text, `${levels} levels`).toBe(text);
+      expect(safe.preview, `${levels} levels`).toBe(text.slice(0, 2_000));
+      const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: "absent-credential",
+        defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
+      let caught: unknown;
+      try { await complete(provider, mode); } catch (error) { caught = error; }
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      expect((caught as OpenAiHttpError).body?.text).toBe(text.slice(0, 2_000));
+    }
+  });
+  it.each(["sk-fixture-123456", "AIzaFixtureKey123456", "Bearer fixture-token123456"])("keeps vendor-key fallback for %s including escapes", value => {
+    for (const escaped of [false, true]) {
+      for (const levels of [4, 5]) {
+        let text = JSON.stringify({ error: { message: value, pad: "p".repeat(58_000) } });
+        if (escaped) text = text.replaceAll(value, Array.from(value, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`).join(""));
+        for (let depth = 0; depth < levels; depth++) text = JSON.stringify({ error: { message: "wrapped", metadata: { raw: text } } });
+        const safe = createProviderRedactor("absent-credential").json(text, 2_000);
+        expect(safe.text).toContain("***");
+        expect(safe.preview).toContain("***");
+        expect(safe.text).not.toContain("p".repeat(128));
+        expect(safe.text.length).toBeLessThan(1_000);
+        if (!escaped) expect(safe.text).not.toContain(value);
+        if (escaped && value === "AIzaFixtureKey123456") expect(safe.text).not.toContain("u0046");
+      }
+    }
+  });
   it.each(["k", "1", "ab", "abc"])("redacts escaped credential contexts at the body cutoff for %j", async key => {
     const prefix = '{"error":{"message":"';
     for (const form of [String.raw`api_key:\tKboard`, String.raw`Bearer\nKboard`, String.raw`api_key:\u0020\u0020Kboard`, "api_key:  Kboard"]) {
