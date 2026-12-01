@@ -1,5 +1,6 @@
 import { lstat, mkdir, open, realpath, rename, rm, stat } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import { recordOfficePublication } from "../office/office-publication.js";
 import { basename, dirname, join } from "node:path";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
@@ -151,7 +152,7 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
         ...(moved > 0 ? [`${moved} bullet${moved === 1 ? "" : "s"} moved to speaker notes to fit`] : []),
         `theme ${spec.theme}`,
       ];
-      return compressToolResult({
+      return recordOfficePublication(compressToolResult({
         tool: TOOL,
         status: "ok",
         output: `${restoreNote === null ? "" : `${restoreNote.note}\n`}${exists ? "Replaced" : "Created"} ${absolute} (${parts.join(", ")}). Open it in PowerPoint, Keynote or LibreOffice to edit; read it back with os.fs.read_document.\n${outline(spec, built.layouts)}`,
@@ -167,9 +168,11 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
           layouts: built.layouts.map((slide) => slide.layout),
           movedToNotes: moved,
           replaced: exists,
+          // ATO-2518: what is on disk now, read after the prompt, for the chat's "Changed files" row.
+          change: replacing === null ? "created" : "updated",
           ...(restoreNote === null ? {} : { restoreCopy: restoreNote.saved }),
         },
-      });
+      }), ctx, absolute, replacing === null ? "created" : "updated");
     },
   };
 }

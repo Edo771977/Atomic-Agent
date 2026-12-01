@@ -26,6 +26,14 @@ import {
   withStoredTrashed,
   type StoredTrashed,
 } from "./session-trashed.js";
+import {
+  TRASHED_LIST_MAX,
+  TRASHED_LIST_SQL,
+  toTrashedSummary,
+  type TrashedRow,
+  type TrashedListOptions,
+  type TrashedSessionSummary,
+} from "./session-trash-list.js";
 import { LIVE_SESSION_STATUSES } from "./session-retention.js";
 import type { SessionSummary } from "./session-summary.js";
 import {
@@ -418,6 +426,8 @@ export class SessionStore {
   private readonly summaryFirstPageStmt: Database.Statement;
   private readonly summaryNextPageStmt: Database.Statement;
   private readonly countUnreadableStmt: Database.Statement;
+  /** ATO-2474: `listTrashed`'s read, prepared on first use. */
+  private trashedListStmt: Database.Statement | null = null;
   private readonly chatLinesStmt: Database.Statement;
   private readonly deleteStmt: Database.Statement;
   private readonly discardedIncognito = new Map<string, Set<string>>();
@@ -1229,6 +1239,31 @@ export class SessionStore {
     const row = this.trashVisibilityStmt.get(id) as
       { id: string; incognitoType: unknown; metadata: unknown } | undefined;
     return row !== undefined && classifySessionForSearch(row) !== null;
+  }
+
+  /**
+   * ATO-2474: the chats in Trash, newest move first, at most `limit`
+   * (`session-trash-list.ts`). Every summary page leaves them out.
+   */
+  listTrashed(options: number | TrashedListOptions = TRASHED_LIST_MAX): TrashedSessionSummary[] {
+    this.trashedListStmt ??= this.db.prepare(TRASHED_LIST_SQL);
+    const opts = typeof options === "number" ? { limit: options } : options;
+    const limit = opts.limit ?? TRASHED_LIST_MAX;
+    const bound = typeof limit === "number" && !Number.isNaN(limit)
+      ? Math.max(0, Math.min(TRASHED_LIST_MAX, Math.trunc(limit))) : 0;
+    const rows = this.trashedListStmt.all({ limit: bound,
+      workingDir: opts.workingDir ?? null, exactId: opts.exactId ?? null,
+      idPrefix: opts.idPrefix ?? null }) as TrashedRow[];
+    return rows.map(toTrashedSummary);
+  }
+
+  /** Restore only the public birth/event/folder that the caller selected. */
+  restoreSessionFromTrash(snapshot: TrashedSessionSummary, now = Date.now()): SessionState | null {
+    return this.inWriteTransaction(() => {
+      const current = this.listTrashed({ limit: 1, exactId: snapshot.id, workingDir: snapshot.workingDir })[0];
+      if (!current || current.birthId !== snapshot.birthId || current.trashedAt !== snapshot.trashedAt) return null;
+      return this.setSessionTrashed(snapshot.id, false, now);
+    }, null);
   }
 
   load(id: string): SessionState | null {

@@ -431,5 +431,94 @@
       "root_main_sdk_index_and_transport_hashes_and_mtimes_unchanged": true,
       "loopback_execution": "Same approved synthetic offline loopback responder and non-loopback tripwire as R1; no build during Vitest."
     }
+  },
+  "r3_main_integration": {
+    "status": "local integration candidate after independent positive R3; no push",
+    "reviewed_head": "5c6ceb155eae298b7de1750e15bcfcd2813cd1bc",
+    "main": "eb36bb6bbef08c76ab14ad56dd3b55aad48b7355",
+    "base": "a2c13dfa107bc83f5676c4265df8038a31fed20c",
+    "integration": "Single normal merge of refreshed origin/main; no open #351 branch imported.",
+    "preflight": "git merge-tree --write-tree reported only docs/user/fork-differences.md; actual merge had the same sole conflict and no production conflicts.",
+    "resolution": "Keep main W10.3a verbatim and the reviewed current W40.1 proposal verbatim. Supersede main old W40.1 deferral status with that proposal while preserving the original historical report/link. All other current main paragraphs, including main-updated W14.3/W18.1, remain verbatim; W40.1 triage lines retained.",
+    "union_verification": {
+      "reviewed": "5c6ceb155eae298b7de1750e15bcfcd2813cd1bc",
+      "integrated_main": "eb36bb6bbef08c76ab14ad56dd3b55aad48b7355",
+      "merge_base": "a2c13dfa107bc83f5676c4265df8038a31fed20c",
+      "auto_tree": "5438edb48059cf8e859bff10e02af45b2fca95e3",
+      "workflow_count": 13,
+      "all_workflows_exact_parent_union": true,
+      "windows_manifest_equals_auto_merge": true,
+      "windows_manifest_sets": {
+        "coreDirectories": {
+          "reviewed": 3,
+          "main": 2,
+          "result": 3,
+          "exact_union": true
+        },
+        "externalCriticalFiles": {
+          "reviewed": 88,
+          "main": 108,
+          "result": 108,
+          "exact_union": true
+        },
+        "criticalFiles": {
+          "reviewed": 223,
+          "main": 239,
+          "result": 243,
+          "exact_union": true
+        },
+        "supplementalFiles": {
+          "reviewed": 118,
+          "main": 132,
+          "result": 132,
+          "exact_union": true
+        },
+        "deferredFiles": {
+          "reviewed": 70,
+          "main": 70,
+          "result": 70,
+          "exact_union": true
+        }
+      },
+      "sdk_source_tree": "119d7c0b50a90fb025496911233b10fad8957b59",
+      "sdk_source_canonical_sha256": "258f3ec9b6f460263c057f39ada1e17dd78eeec33b6e17b4584aee1895ba71a0",
+      "sdk_source_working_bytes_unchanged": true
+    },
+    "code_preservation": "Entire sdk/typescript has zero staged diff from 5c6ceb15, including every src source/test file. Source working bytes also match the pre-merge snapshot. No SDK code/test/fixture/README edit for the integration.",
+    "canonical_source": "Only root working-copy CRLF files whose normalized bytes exactly matched indexed Git blobs were restored to canonical bytes for verification. No source, compiler option or debt allowance changed beyond accepted main.",
+    "not_run": [
+      "global suite",
+      "full Windows core suite",
+      "live-model/paid-provider evals"
+    ],
+    "publication": "local only for coordinator delta review before push; no self-approval or merge of PR",
+    "verification": {
+      "build_root": "passed fresh on the integrated root",
+      "build_SDK": "passed separately",
+      "SDK_test_types": "passed",
+      "selected_tests": {
+        "passed": 16,
+        "failed": 0,
+        "skipped": 0,
+        "files": 4,
+        "workers": 1,
+        "actual_process_cases": 6,
+        "CI_manifest_protocol_cases": 10,
+        "report": "w401-r3-integration-green.json"
+      },
+      "root_main_sdk_index_and_transport_hashes_and_mtimes_unchanged": true,
+      "SDK_source_working_byte_hashes_unchanged": true,
+      "root_production_source_matches_pinned_main": true,
+      "root_lint": "passed",
+      "imports_check": "passed",
+      "root_test_types": "passed: 5789 roots, 136 test TSX, 663 existing debt diagnostics, no new errors",
+      "docs_check": "passed",
+      "command": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run scripts/run-windows-core-tests.test.ts sdk/typescript/src/protocol-compat.test.ts src/sidecar/main-entry.test.ts sdk/typescript/src/real-sidecar.test.ts --maxWorkers=1"
+    },
+    "concurrent_main_advance": {
+      "shared_origin_main_later": "9420e2b4092b4719852517e8d4297b07aab1df5a",
+      "MERGE_HEAD": "eb36bb6bbef08c76ab14ad56dd3b55aad48b7355",
+      "policy": "Only the fetched/pinned eb36bb6b integration was performed, once. The shared remote ref advanced during gates through #389; it was not silently folded into this tested tree. Coordinator delta review precedes push."
+    }
   }
 }

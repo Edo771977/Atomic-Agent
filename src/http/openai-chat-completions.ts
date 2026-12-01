@@ -61,6 +61,11 @@ import { claimTurnProgress } from "../agent/step/turn-progress-opt-in.js";
 import { claimScreenOverlay } from "../tools/os/screen/screen-overlay-hosts.js";
 import { buildSlowFirstTokenHint } from "./slow-first-token-hint.js";
 import { turnBudgetStopLine } from "../llm/reliability/turn-budget-error.js";
+import { officeFileFrame } from "./office-file-frame.js";
+import { createOfficePublicationScope, isOfficeWriter, type OfficePublicationScope } from "../tools/os/office/office-publication.js";
+import { sessionBirthId } from "../session/session-state.js";
+import { maskSecrets, maskSecretsDeep } from "../error-reporting/secret-detector.js";
+import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
 import type { UndeliveredSteer } from "./undelivered-steers.js";
 import {
   buildFinalAssistantPayload,
@@ -455,7 +460,13 @@ async function handleStream(
     });
   }
 
-  const frames = buildStreamEventHook(sse, env);
+  const birth = sessionBirthId(env.session);
+  const officeScope = env.request.extensionsEnabled ? createOfficePublicationScope(env.session.id, () => {
+    if (birth === "legacy" || sse.closed || controller.signal.aborted || ctx.stillAuthorized?.() === false) return false;
+    const stored = ctx.runtime.sessionStore.load(env.session.id);
+    return canReadSession(ctx, stored) && sessionBirthId(stored) === birth && !serveWithheld(ctx, stored)();
+  }, path => maskSecrets(path, runtimeKnownSecrets(getConfig()))) : undefined;
+  const frames = buildStreamEventHook(sse, env, currentLlamaUrl, officeScope);
   // ATO-1027: what the turn is doing while no text shows, and a word
   // when a local model is slow to start. Extensions-only.
   const phases = env.request.extensionsEnabled
@@ -499,6 +510,7 @@ async function handleStream(
   const goal = chatGoalSpec(env.session, env.request.extensionsEnabled);
   try {
     result = await ctx.runtime.runTurn(env.session, env.request.userMessage, {
+      ...(officeScope ? { officePublicationScope: officeScope } : {}),
       signal: controller.signal,
       origin: "http",
       ...(ctx.caller && ctx.caller.role !== "owner" ? { requestedByToken: ctx.caller.name } : {}),
@@ -538,6 +550,7 @@ async function handleStream(
     // catch only fires for unclassified exceptions.
     error = err instanceof Error ? err : new Error(String(err));
   } finally {
+    officeScope?.close();
     phases?.dispose();
     releaseProgress?.();
     releaseOverlay?.();
@@ -675,6 +688,7 @@ export function buildStreamEventHook(
   env: TurnEnv,
   /** `localModels.url`, for the local-server failure codes. Test seam. */
   llamaUrl: () => string | null = currentLlamaUrl,
+  officeScope?: OfficePublicationScope,
 ): (event: AgentLoopEvent) => void {
   /* Reply text already streamed as deltas: `turnStreamed` for the whole
      turn, `stepStreamed` since the current step began. A terminal
@@ -691,6 +705,10 @@ export function buildStreamEventHook(
      can say in words what it did ("Read config.ts"). Removed when the
      result is written. */
   const openCallArgs = new Map<string, unknown>();
+  const officeText = (tool: string, text: string): string => {
+    if (!isOfficeWriter(tool)) return text;
+    try { return maskSecrets(text, runtimeKnownSecrets(getConfig())); } catch { return "[withheld]"; }
+  };
   /* ATO-42: the project block is fixed for the turn, so it is told once. */
   let projectReported = false;
   const writeContent = (content: string): void => {
@@ -755,7 +773,10 @@ export function buildStreamEventHook(
       const inner = event.event;
       if (inner.type === "tool_call_parsed") {
         if (!env.request.extensionsEnabled) return;
-        const args = inner.call.args ?? {};
+        let args = inner.call.args ?? {};
+        if (isOfficeWriter(inner.call.tool)) {
+          try { args = maskSecretsDeep(args, runtimeKnownSecrets(getConfig())); } catch { args = {}; }
+        }
         const label = safeStringify(args).slice(0, 120);
         const callId = toolCallId(stepIndex, inner.batchIndex);
         openCallArgs.set(callId, args);
@@ -802,18 +823,20 @@ export function buildStreamEventHook(
           ...(typeof inner.durationMs === "number" && Number.isFinite(inner.durationMs)
             ? { duration_ms: Math.max(0, Math.round(inner.durationMs)) }
             : {}),
-          summary: clipToolSummary(inner.result.summary),
+          summary: clipToolSummary(officeText(inner.result.tool, inner.result.summary)),
           // ATO-962: what the call did, in words ("Ran npm test · failed").
-          line: describeToolCall({
+          line: officeText(inner.result.tool, describeToolCall({
             name: inner.result.tool,
             args: resultArgs,
             ok: status === "ok",
-          }).line,
+          }).line),
           ...keyRequiredFrame(inner.result),
           ...screenMarksFrame(inner.result),
           // ATO-1137: the canvas an ok `canvas.render` wrote, for the chat to show.
           ...canvasFrame(inner.result),
           ...diffstatFrame(inner.result),
+          // ATO-2518: the file an ok Office writer made or changed.
+          ...officeFileFrame(inner.result, officeScope, stepIndex, inner.batchIndex),
           // ATO-1145: the call's approval records, as the transcript keeps
           // them (`tool_result.approvals`), so a live turn summary can list
           // what was auto-approved (`verdict: "auto-approved"`, `via`,
