@@ -14,8 +14,9 @@
  *
  * The step treats such a completion the way it treats an invented
  * `assistant_tool_call:` transcript (`fabricated-tool-transcript.ts`):
- * its `reply` / `finish` is not delivered, and the model is told on the
- * next step that the call did not run. Ollama and LM Studio make the same
+ * its text-salvaged calls do not dispatch and its `reply` / `finish` is
+ * not delivered. Proven native calls retain their own receipts; the
+ * next-step notice refers only to the unparsed tagged text. Ollama and LM Studio make the same
  * call in their tool-call parsers: the tags never reach the visible text.
  *
  * What is NOT flagged, by the line rules the transcript detector uses:
@@ -33,7 +34,7 @@ const TOOL_CALL_OPEN_LINE = /^\s*<tool_call>/;
 /** Qwen's function header, written with or without the outer tag. */
 const FUNCTION_OPEN_LINE = /^\s*<function=[^>\n]+>/;
 const TOOL_CALL_CLOSE = "</tool_call>";
-const FENCE_LINE = /^\s*(?:```|~~~)/;
+const FENCE_LINE = /^[ \t]*(`{3,}|~{3,})(.*)$/;
 
 /**
  * The number of tagged tool-call blocks in `text` that open at a line
@@ -49,16 +50,23 @@ export function countTaggedToolCallBlocks(text: string): number | null {
   }
   let blocks = 0;
   let fencedBlocks = 0;
-  let inFence = false;
+  let fence: { marker: string; length: number } | null = null;
   // Inside a `<tool_call>` block, so its own `<function=…>` line is not
   // counted as a second block.
   let inBlock = false;
   for (const line of text.split(/\r?\n/)) {
-    if (FENCE_LINE.test(line)) {
-      // A closed fence was a quote: drop what it held.
-      if (inFence) fencedBlocks = 0;
-      inFence = !inFence;
-      inBlock = false;
+    const delimiter = FENCE_LINE.exec(line);
+    if (delimiter !== null) {
+      const marker = delimiter[1]!;
+      if (fence === null) {
+        fence = { marker: marker[0]!, length: marker.length };
+        inBlock = false;
+      } else if (marker[0] === fence.marker && marker.length >= fence.length && !delimiter[2]!.trim()) {
+        // Only a matching closed fence proves its tagged content was quoted.
+        fencedBlocks = 0;
+        fence = null;
+        inBlock = false;
+      }
       continue;
     }
     let opens = false;
@@ -69,12 +77,12 @@ export function countTaggedToolCallBlocks(text: string): number | null {
       opens = true;
     }
     if (opens) {
-      if (inFence) fencedBlocks += 1;
+      if (fence !== null) fencedBlocks += 1;
       else blocks += 1;
     }
     if (line.includes(TOOL_CALL_CLOSE)) inBlock = false;
   }
-  const total = blocks + (inFence ? fencedBlocks : 0);
+  const total = blocks + (fence !== null ? fencedBlocks : 0);
   return total > 0 ? total : null;
 }
 
