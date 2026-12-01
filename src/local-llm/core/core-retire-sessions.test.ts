@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { CoreControlClient } from "./core-client.js";
+import { CoreControlClient, retireOlderCores } from "./core-client.js";
 import { unloadRetiredCoreSessions } from "./core-retire-sessions.js";
 import { CORE_VERSION, CORE_VERSIONS, coreSessionPath, writeCoreJson } from "./core-state.js";
 
@@ -95,7 +95,6 @@ describe("unloading the agent's sessions on a retired Core (ATO-304)", () => {
   });
 });
 it("does not mark retirement done before an aborted pass has looked at the older instances", async () => {
-  const { retireOlderCores } = await import("./core-client.js");
   const connect = vi.fn(async () => null);
   const expired = new AbortController();
   const reason = new DOMException("preparation expired", "TimeoutError");
@@ -104,4 +103,27 @@ it("does not mark retirement done before an aborted pass has looked at the older
   expect(connect).not.toHaveBeenCalled();
   await retireOlderCores(dir, connect, { retireSessions: true });
   expect(connect).toHaveBeenCalled();
+});
+
+it("releases the older Core lease even when the retirement probe expires", async () => {
+  const olderVersion = "0.16.0";
+  const expired = new AbortController();
+  const reason = new DOMException("retirement budget exhausted", "TimeoutError");
+  const releases: Array<boolean | undefined> = [];
+  const request = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/clients")) return Response.json({ client: { id: "retire-lease" } });
+    if (url.endsWith("/snapshot")) {
+      expired.abort(reason);
+      return Response.json({ protocol: 2, version: olderVersion, instance_id: "older-core", owner_scope: "cli", sessions: [] });
+    }
+    if (url.endsWith("/clients/retire-lease") && init?.method === "DELETE") {
+      releases.push(init?.signal?.aborted);
+      return Response.json({});
+    }
+    throw new Error("unexpected local fixture route");
+  });
+  const owner = new CoreControlClient("http://127.0.0.1:19999", "synthetic-control-key", olderVersion, "older-core", request as typeof fetch);
+  const connect = vi.fn(async (_dir: string, version: string) => version === olderVersion ? owner : null);
+  await expect(retireOlderCores(dir, connect, { signal: expired.signal, retireSessions: true })).rejects.toBe(reason);
+  expect(releases).toEqual([false]);
 });

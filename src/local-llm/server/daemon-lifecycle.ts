@@ -1343,16 +1343,24 @@ export async function startDaemon(
 
 async function startDaemonNow(
   opts: DaemonStartOptions,
+  continuedPlacement?: NonNullable<Parameters<typeof loadCoreSession>[1]["placement"]>,
 ): Promise<DaemonStartResult> {
   // A crashed Core may have left its model running on our pid mirror and
   // port: a new Core reaps it before this start reads either.
-  await recoverOrphanedCoreSessions(opts.dataDir);
+  const checkContinuation = () => {
+    opts.signal?.throwIfAborted();
+    if (continuedPlacement && performance.now() >= continuedPlacement.deadline)
+      throw new DOMException("Model load deadline reached", "TimeoutError");
+  };
+  checkContinuation();
+  if (!continuedPlacement) await recoverOrphanedCoreSessions(opts.dataDir);
   const pidPath = resolvePidFilePath(opts.dataDir);
   const existing = readRunningPid(opts.dataDir);
   if (existing !== null) {
     throw new Error(`already running at pid ${existing}`);
   }
-  await assertPortFree(opts.port);
+  await assertPortFree(opts.port, continuedPlacement?.deadline);
+  checkContinuation();
 
   const placementIdentity = opts.engine === "atomic-core" && opts.cpuMoe && opts.cpuMoe !== "off"
     ? cpuMoeBackendIdentity(opts.dataDir) : null;
@@ -1393,7 +1401,9 @@ async function startDaemonNow(
   // One `--list-devices` for the whole launch: the device pick and the
   // context fit below read the same table (`deviceTableOnce`). Under
   // Atomic Core it is Core's own llama-server, run as Core runs it.
-  const listDevices = opts.listDevices ?? managedDeviceTable(opts.dataDir, opts.engine);
+  const readDevices = opts.listDevices ?? managedDeviceTable(opts.dataDir, opts.engine);
+  let launchDevices: ReturnType<ListDevices> | undefined;
+  const listDevices: ListDevices = placementIdentity ? () => launchDevices ??= readDevices() : readDevices;
   const device = await resolveManagedDevice(binPath, opts.device, {
     multiGpu: (opts.tensorSplit?.length ?? 0) > 0,
     listDevices,
@@ -1583,10 +1593,9 @@ async function startDaemonNow(
     } catch {
       /* no marker: faults stay unscoped, as before */
     }
-    const placement: NonNullable<Parameters<typeof loadCoreSession>[1]["placement"]> | undefined =
-      placementIdentity && activeLayers > 0
+    const placement = continuedPlacement ?? (placementIdentity && activeLayers > 0
         ? { identity: placementIdentity, deadline: performance.now() + CORE_MODEL_LOAD_TIMEOUT_MS }
-        : undefined;
+        : undefined);
     const load = () => loadCoreSession(opts.dataDir, {
       role: "chat", modelId: model.id, modelPath, port: opts.port, args,
       ...(placement ? { placement } : {}),
@@ -1599,16 +1608,20 @@ async function startDaemonNow(
     } catch (err) {
       if (!placement || !cpuMoeRetryOptions(opts, activeLayers, err, () => placement.loadOutOfMemory === true) ||
           performance.now() >= placement.deadline || cpuMoeBackendIdentity(opts.dataDir) !== placement.identity) throw err;
-      appendCpuMoeRetryNote(opts.dataDir);
+      appendCpuMoeRetryNote(opts.dataDir, model.id);
       activeLayers = 0;
       ({ speedBasis, knownSpeed, args, promptCacheFp } = prepareArgs(activeLayers));
       session = await load();
     }
     writeFileSync(pidPath, String(session.pid), "utf8");
     const coreShrink = partialOffloadShrinkAfterStart(opts, { contextSize, device });
-    if (coreShrink) {
-      await stopDaemon(opts.dataDir, { port: opts.port, savePromptCache: false });
-      return startDaemon({ ...opts, offloadShrink: coreShrink });
+    if (coreShrink && (!placement || performance.now() < placement.deadline)) {
+      const stop = await stopDaemon(opts.dataDir, { port: opts.port, savePromptCache: false });
+      if (stop) throw new Error("Cannot resize context because the previous Core model did not stop.");
+      return startDaemonNow({
+        ...opts, listDevices, offloadShrink: coreShrink,
+        ...(placement && activeLayers === 0 ? { cpuMoe: "off" as const } : {}),
+      }, placement);
     }
     // Core's session is a llama-server on this port that takes the
     // session's key: its speed is measured, or carried over, as ours is.
@@ -1722,9 +1735,9 @@ async function startDaemonNow(
   }
 }
 
-function appendCpuMoeRetryNote(dataDir: string): void {
+function appendCpuMoeRetryNote(dataDir: string, modelId: string): void {
   try {
-    appendFileSync(resolveLogFilePath(dataDir), CPU_MOE_RETRY_NOTE);
+    appendFileSync(resolveLogFilePath(dataDir), `[atomic-agent] launch: model ${modelId}\n${CPU_MOE_RETRY_NOTE}`);
   } catch {
     /* best effort, like the launch notes */
   }

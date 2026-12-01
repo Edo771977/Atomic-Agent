@@ -232,7 +232,7 @@ export async function retireOlderCores(dataDir: string, connect: typeof connectC
       if (!connected) continue;
       const client = opts.signal ? connected.withSignal(opts.signal) : connected;
       if (retireSessions) await unloadRetiredCoreSessions(dataDir, client).catch(() => { completed = false; });
-      if (!(await shutdownIdleCoreClient(client))) completed = false;
+      if (!(await shutdownIdleCoreClient(connected, opts.signal))) completed = false;
     } catch {
       opts.signal?.throwIfAborted();
       completed = false; // Best effort; a later valid operation can try again.

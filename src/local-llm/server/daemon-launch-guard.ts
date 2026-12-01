@@ -79,9 +79,11 @@ export async function isPortAnswering(
   }
 }
 
-export async function assertPortFree(port: number): Promise<void> {
-  if (!(await isPortAnswering(port))) return;
-  throw new PortTakenError(port, await fetchServedModelIds(port));
+export async function assertPortFree(port: number, deadline = Infinity): Promise<void> {
+  const budget = (limit: number) => Math.max(0, Math.min(limit, Math.floor(deadline - performance.now())));
+  if (!(await isPortAnswering(port, budget(1500)))) return;
+  const remaining = budget(2000);
+  throw new PortTakenError(port, remaining > 0 ? await fetchServedModelIds(port, remaining) : null);
 }
 
 export interface WaitForOwnDaemonOptions {

@@ -11,10 +11,10 @@ import { cpuMoeBackendIdentity, installedPlacementBuild } from "./core-moe-backe
 import { loadCoreSession } from "./core-sessions.js";
 import { CORE_VERSION, coreBinary, coreVersionDir, coreRoot } from "./core-state.js";
 
-const stubs = vi.hoisted(() => ({ withCoreClient: vi.fn(), pending: vi.fn() }));
+const stubs = vi.hoisted(() => ({ withCoreClient: vi.fn(), pending: vi.fn(), connect: vi.fn() }));
 vi.mock("./core-client.js", async (original) => ({
   ...await original<typeof import("./core-client.js")>(),
-  withCoreClient: stubs.withCoreClient,
+  withCoreClient: stubs.withCoreClient, connectCore: stubs.connect,
 }));
 vi.mock("./core-pending-exit.js", async (original) => ({
   ...await original<typeof import("./core-pending-exit.js")>(),
@@ -50,6 +50,7 @@ function stage(version: string = CORE_VERSION, variant = "local-cuda", verified 
 beforeEach(() => {
   stubs.withCoreClient.mockReset();
   stubs.pending.mockReset();
+  stubs.connect.mockReset();
   dataDir = mkdtempSync(join(tmpdir(), "w261-r2-"));
   modelPath = resolveModelFilePath(dataDir, model.id, model.filename);
   mkdirSync(dirname(modelPath), { recursive: true });
@@ -379,4 +380,73 @@ it("does not use an expired preparation signal for cancellation, reconciliation 
   expect(preparationSignal?.aborted).toBe(true);
   expect(cleanupSignals).toEqual([false, false, false]);
   expect(readCoreJson(coreSessionPath(dataDir, "chat"))).toMatchObject({ instanceId: "same-owner", pid: process.pid });
+});
+
+it("does not display an out-of-memory fault from the failed placement after a healthy fallback", async () => {
+  stage();
+  const { CoreRequestError } = await import("./core-client.js");
+  const { resolveLogFilePath } = await import("../backend-paths.js");
+  const { describeServerFault } = await import("../server/server-fault.js");
+  const { appendFileSync, readFileSync } = await import("node:fs");
+  const owner = client("same-owner");
+  stubs.withCoreClient.mockImplementation(async (_data, _version, fn) => fn(owner));
+  const created = {
+    pid: process.pid, port, model_id: model.id, model_path: modelPath, is_embedding: false,
+    api_key: "synthetic-session-key", provider: "llamacpp", pidStartTimeMs: 42,
+  };
+  let attempts = 0;
+  owner.call.mockImplementation(async path => {
+    if (!path.endsWith("/load")) return { cancelled: true };
+    if (++attempts === 1) {
+      appendFileSync(resolveLogFilePath(dataDir), "cudaMalloc failed: out of memory\n");
+      throw new CoreRequestError(500, "load failed", "MODEL_LOAD_FAILED");
+    }
+    appendFileSync(resolveLogFilePath(dataDir), "server initialized successfully\n");
+    return { session: created, created: true };
+  });
+  const result = await startDaemon({
+    engine: "atomic-core", dataDir, modelId: model.id, port, device: "CUDA0", cpuMoe: "auto",
+    contextSize: 4096,
+    listDevices: async () => [{ id: "CUDA0", description: "NVIDIA GPU", freeMemMiB: 1024, totalMemMiB: 1024 }],
+    throughputProbe: false,
+  });
+  expect(attempts).toBe(2);
+  expect(result.cpuMoeLayers).toBe(0);
+  expect(describeServerFault(readFileSync(resolveLogFilePath(dataDir), "utf8"))).toBeNull();
+});
+
+it("keeps the flag off after the permitted fallback if the legacy context shrink is needed", async () => {
+  stage();
+  const { CoreRequestError } = await import("./core-client.js");
+  const { resolveLogFilePath } = await import("../backend-paths.js");
+  const { appendFileSync } = await import("node:fs");
+  const owner = client("same-owner");
+  stubs.withCoreClient.mockImplementation(async (_data, _version, fn) => fn(owner));
+  stubs.connect.mockResolvedValue(owner);
+  const successful = {
+    pid: process.pid, port, model_id: model.id, model_path: modelPath, is_embedding: false,
+    api_key: "synthetic-session-key", provider: "llamacpp", pidStartTimeMs: 42,
+  };
+  const flags: boolean[] = [];
+  const budgets: number[] = [];
+  let now = 1000;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  owner.call.mockImplementation(async (path, body, options) => {
+    if (!path.endsWith("/load")) return { cancelled: true };
+    const flag = (body as { overrides: { extra_args: string } }).overrides.extra_args.includes("--n-cpu-moe");
+    flags.push(flag);
+    budgets.push(options!.timeoutMs!);
+    now += 1000;
+    if (flag) throw new CoreRequestError(507, "load failed", "OUT_OF_MEMORY");
+    if (flags.length === 2) appendFileSync(resolveLogFilePath(dataDir), "load_tensors: offloaded 6/8 layers to GPU\n");
+    return { session: successful, created: true };
+  });
+  const result = await startDaemon({
+    engine: "atomic-core", dataDir, modelId: model.id, port, device: "CUDA0", cpuMoe: "auto",
+    listDevices: async () => [{ id: "CUDA0", description: "NVIDIA GPU", freeMemMiB: 5400, totalMemMiB: 5400 }],
+    throughputProbe: false,
+  });
+  expect(result.contextSize).toBe(32768);
+  expect(flags).toEqual([true, false, false]);
+  expect(budgets).toEqual([240_000, 239_000, 238_000]);
 });
