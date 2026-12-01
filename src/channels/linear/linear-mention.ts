@@ -24,9 +24,28 @@ function atPattern(handle: string): RegExp {
 
 function profilePattern(handle: string): RegExp {
   return new RegExp(
-    `(?:\\[[^\\]]*\\]\\()?https?://linear\\.app/[A-Za-z0-9_-]+/profiles/${escape(handle)}(?![A-Za-z0-9._-])\\)?`,
+    `https?://linear\\.app/[A-Za-z0-9_-]+/profiles/${escape(handle)}(?![A-Za-z0-9._-])`,
     "gi",
   );
+}
+
+/** Scan only URLs; inspect at most 260 preceding characters per match. */
+function stripProfileMention(body: string, handle: string): string {
+  const parts: string[] = [];
+  let end = 0;
+  for (const match of body.matchAll(profilePattern(handle))) {
+    let start = match.index;
+    let next = start + match[0].length;
+    // Remove a short, single-line markdown label only when it directly wraps
+    // this URL. A run of unmatched '[' cannot initiate repeated suffix scans.
+    const prefix = body.slice(Math.max(end, start - 260), start);
+    const label = /\[[^\[\]\r\n]{0,256}\]\($/.exec(prefix);
+    if (label && body[next] === ")") { start -= label[0].length; next++; }
+    parts.push(body.slice(end, start), " ");
+    end = next;
+  }
+  parts.push(body.slice(end));
+  return parts.join("");
 }
 
 /** True when `body` mentions any of `handles` (lower-case, no `@`). */
@@ -41,7 +60,7 @@ export function mentionsAgent(body: string, handles: readonly string[]): boolean
 export function stripAgentMention(body: string, handles: readonly string[]): string {
   let text = body;
   for (const h of handles) {
-    text = text.replace(profilePattern(h), " ").replace(atPattern(h), " ");
+    text = stripProfileMention(text, h).replace(atPattern(h), " ");
   }
   return text
     .replace(/[ \t]+/g, " ")

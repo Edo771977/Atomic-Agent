@@ -104,16 +104,20 @@ export function createLinearIngress(options: LinearIngressOptions): {
         if (payload.action !== "create") return { status: 200, ignored: true };
         if (!id(data.id) || !id(data.issueId) || typeof data.body !== "string"
           || (data.parentId !== undefined && data.parentId !== null && !id(data.parentId))) return { status: 400 };
+        // Decide and frame the same complete request; never authorize using a
+        // mention outside the text that the prospective consumer would receive.
+        if (data.body.length > 12_000) return { status: 413 };
+        const body = data.body;
         const expandedIssue = record(data.issue);
         if (expandedIssue?.id !== undefined && expandedIssue.id !== data.issueId) return { status: 403 };
-        if (!mentionsAgent(data.body, handles)) return { status: 200, ignored: true };
+        if (!mentionsAgent(body, handles)) return { status: 200, ignored: true };
         key = JSON.stringify([organizationId, "comment", data.id]);
         const title = text(record(data.issue)?.title, 300);
         event = {
           organizationId, actorId: actor.id, issueId: data.issueId,
           threadId: typeof data.parentId === "string" ? data.parentId : data.id,
           kind: "comment", outsideContentSource: LINEAR_EXTERNAL_SOURCE,
-          untrustedText: frameUntrustedText(`Issue: ${title}\nAuthor: ${text(actor.name, 128)}\n\n${stripAgentMention(data.body.slice(0, 12_000), handles)}`, LINEAR_EXTERNAL_SOURCE),
+          untrustedText: frameUntrustedText(`Issue: ${title}\nAuthor: ${text(actor.name, 128)}\n\n${stripAgentMention(body, handles)}`, LINEAR_EXTERNAL_SOURCE),
         };
       } else {
         const previous = record(payload.updatedFrom);
