@@ -45,6 +45,8 @@ export interface ToolContext {
   /** Working directory for OS tools and relative path resolution. */
   workingDir: string;
   sessionId: string;
+  /** Opaque birth of the owning turn; never an LLM argument or a fresh lookup. */
+  sessionBirthId?: string;
   stepIndex: number;
   signal: AbortSignal;
   /**

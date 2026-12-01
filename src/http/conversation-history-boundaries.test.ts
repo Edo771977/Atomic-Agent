@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { CompletionResult } from "../llm/llama-server-client.js";
-import type { SessionState } from "../session/session-state.js";
+import { createEmptySessionState, type SessionState } from "../session/session-state.js";
 import { compactionBoundaryHash } from "../session/session-compaction.js";
 import { hashHttpToken } from "./http-token-store.js";
 import { startTestHarness, type Harness } from "./test-harness.js";
@@ -83,9 +83,48 @@ it("reads private current-chat history without new persistence or full-output sp
   const before = h.runtime.sessionStore.load(state.id);
   const save = vi.spyOn(h.runtime.sessionStore, "save");
   const result = await h.runtime.toolRegistry.invoke("conversation.history", { from: 0 }, {
-    sessionId: state.id, workingDir: h.workingDir, stepIndex: 0, signal: new AbortController().signal, incognito: true });
+    sessionId: state.id, sessionBirthId: state.birthId, workingDir: h.workingDir, stepIndex: 0, signal: new AbortController().signal, incognito: true });
   expect(result.summary).toContain("private-current-history");
   expect(save).not.toHaveBeenCalled();
   expect(h.runtime.sessionStore.load(state.id)).toEqual(before);
   expect(result.details).not.toHaveProperty("fullOutputPath");
+});
+
+
+it("refuses a replacement birth before loading its history when a real owning turn resumes", async () => {
+  let current = ""; let calls = 0;
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  const complete = vi.fn(async ({ sessionId }: { sessionId: string }) => {
+    if (sessionId !== current) return completion("reply", { text: "auxiliary" });
+    if (++calls === 1) { await held; return completion("conversation.history", { from: 0 }); }
+    return completion("reply", { text: "done" });
+  });
+  const h = harness = await startTestHarness({ apiKey: "owner", llamaComplete: complete });
+  const original = h.runtime.createSession(); current = original.id;
+  compact(original, "old-birth-history"); h.runtime.sessionStore.save(original);
+  const invoke = h.runtime.toolRegistry.invoke.bind(h.runtime.toolRegistry);
+  const load = vi.spyOn(h.runtime.sessionStore, "load");
+  let result: Awaited<ReturnType<typeof invoke>> | undefined;
+  let historyLoads = -1;
+  vi.spyOn(h.runtime.toolRegistry, "invoke").mockImplementation(async (name, args, ctx) => {
+    const before = load.mock.calls.length;
+    const value = await invoke(name, args, ctx);
+    if (name === "conversation.history") { result = value; historyLoads = load.mock.calls.length - before; }
+    return value;
+  });
+  const pending = chat(h, current, "owner");
+  await vi.waitFor(() => expect(calls).toBe(1), { timeout: 5000 });
+  try {
+    h.runtime.sessionStore.delete(current);
+    const replacement = createEmptySessionState({ id: current, workingDir: h.workingDir });
+    replacement.incognito = { since: 1, owner: "fixture" };
+    compact(replacement, "replacement-private-birth-9931");
+    h.runtime.sessionStore.save(replacement);
+  } finally { release(); }
+  const response = await pending; await response.text();
+  expect(result?.status).toBe("error");
+  expect(result?.details.reason).toBe("unavailable");
+  expect(historyLoads).toBe(0);
+  expect(JSON.stringify(result)).not.toContain("replacement-private-birth-9931");
 });

@@ -2,7 +2,7 @@ import { knownSecretsFromEnv, maskSecrets } from "../../error-reporting/secret-d
 import { compressToolResult } from "../../compressor/result-compressor.js";
 import type { ConversationTurn } from "../../session/conversation-turn.js";
 import { validSessionCompaction } from "../../session/session-compaction.js";
-import type { SessionState } from "../../session/session-state.js";
+import { sessionBirthId, type SessionState } from "../../session/session-state.js";
 import { sessionIdError } from "../../session/session-id.js";
 import type { ToolDefinition } from "../tool-registry.js";
 
@@ -10,7 +10,9 @@ export const CONVERSATION_HISTORY_TOOL = "conversation.history";
 
 /** What the tool reads: the stored copy of the current session. */
 export interface ConversationHistorySource {
-  load(id: string): Pick<SessionState, "id" | "turns" | "compaction"> | null;
+  load(id: string): Pick<SessionState, "id" | "birthId" | "turns" | "compaction"> | null;
+  /** Metadata only: authorize the owning birth before any transcript load. */
+  getSessionUsageIdentity?(id: string): { birthId: string; incognito: boolean } | null;
 }
 
 export interface ConversationHistoryToolOptions {
@@ -88,16 +90,20 @@ export function buildConversationHistoryTool(
     untrustedOutputBudget: { maxBytes: WINDOW_MAX_BYTES, maxChars: WINDOW_MAX_CHARS },
     async run(rawArgs, ctx) {
       const mask = ctx.maskToolOutput ?? defaultMask;
+      const birth = ctx.sessionBirthId;
+      const admitted = () => options.crossSession?.visible(ctx.sessionId) !== false &&
+        (options.source.getSessionUsageIdentity === undefined ||
+          (typeof birth === "string" && options.source.getSessionUsageIdentity(ctx.sessionId)?.birthId === birth));
       try {
         ctx.signal.throwIfAborted();
         const reading = rawArgs.from !== undefined && rawArgs.from !== null;
         validateArgs(rawArgs, reading);
-        if (typeof ctx.sessionId !== "string" || sessionIdError(ctx.sessionId) !== null || options.crossSession?.visible(ctx.sessionId) === false) {
+        if (typeof ctx.sessionId !== "string" || sessionIdError(ctx.sessionId) !== null || !admitted()) {
           return unavailable();
         }
         const state = options.source.load(ctx.sessionId);
         ctx.signal.throwIfAborted();
-        if (state && state.id !== ctx.sessionId) return unavailable();
+        if (state && (state.id !== ctx.sessionId || (birth !== undefined && sessionBirthId(state) !== birth))) return unavailable();
         if (state && (!Array.isArray(state.turns) || state.turns.length > SESSION_MAX_RECORDS)) {
           throw new ArgsError("budget", "this chat exceeds the bounded history record budget");
         }
@@ -110,7 +116,8 @@ export function buildConversationHistoryTool(
           return result("(nothing in this chat has been compacted yet: all of it is still in your context)", { compacted: 0 }, mask);
         }
         const records = state.turns.slice(0, checkpoint.coveredThrough);
-        return reading ? await readRecords(records, rawArgs, ctx.signal, mask) : await searchRecords(records, rawArgs, ctx.signal, mask);
+        const answer = reading ? await readRecords(records, rawArgs, ctx.signal, mask) : await searchRecords(records, rawArgs, ctx.signal, mask);
+        return admitted() ? answer : unavailable();
       } catch (error) {
         if (error instanceof ArgsError) {
           return compressToolResult({

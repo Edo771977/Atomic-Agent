@@ -133,3 +133,23 @@ it("keeps an accepted no-match query out of details", async () => {
   const result = await buildConversationHistoryTool({ source: source(compacted([{ kind: "user", text: "ordinary", at: 1 }])) }).run({ query: "private-query-marker" }, ctx());
   expect(result.status).toBe("ok"); expect(JSON.stringify(result)).not.toContain("private-query-marker");
 });
+
+
+it.each([{ from: 0 }, { query: "birth-only-history" }])("discards history if its admitted birth changes while yielding: %j", async args => {
+  const state = compacted([{ kind: "user", text: "birth-only-history", at: 1 }]);
+  let birthId = state.birthId!;
+  const src = { ...source(state), getSessionUsageIdentity: () => ({ birthId, incognito: false }) };
+  const owning = { ...ctx(), sessionBirthId: birthId };
+  setImmediate(() => { birthId = "replacement-birth"; });
+  const result = await buildConversationHistoryTool({ source: src }).run(args, owning);
+  expect(result.status).toBe("error");
+  expect(result.details.reason).toBe("unavailable");
+  expect(full(result)).not.toContain("birth-only-history");
+});
+it("fails closed before loading when a production history source has no admitted birth", async () => {
+  const state = compacted([{ kind: "user", text: "birth-only-history", at: 1 }]);
+  const src = { ...source(state), getSessionUsageIdentity: () => ({ birthId: state.birthId!, incognito: false }) };
+  const result = await buildConversationHistoryTool({ source: src }).run({ from: 0 }, ctx());
+  expect(result.status).toBe("error");
+  expect(src.load).not.toHaveBeenCalled();
+});

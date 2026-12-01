@@ -3,6 +3,7 @@ export { approvalBarrierSegments, emptyApprovalBarrierReport, formatApprovalBarr
 import { chatLinesOf, groundingTextsOf } from "../memory/name-grounding.js";
 import { restrictedProjectLessonsExposed } from "../session/project-lesson-exposure.js";
 import { memoryReadOnlyToolFilter } from "./tool-resource-class.js";
+import { sessionBirthId } from "../session/session-state.js";
 import { isIncognitoSession } from "../session/incognito.js";
 import { readProjectRef } from "../session/session-project-store.js";
 import { createStepBatchPolicy, executeCallsInOrder, emptyApprovalBarrierReport, executeWithApprovalBarriers, formatApprovalBarrierNotice } from "./step/step-batch-policy.js";
@@ -295,6 +296,7 @@ async function executeStepInner(
     ...(servingModelMode ? { modelMode: servingModelMode.mode, modelModeSource: servingModelMode.source } : {}),
     workingDir: ctx.session.workingDir,
     sessionId: ctx.session.id,
+    sessionBirthId: sessionBirthId(ctx.session),
     stepIndex: ctx.stepIndex,
     signal: ctx.signal,
     ...(readRoots.length > 0 ? { readRoots } : {}),
