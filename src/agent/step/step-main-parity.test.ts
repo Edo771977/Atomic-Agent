@@ -99,8 +99,12 @@ async function sampleStepCost(run: (side: CostSide) => Promise<number>) {
   // Only the reference chooses batching. A candidate spike cannot disable it.
   if (pairs[0]!.main < 1000) {
     pairs.length = 0;
-    // Discard calibration, then balance four batches in alternating order.
-    for (let sample = 1; sample <= 4; sample++) await pair(sample, true);
+    // Discard calibration, then balance six batches in alternating order.
+    for (let sample = 1; sample <= 6; sample++) await pair(sample, true);
+  } else if (pairs[0]!.main < 30_000) {
+    // Seconds-long steps can afford five fixed pairs, including two outliers.
+    // Always finish all five: neither early agreement nor a pass stops sampling.
+    for (let sample = 1; sample < 5; sample++) await pair(sample, false);
   } else {
     // A 1 MiB step can take five minutes. Two agreeing observations suffice;
     // resolve a disagreement with a third, never retry until the limit passes.
@@ -124,9 +128,20 @@ describe("paired cost sampling", () => {
     expect((await sampleStepCost(f.run)).ratio).toBeLessThanOrEqual(1.2);
   });
   it("alternates paired order and resolves contradictory long observations", async () => {
-    const f = durations([1000], [1352, 1000, 1000]);
+    const f = durations([30_000], [40_560, 30_000, 30_000]);
     expect((await sampleStepCost(f.run)).ratio).toBeLessThanOrEqual(1.2);
     expect(f.calls).toEqual(["main", "branch", "branch", "main", "main", "branch"]);
+  });
+  it("uses five fixed medium pairs even when the first two spikes agree", async () => {
+    const f = durations([2420.88396], [3337.70498, 3337.70498, 2420.88396]);
+    const result = await sampleStepCost(f.run);
+    expect(result.ratio).toBe(1);
+    expect(result.pairs).toHaveLength(5);
+    expect(f.calls).toEqual(["main", "branch", "branch", "main", "main", "branch", "branch", "main", "main", "branch"]);
+  });
+  it("retains a medium slowdown after two initially healthy pairs", async () => {
+    const f = durations([1000], [1000, 1000, 1300, 1300, 1300]);
+    expect((await sampleStepCost(f.run)).ratio).toBeGreaterThan(1.2);
   });
   it("uses two agreeing pairs for a five-minute step instead of tripling its cost", async () => {
     const f = durations([300_000], [300_000]);
@@ -136,7 +151,9 @@ describe("paired cost sampling", () => {
   });
   it("retains a stable 30 percent slowdown above the unchanged limit", async () => {
     const f = durations([1000], [1300]);
-    expect((await sampleStepCost(f.run)).ratio).toBeGreaterThan(1.2);
+    const result = await sampleStepCost(f.run);
+    expect(result.ratio).toBeGreaterThan(1.2);
+    expect(result.pairs).toHaveLength(5);
   });
   it("does not hide a real slowdown behind one slow first reference", async () => {
     const f = durations([2000, 1000], [1300]);
@@ -144,10 +161,12 @@ describe("paired cost sampling", () => {
   });
   it("normalizes timed batches to the same per-step ratio", async () => {
     const f = durations([100], [110]);
-    expect((await sampleStepCost(f.run)).ratio).toBeCloseTo(1.1, 10);
+    const result = await sampleStepCost(f.run);
+    expect(result.ratio).toBeCloseTo(1.1, 10);
+    expect(result.pairs).toHaveLength(6);
   });
   it("compares ratios within pairs when the reference drifts between observations", async () => {
-    const f = durations([1000, 10_000, 2000], [1300, 11_000, 2100]);
+    const f = durations([30_000, 300_000, 60_000], [39_000, 330_000, 63_000]);
     expect((await sampleStepCost(f.run)).ratio).toBeCloseTo(1.1, 10);
   });
   it.each([
@@ -157,7 +176,7 @@ describe("paired cost sampling", () => {
     { ratios: [1.3, 1.3, 1], allowed: false }, { ratios: [1.3, 1.3, 1.3], allowed: false },
     { ratios: [1.2, 1.2, 1.3], allowed: true },
   ])("retains the fixed three-pair majority decision for $ratios", async ({ ratios, allowed }) => {
-    const f = durations([1000], ratios.map(value => value * 1000));
+    const f = durations([30_000], ratios.map(value => value * 30_000));
     expect((await sampleStepCost(f.run)).ratio <= 1.2).toBe(allowed);
   });
 });
