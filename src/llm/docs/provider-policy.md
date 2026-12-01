@@ -5,6 +5,12 @@ Owner: src/llm/ ([provider-policy.ts](../provider-policy.ts))
 
 A folder listed in `projects.constraints` may only send a session's content to the provider ids it names. The setting, its fail-closed parsing and the folder matcher belong to config ([compatibility](../../config/docs/compatibility.md#per-folder-provider-constraints), [matcher](../../config/project-constraint-match.ts)). This page is the enforcement: every request that carries session content is checked at dispatch, against the provider that would actually receive it, before anything is sent. It is not prompt wording; nothing here can be lifted by the model.
 
+### Ollama Cloud through a daemon
+
+An OpenAI-compatible provider named `ollama`, or a local compatible endpoint on port 11434, can forward inference to Ollama Cloud. A request using a model tagged `:cloud` or ending in `-cloud` applies policy to both the configured daemon and the cloud hop. A constrained project must allow its provider ID, the daemon host when required, and `ollama.com` in `allowedProviderHosts`. Authentication still goes to the configured endpoint. Ollama provides examples of both tag forms. [Local API model names](https://docs.ollama.com/cloud/models) · [gpt-oss cloud tag](https://ollama.com/library/gpt-oss:120b-cloud).
+
+Offline mode and explicit local-only routing refuse the cloud hop. Privacy Shield masks outgoing text and refuses opaque image or audio bytes when protection applies. These checks use the selected model, including an image pin, and repeat before the transport sends. A local alias with an arbitrary name cannot attest where a custom server sends its requests. Operators can disable cloud features on the daemon when local execution is required.
+
 ## API (for callers and later work)
 
 - `resolveProjectConstraint(config, workingDir)` → `ProviderPolicy | undefined`: `{ key, allowedProviders, allowedEgress, matchedDir, allows(providerId), allowsEgress(class) }`, or `undefined` when no entry covers the folder. `hasProjectConstraints(config)` says whether any entry exists. `toProviderPolicyStamp` / `providerPolicyFromStamp` carry a policy through session metadata.

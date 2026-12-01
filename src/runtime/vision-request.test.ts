@@ -229,3 +229,20 @@ describe("vision preflight before file bytes", () => {
     expect(read).not.toHaveBeenCalled(); expect(f.sent).not.toHaveBeenCalled();
   });
 });
+it.each(["offline", "shield", "localOnly"] as const)("checks the Ollama Cloud pin before image file admission under %s", async posture => {
+  const f = fixture("http://127.0.0.1:11434");
+  setOfflineNetwork(posture === "offline");
+  setPrivacyShieldEnabled(posture === "shield");
+  const prepareRequest = createVisionRequestPreparer({
+    readConfig: () => f.config,
+    endpoint: () => ({ local: true, kind: "openai-compatible", url: "http://127.0.0.1:11434" }),
+    localOnly: () => posture === "localOnly",
+  });
+  const variant = new OpenAiProvider({ id: f.provider.id, baseUrl: "http://127.0.0.1:11434", defaultChatModel: "fixture:cloud", supportsVision: true, apiKey: "", fetchImpl: f.sent as typeof fetch });
+  const tool = buildVisionDescribeTool({ provider: variant, prepareRequest, maxImageBytes: 1000, maxImagesPerCall: 2 });
+  const read = vi.spyOn(imageLoader, "loadImageFile");
+  const result = await tool.run({ path: f.path, prompt: "synthetic" }, { ...f.ctx, model: "fixture:cloud" });
+  expect(result.status).toBe("error");
+  expect(read).not.toHaveBeenCalled();
+  expect(f.sent).not.toHaveBeenCalled();
+});
