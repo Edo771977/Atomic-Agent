@@ -87,6 +87,8 @@ export interface TurnLoopState {
     raised?: true;
     /** The truncation that started the retry, for the message if the retry is refused. */
     original: Error;
+    /** Whether the immediately preceding cut repeated output. */
+    lastRepetitive?: boolean;
   } | null;
   /**
    * Truncation retries taken by back-to-back steps that each needed one;

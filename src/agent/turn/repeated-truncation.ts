@@ -32,13 +32,16 @@ export function repeatedTruncationError(
     turn.truncationRetry.stepIndex === stepIndex &&
     turn.truncationRetry.attempts > 0;
   if (!sameStep && turn.truncationRetries < TRUNCATION_RETRY_TURN_BUDGET) return null;
-  // A loop only when the cut that started the retry looped too: the
-  // notice named the loop and the model looped on.
+  // Compare consecutive cuts: cloud steps may have two retries. Keep
+  // the first cut separately for a refusal of the retry's raised cap.
   const original = sameStep ? turn.truncationRetry?.original : undefined;
+  const previousRepetitive = sameStep
+    ? turn.truncationRetry?.lastRepetitive ??
+      (original instanceof ModelError && original.truncation?.repetitive === true)
+    : false;
   const looped =
     detail.repetitive === true &&
-    original instanceof ModelError &&
-    original.truncation?.repetitive === true;
+    previousRepetitive;
   // The cut's own sentence first: it names the wall and the knob, and
   // logs and surfaces that read the failure keep their wording.
   const message = looped

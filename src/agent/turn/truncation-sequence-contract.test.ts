@@ -47,7 +47,7 @@ describe("W10.3a retry sequence retains the fork budgets", () => {
     expect(turn.truncationRetries).toBe(2);
     expect(events.filter(event => event.type === "completion_truncated")).toHaveLength(2);
     expect(events.at(-1)).toMatchObject({ type: "loop_failed", failure: {
-      cause: expected === "loop" ? "repeating_output" : "reply_cut_off_repeated", action: "switch-model",
+      cause: pattern[2] ? "repeating_output" : "reply_cut_off_repeated", action: "switch-model",
     } });
   });
 

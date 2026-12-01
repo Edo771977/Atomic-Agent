@@ -215,6 +215,7 @@ export function recoverTurnStep(
     turn.truncationRetry = {
       stepIndex: i,
       attempts: stepTruncationAttempts + 1,
+      lastRepetitive: detail.repetitive === true,
       // The step's first cut: the failure reported if the provider
       // refuses the retry's cap.
       original:
