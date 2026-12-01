@@ -56,6 +56,8 @@ describe("askSideQuestion (ATO-1152)", () => {
     const params = complete.mock.calls[0]?.[0];
     if (params === undefined) throw new Error("expected a side-question request");
     expect(params.sessionId).toBe(`${SIDE_QUESTION_SESSION_PREFIX}s-1`);
+    expect(params.usageHistoryOwnerSessionId).toBe("s-1");
+    expect(params).not.toHaveProperty("budgetOwnerSessionId");
     expect(params.slotId).toBe(2);
     expect(params.maxTokens).toBe(SIDE_QUESTION_MAX_TOKENS);
     expect(params.tools).toBeUndefined();
@@ -94,6 +96,7 @@ describe("askSideQuestion (ATO-1152)", () => {
     expect(result).toEqual({ ok: true, text: "Yes." });
     expect(complete.mock.calls[0]?.[0]?.slotId).toBe(-1);
     expect(complete.mock.calls[0]?.[0]?.sessionId).toBe(`${SIDE_QUESTION_SESSION_PREFIX}draft`);
+    expect(complete.mock.calls[0]?.[0]?.usageHistoryOwnerSessionId).toBeNull();
   });
 
   it("refuses an empty or oversized question without calling the model", async () => {

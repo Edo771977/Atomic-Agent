@@ -20,6 +20,7 @@ import { resolveModelPricingFor } from "../resolve-model-pricing.js";
 import { createRequestBudgetScope, type RequestBudgetScope } from "../request-budget.js";
 import { verifiedAdmissionPricing } from "../link-spend-billing.js";
 import type { CompletionRequest } from "../../llm/provider/completion-types.js";
+import type { CompletionResult } from "../../llm/llama-server-client.js";
 import type { DailySpendBudget } from "../daily-spend-budget.js";
 import type { ModelProfile } from "../../llm/model-profile.js";
 import type { SlotManager } from "../../llm/slot-manager.js";
@@ -923,6 +924,7 @@ export function registerRuntimeFusionAndReadScope(input: {
   turnBudget?: FusionDelegateDeps["turnBudget"];
   /** The composer's `$` readout: escalation and judge calls land here (ATO-1388). */
   sessionUsage?: Pick<SessionUsageLedger, "record">;
+  beginUsageHistory?: (ownerSessionId: string | undefined) => (result: CompletionResult, providerId: string) => void;
   /** `llm.costTracking`'s session and day totals: escalation and judge calls count here too (ATO-1497). */
   costAccumulator?: Pick<CostAccumulator, "recordTurn">;
   /**
@@ -979,6 +981,7 @@ export function registerRuntimeFusionAndReadScope(input: {
   // #118): one completion pinned to the provider asked, never the
   // fallback chain, the folder's constraint checked before anything is sent.
   const escalationComplete: NonNullable<FusionDelegateDeps["escalationComplete"]> = async ({ providerId, model, prompt, maxOutputTokens, signal, sessionId }) => {
+    const recordUsageHistory = input.beginUsageHistory?.(sessionId);
     const base = providerRegistry.getProvider(providerId);
     if (base === undefined) {
       throw new Error(`escalation provider ${providerId} is not configured`);
@@ -1016,6 +1019,7 @@ export function registerRuntimeFusionAndReadScope(input: {
     } finally {
       scope?.finish(result);
     }
+    recordUsageHistory?.(result, providerId);
     // These calls go straight to the provider, past the seam that
     // feeds the session's readout, so they are counted here on the
     // session that delegated (ATO-1388). Priced like any other call:

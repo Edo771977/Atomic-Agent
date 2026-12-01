@@ -235,8 +235,11 @@ export class SessionUsageLedger {
     }
   }
 
+  /** Same bounded explicit mapping used for readouts; never infer owners from ID prefixes. */
+  ownerSessionId(sessionId: string): string { return this.forwards.get(sessionId) ?? sessionId; }
+
   record(sessionId: string, input: UsageRecordInput): SessionUsageState {
-    sessionId = this.forwards.get(sessionId) ?? sessionId;
+    sessionId = this.ownerSessionId(sessionId);
     const now = this.now();
     for (const w of input.rateLimits ?? []) {
       this.readings.set(`${input.providerId}/${w.scope}/${w.name}`, {
@@ -458,6 +461,8 @@ export function formatUsageReport(
       lines.push(`    ${r.providerId} ${scope} ${r.name}: ${formatLimit(r, now)}${count}`);
     }
   }
+  // ATO-2352: the per-day history lives in the terminal command.
+  lines.push("  tokens and cost per day, all sessions: atomic-agent usage --days 7");
   return lines.join("\n");
 }
 

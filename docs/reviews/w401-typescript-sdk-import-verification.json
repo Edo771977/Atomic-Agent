@@ -182,5 +182,7 @@
     "files": 7,
     "workers": 1,
     "after_final_sdk_build_and_types": true
-  }
+  },
+  "integrated_main": "a2c13dfa1",
+  "integration_note": "preserved W10.3 and W40.1 paragraphs plus all new main tests/registrations; sidecar protocol/launch source unchanged"
 }

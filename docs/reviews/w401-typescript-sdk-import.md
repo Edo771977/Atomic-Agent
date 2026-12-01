@@ -5,6 +5,8 @@ Owner: docs/reviews/
 
 This is the reopened SDK proposal for #233, from refreshed `origin/main` `7738f2cb9113a4c4ebc2921a956de4dd18bda839`. Origin is `https://github.com/Edo771977/Atomic-Agent.git`; upstream is `https://github.com/AtomicBot-ai/atomic-agent.git`. The [historical #370 deferral](w401-typescript-sdk.md) and its observed JSON/probe remain preserved. The prerequisite was fixed separately by #372, already on this base. At publication this client is not recorded as already imported on main; independent review and merge are coordinated separately.
 
+Main advanced during publication to `a2c13dfa1` and was integrated. The sole conflict was adjacent W10.3/W40.1 documentation; both series and every new main test/manifest entry were retained. No sidecar protocol or launch source changed in that integration. Validation is repeated with fresh root/SDK artifacts after integration.
+
 ## Complete source and new import
 
 Merge `664e164270c2ee3ec36057c9e7f47cb8169dae8b` has exactly one source S in its second-parent range. Main had no SDK path or patch equivalent (`git cherry` returned `+`). The old rehearsal is not treated as an import. Tests were committed first on this new base in `80f844fb2`.

@@ -42,6 +42,8 @@ W10.2 imports upstream #1837 with `cherry-pick -x`. Repair prose is a reply; exe
 
 W10.2b partially imports upstream #1947 with `cherry-pick -x`: the repair notice reaches the server template's `chat.user` as well as the flat and native prompt shapes. The fork also reapplies the notice after its actual-link context rebuild, using that link's transport and preserving prefix/hash, schemas, policy/window metadata, cancellation and output caps. The final prompt and actual schemas are checked again against the selected window and reply reserve before sending; no content is dropped to make them fit. The notice itself is never execution or format evidence. The repeated-empty-answer reporting suppression and its documentation remain deferred to W31; no analytics behavior changes. [Port scope and fail-before evidence](../reviews/w102b-repair-template.md).
 
+W10.3 imports upstream #1862/#1879 with source trailers after W10.2b/#365. The fork bounds the breaker summary to one completion, keeps cancellation and cost/step metadata, requires complete text-call evidence for that summary and leaves finalReport authorization unchanged. Unparsed tagged output cannot dispatch recovered text calls; native provenance is recorded only after the actual adapter accepts it. Independently supplied native calls retain truthful receipts, and quoted fences must match. The HTTP loop_stopped frame uses the existing token/chat/taint boundaries. [Source map, scope and test-first evidence](../reviews/w103-loop-reply.md).
+
 W40.1 proposes the private TypeScript SDK from the single #1615 source with an actual cherry-pick -x, after the #370 startup prerequisite was resolved by #372. At publication the SDK is not recorded as already imported on main. The client owns one run/event/approval FIFO, removes queued cancellation locally, waits for active cancel acknowledgement and serializes start_session replacement. Approvals require an explicit once-only decision; missing ownership, remembered grants and inherited tool-child launch are refused. Frames, queued input, pending requests/deadlines, event history/backlog, approval callbacks and stderr have finite policies; errors use closed messages. The real compiled-sidecar regression uses synthetic offline state and a scripted loopback responder. Public runTurn, locked executeTurn, C1/Fusion ownership and CLI remain unchanged. Root/SDK builds and SDK test types run before Vitest without concurrent dist writers. [Proposal, provenance and gates](../reviews/w401-typescript-sdk-import.md); [historical deferral](../reviews/w401-typescript-sdk.md).
 
 These imports are new commits, so GitHub's "commits behind" count against upstream does not go down. The triage is the reference for what is imported.
@@ -109,6 +111,8 @@ The official installer (`curl … atomicagent.io/install`) and upstream's releas
 - For the desktop app, use the `desktop-<platform>` artifact of the fork's **Desktop packages** workflow on `desktop-main`.
 
 Everything below exists only in this fork. Links are to the fork's pull requests.
+
+W27.1 ports upstream #1831 as local usage history with atomic-agent usage. Provider-reported cost and estimates stay separate; session seeds, worker forwarding and resumed Fusion totals are not counted again. Only new text completions with a known ordinary owner can persist; incognito and unknown owners do not write history. History and its artifacts are protected and bounded, with a SQLite transaction serializing successful JSON updates and automatic crash lock release. Optional recording can omit calls on I/O failure or SQLite contention; its 250 ms busy timeout is not an end-to-end time limit. It is not a billing ledger. IDs use a declared privacy projection, and marked tool children cannot read cross-session history. No telemetry or later W27 ports are enabled. [Source map, fail-before and verification](../reviews/w271-local-usage.md).
 
 ## Mailbox-triggered tasks
 
@@ -395,6 +399,10 @@ Child process environment filtering depends on the launcher. The shell builder n
   - A project decision stays "Sending…" until the agent answers.
 
   See [#76](https://github.com/Edo771977/atomic-agent/pull/76).
+
+## PowerPoint slide layouts
+
+W18.1 ports both upstream #1807 commits separately with `cherry-pick -x`: seven slide layouts, automatic selection and overflow to notes. The fork preserves approved destinations, declared inputs, image read scope/taint and restore behavior, and rejects oversized post-layout notes, aggregate text/images and expanded ZIP parts instead of truncating content. Cancellation prevents publication. Adjacent exclusive temporary files still publish with rename, without requiring hard links; the existing final filesystem race window and Windows ACL limits remain explicit. W18.1a #1976, W18.1b #2070 and W18.1c #2071 wait for sequential review/merge. [Source mapping, failing controls and limits](../reviews/w181-slide-layouts.md).
 
 ## Chat document export
 
