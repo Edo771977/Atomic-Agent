@@ -1,5 +1,5 @@
 import { constants } from "node:fs";
-import { access, lstat, open, readFile, readdir, realpath, stat } from "node:fs/promises";
+import { access, lstat, open, readFile, readdir, readlink, realpath, stat } from "node:fs/promises";
 import { dirname, isAbsolute, join, parse } from "node:path";
 import { homedir } from "node:os";
 
@@ -181,7 +181,23 @@ export async function checkLocalGitSource(
   let sourcePath = isAbsolute(url) ? url : url === "~" ? home : url.startsWith("~") ? `${home}/${url.slice(2)}` : `${repoRoot}/${url}`;
   while (sourcePath.length > parse(sourcePath).root.length && sourcePath.endsWith("/")) sourcePath = sourcePath.slice(0, -1);
   const isGitDirectory = async (path: string): Promise<boolean> => {
-    const head = await text(`${path}/HEAD`, true);
+    const headPath = `${path}/HEAD`;
+    await checked(headPath, true);
+    let symbolicHead: string | undefined;
+    try {
+      if ((await lstat(headPath)).isSymbolicLink()) {
+        const target = await readlink(headPath);
+        if (target.startsWith("refs/") && !/\p{Cc}/u.test(target)) {
+          // Git recognizes this signature even when its branch does not exist.
+          // Do not mistake a dangling symbolic HEAD for an absent repository.
+          await checked(`${path}/${target}`, true);
+          symbolicHead = `ref: ${target}`;
+        }
+      }
+    } catch (error) {
+      if (!["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    }
+    const head = symbolicHead ?? await text(headPath, true);
     if (head === null || !/^(?:ref:[ \t\r\n\v\f]*refs\/|[a-f0-9]{40})/i.test(head)) return false;
     let commonPath = path;
     const common = await text(`${path}/commondir`, true);

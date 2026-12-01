@@ -248,3 +248,21 @@ it("round 5.4: clone requires an absolute home source and keeps that form usable
  expect(refused).toMatch(/clone.*home.*absolute/);expect(existsSync(trace)?readFileSync(trace,"utf8"):"").not.toMatch(/built-in: git clone /);
  expect((await scopedTransfer("clone").invoke("os.git.clone",{url:source,dest:join(f.work,"cloned")},makeCtx(f.work))).status).toBe("ok");
 });
+
+describe.skipIf(process.platform === "win32")("round 6.1: dangling symbolic HEAD does not hide a repository",()=>{
+ it.each(["fetch","pull","clone"])("%s inspects alternates even when HEAD points at an unborn ref",async verb=>{
+  const f=await fixture(),outside=join(f.root,"outside-objects");mkdirSync(outside);
+  await runGitRaw(f.work,["remote","add","origin",f.source]);
+  rmSync(join(f.source,"HEAD"));symlinkSync("refs/heads/unborn",join(f.source,"HEAD"));
+  writeFileSync(join(f.source,"objects/info/alternates"),outside+"\n");
+  expect((await runGitRaw(f.work,["ls-remote",f.source,"refs/heads/main"])).stdout).toContain("refs/heads/main");
+  const trace=join(f.root,"trace");vi.stubEnv("GIT_TRACE",trace);
+  const refused=await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:"origin",url:f.source,branch:"main",dest:join(f.work,"cloned")},makeCtx(f.work)).then(result=>result.status==="error",()=>true);
+  expect(refused).toBe(true);expect(existsSync(trace)?readFileSync(trace,"utf8"):"").not.toMatch(/built-in: git (?:fetch|pull|clone) /);
+ });
+ it.each(["fetch","pull","clone"])("%s keeps an in-scope repository with an unborn symbolic HEAD usable",async verb=>{
+  const f=await fixture();rmSync(join(f.source,"HEAD"));symlinkSync("refs/heads/unborn",join(f.source,"HEAD"));
+  await runGitRaw(f.work,["remote","add","origin",f.source]);
+  expect((await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:"origin",url:f.source,branch:"main",dest:join(f.work,"cloned")},makeCtx(f.work))).status).toBe("ok");
+ });
+});
