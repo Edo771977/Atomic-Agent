@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -60,5 +60,31 @@ describe("GET /api/usage", () => {
       const res = await fetch(`${harness.baseUrl}/api/usage?days=${days}`, auth);
       expect(res.status).toBe(400);
     }
+  });
+
+  it("reports a real runtime tool observation once and leaves ordinary aggregates untouched by a private turn", async () => {
+    const calls = new Map<string, number>();
+    harness = await startTestHarness({ apiKey, llamaComplete: async params => {
+      const count = (calls.get(params.sessionId) ?? 0) + 1; calls.set(params.sessionId, count);
+      return { content: JSON.stringify([{ tool: count === 1 ? "os.fs.read" : "reply", args: count === 1 ? { path: "fixture.txt" } : { text: "done" } }]),
+        reasoningContent: "", stop: true, truncated: false, timing: { promptMs: 1, predictedMs: 1, promptTokens: 10, predictedTokens: 5 },
+        cacheHitTokens: 0, slotId: params.slotId, modelId: "fixture" };
+    } });
+    writeFileSync(join(harness.workingDir, "fixture.txt"), "inert fixture");
+    const ordinary = harness.runtime.createSession();
+    await harness.runtime.runTurn(ordinary, "read fixture.txt", { maxSteps: 3 });
+    const response = await fetch(`${harness.baseUrl}/api/usage?days=all`, auth);
+    expect(response.status).toBe(200);
+    // The test-only llamaComplete override deliberately bypasses the
+    // provider fallback seam; it cannot invent billable completions.
+    // This test covers bootstrap's real loop/tool observer and HTTP read.
+    expect(await response.json()).toMatchObject({ total: { calls: 0 }, sessions: null, projects: [],
+      tools: [{ tool: "os.fs.read", calls: 1, errors: 0 }] });
+    const path = join(harness.stateDir, USAGE_HISTORY_FILE_NAME); const before = readFileSync(path, "utf8");
+    const privateChat = harness.runtime.createSession();
+    privateChat.incognito = harness.runtime.sessionStore.newIncognitoMark();
+    harness.runtime.sessionStore.save(privateChat);
+    await harness.runtime.runTurn(privateChat, "read fixture.txt", { maxSteps: 3 });
+    expect(readFileSync(path, "utf8")).toBe(before);
   });
 });
