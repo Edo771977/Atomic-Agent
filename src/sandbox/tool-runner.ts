@@ -80,10 +80,8 @@ export function spawnToolRunner(command: string, args: string[], options: ToolRu
     const encodedLine = Buffer.from(nodeLine, "utf8").toString("base64");
     const encodedNode = Buffer.from(process.execPath, "utf8").toString("base64");
     const script = `$ErrorActionPreference='Stop'
-Add-Type -TypeDefinition @'
 ${WINDOWS_JOB_API}
-'@
-$job=[AtomicToolJob]::CreatePrivate('Local\\atag-${executionId}')
+$job=New-AtomicToolJob 'Local\\atag-${executionId}'
 if($job -eq [IntPtr]::Zero) { throw 'Tool Job Object unavailable' }
 try {
   $pipe=New-Object IO.Pipes.NamedPipeClientStream('.', $env:ATOMIC_INTERNAL_RUNNER_PAYLOAD.Substring(9), [IO.Pipes.PipeDirection]::InOut)
@@ -96,10 +94,10 @@ try {
     $payload=ConvertFrom-Json ($reader.ReadToEnd())
   } finally { $pipe.Dispose() }
   $files=@([IO.Path]::Combine($payload.discoveryDir,'${executionId}.json'),[IO.Path]::Combine($payload.stateDir,'tool-runners','${executionId}.json')) | Select-Object -Unique
-  $identity=Get-CimInstance Win32_Process -Filter "ProcessId=$PID"
-  if(!$identity.CreationDate) { throw 'Tool runner process identity unavailable' }
+  $startTime=Get-AtomicToolStartTime
+  if(!$startTime) { throw 'Tool runner process identity unavailable' }
   $policy=@{}; foreach($p in $payload.env) { if($p[0] -like 'ATOMIC_AGENT_POLICY_*') { $policy[$p[0]]=$p[1] } }
-  $record=@{version=1;pid=$PID;startTime=$identity.CreationDate.ToFileTimeUtc().ToString();executionId='${executionId}';stateDir=$payload.stateDir;endpoint=[string]$payload.endpoint;job='Local\\atag-${executionId}';policyEnv=$policy} | ConvertTo-Json -Compress
+  $record=@{version=1;pid=$PID;startTime=$startTime;executionId='${executionId}';stateDir=$payload.stateDir;endpoint=[string]$payload.endpoint;job='Local\\atag-${executionId}';policyEnv=$policy} | ConvertTo-Json -Compress
   if([Text.Encoding]::UTF8.GetByteCount($record) -gt 65536) { throw 'Tool runner metadata is too large' }
   $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User
   foreach($file in $files) {
@@ -124,8 +122,8 @@ try {
   }
   $node=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encodedNode}'))
   $line=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encodedLine}'))
-  $code=[AtomicToolJob]::Run($job,$node,$line)
-  while([AtomicToolJob]::Active($job) -gt 0) { [Threading.Thread]::Sleep(100) }
+  $code=Start-AtomicToolJob $job $node $line
+  while((Get-AtomicToolJobActive $job) -gt 0) { [Threading.Thread]::Sleep(100) }
   exit $code
 } finally {
   foreach($file in $files) { if([IO.File]::Exists($file)) { [IO.File]::Delete($file) } }

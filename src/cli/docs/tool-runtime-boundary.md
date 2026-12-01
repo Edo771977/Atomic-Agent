@@ -93,6 +93,17 @@ inside the child substitutes for the agent's approval host. The channel has a
 | Windows | A PowerShell/.NET helper owns a private, non-breakaway Job Object. It supplies PROC_THREAD_ATTRIBUTE_JOB_LIST during CreateProcess, assigning the Node runner before its initial thread runs. This removes the separate create-suspended/assign/resume cancellation window. `atag` checks that specific job with `IsProcessInJob`, plus the live owner's creation identity. The owner waits for all members, including detached `CreateProcess` descendants; `KILL_ON_JOB_CLOSE` terminates members if it dies. An already-existing job name is refused. | Requires Windows 10 / Server 2016 or later for creation-time job assignment. Uses Windows PowerShell at the fixed `C:\Windows\System32\WindowsPowerShell\v1.0` path. An absent/disabled helper or a non-default Windows system root refuses tool launch; environment/PATH cannot choose a replacement probe. Launch through WMI `Win32_Process.Create`, an external service, an elevated broker or another account is outside job inheritance. |
 | macOS | `ps` supplies bounded ancestry, start time and the runner's private process group/session. | `ps lstart` has one-second granularity. A double fork followed by `setsid` can escape after reparenting; no subreaper guarantee is claimed. Ordinary descendants and the compatibility/textual guards remain protected. |
 
+Windows requires a 64-bit Node/PowerShell host. Its PInvoke ABI is emitted in
+memory with Reflection.Emit, using explicit Unicode entry points and Win64
+structure layouts. No external CSharp compiler, DLL cache or shared broker is
+used. Each execution retains its separate owner, job, ACL and payload lifetime.
+The writer reads its own native process creation time through .NET and truncates
+the sub-microsecond FILETIME digit to match the reader's CIM/DMTF identity.
+It does not initialize WMI for each launch; a native test compares both clocks.
+Native tests cover marshaling metadata, a NULL current-directory pointer,
+existing-job refusal, detached descendants and cancellation before startup.
+The inert cost fixture reports cold and consecutive launch phases.
+
 The Linux subreaper attribute survives `execve`, but is not inherited across
 fork. See the [Linux manual](https://man7.org/linux/man-pages/man2/PR_SET_CHILD_SUBREAPER.2const.html).
 Windows job inheritance and its WMI exception are documented by
@@ -118,7 +129,7 @@ never the serialized payload, travels in the bootstrap environment. No payload
 spool is written, including in incognito; a crash leaves no argv/environment
 file. Channel clients neither read nor delete arbitrary filesystem paths.
 The channel stays available while its runner is starting, including cold native
-helper compilation. It closes once all one-use trusted roles consumed the data,
+helper initialization. It closes once all one-use trusted roles consumed the data,
 or on runner close/error/cancellation; synchronous launch failures also clean up.
 It has no independent startup lease that can expire before a valid runner connects.
 Unauthenticated connections retain their short idle deadline. Leftover POSIX
