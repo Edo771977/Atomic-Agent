@@ -1,4 +1,5 @@
 import { extname } from "node:path";
+import { recordOfficePublication } from "./office-publication.js";
 
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolContext, ToolDefinition } from "../../tool-registry.js";
@@ -221,7 +222,7 @@ export function buildOsFsXlsxTool(
       const verb = args.op === "create" ? (existing === null ? "created" : "replaced") : "wrote";
       const done = `${verb} ${absolute} (${where}${formulas > 0 ? `, ${formulas} formula${formulas === 1 ? "" : "s"}` : ""}${created && args.op === "write" ? `, new sheet ${sheetName}` : ""})`;
       const output = result.restoreNote === null ? done : `${done}; ${result.restoreNote}`;
-      return compressToolResult({
+      return recordOfficePublication(compressToolResult({
         tool: TOOL,
         status: "ok",
         output,
@@ -237,7 +238,7 @@ export function buildOsFsXlsxTool(
           bytes: data.byteLength,
           ...(result.rebuilt ? { rebuiltAfterApproval: true } : {}),
         },
-      });
+      }), ctx, absolute, result.existed ? "updated" : "created");
     },
   };
 }
@@ -289,7 +290,7 @@ async function chartOp(
   });
   const { placement } = built;
   const done = `added a ${chart.type} chart of ${placement.sheetName}!${placement.range} to ${absolute} at ${placement.anchor} (${placement.series} series, ${placement.points} categories); it follows the cells when they change`;
-  return compressToolResult({
+  return recordOfficePublication(compressToolResult({
     tool: TOOL,
     status: "ok",
     output: result.restoreNote === null ? done : `${done}; ${result.restoreNote}`,
@@ -305,7 +306,7 @@ async function chartOp(
       bytes: result.data.byteLength,
       ...(result.rebuilt ? { rebuiltAfterApproval: true } : {}),
     },
-  });
+  }), ctx, absolute, result.existed ? "updated" : "created");
 }
 
 interface XlsxEdit {

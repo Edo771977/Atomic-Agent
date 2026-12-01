@@ -24,6 +24,8 @@ import { policyCallRefusal, createPolicyEvaluation } from "../policy/policy-enfo
 import type { ResolvedModelMode } from "../llm/model-mode.js";
 
 export interface ToolContext {
+  /** Host-only receipt capability for this builtin invocation; never tool args. */
+  officePublication?: import("./os/office/office-publication.js").OfficePublicationCall;
   /** Installed by read-scope decoration; checks resolved fetch/pull/clone sources before transfer. */
   checkGitRemoteRead?: (urls: readonly string[], repoRoot: string) => Promise<void>;
   /** Internal dispatch-only identities of image files admitted through real paths. */

@@ -265,9 +265,12 @@ export async function executeBatch(
     input: BatchCallInput,
   ): Promise<CompressedToolResult> => {
     const vision = input.call.tool === "vision.describe" ? ctx.vision : undefined;
+    const officePublication = ctx.officePublicationScope?.forCall({ sessionId: ctx.sessionId, tool: input.call.tool,
+      stepIndex: ctx.stepIndex, batchIndex: input.batchIndex, signal: ctx.signal });
     try {
       // The session's folder, for approval rules scoped to a project.
       return await runWithApprovalWorkdir(ctx.workingDir, () => registry.invoke(input.call.tool, input.call.args, {
+        ...(officePublication ? { officePublication } : {}),
         ...(ctx.workspaceSkills ? { workspaceSkills: ctx.workspaceSkills } : {}),
         ...(ctx.modelMode ? { modelMode: ctx.modelMode } : {}),
         ...(ctx.modelModeSource ? { modelModeSource: ctx.modelModeSource } : {}),

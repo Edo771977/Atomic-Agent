@@ -84,6 +84,7 @@ export interface BatchCallInput {
 }
 
 export interface BatchExecutionContext {
+  officePublicationScope?: import("../../tools/os/office/office-publication.js").OfficePublicationScope;
   workspaceSkills?: import("../../skills/workspace-skills.js").WorkspaceSkills;
   modelMode?: "local" | "cloud";
   modelModeSource?: ResolvedModelMode["source"];

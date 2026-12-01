@@ -1,4 +1,5 @@
 import { readFile, stat } from "node:fs/promises";
+import { recordOfficePublication } from "./office-publication.js";
 import { basename, extname } from "node:path";
 
 import { compressToolResult } from "../../../compressor/result-compressor.js";
@@ -225,7 +226,7 @@ export function buildOsFsDocxTool(options: FsDangerousToolOptions): ToolDefiniti
       const data = result.data;
       details.bytes = data.byteLength;
       const output = result.restoreNote === null ? done : `${done}; ${result.restoreNote}`;
-      return compressToolResult({ tool: TOOL, status: "ok", output, details });
+      return recordOfficePublication(compressToolResult({ tool: TOOL, status: "ok", output, details }), ctx, absolute, result.existed ? "updated" : "created");
     },
   };
 }

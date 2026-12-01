@@ -21,6 +21,14 @@ This area owns runtime assembly and ownership. Read [AGENTS.md](AGENTS.md) befor
 
 ## Ownership and dependencies
 
+An opted-in HTTP turn may pass an ephemeral Office publication scope explicitly
+through runTurn, the loop, step and batch dispatcher. It follows the existing
+FIFO and never enters model/provider requests or a worker's independent turn.
+Only builtin writer completions can attach opaque per-invocation receipts;
+the owning HTTP stream consumes them after fresh visibility/birth checks.
+Settling or cancelling the request closes this scope; it grants no reads,
+approvals or persistent trust. [Scope](../tools/os/office/office-publication.ts).
+
 Plain completions, side questions and prompt enhancement run each logical call in a fresh Privacy Shield archive. Their policy/fallback partitions remain stable, and concurrent callers cannot restore each other's placeholders. Session-title generation uses the same request scope; ordinary chat turns retain their session archives. See [Privacy Shield](../privacy/README.md).
 
 Compaction (including memory flush), next-step, risk and browser extraction, memory reflection/rewriting/linking/voting/reconciliation, each consolidator cluster and each skill-eval judge case also own fresh per-call archives. Side questions use this same scope, including draft and overlapping calls, with one archive per request. Stored and live read taint resolve the same originating chat ID across auxiliary routing prefixes. A successful rollback or rewind releases the chat archive after the new history is saved.

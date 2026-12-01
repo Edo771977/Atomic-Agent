@@ -9,6 +9,7 @@ import type { ToolContext } from "../../tool-registry.js";
 import { buildOsFsWritePptxTool } from "../pptx/write-pptx-tool.js";
 import { buildOsFsDocxTool } from "./docx-tool.js";
 import { buildOsFsXlsxTool } from "./xlsx-tool.js";
+import { createOfficePublicationScope } from "./office-publication.js";
 
 /**
  * ATO-2518: every Office write says in `details.change` whether the file
@@ -45,6 +46,24 @@ const ctx = (): ToolContext => ({
 const options = () => ({ approvals: gate, approvalRequired: true });
 
 describe("Office writers: details.change", () => {
+  it.each(["docx", "xlsx", "pptx"] as const)("attests a real %s publication, while a serializable copy has no authority", async kind => {
+    const tool = kind === "docx" ? buildOsFsDocxTool(options()) : kind === "xlsx" ? buildOsFsXlsxTool(options()) : buildOsFsWritePptxTool(options());
+    const owner = createOfficePublicationScope("s-office-change", () => true, path => path);
+    const context = ctx();
+    context.officePublication = owner.forCall({ sessionId: context.sessionId, tool: tool.name, stepIndex: 0, batchIndex: 0, signal: context.signal });
+    const args = kind === "pptx" ? { path: "real.pptx", slides: [{ title: "Fixture" }] }
+      : kind === "docx" ? { path: "real.docx", op: "create", blocks: ["Fixture"] }
+        : { path: "real.xlsx", op: "create", rows: [["Fixture"]] };
+    const written = await tool.run(args, context);
+    expect(written.fullOutput).toBeDefined();
+    expect(owner.frame(JSON.parse(JSON.stringify(written)), 0, 0)).toEqual({});
+    expect(owner.frame({ ...written }, 0, 0)).toEqual({ office_file: { path: join(dir, "real." + kind), change: "created" } });
+    if (kind === "xlsx") {
+      context.officePublication = owner.forCall({ sessionId: context.sessionId, tool: tool.name, stepIndex: 0, batchIndex: 1, signal: context.signal });
+      expect(owner.frame(await tool.run({ path: "real.xlsx", op: "read" }, context), 0, 1)).toEqual({});
+    }
+    owner.close();
+  });
   it("os.fs.docx: create is created, append and an overwrite are updated", async () => {
     const docx = buildOsFsDocxTool(options());
     const made = await docx.run({ path: "a.docx", op: "create", blocks: ["Hello"] }, ctx());

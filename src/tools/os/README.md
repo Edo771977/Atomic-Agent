@@ -34,6 +34,15 @@ Read [tool instructions](../AGENTS.md), [contracts](../docs/contracts.md), [OS r
 
 Root index intentionally composes and exports registrations in the previous order. Clipboard/email/notify/window platform tools and expand-home remain root operations/shared path support; they do not acquire filesystem/shell/web state. Tool names, descriptors, schemas and agent resource classes are unchanged.
 
+Office writes also report `details.change` (`created` or `updated`) from the
+successful publication, alongside their absolute path. An opted-in HTTP request
+can project `office_file: {path, change}` on its own `tool_result` only with the
+opaque builtin publication receipt ([scope](office/office-publication.ts),
+[frame](../../http/office-file-frame.ts)). Metadata is bounded and secret-masked;
+a path that changes under masking is omitted. This performs no read, grants no
+access or trust, and is absent on failure, cancellation, other streams and
+`/api/events`. The protected PPTX writer and its budgets remain unchanged.
+
 ### EPUB and MIME document reads
 
 Each EPUB, EML, or MBOX read budgets fragment input, returned text, and HTML formatting separately. `maxBytes` covers the displayed text, including headers, markers, separators, and attachment listings. Fragment input is limited to five times `maxBytes` within 16–64 MiB. HTML formatting starts with 30% of `maxBytes` in work units, within 128 Ki–3 Mi units, and charges serialized tags, attributes and 16 units per node. Taking a smaller page range gives the selected fragments a fresh formatting budget.

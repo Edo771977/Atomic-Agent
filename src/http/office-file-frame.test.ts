@@ -4,6 +4,7 @@ import type { AgentLoopEvent } from "../agent/agent-loop.js";
 import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import { officeFileFrame } from "./office-file-frame.js";
 import { buildStreamEventHook } from "./openai-chat-completions.js";
+import { createOfficePublicationScope } from "../tools/os/office/office-publication.js";
 
 /**
  * ATO-2518: an Office writer's `tool_result` frame names the file it made
@@ -22,12 +23,17 @@ const result = (over: Partial<CompressedToolResult> = {}): CompressedToolResult 
 
 describe("officeFileFrame", () => {
   it("names the file and whether it is new for each Office writer", () => {
-    expect(officeFileFrame(result())).toEqual({ office_file: { path: "/w/report.docx", change: "created" } });
+    const frame = (value: CompressedToolResult) => {
+      const owner = createOfficePublicationScope("s-1", () => true, path => path);
+      const call = owner.forCall({ sessionId: "s-1", tool: value.tool, stepIndex: 0, batchIndex: 0, signal: new AbortController().signal })!;
+      return officeFileFrame(call.attach(value, value.details.path as string, value.details.change as "created" | "updated"), owner, 0, 0);
+    };
+    expect(frame(result())).toEqual({ office_file: { path: "/w/report.docx", change: "created" } });
     expect(
-      officeFileFrame(result({ tool: "os.fs.xlsx", details: { path: "/w/b.xlsx", op: "write", change: "updated" } })),
+      frame(result({ tool: "os.fs.xlsx", details: { path: "/w/b.xlsx", op: "write", change: "updated" } })),
     ).toEqual({ office_file: { path: "/w/b.xlsx", change: "updated" } });
     expect(
-      officeFileFrame(result({ tool: "os.fs.write_pptx", details: { path: "/w/d.pptx", change: "updated" } })),
+      frame(result({ tool: "os.fs.write_pptx", details: { path: "/w/d.pptx", change: "updated" } })),
     ).toEqual({ office_file: { path: "/w/d.pptx", change: "updated" } });
   });
 
@@ -51,7 +57,8 @@ describe("tool_result over SSE: office_file", () => {
       session: { id: "s-1" },
       request: { model: "atomic-agent", extensionsEnabled: true },
     } as never;
-    const hook = buildStreamEventHook(sse as never, env);
+    const owner = createOfficePublicationScope("s-1", () => true, path => path);
+    const hook = buildStreamEventHook(sse as never, env, () => null, owner);
     const slides = Array.from({ length: 12 }, (_, i) => ({ title: `Slide ${i + 1}`, bullets: ["a long bullet line"] }));
     const parsed: AgentLoopEvent = {
       type: "llm_event",
@@ -66,7 +73,8 @@ describe("tool_result over SSE: office_file", () => {
       type: "llm_event",
       event: {
         type: "tool_call_executed",
-        result: result({ tool: "os.fs.write_pptx", details: { path: "/w/decks/plan.pptx", change: "created" } }),
+        result: owner.forCall({ sessionId: "s-1", tool: "os.fs.write_pptx", stepIndex: 0, batchIndex: 0, signal: new AbortController().signal })!
+          .attach(result({ tool: "os.fs.write_pptx", details: { path: "/w/decks/plan.pptx", change: "created" } }), "/w/decks/plan.pptx", "created"),
         batchIndex: 0,
         batchSize: 1,
       },

@@ -85,6 +85,12 @@ export const externalCriticalFiles = [
   'src/cli/launch-consent.test.ts',
   'src/cli/launch-process.test.ts',
   'src/http/http-launch-binding.test.ts',
+  // W18.1a: real Office publication receipts and request-isolated file frames.
+  'src/http/office-file-frame.test.ts',
+  'src/http/office-file-frame-security.test.ts',
+  'src/http/office-file-stream.test.ts',
+  'src/tools/os/office/office-change-details.test.ts',
+  'src/tools/os/office/office-publication.test.ts',
   'src/session/session-search-trashed.test.ts',
   'src/session/session-trash-boundaries.test.ts',
   'src/http/route-session-rewind.test.ts',
