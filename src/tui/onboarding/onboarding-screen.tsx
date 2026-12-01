@@ -2,6 +2,7 @@ import { Box, Text } from "ink";
 import { useCallback, useMemo, type ReactElement } from "react";
 import { isCloudTextProviderReady } from "../local-backend-readiness.js";
 import { useTerminalSize } from "../hooks/use-terminal-size.js";
+import { english, type Translator } from "../../i18n/index.js";
 import { ROOT_PADDING_LEFT } from "../layout.js";
 import { useOnboardingInputs } from "./use-onboarding-inputs.js";
 import { useOnboardingLifecycle } from "./use-onboarding-lifecycle.js";
@@ -14,7 +15,7 @@ import {
   orderLocalModelPicks,
 } from "./local-model-picks.js";
 import {
-  ONBOARDING_SUBTITLES,
+  onboardingSubtitleFor,
   onboardingFooterFor,
 } from "./onboarding-chrome.js";
 import {
@@ -74,6 +75,7 @@ const CLOUD_READY_LABEL = "Cloud model ready";
  * the reducer stays pure so the step machine can be tested as a table.
  */
 export function OnboardingScreen(props: {
+  translate?: Translator;
   state: TuiState;
   onboarding: OnboardingUiState;
   dispatch(action: TuiAction): void;
@@ -93,7 +95,7 @@ export function OnboardingScreen(props: {
    */
   detectImportAgents?(): import("../../import/index.js").DetectedImportAgent[];
 }): ReactElement {
-  const { onboarding, dispatch, callbacks } = props;
+  const { onboarding, dispatch, callbacks, translate = english } = props;
   const size = useTerminalSize();
   const fit = computeOnboardingFit(size);
   const ramGb = useMemo(() => hostRamGb(), []);
@@ -179,8 +181,9 @@ export function OnboardingScreen(props: {
     columns: size.columns,
     rows: size.rows,
     step: onboarding.step,
+    translate,
     fit,
-    subtitle: ONBOARDING_SUBTITLES[onboarding.step],
+    subtitle: onboardingSubtitleFor(onboarding.step, translate),
     picks,
     cursor: blockCursor,
     ramGb,
@@ -231,11 +234,12 @@ export function OnboardingScreen(props: {
           width={placement.width}
         >
           <OnboardingStepBody
+            translate={translate}
             onboarding={onboarding}
             fit={fit}
             columns={size.columns}
             viewportRows={placement.rows}
-            subtitle={ONBOARDING_SUBTITLES[onboarding.step]}
+            subtitle={onboardingSubtitleFor(onboarding.step, translate)}
             picks={picks}
             pickCursor={pickCursor}
             ramGb={ramGb}
@@ -290,6 +294,7 @@ export function OnboardingScreen(props: {
             onboarding,
             props.ctrlCArmed ?? false,
             wizardState,
+            translate,
           )}
           {fit.sizeAdvice ? `   ·   ${ONBOARDING_SIZE_ADVICE}` : ""}
         </Text>

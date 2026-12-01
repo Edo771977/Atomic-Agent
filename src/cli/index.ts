@@ -3,6 +3,7 @@
 // pulls in react-reconciler, which picks its build at require time.
 // See src/cli/node-env-bootstrap.ts.
 import "./node-env-bootstrap.js";
+import { enforceCliToolBoundary } from "./runtime-tool-boundary.js";
 import { isSea } from "node:sea";
 import { argv } from "node:process";
 import { exitAfterFlush } from "./exit-after-flush.js";
@@ -39,6 +40,7 @@ import { pushCommand } from "./push-command.js";
 import { providersCommand } from "./providers-command.js";
 import { setupCommand } from "./setup-command.js";
 import { whisperCommand } from "./whisper-command.js";
+import { diarizeCommand } from "./diarize-command.js";
 import { tuiCommand } from "../tui/index.js";
 import { recoverInterruptedFitTest, releaseSuspendedChatBeforeTui, warnLiveFitTestBeforeTui } from "./models-fit-test-restore.js";
 import { installTransportDeadlines } from "../llm/transport-deadlines.js";
@@ -274,6 +276,11 @@ const COMMANDS: CommandDescriptor[] = [
     run: whisperCommand,
   },
   {
+    name: "diarize",
+    summary: "Who spoke when: status, download the sherpa-onnx speaker diarizer, run it on a WAV (ATO-2514)",
+    run: diarizeCommand,
+  },
+  {
     name: "update",
     summary:
       "Self-update the installed binary from GitHub Releases (--check to probe only)",
@@ -342,6 +349,17 @@ function userArgsFromArgv(): string[] {
 
 async function main(): Promise<number> {
   const [command, ...rest] = userArgsFromArgv();
+  if (command === "--internal-tool-runner" && isSea() && process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD) {
+    const path = process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD;
+    const token = process.env.ATOMIC_INTERNAL_RUNNER_TOKEN ?? "";
+    delete process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD;
+    delete process.env.ATOMIC_INTERNAL_RUNNER_TOKEN;
+    const payload = await (await import("../sandbox/tool-runner-payload.js")).readToolRunnerPayload(path, token);
+    await (await import("../sandbox/tool-runner-entry.js")).runToolRunner(payload);
+    return typeof process.exitCode === "number" ? process.exitCode : 0;
+  }
+  const boundary = await enforceCliToolBoundary(command === undefined ? [] : [command, ...rest]);
+  if (boundary !== undefined) return boundary;
   if (command === "--internal-verify-artifact" && process.send) {
     return (await import("../tools/verify/artifact-reader.js")).serveArtifactCheck();
   }

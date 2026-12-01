@@ -5,6 +5,8 @@ Owner: src/tools/
 
 Read scope for general filesystem tools accepts a path inside the roots either lexically or through its real path, preserving linked dependency directories. Consequently a link inside the workspace may refer outside those roots; this is scope discipline rather than filesystem isolation. [Vision](vision/README.md) applies a stricter rule: registered image calls resolve their real targets before scope and use those same targets for loading. This change does not alter `os.fs.read` or other tools' link behavior.
 
+Reply attachments accept a path or up to ten paths. Dispatch checks both the trimmed spelling and the pinned destination against organization policy, read scope, state credentials and folder read taint. An adapter-marked guest can attach an ordinary file within its project; credential files and outside paths are refused. Telegram and Discord apply the session’s channel egress policy before delivery and upload bounded bytes from a verified regular-file descriptor. A directory or file redirected after admission cannot redirect the upload. A pre-existing hard link appears as a regular file under its attachment name. Path checks cannot establish the provenance of its contents.
+
 This area owns tool registry and adapters. Read [AGENTS.md](AGENTS.md) before changing it.
 
 ## Entry points
@@ -14,6 +16,7 @@ C4a keeps files.search and its background chosen-folder index unavailable until 
 C4b also leaves automatic sqlite-vec loading and the optional HTTP reranker unavailable. Reopening needs a protected pinned extension location and the ordinary model policy/privacy boundaries; keyword and memory search keep their current behavior. [Candidate audit](../../docs/reviews/c4b-vec-rerank.md).
 
 - [tool-registry.ts](tool-registry.ts): `dispatchGuard` / `refusalBeforeDispatch` refuse a call before hooks, approval and the tool itself
+- [tool-runtime-boundary.ts](tool-runtime-boundary.ts): shell registration's host execution context for runtime CLI attestation and consent. Verification attaches separate contexts to its authorized specs. [CLI protocol](../cli/docs/tool-runtime-boundary.md).
 - [tool-egress.ts](tool-egress.ts): which calls send content off the machine, by `allowedEgress` class, and the per-folder refusal ([provider policy](../llm/docs/provider-policy.md#egress-allowedegress))
 - [URL data guard](os/web/url-data-guard.ts): dispatch checks for data-bearing URLs in HTTP GET, web fetch and explicit browser navigation, with per-hop checks in the guarded curl paths.
 - [tool-roles.ts](tool-roles.ts)

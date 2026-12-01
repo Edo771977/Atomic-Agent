@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { copySocketTags } from "./socket-error.js";
 import type { ParsedSentryDsn } from "./sentry-config.js";
 import type { ScrubbedErrorEvent, SentryStackFrame } from "./error-scrubber.js";
 
@@ -73,6 +74,8 @@ export function buildEnvelope(
   if (ev.failureStage) tags.failure_stage = ev.failureStage;
   if (ev.answerFailure) tags.answer_failure = ev.answerFailure;
   if (ev.truncationCause) tags.truncation_cause = ev.truncationCause;
+  if (ev.cutPart) tags.cut_part = ev.cutPart;
+  if (ev.cutRepeated) tags.cut_repeated = ev.cutRepeated;
   if (ev.tool) tags.tool = ev.tool;
   if (ev.toolErrorKind) tags.tool_error_kind = ev.toolErrorKind;
   if (ev.toolNameClass) tags.tool_name_class = ev.toolNameClass;
@@ -89,6 +92,7 @@ export function buildEnvelope(
   if (ev.llmFailureTags) Object.assign(tags, ev.llmFailureTags);
   if (ev.cliFailureTags) Object.assign(tags, ev.cliFailureTags);
   if (ev.grammarFailureTags) Object.assign(tags, ev.grammarFailureTags);
+  if (ev.socketTags) copySocketTags(ev.socketTags, tags);
 
   const event = {
     event_id: eventId,

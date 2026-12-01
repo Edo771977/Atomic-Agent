@@ -16,6 +16,7 @@ C3b keeps /api/import/facts/* (#1642) unavailable. No scope or capability is add
 C4a defers the four /api/files folder/status routes from upstream #1697. No scope or capability is added. Reopening requires read/admin classification, per-token visibility and person-mediated folder admission that an inherited owner key cannot forge. [Candidate review](../../docs/reviews/c4a-files-index.md).
 
 - [http-server.ts](http-server.ts)
+- [tool-consent-channel.ts](tool-consent-channel.ts): per-execution HTTP over a local socket/named pipe, for child CLI requests to the existing ApprovalGate. It verifies live process/execution identity and exposes no approval-resolution operation or public serve route. [Contract and platform limits](../cli/docs/tool-runtime-boundary.md).
 - [route-sessions.ts](route-sessions.ts)
 - [route-mcp.ts](route-mcp.ts)
 - [route-offline-mode.ts](route-offline-mode.ts): `GET`/`POST /api/offline-mode`, the network kill switch and its egress counter ([offline mode](../llm/docs/offline-network.md))
@@ -25,6 +26,15 @@ C4a defers the four /api/files folder/status routes from upstream #1697. No scop
 - [openai-completions-cancel.ts](openai-completions-cancel.ts)
 
 ## Ownership and dependencies
+
+Office `tool_result` metadata (W18.1a) requires this request's extensions opt-in
+and a builtin writer's completed publication. Its explicit scope follows the
+runtime FIFO and dispatch, binds session/birth/step/call, consumes each receipt
+once and closes when the turn settles. Fresh auth, visibility and serve egress
+checks withhold late, revoked, cancelled or replaced-chat metadata. Masking runs
+before Office progress/result clipping; unrepresentable or secret-bearing file
+paths are omitted. No file read/grant, new route or `/api/events` broadcast is
+introduced. [Publication scope](../tools/os/office/office-publication.ts).
 
 `POST /api/complete` owns a fresh Privacy Shield archive for every request, independently of its `complete:api` routing partition. Sequential and overlapping owner/member requests cannot resolve another request's placeholders. No completion archive is stored as a session.
 
@@ -72,7 +82,7 @@ Searching past chats (ATO-1149, [session-search.ts](../session/session-search.ts
 
 [Archive route](route-session-archived.ts) (ATO-1150): `POST /api/sessions/{id}/archived` with `{ archived: true | false }` (`400` for anything but a boolean, `404` for an unknown id, `409 incognito_session` for an incognito chat, which keeps nothing durable) archives or unarchives a chat through `SessionStore.setSessionArchived`: `metadata.archived: true`, or no `archived` key once unarchived, stamped with `metadata.archivedSetAt` so a copy read before the change (a turn still running) cannot write the old flag back. `GET /api/sessions` lists `archived` on every row; the desktop's sidebar draws archived chats in their own section and the terminal's rail and session picker leave them out. `updatedAt` is not touched.
 
-[Trash route](route-session-trashed.ts) (ATO-2332): `POST /api/sessions/{id}/trashed` with `{ trashed: true | false }` (`400` for anything but a boolean, `404` for an unknown id) moves a chat to the desktop's Trash or out of it through `SessionStore.setSessionTrashed`: `metadata.trashed: true` and `metadata.trashedSetAt`, stamped like archive so a copy read before the change cannot write the old flag back (`withStoredTrashed`). While it is set, `memory.sessions.search` and its hit read leave the chat out. `updatedAt` is not touched.
+[Trash route](route-session-trashed.ts) (ATO-2332): `POST /api/sessions/{id}/trashed` with `{ trashed: true | false }` (`400` for anything but a boolean, `404` for an unknown id) moves a chat to the desktop's Trash or out of it through `SessionStore.setSessionTrashed`: `metadata.trashed: true` and `metadata.trashedSetAt`, stamped like archive so a copy read before the change cannot write the old flag back (`withStoredTrashed`). While it is set, `memory.sessions.search` and its hit read leave the chat out. `updatedAt` is not touched. `GET /api/sessions` still lists the chat, with `trashed: true` and `trashedAt` (the stamp; `null` when not in Trash), so the desktop can draw its Trash from the agent (ATO-2474).
 
 [Rename route](route-session-title.ts): `PATCH /api/sessions/{id}` with `{ title }` (trimmed, 1-120 characters, one line; `400` otherwise, `404` for an unknown id) stores the operator's title through `SessionStore.renameSession`. The title is stamped as user-set, so the session namer never replaces it and a turn already running cannot write an older copy back over it.
 
@@ -416,6 +426,8 @@ C2a keeps upstream #1570 deferred: previous-replies and restore-previous-reply r
 The Trash mutation (`POST /api/sessions/{id}/trashed`) requires admin scope. Unknown, private, hidden, withheld, internal, subagent, worker and incognito chats return the same 404 before transcript loading, including for the owner. A live turn returns 409. The change runs under the turn controller and one immediate store transaction; it sends only that session's existing search invalidation, without a global picker reset. Trash retention/purge remains a separate desktop responsibility.
 
 Trash mutation returns `409` / `turn_in_progress` for a live turn, including one detected inside the database write lock. `404` remains reserved for an unknown or invisible session; no flag is changed on a busy refusal.
+
+The network folder restriction is checked again after acquiring the turn controller, alongside authorization, before changing Trash. The desktop session list carries `trashed` and `trashedAt` (null outside Trash), including on restricted rows whose title, goal and next step remain withheld. These flags support the explicit desktop Trash view; normal summary pages omit Trash before pagination.
 
 GET /api/sessions/{id} omits the store-internal birthId. The persisted birth identity remains unchanged; clients neither supply it nor use it to authorize writes.
 

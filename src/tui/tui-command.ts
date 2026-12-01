@@ -86,6 +86,7 @@ import {
   resolveStartupTheme,
 } from "./theme/detect-terminal-background.js";
 import { resolveThemeName, setActiveTheme, THEMES } from "./theme/theme.js";
+import { createTranslator, resolveUiLanguage } from "../i18n/index.js";
 import { formatStartupFusionNotice } from "./fusion-resume-notice.js";
 import {
   outcomeLogPath,
@@ -150,6 +151,10 @@ export async function tuiCommand(args: string[]): Promise<number> {
     recentDirs: () => readRecentWorkingDirs(getConfig().paths.sessionsDbFile),
   });
   const workingDir = startupDir.workingDir;
+  // Interface language, before the first render for the same reason as the
+  // theme below (ATO-571): `tui.language`, then ATOMIC_AGENT_LANG, then
+  // the system locale, then English.
+  const translate = createTranslator(resolveUiLanguage({ setting: getConfig().tui.language }));
   // Theme selection BEFORE any Ink render or stdin listener (the first-run
   // flow and the main render). An explicit
   // `tui.theme` (a registered name) wins; otherwise `"auto"` (or an unknown
@@ -547,6 +552,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
   });
   const ink = render(
     React.createElement(TuiApp, {
+      translate,
       session: sessionInfo,
       bus,
       ...(initialLayout ? { initialLayout } : {}),
@@ -612,6 +618,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
         // ATO-490: `/think`, for this window's next turns; never written to config.json.
         onReasoningLevelChanged: (level) => orchestrator.setReasoningLevel(level),
         onSessionPickerRequested: () => orchestrator.openSessionPicker(),
+        onSessionsTrashRequested: (request) => { void orchestrator.sessionsTrash(request); },
         onRewindPickerRequested: () => orchestrator.openRewindPicker(),
         onRewindPickerClosed: () => orchestrator.closeRewindPicker(),
         onChatExportRequested: (request) => { void orchestrator.exportOpenChat(request); },

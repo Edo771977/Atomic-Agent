@@ -5,6 +5,8 @@ Owner: src/tools/os/
 
 The registry wires filesystem, shell, web, git, process and document tools. Preserve dispatch approval, read scope, declared-input protection, restore manifests and detached shell-job semantics. Paths are resolved relative to workingDir with supported home expansion. Project location resolution searches known project sources; it is not an unrestricted arbitrary-disk scan.
 
+Shell registration supplies an asynchronous host execution context for the [CLI runtime boundary](../../cli/docs/tool-runtime-boundary.md). The shared sandbox runner registers process identity and forwards runtime consent to the owning ApprovalGate. Existing textual rules remain unchanged; a textual one-shot is consumed once by that execution.
+
 Web search/fetch has provider-specific extraction, challenge detection and HTTP retry/timeout boundaries. Reading a page and browser interaction are different operations; do not silently substitute navigation for text retrieval. SSRF and response limits belong to dispatch/transport guards.
 
 Read [tool instructions](../AGENTS.md), [contracts](../docs/contracts.md), [OS registry](index.ts), [fetch](web/web-fetch.ts), [search](web-search/index.ts), [project location](fs/fs-locate-project.ts), and [shell](shell/shell.ts). Tests live beside each tool; run affected tools/os tests and the resource-class/schema completeness tests for catalog changes.
@@ -33,6 +35,15 @@ Read [tool instructions](../AGENTS.md), [contracts](../docs/contracts.md), [OS r
 - [PowerPoint writing](pptx/index.ts) (`os.fs.write_pptx`) builds an editable deck in-process with JSZip and rides the `os.fs.write` approval funnel; its round-trip test reads the deck back with the PPTX extractor. Each slide gets a [layout](pptx/pptx-layout.ts) (title, bullets, two-column, quote, big-number, image-full, chart), named by the model or picked from its content, and bullets past the layout's caps move to the speaker notes ([renderers](pptx/pptx-layout-render.ts)).
 
 Root index intentionally composes and exports registrations in the previous order. Clipboard/email/notify/window platform tools and expand-home remain root operations/shared path support; they do not acquire filesystem/shell/web state. Tool names, descriptors, schemas and agent resource classes are unchanged.
+
+Office writes also report `details.change` (`created` or `updated`) from the
+successful publication, alongside their absolute path. An opted-in HTTP request
+can project `office_file: {path, change}` on its own `tool_result` only with the
+opaque builtin publication receipt ([scope](office/office-publication.ts),
+[frame](../../http/office-file-frame.ts)). Metadata is bounded and secret-masked;
+a path that changes under masking is omitted. This performs no read, grants no
+access or trust, and is absent on failure, cancellation, other streams and
+`/api/events`. The protected PPTX writer and its budgets remain unchanged.
 
 ### EPUB and MIME document reads
 

@@ -1,5 +1,8 @@
 import { isBrokenPipeError } from "./broken-pipe.js";
 import { isFusionStopError } from "./fusion-stop.js";
+import { isLoopbackPeerGone, socketErrorTags } from "./socket-error.js";
+import { survivesLoopbackReset } from "./loopback-reset.js";
+import type { LoopbackResetPolicy } from "./loopback-reset.js";
 import { scrubError } from "./error-scrubber.js";
 import type { LlmFailureContext } from "./llm-failure-tags.js";
 import type { SentryClient } from "./sentry-client.js";
@@ -27,6 +30,8 @@ export type BrokenPipePolicy = "exit" | "mute";
 export interface GlobalErrorHandlerOptions {
   /** See {@link BrokenPipePolicy}. Default `exit`. */
   brokenPipe?: BrokenPipePolicy;
+  /** See {@link LoopbackResetPolicy}. Default `exit`; `serve` passes `survive`. */
+  loopbackReset?: LoopbackResetPolicy;
 }
 
 /**
@@ -48,6 +53,13 @@ export function captureError(
   // the global sources are filtered — an EPIPE surfaced by a tool still
   // reports, because there it may well be a bug in ours.
   if (isGlobalSource(opts.source) && isBrokenPipeError(err)) return;
+  // Same for a socket to this machine reset or closed under a request:
+  // a local model server restarting (ATO-1735). Only an unhandled
+  // rejection, which is non-fatal: an uncaught one ends the process,
+  // so it still reports (serve's `survive` policy skips the capture
+  // altogether, see loopback-reset.ts). Only a proven loopback peer; a
+  // tool's own reset still reports.
+  if (opts.source === "unhandledRejection" && isLoopbackPeerGone(err)) return;
   // Atomic Chat not being open is not a defect: the operator was told in
   // plain words to open it (ATO-1278). Matched by name, so this module
   // takes no import from the LLM layer.
@@ -64,11 +76,23 @@ export function captureError(
         });
   const scrubbed = scrubError(error, opts);
   if (scrubbed.category === "cancelled") return;
+  if (isGlobalSource(opts.source)) {
+    const socketTags = socketErrorTags(err);
+    if (socketTags !== undefined) scrubbed.socketTags = socketTags;
+  }
   client.capture(scrubbed);
 }
 
-/** Error names that mean "the operator has a step to take", not a bug. */
-const EXPECTED_USER_ACTION_ERRORS: ReadonlySet<string> = new Set(["AtomicChatNotRunningError"]);
+/**
+ * Error names that mean "the operator has a step to take", not a bug.
+ * `ContextWindowTooSmallError` (ATO-1678): the window cannot hold the
+ * instructions and tool schemas; a bigger context or fewer tools is
+ * the person's fix, and the chat already says so.
+ */
+const EXPECTED_USER_ACTION_ERRORS: ReadonlySet<string> = new Set([
+  "AtomicChatNotRunningError",
+  "ContextWindowTooSmallError",
+]);
 
 /** True when `err` or its `cause` chain (5 deep) is such an error. */
 function isExpectedUserActionFailure(err: unknown): boolean {
@@ -108,7 +132,40 @@ export function installGlobalErrorHandlers(
 
   installStdioErrorGuards(soleUncaughtHandler, brokenPipe);
 
-  process.on("uncaughtException", (err) => {
+  process.on(
+    "uncaughtException",
+    createUncaughtExceptionHandler(getClient, {
+      soleUncaughtHandler,
+      brokenPipe,
+      loopbackReset: options.loopbackReset ?? "exit",
+    }),
+  );
+
+  process.on("unhandledRejection", (reason) => {
+    captureError(getClient(), reason, { source: "unhandledRejection" });
+    // Deliberately non-fatal: an unhandled rejection should not tear down
+    // a long-lived agent. Capturing is enough for observability.
+  });
+}
+
+/**
+ * The `uncaughtException` listener `installGlobalErrorHandlers` adds;
+ * exported for its test. `soleUncaughtHandler` decides whether it ends
+ * the process (see there).
+ */
+export function createUncaughtExceptionHandler(
+  getClient: () => SentryClient | null,
+  policy: {
+    soleUncaughtHandler: boolean;
+    brokenPipe: BrokenPipePolicy;
+    loopbackReset: LoopbackResetPolicy;
+  },
+): (err: Error) => void {
+  const { soleUncaughtHandler, brokenPipe, loopbackReset } = policy;
+  return (err) => {
+    // Under `survive` (serve), a local model server's reset is not a
+    // crash: no report, no exit (see LoopbackResetPolicy for why).
+    if (survivesLoopbackReset(err, loopbackReset)) return;
     const client = getClient();
     captureError(client, err, { source: "uncaughtException" });
     // Belt-and-braces for the synchronous path the stream guards below
@@ -134,13 +191,7 @@ export function installGlobalErrorHandlers(
         process.exit(1);
       });
     }
-  });
-
-  process.on("unhandledRejection", (reason) => {
-    captureError(getClient(), reason, { source: "unhandledRejection" });
-    // Deliberately non-fatal: an unhandled rejection should not tear down
-    // a long-lived agent. Capturing is enough for observability.
-  });
+  };
 }
 
 /**

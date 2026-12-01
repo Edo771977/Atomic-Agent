@@ -57,7 +57,7 @@ import type { AgentMetrics } from "../tracing/agent-metrics.js";
 import type { TraceSink } from "../tracing/trace/index.js";
 import type { ApprovalRequest } from "../approval/approval-gate.js";
 import type { AnalyticsDisabledVia, AnalyticsSurface, UiActionVia } from "../analytics/index.js";
-import type { BrokenPipePolicy } from "../error-reporting/index.js";
+import type { BrokenPipePolicy, LoopbackResetPolicy } from "../error-reporting/index.js";
 
 
 export interface RuntimeEventHandlers {
@@ -152,6 +152,13 @@ export interface CreateAgentRuntimeOptions {
    * Process-wide and first-come: the handlers are installed once.
    */
   brokenPipe?: BrokenPipePolicy;
+  /**
+   * What an uncaught reset of a socket to this machine does (see
+   * `LoopbackResetPolicy`). Default `exit`; `serve` passes `survive`, so
+   * a local model server restarting does not end the desktop's agent
+   * (ATO-2767). Process-wide and first-come, as `brokenPipe`.
+   */
+  loopbackReset?: LoopbackResetPolicy;
   /**
    * Analytics `surface` of the entry point (the TUI passes `tui`).
    * Headless entry points leave it unset so `ATOMIC_AGENT_SURFACE` from
@@ -640,6 +647,7 @@ export interface AgentRuntime {
        * `fusion.delegate` narrows a worker's catalog with it.
        */
       toolFilter?: (name: string) => boolean;
+      officePublicationScope?: import("../tools/os/office/office-publication.js").OfficePublicationScope;
       /**
        * Read memory, write none of it (see `RunTurnOptions.memoryReadOnly`):
        * no reflection, no lesson bump, the `memory.*` write tools hidden.
@@ -770,6 +778,7 @@ export interface AgentRuntime {
       /** Spend ceiling in USD (see `RunTurnOptions.taskMaxCostUsd`). */
       taskMaxCostUsd?: number;
       toolFilter?: (name: string) => boolean;
+      officePublicationScope?: import("../tools/os/office/office-publication.js").OfficePublicationScope;
       /** See `runTurn`'s `memoryReadOnly`. */
       memoryReadOnly?: boolean;
       toolRole?: ToolRole;

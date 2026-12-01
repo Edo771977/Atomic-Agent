@@ -36,6 +36,7 @@ C3c keeps the dependent chat-export facts review (#1661) unavailable while its e
 - [Coding stance and plan handoff](coding-mode/README.md)
 - [Fusion project card](project/README.md)
 - [Session selection and rail layout](session-rail/README.md)
+- [Chats in Trash](session-trash/README.md)
 - [File mentions in the composer](file-mentions/README.md)
 - [Theme chooser](theme-picker/README.md)
 - [Rewind picker](rewind/README.md)
