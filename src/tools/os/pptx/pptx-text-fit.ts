@@ -53,7 +53,9 @@ export function textAreaOf(layout: string, hasVisual: boolean): TextArea | null 
       // Each step gets its own box under the line; only the count binds.
       return { widthEmu: BODY_BOX.cx, heightEmu: Number.POSITIVE_INFINITY, maxBullets: 6 };
     case "table":
-      return { widthEmu: BODY_BOX.cx, heightEmu: 1_188_720, maxBullets: 2, scale: 0.75 };
+      // tableSlide uses the body placeholder, inheriting the master's 24 pt
+      // first level. Do not measure a smaller font than the one it draws.
+      return { widthEmu: BODY_BOX.cx, heightEmu: 1_188_720, maxBullets: 2 };
     default:
       return null;
   }
