@@ -22,7 +22,7 @@ jobs:
         mode: [normal, root]
         runner: [ubuntu-latest]
         include:
-          - mode: normal
+          - mode: root
             runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
@@ -91,7 +91,7 @@ jobs:
           fi
           # Report asynchronous cold inventory and the subsequent live checks.
           "${runner[@]}" --import tsx --input-type=module - <<'JS'
-          import { spawnSync } from "node:child_process";
+          import { runCommand } from "./src/sandbox/command-runner.ts";
           import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
           import { join } from "node:path";
           import { tmpdir } from "node:os";
@@ -114,8 +114,8 @@ jobs:
               });
               const prepared = performance.now();
               if (!launch.ok) throw new Error(launch.reason);
-              const child = spawnSync(launch.command, launch.args, { cwd, env: buildOsSandboxEnv(process.env), encoding: "utf8" });
-              if (child.status !== 0) throw new Error(child.stderr || String(child.error));
+              const child = await runCommand(launch.command, launch.args, { cwd, env: buildOsSandboxEnv(process.env), fd3Input: launch.fd3Input });
+              if (child.exitCode !== 0) throw new Error(child.stderr || String(child.exitCode));
               const timings = { policy: built - started, wrap: prepared - built, spawn: performance.now() - prepared, ...phases };
               console.info(`Safe Mode ${label} phase ms: ${JSON.stringify(timings, (_, value) =>
                 typeof value === "number" ? Number(value.toFixed(2)) : value)}`);
