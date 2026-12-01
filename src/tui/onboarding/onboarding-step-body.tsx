@@ -11,6 +11,7 @@ import type { OnboardingUiState } from "./onboarding-state.js";
 import type { ProvidersWizardState } from "../providers/providers-wizard-state.js";
 import type { TuiAction } from "../tui-action.js";
 import { describeDownloadingModel } from "./local-model-picks.js";
+import type { Translator } from "../../i18n/index.js";
 import { OnboardingChooseStep } from "./onboarding-choose-step.js";
 import { OnboardingDownloadStep } from "./onboarding-download-step.js";
 import { OnboardingHuggingFaceFlow } from "./onboarding-hf-flow.js";
@@ -36,6 +37,7 @@ import { ProvidersWizard } from "../providers/providers-wizard.js";
  * current step to the component that draws it.
  */
 export function OnboardingStepBody(props: {
+  translate?: Translator;
   onboarding: OnboardingUiState;
   fit: OnboardingFit;
   /** Full terminal width; the splash sizes its art from it. */
@@ -75,6 +77,7 @@ export function OnboardingStepBody(props: {
       >
         {onboarding.step === "intro" ? (
           <OnboardingIntroStep
+            translate={props.translate}
             columns={Math.max(20, props.columns - 4)}
             rows={props.viewportRows}
             fit={props.fit}
@@ -82,7 +85,7 @@ export function OnboardingStepBody(props: {
           />
         ) : null}
         {onboarding.step === "choose" ? (
-          <OnboardingChooseStep cursor={onboarding.cursor} fit={props.fit} />
+          <OnboardingChooseStep translate={props.translate} cursor={onboarding.cursor} fit={props.fit} />
         ) : null}
         {onboarding.step === "local_pick" ? (
           <OnboardingLocalPickStep
