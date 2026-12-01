@@ -38,7 +38,8 @@ const FIELD_MASK_MAX_BYTES = 64_000;
 const defaultMask = (text: string) => maskSecrets(text, knownSecretsFromEnv());
 type Mask = (text: string) => string;
 /** Refuse an over-budget field whole, without emitting a potentially split credential. */
-function maskedField(text: string, mask: Mask): string {
+function maskedField(text: unknown, mask: Mask): string {
+  if (typeof text !== "string") return "[invalid stored field]";
   if (text.length > FIELD_MASK_MAX_BYTES || Buffer.byteLength(text) > FIELD_MASK_MAX_BYTES) return "[field omitted: redaction budget]";
   return mask(text);
 }
@@ -128,7 +129,10 @@ export function renderRecord(turn: ConversationTurn, mask: Mask = defaultMask): 
     case "user": return `user: ${clip(maskedField(turn.text, mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
     case "assistant_reply": return `agent: ${clip(maskedField(turn.text, mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
     case "assistant_tool_call": return `call ${clip(maskedField(turn.tool, mask), 100, 100)} ${clip(boundedArgs(turn.args, mask), CALL_ARGS_MAX_CHARS, CALL_ARGS_MAX_CHARS)}`;
-    case "tool_result": return `result ${clip(maskedField(turn.tool, mask), 100, 100)} (${turn.status}): ${clip(maskedField(turn.summary, mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
+    case "tool_result": {
+      const status = turn.status === "ok" || turn.status === "error" ? turn.status : "unknown";
+      return `result ${clip(maskedField(turn.tool, mask), 100, 100)} (${status}): ${clip(maskedField(turn.summary, mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
+    }
     default: return "";
   }
 }

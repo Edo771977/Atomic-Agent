@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { getConfig } from "../../config/index.js";
 import { buildConversationHistoryTool } from "./conversation-history.js";
 import { ToolRegistry } from "../tool-registry.js";
 import { createEmptySessionState } from "../../session/session-state.js";
@@ -17,9 +18,12 @@ function fixture(turns: ConversationTurn[]) {
 }
 async function invoke(turns: ConversationTurn[], args: Record<string, unknown>, modelMode: "local" | "cloud", key = secret) {
   const state = fixture(turns);
-  const registry = new ToolRegistry({ knownSecrets: () => runtimeKnownSecrets({ localModels: { apiKey: key } }, {}) });
+  const localModels = { ...getConfig().localModels, apiKey: key };
+  const registry = new ToolRegistry({ knownSecrets: () => runtimeKnownSecrets({ localModels }, {}) });
   registry.register(buildConversationHistoryTool({ source: { load: () => state } }));
   return registry.invoke("conversation.history", args, { sessionId: state.id, workingDir: state.workingDir,
+    // A caller-supplied identity function cannot disable the registry-owned masker.
+    maskToolOutput: text => text,
     stepIndex: 0, signal: new AbortController().signal, incognito: true, modelMode });
 }
 for (const mode of ["local", "cloud"] as const) {
@@ -51,5 +55,25 @@ for (const mode of ["local", "cloud"] as const) {
       expect(output).not.toContain(key); expect(output).not.toContain("<|im_start|>");
     }
     expect(Buffer.byteLength(JSON.stringify(result.details))).toBeLessThan(2048);
+  });
+}
+
+
+for (const mode of ["local", "cloud"] as const) {
+  it("does not trust a persisted status outside its closed enum in " + mode, async () => {
+    // SessionStore normalization retains array entries; imported/corrupt data can violate TS unions.
+    const turn = JSON.parse(JSON.stringify({ kind: "tool_result", tool: "fixture",
+      status: "x".repeat(3960) + secret + " suffix", summary: "done", at: 1 })) as ConversationTurn;
+    const result = await invoke([turn], { from: 0 }, mode);
+    expect(result.summary).not.toContain(secret.slice(0, 10));
+    expect(result.fullOutput ?? "").not.toContain(secret.slice(0, 10));
+    expect(result.summary).toContain("(unknown)");
+  });
+  it("withholds a malformed stored text field without formatting it in " + mode, async () => {
+    const turn = JSON.parse(JSON.stringify({ kind: "user", text: [secret], at: 1 })) as ConversationTurn;
+    const result = await invoke([turn], { from: 0 }, mode);
+    expect(result.status).toBe("ok");
+    expect(result.summary).toContain("[invalid stored field]");
+    expect(JSON.stringify(result)).not.toContain(secret);
   });
 }
