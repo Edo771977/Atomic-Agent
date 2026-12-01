@@ -74,6 +74,14 @@ export function buildAudioListenTool(options: AudioListenToolOptions): ToolDefin
       if (provider.capabilities.audio !== true || !provider.describeAudio) {
         return cannotHearResult(provider, path);
       }
+      const beforeSend = provider.checkAudioDestination
+        ? () => provider.checkAudioDestination!(ctx.sessionId, ctx.modelMode === "local" && ctx.modelModeSource !== "legacy")
+        : undefined;
+      try {
+        beforeSend?.();
+      } catch (error) {
+        return errorResult(error instanceof Error ? error.message : "audio destination refused");
+      }
       let loaded: LoadedAudio;
       try {
         loaded = await loadAudioFile(path, ctx.workingDir, options.maxAudioBytes);
@@ -92,6 +100,7 @@ export function buildAudioListenTool(options: AudioListenToolOptions): ToolDefin
           prompt,
           audio: { bytes: loaded.bytes, format: loaded.format },
           signal: ctx.signal,
+          ...(beforeSend ? { beforeSend } : {}),
         });
         return compressToolResult(
           {
