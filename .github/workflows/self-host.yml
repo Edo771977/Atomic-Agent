@@ -1,0 +1,33 @@
+name: Self-host image
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - compose.yaml
+      - .dockerignore
+      - .github/workflows/self-host.yml
+      - scripts/self-host-*
+      - package.json
+      - package-lock.json
+      - src/**
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '25.7.0'
+      - name: Build and verify the actual self-host image offline
+        run: node scripts/self-host-smoke.mjs --output "${{ runner.temp }}/self-host-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: self-host-evidence
+          path: |
+            ${{ runner.temp }}/self-host-evidence/report.json
+            ${{ runner.temp }}/self-host-evidence/build.log

@@ -1,0 +1,134 @@
+{
+  "status": "candidate-awaiting-independent-review",
+  "base": "fb3763f975f64e03520bc95d6c158fd6621875ff",
+  "sourceToFork": {
+    "de83437eff77b0cabd0752d3d048a66588869338": "5e1c51ee761a2ec208e036d14ad379fd560e7c71",
+    "daf2a96c77d5882c2bb9a029afe13a4383b39413": "9cd9eb766d80f977528a3c3438a2f1143419cf75"
+  },
+  "baseImage": "node:25.7.0-bookworm-slim@sha256:e07427bc8f075386eafa62c1ddab758815f1fd11dd8eaacb61919e8b09ab00b3",
+  "imagePlatform": "linux/amd64",
+  "nativeGate": {
+    "image": "atomic-w411:self-host-20261201",
+    "checks": [
+      {
+        "name": "real image build",
+        "passed": true,
+        "elapsedMs": 37900
+      },
+      {
+        "name": "actual filtered context excludes state and credentials",
+        "passed": true,
+        "elapsedMs": 9225
+      },
+      {
+        "name": "inert offline fixture with real SQLite state",
+        "passed": true,
+        "elapsedMs": 1538
+      },
+      {
+        "name": "network-disabled runtime boots with UID/tools/auth and protected key",
+        "passed": true,
+        "elapsedMs": 3419
+      },
+      {
+        "name": "configured Docker healthcheck reports healthy without a model",
+        "passed": true,
+        "elapsedMs": 2743
+      },
+      {
+        "name": "existing named-token roles and revocation keep their scopes",
+        "passed": true,
+        "elapsedMs": 494
+      },
+      {
+        "name": "tini adopts and reaps a real orphan",
+        "passed": true,
+        "elapsedMs": 872
+      },
+      {
+        "name": "SIGTERM exits cleanly and restart retains key/work/chat",
+        "passed": true,
+        "elapsedMs": 5210
+      },
+      {
+        "name": "no owner value in logs/metadata and no outbound attempt",
+        "passed": true,
+        "elapsedMs": 327
+      },
+      {
+        "name": "unknown options and defined tool-child markers remain refused",
+        "passed": true,
+        "elapsedMs": 7694
+      },
+      {
+        "name": "published socket binds host loopback only",
+        "passed": true,
+        "elapsedMs": 4090
+      }
+    ],
+    "cleanup": [
+      "w411-b40bd4a2-5f8-published",
+      "w411-b40bd4a2-5f8-negative-5",
+      "w411-b40bd4a2-5f8-negative-4",
+      "w411-b40bd4a2-5f8-negative-3",
+      "w411-b40bd4a2-5f8-negative-2",
+      "w411-b40bd4a2-5f8-runtime",
+      "w411-b40bd4a2-5f8-init",
+      "w411-b40bd4a2-5f8-work",
+      "w411-b40bd4a2-5f8-data"
+    ],
+    "platform": "win32",
+    "imageId": "sha256:2a6b7b375084397219cc794f42601768142f38252b944cb584382f74749e9e8e",
+    "contextFiles": 3217,
+    "runtime": {
+      "node": "v25.7.0",
+      "uid": 1000,
+      "packages": "ca-certificates\t20250419~deb12u2\ngit\t1:2.39.5-0+deb12u3\nripgrep\t13.0.0-4+b2\ntini\t0.19.0-1+b3\n"
+    }
+  },
+  "nativeCommand": "node scripts/self-host-smoke.mjs --image atomic-w411:self-host-20261201 --build-ca <trusted-public-ca.pem> --output <evidence>",
+  "composeConfig": "docker compose --project-name w411-config-audit-20261201 config --format json: host_ip=127.0.0.1, named /data and /work volumes, no environment/env_file",
+  "checks": {
+    "npm ci": "pass",
+    "lint": "pass",
+    "imports:check": "pass; 2830 modules, 11883 local edges, zero cycles/exceptions",
+    "typecheck:tests": "pass; no new errors against 665 explicit diagnostics",
+    "scripts typecheck": "pass",
+    "docs:check": "pass",
+    "template/fork/manifest focused": "17 passed"
+  },
+  "windowsFocused": {
+    "files": 11,
+    "passed": 149,
+    "failed": 5,
+    "skipped": 5,
+    "baselineFailedNames": [
+      "atag http tokens (ATO-583) accepts --role=<role>",
+      "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it",
+      "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error",
+      "refuses token management from an agent tool child",
+      "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+    ]
+  },
+  "baseline": {
+    "commit": "fb3763f975f64e03520bc95d6c158fd6621875ff",
+    "files": 2,
+    "passed": 49,
+    "failed": 5,
+    "sameFailures": true,
+    "productionSrcChanged": false
+  },
+  "notRun": [
+    "full configured suite",
+    "other image architectures",
+    "remote-model/browser/GPU/channel operation",
+    "independent byte-for-byte two-build comparison",
+    "remote dedicated workflow before PR publication"
+  ],
+  "limits": [
+    "#235 inherited-owner boundary unchanged",
+    "#266 command-boundary limits unchanged",
+    "no Docker socket/host home/host PID namespace mounted",
+    "optional public CA is build-only; TLS verification enabled"
+  ]
+}

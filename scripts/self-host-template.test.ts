@@ -50,8 +50,8 @@ describe("self-host template (ATO-595)", () => {
     expect(dockerignore).toMatch(/^node_modules$/m);
   });
 
-  it("compose requires an API key and publishes the port on loopback only", () => {
-    expect(compose).toContain("ATOMIC_AGENT_API_KEY: ${ATOMIC_AGENT_API_KEY:?");
+  it("compose uses a protected key file and publishes the port on loopback only", () => {
+    expect(dockerfile).toContain('"--api-key-file", "/data/serve-api.key"');
     expect(compose).toContain('"127.0.0.1:8787:8787"');
     expect(compose).toContain("atomic-data:/data");
     expect(compose).toContain("restart: unless-stopped");

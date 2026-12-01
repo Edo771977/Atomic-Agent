@@ -1,65 +1,36 @@
 # Run Atomic Agent on your own server
 
 Status: current
-Owner: src/cli/ (serve), Dockerfile, compose.yaml
+Owner: scripts/, Dockerfile, compose.yaml
 
-Run the agent on a VPS or a second computer that stays on. Chats, scheduled tasks and the Telegram, Discord, Slack and other channels keep going while your laptop is closed. It runs on your server, not ours: nothing goes through an Atomic service.
+This template runs the existing authenticated `atag serve` on your own Linux Docker host. It keeps state in a dedicated volume and publishes the API on the host's loopback interface. Model/server and browser binaries are separate installations.
 
-It is the same `atag serve --no-parent-exit` you can start by hand, packaged as a Docker image with `compose.yaml` in the repository root.
+## Start
 
-## Start it
+From a checkout, run `docker compose up -d --build`. The image runs as `node`, with state at `/data` and work at `/work`. A small image-only shim uses the existing serve-key helper to create or protect `/data/serve-api.key` and then execs the existing CLI with `--api-key-file`. Tini forwards shutdown signals and reaps children. No CLI/bootstrap policy is changed.
 
-On the server, in a checkout of this repository:
+The owner credential is never supplied through Compose environment, dotenv, build arguments or command arguments. The argument contains only the protected file path. Do not set `ATOMIC_AGENT_API_KEY` for this image; the shim refuses it. Read the generated file privately using your operator access to the volume, and configure clients through their existing credential entry. Do not put its contents into commands or logs. Restarting with the same data volume reuses the key. Rotation follows the existing serve procedure: stop its users, remove that key file and restart.
 
-1. Create `.env` next to `compose.yaml`:
+`curl http://127.0.0.1:8787/health?llama=0` checks runtime liveness without contacting a model. API routes still require authentication. A successful health response does not prove that inference or channels are configured.
 
-   ```
-   ATOMIC_AGENT_API_KEY=<a long random string, 16+ characters>
-   ANTHROPIC_API_KEY=<your provider key>   # or OPENAI_API_KEY, OPENROUTER_API_KEY, ...
-   ```
+Named volumes `atomic-data` and `atomic-work` survive replacement/restart. Back them up privately before upgrades; state contains credentials, chats and memory. Do not copy an entire personal state directory into the build context or image. A custom bind mount must be writable by the image's node user (UID 1000); fix ownership deliberately on that dedicated directory rather than making it world-writable or running as root.
 
-   `openssl rand -hex 24` makes a good API key. The server refuses to start on a network address without one.
+## Configure and connect
 
-2. `docker compose up -d`
+After authenticated connection, use the existing desktop/panel provider settings and validated config/credential writers. Provider credentials belong to their existing protected config, state dotenv or supported secret-store paths, not a Compose `env_file`. A host OS keychain is not automatically available in the container. `docker compose exec agent atag config list --describe model` inspects supported settings. Do not enable the same channel account in two runtimes.
 
-3. Check it: `curl http://127.0.0.1:8787/health`
+The host binding stays `127.0.0.1:8787:8787`. Use an SSH tunnel (`ssh -L 8787:127.0.0.1:8787 you@server`) or an authenticated TLS proxy in front of loopback. A trusted LAN is not operator consent and is not a reason to publish the owner API on all host interfaces. The listener binds all interfaces inside the container for Docker forwarding; existing HTTP authentication, token scopes and folder egress rules still apply.
 
-The image runs as a normal user, keeps its state (config, `.env`, sessions, memory, skills, channel state) in the `atomic-data` volume and works in the `atomic-work` volume. Updating is `git pull && docker compose up -d --build`; the volumes stay.
+## Build and verification
 
-## Pick the model and channels
+The base is Node 25.7.0, matching the repository/CI pin, fixed to a verified multi-platform digest. Dependencies use the lockfile and the base image's bundled npm, with dependency lifecycle scripts disabled in both builder and production installs. TypeScript compilation and the repository's explicit starter-skill copy still run; native SQLite bindings are exercised by the real smoke. Runtime packages use a signed Debian archive snapshot with historical Valid-Until disabled only for that snapshot. Updating those pins requires a new build and smoke. Network registries are needed during build. This is not a claim of byte-for-byte reproducibility: no independent two-build comparison or every-architecture validation is implied.
 
-The server reads the same `config.json` and `.env` as the app on your laptop. Any of these works:
+The build context is denied by default, with explicit source/assets allowed and common state/credential names excluded. This does not make secrets committed into allowed source safe. The dedicated self-host smoke builds the actual image, exercises UID/tools/authentication, restart/persistence, signal handling, loopback publication and a network-disabled offline runtime with disposable resources. It uses no remote model or provider. See the W41.1 review record for the exact commands and observed limits.
 
-- Connect the desktop app to it (Agent › Connect to Another Computer) and change settings there, as on your own machine.
-- Run commands inside the container: `docker compose exec agent atag config list --describe model`, `docker compose exec agent atag config set <key> <value>`.
-- Copy `config.json` and `.env` from `~/.atomic-agent` on your laptop into the volume (`docker compose cp`), then `docker compose restart`.
+## Limits
 
-A cloud model needs only its key. A local model needs a llama.cpp server the container can reach, for example a GPU box on the same network.
+Docker is an operational boundary, not complete isolation against a process with the same user authority or access to the host Docker daemon. The runtime does not mount the Docker socket, host home or host PID namespace. Existing approval, read-scope, egress and tool-child controls remain required. This port does not resolve inherited-owner authorization (#235) or the remaining command-boundary limits (#266). It does not add a new owner endpoint, grant or consent mechanism.
 
-A channel such as Telegram runs in one process at a time. Turn it off on your laptop before the server takes it over, or the server shows it as "already running in another atomic-agent".
+Browser engines, model downloads, GPU passthrough, cloud providers and channels are not part of the offline smoke. `docker compose down` stops this project; do not remove its volumes when retaining state.
 
-## Reach it safely
-
-`compose.yaml` publishes port 8787 on `127.0.0.1` only. Pick one way in:
-
-- **Tailscale** (or another private network): install it on the server and your devices, change the port line to `"8787:8787"`, and use the server's Tailscale address.
-- **SSH tunnel**: `ssh -L 8787:127.0.0.1:8787 you@server`, then use `http://127.0.0.1:8787` on your laptop.
-- **Reverse proxy with TLS** (Caddy, nginx) in front of `127.0.0.1:8787`.
-
-Do not publish the port to the open internet without TLS: the API key travels in every request.
-
-Then:
-
-- **Desktop app**: Agent › Connect to Another Computer, with the address and the API key.
-- **Phone**: open `http://<address>:8787/panel`, enter the API key, and add it to the home screen.
-- **API clients**: `http://<address>:8787/v1`, bearer token = the API key.
-
-## Without Docker
-
-On any machine with Node 25.7: build the agent, then
-
-```
-ATOMIC_AGENT_API_KEY=<key> atag serve --host 0.0.0.0 --no-parent-exit
-```
-
-and keep it running with your service manager (systemd, launchd, a Windows service). `atag serve --help` lists every flag.
+Behind a TLS-inspecting proxy, pass an already trusted public CA only as BuildKit secret `--secret id=npm_ca,src=/private/path/ca.pem`. TLS verification stays enabled. The optional CA is mounted for npm build steps and is not copied into runtime layers or environment.
