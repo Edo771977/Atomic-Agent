@@ -268,3 +268,62 @@ Accordingly the 63 keys are diagnostic evidence per case, never a full-suite
 PASS or a cost-gate PASS of the final integrated head. The full CI gate on the
 newly frozen head remains necessary. The original combined logs and exit codes
 are retained; the worker's root cause remains undetermined.
+
+
+## Independent R2 findings and R3 corrections
+
+The independent review of `11c1344e159e6bff0e7b946288637120b903682b`
+found three further P2 cases. Each correction starts with a failing behavioral
+test; the R1 repros, golden fixtures and 1.20 cost threshold remain unchanged.
+
+| Finding | Correction | Observed RED before implementation |
+| --- | --- | --- |
+| A suspended owning turn reads a replacement incognito birth under the same ID | `845ebcad8` | The real HTTP/runtime/fake-provider regression returned `ok` instead of `unavailable`. Two unit cases also returned history after a birth change during read/search, and a missing admitted birth loaded the transcript. |
+| Search cuts a field before whitespace normalization exposes the complete configured credential | `44fc21e4e` | Ten local/cloud cases leaked a credential prefix across user/reply/result text, argument values and JSON-key cuts. Tool-name controls and original-whitespace reread controls accompany them. |
+| Pagination advances beyond records omitted by final framing or summary-tail selection | This commit, `fix(history): retain record pagination through final framing` | Five of six local/cloud controls failed: three marker-expansion cursor cases and two multiline-summary membership cases. |
+
+The step passes the owning session's opaque birth through the existing batch
+context; no argument can select it. A metadata-only check precedes transcript
+load, the loaded snapshot must match, and visibility/birth are checked again
+after the asynchronous read/search. A source exposing identity metadata fails
+closed without an admitted birth. Existing FIFO, launch scope and cancellation
+paths are unchanged. Legacy births keep the shared sessionBirthId semantics.
+
+Search masks complete bounded fields both before and after whitespace
+normalization, including JSON keys/values, before their first cut. Rereading
+preserves original whitespace. For ranged reads, marker neutralization and
+masking precede field cuts; every candidate page is measured with its actual
+nonce frame against the unchanged 16,000-character/UTF-8-byte ceilings. Only
+admitted complete record rows advance `details.to`. The bounded read page is
+already its summary, so generic tail selection cannot remove earlier records.
+Record/window truncation is explicit; subsequent pages include omitted records.
+The registry still masks, frames, enforces its ceiling and applies taint.
+
+All new regressors extend the existing HTTP critical and history supplemental
+files already classified next to their areas in the Windows manifest. No new
+test file, manifest exclusion or golden/threshold change is introduced.
+
+The requested compatibility diagnosis against #351 `dd447e156` found a clean
+synthetic merge of the two committed heads, without changing either branch.
+Its withToolRuntimeBoundary decorator forwards the original ToolContext to the
+tool; history stays an ordinary pure read in the operator runtime. This is a
+merge/static diagnosis, not an execution of #351's native runner tests or an
+import of that PR. The live PR later reports `08cce9be2`; a second synthetic merge is also clean.
+Both checks concern committed heads before this final documentation/page delta;
+#351 is kept outside this history port.
+
+R3 validation on the corrected sources:
+
+- lint: pass.
+- imports:check: 2,851 modules / 11,968 edges, zero cycles or exceptions.
+- typecheck:tests: 5,734 roots / 134 test TSX, 663 existing debt diagnostics, no new errors or allowances.
+- Targeted Vitest, one worker: 545 pass in 17 files; 64 skips are the 63 opt-in cost cases and one platform-only spill case.
+- All twelve frozen R1/R2 Node repros pass; only module paths in copied repro files change. Their original reports and RED logs remain untouched.
+- docs:check: 431 active files / 21 instruction files; links, metadata and archive coverage pass. Immutable archive bytes are checked from Git, with the worktree restored afterward.
+- Original RED/GREEN/check logs are retained in the workspace w161-evidence directory as r3-birth-*, r3-search-*, r3-cursor-*, r3-frozen-repros-green.log, r3-targeted-final.log and r3-{lint,imports,types,docs}.log.
+
+The corrected local head is frozen for independent R3 review. The remote PR head
+remains the R2 SHA until publication is coordinated.
+The earlier 63 cost measurements remain diagnostic per-case evidence only;
+no local full matrix is repeated. Complete CI on the final published SHA is
+still required, together with the coordinator's independent R3 review.

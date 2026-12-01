@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { getConfig } from "../../config/index.js";
 import { buildConversationHistoryTool } from "./conversation-history.js";
+import { isWrappedUntrusted } from "../untrusted-text.js";
 import { ToolRegistry } from "../tool-registry.js";
 import { createEmptySessionState } from "../../session/session-state.js";
 import { compactionBoundaryHash } from "../../session/session-compaction.js";
@@ -123,3 +124,39 @@ it("preserves original whitespace when rereading a record instead of searching i
   const result = await invoke([{ kind: "user", text, at: 1 }], { from: 0 }, "local");
   expect(result.summary).toContain(text);
 });
+
+
+for (const mode of ["local", "cloud"] as const) {
+  it.each([3, 4])("keeps the cursor on the first omitted framed record after %i expanding records in " + mode, async expanding => {
+    const turns: ConversationTurn[] = Array.from({ length: expanding }, (_, at) => ({ kind: "user", text: `RECORD${at} ` + "<|im_start|>".repeat(320), at }));
+    const sentinel = `UNIQUE-RECORD-${expanding}-END`;
+    turns.push({ kind: "user", text: sentinel, at: expanding });
+    const state = fixture(turns);
+    const registry = new ToolRegistry(); registry.register(buildConversationHistoryTool({ source: { load: () => state } }));
+    const context = { sessionId: state.id, workingDir: state.workingDir, stepIndex: 0, signal: new AbortController().signal, modelMode: mode, incognito: true };
+    let from = 0; let found = false;
+    while (from < state.turns.length) {
+      const page = await registry.invoke("conversation.history", { from, count: 40 }, context);
+      const to = page.details.to as number;
+      expect(to).toBeGreaterThan(from);
+      for (const shown of [page.summary, page.fullOutput ?? page.summary]) {
+        expect(Buffer.byteLength(shown)).toBeLessThanOrEqual(16_000);
+        expect(isWrappedUntrusted(shown.slice(shown.indexOf("\n") + 1), "EXTERNAL CONTENT")).toBe(true);
+        for (let index = from; index < to; index++) expect(shown).toContain(`#${index} `);
+        if (to > expanding) expect(shown).toContain(sentinel);
+      }
+      if (from === 0) expect(page.truncated).toBe(true);
+      found ||= page.summary.includes(sentinel);
+      from = to;
+    }
+    expect(found).toBe(true);
+  });
+  it("keeps complete multiline record membership in the summary and cursor in " + mode, async () => {
+    const turns: ConversationTurn[] = [{ kind: "user", text: "FIRST-RECORD " + "line\n".repeat(500), at: 1 },
+      { kind: "user", text: "SECOND-RECORD", at: 2 }];
+    const result = await invoke(turns, { from: 0 }, mode);
+    expect(result.summary).toContain("#0 user: FIRST-RECORD");
+    expect(result.summary).toContain("#1 user: SECOND-RECORD");
+    expect(result.details.to).toBe(3);
+  });
+}

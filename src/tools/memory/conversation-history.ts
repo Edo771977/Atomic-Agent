@@ -1,5 +1,7 @@
 import { knownSecretsFromEnv, maskSecrets } from "../../error-reporting/secret-detector.js";
-import { compressToolResult } from "../../compressor/result-compressor.js";
+import { neutraliseControlMarkers } from "../control-marker-guard.js";
+import { frameUntrustedText } from "../untrusted-tool-output.js";
+import { compressToolResult, type CompressedToolResult } from "../../compressor/result-compressor.js";
 import type { ConversationTurn } from "../../session/conversation-turn.js";
 import { validSessionCompaction } from "../../session/session-compaction.js";
 import { sessionBirthId, type SessionState } from "../../session/session-state.js";
@@ -30,6 +32,7 @@ export const READ_MAX_COUNT = 40;
 export const RECORD_MAX_CHARS = 4000;
 export const WINDOW_MAX_CHARS = 16_000;
 const CALL_ARGS_MAX_CHARS = 400;
+const HISTORY_SOURCE = "earlier records of this chat";
 export const WINDOW_MAX_BYTES = 16_000;
 export const SEARCH_MAX_QUERY_CHARS = 512;
 export const SEARCH_MAX_QUERY_BYTES = 1024;
@@ -86,7 +89,7 @@ export function buildConversationHistoryTool(
     description:
       "Search or reread the earlier part of this chat that was compacted into a summary. Pass `query` (plus optional `limit` 1..20) to find words in it, including tool calls and tool output; each hit gives a record number. Then pass `from` (plus optional `count` 1..40) to read records from there. Only this chat, only what the summary replaced.",
     readonly: true,
-    untrustedOutput: "earlier records of this chat",
+    untrustedOutput: HISTORY_SOURCE,
     untrustedOutputBudget: { maxBytes: WINDOW_MAX_BYTES, maxChars: WINDOW_MAX_CHARS },
     async run(rawArgs, ctx) {
       const mask = ctx.maskToolOutput ?? defaultMask;
@@ -134,14 +137,19 @@ export function buildConversationHistoryTool(
 }
 
 /** Render only bounded text and a bounded JSON projection, never raw arguments. */
-export function renderRecord(turn: ConversationTurn, mask: Mask = defaultMask): string {
+export function renderRecord(turn: ConversationTurn, mask: Mask = defaultMask, onTruncate?: () => void): string {
+  const bounded = (text: string, limit: number) => {
+    const kept = clip(text, limit, limit);
+    if (kept !== text) onTruncate?.();
+    return kept;
+  };
   switch (turn.kind) {
-    case "user": return `user: ${clip(maskedField(turn.text, mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
-    case "assistant_reply": return `agent: ${clip(maskedField(turn.text, mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
-    case "assistant_tool_call": return `call ${clip(maskedField(turn.tool, mask), 100, 100)} ${clip(boundedArgs(turn.args, mask), CALL_ARGS_MAX_CHARS, CALL_ARGS_MAX_CHARS)}`;
+    case "user": return `user: ${bounded(maskedField(turn.text, mask), RECORD_MAX_CHARS)}`;
+    case "assistant_reply": return `agent: ${bounded(maskedField(turn.text, mask), RECORD_MAX_CHARS)}`;
+    case "assistant_tool_call": return `call ${bounded(maskedField(turn.tool, mask), 100)} ${bounded(boundedArgs(turn.args, mask), CALL_ARGS_MAX_CHARS)}`;
     case "tool_result": {
       const status = turn.status === "ok" || turn.status === "error" ? turn.status : "unknown";
-      return `result ${clip(maskedField(turn.tool, mask), 100, 100)} (${status}): ${clip(maskedField(turn.summary, mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
+      return `result ${bounded(maskedField(turn.tool, mask), 100)} (${status}): ${bounded(maskedField(turn.summary, mask), RECORD_MAX_CHARS)}`;
     }
     default: return "";
   }
@@ -202,17 +210,40 @@ async function readRecords(records: readonly ConversationTurn[], args: Record<st
   if (from >= records.length) throw new ArgsError("from", "from is outside the compacted part");
   const count = Math.min(coercePositiveInt(args.count, "count") ?? READ_DEFAULT_COUNT, READ_MAX_COUNT);
   const end = Math.min(records.length, from + count);
-  const rendered: string[] = []; let bytes = 0; let chars = 0;
+  const rendered: string[] = [];
+  let clippedRecord = false;
+  // Neutralization can expand markers. Apply it, then mask, before field cuts.
+  const readMask: Mask = text => mask(neutraliseControlMarkers(mask(text)));
+  const page = (rows: readonly string[], truncated: boolean): CompressedToolResult | null => {
+    const to = from + rows.length;
+    const more = to < records.length ? `\n(more: {"from":${to}}; records after ${records.length - 1} are already in your context)` : "";
+    const output = maskedField(`compacted records ${from}..${to - 1} of 0..${records.length - 1}:\n${rows.join("\n")}${more}`, readMask);
+    const framed = frameUntrustedText(output, HISTORY_SOURCE);
+    if (framed.length > WINDOW_MAX_CHARS || Buffer.byteLength(framed) > WINDOW_MAX_BYTES) return null;
+    // The generic compressor's tail selection could omit an admitted record.
+    // This bounded page is already the complete summary, in transcript order.
+    const answer: CompressedToolResult = { tool: CONVERSATION_HISTORY_TOOL, status: "ok", summary: output,
+      details: { from, to, compacted: records.length }, truncated };
+    Object.defineProperty(answer, "fullOutput", { value: output, enumerable: false });
+    Object.defineProperty(answer, "fullOutputTruncated", { value: truncated, enumerable: false });
+    return answer;
+  };
+  let answer = page(rendered, false)!;
   for (let i = from; i < end; i++) {
     if ((i - from) % 16 === 0) await yieldForCancel(signal);
-    const row = `#${i} ${clip(maskedField(renderRecord(records[i]!, mask), mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
-    if (bytes + Buffer.byteLength(row) + 1 > WINDOW_MAX_BYTES - 512 || chars + row.length + 1 > WINDOW_MAX_CHARS - 512) break;
-    rendered.push(row); bytes += Buffer.byteLength(row) + 1; chars += row.length + 1;
+    const text = maskedField(renderRecord(records[i]!, readMask, () => { clippedRecord = true; }), readMask);
+    const kept = clip(text, RECORD_MAX_CHARS, RECORD_MAX_CHARS);
+    clippedRecord ||= kept !== text;
+    const candidate = page([...rendered, `#${i} ${kept}`], clippedRecord);
+    if (!candidate) {
+      answer = page(rendered, true)!;
+      break;
+    }
+    rendered.push(`#${i} ${kept}`);
+    answer = candidate;
   }
   signal.throwIfAborted();
-  const to = from + rendered.length;
-  const more = to < records.length ? `\n(more: {"from":${to}}; records after ${records.length - 1} are already in your context)` : "";
-  return result(`compacted records ${from}..${to - 1} of 0..${records.length - 1}:\n${rendered.join("\n")}${more}`, { from, to, compacted: records.length }, mask);
+  return answer;
 }
 
 function result(output: string, details: Record<string, unknown>, mask: Mask) {
