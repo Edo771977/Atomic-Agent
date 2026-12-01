@@ -1,3 +1,9 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { sendAttachments } from "./outbound-attachments.js";
+import { fileURLToPath } from "node:url";
+import * as bytes from "../reply-attachment-bytes.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { InboundTextUpdate } from "./inbound-handler.js";
@@ -60,7 +66,7 @@ const { instances, MockBot } = vi.hoisted(() => {
   return { instances, MockBot };
 });
 
-vi.mock("grammy", () => ({ Bot: MockBot }));
+vi.mock("grammy", () => ({ Bot: MockBot, InputFile: class {} }));
 
 import {
   GET_UPDATES_GRACE_MS,
@@ -344,4 +350,45 @@ describe("defaultGrammyBotFactory poll health", () => {
     expect(onPollFailed).not.toHaveBeenCalled();
     expect(stopCalls()).toBe(1);
   });
+});
+
+
+it("withholds the upload if the session becomes restricted during the file read", async () => {
+  const path = fileURLToPath(import.meta.url);
+  let denied = false;
+  const reader = vi.spyOn(bytes, "readReplyAttachment").mockImplementation(async () => {
+    denied = true;
+    return Buffer.from("fixture");
+  });
+  const transport = vi.fn(async () => ({}));
+  const { api } = await defaultGrammyBotFactory("123:fixture");
+  Object.assign(api, { sendDocument: transport });
+  try {
+    const result = await sendAttachments({ api, chatId: 7, paths: [path], withheld: () => denied });
+    expect(reader).toHaveBeenCalledOnce();
+    expect(transport).not.toHaveBeenCalled();
+    expect(result.sent).toBe(0);
+  } finally { reader.mockRestore(); }
+});
+
+it("rechecks session egress after reading the photo again for the document retry", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "reply-retry-"));
+  const path = join(dir, "image.png");
+  writeFileSync(path, "fixture");
+  let reads = 0;
+  const reader = vi.spyOn(bytes, "readReplyAttachment").mockImplementation(async () => {
+    reads++;
+    return Buffer.from("fixture");
+  });
+  try {
+    const photo = vi.fn(async () => { throw new Error("synthetic photo refusal"); });
+    const document = vi.fn(async () => ({}));
+    const { api } = await defaultGrammyBotFactory("123:fixture");
+    Object.assign(api, { sendPhoto: photo, sendDocument: document });
+    const result = await sendAttachments({ api, chatId: 7, paths: [path], withheld: () => reads > 1 });
+    expect(photo).toHaveBeenCalledOnce();
+    expect(reader).toHaveBeenCalledTimes(2);
+    expect(document).not.toHaveBeenCalled();
+    expect(result).toEqual({ sent: 0, failed: [] });
+  } finally { reader.mockRestore(); rmSync(dir, { recursive: true, force: true }); }
 });

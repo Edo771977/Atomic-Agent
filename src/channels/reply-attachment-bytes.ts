@@ -2,6 +2,10 @@ import { relative } from "node:path";
 import { constants } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
 
+export class AttachmentWithheld extends Error {
+  constructor() { super("Session policy withheld the attachment"); }
+}
+
 /** Channel uploads use the canonical path admitted at reply dispatch. Hold one regular-file descriptor through the bounded read. */
 export async function readReplyAttachment(path: string, limit: number): Promise<Buffer<ArrayBuffer>> {
   const changed = () => new Error("Attachment changed after read admission");

@@ -14,6 +14,7 @@
  * announcing it.
  */
 
+import { AttachmentWithheld } from "../reply-attachment-bytes.js";
 import { stat } from "node:fs/promises";
 import { basename } from "node:path";
 
@@ -34,6 +35,7 @@ export interface DiscordFileSender {
   sendFile(
     channelId: string,
     file: { path: string; filename: string },
+    withheld?: () => boolean,
   ): Promise<unknown>;
 }
 
@@ -79,9 +81,10 @@ export async function sendDiscordAttachments(
       await opts.api.sendFile(opts.channelId, {
         path,
         filename: basename(path),
-      });
+      }, opts.withheld);
       result.sent += 1;
     } catch (err) {
+      if (err instanceof AttachmentWithheld) break;
       const reason = describeUploadError(err);
       result.failed.push({ path, reason });
       opts.logger?.warn("discord: attachment send failed", {

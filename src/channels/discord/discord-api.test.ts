@@ -1,3 +1,6 @@
+import { sendDiscordAttachments } from "./discord-outbound-attachments.js";
+import { fileURLToPath } from "node:url";
+import * as bytes from "../reply-attachment-bytes.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,4 +67,35 @@ describe("DiscordApi.sendFile", () => {
     );
     expect(init.body).toBe(JSON.stringify({ content: "hello" }));
   });
+});
+
+
+it("withholds the upload if the session becomes restricted during the file read", async () => {
+  const path = fileURLToPath(import.meta.url);
+  let denied = false;
+  const reader = vi.spyOn(bytes, "readReplyAttachment").mockImplementation(async () => {
+    denied = true;
+    return Buffer.from("fixture");
+  });
+  const transport = vi.fn(async () => new Response('{"id":"fixture"}'));
+  const api = new DiscordApi({ token: TOKEN, fetchImpl: transport });
+  try {
+    const result = await sendDiscordAttachments({ api, channelId: "c", paths: [path], withheld: () => denied });
+    expect(reader).toHaveBeenCalledOnce();
+    expect(transport).not.toHaveBeenCalled();
+    expect(result.sent).toBe(0);
+  } finally { reader.mockRestore(); }
+});
+
+it("checks session egress again before the rate-limit retry", async () => {
+  const path = realpathSync.native(fileURLToPath(import.meta.url));
+  let denied = false;
+  const transport = vi.fn(async () => {
+    denied = true;
+    return new Response('{"retry_after":0}', { status: 429 });
+  });
+  const api = new DiscordApi({ token: TOKEN, fetchImpl: transport });
+  const result = await sendDiscordAttachments({ api, channelId: "c", paths: [path], withheld: () => denied });
+  expect(transport).toHaveBeenCalledOnce();
+  expect(result).toEqual({ sent: 0, failed: [] });
 });

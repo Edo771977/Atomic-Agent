@@ -16,6 +16,7 @@
  * announcing it.
  */
 
+import { AttachmentWithheld } from "../reply-attachment-bytes.js";
 import { stat } from "node:fs/promises";
 import { basename, extname } from "node:path";
 
@@ -122,10 +123,11 @@ export async function sendAttachments(
         path,
         kind,
         ...(opts.threadId === undefined ? {} : { threadId: opts.threadId }),
-      });
+      }, opts.withheld);
       result.sent += 1;
       continue;
     } catch (err) {
+      if (err instanceof AttachmentWithheld) break;
       if (kind === "document") {
         result.failed.push({ path, reason: scrubErrorMessage(err) });
         opts.logger?.warn("telegram: attachment send failed", {
@@ -152,9 +154,10 @@ export async function sendAttachments(
         path,
         kind: "document",
         ...(opts.threadId === undefined ? {} : { threadId: opts.threadId }),
-      });
+      }, opts.withheld);
       result.sent += 1;
     } catch (err) {
+      if (err instanceof AttachmentWithheld) break;
       result.failed.push({ path, reason: scrubErrorMessage(err) });
       opts.logger?.warn("telegram: attachment send failed", {
         chatId: opts.chatId,
