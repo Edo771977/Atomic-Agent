@@ -1,5 +1,11 @@
+import { readFileSync } from "node:fs";
 import type { ToolDescriptor } from "../../../prompt/stable-prefix.js";
-import baseline from "./pre-w16-w18-tool-descriptors.json" with { type: "json" };
+
+// Test-only, fixed repository data. Avoid import attributes: the fork compiles
+// ES2022 modules, while Node's raw JSON import would require newer module modes.
+const baseline = JSON.parse(readFileSync(new URL("./pre-w16-w18-tool-descriptors.json", import.meta.url), "utf8")) as {
+  descriptors: ToolDescriptor[];
+};
 
 /** Historical test data, never rebuilt from the live catalog at test time. */
 function freezeDeep<T>(value: T): T {
