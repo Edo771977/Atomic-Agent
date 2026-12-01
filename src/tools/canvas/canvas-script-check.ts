@@ -1,4 +1,5 @@
 import { Script } from "node:vm";
+import { CANVAS_LIMITS } from "./canvas-limits.js";
 
 /**
  * ATO-2457: check the script of a page `canvas.render` is about to save,
@@ -10,9 +11,9 @@ import { Script } from "node:vm";
  * Only parsing: `new vm.Script` compiles the text and runs nothing. Checked
  * are the inline classic scripts (no `type`, or a JavaScript one); a module
  * script (`import` is not classic syntax), JSON, templates and other types
- * are left alone. A `<script src>` is reported too: the chat runs a page
- * with no network (desktop/main/artifact-frame.ts), so a library from a CDN
- * never loads and the page breaks the same way.
+ * are left alone. A `<script src>` cannot be checked here and is refused.
+ * This is a bounded diagnostic, not HTML sanitization, network isolation
+ * or a security sandbox. No browser, loader or script execution is used.
  */
 
 export interface ScriptProblem {
@@ -23,7 +24,6 @@ export interface ScriptProblem {
   message: string;
 }
 
-const SCRIPT_RE = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
 const JS_TYPES = /^(?:|text\/javascript|application\/javascript|text\/ecmascript|application\/ecmascript|text\/jscript)$/i;
 /** At most this many problems are reported; the model fixes them and calls again. */
 export const SCRIPT_PROBLEMS_MAX = 3;
@@ -47,21 +47,54 @@ function errorLine(err: unknown, filename: string): number {
 }
 
 /** The first problems with the page's scripts; empty when every one parses. */
-export function checkPageScripts(html: string): ScriptProblem[] {
+export function checkPageScripts(html: string, signal?: AbortSignal): ScriptProblem[] {
+  signal?.throwIfAborted();
+  if (Buffer.byteLength(html, "utf8") > CANVAS_LIMITS.inputBytes) {
+    return [{ script: 0, line: 0, message: "page exceeds the 1 MiB UTF-8 input budget" }];
+  }
+  const blocks: Array<{ script: number; attrs: string; body: string; tag: number; start: number }> = [];
+  const opening = /<script\b/gi;
+  const closing = /<\/script\s*>/gi;
+  let classicBytes = 0;
+  let match: RegExpExecArray | null;
+  // Advance monotonically. An unterminated body is scanned once, rather than
+  // retrying a lazy whole-body regexp at every subsequent opening tag.
+  while ((match = opening.exec(html)) !== null) {
+    signal?.throwIfAborted();
+    const script = blocks.length + 1;
+    const problem = (message: string): ScriptProblem[] => [{ script, line: lineAt(html, match!.index), message }];
+    if (script > CANVAS_LIMITS.scriptTags) return problem("at most 64 script tags per canvas");
+    let end = match.index + match[0].length;
+    let quote = "";
+    for (; end < html.length; end++) {
+      const char = html[end]!;
+      if (quote) { if (char === quote) quote = ""; }
+      else if (char === "'" || char === '"') quote = char;
+      else if (char === ">") break;
+    }
+    if (end === html.length) return problem("unterminated script opening tag");
+    closing.lastIndex = end + 1;
+    const finish = closing.exec(html);
+    if (!finish) return problem("unterminated script body");
+    const attrs = html.slice(match.index + match[0].length, end);
+    const body = html.slice(end + 1, finish.index);
+    if (attr(attrs, "src") === undefined && JS_TYPES.test((attr(attrs, "type") ?? "").trim())) {
+      classicBytes += Buffer.byteLength(body, "utf8");
+      if (classicBytes > CANVAS_LIMITS.classicScriptBytes) return problem("classic scripts exceed the 256 KiB UTF-8 aggregate budget");
+    }
+    blocks.push({ script, attrs, body, tag: match.index, start: end + 1 });
+    opening.lastIndex = finish.index + finish[0].length;
+  }
   const problems: ScriptProblem[] = [];
-  let n = 0;
-  for (const m of html.matchAll(SCRIPT_RE)) {
-    n++;
+  for (const { script: n, attrs, body, tag, start } of blocks) {
+    signal?.throwIfAborted();
     if (problems.length >= SCRIPT_PROBLEMS_MAX) break;
-    const attrs = m[1] ?? "";
-    const body = m[2] ?? "";
-    const start = (m.index ?? 0) + m[0].indexOf(">") + 1;
     const src = attr(attrs, "src");
     if (src !== undefined) {
       problems.push({
         script: n,
-        line: lineAt(html, m.index ?? 0),
-        message: `loads ${src.slice(0, 120) || "a file"}, but the page runs with no network, so it never loads; put the code inline (or use \`chart\` for a chart)`,
+        line: lineAt(html, tag),
+        message: "uses a script source that cannot be checked here; put classic code inline (or use chart)",
       });
       continue;
     }
@@ -84,7 +117,7 @@ export function checkPageScripts(html: string): ScriptProblem[] {
 
 /** The tool's error text for the problems: one line each, then what to do. */
 export function scriptProblemsText(problems: readonly ScriptProblem[]): string {
-  const lines = problems.map((p) => `- script ${p.script}${p.line > 0 ? ` (page line ${p.line})` : ""}: ${p.message}`);
+  const lines = problems.map((p) => `- ${p.script > 0 ? `script ${p.script}` : "page"}${p.line > 0 ? ` (page line ${p.line})` : ""}: ${p.message}`);
   return [
     `the page's script has ${problems.length === 1 ? "a problem" : "problems"}, so nothing was saved:`,
     ...lines,

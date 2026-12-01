@@ -27,10 +27,11 @@ describe("checkPageScripts (ATO-2457)", () => {
     expect(scriptProblemsText([p!])).toContain("- script 1 (page line 4): SyntaxError");
   });
 
-  it("reports a script loaded from a CDN, since the page has no network", () => {
+  it("refuses a script source it cannot check, without claiming network isolation or echoing the URL", () => {
     const [p] = checkPageScripts('<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>');
-    expect(p!.message).toContain("no network");
-    expect(p!.message).toContain("cdn.jsdelivr.net");
+    expect(p!.message).toContain("cannot be checked here");
+    expect(p!.message).not.toContain("no network");
+    expect(p!.message).not.toContain("cdn.jsdelivr.net");
   });
 
   it("stops after a few problems", () => {
