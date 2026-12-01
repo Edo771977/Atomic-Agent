@@ -70,7 +70,7 @@ export class FileTriggerManager {
       if (leading === this.leading) return;
       this.leading = leading;
       if (leading) await this.sync();
-      else await this.stopAll();
+      else await this.stopAll(true);
     });
   }
 
@@ -82,7 +82,10 @@ export class FileTriggerManager {
   }
 
   stop(): Promise<void> {
-    return this.setLeader(false);
+    return this.serialize(async () => {
+      this.leading = false;
+      await this.stopAll();
+    });
   }
 
   private serialize(job: () => Promise<void>): Promise<void> {
@@ -95,10 +98,10 @@ export class FileTriggerManager {
     return this.chain;
   }
 
-  private async stopAll(): Promise<void> {
+  private async stopAll(deliverPending = false): Promise<void> {
     const running = [...this.watchers.values()];
     this.watchers.clear();
-    await Promise.all(running.map(({ watcher }) => watcher.stop()));
+    await Promise.all(running.map(({ watcher }) => watcher.stop(deliverPending)));
   }
 
   private async sync(): Promise<void> {
@@ -161,7 +164,7 @@ export class FileTriggerManager {
   }
 
   private fireIfOwner(task: FileTriggerFire, claimKey: string, fileKey: string): void {
-    if (!this.leading) return;
+    // Watchers stop intake on loss; their already-delivered events still claim.
     this.options.fire(task, claimKey, fileKey);
     // A delivered event belongs to its durable claim, even after lock handover.
     // Observe lost leadership only after committing; the next watcher ignores

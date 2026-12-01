@@ -23,6 +23,7 @@ import {
 import {
   CREDENTIAL_WORDING,
   MODERATION_WORDING,
+  PROVIDER_ERROR_BODY_TEXT_MAX,
   parseProviderErrorBody,
   readProviderErrorReason,
   type ProviderErrorBody,
@@ -39,7 +40,7 @@ import { requestSizeEvidence } from "../../reliability/request-size-evidence.js"
 import { structuredOutputRefused } from "./structured-output-evidence.js";
 import { nativeShapeRejected } from "./native-shape-evidence.js";
 import { OFFLINE_ERROR_CODE, offlineRefusal } from "../../offline-network.js";
-import { redactProviderDetail, redactProviderError } from "../verify/redact-provider-detail.js";
+import { createProviderRedactor, redactProviderDetail, redactProviderError } from "../verify/redact-provider-detail.js";
 import { invalidSamplingParameter } from "./invalid-parameter.js";
 import {
   ATOMIC_CHAT_KEY_ADVICE,
@@ -1153,14 +1154,14 @@ async function httpErrorFromResponse(
     localKind,
     ...(localKind === null ? {} : { localAdvice: localBadRequestAdvice(localKind, text) }),
   };
-  // Redact decoded JSON strings before serializing public previews. Otherwise
-  // escaped whitespace can hide a credential context or its trailing boundary.
-  let safeText = text;
-  try { safeText = JSON.stringify(redactProviderError(JSON.parse(text), deps.apiKey)); }
-  catch { /* Non-JSON error bodies use the ordinary text redactor. */ }
+  // Locate credentials in raw and decoded strings, then mask source ranges.
+  // Preserve the provider's bytes and the parser's decoded metadata.raw tail.
+  const redactor = createProviderRedactor(deps.apiKey);
+  const previewLength = Math.min(text.length, PROVIDER_ERROR_BODY_TEXT_MAX);
+  const safe = redactor.json(text, previewLength, parsed.text.slice(previewLength));
   const body: ProviderErrorBody = {
-    ...redactProviderError(parsed, deps.apiKey) as ProviderErrorBody,
-    text: redactProviderDetail(safeText, deps.apiKey, parsed.text.length),
+    ...redactor.error(parsed) as ProviderErrorBody,
+    text: safe.preview,
   };
   // The standard `retry-after` header wins; some providers advertise
   // their cooldown only inside the error JSON (Gemini's OpenAI-compat
@@ -1174,7 +1175,7 @@ async function httpErrorFromResponse(
   const keyMissing =
     (res.status === 401 || res.status === 403) && !sentCredential(deps);
   const error = new OpenAiHttpError(
-    `openai provider ${res.status}: ${redactProviderDetail(safeText, deps.apiKey, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
+    `openai provider ${res.status}: ${redactor.boundedDetail(safe.text, OPENAI_ERROR_DETAIL_MAX_LEN)}`,
     res.status,
     `${deps.baseUrl}${path}`,
     false,

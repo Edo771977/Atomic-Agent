@@ -69,4 +69,14 @@ describe("promptBudgetOf", () => {
     const prompt = { ...base, contextBudget: { window: 32_768, replyReserve: 16_000 } } as unknown as BuiltPrompt;
     expect(promptBudgetOf(prompt).replyReserve).toBe(16_000);
   });
+
+  it("reports the complete cloud history including project instructions and summary", () => {
+    const prompt = {
+      ...base,
+      modelMode: { mode: "cloud" },
+      tokens: { ...base.tokens, conversation: 23, project: 4520, compaction: 100 },
+      compactionBudget: { cap: 20_000, activeTokens: 4643, activePairs: 1 },
+    } as unknown as BuiltPrompt;
+    expect(promptBudgetOf(prompt).conversationTokens).toBe(4643);
+  });
 });

@@ -36,6 +36,7 @@
  * Masking is idempotent: a marker is never matched again.
  */
 
+import { configuredSecrets, processSecrets } from "./process-secrets.js";
 import { isSecretEnvName } from "../sandbox/command-env.js";
 
 /** A value known to be secret, and the non-secret label shown in its place. */
@@ -377,7 +378,7 @@ const ASSIGNMENT_RULE: Rule = {
  * name says secret can still hold a setting (`CREDENTIAL_HELPER=osxkeychain`),
  * and masking that word everywhere would shred ordinary output.
  */
-function usableKnownValue(value: string): boolean {
+export function isUsableKnownSecretValue(value: string): boolean {
   if (!looksLikeSecretValue(value, "strong")) return false;
   return hasDigit(value) || (/[a-z]/.test(value) && /[A-Z]/.test(value)) || /[^A-Za-z0-9_-]/.test(value);
 }
@@ -389,11 +390,53 @@ function usableKnownSecrets(known: readonly KnownSecret[]): KnownSecret[] {
   for (const secret of known) {
     const value = secret.exact ? secret.value : secret.value.trim();
     if (seen.has(value)) continue;
-    if (!value || (!secret.exact && !usableKnownValue(value))) continue;
+    if (!value || (!secret.exact && !isUsableKnownSecretValue(value))) continue;
     seen.add(value);
     out.push({ ...secret, value });
   }
   return out.sort((a, b) => b.value.length - a.value.length);
+}
+
+/** Apply only known values, with the same token boundaries as the full masker. */
+function maskKnownValues(text: string, known: readonly KnownSecret[]): string {
+  let out = text;
+  for (const secret of known) {
+    if (!out.includes(secret.value)) continue;
+    const marker = redactedMarker(secret.label);
+    if (secret.exact && secret.value.length < 16) {
+      const literal = secret.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      out = out.replace(new RegExp("(?<![\\p{L}\\p{N}_])" + literal + "(?![\\p{L}\\p{N}_])", "gu"), () => marker);
+    } else {
+      out = out.split(secret.value).join(marker);
+    }
+  }
+  return out;
+}
+
+/** Inspect JSON-like data iteratively: JSON escaping must not hide a key/value. */
+function subtreeContainsKnownValue(root: object, known: readonly KnownSecret[]): boolean {
+  const pending: unknown[] = [root];
+  const seen = new WeakSet<object>();
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (typeof node === "string") {
+      if (maskKnownValues(node, known) !== node) return true;
+      continue;
+    }
+    if (node === null || typeof node !== "object" || seen.has(node)) continue;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (const child of node) pending.push(child);
+    } else {
+      const proto = Object.getPrototypeOf(node) as unknown;
+      if (proto !== Object.prototype && proto !== null) continue;
+      for (const [key, child] of Object.entries(node)) {
+        if (maskKnownValues(key, known) !== key) return true;
+        pending.push(child);
+      }
+    }
+  }
+  return false;
 }
 
 const PROJECTED_PREFIXES = [...new Set([
@@ -430,16 +473,7 @@ export function maskSecrets(text: string, known: readonly KnownSecret[] = []): s
   if (out.includes("PRIVATE KEY-----")) {
     out = out.replace(PEM_PRIVATE_KEY, redactedMarker("private-key"));
   }
-  for (const secret of usableKnownSecrets(known)) {
-    if (!out.includes(secret.value)) continue;
-    const marker = redactedMarker(secret.label);
-    if (secret.exact && secret.value.length < 16) {
-      const literal = secret.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      out = out.replace(new RegExp("(?<![\\p{L}\\p{N}_])" + literal + "(?![\\p{L}\\p{N}_])", "gu"), () => marker);
-    } else {
-      out = out.split(secret.value).join(marker);
-    }
-  }
+  out = maskKnownValues(out, usableKnownSecrets(known));
   for (const rule of SHAPE_RULES) {
     if (rule.applies(out)) out = rule.apply(out);
   }
@@ -451,12 +485,14 @@ export function maskSecrets(text: string, known: readonly KnownSecret[] = []): s
  * The agent's own secrets out of an environment: every variable whose
  * name `isSecretEnvName` takes (the ATO-347 shell filter's test, which
  * also covers `KNOWN_SECRET_ENV_VARS`), labelled with its name. Bootstrap
- * loads `<stateDir>/.env` into `process.env`, so this is the `.env` too.
+ * also retains launch-only values outside the environment. This catalog includes
+ * those masking-only snapshots and registered live credentials even with an
+ * explicit environment, so every consumer enforces the same credential boundary.
  */
 export function knownSecretsFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): KnownSecret[] {
-  const out: KnownSecret[] = [];
+  const out: KnownSecret[] = [...processSecrets(), ...configuredSecrets()];
   for (const [name, value] of Object.entries(env)) {
     if (typeof value !== "string" || value.length < MIN_KNOWN_SECRET_LENGTH) continue;
     if (!isSecretEnvName(name)) continue;
@@ -465,7 +501,7 @@ export function knownSecretsFromEnv(
   return out;
 }
 
-/** Deepest nesting {@link maskSecretsDeep} walks; anything below is left as is. */
+/** Deepest nesting {@link maskSecretsDeep} walks; deeper containers holding a usable known value are withheld. */
 const MAX_MASK_DEPTH = 32;
 
 /**
@@ -475,8 +511,8 @@ const MAX_MASK_DEPTH = 32;
  * gets the same masked copy both times, never the unmasked original; a
  * reference back into its own ancestors (a cycle) becomes the string
  * `"[circular]"`, since the original there would carry the unmasked
- * strings and a trace row cannot hold a cycle anyway. Object keys are not
- * masked. Returns `value` itself when nothing was masked, and copies only
+ * strings and a trace row cannot hold a cycle anyway. Object keys are masked
+ * too, and containers beyond the depth budget become a marker only when an iterative check finds a usable known value in that subtree. Returns `value` itself when nothing was masked, and copies only
  * the containers on the path to a masked string otherwise, so the input
  * is never mutated (ATO-1176: a tool result's `details` before the trace
  * writes it to disk).
@@ -487,9 +523,19 @@ export function maskSecretsDeep<T>(value: T, known: readonly KnownSecret[] = [])
   // same copy is reused; `active` holds the ancestors being walked.
   const done = new Map<object, unknown>();
   const active = new Set<object>();
+  const deepMatches = new WeakMap<object, boolean>();
   const walk = (node: unknown, depth: number): unknown => {
     if (typeof node === "string") return maskSecrets(node, usable);
-    if (node === null || typeof node !== "object" || depth >= MAX_MASK_DEPTH) return node;
+    if (node === null || typeof node !== "object") return node;
+    if (depth >= MAX_MASK_DEPTH) {
+      if (usable.length === 0) return node;
+      let contains = deepMatches.get(node);
+      if (contains === undefined) {
+        contains = subtreeContainsKnownValue(node, usable);
+        deepMatches.set(node, contains);
+      }
+      return contains ? "[redacted:depth-limit]" : node;
+    }
     if (done.has(node)) return done.get(node);
     if (active.has(node)) return "[circular]";
     active.add(node);
@@ -515,9 +561,16 @@ export function maskSecretsDeep<T>(value: T, known: readonly KnownSecret[] = [])
     let out: Record<string, unknown> | null = null;
     for (const [key, child] of Object.entries(node as Record<string, unknown>)) {
       const next = walk(child, depth + 1);
-      if (next !== child) {
+      const maskedKey = maskSecrets(key, usable);
+      if (next !== child || maskedKey !== key) {
         out ??= { ...(node as Record<string, unknown>) };
-        out[key] = next;
+        let target = maskedKey;
+        if (maskedKey !== key) {
+          delete out[key];
+          let suffix = 1;
+          while (Object.hasOwn(out, target)) target = `${maskedKey}#${suffix++}`;
+        }
+        Object.defineProperty(out, target, { value: next, enumerable: true, configurable: true, writable: true });
       }
     }
     return out ?? node;

@@ -280,10 +280,14 @@ async function executeStepInner(
       : (deps.profile.contextWindow ?? deps.contextWindow);
   const projectRef = ctx.session.project === undefined ? null : readProjectRef(ctx.session);
   const toolFilter = restrictedProjectLessonsExposed() ? memoryReadOnlyToolFilter(ctx.toolFilter) : ctx.toolFilter;
+  const servingModelMode = completion.servedModelMode ?? deps.modelMode;
+  const visionMode = completion.servedVisionModelMode ?? servingModelMode;
+  const visionProvider = visionMode?.providerId ?? deps.providerId;
+  const visionModel = completion.servedVisionModelMode?.modelId ?? deps.model ?? visionMode?.modelId;
   const batchOutcome = await runBatch(inputs, deps.registry, {
     ...(ctx.workspace ? { workspaceSkills: ctx.workspace.skills } : {}),
     ...(typeof stepWindow === "number" && stepWindow > 0 ? { contextWindowTokens: stepWindow } : {}),
-    ...(completion.servedModelMode ?? deps.modelMode ? { modelMode: (completion.servedModelMode ?? deps.modelMode)!.mode } : {}),
+    ...(servingModelMode ? { modelMode: servingModelMode.mode, modelModeSource: servingModelMode.source } : {}),
     workingDir: ctx.session.workingDir,
     sessionId: ctx.session.id,
     stepIndex: ctx.stepIndex,
@@ -295,6 +299,11 @@ async function executeStepInner(
     // A pinned step (fusion worker) runs its model-calling tools on the
     // same provider as its completions — `vision.describe` reads this.
     ...(deps.providerId !== undefined ? { providerId: deps.providerId } : {}),
+    vision: {
+      ...(visionProvider !== undefined ? { providerId: visionProvider } : {}),
+      ...(visionModel != null ? { model: visionModel } : {}),
+      ...(visionMode ? { modelMode: visionMode.mode, modelModeSource: visionMode.source } : {}),
+    },
     // The fusion project's gate is enforced at dispatch (issue #39).
     ...(ctx.session.project !== undefined ? { project: ctx.session.project } : {}),
     ...(projectRef === null ? {} : { projectRef }),

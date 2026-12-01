@@ -1,3 +1,5 @@
+import { setLiveSecretEnv } from "./launch-only-secret.js";
+import { defaultProviderModelMode } from "./model-mode.js";
 import { setDotenvKey } from "./dotenv-writer.js";
 import { ConfigValidationError, type UserConfigFile } from "./config-schema.js";
 import { ensureUserConfigFileSync, writeUserConfigFileSync } from "./config-file.js";
@@ -10,7 +12,6 @@ import {
   type UserLlmProviderEntry,
 } from "./llm-config.js";
 import { scrubRunModeProviderPins } from "./llm-run-mode-config.js";
-import { defaultProviderModelMode } from "./model-mode.js";
 
 /** Provider kinds accepted by credential persistence, independent of any UI. */
 export type ProviderCredentialKind =
@@ -149,7 +150,7 @@ export function writeProviderApiKeyToDotenv(
   // Always mirror into the live environment, not only when unset: key
   // resolution reads `process.env`, so a session that just rewrote .env
   // must start using the new key now, not after a restart.
-  process.env[envKey] = trimmed;
+  setLiveSecretEnv(envKey, trimmed);
 }
 
 function mergeProviderIntoBlock(
@@ -164,7 +165,7 @@ function mergeProviderIntoBlock(
   return { ...base, providers };
 }
 
-/** Preserve saved policy on updates; assign a default only to new connections. */
+/** Preserve saved policies and cloud defaults; omit only inferred local. */
 export function upsertLlmProvider(
   entry: UserLlmProviderEntry,
   opts?: {
@@ -176,7 +177,7 @@ export function upsertLlmProvider(
   const base = readLlmBlockOrDefault(file);
   const existing = base.providers.find((provider) => provider.id === entry.id);
   const modelMode = entry.modelMode ?? existing?.modelMode ??
-    (existing ? undefined : defaultProviderModelMode(entry));
+    (!existing && defaultProviderModelMode(entry) === "cloud" ? "cloud" : undefined);
   const modelModes = entry.modelModes ?? existing?.modelModes;
   const savedEntry = {
     ...entry,

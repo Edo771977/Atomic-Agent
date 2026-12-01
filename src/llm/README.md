@@ -45,6 +45,10 @@ A provider rejection that identifies an invalid sampling setting stops failover 
 
 ## Validation
 
+For one- and two-character provider credentials, `token <key> <status>` and `tokens <key> <status>` are redacted. The exact case-insensitive auxiliary exceptions are `is` and `be`, so ordinary wording such as `token is expired` stays readable. Other short keys, including `a`, `an`, `to`, `no`, `in`, `on`, `by` and `of`, remain redacted in those status contexts. Keys of three or more characters have no function-word exception.
+
+Provider diagnostic redaction decodes escapes inside double-quoted JSON strings. If a decoded string still contains JSON solidus, Unicode or backslash escapes, matching uses up to three additional linear decoding passes while preserving the original source bytes around masked credentials. Known limitations already present on main are literal escapes outside JSON strings, such as `Unauthorized\napi_key: k`, and Python's single-quoted repr format, such as `{'error': {'message': 'api_key:\tk'}}`. Credential contexts depending on those escaped separators can remain unrecognized; neither form is treated as JSON.
+
 Native-message shape recovery reads only the first 300 raw body characters, before credential redaction, preserving the historical diagnostic window. A later role/message marker cannot switch a session permanently to flat messages. Other HTTP classifiers retain the bounded full error body (up to 64 KiB) for structured validation evidence; their decisions stay private and diagnostics are redacted.
 
 `npx vitest run src/llm`; `npm run lint`; `npm run docs:check`. The production typecheck excludes tests; see [development checks](../../docs/development.md).
