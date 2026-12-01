@@ -63,12 +63,17 @@ export async function checkLocalGitSource(
     }
     return physical;
   };
+  let unresolvedLink = false;
   const checked = async (path: string, optional = false): Promise<string | null> => {
     await check(path);
     await watch(path);
     let physical: string;
     try { physical = await physicalPath(path); } catch (error) {
-      if (optional && ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) return null;
+      if (optional && ["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) {
+        // A dangling link can acquire a target without changing its own lstat fingerprint.
+        if (watched.get(path) !== null) unresolvedLink = true;
+        return null;
+      }
       throw new Error("Cannot inspect physical local Git source");
     }
     await check(physical);
@@ -243,5 +248,5 @@ export async function checkLocalGitSource(
     if (actual !== null && (await stat(actual)).isFile()) { await directory(candidate, 0, true); break; }
   }
   if (!await unchanged()) throw new Error("Local Git source changed during inspection; retry the operation");
-  inspection.cache?.set(key, { unchanged });
+  if (selected && !unresolvedLink) inspection.cache?.set(key, { unchanged });
 }

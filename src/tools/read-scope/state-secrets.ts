@@ -12,6 +12,7 @@ import { coerceShellArgs, needsShellInterpretation } from "../os/shell/shell-int
 import { processSecretCommand } from "./process-secret-commands.js";
 import { resolveUserPath } from "../os/expand-home.js";
 import type { ToolContext } from "../tool-registry.js";
+import { secretDirectoryHolding } from "./secret-directories.js";
 import { canonical } from "./read-scope.js";
 import { shellCommandLine, type ShellScopeEnv } from "./read-scope-shell.js";
 import { READ_TOOL_TARGETS, isShellHttpUrl, localFileOfUrl, readTargetPaths } from "./read-scope-targets.js";
@@ -62,6 +63,8 @@ export interface StateSecrets {
    * to be read).
    */
   files: readonly string[];
+  /** Every descendant of a sign-in folder requires approval to read. */
+  secretDirectories?: readonly string[];
   /** Installed skill directories protected on recognized shell writes. */
   skillWritePaths?: readonly string[];
   /** Trust paths used to detect deletion of a containing folder. */
@@ -71,9 +74,30 @@ export interface StateSecrets {
 /**
  * Tools that take a directory's CONTENT, so naming a folder that holds a
  * secret reads it: a search walks it, and a move hands every file in it
- * to a path that is no longer a state path.
+ * to a path that is no longer a state path. The code tools print the
+ * matched text (a rewrite's dry run shows it in its diff) and the map
+ * prints outlines, so they count too.
+ * A listing (`os.fs.list`, `os.fs.glob`) shows names only.
  */
-const RECURSIVE_READ_TOOLS: ReadonlySet<string> = new Set(["os.fs.grep", "os.fs.move"]);
+export const RECURSIVE_READ_TOOLS: ReadonlySet<string> = new Set([
+  "os.fs.grep",
+  "os.fs.move",
+  "os.code.search",
+  "os.code.rewrite",
+  "os.fs.code_map",
+]);
+
+/**
+ * Recursive readers whose omitted root is the working directory: with no
+ * `path` they walk `ctx.workingDir`, which may be the state folder itself.
+ * A move without a source moves nothing.
+ */
+const WORKING_DIR_WHEN_OMITTED: ReadonlySet<string> = new Set([
+  "os.fs.grep",
+  "os.code.search",
+  "os.code.rewrite",
+  "os.fs.code_map",
+]);
 
 interface CanonicalSecrets {
   /** Each secret file, lexically resolved and canonicalised. */
@@ -154,8 +178,9 @@ function directoryHolding(path: string, known: CanonicalSecrets): string | null 
 /**
  * The secret files a read-class call targets (the `READ_TOOL_TARGETS`
  * argument of `tool`), deduplicated; empty when it touches none. A
- * recursive search (`os.fs.grep`) also counts when its root is a folder
- * of the state that holds a secret.
+ * recursive reader (`RECURSIVE_READ_TOOLS`) also counts when its root is
+ * a folder of the state that holds a secret; an omitted root is the
+ * working directory (`WORKING_DIR_WHEN_OMITTED`).
  */
 export function findStateSecretReads(
   tool: string,
@@ -167,11 +192,14 @@ export function findStateSecretReads(
   if (targetsOf === undefined) return [];
   const known = canonicalSecrets(secrets);
   const hits = new Set<string>();
-  for (const target of targetsOf(args)) {
+  const named = targetsOf(args);
+  const targets = named.length === 0 && WORKING_DIR_WHEN_OMITTED.has(tool) ? [ctx.workingDir] : named;
+  for (const target of targets) {
     for (const path of readTargetPaths(target, ctx.workingDir)) {
       for (const envPath of [...processSecretPaths(path), ...processSecretPaths(canonical(path))]) hits.add(envPath);
       if (tool === "os.fs.grep" && isProcProcessDirectory(canonical(path))) hits.add(path);
-      const hit = secretNamedBy(path, known, RECURSIVE_READ_TOOLS.has(tool));
+      const hit = secretNamedBy(path, known, RECURSIVE_READ_TOOLS.has(tool)) ??
+        secretDirectoryHolding(path, secrets.secretDirectories ?? []);
       if (hit !== null) hits.add(hit);
     }
   }
