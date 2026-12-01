@@ -16,6 +16,7 @@ C3b keeps /api/import/facts/* (#1642) unavailable. No scope or capability is add
 C4a defers the four /api/files folder/status routes from upstream #1697. No scope or capability is added. Reopening requires read/admin classification, per-token visibility and person-mediated folder admission that an inherited owner key cannot forge. [Candidate review](../../docs/reviews/c4a-files-index.md).
 
 - [http-server.ts](http-server.ts)
+- [tool-consent-channel.ts](tool-consent-channel.ts): per-execution HTTP over a local socket/named pipe, for child CLI requests to the existing ApprovalGate. It verifies live process/execution identity and exposes no approval-resolution operation or public serve route. [Contract and platform limits](../cli/docs/tool-runtime-boundary.md).
 - [route-sessions.ts](route-sessions.ts)
 - [route-mcp.ts](route-mcp.ts)
 - [route-offline-mode.ts](route-offline-mode.ts): `GET`/`POST /api/offline-mode`, the network kill switch and its egress counter ([offline mode](../llm/docs/offline-network.md))
@@ -34,6 +35,17 @@ checks withhold late, revoked, cancelled or replaced-chat metadata. Masking runs
 before Office progress/result clipping; unrepresentable or secret-bearing file
 paths are omitted. No file read/grant, new route or `/api/events` broadcast is
 introduced. [Publication scope](../tools/os/office/office-publication.ts).
+
+PPTX previews (W18.1b) use that explicit request/call scope, with no global
+emitter or public `tool_progress.slide` authority. Real layouts are collected
+privately during the build and released only after write approval. The owning
+stream drains at most eight previews per 25 ms tick (or the remaining bounded
+batch before the successful call result), masks whole text before clipping,
+and retires previews on backpressure, closure, cancellation or failed fresh
+authorization/birth/egress checks. Preview failure cannot fail or delay the
+writer through a host callback. A preview is not delivery: later publication
+can fail, and only the separate completed-publication receipt produces a file
+card. [Bounds and omitted data](../tools/os/pptx/pptx-slide-progress.ts).
 
 `POST /api/complete` owns a fresh Privacy Shield archive for every request, independently of its `complete:api` routing partition. Sequential and overlapping owner/member requests cannot resolve another request's placeholders. No completion archive is stored as a session.
 

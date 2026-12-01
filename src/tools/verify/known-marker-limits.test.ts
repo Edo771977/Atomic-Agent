@@ -5,6 +5,10 @@ import { checkShellCommandGuard } from "../os/shell-command-guard/index.js";
 import { guardVerifyCommand } from "./verify-run-guard.js";
 
 const readme = readFileSync(new URL("../os/shell/README.md", import.meta.url), "utf8");
+it("records runtime closure for local erased, indirect and detached process families", () => {
+  const runtime = readFileSync(new URL("../../cli/docs/tool-runtime-boundary.md", import.meta.url), "utf8");
+  for (const closed of ["closed families", "environment, indirect execution, detached processes", "operator-only", "macOS"]) expect(runtime).toContain(closed);
+});
 it.each([
   /## Limiti noti del riconoscimento testuale/,
   /script intermedi/i,

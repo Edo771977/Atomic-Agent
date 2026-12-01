@@ -1,4 +1,5 @@
 import JSZip from "jszip";
+import type { OfficePublicationCall } from "../office/office-publication.js";
 import { setImmediate } from "node:timers/promises";
 import { CHART_WORKBOOK_SHEET, chartWorkbook, chartXml } from "../ooxml/ooxml-chart.js";
 import { packZip } from "../ooxml/ooxml-package.js";
@@ -45,6 +46,7 @@ export interface BuildPptxInput {
   images?: ReadonlyMap<number, PptxImageInput>;
   now?: Date;
   signal?: AbortSignal;
+  progress?: OfficePublicationCall;
 }
 
 export interface BuildPptxResult {
@@ -130,6 +132,7 @@ export async function buildPptx(input: BuildPptxInput): Promise<BuildPptxResult>
     const laid = layoutSlide(asked);
     const slide = laid.slide;
     layouts.push({ layout: laid.layout, moved: laid.moved });
+    input.progress?.collectSlide(laid, index, spec);
     const rels = [{ id: "rId1", type: "slideLayout", target: "../slideLayouts/slideLayout1.xml" }];
     if (slide.notes !== undefined) {
       notesSlides.push(n);
