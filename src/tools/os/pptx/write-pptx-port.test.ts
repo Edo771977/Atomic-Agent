@@ -14,8 +14,10 @@ import { isInside } from "../../../approval/fanout-scope.js";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
-  return { ...actual, link: vi.fn(actual.link) };
+  return { ...actual, link: vi.fn(actual.link), open: vi.fn(actual.open), lstat: vi.fn(actual.lstat) };
 });
+
+const actualFs = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
 
 describe("W18.1 writer boundaries", () => {
   let root: string;
@@ -23,6 +25,8 @@ describe("W18.1 writer boundaries", () => {
   let controller: AbortController;
   let external: string | undefined;
   beforeEach(async () => {
+    vi.mocked(fsPromises.open).mockReset().mockImplementation(actualFs.open);
+    vi.mocked(fsPromises.lstat).mockReset().mockImplementation(actualFs.lstat);
     root = await mkdtemp(join(tmpdir(), "w181-writer-"));
     work = join(root, "work");
     await mkdir(work);
@@ -55,6 +59,33 @@ describe("W18.1 writer boundaries", () => {
   it("does not write after cancellation in the approval callback", async () => {
     await expect(run(() => { controller.abort(new Error("cancel fixture")); return true; }))
       .rejects.toThrow();
+    expect(await readdir(work)).toEqual([]);
+  });
+
+  it("does not publish when cancellation arrives during the final destination inspection", async () => {
+    const target = join(work, "deck.pptx");
+    let temporaryClosed = false;
+    vi.mocked(fsPromises.open).mockImplementation(async (...args) => {
+      const handle = await actualFs.open(...args);
+      if (String(args[0]).endsWith(".tmp")) {
+        const close = handle.close.bind(handle);
+        vi.spyOn(handle, "close").mockImplementation(async () => {
+          await close();
+          temporaryClosed = true;
+        });
+      }
+      return handle;
+    });
+    vi.mocked(fsPromises.lstat).mockImplementation(async (...args) => {
+      try { return await actualFs.lstat(...args); }
+      finally {
+        if (String(args[0]) === target && temporaryClosed) controller.abort(new Error("cancel during final inspection"));
+      }
+    });
+    const outcome = await run(() => true).then(() => "published", (error: Error) => error.message);
+    expect(temporaryClosed).toBe(true);
+    expect(controller.signal.aborted).toBe(true);
+    expect(outcome).toMatch(/cancel during final inspection/);
     expect(await readdir(work)).toEqual([]);
   });
 

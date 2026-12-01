@@ -122,6 +122,7 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
         finally { await handle.close(); }
         ctx.signal.throwIfAborted();
         await checkDestinationVersion(absolute, destination);
+        ctx.signal.throwIfAborted();
         // Keep the existing adjacent-temp + rename publication; no hard-link
         // capability is required from the destination filesystem.
         await rename(temp, absolute);
