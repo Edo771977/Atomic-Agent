@@ -9,6 +9,7 @@ import { join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
 import { checkLocalGitSource } from "../../read-scope/git-local-read-scope.js";
 import { confineReads } from "../../read-scope/index.js";
+import { getStateSecretDirectories } from "../../../config/config-file.js";
 import * as scratch from "../../read-scope/scratch-paths.js";
 import * as secretChecks from "../../read-scope/state-secrets.js";
 import { ToolRegistry } from "../../tool-registry.js";
@@ -48,6 +49,19 @@ describe("round 5.2: large local repositories",()=>{
   expect((await tools.invoke("os.git.fetch",{},makeCtx(f.work))).status).toBe("ok");
   expect(checks.mock.calls.length).toBeLessThan(1500);
  },120000);
+ it("checks a sign-in folder through a Git objects directory alias before reading children", async () => {
+  const f = await fixture();
+  const stateDir = mkdtempSync(join(tmpdir(), "git-state-inventory-"));
+  roots.push(stateDir);
+  const credentials = join(stateDir, "mcp-oauth", "nested");
+  mkdirSync(credentials, { recursive: true });
+  writeFileSync(join(credentials, "inert-entry.json"), "{}");
+  symlinkSync(credentials, join(f.source, "objects", "80"), process.platform === "win32" ? "junction" : "dir");
+  const secretDirectories = getStateSecretDirectories(stateDir);
+  const { registry: tools, requests } = registry("unrestricted", { stateDir, files: secretDirectories, secretDirectories });
+  expect((await tools.invoke("os.git.fetch", {}, makeCtx(f.work))).status).toBe("ok");
+  expect(requests.mock.calls.some(([request]) => request.category === "state_secret")).toBe(true);
+ }, 30000);
  it("retains a secret-file check through a protected directory alias in unrestricted scope",async()=>{
   const f=await fixture(),outside=await makeGitRepo();roots.push(outside);
   const leaf=join(f.source,"objects/80");mkdirSync(leaf,{recursive:true});writeFileSync(join(leaf,"secret-key"),"inert");
