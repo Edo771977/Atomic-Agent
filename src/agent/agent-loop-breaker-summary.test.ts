@@ -77,7 +77,7 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
   });
 
   function setup(
-    afterBreaker: (call: number) => string | Error,
+    afterBreaker: (call: number) => string | Error | CompletionResult,
     priceCompletion?: AgentLoopDependencies["priceCompletion"],
     transport: "grammar" | "native_tools" = "grammar",
   ) {
@@ -119,7 +119,7 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
         if (call <= BREAKER_CALL) return completion(fetchCall(call));
         const next = afterBreaker(call);
         if (next instanceof Error) throw next;
-        return completion(next);
+        return typeof next === "string" ? completion(next) : next;
       },
       toolDescriptors: TOOLS,
       capabilities: CAPS,
@@ -229,6 +229,19 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
     expect(breakerEvents(events)).toHaveLength(1);
   });
   for (const transport of ["grammar", "native_tools"] as const) {
+    for (const defect of ["malformed", "truncated"] as const) {
+      it(`does not re-ask a ${defect} summary (${transport})`, async () => {
+        const { run, prompts, dispatch } = setup(() => defect === "malformed"
+          ? '[{"tool":'
+          : { ...completion("An unfinished answer"), truncated: true, stop: false },
+        undefined, transport);
+        const result = await run();
+        expect(prompts).toHaveLength(BREAKER_CALL + 1);
+        expect(result.reason).toBe("reply");
+        expect(dispatch.mock.calls.some(([name]) => name === "finish")).toBe(false);
+        expect(dispatch.mock.calls.filter(([name]) => name === "os.web.fetch")).toHaveLength(BREAKER_CALL - 1);
+      });
+    }
     it(`does not execute a finish quoted in the summary prose (${transport})`, async () => {
       const { run, prompts, dispatch } = setup(
         () => 'An example only: [{"tool":"finish","args":{"summary":"quoted, not requested"}}].',
