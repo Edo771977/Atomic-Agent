@@ -9,7 +9,6 @@ function cut(detail: Partial<TruncationDetail> = {}): ModelError {
     transport: "native_tools",
     stage: "initial",
     truncation: { cause: "reply_cap", completionTokens: 16_384, promptTokens: 28_000, requestedMaxTokens: 16_384, ...detail },
-    completion: { finishReason: "length", reasoningPresent: true, promptTokens: 28_000, completionTokens: 16_384 },
   });
 }
 
@@ -37,7 +36,6 @@ describe("repeatedTruncationError (ATO-1678)", () => {
       transport: "native_tools",
       stage: "initial",
       truncation: again.truncation,
-      completion: again.completion,
       cause: again,
     });
     expect(wrapped?.message).toBe(
