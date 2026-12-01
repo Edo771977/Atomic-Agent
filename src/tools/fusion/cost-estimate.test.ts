@@ -50,7 +50,7 @@ describe("estimateTaskCostUsd", () => {
 describe("describeCostEstimate", () => {
   it("shows the forecast beside the actual spend", () => {
     expect(describeCostEstimate(0.04, 0.05)).toBe("cost: ≈$0.04 est, $0.05 actual");
-    expect(describeCostEstimate(0.004, null)).toBe("cost: ≈$0.0040 est");
+    expect(describeCostEstimate(0.004, null)).toBe("cost: ≈$0.0040 est, actual unknown");
   });
 });
 

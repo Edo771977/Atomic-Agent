@@ -47,9 +47,9 @@ export function estimateTaskCostUsd(
   task: CostEstimateInput,
   pricing: WorkerPricing | undefined,
 ): number | null {
-  if (pricing === undefined) return null;
+  if (!knownPricing(pricing) || !Number.isFinite(task.briefChars) || task.briefChars < 0) return null;
   const output = estimatedOutputTokens(task);
-  if (output === null) return null;
+  if (output === null || !Number.isSafeInteger(output) || output <= 0) return null;
   const base =
     WORKER_FRAME_TOKENS +
     Math.ceil(Math.max(0, task.briefChars) / BRIEF_CHARS_PER_TOKEN);
@@ -61,16 +61,31 @@ export function estimateTaskCostUsd(
   const promptTokens = steps * base + Math.round((output * (steps - 1)) / 2);
   // Seen once: the base and the output; everything else is a repeat.
   const firstSeen = Math.min(promptTokens, base + output);
-  const usd = estimateUsageCostUsd(
-    {
-      promptTokens,
-      cachedTokens: promptTokens - firstSeen,
-      completionTokens: output,
-      totalTokens: promptTokens + output,
-    },
-    pricing,
-  );
-  return Number.isFinite(usd) ? usd : null;
+  // Keep the upstream aggregate/cache assumptions, but price each hypothetical
+  // request separately: long-context thresholds never apply to a token sum.
+  let firstSeenLeft = firstSeen;
+  let usd = 0;
+  for (let step = 0; step < steps; step += 1) {
+    const priorGrowth = Math.round(output * step * (step - 1) / (2 * steps));
+    const nextGrowth = Math.round(output * step * (step + 1) / (2 * steps));
+    const requestPrompt = base + nextGrowth - priorGrowth;
+    const uncached = Math.min(requestPrompt, firstSeenLeft);
+    firstSeenLeft -= uncached;
+    const requestOutput = Math.round(output * (step + 1) / steps) - Math.round(output * step / steps);
+    usd += estimateUsageCostUsd({ promptTokens: requestPrompt, cachedTokens: requestPrompt - uncached,
+      completionTokens: requestOutput, totalTokens: requestPrompt + requestOutput }, pricing);
+  }
+  return Number.isFinite(usd) && usd >= 0 ? usd : null;
+}
+
+/** Unknown/invalid prices cannot become a free forecast. Zero is valid only when explicitly priced. */
+function knownPricing(pricing: WorkerPricing | undefined): pricing is WorkerPricing {
+  if (pricing === undefined) return false;
+  const valid = (rate: number): boolean => Number.isFinite(rate) && rate >= 0;
+  if (![pricing.input, pricing.output, pricing.cacheRead ?? pricing.input, pricing.cacheWrite ?? pricing.input].every(valid)) return false;
+  const long = pricing.longContext;
+  return long === undefined || (Number.isFinite(long.thresholdTokens) && long.thresholdTokens > 0 &&
+    [long.input, long.output, long.cacheRead ?? long.input, long.cacheWrite ?? long.input].every(valid));
 }
 
 /** `$0.04`, or four decimals under a cent, like the status table. */
@@ -80,10 +95,11 @@ export function formatEstimateUsd(usd: number): string {
 
 /** The row note: `cost: ≈$0.04 est, $0.05 actual`. */
 export function describeCostEstimate(
-  estimateUsd: number,
+  estimateUsd: number | null,
   actualUsd: number | null,
 ): string {
   const actual =
-    actualUsd === null ? "" : `, ${formatEstimateUsd(actualUsd)} actual`;
-  return `cost: ≈${formatEstimateUsd(estimateUsd)} est${actual}`;
+    actualUsd === null ? ", actual unknown" : `, ${formatEstimateUsd(actualUsd)} actual`;
+  const estimate = estimateUsd === null ? "estimate unknown" : `≈${formatEstimateUsd(estimateUsd)} est`;
+  return `cost: ${estimate}${actual}`;
 }

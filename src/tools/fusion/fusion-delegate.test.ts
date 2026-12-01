@@ -3452,7 +3452,7 @@ describe("W40.2b advisory task cost forecasts", () => {
   type Options = Parameters<FusionDelegateDeps["runTurn"]>[2];
   function usage(options: Options, costUsd?: number): void {
     options.eventHook?.({ type: "llm_event", event: { type: "llm_completed", completion: {
-      content: "", reasoningContent: "", stop: true, truncated: false, cacheHitTokens: 0, slotId: 0,
+      content: "", reasoningContent: "", stop: true, truncated: false, cacheHitTokens: 0, slotId: 0, modelId: null,
       timing: { promptMs: 0, predictedMs: 2_000, promptTokens: 1_000, predictedTokens: 800 },
       usage: { promptTokens: 1_000, completionTokens: 800, totalTokens: 1_800, ...(costUsd === undefined ? {} : { costUsd }) },
     } } });
@@ -3462,7 +3462,7 @@ describe("W40.2b advisory task cost forecasts", () => {
     const result = await buildFusionDelegateTool(deps({
       workerSupportsSlotAffinity: () => false,
       resolveRunMode: () => fusionMode({ workerProviderId: "shared", workerModel: "cheap", workerPinModel: "cheap" }),
-      resolveFusionTeam: () => ({ team: { workers: ["shared:cheap", "shared:dear"] },
+      resolveFusionTeam: () => ({ team: { directors: ["openrouter:big"], workers: ["shared:cheap", "shared:dear"] },
         fusion: { orchestratorProvider: "openrouter", workerProvider: "shared", workerModel: "cheap" },
         reachable: () => true, pinsModel: () => true, familyOf: () => "other" }),
       resolveWorkerPricing: (_provider, model) => model === "cheap" ? rates : { input: 10, output: 40, cacheRead: 1 },

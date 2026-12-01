@@ -160,7 +160,7 @@ import {
 } from "./role-models.js";
 import { provideSearchPaths, type ContractCheck, type DelegateContract } from "./contract.js";
 import { checkSpecKey } from "./worker-self-check.js";
-import { completionCostUsd, estimateUsageCostUsd } from "../../llm/provider/usage-cost.js";
+import { reportedCostUsd, completionCostUsd, estimateUsageCostUsd } from "../../llm/provider/usage-cost.js";
 import { applyTaskProfiles, shadowedBuiltinNote, type AppliedProfileReport } from "./task-profiles.js";
 import {
   builtinAgentProfileSet,
@@ -3728,22 +3728,24 @@ export function buildFusionDelegateTool(
           });
         }
         // The cost forecast beside the actual spend (ATO-1585), for every
-        // task with an output estimate on a priced leg. Advisory only.
+        // newly executed/planned task with an output estimate. Unknown prices
+        // stay explicit. This report never reserves, settles or admits work.
         const pricingFor = (taskId: string): WorkerPricing | undefined => {
           const leg = taskLegs.get(taskId);
           if (leg === undefined || leg.isWorkerLeg) return workerPricing;
-          return rolePricing.get(leg.providerId);
+          return rolePricing.get(legKey(leg));
         };
         const costEstimates: {
           id: string;
-          estimateUsd: number;
+          estimateUsd: number | null;
           actualUsd: number | null;
         }[] = [];
         const taskById = new Map(parsed.tasks.map((t) => [t.id, t]));
         results = results.map((r) => {
           const task = taskById.get(r.id);
           const pricing = pricingFor(r.id);
-          if (task === undefined || pricing === undefined) return r;
+          if (task === undefined || notRunHere.has(r.id) ||
+              (task.outputTokens === undefined && task.outputLines === undefined)) return r;
           const estimateUsd = estimateTaskCostUsd(
             {
               ...task,
@@ -3752,9 +3754,9 @@ export function buildFusionDelegateTool(
             },
             pricing,
           );
-          if (estimateUsd === null) return r;
-          const actualUsd =
-            r.usage === undefined ? null : taskSpendUsd(r, pricing);
+          const amount = r.usage === undefined ? undefined :
+            pricing === undefined ? reportedCostUsd(r.usage) : taskSpendUsd(r, pricing);
+          const actualUsd = amount !== undefined && Number.isFinite(amount) && amount >= 0 ? amount : null;
           costEstimates.push({ id: r.id, estimateUsd, actualUsd });
           return {
             ...r,
