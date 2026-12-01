@@ -1,0 +1,36 @@
+import { describe, expect, it, vi } from "vitest";
+import { parseRecipe, parseRecipeLink, recipeToLink, renderRecipePrompt, checkRecipe } from "./index.js";
+
+describe("base recipe inspection is data, never authority", () => {
+  it.each(["constructor", "toString", "valueOf", "hasOwnProperty"])("refuses inherited-name link key %s", key => {
+    expect(parseRecipeLink(`atomicagent://recipe/open?title=T&prompt=Say%20hello&${key}=x`).ok).toBe(false);
+  });
+  it("returns an error for a cyclic YAML version without throwing", () => {
+    expect(parseRecipe("version: &v [*v]\ntitle: T\nprompt: Say hello\n")).toMatchObject({ ok: false });
+  });
+  it.each(["title", "description", "prompt"])("refuses an unpaired surrogate in %s", field => {
+    expect(parseRecipe(JSON.stringify({ title: "T", prompt: "Say hello", [field]: "X\ud800" })).ok).toBe(false);
+  });
+  it("round-trips an ordinary recipe locally, with no fetch, execution or trust state", () => {
+    const fetch = vi.fn(() => { throw new Error("unexpected transport"); });
+    vi.stubGlobal("fetch", fetch);
+    try {
+      const parsed = parseRecipe('title: Review\nprompt: "Review {{file}} without changing settings."\nparams:\n - key: file\n   default: notes.md\n');
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) throw new Error(parsed.error);
+      const before = JSON.stringify(parsed.recipe);
+      const first = checkRecipe(parsed.recipe);
+      const link = recipeToLink(parsed.recipe);
+      expect(link.ok).toBe(true);
+      if (!link.ok) throw new Error(link.error);
+      expect(parseRecipeLink(link.link)).toEqual(parsed);
+      expect(renderRecipePrompt(parsed.recipe, { file: "{{another}}; `no execution`" })).toContain("{{another}}; `no execution`");
+      expect(JSON.stringify(parsed.recipe)).toBe(before);
+      expect(first).not.toHaveProperty("approved");
+      expect(first).not.toHaveProperty("trusted");
+      expect(checkRecipe({ ...parsed.recipe, prompt: parsed.recipe.prompt + " Then stop." }).scanId).not.toBe(first.scanId);
+      expect(first.note).toMatch(/not a guarantee/i);
+      expect(fetch).not.toHaveBeenCalled();
+    } finally { vi.unstubAllGlobals(); }
+  });
+});
