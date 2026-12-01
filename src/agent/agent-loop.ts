@@ -255,7 +255,7 @@ export class AgentLoop {
     // The loop breaker tripped (ATO-2004): the next step is the turn's
     // last, a terminal-only summary; its canned reply is the fallback.
     let loopFinal: LoopFinalStep | null = null;
-    const closeWithForcedLoopReply = (pending: LoopFinalStep): void => {
+    const closeWithForcedLoopReply = (pending: LoopFinalStep, ceilingFinal = false): void => {
       state = recordForcedLoopReply(state, pending, (text) =>
         this.deps.onEvent?.({
           type: "llm_event",
@@ -263,6 +263,7 @@ export class AgentLoop {
         }),
       );
       turn.reason = "reply";
+      turn.endedOnFinalizationStep = ceilingFinal;
     };
     // Non-terminal tools that ran in this turn (ATO-1476): a turn that
     // fails after one ran says so in its failure record, so "Try again"
@@ -362,7 +363,9 @@ export class AgentLoop {
           turn.ceilingFiredMidRequest ||
           Date.now() - taskStartedAt >= durationCeilingMs)
       ) {
-        closeWithForcedLoopReply(loopFinal);
+        turn.stopCause = turn.ceilingFiredMidRequest || Date.now() - taskStartedAt >= durationCeilingMs
+          ? "time_ceiling" : "cost_ceiling";
+        closeWithForcedLoopReply(loopFinal, true);
         break;
       }
       if (budgetPlan === "stop") {
@@ -569,6 +572,7 @@ export class AgentLoop {
                 }
               : {}),
             ...(finalizationStep ? { terminalOnly: true } : {}),
+            ...(loopFinal !== null ? { loopSummary: true } : {}),
             ...(turnBudgetStop !== null ? { finalReport: true } : {}),
             ...(replanSet !== null
               ? { toolSet: replanSet }
@@ -816,7 +820,7 @@ export class AgentLoop {
             tracker: loopTracker,
           };
         refreshStepWorkspace(stepContext, stepDeps);
-        if (this.deps.compaction) {
+        if (this.deps.compaction && loopFinal === null) {
           compactionInput = prepareStepPrompt(stepContext, stepDeps).promptInput;
           let maintenance = this.deps.compaction.beforeStep(compactionPlanInput(compactionInput), {
             signal: requestDeadline.signal,
@@ -1005,7 +1009,7 @@ export class AgentLoop {
         // ends the turn — `stopCause` already names it. On the breaker's
         // summary step the canned stop reply closes the turn instead.
         if (loopFinal !== null) {
-          closeWithForcedLoopReply(loopFinal);
+          closeWithForcedLoopReply(loopFinal, ceilingFinal);
           break;
         }
         if (finalizationStep) {
@@ -1203,11 +1207,11 @@ export class AgentLoop {
       } catch (err) {
         // A refused inference has executed no tools. Spend at most one compaction
         // retry, before recovery emits a terminal failure or touches step counters.
-        const overflow = planOverflowCompaction({
+        const overflow = loopFinal === null ? planOverflowCompaction({
           error: err, attempted: overflowCompactionAttempted, aborted: requestDeadline.signal.aborted,
           canCompact: this.deps.compaction !== undefined && compactionInput !== undefined,
           promptTokens: turn.lastPromptTokens, believedWindow: lastPromptWindow,
-        });
+        }) : null;
         if (overflow !== null && this.deps.compaction && compactionInput) {
           overflowCompactionAttempted = true;
           const logFields = {
@@ -1256,17 +1260,6 @@ export class AgentLoop {
           }
           this.deps.logger?.warn("overflow compaction could not free room", logFields);
         }
-        // The breaker's summary step failed: the canned stop reply closes
-        // the turn, never a retry or a failure. A user stop stays a stop.
-        if (loopFinal !== null && !options.signal.aborted) {
-          requestDeadline.dispose();
-          this.deps.logger?.warn("loop breaker summary step failed; sending the stop reply", {
-            sessionId: state.id, stepIndex: i,
-            error: err instanceof Error ? err.message : String(err),
-          });
-          closeWithForcedLoopReply(loopFinal);
-          break;
-        }
         // Still too large after the turn's one overflow compaction (or none
         // could free room): if the step fails, it fails with plain words, in
         // the one `loop_failed` recovery emits. Not when the turn was
@@ -1283,6 +1276,13 @@ export class AgentLoop {
           ...(stepModelMode !== undefined ? { modelMode: stepModelMode } : {}),
           ...(contextExhausted !== undefined ? { contextExhausted } : {}),
         }, this.deps, turn);
+        // Recovery still owns cancellation and policy/budget failures. Its
+        // retry/stop decisions cannot open a second summary or a compaction.
+        if (loopFinal !== null && decision.kind !== "failure") {
+          if (turn.turnBudgetStop !== null) turn.reason = "budget";
+          else closeWithForcedLoopReply(loopFinal, ceilingFinal);
+          break;
+        }
         if (decision.kind === "wait") {
           const nextRetryMs = decision.nextRetryMs;
           await abortableSleep(nextRetryMs, options.signal);

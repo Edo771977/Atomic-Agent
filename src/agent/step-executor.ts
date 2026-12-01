@@ -30,7 +30,7 @@ import { executeBatch, toBatchInputs } from "./dispatch/batch-scheduler.js";
 import { toolLogFields } from "./tool-log-fields.js";
 
 import { attachFailingLink } from "../llm/fallback/failed-attempts.js";
-import { ModelError, detectModelFailure } from "../llm/index.js";
+import { GrammarError, ModelError, detectModelFailure } from "../llm/index.js";
 // The detector moved to the llm layer so the stream consumer can share its
 // rules; re-exported for existing importers.
 export {
@@ -169,7 +169,7 @@ async function executeStepInner(
       );
     // An answer cut at its length limit is continued once before the
     // cut is reported; at most one continuation per step, never chained.
-    if (terminal && initialModelFailure.reason === "truncated") {
+    if (!ctx.loopSummary && terminal && initialModelFailure.reason === "truncated") {
       continued = await continueCutAnswer({
         ctx,
         deps,
@@ -230,6 +230,11 @@ async function executeStepInner(
       ? { ok: true, batch: continued.batch }
       : parseStepBatch(parsingArgs);
   if (!parsed.ok) {
+    if (ctx.loopSummary) {
+      throw new GrammarError("the loop summary could not be parsed", "", {
+        cause: parsed.error, transport: parseDepsFor(completion, deps).toolTransport,
+      });
+    }
     const repairArgs = { ctx, deps, ...prepared, parsed, grammarSkipped: completion.grammarSkipped === true, assumesOpenReasoning, onRetryReasoning: (retryReasoning: string) => { reasoning = retryReasoning; } };
     const repair = prepareStepRepair(repairArgs);
     completion = await deps.llmComplete(repair.buildRequest());

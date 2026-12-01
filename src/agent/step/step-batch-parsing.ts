@@ -48,6 +48,10 @@ export function parseStepBatch(args: StepBatchParsingArgs): ToolCallBatchParseRe
   parsed = readForeignShapes(args, completion, parsed);
   parsed = admitRepairedJson(args, completion, parsed);
   parsed = admitProseWithoutGrammar(args, completion, parsed, args.requireInitialFormat === true);
+  if (args.ctx.loopSummary && parsed.ok &&
+    !hasCompleteCallIntent(args, completion, parseDepsFor(completion, deps), parsed.batch)) {
+    parsed = { ok: false, error: new Error("tool-call text is not a complete supported value") };
+  }
   parsed = rewriteParsedBatch(args, parsed);
   if (parsed.ok) {
     const taken = policy.takeProgressNote(parsed.batch, completion);
@@ -176,13 +180,21 @@ function requireRepairFormat(
   parseDeps: ParseDeps,
   parsed: ToolCallBatchParseResult,
 ): ToolCallBatchParseResult {
-  if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return parsed;
   const neutral = (): ToolCallBatchParseResult => ({ ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text: "The model produced a malformed tool call." } }] } });
   if (!parsed.ok) return parsed;
+  return hasCompleteCallIntent(args, completion, parseDeps, parsed.batch) ? parsed : neutral();
+}
+
+/** Shared W10.2 evidence; ordinary initial native/CLI parsing stays unchanged. */
+function hasCompleteCallIntent(
+  args: Pick<StepBatchParsingArgs, "deps" | "assumesOpenReasoning">,
+  completion: CompletionResult,
+  parseDeps: ParseDeps,
+  batch: ToolCallBatch,
+): boolean {
+  if (parseDeps.toolTransport === "native_tools" && completion.toolCalls?.length) return true;
   const text = formatEvidence(args, completion);
-  if (parsed.batch.calls.every(call => call.tool === "reply") && !callLike(text)) return parsed;
-  if (hasCompleteCallValue(text, parsed.batch)) return parsed;
-  return neutral();
+  return (batch.calls.every(call => call.tool === "reply") && !callLike(text)) || hasCompleteCallValue(text, batch);
 }
 
 /** Use main's mechanical syntax repair only when the parser needed it too. */
@@ -399,10 +411,8 @@ function admitProseWithoutGrammar(
   if (parsed.ok && parsed.batch.calls.some((call) =>
     resolveToolName(call.tool, args.deps.registry) !== null
   )) {
-    if (!checkInitialFormat || (parseDepsFor(completion, args.deps).toolTransport === "native_tools" && completion.toolCalls?.length)) return parsed;
-    const text = formatEvidence(args, completion);
-    if (parsed.batch.calls.every(call => call.tool === "reply") && !callLike(text)) return parsed;
-    return hasCompleteCallValue(text, parsed.batch)
+    if (!checkInitialFormat) return parsed;
+    return hasCompleteCallIntent(args, completion, parseDepsFor(completion, args.deps), parsed.batch)
       ? parsed : { ok: false, error: new Error("tool-call text is not a complete supported value") };
   }
   const { profile } = args.deps;
