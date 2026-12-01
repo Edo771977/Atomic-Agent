@@ -36,6 +36,17 @@ before Office progress/result clipping; unrepresentable or secret-bearing file
 paths are omitted. No file read/grant, new route or `/api/events` broadcast is
 introduced. [Publication scope](../tools/os/office/office-publication.ts).
 
+PPTX previews (W18.1b) use that explicit request/call scope, with no global
+emitter or public `tool_progress.slide` authority. Real layouts are collected
+privately during the build and released only after write approval. The owning
+stream drains at most eight previews per 25 ms tick (or the remaining bounded
+batch before the successful call result), masks whole text before clipping,
+and retires previews on backpressure, closure, cancellation or failed fresh
+authorization/birth/egress checks. Preview failure cannot fail or delay the
+writer through a host callback. A preview is not delivery: later publication
+can fail, and only the separate completed-publication receipt produces a file
+card. [Bounds and omitted data](../tools/os/pptx/pptx-slide-progress.ts).
+
 `POST /api/complete` owns a fresh Privacy Shield archive for every request, independently of its `complete:api` routing partition. Sequential and overlapping owner/member requests cannot resolve another request's placeholders. No completion archive is stored as a session.
 
 Auxiliary inference admission belongs to the listener: at most two calls per token, four named-token calls in total, and a separate allowance of two for the owner. Named callers cannot occupy the owner's allowance. Excess calls receive `429 completion_concurrency_limit` and `Retry-After: 1`; admission is released when inference settles. `POST /api/btw` shares the same service. Named callers receive a fixed message for plain-completion provider failures (`502`). Successful rollback and rewind release the chat's Privacy Shield archive after saving the changed history, so the next turn masks only current content.
