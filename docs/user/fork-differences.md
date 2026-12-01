@@ -38,6 +38,8 @@ W2.3 imports both #1928 commits separately with `cherry-pick -x`. Each delivered
 
 W10.2 imports upstream #1837 with `cherry-pick -x`. Repair prose is a reply; executable repair content needs a complete JSON value or native tool calls, so JSON examples inside prose cannot dispatch tools. The fork continuation rewriter, bounded explicit repair attempt, name refusals and production root array remain. Closed grammar-origin tags carry no model text.
 
+W40.1 (upstream #1615, TypeScript SDK) is deferred at a verified Windows startup prerequisite. The real built sidecar exits successfully without reading or answering a ping because its direct-entry guard compares a module URL with a noncanonical argv path. This deferral imports no SDK source, build or tests; sidecar main/router, runTurn/executeTurn, C1/Fusion ownership and tool-child/CLI restrictions remain unchanged. The isolated client rehearsal does not establish real-sidecar usability. [Offline proof and reopening conditions](../reviews/w401-typescript-sdk.md).
+
 These imports are new commits, so GitHub's "commits behind" count against upstream does not go down. The triage is the reference for what is imported.
 
 Selective imports for offline use and chat data cleanup:
