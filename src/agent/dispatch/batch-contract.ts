@@ -99,6 +99,8 @@ export interface BatchExecutionContext {
   contextWindowTokens?: number;
   workingDir: string;
   sessionId: string;
+  /** Owning turn birth forwarded unchanged to the registry. */
+  sessionBirthId?: string;
   stepIndex: number;
   signal: AbortSignal;
   /**

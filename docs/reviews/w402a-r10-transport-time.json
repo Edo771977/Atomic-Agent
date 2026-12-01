@@ -1,0 +1,118 @@
+{
+  "work": "W40.2a R10 / transport boundary before synchronous #366 accounting",
+  "redSource": "b8728738c5ec4cabdb6efb5c4bbf0a63379f739c",
+  "reviewUrl": "https://github.com/Edo771977/Atomic-Agent/pull/367#issuecomment-7310003961",
+  "before": {
+    "failed": 4,
+    "passedControls": 2,
+    "failedTests": [
+      "W40.2a R10 keeps synchronous usage history out of transport time (stream=false decode=false)''",
+      "W40.2a R10 keeps synchronous usage history out of transport time (stream=true decode=false)''",
+      "W40.2a R10 keeps synchronous usage history out of transport time (stream=false decode=false)' delayed-event-observer'",
+      "W40.2a R10 keeps accounting synchronous and once when its timing observer throws"
+    ]
+  },
+  "after": {
+    "failed": 0,
+    "passed": 6
+  },
+  "redCommand": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/runtime/usage-history-ownership.test.ts -t \"W40.2a R10\"",
+  "seams": {
+    "files": 14,
+    "passed": 472,
+    "failed": 0,
+    "skipped": 0,
+    "testFiles": [
+      "src/runtime/usage-history-ownership.test.ts",
+      "src/runtime/usage-history-privacy.test.ts",
+      "src/runtime/llm-fallback-seam.test.ts",
+      "src/runtime/llm-fallback-seam-structured-output.test.ts",
+      "src/runtime/composition/runtime-inference.test.ts",
+      "src/runtime/composition/runtime-tool-catalog.test.ts",
+      "src/runtime/composition/runtime-request-budget.test.ts",
+      "src/agent/step/step-inference.test.ts",
+      "src/agent/step/step-answer-continuation.test.ts",
+      "src/agent/step/step-repair-template-execution.test.ts",
+      "src/tools/fusion/worker-result.test.ts",
+      "src/tools/fusion/leg-speed.test.ts",
+      "src/tools/fusion/fusion-delegate.test.ts",
+      "src/tools/fusion/fusion-resume-accounting.test.ts"
+    ],
+    "maxWorkers": 1,
+    "repeatedPrevious810": false
+  },
+  "verifiedCodeBlobs": {
+    "src/llm/provider/completion-boundary.ts": "49f7c768a08ebdcbe6b0ed9780abecea3f0889df",
+    "src/agent/step/step-contract.ts": "23d1c7b6272441c46cfa02052b245a5fafb9544e",
+    "src/agent/step/step-inference.ts": "eda9c9064bc29201050a713d9b62129014ac8fe3",
+    "src/runtime/llm-link-attempt.ts": "92583d451475e31e402c7c488d1b2101126b29e4",
+    "src/tools/fusion/worker-result.ts": "2433cd3bd73d30612edf7dd84e78e85c488feb50",
+    "src/runtime/usage-history-ownership.test.ts": "225753a255f8f5308e2bd0160e97cea2c34b8752"
+  },
+  "unchangedSinceParent": [
+    "src/agent/step-events.ts",
+    "src/tui/agent-event-reducer.ts",
+    "src/agent/profile-matrix.test.ts",
+    "docs/testing/test-type-debt.json",
+    "src/runtime/llm-fallback-seam.ts",
+    "scripts/run-windows-core-tests.test.ts",
+    "scripts/run-windows-core-tests.mjs"
+  ],
+  "contract": {
+    "boundary": "private non-enumerable capability on the existing prompt event, request-local captures; no mutable global state",
+    "newPublicEventType": false,
+    "newSerializedEventFields": false,
+    "timestampFromProvider": false,
+    "callbackForwardedToProvider": false,
+    "historyStillSynchronous": true,
+    "historyCallsPerRepro": 1,
+    "outputTokensPerRepro": 60,
+    "transportMs": 2000,
+    "transportPlusHistoryMs": 2500,
+    "tokensPerSecond": 30,
+    "decodeControlsUnchanged": true,
+    "injectedCollectorClockPreserved": true,
+    "capturesBeforeLaterEventObserverIO": true,
+    "accountingCallsMovedOrDuplicated": false,
+    "timingObserverMayPreventAccounting": false,
+    "newRequestStartForContinuation": false
+  },
+  "unmerged351ReadOnlyCheck": {
+    "head": "08cce9be20aa6ead5ef49dc54b7560853a53f7ae",
+    "base": "d7e0e4054f0ce5aa679a2e33315c64ec89fa475b",
+    "runtimeDelta": "Only an assertion diagnostic in runtime-tool-catalog.test.ts; no production runtime/agent/LLM seam changes.",
+    "newToolRunnerAndConsentCodeImported": false,
+    "runtimeAgentLlmDeltaFiles": [
+      "src/runtime/composition/runtime-tool-catalog.test.ts"
+    ]
+  },
+  "candidate": "commit containing this record; source pinned by blobs",
+  "publication": "local only; next independent review required, no push/merge; #1636 stopped",
+  "checks": {
+    "lint": 0,
+    "imports:check": 0,
+    "typecheck:tests": 0,
+    "quarantine:check": 0,
+    "docs:check": 0,
+    "git diff --check": 0
+  },
+  "testTypes": {
+    "roots": 5740,
+    "testTsx": 135,
+    "explicitDebt": 665,
+    "newErrors": 0,
+    "newAllowances": 0,
+    "ledgerChanged": false
+  },
+  "imports": {
+    "modules": 2857,
+    "edges": 11975,
+    "runtimeCycles": 0,
+    "exceptions": 0
+  },
+  "finalCompatibilityTargets": {
+    "main": "232b3e670f871cbadc874ba5319e27db90b071ad",
+    "351": "08cce9be20aa6ead5ef49dc54b7560853a53f7ae",
+    "mode": "git merge-tree only, no import; outputs in external local handoff"
+  }
+}

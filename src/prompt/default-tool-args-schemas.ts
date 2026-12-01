@@ -659,6 +659,10 @@ const DEFAULT_TOOL_ARGS_SCHEMAS: ReadonlyMap<string, Schema> = new Map<
     obj({ id: numberSchema, query: stringSchema, k: numberSchema }),
   ],
   [
+    "conversation.history",
+    obj({ query: stringSchema, limit: numberSchema, from: numberSchema, count: numberSchema }),
+  ],
+  [
     "memory.sessions.search",
     obj({
       query: stringSchema,

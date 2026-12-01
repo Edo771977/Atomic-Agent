@@ -4,26 +4,37 @@
  * ollama/ollama#17248 and #17617). A file read, a diff or a user message
  * that merely mentions `<think>` reaches the model altered.
  *
- * Provider-scoped workaround: for `ollama.com` only, the four tags are
- * rewritten to visible brackets before the request goes out. Visible on
- * purpose: an invisible separator (U+200B) would be copied by the model
- * into `os.fs.edit` / `os.fs.write` and plant hidden bytes in files.
- * Each replacement has the same length as its tag. Reasoning fields are
- * never touched. Every other host, local Ollama included, is sent as
- * before. Remove once the upstream bugs are fixed.
+ * Provider-scoped workaround: for Ollama cloud models, wherever they are
+ * reached, the four tags are rewritten to visible brackets before the
+ * request goes out. That is the `ollama.com` host, and a cloud model
+ * (`deepseek-v4-flash:cloud`, `gpt-oss:120b-cloud`) run through a local
+ * Ollama daemon, which proxies it to Ollama Cloud (ATO-2771; that is how
+ * #17617 was reproduced). Visible on purpose: an invisible separator
+ * (U+200B) would be copied by the model into `os.fs.edit` /
+ * `os.fs.write` and plant hidden bytes in files. Each replacement has
+ * the same length as its tag. Reasoning fields are never touched. Local
+ * models on local Ollama, and every other host, are sent byte-identical.
+ * Remove once the upstream bugs are fixed.
  */
+
+import { isOllamaCloudHost, isOllamaCloudRelay } from "../ollama/model-destination.js";
+export { isOllamaCloudHost, isOllamaCloudModel, isOllamaDaemon } from "../ollama/model-destination.js";
+
 
 const THINK_TAG = /<(\/?)(think|thinking)>/g;
 
-/** Whether the base URL is Ollama's hosted API (the `ollama-cloud` preset). */
-export function isOllamaCloudHost(baseUrl: string | undefined): boolean {
-  if (!baseUrl) return false;
-  try {
-    const host = new URL(baseUrl).hostname.toLowerCase();
-    return host === "ollama.com" || host.endsWith(".ollama.com");
-  } catch {
-    return false;
-  }
+/**
+ * Whether outgoing tags must be neutralized for this provider and model:
+ * the hosted API always, an Ollama daemon only for a cloud model.
+ */
+export function needsThinkTagSafe(entry: {
+  id?: string | undefined;
+  baseUrl?: string | undefined;
+  model?: string | undefined;
+  kind?: string | undefined;
+}): boolean {
+  if (isOllamaCloudHost(entry.baseUrl)) return true;
+  return (entry.kind === undefined || entry.kind === "openai-compatible") && isOllamaCloudRelay(entry.id, entry.baseUrl, entry.model);
 }
 
 /** `<think>` to `[think]`, `</thinking>` to `[/thinking]`; other text unchanged. */

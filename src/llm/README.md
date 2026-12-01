@@ -13,6 +13,7 @@ The provider registry keeps defensive construction-entry snapshots and exposes c
 
 ## Entry points
 
+- [provider/completion-boundary.ts](provider/completion-boundary.ts): internal request-local clock capture before local accounting; private prompt-event capability, never provider metadata or serialized payload.
 - [model-profile.ts](model-profile.ts)
 - [profile-invariants.ts](profile-invariants.ts)
 - [server-template-policy.ts](server-template-policy.ts)

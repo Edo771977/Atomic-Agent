@@ -152,6 +152,9 @@ export interface VisionResult {
 }
 
 export interface LlmProvider {
+  /** Called before opening an audio file and again before sending its bytes. */
+  checkAudioDestination?(sessionId: string, localOnly: boolean): void;
+
   /** Calls CompletionRequest.requestBudget before every physical text send. */
   readonly supportsRequestBudget?: boolean;
   readonly id: string;

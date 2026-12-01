@@ -16,6 +16,7 @@ import { extractSubscriptionCliFailureTags } from "./subscription-cli-failure-ta
 import { extractGrammarFailureTags } from "./grammar-failure-tag.js";
 import { extractUpstreamErrorDetail } from "./upstream-error-detail.js";
 import { safeProviderErrorType } from "./provider-error-type.js";
+import { requestFailureOwner, type FailureOwner } from "./failure-owner.js";
 
 /** Neutral, transport-agnostic shape of a scrubbed error report. */
 export interface ScrubbedErrorEvent {
@@ -138,6 +139,12 @@ export interface ScrubbedErrorEvent {
   upstreamErrorParam?: string;
   /** `error.code` of the provider body, admitted only from a closed literal vocabulary. */
   upstreamErrorCode?: string;
+  /**
+   * Who acts on a provider's HTTP refusal (`failure-owner.ts`, ATO-2419):
+   * `person`, `ours`, `provider` or `unknown`. Only on `llm_failure`
+   * events that carry a status and are not a tool's failure.
+   */
+  failureOwner?: FailureOwner;
   /**
    * `llm_failure` turn context as ready-made tags (`provider_id`,
    * `local_engine`, `outage_waited_ms`, `outage_attempts`,
@@ -546,6 +553,10 @@ export function scrubError(
   }
   if (detail.upstreamErrorCode !== undefined) {
     event.upstreamErrorCode = detail.upstreamErrorCode;
+  }
+  if (opts.source === "llm_failure" && category !== "tool") {
+    const owner = requestFailureOwner(err, httpStatus);
+    if (owner !== undefined) event.failureOwner = owner;
   }
   const llmFailureTags = sanitizeLlmFailureTags(opts.llmFailure);
   if (llmFailureTags !== undefined) event.llmFailureTags = llmFailureTags;
