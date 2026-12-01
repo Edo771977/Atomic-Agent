@@ -247,3 +247,24 @@ these five controls. No input, reasoning, scope or dispatch ceiling is relaxed.
 The full repository suite and live/paid provider evals were not run locally.
 No automatic review, approval or merge is performed. The next published SHA is
 frozen for the coordinator's independent R2 review; complete CI remains required.
+
+
+### Source provenance of the two cost runs
+
+The inventory now records the Git source commit/tree, dependency-lock checksum
+and canonical SHA-256/Git-blob hashes of the known imported harness, reference,
+candidate and common sources for both processes. Their source manifest identity
+is the same: no runtime source, selected benchmark/reference file or dependency
+install changed between the runs. Documentation and unselected test edits are
+listed separately. The reference checks its own source hashes after CRLF-to-LF
+normalization. A complete module-load trace, generated-JavaScript hashes and
+per-module raw checkout-EOL hashes were not captured and are not invented.
+The inert benchmark does not execute history record IO or its redactor.
+
+Status validation, the later main/common-step integration and shared fixtures,
+the pinned vision grammar and spaces/CRLF rechecks all follow the measurements;
+their commit IDs and dates are recorded alongside changed final-source hashes.
+Accordingly the 63 keys are diagnostic evidence per case, never a full-suite
+PASS or a cost-gate PASS of the final integrated head. The full CI gate on the
+newly frozen head remains necessary. The original combined logs and exit codes
+are retained; the worker's root cause remains undetermined.
