@@ -98,6 +98,7 @@ import {
 import { readRecentWorkingDirs } from "../session/index.js";
 import { createMentionFileIndex, expandFileMentions } from "./file-mentions/index.js";
 import type { InitialTuiLayoutOptions, TuiSessionInfo } from "./tui-state.js";
+import { FUSION_RUNS_EMPTY } from "./run-mode/fusion-intro.js";
 import {
   loadUninstallPreview,
   performUninstall,
@@ -591,6 +592,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
         expandFileMentions: (text) => expandFileMentions(text, runtime.capabilities.workingDir),
         onLastTurnRollbackRequested: (expect) => orchestrator.rollbackLastTurn(expect),
         onQueueClearRequested: () => orchestrator.clearQueue(),
+        onQueueMoveRequested: (from, to, expected) => orchestrator.moveQueued(from, to, expected),
         onMessageSteered: (text) => orchestrator.steerMessage(text),
         onWhileBusyModePersistRequested: (mode) =>
           persistWhileBusyMode(mode, bus),
@@ -608,9 +610,14 @@ export async function tuiCommand(args: string[]): Promise<number> {
         onReasoningLevelChanged: (level) => orchestrator.setReasoningLevel(level),
         onSessionPickerRequested: () => orchestrator.openSessionPicker(),
         onRewindPickerRequested: () => orchestrator.openRewindPicker(),
+        onRewindPickerClosed: () => orchestrator.closeRewindPicker(),
         onChatExportRequested: (request) => { void orchestrator.exportOpenChat(request); },
-        onRewindRequested: (turnIndex, expectText) =>
-          orchestrator.rewindTo(turnIndex, expectText),
+        onRewindRequested: (turnIndex, expectText) => {
+          void orchestrator.openRewindChoice(turnIndex, expectText);
+        },
+        onRewindScopeChosen: (turnIndex, expectText, scope, confirmation) => {
+          void orchestrator.rewindTo(turnIndex, expectText, scope, confirmation);
+        },
         onSessionSwitchRequested: (id) => orchestrator.switchSession(id),
         searchSessions: pickerSearch.search,
         sessionSearchStatus: pickerSearch,
@@ -810,7 +817,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
           const list = runs?.listResumable(sessionId) ?? [];
           say(
             list.length === 0
-              ? "no unfinished fusion run in this session"
+              ? FUSION_RUNS_EMPTY
               : [
                   ...list.map((run) => run.summary),
                   "/fusion resume [id] continues one · /fusion discard [id] drops it",

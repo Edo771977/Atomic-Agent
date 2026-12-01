@@ -107,6 +107,29 @@ it.each(["working-dir","unrestricted"] as const)("incomplete inspection asks onc
   expect(requests.mock.calls.filter(([request])=>request.category==="fs_read_outside")).toHaveLength(scope==="working-dir"?i:0);
  }
 },30000);
+it.each([false, true])("rechecks an initially unresolved objects directory with fallback selector %s", async (hasFallback) => {
+ const root = mkdtempSync(join(tmpdir(), "git-pending-metadata-"));
+ roots.push(root);
+ const source = join(root, "source.git");
+ const pending = join(root, "pending");
+ mkdirSync(join(source, "refs"), { recursive: true });
+ writeFileSync(join(source, "HEAD"), "ref: refs/heads/main\n");
+ symlinkSync(pending, join(source, "objects"), process.platform === "win32" ? "junction" : "dir");
+ if (hasFallback) {
+  const fallback = source + ".git";
+  mkdirSync(join(fallback, "refs"), { recursive: true });
+  mkdirSync(join(fallback, "objects"));
+  writeFileSync(join(fallback, "HEAD"), "ref: refs/heads/main\n");
+ }
+ const observed: string[] = [];
+ const check = async (path: string) => { observed.push(path); };
+ const cache = new Map<string, { unchanged: () => Promise<boolean> }>();
+ await checkLocalGitSource(source, root, check, { cache });
+ mkdirSync(pending);
+ observed.length = 0;
+ await checkLocalGitSource(source, root, check, { cache });
+ expect(observed).toContain(realpathSync.native(pending));
+});
 it("invalidates the operation cache when packed-refs changes",async()=>{
  const f=await fixture();objects(f.source,1000);const check=vi.fn(async()=>undefined),cache=new Map();
  await checkLocalGitSource(f.source,f.work,check,{cache});const first=check.mock.calls.length;
