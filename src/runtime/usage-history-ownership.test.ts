@@ -51,7 +51,8 @@ function fixture() {
   const provider = { id: "served", kind: "openai-compatible" as const, chatModelId: "model", complete: vi.fn(async (_request: CompletionRequest) => reply()),
     completeStream: vi.fn(async function* (_request: CompletionRequest) { return reply(); }) };
   const wired = connectRuntimeFallback({}, { fallbackChain: new ProviderFallbackChain({ resolve: () => ({ chain: ["served"], timing: DEFAULT_FALLBACK_TIMING }) }),
-    resolveActiveLlmSlice: () => ({ provider: provider as unknown as LlmProvider, transport: "native_tools", isLlamaServer: false }),
+    resolveActiveLlmSlice: () => ({ provider: provider as unknown as LlmProvider, transport: "native_tools", isLlamaServer: false,
+      adapter: null, slotAffinity: false, parallelTools: false, strictTools: false }),
     localBackend: new DeferredLocalBackendProbes({ isActive: () => false, restore: async () => {} }, false),
     profileManager: undefined, costAccumulator: undefined, turnUsageMeter: new TurnUsageMeter(), resolveModelPricing: () => undefined,
     usageHistory: history, sessionUsage: ledger, captureUsageHistory: capture });

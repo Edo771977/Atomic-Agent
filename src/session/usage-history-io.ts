@@ -28,7 +28,9 @@ export function readHistoryText(path: string): string {
 
 /** SQLite owns the cross-process mutex across read/modify/rename. OS locks release
  * on process death; no PID guessing, age takeover or orphan lock wait. Contention
- * waits at most 250ms. The optional report can miss a call on an I/O/lock failure. */
+ * uses a 250ms SQLite busy timeout. Opening/validation, filesystem I/O, recovery,
+ * fsync and rename retries add elapsed time; this is not a wall-clock ceiling for
+ * record(). The optional report can miss a call on an I/O/lock failure. */
 export function writeHistoryTransaction(path: string, update: () => string | null): boolean {
   const folder = join(dirname(path), USAGE_HISTORY_WRITE_DIR);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
