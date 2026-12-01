@@ -7,7 +7,7 @@ Read [AGENTS.md](AGENTS.md) before script changes. [Bundling](docs/bundling.md) 
 
 [Test types](check-test-types.mjs) reject new diagnostics against the explicit ledger; [self-test](check-test-types.selftest.mjs) uses temporary fixtures. [Test runner](run-tests.mjs) shares the quarantine registry with CI; [registry self-test](run-tests.selftest.mjs) verifies exclusions and workflow checks. See [local verification](../docs/testing/local-ci.md).
 
-The native [Windows core gate](run-windows-core-tests.mjs) classifies each Fusion and verification test file explicitly. The shared worker-core and origin tests are critical whole-file checks, alongside the existing worker runner; C1 adds no exclusion or deferred test.
+The native [Windows core gate](run-windows-core-tests.mjs) classifies each Fusion and verification test file explicitly. The shared worker-core and origin tests are critical whole-file checks, alongside the existing worker runner; C1 adds no exclusion or deferred test. W40.2a throughput tests are critical; the manifest regression executes the gate entry point with only its Vitest subprocesses intercepted, checking the actual arguments contain the whole file.
 
 The unconditional **W10.2 complete-step cost** CI job uses the same registry runner on [the paired step tests](../src/agent/step/step-main-parity.test.ts), with `ATOMIC_AGENT_W102_COST_GATE=1`. All 63 relative cost cases run there; the 47 functional comparisons also remain in the ordinary suite. This separates the multi-minute pathological inputs from the ordinary job's deadline without changing the coverage or 1.20× budget. [Gate test](w102-cost-gate.test.ts) rejects a missing, conditional or non-blocking dedicated job.
 

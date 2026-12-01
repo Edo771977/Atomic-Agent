@@ -22,20 +22,20 @@ The open-PR check found #351, #355, #356, #357 and #358, with no competing #1602
 
 | Upstream area | Fork handling |
 | --- | --- |
-| `leg-speed.ts` / tests | Imported; averages use total tokens divided by total observed time. Display rounding is unchanged. Fork adds separate timing bases and finite-sample checks. |
+| `leg-speed.ts` / tests | Imported; averages use total tokens divided by total observed time. Rounding is confined to display. Fork adds separate timing bases, safe-integer counters and complete-sample checks. |
 | `worker-result.ts` | Added generation observation before the existing usage-less early return. Existing `usage`, `localTokens`, billing, file evidence and status logic are retained. The existing options constructor gains an optional injected clock, rather than becoming the upstream function-only constructor. |
 | `turn-budget.ts` | Added a measurement map and observer tied to its owning turn. USD holds, request ownership, limits, family counts and settlement methods are unchanged. |
-| upstream `outcome-log.ts` | Its ATO-949 implementation is the fork's `outcome-journal.ts`. Only that existing bounded journal gains optional numeric `tokensPerSecond` and enum `speedBasis` fields. The richer fork `outcome-log.ts`, receipts and acceptance evidence are unchanged. |
+| upstream `outcome-log.ts` | Its ATO-949 implementation is the fork's `outcome-journal.ts`. Only that existing bounded journal gains optional numeric `tokensPerSecond`, enum `speedBasis`, safe provider and opaque observation identity fields. The richer fork `outcome-log.ts`, receipts and acceptance evidence are unchanged. |
 | `fusion-delegate.ts` | Existing completion observer records the sample, and the result renders the turn's observations. Fork checks, callbacks, nonce framing, routing and approval services are retained. |
-| README / Windows manifest | Guide describes timing provenance and omissions. `leg-speed.test.ts` is critical beside the related Fusion tests, without a new deferred/quarantined entry or a reordered supplemental list. |
+| README / Windows manifest | Guide describes timing provenance and omissions. The original head mistakenly placed `leg-speed.test.ts` in the deferred array despite its review claim. R7 below moves it to critical beside the runner tests and verifies actual exported classification and subprocess arguments. No supplemental entry is reordered. |
 
 The common runner and C1 worker/core/origin/policy files, provider/member configuration, prompt builders, runtime request accounting, session usage history, receipts and reviewer selection have no production diff in this port. W27.1's history/settlement is not duplicated. No inference, paid evaluation, model download or endpoint probe is performed.
 
 ## Measurement semantics
 
-Samples identify the configured provider and model, using an untruncated internal key and a bounded/path-safe display label. These are observed executions on that route, not served-weight attestation. Server `predictedMs` yields `decode`; otherwise a preceding `prompt_built`/`llm_completed` span yields `request wall, includes prefill`. Time between requests, including tools and checks, is excluded. Request wall time includes prefill and first-token waiting and is never presented as pure decode time or averaged with decode samples.
+Samples identify the configured provider and model, and consistently observed completion model identity, using an opaque internal key and a bounded/path-safe display label with distinguishing fingerprints when shortened. Automatic selectors without an observed identity are omitted. These are observed executions on that route, not served-weight attestation. Server `predictedMs` yields `decode`; otherwise a preceding `prompt_built`/`llm_completed` span yields `request wall, includes prefill`. Time between requests, including tools and checks, is excluded. Request wall time includes prefill and first-token waiting and is never presented as pure decode time or averaged with decode samples.
 
-A task with mixed timing bases, a provider/model transition, an escalation or no adequate finite span supplies no attributed speed. Non-ok worker returns and runs under one second are omitted. Overflow cannot make an infinite average. A turn-bound observer ignores late callbacks after end/replacement; carried resume rows are not sampled again. The existing incognito checks prevent journal/checkpoint writes while allowing a volatile result. The estimate/probe controls remain separate; this port does not feed the figure into routing, timeout selection, budget enforcement or pricing.
+An incomplete task sample is omitted in full, including a repair/continuation completion without an observable span. Request-wall defaults to a monotonic clock, preserving the injected-clock option and calendar timestamps. A task with mixed timing bases, a provider/model transition, an escalation or no adequate finite span supplies no attributed speed. Non-ok worker returns and runs under one second are omitted. Overflow cannot make an infinite average. A turn-bound observer ignores late callbacks after end/replacement; carried resume rows are not sampled again. The existing incognito checks prevent journal/checkpoint writes while allowing a volatile result. The estimate/probe controls remain separate; this port does not feed the figure into routing, timeout selection, budget enforcement or pricing.
 
 Worker throughput does not establish artifact acceptance: later checks and independent reviewers still decide that. The stable prefix has no diff; changing measurements travel in the delegate result, within its existing data framing.
 
@@ -52,3 +52,22 @@ node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/tools/fusion/worker-r
 ```
 
 All fixtures emit inert events or use disposable local state; they never call a model. The exact final whole-file selection and static checks are in the [verification record](w402a-fusion-speed-verification.json). The Windows manifest scope check runs locally; the complete native Windows core matrix remains a CI check, not a claimed local full-suite result. No timeout or exclusion is widened.
+
+
+## Independent review corrections (second head)
+
+The [independent review](https://github.com/Edo771977/Atomic-Agent/pull/367#issuecomment-7306813816) found seven issues on `4b133f8817c20e04ed28a7350d9f20deade77a2b` (328 existing tests passed; eight additional reproducers failed). That first head is not approved by the earlier verification record. The original claim that the Windows file was critical was incorrect; the correction below supersedes it.
+
+Updated main `d95703c62b59767e2d1810ac84cb6a5a7fdadf0d` was merged once in `827fc011e273f7fcdf0fa07e50b993a76755f383`. The documentation conflict retained both main's W14.1b paragraph and W40.2; all other test entries and the Windows CI 45-minute budget were retained. No independent evidence file was edited.
+
+| Finding | Dedicated correction | Permanent RED before code |
+| --- | --- | --- |
+| R1: incomplete continuation/repair sample | `7f632e0eaa22d242f61fe6fc615bdc385f87a7b9` | 3 failures, including real `executeStep` continuation: 16,484 local tokens retained, no partial speed. Measurable zero-output spans still contribute time. |
+| R2: observed aliases and colliding safe labels | `b81e292c6f2087a1740aa5cabd777c7595134cb7` | 5 failures: fast/slow behind auto, unknown automatic identity, truncation/path collisions, opaque observation field. |
+| R3: journal provider provenance | `c6d6ece191858061c25c5bef814358050fd574d9` | 2 failures: equal cloud model labels on different providers; missing/unsafe provider omits only new metrics. |
+| R4: monotonic request time | `24858fc9b4e11e02a5ea358827d56fa73651f9b7` | 1 failure: five elapsed seconds with a three-second calendar correction. Injected-clock controls remain covered. |
+| R5: numeric precision and safe counts | `7ca3e8229f7c1e734c9247e7776ffed785310139` | 9 failures: fractional/unsafe tokens, unsafe sum and positive 1/30 tok/s persistence. Only display rounds. |
+| R6: orphan speed metadata | `822f149bcc2fb4487d1e2476018e8f19c14d64de` | 6 failures, including real JSONL compaction; legacy fields preserved. |
+| R7: executable Windows classification | `b7cfbf5a5ce589bb682017547b9c1204b97bc7e9` | 2 failures: exported arrays and actual gate subprocess arguments, with subprocess execution intercepted. |
+
+[Exact test names and verification](w402a-review2-verification.json) records RED/green selections and the final whole-file run. Reproduce each RED in a disposable checkout of that correction's first parent: copy only its changed test files from the correction, then run one Vitest worker with `-t 'W40.2a R<N>'`. R5's group carries the marker in its suite name. The copied tests have no production imports introduced by later corrections. The R7 execution test invokes the real gate entry point, intercepting only its two Vitest subprocesses; it is not a local execution of the full native matrix. Final whole-file tests exercise the affected implementations without a name filter. No timeout, exclusion or diagnostic allowance is increased. New review and CI are required on the published head; W40.2b stays stopped and this PR is not merged by its author.
