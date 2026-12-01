@@ -339,8 +339,10 @@ async function main(): Promise<number> {
   const [command, ...rest] = userArgsFromArgv();
   if (command === "--internal-tool-runner" && isSea() && process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD) {
     const path = process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD;
+    const token = process.env.ATOMIC_INTERNAL_RUNNER_TOKEN ?? "";
     delete process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD;
-    const payload = (await import("../sandbox/tool-runner-payload.js")).readToolRunnerPayload(path);
+    delete process.env.ATOMIC_INTERNAL_RUNNER_TOKEN;
+    const payload = await (await import("../sandbox/tool-runner-payload.js")).readToolRunnerPayload(path, token);
     await (await import("../sandbox/tool-runner-entry.js")).runToolRunner(payload);
     return typeof process.exitCode === "number" ? process.exitCode : 0;
   }

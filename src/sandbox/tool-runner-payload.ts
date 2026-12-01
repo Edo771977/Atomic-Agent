@@ -1,30 +1,54 @@
-import { mkdirSync, readFileSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { chmodSync, mkdtempSync, rmdirSync } from "node:fs";
+import { createConnection, createServer, type Socket } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ensureToolRunnerDir, ownerOnlyPath } from "./tool-runner-registry.js";
 import type { ToolRunnerPayload } from "./tool-runner.js";
 
-/** Dedicated owner-only bootstrap channel, independent of OS argv/env limits. */
-export function writeToolRunnerPayload(payload: ToolRunnerPayload): { path: string; cleanup(): void } {
-  const parent = join(payload.stateDir, "tool-bootstrap");
-  ensureToolRunnerDir(parent);
-  const directory = join(parent, payload.executionId);
-  mkdirSync(directory, { mode: 0o700 });
-  const path = join(directory, "payload.json");
+/** Payload bytes stay in memory, separate from argv, environment and stdin. */
+export function writeToolRunnerPayload(payload: ToolRunnerPayload): { path: string; token: string; cleanup(): void } {
+  const token = randomBytes(32).toString("hex");
+  const directory = process.platform === "win32" ? undefined : mkdtempSync(join(tmpdir(), "atag-b-"));
+  if (directory) chmodSync(directory, 0o700);
+  const path = directory ? join(directory, "p.sock") : `\\\\.\\pipe\\atag-bootstrap-${randomBytes(16).toString("hex")}`;
+  const bytes = JSON.stringify({ ...payload, env: Object.entries(payload.env) });
+  const roles = new Set(process.platform === "win32" ? ["owner", "runner"] : ["runner"]);
+  const sockets = new Set<Socket>();
   const cleanup = () => {
-    try { unlinkSync(path); } catch { /* already consumed or launch failed */ }
-    try { rmdirSync(directory); } catch { /* already consumed */ }
+    clearTimeout(timer);
+    for (const socket of sockets) socket.destroy();
+    server.close(() => { if (directory) { try { rmdirSync(directory); } catch { /* already closed */ } } });
   };
-  try {
-    // Windows inherits only the current owner's ACE from the secured parent.
-    writeFileSync(path, JSON.stringify({ ...payload, env: Object.entries(payload.env) }), { flag: "wx", mode: 0o600 });
-    if (!ownerOnlyPath(path, false)) throw new Error("Tool bootstrap channel must be owner-only");
-    return { path, cleanup };
-  } catch (error) { cleanup(); throw error; }
+  const server = createServer(socket => {
+    sockets.add(socket); socket.once("close", () => sockets.delete(socket)); socket.on("error", () => {});
+    socket.setTimeout(15_000, () => socket.destroy());
+    let request = "";
+    socket.on("data", chunk => {
+      request += chunk.toString("utf8");
+      if (request.length > 100) { socket.destroy(); return; }
+      if (!request.endsWith("\n")) return;
+      const [provided, role] = request.trim().split(":");
+      if (provided !== token || !role || !roles.delete(role)) { socket.destroy(); return; }
+      socket.removeAllListeners("data"); socket.end(bytes);
+    });
+  });
+  server.maxConnections = 4;
+  server.on("error", cleanup);
+  server.listen(path, () => { if (directory) chmodSync(path, 0o600); });
+  server.unref();
+  const timer = setTimeout(cleanup, 30_000); timer.unref();
+  return { path, token, cleanup };
 }
-export function readToolRunnerPayload(path: string): ToolRunnerPayload {
-  try {
-    const payload = JSON.parse(readFileSync(path, "utf8"));
-    payload.env = Object.fromEntries(payload.env);
-    return payload as ToolRunnerPayload;
-  } finally { unlinkSync(path); }
+export function readToolRunnerPayload(path: string, token: string): Promise<ToolRunnerPayload> {
+  return new Promise((resolve, reject) => {
+    const socket = createConnection(path); let body = "";
+    socket.setEncoding("utf8");
+    socket.setTimeout(15_000, () => socket.destroy(new Error("Tool bootstrap channel unavailable")));
+    socket.on("connect", () => socket.write(`${token}:runner\n`));
+    socket.on("data", bytes => { body += bytes; }); socket.on("error", reject);
+    socket.on("end", () => {
+      try { const payload = JSON.parse(body); payload.env = Object.fromEntries(payload.env); resolve(payload); }
+      catch (error) { reject(error); }
+    });
+  });
 }

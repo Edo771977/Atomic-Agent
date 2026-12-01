@@ -18,6 +18,7 @@ export const externalCriticalFiles = [
   'src/http/tool-consent-channel.test.ts',
   'src/sandbox/tool-runner-registry.test.ts',
   'src/sandbox/tool-runner.test.ts',
+  'src/sandbox/tool-runner-payload.test.ts',
   'src/sandbox/tool-windows-job.test.ts',
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',

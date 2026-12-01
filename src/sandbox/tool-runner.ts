@@ -18,6 +18,8 @@ export interface ToolRunnerOptions {
   endpoint?: string;
   windowsVerbatimArguments?: boolean;
   shell?: boolean | string;
+  /** Host-only seam for testing the documented Linux fallback. */
+  linuxSubreaper?: false;
 }
 export interface ToolRunnerPayload extends ToolRunnerOptions {
   command: string;
@@ -53,7 +55,7 @@ export function spawnToolRunner(command: string, args: string[], options: ToolRu
     ? `import {registerHooks} from 'node:module';import{existsSync}from'node:fs';const root=${JSON.stringify(new URL(".", entry).href)};registerHooks({resolve(s,c,n){if(s.endsWith('.js')&&c.parentURL?.startsWith(root)){const u=new URL(s.slice(0,-3)+'.ts',c.parentURL);if(u.href.startsWith(root)&&existsSync(u))return n(u.href,c)}return n(s,c)}});`
     : "";
   const nodeArgs = isSea() ? ["--internal-tool-runner"] : [
-    "--input-type=module", "-e", `${sourceHook}const path=process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD;delete process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD;import(${JSON.stringify(new URL(`./tool-runner-payload.${entry.pathname.endsWith(".ts") ? "ts" : "js"}`, import.meta.url).href)}).then(m=>m.readToolRunnerPayload(path)).then(p=>import(${JSON.stringify(entry.href)}).then(m=>m.runToolRunner(p))).catch(e=>{console.error('Tool runner unavailable: '+e.message);process.exit(77)})`,
+    "--input-type=module", "-e", `${sourceHook}const path=process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD,token=process.env.ATOMIC_INTERNAL_RUNNER_TOKEN;delete process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD;delete process.env.ATOMIC_INTERNAL_RUNNER_TOKEN;import(${JSON.stringify(new URL(`./tool-runner-payload.${entry.pathname.endsWith(".ts") ? "ts" : "js"}`, import.meta.url).href)}).then(m=>m.readToolRunnerPayload(path,token)).then(p=>import(${JSON.stringify(entry.href)}).then(m=>m.runToolRunner(p))).catch(e=>{console.error('Tool runner unavailable: '+e.message);process.exit(77)})`,
   ];
   // Never forward NODE_OPTIONS or a project-selected loader into the trusted runner.
   const env: NodeJS.ProcessEnv = process.platform === "win32" ? windowsProbeEnv() : { PATH: "/usr/bin:/bin", HOME: userInfo().homedir, LANG: "C.UTF-8" };
@@ -61,6 +63,7 @@ export function spawnToolRunner(command: string, args: string[], options: ToolRu
   // this value. CLI attestation uses OS identity and owner-only records.
   const transport = writeToolRunnerPayload(payload);
   env.ATOMIC_INTERNAL_RUNNER_PAYLOAD = transport.path;
+  env.ATOMIC_INTERNAL_RUNNER_TOKEN = transport.token;
   const track = (child: ChildProcess) => {
     child.once("close", transport.cleanup); child.once("error", transport.cleanup);
     return trackCommandPid(child, payload);
@@ -79,7 +82,15 @@ ${WINDOWS_JOB_API}
 $job=[AtomicToolJob]::CreatePrivate('Local\\atag-${executionId}')
 if($job -eq [IntPtr]::Zero) { throw 'Tool Job Object unavailable' }
 try {
-  $payload=ConvertFrom-Json ([IO.File]::ReadAllText($env:ATOMIC_INTERNAL_RUNNER_PAYLOAD))
+  $pipe=New-Object IO.Pipes.NamedPipeClientStream('.', $env:ATOMIC_INTERNAL_RUNNER_PAYLOAD.Substring(9), [IO.Pipes.PipeDirection]::InOut)
+  try {
+    $pipe.Connect(15000)
+    $utf8=New-Object Text.UTF8Encoding($false)
+    $writer=New-Object IO.StreamWriter($pipe,$utf8,1024,$true)
+    $writer.WriteLine($env:ATOMIC_INTERNAL_RUNNER_TOKEN+':owner'); $writer.Flush()
+    $reader=New-Object IO.StreamReader($pipe,$utf8)
+    $payload=ConvertFrom-Json ($reader.ReadToEnd())
+  } finally { $pipe.Dispose() }
   $files=@([IO.Path]::Combine($payload.discoveryDir,'${executionId}.json'),[IO.Path]::Combine($payload.stateDir,'tool-runners','${executionId}.json')) | Select-Object -Unique
   $identity=Get-CimInstance Win32_Process -Filter "ProcessId=$PID"
   if(!$identity.CreationDate) { throw 'Tool runner process identity unavailable' }
@@ -111,7 +122,7 @@ try {
     env.PSModulePath = join(dirname(powershellPath()), "Modules");
     return track(spawn(powershellPath(), ["-NoProfile", "-NonInteractive", "-Command", script], { cwd: options.cwd, env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] }));
   }
-  if (process.platform === "linux" && existsSync("/usr/bin/python3")) {
+  if (process.platform === "linux" && options.linuxSubreaper !== false && existsSync("/usr/bin/python3")) {
     const python = "import ctypes,os,sys\nlibc=ctypes.CDLL(None,use_errno=True)\nif libc.prctl(36,1,0,0,0)!=0: sys.stderr.write('Tool runner: subreaper unavailable; session/group fallback only\\n')\nos.execv(sys.argv[1],sys.argv[1:])";
     return track(spawn("/usr/bin/python3", ["-I", "-c", python, process.execPath, ...nodeArgs], { cwd: options.cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"] }));
   }
