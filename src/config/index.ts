@@ -50,6 +50,7 @@ export {
   userConfigFileSha256Sync,
   setConfigNoticeSink,
   getDotenvPath,
+  getStateSecretDirectories,
   getStateSecretPaths,
   getTrustConfigPaths,
   getSkillWriteProtectionPaths,

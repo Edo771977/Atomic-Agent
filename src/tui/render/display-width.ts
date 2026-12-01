@@ -12,8 +12,8 @@
  * emoji planes count two columns, combining marks, zero-width spaces and
  * variation selectors count none, everything else one. Model ids and
  * provider names are almost always ASCII, so this is a safety margin
- * rather than a typesetting engine. The repo has no direct width
- * dependency (see `widestLine`), and this keeps it that way.
+ * rather than a typesetting engine. Existing callers retain this
+ * estimate; context tool labels use grapheme-aware string-width.
  */
 
 const ELLIPSIS = "…";

@@ -200,8 +200,8 @@ export function recordedEngineHolderIdentity(pid: number, dataDir: string): Engi
   return null;
 }
 /** Shared by reclaim and stop diagnostics: previous paths need recorded proof. */
-export function findRegisteredEnginePortHolder(port: number, deadlineMs?: number): Promise<PortHolder | null> {
-  return withinStopDeadline(() => findPortHolder(port, { run: (file, args) => runCommand(file, args, remainingStopMs(deadlineMs, 3000)), verifyRelocation: async (pid, dataDir) => {
+export function findRegisteredEnginePortHolder(port: number, deadlineMs?: number, requireSingleOwner = false): Promise<PortHolder | null> {
+  return withinStopDeadline(() => findPortHolder(port, { requireSingleOwner, run: (file, args) => runCommand(file, args, remainingStopMs(deadlineMs, 3000)), verifyRelocation: async (pid, dataDir) => {
     const identity = recordedEngineHolderIdentity(pid, dataDir);
     return identity !== null && (await judgeEnginePid(pid, { ...identity, deadlineMs })).signal;
   } }), deadlineMs, null);

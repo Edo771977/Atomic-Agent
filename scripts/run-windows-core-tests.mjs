@@ -14,6 +14,13 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  'src/llm/llama-core-record-security.test.ts',
+  'src/local-llm/server/port-holder.test.ts',
+  // W4.3c: transient records, closed 401 metadata and turn recovery.
+  'src/local-llm/core/core-record-read.test.ts',
+  'src/llm/llama-own-engine-state.test.ts',
+  'src/llm/llama-server-client-foreign-401.test.ts',
+  'src/agent/turn/turn-recovery-local-engine.test.ts',
   // W4.3b: fixed-port CLI startup and fork ownership regressions.
   'src/cli/models-start-port-clearance.test.ts',
   'src/local-llm/server/port-reclaim.test.ts',
@@ -333,6 +340,10 @@ export const supplementalFiles = [
   'src/approval/read-scope-grants.test.ts',
   'src/approval/declined-in-turn.test.ts',
   'src/tools/read-scope/read-scope-approval.test.ts',
+  'src/config/state-credential-paths.test.ts',
+  'src/tools/read-scope/secret-directories.test.ts',
+  'src/tools/read-scope/recursive-readers.test.ts',
+  'src/tools/read-scope/padded-paths.test.ts',
   'src/tools/browser/file-url-scope.test.ts',
   'src/tools/browser/browser-approval-gate.test.ts',
   'src/tools/browser/browser-tools.test.ts',
