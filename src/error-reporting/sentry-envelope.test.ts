@@ -25,6 +25,19 @@ function parseEventPayload(body: string): {
 }
 
 describe("buildEnvelope", () => {
+  it("uses the reason read for validation in both the tag and grouping", () => {
+    let reads = 0;
+    const event: ScrubbedErrorEvent = {
+      errorType: "TransportError", source: "llm_failure", frames: [],
+      get upstreamReason() { return ++reads === 1 ? "out_of_credit" : "private-fixture"; },
+    };
+    const { body } = buildEnvelope(DSN, event, META);
+    const payload = parseEventPayload(body);
+    expect(payload.tags.upstream_reason).toBe("out_of_credit");
+    expect(payload.fingerprint).toContain("out_of_credit");
+    expect(reads).toBe(1);
+  });
+
   it("stamps a cause_type tag when the scrubbed event carries one", () => {
     const ev: ScrubbedErrorEvent = {
       errorType: "ToolExecutionError",
