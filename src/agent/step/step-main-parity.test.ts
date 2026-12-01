@@ -104,7 +104,9 @@ describe("sixth review: parity outside the retained guarantees", () => {
   });
 });
 
-describe("sixth review: complete-step cost relative to main", () => {
+// Every PR/main push runs this entire matrix in the dedicated CI gate.
+// Keep the ordinary functional suite within its own job deadline.
+describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: complete-step cost relative to main", () => {
   const forms = [
     { label: "object openers", unit: "[{" }, { label: "array openers", unit: "[" },
     { label: "data arrays", unit: "[1]\n" }, { label: "trailing commas", unit: "[1 ,];" },
