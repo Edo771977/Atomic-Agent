@@ -192,6 +192,7 @@ export class TelegramChannel implements Channel {
    * Inbound handler + approval bridge re-capture it on each `start()`.
    */
   private currentOwnerUserId: number | null;
+  private ownerGeneration: object = {};
   /**
    * Live parse-mode mirror for agent replies. Captured from
    * `config.telegram.parseMode` at construction. Re-captured by the
@@ -408,11 +409,13 @@ export class TelegramChannel implements Channel {
           approvals: this.deps.runtime.approvals,
           captureGrantContext: request => {
             const route = this.approvalSubscriptions.get(request.sessionId);
+            const ownerGeneration = this.ownerGeneration;
             return captureTelegramGrantContext({
               approvals: this.deps.runtime.approvals,
               loadSession: id => this.deps.runtime.sessionStore.load(id),
               allowed: () => !channelSendWithheld(this.deps.runtime, request.sessionId)(),
-              routed: () => route !== undefined && this.approvalSubscriptions.get(request.sessionId) === route,
+              routed: () => route !== undefined && this.approvalSubscriptions.get(request.sessionId) === route
+                && this.ownerGeneration === ownerGeneration,
             }, request);
           },
           ownerUserId: this.currentOwnerUserId,
@@ -843,6 +846,7 @@ export class TelegramChannel implements Channel {
    */
   async setOwnerUserId(ownerUserId: number | null): Promise<void> {
     this.settings.writeSettings({ ownerUserId });
+    if (ownerUserId !== this.currentOwnerUserId) this.ownerGeneration = {};
     this.currentOwnerUserId = ownerUserId;
     if (this.currentState === "up") {
       await this.restart();

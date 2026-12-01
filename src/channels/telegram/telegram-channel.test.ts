@@ -1770,7 +1770,7 @@ describe("TelegramChannel per-chat approval bindings", () => {
     expect(unsubscribes[0]!).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["current", "birth", "new-chat", "withheld", "withheld-before"])("W20.1 binds a real gate's session-grant buttons through the channel: %s", async mode => {
+  it.each(["current", "reconnect", "birth", "new-chat", "withheld", "withheld-before", "owner-revoked-down"])("W20.1 binds a real gate's session-grant buttons through the channel: %s", async mode => {
     const { factory, state } = makeBotFactory();
     const setHandler = vi.fn<AgentRuntime["setApprovalHandlerForSession"]>(() => vi.fn());
     const runtime = turnRuntime(setHandler);
@@ -1799,10 +1799,16 @@ describe("TelegramChannel per-chat approval bindings", () => {
       if (mode === "birth") session.birthId = "w201-replacement-birth";
       if (mode === "new-chat") await state.textHandler!({ ...dm, text: "/new", message_id: 2 });
       if (mode === "withheld") restricted = true;
+      if (mode === "reconnect") { state.killPolling?.(networkError()); await channel.start(); }
+      if (mode === "owner-revoked-down") {
+        state.killPolling?.(networkError());
+        expect(channel.state()).toBe("down");
+        await channel.setOwnerUserId(43);
+      }
       await state.callbackHandler!({ id: "synthetic-callback", from: { id: 42 }, message: { chat: { id: 42 }, message_id: promptId }, data: `appr:${requests[0]!.approvalId}:s` });
       if (gate.isPending(requests[0]!.approvalId)) gate.resolve({ approvalId: requests[0]!.approvalId, approved: false });
-      expect((await decision).approved).toBe(mode === "current");
-      expect(gate.sessionGrants("s-1").categories).toEqual(mode === "current" ? ["shell"] : []);
+      expect((await decision).approved).toBe(mode === "current" || mode === "reconnect");
+      expect(gate.sessionGrants("s-1").categories).toEqual(mode === "current" || mode === "reconnect" ? ["shell"] : []);
       expect(gate.sessionGrants("s-2").categories).toEqual([]);
     } finally { await channel.stop(); }
   });
