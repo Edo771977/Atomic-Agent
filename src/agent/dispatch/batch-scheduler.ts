@@ -277,6 +277,7 @@ export async function executeBatch(
         ...(ctx.contextWindowTokens !== undefined ? { contextWindowTokens: ctx.contextWindowTokens } : {}),
         workingDir: ctx.workingDir,
         sessionId: ctx.sessionId,
+        ...(ctx.sessionBirthId !== undefined ? { sessionBirthId: ctx.sessionBirthId } : {}),
         stepIndex: ctx.stepIndex,
         signal: ctx.signal,
         ...(ctx.toolRole !== undefined ? { toolRole: ctx.toolRole } : {}),

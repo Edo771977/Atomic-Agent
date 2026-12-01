@@ -115,6 +115,7 @@ const REPEAT_SAFE_TOOLS: ReadonlySet<string> = new Set([
   "memory.lessons.recall",
   "memory.procedures.recall",
   "memory.sessions.search",
+  "conversation.history",
   "memory.profile.list",
   "memory.profile.history",
   "tasks.list",
