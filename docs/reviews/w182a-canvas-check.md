@@ -272,3 +272,44 @@ head for R3 before push**; it is not an independent approval or a port merge.
 | `npm run imports:check` | Pass: 2,851 modules, 11,954 edges, zero cycles/exceptions |
 | `npm run typecheck:tests` | Pass: 5,726 roots, 134 test TSX, 665 existing debt diagnostics; no new errors/allowances |
 | `npm run docs:check` | Pass: 431 active files, 21 instruction files; links/metadata/pointers/archive coverage valid |
+
+## Windows CI: native canonical temporary fixture
+
+The final Windows job on `d31a27ed66509a115ba77c6bdc2e667e33c3e2dc`
+([Test run 46647308375, job 142641854673](https://github.com/Edo771977/Atomic-Agent/actions/runs/46647308375/job/142641854673))
+reports 14,069 passed, three failed and 46 skipped. The three failures are all
+in the existing `canvas-render.test.ts`: bar chart, fragment/whole document,
+and the no-overwrite `-2` suffix. Each expected a path under `RUNNER~1`, while
+the writer correctly returned its canonical `runneradmin` spelling.
+
+The fixture already used `realpathSync`, which fixed ordinary junctions in the
+earlier alias follow-up. That JavaScript implementation did not provide the
+same Windows canonical spelling as native realpath. The one-line correction
+uses `realpathSync.native` only when creating the owned temporary directory,
+matching the writer's existing `fs/promises.realpath` behavior. All exact path,
+record and content assertions remain; there is no basename/regex comparison,
+skip or production change.
+
+Before that edit, a real junction to an owned directory with alternate case
+reproduced the exact three failing cases: **3 failed / 8 passed** in
+`w182a-win-path-red.log`. The probe checked identical device/inode and different
+JavaScript/native realpath strings before starting Vitest. TEMP/TMP changed
+only in the child environment. This is a genuine junction/canonical-spelling
+reproduction, not a local 8.3 reproduction: the initial short-name query did
+not succeed and is not evidence that short names were unavailable. Its memo
+and the successful junction precheck are retained as external evidence.
+
+The separate write-race file owns its own temporary fixture and shares no
+creation helper with this file. Writer, limits, archives, classification,
+manifest and all other production sources remain unchanged. W14.4 remains
+read-only analysis/deferral; no #1869 code is part of this follow-up. This
+revision is prepared locally for coordinator inspection before push/new CI.
+
+After the fixture correction, the entire file passes **11/11 normally** and
+**11/11 through the real case junction**, zero skips. Those are eleven distinct
+tests executed twice, not 22 distinct tests. Logs are the external
+`w182a-win-path-green-{normal,alias}.log`; separate RED/GREEN probe memos preserve
+the path identities, canonicalization differences and checked cleanup. No parent
+TEMP/TMP setting or short-name filesystem configuration was changed. Only this
+file was rerun; unrelated race suites and previous broad/static results are not
+claimed as repeated. Documentation validation is repeated for this receipt.

@@ -8,7 +8,7 @@ import { ToolRegistry, type ToolContext } from "../tool-registry.js";
 import { buildCanvasRenderTool, canvasRecordOf, canvasSlug, CANVAS_RENDER_TOOL } from "./index.js";
 
 let work: string;
-beforeEach(() => { work = realpathSync(mkdtempSync(join(tmpdir(), "canvas-render-"))); });
+beforeEach(() => { work = realpathSync.native(mkdtempSync(join(tmpdir(), "canvas-render-"))); });
 afterEach(() => { rmSync(work, { recursive: true, force: true }); });
 
 const ctx = (): ToolContext => ({ workingDir: work, sessionId: "s1", stepIndex: 0, signal: new AbortController().signal });
