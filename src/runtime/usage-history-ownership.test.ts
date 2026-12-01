@@ -127,3 +127,74 @@ it("HTTP alias cleanup and ordinary recreation cannot publish the private source
     expect(rows(f.history)).toEqual([]);
   } finally { release?.(); await server.close(); }
 });
+
+it.each([
+  {stream: false, decode: false, label: ""}, {stream: true, decode: false, label: ""}, {stream: false, decode: true, label: ""}, {stream: true, decode: true, label: ""},
+  {stream: false, decode: false, label: " delayed-event-observer", observerDelay: 250},
+])("W40.2a R10 keeps synchronous usage history out of transport time (stream=$stream decode=$decode)$label", async ({stream, decode, observerDelay = 0}) => {
+  const { WorkerRunCollector } = await import("../tools/fusion/worker-result.js");
+  const { workerSpeedSample, sampleTokensPerSecond } = await import("../tools/fusion/leg-speed.js");
+  const { prepareStepInference, runInitialCompletion } = await import("../agent/step/step-inference.js");
+  const { ToolRegistry } = await import("../tools/tool-registry.js");
+  const { SlotManager } = await import("../llm/slot-manager.js");
+  const { PLAIN_INSTRUCT_PROFILE } = await import("../llm/model-profile.js");
+  const f = fixture();
+  const session = f.save("ordinary-fusion-owner");
+  let mono = 0;
+  const providerReply = (): CompletionResult => {
+    mono += 2_000; // Service: same wall duration for every fixture.
+    const result = reply();
+    return { ...result, timing: { ...result.timing, predictedMs: decode ? 2_000 : 0, predictedTokens: 60 },
+      usage: { promptTokens: 10, completionTokens: 60, totalTokens: 70, costUsd: 0.3 },
+      ...{ transportEndedAt: 1, requestWallMs: 1 } }; // Untrusted payload fields must have no authority.
+  };
+  f.provider.complete.mockImplementation(async () => providerReply());
+  f.provider.completeStream.mockImplementation(async function* () { return providerReply(); });
+  const record = f.history.record.bind(f.history);
+  const measuredHistory = vi.spyOn(f.history, "record").mockImplementation(input => {
+    mono += 500; // Deterministic stand-in for synchronous history I/O after service.
+    return record(input);
+  });
+  const collector = new WorkerRunCollector({ now: () => mono });
+  const ctx = {
+    session, signal: new AbortController().signal, stepIndex: 1,
+    toolDescriptors: [{ name: "fixture.read", summary: "inert schema", argsSchema: '{"type":"object"}' }],
+    skillCatalog: [], maxTokens: 2048,
+    capabilities: { platform: "win32", arch: "x64", browserChannel: "chrome", workingDir: session.workingDir,
+      hasClipboard: false, hasWmctrl: false, hasNotifications: false },
+  } satisfies import("../agent/step/step-contract.js").StepContext;
+  const deps = {
+    registry: new ToolRegistry(), slotManager: new SlotManager(1), profile: PLAIN_INSTRUCT_PROFILE,
+    toolTransport: "native_tools", toolCallAdapter: null, supportsSlotAffinity: false, grammar: "",
+    llmComplete: f.wired.llmComplete, ...(stream ? { llmCompleteStream: f.wired.llmCompleteStream } : {}),
+    onEvent: event => {
+      if (event.type === "prompt_built") expect(Object.keys(event)).toEqual(["type", "prompt", "slotId"]);
+      if (event.type !== "prompt_built" && event.type !== "prompt_captured") mono += observerDelay;
+      collector.observe({ type: "llm_event", event });
+    },
+  } satisfies import("../agent/step/step-contract.js").StepDependencies;
+  const prepared = prepareStepInference(ctx, deps);
+  expect(prepared.llmParams.usageHistoryOwnerSessionId).toBe(session.id);
+  await runInitialCompletion({ ctx, deps, ...prepared });
+  const collected = collector.finish({ id: "inert", title: "inert", reason: "reply", stepCount: 1, durationMs: mono });
+  expect(collected.usage?.completionTokens).toBe(60);
+  expect(mono).toBeGreaterThanOrEqual(2_500); // Synchronous persistence has completed before return.
+  expect(measuredHistory).toHaveBeenCalledOnce();
+  const request = stream ? f.provider.completeStream.mock.calls[0]?.[0] : f.provider.complete.mock.calls[0]?.[0];
+  expect(request).not.toHaveProperty("onTransportCompleted");
+  expect(rows(f.history)).toEqual([expect.objectContaining({ calls: 1, outputTokens: 60 })]);
+  const sample = workerSpeedSample(collected);
+  expect(sample).toMatchObject({ tokens: 60, ms: 2_000, basis: decode ? "decode" : "request-wall" });
+  expect(sampleTokensPerSecond(sample!)).toBe(30);
+});
+
+
+it("W40.2a R10 keeps accounting synchronous and once when its timing observer throws", async () => {
+  const f = fixture(); const session = f.save("ordinary-timing-failure");
+  const onTransportCompleted = vi.fn(() => { throw new Error("synthetic timing observer failure"); });
+  const params = { prompt: "inert", grammar: "", slotId: -1, sessionId: session.id,
+    usageHistoryOwnerSessionId: session.id, onTransportCompleted };
+  await expect(f.wired.llmComplete(params)).resolves.toMatchObject({ usage: { completionTokens: 5 } });
+  expect(onTransportCompleted).toHaveBeenCalledOnce();
+  expect(rows(f.history)).toEqual([expect.objectContaining({ calls: 1, outputTokens: 5 })]);
+});

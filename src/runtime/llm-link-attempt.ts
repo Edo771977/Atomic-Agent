@@ -213,6 +213,7 @@ export async function completeOnLink(
   let result: CompletionResult | undefined;
   try {
     result = await provider.complete(request);
+    notifyTransportCompleted(params);
     return { result, transport, ...(visionModelMode ? { visionModelMode } : {}) };
   } finally {
     scope?.finish(result);
@@ -258,13 +259,18 @@ export async function openStreamOnLink(
       : { ...base, ...grammarRequestFields(params) };
   const scope = deps.requestBudget?.(providerId, request, provider);
   if (scope !== undefined) { request.requestBudget = scope; request.signal = scope.signal ?? request.signal; }
+  async function* observedStream(): AsyncGenerator<StreamChunk, CompletionResult, void> {
+    const result = yield* provider.completeStream(request);
+    notifyTransportCompleted(params);
+    return result;
+  }
   async function* budgetedStream(): AsyncGenerator<StreamChunk, CompletionResult, void> {
     let result: CompletionResult | undefined;
     // Reply text that arrived, for a stream that ends without a result
     // (a cancel): the day's ledger prices it instead of the whole hold.
     let outputBytes = 0;
     const counted = async function* (): AsyncGenerator<StreamChunk, CompletionResult, void> {
-      const inner = provider.completeStream(request);
+      const inner = observedStream();
       let finished = false;
       try {
         for (;;) {
@@ -289,7 +295,7 @@ export async function openStreamOnLink(
       scope?.finish(result, result === undefined ? { outputBytes } : undefined);
     }
   }
-  const stream = scope === undefined ? provider.completeStream(request) : budgetedStream();
+  const stream = scope === undefined ? observedStream() : budgetedStream();
   return { primed: await primeStream(stream), transport, ...(visionModelMode ? { visionModelMode } : {}) };
 }
 
@@ -321,4 +327,9 @@ function prepareParams(params: LlmStreamParams, providerId: string, transport: T
   });
   // The rebuilt flat prompt already has the attempted transport's framing.
   return { ...params, ...rebuilt, grammarPrompt: () => rebuilt.prompt };
+}
+
+/** Timing observation cannot skip or duplicate synchronous accounting. */
+function notifyTransportCompleted(params: LlmStreamParams): void {
+  try { params.onTransportCompleted?.(); } catch { /* Optional timing telemetry only. */ }
 }

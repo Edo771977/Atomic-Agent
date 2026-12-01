@@ -1,3 +1,4 @@
+import { CompletionBoundary, attachCompletionBoundary } from "../../llm/provider/completion-boundary.js";
 import { recordRestrictedProjectLessonExposure } from "../../session/project-lesson-exposure.js";
 import type { StepContext, StepDependencies, LlmStreamParams } from "./step-contract.js";
 import { getConfig } from "../../config/index.js";
@@ -304,7 +305,8 @@ export function prepareStepInference(ctx: StepContext, deps: StepDependencies) {
       });
     }
   }
-  deps.onEvent?.({ type: "prompt_built", prompt, slotId: slot.slotId });
+  const completionBoundary = new CompletionBoundary();
+  deps.onEvent?.(attachCompletionBoundary({ type: "prompt_built" as const, prompt, slotId: slot.slotId }, completionBoundary));
   deps.onEvent?.({
     type: "prompt_captured",
     stepIndex: ctx.stepIndex,
@@ -376,6 +378,7 @@ export function prepareStepInference(ctx: StepContext, deps: StepDependencies) {
   };
   const llmParams: LlmStreamParams = {
     usageHistoryOwnerSessionId: ctx.session.id,
+    onTransportCompleted: () => completionBoundary.complete(),
     ...(prompt.contextBudget ? { contextBudget: prompt.contextBudget } : {}),
     ...buildLlmStreamParams({
       promptText: prompt.text,
@@ -471,7 +474,7 @@ export function prepareStepInference(ctx: StepContext, deps: StepDependencies) {
         completionMaxTokens: link.maxTokens ?? ctx.maxOutputTokens ?? getConfig().localModels.completionMaxTokens,
       });
       if (next.cloudContext) ctx.session = { ...ctx.session, cloudContext: next.cloudContext };
-      deps.onEvent?.({ type: "prompt_built", prompt: next, slotId: slot.slotId });
+      deps.onEvent?.(attachCompletionBoundary({ type: "prompt_built" as const, prompt: next, slotId: slot.slotId }, completionBoundary));
       if (next.contextBudget) assertContextCapacity(next.text + JSON.stringify(wire?.tools ?? llmParams.tools ?? []), next.contextBudget);
       if (next.restrictedProjectLessonData) recordRestrictedProjectLessonExposure();
       return { prompt: next.text, messages: next.messages, contextBudget: next.contextBudget,

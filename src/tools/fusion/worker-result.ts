@@ -1,3 +1,4 @@
+import { observeCompletionBoundary } from "../../llm/provider/completion-boundary.js";
 import { isAutomaticModelSelector, observedModelKey } from "./measurement-identity.js";
 import type { WatchRecord } from "./worker-watch.js";
 import type { FusionRole } from "../../config/llm-run-mode-config.js";
@@ -469,6 +470,7 @@ export class WorkerRunCollector {
   private genTokens = 0;
   private genMs = 0;
   private requestSentAt: number | undefined;
+  private readRequestEnd: (() => number | undefined) | undefined;
   private readonly now: () => number;
   private generationBasis: "decode" | "request-wall" | "mixed" | undefined;
   private generationModel: string | undefined;
@@ -577,6 +579,7 @@ export class WorkerRunCollector {
     }
     if (inner.type === "prompt_built") {
       this.requestSentAt = this.now();
+      this.readRequestEnd = observeCompletionBoundary(inner, this.now);
       return;
     }
     if (inner.type === "llm_completed") this.noteGeneration(inner.completion);
@@ -617,7 +620,9 @@ export class WorkerRunCollector {
     modelId?: string | null;
   }): void {
     const sentAt = this.requestSentAt;
+    const endedAt = this.readRequestEnd?.();
     this.requestSentAt = undefined;
+    this.readRequestEnd = undefined;
     const tokens = completion.usage?.completionTokens ?? completion.timing?.predictedTokens;
     if (typeof tokens !== "number" || !Number.isSafeInteger(tokens) || tokens < 0) {
       this.generationAmbiguous = true;
@@ -625,7 +630,7 @@ export class WorkerRunCollector {
     }
     const decodeMs = completion.timing?.predictedMs ?? 0;
     const ms = Number.isFinite(decodeMs) && decodeMs > 0
-      ? decodeMs : sentAt === undefined ? 0 : this.now() - sentAt;
+      ? decodeMs : sentAt === undefined ? 0 : (endedAt ?? this.now()) - sentAt;
     if (!Number.isFinite(ms) || ms <= 0) {
       // Continuation/repair may complete without another prompt_built.
       // A partial task numerator/denominator would overstate its speed.
