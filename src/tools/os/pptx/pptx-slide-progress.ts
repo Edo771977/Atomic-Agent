@@ -8,7 +8,7 @@ export const MAX_PROGRESS_EVENTS = 200;
 export const MAX_RAW_PROGRESS_BYTES = 2 * 1024 * 1024;
 export const MAX_PROGRESS_BYTES = 256 * 1024;
 export const MAX_SLIDE_BYTES = 2048;
-const layouts = new Set(["title", "bullets", "two-column", "quote", "big-number", "image-full", "chart"]);
+const layouts = new Set(["title", "bullets", "two-column", "quote", "big-number", "image-full", "chart", "section", "comparison", "timeline", "table"]);
 const themes = new Set(["light", "dark", "blue", "warm"]);
 export interface PptxSlideProgress {
   index: number; count: number; layout: string; title: string; subtitle?: string;
