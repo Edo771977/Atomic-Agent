@@ -1,6 +1,7 @@
 import { createReadStream } from "node:fs";
 import { resolve } from "node:path";
 
+import { agentEmailAddress } from "../atomic-mail/agent-email-address.js";
 import { getConfig } from "../config/index.js";
 import { buildCapabilities } from "../prompt/capabilities.js";
 import { DEFAULT_TOOL_DESCRIPTORS } from "../prompt/tool-descriptors.js";
@@ -157,6 +158,7 @@ async function handleReplay(args: string[]): Promise<number> {
   const capabilities = await buildCapabilities({
     workingDir,
     browserChannel: config.browser.channel,
+    emailAddress: agentEmailAddress(config.atomicMail),
   });
 
   // The full catalog, `tool.search` included: the replay derives the
