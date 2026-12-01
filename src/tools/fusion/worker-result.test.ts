@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { AgentLoopEvent } from "../../agent/agent-loop.js";
 import { workerSpeedSample } from "./leg-speed.js";
@@ -95,6 +95,21 @@ describe("W40.2a generation measurements", () => {
     content: "", reasoningContent: "", stop: true, truncated: false, cacheHitTokens: 0, slotId: 0, modelId: "model",
     timing: { promptMs: 0, promptTokens: 100, predictedTokens: tokens, predictedMs: ms },
   } } });
+
+  it("W40.2a R4 measures request wall time monotonically across a partial wall-clock rollback", () => {
+    let wall = 10_000;
+    let monotonic = 100;
+    const date = vi.spyOn(Date, "now").mockImplementation(() => wall);
+    const performanceClock = vi.spyOn(performance, "now").mockImplementation(() => monotonic);
+    try {
+      const collector = new WorkerRunCollector();
+      collector.observe(prompt);
+      monotonic += 5_000;
+      wall += 2_000; // Five seconds elapsed; the calendar was corrected back three.
+      collector.observe(decode(60, 0));
+      expect(finish(collector).generation).toMatchObject({ tokens: 60, ms: 5_000, basis: "request-wall" });
+    } finally { date.mockRestore(); performanceClock.mockRestore(); }
+  });
 
   it("W40.2a R1 omits the whole sample if a repair completion has no observable span", () => {
     const collector = new WorkerRunCollector();

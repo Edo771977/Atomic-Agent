@@ -237,6 +237,7 @@ describe("W40.2a measured worker throughput", () => {
   it("keeps decode and request-wall samples separate across fan-outs", async () => {
     let clock = 0;
     const time = vi.spyOn(Date, "now").mockImplementation(() => clock);
+    const monotonic = vi.spyOn(performance, "now").mockImplementation(() => clock);
     const budget = new FusionTurnBudget(() => clock); budget.begin("s-parent");
     let requestWall = false;
     try {
@@ -252,7 +253,7 @@ describe("W40.2a measured worker throughput", () => {
       const result = await tool.run({ tasks: [{ id: "request", instructions: "Read" }] }, ctx());
       expect(result.summary).toContain("local-llama:small (decode) 30 tok/s (1 task)");
       expect(result.summary).toContain("local-llama:small (request wall, includes prefill) 15 tok/s (1 task)");
-    } finally { time.mockRestore(); }
+    } finally { time.mockRestore(); monotonic.mockRestore(); }
   });
 
   it("does not turn a configured probe or task estimate into an observed sample", async () => {

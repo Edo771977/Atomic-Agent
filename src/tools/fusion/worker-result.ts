@@ -502,7 +502,7 @@ export class WorkerRunCollector {
   constructor(options: { workingDir?: string; pricing?: WorkerPricing; now?: () => number } = {}) {
     this.changes = new FileChangeLog(options.workingDir);
     this.pricing = options.pricing;
-    this.now = options.now ?? Date.now;
+    this.now = options.now ?? (() => performance.now());
   }
 
   /** Feed one `AgentLoopEvent` from the worker turn's hook. */
