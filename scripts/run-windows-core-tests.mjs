@@ -326,6 +326,8 @@ export const supplementalFiles = [
   'src/tools/os/shell-command-guard/marker-bindings-module.test.ts',
   'src/llm/provider/subscription-cli/vendor-cli-env.test.ts',
   'src/llm/provider/subscription-cli/version-preflight-boundaries.test.ts',
+  'src/llm/provider/subscription-cli/cli-version-check.test.ts',
+  'src/llm/provider/subscription-cli/version-probe-safety.test.ts',
   'src/runtime/vision-request.test.ts',
   'src/runtime/vision-text-main-parity.test.ts',
   'src/config/provider-mode-defaults.test.ts',

@@ -67,11 +67,11 @@ describe("version preflight dispatch boundaries", () => {
     const options = { id: "fixture", descriptor: claudeCliAdapter, cwd: process.cwd(), versionCheck, runCliImpl };
     const provider = new SubscriptionCliProvider(options);
     const canceled = provider.complete({ ...request, signal: controller.signal });
-    const rejected = expect(canceled).rejects.toMatchObject({ name: "AbortError" });
+    const outcome = canceled.then(() => "completed", (error: Error) => error.name);
     // Let a baseline without preflight reach its dispatch too, instead of hanging the test.
     await Promise.race([started.promise, canceled.catch(() => {})]);
     controller.abort();
-    await rejected;
+    expect(await Promise.race([outcome, new Promise((resolve) => setTimeout(() => resolve("still waiting"), 100))])).toBe("AbortError");
     expect(runCliImpl).not.toHaveBeenCalled();
     probe.resolve(current);
     await provider.complete(request);
@@ -105,11 +105,12 @@ describe("version status remains advisory", () => {
   it("marks an old signed-in Codex while retaining its login state", async () => {
     const run: CliRunner = async (options) => answer(options.args[0] === "--version" ? "codex-cli 0.121.0" : "Logged in using ChatGPT");
     const status = await checkSubscriptionCli(codexCliAdapter, { ...files, run });
-    expect(status).toMatchObject({ state: "ready", signedIn: true, outdated: true });
+    expect(status).toMatchObject({ state: "ready", signedIn: true, outdated: { minimum: "0.122.0" } });
   });
   it("compares the numeric version core when status includes a prerelease suffix", async () => {
     const run: CliRunner = async (options) => answer(options.args[0] === "--version" ? "codex-cli 0.122.1-beta.1" : "Logged in using ChatGPT");
     const status = await checkSubscriptionCli(codexCliAdapter, { ...files, run });
-    expect(status).toMatchObject({ state: "ready", outdated: false });
+    expect(status.state).toBe("ready");
+    expect(status.outdated).toBeUndefined();
   });
 });
