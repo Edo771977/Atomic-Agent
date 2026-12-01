@@ -103,6 +103,8 @@ Everything below exists only in this fork. Links are to the fork's pull requests
 
 ## Mailbox-triggered tasks
 
+The TUI lists the fork’s active shortcuts under `/help`; Ctrl+R opens the model and run-mode controls. Searching for Fusion also shows the run-mode switch. See the [terminal interface](tui.md).
+
 Trace replay and runtime use the same local Atomic Mail address rule. See [prompt drift replay](../../src/replay/README.md).
 
 The B5a IMAP ingress (#1702 and #1719) is deferred: ambiguous sender headers, domain-wide auto-start and the trustFromHeader bypass can start unverified tasks, and the credential resolver does not refuse tool children. Existing Atomic Mail behavior and #240 extractor fixes are preserved. [Evidence and reopening tests](../reviews/b5a-imap.md).
