@@ -13,7 +13,7 @@ Prepared on W4.3b `a414c5c09`, PR #360; published separately only after that pre
 
 ## Fork security adaptations
 
-`core_session` is diagnostic only. It never authorizes a key from an unreadable file or a live PID alone. Every physical managed HTTP send passes an asynchronous listener/OS-start gate, including 5xx retries, key replays, stream open and all four probe endpoints. Verification captures the URL already chosen by the caller, requires a registered matching start or actual owned child, checks own data directory and rechecks records/listener after awaits. Unknown evidence withholds the bearer. External mode keeps its operator key.
+`core_session` is diagnostic only. It never authorizes a key from an unreadable file or a live PID alone. Every physical managed HTTP send of `LlamaServerClient` passes an asynchronous listener/OS-start gate, including 5xx retries, key replays, stream open and all four probe endpoints. Verification captures the URL already chosen by the caller, requires a registered matching start or actual owned child, checks own data directory and rechecks records/listener after awaits. Unknown evidence withholds the bearer. External mode keeps its operator key.
 
 The credential gate requires an unambiguous port owner instead of choosing the first IPv4/IPv6 PID. Windows netstat, Unix lsof and Linux ss evidence reject multiple known owners; a Linux ss listener whose PID is unreadable remains unknown. Ordinary stop/reclaim discovery retains its existing default behavior. OS start/image judgment and all #337 deadlines are unchanged.
 
@@ -28,3 +28,17 @@ The final security and port-owner tests were copied to a clean checkout of pure 
 Protocol-only Core fixtures explicitly mock OS authorization because their fake session PID is the test process. Separate seam tests use the real gate with injected OS evidence and real operation locks. New test files and affected port-owner/recovery suites are whole-file Windows critical checks. No quarantine/debt allowance, model download, paid inference, user-state operation or Claude is used.
 
 Final gate results, independent Codex review and candidate CI/merge SHAs are reported in the PR and issue #233. The active documentation changes only this slice's triage rows and fork-difference entry.
+
+## Independent Codex review follow-up
+
+- `6b1f395da`: strict credential discovery now rejects failed netstat, malformed lsof, or a matching listener row with an unreadable PID. Three new assertions failed before the fix; the fourth partial-PID safety case was already conservative. Ordinary stop/reclaim parsing is unchanged.
+- `6e21e4cfe`: two fake-time assertions failed while cancellation could not reach the inner identity probes. The caller signal now reaches Core record retries, both proof phases and Core connect/snapshot; existing callback callers remain compatible. Refresh status retains its own lock.
+- `8d63da247`: two RED assertions on the immediate predecessor `6e21e4cfe` reproduced Core key selection followed by record disappearance on a custom port, in managed and external modes. Request-local provenance in a private WeakMap retains data directory/port and forces verification for that key. The default Core refresh tags its key likewise. Independent operator credentials stay unchanged. A further RED pins truthful advice when a running record's key was withheld.
+
+Independent Codex review is favorable on production SHA `8d63da247fc1650ac28bb9c1f06742757c1c9fe0`: 154 tests in eight files passed, no residual findings. The implementing agent's current client/security/parser scope passed 174 tests in six files. The full requested areas completed with 7,749 passed, 24 skipped and 14 failed tests across 524 files; every failure was reproduced on clean main `7e5f3d256` (symlink permissions, CRLF grammar/prompt bytes, existing runtime fixture and deferred CLI timeout). No golden bytes were updated. The test-type checker has only the same two local TS2345 ledger-text variants as main.
+
+OS discovery dependencies are explicit: Linux `ss`/`lsof`, macOS `lsof`, Windows `netstat`/PowerShell. Missing/blocked helpers or incomplete registered starts without an owned handle do not permit credentials. This conservative case is reported as authentication failure; the gate does not rebind a possibly reused PID by reading its current start. Each proof remains capped at 3 s, shortened by an abort; stop and turn budgets are unchanged.
+
+## Native Linux process evidence
+
+On Node 26.13.1 in an isolated Debian container with real `ss`, `lsof` and `/proc`, the bundled production listener gate passed **13/13** checks. The fixture copies Node to the actual managed engine paths and opens real listeners, with no owned spawn handle registered: matching legacy identity, real symlink alias, both directions of epoch drift with stable boot/ticks, divergent start ID, incomplete identity retained unchanged, foreign listener, distinct IPv4/IPv6 owners, backend rename, unlinked running image, Core-shaped registered process, pending Core exit and absent discovery tools. No model or real Core service runs; the native evidence proves OS/listener handling, while authenticated Core protocol/lock behavior is covered by the seam suites. The container has no external network during execution and all processes/state are disposable. Source production SHA: `8d63da247`.
