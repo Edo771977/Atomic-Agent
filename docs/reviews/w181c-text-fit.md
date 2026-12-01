@@ -149,3 +149,53 @@ At preparation, open #406/#405/#404/#403/#402/#401/#400/#397/#395/#393/#387/
 and Windows manifest, with no changed production module shared with this slice.
 Only pertinent series/triage rows and this receipt are updated. The final PR
 records reconciliation with current main and any actual merge conflict.
+
+## Independent R1 corrections, local candidate for R2
+
+A2 reviewed `c5e455421737d33822bb279091bc654934477cbb`: 182 existing controls
+passed, while ten prospective controls gave four passes and six failures,
+representing five distinct P2 causes. The original ten test bodies/assertions
+are retained in `pptx-review-regressions.test.ts`; only the external base-fixture
+import is replaced by its frozen pre-import two-column selector (12 bullets /
+1000 characters), the only historical behavior observed by that control.
+Before fixes the local copy reproduced exactly **4 PASS / 6 FAIL**. The reviewer
+directory was read only. Two further final-note-budget controls were also RED
+before their correction; no original R1 assertion was weakened.
+
+| P2 | Separate correction | Behavior |
+| --- | --- | --- |
+| Table rows exceeded the captioned frame | `ab8b97f5663fcef5b2c9da5c80654dc77fff024b` | Distribute integer row extents within the available frame, including remainder; row sums and frame agree, with caption gap retained and cell text unchanged |
+| Two-column fit borrowed the other column's height | `a8974c67cb9a67e660fc0fd98945a4029122a1ac` | Fitter and renderer use the same split; test each resulting box independently, with left subtitle and right explicit-bullet indent/spacing |
+| Timeline ignored per-step width/height | `2cd9d663d1dfd164f86d05c70f5ff6c105d4d6c8` | Share actual slot geometry and font sizes with the renderer; retain the largest complete prefix that fits every slot, preserve overflow verbatim in notes, and use existing bullets fallback when no timeline prefix fits |
+| ISO dates and hyphenated words split at the first hyphen | `cd9d923043d3bf7a06900b309d690b16bd0006bd` | Shared recognizer accepts a separator after a complete supported marker; ISO date/month continuations remain intact, unmarked text remains whole, and automatic selection uses the same recognizer |
+| Comparison overflow lost side association | `b5f06c74377f1c5174dd3beb4944f9a7697bd3ad` | Repeat each overflowing side's heading before its points, without charging headings as moved points; revalidate final character and paragraph budgets including that context |
+
+The original ten R1 controls and the two added note-budget controls pass after
+these commits. Additional timeline controls inspect every retained slot's actual
+XML width/height/font across four text sizes and verify all full step bodies
+remain in slide or notes. The existing upstream note assertion now requires the
+side heading too; all original reviewer assertions remain unchanged. The new
+regression file is a whole-file Windows critical entry next to the PPTX group.
+
+The sole real main integration is `2cb805753d417a20d2be80fb16163f93e5e4fe29`,
+merging current main `2f6d1a2bd0579e9ef91ccb938dccd0e25912a836`. Its only conflict
+was the previously localized triage hunk: keep this branch's W18.1b/W18.1c rows
+and main's W18.2a Canvas row. The automatic manifest merge was verified as an
+exact union without duplicates (134 external / 132 critical / 152 supplemental),
+before adding the one new R1 regression entry. All main registrations and
+unrelated records are preserved; no second cosmetic integration is made.
+
+Writer, private publication scope, completion handler, SSE drain, private preview
+projection, PPTX contract, immutable historical descriptor fixture and vision
+golden are byte-identical to the reviewed head, also after integrating main.
+Their earlier review therefore remains applicable to identical code. No consent,
+scope, receipt, masking, count/byte/notes limit, quarantine or timeout is relaxed.
+Viewer/font estimation and existing first-bullet/autofit behavior are still
+explicit limits; no native Office run is performed.
+
+Final integrated selection: **386 PASS in 36 files**, one worker. Lint,
+imports:check, typecheck:tests and docs:check pass: 2918 modules/12208 edges,
+zero cycles/exceptions; 5884 roots/136 test TSX, 663 existing debts and no new
+diagnostic; 447 active documents. Quarantine remains zero active. The exact
+local R2 SHA accompanies this receipt. No correction is pushed and no CI is
+restarted before that handoff; this is not a second-review verdict.

@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { buildPptx } from "./pptx-build.js";
 import { parseDeckSpec } from "./pptx-spec.js";
 import { SLIDE_HEIGHT, SLIDE_WIDTH } from "./pptx-xml.js";
+import { wrappedLines } from "./pptx-text-measure.js";
 
 const cases: Record<string, unknown>[] = [
   { title: "Section", layout: "section", bullets: ["overflow"] },
@@ -55,4 +56,29 @@ it("keeps the existing page and aggregate-text admission limits for new layout o
   expect(() => spec(Array.from({ length: 201 }, () => ({ title: "Page", layout: "section" })))).toThrow(/at most 200/);
   const huge = { title: "Table", layout: "table", table: Array.from({ length: 30 }, () => Array(12).fill("x".repeat(1_000))) };
   expect(() => spec(Array.from({ length: 30 }, () => huge))).toThrow(/budget/);
+});
+
+it.each([5, 12, 24, 48])("fits every retained timeline slot and preserves every full step (%s repetitions)", async repeats => {
+  const bodies = Array.from({ length: 6 }, (_, index) => (`Delivery milestone phase ${index} `).repeat(repeats).trim());
+  const built = await buildPptx({ spec: spec([{ title: "Timeline", layout: "timeline", bullets: bodies.map((body, i) => `202${i}: ${body}`) }]) });
+  const zip = await JSZip.loadAsync(built.data);
+  const xml = await zip.file("ppt/slides/slide1.xml")!.async("text");
+  const notes = await zip.file("ppt/notesSlides/notesSlide1.xml")?.async("text") ?? "";
+  for (const body of bodies) expect(xml + notes).toContain(body);
+  if (built.layouts[0]!.layout !== "timeline") {
+    expect(built.layouts[0]!.moved).toBeGreaterThan(0); return;
+  }
+  const shapes = new XMLParser({ ignoreAttributes: false }).parse(xml)["p:sld"]["p:cSld"]["p:spTree"]["p:sp"] as any[];
+  const slots = shapes.filter(shape => {
+    const id = Number(shape["p:nvSpPr"]["p:cNvPr"]["@_id"]);
+    return id === 3 || (id >= 51 && id <= 55);
+  });
+  expect(slots.length + built.layouts[0]!.moved).toBe(bodies.length);
+  for (const shape of slots) {
+    const extent = shape["p:spPr"]["a:xfrm"]["a:ext"];
+    const run = shape["p:txBody"]["a:p"]["a:r"];
+    const pt = Number(run["a:rPr"]["@_sz"]) / 100;
+    const required = wrappedLines(run["a:t"], Number(extent["@_cx"]), pt) * pt * 1.2 * 12_700;
+    expect(required).toBeLessThanOrEqual(Number(extent["@_cy"]));
+  }
 });
