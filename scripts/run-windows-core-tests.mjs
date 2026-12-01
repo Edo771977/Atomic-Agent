@@ -15,6 +15,7 @@ export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
   'src/llm/llama-core-record-security.test.ts',
+  'src/local-llm/core/core-moe-load.test.ts',
   'src/local-llm/server/cpu-moe.test.ts',
   'src/config/local-models/cpu-moe-config.test.ts',
   'src/local-llm/server/port-holder.test.ts',

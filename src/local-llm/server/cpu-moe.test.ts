@@ -44,6 +44,10 @@ const QWEN3_30B_BYTES = 18.6e9;
 const DENSE = header("qwen3", { feed_forward_length: 12_288 }, 36, 4096);
 
 describe("moeShapeFromMetadata", () => {
+  it("rejects fractional block counts before computing a pinned layer count", () => {
+    expect(moeShapeFromMetadata({ ...QWEN3_30B_A3B, blockCount: 3.5 }, QWEN3_30B_BYTES)).toBeNull();
+  });
+
   it("is null for a dense model", () => {
     expect(moeShapeFromMetadata(DENSE, 8e9)).toBeNull();
   });
@@ -74,6 +78,18 @@ const base = {
 };
 
 describe("decideCpuMoeLayers", () => {
+  it("omits a fractional pin supplied directly", () => {
+    expect(decideCpuMoeLayers({ ...base, preference: 2.5, deviceBudgetBytes: 0 }).layers).toBe(0);
+  });
+
+  it.each([
+    [Infinity, 0],
+    [GIB, -Infinity],
+    [Number.MAX_VALUE, -Number.MAX_VALUE],
+  ])("omits auto offload for an unrepresentable memory deficit (%s, %s)", (kvBytes, deviceBudgetBytes) => {
+    expect(decideCpuMoeLayers({ ...base, kvBytes, deviceBudgetBytes }).layers).toBe(0);
+  });
+
   it("adds nothing when the model and its cache fit the GPU", () => {
     const d = decideCpuMoeLayers({ ...base, deviceBudgetBytes: 2 * GIB });
     expect(d.layers).toBe(0);

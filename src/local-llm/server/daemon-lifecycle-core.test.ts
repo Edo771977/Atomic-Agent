@@ -1,3 +1,4 @@
+import { installedPlacementBuild } from "../core/core-moe-backend.js";
 import { createHash } from "node:crypto";
 import { CoreRequestError } from "../core/core-client.js";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
@@ -21,10 +22,11 @@ import { readThroughputRecord, startDaemon } from "./daemon-lifecycle.js";
 import { describeServerFault } from "./server-fault.js";
 
 const MODEL = "qwen-3.5-4b";
+const HOST_BUILD = [process.platform, process.arch].join("-");
 
 /** Core installed with a backend whose llama-server is `script`, and the model on disk. */
 function stage(dataDir: string, script: string[]): { runs: string } {
-  const binDir = join(coreVersionDir(dataDir, CORE_VERSION), "data", "llamacpp", "backends", "b9001", "macos-arm64", "build", "bin");
+  const binDir = join(coreVersionDir(dataDir, CORE_VERSION), "data", "llamacpp", "backends", "b9001", HOST_BUILD, "build", "bin");
   mkdirSync(binDir, { recursive: true });
   const bin = join(binDir, process.platform === "win32" ? "llama-server.exe" : "llama-server");
   const runs = join(dataDir, "runs");
@@ -32,7 +34,7 @@ function stage(dataDir: string, script: string[]): { runs: string } {
   writeFileSync(bin, ["#!/bin/sh", `echo "core $*" >> '${runs}'`, ...script].join("\n"), { mode: 0o755 });
   writeFileSync(
     join(coreVersionDir(dataDir, CORE_VERSION), "backend.json"),
-    JSON.stringify({ coreVersion: CORE_VERSION, provider: "llamacpp", version: "b9001", backend: "macos-arm64", binary: bin, installedAt: "2026-10-12T00:00:00.000Z" }),
+    JSON.stringify({ coreVersion: CORE_VERSION, provider: "llamacpp", version: "b9001", backend: HOST_BUILD, binary: bin, placementBuild: installedPlacementBuild(bin), installedAt: "2026-10-12T00:00:00.000Z" }),
   );
   const model = getLocalModelDef(MODEL);
   const modelPath = resolveModelFilePath(dataDir, model.id, model.filename);

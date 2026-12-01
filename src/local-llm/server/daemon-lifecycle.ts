@@ -18,7 +18,7 @@ import { withChatStartPending } from "./chat-start-pending.js";
 import type { LocalLegRole } from "./worker-slots.js";
 import { holdEmbeddingForLowMemory, type EmbeddingMemoryVerdict } from "./embedding-memory-gate.js";
 import { MAX_AUTO_SLOTS, resolveConfiguredSlots } from "./worker-slots.js";
-import { currentRunLog } from "./server-fault.js";
+import { currentRunLog, describeServerFault } from "./server-fault.js";
 import { readLogTail } from "./log-tail.js";
 import {
   promptCacheFingerprint,
@@ -42,6 +42,7 @@ import {
   openSync,
   readFileSync,
   realpathSync,
+  statSync,
   unlinkSync,
   writeFileSync,
   writeSync,
@@ -975,7 +976,7 @@ export async function resolveEffectiveContextSize(
         1024 *
         1024
       : null;
-  const kvBudgetBytes = budgetBytes(true);
+  const kvBudgetBytes = opts.configured > 0 ? null : budgetBytes(true);
   const reserveNote =
     freeVramMiB !== null && freeVramMiB > 0 && opts.configured <= 0
       ? `reserved ${computeReserveMiB} MiB beside weights and KV cache for ${sized.slots} slot(s)` +
@@ -1343,7 +1344,7 @@ export async function startDaemon(
 
 async function startDaemonNow(
   opts: DaemonStartOptions,
-  retryLoad?: { identity: string; deadline: number },
+  retryLoad?: { identity: string; deadline: number; instanceId?: string },
 ): Promise<DaemonStartResult> {
   // A crashed Core may have left its model running on our pid mirror and
   // port: a new Core reaps it before this start reads either.
@@ -1407,6 +1408,7 @@ async function startDaemonNow(
   const prefixReuse = header ? classifyPrefixReuse(header) : null;
   const completionMaxTokens =
     opts.completionMaxTokens ?? readConfiguredCompletionMaxTokens();
+  const expertShape = header ? moeShapeFromMetadata(header, model.fileSizeGb * 1e9) : null;
   const {
     contextSize,
     autoContextCeiling,
@@ -1418,7 +1420,7 @@ async function startDaemonNow(
     reserveNote,
   } = await resolveEffectiveContextSize(device, model, {
     configured: opts.contextSize ?? 0,
-    measurePlacementMemory: placementIdentity !== null && opts.cpuMoe === "auto",
+    measurePlacementMemory: placementIdentity !== null && expertShape !== null && opts.cpuMoe === "auto",
     hasMmproj: Boolean(opts.mmprojFile),
     kvLayout,
     listDevices,
@@ -1475,7 +1477,7 @@ async function startDaemonNow(
   // some layers' experts in system RAM instead of whole layers.
   const cpuMoe = decideCpuMoeLayers({
     preference: placementIdentity ? opts.cpuMoe ?? "off" : "off",
-    shape: header ? moeShapeFromMetadata(header, model.fileSizeGb * 1e9) : null,
+    shape: expertShape,
     device,
     sharesSystemMemory,
     deviceBudgetBytes,
@@ -1572,8 +1574,11 @@ async function startDaemonNow(
     // the managed server's. Without this marker they would scope by the
     // last llama-server-engine launch and report its stale faults. Best
     // effort: a log that cannot be written must not fail the start.
+    const logPath = resolveLogFilePath(opts.dataDir);
+    let loadLogStart: number | undefined;
     try {
-      appendFileSync(resolveLogFilePath(opts.dataDir), launchNotes);
+      appendFileSync(logPath, launchNotes);
+      if (cpuMoe.layers > 0) loadLogStart = statSync(logPath).size;
     } catch {
       /* no marker: faults stay unscoped, as before */
     }
@@ -1588,7 +1593,13 @@ async function startDaemonNow(
         ...(opts.signal ? { signal: opts.signal } : {}),
       });
     } catch (err) {
-      const retry = cpuMoeRetryOptions(opts, cpuMoe.layers, err);
+      const retry = cpuMoeRetryOptions(opts, cpuMoe.layers, err, () => {
+        if (loadLogStart === undefined) return false;
+        try {
+          const added = statSync(logPath).size - loadLogStart;
+          return added > 0 && describeServerFault(readLogTail(logPath, Math.min(added, 64 * 1024)).text)?.kind === "out_of_memory";
+        } catch { return false; }
+      });
       if (!retry || !placement || performance.now() >= placement.deadline || cpuMoeBackendIdentity(opts.dataDir) !== placement.identity) throw err;
       appendCpuMoeRetryNote(opts.dataDir);
       return startDaemonNow(retry, placement);

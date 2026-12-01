@@ -50,14 +50,22 @@ export class CoreChangedError extends Error {
 
 export class CoreControlClient {
   constructor(readonly base: string, private readonly token: string, readonly version: string,
-    readonly instanceId: string, private readonly request: typeof fetch = fetch) {}
+    readonly instanceId: string, private readonly request: typeof fetch = fetch, private readonly signal?: AbortSignal) {}
+
+  /** Bound preparation on an older Core without changing the live client's cleanup calls. */
+  withSignal(signal?: AbortSignal): CoreControlClient {
+    return signal ? new CoreControlClient(this.base, this.token, this.version, this.instanceId, this.request,
+      this.signal ? AbortSignal.any([this.signal, signal]) : signal) : this;
+  }
 
   async call<T>(path: string, body?: unknown, opts: { method?: string; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<T> {
+    const signal = this.signal && opts.signal ? AbortSignal.any([this.signal, opts.signal]) : this.signal ?? opts.signal;
+    signal?.throwIfAborted();
     const response = await this.request(`${this.base}/atomic/v1${path}`, {
       method: opts.method ?? (body === undefined ? "GET" : "POST"),
       headers: { Authorization: `Bearer ${this.token}`, "Content-Type": "application/json" },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(opts.timeoutMs ?? 15_000)]) : AbortSignal.timeout(opts.timeoutMs ?? 15_000),
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(opts.timeoutMs ?? 15_000)]) : AbortSignal.timeout(opts.timeoutMs ?? 15_000),
       redirect: "error",
     });
     // A proxy or a crashed handler may answer a 5xx without JSON; the status still decides retries.
@@ -127,6 +135,7 @@ export async function connectCore(dataDir: string, version: string, signal?: Abo
      lock (restarted, upgraded, started by another app at the same moment)
      is reached by reading the lock again. */
   for (let attempt = 1; ; attempt++) {
+    signal?.throwIfAborted();
     try {
       return await connectCoreOnce(dataDir, version, signal);
     } catch (err) {
@@ -166,11 +175,14 @@ export interface EnsureCoreOptions { retireSessions?: boolean }
 
 /** The CLI-scoped daemon survives one-shot model commands; Core owns its lock and child journal. */
 export async function ensureCore(dataDir: string, version: string, signal?: AbortSignal, opts: EnsureCoreOptions = {}): Promise<CoreControlClient> {
+  signal?.throwIfAborted();
   let client: CoreControlClient;
   try { client = await startCore(dataDir, version, signal); }
   catch (err) { throw toCoreUnavailable(err, "start", signal); }
-  if (version === CORE_VERSION) await retireOlderCores(dataDir, connectCore, { retireSessions: opts.retireSessions === true });
-  await applyPendingEmbeddingDisable(dataDir, version, client);
+  if (version === CORE_VERSION) await retireOlderCores(dataDir, connectCore, { retireSessions: opts.retireSessions === true, ...(signal ? { signal } : {}) });
+  signal?.throwIfAborted();
+  await applyPendingEmbeddingDisable(dataDir, version, signal ? client.withSignal(signal) : client);
+  signal?.throwIfAborted();
   return client;
 }
 
@@ -207,16 +219,18 @@ const sessionsRetiredDataDirs = new Set<string>();
  * client keeps running. Callers hold the engine operation lock (every
  * ensureCore caller does).
  */
-export async function retireOlderCores(dataDir: string, connect: typeof connectCore = connectCore, opts: { retireSessions?: boolean } = {}): Promise<void> {
+export async function retireOlderCores(dataDir: string, connect: typeof connectCore = connectCore, opts: { retireSessions?: boolean; signal?: AbortSignal } = {}): Promise<void> {
   const retireSessions = opts.retireSessions === true && !sessionsRetiredDataDirs.has(dataDir);
   if (retiredDataDirs.has(dataDir) && !retireSessions) return;
   retiredDataDirs.add(dataDir);
   if (retireSessions) sessionsRetiredDataDirs.add(dataDir);
   for (const version of CORE_VERSIONS) {
+    opts.signal?.throwIfAborted();
     if (version === CORE_VERSION) continue;
     try {
-      const client = await connect(dataDir, version);
-      if (!client) continue;
+      const connected = await (opts.signal ? connect(dataDir, version, opts.signal) : connect(dataDir, version));
+      if (!connected) continue;
+      const client = opts.signal ? connected.withSignal(opts.signal) : connected;
       if (retireSessions) await unloadRetiredCoreSessions(dataDir, client).catch(() => {});
       await shutdownIdleCoreClient(client);
     } catch { /* best effort: an older Core that will not answer is left alone */ }
@@ -224,8 +238,10 @@ export async function retireOlderCores(dataDir: string, connect: typeof connectC
 }
 
 async function startCore(dataDir: string, version: string, signal?: AbortSignal): Promise<CoreControlClient> {
-  const existing = await connectCore(dataDir, version);
+  signal?.throwIfAborted();
+  const existing = await (signal ? connectCore(dataDir, version, signal) : connectCore(dataDir, version));
   if (existing) return existing;
+  signal?.throwIfAborted();
   const binary = coreBinary(dataDir, version);
   if (!existsSync(binary)) throw new CoreUnavailableError({ stage: "start", reasonCode: "not_installed", detail: "it is not installed yet" });
   mkdirSync(coreDataDir(dataDir, version), { recursive: true, mode: 0o700 });
@@ -246,7 +262,7 @@ async function startCore(dataDir: string, version: string, signal?: AbortSignal)
   while (Date.now() < deadline) {
     signal?.throwIfAborted();
     if (spawnError) throw new CoreUnavailableError({ stage: "start", reasonCode: "spawn", detail: spawnError.message, cause: spawnError });
-    const client = await connectCore(dataDir, version);
+    const client = await (signal ? connectCore(dataDir, version, signal) : connectCore(dataDir, version));
     if (client) return client;
     await delay(150, undefined, signal ? { signal } : {});
   }
@@ -256,11 +272,11 @@ async function startCore(dataDir: string, version: string, signal?: AbortSignal)
 /** Every operation keeps a lease until it settles, including long downloads and model loads. */
 export async function withCoreClient<T>(dataDir: string, version: string, fn: (client: CoreControlClient, clientId: string) => Promise<T>, signal?: AbortSignal, opts: EnsureCoreOptions = {}): Promise<T> {
   try {
-    return await withCoreLease(await ensureCore(dataDir, version, signal, opts), fn);
+    return await withCoreLease(await ensureCore(dataDir, version, signal, opts), fn, signal);
   } catch (err) {
     // ATO-1233: Core changed under the operation; connect to the one running now and do it once more.
     if (!isCoreChanged(err) || signal?.aborted) throw err;
-    return withCoreLease(await ensureCore(dataDir, version, signal, opts), fn);
+    return withCoreLease(await ensureCore(dataDir, version, signal, opts), fn, signal);
   }
 }
 
@@ -276,8 +292,12 @@ export function isCoreChanged(err: unknown): boolean {
 export interface CoreLease { id: string; release: () => Promise<void> }
 
 /** Take a client lease: Core neither shuts down idle nor counts itself unused while one is held. */
-export async function acquireCoreLease(client: CoreControlClient): Promise<CoreLease> {
-  const lease = await client.call<{ client: { id: string }; heartbeat_interval_ms: number }>("/clients", { name: "Atomic Agent", pid: process.pid });
+export async function acquireCoreLease(client: CoreControlClient, signal?: AbortSignal): Promise<CoreLease> {
+  signal?.throwIfAborted();
+  const body = { name: "Atomic Agent", pid: process.pid };
+  const lease = await (signal
+    ? client.call<{ client: { id: string }; heartbeat_interval_ms: number }>("/clients", body, { signal })
+    : client.call<{ client: { id: string }; heartbeat_interval_ms: number }>("/clients", body));
   const id = lease.client.id;
   const timer = setInterval(() => { void client.call(`/clients/${encodeURIComponent(id)}/heartbeat`, {}).catch(() => {}); }, Math.max(1000, lease.heartbeat_interval_ms));
   timer.unref();
@@ -291,8 +311,8 @@ export async function acquireCoreLease(client: CoreControlClient): Promise<CoreL
 }
 
 /** Hold a client lease on an already connected Core while `fn` runs. */
-export async function withCoreLease<T>(client: CoreControlClient, fn: (client: CoreControlClient, clientId: string) => Promise<T>): Promise<T> {
-  const lease = await acquireCoreLease(client);
-  try { return await fn(client, lease.id); }
+export async function withCoreLease<T>(client: CoreControlClient, fn: (client: CoreControlClient, clientId: string) => Promise<T>, signal?: AbortSignal): Promise<T> {
+  const lease = await acquireCoreLease(client, signal);
+  try { signal?.throwIfAborted(); return await fn(client, lease.id); }
   finally { await lease.release(); }
 }

@@ -23,6 +23,8 @@ export interface CoreBackend {
   version: string;
   backend: string;
   binary: string;
+  /** Digest and host recorded when Core installed its selected build. */
+  placementBuild?: string;
   installedAt: string;
 }
 export interface CoreSession {

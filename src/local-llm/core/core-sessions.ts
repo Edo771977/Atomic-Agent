@@ -1,5 +1,5 @@
 import { cpuMoeBackendIdentity } from "./core-moe-backend.js";
-import { withCoreOperation } from "./core-operation.js";
+import { CORE_OPERATION_WAIT_MS, withCoreOperation } from "./core-operation.js";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CoreUnavailableError } from "./core-errors.js";
@@ -8,7 +8,7 @@ import { activeCoreVersion, coreLoopbackPort, isSupportedCoreVersion, coreRoot, 
 import { connectCore, ensureCore, withCoreClient } from "./core-client.js";
 import { shutdownIdleCoreClient } from "./core-idle.js";
 import { noteReleaseTimeout, RELEASE_WAIT_MS, waitForProcessRelease } from "../server/process-release.js";
-import { settlePendingExit, settleUnloadedSession, waitForPendingExitOnPort } from "./core-pending-exit.js";
+import { PENDING_EXIT_WAIT_MS, settlePendingExit, settleUnloadedSession, waitForPendingExitOnPort } from "./core-pending-exit.js";
 import { withCoreProcessIdentity } from "./core-process-identity.js";
 import { readCoreRecordSettled } from "./core-record-read.js";
 import { managedListenerAllowsCredentials } from "../server/managed-listener-identity.js";
@@ -57,27 +57,58 @@ export async function loadCoreSession(dataDir: string, options: {
   signal?: AbortSignal;
   /** Bound for an unloaded server still holding `port` (ATO-1748); `PENDING_EXIT_WAIT_MS` by default. */
   pendingExitWaitMs?: number;
-  placement?: { identity: string; deadline: number };
+  placement?: { identity: string; deadline: number; instanceId?: string };
   /** Windows release wait after cancellation unloads a newly created session. */
   releaseWaitMs?: number;
 }): Promise<CoreSession> {
-  return withCoreOperation(dataDir, async () => {
+  const deadlineController = new AbortController();
+  const remaining = () => {
+    options.signal?.throwIfAborted();
+    const ms = options.placement ? Math.floor(options.placement.deadline - performance.now()) : CORE_MODEL_LOAD_TIMEOUT_MS;
+    if (!Number.isFinite(ms) || ms <= 0) throw new DOMException("Model load deadline reached", "TimeoutError");
+    return ms;
+  };
+  const initialRemaining = remaining();
+  const timer = options.placement ? setTimeout(() => deadlineController.abort(new DOMException("Model load deadline reached", "TimeoutError")), initialRemaining) : undefined;
+  timer?.unref();
+  const preparationSignal = options.placement
+    ? options.signal ? AbortSignal.any([options.signal, deadlineController.signal]) : deadlineController.signal
+    : options.signal;
+  try {
+  return await withCoreOperation(dataDir, async () => {
+  remaining();
   const backend = readCoreBackend(dataDir);
   if (!backend) throw new CoreUnavailableError({ stage: "start", reasonCode: "not_installed", detail: "its inference backend is not installed yet" });
+  const verifyBackend = () => {
+    if (options.placement && (cpuMoeBackendIdentity(dataDir, backend) !== options.placement.identity ||
+        cpuMoeBackendIdentity(dataDir) !== options.placement.identity)) throw new Error("Atomic Core backend changed before load");
+  };
+  verifyBackend();
   // Wait before opening Core: a new Core may reap journaled children on startup.
-  await waitForPendingExitOnPort(dataDir, options.port, options.pendingExitWaitMs);
+  await waitForPendingExitOnPort(dataDir, options.port, options.placement ? Math.min(options.pendingExitWaitMs ?? PENDING_EXIT_WAIT_MS, remaining()) : options.pendingExitWaitMs);
+  remaining();
   const previous = readCoreJson<CoreSessionRecord>(coreSessionPath(dataDir, options.role));
   if (previous?.awaitingExit && previous.port !== options.port) {
-    await waitForPendingExitOnPort(dataDir, previous.port, options.pendingExitWaitMs);
+    await waitForPendingExitOnPort(dataDir, previous.port, options.placement ? Math.min(options.pendingExitWaitMs ?? PENDING_EXIT_WAIT_MS, remaining()) : options.pendingExitWaitMs);
   }
+  remaining();
+  verifyBackend();
+  remaining();
   return withCoreClient(dataDir, backend.coreVersion, async client => {
+    remaining();
+    verifyBackend();
+    if (options.placement) {
+      if (typeof client.instanceId !== "string" || !client.instanceId) throw new Error("Atomic Core did not identify its instance before load");
+      if (options.placement.instanceId !== undefined && options.placement.instanceId !== client.instanceId) throw new Error("Atomic Core instance changed before retry");
+      options.placement.instanceId = client.instanceId;
+    }
     // An earlier stop left a server that had not exited on this port: a new one
     // beside it would leave our client meeting the old key's server (ATO-1748).
     const path = `/models/${backend.provider}/${encodeURIComponent(options.modelId)}`;
-    const before = (await client.snapshot()).sessions.find(s => s.provider === backend.provider && s.model_id === options.modelId);
-    const remaining = options.placement ? Math.floor(options.placement.deadline - performance.now()) : CORE_MODEL_LOAD_TIMEOUT_MS;
-    if (remaining <= 0) throw new DOMException("Model load deadline reached", "TimeoutError");
-    if (options.placement && cpuMoeBackendIdentity(dataDir) !== options.placement.identity) throw new Error("Atomic Core backend changed before load");
+    remaining();
+    const before = (await client.snapshot(undefined, preparationSignal)).sessions.find(s => s.provider === backend.provider && s.model_id === options.modelId);
+    verifyBackend();
+    const loadRemaining = remaining();
     const cancel = () => { void client.call(`${path}/load/cancel`, {}).catch(() => {}); };
     options.signal?.addEventListener("abort", cancel, { once: true });
     try {
@@ -88,10 +119,10 @@ export async function loadCoreSession(dataDir: string, options: {
         port: options.port,
         isEmbedding: options.role === "embedding",
         bypassAutoUnload: true,
-        timeoutSecs: Math.min(180, Math.ceil(remaining / 1000)),
+        timeoutSecs: Math.min(180, Math.ceil(loadRemaining / 1000)),
         logPath: join(dataDir, options.role === "embedding" ? "llama-embed.log" : "llama-server.log"),
         overrides: { ...coreLoadOverrides(options.args), version_backend: `${backend.version}/${backend.backend}` },
-      }, { timeoutMs: remaining });
+      }, { timeoutMs: loadRemaining });
       options.signal?.throwIfAborted();
       const s = result.session;
       if (!Number.isInteger(s.pid) || s.pid <= 0 || s.port !== options.port || s.model_id !== options.modelId || s.model_path !== options.modelPath || s.is_embedding !== (options.role === "embedding") || typeof s.api_key !== "string" || !s.api_key) {
@@ -122,8 +153,14 @@ export async function loadCoreSession(dataDir: string, options: {
       }
       throw err;
     } finally { options.signal?.removeEventListener("abort", cancel); }
-  }, options.signal, { retireSessions: true });
-  });
+  }, preparationSignal, { retireSessions: true });
+  }, { ...(options.placement ? { waitMs: Math.min(CORE_OPERATION_WAIT_MS, initialRemaining) } : {}), ...(preparationSignal ? { signal: preparationSignal } : {}) });
+  } catch (err) {
+    // Node's cancellable lock polling wraps the reason in an AbortError.
+    options.signal?.throwIfAborted();
+    if (deadlineController.signal.aborted) throw deadlineController.signal.reason;
+    throw err;
+  } finally { if (timer !== undefined) clearTimeout(timer); }
 }
 
 /**

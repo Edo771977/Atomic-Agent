@@ -64,7 +64,8 @@ export function moeShapeFromMetadata(meta: GgufMetadata, fileBytes: number): Moe
   const expertCount = keyNumber(meta, "expert_count");
   const blockCount = meta.blockCount;
   const d = meta.embeddingLength;
-  if (expertCount === null || expertCount < 2 || !blockCount || !d || fileBytes <= 0) return null;
+  if (expertCount === null || expertCount < 2 || !d || fileBytes <= 0) return null;
+  if (blockCount === null || !Number.isSafeInteger(blockCount) || blockCount <= 0) return null;
   const expertFf = keyNumber(meta, "expert_feed_forward_length") ?? keyNumber(meta, "feed_forward_length");
   if (expertFf === null) return null;
   const leadingDenseLayers = Math.min(
@@ -126,6 +127,7 @@ export function decideCpuMoeLayers(input: CpuMoeDecisionInput): CpuMoeDecision {
   if (input.device === "cpu") return { layers: 0, reason: "cpu-moe: not used, CPU-only launch" };
   if (shape === null) return { layers: 0, reason: "cpu-moe: not used, not a mixture-of-experts model" };
   if (typeof preference === "number") {
+    if (!isCpuMoePreference(preference)) return { layers: 0, reason: "cpu-moe: invalid pinned layer count" };
     const layers = Math.min(preference, shape.blockCount);
     return { layers, reason: `cpu-moe: experts of the first ${layers} layers on the CPU (pinned)` };
   }
@@ -136,6 +138,7 @@ export function decideCpuMoeLayers(input: CpuMoeDecisionInput): CpuMoeDecision {
     return { layers: 0, reason: "cpu-moe: not used, free GPU memory unknown" };
   }
   const shortBytes = input.kvBytes + CPU_MOE_MARGIN_BYTES - input.deviceBudgetBytes;
+  if (!Number.isFinite(shortBytes)) return { layers: 0, reason: "cpu-moe: unknown GPU memory deficit" };
   if (shortBytes <= 0) return { layers: 0, reason: "cpu-moe: not needed, the model fits the GPU" };
   if (shape.expertBytesPerLayer <= 0) {
     return { layers: 0, reason: "cpu-moe: not used, expert size unknown" };
@@ -166,6 +169,7 @@ export function cpuMoeRetryOptions<T extends { cpuMoe?: CpuMoePreference; signal
   opts: T,
   layers: number,
   err: unknown,
+  currentLoadOutOfMemory?: () => boolean,
 ): (T & { cpuMoe: "off" }) | null {
   if (!Number.isSafeInteger(layers) || layers <= 0) return null;
   if (opts.cpuMoe !== "auto") return null;
@@ -173,6 +177,10 @@ export function cpuMoeRetryOptions<T extends { cpuMoe?: CpuMoePreference; signal
   if (!(err instanceof Error) || err.name === "AbortError" || err.name === "TimeoutError") return null;
   const status = (err as { status?: number }).status;
   if (status !== undefined && status !== 500 && status !== 507) return null;
+  const code = (err as { code?: unknown }).code;
+  if (code === "OUT_OF_MEMORY") return { ...opts, cpuMoe: "off" };
+  if (code !== undefined && code !== "MODEL_LOAD_FAILED") return null;
+  if (code === "MODEL_LOAD_FAILED" && currentLoadOutOfMemory?.()) return { ...opts, cpuMoe: "off" };
   if (!/out of (?:device |gpu )?memory|failed to allocate|(?:gpu|cuda|buffer) allocation failed|(?:unknown|unrecognized|invalid) (?:argument|option)[^\r\n]*--n-cpu-moe/i.test(err.message)) return null;
   return { ...opts, cpuMoe: "off" };
 }
