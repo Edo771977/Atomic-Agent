@@ -38,6 +38,8 @@ export const externalCriticalFiles = [
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
   'src/error-reporting/socket-error.test.ts',
+  'src/error-reporting/llm-failure-port-taken-tags.test.ts',
+  'src/runtime/composition/llm-failure-context-port-taken.test.ts',
   'src/error-reporting/error-reporter-stdio-guard.test.ts',
   'src/llm/loopback-socket-mark.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
