@@ -43,6 +43,14 @@ describe("the reply reserve the context panel shows", () => {
     expect(replyReserveShown(0, 32_768, 20_000, 5853)).toBe(0);
   });
 
+  it("uses the recorded reserve for a bounded reasoning budget", () => {
+    expect(replyReserveShown(16_384, 16_384, 5000, 5024)).toBe(5024);
+  });
+
+  it.each([NaN, -1, Infinity])("falls back for an invalid persisted reserve %s", reserve => {
+    expect(replyReserveShown(16_384, 16_384, 5000, reserve)).toBe(4096);
+  });
+
   it("reaches the panel's view from the last prompt's snapshot", () => {
     const state = {
       ...createInitialTuiState(fakeSession()),

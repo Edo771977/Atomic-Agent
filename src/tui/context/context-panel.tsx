@@ -273,8 +273,9 @@ export function replyReserveShown(
   budgetReserve?: number,
 ): number {
   if (replyCap === null || replyCap <= 0) return 0;
-  const full = effectiveReplyReserve(replyCap, contextWindow);
-  const planned = budgetReserve !== undefined ? Math.min(budgetReserve, full) : full;
+  const planned = budgetReserve !== undefined && Number.isFinite(budgetReserve) && budgetReserve >= 0
+    ? Math.min(budgetReserve, replyCap)
+    : effectiveReplyReserve(replyCap, contextWindow);
   return Math.min(planned, Math.max(0, contextWindow - promptTokens));
 }
 
