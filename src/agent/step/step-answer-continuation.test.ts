@@ -54,6 +54,7 @@ function replyArray(text: string): string {
 }
 
 interface Run {
+  onFixtureEvent?: (event: StepEvent) => void;
   script: Array<CompletionResult | Error | ((params: LlmStreamParams) => CompletionResult)>;
   transport?: ToolCallTransport;
   profile?: ModelProfile;
@@ -88,7 +89,7 @@ function harness(run: Run) {
         toolTransport: run.transport ?? "grammar",
         toolCallAdapter: null,
         supportsSlotAffinity: false,
-        onEvent: (event) => events.push(event),
+        onEvent: (event) => { events.push(event); run.onFixtureEvent?.(event); },
         llmComplete: async (params) => {
           requests.push(params);
           const next = run.script[requests.length - 1];
@@ -303,4 +304,23 @@ describe("a local thinking model's reply cap (ATO-1031)", () => {
       truncation: { cause: "reply_cap", requestedMaxTokens: THINKING_REPLY_CAP },
     });
   });
+});
+it("W40.2a R1 omits incomplete request-wall samples on a real executeStep continuation", async () => {
+  const { WorkerRunCollector } = await import("../../tools/fusion/worker-result.js");
+  let clock = 0;
+  const collector = new WorkerRunCollector({ now: () => clock });
+  const h = harness({ toolRole: "builder", onFixtureEvent: event => collector.observe({ type: "llm_event", event }), script: [
+    () => { clock += 2_000; return cutAtCap('[{"tool":"reply","args":{"text":"First half', {
+      timing: { promptMs: 0, predictedMs: 0, promptTokens: 100, predictedTokens: 16_384 },
+    }); },
+    () => { clock += 10_000; return done(replyArray(" and its conclusion.") + "}}]", {
+      timing: { promptMs: 0, predictedMs: 0, promptTokens: 100, predictedTokens: 100 },
+    }); },
+  ] });
+  const outcome = await h.step();
+  expect(h.requests).toHaveLength(2);
+  expect(outcome.terminal).toBe("turn");
+  const row = collector.finish({ id: "fixture", title: "fixture", reason: "reply", stepCount: 1, durationMs: 12_000 });
+  expect(row.localTokens?.predictedTokens).toBe(16_484);
+  expect(row.generation).toBeUndefined();
 });

@@ -616,12 +616,20 @@ export class WorkerRunCollector {
   }): void {
     const sentAt = this.requestSentAt;
     this.requestSentAt = undefined;
-    const tokens = completion.usage?.completionTokens ?? completion.timing?.predictedTokens ?? 0;
-    if (!Number.isFinite(tokens) || tokens <= 0) return;
+    const tokens = completion.usage?.completionTokens ?? completion.timing?.predictedTokens;
+    if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens < 0) {
+      this.generationAmbiguous = true;
+      return;
+    }
     const decodeMs = completion.timing?.predictedMs ?? 0;
     const ms = Number.isFinite(decodeMs) && decodeMs > 0
       ? decodeMs : sentAt === undefined ? 0 : this.now() - sentAt;
-    if (!Number.isFinite(ms) || ms <= 0) return;
+    if (!Number.isFinite(ms) || ms <= 0) {
+      // Continuation/repair may complete without another prompt_built.
+      // A partial task numerator/denominator would overstate its speed.
+      this.generationAmbiguous = true;
+      return;
+    }
     const basis = Number.isFinite(decodeMs) && decodeMs > 0 ? "decode" : "request-wall";
     if (this.generationBasis === undefined) this.generationBasis = basis;
     else if (this.generationBasis !== basis) this.generationBasis = "mixed";

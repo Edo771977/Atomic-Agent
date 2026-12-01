@@ -96,6 +96,22 @@ describe("W40.2a generation measurements", () => {
     timing: { promptMs: 0, promptTokens: 100, predictedTokens: tokens, predictedMs: ms },
   } } });
 
+  it("W40.2a R1 omits the whole sample if a repair completion has no observable span", () => {
+    const collector = new WorkerRunCollector();
+    collector.observe(decode(60, 2_000));
+    collector.observe(decode(100, 0));
+    const row = finish(collector);
+    expect(row.localTokens?.predictedTokens).toBe(160);
+    expect(row.generation).toBeUndefined();
+  });
+
+  it("W40.2a R1 retains measurable zero-output spans in the task time", () => {
+    const collector = new WorkerRunCollector();
+    collector.observe(decode(60, 2_000));
+    collector.observe(decode(0, 2_000));
+    expect(finish(collector).generation).toMatchObject({ tokens: 60, ms: 4_000 });
+  });
+
   it("sums decode spans rather than task and tool wall time, without synthetic usage", () => {
     let clock = 0;
     const collector = new WorkerRunCollector({ now: () => clock });
