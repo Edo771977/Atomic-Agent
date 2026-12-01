@@ -72,7 +72,7 @@ function client(id: string) {
   return {
     instanceId: id,
     snapshot: vi.fn(async () => ({ sessions: [] })),
-    call: vi.fn(async (path: string, _body?: unknown, _opts?: { timeoutMs?: number }) => {
+    call: vi.fn(async (path: string, _body?: unknown, _opts?: { timeoutMs?: number }): Promise<unknown> => {
       if (path.endsWith("/load")) throw new Error("GPU allocation failed");
       return { cancelled: true };
     }),
