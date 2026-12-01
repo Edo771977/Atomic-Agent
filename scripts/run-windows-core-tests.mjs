@@ -236,10 +236,7 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
-  'src/config/state-credential-paths.test.ts',
-  'src/tools/read-scope/secret-directories.test.ts',
-  'src/tools/read-scope/recursive-readers.test.ts',
-  'src/tools/read-scope/padded-paths.test.ts',
+  'src/tui/commands/keys-help.test.ts',
   'src/atomic-mail/agent-email-address.test.ts',
   'src/cli/trace-command.test.ts',
   'src/llm/provider/subscription-cli/vendor-node-options.test.ts',
@@ -313,6 +310,10 @@ export const supplementalFiles = [
   'src/approval/read-scope-grants.test.ts',
   'src/approval/declined-in-turn.test.ts',
   'src/tools/read-scope/read-scope-approval.test.ts',
+  'src/config/state-credential-paths.test.ts',
+  'src/tools/read-scope/secret-directories.test.ts',
+  'src/tools/read-scope/recursive-readers.test.ts',
+  'src/tools/read-scope/padded-paths.test.ts',
   'src/tools/browser/file-url-scope.test.ts',
   'src/tools/browser/browser-approval-gate.test.ts',
   'src/tools/browser/browser-tools.test.ts',
