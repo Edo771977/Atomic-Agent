@@ -30,7 +30,7 @@ function fixture() {
   const path = join(dir, "usage-history.json");
   const store = new UsageHistoryStore({ path, workingDirOf: id => sessions.loadPolicySubject(id)?.workingDir });
   const capture = createUsageHistoryPrivacy({ ledger, snapshot: id => sessions.getSessionUsageIdentity(id), activePrivate: () => false });
-  const observe = createUsageToolObserver({ store, ledger, capture, isKnownTool: name => name === "os.fs.read" });
+  const observe = createUsageToolObserver({ store, capture, isKnownTool: name => name === "os.fs.read" });
   const parsed = (id: string, name = "os.fs.read", index = 0) => observe(id, { type: "llm_event", event: {
     type: "tool_call_parsed", call: { tool: name, args: { path: "/private/argument-secret" } }, batchIndex: index, batchSize: index + 1,
   } });
@@ -57,6 +57,13 @@ it("keeps admission private and revalidates the true owner's birth, ignoring unk
   expect(readFileSync(f.path, "utf8")).not.toMatch(/private|owner|worker|argument|result/);
   f.observe("worker", { type: "loop_completed", reason: "max_steps" }); f.finished("worker");
   expect(Object.values(f.store.read().tools ?? {}).flatMap(Object.values)).toEqual([{ calls: 1, errors: 0 }]);
+});
+
+it("uses the privacy gate's one resolved owner, without borrowing authority from a second ledger edge", () => {
+  const f = fixture(); f.save("direct-owner", true);
+  f.ledger.forward("worker", "direct-owner"); f.ledger.forward("direct-owner", "owner");
+  f.start("worker"); f.parsed("worker"); f.finished("worker");
+  expect(existsSync(f.path)).toBe(false);
 });
 
 it("observes a real executeStep/ToolRegistry invocation once and isolates reporting faults", async () => {

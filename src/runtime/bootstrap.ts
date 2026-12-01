@@ -677,7 +677,7 @@ export async function createAgentRuntime(
   }
 
   const budgetNotices = new RequestBudgetNotices(emitAgentLoopEventFor);
-  let captureUsageHistory: (id: string | undefined) => (() => boolean) | undefined = () => undefined;
+  let captureUsageHistory: ReturnType<typeof createUsageHistoryPrivacy> = () => undefined;
   const { prepareLocalLink, llmComplete, llmCompleteStream, dailySpendLimit, beginUsageHistory } = connectRuntimeFallback(options, {
     fallbackChain, resolveActiveLlmSlice, localBackend: connectedLocal.localBackend, profileManager,
     costAccumulator, turnUsageMeter, sessionUsage, dailySpend, resolveModelPricing, resolveCatalogContextWindow,
@@ -1201,7 +1201,7 @@ export async function createAgentRuntime(
   // Issue #29: no error report leaves while an incognito chat is open.
   captureUsageHistory = createUsageHistoryPrivacy({ ledger: sessionUsage,
     snapshot: id => sessionStore.getSessionUsageIdentity(id), activePrivate: incognitoSessions.hasOpenMark });
-  observeUsageTool = createUsageToolObserver({ store: usageHistory, ledger: sessionUsage,
+  observeUsageTool = createUsageToolObserver({ store: usageHistory,
     capture: id => captureUsageHistory(id), isKnownTool: name => toolRegistry.has(name) });
   observability.setErrorReportGate(incognitoSessions.anyOpen);
   const runTurn: typeof runQueuedTurn = (session, ...rest) => {

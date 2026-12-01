@@ -18,6 +18,7 @@ import { StructuredLogger } from "../../tracing/structured-logger.js";
 import { OpenAiHttpError } from "../../llm/provider/openai/openai-http.js";
 import { DailySpendStore } from "../../session/daily-spend.js";
 import { UsageHistoryStore } from "../../session/usage-history.js";
+import { usageProjectRef } from "../../session/usage-project-key.js";
 import { EMPTY_SESSION_USAGE, SessionUsageLedger } from "../../session/usage-meter.js";
 import { DailySpendLimitError } from "../../llm/reliability/spend-limit-error.js";
 import { connectRuntimeFallback, connectRuntimeProviders, createRuntimeModelContext, createRuntimeProviderReloads, type RuntimeProviders } from "./runtime-inference.js";
@@ -547,7 +548,8 @@ describe("runtime provider/context/fallback/reload phases", () => {
         workingDirOf: (id) => (id === "turn" ? join(dir, "my-project") : null),
       });
       const fixture = fallback();
-      return { usageHistory, deps: { ...fixture.deps, usageHistory, captureUsageHistory: () => () => true } };
+      return { usageHistory, projectDir: join(dir, "my-project"), deps: { ...fixture.deps, usageHistory,
+        captureUsageHistory: (id: string | undefined) => id === undefined ? undefined : Object.assign(() => true, { ownerSessionId: id }) } };
     }
 
     it.each([false, true])("classifies a gateway from the served model, not its unpriced default (stream=%s)", async streaming => {
@@ -603,7 +605,7 @@ describe("runtime provider/context/fallback/reload phases", () => {
       sessionUsage.forward("worker-resumed", "parent");
       const served = providers.providerRegistry.getProvider("served")!;
       vi.spyOn(served, "complete").mockResolvedValue({ ...completion(), usage: { ...completion().usage!, costUsd: 0.3 } });
-      const allowed = vi.fn(() => () => true);
+      const allowed = vi.fn((id: string | undefined) => id === undefined ? undefined : Object.assign(() => true, { ownerSessionId: id }));
       const wired = connectRuntimeFallback({}, { ...fixture.deps, sessionUsage, captureUsageHistory: allowed });
       await wired.llmComplete({ ...params, sessionId: "worker", budgetOwnerSessionId: "parent", providerId: "served" });
       sessionUsage.seed("parent", carried);
@@ -655,7 +657,7 @@ describe("runtime provider/context/fallback/reload phases", () => {
       const wired = connectRuntimeFallback({}, fixture.deps);
       await wired.llmComplete({ ...params, providerId: "local" });
       const file = fixture.usageHistory.read();
-      expect(file.projects?.["2026-11-12"]?.map((p) => [p.label, p.billing, p.inputTokens])).toEqual([["my-project", "local", 300]]);
+      expect(file.projects?.["2026-11-12"]?.map((p) => [p.label, p.billing, p.inputTokens])).toEqual([[usageProjectRef(fixture.projectDir).label, "local", 300]]);
       expect(file.sessions?.["2026-11-12"]).toHaveLength(1);
     });
   });

@@ -1,6 +1,6 @@
 import type { AgentLoopEvent } from "../agent/agent-contract.js";
 import type { UsageHistoryStore, UsageHistoryContext } from "../session/usage-history.js";
-import type { SessionUsageLedger } from "../session/usage-meter.js";
+import type { UsageHistoryPermit } from "./usage-history-privacy.js";
 import { safeUsageId } from "../session/usage-history-projection.js";
 
 interface PendingTool {
@@ -14,8 +14,7 @@ interface PendingTool {
 /** Host event observation only: no dispatch, approval, model callback or inference. */
 export function createUsageToolObserver(deps: {
   store: Pick<UsageHistoryStore, "contextFor" | "recordTool">;
-  ledger: Pick<SessionUsageLedger, "ownerSessionId">;
-  capture: (id: string | undefined) => (() => boolean) | undefined;
+  capture: (id: string | undefined) => UsageHistoryPermit | undefined;
   isKnownTool: (name: string) => boolean;
 }): (actor: string | undefined, event: AgentLoopEvent) => void {
   // One bounded batch per active actor. Keep consumed slots until the step
@@ -41,8 +40,8 @@ export function createUsageToolObserver(deps: {
         if (batch.has(step.batchIndex)) return;
         const tool = step.call.tool;
         if (!safeUsageId(tool) || tool === "reply" || tool === "finish" || !deps.isKnownTool(tool)) return;
-        const owner = deps.ledger.ownerSessionId(actor);
-        const permit = deps.capture(owner);
+        const permit = deps.capture(actor);
+        const owner = permit?.ownerSessionId ?? actor;
         batch.set(step.batchIndex, { tool, owner, permit, context: permit ? deps.store.contextFor(owner) : undefined, consumed: false });
         return;
       }

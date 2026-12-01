@@ -100,6 +100,12 @@ it("an unowned routing partition cannot authorize persistence even if its ID nam
   await f.wired.llmComplete({ sessionId: "enhance:private", prompt: "synthetic", grammar: "", slotId: -1 });
   expect(rows(f.history)).toEqual([]);
 });
+it("does not resolve the ledger twice and borrow an ordinary grandparent for a private direct owner", async () => {
+  const f = fixture(); f.save("direct-owner", true); f.save("other-owner");
+  f.ledger.forward("worker", "direct-owner"); f.ledger.forward("direct-owner", "other-owner");
+  await f.wired.llmComplete({ sessionId: "worker", usageHistoryOwnerSessionId: "worker", prompt: "synthetic", grammar: "", slotId: -1 });
+  expect(rows(f.history)).toEqual([]);
+});
 it.each([false, true])("revalidates the original owner birth at completion (stream=%s)", async streaming => {
   const f = fixture(); const original = f.save("owner");
   let release!: () => void;
