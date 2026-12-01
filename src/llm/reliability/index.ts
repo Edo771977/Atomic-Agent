@@ -135,5 +135,6 @@ export type {
 } from "./fabricated-tool-transcript.js";
 export {
   countTaggedToolCallBlocks,
+  readTaggedToolCallText,
   detectTaggedToolCallText,
 } from "./tagged-tool-call-text.js";

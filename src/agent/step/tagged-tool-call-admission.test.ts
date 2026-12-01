@@ -36,6 +36,36 @@ async function run(content: string, transport: ToolCallTransport, grammarSkipped
 }
 
 describe("tagged call text stays outside dispatch", () => {
+  for (const profile of [PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE]) {
+    for (const transport of ["grammar", "native_tools"] as const) for (const skipped of [false, true]) {
+      for (const width of [3, 4]) it(`preserves quoted valid call JSON (${profile.id}, ${transport}, skipped=${skipped}, fence=${width})`, async () => {
+        const marker = "`".repeat(width);
+        const answer = `Quoted format:\n${marker}xml\n<tool_call>\n[{"tool":"test.noop","args":{}}]\n</tool_call>\n${marker}`;
+        const content = profile === QWEN_THINK_PROFILE && transport === "grammar" ? `Done thinking.</think>\n${answer}` : answer;
+        const { outcome, dispatch, provider } = await run(content, transport, skipped, {}, profile);
+        expect(outcome.terminal).toBe("turn");
+        expect(dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+        expect(outcome.toolCalls[0]?.args.text).toBe(answer);
+        expect(provider).toHaveBeenCalledTimes(1);
+      });
+    }
+  }
+  for (const transport of ["grammar", "native_tools"] as const) for (const skipped of [false, true]) {
+    it(`does not display a tagged quote from open reasoning (${transport}, skipped=${skipped})`, async () => {
+      const content = `${transport === "native_tools" ? "<think>\n" : ""}Plan:\n\`\`\`xml\n<tool_call>\n[{"tool":"test.noop","args":{}}]\n</tool_call>\n\`\`\``;
+      const { outcome, dispatch } = await run(content, transport, skipped, {}, QWEN_THINK_PROFILE);
+      expect(outcome.terminal).toBeNull();
+      expect(dispatch).not.toHaveBeenCalled();
+      expect(outcome.trimmedBatchNotice).toContain("<tool_call>");
+    });
+    it(`keeps a complete final array after a quote in open reasoning (${transport}, skipped=${skipped})`, async () => {
+      const content = `${transport === "native_tools" ? "<think>\n" : ""}Plan:\n\`\`\`xml\n${unknownBlock}\n\`\`\`\n[{"tool":"test.noop","args":{}}]`;
+      const { outcome, dispatch, provider } = await run(content, transport, skipped, {}, QWEN_THINK_PROFILE);
+      expect(outcome.terminal).toBeNull();
+      expect(dispatch.mock.calls.map(([name]) => name)).toEqual(["test.noop"]);
+      expect(provider).toHaveBeenCalledTimes(1);
+    });
+  }
   for (const transport of ["grammar", "native_tools"] as const) for (const skipped of [false, true]) {
     for (const closed of [false, true]) it(`holds raw tags before Qwen reasoning extraction (${transport}, skipped=${skipped}, closed=${closed})`, async () => {
       const content = `${transport === "native_tools" ? "<think>\n" : ""}Plan:\n<tool_call>\n[{"tool":"test.noop","args":{}}]${closed ? "\n</tool_call>" : ""}`;

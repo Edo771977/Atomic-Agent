@@ -45,11 +45,18 @@ const FENCE_LINE = /^[ \t]*(`{3,}|~{3,})(.*)$/;
  * the adapter or is scratch space.
  */
 export function countTaggedToolCallBlocks(text: string): number | null {
+  const count = readTaggedToolCallText(text)?.unparsedBlocks ?? 0;
+  return count > 0 ? count : null;
+}
+
+/** One line scan distinguishes executable-looking text from closed quotations. */
+export function readTaggedToolCallText(text: string): { unparsedBlocks: number; quotedBlocks: number } | null {
   if (!text.includes("<tool_call>") && !text.includes("<function=")) {
     return null;
   }
   let blocks = 0;
   let fencedBlocks = 0;
+  let quotedBlocks = 0;
   let fence: { marker: string; length: number } | null = null;
   // Inside a `<tool_call>` block, so its own `<function=…>` line is not
   // counted as a second block.
@@ -63,6 +70,7 @@ export function countTaggedToolCallBlocks(text: string): number | null {
         inBlock = false;
       } else if (marker[0] === fence.marker && marker.length >= fence.length && !delimiter[2]!.trim()) {
         // Only a matching closed fence proves its tagged content was quoted.
+        quotedBlocks += fencedBlocks;
         fencedBlocks = 0;
         fence = null;
         inBlock = false;
@@ -83,7 +91,7 @@ export function countTaggedToolCallBlocks(text: string): number | null {
     if (line.includes(TOOL_CALL_CLOSE)) inBlock = false;
   }
   const total = blocks + (fence !== null ? fencedBlocks : 0);
-  return total > 0 ? total : null;
+  return total > 0 || quotedBlocks > 0 ? { unparsedBlocks: total, quotedBlocks } : null;
 }
 
 /**

@@ -89,6 +89,7 @@ export {
   classifyTruncation,
   detectFabricatedToolTranscript,
   detectTaggedToolCallText,
+  readTaggedToolCallText,
   detectModelFailure,
   FABRICATED_TRANSCRIPT_MIN_LINES,
   formatTruncatedMessage,

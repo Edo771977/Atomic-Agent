@@ -4,7 +4,7 @@ import { compressToolResult, type CompressedToolResult } from "../../compressor/
 import type { StepContext, StepDependencies } from "./step-contract.js";
 import type { CompletionResult } from "../../llm/llama-server-client.js";
 import type { FabricatedToolTranscript } from "../../llm/index.js";
-import { detectFabricatedToolTranscript, detectTaggedToolCallText } from "../../llm/index.js";
+import { detectFabricatedToolTranscript, readTaggedToolCallText } from "../../llm/index.js";
 import { completionFreeText, completionUnpeeledToolText } from "./step-reasoning.js";
 import type { ToolCallPayload, ToolCallBatch } from "../../llm/grammar/tool-call-grammar.js";
 import { closingReplyBatch, splitProgressNoteReply } from "../progress-note-reply.js";
@@ -35,6 +35,24 @@ export function createStepBatchPolicy(
   let trimmedBatchNotice: string | undefined;
   // Proof belongs to this step/completion, before foreign text salvage or rewrites.
   const nativeParses = new WeakSet<CompletionResult>();
+  const quotedReplies = new WeakSet<CompletionResult>();
+  const heldQuotes = new WeakSet<CompletionResult>();
+  type TaggedText = { text: string; raw: NonNullable<ReturnType<typeof readTaggedToolCallText>>; visible: ReturnType<typeof readTaggedToolCallText> };
+  const taggedTexts = new WeakMap<CompletionResult, TaggedText | null>();
+  const taggedTextOf = (result: CompletionResult): TaggedText | null => {
+    if (taggedTexts.has(result)) return taggedTexts.get(result) ?? null;
+    let evidence: TaggedText | null = null;
+    if (result.content.includes("<tool_call>") || result.content.includes("<function=")) {
+      const rawText = completionUnpeeledToolText(result, deps.profile, assumesOpenReasoning(result));
+      const raw = readTaggedToolCallText(rawText);
+      if (raw !== null) {
+        const text = completionFreeText(result, deps.profile, assumesOpenReasoning(result));
+        evidence = { text, raw, visible: rawText === text ? raw : readTaggedToolCallText(text) };
+      }
+    }
+    taggedTexts.set(result, evidence);
+    return evidence;
+  };
 
   // Same lifecycle for the wave-split path: when an oversized pure-read
   // batch was mechanically split (issue #111), tell the model on the
@@ -62,10 +80,12 @@ export function createStepBatchPolicy(
   const fabricationOf = (
     result: CompletionResult,
   ): FabricatedToolTranscript | null => {
-    const text = completionFreeText(result, deps.profile, assumesOpenReasoning(result));
+    const tagged = taggedTextOf(result);
+    const text = tagged?.text ?? completionFreeText(result, deps.profile, assumesOpenReasoning(result));
+    const blocks = (tagged?.raw.unparsedBlocks ?? 0) + (heldQuotes.has(result) ? tagged?.raw.quotedBlocks ?? 0 : 0);
     return (
       detectFabricatedToolTranscript(text) ??
-      detectTaggedToolCallText(completionUnpeeledToolText(result, deps.profile, assumesOpenReasoning(result))) ??
+      (blocks > 0 ? { calls: blocks, results: 0, taggedBlocks: blocks } : null) ??
       fabricationFromEarlyStop(result)
     );
   };
@@ -380,6 +400,10 @@ export function createStepBatchPolicy(
   };
   return {
     fabricationOf, takeProgressNote, tryTrimApprovalGated, trySplitPureReadWaves,
+    taggedTextOf,
+    markTaggedQuoteReply(result: CompletionResult) { quotedReplies.add(result); },
+    isTaggedQuoteReply(result: CompletionResult) { return quotedReplies.has(result); },
+    holdTaggedQuotes(result: CompletionResult) { heldQuotes.add(result); },
     recordNativeParse(result: CompletionResult, accepted: boolean) {
       if (accepted) nativeParses.add(result);
       else nativeParses.delete(result);
