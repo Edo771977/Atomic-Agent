@@ -79,6 +79,7 @@ it.each(["viewer", "member", "operator", "admin"] as const)("keeps private and u
 it("reads private current-chat history without new persistence or full-output spill", async () => {
   const h = harness = await startTestHarness();
   const state = h.runtime.createSession({ incognito: true }); compact(state, "private-current-history"); h.runtime.sessionStore.save(state);
+  expect(h.runtime.toolRegistry.get("conversation.history").untrustedOutputBudget).toEqual({ maxBytes: 16_000, maxChars: 16_000 });
   const before = h.runtime.sessionStore.load(state.id);
   const save = vi.spyOn(h.runtime.sessionStore, "save");
   const result = await h.runtime.toolRegistry.invoke("conversation.history", { from: 0 }, {

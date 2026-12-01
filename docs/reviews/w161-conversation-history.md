@@ -87,13 +87,16 @@ guard is 17 KiB; the independent 512-byte / 8-KiB reasoning-growth guards remain
 No runtime dispatch, input or reasoning limit is raised. The surgical rewrite
 assertion now checks the original line ending on each replaced line too.
 
-The W10.1 pre-import snapshot still uses its original catalog, excluding only
-the newly introduced descriptor; its history, TUI projection and prefix hash
-remain unchanged. A separate control uses the actual current catalog, asserts
-history is offered there, and checks prefix byte equality before compaction,
-after compaction and after a history result. The hint is outside that prefix.
-Upgrading the catalog introduces one static descriptor; the claim is stability
-within the session/catalog scope, not equal prefixes between binary versions.
+The W10.1 pre-import snapshot now uses the complete immutable shared catalog
+from `src/llm/grammar/fixtures/pre-w16-w18-tool-descriptors.ts`, export
+`PRE_W16_W18_TOOL_DESCRIPTORS` (123 descriptors, hash
+`dc21fb73ca7de7f6ac0a0b4d6898e680011215f79a723941e2af00b55e44da82`).
+The fixture is byte-identical to #364's `a3296f1d0` plus `e7392be23`, imported
+with `-x` as `2828d2a2b` and `f65c6691c`. The historical first block and fixture
+pinning test are shared verbatim; the golden is unchanged. No live catalog
+filter or arbitrary hash refresh remains. The current-catalog control still
+asserts history is offered, the hint stays outside the prefix, and compaction
+and rereading preserve prefix bytes within the session/catalog scope.
 
 Test typecheck initially reported the verification fixture's missing load method
 and a changed diagnostic rendering for an existing slot-affinity fixture. The
@@ -102,7 +105,7 @@ transport and a null call adapter; its two existing diagnostics are removed with
 `typecheck:tests:reduce`, without adding allowances. The ledger delta retains
 only that reduction, omitting unrelated inventory/line-number refreshes.
 
-## Validation
+## Initial validation (7ee26e390)
 
 `npm run lint`, `npm run imports:check`, `npm run typecheck:tests` and
 `npm run docs:check` pass as the publication gates. The final type check retains
@@ -129,3 +132,118 @@ supplemental in the Windows manifest near the learning/memory entries; the HTTP
 ownership/auth boundary test is critical near the HTTP session controls.
 Independent Codex review and merge belong to the coordinating chat; this port
 has not reviewed or merged itself.
+
+
+## Independent-review corrections
+
+The independent review of `7ee26e390c3b1bf251f78465956607f46cc75055`
+found two P2 defects. Its frozen repro was copied for execution with only the
+module import paths pointed at this worktree; the frozen artifact was not edited.
+
+| Point | Observed RED before correction | Separate commit |
+| --- | --- | --- |
+| Credentials across cuts | Six failures in `conversation-history-redaction.test.ts`: record, search snippet and args cuts in local/cloud, with two complete-credential positive controls already passing | `1daa4c416` |
+| Actual framed byte limit | After the first fix, two new controls still returned 27,885 bytes when marker neutralization expanded the body; local/cloud both failed the 16,000-byte invariant. The original 43,965-byte credential expansion is also retained as a control | `917b97eb6` |
+| Current catalog in parity/cost | 47 functional failures and all 63 selected cost cases failed at expected length 123 / actual 124. Identifiers are now checked exactly against the immutable 123 plus conversation.history, with the current catalog registered on both executors | `7f6dd4724` |
+
+The registry installs its current credential masker in ToolContext for tools
+that truncate source text, overriding a caller-supplied context value. History
+masks complete fields before record, argument or snippet cuts. A field exceeding
+64,000 characters or UTF-8 bytes is omitted as a whole with a fixed notice;
+no unexamined prefix is emitted. JSON projection remains finite, and the
+registry's ordinary final masking and taint pipeline remain enabled.
+
+History opts into `untrustedOutputBudget`. The existing framing path applies
+that ceiling after final credential masking, control-marker neutralization,
+nonce removal and forged-fence defusing. It truncates only the sanitized body,
+reserving the exact opening/closing frame and note bytes. Summary and kept full
+output each remain within 16,000 UTF-8 bytes and UTF-16 code units; truncation
+flags survive cloud promotion. The closing nonce fence remains complete.
+Other tools retain their existing framing bytes and budgets.
+
+The shared historical catalog is used only to establish the exact expected
+identifier set. Both sides of the parity and complete-step benchmark use the
+real current descriptors and register all 124 tools. The history call is appended
+to the functional corpus, preserving the existing retained-case indices. Explicit
+one-call history controls cover grammar, skipped grammar and native tools. The
+1.2 relative cost limit, all three sizes and all three transports are unchanged.
+
+Store loading also performs its pre-existing checkpoint validation (including
+hashing a complete boundary record) before this tool's post-load admission.
+Neither the whole store load nor arbitrary object-key enumeration is claimed
+to have constant work; the tool's budgets start after the snapshot is loaded.
+#1570/#282 and W16.2 remain deferred. Final revision validation follows below.
+
+
+### Final integration evidence
+
+Updated main `ef4a70493` is integrated in `944bf83c9`; all Windows manifest
+entries and other series' fork-differences/triage records are retained.
+The shared vision catalog hunk from `3201f7d9c` arrived with main's #364.
+It restores 17/19 historical cases here. The remaining two llama cases fail
+with exactly 537 additional JSON wire bytes from the current grammar input
+(new conversation group plus checkout line endings). `a4b137af2` supplies the
+canonical grammar blob of recorded main `314fa3027` as the historical input,
+verified by SHA-256 `e26fd8c4b5abe6f2bf945ccd5b72ab2dd459495db8554775731b8743f312c21e`.
+No returned body is filtered and neither historical golden is changed.
+All 19 historical cases and 24 separate live-catalog runtime cases pass,
+including unary and streaming paths. Current root-array/history grammar and
+compaction/reread/prefix controls remain separate.
+
+A further stored-data control exposes that SessionStore normalization retains
+array entries without checking each field's TypeScript union. Four RED cases
+show two credential fragments in malformed status labels and two TypeErrors
+for non-string text (local/cloud). `3d6332d07` admits only ok/error status labels
+(otherwise unknown) and replaces non-string fields with a fixed notice; all
+33 redaction/security controls then pass. The registry-owned masker override
+and runtime budget metadata are also checked directly.
+
+[The cost inventory](w161-cost-cases.json) contains exactly 63 unique keys:
+three sizes × three transports × seven forms. Every measured ratio is at most
+1.2; the observed maximum is 1.0921822047858407. The first run completed 56
+cases, then Vitest reported a worker fork error / unexpected worker exit and
+exited 1. Its combined stdout/stderr log is preserved with a checksum. The
+cause is undetermined: neither OOM nor timeout nor external termination is
+asserted. A fresh process completes only the seven remaining native-tools
+1-MiB cases, with the same setup, reference hashes, input, timing/median policy
+and threshold. It exits 0. Fresh heap/JIT state and both log checksums are
+recorded; none of the first 56 cases is rerun or counted twice. The interrupted
+run is explicitly not a suite PASS. Original logs remain in the workspace's
+w161-evidence directory.
+
+Those local timings were collected at `7f6dd4724`, before the later main
+integration changed common step/prompt code. They are not claimed as a full
+cost-gate PASS for the final head. The unchanged unsharded CI gate remains
+required and must run against the published integration. The current catalog
+audit records all 124 identifiers: exactly the immutable 123 plus history;
+no identifiers disappear. The only other descriptor changed from the baseline
+is main's expected write_pptx summary/argsSchema/argsJsonSchema/compact change.
+Both parity executors use the real current descriptors, without dropping
+those additions or replacing schemas with the historical fixture.
+
+
+### Rechecking normalized text before later cuts
+
+Four additional RED controls show that collapsing snippet whitespace or
+normalizing record CRLF can form a configured credential immediately before a
+later cut. `2da09f2e3` rechecks those normalized forms and the constructed row/window
+before cutting. A fifth control exposed nonsecret CRLF fidelity in JSON arguments;
+normalization is now used for the extra secret check without changing those
+argument bytes unless a newly exposed credential must be redacted. All 47
+history/redaction/security controls pass; the final focused selection includes
+these five controls. No input, reasoning, scope or dispatch ceiling is relaxed.
+
+### R2 validation on the updated integration
+
+- lint: pass.
+- imports:check: 2,851 modules, 11,965 local edges, zero runtime cycles/exceptions.
+- typecheck:tests: 5,734 roots, 134 test TSX, 663 existing debt diagnostics; no new errors or allowances.
+- Focused Vitest: 585 pass in 40 files. The 64 skips are the 63 opt-in cost cases and one platform-only spill case.
+- Vision: 19 historical plus 24 live-catalog/runtime controls pass in two files.
+- Independent frozen repro: all eight pass after updating only its copied module paths.
+- docs:check: 431 active files, 21 instruction files; links, metadata and archive coverage pass.
+- Local cost evidence: 63 unique ratios pass in two processes at measured head 7f6dd4724, with interrupted-run status and later main integration explicitly distinguished in the inventory. This is not a full-suite or final-head CI PASS.
+
+The full repository suite and live/paid provider evals were not run locally.
+No automatic review, approval or merge is performed. The next published SHA is
+frozen for the coordinator's independent R2 review; complete CI remains required.
