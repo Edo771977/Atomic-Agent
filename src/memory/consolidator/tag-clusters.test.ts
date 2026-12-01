@@ -88,6 +88,21 @@ describe("clusterByTag (#903)", () => {
     ]);
   });
 
+  it.each([false, true])("breaks tag-pass ties by workingDir with globals before projects (reverse insertion=%s)", (reverse) => {
+    const directories = ["/proj/b", "/proj/a", null];
+    if (reverse) directories.reverse();
+    const entries = directories.flatMap((workingDir, group) => [1, 2, 3].map((offset) => ({
+      ...note(group * 3 + offset, ["deploy"]), workingDir,
+    })));
+    const expected = [null, "/proj/a", "/proj/b"].map((workingDir) => ({
+      members: entries.filter((entry) => entry.workingDir === workingDir).map((entry) => entry.id),
+      sharedTags: ["deploy"],
+    }));
+
+    expect(clusterByTag(entries, 3, 3)).toEqual(expected);
+    expect(clusterByTag(entries, 3, 1)).toEqual(expected.slice(0, 1));
+  });
+
   it("caps one group at TAG_CLUSTER_MAX_MEMBERS, oldest ids first", () => {
     const entries: MemoryEntry[] = [];
     for (let id = 40; id >= 1; id -= 1) entries.push(note(id, ["general"]));
