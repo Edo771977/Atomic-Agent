@@ -16,6 +16,7 @@ C4a keeps files.search and its background chosen-folder index unavailable until 
 C4b also leaves automatic sqlite-vec loading and the optional HTTP reranker unavailable. Reopening needs a protected pinned extension location and the ordinary model policy/privacy boundaries; keyword and memory search keep their current behavior. [Candidate audit](../../docs/reviews/c4b-vec-rerank.md).
 
 - [tool-registry.ts](tool-registry.ts): `dispatchGuard` / `refusalBeforeDispatch` refuse a call before hooks, approval and the tool itself
+- [tool-runtime-boundary.ts](tool-runtime-boundary.ts): shell registration's host execution context for runtime CLI attestation and consent. Verification attaches separate contexts to its authorized specs. [CLI protocol](../cli/docs/tool-runtime-boundary.md).
 - [tool-egress.ts](tool-egress.ts): which calls send content off the machine, by `allowedEgress` class, and the per-folder refusal ([provider policy](../llm/docs/provider-policy.md#egress-allowedegress))
 - [URL data guard](os/web/url-data-guard.ts): dispatch checks for data-bearing URLs in HTTP GET, web fetch and explicit browser navigation, with per-hop checks in the guarded curl paths.
 - [tool-roles.ts](tool-roles.ts)

@@ -15,16 +15,7 @@
 
 const THINK_TAG = /<(\/?)(think|thinking)>/g;
 
-/** Whether the base URL is Ollama's hosted API (the `ollama-cloud` preset). */
-export function isOllamaCloudHost(baseUrl: string | undefined): boolean {
-  if (!baseUrl) return false;
-  try {
-    const host = new URL(baseUrl).hostname.toLowerCase();
-    return host === "ollama.com" || host.endsWith(".ollama.com");
-  } catch {
-    return false;
-  }
-}
+export { isOllamaCloudHost } from "../ollama/model-destination.js";
 
 /** `<think>` to `[think]`, `</thinking>` to `[/thinking]`; other text unchanged. */
 export function neutralizeThinkTags(text: string): string {

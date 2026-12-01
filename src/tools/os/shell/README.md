@@ -5,6 +5,8 @@ Owner: src/tools/os/shell/
 
 This area owns the implementation of `os.shell.run`, including its command, jobs, wait and kill forms. Read the inherited [tool instructions](../../AGENTS.md) and [tool contract](../../docs/contracts.md) before changing dispatch behavior. Registration stays in the [OS registry](../index.ts).
 
+An existing textual credential/CLI one-shot carries host-only `runtimeCredentialConsent` metadata to the [runtime boundary](../../../cli/docs/tool-runtime-boundary.md). The host can reuse that decision once for the same registered execution without classifying the command a second time. This metadata does not change any textual rule or approval category.
+
 ## Code and resource owners
 
 Removing `ATOMIC_AGENT_TOOL_CHILD` on the command line before an agent CLI invocation requires an explicit one-shot decision in both shell and `verify.run`, including at level 5. `sudo`, `doas` and `su -c` before the agent are treated as removal too, including for `config set`. Wrapper and `env` resets apply to that invocation and its executed bodies, rather than unrelated segments of the line. Explicit removal before a calculated executable is indeterminate. A Node file operand requires this consent when it names a known agent entry or has a calculated path; an ordinary literal file such as `build.js` retains its existing decision. The guard does not execute substitutions or inspect script contents to establish identity. Saved allow rules and an “always” answer cannot retain this consent.
@@ -76,7 +78,7 @@ Il riconoscimento testuale è una difesa in profondità, non un modello completo
 
 La prudenza sui nomi con prefisso simile può produrre falsi positivi. L'esempio innocuo `unset ATOMIC_AGENT_TOOL_DEBUG; atag status` richiede attualmente una decisione one-shot, benché la variabile sia diversa dal marcatore. Il test dei limiti fissa questa scelta; non impone di lasciar passare un reset reale senza consenso. Le normali letture del marcatore, le ricerche e gli altri controlli negativi documentati restano coperti separatamente.
 
-La barriera a runtime è prevista nella **wave W5.3** e non è implementata da questa PR. Dovrà riconoscere l'origine dei comandi al momento dell'esecuzione indipendentemente dalla sola analisi del testo. Nel frattempo il controllo testuale e il rifiuto CLI dei figli identificati restano difese distinte, con i limiti descritti qui.
+La barriera a runtime della **wave W5.3** è ora implementata nel CLI: vedere il [contratto runtime](../../../cli/docs/tool-runtime-boundary.md). Dovrà riconoscere l'origine dei comandi al momento dell'esecuzione indipendentemente dalla sola analisi del testo. Nel frattempo il controllo testuale e il rifiuto CLI dei figli identificati restano difese distinte, con i limiti descritti qui.
 
 ## Validation
 
