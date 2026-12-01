@@ -1,11 +1,18 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { UsageHistoryStore, readUsageHistory, type UsageHistoryInput } from "./usage-history.js";
 import { usageProjectRef } from "./usage-project-key.js";
+
+// A checkout with fetch-depth=1 cannot load historical objects. The
+// frozen-writer proof must run without invoking git in the test.
+vi.mock("node:child_process", async original => ({ ...await original<typeof import("node:child_process")>(),
+  execFileSync: vi.fn(() => { throw new Error("historical git objects unavailable"); }),
+}));
 
 const now = Date.UTC(2026, 10, 12, 12);
 const call: UsageHistoryInput = { providerId: "cloud", modelId: "model", local: false, plan: false,
@@ -31,12 +38,16 @@ it("migrates valid v1 under the mutex and the actual frozen v1 writer cannot era
   // Exact shipped v1 writer, not a reconstruction of its version check. It
   // resolves unchanged fsync/mutex helpers through tsx beside this test.
   const oracle = join(dirname(fileURLToPath(import.meta.url)), `.usage-v1-${process.pid}.test.ts`);
-  const frozen = "9fa55658ff4ea210effb7dbac5fb0a3baf7cd4ff";
+  // Source commit 9fa55658ff4ea210effb7dbac5fb0a3baf7cd4ff,
+  // blob a2ce23754615d9a2beda1a3053e01893a8ef0bf6, normalized LF.
+  const frozen = readFileSync(new URL("./fixtures/usage-history-v1.ts.txt", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  expect(createHash("sha256").update(frozen).digest("hex")).toBe("d98c6f3852e834dbe6434ab6ce3b036076a1d7d314c0301f2a848d712aed97a7");
   try {
-    writeFileSync(oracle, execFileSync("git", ["show", `${frozen}:src/session/usage-history.ts`]));
+    writeFileSync(oracle, frozen);
     const script = `import { UsageHistoryStore } from ${JSON.stringify(pathToFileURL(oracle).href)};const s=new UsageHistoryStore({path:${JSON.stringify(path)},now:()=>${now}});if(s.record(${JSON.stringify(call)})!==false)throw new Error("old writer accepted v2");`;
     const child = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], { encoding: "utf8", timeout: 15_000, windowsHide: true });
     expect(child.status, child.stderr).toBe(0);
+    expect(execFileSync).not.toHaveBeenCalled();
     expect(readFileSync(path, "utf8")).toBe(before);
   } finally { try { unlinkSync(oracle); } catch { /* not created */ } }
 });
