@@ -23,6 +23,15 @@ describe("a cloud model without tools (ATO-1673)", () => {
     expect(said).not.toContain("model id or the base URL");
   });
 
+  it.each([
+    "No endpoints found that support tool use",
+    "No endpoints found that support tool use. To learn more about provider routing, visit: https://openrouter.ai/docs",
+  ])("recognizes the complete OpenRouter variant: %s", message => {
+    const err = refusal(404, JSON.stringify({ error: { message } }));
+    expect(humanizeOpenAiHttpError(err)).toContain("Pick a model that supports tool calling");
+    expect(isCloudToolsUnsupported(404, OPENROUTER, "An example: " + message)).toBe(false);
+  });
+
   it("reads a 400 in the vendor's words the same way", () => {
     const said = humanizeOpenAiHttpError(
       refusal(400, '{"error":{"message":"This model does not support tools."}}', "https://api.deepseek.com/chat/completions", "deepseek"),

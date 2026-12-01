@@ -14,17 +14,27 @@ import { classifyTransportHost } from "../../../error-reporting/classify-transpo
  * A leaf with no import from the HTTP client, so it can read it without a
  * cycle.
  */
-const TOOLS_UNSUPPORTED_WORDING = /^(?:(?:this|the) model (?:does not support (?:tools|tool calling|function calling)|cannot use tools)\.?|no endpoints found that support tool use\.(?: to learn more about provider routing, visit: https:\/\/openrouter\.ai\/docs\/provider-routing\.?)?)$/i;
+const MODEL_CANNOT_USE_TOOLS = /^(?:this|the) model (?:does not support (?:tools|tool calling|function calling)|cannot use tools)\.?$/i;
+const NO_TOOL_ENDPOINT = "no endpoints found that support tool use";
+const ROUTING_DOCS = ". to learn more about provider routing, visit: https://openrouter.ai/docs";
+const ENDPOINT_MESSAGES = new Set([
+  NO_TOOL_ENDPOINT, NO_TOOL_ENDPOINT + ".",
+  ...["", "/provider-routing"].flatMap(path => {
+    const message = NO_TOOL_ENDPOINT + ROUTING_DOCS + path;
+    return [message, message + "."];
+  }),
+]);
 
 /** Statuses a provider answers a model without tool support with. */
 const TOOLS_UNSUPPORTED_STATUSES: ReadonlySet<number> = new Set([400, 404, 422]);
 
 /** Whether a cloud refusal says the model takes no tools. */
 export function isCloudToolsUnsupported(status: number, url: string, text: string): boolean {
+  const message = text.trim();
   return (
     TOOLS_UNSUPPORTED_STATUSES.has(status) &&
     /^https?:\/\//i.test(url) && classifyTransportHost(url) === "known_cloud" &&
-    TOOLS_UNSUPPORTED_WORDING.test(text.trim())
+    (MODEL_CANNOT_USE_TOOLS.test(message) || ENDPOINT_MESSAGES.has(message.toLowerCase()))
   );
 }
 
