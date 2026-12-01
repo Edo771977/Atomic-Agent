@@ -1,15 +1,21 @@
-import { spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { copyFileSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { expect, it } from "vitest";
+import { promisify } from "node:util";
+import { beforeAll, expect, it } from "vitest";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-// The same assertions run on the root build after npm run build.
-const built = process.env.ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT === "1";
-const entry = join(root, built ? "dist/sidecar/main.js" : "src/sidecar/main.ts");
-const loader = built ? [] : ["--import", "tsx"];
+const entry = join(root, "dist/sidecar/main.js");
+beforeAll(async () => {
+  // CI also runs this file without a preceding root build. Compile the actual
+  // sources, rather than relying on a stale artifact or a replacement launcher.
+  if (process.env.ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT !== "1") {
+    await promisify(execFile)(process.execPath, [join(root, "node_modules/typescript/bin/tsc"), "-p", "tsconfig.json"],
+      { cwd: root, windowsHide: true, timeout: 60_000, maxBuffer: 64 * 1024 });
+  }
+}, 65_000);
 
 async function runProcess(binary: string, imported = false, unrelatedArgv = false) {
   const stateParent = resolve(tmpdir());
@@ -22,7 +28,7 @@ async function runProcess(binary: string, imported = false, unrelatedArgv = fals
   let overflow = false;
   let started = false;
   const script = `await import(${JSON.stringify(pathToFileURL(binary).href)}); process.stdout.write(JSON.stringify({ imported: true, marker: process.env.ATOMIC_AGENT_TOOL_CHILD }) + "\\n");`;
-  const args = imported ? [...loader, "--input-type=module", "--eval", script, ...(unrelatedArgv ? ["other-host.js"] : [])] : [...loader, binary];
+  const args = imported ? ["--input-type=module", "--eval", script, ...(unrelatedArgv ? ["other-host.js"] : [])] : [binary];
   const child = spawn(process.execPath, args, { cwd: root, windowsHide: true,
     stdio: ["pipe", "pipe", "pipe"], env: { ...process.env,
       ATOMIC_AGENT_STATE_DIR: state, ATOMIC_AGENT_OFFLINE: "1",
@@ -72,7 +78,7 @@ it.each(["normal", "with spaces"])("starts the actual sidecar and answers ping/s
     if (copy) for (const file of readdirSync(dirname(entry))) {
       if (/\.(?:ts|js)$/.test(file) && !file.endsWith(".test.ts")) copyFileSync(join(dirname(entry), file), join(copy, file));
     }
-    const result = await runProcess(copy ? join(copy, built ? "main.js" : "main.ts") : entry);
+    const result = await runProcess(copy ? join(copy, "main.js") : entry);
     expect({ code: result.code, signal: result.signal, timedOut: result.timedOut, overflow: result.overflow }).toEqual({ code: 0, signal: null, timedOut: false, overflow: false });
     const responses = result.frames.filter(frame => frame.kind === "response");
     expect(responses.map(frame => frame.correlationId)).toEqual(["entry-ping", "entry-shutdown"]);
