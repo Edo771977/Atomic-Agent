@@ -373,6 +373,8 @@ B7a3 imports upstream #1727 refusal tags, with a stricter closed vocabulary for 
 
 W31.3 ports the provider refusal ownership tag from upstream #1839. Classifying an account refusal requires a known cloud endpoint and matching HTTP evidence. [Error reporting](../../src/error-reporting/README.md).
 
+W31.5d ports upstream #1989. Confirmed cloud account refusals skip turn reporting. The chat can explain a model capability error independently of that decision. [Reporting rules](../../src/error-reporting/README.md).
+
 ## Docker self-host
 
 W41.1 (upstream #1640, candidate awaiting independent review) imports both source commits separately with `cherry-pick -x`. The template keeps the owner credential in the existing protected `/data/serve-api.key` and passes only its path to the unchanged CLI. Compose has no owner environment/dotenv input, publishes only host loopback and keeps dedicated data/work volumes. The image uses a verified Node digest, signed Debian snapshot and lockfile install with lifecycle scripts disabled. The health check skips the model probe. The dedicated real-image gate checks UID/tools/authentication, SQLite persistence, signal/reaping, offline operation and filtered context. No Docker socket or personal state is mounted; #235/#266 remain unresolved boundaries. [Usage](self-host.md); [source mapping and proof](../reviews/w411-docker-self-host.md).

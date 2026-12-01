@@ -30,11 +30,11 @@ function stepFailure(err: OpenAiHttpError | LlamaServerError): TransportError {
   return new TransportError(err.message, err.status, err.url, { cause: err });
 }
 
-function http(status: number, message: string, body?: string): OpenAiHttpError {
+function http(status: number, message: string, body?: string, url = URL): OpenAiHttpError {
   return new OpenAiHttpError(
     `openai provider ${status}: ${message}`,
     status,
-    URL,
+    url,
     false,
     null,
     "fake",
@@ -197,6 +197,12 @@ const SAMPLES: ReadonlyArray<
     "switch-model",
   ],
   ["a 401 for a bad key", stepFailure(http(401, "Invalid API key")), "auth_rejected", "fix-key"],
+  [
+    "OpenRouter's 404 for a model without tools (ATO-1673)",
+    stepFailure(http(404, "No endpoints found that support tool use.", '{"error":{"message":"No endpoints found that support tool use.","code":404}}', "https://openrouter.ai/api/v1")),
+    "request_rejected",
+    "switch-model",
+  ],
   ["a 404 for a model the provider lacks", stepFailure(http(404, "no such model")), "model_not_found", "switch-model"],
   ["a 422 the provider refused", stepFailure(http(422, "bad tool schema")), "request_rejected", "switch-model"],
   ["a 503 from the provider", stepFailure(http(503, "busy")), "provider_trouble", "retry"],
