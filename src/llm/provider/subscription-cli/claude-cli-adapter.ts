@@ -141,6 +141,7 @@ function parseResult(stdout: string, fallbackModel: string): CompletionResult {
       "claude",
       "Run `claude` in a terminal and complete /login, then retry.",
       `api_error_status ${status}`,
+      true,
     );
   }
   if (
@@ -155,6 +156,7 @@ function parseResult(stdout: string, fallbackModel: string): CompletionResult {
       }: ${envelope.result ?? "no detail"}`,
       null,
       "reported_error",
+      envelope.result ?? "",
     );
   }
 
