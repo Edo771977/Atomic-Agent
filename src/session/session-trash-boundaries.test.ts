@@ -186,6 +186,36 @@ describe("session search and the Trash flag", () => {
     expect(store.load(state.id)?.createdAt).toBe(fresh.createdAt);
   });
 
+  it.each([false, true])("keeps public tombstones when a reused incognito birth is deleted, memory=%s", memory => {
+    if (memory) { store.close(); store = new SessionStore({ dbFile: ":memory:" }); }
+    const publicBirth = createEmptySessionState({ id: "public-then-private", workingDir: "/w" });
+    expect(store.save(publicBirth)).toBe(true);
+    store.delete(publicBirth.id);
+    expect(store.save(publicBirth)).toBe(false);
+    const privateBirth = createEmptySessionState({ id: publicBirth.id, workingDir: "/w", incognito: store.newIncognitoMark() });
+    expect(privateBirth.birthId).not.toBe(publicBirth.birthId);
+    expect(store.save(privateBirth)).toBe(true);
+    store.delete(privateBirth.id);
+    expect(store.save(publicBirth)).toBe(false);
+    store.finishTurn(publicBirth);
+    expect(store.insertMissing([publicBirth])).toEqual([]);
+    expect(store.load(publicBirth.id)).toBeNull();
+    if (!memory) {
+      const db = new DatabaseCtor(join(tmp, "sessions.sqlite"));
+      try {
+        expect(db.prepare("SELECT birth_id FROM session_tombstones WHERE id = ?").all(publicBirth.id))
+          .toEqual([{ birth_id: publicBirth.birthId }]);
+      } finally { db.close(); }
+      store.close();
+      store = new SessionStore({ dbFile: join(tmp, "sessions.sqlite") });
+      expect(store.save(publicBirth)).toBe(false);
+      expect(store.load(publicBirth.id)).toBeNull();
+    }
+    const fresh = createEmptySessionState({ id: publicBirth.id, workingDir: "/w" });
+    expect(store.save(fresh)).toBe(true);
+    expect(store.load(fresh.id)?.birthId).toBe(fresh.birthId);
+  });
+
   it("prunes tombstones older than 30 days on open and deletion, preserving the boundary", () => {
     const now = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(now);

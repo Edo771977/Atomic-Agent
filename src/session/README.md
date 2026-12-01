@@ -192,6 +192,6 @@ Every newly created session has a random `birthId`, persisted with its payload a
 
 Permanent deletion records `(id, birth_id, deleted_at)` and removes the chat, archived turns and search rows in one transaction. The tombstone rejects only the deleted birth. A genuinely new birth with the same id can be saved immediately; an active row refuses a different birth, so late saves or finishTurn calls cannot replace it or clear its ownership/progress. `save` returns false when admission is refused. Tombstones retain each deleted birth across repeated delete/recreate cycles, rather than forgetting older copies when a new birth is saved.
 
-Incognito deletion writes no tombstone and removes any pre-existing rows for that id. Its deleting store keeps only in-memory retired birth ids, refusing old snapshots while allowing new births; those identities disappear on close and are never serialized.
+Incognito deletion writes no tombstone for the private birth and preserves the tombstones of earlier public births sharing the same id. Its deleting store keeps only in-memory retired birth ids, refusing old snapshots while allowing new births; those identities disappear on close and are never serialized.
 
 Tombstones expire after 30 days (2,592,000,000 ms) and are pruned on store open and deletion. An absent deleted birth is protected for that TTL; an active row still enforces its own birth identity independently of TTL. Older binaries that ignore birth identities must not write this database after deletion.

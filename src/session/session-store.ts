@@ -238,7 +238,6 @@ const STORED_BIRTH = `CASE WHEN json_valid(payload) THEN
 interface SessionTombstoneStatements {
   remember: Database.Statement;
   exists: Database.Statement;
-  forget: Database.Statement;
   currentBirth: Database.Statement;
   prune: Database.Statement;
 }
@@ -1580,7 +1579,6 @@ export class SessionStore {
     return this.tombstoneStatements = {
       remember: this.db.prepare(`INSERT OR IGNORE INTO session_tombstones (id, birth_id, deleted_at) SELECT id, ${STORED_BIRTH}, ? FROM sessions WHERE id = ?`),
       exists: this.db.prepare("SELECT 1 FROM session_tombstones WHERE id = ? AND (birth_id = ? OR ? = 'legacy')"),
-      forget: this.db.prepare("DELETE FROM session_tombstones WHERE id = ?"),
       currentBirth: this.db.prepare(`SELECT ${STORED_BIRTH} AS birthId FROM sessions WHERE id = ?`),
       prune: this.db.prepare("DELETE FROM session_tombstones WHERE deleted_at < ?"),
     };
@@ -1596,8 +1594,9 @@ export class SessionStore {
       if (incognito) discardedBirth = (this.sessionTombstones().currentBirth.get(id) as { birthId: string } | undefined)?.birthId;
       const now = Date.now();
       this.sessionTombstones().prune.run(now - SESSION_TOMBSTONE_TTL_MS);
-      if (incognito) this.sessionTombstones().forget.run(id);
-      else this.sessionTombstones().remember.run(now, id);
+      // Private deletion records no private birth, but must retain the
+      // tombstones of earlier public births that happened to reuse this id.
+      if (!incognito) this.sessionTombstones().remember.run(now, id);
       this.deleteStmt.run(id);
       this.archiveStatements?.clear.run(id);
       // A deleted chat's text leaves the search index with it.
