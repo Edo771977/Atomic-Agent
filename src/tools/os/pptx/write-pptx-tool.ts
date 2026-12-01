@@ -126,6 +126,7 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
         // Keep the existing adjacent-temp + rename publication; no hard-link
         // capability is required from the destination filesystem.
         await rename(temp, absolute);
+        temporaryOwned = false; // Publication transferred this file; its old name may already be reused.
       } finally {
         if (temporaryOwned) await rm(temp, { force: true });
       }

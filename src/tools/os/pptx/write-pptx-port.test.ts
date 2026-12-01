@@ -14,7 +14,7 @@ import { isInside } from "../../../approval/fanout-scope.js";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
-  return { ...actual, link: vi.fn(actual.link), open: vi.fn(actual.open), lstat: vi.fn(actual.lstat) };
+  return { ...actual, link: vi.fn(actual.link), open: vi.fn(actual.open), lstat: vi.fn(actual.lstat), rename: vi.fn(actual.rename) };
 });
 
 const actualFs = await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
@@ -27,6 +27,7 @@ describe("W18.1 writer boundaries", () => {
   beforeEach(async () => {
     vi.mocked(fsPromises.open).mockReset().mockImplementation(actualFs.open);
     vi.mocked(fsPromises.lstat).mockReset().mockImplementation(actualFs.lstat);
+    vi.mocked(fsPromises.rename).mockReset().mockImplementation(actualFs.rename);
     root = await mkdtemp(join(tmpdir(), "w181-writer-"));
     work = join(root, "work");
     await mkdir(work);
@@ -114,6 +115,22 @@ describe("W18.1 writer boundaries", () => {
     await writeFile(stale, "unowned bytes");
     expect((await run(() => true)).status).toBe("ok");
     expect(await readFile(stale, "utf8")).toBe("unowned bytes");
+  });
+
+  it("preserves a concurrent file reusing the temporary path after publication", async () => {
+    const target = join(work, "deck.pptx");
+    let reused = "";
+    vi.mocked(fsPromises.rename).mockImplementation(async (from, to) => {
+      await actualFs.rename(from, to);
+      if (String(to) === target) {
+        reused = String(from);
+        await actualFs.writeFile(reused, "concurrent temporary-path sentinel");
+      }
+    });
+    expect((await run(() => true)).status).toBe("ok");
+    expect(existsSync(target)).toBe(true);
+    expect(reused).not.toBe("");
+    expect(await readFile(reused, "utf8")).toBe("concurrent temporary-path sentinel");
   });
 
   it("creates decks on a filesystem without hard-link support", async () => {
