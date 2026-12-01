@@ -143,9 +143,9 @@ export interface FittedSlide {
  */
 export function fitSlideText(slide: PptxSlideSpec, layout: PptxLayout): FittedSlide {
   checkNotesBudget(slide.notes);
-  const [kept, overflow] = layout === "comparison" ? fitComparison(slide) : fitInOrder(slide, layout);
+  const [kept, overflow, noteBullets = overflow] = layout === "comparison" ? fitComparison(slide) : fitInOrder(slide, layout);
   if (overflow.length === 0) return { slide, moved: 0 };
-  const extra = `${MOVED_NOTES_HEADING}\n${bulletLines(overflow)}`;
+  const extra = `${MOVED_NOTES_HEADING}\n${bulletLines(noteBullets)}`;
   const notes = slide.notes === undefined ? extra : `${slide.notes}\n\n${extra}`;
   checkNotesBudget(notes);
   return { slide: { ...slide, bullets: kept, notes }, moved: overflow.length };
@@ -160,12 +160,16 @@ function fitInOrder(slide: PptxSlideSpec, layout: PptxLayout): [PptxBullet[], Pp
 }
 
 /** Each side fitted in its own column; what a side cannot hold goes to the notes, left side first. */
-function fitComparison(slide: PptxSlideSpec): [PptxBullet[], PptxBullet[]] {
+function fitComparison(slide: PptxSlideSpec): [PptxBullet[], PptxBullet[], PptxBullet[]] {
   const [left, right] = comparisonSides(slide.bullets);
   const [keepLeft, keepRight] = comparisonBulletsThatFit(slide);
+  const overflowLeft = left.slice(keepLeft), overflowRight = right.slice(keepRight);
   return [
     [...left.slice(0, keepLeft), ...right.slice(0, keepRight)],
-    [...left.slice(keepLeft), ...right.slice(keepRight)],
+    [...overflowLeft, ...overflowRight],
+    // Headings preserve side association without counting as moved points.
+    [...(overflowLeft.length > 0 ? [left[0]!, ...overflowLeft] : []),
+      ...(overflowRight.length > 0 ? [right[0]!, ...overflowRight] : [])],
   ];
 }
 

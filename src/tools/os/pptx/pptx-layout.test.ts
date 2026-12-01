@@ -176,7 +176,7 @@ describe("layoutSlide comparison fit", () => {
     expect(laid.layout).toBe("comparison");
     expect(laid.moved).toBeGreaterThan(0);
     expect(texts(laid).slice(-2)).toEqual(["After", "One click"]);
-    expect(laid.slide.notes).toContain(`${MOVED_NOTES_HEADING}\n  - Manual export`);
+    expect(laid.slide.notes).toContain(`${MOVED_NOTES_HEADING}\n- Before\n  - Manual export`);
   });
 
   it("holds a heading and six points per side, the right side kept whatever the left holds", () => {

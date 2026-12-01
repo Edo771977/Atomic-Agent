@@ -156,3 +156,10 @@ it.each(["count", "raw", "wire"])("applies the existing aggregate %s cap to comp
 it("keeps a hyphenated word intact when no timeline marker is supplied", () => {
   expect(timelineStep("Go-to-market")).toEqual(["", "Go-to-market"]);
 });
+
+it.each(["characters", "paragraphs"])("charges comparison headings in the final note budget: %s", async mode => {
+  const bullets = ["Gains", ...Array.from({ length: 8 }, (_, i) => `  Left point ${i + 1}`),
+    "Costs", ...Array.from({ length: 8 }, (_, i) => `  Right point ${i + 1}`)];
+  const notes = mode === "characters" ? "n".repeat(19_900) : "\n".repeat(993);
+  await expect(buildPptx({ spec: spec({ title: "Budget", layout: "comparison", bullets, notes }) })).rejects.toThrow(/notes/);
+});
