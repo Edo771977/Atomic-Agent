@@ -359,6 +359,10 @@ The [sixth PR 281 review](../reviews/b7a-281-review6.md) charges harmless and re
 
 B7a3 imports upstream #1727 refusal tags, with a stricter closed vocabulary for provider error codes. Structural paths cannot carry user-chosen names; offline, reporting opt-out and incognito suppress delivery as before. [Review](../reviews/b7a3-provider-refusals.md).
 
+## Docker self-host
+
+W41.1 (upstream #1640, candidate awaiting independent review) imports both source commits separately with `cherry-pick -x`. The template keeps the owner credential in the existing protected `/data/serve-api.key` and passes only its path to the unchanged CLI. Compose has no owner environment/dotenv input, publishes only host loopback and keeps dedicated data/work volumes. The image uses a verified Node digest, signed Debian snapshot and lockfile install with lifecycle scripts disabled. The health check skips the model probe. The dedicated real-image gate checks UID/tools/authentication, SQLite persistence, signal/reaping, offline operation and filtered context. No Docker socket or personal state is mounted; #235/#266 remain unresolved boundaries. [Usage](self-host.md); [source mapping and proof](../reviews/w411-docker-self-host.md).
+
 ## Security and reliability
 
 W33.2 ports the four credential-inventory changes in upstream #1925. The shared read guard covers the serve owner key in the state directory, named and launch token digests, and MCP OAuth entries. Code search, rewrite previews, code maps and grep check their effective root, including the working directory when omitted. Padded path operands are checked under both spellings in the fork's worker and session read scopes. [State credential inventory](../../src/http/README.md#named-http-tokens).

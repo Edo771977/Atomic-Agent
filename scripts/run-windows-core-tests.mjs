@@ -327,6 +327,8 @@ export const supplementalFiles = [
   'scripts/run-windows-core-tests.test.ts',
   'scripts/w51b-review-parity-doc.test.ts',
   'scripts/e2e-artifacts.test.ts',
+  'scripts/self-host-template.test.ts',
+  'scripts/self-host-fork.test.ts',
   'src/tasks/task-store-open-failure.test.ts',
   'src/tasks/task-store.test.ts',
   'src/import/atomic-desktop/atomic-desktop-importer.test.ts',

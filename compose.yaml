@@ -1,0 +1,15 @@
+# Keep the owner credential in the existing protected state file.
+services:
+  agent:
+    build: .
+    image: atomic-agent:self-host
+    restart: unless-stopped
+    stop_grace_period: 30s
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - atomic-data:/data
+      - atomic-work:/work
+volumes:
+  atomic-data:
+  atomic-work:
