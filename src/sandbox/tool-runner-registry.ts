@@ -96,7 +96,7 @@ export function findToolRunner(options: {
   for (let depth = 0; current && depth < 128 && !ancestors.has(current.pid); depth++) {
     ancestors.set(current.pid, depth); current = table.get(current.ppid);
   }
-  if (current) return undefined;
+  const indeterminate = current !== undefined || !own;
   let closest: { record: ToolRunnerRecord; depth: number } | undefined;
   const accept = (record: ToolRunnerRecord) => {
     if (closest?.record.executionId === record.executionId) return;
@@ -108,7 +108,7 @@ export function findToolRunner(options: {
   };
   for (const dir of dirs) {
     if (!ownerOnlyPath(dir, true)) continue;
-    for (const name of readdirSync(dir).filter(name => /^[a-f0-9]{32}\.json$/.test(name)).slice(0, 4096)) {
+    for (const name of readdirSync(dir).filter(name => /^[a-f0-9]{32}\.json$/.test(name))) {
       try {
         const record = readRecord(join(dir, name));
         if (!record || table.get(record.pid)?.startTime !== record.startTime) continue;
@@ -126,5 +126,8 @@ export function findToolRunner(options: {
       } catch { /* stale, replaced, inaccessible, malformed: never authority */ }
     }
   }
+  // Keep positive evidence already collected before a cycle/depth boundary.
+  // Incomplete traversal must never become permission to run as an operator.
+  if (!closest && indeterminate) throw new Error("Tool runner ancestry is indeterminate");
   return closest?.record;
 }

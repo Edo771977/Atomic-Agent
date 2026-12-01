@@ -46,10 +46,22 @@ it.skipIf(process.platform === "win32")("rejects permissive records and director
   chmodSync(path, 0o600); chmodSync(f.registry, 0o777);
   expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43 })).toBeUndefined();
 });
-it("bounds ancestry even for a cyclic or excessively deep process table", () => {
+it("keeps verified ancestry even when a later parent is cyclic", () => {
   const f = fixture(); writeToolRunnerRecord(f.registry, f.record);
-  f.table.get(42)!.ppid = 43;
-  expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43 })).toBeUndefined();
+  f.table.get(41)!.ppid = 43;
+  expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43 })).toEqual(f.record);
+});
+it.each(["cycle", "depth"])("refuses an indeterminate %s instead of identifying an unrelated terminal", kind => {
+  const f = fixture(); writeToolRunnerRecord(f.registry, f.record);
+  f.table.set(100, { pid: 100, ppid: 101, startTime: "fixture", group: "100", session: "100" });
+  for (let pid = 101; pid <= 230; pid++) f.table.set(pid, { pid, ppid: pid + 1, startTime: "fixture" });
+  if (kind === "cycle") f.table.get(101)!.ppid = 100;
+  expect(() => findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 100 })).toThrow(/indeterminate/i);
+});
+it("examines a live identity after 4096 stale fixture records", () => {
+  const f = fixture(); writeToolRunnerRecord(f.registry, f.record);
+  for (let i = 0; i < 4096; i++) writeFileSync(join(f.registry, `${i.toString(16).padStart(32, "0")}.json`), JSON.stringify({ ...f.record, pid: 99 }), { mode: 0o600 });
+  expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43 })).toEqual(f.record);
 });
 it("uses a runner-specific Windows job membership, never an unrelated job", () => {
   const f = fixture(); f.record.job = "Local\\atag-fixture"; writeToolRunnerRecord(f.registry, f.record);
