@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { ApprovalGate } from "../../../approval/approval-gate.js";
 import { compressToolResult, fullToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolContext } from "../../tool-registry.js";
+import { ToolRegistry } from "../../tool-registry.js";
 import {
   looksLikeScriptCode,
   markRecoveredResult,
@@ -11,6 +12,18 @@ import {
 import { buildOsShellTool } from "./shell.js";
 
 describe("recoverMissingShellCmd (#901)", () => {
+  it("recovers a Windows command line and preserves its stdin for the dispatch policy", () => {
+    const sent = { args: ["-c", "git status"], stdin: "inert input" };
+    expect(recoverMissingShellCmd(sent, "win32")).toEqual({ cmd: "git status", args: [], shellLine: true });
+    const registry = new ToolRegistry({
+      dispatchGuard: (_name, args) => args.cmd === "git status" && args.stdin === sent.stdin
+        ? new Error("fixture policy received the effective command") : null,
+    });
+    expect(registry.dispatchRefusal("os.shell.run", sent, { sessionId: "fixture", workingDir: tmpdir() })?.message)
+      .toBe("fixture policy received the effective command");
+    expect(sent).toEqual({ args: ["-c", "git status"], stdin: "inert input" });
+  });
+
   it("reads a `-c` shell tail as the command line", () => {
     expect(
       recoverMissingShellCmd(
