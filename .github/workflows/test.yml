@@ -247,6 +247,10 @@ jobs:
           node-version: "25.7"
           cache: npm
       - run: npm ci
+      - name: Verify native macOS tool runner termination and group lifetime
+        run: |
+          node scripts/run-tests.mjs src/sandbox/tool-runner.test.ts
+          node scripts/run-tests.mjs src/sandbox/tool-process-identity.test.ts
       - name: Set the isolated Playwright browser directory
         run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/verify-playwright" >> "$GITHUB_ENV"
       - name: Verify real system Chrome fallback
@@ -255,6 +259,19 @@ jobs:
         run: npx playwright-core install chromium
       - name: Verify real Playwright Chromium takes precedence
         run: ATOMIC_AGENT_VERIFY_MAC_BROWSER=playwright node scripts/run-tests.mjs src/tools/verify/run-verify.test.ts
+
+  windows-runner-diagnosis:
+    name: Windows inert runner diagnosis
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "25.7"
+          cache: npm
+      - run: npx --yes npm@12.2.2 ci --strict-allow-scripts
+      - run: node scripts/run-tests.mjs src/sandbox/tool-runner-windows-cost.test.ts
 
   windows-core:
     name: Windows core reliability
