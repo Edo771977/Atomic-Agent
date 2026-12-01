@@ -30,6 +30,32 @@ async function entered(run: { events: AsyncIterable<unknown> }) {
 }
 
 describe("W40.1 turn ownership", () => {
+  it("R1 ignores post-cancel data while still awaiting ACK before the next dispatch", async () => {
+    const approval = vi.fn(() => false);
+    const thread = await agent({ env: { W401_CANCEL_ACK_WAIT: "1" }, onApprovalRequest: approval }).startThread();
+    const stop = new AbortController();
+    const first = thread.runStreamed("gate-late", { signal: stop.signal });
+    await entered(first);
+    const streamed: Array<{ type: string; payload: unknown }> = [];
+    const drained = (async () => { for await (const event of first.events) streamed.push(event); })();
+    const next = thread.run("after");
+    stop.abort();
+    await vi.waitFor(async () => expect(await thread.getSession()).toMatchObject({ turns: 1, sends: 1, cancels: 1 }));
+    // The response was emitted, but the explicit ACK gate still holds ownership.
+    expect(await thread.getSession()).toMatchObject({ sends: 1 });
+    await thread.steer("release-cancel");
+    const result = await first.result; await drained;
+    expect(result.reason).toBe("cancelled"); expect(result.finalResponse).toBe("");
+    const late = (events: Array<{ type: string; payload: unknown }>) => events.filter(event => {
+      const payload = event.payload as { text?: string; approvalId?: string };
+      return payload.text?.startsWith("late ") || payload.approvalId === "late-approval";
+    });
+    expect(late(result.events)).toEqual([]); expect(late(streamed)).toEqual([]);
+    expect(approval).not.toHaveBeenCalled();
+    expect(userEvents(await next)).toEqual(["after"]);
+    expect(await thread.getSession()).toMatchObject({ sends: 2, cancels: 1 });
+  });
+
   it("R1 skips a scheduled approval callback invalidated before its microtask starts", async () => {
     const states: boolean[] = [];
     const approval = vi.fn((_request, { signal }: { signal: AbortSignal }) => { states.push(signal.aborted); return false; });

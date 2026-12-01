@@ -7,6 +7,8 @@ let sessionId = '';
 let serial = 0;
 let controller = new AbortController();
 let gate;
+let releaseCancelAck;
+let lateOnCancel = false;
 let turns = 0;
 let cancels = 0;
 let sends = 0;
@@ -45,7 +47,8 @@ async function handle(r) {
         if (p.text === 'approval-duplicate') emit('approval_request', payload);
         const answer = await Promise.race([decision, waitAbort(signal).then(() => ({ approved: false }))]);
         text = answer.approved ? 'approved' : 'denied';
-      } else if (p.text === 'gate') {
+      } else if (p.text === 'gate' || p.text === 'gate-late') {
+        lateOnCancel = p.text === 'gate-late';
         await Promise.race([new Promise(resolve => { gate = resolve; }), waitAbort(signal)]);
         gate = undefined;
       } else if (p.text === 'overflow-events' || p.text === 'overflow-history') {
@@ -87,13 +90,21 @@ async function handle(r) {
     cancels++;
     const old = controller;
     controller = new AbortController();
+    if (lateOnCancel) {
+      emit('assistant_delta', { sessionId, text: 'late delta after cancel' });
+      emit('assistant_reply', { sessionId, text: 'late reply after cancel' });
+      emit('approval_request', { sessionId, approvalId: 'late-approval', tool: 'fixture', reason: 'after cancel' });
+      lateOnCancel = false;
+    }
     old.abort();
+    if (process.env.W401_CANCEL_ACK_WAIT === '1') await new Promise(resolve => { releaseCancelAck = resolve; });
     respond(r, { cancelled: true });
   } else if (r.type === 'steer_message') {
+    if (p.text === 'release-cancel') { releaseCancelAck?.(); releaseCancelAck = undefined; }
     gate?.();
     respond(r, { steered: Boolean(gate) });
   } else if (r.type === 'get_session') {
-    respond(r, { sessionId, sends, cancels, answers });
+    respond(r, { sessionId, sends, cancels, answers, turns });
   } else if (r.type === 'ping') {
     if (!process.env.W401_IGNORE_PING) respond(r, { ok: true, version: 'fixture', stateDir: 'fixture', llamaUrl: 'fixture' });
   } else if (r.type === 'shutdown') {

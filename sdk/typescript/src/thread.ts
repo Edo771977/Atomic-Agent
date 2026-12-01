@@ -87,7 +87,7 @@ export class Thread {
     this.active = active;
     const onAbort = (): void => { void cancel(); };
     const unsubscribe = connection.onEvent(event => {
-      if (!live || failure) return;
+      if (!live || cancelled || failure) return;
       const owner = (event.payload as { sessionId?: unknown }).sessionId;
       if (typeof owner === "string" && owner !== this.id) return;
       const size = Buffer.byteLength(JSON.stringify(event));
