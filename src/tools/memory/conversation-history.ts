@@ -1,3 +1,4 @@
+import { knownSecretsFromEnv, maskSecrets } from "../../error-reporting/secret-detector.js";
 import { compressToolResult } from "../../compressor/result-compressor.js";
 import type { ConversationTurn } from "../../session/conversation-turn.js";
 import { validSessionCompaction } from "../../session/session-compaction.js";
@@ -33,6 +34,14 @@ export const SEARCH_MAX_QUERY_BYTES = 1024;
 export const SCAN_MAX_RECORDS = 2000;
 export const SESSION_MAX_RECORDS = 20_000;
 const BOUNDARY_MAX_BYTES = 64_000;
+const FIELD_MASK_MAX_BYTES = 64_000;
+const defaultMask = (text: string) => maskSecrets(text, knownSecretsFromEnv());
+type Mask = (text: string) => string;
+/** Refuse an over-budget field whole, without emitting a potentially split credential. */
+function maskedField(text: string, mask: Mask): string {
+  if (text.length > FIELD_MASK_MAX_BYTES || Buffer.byteLength(text) > FIELD_MASK_MAX_BYTES) return "[field omitted: redaction budget]";
+  return mask(text);
+}
 
 
 class ArgsError extends Error {
@@ -95,7 +104,8 @@ export function buildConversationHistoryTool(
           return result("(nothing in this chat has been compacted yet: all of it is still in your context)", { compacted: 0 });
         }
         const records = state.turns.slice(0, checkpoint.coveredThrough);
-        return reading ? await readRecords(records, rawArgs, ctx.signal) : await searchRecords(records, rawArgs, ctx.signal);
+        const mask = ctx.maskToolOutput ?? defaultMask;
+        return reading ? await readRecords(records, rawArgs, ctx.signal, mask) : await searchRecords(records, rawArgs, ctx.signal, mask);
       } catch (error) {
         if (error instanceof ArgsError) {
           return compressToolResult({
@@ -112,12 +122,12 @@ export function buildConversationHistoryTool(
 }
 
 /** Render only bounded text and a bounded JSON projection, never raw arguments. */
-export function renderRecord(turn: ConversationTurn): string {
+export function renderRecord(turn: ConversationTurn, mask: Mask = defaultMask): string {
   switch (turn.kind) {
-    case "user": return `user: ${clip(turn.text, RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
-    case "assistant_reply": return `agent: ${clip(turn.text, RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
-    case "assistant_tool_call": return `call ${clip(turn.tool, 100, 100)} ${clip(boundedArgs(turn.args), CALL_ARGS_MAX_CHARS, CALL_ARGS_MAX_CHARS)}`;
-    case "tool_result": return `result ${clip(turn.tool, 100, 100)} (${turn.status}): ${clip(turn.summary, RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
+    case "user": return `user: ${clip(maskedField(turn.text, mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
+    case "assistant_reply": return `agent: ${clip(maskedField(turn.text, mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
+    case "assistant_tool_call": return `call ${clip(maskedField(turn.tool, mask), 100, 100)} ${clip(boundedArgs(turn.args, mask), CALL_ARGS_MAX_CHARS, CALL_ARGS_MAX_CHARS)}`;
+    case "tool_result": return `result ${clip(maskedField(turn.tool, mask), 100, 100)} (${turn.status}): ${clip(maskedField(turn.summary, mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
     default: return "";
   }
 }
@@ -131,14 +141,14 @@ export function searchTerms(query: string): string[] {
   return [...new Set(terms)].slice(0, SEARCH_MAX_TERMS);
 }
 
-async function searchRecords(records: readonly ConversationTurn[], args: Record<string, unknown>, signal: AbortSignal) {
+async function searchRecords(records: readonly ConversationTurn[], args: Record<string, unknown>, signal: AbortSignal, mask: Mask) {
   const terms = searchTerms(args.query as string);
   const limit = Math.min(coercePositiveInt(args.limit, "limit") ?? SEARCH_DEFAULT_LIMIT, SEARCH_MAX_LIMIT);
   const scored: Array<{ index: number; score: number; text: string; at: number }> = [];
   const scanned = Math.min(records.length, SCAN_MAX_RECORDS);
   for (let index = 0; index < scanned; index++) {
     if (index % 32 === 0) await yieldForCancel(signal);
-    const text = renderRecord(records[index]!);
+    const text = renderRecord(records[index]!, mask);
     const lower = text.toLowerCase();
     let score = 0; let at = -1;
     for (const term of terms) {
@@ -169,7 +179,7 @@ async function searchRecords(records: readonly ConversationTurn[], args: Record<
   return result(output, { compacted: records.length, count: hits.length, hits, scanned, scanLimited });
 }
 
-async function readRecords(records: readonly ConversationTurn[], args: Record<string, unknown>, signal: AbortSignal) {
+async function readRecords(records: readonly ConversationTurn[], args: Record<string, unknown>, signal: AbortSignal, mask: Mask) {
   const from = coerceNonNegativeInt(args.from, "from") ?? 0;
   if (from >= records.length) throw new ArgsError("from", "from is outside the compacted part");
   const count = Math.min(coercePositiveInt(args.count, "count") ?? READ_DEFAULT_COUNT, READ_MAX_COUNT);
@@ -177,7 +187,7 @@ async function readRecords(records: readonly ConversationTurn[], args: Record<st
   const rendered: string[] = []; let bytes = 0; let chars = 0;
   for (let i = from; i < end; i++) {
     if ((i - from) % 16 === 0) await yieldForCancel(signal);
-    const row = `#${i} ${clip(renderRecord(records[i]!), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
+    const row = `#${i} ${clip(renderRecord(records[i]!, mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
     if (bytes + Buffer.byteLength(row) + 1 > WINDOW_MAX_BYTES - 512 || chars + row.length + 1 > WINDOW_MAX_CHARS - 512) break;
     rendered.push(row); bytes += Buffer.byteLength(row) + 1; chars += row.length + 1;
   }
@@ -214,11 +224,11 @@ function snippet(text: string, at: number): string {
 }
 
 /** Finite JSON projection: bounded nodes/depth/keys/strings; never calls an input toJSON. */
-function boundedArgs(value: unknown): string {
+function boundedArgs(value: unknown, mask: Mask): string {
   let nodes = 64; let remaining = 1200;
   function visit(item: unknown, depth: number): unknown {
     if (--nodes < 0 || remaining <= 0 || depth > 4) return "…";
-    if (typeof item === "string") { const text = clip(item, Math.min(remaining, 200), Math.min(remaining, 400)); remaining -= Buffer.byteLength(text); return text; }
+    if (typeof item === "string") { const text = clip(maskedField(item, mask), Math.min(remaining, 200), Math.min(remaining, 400)); remaining -= Buffer.byteLength(text); return text; }
     if (item === null || typeof item === "boolean" || typeof item === "number") return item;
     if (typeof item !== "object") return "[unsupported]";
     if (Array.isArray(item)) return item.slice(0, 8).map(child => visit(child, depth + 1));
@@ -227,13 +237,13 @@ function boundedArgs(value: unknown): string {
     for (const key in item) {
       if (!Object.hasOwn(item, key)) continue;
       if (++keys > 8 || remaining <= 0 || nodes <= 0) break;
-      const short = clip(key, 80, 128); remaining -= Buffer.byteLength(short);
+      const short = clip(maskedField(key, mask), 80, 128); remaining -= Buffer.byteLength(short);
       const field = Object.getOwnPropertyDescriptor(item, key);
       out[short] = field && "value" in field ? visit(field.value, depth + 1) : "[unreadable]";
     }
     return out;
   }
-  return JSON.stringify(visit(value, 0));
+  return mask(JSON.stringify(visit(value, 0)));
 }
 /** Validate cost before the shared boundary hash serializes one complete record. */
 function boundedBoundary(value: unknown): boolean {

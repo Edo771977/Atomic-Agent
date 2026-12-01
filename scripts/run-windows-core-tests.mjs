@@ -262,6 +262,7 @@ export const supplementalFiles = [
   'src/tools/memory/conversation-history.test.ts',
   'src/tools/memory/conversation-history-contract.test.ts',
   'src/tools/memory/conversation-history-security.test.ts',
+  'src/tools/memory/conversation-history-redaction.test.ts',
   'src/llm/provider/openai/credential-punctuation.test.ts',
   'src/runtime/ripgrep-resolver.test.ts',
   'src/tools/os/fs/fs-grep.test.ts',

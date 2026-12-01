@@ -13,6 +13,7 @@ import {
 } from "./tool-output-secrets.js";
 import {
   knownSecretsFromEnv,
+  maskSecrets,
   type KnownSecret,
 } from "../error-reporting/secret-detector.js";
 import { EgressNotAllowedError, isNetworkedResearch } from "./tool-egress.js";
@@ -24,6 +25,8 @@ import { policyCallRefusal, createPolicyEvaluation } from "../policy/policy-enfo
 import type { ResolvedModelMode } from "../llm/model-mode.js";
 
 export interface ToolContext {
+  /** Registry-owned current credential masker for tools that truncate source content. */
+  maskToolOutput?: (text: string) => string;
   /** Installed by read-scope decoration; checks resolved fetch/pull/clone sources before transfer. */
   checkGitRemoteRead?: (urls: readonly string[], repoRoot: string) => Promise<void>;
   /** Internal dispatch-only identities of image files admitted through real paths. */
@@ -295,7 +298,7 @@ export class ToolRegistry {
     ctx: ToolContext,
   ): Promise<CompressedToolResult> {
     const tool = this.get(name);
-    ctx = { ...ctx, organizationPolicy: createPolicyEvaluation(activePolicy(), ctx.workingDir) };
+    ctx = { ...ctx, maskToolOutput: text => maskSecrets(text, this.knownSecrets()), organizationPolicy: createPolicyEvaluation(activePolicy(), ctx.workingDir) };
     // An alias shape the tool reads (`argument-aliases.ts`: `os.fs.move`
     // `{paths, destination}`) is rewritten here, before any wrapper
     // (read scope) sees the call, and the result's last line says how
