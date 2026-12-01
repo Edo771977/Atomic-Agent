@@ -168,6 +168,7 @@ describe("leg averages", () => {
 describe("outcome log row", () => {
   it("carries the measured speed when there is one, and leaves it out otherwise", () => {
     const measured = outcomeRowFor({
+      providerId: "local-llama",
       result: result({ generation: { tokens: 60, ms: 10_000 } }),
       task: undefined,
       leg: "local",
@@ -191,7 +192,7 @@ describe("outcome log row", () => {
 describe("W40.2a fork measurement boundaries", () => {
   it("round-trips the timing basis beside the optional journal speed", () => {
     const row = outcomeRowFor({ result: result({ generation: Object.assign({ tokens: 60, ms: 2_000 }, { basis: "request-wall" as const }) }),
-      task: undefined, leg: "cloud", model: "model", costUsd: null, at: 1 });
+      task: undefined, leg: "cloud", providerId: "cloud", model: "model", costUsd: null, at: 1 });
     expect(parseOutcomeRow(JSON.stringify(row))).toMatchObject({ tokensPerSecond: 30, speedBasis: "request-wall" });
   });
 
@@ -216,5 +217,19 @@ describe("W40.2a fork measurement boundaries", () => {
     budget.noteSpeed("s", "large", { tokens: Number.MAX_VALUE, ms: 2_000, tasks: 1 });
     budget.noteSpeed("s", "large", { tokens: Number.MAX_VALUE, ms: 2_000, tasks: 1 });
     expect(budget.speeds("s").every(s => Number.isFinite(s.tokensPerSecond))).toBe(true);
+  });
+});
+
+
+describe("W40.2a R3 journal provenance", () => {
+  it("omits only new metrics when a provider identity is unsafe or unavailable", () => {
+    for (const speedProviderId of [undefined, "/private/provider", "x".repeat(65)]) {
+      const input = { task: undefined, leg: "cloud" as const, model: "shared", costUsd: null, at: 1,
+        ...{ providerId: speedProviderId } };
+      const measured = outcomeRowFor({ ...input, result: result({ generation: { tokens: 60, ms: 2_000, basis: "decode" } }) });
+      expect(measured).not.toHaveProperty("tokensPerSecond");
+      expect(measured).not.toHaveProperty("speedBasis");
+      expect(measured).toEqual(outcomeRowFor({ ...input, result: result() }));
+    }
   });
 });

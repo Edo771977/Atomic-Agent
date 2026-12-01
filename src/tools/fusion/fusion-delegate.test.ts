@@ -162,6 +162,25 @@ describe("W40.2a measured worker throughput", () => {
     expect(result.summary).toContain("(decode)");
   });
 
+  it("W40.2a R3 journals distinct provider provenance for equal cloud model labels", async () => {
+    const append = vi.fn();
+    const result = await buildFusionDelegateTool(deps({ outcomeJournal: { append },
+      workerSupportsSlotAffinity: () => false,
+      resolveRunMode: () => fusionMode({ workerProviderId: "base", workerModel: "shared", roles: {
+        byRole: { review: { providerId: "reviewer", model: "shared", local: false } }, mixLocalModels: false, localLegProviderIds: [],
+      } }),
+      runTurn: async (_session, _brief, options) => { measured(options, "shared", 2_000, options.providerId === "base" ? 60 : 4); return turnResult(); },
+    })).run({ tasks: [{ id: "one", instructions: "Read" }, { id: "two", role: "review", instructions: "Read" }] }, ctx());
+    expect(result.status).toBe("ok");
+    const rows = append.mock.calls.map(([row]) => row);
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({ leg: "cloud", model: "shared", speedProviderId: "base", tokensPerSecond: 30 }),
+      expect.objectContaining({ leg: "cloud", model: "shared", speedProviderId: "reviewer", tokensPerSecond: 2 }),
+    ]));
+    expect(new Set(rows.map(row => row.speedIdentity)).size).toBe(2);
+    expect(rows.every(row => /^[a-f0-9]{64}$/.test(row.speedIdentity))).toBe(true);
+  });
+
   it("W40.2a R2 separates observed model identities behind one automatic alias", async () => {
     const budget = new FusionTurnBudget(() => 0); budget.begin("s-parent");
     let response = "vendor/fast";

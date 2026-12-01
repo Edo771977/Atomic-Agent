@@ -2083,6 +2083,7 @@ export function buildFusionDelegateTool(
             redactPrivacyEvidence(ctx.sessionId, outcomeRowFor({
               result,
               task: briefs.get(result.id),
+              providerId,
               leg,
               model,
               costUsd:
