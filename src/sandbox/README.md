@@ -23,6 +23,8 @@ Windows internal executables use [windows-system-executable.ts](windows-system-e
 
 Native Windows Safe Mode refuses commands when requested. The [Windows assessment](../../docs/user/windows-sandbox-assessment.md) records the research results. Run the CLI or TUI inside WSL2 to use the Linux backend.
 
+On x64 and arm64 Linux, Bubblewrap loads a host-generated seccomp filter from a private pipe on file descriptor 3. Offline shell, verification and Git processes cannot create new Unix-domain sockets or datagram socket pairs. Stream and sequenced-packet pairs remain available for private IPC. On other CPU architectures only the existing namespace and filesystem protections apply.
+
 An offline workspace command drops the container, SSH/GPG agent and D-Bus socket variables. On Linux the filesystem masks include the absolute Unix socket selected by `CONTAINER_HOST`. A one-time network approval retains the fork's existing SSH, Docker and session-bus environment restrictions.
 
 The working directory and temporary directories are writable. A command-supplied `cwd` adds no permissions. The state directory and known credential locations are hidden. On Linux, the available mounts also limit ordinary reads. OS permissions and the dispatch read scope still apply. See the user guide for the Linux mount list and coverage of local and directory-service homes. Linux blocks direct IP access to the host and the outside network when isolated. Pathname Unix sockets on Linux and process metadata on macOS have separate security boundaries.

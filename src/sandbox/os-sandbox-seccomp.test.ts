@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,9 +20,6 @@ function policy(network: boolean, work = "/home/op/project") {
     network,
     home: "/home/op",
     tmp: "/var/tmp-op",
-    uid: 4242,
-    runtimeDir: "/run/user/4242",
-    socketEnv: {},
   });
 }
 
@@ -103,43 +99,27 @@ function explain(job: ReturnType<typeof startCommandJob>, args: readonly string[
   ].join("\n");
 }
 
-// The bypass, on a real bubblewrap: a socket in the working folder (a
-// writable root, so no path mask covers it) is listened on outside the
-// sandbox, and a sandboxed `node` tries to connect to it.
 const realBwrap = process.platform === "linux" ? findBwrap() : null;
 describe.skipIf(realBwrap === null || unixSocketBlockProgram() === null)(
-  "a sandboxed command cannot reach an unlisted unix socket (ATO-2469, real bwrap)",
+  "kernel socket policy in a sandboxed command (ATO-2469, real bwrap)",
   () => {
     let dir = "";
-    let server: Server | null = null;
     afterEach(() => {
-      server?.close();
-      server = null;
       if (dir !== "") rmSync(dir, { recursive: true, force: true });
     });
 
-    it("refuses the connect with EPERM", async () => {
+    it.skipIf(!existsSync("/usr/bin/python3"))("denies creation of a Unix socket without contacting a peer", async () => {
       dir = mkdtempSync(join(tmpdir(), "atomic-sbx-2469-"));
-      const sock = join(dir, "daemon.sock");
-      server = createServer((c) => c.end("hello"));
-      await new Promise<void>((resolve) => server?.listen(sock, resolve));
-      const script =
-        "const s=require('net').connect(process.argv[1]);" +
-        "s.on('connect',()=>{console.log('connected');s.end()});" +
-        "s.on('error',e=>console.log('blocked '+e.code));";
-      const w = wrapWithOsSandbox(process.execPath, ["-e", script, sock], policy(false, dir), {
-        bwrap: realBwrap,
-      });
+      const source = [
+        "import socket",
+        "try: socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)",
+        "except PermissionError: print('denied')",
+      ].join("\n");
+      const w = wrapWithOsSandbox("/usr/bin/python3", ["-I", "-c", source], policy(false, dir), { bwrap: realBwrap });
       if (!w.ok) throw new Error(w.reason);
-      const job = startCommandJob(w.command, w.args, {
-        cwd: dir,
-        ...(w.fd3Input === undefined ? {} : { fd3Input: w.fd3Input }),
-      });
+      const job = startCommandJob(w.command, w.args, { cwd: dir, fd3Input: w.fd3Input });
       expect(await job.waitFor(20_000)).toBe("exited");
-      const out = job.output().stdout;
-      const why = explain(job, w.args);
-      expect(out, why).not.toContain("connected");
-      expect(out, why).toContain("blocked EPERM");
+      expect(job.output().stdout.trim(), explain(job, w.args)).toBe("denied");
     });
 
     // Review F1933.1: a datagram pair could `sendto` a named datagram

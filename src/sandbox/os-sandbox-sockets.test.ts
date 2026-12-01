@@ -16,7 +16,7 @@ it.skipIf(process.platform !== "linux")("uses the canonical socket target once w
     const policy = buildOsSandboxPolicy({ workspaceRoots: [dir], network: false });
     const wrapped = wrapWithOsSandbox("true", [], policy, { bwrap: "/usr/bin/bwrap" });
     if (!wrapped.ok) throw new Error(wrapped.reason);
-    const targets = wrapped.args.filter((value, i, args) => args[i - 1] === "/dev/null" && args[i - 2] === "--ro-bind");
+    const targets = wrapped.args.filter((_, i, args) => args[i - 1] === "/dev/null" && args[i - 2] === "--ro-bind");
     expect(targets.filter(target => target === file)).toHaveLength(1);
     expect(targets).not.toContain(link);
   } finally {

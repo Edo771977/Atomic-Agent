@@ -1,7 +1,7 @@
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
+import { runCommand } from "./command-runner.js";
 import { expect, it, vi } from "vitest";
 
 import { gitBinaryPatch } from "../tools/fusion/branch-diff.js";
@@ -36,8 +36,8 @@ it.skipIf(!realBubblewrap)("Git and Fusion keep working inside Bubblewrap with l
     ], policy, { cwd: root });
     if (!launch.ok) throw new Error(launch.reason);
     expect(launch.args).toEqual(expect.arrayContaining([join(repo, ".git"), metadata]));
-    const child = spawnSync(launch.command, launch.args, { cwd: root, env: buildOsSandboxEnv(process.env), encoding: "utf8" });
-    expect(child.status, child.stderr).toBe(0);
+    const child = await runCommand(launch.command, launch.args, { cwd: root, env: buildOsSandboxEnv(process.env), fd3Input: launch.fd3Input });
+    expect(child.exitCode, child.stderr).toBe(0);
 
     const task = join(root, "task");
     await mkdir(task);
