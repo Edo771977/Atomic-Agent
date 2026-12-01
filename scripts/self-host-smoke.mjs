@@ -167,13 +167,32 @@ try {
     const metadata = docker(["container", "inspect", name]).out;
     exec(name, `import fs from'node:fs';import assert from'node:assert/strict';let input='';for await(const c of process.stdin)input+=c;const key=fs.readFileSync('/data/serve-api.key','utf8').trim();assert(!input.includes(key));let checked=false;for(const pid of fs.readFileSync('/proc/1/task/1/children','utf8').trim().split(' ').filter(Boolean)){const cmd=fs.readFileSync('/proc/'+pid+'/cmdline','utf8');const args=cmd.split(String.fromCharCode(0));if(args[1]==='/app/dist/cli/index.js'&&args[2]==='serve'){assert(!cmd.includes(key));assert(!fs.readFileSync('/proc/'+pid+'/environ','utf8').includes(key));checked=true;}}assert(checked,'serve process not found under tini');assert(!fs.existsSync('/data/egress.ndjson')||fs.readFileSync('/data/egress.ndjson','utf8')==='');`, logs.out + logs.err + metadata);
   });
-  await check("unknown options and defined tool-child markers remain refused", () => {
+  await check("shim refusal precedes key access or state initialization and preserves markers", () => {
+    const audit = join(output, "admission-preload.mjs");
+    writeFileSync(audit, `import fs from 'node:fs';import{syncBuiltinESMExports}from'node:module';
+      const events=[];const before=process.env.ATOMIC_AGENT_TOOL_CHILD??null;
+      const originalList=fs.readdirSync.bind(fs);
+      for(const name of ['existsSync','accessSync','statSync','lstatSync','readFileSync','openSync','writeFileSync','appendFileSync','mkdirSync','renameSync','unlinkSync','rmSync']){
+        const original=fs[name];fs[name]=function(...args){const p=args[0] instanceof URL?args[0].pathname:String(args[0]);if(p==='/data'||p.startsWith('/data/'))events.push({operation:name,path:p});return original.apply(this,args);};
+      }
+      syncBuiltinESMExports();
+      process.on('exit',()=>process.stdout.write('W411_ADMISSION '+JSON.stringify({before,after:process.env.ATOMIC_AGENT_TOOL_CHILD??null,events,files:originalList('/data')})+String.fromCharCode(10)));
+    `);
     for (const marker of [undefined, "1", "0", ""]) {
-      const args = marker === undefined ? ["serve", "--w411-unknown"] : defaultArgs;
+      const args = marker === undefined ? [...defaultArgs, "--w411-unknown"] : defaultArgs;
       const env = marker === undefined ? [] : ["-e", "ATOMIC_AGENT_TOOL_CHILD=" + marker];
-      const command = 'set +e; /app/scripts/self-host-entrypoint.sh "$@"; result=$?; test "$result" -ne 0 && test ! -e /data/serve-api.key';
-      container(prefix + "-negative-" + containers.length, ["--network", "none", "--tmpfs", "/data:uid=1000,gid=1000,mode=0700", "--tmpfs", "/work:uid=1000,gid=1000,mode=0700", ...env,
+      const command = 'printf inert > /data/existing-sentinel; set +e; /app/scripts/self-host-entrypoint.sh "$@"; result=$?; test "$result" -ne 0 && test ! -e /data/serve-api.key && test "$(cat /data/existing-sentinel)" = inert';
+      const result = container(prefix + "-negative-" + containers.length, ["--network", "none", "--tmpfs", "/data:uid=1000,gid=1000,mode=0700", "--tmpfs", "/work:uid=1000,gid=1000,mode=0700", ...env,
+        "--mount", `type=bind,source=${audit},target=/test/admission.mjs,readonly`, "-e", "NODE_OPTIONS=--import=/test/admission.mjs",
         "--entrypoint", "sh", image, "-c", command, "sh", ...args]);
+      const records = result.out.split("\n").filter((line) => line.startsWith("W411_ADMISSION ")).map((line) => JSON.parse(line.slice(15)));
+      assert.ok(records.length > 0);
+      for (const record of records) {
+        assert.equal(record.before, marker ?? null); assert.equal(record.after, marker ?? null);
+        assert.deepEqual(record.files, ["existing-sentinel"]);
+        if (marker !== undefined) assert.deepEqual(record.events, [], "marked shim touched state before refusal");
+        else assert.ok(!record.events.some((event) => event.path === "/data/serve-api.key" || /write|append|mkdir|rename|unlink|rmSync/.test(event.operation)), "unknown option had state/key effects");
+      }
     }
     const result = docker(["exec", "-e", "ATOMIC_AGENT_TOOL_CHILD=1", name, "atag", "http", "tokens", "list"], { accept: [1] });
     assert.match(result.err, /unavailable.*tool child/);
