@@ -5,6 +5,11 @@ export function observedModelKey(model: string): string {
   return createHash("sha256").update(model).digest("hex");
 }
 
+/** An automatic selector is not a concrete completion model, even if an adapter echoes it. */
+export function isAutomaticModelSelector(model: string): boolean {
+  return /(?:^|\/)auto(?:$|:)/i.test(model);
+}
+
 /** Keep configured routes and observed models distinct without exposing paths. */
 export function measuredLegIdentity(
   provider: string,
@@ -12,7 +17,7 @@ export function measuredLegIdentity(
   safeLabel: string,
   modelKey?: string,
 ): { key: string; label: string } | null {
-  if (/(?:^|\/)auto(?:$|:)/i.test(model) && modelKey === undefined) return null;
+  if (modelKey === undefined && (isAutomaticModelSelector(model) || model === provider)) return null;
   const route = observedModelKey(JSON.stringify([provider, model]));
   const suffix = modelKey === undefined ? "~unobserved"
     : modelKey === observedModelKey(model) ? "" : `~observed-${modelKey.slice(0, 12)}`;

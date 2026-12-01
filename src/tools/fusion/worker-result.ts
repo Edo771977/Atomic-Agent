@@ -1,4 +1,4 @@
-import { observedModelKey } from "./measurement-identity.js";
+import { isAutomaticModelSelector, observedModelKey } from "./measurement-identity.js";
 import type { WatchRecord } from "./worker-watch.js";
 import type { FusionRole } from "../../config/llm-run-mode-config.js";
 import type { CompletionUsage } from "../../llm/provider/completion-types.js";
@@ -636,6 +636,10 @@ export class WorkerRunCollector {
     if (this.generationBasis === undefined) this.generationBasis = basis;
     else if (this.generationBasis !== basis) this.generationBasis = "mixed";
     if (completion.modelId) {
+      // OpenAI adapters may replace an absent response model with their
+      // automatic request default. Hashing that selector cannot establish
+      // a completion model. Omit only telemetry, retaining all usage.
+      if (isAutomaticModelSelector(completion.modelId)) this.generationAmbiguous = true;
       if (this.generationModel !== undefined && this.generationModel !== completion.modelId) this.generationAmbiguous = true;
       this.generationModel = completion.modelId;
     } else {

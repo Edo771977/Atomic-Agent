@@ -1,3 +1,4 @@
+import { normaliseOpenAiChatResponse } from "../../llm/provider/openai/openai-normalise-response.js";
 import {
   ApprovalGate,
   type ApprovalDecision,
@@ -10,6 +11,7 @@ import { homedir, tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { join, parse, resolve } from "node:path";
 
+import type { AgentLoopEvent } from "../../agent/agent-contract.js";
 import type { RunTurnResult } from "../../agent/agent-loop.js";
 import { resetConfigCache } from "../../config/index.js";
 import type { ResolvedRunMode } from "../../llm/run-mode/index.js";
@@ -160,6 +162,36 @@ describe("W40.2a measured worker throughput", () => {
     expect(result.summary).toContain("base:shared");
     expect(result.summary).toContain("reviewer:shared");
     expect(result.summary).toContain("(decode)");
+  });
+
+  it.each(["openrouter/auto", "openrouter"])("W40.2a R8 omits the real adapter's automatic fallback from planner and journal with label %s", async model => {
+    let clock = 0;
+    const monotonic = vi.spyOn(performance, "now").mockImplementation(() => clock);
+    const append = vi.fn();
+    const budget = new FusionTurnBudget(() => clock); budget.begin("s-parent");
+    try {
+      const result = await buildFusionDelegateTool(deps({ turnBudget: budget, outcomeJournal: { append },
+        workerSupportsSlotAffinity: () => false,
+        resolveRunMode: () => fusionMode({ workerProviderId: "openrouter", workerModel: model }),
+        runTurn: async (_session, _brief, options) => {
+          options.eventHook?.({ type: "llm_event", event: { type: "prompt_built", prompt: {}, slotId: -1 } } as AgentLoopEvent);
+          clock += 2_000;
+          const completion = normaliseOpenAiChatResponse({
+            choices: [{ message: { content: "fixture" }, finish_reason: "stop" }],
+            usage: { prompt_tokens: 40, completion_tokens: 60, total_tokens: 100 },
+          }, "openrouter/auto");
+          options.eventHook?.({ type: "llm_event", event: { type: "llm_completed", completion } });
+          options.eventHook?.({ type: "llm_event", event: { type: "assistant_reply", text: "Complete." } });
+          return turnResult();
+        },
+      })).run({ tasks: [{ id: "adapter", instructions: "Read" }] }, ctx());
+      expect(result.status).toBe("ok");
+      expect(result.summary).not.toContain("Measured speed this turn:");
+      expect(budget.speeds("s-parent")).toEqual([]);
+      expect(append).toHaveBeenCalledOnce();
+      expect(append.mock.calls[0]?.[0]).toMatchObject({ status: "ok", outputTokens: 60 });
+      expect(append.mock.calls[0]?.[0]).not.toHaveProperty("tokensPerSecond");
+    } finally { monotonic.mockRestore(); }
   });
 
   it("W40.2a R3 journals distinct provider provenance for equal cloud model labels", async () => {

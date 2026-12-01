@@ -1,3 +1,5 @@
+import { normaliseOpenAiChatResponse } from "../../llm/provider/openai/openai-normalise-response.js";
+import { measuredLegIdentity } from "./measurement-identity.js";
 import { describe, expect, it } from "vitest";
 import {
   addSpeedSample,
@@ -260,5 +262,48 @@ describe("W40.2a R5 numeric measurements", () => {
     const precise = { tokens: 123, ms: 2_000, tasks: 1 };
     expect(legSpeeds(new Map([["local:model", precise]]))[0]?.tokensPerSecond).toBe(61.5);
     expect(renderLegSpeedLine(legSpeeds(new Map([["local:model", precise]])))).toContain("62 tok/s");
+  });
+});
+
+
+describe("W40.2a R8 automatic adapter fallback", () => {
+  it.each(["openrouter/auto", "openrouter"])("omits an automatic adapter default with configured label %s while retaining accounting", model => {
+    let clock = 0;
+    const collector = new WorkerRunCollector({ now: () => clock });
+    collector.observe({ type: "llm_event", event: { type: "prompt_built", prompt: {}, slotId: -1 } } as AgentLoopEvent);
+    clock += 2_000;
+    const completion = normaliseOpenAiChatResponse({
+      choices: [{ message: { content: "fixture" }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 40, completion_tokens: 60, total_tokens: 100 },
+    }, "openrouter/auto");
+    expect(completion.modelId).toBe("openrouter/auto");
+    collector.observe({ type: "llm_event", event: { type: "llm_completed", completion } });
+    const finished = collector.finish({ id: "adapter", title: "adapter", reason: "reply", stepCount: 1, durationMs: 2_000 });
+    expect(finished.status).toBe("ok");
+    expect(finished.usage).toMatchObject({ promptTokens: 40, completionTokens: 60, totalTokens: 100 });
+    expect(finished.generation).toBeUndefined();
+    expect(measuredLegIdentity("openrouter", model, `openrouter:${model}`, finished.generation?.modelKey)).toBeNull();
+    const row = outcomeRowFor({ result: finished, task: undefined, providerId: "openrouter", model, leg: "cloud", costUsd: null, at: 1 });
+    expect(row.outputTokens).toBe(60);
+    expect(row).not.toHaveProperty("tokensPerSecond");
+    expect(row).not.toHaveProperty("speedIdentity");
+  });
+
+  it("retains distinct genuinely reported model labels through the same normalizer", () => {
+    const rows = ["vendor/fast", "vendor/slow"].map(model => {
+      let clock = 0;
+      const collector = new WorkerRunCollector({ now: () => clock });
+      collector.observe({ type: "llm_event", event: { type: "prompt_built", prompt: {}, slotId: -1 } } as AgentLoopEvent);
+      clock += 30_000;
+      collector.observe({ type: "llm_event", event: { type: "llm_completed", completion: normaliseOpenAiChatResponse({ model,
+        choices: [{ message: { content: "fixture" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 40, completion_tokens: 1, total_tokens: 41 },
+      }, "openrouter/auto") } });
+      const finished = collector.finish({ id: "reported", title: "reported", reason: "reply", stepCount: 1, durationMs: 30_000 });
+      return outcomeRowFor({ result: finished, task: undefined, providerId: "openrouter", model: "openrouter/auto", leg: "cloud", costUsd: null, at: 1 });
+    });
+    expect(rows.every(row => row.tokensPerSecond === 1 / 30 && row.speedProviderId === "openrouter")).toBe(true);
+    expect(rows[0]?.speedIdentity).not.toBe(rows[1]?.speedIdentity);
+    expect(rows.every(row => parseOutcomeRow(JSON.stringify(row))?.tokensPerSecond === 1 / 30)).toBe(true);
   });
 });
