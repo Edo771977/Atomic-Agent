@@ -640,6 +640,7 @@ export interface AgentRuntime {
        * `fusion.delegate` narrows a worker's catalog with it.
        */
       toolFilter?: (name: string) => boolean;
+      officePublicationScope?: import("../tools/os/office/office-publication.js").OfficePublicationScope;
       /**
        * Read memory, write none of it (see `RunTurnOptions.memoryReadOnly`):
        * no reflection, no lesson bump, the `memory.*` write tools hidden.
@@ -770,6 +771,7 @@ export interface AgentRuntime {
       /** Spend ceiling in USD (see `RunTurnOptions.taskMaxCostUsd`). */
       taskMaxCostUsd?: number;
       toolFilter?: (name: string) => boolean;
+      officePublicationScope?: import("../tools/os/office/office-publication.js").OfficePublicationScope;
       /** See `runTurn`'s `memoryReadOnly`. */
       memoryReadOnly?: boolean;
       toolRole?: ToolRole;

@@ -170,6 +170,7 @@ export type LlmCompleteStream = (
 
 
 export interface StepDependencies {
+  officePublicationScope?: import("../../tools/os/office/office-publication.js").OfficePublicationScope;
   prepareWorkspace?: (session: SessionState, cloud: boolean, signal?: AbortSignal, options?: import("../../session/workspace-context.js").WorkspacePrepareOptions) => import("../../session/workspace-context.js").SessionWorkspace;
   /** Publish completed cloud tool pairs even if the batch then cancels. */
   commitSession?: (state: SessionState) => void;

@@ -291,6 +291,7 @@ async function executeStepInner(
   const visionProvider = visionMode?.providerId ?? deps.providerId;
   const visionModel = completion.servedVisionModelMode?.modelId ?? deps.model ?? visionMode?.modelId;
   const batchOutcome = await runBatch(inputs, deps.registry, {
+    ...(deps.officePublicationScope ? { officePublicationScope: deps.officePublicationScope } : {}),
     ...(ctx.workspace ? { workspaceSkills: ctx.workspace.skills } : {}),
     ...(typeof stepWindow === "number" && stepWindow > 0 ? { contextWindowTokens: stepWindow } : {}),
     ...(servingModelMode ? { modelMode: servingModelMode.mode, modelModeSource: servingModelMode.source } : {}),
