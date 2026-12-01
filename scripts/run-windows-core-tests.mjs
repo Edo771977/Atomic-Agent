@@ -285,6 +285,13 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/cli/diarize-admission.test.ts',
+  'src/cli/diarize-command.test.ts',
+  'src/tools/audio/diarize-install.test.ts',
+  'src/tools/audio/diarize-recording.test.ts',
+  'src/tools/audio/diarize-release.test.ts',
+  'src/tools/audio/diarize-run-boundaries.test.ts',
+  'src/tools/audio/diarize-run.test.ts',
   'src/tools/read-scope/reply-attachments.test.ts',
   'src/tui/commands/keys-help.test.ts',
   'src/tui/commands/queue-move-command.test.ts',
