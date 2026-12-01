@@ -1,3 +1,4 @@
+import { formatProviderRefusalForChat, isAccountStateFailure } from "./chat/format-provider-refusal-for-chat.js";
 import { contextWindowGuidance } from "../llm/reliability/classify-failure-cause.js";
 import type { AgentLoopEvent } from "../agent/agent-contract.js";
 import { HISTORY_TRIMMED_NOTICE } from "../agent/history-trim-warning.js";
@@ -933,7 +934,7 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
           }),
           {
             role: "system",
-            text: constraint !== null || windowRefusal || isAccountStateFailure(event.failure) ? failureText : withReportHint(failureText),
+            text: constraint !== null || windowRefusal || (providerRefusal !== null && isAccountStateFailure(event.failure)) ? failureText : withReportHint(failureText),
             variant: "warn",
             retryText: failedPrompt.length > 0 ? failedPrompt : undefined,
             // ATO-1457: a refused key gets a `[check key]` button.

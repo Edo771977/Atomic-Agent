@@ -281,7 +281,8 @@ export function humanizeOpenAiHttpError(err: OpenAiHttpError): string {
     // (ATO-1283): say which limit it is and what helps.
     return groqRequestTooLargeSentence(err);
   }
-  if ((err.status === 403 || err.status === 429) && isCreditExhausted(err)) {
+  if ((err.status === 403 && err.body?.code === "insufficient_user_quota") ||
+      ((err.status === 403 || err.status === 429) && isCreditExhausted(err))) {
     return billingRefusalSentence(err);
   }
   if (err.status === 403 && isModerationRefusal(err)) {
@@ -297,7 +298,7 @@ export function humanizeOpenAiHttpError(err: OpenAiHttpError): string {
     return `${who} did not accept your API key. Check the key in the Providers panel.`;
   }
   // ATO-1673: the model the person picked takes no tools; not a wrong id.
-  if (isCloudToolsUnsupported(err.status, err.url, `${err.body?.text ?? ""}\n${err.message}`)) {
+  if (isCloudToolsUnsupported(err.status, err.url, err.body?.message ?? "")) {
     return cloudToolsUnsupportedSentence(who, err.status);
   }
   if ((err.status === 404 || err.status === 405) && isLocalProviderUrl(err.url)) {

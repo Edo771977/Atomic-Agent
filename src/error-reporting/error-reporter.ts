@@ -65,7 +65,7 @@ export function captureError(
         });
   const scrubbed = scrubError(error, opts);
   if (scrubbed.category === "cancelled") return;
-  if (isPersonRefusal(err, scrubbed)) return;
+  if (isPersonRefusal(scrubbed)) return;
   client.capture(scrubbed);
 }
 

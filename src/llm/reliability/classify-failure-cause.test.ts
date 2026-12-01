@@ -30,11 +30,11 @@ function stepFailure(err: OpenAiHttpError | LlamaServerError): TransportError {
   return new TransportError(err.message, err.status, err.url, { cause: err });
 }
 
-function http(status: number, message: string, body?: string): OpenAiHttpError {
+function http(status: number, message: string, body?: string, url = URL): OpenAiHttpError {
   return new OpenAiHttpError(
     `openai provider ${status}: ${message}`,
     status,
-    URL,
+    url,
     false,
     null,
     "fake",
@@ -199,7 +199,7 @@ const SAMPLES: ReadonlyArray<
   ["a 401 for a bad key", stepFailure(http(401, "Invalid API key")), "auth_rejected", "fix-key"],
   [
     "OpenRouter's 404 for a model without tools (ATO-1673)",
-    stepFailure(http(404, "No endpoints found that support tool use.", '{"error":{"message":"No endpoints found that support tool use.","code":404}}')),
+    stepFailure(http(404, "No endpoints found that support tool use.", '{"error":{"message":"No endpoints found that support tool use.","code":404}}', "https://openrouter.ai/api/v1")),
     "request_rejected",
     "switch-model",
   ],

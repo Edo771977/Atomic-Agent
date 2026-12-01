@@ -163,7 +163,7 @@ describe("readProviderErrorReason", () => {
     ).toEqual({ kind: "credit_exhausted", code: "insufficient_credits" });
   });
 
-  it("reads a new-api gateway's 403 insufficient_user_quota as exhausted credit (ATO-1673)", () => {
+  it("keeps the existing retry decision for new-api 403 while the UI presents its quota code", () => {
     expect(
       read(
         403,
@@ -171,7 +171,7 @@ describe("readProviderErrorReason", () => {
           error: { code: "insufficient_user_quota", message: "user quota is not enough", type: "new_api_error" },
         }),
       ),
-    ).toEqual({ kind: "credit_exhausted", code: "insufficient_user_quota" });
+    ).toBeNull();
   });
 
   it("treats a 402 that talks about credit as exhausted credit", () => {

@@ -1,4 +1,4 @@
-import { isLocalProviderUrl } from "../presets/is-local-provider-url.js";
+import { classifyTransportHost } from "../../../error-reporting/classify-transport-host.js";
 
 /**
  * A cloud provider saying the model the person picked cannot take tool
@@ -14,8 +14,7 @@ import { isLocalProviderUrl } from "../presets/is-local-provider-url.js";
  * A leaf with no import from the HTTP client, so it can read it without a
  * cycle.
  */
-const TOOLS_UNSUPPORTED_WORDING =
-  /\bdo(?:es)?(?: not|n't) support (?:tools|tool[ _]?(?:calls?|calling|use)|function[ _]calling)\b|\b(?:tools?|tool calling|function calling) (?:is|are) not (?:supported|enabled)\b|\bno endpoints found that support tool use\b|\b(?:cannot|can ?not|can't) use tools\b/i;
+const TOOLS_UNSUPPORTED_WORDING = /^(?:(?:this|the) model (?:does not support (?:tools|tool calling|function calling)|cannot use tools)\.?|no endpoints found that support tool use\.(?: to learn more about provider routing, visit: https:\/\/openrouter\.ai\/docs\/provider-routing\.?)?)$/i;
 
 /** Statuses a provider answers a model without tool support with. */
 const TOOLS_UNSUPPORTED_STATUSES: ReadonlySet<number> = new Set([400, 404, 422]);
@@ -24,8 +23,8 @@ const TOOLS_UNSUPPORTED_STATUSES: ReadonlySet<number> = new Set([400, 404, 422])
 export function isCloudToolsUnsupported(status: number, url: string, text: string): boolean {
   return (
     TOOLS_UNSUPPORTED_STATUSES.has(status) &&
-    !isLocalProviderUrl(url) &&
-    TOOLS_UNSUPPORTED_WORDING.test(text)
+    /^https?:\/\//i.test(url) && classifyTransportHost(url) === "known_cloud" &&
+    TOOLS_UNSUPPORTED_WORDING.test(text.trim())
   );
 }
 
@@ -42,7 +41,7 @@ export function cloudToolsUnsupportedSentence(who: string, status: number): stri
 }
 
 /** The part of that sentence a reader of a failed turn matches on. */
-const OWN_SENTENCE = /\bsays this model can't use tools\b/;
+const OWN_SENTENCE = /^"[^"\r\n]+" says this model can't use tools \((?:400|404|422)\), and the agent needs them to work\. Pick a model that supports tool calling\.$/;
 
 /** Whether a turn's error message is the sentence above. */
 export function saysModelCannotUseTools(message: string): boolean {

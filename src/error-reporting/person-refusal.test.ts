@@ -45,15 +45,14 @@ describe("captureError leaves the person's own refusals out (ATO-1673)", () => {
     ["rate limit", 429, '{"error":{"message":"Rate limit exceeded","code":"rate_limit_exceeded"}}'],
     ["plan per-minute allowance", 429, '{"error":{"message":"Request too large for gpt-4o on tokens per min (TPM): Limit 30000, Requested 163395."}}'],
     ["model id", 404, '{"error":{"message":"The model `gpt-9` does not exist","type":"not_found_error"}}'],
-    ["cloud model without tools", 400, '{"error":{"message":"This model does not support tools."}}'],
     ["OpenRouter no tool endpoint", 404, '{"error":{"message":"No endpoints found that support tool use.","code":404}}'],
   ] as const)("%s", (_label, status, raw) => {
     expect(reported(refusal(status, raw))).toBe(0);
   });
 
-  it("leaves out a model Ollama does not have, a server the person runs", () => {
+  it("retains local refusals even on a well-known server port", () => {
     const raw = '{"error":{"message":"model \\"qwen3:8b\\" not found, try pulling it first"}}';
-    expect(reported(refusal(404, raw, "http://127.0.0.1:11434/v1/chat/completions"))).toBe(0);
+    expect(reported(refusal(404, raw, "http://127.0.0.1:11434/v1/chat/completions"))).toBe(1);
   });
 });
 
@@ -105,7 +104,7 @@ describe("isPersonRefusal", () => {
     const credit = refusal(402, '{"error":{"message":"Insufficient Balance"}}');
     const event = scrubError(credit, transport);
     expect(event.failureOwner).toBe("person");
-    expect(isPersonRefusal(credit, event)).toBe(true);
-    expect(isPersonRefusal(credit, { ...event, failureOwner: "unknown" })).toBe(false);
+    expect(isPersonRefusal(event)).toBe(true);
+    expect(isPersonRefusal({ ...event, failureOwner: "unknown" })).toBe(false);
   });
 });

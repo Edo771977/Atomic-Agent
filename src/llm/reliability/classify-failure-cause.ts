@@ -245,7 +245,7 @@ function isCloudToolsRefusal(link: unknown): boolean {
     link instanceof OpenAiHttpError &&
     link.status !== null &&
     link.streamError === undefined &&
-    isCloudToolsUnsupported(link.status, link.url, `${link.body?.text ?? ""}\n${link.message}`)
+    isCloudToolsUnsupported(link.status, link.url, link.body?.message ?? "")
   );
 }
 

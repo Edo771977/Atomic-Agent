@@ -10,6 +10,10 @@ describe("formatProviderRefusalForChat (ATO-1673)", () => {
     ).toBe('Turn failed: The provider doesn\'t have this model.\nDetails: "openrouter" answered 404 (not found).');
   });
 
+  it("does not mistake quoted provider or prompt prose for the application headline", () => {
+    const result = formatProviderRefusalForChat(failureVerdict("request_rejected"), "The prompt says this model can't use tools", false);
+    expect(result?.split("\n")[0]).not.toContain("Pick one that supports tool calling");
+  });
   it("appends the fallback note and caps a long body", () => {
     const said = formatProviderRefusalForChat(failureVerdict("request_rejected"), "x".repeat(600), false, " (after a failed)");
     expect(said?.endsWith("… (after a failed)")).toBe(true);
