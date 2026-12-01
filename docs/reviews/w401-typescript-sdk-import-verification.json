@@ -183,6 +183,21 @@
     "workers": 1,
     "after_final_sdk_build_and_types": true
   },
-  "integrated_main": "a2c13dfa1",
-  "integration_note": "preserved W10.3 and W40.1 paragraphs plus all new main tests/registrations; sidecar protocol/launch source unchanged"
+  "integrated_main": "a2c13dfa107bc83f5676c4265df8038a31fed20c",
+  "integration_note": "preserved W10.3 and W40.1 paragraphs plus all new main tests/registrations; sidecar protocol/launch source unchanged",
+  "unchanged_production_relative_to": "a2c13dfa107bc83f5676c4265df8038a31fed20c",
+  "post_integration_checks": {
+    "target": "a2c13dfa107bc83f5676c4265df8038a31fed20c",
+    "root_and_sdk_build": "passed fresh",
+    "SDK_test_types": "passed",
+    "lint": "passed",
+    "imports": "passed",
+    "docs": "passed",
+    "root_test_types": "same pre-existing TS2345 x2; byte-identical to clean baseline",
+    "focused_passed": 61,
+    "focused_failed": 0,
+    "paired_passed": 5,
+    "paired_failed": 0,
+    "root_main_and_sdk_index_hash_and_mtime_unchanged_during_paired_tests": true
+  }
 }

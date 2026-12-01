@@ -5,7 +5,7 @@ Owner: docs/reviews/
 
 This is the reopened SDK proposal for #233, from refreshed `origin/main` `7738f2cb9113a4c4ebc2921a956de4dd18bda839`. Origin is `https://github.com/Edo771977/Atomic-Agent.git`; upstream is `https://github.com/AtomicBot-ai/atomic-agent.git`. The [historical #370 deferral](w401-typescript-sdk.md) and its observed JSON/probe remain preserved. The prerequisite was fixed separately by #372, already on this base. At publication this client is not recorded as already imported on main; independent review and merge are coordinated separately.
 
-Main advanced during publication to `a2c13dfa1` and was integrated. The sole conflict was adjacent W10.3/W40.1 documentation; both series and every new main test/manifest entry were retained. No sidecar protocol or launch source changed in that integration. Validation is repeated with fresh root/SDK artifacts after integration.
+Main advanced during publication to `a2c13dfa1` and was integrated. The sole conflict was adjacent W10.3/W40.1 documentation; both series and every new main test/manifest entry were retained. No sidecar protocol or launch source changed in that integration. Validation was repeated with fresh root/SDK artifacts after integration: 61 focused cases and 5 paired process cases pass, both artifact hash/mtime pairs stay unchanged during Vitest, and all static results remain as recorded below.
 
 ## Complete source and new import
 
@@ -15,7 +15,7 @@ Merge `664e164270c2ee3ec36057c9e7f47cb8169dae8b` has exactly one source S in its
 | --- | --- |
 | `ed97e46bb3d0f25e097e88fdd5f92a49851f8c29` | `8dbfa23347525100586d4a23e7358cd147c06644` |
 
-The source import had no textual conflict; sidecar README and Vitest discovery merged automatically. Adaptations follow separately. The duplicate discovery glob introduced by test-first setup was removed. Source author/committer addresses are noreply. No source from another upstream PR is pulled in.
+The source import had no textual conflict; sidecar README and Vitest discovery merged automatically. Adaptations follow separately. The duplicate discovery glob introduced by test-first setup was removed. Source author/committer addresses are noreply. The proposal's own source import is limited to #1615; accepted main ports arrive only through the normal integration above.
 
 ## Repeated fail-before evidence
 
@@ -45,7 +45,7 @@ Frames, queued payload snapshots, pending requests/deadlines, streaming backlog,
 
 The SDK process test imports the emitted SDK and launches the actual root `dist/sidecar/main.js`; there is no alternate bootstrap, argv mutation or fake sidecar in that test. Synthetic state/workspace and the existing loopback network tripwire isolate it. A scripted HTTP/SSE responder supplies local fixtures without a model or paid provider. The test verifies two concurrent runs, one explicitly denied filesystem write, queued cancellation without aborting its predecessor, active cancellation closing the held HTTP response, the next turn, session replacement, typed closed server errors and shutdown. It asserts an empty non-loopback-attempt log. Other unit tests use inert peers and start no runtime/model/tools/stores.
 
-Linux's existing typecheck step becomes a real root build; Windows retains its existing real root build. Both prepare SDK build and explicit SDK test types before Vitest, then set `ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1` so #372 does not concurrently rewrite dist. The real SDK test requires both artifacts and never skips for missing dist. The SDK test command prepares both builds and types before its one-worker SDK selection. No extra global suite/job is added; no test writes a shared build directory during the configured CI run. A separate paired selection of #372 process tests and the SDK real-process test passed 5 cases with root-main/SDK-index hashes and mtimes unchanged during Vitest. Fatal close uses the ordinary 5-second phase budget, giving the fork its shutdown opportunity before bounded fallback.
+The default/no-canvas Linux test matrix's existing typecheck step becomes a real root build; Windows retains its existing real root build. Both prepare SDK build and explicit SDK test types before Vitest, then set `ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1` so #372 does not concurrently rewrite dist. The real SDK test requires both artifacts and never skips for missing dist. The SDK test command prepares both builds and types before its one-worker SDK selection. No extra global suite/job is added; no test writes a shared build directory during the configured CI run. A separate paired selection of #372 process tests and the SDK real-process test passed 5 cases with root-main/SDK-index hashes and mtimes unchanged during Vitest. Fatal close uses the ordinary 5-second phase budget, giving the fork its shutdown opportunity before bounded fallback.
 
 The four SDK test files are one module block in the native Windows manifest; every existing file and #372 registration is preserved. Package stays private, Node >=25.7, no added dependency, publish/install hook or npm publication. The root lockfile/package do not change. The historical #370 report only receives a dated pointer to the resolved prerequisite/new proposal; original observations remain intact.
 
