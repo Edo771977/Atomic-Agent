@@ -1,0 +1,499 @@
+{
+  "status": "implementation_validated_with_declared_baseline_failure",
+  "node": "v26.13.1",
+  "platform": "win32",
+  "workers": 1,
+  "pre_review_head": "ac5125ab76eb44471dfbde46c036ae669e2f64b1",
+  "required_prerequisite_merge": "57eebabc70afe3e45b37de3074aebcb44df86a3d",
+  "coordinator_base": "cda760854d5cf12b8052bf571763fe8ad2db87f4",
+  "integrated_base": "ea9fdf9cd73b7005b279a07552e85720db8d67af",
+  "verified_ancestry": {
+    "prerequisite_to_coordinator": true,
+    "coordinator_to_integrated": true
+  },
+  "merge_tree_conflicts": [],
+  "integrations": [
+    "0dc8e584c7784211b49107172bb1b70d356a4ca5",
+    "532519f7e17a4e68ff380a0c0e36e9edf91a9e93"
+  ],
+  "os_behavior_commit": "1644301776d24bb2c984e262647aa5159be43480",
+  "os_test_manifest_commit": "93216a6e8b11352d4bdb6d676e6ef22ceff00e00",
+  "source_files": 37,
+  "candidate_files": 64,
+  "candidate_files_by_area": {
+    "docs": 6,
+    "scripts": 1,
+    "src/cli": 6,
+    "src/http": 7,
+    "src/runtime": 10,
+    "src/sandbox": 3,
+    "src/session": 21,
+    "src/tui": 10
+  },
+  "pre_review_preserved": [
+    {
+      "path": "src/session/usage-history.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-io.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-fold.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-parse.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-projection.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-types.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-report.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/runtime/usage-history-privacy.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/runtime/usage-tool-observer.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/runtime/composition/runtime-inference.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/http/route-usage.ts",
+      "byte_identical": true
+    }
+  ],
+  "red": {
+    "command": "npx vitest run src/cli/usage-operator-native.test.ts --maxWorkers=1 --reporter=json --outputFile=w271a-os-red.json",
+    "passed": 1,
+    "failed": 2,
+    "behavior": "Both real env-cleared detached and one-shot-consented children performed 12 global CLI/TUI reads; unrelated live-runner operator control passed."
+  },
+  "checks": {
+    "lint": {
+      "command": "npm run lint",
+      "status": "passed"
+    },
+    "imports": {
+      "command": "npm run imports:check",
+      "status": "passed",
+      "modules": 2912,
+      "edges": 12200,
+      "cycles": 0,
+      "exceptions": 0
+    },
+    "test_types": {
+      "command": "npm run typecheck:tests",
+      "status": "passed",
+      "roots": 5867,
+      "test_tsx": 136,
+      "preexisting_debt": 663,
+      "new_errors": 0
+    },
+    "docs": {
+      "command": "npm run docs:check",
+      "status": "passed",
+      "active_documents": 442,
+      "instruction_files": 21,
+      "max_chain_bytes": 8693
+    }
+  },
+  "focused": {
+    "command": "node node_modules/vitest/vitest.mjs run <files_run> --maxWorkers=1 --reporter=json --outputFile=../w271a-os-integration-evidence-20261201/focused.json",
+    "files_run": [
+      "scripts/run-windows-core-tests.test.ts",
+      "src/cli/runtime-tool-boundary.test.ts",
+      "src/cli/usage-command-boundaries.test.ts",
+      "src/cli/usage-command.test.ts",
+      "src/cli/usage-operator-native.test.ts",
+      "src/config/config-file.test.ts",
+      "src/http/http-scopes.test.ts",
+      "src/http/launch-token.test.ts",
+      "src/http/route-usage-owner.test.ts",
+      "src/http/route-usage.test.ts",
+      "src/http/scoped-auth.test.ts",
+      "src/http/tool-consent-channel.test.ts",
+      "src/sandbox/tool-runner-registry.test.ts",
+      "src/sandbox/usage-operator-context.test.ts",
+      "src/runtime/bootstrap-fusion-seams.test.ts",
+      "src/runtime/incognito-sessions.test.ts",
+      "src/runtime/llm-fallback-seam.test.ts",
+      "src/runtime/side-question.test.ts",
+      "src/runtime/usage-history-ownership.test.ts",
+      "src/runtime/usage-history-privacy.test.ts",
+      "src/runtime/usage-tool-observer.test.ts",
+      "src/session/usage-history-fork.test.ts",
+      "src/session/usage-history-io.test.ts",
+      "src/session/usage-history-report.test.ts",
+      "src/session/usage-history-v2.test.ts",
+      "src/session/usage-history.test.ts",
+      "src/session/usage-meter.test.ts",
+      "src/session/usage-report-args.test.ts",
+      "src/session/usage-report-fork.test.ts",
+      "src/session/usage-report.test.ts",
+      "src/tui/submit-handler.test.ts",
+      "src/tui/usage-operator-submit.test.ts",
+      "src/agent/step/step-inference.test.ts",
+      "src/runtime/composition/runtime-inference.test.ts",
+      "src/runtime/composition/runtime-tool-catalog.test.ts",
+      "src/runtime/composition/runtime-traces.test.ts",
+      "src/tools/fusion/fusion-resume-accounting.test.ts",
+      "src/tools/fusion/turn-budget.test.ts",
+      "src/tui/commands/slash-command-handler.test.ts",
+      "src/tui/commands/usage-history-command.test.ts",
+      "src/tui/menu/menu-registry.test.ts"
+    ],
+    "files": 41,
+    "total": 708,
+    "passed": 706,
+    "failed": 1,
+    "skipped": 1,
+    "failures": [
+      {
+        "file": "scoped-auth.test.ts",
+        "test": "applies scope on registered routes and revokes the persisted token on the next request",
+        "error": "Error: cannot update the token registry"
+      }
+    ],
+    "inherited_skips": [
+      {
+        "file": "tool-runner-registry.test.ts",
+        "test": "rejects permissive records and directories",
+        "unchanged_from_main": true
+      }
+    ]
+  },
+  "pre_review_replay": {
+    "focused_files": 14,
+    "focused_passed": 123,
+    "focused_failed": 0,
+    "external_passed": 17,
+    "external_failed": 0,
+    "external_skipped": 0,
+    "external_test_source_identical": true,
+    "external_sha256": "545adb5d61cc23556f666a6c6a8cd5df99066d4d6c0953901d64c0b8803c2c4e",
+    "note": "Author validation replay of the exact 17 probes; not a new independent review."
+  },
+  "acl_baseline": {
+    "commit": "57eebabc70afe3e45b37de3074aebcb44df86a3d",
+    "checkout_clean_before_run": true,
+    "command": "npx vitest run src/http/scoped-auth.test.ts --maxWorkers=1 -t \"applies scope on registered routes\" --reporter=json --outputFile=../w271a-os-integration-evidence-20261201/acl-main57.json",
+    "targeted_tests": 1,
+    "passed": 0,
+    "failed": 1,
+    "unselected": 36,
+    "error": "cannot update the token registry",
+    "files": [
+      {
+        "path": "src/http/scoped-auth.test.ts",
+        "byte_identical_to_exact_baseline": true,
+        "blob": "ed6b1e49935088b751f676e19707c7364448bfd9"
+      },
+      {
+        "path": "src/http/http-token-store.ts",
+        "byte_identical_to_exact_baseline": true,
+        "blob": "b8729e9cae3934fca621bcfbe99a051fa6265cb4"
+      },
+      {
+        "path": "src/config/windows-acl.ts",
+        "byte_identical_to_exact_baseline": true,
+        "blob": "11fd834a82996688e661d24ffd8488544fd8ae37"
+      }
+    ],
+    "disposition": "Gate remains failed. No production ACL change, skip, quarantine, exclusion or timeout increase."
+  },
+  "manifest": {
+    "ea9fdf9cd73b7005b279a07552e85720db8d67af": {
+      "externalCriticalFiles": {
+        "base": 123,
+        "candidate": 125,
+        "removed": [],
+        "added": [
+          "src/cli/usage-operator-native.test.ts",
+          "src/sandbox/usage-operator-context.test.ts"
+        ]
+      },
+      "criticalFiles": {
+        "base": 254,
+        "candidate": 256,
+        "removed": [],
+        "added": [
+          "src/cli/usage-operator-native.test.ts",
+          "src/sandbox/usage-operator-context.test.ts"
+        ]
+      },
+      "supplementalFiles": {
+        "base": 141,
+        "candidate": 151,
+        "removed": [],
+        "added": [
+          "src/session/usage-history-v2.test.ts",
+          "src/session/usage-report.test.ts",
+          "src/session/usage-report-fork.test.ts",
+          "src/session/usage-report-args.test.ts",
+          "src/runtime/usage-tool-observer.test.ts",
+          "src/runtime/composition/runtime-traces.test.ts",
+          "src/http/route-usage.test.ts",
+          "src/http/route-usage-owner.test.ts",
+          "src/tui/commands/usage-history-command.test.ts",
+          "src/tui/usage-operator-submit.test.ts"
+        ]
+      }
+    },
+    "ac5125ab76eb44471dfbde46c036ae669e2f64b1": {
+      "externalCriticalFiles": {
+        "base": 88,
+        "candidate": 125,
+        "removed": [],
+        "added": [
+          "src/error-reporting/socket-error.test.ts",
+          "src/error-reporting/error-reporter-stdio-guard.test.ts",
+          "src/llm/loopback-socket-mark.test.ts",
+          "src/cli/runtime-tool-boundary.test.ts",
+          "src/cli/usage-operator-native.test.ts",
+          "src/sandbox/usage-operator-context.test.ts",
+          "src/http/tool-consent-channel.test.ts",
+          "src/sandbox/tool-runner-registry.test.ts",
+          "src/sandbox/tool-runner.test.ts",
+          "src/sandbox/tool-runner-payload.test.ts",
+          "src/sandbox/tool-windows-job.test.ts",
+          "src/http/office-file-frame.test.ts",
+          "src/http/office-file-frame-security.test.ts",
+          "src/http/office-file-stream.test.ts",
+          "src/http/tool-update-slide-frame.test.ts",
+          "src/http/pptx-progress-security.test.ts",
+          "src/http/pptx-progress-frames.test.ts",
+          "src/http/pptx-progress-stream.test.ts",
+          "src/tools/os/office/office-change-details.test.ts",
+          "src/tools/os/office/office-publication.test.ts",
+          "src/tools/os/pptx/pptx-slide-progress.test.ts",
+          "src/tools/os/pptx/pptx-progress-security.test.ts",
+          "src/session/session-summary-trash.test.ts",
+          "src/session/session-trash-list.test.ts",
+          "src/session/session-trash-list-boundaries.test.ts",
+          "src/session/session-incognito-legacy-array.test.ts",
+          "src/http/route-session-trash-scope.test.ts",
+          "src/tui/rail-session-trash.test.ts",
+          "src/tui/chat-orchestrator-steering.test.ts",
+          "src/tui/submit-handler.test.ts",
+          "src/tui/session-rail/session-search-trash.test.ts",
+          "src/tui/session-trash/session-trash-command.test.ts",
+          "src/tui/session-trash/session-trash-ordinal-snapshot.test.ts",
+          "src/tui/session-trash/session-trash-boundaries.test.ts",
+          "src/tui/commands/sessions-trash-routing.test.ts",
+          "src/tui/commands/slash-command-handler.test.ts",
+          "src/tui/menu/menu-registry.test.ts"
+        ]
+      },
+      "criticalFiles": {
+        "base": 219,
+        "candidate": 256,
+        "removed": [],
+        "added": [
+          "src/error-reporting/socket-error.test.ts",
+          "src/error-reporting/error-reporter-stdio-guard.test.ts",
+          "src/llm/loopback-socket-mark.test.ts",
+          "src/cli/runtime-tool-boundary.test.ts",
+          "src/cli/usage-operator-native.test.ts",
+          "src/sandbox/usage-operator-context.test.ts",
+          "src/http/tool-consent-channel.test.ts",
+          "src/sandbox/tool-runner-registry.test.ts",
+          "src/sandbox/tool-runner.test.ts",
+          "src/sandbox/tool-runner-payload.test.ts",
+          "src/sandbox/tool-windows-job.test.ts",
+          "src/http/office-file-frame.test.ts",
+          "src/http/office-file-frame-security.test.ts",
+          "src/http/office-file-stream.test.ts",
+          "src/http/tool-update-slide-frame.test.ts",
+          "src/http/pptx-progress-security.test.ts",
+          "src/http/pptx-progress-frames.test.ts",
+          "src/http/pptx-progress-stream.test.ts",
+          "src/tools/os/office/office-change-details.test.ts",
+          "src/tools/os/office/office-publication.test.ts",
+          "src/tools/os/pptx/pptx-slide-progress.test.ts",
+          "src/tools/os/pptx/pptx-progress-security.test.ts",
+          "src/session/session-summary-trash.test.ts",
+          "src/session/session-trash-list.test.ts",
+          "src/session/session-trash-list-boundaries.test.ts",
+          "src/session/session-incognito-legacy-array.test.ts",
+          "src/http/route-session-trash-scope.test.ts",
+          "src/tui/rail-session-trash.test.ts",
+          "src/tui/chat-orchestrator-steering.test.ts",
+          "src/tui/submit-handler.test.ts",
+          "src/tui/session-rail/session-search-trash.test.ts",
+          "src/tui/session-trash/session-trash-command.test.ts",
+          "src/tui/session-trash/session-trash-ordinal-snapshot.test.ts",
+          "src/tui/session-trash/session-trash-boundaries.test.ts",
+          "src/tui/commands/sessions-trash-routing.test.ts",
+          "src/tui/commands/slash-command-handler.test.ts",
+          "src/tui/menu/menu-registry.test.ts"
+        ]
+      },
+      "supplementalFiles": {
+        "base": 129,
+        "candidate": 151,
+        "removed": [],
+        "added": [
+          "src/cli/diarize-admission.test.ts",
+          "src/cli/diarize-command.test.ts",
+          "src/tools/audio/diarize-install.test.ts",
+          "src/tools/audio/diarize-recording.test.ts",
+          "src/tools/audio/diarize-release.test.ts",
+          "src/tools/audio/diarize-run-boundaries.test.ts",
+          "src/tools/audio/diarize-run.test.ts",
+          "src/tools/read-scope/reply-attachments.test.ts",
+          "src/agent/step/window-fit-guard.test.ts",
+          "src/error-reporting/failure-owner.test.ts",
+          "src/error-reporting/failure-owner-evidence.test.ts",
+          "src/error-reporting/context-window-too-small-report.test.ts",
+          "src/prompt/build-prompt-crowded-window.test.ts",
+          "src/prompt/crowded-window.test.ts",
+          "src/prompt/fit-pinned-conversation.test.ts",
+          "src/runtime/llm-link-attempt-window-fit.test.ts",
+          "src/tui/context/crowded-reply-reserve.test.ts",
+          "src/i18n/i18n.test.ts",
+          "src/tui/onboarding/onboarding-i18n.test.tsx",
+          "src/tui/usage-operator-submit.test.ts",
+          "scripts/self-host-template.test.ts",
+          "scripts/self-host-fork.test.ts"
+        ]
+      }
+    }
+  },
+  "local_evidence_directory_relative_to_checkout": "../w271a-os-integration-evidence-20261201",
+  "independent_delta_review": "pending",
+  "publication": "held_for_independent_delta_review_before_PR",
+  "excluded_claims": [
+    "No global suite or full CI run claimed",
+    "No local Linux/macOS execution claimed",
+    "No physically-present-human proof",
+    "No C1e, subagent.run or taskboard implementation",
+    "No provider/model/external-network use"
+  ],
+  "author_delta_hunks": [
+    {
+      "commit": "1644301776d24bb2c984e262647aa5159be43480",
+      "comparison": "commit parent to commit; excludes merged-main changes",
+      "files": [
+        {
+          "path": "src/cli/usage-command-boundaries.test.ts",
+          "hunks": [
+            "@@ -4,0 +5,2 @@ import { join, sep } from \"node:path\";"
+          ]
+        },
+        {
+          "path": "src/cli/usage-command.test.ts",
+          "hunks": [
+            "@@ -1 +1,3 @@"
+          ]
+        },
+        {
+          "path": "src/cli/usage-command.ts",
+          "hunks": [
+            "@@ -10,0 +11 @@ import { formatUsageReportText } from \"../session/usage-report-format.js\";",
+            "@@ -21,0 +23,2 @@ export interface UsageCommandDeps {",
+            "@@ -35 +38 @@ export async function usageCommand(args: string[], deps: UsageCommandDeps = {}):"
+          ]
+        },
+        {
+          "path": "src/cli/usage-operator-native.test.ts",
+          "hunks": [
+            "@@ -0,0 +1,77 @@"
+          ]
+        },
+        {
+          "path": "src/sandbox/usage-operator-context.test.ts",
+          "hunks": [
+            "@@ -0,0 +1,45 @@"
+          ]
+        },
+        {
+          "path": "src/sandbox/usage-operator-context.ts",
+          "hunks": [
+            "@@ -0,0 +1,38 @@"
+          ]
+        },
+        {
+          "path": "src/tui/commands/usage-history-command.test.ts",
+          "hunks": [
+            "@@ -6,0 +7,3 @@ import { runUsageHistoryCommand } from \"./usage-history-command.js\";",
+            "@@ -28 +31 @@ function run(args: string, readHistory: () => UsageHistoryFile = () => HISTORY):",
+            "@@ -37 +40 @@ describe(\"/usage\", () => {"
+          ]
+        },
+        {
+          "path": "src/tui/commands/usage-history-command.ts",
+          "hunks": [
+            "@@ -11,0 +12 @@ import type { TuiAction } from \"../tui-action.js\";",
+            "@@ -20,0 +22,2 @@ export interface UsageHistoryCommandDeps {",
+            "@@ -34 +37 @@ export function runUsageHistoryCommand("
+          ]
+        },
+        {
+          "path": "src/tui/submit-handler.ts",
+          "hunks": [
+            "@@ -445 +445,2 @@ export function runSlashCommand("
+          ]
+        },
+        {
+          "path": "src/tui/tui-app.tsx",
+          "hunks": [
+            "@@ -255,0 +256,2 @@ export interface TuiAppCallbacks {"
+          ]
+        },
+        {
+          "path": "src/tui/tui-command.ts",
+          "hunks": [
+            "@@ -80,0 +81 @@ import { makeTuiEventBus, TuiApp } from \"./tui-app.js\";",
+            "@@ -560,0 +562 @@ export async function tuiCommand(args: string[]): Promise<number> {"
+          ]
+        },
+        {
+          "path": "src/tui/usage-operator-submit.test.ts",
+          "hunks": [
+            "@@ -0,0 +1,24 @@"
+          ]
+        }
+      ]
+    },
+    {
+      "commit": "93216a6e8b11352d4bdb6d676e6ef22ceff00e00",
+      "comparison": "commit parent to commit; excludes merged-main changes",
+      "files": [
+        {
+          "path": "scripts/run-windows-core-tests.mjs",
+          "hunks": [
+            "@@ -44,0 +45,2 @@ export const externalCriticalFiles = [",
+            "@@ -381,0 +384 @@ export const supplementalFiles = ["
+          ]
+        },
+        {
+          "path": "src/cli/usage-operator-native.test.ts",
+          "hunks": [
+            "@@ -13 +13 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive:",
+            "@@ -20,0 +21 @@ function fixture(consent = false) {",
+            "@@ -23,0 +25 @@ function fixture(consent = false) {",
+            "@@ -25 +27 @@ function fixture(consent = false) {",
+            "@@ -29,0 +32 @@ function fixture(consent = false) {",
+            "@@ -62 +65,4 @@ it(\"refuses indirect detached env-cleared tool children before CLI/TUI I/O, incl",
+            "@@ -77,0 +84,7 @@ it(\"a real one-shot consent never promotes the tool child to a global usage oper"
+          ]
+        }
+      ]
+    }
+  ],
+  "review_scope_note": "Only author delta after ac5125ab; core files in pre_review_preserved remain byte-identical. Final documentation commit contains no production change."
+}
