@@ -98,7 +98,8 @@ export function buildEnvelope(
   if (ev.upstreamErrorParam) tags.upstream_error_param = ev.upstreamErrorParam;
   if (ev.upstreamErrorCode) tags.upstream_error_code = ev.upstreamErrorCode;
   // ATO-2419: person / ours / provider / unknown. Tag only.
-  if (isFailureOwner(ev.failureOwner)) tags.failure_owner = ev.failureOwner;
+  const owner = ev.failureOwner;
+  if (isFailureOwner(owner)) tags.failure_owner = owner;
   // Context tags never re-group issues: they stay out of the fingerprint.
   if (ev.llmFailureTags) Object.assign(tags, ev.llmFailureTags);
   if (ev.cliFailureTags) Object.assign(tags, ev.cliFailureTags);

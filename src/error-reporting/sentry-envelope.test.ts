@@ -25,6 +25,16 @@ function parseEventPayload(body: string): {
 }
 
 describe("buildEnvelope", () => {
+  it("serializes the same validated failure owner that it read", () => {
+    let reads = 0;
+    const event: ScrubbedErrorEvent = {
+      errorType: "TransportError", source: "llm_failure", frames: [],
+      get failureOwner() { return ++reads === 1 ? "person" as const : "provider" as const; },
+    };
+    expect(parseEventPayload(buildEnvelope(DSN, event, META).body).tags.failure_owner).toBe("person");
+    expect(reads).toBe(1);
+  });
+
   it("uses the reason read for validation in both the tag and grouping", () => {
     let reads = 0;
     const event: ScrubbedErrorEvent = {
