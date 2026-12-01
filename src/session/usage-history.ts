@@ -1,229 +1,169 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
-import { dirname } from "node:path";
-
 import type { CompletionUsage } from "../llm/provider/completion-types.js";
 import { spendDayKey } from "./daily-spend.js";
 import type { CompletionPrice } from "./usage-meter.js";
+import { readHistoryText, writeHistoryTransaction, USAGE_HISTORY_MAX_BYTES } from "./usage-history-io.js";
+import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../error-reporting/secret-detector.js";
 
-/**
- * Tokens and spend per day, across every session (ATO-2352): the data
- * behind `atomic-agent usage`. `daily-spend.json` keeps only today's
- * dollars for the ceiling; this file keeps the history, split by day,
- * by model and by how the link bills (a local server, a subscription
- * plan, or a per-token cloud link).
- *
- * Durable and outside the model, in the state directory, so it survives
- * a restart and is shared by the terminal and the desktop app. Every
- * write re-reads the file first, like `DailySpendStore`, so two
- * processes add to one history. Only counts and model ids are stored:
- * no prompt, no reply, no path.
- *
- * Honesty rules match the session readout: only priced calls add to
- * `usd`; a cloud call with no known price is counted in
- * `unpricedCalls`, never as $0. Local and plan calls keep their tokens
- * and add no dollars.
- */
+/** Local aggregate counts only: no prompts, replies, paths or session identities. */
 export type UsageBilling = "cloud" | "local" | "plan";
-
 export interface UsageHistoryRow {
   billing: UsageBilling;
   providerId: string;
-  /** The served model id, else the provider id when the service named none. */
   model: string;
   calls: number;
-  /** Prompt tokens, cached ones included. */
   inputTokens: number;
   outputTokens: number;
-  /** Prompt tokens served from the provider's cache (a subset of `inputTokens`). */
   cachedTokens: number;
+  /** Provider-reported dollars only. */
   usd: number;
   pricedCalls: number;
   unpricedCalls: number;
+  /** Configuration/catalog estimates are separate from reported dollars. */
+  estimatedUsd?: number;
+  estimatedCalls?: number;
 }
-
-export interface UsageHistoryFile {
-  version: 1;
-  /** `YYYY-MM-DD` (the spend day, same reset hour as the daily ceiling) → rows. */
-  days: Record<string, UsageHistoryRow[]>;
-}
-
+export interface UsageHistoryFile { version: 1; days: Record<string, UsageHistoryRow[]> }
 export interface UsageHistoryInput {
   providerId: string;
   modelId: string | null;
-  /** The completion's tokens: the usage block, or a local server's timings. */
   usage: CompletionUsage;
   local: boolean;
   plan: boolean;
   price: CompletionPrice;
 }
-
 export const USAGE_HISTORY_FILE_NAME = "usage-history.json";
-/** Days kept; older days are dropped on the next write. */
 export const USAGE_HISTORY_MAX_DAYS = 400;
-
-export interface UsageHistoryStoreOptions {
-  path: string;
-  /** UTC hour the day starts at (`llm.costTracking.dailyResetHourUtc`); read on every call. */
-  resetHourUtc?: () => number;
-  now?: () => number;
-}
+export const USAGE_HISTORY_MAX_ROWS = 4000;
+export const USAGE_HISTORY_MAX_ROWS_PER_DAY = 100;
+export interface UsageHistoryStoreOptions { path: string; resetHourUtc?: () => number; now?: () => number; knownSecrets?: () => readonly KnownSecret[] }
 
 export class UsageHistoryStore {
-  private readonly path: string;
-  private readonly resetHourUtc: () => number;
-  private readonly now: () => number;
+  constructor(private readonly options: UsageHistoryStoreOptions) {}
+  currentDay(): string { return spendDayKey((this.options.now ?? Date.now)(), this.options.resetHourUtc?.() ?? 0); }
+  read(): UsageHistoryFile { return readUsageHistory(this.options.path); }
 
-  constructor(options: UsageHistoryStoreOptions) {
-    this.path = options.path;
-    this.resetHourUtc = options.resetHourUtc ?? (() => 0);
-    this.now = options.now ?? Date.now;
-  }
-
-  /** The day key `record` would write to right now. */
-  currentDay(): string {
-    return spendDayKey(this.now(), this.resetHourUtc());
-  }
-
-  /** The whole history, read from disk (another process may have added to it). */
-  read(): UsageHistoryFile {
-    return readUsageHistory(this.path);
-  }
-
-  /** Fold one completion in. A completion with no tokens changes nothing. */
-  record(input: UsageHistoryInput): void {
-    const promptTokens = clean(input.usage.promptTokens);
+  /** False means not recorded (including lock contention); a failed record is never retried after a rename. */
+  record(input: UsageHistoryInput): boolean {
+    if (!safeId(input.providerId) || !safeId(input.modelId ?? input.providerId)) return false;
+    try {
+      const known = this.options.knownSecrets?.() ?? knownSecretsFromEnv();
+      input = { ...input, providerId: projectId(input.providerId, known), modelId: projectId(input.modelId ?? input.providerId, known) };
+    } catch { return false; }
+    const prompt = clean(input.usage.promptTokens);
     const output = clean(input.usage.completionTokens);
-    if (promptTokens === 0 && output === 0) return;
-    // Only a missing file starts a new history. A file that could not be
-    // read (EACCES, EBUSY, the other process mid-rename), could not be
-    // parsed, or was written by a newer version is left alone: this call
-    // goes uncounted rather than wiping every day on record.
-    const file = readUsageHistoryForWrite(this.path);
-    if (file === null) return;
+    const bill = validNumber(input.usage.costUsd) ? input.usage.costUsd
+      : input.price.kind === "priced" && input.price.source === "provider" && validNumber(input.price.usd) ? input.price.usd : undefined;
+    if (prompt === 0 && output === 0 && bill === undefined) return false;
+    try { return writeHistoryTransaction(this.options.path, () => this.update(input, prompt, output, bill)); }
+    catch { return false; /* Optional reporting must not fail a paid completion. */ }
+  }
+
+  private update(input: UsageHistoryInput, prompt: number, output: number, bill: number | undefined): string | null {
+    // S2: only ENOENT starts a new history; failed reads, malformed and future files are preserved.
+    const file = readUsageHistoryForWrite(this.options.path);
+    if (file === null) return null;
     const day = this.currentDay();
-    const billing: UsageBilling = input.local ? "local" : input.plan ? "plan" : "cloud";
+    const billing: UsageBilling = bill !== undefined && bill > 0 ? "cloud" : input.local ? "local" : input.plan ? "plan" : "cloud";
     const model = input.modelId ?? input.providerId;
     const rows = file.days[day] ?? [];
-    const at = rows.findIndex(
-      (r) => r.billing === billing && r.providerId === input.providerId && r.model === model,
-    );
+    const at = rows.findIndex(r => r.billing === billing && r.providerId === input.providerId && r.model === model);
+    if (at < 0 && rows.length >= USAGE_HISTORY_MAX_ROWS_PER_DAY) return null;
     const base: UsageHistoryRow = (at >= 0 ? rows[at] : undefined) ?? {
-      billing,
-      providerId: input.providerId,
-      model,
-      calls: 0,
-      inputTokens: 0,
-      outputTokens: 0,
-      cachedTokens: 0,
-      usd: 0,
-      pricedCalls: 0,
-      unpricedCalls: 0,
+      billing, providerId: input.providerId, model, calls: 0, inputTokens: 0, outputTokens: 0,
+      cachedTokens: 0, usd: 0, pricedCalls: 0, unpricedCalls: 0,
     };
-    const priced = input.price.kind === "priced" ? input.price.usd : null;
+    const estimated = bill === undefined && input.price.kind === "priced" && billing === "cloud" && validNumber(input.price.usd) ? input.price.usd : undefined;
     const next: UsageHistoryRow = {
-      ...base,
-      calls: base.calls + 1,
-      inputTokens: base.inputTokens + promptTokens,
-      outputTokens: base.outputTokens + output,
-      cachedTokens: base.cachedTokens + clean(input.usage.cachedTokens),
-      usd: base.usd + (priced ?? 0),
-      pricedCalls: base.pricedCalls + (priced !== null ? 1 : 0),
-      // A per-token cloud call without a price is the only "unknown cost".
-      unpricedCalls: base.unpricedCalls + (billing === "cloud" && priced === null ? 1 : 0),
+      ...base, calls: base.calls + 1, inputTokens: base.inputTokens + prompt, outputTokens: base.outputTokens + output,
+      cachedTokens: base.cachedTokens + Math.min(prompt, clean(input.usage.cachedTokens)),
+      usd: base.usd + (bill ?? 0), pricedCalls: base.pricedCalls + (bill !== undefined && billing === "cloud" ? 1 : 0),
+      estimatedUsd: (base.estimatedUsd ?? 0) + (estimated ?? 0),
+      estimatedCalls: (base.estimatedCalls ?? 0) + (estimated !== undefined ? 1 : 0),
+      unpricedCalls: base.unpricedCalls + (billing === "cloud" && bill === undefined && estimated === undefined ? 1 : 0),
     };
-    const nextRows = at >= 0 ? rows.map((r, i) => (i === at ? next : r)) : [...rows, next];
-    this.write(prune({ version: 1, days: { ...file.days, [day]: nextRows } }));
-  }
-
-  private write(file: UsageHistoryFile): void {
-    try {
-      mkdirSync(dirname(this.path), { recursive: true, mode: 0o700 });
-      const tmp = `${this.path}.${randomUUID()}.tmp`;
-      writeFileSync(tmp, `${JSON.stringify(file)}\n`, { mode: 0o600 });
-      renameSync(tmp, this.path);
-    } catch {
-      // A read-only state dir must not fail a completion.
+    if (!Object.values(next).every(value => typeof value !== "number" || validNumber(value))) return null;
+    const nextRows = at >= 0 ? rows.map((r, i) => i === at ? next : r) : [...rows, next];
+    const days = { ...file.days, [day]: nextRows };
+    const keys = Object.keys(days).sort().slice(-USAGE_HISTORY_MAX_DAYS);
+    let rowsKept = keys.reduce((sum, key) => sum + days[key]!.length, 0);
+    let text: string;
+    for (;;) {
+      text = `${JSON.stringify({ version: 1, days: Object.fromEntries(keys.map(key => [key, days[key]])) })}\n`;
+      if (rowsKept <= USAGE_HISTORY_MAX_ROWS && Buffer.byteLength(text) <= USAGE_HISTORY_MAX_BYTES) return text;
+      const oldest = keys.shift();
+      if (oldest === undefined || oldest === day) return null;
+      rowsKept -= days[oldest]!.length;
     }
   }
 }
 
-/** The history at `path` for the report; a missing or damaged file reads as empty. */
+/** Lenient report path; never changes the stored file. */
 export function readUsageHistory(path: string): UsageHistoryFile {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(readFileSync(path, "utf8"));
-  } catch {
-    return { version: 1, days: {} };
-  }
-  return parseUsageHistory(raw);
+  try { return parseUsageHistory(JSON.parse(readHistoryText(path))) ?? empty(); }
+  catch { return empty(); }
 }
-
-/**
- * The history at `path` before a write: empty only when the file does
- * not exist yet, `null` when it exists but must not be replaced (any
- * other read error, unparseable JSON, a newer `version`).
- */
 export function readUsageHistoryForWrite(path: string): UsageHistoryFile | null {
   let text: string;
-  try {
-    text = readFileSync(path, "utf8");
-  } catch (error) {
-    return (error as NodeJS.ErrnoException | null)?.code === "ENOENT" ? { version: 1, days: {} } : null;
-  }
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  const version = (raw as { version?: unknown } | null)?.version;
-  if (typeof version === "number" && version > 1) return null;
-  return parseUsageHistory(raw);
+  try { text = readHistoryText(path); }
+  catch (error) { return (error as NodeJS.ErrnoException)?.code === "ENOENT" ? empty() : null; }
+  try { return parseUsageHistory(JSON.parse(text)); }
+  catch { return null; }
 }
+const empty = (): UsageHistoryFile => ({ version: 1, days: {} });
 
-function parseUsageHistory(raw: unknown): UsageHistoryFile {
+function parseUsageHistory(raw: unknown): UsageHistoryFile | null {
+  if (!raw || typeof raw !== "object" || (raw as UsageHistoryFile).version !== 1) return null;
+  const source = (raw as UsageHistoryFile).days;
+  if (!source || typeof source !== "object" || Array.isArray(source)) return null;
+  const keys = Object.keys(source);
+  // Accept one overflow day for pruning on the next write.
+  if (keys.length > USAGE_HISTORY_MAX_DAYS + 1) return null;
   const days: Record<string, UsageHistoryRow[]> = {};
-  const source = (raw as { days?: unknown } | null)?.days;
-  if (source && typeof source === "object") {
-    for (const [day, rows] of Object.entries(source as Record<string, unknown>)) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Array.isArray(rows)) continue;
-      const kept = rows.map(cleanRow).filter((r): r is UsageHistoryRow => r !== null);
-      if (kept.length > 0) days[day] = kept;
+  let count = 0;
+  for (const day of keys) {
+    const rows = source[day];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Array.isArray(rows) || rows.length > USAGE_HISTORY_MAX_ROWS_PER_DAY) return null;
+    count += rows.length;
+    if (count > USAGE_HISTORY_MAX_ROWS) return null;
+    const kept: UsageHistoryRow[] = [];
+    const unique = new Set<string>();
+    for (const value of rows) {
+      const row = cleanRow(value);
+      if (row === null) return null;
+      const key = JSON.stringify([row.billing, row.providerId, row.model]);
+      if (unique.has(key)) return null;
+      unique.add(key);
+      kept.push(row);
     }
+    days[day] = kept;
   }
   return { version: 1, days };
 }
 
 function cleanRow(value: unknown): UsageHistoryRow | null {
   if (!value || typeof value !== "object") return null;
-  const r = value as Partial<UsageHistoryRow>;
-  if (r.billing !== "cloud" && r.billing !== "local" && r.billing !== "plan") return null;
-  if (typeof r.model !== "string" || typeof r.providerId !== "string") return null;
-  return {
-    billing: r.billing,
-    providerId: r.providerId,
-    model: r.model,
-    calls: clean(r.calls),
-    inputTokens: clean(r.inputTokens),
-    outputTokens: clean(r.outputTokens),
-    cachedTokens: clean(r.cachedTokens),
-    usd: clean(r.usd),
-    pricedCalls: clean(r.pricedCalls),
-    unpricedCalls: clean(r.unpricedCalls),
-  };
+  const r = value as UsageHistoryRow;
+  if (!["cloud", "local", "plan"].includes(r.billing) || !safeId(r.model) || !safeId(r.providerId)) return null;
+  for (const field of ["calls", "inputTokens", "outputTokens", "cachedTokens", "usd", "pricedCalls", "unpricedCalls"] as const) {
+    if (!validNumber(r[field])) return null;
+  }
+  for (const field of ["estimatedUsd", "estimatedCalls"] as const) if (r[field] !== undefined && !validNumber(r[field])) return null;
+  return { billing: r.billing, providerId: r.providerId, model: r.model, calls: r.calls,
+    inputTokens: r.inputTokens, outputTokens: r.outputTokens, cachedTokens: Math.min(r.inputTokens, r.cachedTokens),
+    usd: r.usd, pricedCalls: r.pricedCalls, unpricedCalls: r.unpricedCalls,
+    estimatedUsd: r.estimatedUsd ?? 0, estimatedCalls: r.estimatedCalls ?? 0 };
+}
+function validNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
+}
+function clean(value: unknown): number { return validNumber(value) ? value : 0; }
+function safeId(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && Buffer.byteLength(value) <= 256
+    && !/[\x00-\x1f\x7f-\x9f]/.test(value) && !["__proto__", "prototype", "constructor"].includes(value);
 }
 
-function prune(file: UsageHistoryFile): UsageHistoryFile {
-  const keys = Object.keys(file.days).sort();
-  if (keys.length <= USAGE_HISTORY_MAX_DAYS) return file;
-  const keep = new Set(keys.slice(-USAGE_HISTORY_MAX_DAYS));
-  return {
-    version: 1,
-    days: Object.fromEntries(Object.entries(file.days).filter(([day]) => keep.has(day))),
-  };
-}
-
-function clean(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
+/** A deliberately coarse projection: aggregation may merge hidden IDs; counts survive. */
+function projectId(value: string, known: readonly KnownSecret[]): string {
+  if (/^(?:[a-z]:|[\\/]|[a-z][a-z0-9+.-]*:\/\/)/i.test(value)) return "[hidden-id]";
+  return maskSecrets(value, known) === value ? value : "[redacted-id]";
 }

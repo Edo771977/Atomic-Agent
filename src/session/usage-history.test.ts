@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readSync, writeFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 // Pass-through by default; one test makes a single read fail.
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
-  return { ...actual, readFileSync: vi.fn(actual.readFileSync) };
+  return { ...actual, readSync: vi.fn(actual.readSync) };
 });
 
 import {
@@ -33,7 +33,7 @@ function cloudCall(over: Partial<UsageHistoryInput> = {}): UsageHistoryInput {
     usage: { promptTokens: 1000, completionTokens: 200, totalTokens: 1200, cachedTokens: 600 },
     local: false,
     plan: false,
-    price: { kind: "priced", usd: 0.25, source: "catalog" },
+    price: { kind: "priced", usd: 0.25, source: "provider" },
     ...over,
   };
 }
@@ -87,7 +87,7 @@ describe("UsageHistoryStore", () => {
   it("ignores a completion with no tokens", () => {
     const path = tempPath();
     const store = new UsageHistoryStore({ path, now: () => NOON });
-    store.record(cloudCall({ usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 } }));
+    store.record(cloudCall({ usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 }, price: { kind: "none" } }));
     expect(store.read().days).toEqual({});
   });
 
@@ -119,7 +119,7 @@ describe("UsageHistoryStore", () => {
     const days: Record<string, unknown[]> = {};
     for (let i = 0; i < USAGE_HISTORY_MAX_DAYS; i++) {
       const d = new Date(Date.UTC(2025, 0, 1) + i * 86_400_000).toISOString().slice(0, 10);
-      days[d] = [{ billing: "cloud", providerId: "p", model: "m", calls: 1, inputTokens: 1, outputTokens: 1 }];
+      days[d] = [{ billing: "cloud", providerId: "p", model: "m", calls: 1, inputTokens: 1, outputTokens: 1, cachedTokens: 0, usd: 0, pricedCalls: 0, unpricedCalls: 1 }];
     }
     writeFileSync(path, JSON.stringify({ version: 1, days }));
     new UsageHistoryStore({ path, now: () => NOON }).record(cloudCall());
@@ -136,6 +136,11 @@ describe("UsageHistoryStore", () => {
     expect(readUsageHistory(path).days).toEqual({});
     writeFileSync(path, JSON.stringify({ version: 1, days: { "2026-11-12": [{ billing: "nope" }], bad: [] } }));
     expect(readUsageHistory(path).days).toEqual({});
+    // The fork preserves malformed rows too, rather than silently dropping history.
+    const damaged = readFileSync(path, "utf8");
+    new UsageHistoryStore({ path, now: () => NOON }).record(cloudCall());
+    expect(readFileSync(path, "utf8")).toBe(damaged);
+    unlinkSync(path);
     new UsageHistoryStore({ path, now: () => NOON }).record(cloudCall());
     expect(readUsageHistory(path).days["2026-11-12"]?.[0]?.calls).toBe(1);
   });
@@ -146,7 +151,7 @@ describe("UsageHistoryStore", () => {
     store.record(cloudCall());
     store.record(cloudCall({ modelId: "other" }));
     const before = readFileSync(path, "utf8");
-    vi.mocked(readFileSync).mockImplementationOnce(() => {
+    vi.mocked(readSync).mockImplementationOnce(() => {
       throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
     });
     store.record(cloudCall());

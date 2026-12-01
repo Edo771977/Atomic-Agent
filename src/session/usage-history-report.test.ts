@@ -75,11 +75,11 @@ describe("formatUsageHistory", () => {
     const text = formatUsageHistory(summarizeUsageHistory(HISTORY, { days: 7, today: "2026-11-12" }));
     const lines = text.split("\n");
     expect(lines[0]).toBe("Token usage, 2026-11-06 to 2026-11-12");
-    expect(lines[1]).toMatch(/^Day\s+Calls\s+Input\s+Output\s+Cached\s+Local\s+Cloud cost$/);
-    expect(lines.find((l) => l.startsWith("2026-11-10"))).toMatch(/5\s+8\.0k\s+2\.0k\s+500\s+78%\s+\$0\.30$/);
+    expect(lines[1]).toMatch(/^Day\s+Calls\s+Input\s+Output\s+Cached\s+Local\s+Cloud cost\s+Estimated$/);
+    expect(lines.find((l) => l.startsWith("2026-11-10"))).toMatch(/5\s+8\.0k\s+2\.0k\s+500\s+78%\s+\$0\.30\s+-$/);
     // Only an unpriced cloud call that day: the cost is unknown, not $0.
-    expect(lines.find((l) => l.startsWith("2026-11-12"))).toMatch(/0%\s+n\/a$/);
-    expect(lines.find((l) => l.startsWith("Total"))).toMatch(/\$0\.30\+$/);
+    expect(lines.find((l) => l.startsWith("2026-11-12"))).toMatch(/0%\s+n\/a\s+-$/);
+    expect(lines.find((l) => l.startsWith("Total"))).toMatch(/\$0\.30\+\s+-$/);
     expect(text).not.toContain("qwen3-8b");
   });
 

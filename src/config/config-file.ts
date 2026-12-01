@@ -132,6 +132,8 @@ export function getStateSecretPaths(paths: {
     join(paths.localModelsDataDir, "core", "chat.json"),
     join(paths.localModelsDataDir, "core", "embedding.json"),
     join(paths.stateDir, "atomic-mail", "session.json"),
+    join(paths.stateDir, "usage-history.json"),
+    join(paths.stateDir, "usage-history-write") + sep,
     // The saved prompt caches (`resolvePromptCacheDir`): whole prompts' token ids.
     join(paths.localModelsDataDir, "prompt-cache") + sep,
   ];

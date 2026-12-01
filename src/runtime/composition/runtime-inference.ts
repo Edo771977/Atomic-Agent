@@ -15,6 +15,7 @@ import { completionUsageForTurn, generationMsFor, type TurnUsageMeter } from "..
 import type { CostAccumulator } from "../../llm/provider/cost-accumulator.js";
 import type { ResolvedModel } from "../../llm/provider/model-resolver.js";
 import type { SessionUsageLedger } from "../../session/usage-meter.js";
+import { priceCompletion } from "../../session/usage-meter.js";
 import {
   effectiveDailyLimitUsd,
   isOverDailyLimit,
@@ -443,6 +444,8 @@ export function connectRuntimeFallback(
     dailySpend?: DailySpendStore;
     /** Tokens and spend per day and model, for `atomic-agent usage` (ATO-2352). */
     usageHistory?: Pick<UsageHistoryStore, "record">;
+    /** Fail closed when no ordinary owning session is known. */
+    canRecordUsage?: (sessionId: string | undefined) => boolean;
     resolveModelPricing: RuntimeModelContext["resolveModelPricing"];
     resolveCatalogContextWindow?: RuntimeModelContext["resolveCatalogContextWindow"];
     turnBudget?: FusionTurnBudget;
@@ -495,18 +498,20 @@ export function connectRuntimeFallback(
   const recordUsageHistory = (
     result: CompletionResult,
     servedProviderId: string,
-    metered: NonNullable<ReturnType<typeof completionUsageForTurn>>,
-    model: ResolvedModel | undefined,
+    ownerSessionId?: string,
   ): void => {
-    if (!usageHistory) return;
-    const billing = linkBilling(servedProviderId);
-    usageHistory.record({
+    if (!usageHistory || deps.canRecordUsage?.(ownerSessionId) !== true) return;
+    const metered = completionUsageForTurn(result);
+    if (!metered) return;
+    const model = result.usage ? resolveModelPricing(result.modelId, servedProviderId) : undefined;
+    const billing = spendBilling(servedProviderId);
+    try { usageHistory.record({
       providerId: servedProviderId,
       modelId: result.modelId,
       usage: metered,
       ...billing,
       price: priceCompletion({ ...(result.usage ? { usage: result.usage } : {}), ...(model ? { model } : {}), ...billing }),
-    });
+    }); } catch { /* Optional reporting must not fail the completion. */ }
   };
   // ATO-649: today's total is a second ledger of the per-send request
   // budget (`request-budget.ts`), next to the turn budget: each send holds
@@ -595,7 +600,7 @@ export function connectRuntimeFallback(
       return;
     }
     const model = result.usage ? resolveModelPricing(result.modelId, servedProviderId) : undefined;
-    recordUsageHistory(result, servedProviderId, metered, model);
+    recordUsageHistory(result, servedProviderId, params.budgetOwnerSessionId ?? params.sessionId);
     recordSessionUsage(params.sessionId, result, servedProviderId, true, model);
     if (costAccumulator && result.usage) {
       costAccumulator.recordTurn({
@@ -618,6 +623,7 @@ export function connectRuntimeFallback(
     result: CompletionResult,
     servedProviderId: string,
     streamMs?: number,
+    ownerSessionId?: string,
   ): void => {
     if (sessionId) {
       turnUsageMeter.recordServed(sessionId, servedProviderId);
@@ -630,7 +636,7 @@ export function connectRuntimeFallback(
       return;
     }
     const model = result.usage ? resolveModelPricing(result.modelId, servedProviderId) : undefined;
-    recordUsageHistory(result, servedProviderId, metered, model);
+    recordUsageHistory(result, servedProviderId, ownerSessionId ?? sessionId);
     // ATO-1289: most chat turns stream, so the cost accumulator must see
     // a streamed completion exactly as it sees a unary one (same gate,
     // no session required) — otherwise `costTracking` only ever counts
@@ -760,6 +766,7 @@ export function connectRuntimeFallback(
 
   return {
     prepareLocalLink,
+    recordUsageHistory,
     llmComplete,
     llmCompleteStream,
     /**

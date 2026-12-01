@@ -24,6 +24,7 @@ import { prepareRuntimeSessionStore, installRuntimeSessionDelete, createRuntimeS
 import { createInterruptedTurns } from "./interrupted-turns.js";
 import { prepareRuntimeTurnState, createRuntimeTurnService } from "./composition/runtime-turn-service.js";
 import { createIncognitoSessions } from "./incognito-sessions.js";
+import { createUsageHistoryPrivacy } from "./usage-history-privacy.js";
 import { installApprovalPendingNotifier } from "./composition/runtime-approval-pending.js";
 import { eraseManagedChatSlots, markPromptCachePrivate } from "../local-llm/index.js";
 import { createRuntimeKeepAwake, createRuntimeTaskStores, createRuntimeTaskRunner, createRuntimeScheduler } from "./composition/runtime-task-services.js";
@@ -616,6 +617,7 @@ export async function createAgentRuntime(
   const usageHistory = new UsageHistoryStore({
     path: join(config.paths.stateDir, USAGE_HISTORY_FILE_NAME),
     resetHourUtc: () => getConfig().llm?.costTracking?.dailyResetHourUtc ?? 0,
+    knownSecrets: () => runtimeKnownSecrets(getConfig()),
   });
   const sessionUsage = new SessionUsageLedger({
     onChange: (sessionId, usage) => {
@@ -671,12 +673,13 @@ export async function createAgentRuntime(
   }
 
   const budgetNotices = new RequestBudgetNotices(emitAgentLoopEventFor);
-  const { prepareLocalLink, llmComplete, llmCompleteStream, dailySpendLimit } = connectRuntimeFallback(options, {
+  let canRecordUsage: (id: string | undefined) => boolean = () => false;
+  const { prepareLocalLink, llmComplete, llmCompleteStream, dailySpendLimit, recordUsageHistory } = connectRuntimeFallback(options, {
     fallbackChain, resolveActiveLlmSlice, localBackend: connectedLocal.localBackend, profileManager,
     costAccumulator, turnUsageMeter, sessionUsage, dailySpend, resolveModelPricing, resolveCatalogContextWindow,
     turnBudget: fusionTurnBudget, budgetNotices,
     providerPolicy: { constraintsActive: sessionProviderPolicy.constraintsActive, policyForSession: (id) => sessionProviderPolicy.effectivePolicyForSession(id) },
-    providerRegistry, usageHistory,
+    providerRegistry, usageHistory, canRecordUsage: id => canRecordUsage(id),
     // Only the director's link receives its model override.
     turnModel: (sessionId, providerId) => {
       const director = sessionTeam.get(sessionId)?.director;
@@ -1193,6 +1196,8 @@ export async function createAgentRuntime(
       .filter((slot): slot is number => slot !== null && slot >= 0),
   });
   // Issue #29: no error report leaves while an incognito chat is open.
+  canRecordUsage = createUsageHistoryPrivacy({ ledger: sessionUsage,
+    privacy: id => sessionStore.getSessionPrivacy(id), activePrivate: incognitoSessions.hasOpenMark });
   observability.setErrorReportGate(incognitoSessions.anyOpen);
   const runTurn: typeof runQueuedTurn = (session, ...rest) => {
     incognitoSessions.noteTurn(session);
@@ -1235,6 +1240,7 @@ export async function createAgentRuntime(
     sessionUsage,
     costAccumulator,
     dailySpendLimit,
+    recordUsageHistory,
     liveWorkers: fusionLiveWorkers,
     runCheckpoints: fusionRuns,
     outcomeLog: fusionOutcomes.outcomeLog,

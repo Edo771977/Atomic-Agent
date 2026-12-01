@@ -18,6 +18,7 @@ import { StructuredLogger } from "../../tracing/structured-logger.js";
 import { OpenAiHttpError } from "../../llm/provider/openai/openai-http.js";
 import { DailySpendStore } from "../../session/daily-spend.js";
 import { UsageHistoryStore } from "../../session/usage-history.js";
+import { EMPTY_SESSION_USAGE, SessionUsageLedger } from "../../session/usage-meter.js";
 import { DailySpendLimitError } from "../../llm/reliability/spend-limit-error.js";
 import { connectRuntimeFallback, connectRuntimeProviders, createRuntimeModelContext, createRuntimeProviderReloads, type RuntimeProviders } from "./runtime-inference.js";
 import { FusionTurnBudget } from "../../tools/fusion/turn-budget.js";
@@ -542,8 +543,41 @@ describe("runtime provider/context/fallback/reload phases", () => {
       const dir = mkdtempSync(join(tmpdir(), "usage-history-"));
       const usageHistory = new UsageHistoryStore({ path: join(dir, "usage-history.json"), now: () => Date.UTC(2026, 10, 12, 12) });
       const fixture = fallback();
-      return { usageHistory, deps: { ...fixture.deps, usageHistory } };
+      return { usageHistory, deps: { ...fixture.deps, usageHistory, canRecordUsage: () => true } };
     }
+
+    it("does not persist private or unknown owners in unary or streamed completions", async () => {
+      const fixture = withHistory();
+      const allowed = vi.fn(() => false);
+      const served = providers.providerRegistry.getProvider("served")!;
+      vi.spyOn(served, "complete").mockResolvedValue(completion());
+      vi.spyOn(served, "completeStream").mockImplementation(async function* () { return completion(); });
+      const wired = connectRuntimeFallback({}, { ...fixture.deps, canRecordUsage: allowed });
+      await wired.llmComplete({ ...params, providerId: "served", budgetOwnerSessionId: "private-parent" });
+      const stream = wired.llmCompleteStream!({ ...params, providerId: "served", budgetOwnerSessionId: "private-parent" });
+      while (!(await stream.next()).done) { /* drain */ }
+      expect(fixture.usageHistory.read().days).toEqual({});
+      expect(allowed.mock.calls).toEqual([["private-parent"], ["private-parent"]]);
+    });
+
+    it("records the fresh bill once on each resumed/Fusion call without replaying ledger totals", async () => {
+      const fixture = withHistory();
+      const sessionUsage = new SessionUsageLedger();
+      const carried = { ...EMPTY_SESSION_USAGE, costUsd: 9, pricedCalls: 30 };
+      sessionUsage.seed("parent", carried);
+      sessionUsage.forward("worker", "parent");
+      sessionUsage.forward("worker-resumed", "parent");
+      const served = providers.providerRegistry.getProvider("served")!;
+      vi.spyOn(served, "complete").mockResolvedValue({ ...completion(), usage: { ...completion().usage!, costUsd: 0.3 } });
+      const allowed = vi.fn(() => true);
+      const wired = connectRuntimeFallback({}, { ...fixture.deps, sessionUsage, canRecordUsage: allowed });
+      await wired.llmComplete({ ...params, sessionId: "worker", budgetOwnerSessionId: "parent", providerId: "served" });
+      sessionUsage.seed("parent", carried);
+      await wired.llmComplete({ ...params, sessionId: "worker-resumed", budgetOwnerSessionId: "parent", providerId: "served" });
+      expect(fixture.usageHistory.read().days["2026-11-12"]?.[0]).toMatchObject({ calls: 2, usd: 0.6, pricedCalls: 2 });
+      expect(allowed.mock.calls).toEqual([["parent"], ["parent"]]);
+      expect(sessionUsage.get("parent")?.costUsd).toBeCloseTo(9.6);
+    });
 
     it("records a streamed priced cloud completion's tokens and cost under today", async () => {
       const fixture = withHistory();
@@ -559,8 +593,8 @@ describe("runtime provider/context/fallback/reload phases", () => {
       let next = await stream.next();
       while (!next.done) next = await stream.next();
       const row = fixture.usageHistory.read().days["2026-11-12"]?.[0];
-      expect(row).toMatchObject({ billing: "cloud", providerId: "served", model: "priced-model", calls: 1, inputTokens: 10, outputTokens: 5, pricedCalls: 1 });
-      expect(row?.usd).toBeCloseTo(0.00002);
+      expect(row).toMatchObject({ billing: "cloud", providerId: "served", model: "priced-model", calls: 1, inputTokens: 10, outputTokens: 5, estimatedCalls: 1, pricedCalls: 0, usd: 0 });
+      expect(row?.estimatedUsd).toBeCloseTo(0.00002);
     });
 
     it("records a local completion from its timings, as local and unbilled", async () => {

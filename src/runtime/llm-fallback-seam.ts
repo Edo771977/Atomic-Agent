@@ -112,6 +112,7 @@ export interface FallbackSeamDeps extends LinkAttemptDeps {
     result: CompletionResult,
     providerId: string,
     streamMs?: number,
+    ownerSessionId?: string,
   ) => void;
 }
 
@@ -227,7 +228,7 @@ export function createFallbackStreamer(
         attachFailingLink(err, providerId);
         throw err;
       }
-      deps.recordStreamUsage(params.sessionId, result, providerId, Date.now() - firstChunkAt);
+      deps.recordStreamUsage(params.sessionId, result, providerId, Date.now() - firstChunkAt, params.budgetOwnerSessionId ?? params.sessionId);
       return { ...result, servedTransport: transport,
         ...(params.modelModePolicy ? { servedModelMode: resolveModelMode(params.modelModePolicy, providerId) } : {}),
         ...(opened.visionModelMode ? { servedVisionModelMode: opened.visionModelMode } : {}) };

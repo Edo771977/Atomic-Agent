@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import { getConfig, resolveStateDir } from "../config/index.js";
 import { spendDayKey } from "../session/daily-spend.js";
-import { readUsageHistory, USAGE_HISTORY_FILE_NAME, type UsageHistoryFile } from "../session/usage-history.js";
+import { readUsageHistory, USAGE_HISTORY_FILE_NAME, USAGE_HISTORY_MAX_DAYS, type UsageHistoryFile } from "../session/usage-history.js";
 import { formatUsageHistory, summarizeUsageHistory } from "../session/usage-history-report.js";
 
 /**
@@ -13,8 +13,8 @@ import { formatUsageHistory, summarizeUsageHistory } from "../session/usage-hist
 const HELP = [
   "Usage: atomic-agent usage [--days N | --all] [--models] [--json]",
   "",
-  "Tokens and cost per day, over every session (terminal and desktop app).",
-  "  --days N   the last N days, today included (default 7)",
+  "Recorded tokens, reported cost and separate estimates per day (ordinary sessions only).",
+  "  --days N   the last 1-400 days, today included (default 7)",
   "  --all      every day on record",
   "  --models   one line per model under each day (local, plan or cloud)",
   "  --json     the same figures as JSON",
@@ -34,6 +34,10 @@ export interface UsageCommandDeps {
 export async function usageCommand(args: string[], deps: UsageCommandDeps = {}): Promise<number> {
   const write = deps.write ?? ((t: string) => { process.stdout.write(t); });
   const writeErr = deps.writeErr ?? ((t: string) => { process.stderr.write(t); });
+  if (process.env.ATOMIC_AGENT_TOOL_CHILD !== undefined) {
+    writeErr("usage history is operator-only; run atomic-agent usage from your terminal\n");
+    return 1;
+  }
   let days: number | "all" = 7;
   let models = false;
   let json = false;
@@ -54,8 +58,8 @@ export async function usageCommand(args: string[], deps: UsageCommandDeps = {}):
     } else if (arg === "--days" || arg.startsWith("--days=")) {
       const value = arg === "--days" ? args[++i] : arg.slice("--days=".length);
       const n = Number(value);
-      if (!Number.isInteger(n) || n < 1) {
-        writeErr(`--days needs a whole number of days, 1 or more\n\n${HELP}\n`);
+      if (!Number.isInteger(n) || n < 1 || n > USAGE_HISTORY_MAX_DAYS) {
+        writeErr(`--days needs a whole number of days, 1 to ${USAGE_HISTORY_MAX_DAYS}\n\n${HELP}\n`);
         return 2;
       }
       days = n;

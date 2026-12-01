@@ -235,8 +235,11 @@ export class SessionUsageLedger {
     }
   }
 
+  /** Same bounded explicit mapping used for readouts; never infer owners from ID prefixes. */
+  ownerSessionId(sessionId: string): string { return this.forwards.get(sessionId) ?? sessionId; }
+
   record(sessionId: string, input: UsageRecordInput): SessionUsageState {
-    sessionId = this.forwards.get(sessionId) ?? sessionId;
+    sessionId = this.ownerSessionId(sessionId);
     const now = this.now();
     for (const w of input.rateLimits ?? []) {
       this.readings.set(`${input.providerId}/${w.scope}/${w.name}`, {

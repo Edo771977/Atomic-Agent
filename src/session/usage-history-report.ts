@@ -21,6 +21,8 @@ export interface UsageTotals {
   usd: number;
   pricedCalls: number;
   unpricedCalls: number;
+  estimatedUsd: number;
+  estimatedCalls: number;
 }
 
 export interface UsageModelLine extends UsageTotals {
@@ -76,9 +78,9 @@ export function formatUsageHistory(
 ): string {
   const range = summary.from === null ? `all days to ${summary.to}` : `${summary.from} to ${summary.to}`;
   if (summary.days.length === 0) {
-    return `Token usage, ${range}\n  nothing recorded yet. Every model call is counted from now on.`;
+    return `Token usage, ${range}\n  nothing recorded yet. History records eligible new completions only.`;
   }
-  const header = ["Day", "Calls", "Input", "Output", "Cached", "Local", "Cloud cost"];
+  const header = ["Day", "Calls", "Input", "Output", "Cached", "Local", "Cloud cost", "Estimated"];
   const rows: string[][] = [];
   for (const d of summary.days) {
     rows.push(cells(d.day, d));
@@ -94,8 +96,8 @@ export function formatUsageHistory(
     `Token usage, ${range}`,
     line(header),
     ...rows.map(line),
-    "Local: share of tokens a local model served (not billed). Cost counts priced cloud calls only;",
-    "a + means some cloud calls had no known price (set llm.userModels[].pricing to count them).",
+    "Cloud cost: provider-reported dollars only. Estimated: separate configuration/catalog estimates.",
+    "A + means other cloud calls lack a reported bill; n/a means no bill was reported. Local/plan tokens are separate.",
   ].join("\n");
 }
 
@@ -109,12 +111,14 @@ function cells(label: string, t: UsageTotals): string[] {
     formatTokenCount(t.cachedTokens),
     tokens > 0 ? `${Math.round((t.localTokens / tokens) * 100)}%` : "-",
     formatCost(t),
+    t.estimatedCalls > 0 ? formatUsd(t.estimatedUsd) : "-",
   ];
 }
 
 function formatCost(t: UsageTotals): string {
-  if (t.pricedCalls > 0) return `${formatUsd(t.usd)}${t.unpricedCalls > 0 ? "+" : ""}`;
-  if (t.unpricedCalls > 0) return "n/a";
+  const missingBill = t.unpricedCalls > 0 || t.estimatedCalls > 0;
+  if (t.pricedCalls > 0) return `${formatUsd(t.usd)}${missingBill ? "+" : ""}`;
+  if (missingBill) return "n/a";
   return "-";
 }
 
@@ -139,6 +143,8 @@ function totalsOf(rows: readonly UsageHistoryRow[]): UsageTotals {
     t.usd += r.usd;
     t.pricedCalls += r.pricedCalls;
     t.unpricedCalls += r.unpricedCalls;
+    t.estimatedUsd += r.estimatedUsd ?? 0;
+    t.estimatedCalls += r.estimatedCalls ?? 0;
   }
   return t;
 }
@@ -163,6 +169,8 @@ function emptyTotals(): UsageTotals {
     usd: 0,
     pricedCalls: 0,
     unpricedCalls: 0,
+    estimatedUsd: 0,
+    estimatedCalls: 0,
   };
 }
 

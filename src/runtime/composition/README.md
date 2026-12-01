@@ -31,6 +31,8 @@ The catalog compares cloud request identity against the provider registry's succ
 
 Each component receives the shared handles it actually needs. The channel recipe intentionally receives the complete public facade; other recipes use named handles and narrow callbacks. [Normal teardown](../docs/lifecycle.md) preserves current order and limitations, including the absence of universal startup rollback.
 
+W27.1 local usage history records new unary/streamed text replies and direct Fusion escalation/judge replies through one callback. The stream seam carries the explicit budget owner as well as the readout session. Bootstrap supplies a fail-closed privacy gate using the ledger's bounded explicit worker-owner mapping, active incognito marks and stored privacy; it never infers a parent by stripping an ID prefix. History does not subscribe to ledger changes, session rehydration or checkpoint restoration. Daily request-budget settlement remains separate and unchanged. Anonymous/background calls without a known ordinary owner and vision-only requests are outside this report. The [session guide](../../session/README.md) owns storage limits and best-effort failure semantics; this adds no shutdown resource, external analytics or telemetry.
+
 ## Checks
 
 `pluginAgentProfiles` passes valid profiles and structured parsing rejections from one plugin listing to the profile loader. It preserves absent versus explicitly empty tools and source-relative display labels; a rejected plugin basename cannot expose a wider same-name copy.
