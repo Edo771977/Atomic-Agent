@@ -224,7 +224,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Verify native macOS tool runner termination and group lifetime
-        run: npx vitest run src/sandbox/tool-runner.test.ts src/sandbox/tool-process-identity.test.ts --maxWorkers 1
+        run: |
+          node scripts/run-tests.mjs src/sandbox/tool-runner.test.ts
+          node scripts/run-tests.mjs src/sandbox/tool-process-identity.test.ts
       - name: Set the isolated Playwright browser directory
         run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/verify-playwright" >> "$GITHUB_ENV"
       - name: Verify real system Chrome fallback
