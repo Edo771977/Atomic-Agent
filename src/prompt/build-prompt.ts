@@ -290,14 +290,12 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
   const restrictedLessonData = projectLessons.data.length > 0 && lessonSource !== null &&
     resolveProjectConstraint(config, lessonSource.folder) !== undefined
     ? { restrictedProjectLessonData: true as const } : {};
-  const contextMcpServers = [...new Set([
+  const contextMcpTools = [...new Set([
     ...input.toolDescriptors, ...input.session.loadedTools,
-  ].flatMap(tool => {
-    const server = splitMcpToolName(tool.name)?.server;
-    return server === undefined ? [] : [server];
-  }))];
+  ].filter(tool => splitMcpToolName(tool.name) !== null).map(tool => tool.name))];
+  const contextMcpServers = [...new Set(contextMcpTools.map(name => splitMcpToolName(name)!.server))];
   if (input.modelMode?.mode === "cloud") {
-    return { ...buildCloudPrompt(input, stablePrefix, projectLessonDataBlock(projectLessons.data, projectLessons.omitted)), ...restrictedLessonData, contextMcpServers };
+    return { ...buildCloudPrompt(input, stablePrefix, projectLessonDataBlock(projectLessons.data, projectLessons.omitted)), ...restrictedLessonData, contextMcpServers, contextMcpTools };
   }
 
   const sessionParts = buildSessionSectionParts(input.session, limits.session);
@@ -669,6 +667,7 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
   return {
     ...restrictedLessonData,
     contextMcpServers,
+    contextMcpTools,
     text,
     stablePrefix,
     tail,
@@ -717,6 +716,9 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
       ? { profileClip: profileSection.clip }
       : {}),
     ...(projectReport !== null ? { project: projectReport } : {}),
+    ...(toolSchemaTokens > 0 && input.toolSchemaParts
+      ? { toolSchemaParts: input.toolSchemaParts }
+      : {}),
     contextWindow,
     conversationCapEffective,
     conversationCapAuto,
