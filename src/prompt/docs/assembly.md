@@ -33,7 +33,7 @@ Configured caps, context-window detection, reserved completion capacity and sect
 
 Native tool schemas are accounted for beside project instructions, project lessons, memory and the existing reply reserve. On local links the reserve is estimated from the role's tool set before per-step narrowing, preserving the conversation cut across restricted and terminal steps. The request still advertises only the step's admitted tools. Cloud links estimate from the step's tools. Grammar links and empty native schema sets contribute zero. The Anthropic adapter translates the native array to its Messages shape on the wire; the prompt budget uses the adapter's native schema estimate.
 
-When fixed sections crowd a known local window, the [reply reserve](../crowded-window.ts) shares remaining capacity with the transcript. The [pinned conversation fit](../fit-pinned-conversation.ts) attempts a bounded repack. A local step whose fixed sections already exhaust the window asks for more context or fewer tools before inference.
+When fixed sections crowd a known local window, the [reply reserve](../crowded-window.ts) shares remaining capacity with the transcript. The original transcript cap still selects visible turns and clips their results. Extra room can accommodate already pinned content. The [pinned conversation fit](../fit-pinned-conversation.ts) attempts a bounded repack. A local step whose fixed sections already exhaust the window asks for more context or fewer tools before inference.
 
 Read the implementation for exact defaults; historical ~2.5k targets are not a universal current window ceiling.
 

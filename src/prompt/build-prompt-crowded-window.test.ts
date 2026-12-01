@@ -4,6 +4,7 @@ import { PLAIN_INSTRUCT_PROFILE } from "../llm/model-profile.js";
 import { buildPrompt } from "./build-prompt.js";
 import { createEmptySessionState } from "../session/session-state.js";
 import {
+  assistantReplyTurn,
   assistantToolCallTurn,
   toolResultTurn,
   userTurn,
@@ -60,11 +61,11 @@ const CAPS: CapabilitiesSummary = {
   hasNotifications: true,
 };
 
-function crowdedPrompt() {
+function crowdedPrompt(turns = longTask(12)) {
   return buildPrompt({
     session: {
       ...createEmptySessionState({ id: "crowded", workingDir: "/work" }),
-      turns: longTask(12),
+      turns,
     },
     toolDescriptors: TOOLS,
     capabilities: CAPS,
@@ -88,6 +89,14 @@ describe("a local prompt on a window the tool schemas crowd (ATO-1678)", () => {
   it("packs the pinned task within the transcript cap", () => {
     const prompt = crowdedPrompt();
     expect(prompt.tokens.conversation).toBeLessThanOrEqual(prompt.conversationCapEffective);
+  });
+
+  it("keeps earlier exchanges outside the original visible history when sharing the reserve", () => {
+    const turns = Array.from({ length: 20 }, (_, i) => [
+      userTurn(`FIXTURE_MARK_${i}: ${"word ".repeat(140)}`, 2 * i + 1),
+      assistantReplyTurn("answer ".repeat(140), 2 * i + 2),
+    ]).flat();
+    expect(crowdedPrompt(turns).text.match(/FIXTURE_MARK_\d+/g)).toEqual(["FIXTURE_MARK_19"]);
   });
 
   it("reports the shared reserve to the context readouts, not the full one", () => {

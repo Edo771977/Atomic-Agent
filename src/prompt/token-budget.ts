@@ -477,15 +477,17 @@ export function computeEffectiveConversationCap(
  */
 export function effectiveConversationBudget(
   input: EffectiveConversationCapInput,
-): { cap: number; replyReserve: number } {
+): { cap: number; replyReserve: number; historySelectionCap: number } {
   const fullReserve = effectiveReplyReserve(
     input.completionMaxTokens,
     input.contextWindow,
     input.reasoningBudgetTokens,
   );
   if (!input.contextWindow || input.contextWindow <= 0) {
+    const cap = Math.max(CONVERSATION_CAP_FLOOR, input.configuredCap);
     return {
-      cap: Math.max(CONVERSATION_CAP_FLOOR, input.configuredCap),
+      cap,
+      historySelectionCap: cap,
       replyReserve: fullReserve,
     };
   }
@@ -512,7 +514,10 @@ export function effectiveConversationBudget(
   const cap = input.autoFill
     ? Math.max(CONVERSATION_CAP_FLOOR, available)
     : Math.max(CONVERSATION_CAP_FLOOR, Math.min(input.configuredCap, available));
-  return { cap, replyReserve };
+  // Sharing only occurs when the original history cap was at its floor.
+  // The extra room can accommodate pins already in view, not restore old turns.
+  const historySelectionCap = replyReserve < fullReserve ? CONVERSATION_CAP_FLOOR : cap;
+  return { cap, replyReserve, historySelectionCap };
 }
 
 export function checkBudget(

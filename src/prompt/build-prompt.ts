@@ -437,7 +437,7 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
   const toolSchemaTokens = Math.max(0, input.toolSchemaTokens ?? 0);
   // On a window the fixed part crowds, the reply reserve shares what is
   // left with the transcript (ATO-1678); `replyReserve` reports it.
-  const { cap: conversationCapEffective, replyReserve } = effectiveConversationBudget({
+  const { cap: conversationCapEffective, replyReserve, historySelectionCap } = effectiveConversationBudget({
     configuredCap: limits.conversation,
     ...(conversationCapAuto ? { autoFill: true } : {}),
     contextWindow: contextWindow ?? undefined,
@@ -462,7 +462,8 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
   const projection = projectSessionConversation(input.session);
   const contextSummary = projection.summary;
   const compactionTokens = contextSummary ? estimateTokens(contextSummary) : 0;
-  const suffixCap = Math.max(1, conversationCapEffective - compactionTokens);
+  const suffixCap = Math.max(1, historySelectionCap - compactionTokens);
+  const suffixFitLimit = Math.max(1, conversationCapEffective - compactionTokens);
   const packOptions = {
     ...(projection.checkpoint ? { pinCurrentTask: false } : {}),
     maxPairs: conversationMaxPairs,
@@ -482,6 +483,7 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
     suffixCap,
     packOptions,
     windowKnown,
+    suffixFitLimit,
   );
   // The operator's request, pinned only once the packer has dropped the
   // turn that carried it. It then takes its room out of the conversation
@@ -501,6 +503,7 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
         suffixCap - requestTokens,
         packOptions,
         windowKnown,
+        suffixFitLimit - requestTokens,
       );
     }
   }

@@ -38,6 +38,7 @@ export function packConversationToFit(
   maxTokens: number,
   options: PackConversationOptions,
   windowKnown: boolean,
+  fitLimit = maxTokens,
 ): PackedConversation {
   const first = packConversation(turns, maxTokens, options);
   if (!windowKnown || maxTokens <= 0) return first;
@@ -46,7 +47,7 @@ export function packConversationToFit(
   let cap = maxTokens;
   for (
     let round = 0;
-    round < MAX_REFIT_ROUNDS && bestTokens > maxTokens;
+    round < MAX_REFIT_ROUNDS && bestTokens > fitLimit;
     round += 1
   ) {
     cap = Math.floor(cap / 2);
