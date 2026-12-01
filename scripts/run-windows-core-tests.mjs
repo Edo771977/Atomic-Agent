@@ -236,6 +236,10 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/tui/pet/pet-chip.test.tsx',
+  'src/tui/pet/pet-inputs.test.ts',
+  'src/tui/pet/pet-machine.test.ts',
+  'src/tui/pet/pet-sprite.test.ts',
   'src/llm/provider/subscription-cli/vendor-node-options.test.ts',
   'src/llm/provider/subscription-cli/vendor-proxy-secrets.test.ts',
   'src/llm/provider/subscription-cli/vendor-operating-env.test.ts',

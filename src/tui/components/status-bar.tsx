@@ -131,7 +131,7 @@ export function StatusBar({
           <Sep />
         </>
       ) : null}
-      {state.pet ? <PetChip view={state} /> : null}
+      {state.pet ? <PetChip key={state.session.sessionId} view={state} /> : null}
       {/* Nothing on the chat surface: `RUN` named a place nobody is
           confused about being in, and it sat where the session's own
           name goes. The menu is still Esc, and the rail — restored by
