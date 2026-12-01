@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import type { DrainOutcome } from "../tasks/task-runner.js";
 import { TaskStore } from "../tasks/task-store.js";
 import { StructuredLogger, type LogRecord } from "../tracing/structured-logger.js";
+import type { FileWatcherFactory } from "./file-trigger-watcher.js";
 import { FileTriggerManager } from "./file-trigger-manager.js";
 import { Scheduler, type SchedulerClock } from "./scheduler.js";
 import type { SchedulerLeadership } from "./scheduler-leadership.js";
@@ -48,7 +49,7 @@ function world() {
   const holder = { pid: "A" };
   const definitions = { inbox: triggerConfig({ path: "~/Inbox", events: ["add"] }) };
 
-  const processOn = (pid: string) => {
+  const processOn = (pid: string, factoryOverride?: FileWatcherFactory) => {
     const handlers: Array<() => void> = [];
     const clock: SchedulerClock = {
       now: () => 0,
@@ -60,7 +61,7 @@ function world() {
     const records: LogRecord[] = [];
     let scheduler: Scheduler | null = null;
     const manager = new FileTriggerManager({
-      definitions, factory, fs: disk.fs, clock: time.clock, homeDir: HOME, ...durableFire(out),
+      definitions, factory: factoryOverride ?? factory, fs: disk.fs, clock: time.clock, homeDir: HOME, ...durableFire(out),
       confirmLeader: () => scheduler?.confirmLeadership() ?? false,
       logger: new StructuredLogger({ level: "debug", sinks: [record => records.push(record)] }),
     });
@@ -70,6 +71,7 @@ function world() {
       taskRunner: { runDue: vi.fn().mockResolvedValue(outcome) },
       tickMs: 5_000, batch: 1, clock, leadership,
       onLeadershipChange: (leading) => manager.setLeader(leading),
+      sidecars: [{ tick: async () => { await manager.retry(); } }],
     });
     scheduler.start();
     return { scheduler, manager, watches, out, records, release, tick: () => handlers[0]!() };
@@ -78,6 +80,101 @@ function world() {
 }
 
 describe("file triggers across a leadership hand-over (ATO-2508)", () => {
+  it.each(["stop", "leadership loss"])("bounds %s during a blocked root stat and fences its late completion", async (action) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const w = world(); const a = w.processOn("A");
+    const originalStat = w.disk.fs.stat;
+    let finishStat!: (value: Awaited<ReturnType<typeof originalStat>>) => void;
+    w.disk.fs.stat = path => path === INBOX
+      ? new Promise(resolve => { finishStat = resolve; }) : originalStat(path);
+    a.tick(); await settle();
+    const stopped = vi.fn();
+    const stopping = (action === "stop" ? a.scheduler.stop() : a.manager.setLeader(false)).then(stopped);
+    await settle(); await vi.advanceTimersByTimeAsync(2000);
+    expect(stopped).toHaveBeenCalledOnce();
+    if (action === "stop") expect(a.release).toHaveBeenCalledOnce();
+    finishStat(await originalStat(INBOX)); await settle();
+    expect(a.watches).toEqual([]);
+    expect(a.manager.activeNames()).toEqual([]);
+    await stopping; await a.scheduler.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("skips a blocked root after the create grace, serves a healthy root and retries on the next tick", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const w = world(); const a = w.processOn("A");
+    const healthy = join(HOME, "Healthy"); w.disk.dirs.add(healthy);
+    await a.manager.reload({
+      inbox: triggerConfig({ path: "~/Inbox" }),
+      healthy: triggerConfig({ path: healthy }),
+    });
+    const originalStat = w.disk.fs.stat;
+    w.disk.fs.stat = path => path === INBOX ? new Promise(() => {}) : originalStat(path);
+    a.tick(); await settle();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(a.watches).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(a.manager.activeNames()).toEqual(["healthy"]);
+    expect(a.records.some(r => r.level === "warn" && /create grace expired/.test(r.message))).toBe(true);
+    a.watches[0]!.listeners.onReady();
+    const file = join(healthy, "new.pdf"); w.disk.write(file, "%PDF");
+    a.watches[0]!.listeners.onEvent("add", file);
+    w.time.flush(); await a.manager.watcher("healthy")!.whenIdle();
+    expect(a.out.fired).toHaveLength(1);
+    w.disk.fs.stat = originalStat;
+    a.tick(); await settle();
+    expect(a.manager.activeNames().sort()).toEqual(["healthy", "inbox"]);
+    expect(a.watches).toHaveLength(2);
+    await a.scheduler.stop();
+    expect(a.release).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("bounds outstanding native operations when a root remains blocked across retries", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const w = world(); const a = w.processOn("A");
+    const originalStat = w.disk.fs.stat;
+    const outstanding: Array<(value: null) => void> = [];
+    w.disk.fs.stat = path => path === INBOX
+      ? new Promise(resolve => outstanding.push(resolve)) : originalStat(path);
+    for (let tick = 0; tick < 8; tick++) {
+      a.tick(); await settle(); await vi.advanceTimersByTimeAsync(2000);
+    }
+    expect(outstanding).toHaveLength(2);
+    w.disk.fs.stat = originalStat;
+    outstanding[0]!(null); await settle();
+    a.tick(); await settle();
+    expect(a.manager.activeNames()).toEqual(["inbox"]);
+    await a.scheduler.stop();
+    outstanding[1]!(null); await settle();
+    expect(a.release).toHaveBeenCalledOnce();
+    expect(a.watches).toHaveLength(1);
+  });
+
+  it("bounds watcher opening and closes a handle returned after shutdown without delivering events", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    let finishOpen!: (handle: { close(): Promise<void> }) => void;
+    let listeners!: Parameters<FileWatcherFactory>[2];
+    const factory: FileWatcherFactory = (...args) => {
+      listeners = args[2];
+      return new Promise<{ close(): Promise<void> }>(resolve => { finishOpen = resolve; });
+    };
+    const w = world(); const a = w.processOn("A", factory);
+    a.tick(); await settle();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(a.manager.activeNames()).toEqual([]);
+    expect(a.records.some(r => r.level === "warn" && /create grace expired/.test(r.message))).toBe(true);
+    await a.scheduler.stop();
+    expect(a.release).toHaveBeenCalledOnce();
+    const close = vi.fn().mockResolvedValue(undefined);
+    finishOpen({ close }); await settle();
+    expect(close).toHaveBeenCalledOnce();
+    const file = join(INBOX, "late.pdf"); w.disk.write(file, "%PDF");
+    listeners.onReady(); listeners.onEvent("add", file); w.time.flush(); await settle();
+    expect(a.out.fired).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it.each(["pending", "in-flight"])("bounds scheduler shutdown with a blocked %s stat and releases leadership", async (phase) => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const w = world(); const a = w.processOn("A");
