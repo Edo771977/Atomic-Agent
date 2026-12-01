@@ -571,7 +571,7 @@ Procedere una sottoserie alla volta; ogni riga numerata è un port separato, con
 | W5.3, secret references | #1877 | Dopo W5.1/W5.2 e soluzione del confine operatore; una PR ampia autonoma. |
 | W6.1, socket Linux | #1817 | Port dei due S dopo W5.3. Il fork mantiene PID e procfs privati e l'inventario dei socket; aggiunti gli hint mancanti e il socket Unix di Podman. Fixture Bubblewrap su Linux con utente normale e root. |
 | W6.2, cache private | #1827 | Dopo W6.1; sola shell, MCP B6b rimane rinviato. |
-| W7.1, recupero shell | #1828 | Dopo B1; conservare provenienza stdin. |
+| W7.1, recupero shell | #1828 | Port dopo W5.3. Una forma Windows recuperabile passa al dispatch con il comando effettivo; osservazione dei file, egress, policy e approvazione vedono gli stessi argomenti e la stessa provenienza dello stdin. |
 | W7.2, credential scan | #1886 | Dopo W7.1; limiti #266, parità senza policy e matrice piattaforme. |
 | W7.3, egress hold | #1887 | Dopo W7.2 e B7b; non duplicare risoluzione nomi o guard crawl. |
 | W7.4, guard reviewer | #1910 | Dopo W7.3; B1 superiore e nessun permesso aggiunto dal modello. |
