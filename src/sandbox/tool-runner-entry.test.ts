@@ -39,3 +39,29 @@ it.skipIf(process.platform !== "linux")("retains both records across a missed ad
   expect(lifecycle.unlink.mock.calls).toEqual([["/state/tool-runners/record.json"], ["/discovery/record.json"]]);
   expect(process.exitCode).toBe(0);
 });
+
+it.skipIf(process.platform !== "linux")("retains attestation after a transient process-table failure until a verifiable view permits cleanup", async () => {
+  vi.useFakeTimers();
+  lifecycle.table.mockReturnValueOnce(new Map([[process.pid, { pid: process.pid, ppid: 1, startTime: "boot:1" }]]))
+    .mockImplementationOnce(() => { throw new Error("transient snapshot unavailable"); })
+    .mockReturnValue(new Map());
+  lifecycle.children.mockReturnValue(false);
+  lifecycle.publish.mockImplementation((dir: string) => `${dir}/record.json`);
+  const child = Object.assign(new EventEmitter(), { pid: 99 });
+  lifecycle.spawn.mockReturnValue(child);
+  let completed = false;
+  let failure: unknown;
+  const done = runToolRunner({ command: "synthetic", args: [], cwd: "/fixture", env: {}, stateDir: "/state", discoveryDir: "/discovery", executionId: "a".repeat(32) })
+    .then(() => { completed = true; }, error => { failure = error; });
+  child.emit("exit", 7, null);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(lifecycle.unlink).not.toHaveBeenCalled();
+  expect(completed).toBe(false);
+  expect(failure).toBeUndefined();
+  await vi.advanceTimersByTimeAsync(50);
+  await done;
+  expect(failure).toBeUndefined();
+  expect(completed).toBe(true);
+  expect(lifecycle.unlink.mock.calls).toEqual([["/state/tool-runners/record.json"], ["/discovery/record.json"]]);
+  expect(process.exitCode).toBe(7);
+});
