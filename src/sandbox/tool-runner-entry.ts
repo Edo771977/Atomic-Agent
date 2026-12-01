@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readProcessTable } from "./tool-process-identity.js";
+import { linuxRunnerHasChildren } from "./tool-runner-lifetime.js";
 import { writeToolRunnerRecord, type ToolRunnerRecord } from "./tool-runner-registry.js";
 import type { ToolRunnerPayload } from "./tool-runner.js";
 
@@ -44,7 +45,8 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
       // A subreaper adopts orphaned grandchildren even after setsid/double fork.
       // Keep its attestation live until the last non-zombie descendant exits.
       while ([...readProcessTable().values()].some(p => p.pid !== process.pid && !initialChildren.has(`${p.pid}:${p.startTime}`) &&
-        (p.ppid === process.pid || p.group === String(process.pid) || p.session === String(process.pid)))) await new Promise(resolve => setTimeout(resolve, 50));
+        (p.ppid === process.pid || p.group === String(process.pid) || p.session === String(process.pid))) ||
+        (process.platform === "linux" && linuxRunnerHasChildren(initialChildren))) await new Promise(resolve => setTimeout(resolve, 50));
     }
     process.exitCode = result;
   } finally {

@@ -45,6 +45,8 @@ export const externalCriticalFiles = [
   'src/cli/runtime-tool-boundary.test.ts',
   'src/http/tool-consent-channel.test.ts',
   'src/sandbox/tool-runner-registry.test.ts',
+  'src/sandbox/tool-runner-lifetime.test.ts',
+  'src/sandbox/tool-runner-entry.test.ts',
   'src/sandbox/tool-runner.test.ts',
   'src/sandbox/tool-runner-payload.test.ts',
   'src/sandbox/tool-windows-job.test.ts',
