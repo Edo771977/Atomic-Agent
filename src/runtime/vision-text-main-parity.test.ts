@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { USER_CONFIG_DEFAULTS, getUserConfigPath, resetConfigCache, writeUserConfigFileSync, type UserConfigFile } from "../config/index.js";
 import { upsertLlmProvider, setActiveTextProviderInConfig } from "../config/llm-provider-commands.js";
 import { applyFusionSetupInConfig } from "../config/fusion-setup-commands.js";
@@ -68,6 +68,13 @@ const verifyMain = process.env.W121_VERIFY_MAIN;
 if (verifyMain && checkoutCommit !== verifyMain) throw new Error("W121_VERIFY_MAIN must name the exact checked-out main commit");
 if (capture && !onRecordedMain) throw new Error("Capture requires the recorded main commit");
 
+// The recorded llama wire body also used this canonical Git grammar input.
+const historicalGrammar = readFileSync(new URL("./fixtures/vision-text-main-314fa3027.gbnf", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+beforeAll(() => {
+  expect(createHash("sha256").update(historicalGrammar).digest("hex"))
+    .toBe("e26fd8c4b5abe6f2bf945ccd5b72ab2dd459495db8554775731b8743f312c21e");
+});
+
 let root: string;
 let server: Server;
 let runtime: Awaited<ReturnType<typeof createAgentRuntime>> | undefined;
@@ -79,7 +86,10 @@ beforeEach(async () => {
   mkdirSync(join(root, "work", ".atomic-agent", "skills"), { recursive: true });
   writeFileSync(join(root, "work", "shot.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   vi.stubEnv("ATOMIC_AGENT_STATE_DIR", join(root, "state"));
-  vi.stubEnv("ATOMIC_AGENT_GRAMMARS_DIR", join(process.cwd(), "grammars"));
+  const grammarDir = join(root, "recorded-grammar");
+  mkdirSync(grammarDir, { recursive: true });
+  writeFileSync(join(grammarDir, "tool-call.gbnf"), historicalGrammar);
+  vi.stubEnv("ATOMIC_AGENT_GRAMMARS_DIR", grammarDir);
   vi.stubEnv("OPENROUTER_API_KEY", "fixture");
   vi.stubEnv("TZ", "UTC");
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-01-02T03:04:05Z"));
