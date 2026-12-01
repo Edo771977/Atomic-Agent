@@ -3,6 +3,7 @@ import { startTestHarness, type Harness } from "./test-harness.js";
 import { effectiveReplyReserve } from "../prompt/token-budget.js";
 
 let harness: Harness | undefined;
+interface Preview { usage: Record<string, unknown>; reservedForReply: number }
 afterEach(async () => { vi.restoreAllMocks(); await harness?.cleanup(); harness = undefined; });
 
 describe("context preview reserve / W14.1b", () => {
@@ -15,7 +16,7 @@ describe("context preview reserve / W14.1b", () => {
     vi.spyOn(harness.runtime, "previewPrompt").mockReturnValue(built);
     const response = await fetch(harness.baseUrl + "/api/context-preview", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
     expect(response.status).toBe(200);
-    const json = await response.json();
+    const json = await response.json() as Preview;
     expect(json.usage.replyReserve).toBe(expected);
     expect(json.reservedForReply).toBe(expected);
   });
@@ -26,7 +27,7 @@ describe("context preview reserve / W14.1b", () => {
     built.replyReserve = reserve;
     vi.spyOn(harness.runtime, "previewPrompt").mockReturnValue(built);
     const response = await fetch(harness.baseUrl + "/api/context-preview", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-    const json = await response.json();
+    const json = await response.json() as Preview;
     expect(json.usage).not.toHaveProperty("replyReserve");
     expect(json.reservedForReply).toBe(effectiveReplyReserve(harness.runtime.config.localModels.completionMaxTokens, built.contextWindow));
     expect(Number.isFinite(json.reservedForReply)).toBe(true);
