@@ -61,6 +61,16 @@ const holder = (dir: string | null, pid = 46051): PortHolder => ({
 });
 
 describe("reclaimManagedPort", () => {
+  it("keeps a foreign holder on the configured port without searching another port", async () => {
+    const d = deps({ holder: holder(null) });
+    const probe = vi.fn(d.portOpen);
+    d.portOpen = probe;
+    const outcome = await reclaimManagedPort({ ...req, move: false }, d);
+    expect(outcome).toMatchObject({ kind: "held" });
+    expect(d.stopped).toEqual([]);
+    expect(probe.mock.calls).toEqual([[req.port]]);
+  });
+
   it.each(["deleted", "old"])("describes an unregistered previous managed image truthfully: %s", async kind => {
     const dir = mkdtempSync(join(tmpdir(), "previous-image-warning-"));
     try {
