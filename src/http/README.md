@@ -413,4 +413,6 @@ The Trash mutation (`POST /api/sessions/{id}/trashed`) requires admin scope. Unk
 
 Trash mutation returns `409` / `turn_in_progress` for a live turn, including one detected inside the database write lock. `404` remains reserved for an unknown or invisible session; no flag is changed on a busy refusal.
 
+The network folder restriction is checked again after acquiring the turn controller, alongside authorization, before changing Trash. The desktop session list carries `trashed` and `trashedAt` (null outside Trash), including on restricted rows whose title, goal and next step remain withheld. These flags support the explicit desktop Trash view; normal summary pages omit Trash before pagination.
+
 GET /api/sessions/{id} omits the store-internal birthId. The persisted birth identity remains unchanged; clients neither supply it nor use it to authorize writes.

@@ -1,0 +1,85 @@
+# W14.3a — Trash lists and terminal restore
+
+Status: implementation prepared for independent review; no merge performed.
+Owner: src/session/, src/tui/, src/http/
+
+## Source and fork baseline
+
+- Upstream [#1969](https://github.com/AtomicBot-ai/atomic-agent/pull/1969), S `51e9f5b31f622db1b3ad4890e247236fb4d43f88`.
+- S parent / merge base: `e89b59033db3494c0ffa6a3bc1786ba17c4ba894`.
+- M `f60e92d28359708fcdebc6c618d580166bbca75c`, first parent `a3b9bcf9f5b2ff84857c7452c75e816977fc05f8`, second parent S. `git log --reverse M^1..M^2` contains exactly S; `git show --remerge-diff --format= M` is empty.
+- Initial fork baseline `7e5f3d256d4ac61b5eaeddc0c9e163b1e7283e58` includes #335, #341 (`9a0265eb67a1d5d969521c4c67b2486588c3b7be`) and W14.2 follow-ups #343 (`0c6ff83617f3bcf34d5f77f3a923c4adaf61c850`). No exact S trailer was reachable before this port.
+- S changes exactly 24 files. Commit `db18a448c5651e22fe1629818b3ac5804caaf655` carries its `cherry picked from commit` trailer and imports 21 missing files/changes with adaptations. Three CLI files are intentionally unchanged from baseline: existing fork behavior is stronger and is not imported a second time for provenance alone.
+- W15.2a/#2001, previousReplies #1570/#282 and unrelated upstream feature context are outside this port. W35.2–4 own concurrent TUI changes; publication follows their main integration.
+
+## Complete S → fork reconciliation (24/24)
+
+Test labels identify files by basename, next to their modules.
+
+| Source file | Disposition | Fork decision | Evidence |
+| --- | --- | --- | --- |
+| `src/cli/export-command.ts` | Equivalent retained | Fork paged latest-active selection from #341 already skips Trash, archived and private rows before load, without the upstream 20-row cap. | run-resume-session / handoff-to-command / export-command |
+| `src/cli/handoff-command.ts` | Equivalent retained | Keep latestActiveChat and explicit-ID behavior from #341; do not replace the stronger paged selector. | handoff-to-command |
+| `src/cli/handoff-to-command.test.ts` | Equivalent retained | Keep fork cases for invisible/archived/Trash rows and paging; upstream's subset adds no missing behavior. | handoff-to-command |
+| `src/http/README.md` | Port + adaptation | Explain list flags and admin Trash mutation; keep network scope, private admission and live-turn contract. | route-session-trashed / route-session-trash-boundaries |
+| `src/http/route-session-trashed.test.ts` | Port + adaptation | Source list-flag assertions retain existing admin/privacy/409 coverage. | route-session-trashed |
+| `src/http/route-sessions.ts` | Port | Desktop list exposes trashed and trashedAt; ordinary terminal summaries remain filtered. | route-session-trashed |
+| `src/session/README.md` | Port + adaptation | Describe explicit Trash list and filtered summary pages; retain W14.2 invalidation and fork birth/tombstone semantics. Exclude unrelated conversation.history context. | session-summary-trash / session-search-trash |
+| `src/session/index.ts` | Port + adaptation | Export Trash summary/options types and cap only. | session-trash-list |
+| `src/session/session-store.ts` | Port + adaptation | Add cached SQL list and snapshot restore; retain all save/delete/turn-owner, birthId, tombstone and incognito code. | session-trash-list-boundaries / session-trash-boundaries |
+| `src/session/session-summary-page.ts` | Port + adaptation | Exclude Trash before LIMIT and before archived keepId exception; public visibility is also applied before projection. | session-summary-trash |
+| `src/session/session-trash-list.test.ts` | Port | Real SQLite list ordering, fallbacks and bound checks. | session-trash-list |
+| `src/session/session-trash-list.ts` | Port + adaptation | SQL summaries; public admission before projection/LIMIT, capped previews, optional folder/exact/prefix scope and internal birth/event snapshot. | session-trash-list-boundaries |
+| `src/tui/README.md` | Port | Link module ownership guide. | docs:check |
+| `src/tui/chat-orchestrator.ts` | Port + adaptation | Wire Trash commands; restore under the actual turn controller and issuing-chat lifetime, refresh rail; guard pinned/pending admissions. | rail-session-trash / session-trash-boundaries |
+| `src/tui/commands/slash-command-handler.test.ts` | Port | Source dispatcher test covers bare/list/restore routing. | slash-command-handler |
+| `src/tui/commands/slash-command-handler.ts` | Port + adaptation | Parse /sessions arguments and call explicit callback; preserve fork commands. Exclude unrelated upstream model-ring/research context. | sessions-trash-routing |
+| `src/tui/menu/menu-registry.test.ts` | Port | Verify deleted/restore discoverability. | menu-registry |
+| `src/tui/menu/menu-registry.ts` | Port | Expose Trash list and restore command entries. | menu-registry |
+| `src/tui/session-trash/README.md` | Port + adaptation | Document scoped public summaries, snapshot restore and fork retention; no upstream desktop automatic-purge promise. | docs:check |
+| `src/tui/session-trash/session-trash-command.test.ts` | Port + adaptation | Keep parser/formatter/restore behavior, use real turn controller for async adapter. | session-trash-command |
+| `src/tui/session-trash/session-trash-command.ts` | Port + adaptation | List and resolve number/full ID/prefix; public scope and unique prefix are checked in SQL; queued restore revalidates selected birth/event/folder. | session-trash-boundaries |
+| `src/tui/submit-handler.ts` | Port | Pass typed Trash callback from submit dispatcher. | sessions-trash-routing |
+| `src/tui/tui-app.tsx` | Port | Thread callback through app props and submit handler. | sessions-trash-routing / typecheck:tests |
+| `src/tui/tui-command.ts` | Port + adaptation | Bridge async restore to orchestrator, preserving existing app wiring. | sessions-trash-boundaries / typecheck:tests |
+
+## Fork contracts
+
+Normal summary pages reject Trash and nonpublic rows in SQL before projection, LIMIT and cursors. `keepId` retains the exception for an archived open chat, never for Trash. Pinned and pending rail entries must pass live admission before returning to a rail/picker or loading a pinned transcript. Explicit export/handoff IDs remain allowed as documented by #341; implicit selection skips archived, Trash and private chats across pages.
+
+`listTrashed` is the explicit exception to normal list filtering. It returns at most 200 eligible summaries, newest move first, without loading transcripts. Preview columns are capped at 200 characters. Optional folder/exact-ID/prefix constraints apply before LIMIT; prefix ambiguity is checked over all eligible rows, including beyond the displayed page. Local terminal use is profile-wide like the rail; scoped callers can constrain a working directory.
+
+Terminal restore takes the real runtime turn controller, refuses a busy chat and rechecks the issuing view lifetime inside the queue. An immediate store transaction compares the selected ID, birthId, Trash-event timestamp and working directory before clearing the flag. Changing birth or re-trashing invalidates the selection. No restore updates recency, creates a missing row or bypasses existing private/live-owner checks. Internal snapshot identity is absent from terminal output and HTTP session responses.
+
+HTTP mutation retains admin authorization and pre-transcript private/unknown 404 admission, rechecks authorization and network folder scope inside the turn lock, and reports live turns as 409. The desktop HTTP list includes flags so its explicit Trash view can render them; restricted rows keep redacted titles/content.
+
+W14.2 owns incremental invalidation: Trash/restore writes notify only the affected ID even when updatedAt is unchanged; external commits change the revision. No global cache reset or index rewrite is introduced. Existing per-birth tombstones, stale-save rejection, new-birth reuse, incognito isolation and 30-day tombstone TTL are retained. The terminal does not automatically purge Trash; tombstone expiry is a separate store policy.
+
+## Fail-before and verification
+
+Before source import, `session-summary-trash.test.ts` failed 3/3 tests and `sessions-trash-routing.test.ts` failed 9/10 tests (bare picker remained green). After adapted source import, four focused files passed 28/28 tests.
+
+Before fork boundary hardening, `session-trash-list-boundaries.test.ts` failed 12/15 tests and `session-trash-boundaries.test.ts` in the TUI module failed 7/7 tests. With SQL admission and queued snapshot restore, six files passed 50/50 tests. Commands use `npx vitest run <explicit files> --maxWorkers=1`; one dedicated worker executes focused suites serially.
+
+Rail regressions first failed 4/5 tests (the SQL-page control passed); two additional first-prompt cases for nonpersisted incognito/private chats also failed. HTTP regressions failed 3/3 tests: restore returned 200 after folder scope changed while acquiring the lock, and restricted desktop rows lacked both Trash flags. After adaptation, all nine focused source/new regression files passed 62/62 tests. The two real-SQLite W14.2 cache cases passed without changing the index: local and external Trash/restore update title/text/FTS-snippet eligibility even at unchanged updatedAt and in the presence of stale saves.
+
+| Fork commit | Point and fail-before evidence |
+| --- | --- |
+| `e466b793c` → `db18a448c` | Tests first, then adapted source `-x`: summary Trash/cursor/keepId (3 failures) and slash routing (9 failures). |
+| `c4aa1b38a` | Public admission before SQL LIMIT, scoped summaries and snapshot restore: `src/session/session-trash-list-boundaries.test.ts` (12 failures); snapshot cases also exercised by the TUI boundary file below. |
+| `04eb2439d` | Queued restore and issuing-context lifetime: `src/tui/session-trash/session-trash-boundaries.test.ts` (7 failures, real store and controller). |
+| `c0d75351c` | Pins and pending first prompts: `src/tui/rail-session-trash.test.ts` (4 initial failures, plus 2 nonpersisted private/incognito failures). `src/tui/session-rail/session-search-trash.test.ts` adds 2 passing equivalence cases for existing W14.2 invalidation. |
+| `7ffe75cd7` | Network scope under enqueue and withheld desktop list flags: `src/http/route-session-trash-scope.test.ts` (3 failures). |
+
+Focused checks ran serially through one worker on native Windows: 9 files / 62 tests, 10 files / 97 tests, then 13 files / 194 tests, all passing. The last block repeats the two fixture files after type corrections; these are 353 successful test executions, not a claim of 353 distinct tests. Persistence checks include `session-store`, `session-trash-boundaries`, `session-birth-migration` and `session-search-trashed`. CLI checks cover export, handoff, constraints, headless resume/security. HTTP/TUI seams include existing Trash admin/private/unknown/409 checks, rail paging/deferred/archived behavior, slash/menu routing and picker search. `project-evidence-revision.test.ts` passes 5/5 without changes.
+
+| Required check | Result before main integration |
+| --- | --- |
+| `npm run lint` | Pass |
+| `npm run imports:check` | Pass: 2,820 modules, 11,854 edges, zero cycles/exceptions |
+| `npm run typecheck:tests` | Pass: 665 existing explicit debt diagnostics, no new errors or allowances |
+| `npm run docs:check` | Pass: 420 active files, 21 instruction files |
+| `scripts/run-windows-core-tests.test.ts` | 5/5 pass; added whole test files beside existing Trash/session/HTTP entries, retaining every existing registration |
+| `node scripts/run-tests.selftest.mjs` | 10 registry checks pass; no quarantine changes |
+
+The full CI/Windows gate is not claimed as run locally. Publication waits for W35.2–4 main integration; merge-candidate CI and independent review remain separate steps.
