@@ -14,6 +14,10 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  // W4.3b: fixed-port CLI startup and fork ownership regressions.
+  'src/cli/models-start-port-clearance.test.ts',
+  'src/local-llm/server/port-reclaim.test.ts',
+  'src/local-llm/server/port-reclaim-core-ownership.test.ts',
   // W33.1: upstream guard, complete operand inventory and resolved transports.
   'src/tools/os/git/git-network-barrier.test.ts',
   'src/tools/os/git/git-local-scope.test.ts',
@@ -27,6 +31,8 @@ export const externalCriticalFiles = [
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
+  'src/runtime/session-rewind-service.test.ts',
+  'src/runtime/session-rewind-contract.test.ts',
   'src/tools/os/shell-command-guard/credential-coverage-doc.test.ts',
   'src/tools/os/shell-command-guard/credential-list-print.test.ts',
   'src/tools/os/shell-command-guard/credential-text-data.test.ts',
@@ -53,6 +59,8 @@ export const externalCriticalFiles = [
   'src/cli/models-stop-reused-pid.test.ts',
   'src/cli/models-fit-test-run.test.ts',
   'src/tui/local-models/local-models-orchestrator-pairing.test.ts',
+  'src/tui/rewind/rewind-choice-state.test.ts',
+  'src/tui/chat-orchestrator-rewind.test.ts',
   'src/local-llm/server/engine-registered-identity.test.ts',
   'src/local-llm/server/engine-registered-identity-native.test.ts',
   // W15.1: every launch regression is a whole-file critical check.
@@ -72,6 +80,9 @@ export const externalCriticalFiles = [
   'src/http/http-launch-binding.test.ts',
   'src/session/session-search-trashed.test.ts',
   'src/session/session-trash-boundaries.test.ts',
+  'src/http/route-session-rewind.test.ts',
+  'src/http/route-session-rewind-lock.test.ts',
+  'src/http/route-session-rewind-io.test.ts',
   'src/http/route-session-trashed.test.ts',
   'src/http/route-session-trash-boundaries.test.ts',
   'src/local-llm/core/core-process-identity.test.ts',
@@ -84,6 +95,14 @@ export const externalCriticalFiles = [
   // W14.1a: instruction accounting never exposes prompt content.
   'src/prompt/project-instruction-counts.test.ts',
   'src/memory/consolidator/tag-clusters.test.ts',
+  // W11.2b: durable backoff, scoped paging and long-distill leases.
+  'src/memory/consolidator/candidate-window.test.ts',
+  'src/memory/consolidator/consolidation-state-store.test.ts',
+  'src/memory/consolidator/consolidator-abstain-backoff.test.ts',
+  'src/memory/consolidator/consolidation-lease.test.ts',
+  'src/memory/consolidator/evolver-lease.test.ts',
+  'src/memory/consolidator/w112b-import-regression.test.ts',
+  'src/runtime/composition/runtime-memory-services.test.ts',
 ];
 /** Whole files the native Windows gate runs. */
 export const criticalFiles = [
@@ -236,6 +255,9 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/tui/commands/keys-help.test.ts',
+  'src/tui/commands/queue-move-command.test.ts',
+  'src/tui/queue-order.test.ts',
   'src/atomic-mail/agent-email-address.test.ts',
   'src/cli/trace-command.test.ts',
   'src/llm/provider/subscription-cli/vendor-node-options.test.ts',
