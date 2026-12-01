@@ -12,6 +12,7 @@ import { buildOsGitCloneTool } from "./git-clone.js";
 import { buildOsGitRemoteTool } from "./git-remote.js";
 import { runGitRemote } from "./git-remote-policy.js";
 import * as runner from "./git-runner.js";
+import { fullToolResult } from "../../../compressor/result-compressor.js";
 import { gitTestMetadataProbe, makeApprovingGate, makeDenyingGate, makeCtx, makeGitRepo, runGitRaw } from "./test-helpers.js";
 
 const options = () => ({ approvals: makeApprovingGate(), approvalRequired: true, isRemoteSyncEnabled: () => true, env: {}, urlDataGuard: "off" as const });
@@ -19,6 +20,25 @@ function result(input: runner.GitRunOptions, stdout = ""): runner.GitRunResult {
   return { repoRoot: input.repo ?? input.workingDir, command: "inert-git", args: input.args, exitCode: 0, signal: null, stdout, stderr: "", durationMs: 0, timedOut: false, truncated: false, inputTruncated: false };
 }
 afterEach(() => vi.restoreAllMocks());
+
+describe("round 6.4: fetch report compatibility and URL display",()=>{
+ it.each(["quiet success","reported success","transfer error","remote sync off"])("keeps the complete %s result free of URL userinfo",async kind=>{
+  const root=mkdtempSync(join(tmpdir(),"git-fetch-display-")),url="https://inert-user:inert-password@inert.invalid/repo";
+  try{
+   vi.spyOn(runner,"runGit").mockImplementation(async input=>{
+    const neutral=gitTestMetadataProbe(input);if(neutral)return neutral;
+    if(input.args.includes("fetch"))return {...result(input),exitCode:kind==="transfer error"?1:0,stderr:kind==="quiet success"?"":`fixture transfer ${url}`,stdout:`fixture ${url}`};
+    return result(input,input.args.includes("get-url")?url:root);
+   });
+   const config={...options(),isRemoteSyncEnabled:()=>kind!=="remote sync off"};
+   const output=await buildOsGitFetchTool(config).run({remote:url},makeCtx(root));
+   expect(output.status).toBe(kind==="transfer error"||kind==="remote sync off"?"error":"ok");
+   if(kind==="quiet success")expect(output.summary).toContain("(already up to date)");
+   const entire=JSON.stringify([output,fullToolResult(output)]);
+   expect(entire).not.toContain("inert-user");expect(entire).not.toContain("inert-password");
+  }finally{rmSync(root,{recursive:true,force:true});}
+ });
+});
 
 describe("review 1: every effective destination", () => {
   it.each(["pushurl", "url", "pushInsteadOf"])("refuses the whole push when the second %s is unsafe", async kind => {
