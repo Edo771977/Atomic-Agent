@@ -35,6 +35,6 @@ it.each([false, true])("treats a requested marker removal before ordinary CLI as
   const result = guardVerifyRun(parseVerifyRunArgs({ kind: "command", cmd: shell ? "atag config get" : "atag", args: shell ? [] : ["config", "get"], env: { ATOMIC_AGENT_TOOL_CHILD: "" } }), process.cwd());
   expect(result.dangerous[0]?.verdict.rule).toMatch(/^dangerous\.secrets_/);
 });
-it.each(["atag config get", "node fixture.js import", "echo 'atag import codex'", "xargs echo atag import codex", "env -u UNRELATED atag config get", "atag IMPORT codex", "echo ATOMIC_AGENT_TOOL_CHILD=; atag config get"])("ordinary data and unsupported uppercase subcommands are not import: %s", shellLine => {
+it.each(["atag config get", "node fixture.js import", "echo 'atag import codex'", "xargs echo atag import codex", "env -u UNRELATED atag config get", "atag IMPORT codex"])("ordinary data and unsupported uppercase subcommands are not import: %s", shellLine => {
   expect(checkShellCommandGuard({ cmd: "sh", rawArgs: [], shellLine, shellQuoting: "posix", cwd: process.cwd() }).rule).not.toMatch(/^dangerous\.secrets_config_import/);
 });

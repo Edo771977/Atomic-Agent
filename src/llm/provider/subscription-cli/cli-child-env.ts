@@ -1,12 +1,96 @@
 import { posix, win32 } from "node:path";
 import { getConfig } from "../../../config/index.js";
-import { buildApiKeyCommandEnv } from "../openai/api-key-command-env.js";
-import { apiKeyCommandCredentials } from "../openai/api-key-command-credentials.js";
+import { apiKeyCommandCredentials, isCliTelemetryOptOut, isCredentialAliasValue } from "../openai/api-key-command-credentials.js";
+import { isSecretEnvName, markAgentToolChild } from "../../../sandbox/command-env.js";
+import { MCP_INHERITED_ENV_VARS } from "../../../mcp/mcp-stdio-env.js";
+
+// Vendor processes do not receive key-helper cloud/password-manager sign-ins.
+// Keep the finite operating set separate from buildApiKeyCommandEnv passthrough.
+const CLI_OPERATING_ENV = new Set([
+  ...MCP_INHERITED_ENV_VARS,
+  "PATH", "PATHEXT", "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
+  "SYSTEMROOT", "WINDIR", "COMSPEC", "APPDATA", "LOCALAPPDATA", "TMP", "TEMP", "TMPDIR",
+  "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME",
+  "LANG", "LANGUAGE", "LC_ALL", "LC_ADDRESS", "LC_COLLATE", "LC_CTYPE", "LC_IDENTIFICATION",
+  "LC_MEASUREMENT", "LC_MESSAGES", "LC_MONETARY", "LC_NAME", "LC_NUMERIC", "LC_PAPER", "LC_TELEPHONE", "LC_TIME", "TZ",
+  "TERM", "COLORTERM", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "NO_COLOR", "FORCE_COLOR", "CLICOLOR", "CLICOLOR_FORCE", "COLUMNS", "LINES",
+  "REQUESTS_CA_BUNDLE", "DBUS_SESSION_BUS_ADDRESS", "XDG_CONFIG_DIRS", "XDG_DATA_DIRS", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "XDG_SESSION_DESKTOP",
+  // Explicit non-secret configuration from the vendor environment references.
+  // No CLAUDE_*, CODEX_* or authentication-prefix passthrough.
+  "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_TMPDIR", "CLAUDE_CODE_SHELL", "CLAUDE_CODE_SHELL_PREFIX",
+  "CLAUDE_CODE_EFFORT_LEVEL", "CLAUDE_CODE_DEBUG_LOGS_DIR", "CLAUDE_CODE_DEBUG_LOG_LEVEL", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+  "ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL",
+  "API_TIMEOUT_MS", "API_FORCE_IDLE_TIMEOUT", "BASH_DEFAULT_TIMEOUT_MS", "BASH_MAX_TIMEOUT_MS", "BASH_MAX_OUTPUT_LENGTH", "MAX_STRUCTURED_OUTPUT_RETRIES",
+  "DISABLE_AUTOUPDATER", "DISABLE_UPDATES", "DISABLE_TELEMETRY", "DISABLE_ERROR_REPORTING", "DO_NOT_TRACK",
+  "CODEX_HOME", "CODEX_SQLITE_HOME", "CODEX_CA_CERTIFICATE", "RUST_LOG",
+  "CLAUDE_CODE_GIT_BASH_PATH", "NODE_USE_SYSTEM_CA", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO", "NPM_CONFIG_CAFILE", "EDITOR", "GNUPGHOME", "GPG_TTY",
+  "NODE_OPTIONS",
+  "CLAUDE_CODE_USE_BEDROCK", "AWS_REGION", "AWS_PROFILE", "KUBECONFIG", "VOLTA_HOME", "NVM_DIR", "PNPM_HOME", "PWD", "HOSTNAME", "NPM_CONFIG_PROXY",
+  "AWS_DEFAULT_REGION", "ANTHROPIC_VERTEX_PROJECT_ID", "CLOUD_ML_REGION", "AWS_CONFIG_FILE", "NPM_CONFIG_HTTPS_PROXY", "NPM_CONFIG_NOPROXY", "NPM_CONFIG_REGISTRY",
+]);
+const CLI_PROXY_ENV = new Set(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY"]);
+const NPM_URL_ENV = new Set(["NPM_CONFIG_PROXY", "NPM_CONFIG_HTTPS_PROXY", "NPM_CONFIG_REGISTRY"]);
+
+function admittedNodeOptions(value: string): string | undefined {
+  const words = value.trim().split(/\s+/);
+  const normalized: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i]!;
+    if (word === "--use-system-ca" || /^--max-old-space-size=\d+$/.test(word)) { normalized.push(word); continue; }
+    if (word === "--max-old-space-size" && /^\d+$/.test(words[i + 1] ?? "")) { normalized.push(`${word}=${words[++i]}`); continue; }
+    return undefined;
+  }
+  return normalized.join(" ");
+}
+
+function hasUrlCredentials(value: string): boolean {
+  try { const url = new URL(value); return !!(url.username || url.password); }
+  catch { return /[a-z][a-z0-9+.-]*:\/\/[^/\s]*@/i.test(value); }
+}
+
+function proxyCarriesBlockedSecret(value: string, blocked: ReadonlySet<string>): boolean {
+  try {
+    const url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`);
+    const raw = [url.username, url.password, url.pathname, url.search, url.hash];
+    const stages = [raw, raw.map(part => decodeURIComponent(part))];
+    for (let pass = 1; pass < 5; pass++) {
+      const previous = stages.at(-1)!;
+      // A decoded literal '%' is valid proxy auth; decode only remaining escapes.
+      const next = previous.map(part => part.replace(/(?:%[0-9a-f]{2})+/gi, escapes => Buffer.from(escapes.replaceAll("%", ""), "hex").toString("utf8")));
+      if (next.every((part, index) => part === previous[index])) break;
+      stages.push(next);
+    }
+    // Residual escapes (including %25) at the bound need another decode.
+    if (stages.length === 6 && stages.at(-1)!.some(part => /%[0-9a-f]{2}/i.test(part))) return true;
+    const content = [...stages.flat(), ...stages.map(parts => `${parts[0]}:${parts[1]}`)];
+    return [...blocked].some(secret => secret.length > 0 && (url.hostname.toLowerCase().includes(secret.toLowerCase()) || content.some(part => part.includes(secret))));
+  } catch {
+    // Ambiguous/malformed proxy content cannot establish independent routing/auth.
+    return true;
+  }
+}
+
+function withoutNoProxyUserinfo(value: string): string {
+  return value.split(",").map(entry => {
+    const at = entry.lastIndexOf("@");
+    if (at < 0) return entry;
+    const prefix = /^(\s*(?:[a-z][a-z0-9+.-]*:\/\/)?)/i.exec(entry)?.[0] ?? "";
+    return prefix + entry.slice(at + 1);
+  }).join(",");
+}
+
+function noProxyCarriesBlockedSecret(value: string, blocked: ReadonlySet<string>): boolean {
+  try {
+    const decoded = decodeURIComponent(value);
+    return [...blocked].some(secret => secret.length > 0 && decoded.includes(secret));
+  } catch { return true; }
+}
 
 /**
- * A vendor CLI receives the credential helper's filtered environment,
- * then loses adapter-specific billing overrides. A trusted adapter may
- * restore only its own subscription token, subject to those exclusions.
+ * A vendor CLI receives only explicitly named operating/proxy variables
+ * and its trusted adapter's own subscription token. Configured credentials,
+ * their aliases and adapter billing exclusions remain stronger. Only proxy
+ * variables may carry URL userinfo, including authenticated HTTPS_PROXY.
  * This does not confine
  * files the executable can read with the user's OS permissions.
  *
@@ -31,15 +115,28 @@ export function cliChildEnv(
   const drop = new Set(strip?.map((key) => key.toUpperCase()));
   const env: NodeJS.ProcessEnv = {};
   const credentials = apiKeyCommandCredentials(getConfig());
-  for (const [key, value] of Object.entries(buildApiKeyCommandEnv(base, credentials))) {
-    if (!drop.has(key.toUpperCase())) env[key] = value;
-  }
+  const excluded = new Set(credentials.names?.map(name => name.toUpperCase()));
   const ownToken = trustedSubscription === "claude" ? "CLAUDE_CODE_OAUTH_TOKEN" : undefined;
-  if (ownToken && !drop.has(ownToken) && !credentials.names?.some(name => name.toUpperCase() === ownToken)) {
-    const value = Object.entries(base).find(([key]) => key.toUpperCase() === ownToken)?.[1];
-    if (value && !credentials.values?.includes(value) && !/[a-z][a-z0-9+.-]*:\/\/[^/\s]*@/i.test(value)) env[ownToken] = value;
+  const blockedValues = new Set(credentials.values?.filter(Boolean));
+  for (const [key, value] of Object.entries(base)) {
+    if (value && (excluded.has(key.toUpperCase()) || isSecretEnvName(key) && key.toUpperCase() !== ownToken)) blockedValues.add(value);
   }
-  return env;
+  for (const [key, value] of Object.entries(base)) {
+    const name = key.toUpperCase();
+    if (value === undefined || value.startsWith("()") || drop.has(name) || excluded.has(name) ||
+        !isCliTelemetryOptOut(name) && isCredentialAliasValue(value) && blockedValues.has(value)) continue;
+    if (!CLI_OPERATING_ENV.has(name) && !CLI_PROXY_ENV.has(name) && name !== ownToken) continue;
+    const nodeOptions = name === "NODE_OPTIONS" ? admittedNodeOptions(value) : value;
+    if (nodeOptions === undefined) continue;
+    const noProxy = name === "NO_PROXY" || name === "NPM_CONFIG_NOPROXY";
+    if (!CLI_PROXY_ENV.has(name) && !noProxy && hasUrlCredentials(value)) continue;
+    if (NPM_URL_ENV.has(name) && (hasUrlCredentials(/^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `http://${value}`) || proxyCarriesBlockedSecret(value, blockedValues))) continue;
+    const forwarded = noProxy ? withoutNoProxyUserinfo(value) : nodeOptions;
+    if (noProxy ? noProxyCarriesBlockedSecret(forwarded, blockedValues) : CLI_PROXY_ENV.has(name) && proxyCarriesBlockedSecret(value, blockedValues)) continue;
+    if (!isCliTelemetryOptOut(name) && isCredentialAliasValue(forwarded) && blockedValues.has(forwarded)) continue;
+    env[name === ownToken ? ownToken : key] = forwarded;
+  }
+  return markAgentToolChild(env, base);
 }
 
 /**

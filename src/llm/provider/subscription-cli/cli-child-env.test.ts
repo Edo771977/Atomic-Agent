@@ -5,7 +5,7 @@ import { cliChildEnv, withBinaryDirOnPath } from "./cli-child-env.js";
 import { codexCliAdapter } from "./codex-cli-adapter.js";
 
 describe("cliChildEnv", () => {
-  it("drops the listed variables and keeps everything else", () => {
+  it("drops billing variables and keeps admitted operating values", () => {
     const base = {
       PATH: "/usr/bin",
       HOME: "/home/u",
