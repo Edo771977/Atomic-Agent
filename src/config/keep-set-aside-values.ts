@@ -19,7 +19,7 @@ import {
 } from "./llm-run-mode-config.js";
 import { splitTeamMemberRef } from "./llm-fusion-team-config.js";
 import { keepSetAsideLocalModelValues } from "./local-models/keep-set-aside-values.js";
-import { WHILE_BUSY_SUBMIT_MODES } from "./tui-config.js";
+import { UI_LANGUAGE_SETTINGS, WHILE_BUSY_SUBMIT_MODES } from "./tui-config.js";
 
 type Tree = Record<string, unknown>;
 
@@ -44,6 +44,7 @@ export const SET_ASIDE_ENUM_KEYS: ReadonlyMap<string, readonly string[]> = new M
   ["agent.tools.search", TOOL_SEARCH_MODES],
   ["agent.compaction.mode", COMPACTION_MODES],
   ["agent.prompt.compact", COMPACT_PROMPT_MODES],
+  ["tui.language", UI_LANGUAGE_SETTINGS],
   ["tui.whileBusySubmit", WHILE_BUSY_SUBMIT_MODES],
   ["localModels.managed.engine", MANAGED_ENGINES],
   ["localModels.managed.backendVariant", BACKEND_VARIANT_PREFERENCES],

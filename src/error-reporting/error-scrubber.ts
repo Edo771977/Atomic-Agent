@@ -163,6 +163,11 @@ export interface ScrubbedErrorEvent {
   cliFailureTags?: Record<string, string>;
   /** `grammar_path` / `grammar_skipped` (`grammar-failure-tag.ts`, ATO-2422). */
   grammarFailureTags?: Record<string, string>;
+  /**
+   * `socket_error_code`, `socket_peer`, `undici_frame` for a global
+   * socket failure (`socket-error.ts`, ATO-1735). Context only.
+   */
+  socketTags?: Record<string, string>;
   /** Path-stripped stack frames (basenames only — no home dir / username). */
   frames: SentryStackFrame[];
 }
