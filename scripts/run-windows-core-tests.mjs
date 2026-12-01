@@ -467,6 +467,18 @@ export function quarantinedGateFiles(registry) {
   return registry.filter(record => record.status === 'quarantined' && gateFiles.has(record.path)).map(record => record.path);
 }
 
+/** An optional diagnostic runs one complete file; the default gate stays integral. */
+export function windowsGateSuites(registry, args = []) {
+  if (args.length === 1 && args[0] === '--catalog-only') {
+    return [[...testArgs(registry), 'src/runtime/composition/runtime-tool-catalog.test.ts']];
+  }
+  if (args.length) throw new Error(`Unsupported Windows gate arguments: ${args.join(' ')}`);
+  return [
+    [...testArgs(registry), ...criticalFiles, ...supplementalFiles],
+    ['run', '--config', 'eval-agents/vitest.hermetic.config.ts'],
+  ];
+}
+
 function main() {
   const state = mkdtempSync(join(tmpdir(), 'atomic-windows-core-state-'));
   try {
@@ -485,10 +497,7 @@ function main() {
     if (quarantinedGateFiles(registry).length > 0) {
       throw new Error('Windows core regressions must not be quarantined');
     }
-    const suites = [
-      [...testArgs(registry), ...criticalFiles, ...supplementalFiles],
-      ['run', '--config', 'eval-agents/vitest.hermetic.config.ts'],
-    ];
+    const suites = windowsGateSuites(registry, process.argv.slice(2));
     for (const args of suites) {
       // The gate runs one worker on a shared Windows runner, where tests that
       // spawn git or PowerShell take several times longer than elsewhere:

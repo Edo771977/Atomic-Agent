@@ -299,5 +299,10 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Diagnose the catalog regression
+        # Diagnose the observed catalog failure before the long integral gate.
+        # The default command below still executes every classified regression.
+        run: node scripts/run-windows-core-tests.mjs --catalog-only
+
       - name: Run native core and pure harness tests
         run: node scripts/run-windows-core-tests.mjs
