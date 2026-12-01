@@ -31,7 +31,7 @@ describe("ROUTE_SCOPES", () => {
   });
 
   it("uses only known scopes", () => {
-    for (const scope of Object.values(ROUTE_SCOPES)) expect([...HTTP_SCOPES, "public-read"]).toContain(scope);
+    for (const scope of Object.values(ROUTE_SCOPES)) expect([...HTTP_SCOPES, "owner", "public-read"]).toContain(scope);
   });
 
   it("keeps only health and the panel shell public", () => {

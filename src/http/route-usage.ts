@@ -29,6 +29,12 @@ const MAX_COMPARE_LENGTH = 200;
 
 export function createUsageHandler(deps: UsageRouteDeps = {}): HttpHandler {
   return async (req, res, ctx) => {
+    // Global aggregates have no per-chat partition. A named admin token
+    // is not the owner, and an unauthenticated listener has no owner.
+    if (ctx.apiKey === null || ctx.caller?.role !== "owner" || ctx.caller.launch) {
+      sendError(res, 403, openaiError("This report requires the owner key", "permission_error", null, "insufficient_scope"));
+      return;
+    }
     const params = new URL(req.url ?? "/", "http://localhost").searchParams;
     const days = parseDays(params.get("days"));
     if (days === null) {

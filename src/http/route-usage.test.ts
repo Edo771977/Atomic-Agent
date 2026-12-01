@@ -6,6 +6,9 @@ import { USAGE_HISTORY_FILE_NAME } from "../session/usage-history.js";
 import { usageToday } from "../session/usage-report-defaults.js";
 import { startTestHarness, type Harness } from "./test-harness.js";
 
+const apiKey = "SyntheticOwnerUsageRouteCredential";
+const auth = { headers: { authorization: `Bearer ${apiKey}` } };
+
 /** ATO-2442: the usage report over HTTP, for the desktop's Usage tab. */
 describe("GET /api/usage", () => {
   let harness: Harness | null = null;
@@ -15,22 +18,22 @@ describe("GET /api/usage", () => {
   });
 
   it("serves the per-day report with models, tools, projects and saved by local", async () => {
-    harness = await startTestHarness();
+    harness = await startTestHarness({ apiKey });
     const today = usageToday();
     writeFileSync(
       join(harness.stateDir, USAGE_HISTORY_FILE_NAME),
       JSON.stringify({
-        version: 1,
+        version: 2,
         days: {
           [today]: [
             { billing: "local", providerId: "local", model: "qwen3-8b", calls: 2, inputTokens: 1_000_000, outputTokens: 0, cachedTokens: 0, usd: 0, pricedCalls: 0, unpricedCalls: 0 },
           ],
         },
         tools: { [today]: { "fs.read": { calls: 2, errors: 0 } } },
-        sessions: { [today]: ["abc"] },
+        sessions: { [today]: ["a".repeat(64)] },
       }),
     );
-    const res = await fetch(`${harness.baseUrl}/api/usage?days=all&compare=deepseek/deepseek-v4-flash`);
+    const res = await fetch(`${harness.baseUrl}/api/usage?days=all&compare=deepseek/deepseek-v4-flash`, auth);
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       from: string | null;
@@ -49,12 +52,12 @@ describe("GET /api/usage", () => {
   });
 
   it("answers an empty report with no history, and 400 for a bad days value", async () => {
-    harness = await startTestHarness();
-    const empty = (await (await fetch(`${harness.baseUrl}/api/usage`)).json()) as { days: unknown[]; savedByLocal: unknown };
+    harness = await startTestHarness({ apiKey });
+    const empty = (await (await fetch(`${harness.baseUrl}/api/usage`, auth)).json()) as { days: unknown[]; savedByLocal: unknown };
     expect(empty.days).toEqual([]);
     expect(empty.savedByLocal).toEqual({ status: "none" });
     for (const days of ["0", "x", "401", "2.5"]) {
-      const res = await fetch(`${harness.baseUrl}/api/usage?days=${days}`);
+      const res = await fetch(`${harness.baseUrl}/api/usage?days=${days}`, auth);
       expect(res.status).toBe(400);
     }
   });
