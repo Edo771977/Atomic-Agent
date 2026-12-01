@@ -14,15 +14,20 @@ import {
 import { buildOsShellTool } from "./shell.js";
 
 describe("recoverMissingShellCmd (#901)", () => {
-  it("recovers a Windows command line and preserves its stdin for the dispatch policy", () => {
+  it("recovers a Windows command line and preserves its stdin for the dispatch policy", async () => {
     const sent = { args: ["-c", "git status"], stdin: "inert input" };
     expect(recoverMissingShellCmd(sent, "win32")).toEqual({ cmd: "git status", args: [], shellLine: true });
+    const observed: string[] = [];
     const registry = new ToolRegistry({
+      onDispatch: (_name, args) => { if (typeof args.cmd === "string") observed.push(args.cmd); },
       dispatchGuard: (_name, args) => args.cmd === "git status" && args.stdin === sent.stdin
         ? new Error("fixture policy received the effective command") : null,
     });
     expect(registry.dispatchRefusal("os.shell.run", sent, { sessionId: "fixture", workingDir: tmpdir() })?.message)
       .toBe("fixture policy received the effective command");
+    registry.register(approvingTool());
+    await expect(registry.invoke("os.shell.run", sent, ctx())).rejects.toThrow("fixture policy received the effective command");
+    expect(observed).toEqual(["git status"]);
     expect(sent).toEqual({ args: ["-c", "git status"], stdin: "inert input" });
   });
 

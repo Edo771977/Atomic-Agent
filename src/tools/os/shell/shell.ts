@@ -689,10 +689,10 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
       // is read back from its argv when that is unambiguous (#901); the
       // recovered call goes through the same guard and approval.
       const platform = process.platform;
-      const recovered = recoverMissingShellCmd(rawArgs, platform);
+      const recovered = ctx.recoveredShellCmd ?? recoverMissingShellCmd(rawArgs, platform);
       if (recovered === null) return runCommand(rawArgs, ctx, null);
       const result = await runCommand(
-        { ...rawArgs, cmd: recovered.cmd, args: recovered.args },
+        ctx.recoveredShellCmd ? rawArgs : { ...rawArgs, cmd: recovered.cmd, args: recovered.args },
         ctx,
         recovered,
       );
