@@ -34,8 +34,8 @@ const HALF = (BODY_BOX.cx - GAP) / 2;
 /**
  * Each layout's text area, or null for a layout that shows no bullets
  * or fits its text another way (a comparison: `comparisonBulletsThatFit`).
- * Two columns are one area as wide as a column and twice as tall: the
- * split lands near the middle, so either column holds about half.
+ * Two-column fitting uses the renderer's actual split and this single-column
+ * area independently on each side (`twoColumnBulletsThatFit`).
  */
 export function textAreaOf(layout: string, hasVisual: boolean): TextArea | null {
   switch (layout) {
@@ -44,7 +44,7 @@ export function textAreaOf(layout: string, hasVisual: boolean): TextArea | null 
         ? { widthEmu: HALF, heightEmu: BODY_BOX.cy, maxBullets: 5 }
         : { widthEmu: BODY_BOX.cx, heightEmu: BODY_BOX.cy, maxBullets: 6 };
     case "two-column":
-      return { widthEmu: HALF, heightEmu: BODY_BOX.cy * 2, maxBullets: 12 };
+      return { widthEmu: HALF, heightEmu: BODY_BOX.cy, maxBullets: 12 };
     case "chart":
       return { widthEmu: (BODY_BOX.cx - GAP) / 3, heightEmu: BODY_BOX.cy, maxBullets: 3 };
     case "big-number":
@@ -94,6 +94,40 @@ export function bulletsThatFit(
     keep += 1;
   }
   return keep;
+}
+
+/** Shared with the renderer: prefer a top-level split at or after the middle. */
+export function splitColumns(bullets: readonly PptxBullet[]): [PptxBullet[], PptxBullet[]] {
+  const middle = Math.ceil(bullets.length / 2);
+  let at = bullets.findIndex((b, i) => i >= middle && b.level === 0);
+  if (at <= 0) at = middle;
+  return [bullets.slice(0, at), bullets.slice(at)];
+}
+
+/** A prefix is accepted only when the exact renderer split fits both boxes. */
+export function twoColumnBulletsThatFit(slide: Pick<PptxSlideSpec, "subtitle" | "bullets">): number {
+  const area = textAreaOf("two-column", false)!;
+  const room = area.heightEmu * 0.92;
+  for (let keep = Math.min(area.maxBullets, slide.bullets.length); keep > 0; keep--) {
+    const [left, right] = splitColumns(slide.bullets.slice(0, keep));
+    let leftHeight = slide.subtitle === undefined ? 0 : paragraphHeight(slide.subtitle, 0, area, true);
+    for (const [index, bullet] of left.entries()) {
+      leftHeight += paragraphHeight(bullet.text, bullet.level, area, index === 0 && slide.subtitle === undefined);
+      if (leftHeight > room) break;
+    }
+    if (leftHeight > room) continue;
+    let rightHeight = 0;
+    for (const bullet of right) {
+      // explicitBullets applies a hanging indent and spacing even to its
+      // first level-zero paragraph; the left placeholder inherits its style.
+      const box = bullet.level === 0 ? { ...area, widthEmu: area.widthEmu - HANGING } : area;
+      rightHeight += paragraphHeight(bullet.text, bullet.level, box, false);
+      if (rightHeight > room) break;
+    }
+    if (rightHeight <= room) return keep;
+  }
+  // Retain the existing first-bullet/autofit policy if even one cannot fit.
+  return Math.min(1, slide.bullets.length);
 }
 
 

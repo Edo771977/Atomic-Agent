@@ -1,6 +1,7 @@
 import type { PptxBullet, PptxSlideSpec } from "./pptx-spec.js";
 import { checkNotesBudget } from "./pptx-budget.js";
-import { bulletsThatFit, comparisonBulletsThatFit, comparisonSides, textAreaOf } from "./pptx-text-fit.js";
+import { bulletsThatFit, comparisonBulletsThatFit, comparisonSides, textAreaOf, twoColumnBulletsThatFit } from "./pptx-text-fit.js";
+export { splitColumns } from "./pptx-text-fit.js";
 
 /**
  * Slide layouts for `os.fs.write_pptx` and the two pure decisions around
@@ -157,7 +158,7 @@ export function fitSlideText(slide: PptxSlideSpec, layout: PptxLayout): FittedSl
 
 function fitInOrder(slide: PptxSlideSpec, layout: PptxLayout): [PptxBullet[], PptxBullet[]] {
   const area = textAreaOf(layout, hasVisual(slide));
-  const keep = area === null ? 0 : bulletsThatFit(slide, area);
+  const keep = layout === "two-column" ? twoColumnBulletsThatFit(slide) : area === null ? 0 : bulletsThatFit(slide, area);
   return [slide.bullets.slice(0, keep), slide.bullets.slice(keep)];
 }
 
@@ -189,13 +190,3 @@ export function layoutSlide(slide: PptxSlideSpec, index = 0): LaidOutSlide {
   return { layout, moved: fitted.moved, slide: { ...fitted.slide, layout } };
 }
 
-/**
- * Two columns of bullets: the split lands on a top-level bullet at or
- * after the middle, so a sub-point stays with its parent.
- */
-export function splitColumns(bullets: readonly PptxBullet[]): [PptxBullet[], PptxBullet[]] {
-  const middle = Math.ceil(bullets.length / 2);
-  let at = bullets.findIndex((b, i) => i >= middle && b.level === 0);
-  if (at <= 0) at = middle;
-  return [bullets.slice(0, at), bullets.slice(at)];
-}
