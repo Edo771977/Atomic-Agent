@@ -1,3 +1,4 @@
+import { contextWindowGuidance } from "../llm/reliability/classify-failure-cause.js";
 import type { AgentLoopEvent } from "../agent/agent-contract.js";
 import { HISTORY_TRIMMED_NOTICE } from "../agent/history-trim-warning.js";
 import { toolDisabledNotice } from "../agent/tool-disabled-notice.js";
@@ -836,7 +837,9 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
           { outcome: "cancelled", reason: lastRunStatus, lastRunStatus },
         );
       }
-      const lastRunStatus = `failed [${event.category}]: ${event.error.message}`;
+      const windowRefusal = event.failure?.cause === "context_window_too_small";
+      const failureReason = windowRefusal ? contextWindowGuidance(event.error) : event.error.message;
+      const lastRunStatus = `failed [${event.category}]: ${failureReason}`;
       // ATO-772: the managed local model's process is gone and the turn
       // ended without the outage wait: say so, and the command that fixes it.
       const engineDown = isLocalEngineDown(event.error);
@@ -858,8 +861,8 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
       // what to do; the transport wording around it would not.
       const chatError = constraint !== null
         ? `Turn stopped. ${formatConstraintRefusal(constraint, { localModelConfigured: state.session.localBackendConfigured })}`
-        : event.failure?.cause === "context_window_too_small"
-        ? event.error.message
+        : windowRefusal
+        ? failureReason
         : spendLimit !== null
         ? spendLimit.message
         : isLocalOutOfMemory(event.error)
@@ -922,7 +925,7 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
           }),
           {
             role: "system",
-            text: constraint !== null ? failureText : withReportHint(failureText),
+            text: constraint !== null || windowRefusal ? failureText : withReportHint(failureText),
             variant: "warn",
             retryText: failedPrompt.length > 0 ? failedPrompt : undefined,
             // ATO-1457: a refused key gets a `[check key]` button.
@@ -931,7 +934,7 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
               : {}),
           },
         ),
-        { outcome: "failed", reason: event.error.message, lastRunStatus },
+        { outcome: "failed", reason: failureReason, lastRunStatus },
       );
     }
     case "provider_waiting": {

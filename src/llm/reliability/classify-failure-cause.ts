@@ -78,9 +78,9 @@ function pickCause(err: unknown, category: LlmFailureCategory): FailureCauseId {
   if (category === "cancelled") return "cancelled";
   if (isLocalEngineDown(err)) return "local_engine_down";
   if (isAtomicChatNotRunning(err)) return "atomic_chat_not_running";
-  if (causeChain(err).some(isContextWindowTooSmall)) return "context_window_too_small";
 
   const chain = causeChain(err);
+  if (chain.some(isContextWindowTooSmall)) return "context_window_too_small";
   const webSearch = chain.find(isWebSearchError);
   if (webSearch !== undefined) {
     return webSearch.keyRequired !== undefined
@@ -223,6 +223,11 @@ function isWebSearchError(
   link: unknown,
 ): link is Error & { keyRequired?: unknown } {
   return link instanceof Error && WEB_SEARCH_ERROR_NAMES.has(link.name);
+}
+
+export function contextWindowGuidance(err: unknown): string {
+  return causeChain(err).find(isContextWindowTooSmall)?.message ??
+    "The model's context window is too small. Load a larger context or turn off tools or MCP servers.";
 }
 
 function causeChain(err: unknown): unknown[] {

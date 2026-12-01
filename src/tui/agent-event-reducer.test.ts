@@ -1,3 +1,4 @@
+import { ContextWindowTooSmallError } from "../llm/reliability/context-window-too-small.js";
 import { withReportHint } from "./chat/format-agent-error-for-chat.js";
 import { describe, expect, it } from "vitest";
 import { attachFailedAttempts } from "../llm/fallback/failed-attempts.js";
@@ -2974,24 +2975,28 @@ describe("reduceTuiState project_gate (issue #39)", () => {
 /* ATO-1678: a window too small for the instructions and tool schemas
    shows the sentence that names the fix, not the generic wording. */
 describe("a context window too small for the turned-on tools", () => {
-  it("shows the error's own sentence", () => {
-    const sentence =
-      "This model's context window (16384 tokens) is too small for the agent's instructions and turned-on tools. Load the model with a bigger context, or turn off some tools or MCP servers, then try again.";
+  const cause = new ContextWindowTooSmallError(4096, 3000, 890);
+  it.each([
+    [cause, cause.message],
+    [new Error("OUTER_INERT_DETAIL", { cause }), cause.message],
+    [new Error("OUTER_INERT_DETAIL"), "too small"],
+  ] as const)("shows trusted window guidance", (error, expected) => {
     const next = apply(createInitialTuiState(fakeSession()), [
       { type: "message_submitted" },
       {
         type: "agent_event",
         event: {
           type: "loop_failed",
-          error: new Error(sentence),
+          error: error,
           category: "grammar",
           failure: failureVerdict("context_window_too_small"),
         },
       },
     ]);
     const msg = next.messages.find((m) => m.role === "system" && m.variant === "warn");
-    expect(msg?.text).toContain(sentence);
-    expect(msg?.text).not.toContain("this turn could not be completed");
+    expect(msg?.text).toContain(expected);
+    expect(msg?.text).not.toContain("/report");
+    expect(JSON.stringify(next)).not.toContain("OUTER_INERT_DETAIL");
   });
 });
 
