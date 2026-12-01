@@ -14,12 +14,6 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
-  'src/cli/runtime-tool-boundary.test.ts',
-  'src/http/tool-consent-channel.test.ts',
-  'src/sandbox/tool-runner-registry.test.ts',
-  'src/sandbox/tool-runner.test.ts',
-  'src/sandbox/tool-runner-payload.test.ts',
-  'src/sandbox/tool-windows-job.test.ts',
   'src/llm/llama-core-record-security.test.ts',
   'src/local-llm/server/port-holder.test.ts',
   // W4.3c: transient records, closed 401 metadata and turn recovery.
@@ -44,6 +38,12 @@ export const externalCriticalFiles = [
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
+  'src/cli/runtime-tool-boundary.test.ts',
+  'src/http/tool-consent-channel.test.ts',
+  'src/sandbox/tool-runner-registry.test.ts',
+  'src/sandbox/tool-runner.test.ts',
+  'src/sandbox/tool-runner-payload.test.ts',
+  'src/sandbox/tool-windows-job.test.ts',
   'src/runtime/session-rewind-service.test.ts',
   'src/runtime/session-rewind-contract.test.ts',
   'src/tools/os/shell-command-guard/credential-coverage-doc.test.ts',
