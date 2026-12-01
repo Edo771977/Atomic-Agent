@@ -183,7 +183,7 @@ export async function reclaimManagedPort(
     req.signal?.throwIfAborted();
     await stopOwnedEngineChild(verdict.child, ownPidPath(req), req.port, deps.waitMs ?? 5000);
     if ((verdict.child.exitCode !== null || verdict.child.signalCode !== null) && await waitClosed(req.port, deps)) {
-      return { kind: "stopped", pid: verdict.pid, why: "stopped our live managed child through its spawn handle for another model or adapter" };
+      return { kind: "stopped", pid: verdict.pid, why: "stopped our live managed child through its spawn handle before a fresh launch" };
     }
     return move(req, deps, `our managed child pid ${verdict.pid} did not exit or release port ${req.port}`);
   }
@@ -281,7 +281,9 @@ async function judgeHolder(
     return {
       kind: "stop",
       pid: holder.pid,
-      why: `stopped our own llama-server ${who}: it served ${served?.join(", ") || "another model"}, not ${req.alias}`,
+      why: served?.includes(req.alias)
+        ? `stopped our own llama-server ${who}: its health check did not pass`
+        : `stopped our own llama-server ${who}: it served ${served?.join(", ") || "another model"}, not ${req.alias}`,
     };
   }
   if (deps.liveSessions(holder.atagDataDir) || (await deps.stateDirInUse(holder.atagDataDir))) {

@@ -63,7 +63,8 @@ const holder = (dir: string | null, pid = 46051): PortHolder => ({
 describe("reclaimManagedPort", () => {
   it("restarts a verified server whose catalog matches but health is not ready", async () => {
     const d = deps({ holder: holder(OWN), servedModels: async () => [req.alias], healthy: async () => false });
-    expect(await reclaimManagedPort({ ...req, move: false }, d)).toMatchObject({ kind: "stopped" });
+    const outcome = await reclaimManagedPort({ ...req, move: false }, d);
+    expect(outcome).toMatchObject({ kind: "stopped", why: expect.stringContaining("health check did not pass") });
     expect(d.stopped).toEqual([46051]);
   });
 

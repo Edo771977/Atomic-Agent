@@ -18,7 +18,7 @@ The desktop receives the same ready-line shape on adoption as on launch. One-sta
 - Before the first import: `models-start-port-clearance.test.ts` and `port-reclaim.test.ts`: **3 failed, 23 passed**. Missing CLI clearance/adoption and moving a foreign holder reproduced against base. Fork test commit `a3a19d912`; first adapted import `57857233a`.
 - Before the second import: CLI clearance **2 failed, 4 passed**, for ready-line format and `--ctx-size`. Test commit `2b835a7a9`; second import `a60cbb45c`.
 - Before the Core adaptation: **3 failed, 32 passed**, for changed listener (chat and embedding) and unverifiable start. Existing Core adapter fixture now supplies its actual matching holder.
-- Independent Codex review reproduced five failures for cancellation and incompatible growth/cache overrides, plus a matching-catalog/unhealthy server failure and cancellation during Core validation. No Claude was used.
+- Independent Codex review identified cancellation, incompatible growth/cache overrides and health cases. The implementing agent reproduced five failures for cancellation/overrides, plus a matching-catalog/unhealthy server failure and cancellation during Core validation. The reviewer independently reran the green tests. No Claude was used.
 - `port-reclaim-core-ownership.test.ts` uses a real operation lock and injected inert process evidence: validation/adoption under lock, unload while waiting, listener replacement after identity probe. Both new test files and the existing reclaim suite are whole-file Windows critical checks.
 
 ## Integration and verification
