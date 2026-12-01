@@ -1,3 +1,4 @@
+import type { RewindChoiceConfirmation } from "./tui-state.js";
 import { releasePrivacyVault } from "../privacy/index.js";
 import { projectDecisionOriginRefusal } from "../sandbox/project-decision-origin.js";
 import type { ProviderRestriction } from "../llm/provider-policy.js";
@@ -12,6 +13,7 @@ import type { AgentRuntime } from "../runtime/bootstrap.js";
 import { describeMemoryEmbeddingReconnect } from "./local-models/describe-memory-embedding-reconnect.js";
 import { startWorktreeSession, sweepIdleWorktrees } from "./session-worktree-start.js";
 import {
+  sessionBirthId,
   isFailedSessionStatus,
   recordPlan,
   type SessionState,
@@ -546,6 +548,14 @@ export class ChatOrchestrator {
           providerId: action.id,
           chatModel: entry?.defaultChatModel ?? entry?.model ?? null,
         });
+      }
+    });
+    bus.subscribe((action) => {
+      if (action.type === "session_switched") {
+        this.rewindSelection += 1;
+        this.closeRewindPicker();
+      } else if (action.type === "rewind_picker_closed") {
+        this.closeRewindPicker();
       }
     });
     this.chatPull.attach(bus);
@@ -1973,6 +1983,7 @@ export class ChatOrchestrator {
    * under the same rule as {@link rollbackLastTurn}.
    */
   openRewindPicker(): void {
+    this.closeRewindPicker();
     const session = this.session;
     if (this.quitting) return;
     if (this.rewindBusy()) {
@@ -2011,16 +2022,20 @@ export class ChatOrchestrator {
       this.bus.emit({ type: "system_message", text });
     };
     if (this.rewindBusy()) return refuse(rewindRefusalText("turn_in_progress"));
+    const request = { session, selection: this.rewindSelection, id: ++this.rewindRequestId };
+    this.rewindRequest = request;
+    this.rewindPreview = null;
     let preview: Awaited<ReturnType<typeof previewSessionRewind>>;
     try {
       preview = await previewSessionRewind(sessionRewindDeps(this.runtime), session, turnIndex, expectText);
     } catch {
       return refuse(REWIND_CHECK_FAILED_TEXT);
     }
-    if (this.session?.id !== session.id) return;
+    if (!this.isCurrentRewindRequest(request)) return;
     if (!preview.ok) return refuse(rewindRefusalText(preview.code));
-    this.rewindPreview = { session, value: preview.value };
-    this.bus.emit({ type: "rewind_choice_ready", turnIndex, facts: rewindChoiceFacts(preview.value) });
+    const confirmation = { requestId: request.id, planHash: preview.value.planHash, transcriptRev: preview.value.transcriptRev };
+    this.rewindPreview = { session, value: preview.value, confirmation };
+    this.bus.emit({ type: "rewind_choice_ready", turnIndex, facts: rewindChoiceFacts(preview.value), confirmation });
   }
 
   /**
@@ -2034,20 +2049,30 @@ export class ChatOrchestrator {
    * The shared rewind is `runtime/session-rewind-service.ts`, the one
    * the HTTP routes use.
    */
-  async rewindTo(turnIndex: number, expectText: string, scope: RewindScope): Promise<void> {
+  async rewindTo(turnIndex: number, expectText: string, scope: RewindScope, confirmation?: RewindChoiceConfirmation): Promise<void> {
     const session = this.session;
     if (this.quitting || !session) return;
     if (this.rewindBusy()) {
       this.bus.emit({ type: "system_message", text: rewindRefusalText("turn_in_progress") });
       return;
     }
+    const preview = this.rewindPreview;
+    if (!confirmation || !preview || preview.session.id !== session.id
+      || sessionBirthId(preview.session) !== sessionBirthId(session)
+      || preview.value.turnIndex !== turnIndex || preview.value.text !== expectText
+      || preview.confirmation.requestId !== confirmation.requestId
+      || preview.confirmation.planHash !== confirmation.planHash
+      || preview.confirmation.transcriptRev !== confirmation.transcriptRev) {
+      this.bus.emit({ type: "system_message", text: "The rewind preview is no longer available. Run /rewind again." });
+      return;
+    }
+    // Consume once. There is deliberately no unconfirmed/default-options path.
+    this.closeRewindPicker();
     this.rewindApplying = true;
     let done: Awaited<ReturnType<typeof applySessionRewind>>;
     try {
-      const preview = this.rewindPreview;
-      const confirmed = preview?.session.id === session.id && preview.value.turnIndex === turnIndex && preview.value.text === expectText;
-      done = await applySessionRewind(sessionRewindDeps(this.runtime), confirmed ? preview.session : session, turnIndex, scope, expectText,
-        confirmed ? { expectPlanHash: preview.value.planHash, expectTranscriptRev: preview.value.transcriptRev } : {});
+      done = await applySessionRewind(sessionRewindDeps(this.runtime), preview.session, turnIndex, scope, expectText,
+        { expectPlanHash: confirmation.planHash, expectTranscriptRev: confirmation.transcriptRev });
     } catch {
       this.bus.emit({ type: "system_message", text: REWIND_FAILED_TEXT });
       return;
@@ -2098,7 +2123,21 @@ export class ChatOrchestrator {
 
   /** ATO-2467: a `/rewind` is putting files back or cutting the chat. */
   private rewindApplying = false;
-  private rewindPreview: { session: SessionState; value: RewindPreview } | null = null;
+  private rewindSelection = 0;
+  private rewindRequestId = 0;
+  private rewindRequest: { session: SessionState; selection: number; id: number } | null = null;
+  private rewindPreview: { session: SessionState; value: RewindPreview; confirmation: RewindChoiceConfirmation } | null = null;
+
+  closeRewindPicker(): void {
+    this.rewindRequest = null;
+    this.rewindPreview = null;
+  }
+
+  private isCurrentRewindRequest(request: NonNullable<ChatOrchestrator["rewindRequest"]>): boolean {
+    return this.rewindRequest === request && !this.quitting
+      && this.rewindSelection === request.selection && this.session?.id === request.session.id
+      && sessionBirthId(this.session) === sessionBirthId(request.session);
+  }
 
   /**
    * Re-publish the pending-message queue to the TUI. The orchestrator is

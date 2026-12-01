@@ -50,7 +50,7 @@ export function reduceRewindPicker(
     case "rewind_choice_ready":
       // Closed with Esc while the files were checked: stays closed.
       if (picker === null || !picker.choice) return picker;
-      return { ...picker, choice: readyRewindChoice(picker.choice, action.turnIndex, action.facts) };
+      return { ...picker, choice: readyRewindChoice(picker.choice, action.turnIndex, action.facts, action.confirmation) };
   }
 }
 

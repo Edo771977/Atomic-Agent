@@ -350,6 +350,8 @@ export interface TuiAppCallbacks {
    * nothing to go back to).
    */
   onRewindPickerRequested?(): void;
+  /** Esc/backdrop/submit invalidates pending previews, without applying them. */
+  onRewindPickerClosed?(): void;
   /** `/export [format] [path]` (ATO-1054): write the open chat to a file and say where. */
   onChatExportRequested?(request: import("./commands/export-command.js").ChatExportRequest): void;
   /**
@@ -369,6 +371,7 @@ export interface TuiAppCallbacks {
     turnIndex: number,
     expectText: string,
     scope: import("../runtime/session-rewind-service.js").RewindScope,
+    confirmation: import("./tui-state.js").RewindChoiceConfirmation,
   ): void;
   /** Ask the orchestrator to swap to an existing persisted session. */
   onSessionSwitchRequested?(sessionId: string): void;
@@ -1759,6 +1762,7 @@ export function TuiApp({
     ) {
       setActiveTheme(THEMES[state.themePickerOriginal]);
     }
+    if (dismissal.type === "rewind_picker_closed") callbacks.onRewindPickerClosed?.();
     dispatch(dismissal);
     return true;
   };
@@ -2025,6 +2029,7 @@ export function TuiApp({
       return;
     }
     if (state.rewindPicker) {
+      callbacks.onRewindPickerClosed?.();
       dispatch({ type: "rewind_picker_closed" });
       return;
     }

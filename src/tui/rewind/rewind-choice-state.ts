@@ -1,6 +1,6 @@
 import type { RewindScope } from "../../runtime/session-rewind-service.js";
 import type { RewindPoint } from "../../session/session-rewind.js";
-import type { RewindChoiceFacts, RewindChoiceState } from "../tui-state.js";
+import type { RewindChoiceConfirmation, RewindChoiceFacts, RewindChoiceState } from "../tui-state.js";
 
 /**
  * The "what to take back" step of `/rewind` (ATO-2467), like Claude
@@ -14,7 +14,7 @@ import type { RewindChoiceFacts, RewindChoiceState } from "../tui-state.js";
 
 /** Opened on a picked point; no choices until its files are checked. */
 export function requestRewindChoice(point: RewindPoint): RewindChoiceState {
-  return { point, facts: null, options: [], cursor: 0 };
+  return { point, facts: null, confirmation: null, options: [], cursor: 0 };
 }
 
 /** The checked facts for the point still on screen; any other answer is stale. */
@@ -22,9 +22,10 @@ export function readyRewindChoice(
   choice: RewindChoiceState,
   turnIndex: number,
   facts: RewindChoiceFacts,
+  confirmation: RewindChoiceConfirmation,
 ): RewindChoiceState {
   if (choice.point.turnIndex !== turnIndex) return choice;
-  return { ...choice, facts, options: rewindScopes(facts), cursor: 0 };
+  return { ...choice, facts, confirmation, options: rewindScopes(facts), cursor: 0 };
 }
 
 /** Move or set the highlight, clamped to the choices offered. */

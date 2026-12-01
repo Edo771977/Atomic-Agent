@@ -832,6 +832,7 @@ describe("Enter in the rewind picker (ATO-1057)", () => {
         choice: {
           point,
           facts,
+          confirmation: facts ? { requestId: 1, planHash: "plan", transcriptRev: "rev" } : null,
           options: facts === null ? [] : facts.fileCount > 0 ? ["all", "conversation", "files"] : ["conversation"],
           cursor,
         },
@@ -844,7 +845,7 @@ describe("Enter in the rewind picker (ATO-1057)", () => {
     const onRewindScopeChosen = vi.fn();
     const dispatched: Array<{ type: string }> = [];
     handleEditorSubmit("", choiceState(facts, 2), (a) => dispatched.push(a), stubCallbacks({ onRewindScopeChosen }));
-    expect(onRewindScopeChosen).toHaveBeenCalledWith(0, "first", "files");
+    expect(onRewindScopeChosen).toHaveBeenCalledWith(0, "first", "files", { requestId: 1, planHash: "plan", transcriptRev: "rev" });
     expect(dispatched.map((a) => a.type)).toEqual(["rewind_picker_closed"]);
   });
 

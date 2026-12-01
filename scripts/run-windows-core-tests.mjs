@@ -14,14 +14,6 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
-  // W17.1: shared rewind guards and terminal choice contracts, whole-file checks.
-  'src/runtime/session-rewind-service.test.ts',
-  'src/runtime/session-rewind-contract.test.ts',
-  'src/tui/rewind/rewind-choice-state.test.ts',
-  'src/tui/chat-orchestrator-rewind.test.ts',
-  'src/http/route-session-rewind.test.ts',
-  'src/http/route-session-rewind-lock.test.ts',
-  'src/http/route-session-rewind-io.test.ts',
   // W33.1: upstream guard, complete operand inventory and resolved transports.
   'src/tools/os/git/git-network-barrier.test.ts',
   'src/tools/os/git/git-local-scope.test.ts',
@@ -35,6 +27,8 @@ export const externalCriticalFiles = [
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
+  'src/runtime/session-rewind-service.test.ts',
+  'src/runtime/session-rewind-contract.test.ts',
   'src/tools/os/shell-command-guard/credential-coverage-doc.test.ts',
   'src/tools/os/shell-command-guard/credential-list-print.test.ts',
   'src/tools/os/shell-command-guard/credential-text-data.test.ts',
@@ -61,6 +55,8 @@ export const externalCriticalFiles = [
   'src/cli/models-stop-reused-pid.test.ts',
   'src/cli/models-fit-test-run.test.ts',
   'src/tui/local-models/local-models-orchestrator-pairing.test.ts',
+  'src/tui/rewind/rewind-choice-state.test.ts',
+  'src/tui/chat-orchestrator-rewind.test.ts',
   'src/local-llm/server/engine-registered-identity.test.ts',
   'src/local-llm/server/engine-registered-identity-native.test.ts',
   // W15.1: every launch regression is a whole-file critical check.
@@ -80,6 +76,9 @@ export const externalCriticalFiles = [
   'src/http/http-launch-binding.test.ts',
   'src/session/session-search-trashed.test.ts',
   'src/session/session-trash-boundaries.test.ts',
+  'src/http/route-session-rewind.test.ts',
+  'src/http/route-session-rewind-lock.test.ts',
+  'src/http/route-session-rewind-io.test.ts',
   'src/http/route-session-trashed.test.ts',
   'src/http/route-session-trash-boundaries.test.ts',
   'src/local-llm/core/core-process-identity.test.ts',

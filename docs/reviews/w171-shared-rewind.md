@@ -37,3 +37,11 @@ Final gate results are recorded below after the single-worker targeted run. Fixt
 Validation on production commit `a101ae046d01ec710f1ade34bd2203f5eb449cfe`: `npm ci`, `npm run lint`, `npm run imports:check`, `npm run typecheck:tests` and `npm run docs:check` passed. Import boundaries: 2821 modules, 11860 local edges, no runtime cycles or exceptions. Test types retain 665 existing explicit debt diagnostics with no new errors.
 
 The targeted command in [the verification record](w171-verification.json) ran **32 files, 637 passed, 0 failed, 1 skipped**, with `--maxWorkers=1`. The skip is the ELOOP symlink fixture requiring Windows Developer Mode or administrator privileges. The Windows manifest's own test passed. The full configured suite, Linux native run and manual terminal QA were not run and are not claimed as passing.
+
+## Independent-review correction: terminal confirmation
+
+On reviewed SHA `deb9245a7`, permanent callback/root-reducer tests reproduce the out-of-order A/B preview with different points in all three scopes: the UI retains B but A overwrites the orchestrator cache, and B confirms through empty options. All three tests fail before correction (file overwrite in all/files, chat cut in conversation). A fourth test fails because calling terminal apply without a preview restores a file.
+
+The correction gives each request an identity scoped to the current session birth/selection. The reducer carries the displayed preview's request id and fingerprints into submit; the orchestrator requires an exact match, consumes it once and always passes both fingerprints to the shared runtime service. Reopening, a newer request, Escape/backdrop dismissal and session switch invalidate pending previews. Further coverage checks a canceled request of the same point and completion after dismissal/replay of a consumed proof. The service boundary is unchanged. W17 manifest entries are placed beside their respective runtime/TUI/HTTP modules, preserving all other registrations.
+
+First-correction focused verification: 115 tests passed across the orchestrator callback/reducer, choice state, submit and Windows manifest suites.

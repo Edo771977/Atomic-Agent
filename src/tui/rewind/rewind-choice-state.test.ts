@@ -9,6 +9,7 @@ const points: RewindPoint[] = [
   { turnIndex: 6, text: "third", at: 3, ordinal: 3 },
   { turnIndex: 2, text: "second", at: 2, ordinal: 2 },
 ];
+const confirmation = { requestId: 1, planHash: "plan", transcriptRev: "rev" };
 const withFiles: RewindChoiceFacts = { fileCount: 2, notRestorableCount: 0, incomplete: false, uncoveredCount: 0 };
 const noFiles: RewindChoiceFacts = { fileCount: 0, notRestorableCount: 0, incomplete: false, uncoveredCount: 0 };
 
@@ -21,33 +22,33 @@ function picked(): TuiState {
 
 describe("rewind choice step (ATO-2467)", () => {
   it("opens on a pick with no choices until the files are checked", () => {
-    expect(picked().rewindPicker?.choice).toEqual({ point: points[1], facts: null, options: [], cursor: 0 });
+    expect(picked().rewindPicker?.choice).toEqual({ point: points[1], facts: null, confirmation: null, options: [], cursor: 0 });
   });
 
   it("offers chat and files, chat only and files only when files would change", () => {
-    const ready = apply(picked(), [{ type: "rewind_choice_ready", turnIndex: 2, facts: withFiles }]);
+    const ready = apply(picked(), [{ type: "rewind_choice_ready", turnIndex: 2, facts: withFiles, confirmation }]);
     expect(ready.rewindPicker?.choice?.options).toEqual(["all", "conversation", "files"]);
     expect(ready.rewindPicker?.choice?.cursor).toBe(0);
   });
 
   it("hides the file choices when that point has nothing to put back", () => {
-    const ready = apply(picked(), [{ type: "rewind_choice_ready", turnIndex: 2, facts: noFiles }]);
+    const ready = apply(picked(), [{ type: "rewind_choice_ready", turnIndex: 2, facts: noFiles, confirmation }]);
     expect(ready.rewindPicker?.choice?.options).toEqual(["conversation"]);
     expect(rewindChoiceNotes(noFiles)[0]).toContain("No files to put back");
   });
 
   it("ignores an answer for another point and one that lands after Esc", () => {
-    const stale = apply(picked(), [{ type: "rewind_choice_ready", turnIndex: 6, facts: withFiles }]);
+    const stale = apply(picked(), [{ type: "rewind_choice_ready", turnIndex: 6, facts: withFiles, confirmation }]);
     expect(stale.rewindPicker?.choice?.facts).toBeNull();
     const closed = apply(picked(), [
       { type: "rewind_picker_closed" },
-      { type: "rewind_choice_ready", turnIndex: 2, facts: withFiles },
+      { type: "rewind_choice_ready", turnIndex: 2, facts: withFiles, confirmation },
     ]);
     expect(closed.rewindPicker).toBeNull();
   });
 
   it("moves the choice highlight, not the list's, keyboard and mouse alike", () => {
-    const ready = apply(picked(), [{ type: "rewind_choice_ready", turnIndex: 2, facts: withFiles }]);
+    const ready = apply(picked(), [{ type: "rewind_choice_ready", turnIndex: 2, facts: withFiles, confirmation }]);
     const down = apply(ready, [
       { type: "rewind_picker_cursor_moved", delta: 1 },
       { type: "rewind_picker_cursor_moved", delta: 1 },

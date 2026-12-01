@@ -33,6 +33,7 @@ import type { WhileBusySubmitMode } from "../config/index.js";
 import type {
   ChatMessage,
   RewindChoiceFacts,
+  RewindChoiceConfirmation,
   SessionPickerEntry,
   TuiTab,
   TuiUiMode,
@@ -193,7 +194,7 @@ export type TuiAction =
   /** ATO-2467: a point was picked; ask what to take back while its files are checked. */
   | { type: "rewind_choice_requested"; point: RewindPoint }
   /** ATO-2467: what a rewind to `turnIndex` would touch; shows the choices. */
-  | { type: "rewind_choice_ready"; turnIndex: number; facts: RewindChoiceFacts }
+  | { type: "rewind_choice_ready"; turnIndex: number; facts: RewindChoiceFacts; confirmation: RewindChoiceConfirmation }
   | { type: "coding_mode_menu_opened" }
   | { type: "coding_mode_menu_closed" }
   | { type: "coding_mode_menu_cursor_moved"; delta: number }

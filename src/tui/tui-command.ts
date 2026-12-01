@@ -608,12 +608,13 @@ export async function tuiCommand(args: string[]): Promise<number> {
         onReasoningLevelChanged: (level) => orchestrator.setReasoningLevel(level),
         onSessionPickerRequested: () => orchestrator.openSessionPicker(),
         onRewindPickerRequested: () => orchestrator.openRewindPicker(),
+        onRewindPickerClosed: () => orchestrator.closeRewindPicker(),
         onChatExportRequested: (request) => { void orchestrator.exportOpenChat(request); },
         onRewindRequested: (turnIndex, expectText) => {
           void orchestrator.openRewindChoice(turnIndex, expectText);
         },
-        onRewindScopeChosen: (turnIndex, expectText, scope) => {
-          void orchestrator.rewindTo(turnIndex, expectText, scope);
+        onRewindScopeChosen: (turnIndex, expectText, scope, confirmation) => {
+          void orchestrator.rewindTo(turnIndex, expectText, scope, confirmation);
         },
         onSessionSwitchRequested: (id) => orchestrator.switchSession(id),
         searchSessions: pickerSearch.search,

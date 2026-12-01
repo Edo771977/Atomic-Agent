@@ -443,11 +443,19 @@ export interface RewindChoiceFacts {
   readonly uncoveredCount: number;
 }
 
+/** Proofs of the exact request whose preview the person is confirming. */
+export interface RewindChoiceConfirmation {
+  readonly requestId: number;
+  readonly planHash: string;
+  readonly transcriptRev: string;
+}
+
 /** The "what to take back" step of `/rewind` (ATO-2467). */
 export interface RewindChoiceState {
   readonly point: RewindPoint;
   /** Null while the orchestrator works out which files would change. */
   readonly facts: RewindChoiceFacts | null;
+  readonly confirmation: RewindChoiceConfirmation | null;
   /** The choices offered, in order; file choices only when files would change. */
   readonly options: readonly RewindScope[];
   /** Highlighted row in `options`. */

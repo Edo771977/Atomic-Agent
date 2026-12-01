@@ -16,6 +16,11 @@ import {
 import { summarizeSessionState } from "../session/session-summary.js";
 import type { AgentRuntime } from "../runtime/bootstrap.js";
 import { ChatOrchestrator } from "./chat-orchestrator.js";
+import { createInitialTuiState, type RewindChoiceConfirmation } from "./tui-state.js";
+import { reduceTuiState } from "./agent-event-reducer.js";
+import { fakeSession } from "./test-fixtures.js";
+import { handleEditorSubmit } from "./submit-handler.js";
+import type { TuiAppCallbacks } from "./tui-app.js";
 import { makeTuiEventBus } from "./make-event-bus.js";
 import type { LocalTurnGateFacts } from "./local-turn-gate.js";
 import { FileCheckpointStore, fileCheckpointsRoot } from "../tools/os/fs/fs-checkpoint-store.js";
@@ -37,6 +42,7 @@ beforeEach(() => {
   work = mkdtempSync(join(tmpdir(), "aa-tui-rw-work-"));
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   rmSync(stateDir, { recursive: true, force: true });
   rmSync(work, { recursive: true, force: true });
 });
@@ -127,8 +133,19 @@ function makeHarness(opts: { busy?: boolean; initial?: SessionState } = {}) {
   });
   orchestrator.switchSession("s-a");
   const actions: TuiAction[] = [];
-  bus.subscribe((a) => actions.push(a));
-  return { orchestrator, stored, turns, save, clearTurnProgress, cancelSessionCompaction, actions };
+  let confirmation: RewindChoiceConfirmation | undefined;
+  bus.subscribe((a) => {
+    actions.push(a);
+    if (a.type === "rewind_choice_ready") confirmation = a.confirmation;
+  });
+  const confirm = (index: number, text: string, scope: "all" | "conversation" | "files") =>
+    orchestrator.rewindTo(index, text, scope, confirmation);
+  const rewind = async (index: number, text: string, scope: "all" | "conversation" | "files") => {
+    confirmation = undefined;
+    await orchestrator.openRewindChoice(index, text);
+    if (confirmation) await confirm(index, text, scope);
+  };
+  return { orchestrator, stored, turns, save, clearTurnProgress, cancelSessionCompaction, actions, bus, runtime, confirm, rewind };
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -187,6 +204,7 @@ describe("ChatOrchestrator /rewind", () => {
       type: "rewind_choice_ready",
       turnIndex: 2,
       facts: { fileCount: 1, notRestorableCount: 0, incomplete: false, uncoveredCount: 0 },
+      confirmation: expect.objectContaining({ requestId: expect.any(Number), planHash: expect.any(String), transcriptRev: expect.any(String) }),
     });
     expect(h.save).not.toHaveBeenCalled();
   });
@@ -211,7 +229,7 @@ describe("ChatOrchestrator /rewind", () => {
     h.actions.length = 0;
     resetPrivacyVaults();
     privacyVaultFor("s-a").mask("old@example.test");
-    await h.orchestrator.rewindTo(0, "first question", "conversation");
+    await h.rewind(0, "first question", "conversation");
     expect(privacyVaultFor("s-a").unmask("[EMAIL_1]")).toBe("[EMAIL_1]");
     resetPrivacyVaults();
     expect(h.cancelSessionCompaction).toHaveBeenCalledWith("s-a");
@@ -236,7 +254,7 @@ describe("ChatOrchestrator /rewind", () => {
   it("chat and files: puts the file back, then cuts the chat", async () => {
     const a = await agentChangedFile();
     const h = makeHarness();
-    await h.orchestrator.rewindTo(2, "second question", "all");
+    await h.rewind(2, "second question", "all");
     expect(readFileSync(a, "utf8")).toBe("v0");
     expect(texts(h.stored.get("s-a")!)).toEqual(["first question", "first answer"]);
     expect(h.actions).toContainEqual({ type: "input_changed", value: "second question" });
@@ -246,7 +264,7 @@ describe("ChatOrchestrator /rewind", () => {
   it("files only: puts the file back and leaves the chat as it is", async () => {
     const a = await agentChangedFile();
     const h = makeHarness();
-    await h.orchestrator.rewindTo(2, "second question", "files");
+    await h.rewind(2, "second question", "files");
     expect(readFileSync(a, "utf8")).toBe("v0");
     expect(h.save).not.toHaveBeenCalled();
     expect(h.actions.some((a2) => a2.type === "session_switched" || a2.type === "input_changed")).toBe(false);
@@ -264,7 +282,7 @@ describe("ChatOrchestrator /rewind", () => {
     rmSync(sub, { recursive: true });
     writeFileSync(sub, "not a folder");
     const h = makeHarness();
-    await h.orchestrator.rewindTo(2, "second question", "files");
+    await h.rewind(2, "second question", "files");
     expect(lastNote(h.actions)).toContain(
       "The chat stays as it is. Couldn't put back 1 file (a.txt): it was left as it is. Check that it isn't open or read-only, then try /rewind again.",
     );
@@ -277,7 +295,7 @@ describe("ChatOrchestrator /rewind", () => {
     await h.orchestrator.openRewindChoice(2, "second question");
     writeFileSync(a, "edited after the choice appeared");
     h.actions.length = 0;
-    await h.orchestrator.rewindTo(2, "second question", scope);
+    await h.confirm(2, "second question", scope);
     expect(h.save).not.toHaveBeenCalled();
     expect(readFileSync(a, "utf8")).toBe("edited after the choice appeared");
     expect(lastNote(h.actions)).toContain("changed since the preview");
@@ -287,7 +305,7 @@ describe("ChatOrchestrator /rewind", () => {
     const a = await agentChangedFile();
     const h = makeHarness();
     h.stored.delete("s-a");
-    await h.orchestrator.rewindTo(2, "second question", scope);
+    await h.rewind(2, "second question", scope);
     expect(h.save).not.toHaveBeenCalled();
     expect(readFileSync(a, "utf8")).toBe("v1");
     expect(lastNote(h.actions)).toContain("no longer available");
@@ -295,22 +313,153 @@ describe("ChatOrchestrator /rewind", () => {
 
   it("keeps the turns before the picked question", async () => {
     const h = makeHarness();
-    await h.orchestrator.rewindTo(2, "second question", "conversation");
+    await h.rewind(2, "second question", "conversation");
     expect(texts(h.stored.get("s-a")!)).toEqual(["first question", "first answer"]);
   });
 
   it("refuses a pick that no longer matches the chat and changes nothing", async () => {
     const h = makeHarness();
-    await h.orchestrator.rewindTo(2, "a question never asked", "all");
+    await h.rewind(2, "a question never asked", "all");
     expect(h.save).not.toHaveBeenCalled();
     expect(h.actions.some((a) => a.type === "input_changed")).toBe(false);
   });
 
   it("refuses while another origin runs a turn on the chat", async () => {
     const h = makeHarness({ busy: true });
-    await h.orchestrator.rewindTo(0, "first question", "all");
+    await h.rewind(0, "first question", "all");
     await h.orchestrator.openRewindChoice(0, "first question");
     expect(h.save).not.toHaveBeenCalled();
     expect(h.actions.some((a) => a.type === "rewind_choice_ready")).toBe(false);
   });
+});
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+function blockFirstPlan(fail = false) {
+  const entered = deferred();
+  const release = deferred();
+  const original = FileCheckpointStore.prototype.since;
+  vi.spyOn(FileCheckpointStore.prototype, "since").mockImplementationOnce(async function (this: FileCheckpointStore, ...args) {
+    entered.resolve();
+    await release.promise;
+    if (fail) throw new Error("fixture IO failure");
+    return original.apply(this, args);
+  });
+  return { entered, release };
+}
+
+function wireRewindUi(h: ReturnType<typeof makeHarness>) {
+  let state = createInitialTuiState(fakeSession({ sessionId: "s-a", workingDir: work }));
+  const dispatch = (action: TuiAction) => { state = reduceTuiState(state, action); };
+  h.bus.subscribe(dispatch);
+  const previews: Promise<void>[] = [];
+  let applying: Promise<void> | undefined;
+  const callbacks: TuiAppCallbacks = {
+    onApprovalDecision: vi.fn(), onAbort: vi.fn(), onQuit: vi.fn(), onMessageSubmitted: vi.fn(),
+    onRewindRequested: (index, text) => { previews.push(h.orchestrator.openRewindChoice(index, text)); },
+    onRewindScopeChosen: (index, text, scope, confirmation) => { applying = h.orchestrator.rewindTo(index, text, scope, confirmation); },
+    onRewindPickerClosed: () => h.orchestrator.closeRewindPicker(),
+  };
+  return { state: () => state, dispatch, enter: () => handleEditorSubmit("", state, dispatch, callbacks),
+    previews, applied: () => applying };
+}
+
+async function raceFile() {
+  const path = join(work, "a.txt");
+  writeFileSync(path, "before");
+  await new FileCheckpointStore(fileCheckpointsRoot(stateDir), () => 3).capture("s-a", path, "os.fs.write");
+  writeFileSync(path, "after");
+  return path;
+}
+
+describe("rewind callback/reducer races", () => {
+  it.each([0, 1, 2])("keeps B's confirmed fingerprints when A finishes last, scope row %s", async (scopeRow) => {
+    const path = await raceFile();
+    const h = makeHarness();
+    const ui = wireRewindUi(h);
+    const gate = blockFirstPlan();
+    h.orchestrator.openRewindPicker();
+    ui.dispatch({ type: "rewind_picker_cursor_set", row: 1 });
+    ui.enter();
+    await gate.entered.promise;
+    ui.dispatch({ type: "rewind_picker_closed" });
+    h.orchestrator.openRewindPicker();
+    ui.enter();
+    await ui.previews[1];
+    expect(ui.state().rewindPicker?.choice?.point.turnIndex).toBe(2);
+    gate.release.resolve();
+    await ui.previews[0];
+    expect(ui.state().rewindPicker?.choice?.point.turnIndex).toBe(2);
+    writeFileSync(path, "person's edit after B preview");
+    ui.dispatch({ type: "rewind_picker_cursor_set", row: scopeRow });
+    ui.enter();
+    await ui.applied();
+    expect(readFileSync(path, "utf8")).toBe("person's edit after B preview");
+    expect(h.save).not.toHaveBeenCalled();
+    expect(h.stored.get("s-a")?.turns).toHaveLength(4);
+  });
+
+  it("keeps B's request identity when a canceled preview of the same point completes last", async () => {
+    const path = await raceFile();
+    const h = makeHarness();
+    const ui = wireRewindUi(h);
+    const gate = blockFirstPlan();
+    h.orchestrator.openRewindPicker();
+    ui.enter();
+    await gate.entered.promise;
+    h.orchestrator.closeRewindPicker();
+    ui.dispatch({ type: "rewind_picker_closed" });
+    h.orchestrator.openRewindPicker();
+    ui.enter();
+    await ui.previews[1];
+    const shown = ui.state().rewindPicker?.choice?.confirmation;
+    writeFileSync(path, "edit after B but before A completes");
+    gate.release.resolve();
+    await ui.previews[0];
+    expect(ui.state().rewindPicker?.choice?.confirmation).toEqual(shown);
+    ui.enter();
+    await ui.applied();
+    expect(readFileSync(path, "utf8")).toBe("edit after B but before A completes");
+    expect(h.save).not.toHaveBeenCalled();
+  });
+
+  it("discards a preview completed after dismissal and refuses a consumed confirmation", async () => {
+    const path = await raceFile();
+    const h = makeHarness();
+    const ui = wireRewindUi(h);
+    const gate = blockFirstPlan();
+    h.orchestrator.openRewindPicker();
+    ui.enter();
+    await gate.entered.promise;
+    h.orchestrator.closeRewindPicker();
+    ui.dispatch({ type: "rewind_picker_closed" });
+    h.actions.length = 0;
+    gate.release.resolve();
+    await ui.previews[0];
+    expect(h.actions.some((action) => action.type === "rewind_choice_ready")).toBe(false);
+    h.orchestrator.openRewindPicker();
+    ui.enter();
+    await ui.previews[1];
+    const proof = ui.state().rewindPicker!.choice!.confirmation!;
+    ui.enter();
+    await ui.applied();
+    expect(readFileSync(path, "utf8")).toBe("before");
+    writeFileSync(path, "edit after the first apply");
+    await h.orchestrator.rewindTo(2, "second question", "files", proof);
+    expect(readFileSync(path, "utf8")).toBe("edit after the first apply");
+  });
+
+  it("refuses a terminal confirmation without a matching preview instead of using empty options", async () => {
+    const path = await raceFile();
+    const h = makeHarness();
+    await h.orchestrator.rewindTo(2, "second question", "all");
+    expect(readFileSync(path, "utf8")).toBe("after");
+    expect(h.save).not.toHaveBeenCalled();
+  });
+
+
 });

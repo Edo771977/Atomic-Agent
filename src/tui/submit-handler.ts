@@ -246,16 +246,19 @@ function handleRewindPickerSubmit(
   if (!picker) return;
   const choice = picker.choice;
   if (choice) {
-    if (choice.facts === null) return;
+    if (choice.facts === null || !choice.confirmation) return;
     const scope = choice.options[choice.cursor];
-    dispatch({ type: "rewind_picker_closed" });
+    // The host consumes the exact proofs before dismissal invalidates them.
     if (scope !== undefined) {
-      callbacks.onRewindScopeChosen?.(choice.point.turnIndex, choice.point.text, scope);
+      callbacks.onRewindScopeChosen?.(choice.point.turnIndex, choice.point.text, scope, choice.confirmation);
     }
+    callbacks.onRewindPickerClosed?.();
+    dispatch({ type: "rewind_picker_closed" });
     return;
   }
   const point = picker.points[picker.cursor];
   if (!point || !callbacks.onRewindRequested) {
+    callbacks.onRewindPickerClosed?.();
     dispatch({ type: "rewind_picker_closed" });
     return;
   }
