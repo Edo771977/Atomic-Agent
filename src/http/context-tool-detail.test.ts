@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { buildPrompt } from "../prompt/build-prompt.js";
+import type { BuildPromptInput } from "../prompt/build-prompt-types.js";
 import { createEmptySessionState } from "../session/session-state.js";
 import { ROUTE_SCOPES } from "./http-scopes.js";
 import { startTestHarness, type Harness } from "./test-harness.js";
@@ -15,7 +16,7 @@ it("serves per-tool measures without skill text or MCP keys, env, headers and ar
   expect(JSON.stringify(harness.runtime.config.mcp.servers)).toMatch(/ENV_KEY_SENTINEL/);
   const session = createEmptySessionState({ id: "detail-fixture", workingDir: "/fixture" });
   session.loadedSkills = [{ name: "skill", version: "1", body: "SKILL_TEXT_SENTINEL\n### private-skill-sentinel", loadedAt: 1 }];
-  const input = { session, capabilities: { platform: "win32", arch: "x64", workingDir: "/fixture", browserChannel: "chrome", hasClipboard: false, hasWmctrl: false, hasNotifications: false },
+  const input: BuildPromptInput = { session, capabilities: { platform: "win32", arch: "x64", workingDir: "/fixture", browserChannel: "chrome", hasClipboard: false, hasWmctrl: false, hasNotifications: false },
     systemPersona: "HIDDEN_PROMPT_SENTINEL", skillCatalog: [],
     toolDescriptors: [{ name: "mcp.safe.read", summary: "TOOL_BODY_SENTINEL", argsSchema: "{ path: string }" }],
     toolSchemaTokens: 99,
@@ -29,7 +30,7 @@ it("serves per-tool measures without skill text or MCP keys, env, headers and ar
   const text = await response.text();
   expect(response.status).toBe(200);
   const result = JSON.parse(text);
-  expect(result.usage.parts).toContainEqual({ ...input.toolSchemaParts[0], parent: "tool schemas" });
+  expect(result.usage.parts).toContainEqual({ ...input.toolSchemaParts![0], parent: "tool schemas" });
   expect(text).not.toMatch(/SENTINEL|private-skill-sentinel/);
   expect(ROUTE_SCOPES["POST /api/context-preview"]).toBe("chat");
   expect(built).toEqual(before);

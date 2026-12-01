@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { buildPrompt } from "../prompt/build-prompt.js";
+import type { CapabilitiesSummary } from "../prompt/stable-prefix.js";
 import { createEmptySessionState } from "./session-state.js";
 import { applySessionProject } from "./session-project.js";
 import { contextUsageFromPrompt } from "./context-usage.js";
 
-const caps = { platform: "win32", arch: "x64", workingDir: "/fixture", browserChannel: "chrome", hasClipboard: false, hasWmctrl: false, hasNotifications: false };
+const caps: CapabilitiesSummary = { platform: "win32", arch: "x64", workingDir: "/fixture", browserChannel: "chrome", hasClipboard: false, hasWmctrl: false, hasNotifications: false };
 const sum = (rows: readonly { tokens: number }[] = []) => rows.reduce((a, r) => a + r.tokens, 0);
 
 function prompt(mode: "local" | "cloud", privacy = "ordinary") {

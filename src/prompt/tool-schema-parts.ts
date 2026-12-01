@@ -19,8 +19,9 @@ import { estimateTokens } from "./token-budget.js";
  * On a `native_tools` link the schemas travel beside the prompt text and
  * were one "tool schemas" row in `/context`. On a small window that row
  * is often the biggest one, and the operator's fix (turn a server off)
- * needs to know whose schemas they are. The split is read off the exact
- * array the request sends, so it covers the same tools the total does.
+ * needs to know whose schemas they are. The split is read off the same
+ * array the budget measures. Local mode keeps the role's schema reserve
+ * before step narrowing; cloud mode measures the step's native array.
  */
 export interface ToolSchemaMeasure {
   /** `estimateTokens` over the whole serialized array, as before. */
