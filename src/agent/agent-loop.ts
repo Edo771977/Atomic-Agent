@@ -1280,7 +1280,11 @@ export class AgentLoop {
         // retry/stop decisions cannot open a second summary or a compaction.
         if (loopFinal !== null && decision.kind !== "failure") {
           if (turn.turnBudgetStop !== null) turn.reason = "budget";
-          else closeWithForcedLoopReply(loopFinal, ceilingFinal);
+          else {
+            const deadlineFired = requestDeadline.fired();
+            if (deadlineFired) turn.stopCause = "time_ceiling";
+            closeWithForcedLoopReply(loopFinal, ceilingFinal || deadlineFired);
+          }
           break;
         }
         if (decision.kind === "wait") {

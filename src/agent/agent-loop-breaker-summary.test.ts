@@ -16,6 +16,7 @@ import type {
   ToolDescriptor,
 } from "../prompt/stable-prefix.js";
 import { LOOP_FINAL_STEP_NOTICE } from "./progress/loop-final-step.js";
+import { FINALIZATION_REQUEST_DEADLINE_MS } from "./request-deadline.js";
 
 /**
  * ATO-2004 (issue #828): when the loop breaker trips, the model gets one
@@ -79,7 +80,7 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
   });
 
   function setup(
-    afterBreaker: (call: number) => string | Error | CompletionResult,
+    afterBreaker: (call: number, signal?: AbortSignal) => string | Error | CompletionResult | Promise<CompletionResult>,
     priceCompletion?: AgentLoopDependencies["priceCompletion"],
     transport: "grammar" | "native_tools" = "grammar",
     extraDeps: Partial<AgentLoopDependencies> = {},
@@ -120,7 +121,7 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
         prompts.push(params.prompt);
         const call = prompts.length;
         if (call <= BREAKER_CALL) return completion(fetchCall(call));
-        const next = afterBreaker(call);
+        const next = await afterBreaker(call, params.signal);
         if (next instanceof Error) throw next;
         return typeof next === "string" ? completion(next) : next;
       },
@@ -253,6 +254,28 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
     const result = await run({ taskMaxDurationMs: 1_000 });
     expect(prompts).toHaveLength(BREAKER_CALL);
     expect(result.reason).toBe("reply");
+    expect(result.stopCause).toBe("time_ceiling");
+  });
+  it("preserves the time ceiling when the summary's own request deadline fires", async () => {
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    const realSetTimeout = globalThis.setTimeout;
+    vi.spyOn(globalThis, "setTimeout").mockImplementation(((callback: Parameters<typeof setTimeout>[0], ms?: number, ...args: unknown[]) => {
+      if (ms === FINALIZATION_REQUEST_DEADLINE_MS) return realSetTimeout(() => {
+        now += FINALIZATION_REQUEST_DEADLINE_MS;
+        callback(...args);
+      }, 1);
+      return realSetTimeout(callback, ms, ...args);
+    }) as typeof setTimeout);
+    const { run, prompts } = setup((_call, signal) => new Promise<CompletionResult>((_resolve, reject) => {
+      const abort = () => reject(new CancelledError("synthetic summary deadline"));
+      if (signal?.aborted) abort();
+      else signal?.addEventListener("abort", abort, { once: true });
+    }));
+    const result = await run({ taskMaxDurationMs: 1_000 });
+    expect(prompts).toHaveLength(BREAKER_CALL + 1);
+    expect(result.reason).toBe("reply");
+    expect(result.stepCount).toBe(BREAKER_CALL + 1);
     expect(result.stopCause).toBe("time_ceiling");
   });
   it("does not infer a summary when the user stops on the breaker event", async () => {
