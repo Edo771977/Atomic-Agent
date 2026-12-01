@@ -67,3 +67,20 @@ it.skipIf(process.platform !== "win32")("terminates detached job members if the 
     expect(alive()).toBe(false);
   } finally { if (pid && alive()) process.kill(pid, "SIGKILL"); child.kill("SIGKILL"); }
 }, 20_000);
+
+it.skipIf(process.platform === "win32")("keeps fallback group members attested after the direct launcher exits", async () => {
+  const root = mkdtempSync(join(tmpdir(), "atag-group-lifetime-")); roots.push(root);
+  const target = join(root, "pid"), discoveryDir = join(root, "discovery");
+  const member = `require('node:fs').writeFileSync(${JSON.stringify(target)},String(process.pid));setTimeout(()=>{},1800)`;
+  const launcher = `require('node:child_process').spawn(${JSON.stringify(process.execPath)},['-e',${JSON.stringify(member)}],{env:{},stdio:'ignore'}).unref()`;
+  const child = spawnToolRunner(process.execPath, ["-e", launcher], { cwd: root, env: {}, stateDir: root, discoveryDir, linuxSubreaper: false });
+  let closed = false; child.stdout!.resume(); child.stderr!.resume(); child.stdin!.end();
+  const done = new Promise((resolve, reject) => { child.on("close", code => { closed = true; resolve(code); }); child.on("error", reject); });
+  let pid = 0;
+  for (let i = 0; i < 80 && !pid; i++) { try { pid = Number(readFileSync(target, "utf8")); } catch { await new Promise(resolve => setTimeout(resolve, 25)); } }
+  expect(pid).toBeGreaterThan(0);
+  await new Promise(resolve => setTimeout(resolve, 200));
+  expect(closed).toBe(false);
+  expect(findToolRunner({ pid, registryDirs: [discoveryDir] })?.executionId).toMatch(/^[a-f0-9]{32}$/);
+  expect(await done).toBe(0);
+}, 15_000);

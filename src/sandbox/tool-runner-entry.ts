@@ -40,10 +40,11 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
       });
       child.on("exit", (code, signal) => resolve(code ?? (signal ? 128 : 1)));
     });
-    if (process.platform === "linux") {
+    if (!windows) {
       // A subreaper adopts orphaned grandchildren even after setsid/double fork.
       // Keep its attestation live until the last non-zombie descendant exits.
-      while ([...readProcessTable().values()].some(p => p.ppid === process.pid && !initialChildren.has(`${p.pid}:${p.startTime}`))) await new Promise(resolve => setTimeout(resolve, 50));
+      while ([...readProcessTable().values()].some(p => p.pid !== process.pid && !initialChildren.has(`${p.pid}:${p.startTime}`) &&
+        (p.ppid === process.pid || p.group === String(process.pid) || p.session === String(process.pid)))) await new Promise(resolve => setTimeout(resolve, 50));
     }
     process.exitCode = result;
   } finally {
