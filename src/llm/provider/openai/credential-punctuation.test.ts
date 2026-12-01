@@ -275,17 +275,33 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
     expect(error.body?.upstreamMessage).not.toContain("abcd");
     expect(inspect(error)).not.toContain("abcd");
   });
-  it.each(fallbackCostCases)("bounds 64 KiB fallback diagnostics to 50 ms (%j)", async ({ form, head, key }) => {
+  it.each(fallbackCostCases)("bounds 64 KiB fallback diagnostics relative to an unescaped body (%j)", async ({ form, head, key }) => {
     const text = fallbackCostBody(form, head);
-    const provider = new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
-      defaultChatModel: "alias", fetchImpl: async () => new Response(text, { status: 401 }) });
-    const started = performance.now();
-    let caught: unknown;
-    try { await complete(provider, mode); } catch (error) { caught = error; }
-    const elapsed = performance.now() - started;
-    expect(caught).toBeInstanceOf(OpenAiHttpError);
-    expect((caught as OpenAiHttpError).body?.text).toBe(text.slice(0, 2_000));
-    expect(elapsed, form).toBeLessThan(50);
+    const baseline = '["' + "p".repeat(text.length - 4) + '"]';
+    const bodies = [baseline, text];
+    const providers = bodies.map(body => new OpenAiProvider({ id: "fixture", baseUrl: "https://fixture.example", apiKey: key,
+      defaultChatModel: "alias", fetchImpl: async () => new Response(body, { status: 401 }) }));
+    const samples: number[][] = [[], []];
+    async function measure(index: number): Promise<void> {
+      const started = performance.now();
+      let caught: unknown;
+      try { await complete(providers[index]!, mode); } catch (error) { caught = error; }
+      const elapsed = performance.now() - started;
+      expect(caught).toBeInstanceOf(OpenAiHttpError);
+      expect((caught as OpenAiHttpError).body?.text).toBe(bodies[index]!.slice(0, 2_000));
+      samples[index]!.push(elapsed);
+    }
+    // Warm both paths, then interleave five samples so suite load affects both.
+    await measure(0);
+    await measure(1);
+    samples.forEach(values => values.length = 0);
+    for (let run = 0; run < 5; run++) {
+      await measure(run % 2);
+      await measure(1 - run % 2);
+    }
+    const [baselineMedian, fallbackMedian] = samples.map(values => values.sort((a, b) => a - b)[2]!);
+    // Allow scheduling/GC noise while detecting repeated whole-body decoding.
+    expect(fallbackMedian! / baselineMedian!, `${mode}: ${JSON.stringify({ form, head, key })}`).toBeLessThan(6);
   });
   it("masks a short key containing a vendor shape at the preview cutoff", async () => {
     const key = "a.sk-ab";
