@@ -337,10 +337,10 @@ function userArgsFromArgv(): string[] {
 
 async function main(): Promise<number> {
   const [command, ...rest] = userArgsFromArgv();
-  if (command === "--internal-tool-runner" && isSea() && process.env.ATOMIC_INTERNAL_RUNNER_SECRET) {
-    const payload = JSON.parse(Buffer.from(process.env.ATOMIC_INTERNAL_RUNNER_SECRET, "base64").toString("utf8"));
-    payload.env = Object.fromEntries(payload.env);
-    delete process.env.ATOMIC_INTERNAL_RUNNER_SECRET;
+  if (command === "--internal-tool-runner" && isSea() && process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD) {
+    const path = process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD;
+    delete process.env.ATOMIC_INTERNAL_RUNNER_PAYLOAD;
+    const payload = (await import("../sandbox/tool-runner-payload.js")).readToolRunnerPayload(path);
     await (await import("../sandbox/tool-runner-entry.js")).runToolRunner(payload);
     return typeof process.exitCode === "number" ? process.exitCode : 0;
   }

@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnToolRunner } from "./tool-runner.js";
@@ -7,6 +8,20 @@ import { findToolRunner } from "./tool-runner-registry.js";
 
 const roots: string[] = [];
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
+it("preserves inert argv and aggregate environment sizes supported by direct spawn", async () => {
+  const root = mkdtempSync(join(tmpdir(), "atag-runner-payload-")); roots.push(root);
+  // Each variable/argument is small; only their serialized aggregate is large.
+  const env = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`INERT_${i}`, "x".repeat(1500)]));
+  const args = ["-e", "console.log(Object.values(process.env).filter(v=>v==='x'.repeat(1500)).length,process.argv[1].length)", "y".repeat(2000)];
+  const collect = (child: ReturnType<typeof spawn>) => new Promise<{ code: number | null; output: string; error: string }>((resolve, reject) => {
+    let output = "", error = "";
+    child.stdout!.on("data", bytes => { output += bytes; }); child.stderr!.on("data", bytes => { error += bytes; }); child.stdin?.end();
+    child.on("error", reject); child.on("close", code => resolve({ code, output, error }));
+  });
+  const direct = await collect(spawn(process.execPath, args, { cwd: root, env, windowsHide: true }));
+  expect(direct).toEqual({ code: 0, output: "60 2000\n", error: "" });
+  expect(await collect(spawnToolRunner(process.execPath, args, { cwd: root, env, stateDir: root, discoveryDir: join(root, "discovery") }))).toEqual(direct);
+}, 30_000);
 it("registers before executing real code, survives empty env and removes its record", async () => {
   const root = mkdtempSync(join(tmpdir(), "atag-runner-real-")); roots.push(root);
   const discoveryDir = join(root, "discovery");
