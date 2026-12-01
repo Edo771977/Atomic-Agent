@@ -1,8 +1,8 @@
 import { stopOwnedEngineChild } from "./engine-owned-stop.js";
 import { engineStopWarning } from "./engine-stop-warning.js";
 import { readManagedChatPid } from "./managed-chat-pid.js";
-import { loadCoreSession, recoverOrphanedCoreSessions, stopCoreSession, coreSessionStatus } from "../core/core-sessions.js";
-import { isCoreInstalled } from "../core/core-install.js";
+import { CORE_MODEL_LOAD_TIMEOUT_MS, loadCoreSession, recoverOrphanedCoreSessions, stopCoreSession, coreSessionStatus } from "../core/core-sessions.js";
+import { cpuMoeBackendIdentity } from "../core/core-moe-backend.js";
 import { coreSessionPath, orphanedCoreSession, type ManagedEngine } from "../core/core-state.js";
 import {
   coreEmbeddingRunning,
@@ -360,7 +360,7 @@ export function throughputBasis(
   dataDir: string,
   modelId: string,
   device: string | undefined,
-  launch: { contextSize: number; fitsDevice: boolean | null },
+  launch: { contextSize: number; fitsDevice: boolean | null; cpuMoeLayers?: number },
   engine?: ManagedEngine,
 ): string {
   // Under Atomic Core the build is the backend Core installed (its tag and
@@ -374,6 +374,7 @@ export function throughputBasis(
     device ?? null,
     launch.contextSize,
     launch.fitsDevice,
+    ...(launch.cpuMoeLayers ? [launch.cpuMoeLayers] : []),
   ]);
 }
 
@@ -814,6 +815,7 @@ export async function resolveEffectiveContextSize(
   },
   opts: {
     configured: number;
+    measurePlacementMemory?: boolean;
     hasMmproj: boolean;
     /** The model's attention layout from its header, when readable. */
     kvLayout?: KvLayoutSource | null;
@@ -850,7 +852,7 @@ export async function resolveEffectiveContextSize(
 }> {
   let freeVramMiB: number | null = null;
   let systemMemoryMiB: number | null = null;
-  if (opts.configured <= 0 && device && device !== "cpu") {
+  if ((opts.configured <= 0 || opts.measurePlacementMemory) && device && device !== "cpu") {
     const devices = await opts.listDevices();
     freeVramMiB = resolveDeviceFreeVramMiB(devices, device);
     const target = devices.find((d) => d.id === device);
@@ -1341,6 +1343,7 @@ export async function startDaemon(
 
 async function startDaemonNow(
   opts: DaemonStartOptions,
+  retryLoad?: { identity: string; deadline: number },
 ): Promise<DaemonStartResult> {
   // A crashed Core may have left its model running on our pid mirror and
   // port: a new Core reaps it before this start reads either.
@@ -1351,6 +1354,10 @@ async function startDaemonNow(
     throw new Error(`already running at pid ${existing}`);
   }
   await assertPortFree(opts.port);
+
+  const placementIdentity = opts.engine === "atomic-core" && (retryLoad || (opts.cpuMoe && opts.cpuMoe !== "off"))
+    ? cpuMoeBackendIdentity(opts.dataDir) : null;
+  if (retryLoad && placementIdentity !== retryLoad.identity) throw new Error("Atomic Core backend changed before retry");
 
   const { binaryName } = resolvePlatformAsset();
   const binPath = resolveServerBinPath(opts.dataDir, binaryName, opts.engine);
@@ -1411,6 +1418,7 @@ async function startDaemonNow(
     reserveNote,
   } = await resolveEffectiveContextSize(device, model, {
     configured: opts.contextSize ?? 0,
+    measurePlacementMemory: placementIdentity !== null && opts.cpuMoe === "auto",
     hasMmproj: Boolean(opts.mmprojFile),
     kvLayout,
     listDevices,
@@ -1466,8 +1474,7 @@ async function startDaemonNow(
   // ATO-2380: a mixture-of-experts model that overflows the GPU keeps
   // some layers' experts in system RAM instead of whole layers.
   const cpuMoe = decideCpuMoeLayers({
-    preference: opts.cpuMoe && opts.cpuMoe !== "off" && opts.engine === "atomic-core" && isCoreInstalled(opts.dataDir)
-      ? opts.cpuMoe : "off",
+    preference: placementIdentity ? opts.cpuMoe ?? "off" : "off",
     shape: header ? moeShapeFromMetadata(header, model.fileSizeGb * 1e9) : null,
     device,
     sharesSystemMemory,
@@ -1486,7 +1493,7 @@ async function startDaemonNow(
     opts.dataDir,
     model.id,
     device,
-    { contextSize, fitsDevice },
+    { contextSize, fitsDevice, cpuMoeLayers: cpuMoe.layers },
     opts.engine,
   );
   const knownSpeed =
@@ -1570,18 +1577,21 @@ async function startDaemonNow(
     } catch {
       /* no marker: faults stay unscoped, as before */
     }
+    const placement = retryLoad ?? (placementIdentity && cpuMoe.layers > 0
+      ? { identity: placementIdentity, deadline: performance.now() + CORE_MODEL_LOAD_TIMEOUT_MS } : undefined);
     let session: Awaited<ReturnType<typeof loadCoreSession>>;
     try {
       session = await loadCoreSession(opts.dataDir, {
         role: "chat", modelId: model.id, modelPath, port: opts.port, args,
+        ...(placement ? { placement } : {}),
         ...(opts.mmprojFile ? { mmprojPath: opts.mmprojFile } : {}),
         ...(opts.signal ? { signal: opts.signal } : {}),
       });
     } catch (err) {
       const retry = cpuMoeRetryOptions(opts, cpuMoe.layers, err);
-      if (!retry) throw err;
+      if (!retry || !placement || performance.now() >= placement.deadline || cpuMoeBackendIdentity(opts.dataDir) !== placement.identity) throw err;
       appendCpuMoeRetryNote(opts.dataDir);
-      return startDaemon(retry);
+      return startDaemonNow(retry, placement);
     }
     writeFileSync(pidPath, String(session.pid), "utf8");
     const coreShrink = partialOffloadShrinkAfterStart(opts, { contextSize, device });

@@ -1,3 +1,4 @@
+import { cpuMoeBackendIdentity } from "./core-moe-backend.js";
 import { withCoreOperation } from "./core-operation.js";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -56,6 +57,7 @@ export async function loadCoreSession(dataDir: string, options: {
   signal?: AbortSignal;
   /** Bound for an unloaded server still holding `port` (ATO-1748); `PENDING_EXIT_WAIT_MS` by default. */
   pendingExitWaitMs?: number;
+  placement?: { identity: string; deadline: number };
   /** Windows release wait after cancellation unloads a newly created session. */
   releaseWaitMs?: number;
 }): Promise<CoreSession> {
@@ -73,6 +75,9 @@ export async function loadCoreSession(dataDir: string, options: {
     // beside it would leave our client meeting the old key's server (ATO-1748).
     const path = `/models/${backend.provider}/${encodeURIComponent(options.modelId)}`;
     const before = (await client.snapshot()).sessions.find(s => s.provider === backend.provider && s.model_id === options.modelId);
+    const remaining = options.placement ? Math.floor(options.placement.deadline - performance.now()) : CORE_MODEL_LOAD_TIMEOUT_MS;
+    if (remaining <= 0) throw new DOMException("Model load deadline reached", "TimeoutError");
+    if (options.placement && cpuMoeBackendIdentity(dataDir) !== options.placement.identity) throw new Error("Atomic Core backend changed before load");
     const cancel = () => { void client.call(`${path}/load/cancel`, {}).catch(() => {}); };
     options.signal?.addEventListener("abort", cancel, { once: true });
     try {
@@ -83,10 +88,10 @@ export async function loadCoreSession(dataDir: string, options: {
         port: options.port,
         isEmbedding: options.role === "embedding",
         bypassAutoUnload: true,
-        timeoutSecs: 180,
+        timeoutSecs: Math.min(180, Math.ceil(remaining / 1000)),
         logPath: join(dataDir, options.role === "embedding" ? "llama-embed.log" : "llama-server.log"),
         overrides: { ...coreLoadOverrides(options.args), version_backend: `${backend.version}/${backend.backend}` },
-      }, { timeoutMs: CORE_MODEL_LOAD_TIMEOUT_MS });
+      }, { timeoutMs: remaining });
       options.signal?.throwIfAborted();
       const s = result.session;
       if (!Number.isInteger(s.pid) || s.pid <= 0 || s.port !== options.port || s.model_id !== options.modelId || s.model_path !== options.modelPath || s.is_embedding !== (options.role === "embedding") || typeof s.api_key !== "string" || !s.api_key) {

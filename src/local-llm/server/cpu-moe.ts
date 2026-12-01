@@ -86,6 +86,7 @@ export function moeShapeFromMetadata(meta: GgufMetadata, fileBytes: number): Moe
     leadingDenseLayers * (4 * d * d + 3 * d * denseFf) +
     2 * vocab * d;
   const bytesPerParam = fileBytes / totalParams;
+  if (!Number.isFinite(expertParamsPerLayer * bytesPerParam)) return null;
   return {
     blockCount,
     leadingDenseLayers,
@@ -141,12 +142,15 @@ export function decideCpuMoeLayers(input: CpuMoeDecisionInput): CpuMoeDecision {
   }
   const moeLayers = Math.ceil(shortBytes / shape.expertBytesPerLayer);
   const layers = Math.min(shape.blockCount, shape.leadingDenseLayers + moeLayers);
+  if (!Number.isSafeInteger(layers) || layers <= 0) return { layers: 0, reason: "cpu-moe: unknown layer estimate" };
+  const remaining = Math.max(0, shortBytes - (layers - shape.leadingDenseLayers) * shape.expertBytesPerLayer);
   const gib = (b: number): string => (b / 1024 ** 3).toFixed(1);
   return {
     layers,
     reason:
       `cpu-moe: experts of the first ${layers}/${shape.blockCount} layers on the CPU ` +
-      `(GPU short by ~${gib(shortBytes)} GiB, ~${gib(shape.expertBytesPerLayer)} GiB of experts per layer, estimated)`,
+      `(GPU short by ~${gib(shortBytes)} GiB, ~${gib(shape.expertBytesPerLayer)} GiB of experts per layer, estimated)` +
+      (remaining > 0 ? `; still short by ~${gib(remaining)} GiB` : ""),
   };
 }
 
@@ -163,10 +167,13 @@ export function cpuMoeRetryOptions<T extends { cpuMoe?: CpuMoePreference; signal
   layers: number,
   err: unknown,
 ): (T & { cpuMoe: "off" }) | null {
-  if (layers <= 0) return null;
+  if (!Number.isSafeInteger(layers) || layers <= 0) return null;
   if (opts.cpuMoe !== "auto") return null;
   if (opts.signal?.aborted) return null;
-  if (err instanceof Error && err.name === "AbortError") return null;
+  if (!(err instanceof Error) || err.name === "AbortError" || err.name === "TimeoutError") return null;
+  const status = (err as { status?: number }).status;
+  if (status !== undefined && status !== 500 && status !== 507) return null;
+  if (!/out of (?:device |gpu )?memory|failed to allocate|(?:gpu|cuda|buffer) allocation failed|(?:unknown|unrecognized|invalid) (?:argument|option)[^\r\n]*--n-cpu-moe/i.test(err.message)) return null;
   return { ...opts, cpuMoe: "off" };
 }
 

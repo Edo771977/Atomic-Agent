@@ -148,3 +148,18 @@ describe("cpuMoeRetryOptions (one retry without the flag)", () => {
     expect(cpuMoeRetryOptions(retry, 12, boom)).toBeNull();
   });
 });
+
+it("withholds nonfinite expert estimates and avoids a retry for an invalid layer count", () => {
+  const malformed = header("fixture", { expert_count: 1e200, expert_feed_forward_length: 1e200 }, 32, 2048);
+  const bytes = 18.6e9;
+  const shape = moeShapeFromMetadata(malformed, bytes);
+  const decision = decideCpuMoeLayers({ ...base, shape, deviceBudgetBytes: -GIB });
+  expect({ layers: decision.layers, retry: cpuMoeRetryOptions({ cpuMoe: "auto" }, decision.layers, new Error("synthetic failure")) })
+    .toEqual({ layers: 0, retry: null });
+});
+
+it("reports the remaining shortfall when every expert layer has moved", () => {
+  const shape = { ...SHAPE, blockCount: 3, expertBytesPerLayer: GIB };
+  const decision = decideCpuMoeLayers({ ...base, shape, deviceBudgetBytes: -10 * GIB });
+  expect(decision.reason).toMatch(/still short/);
+});
