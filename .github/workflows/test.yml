@@ -40,11 +40,16 @@ concurrency:
 
 jobs:
   w102-cost:
-    name: W10.2 complete-step cost
+    name: W10.2 complete-step cost (${{ matrix.path }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        path: [grammar, skipped, native_tools]
     env:
       ATOMIC_AGENT_W102_COST_GATE: "1"
+      ATOMIC_AGENT_W102_COST_PATH: ${{ matrix.path }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -67,7 +72,7 @@ jobs:
       matrix:
         include:
           - label: default install
-            # The functional suite; the complete W10.2 cost matrix runs in its own gate.
+            # The functional suite; three required jobs cover the W10.2 cost matrix.
             drop_canvas: "false"
             scope: ""
           - label: no canvas
