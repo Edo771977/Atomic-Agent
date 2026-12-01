@@ -22,6 +22,7 @@ import { describeThinkLevel, parseThinkCommand } from "./think-command.js";
 import type { ReasoningLevel } from "../../llm/reasoning-levels.js";
 import { parseExportCommand, type ChatExportRequest } from "./export-command.js";
 import { parseSessionsArgs, type SessionsTrashRequest } from "../session-trash/session-trash-command.js";
+import { formatKeysHelp } from "./keys-help.js";
 
 export interface SlashDispatchCallbacks {
   onAbort(): void;
@@ -676,7 +677,7 @@ function formatSlashCommandHelp(): string {
         : "";
     return `  /${cmd.name}${aliasPart} — ${cmd.description}`;
   });
-  return ["slash commands:", ...lines].join("\n");
+  return ["slash commands:", ...lines, "", formatKeysHelp()].join("\n");
 }
 
 /**
