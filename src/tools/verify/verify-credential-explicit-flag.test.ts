@@ -7,6 +7,7 @@ import { buildVerifyRunTool } from "./verify-run.js";
 import { guardVerifyRun } from "./verify-run-guard.js";
 import { parseVerifyRunArgs } from "./verify-run-args.js";
 import { runVerify } from "./run-verify.js";
+import { VERIFY_TOOL_EXECUTION, type ToolExecutionContext } from "../../approval/tool-execution-context.js";
 
 vi.mock("./run-verify.js", () => ({ runVerify: vi.fn(async () => ({ ok: true, kind: "command", isolated: true, durationMs: 0, summary: "inert fixture" })) }));
 beforeEach(() => vi.clearAllMocks());
@@ -51,4 +52,6 @@ for (const level of [1, 5] as const) it.each(["argv", "shell"])(`verify requeste
   expect(seen[0]).toMatchObject({ oneShot: true });
   expect(add).not.toHaveBeenCalled();
   expect(runVerify).toHaveBeenCalledOnce();
+  const authorized = vi.mocked(runVerify).mock.calls[0]![0] as unknown as { [VERIFY_TOOL_EXECUTION]: ToolExecutionContext };
+  expect(authorized[VERIFY_TOOL_EXECUTION].explicitCredits).toBe(1);
 });

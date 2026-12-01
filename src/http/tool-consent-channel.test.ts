@@ -31,6 +31,8 @@ it("does not ask again after this execution's textual one-shot approval", async 
   const f = await fixture(true);
   expect(await requestToolConsent(f.record, ["import", "--help"], { startTime: "fixture" })).toBe(true);
   expect(f.prompts()).toBe(0);
+  expect(await requestToolConsent(f.record, ["config", "set", "inert.fixture", "1"], { startTime: "distinct-caller-fixture" })).toBe(true);
+  expect(f.prompts()).toBe(1);
 });
 it("never accepts a different execution id or a declined decision", async () => {
   const f = await fixture(false, false);

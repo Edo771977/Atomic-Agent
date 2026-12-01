@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,9 +8,10 @@ import { ApprovalGate } from "../approval/approval-gate.js";
 import { spawnAttestedCommand } from "../sandbox/spawn-attested-command.js";
 import { spawnToolRunner } from "../sandbox/tool-runner.js";
 import { buildOsShellTool } from "../tools/os/shell/shell.js";
+import * as guard from "../tools/os/shell-command-guard/index.js";
 
 const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
+afterEach(() => { vi.restoreAllMocks(); roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })); });
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "atag-cli-boundary-")); roots.push(root);
   const discoveryDir = join(root, "discovery");
@@ -54,7 +55,8 @@ it("refuses an unmarked real child when its registered runner has no consent cha
   const result = await collect(child);
   expect(result.code).toBe(77); expect(result.stdout).toBe("refused\n"); expect(result.stderr).toContain("consent");
 }, 30_000);
-it("a textual one-shot is reused once by the same real execution", async () => {
+it.each([false, true])("a textual one-shot is reused once by the same real execution (explicit fixture=%s)", async explicit => {
+  if (explicit) vi.spyOn(guard, "checkShellCommandGuard").mockReturnValue({ action: "approval_required", rule: "fixture.explicit", reason: "inert fixture", requireExplicitDecision: true });
   const f = fixture(); let prompts = 0;
   const gate = new ApprovalGate({ level: 5, emit: req => { prompts++; gate.resolve({ approvalId: req.approvalId, approved: true }); } });
   const context = createToolExecution({ approvals: gate, sessionId: "fixture", tool: "os.shell.run", workdir: f.root, stateDir: f.root, discoveryDir: f.discoveryDir, signal: new AbortController().signal });
