@@ -28,10 +28,10 @@ import { MAX_DECK_IMAGE_BYTES } from "./pptx-budget.js";
 const TOOL = OS_FS_WRITE_PPTX_CONTRACT.name;
 
 /**
- * The same option bag `os.fs.write` gets (`fsMutation` in
- * `registerOsTools`): the restore store, the turn's request and the
- * fan-out's declared inputs decide whether an existing deck may be
- * replaced and keep a copy of it when it is.
+ * The same option bag `os.fs.write` gets (`fsMutation` in `registerOsTools`):
+ * restore and declared inputs decide whether a deck can be replaced.
+ * Progress uses the request-owned ToolContext capability, never a global
+ * emitter or arbitrary host callback in this option bag.
  */
 export type OsFsWritePptxOptions = FsDangerousToolOptions;
 
@@ -80,7 +80,7 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
         if (refused !== null) return refuseInputReplacement(TOOL, refused);
       }
       const images = await loadImages(spec, ctx.workingDir, ctx.signal);
-      const built = await buildPptx({ spec, images, signal: ctx.signal });
+      const built = await buildPptx({ spec, images, signal: ctx.signal, ...(ctx.officePublication === undefined ? {} : { progress: ctx.officePublication }) });
 
       await requireFsApproval(
         options,
@@ -105,6 +105,7 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
 
       ctx.signal.throwIfAborted();
       await checkDestinationVersion(absolute, destination);
+      ctx.officePublication?.approveSlides();
 
       // Re-read the unchanged approved file for the restore copy. A save
       // or replacement while the prompt was pending requires a fresh call.
