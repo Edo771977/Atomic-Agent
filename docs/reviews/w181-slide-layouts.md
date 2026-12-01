@@ -98,6 +98,26 @@ can still change in the narrow interval after the last check and before rename.
 Changed destinations observed across approval or temporary writing are refused;
 the previous original filename/restore bytes are not silently reused after a save.
 
+## First independent review: two P2 corrections
+
+The independent Codex review of `c0ebc077f2e9e22144da09da0d823abe1861d2fd`
+confirmed the earlier gates and 713 selected tests, but reproduced two additional
+invariants. These are regressions distinct from the documented final filesystem
+race window and Windows ACL behavior. Each has a separate correction commit and
+a permanent control added before its production fix.
+
+| Problem and commit | Observed failure before correction | Corrected behavior |
+| --- | --- | --- |
+| Cancellation after the final awaited inspection — `40b02a3e6802a1bbb20c7972ff04ef0398c32c05` | `does not publish when cancellation arrives during the final destination inspection` aborted in the last `lstat` after the temporary handle closed, yet returned `published` | Recheck the signal immediately after `await checkDestinationVersion`, before rename. The call rejects and leaves no deck or temporary file |
+| Temporary pathname reused after rename — `fdb1c042730c901622cf4347e465281a699f9571` | `preserves a concurrent file reusing the temporary path after publication` injected a sentinel after the real rename. The writer returned success but the sentinel read failed with ENOENT | Successful rename transfers ownership: clear `temporaryOwned` before leaving the try block. A subsequent file using the released pathname remains untouched |
+
+All ten permanent writer-boundary cases pass after these fixes. The reviewer's
+external `writer-invariants.test.mjs` was also executed with `node --test` against
+the corrected writer: three controls plus both invariants pass, zero failures or
+skips. The external reviewer directory and its source files were not modified.
+The new head still requires a second independent review and fresh CI; these
+implementation checks do not constitute an approval. W18.1a remains waiting.
+
 ## Verification
 
 Use Node >=25.7 and `npm ci`. All targeted Vitest commands use one worker and
