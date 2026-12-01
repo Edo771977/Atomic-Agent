@@ -1,4 +1,4 @@
-import { ModelError } from "./llm-failures.js";
+import { LlmFailure, ModelError } from "./llm-failures.js";
 
 /** How far down a `cause` chain the model failure is looked for. */
 const MAX_CAUSE_DEPTH = 6;
@@ -24,7 +24,11 @@ const MAX_CAUSE_DEPTH = 6;
 export function isRepeatedModelLoop(error: unknown): boolean {
   let current: unknown = error;
   for (let depth = 0; depth < MAX_CAUSE_DEPTH; depth += 1) {
-    if (current instanceof ModelError) return current.repeatedCut === "loop";
+    // A canonical outer failure owns the report. An older model loop
+    // in its cause chain cannot hide a transport, grammar or tool error.
+    if (current instanceof LlmFailure) {
+      return current instanceof ModelError && current.reason === "truncated" && current.repeatedCut === "loop";
+    }
     if (!(current instanceof Error)) return false;
     current = (current as { cause?: unknown }).cause;
   }

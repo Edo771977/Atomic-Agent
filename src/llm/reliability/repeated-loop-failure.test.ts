@@ -11,12 +11,13 @@ const cut = (repeatedCut?: "loop" | "cut") =>
 describe("isRepeatedModelLoop (ATO-1678)", () => {
   it("leaves out only a model that looped again after the retry named the loop", () => {
     expect(isRepeatedModelLoop(cut("loop"))).toBe(true);
-    expect(isRepeatedModelLoop(new GrammarError("wrapped", "", { cause: cut("loop") }))).toBe(true);
+    expect(isRepeatedModelLoop(new Error("wrapped", { cause: cut("loop") }))).toBe(true);
   });
 
   it("keeps reporting a first loop, a repeated cut that did not loop, and other errors", () => {
     expect(isRepeatedModelLoop(cut())).toBe(false);
     expect(isRepeatedModelLoop(cut("cut"))).toBe(false);
+    expect(isRepeatedModelLoop(new GrammarError("wrapped", "", { cause: cut("loop") }))).toBe(false);
     expect(isRepeatedModelLoop(new Error("plain"))).toBe(false);
     expect(isRepeatedModelLoop(undefined)).toBe(false);
   });
