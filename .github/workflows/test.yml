@@ -235,7 +235,7 @@ jobs:
   windows-core:
     name: Windows core reliability
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       # Apply to checkout and every child Git process without changing machine configuration.
       GIT_CONFIG_COUNT: "1"
