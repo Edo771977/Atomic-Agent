@@ -180,6 +180,8 @@ export function parseOutcomeRow(line: string): FusionOutcomeRow | null {
   if (hasSpeedMetadata &&
     (typeof row.tokensPerSecond !== "number" || !Number.isFinite(row.tokensPerSecond) || row.tokensPerSecond <= 0 ||
       (row.speedBasis !== undefined && row.speedBasis !== "decode" && row.speedBasis !== "request-wall") ||
+      // New provenance is atomic; rows predating both fields remain readable.
+      ((row.speedProviderId !== undefined) !== (row.speedIdentity !== undefined)) ||
       (row.speedProviderId !== undefined && (typeof row.speedProviderId !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(row.speedProviderId))) ||
       (row.speedIdentity !== undefined && (typeof row.speedIdentity !== "string" || !/^[a-f0-9]{64}$/.test(row.speedIdentity))))) {
     delete row.tokensPerSecond;

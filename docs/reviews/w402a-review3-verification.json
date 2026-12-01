@@ -1,0 +1,148 @@
+{
+  "work": "W40.2a / second independent review follow-up",
+  "reviewedHead": "eadd728851ec1c132b23b8435db7ccdb34bdc37e",
+  "reviewUrl": "https://github.com/Edo771977/Atomic-Agent/pull/367#issuecomment-7307741625",
+  "R8Commit": "dd926544179b3034c0c59ebdca44156baf9c62de",
+  "R9Commit": "commit containing this report",
+  "corrections": [
+    {
+      "finding": "R8",
+      "redSource": "eadd728851ec1c132b23b8435db7ccdb34bdc37e",
+      "redFailures": 4,
+      "redPassed": 1,
+      "greenPassed": 5,
+      "greenFailed": 0,
+      "redTests": [
+        {
+          "file": "src/tools/fusion/fusion-delegate.test.ts",
+          "test": "W40.2a measured worker throughput W40.2a R8 omits the real adapter's automatic fallback from planner and journal with label openrouter/auto"
+        },
+        {
+          "file": "src/tools/fusion/fusion-delegate.test.ts",
+          "test": "W40.2a measured worker throughput W40.2a R8 omits the real adapter's automatic fallback from planner and journal with label openrouter"
+        },
+        {
+          "file": "src/tools/fusion/leg-speed.test.ts",
+          "test": "W40.2a R8 automatic adapter fallback omits an automatic adapter default with configured label openrouter/auto while retaining accounting"
+        },
+        {
+          "file": "src/tools/fusion/leg-speed.test.ts",
+          "test": "W40.2a R8 automatic adapter fallback omits an automatic adapter default with configured label openrouter while retaining accounting"
+        }
+      ],
+      "testFiles": [
+        "src/tools/fusion/leg-speed.test.ts",
+        "src/tools/fusion/fusion-delegate.test.ts"
+      ],
+      "command": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/tools/fusion/leg-speed.test.ts src/tools/fusion/fusion-delegate.test.ts -t \"W40.2a R8\""
+    },
+    {
+      "finding": "R9",
+      "redSource": "dd926544179b3034c0c59ebdca44156baf9c62de",
+      "redFailures": 4,
+      "redPassed": 2,
+      "greenPassed": 6,
+      "greenFailed": 0,
+      "redTests": [
+        {
+          "file": "src/tools/fusion/outcome-journal.test.ts",
+          "test": "fusion outcome log (ATO-949) W40.2a R9 strips a half-written provenance pair {\"speedProviderId\":\"cloud\"} without losing the legacy outcome"
+        },
+        {
+          "file": "src/tools/fusion/outcome-journal.test.ts",
+          "test": "fusion outcome log (ATO-949) W40.2a R9 strips a half-written provenance pair {\"speedIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"} without losing the legacy outcome"
+        },
+        {
+          "file": "src/tools/fusion/outcome-journal.test.ts",
+          "test": "fusion outcome log (ATO-949) W40.2a R9 strips half-written provenance {\"speedProviderId\":\"cloud\"} in real compaction"
+        },
+        {
+          "file": "src/tools/fusion/outcome-journal.test.ts",
+          "test": "fusion outcome log (ATO-949) W40.2a R9 strips half-written provenance {\"speedIdentity\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"} in real compaction"
+        }
+      ],
+      "testFiles": [
+        "src/tools/fusion/outcome-journal.test.ts"
+      ],
+      "command": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/tools/fusion/outcome-journal.test.ts -t \"W40.2a R9\""
+    }
+  ],
+  "wholeFiles": {
+    "files": 18,
+    "passed": 454,
+    "failed": 0,
+    "skipped": 0,
+    "testFiles": [
+      "scripts/run-windows-core-tests.test.ts",
+      "src/tools/subagent-deferred.test.ts",
+      "src/agent/step/step-answer-continuation.test.ts",
+      "src/tools/fusion/escalation-snapshot-pricing.test.ts",
+      "src/tools/fusion/fusion-delegate.outcome-log.test.ts",
+      "src/tools/fusion/fusion-delegate.test.ts",
+      "src/tools/fusion/fusion-resume-accounting.test.ts",
+      "src/tools/fusion/leg-speed.test.ts",
+      "src/tools/fusion/outcome-journal.test.ts",
+      "src/tools/fusion/outcome-log.test.ts",
+      "src/tools/fusion/turn-budget.test.ts",
+      "src/tools/fusion/turn-receipt.subscription-cli.test.ts",
+      "src/tools/fusion/turn-receipt.test.ts",
+      "src/tools/fusion/worker-result.test.ts",
+      "src/tools/fusion/worker-runner-core.test.ts",
+      "src/tools/fusion/worker-runner-origin.test.ts",
+      "src/tools/fusion/worker-tool-policy.test.ts",
+      "src/llm/provider/openai/openai-normalise-response.test.ts"
+    ],
+    "command": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 scripts/run-windows-core-tests.test.ts src/tools/subagent-deferred.test.ts src/agent/step/step-answer-continuation.test.ts src/tools/fusion/escalation-snapshot-pricing.test.ts src/tools/fusion/fusion-delegate.outcome-log.test.ts src/tools/fusion/fusion-delegate.test.ts src/tools/fusion/fusion-resume-accounting.test.ts src/tools/fusion/leg-speed.test.ts src/tools/fusion/outcome-journal.test.ts src/tools/fusion/outcome-log.test.ts src/tools/fusion/turn-budget.test.ts src/tools/fusion/turn-receipt.subscription-cli.test.ts src/tools/fusion/turn-receipt.test.ts src/tools/fusion/worker-result.test.ts src/tools/fusion/worker-runner-core.test.ts src/tools/fusion/worker-runner-origin.test.ts src/tools/fusion/worker-tool-policy.test.ts src/llm/provider/openai/openai-normalise-response.test.ts",
+    "environment": "native Windows, single worker; child-process and loopback fixtures, no external inference/network"
+  },
+  "verifiedCodeBlobs": {
+    "src/tools/fusion/measurement-identity.ts": "3ccb8c758a469c895a1d359c9bc253ab4007df5a",
+    "src/tools/fusion/worker-result.ts": "02886818f896c8913389207ed2092cb89bd910f5",
+    "src/tools/fusion/outcome-journal.ts": "eb95ea95884dc381c2b2c880f9307ef813607987",
+    "src/tools/fusion/leg-speed.test.ts": "cc887062e003a7d9698105140c21bce38dd53354",
+    "src/tools/fusion/fusion-delegate.test.ts": "d71c690b8c815326d4f312bd3f32a52d1c8c61f1",
+    "src/tools/fusion/outcome-journal.test.ts": "9352199aaea0c1cd022696887f27f9daa309efea"
+  },
+  "scope": {
+    "providerOrPolicyProductionChanges": false,
+    "usageAccountingChanges": false,
+    "C1eEnabled": false,
+    "W271FilesChanged": false,
+    "W402bStarted": false,
+    "paidInferenceOrEval": false,
+    "independentEvidenceModified": false,
+    "manifestChanges": false
+  },
+  "publication": {
+    "condition": "Check #351 immediately before publishing. If still open, keep this candidate local. If merged, integrate origin/main once and preserve both manifest tests. Never import unmerged #351.",
+    "stateAtPreparation": "held locally, #351 open",
+    "reviewRequired": true,
+    "mergeOrAutoApproval": false
+  },
+  "checks": {
+    "lint": 0,
+    "imports:check": 0,
+    "typecheck:tests": 0,
+    "quarantine:check": 0,
+    "git diff --check": 0,
+    "docs:check": 0
+  },
+  "testTypes": {
+    "roots": 5665,
+    "testTsx": 133,
+    "explicitDebtDiagnostics": 665,
+    "newErrors": 0,
+    "newAllowances": 0
+  },
+  "imports": {
+    "modules": 2826,
+    "localEdges": 11860,
+    "runtimeCycles": 0,
+    "exceptions": 0
+  },
+  "setup": {
+    "npmCi": "Passed previously; dependency manifests and lockfile unchanged in this follow-up.",
+    "authorAndCommitter": "209531336+Edo771977@users.noreply.github.com",
+    "scriptsTypes": "No new script/manifest changes. Prior script types passed; full runtime manifest tests rerun here."
+  }
+}
