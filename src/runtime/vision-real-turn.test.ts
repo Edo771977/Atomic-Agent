@@ -8,6 +8,8 @@ import { FakeBrowserBackend } from "../http/test-harness.js";
 import * as images from "../tools/vision/load-image.js";
 import { createAgentRuntime } from "./bootstrap.js";
 import { LLAMA3_PROPS } from "../llm/model-profile.fixtures.js";
+import { DEFAULT_TOOL_DESCRIPTORS } from "../prompt/tool-descriptors.js";
+import { descriptorsToOpenAiTools } from "../llm/provider/openai/openai-tool-call-adapter.js";
 import { upsertLlmProvider, setActiveTextProviderInConfig } from "../config/llm-provider-commands.js";
 
 describe("vision through a real runTurn and HTTP transport", () => {
@@ -182,6 +184,19 @@ describe("vision through a real runTurn and HTTP transport", () => {
     const imageCalls = traffic.filter(body => JSON.stringify(body.messages ?? []).includes("image_url"));
     expect(traffic.filter(body => body.tools?.length).every(body => body.model === "vis-2")).toBe(true);
     expect(imageCalls.map(body => body.model)).toEqual(["vis-2"]);
+    // This suite uses the real current catalog, separately from the historical
+    // parity fixture. Check the entire native tool payload on both transports.
+    const textCalls = traffic.filter(body => body.tools?.length);
+    expect(textCalls.length).toBeGreaterThan(0);
+    const expectedTools = descriptorsToOpenAiTools(runtime.toolDescriptors);
+    for (const body of textCalls) expect(JSON.stringify(body.tools)).toBe(JSON.stringify(expectedTools));
+    const pptx = DEFAULT_TOOL_DESCRIPTORS.find(tool => tool.name === "os.fs.write_pptx")!;
+    const wirePptx = expectedTools.find(tool => (tool.function as { name?: string }).name === "os__fs__write_pptx")!;
+    expect(wirePptx.function).toMatchObject({ description: `${pptx.summary}\nArgs: ${pptx.argsSchema}`, parameters: {
+      properties: { slides: { items: { properties: { layout: {
+        type: "string", enum: ["title", "bullets", "two-column", "quote", "big-number", "image-full", "chart"],
+      } } } } },
+    } });
   });
 
   it.each([false, true])("refuses txt-1 before reading the image (streaming=%s)", async streaming => {

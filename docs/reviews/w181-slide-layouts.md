@@ -157,6 +157,39 @@ fix. Main's CI Windows timeout changes, tests and other series' documentation
 were retained without manual rewrites. The new head requires fresh delta review
 and CI; the earlier positive verdict remains tied to its old SHA.
 
+## Windows vision/text historical parity
+
+Run `46618910339`, Windows job `142543330600`, failed 16 cases at the
+`vision-text-main-parity.test.ts` reference assertion (13,408 passed, 46 skipped).
+The focused unmodified suite reproduced **16 failures / 3 passes** before the
+fix. This was another historical catalog input mismatch, not a routing or image
+policy change. The historical corpus belongs to
+`314fa30274608091cd9b59b8c231870350904388`, not the later W10 baseline by assumption.
+
+A detached checkout of that exact commit executed the catalog export with
+disposable state and shared-skill discovery disabled. All 123 descriptors,
+including their JSON schemas and order, serialized identically to the existing
+immutable fixture (`dc21fb73ca7de7f6ac0a0b4d6898e680011215f79a723941e2af00b55e44da82`).
+Only `os.fs.write_pptx` differs from the current catalog: the escaped summary
+adds 214 bytes, and the native tool payload adds 456 bytes. These reconstruct
+exactly the CI deltas: llama 59,683 → 59,897; native requests 107,180 → 107,850.
+
+The historical test now supplies that complete catalog at its module input,
+including matching descriptor lookups. Runtime assembly, prompt builders,
+provider routing and real loopback HTTP transports remain production code.
+All 19 original cases still compare the complete normalized request hash,
+byte count, roles, tools and errors with the original corpus. The corpus blob
+remains `6ddcb7cc7da3659759445033a6c1958dd2d6a10d`; no golden or expectation was
+rebaselined and no production file changed.
+
+Separately, `vision-real-turn.test.ts` uses the real current catalog and checks
+the entire serialized native tool payload on unary and streaming turns, the
+current PPTX summary/args and all seven layout enum values. Its existing real
+llama, Shield, pixel-read and model-routing checks remain. Together with the
+four explicit current-PPTX prompt/prefix/wire tests, this prevents the historical
+fixture from replacing coverage of the shipped catalog. W16 can reuse the same
+historical module mock and fixture without filtering live `conversation.history`.
+
 Use Node >=25.7 and `npm ci`. All targeted Vitest commands use one worker and
 inert fixtures. The final gate and Windows classification are recorded with the
 PR's exact head; no independent approval or merge is claimed here.
@@ -166,5 +199,5 @@ npm run lint
 npm run imports:check
 npm run typecheck:tests
 npm run docs:check
-npx vitest run src/tools/os/pptx src/tools/os/ooxml src/tools/os/fs/fs-checkpoint-store.test.ts src/tools/os/fs/fs-checkpoint-targets.test.ts src/tools/read-scope/office-image-taint.test.ts src/tools/read-scope/read-scope-approval.test.ts src/tools/tool-contract-conformance.test.ts src/tools/os/os-tools.test.ts src/agent/tool-resource-class.test.ts src/llm/grammar/build-grammar.test.ts src/llm/grammar/text-contract.test.ts src/llm/provider/openai/strict-tool-schema.test.ts src/prompt --maxWorkers=1
+npx vitest run src/tools/os/pptx src/tools/os/ooxml src/tools/os/fs/fs-checkpoint-store.test.ts src/tools/os/fs/fs-checkpoint-targets.test.ts src/tools/read-scope/office-image-taint.test.ts src/tools/read-scope/read-scope-approval.test.ts src/tools/tool-contract-conformance.test.ts src/tools/os/os-tools.test.ts src/agent/tool-resource-class.test.ts src/llm/grammar/build-grammar.test.ts src/llm/grammar/text-contract.test.ts src/llm/provider/openai/strict-tool-schema.test.ts src/prompt src/runtime/vision-text-main-parity.test.ts src/runtime/vision-real-turn.test.ts --maxWorkers=1
 ```
