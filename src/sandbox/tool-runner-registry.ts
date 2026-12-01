@@ -26,15 +26,20 @@ export function ownerOnlyPath(path: string, directory: boolean): boolean {
     if (stat.isSymbolicLink() || (directory ? !stat.isDirectory() : !stat.isFile())) return false;
     if (process.platform === "win32") {
       const encoded = Buffer.from(path, "utf8").toString("base64");
-      return runWindowsProbe(`$ErrorActionPreference='Stop'
+      const result = runWindowsProbe(`$ErrorActionPreference='Stop'
 $p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${encoded}'))
 $a=[IO.${directory ? "Directory" : "File"}]::GetAccessControl($p)
 $s=[Security.Principal.WindowsIdentity]::GetCurrent().User
 $r=$a.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])
-if($a.GetOwner([Security.Principal.SecurityIdentifier]) -ne $s -or @($r | Where-Object { $_.AccessControlType -eq 'Allow' -and $_.IdentityReference -ne $s }).Count) { exit 1 }`).trim() === "";
+if($a.GetOwner([Security.Principal.SecurityIdentifier]) -ne $s -or @($r | Where-Object { $_.AccessControlType -eq 'Allow' -and $_.IdentityReference -ne $s }).Count) { 'False' } else { 'True' }`).trim();
+      if (result !== "True" && result !== "False") throw new Error("Tool runner permissions are indeterminate");
+      return result === "True";
     }
     return stat.uid === process.getuid!() && (stat.mode & 0o777) === (directory ? 0o700 : 0o600);
-  } catch { return false; }
+  } catch (error) {
+    if (process.platform === "win32" && (error as NodeJS.ErrnoException).code !== "ENOENT") throw new Error("Tool runner permissions are indeterminate", { cause: error });
+    return false;
+  }
 }
 function restrictToolPath(path: string, directory: boolean): void {
   if (process.platform !== "win32") return;
@@ -82,6 +87,8 @@ export function findToolRunner(options: {
   pid?: number;
   platform?: NodeJS.Platform;
   isInJob?: (pid: number, job: string) => boolean;
+  /** Host-only seam for unavailable permission proof. */
+  ownerOnly?: typeof ownerOnlyPath;
 } = {}): ToolRunnerRecord | undefined {
   const dirs = (options.registryDirs ?? [toolRunnerDiscoveryDir()]).filter(dir => {
     try { return readdirSync(dir).some(name => /^[a-f0-9]{32}\.json$/.test(name)); } catch { return false; }
@@ -89,6 +96,7 @@ export function findToolRunner(options: {
   if (!dirs.length) return undefined;
   const pid = options.pid ?? process.pid;
   const platform = options.platform ?? process.platform;
+  const permissions = options.ownerOnly ?? ownerOnlyPath;
   const table = options.table ?? readProcessTable();
   const own = table.get(pid);
   const ancestors = new Map<number, number>();
@@ -107,16 +115,16 @@ export function findToolRunner(options: {
     if (!closest || depth < closest.depth || nestedJob) closest = { record, depth };
   };
   for (const dir of dirs) {
-    if (!ownerOnlyPath(dir, true)) continue;
+    if (!permissions(dir, true)) continue;
     for (const name of readdirSync(dir).filter(name => /^[a-f0-9]{32}\.json$/.test(name))) {
-      let verifiedOwner = false;
+      let liveCandidate = false;
       try {
         const record = readRecord(join(dir, name));
         if (!record || table.get(record.pid)?.startTime !== record.startTime) continue;
+        liveCandidate = true;
         // Reject stale identities before the expensive Windows ACL probe. The
         // parsed bytes are not authority until this permission check succeeds.
-        if (!ownerOnlyPath(join(dir, name), false)) continue;
-        verifiedOwner = true;
+        if (!permissions(join(dir, name), false)) continue;
         if (platform === "win32" && record.job) {
           if ((options.isInJob ?? isProcessInToolJob)(pid, record.job)) accept(record);
           continue;
@@ -128,7 +136,7 @@ export function findToolRunner(options: {
       } catch {
         // Metadata parsing is untrusted; containment probes for a verified live
         // owner are authority checks and cannot turn errors into negative proof.
-        if (verifiedOwner) indeterminate = true;
+        if (liveCandidate) indeterminate = true;
       }
     }
   }

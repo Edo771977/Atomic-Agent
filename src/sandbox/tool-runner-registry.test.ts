@@ -74,6 +74,13 @@ it("refuses indeterminate Windows membership instead of treating probe failure a
   f.table.get(43)!.ppid = 1;
   expect(() => findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "win32", isInJob: () => { throw new Error("inert probe unavailable"); } })).toThrow(/indeterminate/i);
 });
+it("refuses unavailable permission proof for a parsed live identity", () => {
+  const f = fixture(); writeToolRunnerRecord(f.registry, f.record);
+  expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, ownerOnly: (_path, directory) => directory })).toBeUndefined();
+  expect(() => findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43,
+    ownerOnly: (_path, directory) => { if (!directory) throw new Error("inert permission probe unavailable"); return true; },
+  })).toThrow(/indeterminate/i);
+});
 it("recognizes a reparented POSIX process only in the runner's own session or group", () => {
   const f = fixture(); writeToolRunnerRecord(f.registry, f.record); f.table.get(43)!.ppid = 1;
   expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "darwin" })).toEqual(f.record);

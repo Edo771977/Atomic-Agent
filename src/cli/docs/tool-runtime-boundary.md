@@ -32,7 +32,7 @@ executions nest. A PID reused with a different start identity supplies no proof.
 Normal completion removes records; abnormal leftovers are ignored once their
 owner is dead or its identity differs. Every discovery record is examined,
 including live records after 4,096 stale entries. Cycles, depth exhaustion and
-unavailable containment probes retain already verified positive evidence;
+unavailable permission/containment probes retain already verified positive evidence;
 without positive evidence they refuse with exit 77 rather than identify an
 operator terminal. A successful negative membership check still permits an
 unrelated terminal. Linux process enumeration is bounded to 65,536 entries.
