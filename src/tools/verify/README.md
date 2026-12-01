@@ -10,6 +10,8 @@ Owner: src/tools/verify/
 - [verify-run-args.ts](verify-run-args.ts): argument parsing and bounds; errors name the field.
 - [run-verify.ts](run-verify.ts): `runVerify` / `runChecks` and the `VerifyRunResult` shape.
 - [verify-authorization.ts](verify-authorization.ts): the approval plan, shared by the tool and contract checks; only declared fields pass.
+
+The UI detector's scan and version guard verdicts propagate requireExplicitDecision to the approval plan. The one-shot decision follows that flag independently of the diagnostic rule name, including at level 5 and with saved allow rules, before any detector process starts.
 - [verify-checks.ts](verify-checks.ts): the assertion language. An unknown check fails; it never passes.
 - [run-page-kind.ts](run-page-kind.ts), [page-game-harness.ts](page-game-harness.ts), [page-screenshots.ts](page-screenshots.ts): the headless page run, its game harness and its screenshots.
 - [safe-regex.ts](safe-regex.ts): the regex policy of `matches` checks.

@@ -7,6 +7,8 @@ Owner: src/tools/os/shell-command-guard/
 
 Il riconoscimento testuale delle credenziali è una difesa in profondità. La provenienza visibile e gli argomenti dello stesso comando devono formare il testo protetto: la sola lettura di un ingresso non basta. Il testo di uno scrittore o il valore assegnato nella riga può contribuire anche soltanto il nome del programma. Le letture nominate dell'ambiente usano l'assegnazione di quel nome. L'analisi non legge contenuti dal disco, dall'ambiente o dai descrittori e non esegue le stringhe esaminate. La barriera a runtime resta prevista nella wave W5.3; questo guard non ne costituisce l'implementazione.
 
+L'integrazione con la regola del marcatore conserva entrambi i lettori. I motivi precisi delle credenziali mantengono la precedenza; reset e identità indeterminate richiedono comunque il flag esplicito, indipendentemente dal motivo visualizzato. I due moduli di binding restano distinti. Le fixture combinate verificano il rifiuto prima del dispatch a livelli 1 e 5, anche con allow salvato.
+
 ## Limiti noti del riconoscimento testuale
 
 La copertura è parziale e non equivale a un interprete delle shell o a una verifica del comportamento del processo:

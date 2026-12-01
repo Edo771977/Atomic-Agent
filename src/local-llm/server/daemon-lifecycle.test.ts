@@ -19,6 +19,13 @@ vi.mock("node:child_process", () => ({
   execSync: execSyncMock,
   execFile: execFileMock,
 }));
+const registrationMock = vi.hoisted(() => vi.fn(async () => undefined));
+// These launch fixtures return synthetic PIDs. OS identity capture is covered by
+// the native registered-identity suite, rather than probing unrelated host PIDs.
+vi.mock("./engine-pid-identity.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./engine-pid-identity.js")>();
+  return { ...actual, recordEnginePid: registrationMock };
+});
 /** Physical RAM as the launch reads it (`os.totalmem`); 16 GB unless a test says otherwise. */
 const totalmemMock = vi.hoisted(() => vi.fn(() => 16 * 1024 ** 3));
 vi.mock("node:os", async (importOriginal) => {
@@ -1139,6 +1146,24 @@ describe("managed launch requires an api key (#582)", () => {
     spawnMock.mockReset();
     delete process.env.ATOMIC_AGENT_LLAMA_API_KEY;
     resetConfigCache();
+  });
+
+  it.each(["chat", "embedding"] as const)("abandons the %s child if identity registration fails with ENOSPC", async role => {
+    const dataDir = mkdtempSync(`${tmpdir()}/registration-enospc-`);
+    const pid = 99123;
+    const kill = vi.spyOn(process, "kill").mockImplementation(() => true);
+    try {
+      stageBackend(dataDir);
+      spawnMock.mockReturnValue(fakeChild(pid));
+      vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("ECONNREFUSED"); }));
+      registrationMock.mockRejectedValueOnce(Object.assign(new Error("registration full"), { code: "ENOSPC" }));
+      const start = role === "chat"
+        ? startDaemon({ dataDir, engine: "llama-server", modelId: "qwen-3.5-4b", port: 19099, device: "cpu", throughputProbe: false })
+        : startEmbeddingDaemon({ dataDir, engine: "llama-server", modelId: "nomic-embed-text-v1.5", port: 19099, device: "cpu" });
+      await expect(start).rejects.toMatchObject({ code: "ENOSPC" });
+      expect(kill).toHaveBeenCalledWith(pid, "SIGKILL");
+      expect(existsSync(role === "chat" ? resolvePidFilePath(dataDir) : resolveEmbeddingPidFilePath(dataDir))).toBe(false);
+    } finally { kill.mockRestore(); rmSync(dataDir, { recursive: true, force: true }); }
   });
 
   function stageBackend(dataDir: string): void {
