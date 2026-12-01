@@ -50,5 +50,35 @@
     "#1570",
     "#282",
     "W16.2"
-  ]
+  ],
+  "independentReviewCorrections": {
+    "reviewedCommit": "deb9245a75fa57da4f9c57815ce7f6097262cea1",
+    "testedProductionCommit": "5f94082583b182acd319ca52e1926742201ac004",
+    "confirmationFix": {
+      "commit": "2dcb9b80cf1f431497fb1ab8130c87c11388214d",
+      "red": "three out-of-order callback/root-reducer confirmations and one unconfirmed direct apply fail before correction",
+      "greenFocused": 115
+    },
+    "lateErrorsFix": {
+      "commit": "5f94082583b182acd319ca52e1926742201ac004",
+      "red": "seven preview/apply error tests fail after the first correction, including A-B-A, newer choice and reborn same id",
+      "positiveControls": "current-view preview/apply exceptions remain visible"
+    },
+    "gates": {
+      "lint": "passed",
+      "imports:check": "passed; 2821 modules, 11860 local edges, zero runtime cycles/exceptions",
+      "typecheck:tests": "passed; no new errors against 665 explicit debt diagnostics",
+      "docs:check": "passed"
+    },
+    "vitest": {
+      "command": "npx vitest run src/runtime/session-rewind-service.test.ts src/runtime/session-rewind-contract.test.ts src/runtime/turn-controller.test.ts src/session/session-rewind.test.ts src/session/session-truncate.test.ts src/http/route-session-rewind.test.ts src/http/route-session-rewind-io.test.ts src/http/route-session-rewind-lock.test.ts src/http/named-session-visibility.test.ts src/tui/chat-orchestrator-rewind.test.ts src/tui/rewind src/tui/submit-handler.test.ts src/tui/app-key-bindings.test.ts src/tui/backdrop-dismissal.test.ts src/tui/commands src/tui/menu scripts/run-windows-core-tests.test.ts --maxWorkers=1",
+      "files": 34,
+      "passed": 719,
+      "failed": 0,
+      "skipped": 1,
+      "skipReason": "ELOOP symlink fixture requires Windows Developer Mode or administrator privileges"
+    },
+    "sharedRuntimeHttpSessionCodeUnchanged": true,
+    "status": "awaiting-new-independent-review; not merged"
+  }
 }
