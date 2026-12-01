@@ -19,6 +19,8 @@ Prompt-budget and truncation tags report numeric token counts for the failed req
 
 [Grammar failure tags](grammar-failure-tag.ts) add `grammar_path` (`server_refused_grammar`, `server_refused_request`, `parse_failed`, `repair_failed`) to a `GrammarError` and, for `repair_failed`, `grammar_skipped` (`yes` / `no`), outside the fingerprint (ATO-2422).
 
+The `failure_owner` tag on an LLM HTTP refusal is one of `person`, `ours`, `provider` or `unknown`. Account attribution requires an HTTP(S) URL belonging to a known cloud provider and a matching status or structured provider code. A structured parameter or schema error can identify a request the agent built. Status 408 and 5xx identify provider failures. Other cases remain unknown. The tag is diagnostic and leaves the fingerprint and reporting decisions unchanged. [Ownership classifier](failure-owner.ts).
+
 Checks: `npx vitest run src/error-reporting` when tests are present; `npm run lint`; `npm run docs:check`.
 
 The serve key joins the same exact-value masker through the in-memory [process registry](process-secrets.ts), including keys from `--api-key-file` or `--api-key-stdin`. The fork keeps independent, releasable registrations for each server rather than replacing a global label; runtime export/report consumers and low-level output masking share those registrations. Removing `ATOMIC_AGENT_API_KEY` from `process.env` prevents subsequent child inheritance. `unsetenv` does not erase the original operating-system environment block, readable for example via `/proc/<pid>/environ` or `ps eww`. Prefer stdin or an owner-only file with the environment variable absent. This does not resolve the inherited-owner credential boundary documented in [fork #235](https://github.com/Edo771977/Atomic-Agent/pull/235).
