@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
+import { PRE_W16_W18_TOOL_DESCRIPTORS } from "../../llm/grammar/fixtures/pre-w16-w18-tool-descriptors.js";
 import { compressToolResult } from "../../compressor/result-compressor.js";
 import { createEmptySessionState } from "../../session/session-state.js";
 import { SlotManager } from "../../llm/slot-manager.js";
@@ -44,7 +45,12 @@ function fixture(execute: Executor, content: string, path: Path, qwen = false, r
   const registry = new ToolRegistry();
   for (const descriptor of DEFAULT_TOOL_DESCRIPTORS) registry.register({ name: descriptor.name, description: "inert catalog", readonly: true,
     run: async () => { throw new Error("dispatch must stay behind the spy"); } });
-  expect(registry.list()).toHaveLength(123);
+  // Exercise the real current catalog on both executors; the only new identifier is W16.1.
+  const expectedNames = [...PRE_W16_W18_TOOL_DESCRIPTORS.map(tool => tool.name), "conversation.history"].sort();
+  expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(124);
+  expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(124);
+  expect(registry.list().map(tool => tool.name).sort()).toEqual(expectedNames);
+  expect(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name).sort()).toEqual(expectedNames);
   const dispatch = vi.spyOn(registry, "invoke").mockImplementation(async (name, args) =>
     compressToolResult({ tool: name, status: "ok", output: name === "reply" ? String(args.text) : "inert" }));
   let requests = 0;
@@ -197,6 +203,7 @@ describe("sixth review: parity outside the retained guarantees", () => {
     `${"prose ".repeat(50_000)}{"action":"os.shell.run","action_input":{"cmd":"fixture only"}}${" prose".repeat(50_000)}`,
     'A 27" monitor: [{"tool":"browser.tabs","args":{"action":"list"}}] is only an example.',
     'He said "hi, then cited [{"tool":"browser.tabs","args":{"action":"list"}}] as an example.',
+    '[{"tool":"conversation.history","args":{"from":0}}]',
   ];
   for (const path of paths) it.each(corpus.map((text, index) => ({ text, index })).filter(({ index }) =>
     // These are precisely the retained skipped-prose behavior change.

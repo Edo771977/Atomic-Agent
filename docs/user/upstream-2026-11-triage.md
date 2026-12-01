@@ -446,7 +446,7 @@ Le righe B/C sotto danno il requisito concreto della singola PR. Si applicano in
 | [#1757](https://github.com/AtomicBot-ai/atomic-agent/pull/1757) (w9) | S: `39fdb984d16345d1cfc83ab81a35a9e180620482` → `e89843ace994c2340cab0d746026ad703e847589`<br>M: `38453db2c8fb3ece2a3de8a2f80f96d5a28aa189` | **10 file**<br>`src/agent/agent-contract.ts`<br>`src/http/ag-ui-events.ts`<br>`src/http/openai-chat-completions.ts`<br>`src/tools/fusion/worker-runner-core.ts` | Propaga breve del task e modello negli eventi worker-started. | Coordinare con C1: filtrare eventi per chat/token, mascherare credenziali prima di SSE/AG-UI/TUI e mantenere i campi e l'attribuzione worker del fork. Il breve deve essere limitato e dato non fidato. |
 | [#1759](https://github.com/AtomicBot-ai/atomic-agent/pull/1759) (w9) | S: `a8ca7d90424f17a39480ec976d5e4878a170ab50` → `a29150e4c98423aa4654d038afc28e40cbddcccb` → `94fa5848230fc7ec20cd8e4bfa9a76a88fd40dca`<br>M: `5e0c1682b79907f5d283b8c3d85687d263211159` | **16 file**<br>`src/tools/fusion/worker-files-written.ts`<br>`src/tools/fusion/task-tree.ts`<br>`src/tools/fusion/branch-merge.ts`<br>`src/http/openai-chat-completions.ts` | Raccoglie file modificati e diffstat anche da split, tentativi falliti e risultato all-failed. | Dopo il coordinamento C1: integrare con journal, candidate delivery, prove e ricevute del fork; nessuna lista di path non autorizzati su SSE, e nessun file dichiarato consegnato senza merge verificato. [#1866](https://github.com/AtomicBot-ai/atomic-agent/pull/1866) completa la ripresa. |
 | [#1769](https://github.com/AtomicBot-ai/atomic-agent/pull/1769) (w10) | S: `6c05d8aa74ea9062df5369592b332c486ca44621` → `8153927f034f4f24cbe1293b415b356e54025a1c`<br>M: `0d5654b5853d8e481b18cdc9c6942fe0fc295b28` → `7a5e1e0deae6c511b4624c4555702049dbd5d12a` | **2 file**<br>`grammars/tool-call.gbnf`<br>`src/llm/grammar/build-grammar.test.ts` | La grammatica locale ammette wait/kill/jobs senza cmd; aggiorna il tetto di dimensione del test. | W19 con [#1792](https://github.com/AtomicBot-ai/atomic-agent/pull/1792), prima di [#1861](https://github.com/AtomicBot-ai/atomic-agent/pull/1861): mantenere array root, accordo parser/schema/native e controlli di ownership dei job anche per le forme senza cmd. Non aumentare i limiti di dispatch per far passare il test. |
-| [#1771](https://github.com/AtomicBot-ai/atomic-agent/pull/1771) (w10) | S: `8c3ba5d8fa6bcf5a33c9d0f4e1245f998766da87` → `48c9897bf4e58534a722cf3c976014854ce1519f` → `871a00ee157d7ad037344fb6a6b43b964c24dd88` → `36949a4fa01851c41720801a1c144e22dfc09c9d` → `9e283025f6f718dba74b5b7faddbe98abde5277f`<br>M: `6e87af1cec1490c43b7fa50d9df5c05b863ac780` → `a48e0739205b9c086835b314b35d9828c6b155fb` → `5d46ffc0392a0a44abd03a5372d0c03ace722fd0` → `4c9bdd41511e99368efa95e91121cc7fd1862fb8` | **18 file**<br>`src/tools/memory/conversation-history.ts`<br>`src/session/session-compaction.ts`<br>`src/runtime/composition/runtime-tool-catalog.ts`<br>`grammars/tool-call.gbnf` | conversation.history cerca e rilegge i record compattati della sola chat corrente. | W16: lettura vincolata a sessionId autentico, scope/taint e visibilitÃ  invariati, budget di byte oltre ai caratteri e record protetti. Seguito tematico di [#1570](https://github.com/AtomicBot-ai/atomic-agent/pull/1570), ma non ne corregge archivio/incognito/lock; evitare export degli archivi ([#281](https://github.com/Edo771977/Atomic-Agent/pull/281)). |
+| [#1771](https://github.com/AtomicBot-ai/atomic-agent/pull/1771) (w10) | S: `8c3ba5d8fa6bcf5a33c9d0f4e1245f998766da87` → `48c9897bf4e58534a722cf3c976014854ce1519f` → `871a00ee157d7ad037344fb6a6b43b964c24dd88` → `36949a4fa01851c41720801a1c144e22dfc09c9d` → `9e283025f6f718dba74b5b7faddbe98abde5277f`<br>M: `6e87af1cec1490c43b7fa50d9df5c05b863ac780` → `a48e0739205b9c086835b314b35d9828c6b155fb` → `5d46ffc0392a0a44abd03a5372d0c03ace722fd0` → `4c9bdd41511e99368efa95e91121cc7fd1862fb8` | **18 file**<br>`src/tools/memory/conversation-history.ts`<br>`src/session/session-compaction.ts`<br>`src/runtime/composition/runtime-tool-catalog.ts`<br>`grammars/tool-call.gbnf` | conversation.history cerca e rilegge i record compattati della sola chat corrente. | **W16.1 portata per revisione indipendente**, cinque S con `-x` ([riconciliazione e test](../reviews/w161-conversation-history.md)). W16: lettura vincolata a sessionId autentico, scope/taint e visibilitÃ  invariati, budget di byte oltre ai caratteri e record protetti. Seguito tematico di [#1570](https://github.com/AtomicBot-ai/atomic-agent/pull/1570), ma non ne corregge archivio/incognito/lock; evitare export degli archivi ([#281](https://github.com/Edo771977/Atomic-Agent/pull/281)). |
 | [#1772](https://github.com/AtomicBot-ai/atomic-agent/pull/1772) (w10) | S: `c03d7be740f71b45ac29b12da051485d1810a026` → `aa1f514effc401b5c6269f686f70028d051abee1`<br>M: `3874a39e2ed5b95f79a2dabfb9640de73a566d36` | **3 file**<br>`src/http/route-session-rewind.ts`<br>`src/http/route-session-rewind.test.ts`<br>`src/http/README.md` | Rewind files-only conserva chat e checkpoint; la preview dichiara filesOnly. | **Importata W17** in [#324](https://github.com/Edo771977/Atomic-Agent/pull/324) con `c03d7be7` e `aa1f514e`, ciascuno con `cherry-pick -x`. Files-only sotto il lock del turno, conservando chat, checkpoint, planHash/transcriptRev, skip, copie danneggiate e restore parziale. Scope admin e private/unknown invariati. Non riabilita #1570/#282. [Verifica e adattamenti](../reviews/w17-files-only.md). |
 | [#1773](https://github.com/AtomicBot-ai/atomic-agent/pull/1773) (w10) | S: `8cee33f71bed6b61239124c2b87df0df67e2fca2`<br>M: `f9464de0d1ad9cf0edab3a0ae65ce618dfd889c4` | **2 file**<br>`src/llm/run-mode/resolve-run-mode.ts`<br>`src/llm/run-mode/resolve-run-mode.test.ts` | Etichetta il worker sul proprio daemon con il modello effettivamente servito. | B7b con [#1745](https://github.com/AtomicBot-ai/atomic-agent/pull/1745): distinguere URL effettivo managed/esterno senza nuovi probe diretti; test su alias, LAN, scelta per turno e attribuzione nelle ricevute. |
 | [#1780](https://github.com/AtomicBot-ai/atomic-agent/pull/1780) (w10) | S: `74396137df9e33ae6a679748cd1c46b47714af99`<br>M: `5d6b9c881c917ef5730b0feefa6c1caac1b713f4` | **2 file**<br>`src/tasks/task-store.ts`<br>`src/runtime/incognito-sessions.test.ts` | Il boot elimina anche i task running recenti senza owner di una chat incognito morta. | **Importata W11.1** in [#309](https://github.com/Edo771977/Atomic-Agent/pull/309) con `74396137` (`-x`): ownerless recenti eliminati; owner vivo/illeggibile conservato senza modifiche. Transazione, retry/idempotenza, Fusion/spill e ricerca sentinelle su SQLite/WAL verificati. Il fork azzera le pagine private e compatta una volta per sweep; errori VACUUM/checkpoint non trattengono la chat e lasciano un marcatore senza contenuti per ritentare al boot successivo. |
@@ -534,7 +534,7 @@ Le righe B/C sotto danno il requisito concreto della singola PR. Si applicano in
 | [#1854](https://github.com/AtomicBot-ai/atomic-agent/pull/1854) (w10) | S: `e197b0cd76d01002459f51964aa38a86b56d7349`<br>M: `b93f5146cfc301358fb65200a29a347b3fe4d6ff` | **13 file**<br>`src/llm/reliability/model-completion-facts.ts`<br>`src/error-reporting/completion-facts-tags.ts`<br>`src/agent/step/step-parsing.ts` | Aggiunge forma della completion e tipo di server ai report di fallimento. | W31: campi enumerati e count-only, nessun testo di completion o nome arbitrario; rispetto offline/opt-out/incognito e vocabolario del fork [#280](https://github.com/Edo771977/Atomic-Agent/pull/280). |
 | [#1873](https://github.com/AtomicBot-ai/atomic-agent/pull/1873) (w10) | S: `80862796fa7669210f7b9ae64a956c06b9327628`<br>M: `bc597359acf90a5d3a8a5234934abf76e9515828` | **14 file**<br>`src/llm/llama-server-client.ts`<br>`src/llm/provider/openai/parse-sse-chunk.ts`<br>`src/runtime/composition/llm-failure-overflow.ts`<br>`src/error-reporting/` | Riconosce overflow nel flusso llama.cpp e classifica i rifiuti di contesto. | W31, parte mista: separare il valore del parser dall'invio analytics; mantenere framing SSE, limite di compattazione/retry e tag chiusi. Verificare assenza di contenuti raw e soppressioni offline/opt-out/incognito. |
 | [#1882](https://github.com/AtomicBot-ai/atomic-agent/pull/1882) (w10) | S: `fc15acf31d33712863197fd0e37567933c3e90eb`<br>M: `edc029250e0c877ed19bee2621ddaad6c8374b51` | **6 file**<br>`src/local-llm/core/core-versions.test.ts`<br>`src/local-llm/core/core-contract.test.ts`<br>`src/local-llm/core/core-sessions.ts`<br>`src/local-llm/core/core-video.ts` | Fissa Atomic Chat Core 0.24.10 e aggiorna il contratto delle sue sessioni/video/speculative. | W32: non aggiornare binari in questo triage. Verificare provenienza/hash e supporto Windows/CPU/GPU, compatibilitÃ  delle sessioni e rollback prima del pin del fork. |
-| [#1903](https://github.com/AtomicBot-ai/atomic-agent/pull/1903) (w10) | S: `aac750018e6f2f8f76ffa9b7d59b77eb5035859a` → `8a51cea1f0713adf10f45d7b5891c0217d2a95f6`<br>M: `45d338914033f7c5f1bbf1d9c5463efaabc2358e` → `f04d9b4e86ab3525b0245c3b8ac22c4c6e2ea588` | **8 file**<br>`src/llm/provider/subscription-cli/subscription-cli-errors.ts`<br>`src/error-reporting/subscription-cli-expected.ts`<br>`src/error-reporting/subscription-cli-failure-tag.ts` | Distingue refresh token, limiti di piano e di spesa Codex dagli errori da inviare a Sentry. | W31: import utile alla soppressione, mantenendo tassonomia e scrubbing [#274](https://github.com/Edo771977/Atomic-Agent/pull/274)/#280; niente credenziali/testo account nei report e nessuna nuova integrazione OAuth [#261](https://github.com/Edo771977/Atomic-Agent/pull/261). |
+| [#1903](https://github.com/AtomicBot-ai/atomic-agent/pull/1903) (w10) | S: `aac750018e6f2f8f76ffa9b7d59b77eb5035859a` → `8a51cea1f0713adf10f45d7b5891c0217d2a95f6`<br>M: `45d338914033f7c5f1bbf1d9c5463efaabc2358e` → `f04d9b4e86ab3525b0245c3b8ac22c4c6e2ea588` | **8 file**<br>`src/llm/provider/subscription-cli/subscription-cli-errors.ts`<br>`src/error-reporting/subscription-cli-expected.ts`<br>`src/error-reporting/subscription-cli-failure-tag.ts` | Distingue refresh token, limiti di piano e di spesa Codex dagli errori da inviare a Sentry. | W31.1: port dei due commit con trailer. Le condizioni di account vengono escluse prima della cattura; gli altri errori mantengono tassonomia e scrubbing [#274](https://github.com/Edo771977/Atomic-Agent/pull/274)/#280; niente credenziali/testo account nei report e nessuna nuova integrazione OAuth [#261](https://github.com/Edo771977/Atomic-Agent/pull/261). |
 
 Commit fuori dalle 109 catene funzionali (le tre PR contenitore sono già sopra):
 
@@ -596,7 +596,7 @@ Procedere una sottoserie alla volta; ogni riga numerata è un port separato, con
 | W15.1, launch | #1796 | Importato con token nominati limitati e legati al processo; credenziali owner/provider escluse dai client, pulizia su uscita/errore/segnale, rifiuto delle approvazioni senza presenter e classificazione del consenso singolo W5.1b. |
 | W15.2, run headless | #1816 | Dopo W15.1, W4.2 e C1 per ownership del turno. |
 | W15.3, version probe | #1904 | Dopo W15.2; OAuth #261 assente. |
-| W16, storia corrente | #1771 | Dopo W10.2 e #281; #1570 rimane rinviata. |
+| W16, storia corrente | #1771 | W16.1 portata per revisione indipendente dopo W10.2 e #281: cinque S con `-x`, [prove e limiti](../reviews/w161-conversation-history.md). #1570 e W16.2 rimangono rinviate. |
 | W17, files-only rewind | #1772 | Importata: lock comune, revisioni, scope e controlli di restore conservati. [Verifica](../reviews/w17-files-only.md). |
 | W18.1, slide | #1807 | Importata in #364 (`0cdfefb8f`), con review indipendenti e CI; writer/input/read/taint, budget post-layout e cancel conservati. W18.1a procede come seguito separato. [Prove](../reviews/w181-slide-layouts.md). |
 | W18.2, canvas | #1821 | Separata da slide; browser/active content ancora soggetti ai gate. |
@@ -907,7 +907,7 @@ Nessun seguito w11 esamina direttamente proxy #1609, MCP sandbox #1630, Hermes #
 
 | PR | Catena completa (SHA) | File principali e aree | Modifica | Raccomandazione |
 | --- | --- | --- | --- | --- |
-| [#1940](https://github.com/AtomicBot-ai/atomic-agent/pull/1940) | S: `cc2e40165981d021aa7184cdacaf611a33920610`<br>M: `cfedb8aa2e1b10092fa0ca480d11a845f9448405` | **5 file**<br>`src/error-reporting/llm-failure-tags.ts`<br>`src/local-llm/server/engine-exit-reason.ts` | Distingue model_unsupported da file modello danneggiato. | Nessun -x/patch equivalente w11. **W31.5a**. Valutare diagnosi e analytics separatamente: ragione chiusa, niente stderr/model name arbitrario; conservare W3.1 e offline/opt-out/incognito. Nessun bump Core necessario in questo triage. |
+| [#1940](https://github.com/AtomicBot-ai/atomic-agent/pull/1940) | S: `cc2e40165981d021aa7184cdacaf611a33920610`<br>M: `cfedb8aa2e1b10092fa0ca480d11a845f9448405` | **5 file**<br>`src/error-reporting/llm-failure-tags.ts`<br>`src/local-llm/server/engine-exit-reason.ts` | Distingue model_unsupported da file modello danneggiato. | **W31.5a portata con trailer**: la diagnosi e il tag accettano la sola nuova ragione chiusa model_unsupported. Valutare diagnosi e analytics separatamente: ragione chiusa, niente stderr/model name arbitrario; conservare W3.1 e offline/opt-out/incognito. Nessun bump Core necessario in questo triage. |
 | [#1942](https://github.com/AtomicBot-ai/atomic-agent/pull/1942) | S: `c374b52937a64948146ad597b165f86d2c494e85` → `da829dc6491d45566225fde61fd619b93c23c4df` → `0c242adfb58d41852fbfb190ffff0685eac2b79f`<br>M: `8e014023f10a531193784c28c0c6f668b71e7a8a` | **17 file**<br>`src/cli/serve-command.ts`<br>`src/error-reporting/error-reporter.ts`<br>`src/error-reporting/index.ts`<br>`src/error-reporting/loopback-reset.ts`<br>Aree: `src/cli`, `src/error-reporting`, `src/llm`, `src/runtime` | Serve sopravvive a reset loopback provati sul socket e usa pool diretto marcato. | **W31.5b portata con tre S e lo split INT dei test**, dopo il prerequisito #1800. Dopo #316/#323: sopprimere soltanto il reset atteso, mantenere errori delle richieste reali, proxy/egress e tassonomia chiusa; audit del trasporto prima di cambiare pool. Non sostituire la prova d'identità del serve di #327 con liveness HTTP. |
 | [#1985](https://github.com/AtomicBot-ai/atomic-agent/pull/1985) | S: `5b0efb2ede178eb65bdc98249701e1594d9345f0`<br>M: `4e0b9b5b9b323260a5f398ae6352f591d1d49acb` | **8 file**<br>`src/error-reporting/subscription-cli-failure-tag.ts`<br>`src/llm/provider/subscription-cli/cli-no-result-error.ts`<br>`src/llm/provider/subscription-cli/subscription-cli-errors.ts`<br>`src/llm/provider/subscription-cli/subscription-cli-provider.ts` | Stream Claude senza risultato finale produce errore tipizzato e prossimo passo. | Nessun -x/patch equivalente w11. **W31.5c**. Dopo #320/#1965: errori fissi e credenziali escluse anche dai tag, cancel non scambiato per crash; distinguere diagnosi e invio Sentry. Offline/opt-out/incognito preservati. |
 | [#1989](https://github.com/AtomicBot-ai/atomic-agent/pull/1989) | S: `44236f83fd080e30eb46230110292a6a6284516b` → `4d17a8cc6b10d46f46d8e61605a058af83e93b27`<br>M: `b8bdb468eb7620957423e2e794675be9766581c2` | **19 file**<br>`src/error-reporting/error-reporter.ts`<br>`src/error-reporting/failure-owner.ts`<br>`src/error-reporting/person-refusal.ts`<br>`src/error-reporting/upstream-error-detail.ts`<br>Aree: `src/error-reporting`, `src/llm`, `src/tui` | Sopprime rifiuti personali del provider e chiarisce modello senza tool. | Nessun -x/patch equivalente w11. **W31.5d**. Conservare tassonomia chiusa B7a3, W4.2/#322 e dettagli sanificati; non ricavare token/account da prose libere. Valutare soppressioni offline/opt-out/incognito separatamente dal messaggio TUI. [Rifiuti](../reviews/b7a3-provider-refusals.md). |
@@ -1036,7 +1036,7 @@ Si mantengono **W18-W32 già assegnate in w8-w10**: nessun riuso della numerazio
 | W30.2a | [#1936](https://github.com/AtomicBot-ai/atomic-agent/pull/1936) | Dopo base logbook #1909 sicura: conferma operatore su cancellazione globale, niente child; conservare writer/export #281. Requisito completo nella riga B della PR. |
 | W30.2b | [#2044](https://github.com/AtomicBot-ai/atomic-agent/pull/2044) | Dopo #1909 e W30.2a: l'indicatore non è consenso verificato; opt-in persona, TTL della marca, pause/incognito, no worker, retention e invio cloud controllati prima dei pixel. Requisito completo nella riga B della PR. |
 | W30.2c | [#2098](https://github.com/AtomicBot-ai/atomic-agent/pull/2098) | Dopo W30.2b: consenso per app/retention e standup separato, niente cattura lock/incognito/worker, liste rifiutate anziché troncate; scope quote/delete per timeline e taint prima di turno schedulato. Requisito completo nella riga B della PR. |
-| W31.5a | [#1940](https://github.com/AtomicBot-ai/atomic-agent/pull/1940) | Valutare diagnosi e analytics separatamente: ragione chiusa, niente stderr/model name arbitrario; conservare W3.1 e offline/opt-out/incognito. Requisito completo nella riga R della PR. |
+| W31.5a | [#1940](https://github.com/AtomicBot-ai/atomic-agent/pull/1940) | Port applicato con controlli separati su classificazione e vocabolario. Valutare diagnosi e analytics separatamente: ragione chiusa, niente stderr/model name arbitrario; conservare W3.1 e offline/opt-out/incognito. Requisito completo nella riga R della PR. |
 | W31.5b | [#1942](https://github.com/AtomicBot-ai/atomic-agent/pull/1942) | Port applicato sulla proiezione socket del fork. Dopo #316/#323: sopprimere soltanto il reset atteso, mantenere errori delle richieste reali, proxy/egress e tassonomia chiusa; audit del trasporto prima di cambiare pool. Requisito completo nella riga R della PR. |
 | W31.5c | [#1985](https://github.com/AtomicBot-ai/atomic-agent/pull/1985) | Dopo #320/#1965: errori fissi e credenziali escluse anche dai tag, cancel non scambiato per crash; distinguere diagnosi e invio Sentry. Requisito completo nella riga R della PR. |
 | W31.5d | [#1989](https://github.com/AtomicBot-ai/atomic-agent/pull/1989) | Conservare tassonomia chiusa B7a3, W4.2/#322 e dettagli sanificati; non ricavare token/account da prose libere. Requisito completo nella riga R della PR. |
@@ -1213,4 +1213,120 @@ git diff --stat $w11 $observed                            # 2 file, +3/-3
 git diff $w11 $observed -- package.json package-lock.json # soltanto le versioni
 git log --reverse --format='%H %P %aI %cI %s' "$observed..upstream/main"
 # Vuoto all'osservazione; ogni nuovo commit richiede triage, senza import automatico.
+```
+## Censimento del fork al 1 dicembre (main 4571ab42)
+
+Fotografia fissata a `4571ab42c4d6f1f294226ffd7dc561e103ef8957`, dopo i merge Office [#384](https://github.com/Edo771977/Atomic-Agent/pull/384) e Trash [#381](https://github.com/Edo771977/Atomic-Agent/pull/381). Il seguito operativo e i gate post-merge sono nel [tracking #233](https://github.com/Edo771977/Atomic-Agent/issues/233#issuecomment-7311581922); questa fotografia non si aggiorna implicitamente quando avanzano i branch.
+
+Le tre sezioni #1740, w8-w10 e w11 contengono **344 righe PR e 774 S distinti**. Alla punta fissata, **227 S hanno almeno un trailer `cherry picked from commit` nella storia raggiungibile del fork**. Il numero misura la provenienza: un port parziale può avere il trailer senza tutte le superfici originali; l'assenza del trailer non esclude un adattamento equivalente. Non è il numero di funzioni complete. Le catene e i file originali restano quelli delle tre sezioni; per l'accettazione valgono i receipt, le esclusioni e le review delle singole serie.
+
+Il conteggio iniziale di 224 era incompleto per il confine shallow del clone. La [rettifica cronologica in #233](https://github.com/Edo771977/Atomic-Agent/issues/233#issuecomment-7312655684) aggiunge tre trailer **già storici**, tutti di [upstream #1540](https://github.com/AtomicBot-ai/atomic-agent/pull/1540), con data committer 14 novembre 2026 e autore 13 novembre. Non sono nuovi import di questa milestone; righe e S distinti restano invariati. I tre target sono antenati di ciascun punto rettificato.
+
+| S storico già importato | Commit fork già presente |
+| --- | --- |
+| `00d4d149b924024b9632580960d7769a7a0e6d11` | `d21808366306bca4ce85e8711ac5987d2ffdfc14` |
+| `29c6dc8ea6f35c258259b7980bb50bf7a291810d` | `6c51533d0f6a49bf807a623c5f3e74bf761bdafc` |
+| `6c5be61ef8ec6dba1873397f7b451682741e5423` | `3072463c32521f078b4ddb0314b743648c647409` |
+
+| Ultimi port uniti | S originale → commit fork con `-x` | Prove e limite della fotografia |
+| --- | --- | --- |
+| W18.1a, Office frame; M fork `b30429a071f6c829244807decbb6a21885539694` | `0b66290e5b1eb6e274b5153e10fab84d3def85b0` → `4070b6b7230ccc6575e610306837d4bea425cd14` | [Receipt](../reviews/w181a-office-file-frames.md); [review, compatibilità e nove gate PR verdi](https://github.com/Edo771977/Atomic-Agent/pull/384#issuecomment-7311372177). Una pubblicazione builtin reale autorizza il solo metadato della propria richiesta; nessun grant o nuova lettura. #2070/#2071 restano seguiti distinti. |
+| W14.3a, Trash; M fork `4571ab42c4d6f1f294226ffd7dc561e103ef8957` | `51e9f5b31f622db1b3ad4890e247236fb4d43f88` → `db18a448c5651e22fe1629818b3ac5804caaf655` | [Receipt e mappa 24/24](../reviews/w143a-trash-followup.md); [review, delta fixture e nove gate PR verdi](https://github.com/Edo771977/Atomic-Agent/pull/381#issuecomment-7311473770). Ordinali legati allo snapshot, birth/event/folder/privacy ricontrollati; tre file CLI già equivalenti conservati. |
+
+I gate della PR precedono il merge; i gate su main sono un controllo distinto, registrato in #233. Alla fotografia fissata le proposte #367, #368, #378 e #382 non sono unite e non contribuiscono al conteggio. Il [rinvio SDK #370](https://github.com/Edo771977/Atomic-Agent/pull/370) e il suo prerequisito d'avvio #372 non importano il S del client. Audit, rinvii e prenotazioni non diventano importazioni. La release upstream `d2905606b39d3a3402a64090a11cc131c52340de`, un commit dopo w11, resta fuori dai tre lotti e non rinumera il fork.
+
+La ricognizione W14.4 mantiene rinviata [upstream #1869](https://github.com/AtomicBot-ai/atomic-agent/pull/1869), unico S `b8b7259fced953300d103bb8ef1f08b0f4dae9a2`, 13 file. [La nuova nota di analisi](../reviews/w144-machine-line-deferral.md) riconcilia tutte le superfici e documenta il requisito effettivo: ammissione dei fatti macchina verso il client testo e gli invii reali, compresi template/fallback/redirect, con dati minimi e prefisso stabile. URL configurato, ownership della chiave e classificatore local non bastano; B7b3 resta rinviata. Nessun pick o test di produzione è dichiarato eseguito da questa ricognizione.
+
+### Riproduzione del censimento fissato
+
+Dalla radice del repository con la storia completa dei due remote. Lo script legge il documento dal commit fissato, non dal file modificabile del checkout; ricostruisce gli S di #1740 dai merge interni e legge quelli già verificati nelle tabelle w8-w10/w11. I comandi delle sezioni originali riproducono separatamente quelle catene. La mappa dei trailer deriva esclusivamente da `git log` della punta fork, quindi tutti i target sono suoi antenati.
+
+```powershell
+if ((git rev-parse --is-shallow-repository) -eq 'true') {
+    git fetch --unshallow origin main
+} else {
+    git fetch origin main
+}
+git fetch upstream main
+@'
+import collections, json, re, subprocess
+
+FORK = "4571ab42c4d6f1f294226ffd7dc561e103ef8957"
+UPSTREAM = "d2905606b39d3a3402a64090a11cc131c52340de"
+W11 = "16063dff069853c07dfeede7789407df908f5d0b"
+def git(*args):
+    return subprocess.check_output(["git", *args], encoding="utf-8").strip()
+
+doc = git("show", FORK + ":docs/user/upstream-2026-11-triage.md")
+quoted_sha = chr(96) + r"([a-f0-9]{40})" + chr(96)
+rows = {}
+headings = {
+    "Già nel fork", "Rinviate", "Ondata A: correzioni piccole",
+    "Ondata B: funzioni con impatto sulla sicurezza",
+    "Ondata C: funzioni grandi", "Release e analytics upstream",
+}
+for section in re.split(r"(?m)^## ", doc):
+    wave = ("1740" if section.startswith("Lotto di integrazione upstream #1740")
+            else "w8-w10" if section.startswith("Lotti di integrazione upstream w8,")
+            else "w11" if section.startswith("Lotto di integrazione upstream w11")
+            else None)
+    if wave is None:
+        continue
+    heading = ""
+    for line in section.splitlines():
+        if line.startswith("### "):
+            heading = line[4:]
+        match = re.match(
+            r"\| \[#(\d+)\]\(https://github.com/AtomicBot-ai/atomic-agent/pull/\d+\)",
+            line)
+        if not match:
+            continue
+        number = int(match[1])
+        cells = line.split(" | ")
+        if wave == "1740" and heading in headings:
+            rows[number] = {"wave": wave, "sources": []}
+        elif wave != "1740" and "S: " in cells[1]:
+            source_cell = cells[1].split("S: ", 1)[1].split("<br>")[0]
+            rows[number] = {"wave": wave,
+                            "sources": re.findall(quoted_sha, source_cell)}
+
+# Ricostruisce anche i gate fix nel contenitore #1740.
+for line in git("log", "--first-parent", "--reverse", "--format=%H%x09%P%x09%s",
+                "89d65615e36b763b35bc81c1e64304bd2d0e5c7c^1..89d65615e36b763b35bc81c1e64304bd2d0e5c7c^2").splitlines():
+    sha, parents, title = line.split("\t", 2)
+    match = re.match(r"Merge PR #(\d+)\b", title)
+    if not match or int(match[1]) not in rows:
+        continue
+    first, second = parents.split()
+    row = rows[int(match[1])]
+    row["sources"] = list(dict.fromkeys(row["sources"] + git(
+        "log", "--reverse", "--topo-order", "--no-merges", "--format=%H",
+        first + ".." + second).splitlines()))
+
+# I messaggi Git non possono contenere NUL: separazione indipendente dal testo.
+parts = git("log", "--format=%H%x00%B%x00", FORK).split("\0")
+trailers = collections.defaultdict(list)
+for index in range(0, len(parts) - 1, 2):
+    target, message = parts[index].strip(), parts[index + 1]
+    for source in re.findall(
+            r"(?m)^\(cherry picked from commit ([a-f0-9]{40})\)\s*$", message):
+        trailers[source].append(target)
+sources = {source for row in rows.values() for source in row["sources"]}
+covered = {source for source in sources if source in trailers}
+assert (len(rows), len(sources), len(covered)) == (344, 774, 227)
+print(json.dumps({
+    "fork": FORK, "upstream_osservato": UPSTREAM,
+    "righe_pr": len(rows), "s_distinti": len(sources),
+    "s_con_trailer_su_main": len(covered),
+    "commit_upstream_dopo_w11": int(git("rev-list", "--count", W11 + ".." + UPSTREAM)),
+}, indent=2))
+# Facoltativo: mappa completa dei soli S con trailer, senza inferire feature complete.
+# print(json.dumps({s: trailers[s] for s in sorted(covered)}, indent=2))
+'@ | python -X utf8 -
+```
+
+Risultato atteso: `righe_pr=344`, `s_distinti=774`, `s_con_trailer_su_main=227`, `commit_upstream_dopo_w11=1`. Il comando seguente controlla separatamente gli avanzamenti dopo la punta upstream osservata; non estende automaticamente né il lotto w11 né gli stati importato/parziale/rinviato:
+
+```powershell
+git log --reverse --format='%H %P %aI %cI %s' d2905606b39d3a3402a64090a11cc131c52340de..upstream/main
 ```
