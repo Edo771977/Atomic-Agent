@@ -74,6 +74,7 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     rmSync(workingDir, { recursive: true, force: true });
   });
 
@@ -81,6 +82,7 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
     afterBreaker: (call: number) => string | Error | CompletionResult,
     priceCompletion?: AgentLoopDependencies["priceCompletion"],
     transport: "grammar" | "native_tools" = "grammar",
+    extraDeps: Partial<AgentLoopDependencies> = {},
   ) {
     const prompts: string[] = [];
     const events: AgentLoopEvent[] = [];
@@ -125,8 +127,9 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
       toolDescriptors: TOOLS,
       capabilities: CAPS,
       skillCatalog: [],
-      onEvent: (event) => events.push(event),
       ...(priceCompletion ? { priceCompletion } : {}),
+      ...extraDeps,
+      onEvent: (event) => { events.push(event); extraDeps.onEvent?.(event); },
     });
     const run = (extra: Partial<Parameters<AgentLoop["runTurn"]>[1]> = {}) =>
       agent.runTurn(createEmptySessionState({ id: "s-breaker-summary", workingDir }), {
@@ -223,11 +226,44 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
 
     expect(prompts).toHaveLength(BREAKER_CALL);
     expect(result.reason).toBe("reply");
+    expect(result.stopCause).toBe("cost_ceiling");
     expect(failed(events)).toHaveLength(0);
     const last = result.session.turns.at(-1) as { kind: string; text: string };
     expect(last.kind).toBe("assistant_reply");
     expect(last.text).toContain("hit the limit on different arguments");
     expect(breakerEvents(events)).toHaveLength(1);
+  });
+  it("does not start a compaction subcall for the one-shot summary", async () => {
+    const compaction = { open: vi.fn(), close: vi.fn(), beforeStep: vi.fn(() => undefined) };
+    const { run, prompts } = setup(() => replyCall(SUMMARY), undefined, "grammar", { compaction });
+    const result = await run();
+    expect(prompts).toHaveLength(BREAKER_CALL + 1);
+    expect(compaction.beforeStep).toHaveBeenCalledTimes(BREAKER_CALL);
+    expect(result.reason).toBe("reply");
+    expect(compaction.close).toHaveBeenCalledTimes(1);
+  });
+  it("preserves the time ceiling when it prevents the breaker summary", async () => {
+    let now = Date.now();
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    let priced = 0;
+    const { run, prompts } = setup(() => replyCall(SUMMARY), () => {
+      if (++priced === BREAKER_CALL) now += 1_000;
+      return 0;
+    });
+    const result = await run({ taskMaxDurationMs: 1_000 });
+    expect(prompts).toHaveLength(BREAKER_CALL);
+    expect(result.reason).toBe("reply");
+    expect(result.stopCause).toBe("time_ceiling");
+  });
+  it("does not infer a summary when the user stops on the breaker event", async () => {
+    const controller = new AbortController();
+    const { run, prompts } = setup(() => replyCall(SUMMARY), undefined, "grammar", {
+      onEvent: event => { if (event.type === "loop_detected" && event.level === "breaker") controller.abort(); },
+    });
+    const result = await run({ signal: controller.signal });
+    expect(prompts).toHaveLength(BREAKER_CALL);
+    expect(result.reason).toBe("cancelled");
+    expect(result.session.status).toBe("cancelled");
   });
   for (const abortSignal of [false, true]) {
     it(`preserves cancellation during the summary (signal=${abortSignal})`, async () => {
