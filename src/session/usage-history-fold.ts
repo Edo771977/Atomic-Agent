@@ -18,21 +18,20 @@ import {
  * completion into the model, project and session sections of its day,
  * a tool call into the tool section. The store reads, folds, writes.
  *
- * Honesty rules match the session readout: only priced calls add to
- * `usd`; a cloud call with no known price is counted in
- * `unpricedCalls`, never as $0. Local and plan calls keep their tokens
- * and add no dollars.
+ * Only provider-reported dollars add to `usd`; configuration/catalog
+ * estimates have separate fields. Missing cloud bills are not $0.
+ * Positive reported bills override a purported free serving class.
  */
 export interface CompletionFold {
   day: string;
   input: UsageHistoryInput;
   /** The project the call is filed under. */
   project: UsageProjectRef;
-  /** The session's short hash, when the call belongs to one. */
+  /** The session's SHA-256 key, when the call belongs to one. */
   sessionKey?: string;
 }
 
-/** `null` when the completion carried no tokens (nothing to count). */
+/** A bill-only completion still counts; a completion with neither tokens nor bill does not. */
 export function foldCompletion(file: UsageHistoryFile, fold: CompletionFold): UsageHistoryFile | null {
   const promptTokens = cleanNumber(fold.input.usage.promptTokens);
   const output = cleanNumber(fold.input.usage.completionTokens);

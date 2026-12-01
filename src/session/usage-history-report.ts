@@ -178,7 +178,7 @@ function emptyTotals(): UsageTotals {
   };
 }
 
-/** `YYYY-MM-DD` moved by `delta` calendar days. */
+/** Shared reporting window. */
 export interface UsageWindow { days: number | "all"; today: string }
 export function windowStart(options: UsageWindow): string | null {
   return options.days === "all" ? null : shiftDay(options.today, -(Math.max(1, options.days) - 1));

@@ -7,6 +7,8 @@ This area owns terminal interface. Read [AGENTS.md](AGENTS.md) before changing i
 
 C3c keeps the dependent chat-export facts review (#1661) unavailable while its extraction/service prerequisites are deferred and the candidate approves every row by default. Existing import UI remains available. [Review](../../docs/reviews/c3c-tui-facts.md).
 
+`/usage` retains the current-chat readout and adds the global local-history report on the submit path. Options match `atomic-agent usage` (`--tools`, `--projects`, `--sessions`, `--compare`, `--json`); reducers remain pure. Marked tool children are denied before history/config reads. Global history is operator-only and is never filtered after aggregation for a token or chat. See [the storage/privacy contract](../session/README.md).
+
 ## Entry points
 
 - [tui-app.tsx](tui-app.tsx)

@@ -92,7 +92,7 @@ export const USAGE_HISTORY_MAX_ROWS = 4000;
 export const USAGE_HISTORY_MAX_ROWS_PER_DAY = 100;
 /** Distinct tools kept per day; a runaway MCP catalogue cannot grow the file without bound. */
 export const USAGE_HISTORY_MAX_TOOLS_PER_DAY = 300;
-/** Distinct projects kept per day and billing kind. */
+/** Project/billing rows kept per day across all billing kinds. */
 export const USAGE_HISTORY_MAX_PROJECTS_PER_DAY = 200;
 /** Distinct sessions kept per day. */
 export const USAGE_HISTORY_MAX_SESSIONS_PER_DAY = 5000;

@@ -10,9 +10,9 @@ import { USAGE_NO_PROJECT_KEY, type UsageHistoryFile, type UsageProjectRow } fro
  * window that reaches back that far shows only what was counted since.
  */
 export interface UsageProjectLine extends UsageTotals {
-  /** Short hash of the folder's path; `-` for calls outside any chat. */
+  /** Opaque project key; `-` for calls outside any chat. */
   project: string;
-  /** The folder's name; two folders with the same name get the hash's start appended. */
+  /** Projected display label, never a folder name. */
   label: string;
 }
 
