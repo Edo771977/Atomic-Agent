@@ -95,8 +95,20 @@ export interface BusyTurn {
 export function wakeReasonSource(metadata: Readonly<Record<string, unknown>> | undefined): string | undefined {
   const wake = metadata?.["wakeReason"];
   if (!wake || typeof wake !== "object") return undefined;
-  const source = (wake as { source?: unknown }).source;
-  return typeof source === "string" && source.length > 0 ? source : undefined;
+  return knownWakeReason((wake as { source?: unknown }).source);
+}
+
+export function knownWakeReason(source: unknown): string | undefined {
+  switch (source) {
+    case "user":
+    case "scheduler":
+    case "webhook":
+    case "agent":
+    case "file":
+      return source;
+    default:
+      return undefined;
+  }
 }
 
 /**

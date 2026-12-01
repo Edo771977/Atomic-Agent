@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { busyTurnFields, isLoopback } from "./route-health.js";
+import { busyTurnFields, createHealthHandler, isLoopback } from "./route-health.js";
 import { startTestHarness, type Harness } from "./test-harness.js";
 
 /** A port that was just bound and released — as closed as a port gets. */
@@ -221,6 +221,38 @@ describe("GET /health busyTurnOrigins (ATO-2519)", () => {
 
     release();
     await Promise.all([tg, task]);
+  });
+
+  it("only projects closed origin and scheduler reason values", () => {
+    const data = busyTurnFields([
+      { sessionId: "private-id", origin: "PRIVATE_ORIGIN" as "http" },
+      { sessionId: "private-id", origin: "scheduler", wakeReason: "PRIVATE_REASON" },
+      { sessionId: "private-id", origin: "http", wakeReason: "file" },
+    ]);
+    expect(data).toEqual({ busyTurns: 3, busyTurnOrigins: [
+      { origin: "other" }, { origin: "scheduler" }, { origin: "http" },
+    ] });
+  });
+
+  it("answers a remote peer without consulting the local activity snapshot", async () => {
+    const handler = createHealthHandler();
+    type Args = Parameters<typeof handler>;
+    const request = { url: "/health?llama=0", headers: {}, socket: { remoteAddress: "192.0.2.1" } };
+    let body = "";
+    const response = { writeHead() {}, end(text: string) { body = text; } };
+    // A public liveness probe needs neither a turn controller nor the working directory.
+    await handler(request as Args[0], response as unknown as Args[1], {} as Args[2]);
+    expect(JSON.parse(body)).toEqual({
+      status: "ok", runtime: "atomic-agent", llama: { reachable: null, latencyMs: null },
+    });
+  });
+
+  it.each(["forwarded", "x-forwarded-for", "x-real-ip", "x-forwarded-host", "x-forwarded-proto", "x-forwarded-port"])("limits health for requests with %s", async header => {
+    harness = await startTestHarness();
+    const response = await fetch(`${harness.baseUrl}/health?llama=0`, { headers: { [header]: "fixture" } });
+    expect(await response.json()).toEqual({
+      status: "ok", runtime: "atomic-agent", llama: { reachable: null, latencyMs: null },
+    });
   });
 
   it("busyTurnFields: the count and the list come from one snapshot, without session ids", () => {

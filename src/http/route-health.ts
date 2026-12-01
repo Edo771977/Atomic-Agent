@@ -1,6 +1,13 @@
 import { checkLlamaServer } from "../llm/llama-server-health.js";
 import { sendJson, type HttpHandler } from "./request-context.js";
-import type { BusyTurn } from "../runtime/turn-controller.js";
+import { knownWakeReason, type BusyTurn, type TurnOrigin } from "../runtime/turn-controller.js";
+
+const forwardingHeaders = new Set(["cf-connecting-ip", "forwarded", "x-real-ip"]);
+const healthOrigins = {
+  cli: true, tui: true, http: true, sidecar: true, scheduler: true,
+  telegram: true, discord: true, signal: true, slack: true, imessage: true,
+  matrix: true, googlechat: true, msteams: true, fusion: true, subagent: true,
+} satisfies Record<TurnOrigin, true>;
 
 /** `::ffff:127.0.0.1` is how a v4 loopback peer shows up on a v6 socket. */
 export function isLoopback(remoteAddress: string | undefined): boolean {
@@ -51,8 +58,7 @@ export function isLoopback(remoteAddress: string | undefined): boolean {
  * it would be an activity oracle for the whole network, which is a new
  * kind of disclosure for a route that is public by design. The sweep
  * only ever probes 127.0.0.1, so it loses nothing. A loopback request
- * that carries `cf-connecting-ip` came in through a cloudflared tunnel
- * (`atag pair --remote`, ATO-2308) and is treated as remote.
+ * carrying a forwarding header receives the remote projection.
  *
  * `busyTurnOrigins` (ATO-2519) says where each of those turns came from,
  * one entry per turn: `{ origin }` is the channel (`telegram`, `discord`,
@@ -71,7 +77,8 @@ export function createHealthHandler(): HttpHandler {
         : await checkLlamaServer({ retries: 0 });
     const strict = params.get("strict") === "1";
     const degraded = llama.reachable === false;
-    const local = isLoopback(req.socket.remoteAddress) && req.headers["cf-connecting-ip"] === undefined;
+    const local = isLoopback(req.socket.remoteAddress) &&
+      !Object.keys(req.headers).some(header => forwardingHeaders.has(header) || header.startsWith("x-forwarded-"));
     sendJson(res, degraded && strict ? 503 : 200, {
       status: degraded ? "degraded" : "ok",
       runtime: "atomic-agent",
@@ -100,6 +107,10 @@ export function busyTurnFields(turns: readonly BusyTurn[]): {
 } {
   return {
     busyTurns: turns.length,
-    busyTurnOrigins: turns.map((t) => ({ origin: t.origin, ...(t.wakeReason ? { wakeReason: t.wakeReason } : {}) })),
+    busyTurnOrigins: turns.map(turn => {
+      const origin = typeof turn.origin === "string" && Object.hasOwn(healthOrigins, turn.origin) ? turn.origin : "other";
+      const wakeReason = origin === "scheduler" ? knownWakeReason(turn.wakeReason) : undefined;
+      return wakeReason ? { origin, wakeReason } : { origin };
+    }),
   };
 }

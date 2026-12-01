@@ -268,6 +268,7 @@ export const supplementalFiles = [
   'src/tui/queue-order.test.ts',
   'src/atomic-mail/agent-email-address.test.ts',
   'src/cli/trace-command.test.ts',
+  'src/runtime/turn-controller-busy-origins.test.ts',
   'src/tui/pet/pet-chip.test.tsx',
   'src/tui/pet/pet-inputs.test.ts',
   'src/tui/pet/pet-machine.test.ts',
