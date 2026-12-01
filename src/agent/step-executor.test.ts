@@ -6475,6 +6475,8 @@ describe("executeStep slot pinning (F13)", () => {
         // llama-server picked slot 2 by prefix similarity.
         return mockCompletion(replyBody, { slotId: 2 });
       },
+      toolTransport: "grammar" as const,
+      toolCallAdapter: null,
       grammar,
       profile: PLAIN_INSTRUCT_PROFILE,
       supportsSlotAffinity: true,
