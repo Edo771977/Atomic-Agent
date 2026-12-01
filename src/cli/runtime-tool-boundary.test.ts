@@ -85,3 +85,16 @@ it("restores hard child refusals after the marker and state selection were chang
   const child = runInToolExecution(context, () => spawnAttestedCommand(process.execPath, f.args, { cwd: f.root, env: { ATOMIC_AGENT_TOOL_CHILD: "1" } }));
   const result = await collect(child); expect(result.code).toBe(1); expect(result.stderr).toContain("operator");
 }, 45_000);
+
+it("keeps actual imports operator-only even after runtime approval", async () => {
+  const f = fixture();
+  const importer = new URL("./import-command.ts", import.meta.url).href;
+  const boundary = new URL("./runtime-tool-boundary.ts", import.meta.url).href;
+  const source = join(f.root, "source"); mkdirSync(source);
+  writeFileSync(join(source, "config.json"), '{"version":80}');
+  f.args[f.args.length - 1] = `import(${JSON.stringify(boundary)}).then(async m=>{const argv=['import','atomic-agent','--source',${JSON.stringify(source)},'--yes'];const result=await m.enforceCliToolBoundary(argv,{registryDirs:[${JSON.stringify(f.discoveryDir)}]});process.exitCode=result??await(await import(${JSON.stringify(importer)})).importCommand(argv.slice(1));})`;
+  const gate = new ApprovalGate({ level: 5, emit: req => { gate.resolve({ approvalId: req.approvalId, approved: true }); } });
+  const context = createToolExecution({ approvals: gate, sessionId: "fixture", tool: "os.shell.run", workdir: f.root, stateDir: f.root, discoveryDir: f.discoveryDir, signal: new AbortController().signal });
+  const result = await collect(runInToolExecution(context, () => spawnAttestedCommand(process.execPath, f.args, { cwd: f.root, env: { ATOMIC_AGENT_TOOL_CHILD: "1" } })));
+  expect(result.code).toBe(1); expect(result.stderr).toContain("Only the operator can import");
+}, 45_000);

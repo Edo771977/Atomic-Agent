@@ -4,8 +4,6 @@ import { isSensitiveCliOperation, requestToolConsent } from "../http/tool-consen
 
 /** An unavailable/declined one-shot never executes the requested operation. */
 export const CLI_TOOL_CONSENT_REFUSED = 77;
-let consentedOperation: string | undefined;
-export function hasCliToolConsent(operation: string): boolean { return consentedOperation === operation; }
 
 /** Called before configuration, command dispatch, help aliases or TUI startup. */
 export async function enforceCliToolBoundary(argv: readonly string[], options: { registryDirs?: readonly string[] } = {}): Promise<number | undefined> {
@@ -32,6 +30,5 @@ export async function enforceCliToolBoundary(argv: readonly string[], options: {
     process.stderr.write("Agent tool CLI consent unavailable or declined. No operation was performed; use the operator's terminal or an agent with an active approval host (exit 77).\n");
     return CLI_TOOL_CONSENT_REFUSED;
   }
-  consentedOperation = argv[0];
   return undefined;
 }

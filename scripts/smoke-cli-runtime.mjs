@@ -39,11 +39,14 @@ try {
   const outside = await capture(spawn(process.execPath, cliArgs(['import', '--help']), { cwd: stateDir, env: {}, windowsHide: true }));
   assert.equal(outside.code, 0, outside.stderr); assert.equal(prompts, 0); assert.match(outside.stdout, /import/);
   await heldDone;
-  const approved = await inside(['import', '--help']);
-  assert.equal(approved.code, 0, approved.stderr); assert.equal(prompts, 1); assert.match(approved.stdout, /import/);
+  const operation = ['config', 'set', '__runtime_inert_unknown__', '1'];
+  const approved = await inside(operation);
+  assert.equal(approved.code, 1, approved.stderr); assert.equal(prompts, 1); assert.match(approved.stderr, /unknown/i);
+  const imported = await inside(['import', 'atomic-agent', '--source', stateDir, '--yes']);
+  assert.equal(imported.code, 1, imported.stderr); assert.match(imported.stderr, /Only the operator can import/); assert.equal(prompts, 2);
   const hard = await inside(['policy', 'show']);
-  assert.equal(hard.code, 1, hard.stderr); assert.match(hard.stderr, /operator/); assert.equal(prompts, 1);
-  const unavailable = await capture(spawnToolRunner(process.execPath, cliArgs(['import', '--help']), { cwd: stateDir, env: {}, stateDir }));
-  assert.equal(unavailable.code, 77, unavailable.stderr); assert.match(unavailable.stderr, /consent/); assert.equal(prompts, 1);
+  assert.equal(hard.code, 1, hard.stderr); assert.match(hard.stderr, /operator/); assert.equal(prompts, 2);
+  const unavailable = await capture(spawnToolRunner(process.execPath, cliArgs(operation), { cwd: stateDir, env: {}, stateDir }));
+  assert.equal(unavailable.code, 77, unavailable.stderr); assert.match(unavailable.stderr, /consent/); assert.equal(prompts, 2);
   process.stdout.write(JSON.stringify({ realCli: true, erasedEnvironment: true, approvedPrompts: prompts, outsideRunner: 0, hardRefusal: 1, unavailable: 77 }) + '\n');
 } finally { rmSync(stateDir, { recursive: true, force: true }); }
