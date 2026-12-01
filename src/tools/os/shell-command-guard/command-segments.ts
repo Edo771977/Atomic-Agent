@@ -180,7 +180,9 @@ export const PREFIX_COMMANDS: Readonly<Record<string, readonly string[]>> = {
   stdbuf: ["-i", "-o", "-e"],
   unbuffer: [],
   noglob: [],
-  xargs: ["-I", "-i", "-n", "-L", "-l", "-P", "-d", "-E", "-e", "-s", "-a", "--max-args", "--max-procs", "--delimiter", "--arg-file", "--replace"],
+  // GNU -e/-l/-i and --replace take only attached optional arguments.
+  // Their bare forms must leave the following command operand untouched.
+  xargs: ["-I", "-n", "-L", "-P", "-d", "-E", "-s", "-a", "--max-args", "--max-procs", "--delimiter", "--arg-file"],
   watch: ["-n", "-d", "--interval"],
 };
 

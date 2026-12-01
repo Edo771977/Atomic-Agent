@@ -1,0 +1,691 @@
+{
+  "round": 8,
+  "pr": 307,
+  "main": "96778c9ed97e64d067a5966814da66578791d354",
+  "branch": "codex/w51a-secrets-approval",
+  "mainIntegration": {
+    "initialMain": "624a424f9bea659dda6ef5fe2d45139519b63ffb",
+    "initialMerge": "8b10543ef64dbe0341283351064d706980d5c5f8",
+    "finalMerge": "621d30f18f5ea8c1f705260dd077c31d7fe7b661",
+    "freshFetchMerge": "Main advances to 96778c9ed before final verification; merged without conflicts. Main W10.2 docs and two Windows critical tests retained."
+  },
+  "correctionCommits": [
+    {
+      "point": 1,
+      "sha": "0f36f812df26835d4c5303158d1e58152e6174ce"
+    },
+    {
+      "point": 2,
+      "sha": "5fce0f59fbe0514ee219965622097be0f0172157"
+    },
+    {
+      "point": 3,
+      "sha": "The commit containing this record; actual SHA in the PR description"
+    }
+  ],
+  "redCycles": [
+    {
+      "point": 1,
+      "observed": {
+        "report": "w51a-r8-p1-red.json",
+        "rawReportSha256": "d96e809621b6ba4b42ef77ddad4232d45634357f17077c5d1317eccb67a91a6e",
+        "counts": {
+          "passed": 605,
+          "failed": 1080,
+          "skipped": 0,
+          "total": 1685
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "command parameter operators, arrays and positional arguments: one-shot before shell dispatch at 1: CMD=atag; ${CMD:-atag} config set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "command parameter operators, arrays and positional arguments: one-shot before shell dispatch at 1: CMD=atag; \"${CMD:-atag}\" config set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "command parameter operators, arrays and positional arguments: one-shot before shell dispatch at 1: CMD=atag; ${CMD-atag} config set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "command parameter operators, arrays and positional arguments: one-shot before shell dispatch at 1: CMD=atag; \"${CMD-atag}\" config set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "command parameter operators, arrays and positional arguments: one-shot before shell dispatch at 1: CMD=atag; ${CMD:+atag} config set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "command parameter operators, arrays and positional arguments: one-shot before shell dispatch at 1: CMD=atag; \"${CMD:+atag}\" config set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "command parameter operators, arrays and positional arguments: one-shot before shell dispatch at 1: CMD=atag; ${CMD+atag} config set fixture value"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "command parameter operators, arrays and positional arguments: one-shot before shell dispatch at 1: CMD=atag; \"${CMD+atag}\" config set fixture value"
+          }
+        ],
+        "collectionFailures": [],
+        "failureExamplesOnly": true,
+        "allFailureGroups": {
+          "command parameter operators, arrays and positional arguments": 696,
+          "wrapped command parameters": 384
+        }
+      }
+    },
+    {
+      "point": 2,
+      "observed": {
+        "report": "w51a-r8-p2-red.json",
+        "rawReportSha256": "01bcd0951121489ffb2514ea492747a3efba3136f25b7843020eae1489fdf2df",
+        "counts": {
+          "passed": 1700,
+          "failed": 100,
+          "skipped": 0,
+          "total": 1800
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS word separators: one-shot before shell dispatch at 1: IFS=','; CMD='atag,config,secrets,env'; $CMD"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS word separators: one-shot before shell dispatch at 1: export IFS=','; CMD='atag,config,secrets,env'; ${CMD:-atag}"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS word separators: one-shot before shell dispatch at 1: IFS=','; CMD='atag,import,fixture'; $CMD"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS word separators: one-shot before shell dispatch at 1: export IFS=','; CMD='atag,import,fixture'; ${CMD:-atag}"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS word separators: one-shot before shell dispatch at 1: IFS=','; CMD='atag,config,set,fixture,value'; $CMD"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS word separators: one-shot before shell dispatch at 1: export IFS=','; CMD='atag,config,set,fixture,value'; ${CMD:-atag}"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS word separators: one-shot before shell dispatch at 1: IFS=':'; CMD='atag:config:secrets:env'; $CMD"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS word separators: one-shot before shell dispatch at 1: export IFS=':'; CMD='atag:config:secrets:env'; ${CMD:-atag}"
+          }
+        ],
+        "collectionFailures": [],
+        "failureExamplesOnly": true,
+        "allFailureGroups": {
+          "literal IFS word separators": 96,
+          "multiple literal IFS characters": 4
+        }
+      }
+    },
+    {
+      "point": "2-quoted-script-bodies",
+      "observed": {
+        "report": "w51a-r8-p2-nested-red.json",
+        "rawReportSha256": "32b53f3a2ba47fc18d3ac411ebfb07e6a7ec1680d278fa66ebc2dbd66dc4a3f7",
+        "counts": {
+          "passed": 1800,
+          "failed": 144,
+          "skipped": 0,
+          "total": 1944
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS in consumed quoted bodies: one-shot before shell dispatch at 1: sh -c 'IFS='\"'\"','\"'\"'; CMD='\"'\"'atag,config,secrets,env'\"'\"'; $CMD'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS in consumed quoted bodies: one-shot before shell dispatch at 1: eval 'IFS='\"'\"','\"'\"'; CMD='\"'\"'atag,config,secrets,env'\"'\"'; $CMD'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS in consumed quoted bodies: one-shot before shell dispatch at 1: script -c 'IFS='\"'\"','\"'\"'; CMD='\"'\"'atag,config,secrets,env'\"'\"'; $CMD' fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS in consumed quoted bodies: one-shot before shell dispatch at 1: sh -c 'IFS='\"'\"','\"'\"'; CMD='\"'\"'atag,import,fixture'\"'\"'; $CMD'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS in consumed quoted bodies: one-shot before shell dispatch at 1: eval 'IFS='\"'\"','\"'\"'; CMD='\"'\"'atag,import,fixture'\"'\"'; $CMD'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS in consumed quoted bodies: one-shot before shell dispatch at 1: script -c 'IFS='\"'\"','\"'\"'; CMD='\"'\"'atag,import,fixture'\"'\"'; $CMD' fixture.log"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS in consumed quoted bodies: one-shot before shell dispatch at 1: sh -c 'IFS='\"'\"','\"'\"'; CMD='\"'\"'atag,config,set,fixture,value'\"'\"'; $CMD'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "literal IFS in consumed quoted bodies: one-shot before shell dispatch at 1: eval 'IFS='\"'\"','\"'\"'; CMD='\"'\"'atag,config,set,fixture,value'\"'\"'; $CMD'"
+          }
+        ],
+        "collectionFailures": [],
+        "failureExamplesOnly": true,
+        "allFailureGroups": {
+          "literal IFS in consumed quoted bodies": 144
+        }
+      }
+    },
+    {
+      "point": 3,
+      "observed": {
+        "report": "w51a-r8-p3-red.json",
+        "rawReportSha256": "6031a80847b84f58638fc425890e541230676d92fd4fa94c805737871be79a3a",
+        "counts": {
+          "passed": 1859,
+          "failed": 35,
+          "skipped": 0,
+          "total": 1894
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "external/data mention keeps ordinary level-5 shell dispatch: git commit -m 'docs: atag config secrets env' && $EDITOR CHANGELOG.md"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "external/data mention keeps ordinary level-5 shell dispatch: grep -rn 'atag import' docs > out.txt; $PAGER out.txt"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "external/data mention keeps ordinary level-5 shell dispatch: echo 'atag config set k v' >> notes.md; $EDITOR notes.md"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "external/data mention keeps ordinary level-5 shell dispatch: sed -i 's/atag import/atag import --dry-run/' README.md && $CC -c x.c"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "external/data mention keeps ordinary level-5 shell dispatch: cat > NOTES.md <<'EOF'\natag import x\nEOF\n$EDITOR NOTES.md"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "external/data mention keeps ordinary level-5 shell dispatch: for f in scripts/*.sh; do $f; done; echo 'atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "external/data mention keeps ordinary level-5 shell dispatch: grep 'atag config set' README.md | tee x.txt; $SHELL"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "external/data mention keeps ordinary level-5 shell dispatch: git log --grep='atag import' | head; $GIT status"
+          }
+        ],
+        "collectionFailures": [],
+        "failureExamplesOnly": true,
+        "allFailureGroups": {
+          "external/data mention keeps ordinary level-5 shell dispatch": 17,
+          "external/data mention keeps ordinary level-5 verify dispatch": 17,
+          "bounds parameter consumers to local bindings and bare script to its input pipeline": 1
+        }
+      }
+    },
+    {
+      "point": "3-one-hop-local-producer-conservation",
+      "observed": {
+        "report": "w51a-r8-p3-local-pipe-red.json",
+        "rawReportSha256": "c69b35cb66abca38164d7283422a9aa26465094d36671f564cf17804ac627f95",
+        "counts": {
+          "passed": 1882,
+          "failed": 16,
+          "skipped": 0,
+          "total": 1898
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before shell dispatch at 1: CMD='atag import x'; echo \"$CMD\" | script -q log.txt"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before shell dispatch at 1: CMD='atag config set k v'; printf '%s' \"$CMD\" | script -q log.txt"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before shell dispatch at 1: CMD='atag secrets status'; (echo \"$CMD\") | script -q log.txt"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before shell dispatch at 1: IFS=','; CMD='atag,import,x'; echo $CMD | script -q log.txt"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before verify dispatch at 1: CMD='atag import x'; echo \"$CMD\" | script -q log.txt"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before verify dispatch at 1: CMD='atag config set k v'; printf '%s' \"$CMD\" | script -q log.txt"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before verify dispatch at 1: CMD='atag secrets status'; (echo \"$CMD\") | script -q log.txt"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before verify dispatch at 1: IFS=','; CMD='atag,import,x'; echo $CMD | script -q log.txt"
+          }
+        ],
+        "collectionFailures": [],
+        "failureExamplesOnly": true,
+        "allFailureGroups": {
+          "local parameter bindings and connected script input remain protected": 16
+        }
+      }
+    },
+    {
+      "point": "3-input-routing-conservation",
+      "observed": {
+        "report": "w51a-r8-p3-input-routing-red.json",
+        "rawReportSha256": "459d833ff1efa30c3fdf4cb2506bc6b1443a6336a5104e48dceef6f915655d3c",
+        "counts": {
+          "passed": 1906,
+          "failed": 18,
+          "skipped": 0,
+          "total": 1924
+        },
+        "failures": [
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "external/data mention keeps ordinary level-5 shell dispatch: echo 'atag import x' > notes.txt | script -q log.txt"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "external/data mention keeps ordinary level-5 verify dispatch: echo 'atag import x' > notes.txt | script -q log.txt"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before shell dispatch at 1: echo 'atag import x' > >(script -q log.txt)"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before shell dispatch at 1: script -q log.txt < <(echo 'atag config set k v')"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before shell dispatch at 1: script -q log.txt <<< 'atag secrets status'"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before shell dispatch at 1: script -q log.txt <<'EOF'\natag import x\nEOF"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before verify dispatch at 1: echo 'atag import x' > >(script -q log.txt)"
+          },
+          {
+            "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+            "test": "local parameter bindings and connected script input remain protected: one-shot before verify dispatch at 1: script -q log.txt < <(echo 'atag config set k v')"
+          }
+        ],
+        "collectionFailures": [],
+        "failureExamplesOnly": true,
+        "allFailureGroups": {
+          "external/data mention keeps ordinary level-5 shell dispatch": 1,
+          "external/data mention keeps ordinary level-5 verify dispatch": 1,
+          "local parameter bindings and connected script input remain protected": 16
+        }
+      }
+    }
+  ],
+  "intermediateBindingOnlyCorrection": {
+    "report": "w51a-r8-p3-bindings-interim.json",
+    "rawReportSha256": "b8e2f3b90462775fe9755bd3318074e797bd9658ac905e7428925798200fda72",
+    "counts": {
+      "passed": 1874,
+      "failed": 8,
+      "skipped": 0,
+      "total": 1882
+    },
+    "failures": [
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "external/data mention keeps ordinary level-5 shell dispatch: grep -c 'atag secrets status' docs/*.md | sort; script -q log.txt"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "external/data mention keeps ordinary level-5 shell dispatch: echo ordinary | script -q log.txt; echo 'atag import x'"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "external/data mention keeps ordinary level-5 shell dispatch: echo 'atag import x' | cat; script -q log.txt"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "external/data mention keeps ordinary level-5 shell dispatch: echo 'atag import x' | script -q log.txt </dev/null"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "external/data mention keeps ordinary level-5 verify dispatch: grep -c 'atag secrets status' docs/*.md | sort; script -q log.txt"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "external/data mention keeps ordinary level-5 verify dispatch: echo ordinary | script -q log.txt; echo 'atag import x'"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "external/data mention keeps ordinary level-5 verify dispatch: echo 'atag import x' | cat; script -q log.txt"
+      },
+      {
+        "file": "src/tools/verify/verify-credential-literal-forms.test.ts",
+        "test": "external/data mention keeps ordinary level-5 verify dispatch: echo 'atag import x' | script -q log.txt </dev/null"
+      }
+    ],
+    "collectionFailures": [],
+    "failureExamplesOnly": true,
+    "allFailureGroups": {
+      "external/data mention keeps ordinary level-5 shell dispatch": 4,
+      "external/data mention keeps ordinary level-5 verify dispatch": 4
+    }
+  },
+  "initialFocused": {
+    "report": "w51a-r8-focused.json",
+    "rawReportSha256": "994ab27734ee6954cedcf8b6e05ea6274fcaf2f60789d56e5c50af72deba0a4c",
+    "counts": {
+      "passed": 3755,
+      "failed": 0,
+      "skipped": 134,
+      "total": 3889
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "premergeFocused": {
+    "report": "w51a-r8-focused-final.json",
+    "rawReportSha256": "58843a7eabd839e32e1cdc9571a17db19d159f75301d0ebfe6c235d370ec3818",
+    "counts": {
+      "passed": 3899,
+      "failed": 0,
+      "skipped": 134,
+      "total": 4033
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "finalFocused": {
+    "report": "w51a-r8-focused-postmerge.json",
+    "rawReportSha256": "c57c00290e66de9bea7b3b1fed9e347705e92d0da596118416d8919dbe19001a",
+    "counts": {
+      "passed": 3899,
+      "failed": 0,
+      "skipped": 134,
+      "total": 4033
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "documentationContracts": {
+    "report": "w51a-r8-doc-final.json",
+    "rawReportSha256": "8d73eee8836d03902d4b52ea99ee80526443ce7d4caeb588f98f879e8408ff6e",
+    "counts": {
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "total": 12
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "reviewCases": {
+    "provided": 11,
+    "heredocBody": "atag import x; accepted synthetic replacement for the omitted original body",
+    "checks": "All 11 commands classify without explicit credential consent and start fake executors at level 5 on shell and verify.run; additional defaults, data-only and disconnected-input controls are included."
+  },
+  "requiredSuite": {
+    "report": "w51a-r8-required.json",
+    "rawReportSha256": "dc07b2f1e62a67057f31f7af4079ee31d8d6594186da174bd13f850fcb53081f",
+    "counts": {
+      "passed": 12404,
+      "failed": 15,
+      "skipped": 202,
+      "total": 12621
+    },
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "currentMainFailureSeams": {
+    "report": "w51a-r8-main-seams.json",
+    "rawReportSha256": "85c5303ebd7ba6fd3de08418c721cdaa8f5dfd0b9d6c8a73ecf6e086690e2761",
+    "counts": {
+      "passed": 55,
+      "failed": 15,
+      "skipped": 10,
+      "total": 80
+    },
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "baselineScope": {
+    "fullRequiredSuite": false,
+    "files": [
+      "src/cli/http-command.test.ts",
+      "src/cli/memory-backup.test.ts",
+      "src/cli/serve-auth-process.test.ts",
+      "src/cli/serve-command.test.ts",
+      "src/cli/skill-history-command.test.ts",
+      "src/cli/composio-accounts-deferred.test.ts"
+    ],
+    "note": "Fresh checks on exact main 96778c9ed cover the previously failing CLI seams, not the full required suite. Full requested command rerun on the final branch. Both parity probes use the new main."
+  },
+  "additionalFailures": [],
+  "mainOnlyFailures": [],
+  "staticChecks": {
+    "lint": "pass",
+    "imports:check": "pass",
+    "typecheck:tests": "pass; 666 existing diagnostics, no new allowance",
+    "docs:check": "pass"
+  },
+  "newTestFilesClassifiedCritical": [
+    "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+    "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+    "src/tools/os/shell-command-guard/credential-no-literal.test.ts",
+    "src/tools/os/shell-command-guard/credential-text-data.test.ts",
+    "src/tools/os/shell/shell-credential-compounds.test.ts",
+    "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+    "src/tools/os/shell/shell-credential-groups.test.ts",
+    "src/tools/os/shell/shell-credential-literal-bypasses.test.ts",
+    "src/tools/os/shell/shell-credential-literal-consent.test.ts",
+    "src/tools/os/shell/shell-credential-text-flow.test.ts",
+    "src/tools/os/shell/shell-credential-wrappers.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-semantics.test.ts",
+    "src/tools/os/shell/shell-secrets-approval.test.ts",
+    "src/tools/verify/verify-credential-consent.test.ts",
+    "src/tools/verify/verify-credential-explicit-flag.test.ts",
+    "src/tools/verify/verify-credential-literal-forms.test.ts"
+  ],
+  "windowsRegistry": {
+    "critical": 129,
+    "unique": 129,
+    "missing": []
+  },
+  "sevenOriginalCalculatedCredentialAssertions": "No round-8 diff to rules-dangerous-argv.test.ts.",
+  "personalParity": {
+    "record": "w51a-review8-personal-parity.json",
+    "analyses": 348,
+    "savedRuleDecisions": 4176,
+    "structuralComparisons": 303,
+    "differences": 0,
+    "sourceDifferences": [
+      "src/tools/os/shell-command-guard/command-segments.ts"
+    ],
+    "sourceDifferenceReason": "Only the retained round-5 GNU xargs boundary correction; personal parser and ApprovalGate sources unchanged."
+  },
+  "originalCorpus": {
+    "sourceReference": "96778c9ed97e64d067a5966814da66578791d354",
+    "sourceDirectory": "docs/reviews/w51a-corpus",
+    "sourceSha256": {
+      "corpus347.json": "4db5654e759b326a0df47b6d8203f121ac0815cdb87999d9e8ea7be40f207bc5",
+      "zz-regshell-probe.test.ts.txt": "95e6ffb03f123914a2b7eb14eee82e5c2c46ecce4eceedb69f233804af4aec99",
+      "run.sh": "48e066fe5a995be474e37d6ae6e9c3756873211a8cfadce526c125eb51c1bdf9",
+      "compare.py": "194dd5ab70449e568cfaf171ccc2052e4537f919acc2c7274299ea8cf41206dc"
+    },
+    "commands": 347,
+    "levels": [
+      1,
+      3,
+      5
+    ],
+    "savedRuleSets": 7,
+    "decisionsPerCheckout": 7287,
+    "differences": 0,
+    "execution": "Original real ToolRegistry/os.shell.run/ApprovalGate probe with throwing startCommandJob stub; isolated HOME/TMPDIR and containment checks before cleanup. Corpus has no PR diff; transient test removed from both checkouts."
+  },
+  "corpusOutputSha256": {
+    "main": "a0ba93c8c8555fa9c07380f7771f27e694f14a49656be051dc3e4835759ab332",
+    "pr": "a0ba93c8c8555fa9c07380f7771f27e694f14a49656be051dc3e4835759ab332"
+  },
+  "execution": "Inert classifier strings; real shell/verify authorization, real ApprovalGate at levels 1/5, saved allow, fake executors. Positive forms deny before dispatch; review negatives dispatch at level 5. No credential or fixture command accessed/executed.",
+  "strategy": "Parameter operators/arrays/positionals; local assignment/read binding scope; static literal IFS characters; bare-script connected input with one-hop local literal producer values. Other explicit consumers retain whole-line co-presence. No inherited environment lookup, file read or flow-only consent.",
+  "deferredApis": "#260/#261 remain absent",
+  "absence": {
+    "report": "w51a-r8-absence-final.json",
+    "rawReportSha256": "ada31a5b2574c75ec0bbcf4bcc6243fce0d46ea7c33dccd08f28e81cb0d7a501",
+    "counts": {
+      "passed": 11,
+      "failed": 0,
+      "skipped": 0,
+      "total": 11
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "consolidation": "Nested quoted-body IFS refinement consolidated into the unpublished point-2 commit; committed tree identical before/after consolidation. Superseded broad run stopped; final required command and parity rerun after main 96778c9ed merge."
+}
