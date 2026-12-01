@@ -7,7 +7,7 @@ export interface ConsolidatorTickResult {
   outcome: "ok" | "none" | "failed";
   /** ATO-2506. Notes read into this tick's candidate page. */
   candidates: number;
-  /** ATO-2506. Which page was read; `null` when no page was read. */
+  /** Last scope's page in the tick; each scope has an independent cursor. */
   candidatePage: CandidatePage | null;
   clustersConsidered: number;
   lessonsCreated: number;

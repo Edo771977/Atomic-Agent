@@ -6,9 +6,11 @@ import type { StructuredLogger } from "../../tracing/structured-logger.js";
 import { MemoryStore } from "../memory-store.js";
 import { LessonStore } from "../lessons/lesson-store.js";
 import { LinkStore } from "../links/link-store.js";
-import { ConsolidatorJob } from "./consolidator-job.js";
+import { ConsolidatorJob, type ConsolidatorJobOptions } from "./consolidator-job.js";
 import { DistillRunner } from "./distill-runner.js";
 import { ConsolidationStateStore } from "./consolidation-state-store.js";
+import { constraintScopeOf, runInMemoryRowScope } from "../memory-constraint-scope.js";
+import { makeProviderPolicy } from "../../llm/provider-policy.js";
 
 const ABSTAIN = 'LESSON activation="(no consensus)"; principle="(no durable advice)"\n';
 const LESSON = 'LESSON activation="When deploying"; principle="Keep a backup before deployment."\n';
@@ -24,19 +26,24 @@ describe("W11.2b import contracts", () => {
   let calls: number;
   let outputs: Array<string | Error>;
   let logs: Array<{ name: string; fields?: Record<string, unknown> }>;
+  let options: ConsolidatorJobOptions;
+  let onCall: (index: number) => void;
 
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "w112b-contract-"));
     memory = new MemoryStore({ dbFile: join(dir, "memory.sqlite"), maxEntries: 1000 });
     lessons = new LessonStore({ dbFile: join(dir, "memory.sqlite") });
     links = new LinkStore({ db: memory.getDatabaseHandleForEmbeddings() });
-    clock = 10_000; calls = 0; outputs = []; logs = [];
-    job = new ConsolidatorJob({ enabled: true, intervalMs: INTERVAL, cooldownMs: 0,
-      minClusterSize: 3, maxClustersPerTick: 1, requireSharedTag: false, consolidationLeaseMs: 60_000 }, {
+    clock = 10_000; calls = 0; outputs = []; logs = []; onCall = () => {};
+    options = { enabled: true, intervalMs: INTERVAL, cooldownMs: 0,
+      minClusterSize: 3, maxClustersPerTick: 1, requireSharedTag: false, consolidationLeaseMs: 60_000 };
+    job = new ConsolidatorJob(options, {
       memoryStore: memory, lessonStore: lessons, linkStore: links, now: () => clock,
       logger: { info: (name: string, fields?: Record<string, unknown>) => logs.push({ name, fields }) } as unknown as StructuredLogger,
       distillRunner: new DistillRunner({ slotId: -1, timeoutMs: 1000, llmComplete: async () => {
-        const output = outputs[calls++] ?? LESSON;
+        const index = calls++;
+        const output = outputs[index] ?? LESSON;
+        onCall(index);
         if (output instanceof Error) throw output;
         return { content: output, reasoningContent: null, finishReason: "stop", usage: null } as never;
       } }),
@@ -99,5 +106,83 @@ describe("W11.2b import contracts", () => {
     if (kind === "content") memory.updateContent(note.id, "revised deploy advice", clock);
     else memory.evolveTags(note.id, ["revised"], { leaseMs: 0, now: clock });
     expect(state.getBackoff(note.id)).toBeNull();
+  });
+
+  it("keeps cursors and backoff writes within the exact row scope", () => {
+    const [scopeA, scopeB] = ["/proj/a", "/proj/b"].map((key) => constraintScopeOf(
+      makeProviderPolicy({ key, matchedDir: key, allowedProviders: ["local-llama"] }),
+    ));
+    const state = new ConsolidationStateStore({ db: memory.getDatabaseHandleForEmbeddings() });
+    const a = runInMemoryRowScope(scopeA!, () => memory.store({ content: "scoped advice A" }, 1000));
+    const b = runInMemoryRowScope(scopeB!, () => memory.store({ content: "scoped advice B" }, 1000));
+    runInMemoryRowScope(scopeA!, () => {
+      state.writeCursor({ id: a.id, updatedAt: a.updatedAt });
+      expect(state.deferAbstained([a.id, b.id], clock, { baseMs: INTERVAL, maxMs: INTERVAL })).toBe(1);
+      expect(state.getBackoff(b.id)).toBeNull();
+    });
+    runInMemoryRowScope(scopeB!, () => {
+      expect(state.readCursor()).toBeNull();
+      expect(state.getBackoff(b.id)).toBeNull();
+      state.writeCursor({ id: b.id, updatedAt: b.updatedAt });
+    });
+    expect(state.readCursor()).toBeNull();
+    state.writeCursor(null);
+    runInMemoryRowScope(scopeA!, () => expect(state.readCursor()).toEqual({ id: a.id, updatedAt: a.updatedAt }));
+    runInMemoryRowScope(scopeB!, () => expect(state.readCursor()).toEqual({ id: b.id, updatedAt: b.updatedAt }));
+  });
+
+  it("resets backoff on a real dedup merge", () => {
+    const dedup = new MemoryStore({ dbFile: join(dir, "dedup.sqlite"), maxEntries: 100, dedup: { enabled: true, fts5Threshold: 0.85 } });
+    try {
+      const state = new ConsolidationStateStore({ db: dedup.getDatabaseHandleForEmbeddings() });
+      const note = dedup.store({ content: "Create database backups before deploying application updates", tags: ["deploy", "backup"] }, 1000);
+      state.deferAbstained([note.id], clock, { baseMs: INTERVAL, maxMs: INTERVAL });
+      const merged = dedup.store({ content: note.content, tags: ["backup"] }, clock);
+      expect(merged.id).toBe(note.id);
+      expect(merged.tags).toContain("backup");
+      expect(state.getBackoff(note.id)).toBeNull();
+    } finally { dedup.close(); }
+  });
+
+  it("migrates a legacy file in place while preserving notes and their scope", () => {
+    const note = memory.store({ content: "legacy deployment advice", tags: ["deploy"], workingDir: "/proj/a" }, 1000);
+    const db = memory.getDatabaseHandleForEmbeddings();
+    const version = db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get();
+    db.exec("ALTER TABLE memories DROP COLUMN consolidation_abstains; ALTER TABLE memories DROP COLUMN consolidation_retry_at");
+    memory.close();
+    memory = new MemoryStore({ dbFile: join(dir, "memory.sqlite"), maxEntries: 1000 });
+    expect(memory.get(note.id)).toMatchObject({ content: note.content, tags: note.tags, workingDir: "/proj/a" });
+    expect(memory.getDatabaseHandleForEmbeddings().prepare("SELECT value FROM schema_meta WHERE key = 'version'").get()).toEqual(version);
+    expect(new ConsolidationStateStore({ db: memory.getDatabaseHandleForEmbeddings() }).getBackoff(note.id)).toBeNull();
+  });
+
+  it("timestamps each cluster lease when that cluster begins", async () => {
+    options.maxClustersPerTick = 2; options.consolidationLeaseMs = 135_000;
+    triple("first"); const second = triple("second");
+    let evolution: string | undefined;
+    onCall = (index) => {
+      clock += index === 0 ? 120_000 : 70_000;
+      if (index === 1) evolution = memory.evolveTags(second[0]!, ["unexpected"], { leaseMs: 135_000, now: clock }).outcome;
+    };
+    expect((await job.runOnce()).lessonsCreated).toBe(2);
+    expect(evolution).toBe("skipped_lease_held");
+  });
+
+  it("does not defer a note edited while the model abstains on its old text", async () => {
+    const ids = triple("edited"); outputs = [ABSTAIN];
+    // Same timestamp intentionally: content identity must protect same-ms edits.
+    onCall = () => { memory.updateContent(ids[0]!, "new advice unseen by the model", 1000); };
+    await job.runOnce();
+    const state = new ConsolidationStateStore({ db: memory.getDatabaseHandleForEmbeddings() });
+    expect(state.getBackoff(ids[0]!)).toBeNull();
+    expect(state.getBackoff(ids[1]!)).not.toBeNull();
+  });
+
+  it("starts the abstain wait when the model finishes", async () => {
+    const ids = triple("slow"); outputs = [ABSTAIN];
+    onCall = () => { clock += 30_000; };
+    await job.runOnce();
+    const state = new ConsolidationStateStore({ db: memory.getDatabaseHandleForEmbeddings() });
+    expect(state.getBackoff(ids[0]!)?.retryAt).toBe(clock + INTERVAL);
   });
 });

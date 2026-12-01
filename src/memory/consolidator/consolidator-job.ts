@@ -417,7 +417,7 @@ export class ConsolidatorJob {
 
     for (const cluster of clusters) {
       if (signal.aborted) break;
-      const acquired = this.acquireClusterLease(cluster, now);
+      const acquired = this.acquireClusterLease(cluster, this.now());
       if (acquired.length < this.options.minClusterSize) {
         // Someone else (or a previous tick) holds part of the cluster.
         this.releaseClusterLease(acquired);
@@ -434,7 +434,7 @@ export class ConsolidatorJob {
           if (persisted.procedureCreated) proceduresCreated += 1;
         } else if (persisted.outcome === "none") {
           lessonsAbstained += 1;
-          notesDeferred += this.deferAbstained(acquired, now);
+          notesDeferred += this.deferAbstained(acquired, this.now(), byId);
         } else if (persisted.outcome === "not-allowed") {
           // The folder's constraint refused the provider: every other
           // cluster of this scope would be refused the same way.
@@ -473,7 +473,7 @@ export class ConsolidatorJob {
    * ATO-2506. Put off the notes of a cluster the model abstained from.
    * Never fails the tick: on an error the cluster is simply due again.
    */
-  private deferAbstained(ids: readonly number[], now: number): number {
+  private deferAbstained(ids: readonly number[], now: number, expected: ReadonlyMap<number, MemoryEntry>): number {
     const baseMs = this.options.abstainBackoffBaseMs ?? this.options.intervalMs;
     if (!(baseMs > 0)) return 0;
     const policy: AbstainBackoffPolicy = {
@@ -481,7 +481,7 @@ export class ConsolidatorJob {
       maxMs: this.options.abstainBackoffMaxMs ?? DEFAULT_ABSTAIN_BACKOFF_MAX_MS,
     };
     try {
-      return this.stateStore.deferAbstained(ids, now, policy);
+      return this.stateStore.deferAbstained(ids, now, policy, expected);
     } catch (err) {
       this.deps.logger?.warn?.("consolidator.defer.failed", {
         members: ids,

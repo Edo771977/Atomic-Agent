@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { currentWriteScope } from "../memory-constraint-scope.js";
+import type { MemoryEntry } from "../memory-store.js";
 
 /**
  * ATO-2506. The consolidator's own durable state, kept in `memory.sqlite`
@@ -15,11 +16,11 @@ import { currentWriteScope } from "../memory-constraint-scope.js";
  *     capped at `maxMs`. Same shape as the link-generator timeout backoff
  *     (../links/link-generator-backoff.ts), but persisted. Timeouts and
  *     failures do not touch it: those clusters retry on the next tick.
- *   - **Candidate page cursor** (one `schema_meta` row): the last note of
+ *   - **Candidate page cursor** (one `schema_meta` row per exact scope): the last note of
  *     the previous tick's candidate page, so the next tick reads the page
  *     after it and older notes are reached over ticks.
  *
- * Bounded: two nullable columns per note and one meta row; no table grows.
+ * Bounded: two nullable columns per note and at most one cursor per visited scope.
  */
 export interface ConsolidationCursor {
   updatedAt: number;
@@ -75,10 +76,11 @@ export class ConsolidationStateStore {
     ids: readonly number[],
     now: number,
     policy: AbstainBackoffPolicy,
+    expected?: ReadonlyMap<number, Pick<MemoryEntry, "updatedAt" | "content" | "tags">>,
   ): number {
     if (ids.length === 0) return 0;
     const read = this.db.prepare(
-      `SELECT consolidation_abstains AS abstains FROM memories
+      `SELECT consolidation_abstains AS abstains, updated_at AS updatedAt, content, tags FROM memories
         WHERE id = ? AND consolidated_into IS NULL AND disabled_at IS NULL
           AND memory_scope_same(constraint_scope)`,
     );
@@ -90,8 +92,16 @@ export class ConsolidationStateStore {
     const txn = this.db.transaction((): number => {
       let deferred = 0;
       for (const id of ids) {
-        const row = read.get(id) as { abstains: number | null } | undefined;
+        const row = read.get(id) as { abstains: number | null; updatedAt: number; content: string; tags: string | null } | undefined;
         if (!row) continue;
+        if (expected) {
+          const note = expected.get(id);
+          // A person may edit a note while inference is in flight, even
+          // within the same millisecond. An abstain on the old snapshot
+          // must not put that new content/tag set off again.
+          if (!note || row.updatedAt !== note.updatedAt || row.content !== note.content
+            || (row.tags ?? "[]") !== JSON.stringify(note.tags)) continue;
+        }
         const abstains = Math.min((row.abstains ?? 0) + 1, MAX_COUNTED_ABSTAINS);
         write.run(abstains, now + abstainBackoffMs(abstains, policy), id);
         deferred += 1;
