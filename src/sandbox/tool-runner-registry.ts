@@ -89,9 +89,18 @@ export function findToolRunner(options: {
   isInJob?: (pid: number, job: string) => boolean;
   /** Host-only seam for unavailable permission proof. */
   ownerOnly?: typeof ownerOnlyPath;
+  /** Negative authorization proof: enumeration errors except ENOENT must throw.
+   * Legacy callers retain best-effort initial enumeration unless opted in. */
+  strictDiscovery?: boolean;
 } = {}): ToolRunnerRecord | undefined {
   const dirs = (options.registryDirs ?? [toolRunnerDiscoveryDir()]).filter(dir => {
-    try { return readdirSync(dir).some(name => /^[a-f0-9]{32}\.json$/.test(name)); } catch { return false; }
+    try { return readdirSync(dir).some(name => /^[a-f0-9]{32}\.json$/.test(name)); }
+    catch (error) {
+      if (options.strictDiscovery && (error as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw new Error("Tool runner discovery is indeterminate", { cause: error });
+      }
+      return false;
+    }
   });
   if (!dirs.length) return undefined;
   const pid = options.pid ?? process.pid;

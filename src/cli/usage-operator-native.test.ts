@@ -10,7 +10,7 @@ import { spawnToolRunner } from "../sandbox/tool-runner.js";
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
-function fixture(consent = false, indeterminateRefresh = false) {
+function fixture(consent = false, indeterminateRefresh = false, discoveryFault?: "admission" | "refresh") {
   const root = mkdtempSync(join(tmpdir(), "usage-operator-os-")); roots.push(root);
   const discoveryDir = join(root, "discovery");
   const registry = new URL("../sandbox/tool-runner-registry.ts", import.meta.url).href;
@@ -19,21 +19,29 @@ function fixture(consent = false, indeterminateRefresh = false) {
   const tui = new URL("../tui/commands/usage-history-command.ts", import.meta.url).href;
   const boundary = new URL("./runtime-tool-boundary.ts", import.meta.url).href;
   const identity = new URL("../sandbox/tool-process-identity.ts", import.meta.url).href;
+  const job = new URL("../sandbox/tool-windows-job.ts", import.meta.url).href;
   // Only discovery location is isolated. The records, process table, ACL,
   // ancestry/group and Windows Job checks remain the actual #351 machinery.
   const wrapper = `import {findToolRunner as real} from ${JSON.stringify(registry)};export const findToolRunner=options=>real({...options,registryDirs:[${JSON.stringify(discoveryDir)}]});`;
   const faultyProbe = `import {readProcessTable as real} from ${JSON.stringify(identity)};export const readProcessTable=()=>{if(globalThis.usageFixtureProbeFailed)throw Error('injected OS probe failure');return real()};`;
+  const faultyDiscovery = `import * as fs from 'node:fs';export const {closeSync,constants,fstatSync,lstatSync,mkdirSync,openSync,readFileSync,writeFileSync}=fs;export const readdirSync=(path,...args)=>{if(path===${JSON.stringify(discoveryDir)}&&globalThis.usageFixtureDiscoveryFailed){globalThis.usageFixtureDiscoveryFailures=(globalThis.usageFixtureDiscoveryFailures??0)+1;const e=Error('injected discovery EACCES');e.code='EACCES';throw e;}return fs.readdirSync(path,...args)};`;
   const code = `import {registerHooks} from 'node:module';import {existsSync} from 'node:fs';
-    registerHooks({resolve(s,c,next){if(c.parentURL?.includes('/usage-operator-context.')){if(s.endsWith('/tool-runner-registry.js'))return {url:${JSON.stringify("data:text/javascript," + encodeURIComponent(wrapper))},shortCircuit:true};${indeterminateRefresh ? `if(s.endsWith('/tool-process-identity.js'))return {url:${JSON.stringify("data:text/javascript," + encodeURIComponent(faultyProbe))},shortCircuit:true};` : ""}}return next(s,c)}});
+    registerHooks({resolve(s,c,next){if(c.parentURL?.includes('/usage-operator-context.')){if(s.endsWith('/tool-runner-registry.js'))return {url:${JSON.stringify("data:text/javascript," + encodeURIComponent(wrapper))},shortCircuit:true};${indeterminateRefresh ? `if(s.endsWith('/tool-process-identity.js'))return {url:${JSON.stringify("data:text/javascript," + encodeURIComponent(faultyProbe))},shortCircuit:true};` : ""}}${discoveryFault ? `if(c.parentURL===${JSON.stringify(registry)}&&s==='node:fs')return {url:${JSON.stringify("data:text/javascript," + encodeURIComponent(faultyDiscovery))},shortCircuit:true};` : ""}return next(s,c)}});
     ${consent ? `const gate=await import(${JSON.stringify(boundary)});if(await gate.enforceCliToolBoundary(['config','set','inert','fixture'],{registryDirs:[${JSON.stringify(discoveryDir)}]})!==undefined)throw Error('consent refused');` : ""}
     for(const k of Object.keys(process.env))if(k.toUpperCase()==='ATOMIC_AGENT_TOOL_CHILD')delete process.env[k];
+    ${discoveryFault === "admission" ? `const fs=await import('node:fs'),{readProcessTable}=await import(${JSON.stringify(identity)}),{isProcessInToolJob}=await import(${JSON.stringify(job)});
+    const table=readProcessTable(),records=fs.readdirSync(${JSON.stringify(discoveryDir)}).filter(n=>/^[a-f0-9]{32}\\.json$/.test(n)).map(n=>JSON.parse(fs.readFileSync(${JSON.stringify(discoveryDir)}+'/'+n,'utf8')));
+    const ancestors=new Set();let own=table.get(process.pid);for(let n=0;own&&n<128&&!ancestors.has(own.pid);n++){ancestors.add(own.pid);own=table.get(own.ppid)}
+    const verifiedContainment=records.some(r=>table.get(r.pid)?.startTime===r.startTime&&(process.platform==='win32'?r.job&&isProcessInToolJob(process.pid,r.job):ancestors.has(r.pid)));
+    globalThis.usageFixtureDiscoveryFailed=true;` : ""}
     const accessUrl=${JSON.stringify(access)};
     const operatorContext=existsSync(new URL(accessUrl))?(await import(accessUrl)).captureUsageOperatorContext():undefined;
+    ${discoveryFault === "refresh" ? "const initiallyAdmitted=(await import(accessUrl)).canReadGlobalUsage(operatorContext);globalThis.usageFixtureDiscoveryFailed=true;" : ""}
     ${indeterminateRefresh ? "globalThis.usageFixtureProbeFailed=true;" : ""}
     const c=await import(${JSON.stringify(cli)}),t=await import(${JSON.stringify(tui)});
     let reads=0;const deps={operatorContext,readHistory:()=>{reads++;return {version:2,days:{}}},providers:()=>{reads++;return {providers:[]}},today:()=>{reads++;return '2026-12-01'}};
     const codes=[],messages=[];for(let i=0;i<2;i++){codes.push(await c.usageCommand(['--all','--json'],{...deps,write:()=>{},writeErr:()=>{}}));t.runUsageHistoryCommand('--all --json',a=>messages.push(a.text),deps)}
-    console.log(JSON.stringify({reads,codes,denied:messages.every(s=>s.includes('operator-only'))}));`;
+    console.log(JSON.stringify({reads,codes,denied:messages.every(s=>s.includes('operator-only'))${discoveryFault ? ",discoveryFailures:globalThis.usageFixtureDiscoveryFailures??0" : ""}${discoveryFault === "admission" ? ",verifiedContainment,markerPresent:Object.keys(process.env).some(k=>k.toUpperCase()==='ATOMIC_AGENT_TOOL_CHILD')" : ""}${discoveryFault === "refresh" ? ",initiallyAdmitted" : ""}}));`;
   return { root, discoveryDir, args: ["--import", import.meta.resolve("tsx"), "--input-type=module", "-e", code] };
 }
 function collect(child: ChildProcess, endInput = true) {
@@ -87,4 +95,26 @@ it("a later indeterminate OS probe refuses both real-process helpers before glob
   const result = await collect(spawn(process.execPath, f.args, { cwd: f.root, env: {}, windowsHide: true }));
   expect(result.code, result.stderr).toBe(0);
   expect(JSON.parse(result.stdout.trim())).toEqual({ reads: 0, codes: [1, 1], denied: true });
+}, 45_000);
+
+it("refuses a real registered tool child when discovery enumeration fails with EACCES", async () => {
+  const f = fixture(false, false, "admission");
+  const result = await collect(spawnToolRunner(process.execPath, f.args,
+    { cwd: f.root, env: {}, stateDir: f.root, discoveryDir: f.discoveryDir }));
+  expect(result.code, result.stderr).toBe(0);
+  const actual = JSON.parse(result.stdout.trim());
+  expect(actual.verifiedContainment).toBe(true);
+  expect(actual.markerPresent).toBe(false);
+  expect(actual.discoveryFailures).toBeGreaterThan(0);
+  expect(actual).toMatchObject({ reads: 0, codes: [1, 1], denied: true, verifiedContainment: true, markerPresent: false });
+}, 45_000);
+
+it("refuses an admitted real operator on every refresh after discovery becomes unreadable", async () => {
+  const f = fixture(false, false, "refresh");
+  const result = await collect(spawn(process.execPath, f.args, { cwd: f.root, env: {}, windowsHide: true }));
+  expect(result.code, result.stderr).toBe(0);
+  const actual = JSON.parse(result.stdout.trim());
+  expect(actual.initiallyAdmitted, result.stdout).toBe(true);
+  expect(actual.discoveryFailures, result.stdout).toBeGreaterThanOrEqual(4);
+  expect(actual).toMatchObject({ reads: 0, codes: [1, 1], denied: true });
 }, 45_000);

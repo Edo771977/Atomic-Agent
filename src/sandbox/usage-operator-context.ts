@@ -15,7 +15,7 @@ function operatorIdentity(): { pid: number; startTime: string } | undefined {
     if (marked()) return undefined;
     const table = readProcessTable();
     const own = table.get(process.pid);
-    if (!own?.startTime || own.pid !== process.pid || findToolRunner({ table })) return undefined;
+    if (!own?.startTime || own.pid !== process.pid || findToolRunner({ table, strictDiscovery: true })) return undefined;
     return { pid: own.pid, startTime: own.startTime };
   } catch { return undefined; }
 }

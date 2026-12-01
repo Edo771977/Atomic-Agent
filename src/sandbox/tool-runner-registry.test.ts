@@ -1,9 +1,14 @@
-import { afterEach, expect, it } from "vitest";
-import { chmodSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { afterEach, expect, it, vi } from "vitest";
+import { chmodSync, mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findToolRunner, writeToolRunnerRecord, type ToolRunnerRecord } from "./tool-runner-registry.js";
 import type { ProcessIdentity } from "./tool-process-identity.js";
+
+vi.mock("node:fs", async importOriginal => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  return { ...fs, readdirSync: vi.fn(fs.readdirSync) };
+});
 
 const roots: string[] = [];
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
@@ -101,4 +106,20 @@ it("chooses the inner Windows job after detached processes lost their parent cha
   writeToolRunnerRecord(f.registry, inner); f.table.get(43)!.ppid = 1;
   const isInJob = (pid: number, job: string) => pid === 43 || pid === 42 && job === f.record.job;
   expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "win32", isInJob })).toEqual(inner);
+});
+
+it.each(["EACCES", "EIO", "ENOTDIR"])("strict discovery refuses %s while legacy discovery keeps its existing result", code => {
+  const f = fixture(); const error = Object.assign(new Error("injected enumeration failure"), { code });
+  const options = { registryDirs: [f.registry], table: f.table, pid: 43 };
+  vi.mocked(readdirSync).mockImplementationOnce(() => { throw error; });
+  expect(findToolRunner(options)).toBeUndefined();
+  vi.mocked(readdirSync).mockImplementationOnce(() => { throw error; });
+  expect(() => findToolRunner({ ...options, strictDiscovery: true })).toThrow(/discovery.*indeterminate/i);
+});
+
+it("strict discovery accepts an empty registry and an uncreated registry as verified absence", () => {
+  const f = fixture();
+  for (const dir of [f.registry, join(f.root, "not-created")]) {
+    expect(findToolRunner({ registryDirs: [dir], table: f.table, pid: 43, strictDiscovery: true })).toBeUndefined();
+  }
 });
