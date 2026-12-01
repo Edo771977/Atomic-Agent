@@ -38,6 +38,7 @@ Configured programs have the following behavior outside the workspace sandbox. T
 | `filter.<driver>.clean` | status, diff, add, unstage, checkout, commit | Remains active on working-tree conversion/refresh, including in read-only tools. |
 | `filter.<driver>.smudge` | checkout | Remains active when materializing another tree. |
 | diff.external | diff | Disabled by the runner's --no-ext-diff. |
+| gpg.program (signature verification) | log, show | Disabled by --no-show-signature, including when log.showSignature is configured; metadata and patches remain available. |
 | `diff.<driver>.textconv` | diff, show, log -p, blame | Disabled by --no-textconv, including internal patch calls. |
 | core.alternateRefsCommand | fetch, pull | Forced empty with -c; real child rev-list completes without the configured command and the transfer still updates its ref. |
 | pre-push | push | Remains active. |

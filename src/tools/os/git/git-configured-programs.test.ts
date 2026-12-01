@@ -8,6 +8,7 @@ import { runCommand } from "../../../sandbox/command-runner.js";
 import { osGitStatusTool } from "./git-status.js";
 import { osGitDiffTool } from "./git-diff.js";
 import { osGitShowTool } from "./git-show.js";
+import { osGitLogTool } from "./git-log.js";
 import { osGitBlameTool } from "./git-blame.js";
 import { buildOsGitAddTool } from "./git-add.js";
 import { buildOsGitCheckoutTool } from "./git-checkout.js";
@@ -25,6 +26,18 @@ const roots: string[] = [];
 afterEach(() => {
   vi.restoreAllMocks(); vi.unstubAllEnvs();
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+it.each(["log","show"])("round 6.3: %s suppresses configured signature verification without losing metadata",async name=>{
+ const f=await fixture(),tree=(await runGitRaw(f.work,["rev-parse","HEAD^{tree}"])).stdout.trim();
+ const payload=`tree ${tree}\nauthor Inert <inert@invalid.test> 1704067200 +0000\ncommitter Inert <inert@invalid.test> 1704067200 +0000\ngpgsig -----BEGIN PGP SIGNATURE-----\n aW5lcnQ=\n -----END PGP SIGNATURE-----\n\ninert signed fixture\n`;
+ const hashed=await runCommand("git",["hash-object","-t","commit","-w","--stdin"],{cwd:f.work,input:payload,env:{...process.env},timeoutMs:10000});
+ expect(hashed.exitCode).toBe(0);const sha=hashed.stdout.trim();await runGitRaw(f.work,["update-ref","refs/heads/main",sha]);
+ await runGitRaw(f.work,["config","log.showSignature","true"]);program(f,"inert-gpg","cat >/dev/null; exit 1");
+ await runGitRaw(f.work,["config","gpg.program",posix(join(f.root,"inert-gpg.sh"))]);
+ await runGitRaw(f.work,[name,"--no-patch","HEAD"]);expect(existsSync(f.marker)).toBe(true);clear(f);
+ const result=await (name==="log"?osGitLogTool:osGitShowTool).run(name==="log"?{limit:1}:{revision:"HEAD"},makeCtx(f.work));
+ expect(result.status).toBe("ok");expect(JSON.stringify(result)).toContain(sha);expect(existsSync(f.marker)).toBe(false);
 });
 const posix = (path: string) => path.replaceAll("\\", "/");
 const quote = (path: string) => "'" + posix(path).replaceAll("'", "'\\''") + "'";

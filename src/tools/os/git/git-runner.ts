@@ -55,7 +55,8 @@ function readGitArgs(args: readonly string[]): string[] {
   if (!["diff", "show", "log", "blame"].includes(args[at] ?? "")) return [...args];
   const end = args.indexOf("--", at + 1);
   const options = args.slice(0, end < 0 ? undefined : end);
-  if (options.at(-2) !== "--no-ext-diff" || options.at(-1) !== "--no-textconv") options.push("--no-ext-diff", "--no-textconv");
+  const guards = [...(["log", "show"].includes(args[at]!) ? ["--no-show-signature"] : []), "--no-ext-diff", "--no-textconv"];
+  if (!guards.every((guard, index) => options.at(index - guards.length) === guard)) options.push(...guards);
   return [...options, ...(end < 0 ? [] : args.slice(end))];
 }
 
