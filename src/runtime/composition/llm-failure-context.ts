@@ -145,8 +145,12 @@ export function describeLlmFailure(
   if (engineProbed) {
     // Whether the managed port is still the shipped one: the TUI moves it
     // and saves the move when something else holds it.
-    const port: unknown = config.localModels?.managed?.port;
-    if (typeof port === "number") context.managedPortCustom = port !== DEFAULT_MANAGED_PORT;
+    try {
+      const port: unknown = config.localModels?.managed?.port;
+      if (typeof port === "number") context.managedPortCustom = port !== DEFAULT_MANAGED_PORT;
+    } catch {
+      // A missing diagnostic must not replace the error being reported.
+    }
   }
   if (engineProbed && deps.explainEngineLiveness !== undefined) {
     try {
