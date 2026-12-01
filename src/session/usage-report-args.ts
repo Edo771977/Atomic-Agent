@@ -1,3 +1,5 @@
+import { USAGE_HISTORY_MAX_DAYS } from "./usage-history-types.js";
+
 /**
  * The options of the usage report (ATO-2352, ATO-2442), shared by
  * `atomic-agent usage` and the TUI's `/usage`, so both take the same
@@ -66,7 +68,7 @@ export function parseUsageArgs(args: readonly string[]): ParsedUsageArgs {
     } else if (arg === "--days" || arg.startsWith("--days=")) {
       const value = arg === "--days" ? args[++i] : arg.slice("--days=".length);
       const n = Number(value);
-      if (!Number.isInteger(n) || n < 1) return { ok: false, error: "--days needs a whole number of days, 1 or more" };
+      if (!Number.isInteger(n) || n < 1 || n > USAGE_HISTORY_MAX_DAYS) return { ok: false, error: `--days needs a whole number of days from 1 to ${USAGE_HISTORY_MAX_DAYS}` };
       options.days = n;
     } else if (arg === "--compare" || arg.startsWith("--compare=")) {
       const value = (arg === "--compare" ? args[++i] : arg.slice("--compare=".length))?.trim();
