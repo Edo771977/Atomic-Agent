@@ -3445,3 +3445,76 @@ describe("fusion.delegate in a folder too broad for a project (issue #53)", () =
     expect(runTurn).not.toHaveBeenCalled();
   });
 });
+
+
+describe("W40.2b advisory task cost forecasts", () => {
+  const rates = { input: 1, output: 4, cacheRead: 0.1 };
+  type Options = Parameters<FusionDelegateDeps["runTurn"]>[2];
+  function usage(options: Options, costUsd?: number): void {
+    options.eventHook?.({ type: "llm_event", event: { type: "llm_completed", completion: {
+      content: "", reasoningContent: "", stop: true, truncated: false, cacheHitTokens: 0, slotId: 0,
+      timing: { promptMs: 0, predictedMs: 2_000, promptTokens: 1_000, predictedTokens: 800 },
+      usage: { promptTokens: 1_000, completionTokens: 800, totalTokens: 1_800, ...(costUsd === undefined ? {} : { costUsd }) },
+    } } });
+  }
+  it("keeps two team members on one provider priced by their own models", async () => {
+    const pins: Array<string | undefined> = [];
+    const result = await buildFusionDelegateTool(deps({
+      workerSupportsSlotAffinity: () => false,
+      resolveRunMode: () => fusionMode({ workerProviderId: "shared", workerModel: "cheap", workerPinModel: "cheap" }),
+      resolveFusionTeam: () => ({ team: { workers: ["shared:cheap", "shared:dear"] },
+        fusion: { orchestratorProvider: "openrouter", workerProvider: "shared", workerModel: "cheap" },
+        reachable: () => true, pinsModel: () => true, familyOf: () => "other" }),
+      resolveWorkerPricing: (_provider, model) => model === "cheap" ? rates : { input: 10, output: 40, cacheRead: 1 },
+      runTurn: async (_s, _msg, options) => { pins.push(options.model); usage(options, options.model === "cheap" ? 0.02 : 0.04); return turnResult(); },
+    })).run({ tasks: [{ id: "a", instructions: "Read", model: "shared:cheap", outputTokens: 800 },
+      { id: "b", instructions: "Read", model: "shared:dear", outputTokens: 800 }] }, ctx());
+    expect(pins.sort()).toEqual(["cheap", "dear"]);
+    expect(result.details.costEstimates).toEqual([
+      { id: "a", estimateUsd: expect.closeTo(0.007201, 10), actualUsd: 0.02 },
+      { id: "b", estimateUsd: expect.closeTo(0.07201, 10), actualUsd: 0.04 },
+    ]);
+    expect(result.summary).toContain(" est");
+  });
+  it.each([undefined, 0.02])("reports an unpriced forecast as unknown and preserves a reported bill %s", async bill => {
+    const result = await buildFusionDelegateTool(deps({ workerSupportsSlotAffinity: () => false,
+      resolveWorkerPricing: () => undefined,
+      runTurn: async (_s, _msg, options) => { usage(options, bill); return turnResult(); },
+    })).run({ tasks: [{ id: "u", instructions: "Read", outputTokens: 800 }] }, ctx());
+    expect(result.details.costEstimates).toEqual([{ id: "u", estimateUsd: null, actualUsd: bill ?? null }]);
+    expect(result.summary).toContain("estimate unknown");
+  });
+  it("does not admit or charge the forecast, retaining one physical settlement", async () => {
+    const budget = new FusionTurnBudget(); budget.begin("s-parent", 0, { usd: 0.001 });
+    const reserve = vi.spyOn(budget, "reserveRequest"); const send = vi.fn();
+    const result = await buildFusionDelegateTool(deps({ turnBudget: budget,
+      workerSupportsSlotAffinity: () => false, resolveWorkerPricing: () => rates,
+      resolveRunMode: () => fusionMode({ turnBudgetUsd: 0.001 }),
+      runTurn: async (_s, _msg, options) => { send(); budget.reserveRequest("s-parent", 0.0001).settle(0.0001); usage(options, 0.0001); return turnResult(); },
+    })).run({ tasks: [{ id: "a", instructions: "Read", outputTokens: 800 }] }, ctx());
+    expect(result.status).toBe("ok"); expect(send).toHaveBeenCalledOnce(); expect(reserve).toHaveBeenCalledOnce();
+    expect(budget.check("s-parent", { usd: 1e-12 })?.spentUsd).toBeCloseTo(0.0001);
+    expect(result.details.costEstimates).toEqual([{ id: "a", estimateUsd: expect.closeTo(0.007201, 10), actualUsd: 0.0001 }]);
+  });
+  it("does not invent actual zero on cancellation or start another task", async () => {
+    const abort = new AbortController(); const send = vi.fn();
+    const result = await buildFusionDelegateTool(deps({ workerSupportsSlotAffinity: () => false, resolveWorkerPricing: () => rates,
+      runTurn: async () => { send(); abort.abort(); return turnResult({ reason: "cancelled" }); },
+    })).run({ tasks: [{ id: "a", instructions: "Read", outputTokens: 800 }, { id: "b", instructions: "Read", outputTokens: 800 }], maxWorkers: 1 }, ctx({ signal: abort.signal }));
+    expect(send).toHaveBeenCalledOnce();
+    expect((result.details.tasks as WorkerTaskResult[]).every(row => row.status !== "ok")).toBe(true);
+    expect(result.details.costEstimates).toEqual(expect.arrayContaining([{ id: "a", estimateUsd: expect.any(Number), actualUsd: null }]));
+  });
+  it("never generates a new forecast for a carried result on resume", async () => {
+    const state = mkdtempSync(join(tmpdir(), "w402b-carried-"));
+    try {
+      const store = new FusionRunStore({ dir: state }); const tasks = [{ id: "old", title: "Old", instructions: "Read", outputTokens: 800 }];
+      const run = store.start({ sessionId: "s-parent", workingDir: REPO, tasks, waveCount: 1, args: { tasks } });
+      run.recordTask({ id: "old", title: "Old", status: "ok", reply: "Done", stepCount: 1, durationMs: 700,
+        tools: { calls: 0, errors: 0, writes: 0, byTool: {} } }); run.finish("interrupted");
+      const send = vi.fn(async () => turnResult());
+      const result = await buildFusionDelegateTool(deps({ runCheckpoints: store, resolveWorkerPricing: () => rates, runTurn: send })).run({ resume: run.runId }, ctx());
+      expect(send).not.toHaveBeenCalled(); expect(result.details).not.toHaveProperty("costEstimates");
+    } finally { rmSync(state, { recursive: true, force: true }); }
+  });
+});
