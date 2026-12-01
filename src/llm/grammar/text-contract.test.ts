@@ -13,6 +13,7 @@ import { buildGrammar, buildGrammarForTools } from "./build-grammar.js";
 import { gbnfAccepts } from "./gbnf-test-helpers.js";
 import { parseToolCalls } from "./tool-call-grammar.js";
 import { createStreamParser, type StreamParseEvent } from "./stream-parser.js";
+import { PRE_W16_W18_TOOL_DESCRIPTORS } from "./fixtures/pre-w16-w18-tool-descriptors.js";
 
 describe("W10.1 production text contract", () => {
   const session = {
@@ -27,9 +28,8 @@ describe("W10.1 production text contract", () => {
   const capabilities = { platform: "linux", arch: "x64", browserChannel: "chrome", workingDir: "/work", hasClipboard: false, hasWmctrl: false, hasNotifications: false } as const;
 
   it("preserves the pre-import history, TUI projection and stable prefix bytes", () => {
-    // Pin the pre-W16 catalog for this historical W10.1 snapshot.
-    const legacyDescriptors = DEFAULT_TOOL_DESCRIPTORS.filter(tool => tool.name !== "conversation.history");
-    const built = buildPrompt({ session, capabilities, toolDescriptors: legacyDescriptors, skillCatalog: [] });
+    // The entire pre-W16/pre-W18 catalog is immutable; no live-catalog filtering.
+    const built = buildPrompt({ session, capabilities, toolDescriptors: PRE_W16_W18_TOOL_DESCRIPTORS, skillCatalog: [] });
     const prefix = built.stablePrefix;
     const request = { prompt: built.text, messages: built.messages };
     const before = buildOpenAiChatBody(request, "fixture", false);
@@ -39,6 +39,18 @@ describe("W10.1 production text contract", () => {
     expect(after.messages).toEqual(JSON.parse(JSON.stringify(before.messages).replace(/<(\/?)(think|thinking)>/g, "[$1$2]")));
     expect(turnsToMessages(session.turns)).toEqual(turnsToMessages(structuredClone(session.turns)));
     expect(session.turns[0]!.text).toContain("<think>");
+  });
+
+  it("pins every descriptor in the immutable historical catalog", () => {
+    expect(PRE_W16_W18_TOOL_DESCRIPTORS).toHaveLength(123);
+    expect(createHash("sha256").update(JSON.stringify(PRE_W16_W18_TOOL_DESCRIPTORS)).digest("hex"))
+      .toBe("dc21fb73ca7de7f6ac0a0b4d6898e680011215f79a723941e2af00b55e44da82");
+    expect(Object.isFrozen(PRE_W16_W18_TOOL_DESCRIPTORS)).toBe(true);
+    for (const descriptor of PRE_W16_W18_TOOL_DESCRIPTORS) {
+      expect(Object.isFrozen(descriptor)).toBe(true);
+      if (descriptor.argsJsonSchema !== undefined) expect(Object.isFrozen(descriptor.argsJsonSchema)).toBe(true);
+      if (descriptor.compact !== undefined) expect(Object.isFrozen(descriptor.compact)).toBe(true);
+    }
   });
 
   it("keeps the current catalog prefix stable when history is compacted and reread", () => {
