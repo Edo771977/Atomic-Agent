@@ -36,6 +36,32 @@ async function run(content: string, transport: ToolCallTransport, grammarSkipped
 }
 
 describe("tagged call text stays outside dispatch", () => {
+  for (const profile of [PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE]) for (const skipped of [false, true]) {
+    it.each([
+      'For illustration only:\n<tool_call>\n[{"tool":"test.noop","args":{}}]\n</tool_call>',
+      'For illustration only:\n```xml\n<tool_call>\n[{"tool":"test.noop","args":{}}]\n</tool_call>\n```',
+    ])(`does not dispatch tagged reasoning-only salvage (${profile.id}, skipped=${skipped}): %s`, async reasoningContent => {
+      const { outcome, dispatch } = await run("", "native_tools", skipped, { reasoningContent }, profile);
+      expect(outcome.terminal).toBeNull();
+      expect(dispatch).not.toHaveBeenCalled();
+      expect(outcome.trimmedBatchNotice).toContain("<tool_call>");
+    });
+    it(`retains main's clean reasoning-only array salvage (${profile.id}, skipped=${skipped})`, async () => {
+      const { outcome, dispatch, provider } = await run("", "native_tools", skipped, { reasoningContent: '[{"tool":"test.noop","args":{}}]' }, profile);
+      expect(outcome.terminal).toBe(skipped ? "turn" : null);
+      expect(dispatch.mock.calls.map(([name]) => name)).toEqual([skipped ? "reply" : "test.noop"]);
+      expect(provider).toHaveBeenCalledTimes(skipped ? 2 : 1);
+      if (skipped) expect(outcome.toolCalls[0]?.args.text).toBe("The model produced a malformed tool call.");
+    });
+  }
+  it("does not gate genuine native calls on a tagged example in the reasoning channel", async () => {
+    const { dispatch, provider } = await run("", "native_tools", false, {
+      reasoningContent: quotedCall,
+      toolCalls: [{ id: "real-native", type: "function", function: { name: "test.noop", arguments: "{}" } }],
+    });
+    expect(dispatch.mock.calls.map(([name]) => name)).toEqual(["test.noop"]);
+    expect(provider).toHaveBeenCalledTimes(1);
+  });
   for (const profile of [PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE]) {
     for (const transport of ["grammar", "native_tools"] as const) for (const skipped of [false, true]) {
       for (const width of [3, 4]) it(`preserves quoted valid call JSON (${profile.id}, ${transport}, skipped=${skipped}, fence=${width})`, async () => {

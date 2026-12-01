@@ -223,7 +223,7 @@ function admitTaggedQuotes(
   // An actual complete final call may follow examples in open reasoning.
   if (parsed.ok && hasCompleteCallIntent(args, completion, parsed.batch)) return parsed;
   policy.holdTaggedQuotes(completion);
-  return { ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text: "" } }] } };
+  return { ok: true, batch: { kind: "batch", calls: [{ tool: "reply", args: { text: "The model produced an unparsed tagged tool call." } }] } };
 }
 
 /** Use main's mechanical syntax repair only when the parser needed it too. */

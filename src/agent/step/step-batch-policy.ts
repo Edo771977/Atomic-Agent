@@ -42,11 +42,17 @@ export function createStepBatchPolicy(
   const taggedTextOf = (result: CompletionResult): TaggedText | null => {
     if (taggedTexts.has(result)) return taggedTexts.get(result) ?? null;
     let evidence: TaggedText | null = null;
-    if (result.content.includes("<tool_call>") || result.content.includes("<function=")) {
-      const rawText = completionUnpeeledToolText(result, deps.profile, assumesOpenReasoning(result));
+    // The compatibility parser can recover a call from an otherwise empty
+    // native completion's reasoning. Tagged text there is still not native proof.
+    const reasoningOnly = !result.toolCalls?.length &&
+      (result.servedTransport ?? deps.toolTransport) === "native_tools" && !/\S/.test(result.content);
+    const source = reasoningOnly ? result.reasoningContent ?? "" : result.content;
+    if (source.includes("<tool_call>") || source.includes("<function=")) {
+      const rawText = completionUnpeeledToolText(reasoningOnly ? { ...result, content: source } : result,
+        deps.profile, reasoningOnly ? false : assumesOpenReasoning(result));
       const raw = readTaggedToolCallText(rawText);
       if (raw !== null) {
-        const text = completionFreeText(result, deps.profile, assumesOpenReasoning(result));
+        const text = reasoningOnly ? "" : completionFreeText(result, deps.profile, assumesOpenReasoning(result));
         evidence = { text, raw, visible: rawText === text ? raw : readTaggedToolCallText(text) };
       }
     }
