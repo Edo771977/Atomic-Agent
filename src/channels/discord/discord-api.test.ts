@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,7 +13,7 @@ afterEach(() => {
 
 describe("DiscordApi.sendFile", () => {
   it("uploads the file as multipart with payload_json and files[0], no JSON content-type", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "atomic-discord-api-"));
+    const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "atomic-discord-api-")));
     writeFileSync(join(dir, "report.pdf"), "pdf-bytes");
     const fetchMock = vi.fn(
       async () => new Response(JSON.stringify({ id: "m9" }), { status: 200 }),

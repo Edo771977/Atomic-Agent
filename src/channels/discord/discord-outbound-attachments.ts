@@ -17,7 +17,7 @@
 import { stat } from "node:fs/promises";
 import { basename } from "node:path";
 
-import { DiscordApiError } from "./discord-api.js";
+import { DiscordApiError, DISCORD_UPLOAD_SANITY_LIMIT_BYTES } from "./discord-api.js";
 import { scrubDiscordError } from "./discord-channel-types.js";
 
 /**
@@ -27,7 +27,7 @@ import { scrubDiscordError } from "./discord-channel-types.js";
  * to the largest limit Discord offers is attempted, and a 413 from
  * Discord is turned into a reason the operator can act on.
  */
-export const DISCORD_UPLOAD_SANITY_LIMIT_BYTES = 100 * 1024 * 1024;
+export { DISCORD_UPLOAD_SANITY_LIMIT_BYTES };
 
 /** The narrow surface `sendAttachments` needs from `DiscordApi`. */
 export interface DiscordFileSender {
@@ -42,6 +42,7 @@ export interface SendDiscordAttachmentsOptions {
   channelId: string;
   /** Absolute paths, as validated by the `reply` tool. */
   paths: ReadonlyArray<string>;
+  withheld?: () => boolean;
   logger?: { warn(message: string, context?: Record<string, unknown>): void };
 }
 
@@ -55,6 +56,7 @@ export async function sendDiscordAttachments(
 ): Promise<SendDiscordAttachmentsResult> {
   const result: SendDiscordAttachmentsResult = { sent: 0, failed: [] };
   for (const path of opts.paths) {
+    if (opts.withheld?.()) break;
     try {
       const info = await stat(path);
       if (!info.isFile()) {
@@ -73,6 +75,7 @@ export async function sendDiscordAttachments(
       continue;
     }
     try {
+      if (opts.withheld?.()) break;
       await opts.api.sendFile(opts.channelId, {
         path,
         filename: basename(path),

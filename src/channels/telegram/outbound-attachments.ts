@@ -44,6 +44,7 @@ export interface SendAttachmentsOptions {
   threadId?: number;
   /** Absolute paths, as validated by the `reply` tool. */
   paths: ReadonlyArray<string>;
+  withheld?: () => boolean;
   logger?: TelegramLogger;
 }
 
@@ -87,6 +88,7 @@ export async function sendAttachments(
   const result: SendAttachmentsResult = { sent: 0, failed: [] };
   const sendFile = opts.api.sendFile;
   for (const path of opts.paths) {
+    if (opts.withheld?.()) break;
     if (!sendFile) {
       result.failed.push({
         path,
@@ -115,6 +117,7 @@ export async function sendAttachments(
     }
     const kind = classifyOutboundFile(path, bytes);
     try {
+      if (opts.withheld?.()) break;
       await sendFile.call(opts.api, opts.chatId, {
         path,
         kind,
@@ -144,6 +147,7 @@ export async function sendAttachments(
       });
     }
     try {
+      if (opts.withheld?.()) break;
       await sendFile.call(opts.api, opts.chatId, {
         path,
         kind: "document",

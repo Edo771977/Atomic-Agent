@@ -609,9 +609,11 @@ async function dispatchToRuntime(
         api: ctx.api,
         channelId: ref.channelId,
         paths: replyAttachments,
+        withheld,
         logger: ctx.logger,
       });
       for (const failed of delivery.failed) {
+        if (withheld()) break;
         await send(ctx, ref.channelId, formatDiscordAttachmentFailure(failed));
       }
     }

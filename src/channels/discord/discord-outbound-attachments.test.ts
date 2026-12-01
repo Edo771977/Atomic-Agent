@@ -46,6 +46,16 @@ function makeApi(
 }
 
 describe("sendDiscordAttachments", () => {
+  it("rechecks channel egress between uploads", async () => {
+    const api = makeApi();
+    const result = await sendDiscordAttachments({
+      api, channelId: "c1", paths: [join(dir, "shot.png"), join(dir, "report.pdf")],
+      withheld: () => api.files.length > 0,
+    });
+    expect(result.sent).toBe(1);
+    expect(api.files).toHaveLength(1);
+  });
+
   it("uploads each file in order under its basename", async () => {
     const api = makeApi();
     const result = await sendDiscordAttachments({

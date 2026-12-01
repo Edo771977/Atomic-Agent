@@ -1,3 +1,4 @@
+import { guestReplyPathRefused } from "../conversation/reply-read-paths.js";
 import { resolve } from "node:path";
 import { checkLocalGitSource } from "./git-local-read-scope.js";
 import { isInside } from "../../approval/fanout-scope.js";
@@ -80,6 +81,14 @@ export function createReadTargetCheck(options: ConfineReadsOptions): ReadTargetC
   const secrets = options.stateSecrets ?? null;
   const scoped = () => options.readScope?.() === "working-dir";
   return async (tool, args, ctx, targetTool = tool) => {
+    if (targetTool === "reply") {
+      const paths = [...(ctx.replyReadPaths ?? []), ...(READ_TOOL_TARGETS.get("reply")?.(args) ?? [])];
+      args = { ...args, attachments: paths };
+      if (ctx.guest && (guestReplyPathRefused(paths, ctx.workingDir, secrets?.stateDir) ||
+          (secrets && findStateSecretReads("reply", args, ctx, secrets).length > 0))) {
+        return compressToolResult({ tool, status: "error", output: "A guest cannot attach this file." });
+      }
+    }
     const invalid = invalidReadUrlTarget(targetTool, args);
     if (invalid !== null) return compressToolResult({
       tool,

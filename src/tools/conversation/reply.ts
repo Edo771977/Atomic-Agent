@@ -1,3 +1,4 @@
+import { replyAttachmentList } from "./reply-read-paths.js";
 import { stat } from "node:fs/promises";
 
 import { compressToolResult } from "../../compressor/result-compressor.js";
@@ -10,7 +11,7 @@ import type { ToolDefinition } from "../tool-registry.js";
  * it. Telegram and Discord both post files one message each, so the
  * cap also bounds how many messages a single reply can fan out into.
  */
-export const REPLY_ATTACHMENTS_MAX = 10;
+export { REPLY_ATTACHMENTS_MAX } from "./reply-read-paths.js";
 
 /**
  * Turn-terminal tool. Emitting `reply` closes the current macro-turn and
@@ -71,22 +72,9 @@ export async function resolveReplyAttachments(
   raw: unknown,
   workingDir: string,
 ): Promise<string[]> {
-  if (raw === undefined || raw === null) return [];
-  const list: unknown[] = Array.isArray(raw) ? raw : [raw];
-  if (list.length === 0) return [];
-  if (list.length > REPLY_ATTACHMENTS_MAX) {
-    throw new Error(
-      `reply: at most ${REPLY_ATTACHMENTS_MAX} attachments per reply (got ${list.length})`,
-    );
-  }
   const resolved: string[] = [];
-  for (const entry of list) {
-    if (typeof entry !== "string" || entry.trim().length === 0) {
-      throw new Error(
-        "reply: `attachments` must be an array of non-empty file paths",
-      );
-    }
-    const absolute = resolveUserPath(entry.trim(), workingDir);
+  for (const entry of replyAttachmentList(raw)) {
+    const absolute = resolveUserPath(entry, workingDir);
     let info;
     try {
       info = await stat(absolute);

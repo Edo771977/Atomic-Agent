@@ -8,13 +8,15 @@
  * traffic that is almost never concurrent.
  */
 
-import { readFile } from "node:fs/promises";
+import { readReplyAttachment } from "../reply-attachment-bytes.js";
 
 import {
   DISCORD_API_BASE,
   chunkMessage,
   scrubDiscordError,
 } from "./discord-channel-types.js";
+
+export const DISCORD_UPLOAD_SANITY_LIMIT_BYTES = 100 * 1024 * 1024;
 
 export interface DiscordUser {
   id: string;
@@ -152,7 +154,7 @@ export class DiscordApi {
     channelId: string,
     file: { path: string; filename: string },
   ): Promise<string | null> {
-    const bytes = await readFile(file.path);
+    const bytes = await readReplyAttachment(file.path, DISCORD_UPLOAD_SANITY_LIMIT_BYTES);
     const form = new FormData();
     form.append(
       "payload_json",

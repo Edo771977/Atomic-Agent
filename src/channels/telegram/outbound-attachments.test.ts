@@ -60,6 +60,16 @@ describe("classifyOutboundFile", () => {
 });
 
 describe("sendAttachments", () => {
+  it("rechecks channel egress between uploads", async () => {
+    const api = makeApi();
+    const result = await sendAttachments({
+      api, chatId: 7, paths: [join(dir, "shot.png"), join(dir, "report.pdf")],
+      withheld: () => api.files.length > 0,
+    });
+    expect(result.sent).toBe(1);
+    expect(api.files).toHaveLength(1);
+  });
+
   it("sends each file in order with the kind the extension implies", async () => {
     const api = makeApi();
     const result = await sendAttachments({

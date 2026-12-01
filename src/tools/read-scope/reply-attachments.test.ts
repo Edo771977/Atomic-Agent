@@ -1,21 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, symlinkSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { compressToolResult } from "../../compressor/result-compressor.js";
 import { ToolRegistry, type ToolContext } from "../tool-registry.js";
+import { readReplyAttachment } from "../../channels/reply-attachment-bytes.js";
+import { policyCallRefusal } from "../../policy/policy-enforce.js";
+import { replyTool } from "../conversation/reply.js";
+import { readTaintTargets } from "./read-taint-targets.js";
 import { confineReads } from "./confine-reads.js";
-import { checkGuestRead } from "./guest-reads.js";
 import { findStateSecretReads, type StateSecrets } from "./state-secrets.js";
 
 // ATO-2807: `reply.attachments` uploads each file to the Telegram or
 // Discord chat. It only checked that the file exists, so a guest or an
 // injected instruction could have the agent's `.env` sent as a file.
 // The attachments are now checked like reads.
-const posix = describe.skipIf(process.platform === "win32");
-
-posix("reply attachments are checked like reads (ATO-2807)", () => {
+describe("reply attachments are checked like reads (ATO-2807)", () => {
   let home: string;
   let stateDir: string;
   let work: string;
@@ -23,7 +24,7 @@ posix("reply attachments are checked like reads (ATO-2807)", () => {
   let secrets: StateSecrets;
 
   beforeEach(() => {
-    home = mkdtempSync(join(tmpdir(), "reply-attachments-"));
+    home = realpathSync.native(mkdtempSync(join(tmpdir(), "reply-attachments-")));
     stateDir = join(home, ".atomic-agent");
     work = join(home, "project");
     mkdirSync(stateDir, { recursive: true });
@@ -54,13 +55,48 @@ posix("reply attachments are checked like reads (ATO-2807)", () => {
     expect(findStateSecretReads("reply", { text: "ok" }, ctx(), secrets)).toEqual([]);
   });
 
-  it("refuses a guest's attachment outside the working folder or a .env file", () => {
-    const opts = { home, stateDir };
-    expect(checkGuestRead("reply", { text: "ok", attachments: [dotenv] }, ctx(true), opts)).not.toBeNull();
-    expect(checkGuestRead("reply", { text: "ok", attachments: [join(home, "notes.txt")] }, ctx(true), opts)).not.toBeNull();
-    writeFileSync(join(work, ".env"), "TOKEN=x\n");
-    expect(checkGuestRead("reply", { text: "ok", attachments: [".env"] }, ctx(true), opts)).not.toBeNull();
-    expect(checkGuestRead("reply", { text: "ok", attachments: ["report.md"] }, ctx(true), opts)).toBeNull();
+  it("exposes each trimmed input to read taint and organization policy", () => {
+    const args = { attachments: [" report.md ", dotenv] };
+    expect(readTaintTargets("reply", args, work)).toEqual([join(work, "report.md"), dotenv]);
+    expect(policyCallRefusal({ rules: [], mcpAllowlists: [], sources: [
+      { kind: "user", location: dotenv, state: "missing" },
+    ] }, "reply", args, work)).toMatch(/protected/i);
+  });
+
+  it("confines worker attachments to the real folder, including an alias into a sibling", async () => {
+    const link = join(work, "sibling");
+    symlinkSync(stateDir, link, "junction");
+    const registry = new ToolRegistry();
+    registry.register(replyTool);
+    confineReads(registry, { grantedDirs: () => [] });
+    const worker = { ...ctx(), sessionId: "s-w-attachment" };
+    const refusal = await registry.invoke("reply", { text: "ok", attachments: " sibling/.env " }, worker);
+    expect(refusal.status).toBe("error");
+    expect(refusal.details?.attachments).toBeUndefined();
+    expect((await registry.invoke("reply", { text: "ok", attachments: "report.md" }, worker)).status).toBe("ok");
+  });
+
+  it("pins the accepted destination before a link is redirected and checks it at delivery", async () => {
+    const folder = join(work, "docs");
+    const link = join(work, "current");
+    mkdirSync(folder);
+    writeFileSync(join(folder, "file.txt"), "allowed");
+    writeFileSync(join(stateDir, "file.txt"), "other fixture");
+    symlinkSync(folder, link, "junction");
+    const registry = new ToolRegistry({ beforeInvoke: async () => {
+      rmSync(link);
+      symlinkSync(stateDir, link, "junction");
+    } });
+    registry.register(replyTool);
+    confineReads(registry, { grantedDirs: () => [] });
+    const result = await registry.invoke("reply", { text: "ok", attachments: " current/file.txt " }, ctx());
+    const path = join(folder, "file.txt");
+    expect(result.details?.attachments).toEqual([path]);
+    expect((await readReplyAttachment(path, 7)).toString()).toBe("allowed");
+    await expect(readReplyAttachment(path, 6)).rejects.toThrow(/limit/);
+    renameSync(folder, join(work, "original"));
+    symlinkSync(stateDir, folder, "junction");
+    await expect(readReplyAttachment(path, 100)).rejects.toThrow(/changed/);
   });
 
   it("is enforced at dispatch: a guest's reply with the .env never runs", async () => {
@@ -77,9 +113,12 @@ posix("reply attachments are checked like reads (ATO-2807)", () => {
       },
     } as unknown as Parameters<ToolRegistry["register"]>[0]);
     confineReads(registry, { grantedDirs: () => [] });
-    const sent = await registry.invoke("reply", { text: "ok", attachments: [dotenv] }, ctx(true));
-    expect(sent.status).toBe("error");
-    expect(runs).toBe(0);
+    writeFileSync(join(work, ".env"), "fixture");
+    for (const path of [dotenv, join(home, "notes.txt"), ".env"]) {
+      const sent = await registry.invoke("reply", { text: "ok", attachments: [path] }, ctx(true));
+      expect(sent.status).toBe("error");
+      expect(runs).toBe(0);
+    }
     expect((await registry.invoke("reply", { text: "ok", attachments: ["report.md"] }, ctx(true))).status).toBe("ok");
     expect(runs).toBe(1);
   });
