@@ -1,0 +1,54 @@
+{
+  "work": "W40.2a / upstream #1602",
+  "base": "7e5f3d256d4ac61b5eaeddc0c9e163b1e7283e58",
+  "testedSource": "5bd9fc4cc5556d2da0ccbdaa1f4ea57e52fd1720",
+  "upstreamMerge": "28f81e338d993b4e9fe3ac0cff29c1536fc4106a",
+  "sourceToFork": {
+    "4d2d61d98b32625be20b2c83c896cd9759cd81d9": "48e49f58362b278e0750eb0ccd377911d34b17cb",
+    "67d7320ae9ff1a28b8eefd65e8b29cc5b29c2920": "66c132ded92e61f165f76bc8f44873a440475e7e"
+  },
+  "adaptation": "5bd9fc4cc5556d2da0ccbdaa1f4ea57e52fd1720",
+  "setup": {
+    "node": "26.13.1",
+    "npm": "11.20.0",
+    "npmCi": 0,
+    "cache": "dedicated task cache",
+    "tlsVerification": "enabled, NODE_USE_SYSTEM_CA=1 after initial certificate-chain failure",
+    "lockfileChanged": false,
+    "canonicalLf": "Unchanged step-executor test and twelve immutable archive files restored byte-for-byte from HEAD for baseline diagnostic fingerprints and archived SHA256 checks; no content diff or checksum/debt edits."
+  },
+  "checks": {
+    "lint": 0,
+    "imports:check": 0,
+    "typecheck:tests": 0,
+    "quarantine:check": 0,
+    "docs:check": 0
+  },
+  "testTypes": {
+    "roots": 5643,
+    "tsx": 133,
+    "knownDiagnostics": 665,
+    "newAllowances": 0,
+    "note": "Canonical Git LF bytes used for unchanged src/agent/step-executor.test.ts; no content diff or debt edit. Initial restricted process crashed; a native retry identified two fixture type errors, corrected before final pass."
+  },
+  "focused": {
+    "command": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/tools/fusion/leg-speed.test.ts src/tools/fusion/worker-result.test.ts src/tools/fusion/turn-budget.test.ts src/tools/fusion/fusion-delegate.test.ts src/tools/fusion/outcome-journal.test.ts src/tools/fusion/outcome-log.test.ts src/tools/fusion/turn-receipt.test.ts src/tools/fusion/worker-runner-core.test.ts src/tools/fusion/worker-runner-origin.test.ts src/tools/fusion/worker-tool-policy.test.ts src/tools/subagent-deferred.test.ts scripts/run-windows-core-tests.test.ts src/tools/fusion/fusion-resume-accounting.test.ts src/tools/fusion/fusion-delegate.outcome-log.test.ts src/tools/fusion/turn-receipt.subscription-cli.test.ts src/tools/fusion/escalation-snapshot-pricing.test.ts",
+    "files": 16,
+    "passed": 386,
+    "failed": 0,
+    "skipped": 0,
+    "exitCode": 0,
+    "timeoutChanged": false,
+    "exclusions": false
+  },
+  "windows": {
+    "newCriticalFile": "src/tools/fusion/leg-speed.test.ts",
+    "position": "beside related Fusion worker-fit test",
+    "scopeTests": 5,
+    "fullNativeCoreGate": "CI only; not claimed as a local execution"
+  },
+  "independentReview": "pending, no self-review or merge",
+  "noPaidInferenceOrEvaluation": true,
+  "w271ProductionOverlap": [],
+  "evidence": "w402a-fusion-speed-before-after.json"
+}
