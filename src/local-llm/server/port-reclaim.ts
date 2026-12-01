@@ -15,6 +15,7 @@ import {
 import { fetchServedModelIds } from "./daemon-launch-guard.js";
 import { isPortOpen } from "./process-release.js";
 import { readCoreSession } from "../core/core-state.js";
+import { withCoreOperation } from "../core/core-operation.js";
 import { recoverOrphanedCoreSessions, stopCoreSession } from "../core/core-sessions.js";
 import { atagDataDirOf, isStateDirInUse, type PortHolder } from "./port-holder.js";
 import { engineStopIdentity, readRecordedEnginePid, findRegisteredEnginePortHolder, recordedEngineHolderIdentity, ownedEngineChild, judgeEnginePid, isEngineImage, readEngineIdentity, writeRecordedEnginePid, type RecordedEnginePid, type EnginePidDeps } from "./engine-pid-identity.js";
@@ -43,6 +44,11 @@ import { hasOtherLiveSessions } from "./session-registry.js";
  *     Ollama, a server the operator runs by hand, a holder we cannot
  *     identify → never touched; **move** to the next free port.
  *
+ * `move: false` (`models start`, ATO-2458) keeps every rule above but the
+ * move: where it would move, the port is left as it is (`held`) and the
+ * launch meets the holder's `PortTakenError`. A move is saved to config,
+ * which a host that caches its config (the desktop's agent) would not see.
+ *
  * Parentless is not abandoned: a managed llama-server is spawned
  * detached on purpose, so a `ppid` of 1 is what a healthy daemon looks
  * like and is never read as evidence here.
@@ -52,9 +58,12 @@ export type ReclaimOutcome =
   | { kind: "free" }
   | { kind: "adopted"; pid: number }
   | { kind: "stopped"; pid: number; why: string }
-  | { kind: "moved"; port: number; why: string };
+  | { kind: "moved"; port: number; why: string }
+  /** `move: false` only: the holder stays, the port is not moved. */
+  | { kind: "held"; why: string };
 
 export interface ReclaimRequest {
+  signal?: AbortSignal;
   port: number;
   role: "chat" | "embedding";
   /** `config.paths.localModelsDataDir` of this process. */
@@ -68,6 +77,8 @@ export interface ReclaimRequest {
    * Omitted: the adapter is not compared, as for the embedding daemon.
    */
   loraAdapter?: string | null;
+  /** `false`: never move the port; a foreign holder keeps it (`held`). Default `true`. */
+  move?: boolean;
 }
 
 export interface ReclaimDeps {
@@ -85,6 +96,8 @@ export interface ReclaimDeps {
   samePath: (a: string, b: string) => boolean;
   /** The live Atomic Core session of `dataDir` listening on `port`, if any. */
   coreSessionOnPort?: (dataDir: string, port: number) => CoreSessionOnPort | null;
+  /** Revalidate OS ownership and write an adoption mirror under the engine lock. */
+  validateCoreSession?: (req: ReclaimRequest, session: CoreSessionOnPort, adopt: boolean) => Promise<boolean>;
   /** Unload one role's Core session through Core. */
   stopCoreRole?: (dataDir: string, role: ReclaimRequest["role"]) => Promise<boolean>;
   /** Restart a crashed Core so it reaps the model it left running. */
@@ -104,18 +117,34 @@ export async function reclaimManagedPort(
   req: ReclaimRequest,
   deps: ReclaimDeps = defaultReclaimDeps(),
 ): Promise<ReclaimOutcome> {
+  req.signal?.throwIfAborted();
   if (!(await deps.portOpen(req.port))) return { kind: "free" };
 
   // Atomic Core's own session: adopted or unloaded through Core, never
   // treated as a foreign holder (which would move the port and save it).
   const core = deps.coreSessionOnPort?.(req.ownDataDir, req.port) ?? null;
   if (core) {
+    const holder = await deps.findHolder(req.port);
+    if (holder?.pid !== core.pid || !holder.coreManaged || !holder.atagDataDir ||
+        !deps.samePath(holder.atagDataDir, req.ownDataDir)) {
+      return move(req, deps, "the Core record does not identify this port's managed holder");
+    }
     const sameModel = core.role === req.role && core.modelId === req.alias;
-    if (sameModel && sameLoraAdapter(req, deps, core.pid)) {
-      deps.writePidFile(req.ownDataDir, req.role, core.pid);
+    const sameAdapter = sameLoraAdapter(req, deps, core.pid);
+    const healthy = !deps.healthy || await deps.healthy(req.port);
+    const adopt = sameModel && sameAdapter && healthy;
+    req.signal?.throwIfAborted();
+    if (deps.validateCoreSession && !(await deps.validateCoreSession(req, core, adopt))) {
+      return move(req, deps, "the Core port holder's current start identity could not be verified");
+    }
+    req.signal?.throwIfAborted();
+    if (adopt) {
+      if (!deps.validateCoreSession) deps.writePidFile(req.ownDataDir, req.role, core.pid);
       return { kind: "adopted", pid: core.pid };
     }
-    const why = sameModel
+    const why = sameModel && sameAdapter
+      ? `unloaded Atomic Core's ${core.role} model ${core.modelId} (pid ${core.pid}) through Core: its health check did not pass`
+      : sameModel
       ? `unloaded Atomic Core's ${core.role} model ${core.modelId} (pid ${core.pid}) through Core: launched with another LoRA adapter`
       : `unloaded Atomic Core's ${core.role} model ${core.modelId} (pid ${core.pid}) through Core: not ${req.alias}`;
     await deps.stopCoreRole?.(req.ownDataDir, core.role);
@@ -125,6 +154,7 @@ export async function reclaimManagedPort(
 
   const holder = await deps.findHolder(req.port);
   const verdict = await judgeHolder(req, holder, deps);
+  req.signal?.throwIfAborted();
   if (verdict.kind === "adopt") {
     if (verdict.owned) {
       const latest = await deps.findHolder(req.port);
@@ -137,9 +167,11 @@ export async function reclaimManagedPort(
       if (!latest || latest.pid !== verdict.pid || !(await judgeEnginePid(verdict.pid, { record: verdict.legacy })).signal) {
         return move(req, deps, manualStop(req.port, verdict.pid, "legacy port identity changed before adoption", false, latest?.pid === verdict.pid));
       }
+      req.signal?.throwIfAborted();
       try { deps.registerIdentity!(req, verdict.legacy); }
       catch { return move(req, deps, manualStop(req.port, verdict.pid, "legacy identity could not be recorded")); }
     }
+    req.signal?.throwIfAborted();
     deps.writePidFile(req.ownDataDir, req.role, verdict.pid);
     return { kind: "adopted", pid: verdict.pid };
   }
@@ -148,13 +180,15 @@ export async function reclaimManagedPort(
     if (latest?.pid !== verdict.pid || ownedEngineChild(ownPidPath(req), verdict.pid) !== verdict.child) {
       return move(req, deps, "owned port holder changed before stop");
     }
+    req.signal?.throwIfAborted();
     await stopOwnedEngineChild(verdict.child, ownPidPath(req), req.port, deps.waitMs ?? 5000);
     if ((verdict.child.exitCode !== null || verdict.child.signalCode !== null) && await waitClosed(req.port, deps)) {
-      return { kind: "stopped", pid: verdict.pid, why: "stopped our live managed child through its spawn handle for another model or adapter" };
+      return { kind: "stopped", pid: verdict.pid, why: "stopped our live managed child through its spawn handle before a fresh launch" };
     }
     return move(req, deps, `our managed child pid ${verdict.pid} did not exit or release port ${req.port}`);
   }
   if (verdict.kind === "recover") {
+    req.signal?.throwIfAborted();
     const recovered = await deps.recoverCore?.(req.ownDataDir).catch(() => false);
     if (recovered && (await waitClosed(req.port, deps))) {
       return { kind: "stopped", pid: verdict.pid, why: verdict.why };
@@ -165,6 +199,7 @@ export async function reclaimManagedPort(
     const latest = await deps.findHolder(req.port);
     const identity = latest?.pid === verdict.pid ? await deps.verifyHolder?.(latest, req) : null;
     if (!identity || !(await judgeEnginePid(verdict.pid, identity)).signal) return move(req, deps, "port holder identity changed before stop");
+    req.signal?.throwIfAborted();
     await deps.stopProcess(verdict.pid, identity);
     if (await waitClosed(req.port, deps)) {
       return { kind: "stopped", pid: verdict.pid, why: verdict.why };
@@ -200,7 +235,7 @@ async function judgeHolder(
   const child = !holder.coreManaged ? ownedEngineChild(ownPidPath(req), holder.pid) : undefined;
   if (child) {
     const served = await deps.servedModels(req.port);
-    if (served?.includes(req.alias) && sameLoraAdapter(req, deps, holder.pid)) return { kind: "adopt", pid: holder.pid, owned: child };
+    if (served?.includes(req.alias) && sameLoraAdapter(req, deps, holder.pid) && (!deps.healthy || await deps.healthy(req.port))) return { kind: "adopt", pid: holder.pid, owned: child };
     return { kind: "stop-owned", pid: holder.pid, child };
   }
   if (!holder.atagDataDir) {
@@ -235,7 +270,7 @@ async function judgeHolder(
   }
   if (deps.samePath(holder.atagDataDir, req.ownDataDir)) {
     const served = await deps.servedModels(req.port);
-    if (served !== null && served.includes(req.alias)) {
+    if (served !== null && served.includes(req.alias) && (!deps.healthy || await deps.healthy(req.port))) {
       if (sameLoraAdapter(req, deps, holder.pid)) return { kind: "adopt", pid: holder.pid };
       return {
         kind: "stop",
@@ -246,7 +281,9 @@ async function judgeHolder(
     return {
       kind: "stop",
       pid: holder.pid,
-      why: `stopped our own llama-server ${who}: it served ${served?.join(", ") || "another model"}, not ${req.alias}`,
+      why: served?.includes(req.alias)
+        ? `stopped our own llama-server ${who}: its health check did not pass`
+        : `stopped our own llama-server ${who}: it served ${served?.join(", ") || "another model"}, not ${req.alias}`,
     };
   }
   if (deps.liveSessions(holder.atagDataDir) || (await deps.stateDirInUse(holder.atagDataDir))) {
@@ -258,7 +295,7 @@ async function judgeHolder(
   return {
     kind: "stop",
     pid: holder.pid,
-    why: `stopped a leftover llama-server ${who} — nothing of ${holder.atagDataDir} is running`,
+    why: `stopped a leftover llama-server ${who}: nothing of ${holder.atagDataDir} is running`,
   };
 }
 
@@ -299,6 +336,7 @@ async function move(
   deps: ReclaimDeps,
   why: string,
 ): Promise<ReclaimOutcome> {
+  if (req.move === false) return { kind: "held", why };
   for (let p = req.port + 1; p < req.port + 64 && p <= 65_535; p += 1) {
     if (req.avoidPorts.includes(p)) continue;
     if (!(await deps.portOpen(p))) return { kind: "moved", port: p, why };
@@ -419,6 +457,19 @@ export function defaultReclaimDeps(): ReclaimDeps {
       }
       return null;
     },
+    validateCoreSession: (req, session, adopt) => withCoreOperation(req.ownDataDir, async () => {
+      const record = readCoreSession(req.ownDataDir, session.role);
+      if (!record || record.pid !== session.pid || record.port !== req.port || record.model_id !== session.modelId) return false;
+      const holder = await findRegisteredEnginePortHolder(req.port);
+      if (holder?.pid !== record.pid || !holder.coreManaged || !holder.atagDataDir ||
+          !samePath(holder.atagDataDir, req.ownDataDir) ||
+          !(await judgeEnginePid(record.pid, { record, deadlineMs: Date.now() + 3000 })).signal) return false;
+      const latest = await findRegisteredEnginePortHolder(req.port);
+      if (latest?.pid !== record.pid || JSON.stringify(readCoreSession(req.ownDataDir, session.role)) !== JSON.stringify(record)) return false;
+      req.signal?.throwIfAborted();
+      if (adopt) writeFileSync(ownPidPath(req), String(record.pid), "utf8");
+      return true;
+    }),
     stopCoreRole: (dataDir, role) => stopCoreSession(dataDir, role),
     recoverCore: (dataDir) => recoverOrphanedCoreSessions(dataDir),
     launchedLoraAdapter: readLaunchedLoraAdapter,
@@ -441,5 +492,7 @@ export function describeReclaim(
     case "moved":
       // Outcome first: the reason can be long, and a feed row is cut.
       return `local-llm: ${label} on port ${outcome.port} (saved to config) — ${outcome.why}`;
+    case "held":
+      return `local-llm: ${label} kept port ${port}: ${outcome.why}`;
   }
 }

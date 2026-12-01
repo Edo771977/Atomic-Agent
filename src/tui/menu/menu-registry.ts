@@ -48,6 +48,12 @@ export interface MenuSlash {
   readonly description: string;
   readonly aliases?: readonly string[];
   /**
+   * Extra words the palette search matches, ranked below every name and
+   * alias match. Unlike aliases they never dispatch: `/fusion` is its own
+   * command, yet typing it should still surface `/runmode` (ATO-2772).
+   */
+  readonly keywords?: readonly string[];
+  /**
    * Position in the slash palette listing. Kept explicit because the
    * palette order is user-visible (empty query lists the registry in
    * order, and ties in a fuzzy search break by index) and is not the
@@ -463,7 +469,7 @@ export const MENU: readonly MenuNode[] = [
   },
   {
     kind: "action", id: "session.rewind", label: "Rewind to a message…", group: "session",
-    slash: { name: "rewind", description: "take the chat back to an earlier message of yours and edit it; files the agent changed stay as they are", rank: 45.5 },
+    slash: { name: "rewind", description: "take the chat back to an earlier message of yours; choose chat and files, chat only or files only", rank: 45.5 },
   },
   {
     // ATO-1054: like Claude Code's `/export <file>`; after /rewind, before /plugins.
@@ -553,7 +559,7 @@ export const MENU: readonly MenuNode[] = [
     slash: {
       name: "model",
       description:
-        "open chat model picker · subcommands: pull <id> | use <id> | status | <base-url>",
+        "open chat model picker · subcommands: pull <id> | use <id> | status | <base-url> · ctrl+r opens model and run-mode controls",
       aliases: ["models", "local"],
       rank: 27,
     },
@@ -577,6 +583,9 @@ export const MENU: readonly MenuNode[] = [
       name: "runmode",
       description:
         "where the chat runs: `/runmode` opens the switch · `/runmode local|cloud|fusion` sets one · `/runmode status`",
+      // `fusion` and `mode` are other commands' names, so these only
+      // help the search find the switch (ATO-1640, ATO-2772).
+      keywords: ["fusion", "local", "cloud"],
       // 40 is /swarm and 41 is /report on this branch.
       rank: 42,
     },
@@ -685,7 +694,7 @@ export const MENU: readonly MenuNode[] = [
     slash: {
       name: "queue",
       description:
-        "parked messages: `/queue` list | `/queue <msg>` park one | `/queue clear` | `/queue mode` make Enter queue",
+        "parked messages: `/queue` list | `/queue <msg>` park one | `/queue next <n>` send it next | `/queue move <n> <place>` | `/queue clear` | `/queue mode` make Enter queue",
       rank: 34,
     },
   },
@@ -756,7 +765,7 @@ export const MENU: readonly MenuNode[] = [
     slash: {
       name: "fusion",
       description:
-        "a fusion run cut off by a restart: `/fusion` lists them · `/fusion resume [id]` continues from the unfinished wave · `/fusion discard [id]` drops it · `/fusion report` shows how the workers did and what the strong side cost",
+        "a fusion run cut off by a restart: `/fusion` lists them · `/fusion resume [id]` continues from the unfinished wave · `/fusion discard [id]` drops it · `/fusion report` shows how the workers did and what the strong side cost · to turn Fusion on, use `/runmode fusion`",
       rank: 47,
     },
   },
