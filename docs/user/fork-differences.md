@@ -381,6 +381,10 @@ Child process environment filtering depends on the launcher. The shell builder n
 
   See [#76](https://github.com/Edo771977/atomic-agent/pull/76).
 
+## PowerPoint slide layouts
+
+W18.1 ports both upstream #1807 commits separately with `cherry-pick -x`: seven slide layouts, automatic selection and overflow to notes. The fork preserves approved destinations, declared inputs, image read scope/taint and restore behavior, and rejects oversized post-layout notes, aggregate text/images and expanded ZIP parts instead of truncating content. Cancellation prevents publication. Adjacent exclusive temporary files still publish with rename, without requiring hard links; the existing final filesystem race window and Windows ACL limits remain explicit. W18.1a #1976, W18.1b #2070 and W18.1c #2071 wait for sequential review/merge. [Source mapping, failing controls and limits](../reviews/w181-slide-layouts.md).
+
 ## Chat document export
 
 B7a2 imports upstream #1715 PDF export. The TUI requires an explicit --confirm-incognito for each incognito export and --force before overwriting. The CLI and HTTP refuse incognito. All content and generated filenames mask runtime-known configuration credentials. The PDF writer uses no network or active content and adds no dependencies. [Review](../reviews/b7a2-chat-pdf.md).
