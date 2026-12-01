@@ -73,7 +73,7 @@ export const runCliCommand: CliRunner = async (options) => {
       // from its own session.
       // The toolchain folders a Dock-launched app lacks go on PATH too
       // (`cliSpawnEnv`, ATO-1679).
-      env: cliSpawnEnv(options.stripEnv, options.binary, hostPlatform()),
+      env: cliSpawnEnv(options.stripEnv, options.binary, hostPlatform(), options.subscriptionCli),
       ...(options.input === undefined ? {} : { input: options.input }),
       ...(options.signal ? { signal: options.signal } : {}),
       ...(invocation.windowsVerbatimArguments

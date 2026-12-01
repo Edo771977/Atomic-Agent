@@ -41,6 +41,9 @@ export const externalCriticalFiles = [
   // W15.3a: launcher advice and both filtered runner environments.
   'src/llm/provider/subscription-cli/cli-launcher-failures.test.ts',
   'src/llm/provider/subscription-cli/cli-path-boundaries.test.ts',
+  'src/llm/provider/subscription-cli/cli-install-hint.test.ts',
+  'src/llm/provider/subscription-cli/cli-exit-hint.test.ts',
+  'src/llm/provider/subscription-cli/cli-child-env.test.ts',
   'src/error-reporting/socket-error.test.ts',
   'src/error-reporting/error-reporter-stdio-guard.test.ts',
   'src/llm/loopback-socket-mark.test.ts',

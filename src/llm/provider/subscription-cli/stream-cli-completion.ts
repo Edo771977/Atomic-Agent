@@ -53,7 +53,7 @@ export const streamCliCommand: CliStreamRunner = async function* (options) {
     child = spawn(invocation.command, invocation.args, {
       cwd: options.cwd,
       // See `runCliCommand`: never the agent's own provider keys.
-      env: cliSpawnEnv(options.stripEnv, options.binary, hostPlatform()),
+      env: cliSpawnEnv(options.stripEnv, options.binary, hostPlatform(), options.subscriptionCli),
       shell: false,
       stdio: ["pipe", "pipe", "pipe"],
       // `hostPlatform()`, not `process.platform`: the same seam the shim

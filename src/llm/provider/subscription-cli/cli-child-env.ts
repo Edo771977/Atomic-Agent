@@ -3,6 +3,7 @@ import { getConfig } from "../../../config/index.js";
 import { apiKeyCommandCredentials, isCliTelemetryOptOut, isCredentialAliasValue } from "../openai/api-key-command-credentials.js";
 import { isSecretEnvName, markAgentToolChild } from "../../../sandbox/command-env.js";
 import { MCP_INHERITED_ENV_VARS } from "../../../mcp/mcp-stdio-env.js";
+import { withToolchainEnv, type ToolchainEnvOptions } from "../../../sandbox/command-toolchain-env.js";
 
 // Vendor processes do not receive key-helper cloud/password-manager sign-ins.
 // Keep the finite operating set separate from buildApiKeyCommandEnv passthrough.
@@ -85,8 +86,6 @@ function noProxyCarriesBlockedSecret(value: string, blocked: ReadonlySet<string>
     return [...blocked].some(secret => secret.length > 0 && decoded.includes(secret));
   } catch { return true; }
 }
-
-import { withToolchainEnv, type ToolchainEnvOptions } from "../../../sandbox/command-toolchain-env.js";
 
 /**
  * A vendor CLI receives only explicitly named operating/proxy variables
@@ -201,14 +200,15 @@ export function withToolchainPath(
 }
 
 /**
- * The whole environment a vendor CLI is spawned with: the agent's own
- * minus the billing keys, the pathed CLI's own folder first, then the
- * toolchain folders.
+ * Compose the finite vendor environment with an explicit trusted adapter,
+ * then append the absolute binary's folder and the toolchain folders.
+ * The existing PATH keeps precedence; only PATH is taken from widening.
  */
 export function cliSpawnEnv(
   strip: readonly string[] | undefined,
   binary: string,
   platform: NodeJS.Platform = process.platform,
+  trustedSubscription?: "claude" | "codex",
 ): NodeJS.ProcessEnv {
-  return withToolchainPath(withBinaryDirOnPath(cliChildEnv(strip), binary, platform), platform);
+  return withToolchainPath(withBinaryDirOnPath(cliChildEnv(strip, process.env, trustedSubscription), binary, platform), platform);
 }
