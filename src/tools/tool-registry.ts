@@ -49,6 +49,8 @@ export interface ToolContext {
   sessionId: string;
   stepIndex: number;
   signal: AbortSignal;
+  /** Host-only receipt capability for this builtin invocation; never tool args. */
+  officePublication?: import("./os/office/office-publication.js").OfficePublicationCall;
   /**
    * The turn's tool role (`tool-roles.ts`), when the step knows it.
    * `tool.view` reads it to tell a tool that is already described in

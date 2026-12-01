@@ -26,6 +26,15 @@ C4a defers the four /api/files folder/status routes from upstream #1697. No scop
 
 ## Ownership and dependencies
 
+Office `tool_result` metadata (W18.1a) requires this request's extensions opt-in
+and a builtin writer's completed publication. Its explicit scope follows the
+runtime FIFO and dispatch, binds session/birth/step/call, consumes each receipt
+once and closes when the turn settles. Fresh auth, visibility and serve egress
+checks withhold late, revoked, cancelled or replaced-chat metadata. Masking runs
+before Office progress/result clipping; unrepresentable or secret-bearing file
+paths are omitted. No file read/grant, new route or `/api/events` broadcast is
+introduced. [Publication scope](../tools/os/office/office-publication.ts).
+
 `POST /api/complete` owns a fresh Privacy Shield archive for every request, independently of its `complete:api` routing partition. Sequential and overlapping owner/member requests cannot resolve another request's placeholders. No completion archive is stored as a session.
 
 Auxiliary inference admission belongs to the listener: at most two calls per token, four named-token calls in total, and a separate allowance of two for the owner. Named callers cannot occupy the owner's allowance. Excess calls receive `429 completion_concurrency_limit` and `Retry-After: 1`; admission is released when inference settles. `POST /api/btw` shares the same service. Named callers receive a fixed message for plain-completion provider failures (`502`). Successful rollback and rewind release the chat's Privacy Shield archive after saving the changed history, so the next turn masks only current content.

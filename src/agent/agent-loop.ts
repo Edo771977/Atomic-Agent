@@ -693,6 +693,7 @@ export class AgentLoop {
               ? { fusionPastRuns: this.deps.fusionPastRuns }
               : {}),
             toolTransport: contextSlice?.toolTransport ?? effectiveTransport,
+            ...(options.officePublicationScope ? { officePublicationScope: options.officePublicationScope } : {}),
             ...(options.modelModePolicy ? {
               modelModePolicy: options.modelModePolicy,
               modelMode,
