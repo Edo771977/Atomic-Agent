@@ -8,7 +8,7 @@ import { mapCliFailure, SubscriptionCliNotInstalledError } from "./subscription-
 
 const failure = (stderr: string) => mapCliFailure({
   binary: "codex", installHint: "inert install advice", authHint: "inert auth advice",
-  stdout: "", stderr, exitCode: 127, timedOut: false, truncated: false, inputTruncated: false, timeoutMs: 1000,
+  stdout: "", stderr, exitCode: 127, timedOut: false, truncated: false, inputTruncated: false, timeoutMs: 1000, maxOutputBytes: 1024,
 });
 
 describe("launcher diagnostics without executing a vendor", () => {
