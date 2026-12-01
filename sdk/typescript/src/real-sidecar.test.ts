@@ -12,6 +12,43 @@ const binary = join(root, "dist/sidecar/main.js");
 const users = (r: { events: Array<{ type: string; payload: unknown }> }) => r.events
   .filter(e => e.type === "user_message").map(e => (e.payload as { text: string }).text);
 
+it("R1 omits implicit owner/launch credentials from the actual sidecar without changing the parent", async () => {
+  const reserved = (key: string) => ["ATOMIC_AGENT_API_KEY", "ATOMIC_AGENT_TOKEN"].includes(key.toUpperCase());
+  const parentSecrets = Object.entries(process.env).filter(([key]) => reserved(key));
+  const marker = Object.entries(process.env).filter(([key]) => key.toUpperCase() === "ATOMIC_AGENT_TOOL_CHILD");
+  const tempParent = resolve(tmpdir());
+  const fixture = mkdtempSync(join(tempParent, "sdk-launch-env-"));
+  const state = join(fixture, "state"); mkdirSync(state);
+  const output = join(fixture, "observation.json"); const egress = join(fixture, "egress.ndjson"); writeFileSync(egress, "");
+  const config = structuredClone(USER_CONFIG_DEFAULTS); config.network.offline = true;
+  writeFileSync(join(state, "config.json"), JSON.stringify(config), { mode: 0o600 });
+  let connection: SidecarConnection | undefined;
+  try {
+    for (const key of Object.keys(process.env)) if (reserved(key)) delete process.env[key];
+    for (const key of ["ATOMIC_AGENT_API_KEY", "ATOMIC_AGENT_TOKEN", "atomic_agent_api_key", "atomic_agent_token", "Atomic_Agent_Api_Key", "Atomic_Agent_Token"]) {
+      process.env[key] = "inert-parent-review-sentinel";
+    }
+    const basics = new Set(["PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "HOME", "USERPROFILE", "LOCALAPPDATA", "APPDATA", "COMSPEC", "PATHEXT", "ATOMIC_AGENT_TOOL_CHILD", "ATOMIC_AGENT_API_KEY", "ATOMIC_AGENT_TOKEN"]);
+    const env: Record<string, string | undefined> = Object.fromEntries(Object.keys(process.env)
+      .filter(key => !basics.has(key.toUpperCase())).map(key => [key, undefined]));
+    Object.assign(env, { ATOMIC_AGENT_STATE_DIR: state, ATOMIC_AGENT_OFFLINE: "1", ATOMIC_AGENT_BROWSER_ENABLED: "false", W401_ENV_OBSERVATION_OUTPUT: output,
+      ATOMIC_AGENT_NET_INTERCEPT_LOG: egress, NODE_OPTIONS: `--import=${pathToFileURL(join(root, "sdk/typescript/test/env-observer.mjs")).href} --import=${pathToFileURL(join(root, "scripts/net-intercept-preload.mjs")).href}` });
+    connection = new SidecarConnection({ binary, args: [], env });
+    await expect(connection.request("ping", {})).resolves.toMatchObject({ ok: true });
+    await connection.request("shutdown", {}); await connection.close(3000);
+    expect(JSON.parse(readFileSync(output, "utf8"))).toEqual({ ownerPresent: false, launchPresent: false, toolChildPresent: false });
+    expect(Object.keys(process.env).some(key => reserved(key))).toBe(true);
+    expect(Object.entries(process.env).filter(([key]) => key.toUpperCase() === "ATOMIC_AGENT_TOOL_CHILD")).toEqual(marker);
+    expect(readFileSync(egress, "utf8")).toBe("");
+  } finally {
+    await connection?.close(1000).catch(() => {});
+    for (const key of Object.keys(process.env)) if (reserved(key)) delete process.env[key];
+    for (const [key, value] of parentSecrets) process.env[key] = value;
+    if (dirname(fixture) !== tempParent) throw new Error("Unexpected environment fixture directory");
+    rmSync(fixture, { recursive: true, force: true });
+  }
+}, 30_000);
+
 it("drives the actual compiled sidecar offline: ownership, approval, cancel, replacement and closed errors", async () => {
   expect(existsSync(binary), "Build root and SDK before the process test; CI builds once before Vitest").toBe(true);
   const parent = resolve(tmpdir());

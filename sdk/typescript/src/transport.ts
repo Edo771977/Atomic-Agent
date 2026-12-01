@@ -32,6 +32,18 @@ export interface SidecarConnectionOptions {
 }
 type Pending = { type: HostRequestType; resolve: (value: unknown) => void; reject: (error: Error) => void; timer: NodeJS.Timeout };
 const record = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const launchSecret = (key: string): boolean => ["ATOMIC_AGENT_API_KEY", "ATOMIC_AGENT_TOKEN"].includes(key.toUpperCase());
+/** Stdio does not consume serve-owner/launch credentials. Never mutate the parent. */
+function sidecarEnvironment(overrides: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
+  const result: NodeJS.ProcessEnv = Object.create(null);
+  for (const [key, value] of Object.entries(process.env)) if (!launchSecret(key)) result[key] = value;
+  for (const [key, value] of Object.entries(overrides)) {
+    if (launchSecret(key)) {
+      if (value !== undefined) throw new SdkError("invalid_options");
+    } else result[key] = value;
+  }
+  return result;
+}
 /** Freeze the queued operation's JSON value within one wire-frame budget. */
 export function snapshotPayload<T>(value: T, maxBytes: number): T {
   let json: string;
@@ -64,10 +76,13 @@ export class SidecarConnection {
     }
     const { binary, args, cwd, env } = this.options;
     const node = /\.(c|m)?js$/i.test(binary);
+    let childEnv: NodeJS.ProcessEnv;
+    try { childEnv = sidecarEnvironment(env); }
+    catch { const error = new SdkError("invalid_options"); this.fail(error); throw error; }
     let child: ChildProcessWithoutNullStreams;
     try {
       child = spawn(node ? process.execPath : binary, node ? [binary, ...args] : args, {
-        cwd, env: { ...process.env, ...env }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
+        cwd, env: childEnv, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
       });
     } catch {
       const error = new SidecarExitedError(null, null, true); this.fail(error); throw error;

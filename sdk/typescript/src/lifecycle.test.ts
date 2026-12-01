@@ -30,6 +30,26 @@ async function entered(run: { events: AsyncIterable<unknown> }) {
 }
 
 describe("W40.1 turn ownership", () => {
+  it("R1 permits redundant secret removal and keeps every inherited marker variant authoritative", async () => {
+    await expect(agent({ env: { ATOMIC_AGENT_API_KEY: undefined, atomic_agent_token: undefined } }).ping()).resolves.toMatchObject({ ok: true });
+    for (const key of ["ATOMIC_AGENT_TOOL_CHILD", "atomic_agent_tool_child", "Atomic_Agent_Tool_Child"]) {
+      for (const value of ["", "0", "1"]) {
+        vi.stubEnv(key, value);
+        try {
+          const a = agent({ env: { [key]: undefined, ATOMIC_AGENT_API_KEY: undefined, ATOMIC_AGENT_TOKEN: undefined } });
+          await expect(a.ping()).rejects.toMatchObject({ code: "tool_child" });
+          expect(Reflect.get(Reflect.get(a, "connection"), "child")).toBeNull();
+        } finally { vi.unstubAllEnvs(); }
+      }
+    }
+  });
+
+  it.each(["ATOMIC_AGENT_API_KEY", "ATOMIC_AGENT_TOKEN", "atomic_agent_api_key", "Atomic_Agent_Token"])("R1 rejects explicit stdio launch-secret forwarding before spawn: %s", async key => {
+    const a = agent({ env: { [key]: "inert-explicit-review-sentinel" } });
+    await expect(a.ping()).rejects.toMatchObject({ code: "invalid_options" });
+    expect(Reflect.get(Reflect.get(a, "connection"), "child")).toBeNull();
+  });
+
   it("R1 ignores post-cancel data while still awaiting ACK before the next dispatch", async () => {
     const approval = vi.fn(() => false);
     const thread = await agent({ env: { W401_CANCEL_ACK_WAIT: "1" }, onApprovalRequest: approval }).startThread();

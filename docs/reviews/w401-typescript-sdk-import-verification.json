@@ -130,7 +130,7 @@
     "npm run typecheck:tests --prefix sdk/typescript": "passed; all SDK source/tests explicitly covered",
     "npm run lint": "passed",
     "npm run imports:check": "passed",
-    "npm run typecheck:tests": "only pre-existing TS2345 x2 fingerprint drift at src/agent/step-executor.test.ts:6493; byte-identical to clean baseline verified during #370; no ledger change",
+    "npm run typecheck:tests": "R1 passed on canonical Git LF source bytes: 5736 roots, 135 test TSX, 665 explicit debt diagnostics, no new errors; no ledger/fixture/compiler change",
     "npm run docs:check": "passed; checksum-verified archive bytes restored after checkout CRLF; no archive diff"
   },
   "baseline_type_log_identical": true,
@@ -163,7 +163,7 @@
     "full Windows core suite",
     "live-model/paid-provider evals"
   ],
-  "independent_review": "not performed; coordinated separately",
+  "independent_review": "C2 R1 reviewed frozen b762944ce63605256ab28f0c465b6290537d5dc9 and reported four P2 findings; local corrections await independent R2 before push.",
   "artifact_reuse_check": {
     "command": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run src/sidecar/main-entry.test.ts sdk/typescript/src/real-sidecar.test.ts --maxWorkers=1",
     "passed": 5,
@@ -193,11 +193,163 @@
     "lint": "passed",
     "imports": "passed",
     "docs": "passed",
-    "root_test_types": "same pre-existing TS2345 x2; byte-identical to clean baseline",
+    "root_test_types": "Historical CRLF checkout run reported TS2345 x2; corrected by the R1 canonical-LF verification below, without source or debt changes.",
     "focused_passed": 61,
     "focused_failed": 0,
     "paired_passed": 5,
     "paired_failed": 0,
     "root_main_and_sdk_index_hash_and_mtime_unchanged_during_paired_tests": true
+  },
+  "baseline_type_log_scope": "Historical author checkout logs only. Their byte equality did not establish a main defect; the TS2345 x2 drift is not reproduced after restoring exact Git LF blobs in the same checkout.",
+  "r1": {
+    "reviewed_head": "b762944ce63605256ab28f0c465b6290537d5dc9",
+    "publication": "local only; no push, self-approval or merge",
+    "fixes": [
+      {
+        "issue": "scheduled approval callback after lifetime end",
+        "commit": "cd5d03904",
+        "red": {
+          "passed": 0,
+          "failed": 1
+        },
+        "green": {
+          "passed": 1,
+          "failed": 0
+        }
+      },
+      {
+        "issue": "late cancelled data while draining response and ACK",
+        "commit": "95ae0dabb",
+        "red": {
+          "passed": 0,
+          "failed": 1
+        },
+        "green": {
+          "passed": 1,
+          "failed": 0
+        }
+      },
+      {
+        "issue": "serialized grant injection and serialization-hook state reentrancy",
+        "commit": "0a5a292532dd14a40b6bef378bd092225bcd195b",
+        "red": {
+          "passed": 0,
+          "failed": 1
+        },
+        "state_red": {
+          "passed": 0,
+          "failed": 2
+        },
+        "green": {
+          "passed": 3,
+          "failed": 0
+        },
+        "stable_state_red": {
+          "source": "95ae0dabb; exact transpilation, import suffixes only",
+          "passed": 0,
+          "failed": 2,
+          "reason": "closed reentrant request remained pending; capacity reentrant request was forwarded"
+        }
+      },
+      {
+        "issue": "implicit owner/launch environment inheritance",
+        "commit": "this environment correction commit",
+        "red": {
+          "passed": 0,
+          "failed": 5
+        },
+        "green": {
+          "passed": 5,
+          "failed": 0
+        },
+        "positive_control": {
+          "passed": 1,
+          "failed": 0,
+          "marker_variants": 9
+        }
+      }
+    ],
+    "environment_contract": "Omit ATOMIC_AGENT_API_KEY and ATOMIC_AGENT_TOKEN from inherited stdio environment, case-insensitively. Explicit defined values reject invalid_options before spawn; undefined permits redundant removal. Parent environment remains unchanged. Other entries retain overlay behavior. Inherited tool-child presence is checked first and never removed/overridden.",
+    "real_environment_probe": "Actual compiled sidecar, synthetic offline state and test-only Node preload reporting only presence booleans. No argv/bootstrap replacement. Both credential booleans false; parent and marker preserved; egress log empty. No escalation or change to PID/HTTP authority claimed.",
+    "type_receipt_correction": {
+      "old_observation": "CRLF working copy: TS2345 x2 fingerprint drift; prior byte-identical logs are historical observations, not proof main fails.",
+      "controlled_check": "Same checkout: verified unchanged root sources, restored only files whose LF-normalized bytes hash exactly to their indexed Git blob; 5745 files restored. No global Git config change. Root staged/content diff empty.",
+      "result": "npm run typecheck:tests exits 0: 5736 roots, 135 test TSX, 665 explicit debt diagnostics; no new errors.",
+      "unchanged": [
+        "source fixtures",
+        "test-type debt ledger",
+        "compiler options",
+        "sidecar/bootstrap/351"
+      ]
+    },
+    "limits": "No global or full Windows core suite, paid provider/model, npm publication, protocol/server/CLI/bootstrap change. Targeted skipped cases in individual RED/GREEN selections were excluded by -t, not quarantined.",
+    "initial_sandbox_runs": {
+      "focused": {
+        "passed": 71,
+        "failed": 1,
+        "skipped": 0
+      },
+      "paired": {
+        "passed": 5,
+        "failed": 1,
+        "skipped": 0
+      },
+      "failure": "Existing real-turn case reaches its unchanged request deadline because the managed sandbox rejects fixture loopback fetch with EACCES; the same test with the frozen b762 emitted SDK reproduces the error. This was not a RED for the R1 changes.",
+      "diagnostic_traces": "Temporary test-only phase/event tracing removed before final verification; no server or client production diagnostic bypass."
+    },
+    "root_build": "Fresh npm run build passed during diagnosis, separately from SDK build; no root production source difference from b762.",
+    "execution_policy": "Final real-turn verification uses an approved sandbox override to permit the synthetic loopback responder. Synthetic state, offline setting, network tripwire, finite deadlines and one worker remain in force; no non-loopback attempt or live provider is permitted by the fixture.",
+    "reentrancy_test_setup": "The hook uses the ordinary bounded close() lifecycle rather than imposing a 10 ms cold-process teardown race. Request assertions, request deadline, frame limits and production shutdown budgets are unchanged. Stable fixture repeated RED against exact pre-P3 source, then complete lifecycle selection passed 42/42.",
+    "authorized_intermediate_run": {
+      "focused": {
+        "passed": 71,
+        "failed": 1
+      },
+      "failure": "Artificial 10 ms close hook teardown deadline in the new reentrancy test; replaced by ordinary bounded close() and repeated RED/GREEN. Real sidecar tests passed.",
+      "paired": {
+        "passed": 6,
+        "failed": 0,
+        "files": 2,
+        "workers": 1,
+        "artifact_hashes_and_mtimes_unchanged": true
+      }
+    },
+    "commands": {
+      "final_focused": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run sdk/typescript/src scripts/run-windows-core-tests.test.ts src/sidecar/turn-cancel-scope.test.ts src/cli/import-operator-only.test.ts --maxWorkers=1",
+      "paired": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run src/sidecar/main-entry.test.ts sdk/typescript/src/real-sidecar.test.ts --maxWorkers=1",
+      "stable_state_red": "W401_SDK_FIXTURE=<exact 95ae0dabb transpilation> npx vitest run sdk/typescript/src/lifecycle.test.ts -t \"R1 rechecks transport state\" --maxWorkers=1",
+      "lifecycle_green": "npx vitest run sdk/typescript/src/lifecycle.test.ts --maxWorkers=1"
+    },
+    "final_verification": {
+      "focused": {
+        "passed": 72,
+        "failed": 0,
+        "skipped": 0,
+        "files": 7,
+        "workers": 1,
+        "report": "w401-r1-final-verified-green.json"
+      },
+      "paired": {
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0,
+        "files": 2,
+        "workers": 1,
+        "report": "w401-r1-paired-authorized-green.json"
+      },
+      "root_and_sdk_artifact_hashes_and_mtimes_unchanged": true,
+      "builds": {
+        "root": "passed fresh",
+        "SDK": "passed separately"
+      },
+      "gates": {
+        "root_lint": "passed",
+        "root_imports_check": "passed",
+        "root_typecheck_tests": "passed, 665 existing diagnostics, no new errors, canonical Git LF",
+        "SDK_typecheck_tests": "passed again after final LF test restoration",
+        "root_docs_check": "passed"
+      },
+      "no_production_change_after_gates": true
+    }
   }
 }

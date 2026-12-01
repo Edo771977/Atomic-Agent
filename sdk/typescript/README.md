@@ -23,7 +23,7 @@ try {
 
 The default executable is `atomic-agent-sidecar` on PATH. `.js`, `.mjs` and `.cjs` paths run with the current Node executable. Native executables run directly, without a shell; Windows `.cmd` shims are not supported. The single-file release binary has no sidecar mode. Paths with spaces are passed as arguments, without shell interpolation.
 
-`env` overlays `process.env`. An inherited `ATOMIC_AGENT_TOOL_CHILD` marker refuses launch before spawning, including when `env` attempts to clear it. This client does not bypass the fork's tool-child or CLI restrictions.
+`env` overlays `process.env`, except that stdio launch omits inherited `ATOMIC_AGENT_API_KEY` and `ATOMIC_AGENT_TOKEN`. These serve-owner/launch credentials are unnecessary for stdio: explicitly supplying either name with a defined value rejects with `invalid_options` before spawning; `undefined` is allowed as redundant removal. Matching is case-insensitive, including on Windows, and the parent environment is unchanged. Other environment entries keep their existing overlay behavior; this is not a general environment sandbox. An inherited `ATOMIC_AGENT_TOOL_CHILD` marker refuses launch before evaluating these options, including empty/`0` markers and attempts to clear or overwrite one. This client does not bypass the fork's tool-child or CLI restrictions.
 
 ## Turns, streaming and cancellation
 
@@ -41,7 +41,7 @@ for await (const event of events) {
 console.log((await result).reason);
 ```
 
-Aborting a waiting run removes it locally with `AbortError`; it sends no cancel for its predecessor. Aborting an active run sends one cancel, invalidates its approvals, and waits for both the turn response and cancel acknowledgement before dispatching the next owner. The same thread can run again after cancel. `thread.cancel()` cancels the active run only and returns false when idle. Returning from a stream iterator has the same queued/active cancellation behavior. Consume a stream continuously or its finite backlog can overflow.
+Aborting a waiting run removes it locally with `AbortError`; it sends no cancel for its predecessor. Aborting an active run sends one cancel, invalidates its approvals, and waits for both the turn response and cancel acknowledgement before dispatching the next owner. During that drain it ignores late turn data, including replies, deltas and approval prompts; late text cannot become the cancelled result. The same thread can run again after cancel. `thread.cancel()` cancels the active run only and returns false when idle. Returning from a stream iterator has the same queued/active cancellation behavior. Consume a stream continuously or its finite backlog can overflow.
 
 `startThread()` is a FIFO replacement barrier: earlier runs finish first, then `start_session` replaces the active handle. Old handles reject with `thread_replaced`. Its optional signal removes a replacement only while queued; once dispatched it completes or fails under the request deadline. `steer()` targets the active turn and returns false when idle. `director`, `worker`, `reviewer` and `capabilities.project` are explicit fork options; all runtime validation and policy remain on the server.
 
@@ -59,7 +59,7 @@ const agent = new AtomicAgent({
 });
 ```
 
-Return a boolean, or `{ approved, reason?, answer? }` for a single decision. There is no built-in automatic approval. Missing, throwing or rejected handlers deny once. Only approval prompts carrying the active session ID can invoke a handler. Duplicate approval IDs within a turn invoke the handler and answer once. Cyclic or oversized handler output is denied once. Remembered `grant`/`grantHost` decisions are refused, including through the low-level transport; those wire fields exist only to mirror the server schema. Each handler receives a turn-lifetime signal. Cancel, completion and exit invalidate late answers. Handlers that ignore cancellation retain their bounded outstanding slot until they settle; when no slot is free, new requests are denied without invoking another callback. A handler deadline also denies once if the connection is still live.
+Return a boolean, or `{ approved, reason?, answer? }` for a single decision. There is no built-in automatic approval. Missing, throwing or rejected handlers deny once. Only approval prompts carrying the active session ID can invoke a handler. Duplicate approval IDs within a turn invoke the handler and answer once. Cyclic or oversized handler output is denied once. Remembered `grant`/`grantHost` decisions are refused, including through the low-level transport; those wire fields exist only to mirror the server schema. The low-level transport serializes each frame once and validates that immutable serialized payload, including any `toJSON` or getter output, before dispatch. Each handler receives a turn-lifetime signal. Cancel, completion and exit invalidate late answers and prevent a scheduled callback from starting after its lifetime ends. Handlers that ignore cancellation retain their bounded outstanding slot until they settle; when no slot is free, new requests are denied without invoking another callback. A handler deadline also denies once if the connection is still live.
 
 ## Limits and failure behavior
 
