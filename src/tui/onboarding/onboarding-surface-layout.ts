@@ -23,6 +23,7 @@ import type {
 } from "./onboarding-state.js";
 import type { OnboardingUiState } from "./onboarding-state.js";
 import type { SecondBackendOffer } from "./propose-second-backend.js";
+import type { Translator } from "../../i18n/index.js";
 import { measureOnboardingChooseStep } from "./onboarding-choose-step.js";
 import { measureOnboardingDownloadStep } from "./onboarding-download-step.js";
 import { measureOnboardingHeader } from "./onboarding-header.js";
@@ -44,6 +45,7 @@ export const SURFACE_PADDING_TOP = 1;
 export const FOOTER_ROWS = 1;
 
 export interface OnboardingBlockInput {
+  translate?: Translator;
   step: OnboardingStep;
   fit: OnboardingFit;
   /** Line under the wordmark, e.g. `setup · step 1 of 2`. */
@@ -103,7 +105,7 @@ export function measureOnboardingBlock(input: MeasureInput): number {
 function measureStepBody(input: MeasureInput): number {
   switch (input.step) {
     case "choose":
-      return measureOnboardingChooseStep(input.fit);
+      return measureOnboardingChooseStep(input.fit, input.translate);
     case "local_pick":
       return measureOnboardingLocalPickStep({
         picks: input.picks,

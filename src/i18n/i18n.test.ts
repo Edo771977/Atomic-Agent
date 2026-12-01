@@ -1,19 +1,16 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { en, type MessageKey } from "./en.js";
 import { ru } from "./ru.js";
 import {
-  getUiLanguage,
+  createTranslator,
   languageFromLocale,
   resolveUiLanguage,
-  setUiLanguage,
-  t,
+  english as t,
 } from "./index.js";
 
 const placeholders = (text: string): string[] =>
   [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]!).sort();
-
-afterEach(() => setUiLanguage("en"));
 
 describe("catalogs", () => {
   it("gives Russian exactly the English keys", () => {
@@ -36,7 +33,6 @@ describe("catalogs", () => {
 
 describe("t", () => {
   it("starts in English without anyone setting a language", () => {
-    expect(getUiLanguage()).toBe("en");
     expect(t("onboarding.footer.quit")).toBe("ctrl+c quit");
   });
 
@@ -47,11 +43,10 @@ describe("t", () => {
     expect(t("onboarding.footer.hfRef", { clear: "", quit: "q" })).toBe("enter look it up   esc back   q");
   });
 
-  it("switches with the active language", () => {
-    setUiLanguage("ru");
-    expect(t("onboarding.subtitle.choose")).toBe("настройка · шаг 1 из 2");
-    expect(t("onboarding.footer.importDone", { quit: "Q" })).toBe("любая клавиша, чтобы начать   Q");
-    setUiLanguage("en");
+  it("uses the language selected for each translator", () => {
+    const russian = createTranslator("ru");
+    expect(russian("onboarding.subtitle.choose")).toBe("настройка · шаг 1 из 2");
+    expect(russian("onboarding.footer.importDone", { quit: "Q" })).toBe("любая клавиша, чтобы начать   Q");
     expect(t("onboarding.subtitle.choose")).toBe("setup · step 1 of 2");
   });
 
@@ -61,8 +56,7 @@ describe("t", () => {
     const mutable = ru as Record<MessageKey, string>;
     try {
       delete (mutable as Partial<Record<MessageKey, string>>)[key];
-      setUiLanguage("ru");
-      expect(t(key)).toBe(en[key]);
+      expect(createTranslator("ru")(key)).toBe(en[key]);
     } finally {
       mutable[key] = saved;
     }
@@ -122,4 +116,11 @@ describe("resolveUiLanguage", () => {
     expect(resolveUiLanguage({ env: {} })).toBe("en");
     expect(resolveUiLanguage({ env: { LANG: "de_DE.UTF-8" } })).toBe("en");
   });
+});
+
+it("keeps English and Russian onboarding instances independent", () => {
+  const english = createTranslator("en");
+  const russian = createTranslator("ru");
+  expect(russian("onboarding.choose.local.label")).toBe("Локальные модели");
+  expect(english("onboarding.choose.local.label")).toBe("Local models");
 });

@@ -135,7 +135,15 @@ afterAll(() => {
 
 // Golden prompt/catalog bytes include platform-specific shell instructions.
 // The Windows gate owns this corpus; portable image checks also run in vision-real-turn.
-it.runIf(process.platform === references.platform).each(cases)("keeps the main text body: $id", async c => {
+const workingCases: Array<Case & { language?: "en" | "ru" }> = [...cases];
+if (!capture) {
+  // Compare both display languages against the same recorded wire bytes,
+  // including the prompt prefix, tool names, argument keys and roles.
+  for (const language of ["en", "ru"] as const) {
+    workingCases.push({ id: "loopback-legacy", loopback: true, language });
+  }
+}
+it.runIf(process.platform === references.platform).each(workingCases)("keeps the main text body: $id $language", async c => {
   const url = c.loopback ? "http://127.0.0.1:9123" : "http://192.0.2.2:9123";
   const models = [{ id: "vis-1", kind: "chat" as const, supportsVision: true }, { id: "vis-2", kind: "chat" as const, supportsVision: true }];
   const remote = { id: "remote", kind: "openai-compatible", baseUrl: url, apiKey: "fixture", defaultChatModel: "vis-1", userModels: models,
@@ -147,6 +155,7 @@ it.runIf(process.platform === references.platform).each(cases)("keeps the main t
       providers: [{ id: "embed", kind: "llama-server", url }, ...(c.writer === "wizard" ? [{ id: "local-llama", kind: "llama-server", url }] : []), ...(c.writer ? [] : [{ ...remote, ...(c.v80Router ? { kind: "openrouter", baseUrl: undefined } : {}) }]), { ...remote, id: "other", modelMode: "cloud" }],
       ...(c.runMode ? { runMode: { mode: c.runMode, ...(c.runMode === "fusion" ? { fusion: { orchestratorProvider: "remote", workerProvider: "embed" } } : {}) } } : {}),
     } };
+  if (c.language) config.tui = { ...config.tui, language: c.language };
   if (c.v80Router) config.version = 80;
   const path = getUserConfigPath(join(root, "state")); writeUserConfigFileSync(path, config); resetConfigCache();
   let writerId = "remote";

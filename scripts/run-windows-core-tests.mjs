@@ -262,6 +262,8 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/i18n/i18n.test.ts',
+  'src/tui/onboarding/onboarding-i18n.test.tsx',
   'src/tui/commands/keys-help.test.ts',
   'src/tui/commands/queue-move-command.test.ts',
   'src/tui/queue-order.test.ts',

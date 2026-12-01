@@ -5,7 +5,7 @@ import { buildIntroArt } from "./intro-art.js";
 import type { OnboardingFit } from "./onboarding-fit.js";
 import { starTierOfGlyph, type StarTier } from "./star-tiers.js";
 import { theme } from "../theme/theme.js";
-import { t } from "../../i18n/index.js";
+import { english, type Translator } from "../../i18n/index.js";
 import { CROSS_MARKS, FACE_GLYPHS } from "../components/logo-art.js";
 import { WORDMARK_ROWS, TAGLINE } from "../components/logo.js";
 
@@ -68,6 +68,7 @@ const NO_MARK: readonly string[] = [];
  * the screen is legible from frame one.
  */
 export function OnboardingIntroStep(props: {
+  translate?: Translator;
   columns: number;
   rows: number;
   fit: OnboardingFit;
@@ -157,7 +158,7 @@ export function OnboardingIntroStep(props: {
       */}
       <Box marginTop={1}>
         <Text color={theme.colors.accent} wrap="truncate">
-          {pad(t("onboarding.intro.pressAnyKey"))}
+          {pad((props.translate ?? english)("onboarding.intro.pressAnyKey"))}
         </Text>
       </Box>
     </Box>

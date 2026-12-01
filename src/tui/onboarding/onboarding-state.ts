@@ -3,7 +3,7 @@ import type {
   HuggingFaceGgufChoice,
 } from "../../local-llm/index.js";
 import type { ImportReport } from "../../import/index.js";
-import { t } from "../../i18n/index.js";
+import { english } from "../../i18n/index.js";
 import type { OnboardingImportAgentRow } from "./import-step.js";
 
 /**
@@ -127,31 +127,27 @@ export interface OnboardingChoice {
  * Row order is load-bearing: the digit shortcuts are positional, and the
  * order is asserted by tests so a reshuffle cannot silently remap `1`.
  */
-export const ONBOARDING_CHOICES: readonly OnboardingChoice[] = [
-  // Getters, not values: the text follows the interface language, which
-  // is set at start-up after this module has loaded (ATO-571).
-  {
-    id: "local",
-    get label() { return t("onboarding.choose.local.label"); },
-    get detail() {
-      return [t("onboarding.choose.local.detail1"), t("onboarding.choose.local.detail2")] as const;
+export function onboardingChoices(t = english): readonly OnboardingChoice[] {
+  return [
+    {
+      id: "local",
+      label: t("onboarding.choose.local.label"),
+      detail: [t("onboarding.choose.local.detail1"), t("onboarding.choose.local.detail2")],
     },
-  },
-  {
-    id: "cloud",
-    get label() { return t("onboarding.choose.cloud.label"); },
-    get detail() {
-      return [t("onboarding.choose.cloud.detail1"), t("onboarding.choose.cloud.detail2")] as const;
+    {
+      id: "cloud",
+      label: t("onboarding.choose.cloud.label"),
+      detail: [t("onboarding.choose.cloud.detail1"), t("onboarding.choose.cloud.detail2")],
     },
-  },
-  {
-    id: "custom",
-    get label() { return t("onboarding.choose.custom.label"); },
-    get detail() {
-      return [t("onboarding.choose.custom.detail1"), t("onboarding.choose.custom.detail2")] as const;
+    {
+      id: "custom",
+      label: t("onboarding.choose.custom.label"),
+      detail: [t("onboarding.choose.custom.detail1"), t("onboarding.choose.custom.detail2")],
     },
-  },
-];
+  ];
+}
+
+export const ONBOARDING_CHOICES = onboardingChoices();
 
 export function createOnboardingState(
   chatUrl: string,

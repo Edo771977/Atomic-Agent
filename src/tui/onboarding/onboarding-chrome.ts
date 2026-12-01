@@ -1,6 +1,6 @@
 import { isListPhase } from "../providers/providers-wizard-phases.js";
 import type { ProvidersWizardState } from "../providers/providers-wizard-state.js";
-import { t, type MessageKey } from "../../i18n/index.js";
+import { english, type MessageKey } from "../../i18n/index.js";
 import type { OnboardingStep, OnboardingUiState } from "./onboarding-state.js";
 
 /**
@@ -30,7 +30,7 @@ const ONBOARDING_SUBTITLE_KEYS: Record<OnboardingStep, MessageKey | null> = {
 };
 
 /** The header subtitle of a step, in the interface language (ATO-571). */
-export function onboardingSubtitleFor(step: OnboardingStep): string {
+export function onboardingSubtitleFor(step: OnboardingStep, t = english): string {
   const key = ONBOARDING_SUBTITLE_KEYS[step];
   return key === null ? "" : t(key);
 }
@@ -39,6 +39,7 @@ export function onboardingFooterFor(
   onboarding: OnboardingUiState,
   ctrlCArmed: boolean,
   wizard: ProvidersWizardState | null,
+  t = english,
 ): string {
   // Same flip the chat hint strip's ctrl+c chip makes while armed (see
   // hotkey-hint.tsx) — the flow replaces that strip, not its semantics.

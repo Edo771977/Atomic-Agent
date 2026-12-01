@@ -7,10 +7,7 @@ import { ru } from "./ru.js";
  * another language leaves out; each other language is one flat file with
  * the same keys.
  *
- * The active language is a module singleton, like the active theme: the
- * TUI resolves it once at start-up (`setUiLanguage(resolveUiLanguage(...))`)
- * before the first render. Until then, and in every test that does not set
- * it, the language is English, so nothing depends on the machine's locale.
+ * Each TUI instance receives its own translator at startup.
  */
 export type { MessageKey } from "./en.js";
 
@@ -22,16 +19,6 @@ const CATALOGS: Readonly<Record<UiLanguage, Readonly<Partial<Record<MessageKey, 
   ru,
 };
 
-let active: UiLanguage = "en";
-
-export function setUiLanguage(language: UiLanguage): void {
-  active = language;
-}
-
-export function getUiLanguage(): UiLanguage {
-  return active;
-}
-
 export type MessageParams = Readonly<Record<string, string | number>>;
 
 /**
@@ -39,13 +26,20 @@ export type MessageParams = Readonly<Record<string, string | number>>;
  * `params.name`. A key the language does not have falls back to English;
  * a placeholder without a value is left as written.
  */
-export function t(key: MessageKey, params?: MessageParams): string {
-  const template = CATALOGS[active][key] ?? en[key] ?? key;
-  if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (whole, name: string) =>
-    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : whole,
-  );
+export type Translator = (key: MessageKey, params?: MessageParams) => string;
+
+export function createTranslator(language: UiLanguage): Translator {
+  const catalog = { ...en, ...CATALOGS[language] };
+  return (key, params) => {
+    const template = catalog[key] ?? key;
+    if (!params) return template;
+    return template.replace(/\{(\w+)\}/g, (whole, name: string) =>
+      Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : whole,
+    );
+  };
 }
+
+export const english = createTranslator("en");
 
 /**
  * A supported language out of a language tag or a POSIX locale:
