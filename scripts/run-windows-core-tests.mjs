@@ -37,6 +37,7 @@ export const externalCriticalFiles = [
   'src/tools/os/git/git-transport-guard.test.ts',
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
+  'src/error-reporting/subscription-cli-expected.test.ts',
   'src/error-reporting/socket-error.test.ts',
   'src/error-reporting/error-reporter-stdio-guard.test.ts',
   'src/llm/loopback-socket-mark.test.ts',
@@ -118,6 +119,7 @@ export const externalCriticalFiles = [
   'src/http/route-session-rewind-io.test.ts',
   'src/http/route-session-trashed.test.ts',
   'src/http/route-session-trash-boundaries.test.ts',
+  'src/http/conversation-history-boundaries.test.ts',
   'src/http/route-session-trash-scope.test.ts',
   // W14.3a: terminal Trash admission and locked restore, whole files.
   'src/tui/rail-session-trash.test.ts',
@@ -328,6 +330,7 @@ export const supplementalFiles = [
   'src/tui/pet/pet-inputs.test.ts',
   'src/tui/pet/pet-machine.test.ts',
   'src/tui/pet/pet-sprite.test.ts',
+  'src/llm/provider/openai/ollama-cloud-relay.test.ts',
   'src/llm/provider/subscription-cli/vendor-node-options.test.ts',
   'src/llm/provider/subscription-cli/vendor-proxy-secrets.test.ts',
   'src/llm/provider/subscription-cli/vendor-operating-env.test.ts',
@@ -353,6 +356,11 @@ export const supplementalFiles = [
   // Learning source labels are deterministic and portable.
   'src/skills/learning/local-content-sources.test.ts',
   'src/skills/learning/draft-preview-secrets.test.ts',
+  // W16.1: current-chat history and bounded untrusted transcript reads.
+  'src/tools/memory/conversation-history.test.ts',
+  'src/tools/memory/conversation-history-contract.test.ts',
+  'src/tools/memory/conversation-history-security.test.ts',
+  'src/tools/memory/conversation-history-redaction.test.ts',
   'src/llm/provider/openai/credential-punctuation.test.ts',
   'src/runtime/ripgrep-resolver.test.ts',
   'src/tools/os/fs/fs-grep.test.ts',
