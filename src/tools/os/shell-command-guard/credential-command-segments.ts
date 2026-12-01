@@ -1,6 +1,7 @@
 import type { GuardInput } from "./guard-types.js";
 import { NESTED_SHELL_PROGRAMS, programName, scanNestedShellOptions, splitCommandSegments } from "./command-segments.js";
 import { lexShellLine } from "./shell-line-lexer.js";
+import { credentialShellSegments } from "./credential-shell-segments.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 
 const COMPUTED = "$__computed__";
@@ -15,6 +16,9 @@ export function credentialCommandSegments(input: GuardInput): string[][] {
       if (line && /config\s+secrets/i.test(line)) result.push(["atag", "config", "secrets", COMPUTED]);
       return;
     }
+    if (line !== undefined) {
+      segments = credentialShellSegments(line).segments;
+    }
     const expanded = segments.flatMap(words => shellWrapperSegments(words));
     for (const words of expanded) {
       if (--remaining < 0) return;
@@ -25,6 +29,12 @@ export function credentialCommandSegments(input: GuardInput): string[][] {
       if (name === "cmd") {
         const flag = args.findIndex(arg => /^\/[ck]$/i.test(arg));
         if (flag >= 0) bodies.push(args.slice(flag + 1).join(" "));
+      }
+      if (name === "env") {
+        for (let i = 0; i < args.length; i++) {
+          const split = /^-[A-Za-z0-9]*S(.*)$/.exec(args[i]!);
+          if (split) { bodies.push(split[1] || args[i + 1] || ""); break; }
+        }
       }
       if (["pwsh", "powershell"].includes(name)) {
         const flag = args.findIndex(arg => /^-(?:c|command)$/i.test(arg));
@@ -74,6 +84,7 @@ export function credentialCommandSegments(input: GuardInput): string[][] {
       }
       for (const body of bodies) visit(splitCommandSegments(body), depth + 1, body);
     }
+
     // Only literal producers in a line feeding a script-reading shell are
     // interpreted as code. Neither script files nor runtime stdin are read.
     const scriptReader = (words: readonly string[]) => {

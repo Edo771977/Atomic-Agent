@@ -4,6 +4,7 @@ import { credentialCommandSegments } from "./credential-command-segments.js";
 import { isComputedWord } from "./command-substitution.js";
 import { shellWrapperSegments } from "../shell/org-shell-analysis.js";
 import { credentialEnvCommand } from "./credential-env-command.js";
+import { matchDangerousArgv } from "./rules-dangerous-argv.js";
 
 const cliName = (word: string) => /^(?:atag|atomic-agent)(?:\.cmd)?(?:@[^\s/]+)?$/.test(programName(word));
 function resetsMarker(words: readonly string[]): boolean {
@@ -42,10 +43,20 @@ export const configImportRule: Rule = {
       if (i < 0 || !["node", "nodejs"].includes(program) && !cliName(target[i] ?? "")) continue;
       const verb = target.slice(i + 1).find(word => !word.startsWith("-"));
       const list = words.some(word => ["xargs", "parallel"].includes(programName(word)));
-      if (reset || verb === "import" || verb === "launch" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) return {
-        action: "approval_required", rule: "dangerous.secrets_config_import",
-        reason: reset ? "invoke the agent CLI after removing its child boundary" : "import or dynamically choose an agent CLI operation",
-      };
+      if (reset || verb === "import" || verb === "launch" || verb !== undefined && isComputedWord(verb) || verb === undefined && list) {
+        // A calculated top-level verb may still identify a credential operation.
+        // Keep that precise reason; unrelated indeterminate/import calls retain
+        // this rule's explicit-consent classification.
+        const precise = matchDangerousArgv(_input, raw);
+        const tail = target.slice(i + 2).filter(word => !word.startsWith("-"));
+        const credentialStatus = isComputedWord(verb ?? "") && tail[0]?.toLowerCase() === "secrets" && tail[1]?.toLowerCase() === "status";
+        if (precise && (["dangerous.secrets_store_move", "dangerous.secrets_value_access"].includes(precise.rule) || credentialStatus && precise.rule === "dangerous.skill_approval_origin")) return { ...precise, requireExplicitDecision: true };
+        return {
+          action: "approval_required", rule: "dangerous.secrets_config_import",
+          reason: reset ? "invoke the agent CLI after removing its child boundary" : "import or dynamically choose an agent CLI operation",
+          requireExplicitDecision: true,
+        };
+      }
     }
     return null;
   },

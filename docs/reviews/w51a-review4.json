@@ -1,0 +1,796 @@
+{
+  "main": "31b37ca7701d9119e4cfddad086e4868d704a32e",
+  "round": 4,
+  "pr": 307,
+  "branch": "codex/w51a-secrets-approval",
+  "mergedMainBeforeCorrections": true,
+  "correctionCommits": [
+    {
+      "point": 0,
+      "sha": "fee307f728cdad10faa3ebe1735daccb52f299ab"
+    },
+    {
+      "point": 1,
+      "sha": "bab8b4735f43834de245d2b8d4bd77dd385a0413"
+    },
+    {
+      "point": 2,
+      "sha": "73f403fa3c4461463bf1728263dfb6e808f2b4ef"
+    },
+    {
+      "point": "minor-env",
+      "sha": "638120acc02170ce775b9955b6319b68b03fb9e7"
+    }
+  ],
+  "redCycles": [
+    {
+      "point": 0,
+      "observed": {
+        "report": "w51a-r4-p0-red.json",
+        "counts": {
+          "total": 320,
+          "passed": 313,
+          "failed": 7,
+          "skipped": 0
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+            "test": "dangerous.secrets_store_move (ATO-1647) atag $A secrets env requires approval as dangerous"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+            "test": "dangerous.secrets_store_move (ATO-1647) atag $A secrets keychain requires approval as dangerous"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+            "test": "dangerous.secrets_store_move (ATO-1647) atag $A secrets $S requires approval as dangerous"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+            "test": "dangerous.secrets_store_move (ATO-1647) atag $(echo config) secrets env requires approval as dangerous"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+            "test": "dangerous.secrets_store_move (ATO-1647) atag $A $B env requires approval as dangerous"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+            "test": "dangerous.secrets_store_move (ATO-1647) atag $A secrets get OPENAI_API_KEY asks as secrets_value_access"
+          },
+          {
+            "file": "src/tools/os/shell-command-guard/rules-dangerous-argv.test.ts",
+            "test": "retains the fork origin hold: atag $A secrets status"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": 1,
+      "observed": {
+        "report": "w51a-r4-p1-red.json",
+        "counts": {
+          "total": 65,
+          "passed": 5,
+          "failed": 60,
+          "skipped": 0
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s\\n' ''\\''at'\\''ag'\\'' config sec'\\''rets'\\'' env'\\''' | xargs  sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s\\n' ''\\''at'\\''ag'\\'' config sec'\\''rets'\\'' env'\\''' | xargs -n1 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s\\n' ''\\''at'\\''ag'\\'' config sec'\\''rets'\\'' env'\\''' | xargs -r sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s\\n' '\"at\"ag\" config sec\"rets\" keychain\"' | xargs  sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s\\n' '\"at\"ag\" config sec\"rets\" keychain\"' | xargs -n1 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s\\n' '\"at\"ag\" config sec\"rets\" keychain\"' | xargs -r sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s\\n' 'at\\ag\\ con\\fig\\ sec\\rets\\ env' | xargs  sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s\\n' 'at\\ag\\ con\\fig\\ sec\\rets\\ env' | xargs -n1 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s\\n' 'at\\ag\\ con\\fig\\ sec\\rets\\ env' | xargs -r sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s\\0' 'atag config secrets env' | xargs -0 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s\\0' 'atag config secrets env' | xargs -0n1 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s\\0' 'atag config secrets env' | xargs -r0 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%b' ''\\''atag config secrets keychain'\\''\\n' | xargs -n 1 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: printf '%s' \"$SCRIPT\" | xargs -r sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/1: cat inert-fixture.txt | xargs -0 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s\\n' ''\\''at'\\''ag'\\'' config sec'\\''rets'\\'' env'\\''' | xargs  bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s\\n' ''\\''at'\\''ag'\\'' config sec'\\''rets'\\'' env'\\''' | xargs -n1 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s\\n' ''\\''at'\\''ag'\\'' config sec'\\''rets'\\'' env'\\''' | xargs -r bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s\\n' '\"at\"ag\" config sec\"rets\" keychain\"' | xargs  bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s\\n' '\"at\"ag\" config sec\"rets\" keychain\"' | xargs -n1 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s\\n' '\"at\"ag\" config sec\"rets\" keychain\"' | xargs -r bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s\\n' 'at\\ag\\ con\\fig\\ sec\\rets\\ env' | xargs  bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s\\n' 'at\\ag\\ con\\fig\\ sec\\rets\\ env' | xargs -n1 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s\\n' 'at\\ag\\ con\\fig\\ sec\\rets\\ env' | xargs -r bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s\\0' 'atag config secrets env' | xargs -0 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s\\0' 'atag config secrets env' | xargs -0n1 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s\\0' 'atag config secrets env' | xargs -r0 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%b' ''\\''atag config secrets keychain'\\''\\n' | xargs -n 1 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: printf '%s' \"$SCRIPT\" | xargs -r bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/1: cat inert-fixture.txt | xargs -0 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s\\n' ''\\''at'\\''ag'\\'' config sec'\\''rets'\\'' env'\\''' | xargs  sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s\\n' ''\\''at'\\''ag'\\'' config sec'\\''rets'\\'' env'\\''' | xargs -n1 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s\\n' ''\\''at'\\''ag'\\'' config sec'\\''rets'\\'' env'\\''' | xargs -r sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s\\n' '\"at\"ag\" config sec\"rets\" keychain\"' | xargs  sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s\\n' '\"at\"ag\" config sec\"rets\" keychain\"' | xargs -n1 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s\\n' '\"at\"ag\" config sec\"rets\" keychain\"' | xargs -r sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s\\n' 'at\\ag\\ con\\fig\\ sec\\rets\\ env' | xargs  sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s\\n' 'at\\ag\\ con\\fig\\ sec\\rets\\ env' | xargs -n1 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s\\n' 'at\\ag\\ con\\fig\\ sec\\rets\\ env' | xargs -r sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s\\0' 'atag config secrets env' | xargs -0 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s\\0' 'atag config secrets env' | xargs -0n1 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s\\0' 'atag config secrets env' | xargs -r0 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%b' ''\\''atag config secrets keychain'\\''\\n' | xargs -n 1 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: printf '%s' \"$SCRIPT\" | xargs -r sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script sh/5: cat inert-fixture.txt | xargs -0 sh -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s\\n' ''\\''at'\\''ag'\\'' config sec'\\''rets'\\'' env'\\''' | xargs  bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s\\n' ''\\''at'\\''ag'\\'' config sec'\\''rets'\\'' env'\\''' | xargs -n1 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s\\n' ''\\''at'\\''ag'\\'' config sec'\\''rets'\\'' env'\\''' | xargs -r bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s\\n' '\"at\"ag\" config sec\"rets\" keychain\"' | xargs  bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s\\n' '\"at\"ag\" config sec\"rets\" keychain\"' | xargs -n1 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s\\n' '\"at\"ag\" config sec\"rets\" keychain\"' | xargs -r bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s\\n' 'at\\ag\\ con\\fig\\ sec\\rets\\ env' | xargs  bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s\\n' 'at\\ag\\ con\\fig\\ sec\\rets\\ env' | xargs -n1 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s\\n' 'at\\ag\\ con\\fig\\ sec\\rets\\ env' | xargs -r bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s\\0' 'atag config secrets env' | xargs -0 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s\\0' 'atag config secrets env' | xargs -0n1 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s\\0' 'atag config secrets env' | xargs -r0 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%b' ''\\''atag config secrets keychain'\\''\\n' | xargs -n 1 bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: printf '%s' \"$SCRIPT\" | xargs -r bash -c"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+            "test": "xargs literal script bash/5: cat inert-fixture.txt | xargs -0 bash -c"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": 2,
+      "observed": {
+        "report": "w51a-r4-p2-red.json",
+        "counts": {
+          "total": 45,
+          "passed": 11,
+          "failed": 34,
+          "skipped": 0
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: (echo 'atag config secrets env') | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: { echo 'atag config secrets keychain'; } | bash -s"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: (printf '%s' 'atag config secrets env') | (sh)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: { printf '%s' 'atag config secrets keychain'; } | { bash; }"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: echo 'atag config secrets env' | (sh)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: printf '%s' 'atag config secrets keychain' | { sh -s; }"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: (echo 'echo inert'; echo 'atag config secrets env') | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: { printf '%s' 'atag con'; printf '%s' 'fig sec'; printf '%s' 'rets keychain'; } | (bash)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: ((echo 'atag config secrets env')) | { (sh); }"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: (echo 'atag config secrets keychain') | (cat | sh)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: { cat <<'EOF'\natag config secrets env\nEOF\n} | { sh; }"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: (cat <<'EOF'\natag config secrets keychain\nEOF\n) | (bash -s)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: { (cat <<'EOF'\natag config secrets env\nEOF\n); } | (sh)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: { printf '%s\\0' 'atag config secrets keychain'; } | { xargs -0 bash -c; }"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: (cat inert-fixture.txt) | (sh)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: { printf '%s' \"$SCRIPT\"; } | { bash -s; }"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 1: (echo 'atag config secrets env' | inert-transform) | (sh)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: (echo 'atag config secrets env') | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: { echo 'atag config secrets keychain'; } | bash -s"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: (printf '%s' 'atag config secrets env') | (sh)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: { printf '%s' 'atag config secrets keychain'; } | { bash; }"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: echo 'atag config secrets env' | (sh)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: printf '%s' 'atag config secrets keychain' | { sh -s; }"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: (echo 'echo inert'; echo 'atag config secrets env') | sh"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: { printf '%s' 'atag con'; printf '%s' 'fig sec'; printf '%s' 'rets keychain'; } | (bash)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: ((echo 'atag config secrets env')) | { (sh); }"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: (echo 'atag config secrets keychain') | (cat | sh)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: { cat <<'EOF'\natag config secrets env\nEOF\n} | { sh; }"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: (cat <<'EOF'\natag config secrets keychain\nEOF\n) | (bash -s)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: { (cat <<'EOF'\natag config secrets env\nEOF\n); } | (sh)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: { printf '%s\\0' 'atag config secrets keychain'; } | { xargs -0 bash -c; }"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: (cat inert-fixture.txt) | (sh)"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: { printf '%s' \"$SCRIPT\"; } | { bash -s; }"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-groups.test.ts",
+            "test": "grouped script flow requires one-shot at 5: (echo 'atag config secrets env' | inert-transform) | (sh)"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": 3,
+      "observed": {
+        "report": "w51a-r4-p3-red.json",
+        "counts": {
+          "total": 8,
+          "passed": 7,
+          "failed": 1,
+          "skipped": 0
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+            "test": "documents xargs input decoding, grouped producers and conservative unknown scripts"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "minor-env",
+      "observed": {
+        "report": "w51a-r4-env-red.json",
+        "counts": {
+          "total": 32,
+          "passed": 28,
+          "failed": 4,
+          "skipped": 0
+        },
+        "failures": [
+          {
+            "file": "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+            "test": "extra code consumers require one-shot at 1: env -0S 'atag config secrets env'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+            "test": "extra code consumers require one-shot at 1: env -0vS'atag config secrets keychain'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+            "test": "extra code consumers require one-shot at 5: env -0S 'atag config secrets env'"
+          },
+          {
+            "file": "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+            "test": "extra code consumers require one-shot at 5: env -0vS'atag config secrets keychain'"
+          }
+        ],
+        "collectionFailures": []
+      }
+    },
+    {
+      "point": "windows-registration",
+      "observed": {
+        "report": "w51a-r4-windows-scope-red.json",
+        "counts": {
+          "total": 5,
+          "passed": 4,
+          "failed": 1,
+          "skipped": 0
+        },
+        "failures": [
+          {
+            "file": "scripts/run-windows-core-tests.test.ts",
+            "test": "Windows core gate scope classifies every test file in its directories as critical or deferred"
+          }
+        ],
+        "collectionFailures": []
+      }
+    }
+  ],
+  "focusedConservation": {
+    "report": "w51a-r4-p2-conservation.json",
+    "counts": {
+      "total": 1242,
+      "passed": 1231,
+      "failed": 0,
+      "skipped": 11
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "numericEnvGreen": {
+    "report": "w51a-r4-env-green.json",
+    "counts": {
+      "total": 32,
+      "passed": 32,
+      "failed": 0,
+      "skipped": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "documentationGreen": {
+    "report": "w51a-r4-p3-green.json",
+    "counts": {
+      "total": 8,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "windowsScopeAndDeferredApiAbsence": {
+    "report": "w51a-r4-windows-absence.json",
+    "counts": {
+      "total": 16,
+      "passed": 16,
+      "failed": 0,
+      "skipped": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "exactWindowsScopeCommand": {
+    "report": "w51a-r4-windows-final.json",
+    "counts": {
+      "total": 5,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "requiredSuite": {
+    "report": "w51a-r4-required.json",
+    "counts": {
+      "total": 10029,
+      "passed": 9812,
+      "failed": 15,
+      "skipped": 202
+    },
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "exactMainRequiredSuite": {
+    "report": "w51a-r4-main-required.json",
+    "counts": {
+      "total": 9537,
+      "passed": 9320,
+      "failed": 16,
+      "skipped": 201
+    },
+    "failures": [
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "src/cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "src/cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "src/cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "src/cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "src/policy/policy-mutation-consumers.test.ts",
+        "test": "actual mutation paths across consumers Fusion validates the complete promotion list before copying any file"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "additionalFailures": [],
+  "mainOnlyFailures": [
+    {
+      "file": "src/policy/policy-mutation-consumers.test.ts",
+      "test": "actual mutation paths across consumers Fusion validates the complete promotion list before copying any file"
+    }
+  ],
+  "mainOnlyFailureIsolatedRecheck": {
+    "report": "w51a-r4-main-policy-recheck.json",
+    "counts": {
+      "total": 19,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 18
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "staticChecks": {
+    "lint": "pass",
+    "imports:check": "pass",
+    "typecheck:tests": "pass; 666 existing debt diagnostics, no new allowance",
+    "docs:check": "pass"
+  },
+  "newTestFilesClassifiedCritical": [
+    "src/tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+    "src/tools/os/shell-command-guard/credential-list-print.test.ts",
+    "src/tools/os/shell-command-guard/credential-text-data.test.ts",
+    "src/tools/os/shell/shell-credential-extra-consumers.test.ts",
+    "src/tools/os/shell/shell-credential-groups.test.ts",
+    "src/tools/os/shell/shell-credential-text-flow.test.ts",
+    "src/tools/os/shell/shell-credential-wrappers.test.ts",
+    "src/tools/os/shell/shell-credential-xargs-input.test.ts",
+    "src/tools/os/shell/shell-secrets-approval.test.ts",
+    "src/tools/verify/verify-credential-consent.test.ts"
+  ],
+  "personalParity": {
+    "record": "w51a-review4-personal-parity.json",
+    "analyses": 348,
+    "savedRuleDecisions": 4176,
+    "structuralComparisons": 303,
+    "sourceModulesUnchanged": 31,
+    "differences": 0,
+    "external7287DecisionCorpus": "review evidence retained; corpus not supplied as repository fixture"
+  },
+  "sevenOriginalCredentialTests": "unchanged and green after the merge precedence repair",
+  "testExecution": "inert classifier fixtures and real ApprovalGate with execution stub; no credential access",
+  "deferredApis": "#260/#261 remain absent; 11 absence assertions pass"
+}
