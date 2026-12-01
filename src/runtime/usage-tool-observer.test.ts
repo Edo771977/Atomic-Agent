@@ -70,6 +70,7 @@ it("observes a real executeStep/ToolRegistry invocation once and isolates report
     capabilities: { platform: "win32", arch: "x64", workingDir: f.dir, browserChannel: "chrome", hasClipboard: false, hasWmctrl: false, hasNotifications: false },
     skillCatalog: [], stepIndex: 0, signal: new AbortController().signal, userMessage: "read the synthetic fixture" },
   { registry, grammar, profile: PLAIN_INSTRUCT_PROFILE, slotManager: new SlotManager(2),
+    toolTransport: "grammar", toolCallAdapter: null, supportsSlotAffinity: true,
     llmComplete: async () => ({ content: JSON.stringify([{ tool: "os.fs.read", args: { path: "/private/argument-secret" } }]),
       reasoningContent: "", stop: true, truncated: false, timing: { promptMs: 1, predictedMs: 1, promptTokens: 10, predictedTokens: 5 }, cacheHitTokens: 0, slotId: 0, modelId: "fixture" }),
     onEvent: event => { events.push(event); f.observe(session.id, { type: "llm_event", event }); } });

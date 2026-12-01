@@ -29,7 +29,7 @@ async function fixture(apiKey: string | null = KEY) {
   const tokens = HTTP_ROLES.map(role => { const added = addHttpToken(dir, role, role); if (!added.ok) throw new Error(added.error); return { role, ...added }; });
   const config = vi.fn(() => ({ paths: { stateDir: dir } }));
   const history = vi.fn(() => ({ version: 1 as const, days: {} }));
-  const providers = vi.fn(() => ({}));
+  const providers = vi.fn(() => ({ providers: [] }));
   const today = vi.fn(() => "2026-11-12");
   const runtime = { get config() { return config(); }, sessionStore: sessions,
     approvals: { isPending: () => true, canGrantAlways: () => false } };
@@ -53,11 +53,11 @@ it("denies all four named roles before touching history, config or metadata, reg
   for (const token of f.tokens) for (const session of ["ordinary", "private", "unknown"]) for (const days of ["bad", "all"]) {
     const res = await fetch(`${f.base}/api/usage?days=${days}&session_id=${session}`, { headers: headers(token.token) });
     expect(res.status, `${token.role}/${session}`).toBe(403);
-    expect((await res.json()).error.code).toBe("insufficient_scope");
+    expect(await res.json()).toMatchObject({ error: { code: "insufficient_scope" } });
   }
   for (const read of [f.history, f.config, f.providers, f.today]) expect(read).not.toHaveBeenCalled();
   const own = await fetch(`${f.base}/api/usage`, { headers: headers() });
-  expect(own.status).toBe(200); expect((await own.json()).days).toEqual([]);
+  expect(own.status).toBe(200); expect(await own.json()).toMatchObject({ days: [] });
   expect(f.history).toHaveBeenCalledOnce();
   expect(removeHttpToken(f.dir, "admin").ok).toBe(true);
   const revoked = await fetch(`${f.base}/api/usage`, { headers: headers(f.tokens.find(t => t.role === "admin")!.token) });
@@ -91,7 +91,7 @@ it("keeps two real SSE transports isolated and revokes a named stream without af
   };
   const owner = await open(f.server, KEY, a.signal); const member = await open(f.server, token.token, b.signal);
   const publish = (id: string, sessionId: string) => f.server.approvalBus.publish({ approvalId: id, sessionId,
-    category: "shell_dangerous", reason: id, level: 5 } as ApprovalRequest);
+    category: "shell_dangerous", reason: id, tool: "fixture.inspect" } satisfies ApprovalRequest);
   // Both streams are established before events; hidden/unknown cards are
   // sent only to owner, followed by a public sentinel for the named stream.
   publish("private-card", "private"); publish("unknown-card", "unknown"); publish("public-card", "ordinary");

@@ -32,7 +32,7 @@ function run(args: string, readHistory: () => UsageHistoryFile = () => HISTORY):
 describe("/usage", () => {
   it.each(["0", "1"])("denies a marked tool child before reading global history or metadata (marker=%s)", marker => {
     vi.stubEnv("ATOMIC_AGENT_TOOL_CHILD", marker);
-    const readHistory = vi.fn(() => HISTORY); const providers = vi.fn(() => ({})); const today = vi.fn(() => "2026-11-12");
+    const readHistory = vi.fn(() => HISTORY); const providers = vi.fn(() => ({ providers: [] })); const today = vi.fn(() => "2026-11-12");
     const dispatch = vi.fn();
     runUsageHistoryCommand("--all --json --projects", dispatch, { readHistory, providers, today });
     expect(dispatch).toHaveBeenCalledWith({ type: "system_message", text: expect.stringContaining("operator-only") });
