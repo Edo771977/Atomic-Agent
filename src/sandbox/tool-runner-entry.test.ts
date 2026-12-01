@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
+import { join } from "node:path";
 
 const lifecycle = vi.hoisted(() => ({
   table: vi.fn(), children: vi.fn(), unlink: vi.fn(), publish: vi.fn(), spawn: vi.fn(),
@@ -73,7 +74,7 @@ it("preserves macOS rejection when the post-exit process census is unavailable",
     Object.defineProperty(process, "platform", { ...platform, value: "darwin" });
     lifecycle.table.mockReturnValueOnce(new Map([[process.pid, { pid: process.pid, ppid: 1, startTime: "fixture" }]]))
       .mockImplementation(() => { throw new Error("ps snapshot unavailable"); });
-    lifecycle.publish.mockImplementation((dir: string) => `${dir}/record.json`);
+    lifecycle.publish.mockImplementation((dir: string) => join(dir, "record.json"));
     const child = Object.assign(new EventEmitter(), { pid: 99 });
     lifecycle.spawn.mockReturnValue(child);
     let failure: unknown;
@@ -84,7 +85,7 @@ it("preserves macOS rejection when the post-exit process census is unavailable",
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toBe("ps snapshot unavailable");
     expect(lifecycle.children).not.toHaveBeenCalled();
-    expect(lifecycle.unlink.mock.calls).toEqual([["/state/tool-runners/record.json"], ["/discovery/record.json"]]);
+    expect(lifecycle.unlink.mock.calls).toEqual([[join("/state", "tool-runners", "record.json")], [join("/discovery", "record.json")]]);
     await done;
   } finally { Object.defineProperty(process, "platform", platform); }
 });
