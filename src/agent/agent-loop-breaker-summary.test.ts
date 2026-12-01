@@ -261,11 +261,12 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
     vi.spyOn(Date, "now").mockImplementation(() => now);
     const realSetTimeout = globalThis.setTimeout;
     vi.spyOn(globalThis, "setTimeout").mockImplementation(((callback: Parameters<typeof setTimeout>[0], ms?: number, ...args: unknown[]) => {
+      const invoke = callback as (...params: unknown[]) => void;
       if (ms === FINALIZATION_REQUEST_DEADLINE_MS) return realSetTimeout(() => {
         now += FINALIZATION_REQUEST_DEADLINE_MS;
-        callback(...args);
+        invoke(...args);
       }, 1);
-      return realSetTimeout(callback, ms, ...args);
+      return realSetTimeout(invoke, ms, ...args);
     }) as typeof setTimeout);
     const { run, prompts } = setup((_call, signal) => new Promise<CompletionResult>((_resolve, reject) => {
       const abort = () => reject(new CancelledError("synthetic summary deadline"));
