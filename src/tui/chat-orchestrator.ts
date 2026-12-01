@@ -1971,11 +1971,15 @@ export class ChatOrchestrator {
     this.bus.emit({ type: "rewind_picker_opened", points });
   }
 
-  /** `/sessions --deleted | --restore` (ATO-2474): a restored chat goes back on the rail. */
-  sessionsTrash(request: SessionsTrashRequest): void {
-    const out = runSessionsTrash(this.runtime.sessionStore, request);
-    this.bus.emit({ type: "system_message", text: out.text });
+  /** Local operator Trash operations use the same per-session FIFO as turns. */
+  async sessionsTrash(request: SessionsTrashRequest): Promise<void> {
+    const issuerId = this.session?.id, issuerBirth = this.session?.birthId;
+    const stillActive = () => this.session?.id === issuerId && this.session?.birthId === issuerBirth;
+    const out = await runSessionsTrash(this.runtime.sessionStore, request, Date.now(), {
+      turnController: this.runtime.turnController, stillActive,
+    });
     if (out.restoredId !== undefined) this.refreshRecentSessions();
+    if (stillActive()) this.bus.emit({ type: "system_message", text: out.text });
   }
 
   /**

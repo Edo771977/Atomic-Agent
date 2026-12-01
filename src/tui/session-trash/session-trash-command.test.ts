@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { TurnController } from "../../runtime/turn-controller.js";
 import { SessionStore } from "../../session/session-store.js";
 import { createEmptySessionState } from "../../session/session-state.js";
 import {
@@ -40,8 +41,8 @@ describe("Trash list text", () => {
   });
   it("numbers the chats and says how to restore one", () => {
     const text = formatTrashList([
-      { id: "abcdef123456", workingDir: "/w", updatedAt: 1, title: "Trip plan", firstPrompt: "plan", trashedAt: 10 * DAY - 2 * DAY },
-      { id: "zz", workingDir: "/w", updatedAt: 1, title: null, firstPrompt: null, trashedAt: null },
+      { id: "abcdef123456", workingDir: "/w", updatedAt: 1, birthId: "legacy", title: "Trip plan", firstPrompt: "plan", trashedAt: 10 * DAY - 2 * DAY },
+      { id: "zz", workingDir: "/w", updatedAt: 1, birthId: "legacy", title: null, firstPrompt: null, trashedAt: null },
     ], 10 * DAY);
     expect(text).toContain("2 chats in Trash");
     expect(text).toContain("1. Trip plan · moved 2 days ago · abcdef12");
@@ -55,9 +56,9 @@ describe("Trash list text", () => {
   });
   it("resolves a number, an id and a unique start of one", () => {
     const rows = [
-      { id: "aa11", workingDir: "/w", updatedAt: 1, title: "A", firstPrompt: null, trashedAt: 1 },
-      { id: "aa22", workingDir: "/w", updatedAt: 1, title: "B", firstPrompt: null, trashedAt: 1 },
-      { id: "bb33", workingDir: "/w", updatedAt: 1, title: "C", firstPrompt: null, trashedAt: 1 },
+      { id: "aa11", workingDir: "/w", updatedAt: 1, birthId: "legacy", title: "A", firstPrompt: null, trashedAt: 1 },
+      { id: "aa22", workingDir: "/w", updatedAt: 1, birthId: "legacy", title: "B", firstPrompt: null, trashedAt: 1 },
+      { id: "bb33", workingDir: "/w", updatedAt: 1, birthId: "legacy", title: "C", firstPrompt: null, trashedAt: 1 },
     ];
     expect(resolveTrashTarget(rows, "2")).toMatchObject({ id: "aa22" });
     expect(resolveTrashTarget(rows, "aa11")).toMatchObject({ id: "aa11" });
@@ -71,9 +72,11 @@ describe("Trash list text", () => {
 describe("runSessionsTrash against the store", () => {
   let tmp: string;
   let store: SessionStore;
+  let controller: TurnController;
 
   beforeEach(() => {
     tmp = mkdtempSync(join(tmpdir(), "atomic-agent-tui-trash-"));
+    controller = new TurnController();
     store = new SessionStore({ dbFile: join(tmp, "sessions.sqlite") });
     for (const id of ["s1", "s2"]) {
       store.save({
@@ -89,19 +92,19 @@ describe("runSessionsTrash against the store", () => {
     rmSync(tmp, { recursive: true, force: true });
   });
 
-  it("lists only the chats in Trash", () => {
+  it("lists only the chats in Trash", async () => {
     store.setSessionTrashed("s1", true, 1_000);
-    const out = runSessionsTrash(store, { verb: "list" }, 1_000);
+    const out = await runSessionsTrash(store, { verb: "list" }, 1_000, { turnController: controller });
     expect(out.text).toContain("1 chat in Trash");
     expect(out.text).toContain("Chat s1");
     expect(out.text).not.toContain("Chat s2");
     expect(out.restoredId).toBeUndefined();
   });
 
-  it("restores by number: the chat is back on the summary page and out of Trash", () => {
+  it("restores by number: the chat is back on the summary page and out of Trash", async () => {
     store.setSessionTrashed("s1", true, 1_000);
     expect(store.listSummaryPage({ limit: 10 }).map((r) => r.id)).toEqual(["s2"]);
-    const out = runSessionsTrash(store, { verb: "restore", target: "1" }, 2_000);
+    const out = await runSessionsTrash(store, { verb: "restore", target: "1" }, 2_000, { turnController: controller });
     expect(out.restoredId).toBe("s1");
     expect(out.text).toContain("Restored Chat s1");
     expect(store.load("s1")?.metadata?.trashed).toBeUndefined();
@@ -109,8 +112,8 @@ describe("runSessionsTrash against the store", () => {
     expect(store.listTrashed()).toEqual([]);
   });
 
-  it("will not restore a chat that is not in Trash", () => {
-    const out = runSessionsTrash(store, { verb: "restore", target: "s2" });
+  it("will not restore a chat that is not in Trash", async () => {
+    const out = await runSessionsTrash(store, { verb: "restore", target: "s2" }, undefined, { turnController: controller });
     expect(out.restoredId).toBeUndefined();
     expect(out.text).toContain("No chat in Trash matches s2");
   });

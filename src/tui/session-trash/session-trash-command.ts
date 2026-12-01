@@ -1,3 +1,5 @@
+import { SessionTurnInProgressError } from "../../session/session-store.js";
+import type { TurnController } from "../../runtime/turn-controller.js";
 import type { SessionStore } from "../../session/session-store.js";
 import type { TrashedSessionSummary } from "../../session/session-trash-list.js";
 
@@ -40,7 +42,15 @@ export function parseSessionsArgs(
   return { usage: SESSIONS_USAGE };
 }
 
-type TrashStore = Pick<SessionStore, "listTrashed" | "setSessionTrashed">;
+type TrashStore = Pick<SessionStore, "listTrashed" | "restoreSessionFromTrash" | "liveTurnElsewhere">;
+
+export interface SessionsTrashContext {
+  turnController: Pick<TurnController, "isBusy" | "enqueue">;
+  /** Optional narrower caller scope; the local operator can use the whole profile. */
+  workingDir?: string;
+  /** Rechecked inside the queue before any mutation or reply. */
+  stillActive?: () => boolean;
+}
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -73,7 +83,6 @@ export function formatTrashList(rows: readonly TrashedSessionSummary[], now: num
     head,
     ...lines,
     "Restore one with /sessions --restore <number or id>.",
-    "The desktop app deletes a chat for good 30 days after it went to Trash.",
   ].join("\n");
 }
 
@@ -100,26 +109,41 @@ export function resolveTrashTarget(
 }
 
 /** Run one request against the store: the chat text, and the id brought back, if any. */
-export function runSessionsTrash(
+export async function runSessionsTrash(
   store: TrashStore,
   request: SessionsTrashRequest,
   now: number = Date.now(),
-): { text: string; restoredId?: string } {
+  context: SessionsTrashContext,
+): Promise<{ text: string; restoredId?: string }> {
+  const unavailable = { text: "That chat is no longer available in Trash. Run /sessions --deleted again." };
+  if (!context?.turnController || context.stillActive?.() === false) return unavailable;
+  const scope = context.workingDir === undefined ? {} : { workingDir: context.workingDir };
   let rows: TrashedSessionSummary[];
-  try {
-    rows = store.listTrashed();
-  } catch {
-    return { text: "Could not read Trash just now. Try again in a moment." };
-  }
+  try { rows = store.listTrashed(scope); }
+  catch { return { text: "Could not read Trash just now. Try again in a moment." }; }
   if (request.verb === "list") return { text: formatTrashList(rows, now) };
-  const found = resolveTrashTarget(rows, request.target);
-  if ("error" in found) return { text: found.error };
-  let saved: ReturnType<TrashStore["setSessionTrashed"]>;
-  try {
-    saved = store.setSessionTrashed(found.id, false, now);
-  } catch {
-    return { text: `Could not restore ${trashedChatName(found)}. Try again in a moment.` };
+  let found: TrashedSessionSummary | { error: string };
+  if (/^\d+$/.test(request.target)) found = resolveTrashTarget(rows, request.target);
+  else {
+    // Keep an already-read exact snapshot. Prefix uniqueness must be checked
+    // over the whole eligible set, not just the first 200 displayed rows.
+    const exact = rows.find(row => row.id === request.target)
+      ?? store.listTrashed({ ...scope, limit: 1, exactId: request.target })[0];
+    found = exact ?? resolveTrashTarget(store.listTrashed({ ...scope, limit: 2, idPrefix: request.target }), request.target);
   }
-  if (saved === null) return { text: `${trashedChatName(found)} is no longer on this machine.` };
-  return { text: `Restored ${trashedChatName(found)}. It is back in your chats.`, restoredId: found.id };
+  if ("error" in found) return { text: found.error };
+  const selected = found;
+  const busy = { text: "That chat has a turn in progress. Stop it and try again." };
+  if (context.turnController.isBusy(selected.id) || store.liveTurnElsewhere(selected.id)) return busy;
+  try {
+    return await context.turnController.enqueue({ sessionId: selected.id, origin: "tui", run: async () => {
+      if (context.stillActive?.() === false) return unavailable;
+      const saved = store.restoreSessionFromTrash(selected, now);
+      if (saved === null) return unavailable;
+      return { text: `Restored ${trashedChatName(selected)}. It is back in your chats.`, restoredId: selected.id };
+    } });
+  } catch (error) {
+    return error instanceof SessionTurnInProgressError ? busy
+      : { text: "Could not restore that chat. Try again in a moment." };
+  }
 }
