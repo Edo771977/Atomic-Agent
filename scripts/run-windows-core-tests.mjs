@@ -64,6 +64,11 @@ export const externalCriticalFiles = [
   'src/tools/os/shell/shell-credential-literal-bypasses.test.ts',
   'src/tools/os/shell-command-guard/credential-no-literal.test.ts',
   'src/tools/os/shell/shell-credential-groups.test.ts',
+  // W18.2a: canvas-only script diagnostics, budgets and owned publication.
+  'src/tools/canvas/canvas-render.test.ts',
+  'src/tools/canvas/canvas-script-check.test.ts',
+  'src/tools/canvas/canvas-render-boundaries.test.ts',
+  'src/tools/canvas/canvas-render-write-races.test.ts',
   'src/local-llm/core/core-process-identity-windows.test.ts',
   // W4.3a: whole-file PID safety and real Windows process tests.
   'src/local-llm/server/engine-pid-identity.test.ts',
