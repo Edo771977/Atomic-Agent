@@ -246,10 +246,10 @@ it("round 5.4: clone requires an absolute home source and keeps that form usable
 });
 
 describe.skipIf(process.platform === "win32")("round 6.1: dangling symbolic HEAD does not hide a repository",()=>{
- it.each(["fetch","pull","clone"])("%s inspects alternates even when HEAD points at an unborn ref",async verb=>{
+ it.each(["fetch","pull","clone"].flatMap(verb=>["plain","control"].map(head=>({verb,head}))))("$verb inspects alternates with a $head unborn HEAD",async({verb,head})=>{
   const f=await fixture(),outside=join(f.root,"outside-objects");mkdirSync(outside);
   await runGitRaw(f.work,["remote","add","origin",f.source]);
-  rmSync(join(f.source,"HEAD"));symlinkSync("refs/heads/unborn",join(f.source,"HEAD"));
+  rmSync(join(f.source,"HEAD"));symlinkSync("refs/heads/unborn"+(head==="control"?"\n":""),join(f.source,"HEAD"));
   writeFileSync(join(f.source,"objects/info/alternates"),outside+"\n");
   expect((await runGitRaw(f.work,["ls-remote",f.source,"refs/heads/main"])).stdout).toContain("refs/heads/main");
   const trace=join(f.root,"trace");vi.stubEnv("GIT_TRACE",trace);

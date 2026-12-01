@@ -189,7 +189,8 @@ export async function checkLocalGitSource(
     try {
       if ((await lstat(headPath)).isSymbolicLink()) {
         const target = await readlink(headPath);
-        if (target.startsWith("refs/") && !/\p{Cc}/u.test(target)) {
+        if (target.startsWith("refs/")) {
+          if (/\p{Cc}/u.test(target)) throw new Error("Control-containing symbolic Git HEAD targets are refused");
           // Git recognizes this signature even when its branch does not exist.
           // Do not mistake a dangling symbolic HEAD for an absent repository.
           await checked(`${path}/${target}`, true);
