@@ -153,8 +153,10 @@ export function createFitModelSwitcher(
       } else if (!snapshot.embeddingRunning && embeddingNow) {
         // A test model's start brought it up. With no chat model to keep,
         // the full stop also lets an idle Atomic Core exit.
-        if (snapshot.chatRunning) await stopEmbeddingDaemon(getConfig().paths.localModelsDataDir);
-        else await stop({ savePromptCache: false });
+        if (snapshot.chatRunning) {
+          const stopped = await stopEmbeddingDaemon(getConfig().paths.localModelsDataDir);
+          if (stopped) throw new Error(stopped.message);
+        } else await stop({ savePromptCache: false });
       }
     },
   };

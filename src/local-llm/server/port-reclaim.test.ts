@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createServer, type Server } from "node:net";
 import type { AddressInfo } from "node:net";
 
@@ -33,6 +36,8 @@ function deps(over: Partial<ReclaimDeps> & { holder?: PortHolder | null; open?: 
   return {
     findHolder: async () => (over.holder === undefined ? null : over.holder),
     servedModels: async () => null,
+    verifyHolder: async h => ({ record: { pid: h.pid, pidStartTimeMs: 1700000000000, pidExecutable: h.executable! },
+      readIdentity: async () => ({ pidStartTimeMs: 1700000000000, pidExecutable: h.executable! }) }),
     stateDirInUse: async () => false,
     liveSessions: () => false,
     stopProcess: async (pid) => {
@@ -56,6 +61,29 @@ const holder = (dir: string | null, pid = 46051): PortHolder => ({
 });
 
 describe("reclaimManagedPort", () => {
+  it.each(["deleted", "old"])("describes an unregistered previous managed image truthfully: %s", async kind => {
+    const dir = mkdtempSync(join(tmpdir(), "previous-image-warning-"));
+    try {
+      const backend = join(dir, kind === "old" ? "backend.old" : "backend"); mkdirSync(backend);
+      writeFileSync(join(backend, "backend-version.json"), "{}");
+      const executable = join(backend, "llama-server") + (kind === "deleted" ? " (deleted)" : "");
+      const d = deps({ holder: { pid: 46051, executable, atagDataDir: null } });
+      const result = await reclaimManagedPort({ ...req, ownDataDir: dir }, d);
+      expect(result).toMatchObject({ kind: "moved" });
+      expect(result.kind === "moved" && result.why).toContain("previous managed engine image");
+      expect(result.kind === "moved" && result.why).not.toContain("not an atomic-agent server");
+      expect(d.stopped).toEqual([]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("leaves even an installed llama-server alone when the registered start identity is unknown", async () => {
+    const d = deps({ holder: holder(OWN), verifyHolder: async () => null, servedModels: vi.fn(async () => [req.alias]) });
+    expect(await reclaimManagedPort(req, d)).toMatchObject({ kind: "moved" });
+    expect(d.stopped).toEqual([]);
+    expect(d.pidFiles).toEqual([]);
+    expect(d.servedModels).not.toHaveBeenCalled();
+  });
+
   it("does nothing on a free port", async () => {
     const d = deps({ open: new Set() });
     expect(await reclaimManagedPort(req, d)).toEqual({ kind: "free" });
@@ -84,15 +112,13 @@ describe("reclaimManagedPort", () => {
   it("never stops a server that is not atomic-agent's; moves past the embedding port", async () => {
     const d = deps({ holder: holder(null) });
     const out = await reclaimManagedPort(req, d);
-    expect(out).toEqual({
-      kind: "moved",
-      port: 19093,
-      why: "port 19091 is held by pid 46051 (llama-server), which is not an atomic-agent server",
-    });
+    expect(out).toMatchObject({ kind: "moved", port: 19093 });
     expect(d.stopped).toEqual([]);
-    expect(describeReclaim(out, "chat server", 19091)).toBe(
-      "local-llm: chat server on port 19093 (saved to config) — port 19091 is held by pid 46051 (llama-server), which is not an atomic-agent server",
-    );
+    const message = describeReclaim(out, "chat server", 19091)!;
+    expect(message).toContain("not an atomic-agent server");
+    expect(message).toContain("pid 46051 still holds port 19091");
+    expect(message).not.toMatch(/kill -TERM|taskkill/);
+    expect(message).toContain("free that port in its owning app or choose another port");
   });
 
   it("never stops a holder it cannot identify", async () => {

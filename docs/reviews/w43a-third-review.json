@@ -1,0 +1,707 @@
+{
+  "pr": 337,
+  "date": "2026-11-29",
+  "node": "26.13.1",
+  "validated_code_head": "85def427ac1d20a8c7dabf11a99df5a29aebd3c4",
+  "main_merged": "de4b40a0d2016a049b75ca2f02c18183c9ca5b05",
+  "initial_main_merge": "cd93f5398",
+  "final_main_merge": "85def427a",
+  "points": [
+    {
+      "point": "Importante: start illeggibile durante la registrazione",
+      "commit": "c26e82e3d",
+      "red": [
+        "1-red",
+        "1-linux-red"
+      ],
+      "green": [
+        "1-green"
+      ],
+      "detail": "Il processo che ha avviato il server conserva il vero ChildProcess fino all’uscita. Dopo waitForOwnDaemon rileggiamo l’identità; continuano retry con backoff da 100 ms a 30 s, al massimo nove tentativi in background. I timer sono unref. La lettura in corso viene condivisa con il retry per non sovrapporre probe. Il figlio ancora vivo si ferma con child.kill(), senza affidarsi al record incompleto; il suo record PID/identità non scade dopo dieci minuti. All’uscita l’handle e i timer vengono rimossi. Dopo il riavvio del client non viene inventata un’autorità da PID o nome.",
+      "red_reports": [
+        {
+          "report": "1-red.json",
+          "passed": 0,
+          "failed": 3,
+          "skipped": 0,
+          "files": 1,
+          "failures": [
+            {
+              "file": "engine-owned-child.test.ts",
+              "test": "a managed child with an unreadable start identity retries registration when the start reader recovers after readiness, then stops the server"
+            },
+            {
+              "file": "engine-owned-child.test.ts",
+              "test": "a managed child with an unreadable start identity stops through its live ChildProcess handle even if every start read fails"
+            },
+            {
+              "file": "engine-owned-child.test.ts",
+              "test": "a managed child with an unreadable start identity retains an eleven-minute incomplete record while its own child is alive"
+            }
+          ]
+        },
+        {
+          "report": "1-linux-red.json",
+          "passed": 0,
+          "failed": 3,
+          "skipped": 0,
+          "files": 1,
+          "failures": [
+            {
+              "file": "engine-owned-child.test.ts",
+              "test": "a managed child with an unreadable start identity retries registration when the start reader recovers after readiness, then stops the server"
+            },
+            {
+              "file": "engine-owned-child.test.ts",
+              "test": "a managed child with an unreadable start identity stops through its live ChildProcess handle even if every start read fails"
+            },
+            {
+              "file": "engine-owned-child.test.ts",
+              "test": "a managed child with an unreadable start identity retains an eleven-minute incomplete record while its own child is alive"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "1-green.json",
+          "passed": 72,
+          "failed": 0,
+          "skipped": 0,
+          "files": 3,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Medio: stop dichiarato riuscito senza aver fermato il server",
+      "commit": "3e2d420ac",
+      "red": [
+        "2-red"
+      ],
+      "green": [
+        "2-green"
+      ],
+      "detail": "Lo stop rifiutato restituisce lo stato esplicito not-stopped con PID, porta e avviso. models stop, --chat-only e stop-embedding restituiscono exit 1 e non stampano stopped; il comando completo raccoglie gli errori delle due parti dopo aver tentato entrambe. Exit 0 significa che non c’è stato un rifiuto dello stop. La desktop app che invoca la CLI riceve lo stesso output e codice. Il README CLI documenta il contratto; gli avvisi seguono anche il criterio prudente del punto minore sui processi estranei.",
+      "red_reports": [
+        {
+          "report": "2-red.json",
+          "passed": 0,
+          "failed": 2,
+          "skipped": 33,
+          "files": 2,
+          "failures": [
+            {
+              "file": "models-handlers.test.ts",
+              "test": "runLocalModelsStop --chat-only exits 1 and displays not-stopped details instead of claiming success"
+            },
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses reports not-stopped with PID, port and manual command for an unknown legacy stop"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "2-green.json",
+          "passed": 56,
+          "failed": 0,
+          "skipped": 2,
+          "files": 3,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Medio: adozione di un server sano senza file PID",
+      "commit": "79c2927ee",
+      "red": [
+        "3-red"
+      ],
+      "green": [
+        "3-green-final"
+      ],
+      "detail": "Un PID file assente non impedisce l’adozione senza segnali. Sono necessari eseguibile reale nel proprio backend, file di versione, listener OS sulla porta, health, alias atteso, adapter compatibile e start leggibile. Un PID file presente ma differente o illeggibile continua a rifiutare il recupero. Dopo il controllo finale di holder/start vengono scritti identità e PID; lo stop successivo termina il server.",
+      "red_reports": [
+        {
+          "report": "3-red.json",
+          "passed": 0,
+          "failed": 1,
+          "skipped": 8,
+          "files": 1,
+          "failures": [
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses adopts a healthy engine in its own backend without a PID file, then records and stops it"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "3-green-final.json",
+          "passed": 6,
+          "failed": 0,
+          "skipped": 23,
+          "files": 2,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Minore: start illeggibile con immagine cancellata o spostata",
+      "commit": "6f498e130",
+      "red": [
+        "4-red"
+      ],
+      "green": [
+        "4-green"
+      ],
+      "detail": "Con start illeggibile, il suffisso (deleted) o lo spostamento del proprio percorso in backend.old danno unknown, non different. Nessun segnale e nessuna rimozione immediata del record. Un altro percorso o uno start certamente cambiato continuano a essere rifiutati; il tetto preesistente vale quando non c’è un handle proprio vivo.",
+      "red_reports": [
+        {
+          "report": "4-red.json",
+          "passed": 0,
+          "failed": 2,
+          "skipped": 5,
+          "files": 1,
+          "failures": [
+            {
+              "file": "engine-registered-identity.test.ts",
+              "test": "registered engine identity, beyond its process name retains unknown start identity for a relocated image: /owned/backend/llama-server (deleted)"
+            },
+            {
+              "file": "engine-registered-identity.test.ts",
+              "test": "registered engine identity, beyond its process name retains unknown start identity for a relocated image: /owned/backend.old/llama-server"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "4-green.json",
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0,
+          "files": 2,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Minore: reclaim dopo sostituzione o rinomina del backend",
+      "commit": "55052d949",
+      "red": [
+        "5-red",
+        "5-native-red"
+      ],
+      "green": [
+        "5-green-final",
+        "5-native-green-final"
+      ],
+      "detail": "Il port holder considera (deleted) e backend.old solo come candidati. Il reclaim promuove la data dir soltanto dopo il confronto asincrono con lo start registrato; una versione spostata insieme a backend.old è ammessa sotto la stessa verifica. Questa dipendenza viene passata esplicitamente, senza cicli fra il lettore OS e il giudizio dell’identità. Le due regressioni native Linux rinominano/cancellano davvero l’eseguibile e verificano adozione e stop.",
+      "red_reports": [
+        {
+          "report": "5-red.json",
+          "passed": 0,
+          "failed": 2,
+          "skipped": 14,
+          "files": 1,
+          "failures": [
+            {
+              "file": "port-holder.test.ts",
+              "test": "findPortHolder recognizes a previous backend image only with verified start identity: backend/llama-server (deleted)"
+            },
+            {
+              "file": "port-holder.test.ts",
+              "test": "findPortHolder recognizes a previous backend image only with verified start identity: backend.old/llama-server"
+            }
+          ]
+        },
+        {
+          "report": "5-native-red.json",
+          "passed": 0,
+          "failed": 2,
+          "skipped": 9,
+          "files": 1,
+          "failures": [
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses reclaims its registered server after a backend replace"
+            },
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses reclaims its registered server after a backend rename"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "5-green-final.json",
+          "passed": 36,
+          "failed": 0,
+          "skipped": 0,
+          "files": 2,
+          "failures": []
+        },
+        {
+          "report": "5-native-green-final.json",
+          "passed": 2,
+          "failed": 0,
+          "skipped": 9,
+          "files": 1,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Minore: comando kill suggerito per un processo estraneo",
+      "commit": "42b1b2d80",
+      "red": [
+        "6-red"
+      ],
+      "green": [
+        "6-green"
+      ],
+      "detail": "Per un’app estranea o di provenienza ignota, l’avviso mostra PID e porta e propone di liberarla dall’app proprietaria o cambiare porta. Non suggerisce kill -TERM né taskkill. Il comando manuale resta riservato a un candidato identificabile nella propria data dir o al proprio handle vivo; non autorizza mai segnali automatici. La stessa politica vale per reclaim e stop esplicito.",
+      "red_reports": [
+        {
+          "report": "6-red.json",
+          "passed": 0,
+          "failed": 2,
+          "skipped": 30,
+          "files": 2,
+          "failures": [
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses warns to free or change a foreign app's port without recommending a kill"
+            },
+            {
+              "file": "port-reclaim.test.ts",
+              "test": "reclaimManagedPort never stops a server that is not atomic-agent's; moves past the embedding port"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "6-green.json",
+          "passed": 3,
+          "failed": 0,
+          "skipped": 29,
+          "files": 2,
+          "failures": []
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "lint": "pass",
+    "imports:check": "pass",
+    "typecheck:tests": "pass",
+    "docs:check": "pass"
+  },
+  "test_type_debt": 666,
+  "new_diagnostics": 0,
+  "command": "npx vitest run src/local-llm src/cli scripts/run-windows-core-tests.test.ts",
+  "execution": "Both full selections use --maxWorkers=2 and JSON reporting, with no exclusions.",
+  "windows": {
+    "report": "windows-final.json",
+    "passed": 2880,
+    "failed": 17,
+    "skipped": 53,
+    "files": 240,
+    "failures": [
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "backend-installer-stable-repo.test.ts",
+        "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+      },
+      {
+        "file": "core-contract.test.ts",
+        "test": "Core host contract accepts its own data folder reported through a symlinked path"
+      }
+    ]
+  },
+  "linux": {
+    "report": "linux-final.json",
+    "passed": 2944,
+    "failed": 0,
+    "skipped": 6,
+    "files": 240,
+    "failures": []
+  },
+  "main_windows_comparison": [
+    {
+      "report": "main-windows-additional.json",
+      "passed": 72,
+      "failed": 14,
+      "skipped": 9,
+      "files": 7,
+      "failures": [
+        {
+          "file": "http-command.test.ts",
+          "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "atag http tokens (ATO-583) accepts --role=<role>"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "refuses token management from an agent tool child"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects closed stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects empty stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects unterminated stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects oversized stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects short stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects invalid stdin before starting serve"
+        },
+        {
+          "file": "serve-command.test.ts",
+          "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+        },
+        {
+          "file": "serve-command.test.ts",
+          "test": "registers the active serve key for masking (undefined)"
+        },
+        {
+          "file": "skill-history-command.test.ts",
+          "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+        },
+        {
+          "file": "skill.test.ts",
+          "test": "skillCommand real CLI refuses a tool child's global install and allows the operator install"
+        }
+      ],
+      "main_commit": "314fa30274608091cd9b59b8c231870350904388"
+    },
+    {
+      "report": "main-windows-final.json",
+      "passed": 119,
+      "failed": 17,
+      "skipped": 10,
+      "files": 10,
+      "failures": [
+        {
+          "file": "http-command.test.ts",
+          "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "atag http tokens (ATO-583) accepts --role=<role>"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "refuses token management from an agent tool child"
+        },
+        {
+          "file": "memory-backup.test.ts",
+          "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+        },
+        {
+          "file": "memory-backup.test.ts",
+          "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects closed stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects empty stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects unterminated stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects oversized stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects short stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects invalid stdin before starting serve"
+        },
+        {
+          "file": "serve-command.test.ts",
+          "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+        },
+        {
+          "file": "serve-command.test.ts",
+          "test": "registers the active serve key for masking (undefined)"
+        },
+        {
+          "file": "skill-history-command.test.ts",
+          "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+        },
+        {
+          "file": "backend-installer-stable-repo.test.ts",
+          "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+        },
+        {
+          "file": "core-contract.test.ts",
+          "test": "Core host contract accepts its own data folder reported through a symlinked path"
+        }
+      ],
+      "main_commit": "de4b40a0d2016a049b75ca2f02c18183c9ca5b05"
+    },
+    {
+      "report": "main-windows-known.json",
+      "passed": 46,
+      "failed": 4,
+      "skipped": 1,
+      "files": 3,
+      "failures": [
+        {
+          "file": "memory-backup.test.ts",
+          "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+        },
+        {
+          "file": "memory-backup.test.ts",
+          "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+        },
+        {
+          "file": "backend-installer-stable-repo.test.ts",
+          "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+        },
+        {
+          "file": "core-contract.test.ts",
+          "test": "Core host contract accepts its own data folder reported through a symlinked path"
+        }
+      ],
+      "main_commit": "314fa30274608091cd9b59b8c231870350904388"
+    },
+    {
+      "report": "main-windows-startup.json",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "files": 1,
+      "failures": [
+        {
+          "file": "composio-accounts-deferred.test.ts",
+          "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+        }
+      ],
+      "main_commit": "314fa30274608091cd9b59b8c231870350904388"
+    }
+  ],
+  "before_last_main_merge": {
+    "windows": {
+      "report": "windows-full.json",
+      "passed": 2877,
+      "failed": 20,
+      "skipped": 53,
+      "files": 240,
+      "failures": [
+        {
+          "file": "composio-accounts-deferred.test.ts",
+          "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "atag http tokens (ATO-583) accepts --role=<role>"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+        },
+        {
+          "file": "http-command.test.ts",
+          "test": "refuses token management from an agent tool child"
+        },
+        {
+          "file": "memory-backup.test.ts",
+          "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+        },
+        {
+          "file": "memory-backup.test.ts",
+          "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects closed stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects empty stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects unterminated stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects oversized stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects short stdin before starting serve"
+        },
+        {
+          "file": "serve-auth-process.test.ts",
+          "test": "rejects invalid stdin before starting serve"
+        },
+        {
+          "file": "serve-command.test.ts",
+          "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+        },
+        {
+          "file": "serve-command.test.ts",
+          "test": "registers the active serve key for masking (undefined)"
+        },
+        {
+          "file": "skill-history-command.test.ts",
+          "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+        },
+        {
+          "file": "skill.test.ts",
+          "test": "skillCommand real CLI refuses a tool child's global install and allows the operator install"
+        },
+        {
+          "file": "backend-installer-stable-repo.test.ts",
+          "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+        },
+        {
+          "file": "core-contract.test.ts",
+          "test": "Core host contract accepts its own data folder reported through a symlinked path"
+        },
+        {
+          "file": "core-detached-handles.test.ts",
+          "test": "a Core started by a short-lived process (issue #102) keeps running while the starter exits and its pipes close in bounded time"
+        }
+      ]
+    },
+    "linux": {
+      "report": "linux-full.json",
+      "passed": 2944,
+      "failed": 0,
+      "skipped": 6,
+      "files": 240,
+      "failures": []
+    }
+  },
+  "windows_failures_reproduced_on_main": 17,
+  "windows_transient_timeouts": [],
+  "windows_timing_recheck": {
+    "report": "windows-timing-recheck.json",
+    "passed": 1,
+    "failed": 1,
+    "skipped": 0,
+    "files": 2,
+    "failures": [
+      {
+        "file": "composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state"
+      }
+    ],
+    "cases": [
+      {
+        "file": "composio-accounts-deferred.test.ts",
+        "test": "rejects Composio account access in the real offline child CLI without disclosing input or creating state",
+        "status": "failed"
+      },
+      {
+        "file": "core-detached-handles.test.ts",
+        "test": "a Core started by a short-lived process (issue #102) keeps running while the starter exits and its pipes close in bounded time",
+        "status": "passed"
+      }
+    ]
+  }
+}

@@ -78,6 +78,22 @@ describe("LocalModelsOrchestrator embedding pairing", () => {
     rmSync(stateDir, { recursive: true, force: true });
   });
 
+  it.each(["disable", "swap", "remove"] as const)("displays DaemonNotStopped when embedding %s is refused", async action => {
+    const dataDir = getConfig().paths.localModelsDataDir;
+    stubBackendInstalled(dataDir); stubEmbeddingModelDownloaded(dataDir, "bge-m3");
+    persistUserLocalModelsConfig({ embeddings: { enabled: true, modelId: "bge-m3" } });
+    resetConfigCache(); stubChatStatus(true); stubEmbeddingStatus(true);
+    vi.mocked(localLlm.stopEmbeddingDaemon).mockResolvedValue({ kind: "not-stopped", pid: 4242, port: 19092, message: "synthetic embedding stop refusal: inspect pid 4242" });
+    const actions: Emitted[] = [];
+    const orchestrator = new LocalModelsOrchestrator({ emit(a: unknown) { actions.push(a as Emitted); }, subscribe: () => () => {} });
+    vi.spyOn(orchestrator, "refresh").mockResolvedValue();
+    if (action === "disable") await orchestrator.toggleEmbeddingEnabled();
+    else if (action === "swap") await orchestrator.setActiveEmbedding("bge-m3");
+    else await orchestrator.removeEmbeddingModel("bge-m3");
+    expect(actions.some(a => a.type === "runtime_info" && a.line?.includes("synthetic embedding stop refusal"))).toBe(true);
+    expect(localLlm.startEmbeddingDaemon).not.toHaveBeenCalled();
+  });
+
   it("starts the embedding daemon when chat is up and a downloaded model is activated", async () => {
     const dataDir = getConfig().paths.localModelsDataDir;
     stubBackendInstalled(dataDir);

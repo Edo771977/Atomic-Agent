@@ -1,3 +1,5 @@
+import { stopOwnedEngineChild } from "./engine-owned-stop.js";
+import { engineStopWarning } from "./engine-stop-warning.js";
 import { readManagedChatPid } from "./managed-chat-pid.js";
 import { loadCoreSession, recoverOrphanedCoreSessions, stopCoreSession, coreSessionStatus } from "../core/core-sessions.js";
 import { coreSessionPath, orphanedCoreSession, type ManagedEngine } from "../core/core-state.js";
@@ -38,6 +40,7 @@ import {
   existsSync,
   openSync,
   readFileSync,
+  realpathSync,
   unlinkSync,
   writeFileSync,
   writeSync,
@@ -113,6 +116,9 @@ import {
   type LoraAdapter,
 } from "./lora-adapter.js";
 import { noteReleaseTimeout, waitForProcessRelease } from "./process-release.js";
+import { findRegisteredEnginePortHolder, engineStopIdentity, inspectEnginePidStop, judgeEnginePid, readRecordedEnginePid, recordEnginePid, removeEnginePidFiles, ownedEngineChild, refreshEngineChildIdentity } from "./engine-pid-identity.js";
+import { DEFAULT_STOP_IDENTITY_TIMEOUT_MS, withinStopDeadline } from "./engine-stop-budget.js";
+import type { EnginePidDeps } from "./engine-pid-identity.js";
 import {
   buildDaemonEnv,
   resolveManagedServerApiKey,
@@ -1575,8 +1581,9 @@ async function startDaemonNow(
     if (child.pid == null) {
       throw new Error("spawn failed: no pid");
     }
-    writeFileSync(pidPath, String(child.pid), "utf-8");
     try {
+      await recordEnginePid(pidPath, child.pid, binPath, child);
+      writeFileSync(pidPath, String(child.pid), "utf-8");
       await waitForOwnDaemon({
         signal: opts.signal,
         child,
@@ -1588,6 +1595,7 @@ async function startDaemonNow(
         readLog: () => readFileSync(resolveLogFilePath(opts.dataDir), "utf-8"),
         makeHealthError: (m) => new DaemonHealthError(m),
       });
+      await refreshEngineChildIdentity(pidPath);
     } catch (err) {
       abandonChild(child.pid, pidPath);
       throw err;
@@ -1640,7 +1648,7 @@ async function startDaemonNow(
 }
 
 export interface StopDaemonOptions {
-  /** POSIX: SIGTERM grace before SIGKILL. Windows: bound on the wait after `taskkill`. */
+  /** Windows identity/diagnostic budget (default 25 s); release grace (default 3 s). */
   timeoutMs?: number;
   /** The port the daemon listens on; the configured one when omitted. */
   port?: number;
@@ -1730,12 +1738,45 @@ function readConfiguredApiKey(): string | null {
   }
 }
 
+export interface DaemonNotStopped {
+  kind: "not-stopped";
+  pid: number;
+  port: number | null;
+  message: string;
+}
+async function notStopped(pid: number, port: number | null, dataDir: string, owned = false, deadlineMs?: number, failure?: string): Promise<DaemonNotStopped> {
+  let managedCandidate = owned;
+  const holder = port !== null ? await withinStopDeadline(() => findRegisteredEnginePortHolder(port, deadlineMs).catch(() => null), deadlineMs, null) : null;
+  const holdsPort = holder?.pid === pid;
+  if (!managedCandidate) {
+    if (holder?.pid === pid && holder.atagDataDir) {
+      try {
+        const normalize = (path: string) => {
+          const real = realpathSync.native(path);
+          return process.platform === "win32" ? real.replaceAll("\\", "/").toLowerCase() : real;
+        };
+        managedCandidate = normalize(holder.atagDataDir) === normalize(dataDir);
+      } catch { /* unknown provenance: no manual kill suggestion */ }
+    }
+  }
+  const reason = failure ?? (owned ? "stop failed: our live managed child did not exit after termination attempts" : "stop not performed: no verified managed process identity");
+  return { kind: "not-stopped", pid, port, message: engineStopWarning(port, pid, reason, managedCandidate, holdsPort) };
+}
+
+/**
+ * Stop the recorded chat daemon.
+ * @param identity Trusted test-only dependency seam for deterministic OS reads.
+ * Production callers must omit it; never populate it from configuration, CLI,
+ * HTTP or other runtime input. The supplied reader is authoritative in tests.
+ */
 export async function stopDaemon(
   dataDir: string,
   opts?: StopDaemonOptions,
-): Promise<void> {
+  identity: Pick<EnginePidDeps, "readIdentity"> = {},
+): Promise<void | DaemonNotStopped> {
   await savePromptCachesBeforeStop(dataDir, opts);
   if (await stopCoreSession(dataDir, "chat", { releaseWaitMs: opts?.timeoutMs })) return;
+  const deadlineMs = process.platform === "win32" ? Date.now() + Math.max(0, opts?.timeoutMs ?? DEFAULT_STOP_IDENTITY_TIMEOUT_MS) : undefined;
   const pidPath = resolvePidFilePath(dataDir);
   let raw: string;
   try {
@@ -1753,6 +1794,13 @@ export async function stopDaemon(
     return;
   }
 
+  const child = ownedEngineChild(pidPath, pid);
+  if (child) {
+    const port = opts?.port ?? configuredPort("chat");
+    await stopOwnedEngineChild(child, pidPath, port, opts?.timeoutMs ?? 3000);
+    return child.exitCode === null && child.signalCode === null ? notStopped(pid, port, dataDir, true, deadlineMs) : undefined;
+  }
+
   const liveness = classifyPidLiveness(pid);
   if (liveness === "dead") {
     try {
@@ -1766,6 +1814,12 @@ export async function stopDaemon(
     throw new ForeignDaemonError(pid);
   }
 
+  // A reused pid is not ours to signal (ATO-2766).
+  const checked = await inspectEnginePidStop(pid, pidPath, resolveLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir, { ...identity, deadlineMs }));
+  if (!checked.allowed) {
+    if (checked.discarded && (checked.verdict.why === "not-engine" || checked.verdict.why === "different")) return;
+    return notStopped(pid, opts?.port ?? configuredPort("chat"), dataDir, false, deadlineMs);
+  }
   const timeoutMs = opts?.timeoutMs ?? 3000;
   if (process.platform === "win32") {
     try {
@@ -1779,12 +1833,11 @@ export async function stopDaemon(
     // taskkill returns before the process has exited and freed its port:
     // a model switch started the next server into "address in use" (ATO-304).
     const port = opts?.port ?? configuredPort("chat");
-    noteReleaseTimeout(
-      resolveLogFilePath(dataDir),
-      pid,
-      port,
-      await waitForProcessRelease(pid, port, { timeoutMs }),
-    );
+    const release = await waitForProcessRelease(pid, port, { timeoutMs });
+    noteReleaseTimeout(resolveLogFilePath(dataDir), pid, port, release);
+    if (!release.released && release.holding === "process") {
+      return notStopped(pid, port, dataDir, false, deadlineMs, "stop failed: verified managed process did not exit after taskkill");
+    }
   } else {
     try {
       process.kill(pid, "SIGTERM");
@@ -1802,17 +1855,13 @@ export async function stopDaemon(
     }
     try {
       process.kill(pid, 0);
-      process.kill(pid, "SIGKILL");
+      if ((await judgeEnginePid(pid, { ...identity, record: readRecordedEnginePid(pidPath), deadlineMs })).signal) process.kill(pid, "SIGKILL");
     } catch {
       /* already dead */
     }
   }
 
-  try {
-    unlinkSync(pidPath);
-  } catch {
-    /* ignore */
-  }
+  removeEnginePidFiles(pidPath, pid);
 }
 
 export async function getDaemonStatus(
@@ -1991,8 +2040,9 @@ export async function startEmbeddingDaemon(
     if (child.pid == null) {
       throw new Error("spawn failed: no pid");
     }
-    writeFileSync(pidPath, String(child.pid), "utf-8");
     try {
+      await recordEnginePid(pidPath, child.pid, binPath, child);
+      writeFileSync(pidPath, String(child.pid), "utf-8");
       await waitForOwnDaemon({
         signal: opts.signal,
         child,
@@ -2005,6 +2055,7 @@ export async function startEmbeddingDaemon(
           readFileSync(resolveEmbeddingLogFilePath(opts.dataDir), "utf-8"),
         makeHealthError: (m) => new Error(m),
       });
+      await refreshEngineChildIdentity(pidPath);
     } catch (err) {
       abandonChild(child.pid, pidPath);
       throw err;
@@ -2055,26 +2106,31 @@ async function startCoreModuleEmbedding(
  * or a pid file naming it: kill it if it is still up (a child that
  * loaded but serves the wrong thing) and forget it either way.
  */
+
 function abandonChild(pid: number, pidPath: string): void {
   try {
     process.kill(pid, "SIGKILL");
   } catch {
     /* already gone */
   }
-  try {
-    unlinkSync(pidPath);
-  } catch {
-    /* never written or already dropped */
-  }
+  removeEnginePidFiles(pidPath, pid);
 }
 
+/**
+ * Stop the recorded embedding daemon.
+ * @param identity Trusted test-only dependency seam for deterministic OS reads.
+ * Production callers must omit it; never populate it from configuration, CLI,
+ * HTTP or other runtime input. The supplied reader is authoritative in tests.
+ */
 export async function stopEmbeddingDaemon(
   dataDir: string,
   opts?: StopDaemonOptions,
-): Promise<void> {
+  identity: Pick<EnginePidDeps, "readIdentity"> = {},
+): Promise<void | DaemonNotStopped> {
   // Core's embedding module first: a model switch may leave either kind.
   await stopCoreEmbedding(dataDir, opts?.timeoutMs === undefined ? {} : { waitMs: opts.timeoutMs });
   if (await stopCoreSession(dataDir, "embedding", { releaseWaitMs: opts?.timeoutMs })) return;
+  const deadlineMs = process.platform === "win32" ? Date.now() + Math.max(0, opts?.timeoutMs ?? DEFAULT_STOP_IDENTITY_TIMEOUT_MS) : undefined;
   const pidPath = resolveEmbeddingPidFilePath(dataDir);
   let raw: string;
   try {
@@ -2092,6 +2148,13 @@ export async function stopEmbeddingDaemon(
     return;
   }
 
+  const child = ownedEngineChild(pidPath, pid);
+  if (child) {
+    const port = opts?.port ?? configuredPort("embedding");
+    await stopOwnedEngineChild(child, pidPath, port, opts?.timeoutMs ?? 3000);
+    return child.exitCode === null && child.signalCode === null ? notStopped(pid, port, dataDir, true, deadlineMs) : undefined;
+  }
+
   const liveness = classifyPidLiveness(pid);
   if (liveness === "dead") {
     try {
@@ -2105,6 +2168,11 @@ export async function stopEmbeddingDaemon(
     throw new ForeignDaemonError(pid);
   }
 
+  const checked = await inspectEnginePidStop(pid, pidPath, resolveEmbeddingLogFilePath(dataDir), await engineStopIdentity(pid, pidPath, dataDir, { ...identity, deadlineMs }));
+  if (!checked.allowed) {
+    if (checked.discarded && (checked.verdict.why === "not-engine" || checked.verdict.why === "different")) return;
+    return notStopped(pid, opts?.port ?? configuredPort("embedding"), dataDir, false, deadlineMs);
+  }
   const timeoutMs = opts?.timeoutMs ?? 3000;
   if (process.platform === "win32") {
     try {
@@ -2117,12 +2185,11 @@ export async function stopEmbeddingDaemon(
     }
     // As in `stopDaemon`: wait for the process and its port (ATO-304).
     const port = opts?.port ?? configuredPort("embedding");
-    noteReleaseTimeout(
-      resolveEmbeddingLogFilePath(dataDir),
-      pid,
-      port,
-      await waitForProcessRelease(pid, port, { timeoutMs }),
-    );
+    const release = await waitForProcessRelease(pid, port, { timeoutMs });
+    noteReleaseTimeout(resolveEmbeddingLogFilePath(dataDir), pid, port, release);
+    if (!release.released && release.holding === "process") {
+      return notStopped(pid, port, dataDir, false, deadlineMs, "stop failed: verified managed process did not exit after taskkill");
+    }
   } else {
     try {
       process.kill(pid, "SIGTERM");
@@ -2140,17 +2207,13 @@ export async function stopEmbeddingDaemon(
     }
     try {
       process.kill(pid, 0);
-      process.kill(pid, "SIGKILL");
+      if ((await judgeEnginePid(pid, { ...identity, record: readRecordedEnginePid(pidPath), deadlineMs })).signal) process.kill(pid, "SIGKILL");
     } catch {
       /* already dead */
     }
   }
 
-  try {
-    unlinkSync(pidPath);
-  } catch {
-    /* ignore */
-  }
+  removeEnginePidFiles(pidPath, pid);
 }
 
 export async function getEmbeddingDaemonStatus(
@@ -2298,12 +2361,14 @@ export async function stopChatAndEmbeddingDaemons(
   // callers still learn that the stop was not fully successful.
   const errors: unknown[] = [];
   try {
-    await stopEmbeddingDaemon(dataDir, opts);
+    const result = await stopEmbeddingDaemon(dataDir, opts);
+    if (result) errors.push(new Error(result.message));
   } catch (e) {
     errors.push(e);
   }
   try {
-    await stopDaemon(dataDir, opts);
+    const result = await stopDaemon(dataDir, opts);
+    if (result) errors.push(new Error(result.message));
   } catch (e) {
     errors.push(e);
   }
