@@ -1,12 +1,14 @@
 import { resolve } from "node:path";
+import { checkLocalGitSource } from "./git-local-read-scope.js";
 import { isInside } from "../../approval/fanout-scope.js";
-import type { DangerousToolOptions } from "../../approval/dangerous-tool.js";
+import { requireApproval, type DangerousToolOptions } from "../../approval/dangerous-tool.js";
 import { compressToolResult, type CompressedToolResult } from "../../compressor/result-compressor.js";
 import type { ReadScope } from "../../config/index.js";
 import { isFusionWorkerSessionId } from "../../session/fusion-worker-session.js";
 import type { ToolContext, ToolDefinition, ToolRegistry } from "../tool-registry.js";
 import {
   checkWorkerRead,
+  canonical,
   findSessionReadOutside,
   sessionReadRoots,
   workerReadRefusal,
@@ -271,7 +273,39 @@ export function confineReads(
     const inner = registry.get(name);
     install(name, async (args, ctx) => {
       const refusal = await checkReadTarget(name, args, ctx);
-      return refusal ?? inner.run(args, ctx);
+      if (refusal !== null) return refusal;
+      if (name === "os.git.fetch" || name === "os.git.pull" || name === "os.git.clone") {
+        const cache = new Map<string, { unchanged: () => Promise<boolean> }>();
+        let inspectionApproved = false, scopeVersion = "";
+        return inner.run(args, { ...ctx, checkGitRemoteRead: async (urls, repoRoot) => {
+          const pathKey = (path: string): string => process.platform === "win32" ? resolve(path).toLowerCase() : resolve(path);
+          const secretFiles = new Set((options.stateSecrets?.files ?? []).flatMap(file => [pathKey(file), pathKey(canonical(resolve(file)))]));
+          const currentScope = JSON.stringify([options.readScope?.(), options.grantedDirs(ctx.sessionId), ctx.readRoots, [...secretFiles]]);
+          if (scopeVersion !== currentScope) { cache.clear(); scopeVersion = currentScope; }
+          for (const url of urls) {
+            await checkLocalGitSource(url, repoRoot, async path => {
+              const refused = await checkReadTarget(name, { path }, ctx, "os.fs.read");
+              if (refused !== null) throw new Error(refused.summary);
+            }, { cache, mode: name === "os.git.clone" ? "clone" : "transfer",
+              // Each physical directory is admitted before enumeration. Dirent regular files
+              // cannot redirect that boundary; links/unknown types always take the full guard.
+              checkRegularFile: path => isFusionWorkerSessionId(ctx.sessionId) || secretFiles.has(pathKey(path)) || path.replaceAll("\\", "/").includes("/proc/"),
+              approveIncomplete: async () => {
+              if (isFusionWorkerSessionId(ctx.sessionId)) throw new Error("A worker cannot accept an incomplete local Git inspection");
+              if (options.readScope?.() !== "working-dir" || inspectionApproved) return;
+              if (options.approvals === undefined) throw new Error("Incomplete local Git inspection requires operator approval");
+              await requireApproval({ ...options.approvals, approvalRequired: true }, {
+                sessionId: ctx.sessionId, tool: name, category: "fs_read_outside",
+                reason: "Local Git inspection exceeds 200000 entries or its depth limit. Allow this entire Git operation to read incompletely inspected local sources, potentially through links outside the read scope? This grants no lasting read root.",
+                affectedResources: [...urls],
+              }, ctx.signal);
+              inspectionApproved = true;
+            } });
+          }
+          await ctx.checkGitRemoteRead?.(urls, repoRoot);
+        } });
+      }
+      return inner.run(args, ctx);
     });
   }
 

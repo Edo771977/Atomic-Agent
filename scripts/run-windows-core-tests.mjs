@@ -14,6 +14,16 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  // W33.1: upstream guard, complete operand inventory and resolved transports.
+  'src/tools/os/git/git-network-barrier.test.ts',
+  'src/tools/os/git/git-local-scope.test.ts',
+  'src/tools/os/git/git-local-scale.test.ts',
+  'src/tools/os/git/git-security-docs.test.ts',
+  'src/tools/os/git/git-configured-programs.test.ts',
+  'src/tools/os/git/git-review-regressions.test.ts',
+  'src/tools/os/git/git-arg-guard.test.ts',
+  'src/tools/os/git/git-operands.test.ts',
+  'src/tools/os/git/git-transport-guard.test.ts',
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
@@ -227,6 +237,8 @@ export const criticalFiles = [
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
   'src/tui/commands/keys-help.test.ts',
+  'src/atomic-mail/agent-email-address.test.ts',
+  'src/cli/trace-command.test.ts',
   'src/llm/provider/subscription-cli/vendor-node-options.test.ts',
   'src/llm/provider/subscription-cli/vendor-proxy-secrets.test.ts',
   'src/llm/provider/subscription-cli/vendor-operating-env.test.ts',

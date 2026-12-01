@@ -1,3 +1,4 @@
+import { gitTestMetadataProbe } from "./test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +18,8 @@ describe("organization policy before Git network transports", () => {
       installPolicy({ sources: [], mcpAllowlists: [], rules: [{ source: "system", index: 0, action: "webfetch", resource: "fixture.test", effect: "deny" }] });
       const calls: string[][] = [];
       vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
         calls.push(input.args);
         const stdout = input.args[0] === "rev-parse" ? root : input.args[0] === "remote" && input.args.length === 1 ? "origin\nsecond\n" : input.args.includes("--get-url") || input.args.includes("get-url") ? url : "";
         return { repoRoot: root, command: "fake-git", args: input.args, exitCode: 0, signal: null, stdout, stderr: "", durationMs: 0, timedOut: false, truncated: false, inputTruncated: false };

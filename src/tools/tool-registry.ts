@@ -24,6 +24,8 @@ import { policyCallRefusal, createPolicyEvaluation } from "../policy/policy-enfo
 import type { ResolvedModelMode } from "../llm/model-mode.js";
 
 export interface ToolContext {
+  /** Installed by read-scope decoration; checks resolved fetch/pull/clone sources before transfer. */
+  checkGitRemoteRead?: (urls: readonly string[], repoRoot: string) => Promise<void>;
   /** Internal dispatch-only identities of image files admitted through real paths. */
   visionReadFiles?: ReadonlyMap<string, VisionReadFile | null>;
   /** Internal, fresh for this invocation; never a saved grant or session decision. */

@@ -1,3 +1,4 @@
+import { refuseGitOperands } from "./git-arg-guard.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
 import { requireGitSuccess, revisionArg, runGit } from "./git-runner.js";
@@ -21,6 +22,7 @@ export const osGitBlameTool: ToolDefinition = {
     "Show per-line authorship for a file. Args: `path` (required), `revision` (default 'HEAD'), `startLine`/`endLine` (optional 1-based range). Returns structured blame entries.",
   readonly: true,
   async run(rawArgs, ctx) {
+    refuseGitOperands("os.git.blame", rawArgs, ["repo", "path"]);
     const repo = typeof rawArgs.repo === "string" ? rawArgs.repo : undefined;
     const path = rawArgs.path;
     if (typeof path !== "string" || path.length === 0) {

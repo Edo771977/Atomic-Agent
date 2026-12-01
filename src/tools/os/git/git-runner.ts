@@ -5,6 +5,8 @@ import {
 } from "../../../sandbox/command-runner.js";
 import { buildCommandEnv } from "../../../sandbox/command-env.js";
 import { resolveUserPath } from "../expand-home.js";
+import { refuseOptionLike } from "./git-arg-guard.js";
+import { networkGitArgs, networkGitEnv, nonRecursiveGitArgs } from "./git-network-barrier.js";
 
 /**
  * Result of running `git <subcommand> …` with a structured failure mode.
@@ -39,16 +41,24 @@ export interface GitRunOptions {
  * read of history into a read (or write) of any file on disk.
  */
 export function revisionArg(tool: string, field: string, value: string): string {
-  if (value.startsWith("-")) {
-    throw new Error(
-      `${tool}: \`${field}\` must not start with "-" (got ${JSON.stringify(value)}); pass a revision, not an option`,
-    );
-  }
+  refuseOptionLike(tool, field, value);
   return value;
 }
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 512 * 1024;
+
+/** Appended before -- so even an earlier opt-in cannot enable configured diff programs. */
+function readGitArgs(args: readonly string[]): string[] {
+  let at = 0;
+  while (args[at] === "-c") at += 2;
+  if (!["diff", "show", "log", "blame"].includes(args[at] ?? "")) return [...args];
+  const end = args.indexOf("--", at + 1);
+  const options = args.slice(0, end < 0 ? undefined : end);
+  const guards = [...(["log", "show"].includes(args[at]!) ? ["--no-show-signature"] : []), "--no-ext-diff", "--no-textconv"];
+  if (!guards.every((guard, index) => options.at(index - guards.length) === guard)) options.push(...guards);
+  return [...options, ...(end < 0 ? [] : args.slice(end))];
+}
 
 /**
  * Shared shell-out helper for every `os.git.*` tool. Enforces:
@@ -74,9 +84,9 @@ export async function runGit(options: GitRunOptions): Promise<GitRunResult> {
   };
   let result: CommandResult;
   try {
-    result = await runSandboxGit(["--no-pager", ...sandboxGitArgs(), ...options.args], {
+    result = await runSandboxGit(["--no-pager", ...sandboxGitArgs(), ...readGitArgs(nonRecursiveGitArgs(networkGitArgs(options.args)))], {
       cwd: repoRoot,
-      env: sandboxGitEnv(env),
+      env: sandboxGitEnv(networkGitEnv(options.args, env)),
       timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       maxOutputBytes: options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES,
       signal: options.signal,

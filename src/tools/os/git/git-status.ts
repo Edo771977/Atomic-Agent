@@ -1,3 +1,4 @@
+import { refuseGitOperands } from "./git-arg-guard.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import { listingResultCaps } from "../../../compressor/listing-caps.js";
 import type { ToolDefinition } from "../../tool-registry.js";
@@ -29,6 +30,7 @@ export const osGitStatusTool: ToolDefinition = {
     "Show working-tree status (porcelain). Returns a structured list of changed/untracked paths plus the current branch. Read-only.",
   readonly: true,
   async run(rawArgs, ctx) {
+    refuseGitOperands("os.git.status", rawArgs, ["repo"]);
     const repo = typeof rawArgs.repo === "string" ? rawArgs.repo : undefined;
     // --porcelain=v1 -z → stable machine-readable format; NUL-delimited so
     // paths with spaces or newlines parse unambiguously.
