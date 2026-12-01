@@ -156,7 +156,10 @@ export class Thread {
     const timer = setTimeout(() => answer(false), connection.limits.requestTimeoutMs);
     signal.addEventListener("abort", onAbort, { once: true });
     if (!handler || !release) { release?.(); answer(false); return; }
-    Promise.resolve().then(() => handler(request, { signal })).then(answer, () => answer(false)).finally(release).catch(() => {});
+    Promise.resolve().then(() => {
+      if (signal.aborted || !isLive()) return undefined;
+      return handler(request, { signal });
+    }).then(answer, () => answer(false)).finally(release).catch(() => {});
   }
 }
 

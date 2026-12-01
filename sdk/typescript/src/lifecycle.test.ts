@@ -30,6 +30,20 @@ async function entered(run: { events: AsyncIterable<unknown> }) {
 }
 
 describe("W40.1 turn ownership", () => {
+  it("R1 skips a scheduled approval callback invalidated before its microtask starts", async () => {
+    const states: boolean[] = [];
+    const approval = vi.fn((_request, { signal }: { signal: AbortSignal }) => { states.push(signal.aborted); return false; });
+    const thread = await agent({ onApprovalRequest: approval, limits: { maxApprovalHandlers: 1 } }).startThread();
+    const stop = new AbortController();
+    const run = thread.runStreamed("approval-delayed", { signal: stop.signal });
+    for await (const event of run.events) if (event.type === "approval_request") stop.abort();
+    expect((await run.result).reason).toBe("cancelled");
+    expect(approval).not.toHaveBeenCalled();
+    expect((await thread.getSession() as { answers: unknown[] }).answers).toEqual([]);
+    expect((await thread.run("approval")).finalResponse).toBe("denied");
+    expect(states).toEqual([false]); // The skipped callback released its slot.
+  });
+
   it("never invokes approval callbacks for a prompt without its owning session", async () => {
     const approval = vi.fn(() => false);
     const thread = await agent({ onApprovalRequest: approval }).startThread();
