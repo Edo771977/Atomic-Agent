@@ -8,6 +8,8 @@ import {
   type SessionSummary,
 } from "../session/session-summary.js";
 import type { SessionSummaryPageOptions } from "../session/session-summary-page.js";
+import { classifySessionForSearch } from "../session/session-search.js";
+import { readSessionTrashed } from "../session/session-trashed.js";
 import type { AgentRuntime } from "../runtime/bootstrap.js";
 import { ChatOrchestrator } from "./chat-orchestrator.js";
 import { makeTuiEventBus } from "./make-event-bus.js";
@@ -46,6 +48,14 @@ export function spokenTo(id: string, text: string) {
 
 export type StoredSession = ReturnType<typeof blank>;
 
+function publicSession(state: StoredSession | undefined): boolean {
+  return state !== undefined && classifySessionForSearch({
+    id: state.id,
+    metadata: JSON.stringify(state.metadata ?? {}),
+    incognitoType: state.incognito ? "object" : null,
+  }) !== null;
+}
+
 /**
  * What the store's `listSummaryPage` does in SQL: rows someone has
  * spoken to (archived ones left out when asked, the kept id still in),
@@ -60,6 +70,7 @@ export function summaryPageOf(
 ): SessionSummary[] {
   return [...stored]
     .filter((state) => state.turns.some((turn) => turn.kind === "user"))
+    .filter((state) => publicSession(state) && !readSessionTrashed(state.metadata))
     .map(summarizeSessionState)
     .filter((row) => !excludeArchived || !row.archived || row.id === keepId)
     .sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? 1 : -1))
@@ -82,6 +93,7 @@ export interface StubOptions {
   settleTurns?: boolean;
   listSummaryPage?: (options: SessionSummaryPageOptions) => SessionSummary[];
   countUnreadable?: () => number;
+  load?: (id: string) => StoredSession | null;
   /** Every `logger.debug` message the orchestrator wrote, in order. */
   debugLines?: string[];
   /** Seed for `tui.sessionRail.order` — the operator's manual order. */
@@ -107,6 +119,7 @@ export function stubRuntime(
     settleTurns = false,
     listSummaryPage,
     countUnreadable,
+    load,
     debugLines,
     turns,
   }: StubOptions = {},
@@ -140,7 +153,13 @@ export function stubRuntime(
           summaryPageOf(stored, options)),
       countUnreadable: countUnreadable ?? (() => 0),
       listRecent: (limit: number) => stored.slice(0, limit),
-      load: (id: string) => stored.find((s) => s.id === id) ?? null,
+      load: load ?? ((id: string) => stored.find((s) => s.id === id) ?? null),
+      hasSession: (id: string) => stored.some(s => s.id === id),
+      isSessionTrashVisible: (id: string) => publicSession(stored.find(s => s.id === id)),
+      isSessionSearchable: (id: string) => {
+        const state = stored.find(s => s.id === id);
+        return publicSession(state) && !readSessionTrashed(state?.metadata);
+      },
       // An upsert, like the real store's `save`: it INSERTs a session
       // that has no row yet (a deferred one the operator stamped a model
       // onto) and overwrites the row of one that has.
