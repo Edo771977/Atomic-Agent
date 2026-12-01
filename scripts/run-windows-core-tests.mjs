@@ -15,6 +15,8 @@ export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
   'src/llm/llama-core-record-security.test.ts',
+  'src/local-llm/server/cpu-moe.test.ts',
+  'src/config/local-models/cpu-moe-config.test.ts',
   'src/local-llm/server/port-holder.test.ts',
   // W4.3c: transient records, closed 401 metadata and turn recovery.
   'src/local-llm/core/core-record-read.test.ts',

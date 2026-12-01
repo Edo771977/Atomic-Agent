@@ -149,11 +149,11 @@ export interface UserManagedLocalLlmConfig {
   swaFull: SwaFullPreference;
   /**
    * Experts of a mixture-of-experts model on the CPU (`--n-cpu-moe`,
-   * ATO-2380): `"auto"` (default) moves the fewest layers' experts to
+   * ATO-2380): `"auto"` moves the fewest layers' experts to
    * system RAM when the model does not fit a GPU with memory of its own;
-   * `"off"` never; a number 1..512 pins that many layers. Dense models,
+   * `"off"` (default) never moves experts; a number 1..512 pins that many layers. Dense models,
    * Apple silicon and CPU-only launches ignore it (see `cpu-moe.ts`).
-   * Additive and unversioned: absent means `"auto"`. Applied on the next
+   * Requires a verified Atomic Core installation. Applied on the next
    * daemon start.
    */
   cpuMoe?: CpuMoePreference;

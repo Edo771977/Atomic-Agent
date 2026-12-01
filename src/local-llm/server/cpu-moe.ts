@@ -8,12 +8,12 @@ import type { GgufMetadata } from "../catalog/gguf-metadata.js";
  * the CPU). A 30B-A3B model reads only ~3B weights a token, so the CPU
  * side costs far less than leaving whole layers there.
  *
- *   - `"auto"` (default): only when the model does not fit the GPU's
+ *   - `"auto"`: only when the model does not fit the GPU's
  *     free memory, on a GPU with memory of its own; N is the fewest
  *     layers whose experts free enough of it. A model that fits, a dense
  *     model, Apple silicon (one memory for both) and CPU-only launches
  *     get no flag, so their launch stays byte-identical.
- *   - `"off"`: never.
+ *   - `"off"` (default): never.
  *   - a whole number 1..512: exactly that many layers, on any MoE model.
  *
  * Precedent: LM Studio "Force MoE weights onto CPU", Jan's `--n-cpu-moe`
@@ -21,7 +21,7 @@ import type { GgufMetadata } from "../catalog/gguf-metadata.js";
  */
 export type CpuMoePreference = "auto" | "off" | number;
 
-export const CPU_MOE_DEFAULT: CpuMoePreference = "auto";
+export const CPU_MOE_DEFAULT: CpuMoePreference = "off";
 export const CPU_MOE_MAX_PINNED_LAYERS = 512;
 
 /** Kept free on the GPU beyond the estimate: the figures are estimates. */
@@ -164,7 +164,7 @@ export function cpuMoeRetryOptions<T extends { cpuMoe?: CpuMoePreference; signal
   err: unknown,
 ): (T & { cpuMoe: "off" }) | null {
   if (layers <= 0) return null;
-  if ((opts.cpuMoe ?? "auto") !== "auto") return null;
+  if (opts.cpuMoe !== "auto") return null;
   if (opts.signal?.aborted) return null;
   if (err instanceof Error && err.name === "AbortError") return null;
   return { ...opts, cpuMoe: "off" };

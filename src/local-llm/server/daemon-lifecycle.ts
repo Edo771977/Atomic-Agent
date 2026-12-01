@@ -2,6 +2,7 @@ import { stopOwnedEngineChild } from "./engine-owned-stop.js";
 import { engineStopWarning } from "./engine-stop-warning.js";
 import { readManagedChatPid } from "./managed-chat-pid.js";
 import { loadCoreSession, recoverOrphanedCoreSessions, stopCoreSession, coreSessionStatus } from "../core/core-sessions.js";
+import { isCoreInstalled } from "../core/core-install.js";
 import { coreSessionPath, orphanedCoreSession, type ManagedEngine } from "../core/core-state.js";
 import {
   coreEmbeddingRunning,
@@ -263,8 +264,7 @@ export interface DaemonStartOptions {
   swaFullFlag?: boolean;
   /**
    * `localModels.managed.cpuMoe` (ATO-2380, see `cpu-moe.ts`). Undefined
-   * means `"auto"`, which adds no flag unless the model overflows a GPU
-   * with memory of its own.
+   * means `"off"`. Enabling offload requires a verified Atomic Core installation.
    */
   cpuMoe?: CpuMoePreference;
   /**
@@ -1466,7 +1466,8 @@ async function startDaemonNow(
   // ATO-2380: a mixture-of-experts model that overflows the GPU keeps
   // some layers' experts in system RAM instead of whole layers.
   const cpuMoe = decideCpuMoeLayers({
-    preference: opts.cpuMoe ?? "auto",
+    preference: opts.cpuMoe && opts.cpuMoe !== "off" && opts.engine === "atomic-core" && isCoreInstalled(opts.dataDir)
+      ? opts.cpuMoe : "off",
     shape: header ? moeShapeFromMetadata(header, model.fileSizeGb * 1e9) : null,
     device,
     sharesSystemMemory,
@@ -1650,10 +1651,7 @@ async function startDaemonNow(
       await refreshEngineChildIdentity(pidPath);
     } catch (err) {
       abandonChild(child.pid, pidPath);
-      const retry = cpuMoeRetryOptions(opts, cpuMoe.layers, err);
-      if (!retry) throw err;
-      writeSync(logFd, CPU_MOE_RETRY_NOTE);
-      return await startDaemon(retry);
+      throw err;
     }
     // ATO-868: llama.cpp's fit left part of the model on the CPU under an
     // auto window. Restart once with half the window rather than serve at

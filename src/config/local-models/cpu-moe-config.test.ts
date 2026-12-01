@@ -9,9 +9,9 @@ function parsedCpuMoe(value: unknown): unknown {
 }
 
 describe("localModels.managed.cpuMoe (ATO-2380)", () => {
-  it("defaults to auto, also for a file that predates the key", () => {
-    expect(USER_CONFIG_DEFAULTS.localModels.managed.cpuMoe).toBe("auto");
-    expect(parseUserConfigFile({ version: USER_CONFIG_VERSION }).localModels.managed.cpuMoe).toBe("auto");
+  it("defaults to off, also for a file that predates the key", () => {
+    expect(USER_CONFIG_DEFAULTS.localModels.managed.cpuMoe).toBe("off");
+    expect(parseUserConfigFile({ version: USER_CONFIG_VERSION }).localModels.managed.cpuMoe).toBe("off");
   });
 
   it("keeps auto, off and a pinned layer count; 0 reads as off", () => {

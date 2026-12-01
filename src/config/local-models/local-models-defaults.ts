@@ -44,7 +44,7 @@ export function createLocalModelsDefaults(): UserLocalModelsConfig {
       tensorSplit: [],
       parallel: "auto",
       swaFull: "auto",
-      cpuMoe: "auto",
+      cpuMoe: "off",
     },
     embeddings: {
       enabled: false,

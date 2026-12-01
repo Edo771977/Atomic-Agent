@@ -13,7 +13,8 @@ vi.mock("../core/core-sessions.js", async (importOriginal) => ({
 
 import { resolveLogFilePath, resolveModelFilePath, resolvePidFilePath } from "../backend-paths.js";
 import { getLocalModelDef } from "../catalog/models-catalog.js";
-import { CORE_VERSION, coreVersionDir } from "../core/core-state.js";
+import { encodeSyntheticGguf } from "../catalog/gguf-metadata.fixtures.js";
+import { CORE_VERSION, coreBinary, coreVersionDir } from "../core/core-state.js";
 import { readThroughputRecord, startDaemon } from "./daemon-lifecycle.js";
 import { describeServerFault } from "./server-fault.js";
 
@@ -56,6 +57,37 @@ afterEach(() => {
 });
 
 describe("startDaemon under Atomic Core", () => {
+  it.each([false, true])("sends a pinned expert count only for a verified Core install (verified=%s)", async verified => {
+    const dataDir = mkdtempSync(join(tmpdir(), "daemon-core-experts-"));
+    const port = 19_315;
+    try {
+      stage(dataDir, []);
+      const model = getLocalModelDef(MODEL);
+      writeFileSync(resolveModelFilePath(dataDir, model.id, model.filename), encodeSyntheticGguf({
+        "general.architecture": "llama", "llama.block_count": 8, "llama.embedding_length": 2048,
+        "llama.expert_count": 4, "llama.expert_feed_forward_length": 4096,
+      }));
+      if (verified) {
+        writeFileSync(coreBinary(dataDir, CORE_VERSION), "fixture");
+        writeFileSync(join(coreVersionDir(dataDir, CORE_VERSION), "verified.json"),
+          JSON.stringify({ version: CORE_VERSION, sha256: "a".repeat(64) }));
+      }
+      const core = coreLoads(port);
+      vi.stubGlobal("fetch", vi.fn(async () => {
+        if (!core.loaded()) throw new Error("ECONNREFUSED");
+        return new Response("{}", { status: 200 });
+      }));
+      await startDaemon({ engine: "atomic-core", dataDir, modelId: MODEL, port, device: "CUDA0", cpuMoe: 3,
+        listDevices: async () => [{ id: "CUDA0", description: "NVIDIA GPU", freeMemMiB: 8192, totalMemMiB: 8192 }],
+        throughputProbe: false });
+      const args = core.args();
+      if (verified) expect(args.slice(args.indexOf("--n-cpu-moe"), args.indexOf("--n-cpu-moe") + 2)).toEqual(["--n-cpu-moe", "3"]);
+      else expect(args).not.toContain("--n-cpu-moe");
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
   it("measures the session's speed with the session's key, then carries it over to the next start on Core's backend", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "daemon-core-speed-"));
     const port = 19_311;
