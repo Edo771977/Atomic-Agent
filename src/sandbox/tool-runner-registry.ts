@@ -133,19 +133,18 @@ export function findToolRunner(options: {
     for (const name of readdirSync(dir).filter(name => /^[a-f0-9]{32}\.json$/.test(name))) {
       let liveCandidate = false;
       try {
-        const record = readRecord(join(dir, name));
+        const path = join(dir, name);
+        if (options.strictDiscovery && !permissions(path, false)) throw new Error("Tool runner record attestation is indeterminate");
+        const record = readRecord(path);
         if (!record) {
           if (options.strictDiscovery) throw new Error("Tool runner metadata is indeterminate");
           continue;
         }
         if (table.get(record.pid)?.startTime !== record.startTime) continue;
         liveCandidate = true;
-        // Reject stale identities before the expensive Windows ACL probe. The
-        // parsed bytes are not authority until this permission check succeeds.
-        if (!permissions(join(dir, name), false)) {
-          if (options.strictDiscovery) throw new Error("Tool runner record attestation is indeterminate");
-          continue;
-        }
+        // Legacy keeps its stale-record optimization; strict negative proof
+        // authenticates the file before trusting even a stale PID/start claim.
+        if (!options.strictDiscovery && !permissions(path, false)) continue;
         if (options.strictDiscovery && platform === "win32" && record.job !== `Local\\atag-${record.executionId}`) {
           throw new Error("Tool runner Job identity is indeterminate");
         }

@@ -198,3 +198,16 @@ it("strict record proof permits verified negative Windows Job membership", () =>
   f.table.get(43)!.ppid = 1;
   expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "win32", strictDiscovery: true, isInJob: () => false })).toBeUndefined();
 });
+
+it.each(["reused-false", "reused-throw", "gone-false", "gone-throw"])("strict record proof authenticates metadata before trusting stale identity: %s", kind => {
+  const f = fixture(); writeToolRunnerRecord(f.registry, f.record);
+  if (kind.startsWith("reused")) f.table.get(41)!.startTime = "boot:reused";
+  else f.table.delete(41);
+  const options = { registryDirs: [f.registry], table: f.table, pid: 43, ownerOnly: (_path: string, directory: boolean) => {
+    if (directory) return true;
+    if (kind.endsWith("throw")) throw new Error("record permission unavailable");
+    return false;
+  } };
+  expect(findToolRunner(options)).toBeUndefined();
+  expect(() => findToolRunner({ ...options, strictDiscovery: true })).toThrow(/indeterminate/i);
+});
