@@ -9,7 +9,7 @@ Inventario di 115 rami core e 62 rami della linea Desktop. Include le punte con 
 
 I commit e i file sono relativi a `upstream/main`, quindi includono eventuali prerequisiti delle PR impilate. Il rischio deriva da `git merge-tree --write-tree --name-only origin/main <sha>`. Un esito pulito indica compatibilità testuale. Le sovrapposizioni derivano da percorsi e dagli incroci dei file con #171, #183 e #184, e richiedono una verifica semantica prima del port.
 
-Aggiornamento osservato il 1 dicembre 2026: upstream `main` è a [`d2905606b39d3a3402a64090a11cc131c52340de`](https://github.com/AtomicBot-ai/atomic-agent/commit/d2905606b39d3a3402a64090a11cc131c52340de), release v0.11.0, un solo commit successivo al limite w11 `16063dff069853c07dfeede7789407df908f5d0b`. Il [seguito dopo w11](#avanzamento-upstream-successivo-a-w11) distingue questo aggiornamento di versione dai port funzionali. Il [lotto w11](#lotto-di-integrazione-upstream-w11-28-29-novembre) resta ancorato al merge [#2132](https://github.com/AtomicBot-ai/atomic-agent/pull/2132), `int/w11-main`, e riconcilia i 527 commit dopo la release v0.10.0: 122 PR funzionali, più un port parziale Desktop e il contenitore. Le sezioni [#1740](#lotto-di-integrazione-upstream-1740-23-novembre) e [w8-w10](#lotti-di-integrazione-upstream-w8-w9-e-w10-25-27-novembre) restano la base storica; w11 prevale soltanto sugli stati e sui requisiti qui riesaminati. Gli stati importato, parziale e rinviato restano distinti; nessun codice importato in questo aggiornamento.
+Aggiornamento osservato il 1 dicembre 2026: dopo la release v0.11.0 e le due correzioni Logbook, upstream `main` è a [`6432ac39e1840f0ad4a172285e57854f2b566250`](https://github.com/AtomicBot-ai/atomic-agent/commit/6432ac39e1840f0ad4a172285e57854f2b566250). Il [seguito dopo w11](#avanzamento-upstream-successivo-a-w11) registra la release e la [coda Logbook](#correzioni-logbook-dopo-v0110) assegna i due commit funzionali a W30.2c. Il [lotto w11](#lotto-di-integrazione-upstream-w11-28-29-novembre) resta ancorato al merge [#2132](https://github.com/AtomicBot-ai/atomic-agent/pull/2132), `int/w11-main`, e riconcilia i 527 commit dopo la release v0.10.0: 122 PR funzionali, più un port parziale Desktop e il contenitore. Le sezioni [#1740](#lotto-di-integrazione-upstream-1740-23-novembre) e [w8-w10](#lotti-di-integrazione-upstream-w8-w9-e-w10-25-27-novembre) restano la base storica; w11 prevale soltanto sugli stati e sui requisiti qui riesaminati. Gli stati importato, parziale e rinviato restano distinti; nessun codice importato in questo aggiornamento.
 
 ## Core
 
@@ -1329,4 +1329,21 @@ Risultato atteso: `righe_pr=344`, `s_distinti=774`, `s_con_trailer_su_main=227`,
 
 ```powershell
 git log --reverse --format='%H %P %aI %cI %s' d2905606b39d3a3402a64090a11cc131c52340de..upstream/main
+```
+
+## Correzioni Logbook dopo v0.11.0
+
+Fra la release `d2905606b39d3a3402a64090a11cc131c52340de` e la punta `6432ac39e1840f0ad4a172285e57854f2b566250` ci sono quattro commit, due sorgenti e i rispettivi merge. Al commit del fork `595bfbb613f1c6852e9c88ec56e43eb981b6f1c8` mancano sia il comando CLI sia il modulo delle preferenze. Importare le correzioni in sequenza insieme alle rispettive superfici di W30.2c ([upstream #2098](https://github.com/AtomicBot-ai/atomic-agent/pull/2098)). Il censimento dei lotti precedenti conserva i propri estremi.
+
+| PR upstream | S e merge | File principali | Requisito per il port |
+| --- | --- | --- | --- |
+| [#2139](https://github.com/AtomicBot-ai/atomic-agent/pull/2139) | S `981bb3eb2c24042b18c50c6931a1f7be3a823cf7` · M `c68748b9073687bfbdc5c31da833a8e7c73b08f2` | 5 file, tra cui `src/cli/logbook-command.ts`, `src/cli/logbook-command-more.ts` e `src/logbook/logbook-settings.ts` | **B, in coda con W30.2c.** La CLI deve rifiutare l’aggiunta della 51ª app e i nomi oltre 200 unità UTF-16 in entrambe le liste, esclusioni e solo titolo. Verificare che un rifiuto lasci intatte le impostazioni sul disco e che sostituire un duplicato a lista piena funzioni. |
+| [#2143](https://github.com/AtomicBot-ai/atomic-agent/pull/2143) | S `b09a36366aa13199e517e520ee1635f1a304cf61` · M `6432ac39e1840f0ad4a172285e57854f2b566250` | `src/logbook/logbook-preferences.ts` e relativo test | **B, dopo #2139.** Il parser delle preferenze rifiuta l’intera modifica se un nome supera 200 unità UTF-16 dopo il trim. Provare 200 e 201 per entrambe le liste, compresa una richiesta con un nome valido e uno troppo lungo. La lettura successiva deve conservare le esclusioni precedenti. |
+
+Verifica della catena e del prerequisito sul fork:
+
+```sh
+git log --first-parent --reverse --format="%H %P %s" d2905606b..6432ac39e
+git log --no-merges --reverse --stat d2905606b..6432ac39e
+git ls-tree -r --name-only 595bfbb61 -- src/logbook src/cli/logbook-command.ts
 ```
