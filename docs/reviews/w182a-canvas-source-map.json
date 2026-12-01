@@ -669,5 +669,41 @@
     "integrationTests": 260,
     "integrationFiles": 11,
     "quarantineRegistryChecks": 10
+  },
+  "integration": {
+    "main": "0cdfefb8f52964ebfc5a7312e4becd3c317c7add",
+    "merge": "1eea7b869a40467d01747e9b6b0fd6d26383b417",
+    "mainManifestPathsPreserved": 402,
+    "conflicts": [
+      "docs/user/upstream-2026-11-triage.md: adjacent W18.1 and W18.2 rows both retained"
+    ],
+    "dependencies": "Inherited main string-width 8.3.0; complete lockfile reinstalled offline with scripts disabled; no A dependency change.",
+    "verification": {
+      "sourceAndContractFiles": 6,
+      "sourceAndContractTests": 42,
+      "integrationFiles": 11,
+      "integrationTests": 260,
+      "totalFiles": 17,
+      "totalTests": 302,
+      "quarantineRegistryChecks": 10,
+      "lint": "pass",
+      "imports": {
+        "modules": 2851,
+        "edges": 11954,
+        "cycles": 0,
+        "exceptions": 0
+      },
+      "testTypes": {
+        "roots": 5726,
+        "testTsx": 134,
+        "existingDebt": 665,
+        "newErrors": 0
+      },
+      "docs": {
+        "activeFiles": 431,
+        "instructionFiles": 21,
+        "passed": true
+      }
+    }
   }
 }

@@ -95,7 +95,7 @@ Dependencies were installed from the existing npm cache with
 download or install script. better-sqlite3 13.2 includes
 `prebuilds/win32-x64.node`; an in-memory SELECT verified it directly.
 No native build, browser install or provider access was needed.
-Package and lockfile are unchanged.
+Package and lockfile are unchanged by the A delta.
 
 Integration passed 260 tests in eleven complete files: runtime catalog (37),
 catalog conformance (8), existing stream frames (12), worker policy (6),
@@ -110,7 +110,7 @@ The four canvas files are registered together beside the existing runtime
 catalog entry in the Windows manifest. All existing registrations and thresholds
 are retained. No unrun full CI or independent-review result is claimed.
 
-| Required local check | Result |
+| Required local check on the initial base | Result |
 | --- | --- |
 | `npm run lint` | Pass |
 | `npm run imports:check` | Pass: 2,836 modules, 11,899 local edges, zero cycles/exceptions |
@@ -118,3 +118,34 @@ are retained. No unrun full CI or independent-review result is claimed.
 | `npm run docs:check` | Pass: 426 active files, 21 instruction files; links/metadata/pointers/archive coverage valid |
 
 This is an implementation receipt for independent review, not an approval.
+
+## Fork-main integration before publication
+
+Main was fetched once at the publication boundary and had advanced to
+`0cdfefb8f52964ebfc5a7312e4becd3c317c7add`, including W18.1/#364, local
+usage/#366, sidecar/#372 and context detail/#371. Fork merge
+`1eea7b869a40467d01747e9b6b0fd6d26383b417` retains those additions.
+The only conflict was two adjacent triage rows: main's W18.1 row and this
+branch's W18.2 row were both kept. All 402 main manifest registrations remain.
+There is no canvas/PPTX source conflict or own change to PPTX, compact forms,
+grammar, HTTP, runtime or workflow thresholds against that integrated main.
+
+Main promotes string-width 8.3.0 to a direct dependency. A second
+`npm ci --offline --ignore-scripts --no-audit --no-fund` aligned the complete
+new lockfile from cache (557 packages); SQLite's in-memory SELECT passed again.
+This is inherited main setup, not an A dependency addition. No binary download,
+native build, browser or provider was used.
+
+On the integrated head, 32 canvas tests, four inherited PPTX catalog-stability
+tests and six inherited historical text-contract tests pass (42 in six files).
+The same eleven integration files pass another 260 tests. Final total:
+**302 tests in seventeen files**, plus ten registry checks, sequentially through
+one worker. The inherited contract tests are exercised without editing their
+PPTX code or historical fixtures.
+
+| Required local check after integration | Result |
+| --- | --- |
+| `npm run lint` | Pass |
+| `npm run imports:check` | Pass: 2,851 modules, 11,954 local edges, zero cycles/exceptions |
+| `npm run typecheck:tests` | Pass: 5,726 roots, 134 test TSX, 665 existing explicit debt diagnostics; no new errors/allowances |
+| `npm run docs:check` | Pass: 431 active files, 21 instruction files; links/metadata/pointers/archive coverage valid |
