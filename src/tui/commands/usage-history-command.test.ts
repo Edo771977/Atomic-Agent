@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { UsageHistoryFile } from "../../session/usage-history.js";
 import type { TuiAction } from "../tui-action.js";
 import { dispatchSlashCommand } from "./slash-command-handler.js";
 import { runUsageHistoryCommand } from "./usage-history-command.js";
+
+afterEach(() => vi.unstubAllEnvs());
 
 /** ATO-2442: `/usage` shows the per-day history in the TUI, not just a pointer to the CLI. */
 const HISTORY: UsageHistoryFile = {
@@ -28,6 +30,14 @@ function run(args: string, readHistory: () => UsageHistoryFile = () => HISTORY):
 }
 
 describe("/usage", () => {
+  it.each(["0", "1"])("denies a marked tool child before reading global history or metadata (marker=%s)", marker => {
+    vi.stubEnv("ATOMIC_AGENT_TOOL_CHILD", marker);
+    const readHistory = vi.fn(() => HISTORY); const providers = vi.fn(() => ({})); const today = vi.fn(() => "2026-11-12");
+    const dispatch = vi.fn();
+    runUsageHistoryCommand("--all --json --projects", dispatch, { readHistory, providers, today });
+    expect(dispatch).toHaveBeenCalledWith({ type: "system_message", text: expect.stringContaining("operator-only") });
+    for (const read of [readHistory, providers, today]) expect(read).not.toHaveBeenCalled();
+  });
   it("bare: this chat's report, then the history over every chat (read on the submit path)", () => {
     const result = dispatchSlashCommand("/usage");
     expect(result.actions.map((a) => a.type)).toEqual(["usage_report_requested"]);

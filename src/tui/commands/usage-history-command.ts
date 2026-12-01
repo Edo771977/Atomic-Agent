@@ -31,6 +31,10 @@ export function runUsageHistoryCommand(
   deps: UsageHistoryCommandDeps = {},
 ): void {
   const say = (text: string): void => dispatch({ type: "system_message", text });
+  if (process.env.ATOMIC_AGENT_TOOL_CHILD !== undefined) {
+    say("usage history is operator-only; run atomic-agent usage from your terminal");
+    return;
+  }
   const parsed = parseUsageArgs(args.split(/\s+/).filter((a) => a !== ""));
   if (!parsed.ok) {
     say(`${parsed.error}\n\n${usageHelp("/usage")}`);
