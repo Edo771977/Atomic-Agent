@@ -235,7 +235,9 @@ jobs:
   windows-core:
     name: Windows core reliability
     runs-on: windows-latest
-    timeout-minutes: 20
+    # The complete native gate exceeded the former job budget on f0370a4f7;
+    # retain every classified regression and allow setup/build time as well.
+    timeout-minutes: 30
     env:
       # Apply to checkout and every child Git process without changing machine configuration.
       GIT_CONFIG_COUNT: "1"
