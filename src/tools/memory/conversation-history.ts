@@ -41,7 +41,10 @@ type Mask = (text: string) => string;
 function maskedField(text: unknown, mask: Mask): string {
   if (typeof text !== "string") return "[invalid stored field]";
   if (text.length > FIELD_MASK_MAX_BYTES || Buffer.byteLength(text) > FIELD_MASK_MAX_BYTES) return "[field omitted: redaction budget]";
-  return mask(text);
+  const masked = mask(text);
+  const canonical = masked.replace(/\r\n/g, "\n");
+  const protectedCanonical = mask(canonical);
+  return protectedCanonical === canonical ? masked : protectedCanonical;
 }
 
 
@@ -84,6 +87,7 @@ export function buildConversationHistoryTool(
     untrustedOutput: "earlier records of this chat",
     untrustedOutputBudget: { maxBytes: WINDOW_MAX_BYTES, maxChars: WINDOW_MAX_CHARS },
     async run(rawArgs, ctx) {
+      const mask = ctx.maskToolOutput ?? defaultMask;
       try {
         ctx.signal.throwIfAborted();
         const reading = rawArgs.from !== undefined && rawArgs.from !== null;
@@ -103,10 +107,9 @@ export function buildConversationHistoryTool(
         }
         const checkpoint = state ? validSessionCompaction(state) : null;
         if (!state || !checkpoint) {
-          return result("(nothing in this chat has been compacted yet: all of it is still in your context)", { compacted: 0 });
+          return result("(nothing in this chat has been compacted yet: all of it is still in your context)", { compacted: 0 }, mask);
         }
         const records = state.turns.slice(0, checkpoint.coveredThrough);
-        const mask = ctx.maskToolOutput ?? defaultMask;
         return reading ? await readRecords(records, rawArgs, ctx.signal, mask) : await searchRecords(records, rawArgs, ctx.signal, mask);
       } catch (error) {
         if (error instanceof ArgsError) {
@@ -172,7 +175,7 @@ async function searchRecords(records: readonly ConversationTurn[], args: Record<
   const lines: string[] = []; const hits: Array<{ index: number; score: number }> = [];
   let bytes = 0;
   for (const hit of scored) {
-    const line = `#${hit.index} ${snippet(hit.text, hit.at)}`;
+    const line = `#${hit.index} ${snippet(hit.text, hit.at, mask)}`;
     if (bytes + Buffer.byteLength(line) + 1 > WINDOW_MAX_BYTES - 512) break;
     bytes += Buffer.byteLength(line) + 1; lines.push(line); hits.push({ index: hit.index, score: hit.score });
   }
@@ -181,7 +184,7 @@ async function searchRecords(records: readonly ConversationTurn[], args: Record<
   const output = hits.length === 0
     ? `(no compacted record matched in the bounded text of records 0..${scanned - 1})${note}`
     : `${hits.length} match(es) in the compacted part of this chat, best first:\n${lines.join("\n")}\nRead around a hit with {"from":<n>}.${note}`;
-  return result(output, { compacted: records.length, count: hits.length, hits, scanned, scanLimited });
+  return result(output, { compacted: records.length, count: hits.length, hits, scanned, scanLimited }, mask);
 }
 
 async function readRecords(records: readonly ConversationTurn[], args: Record<string, unknown>, signal: AbortSignal, mask: Mask) {
@@ -192,18 +195,18 @@ async function readRecords(records: readonly ConversationTurn[], args: Record<st
   const rendered: string[] = []; let bytes = 0; let chars = 0;
   for (let i = from; i < end; i++) {
     if ((i - from) % 16 === 0) await yieldForCancel(signal);
-    const row = `#${i} ${clip(renderRecord(records[i]!, mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
+    const row = `#${i} ${clip(maskedField(renderRecord(records[i]!, mask), mask), RECORD_MAX_CHARS, RECORD_MAX_CHARS)}`;
     if (bytes + Buffer.byteLength(row) + 1 > WINDOW_MAX_BYTES - 512 || chars + row.length + 1 > WINDOW_MAX_CHARS - 512) break;
     rendered.push(row); bytes += Buffer.byteLength(row) + 1; chars += row.length + 1;
   }
   signal.throwIfAborted();
   const to = from + rendered.length;
   const more = to < records.length ? `\n(more: {"from":${to}}; records after ${records.length - 1} are already in your context)` : "";
-  return result(`compacted records ${from}..${to - 1} of 0..${records.length - 1}:\n${rendered.join("\n")}${more}`, { from, to, compacted: records.length });
+  return result(`compacted records ${from}..${to - 1} of 0..${records.length - 1}:\n${rendered.join("\n")}${more}`, { from, to, compacted: records.length }, mask);
 }
 
-function result(output: string, details: Record<string, unknown>) {
-  return compressToolResult({ tool: CONVERSATION_HISTORY_TOOL, status: "ok", output: clip(output, WINDOW_MAX_CHARS, WINDOW_MAX_BYTES), details },
+function result(output: string, details: Record<string, unknown>, mask: Mask) {
+  return compressToolResult({ tool: CONVERSATION_HISTORY_TOOL, status: "ok", output: clip(maskedField(output, mask), WINDOW_MAX_CHARS, WINDOW_MAX_BYTES), details },
     { maxSummaryLength: WINDOW_MAX_CHARS, maxTailLines: 400 });
 }
 function unavailable() {
@@ -220,8 +223,8 @@ async function yieldForCancel(signal: AbortSignal): Promise<void> {
   signal.throwIfAborted(); await new Promise<void>(resolve => setImmediate(resolve)); signal.throwIfAborted();
 }
 
-function snippet(text: string, at: number): string {
-  const flat = text.replace(/\s+/g, " ");
+function snippet(text: string, at: number, mask: Mask): string {
+  const flat = mask(text.replace(/\s+/g, " "));
   if (flat.length <= SEARCH_SNIPPET_CHARS) return flat;
   const start = Math.max(0, Math.min(at - SEARCH_SNIPPET_CHARS / 3, flat.length - SEARCH_SNIPPET_CHARS));
   const body = flat.slice(start, start + SEARCH_SNIPPET_CHARS);

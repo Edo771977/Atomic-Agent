@@ -77,3 +77,27 @@ for (const mode of ["local", "cloud"] as const) {
     expect(JSON.stringify(result)).not.toContain(secret);
   });
 }
+
+
+for (const mode of ["local", "cloud"] as const) {
+  it("masks a credential formed by snippet whitespace normalization before cutting in " + mode, async () => {
+    const key = "aZ9vB7tQr8L2 mN4pF6sD1hJ3kW5xY0cE";
+    const text = "needle " + "x".repeat(215) + key.replace(" ", "  ") + " suffix ".repeat(50);
+    const result = await invoke([{ kind: "user", text, at: 1 }], { query: "needle" }, mode, key);
+    expect(result.summary).not.toContain(key.slice(0, 10));
+    expect(result.fullOutput ?? "").not.toContain(key.slice(0, 10));
+  });
+  it("masks normalized record line endings before cutting in " + mode, async () => {
+    const key = "aZ9vB7tQr8L2\nmN4pF6sD1hJ3kW5xY0cE";
+    const text = "x".repeat(3980) + key.replace("\n", "\r\n") + " suffix";
+    const result = await invoke([{ kind: "user", text, at: 1 }], { from: 0 }, mode, key);
+    expect(result.summary).not.toContain(key.slice(0, 10));
+    expect(result.fullOutput ?? "").not.toContain(key.slice(0, 10));
+  });
+}
+
+it("preserves nonsecret CRLF inside rendered JSON arguments", async () => {
+  const result = await invoke([{ kind: "assistant_tool_call", tool: "fixture", args: { text: "first\r\nsecond" }, at: 1 },
+    { kind: "tool_result", tool: "fixture", status: "ok", summary: "done", at: 2 }], { from: 0 }, "local");
+  expect(result.summary).toContain('first\\r\\nsecond');
+});
