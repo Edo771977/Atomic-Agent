@@ -1,0 +1,72 @@
+{
+  "base": "d95703c62b59767e2d1810ac84cb6a5a7fdadf0d",
+  "task": "separate direct-entry prerequisite, no #1615 import",
+  "test_first_commits": [
+    "ba10e29ba",
+    "2f0480698"
+  ],
+  "environment": "native Windows, Node 26.13.1",
+  "red_runs": [
+    {
+      "name": "comparison-red",
+      "passed": 2,
+      "failed": 4,
+      "failed_cases": [
+        "recognizes the canonical entry URL: main.js",
+        "recognizes the canonical entry URL: folder with spaces/main.js",
+        "recognizes the canonical entry URL: percent% hash# unicode-\u00e8/main.js",
+        "resolves a relative argv entry path"
+      ]
+    },
+    {
+      "name": "built-red",
+      "passed": 2,
+      "failed": 2,
+      "failed_cases": [
+        "starts the actual sidecar and answers ping/shutdown: normal",
+        "starts the actual sidecar and answers ping/shutdown: with spaces"
+      ]
+    }
+  ],
+  "process_red_command": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run src/sidecar/main-entry.test.ts --maxWorkers=1",
+  "green_command": "npx vitest run src/sidecar scripts/run-windows-core-tests.test.ts src/cli/import-operator-only.test.ts --maxWorkers=1",
+  "gates": {
+    "npm ci": "passed (557 packages)",
+    "npm run build": "passed, actual root tsc + starter skill copy",
+    "npm run lint": "passed",
+    "npm run imports:check": "passed; 2825 modules, zero cycles/exceptions",
+    "npm run typecheck:tests": "failed only with the known pre-existing TS2345 x2 fingerprint drift in src/agent/step-executor.test.ts:6493; byte-identical log to clean main baseline from #370; no ledger changes",
+    "npm run docs:check": "passed; checksum-verified archive bytes restored after checkout CRLF; no archive diff",
+    "focused tests": "114 passed in 24 files, one worker"
+  },
+  "unchanged": [
+    "src/sidecar/message-router.ts",
+    "src/runtime",
+    "src/cli",
+    "src/tools/fusion",
+    "package.json",
+    "package-lock.json",
+    "SDK and #370 documentation branch"
+  ],
+  "full_windows_core_suite": "not run; manifest contract and focused sidecar scope only",
+  "independent_review": "not performed; freeze published SHA for independent review",
+  "green": {
+    "passed": 114,
+    "failed": 0,
+    "files": 24,
+    "workers": 1,
+    "new_cases": [
+      "recognizes the canonical entry URL: main.js",
+      "recognizes the canonical entry URL: folder with spaces/main.js",
+      "recognizes the canonical entry URL: percent% hash# unicode-\u00e8/main.js",
+      "resolves a relative argv entry path",
+      "does not start a module imported by a different entry",
+      "does not start when argv has no entry path",
+      "starts the actual sidecar and answers ping/shutdown: normal",
+      "starts the actual sidecar and answers ping/shutdown: with spaces",
+      "imports without bootstrap or marker removal (unrelated argv: false)",
+      "imports without bootstrap or marker removal (unrelated argv: true)"
+    ]
+  },
+  "baseline_typecheck_log_identical": true
+}

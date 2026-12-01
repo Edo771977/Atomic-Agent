@@ -283,6 +283,9 @@ export const supplementalFiles = [
   'src/tools/vision/load-image-races.test.ts',
   'src/sidecar/payload-compatibility.test.ts',
   'src/sidecar/session-replacement.test.ts',
+  // Canonical direct entry, built-process ping/shutdown and import isolation.
+  'src/sidecar/direct-entry.test.ts',
+  'src/sidecar/main-entry.test.ts',
   // Learning source labels are deterministic and portable.
   'src/skills/learning/local-content-sources.test.ts',
   'src/skills/learning/draft-preview-secrets.test.ts',
