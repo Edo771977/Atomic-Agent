@@ -1,90 +1,12 @@
-/**
- * Shared primitives for the Linear channel (ATO-2324).
- *
- * Linear reaches the agent through a workspace webhook: the user creates
- * one in Linear (Settings, API, Webhooks) for Comment and Issue events,
- * points it at a tunnel of their choice, and Linear POSTs every event to
- * `/linear/webhook` with an HMAC-SHA256 `Linear-Signature`. Replies go
- * back through the Linear GraphQL API with a personal API key (or an
- * OAuth token). The same shape as the Cline CLI Linear connector
- * (Apache-2.0, `apps/cli/src/connectors/adapters/linear.ts`): a signed
- * webhook in, `commentCreate` out, no relay of ours in between.
- */
-
-/** Linear personal API key (`lin_api_...`) or OAuth access token. Lives in `<stateDir>/.env`. */
-export const LINEAR_API_KEY_KEY = "LINEAR_API_KEY";
-/** The webhook's signing secret, shown once in Linear. Lives in `<stateDir>/.env`. */
-export const LINEAR_WEBHOOK_SECRET_KEY = "LINEAR_WEBHOOK_SECRET";
-
-/** Default local port, next to the Teams default (3978). */
-export const LINEAR_DEFAULT_PORT = 3979;
-/** The only path the inbound server answers. */
-export const LINEAR_WEBHOOK_PATH = "/linear/webhook";
-/** Handle the agent answers to when `options.mention` is not set: `@agent`. */
-export const LINEAR_DEFAULT_MENTION = "agent";
-/** Linear GraphQL endpoint. */
-export const LINEAR_GRAPHQL_URL = "https://api.linear.app/graphql";
-
-/**
- * Longest reply body this channel posts in one comment. Linear has no
- * documented hard cap near this; past it a comment stops being readable
- * in the issue sidebar, so the rest is cut with a note.
- */
-export const LINEAR_COMMENT_LIMIT = 30_000;
-
-/**
- * Replace secret-shaped substrings with placeholders. GraphQL and fetch
- * errors can echo the API key, and those strings reach `lastError`, the
- * TUI and the logs.
- */
-export function scrubLinearError(err: unknown, secrets: readonly string[] = []): string {
-  let msg = err instanceof Error ? err.message : String(err);
-  for (const secret of secrets) {
-    if (secret.length >= 6) msg = msg.split(secret).join("<secret>");
-  }
-  return msg
-    .replace(/lin_(api|oauth|wh)_[A-Za-z0-9]+/g, "lin_$1_<redacted>")
-    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer <token>");
-}
-
-/** Read one secret, treating blank as "not configured". Explicit wins (test seam). */
-export function resolveLinearSecret(
-  key: string,
-  explicit?: string | null,
-  env: NodeJS.ProcessEnv = process.env,
-): string | null {
-  if (explicit !== undefined) return explicit;
-  const raw = env[key];
-  if (typeof raw !== "string") return null;
-  const trimmed = raw.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
-
-type Options = Record<string, string | number | boolean>;
-
-/** `options.port`: a valid TCP port, else the default. */
-export function readLinearPort(options: Options): number {
-  const raw = Number(options.port);
-  return Number.isInteger(raw) && raw > 0 && raw < 65536 ? raw : LINEAR_DEFAULT_PORT;
-}
-
-/**
- * `options.mention`: the handles that address the agent, comma separated,
- * with or without `@` (`"agent, atomic"`). Defaults to `agent`.
- */
-export function readLinearMentions(options: Options): string[] {
-  const raw = typeof options.mention === "string" ? options.mention : LINEAR_DEFAULT_MENTION;
+/** Pure configuration helper retained from #1840; no credential lookup. */
+export function readLinearMentions(options: Record<string, string | number | boolean>): string[] {
+  const raw = typeof options.mention === "string" ? options.mention : "agent";
   const out: string[] = [];
   for (const part of raw.split(",")) {
     const handle = part.trim().replace(/^@/, "").toLowerCase();
     if (/^[a-z0-9._-]{1,64}$/.test(handle) && !out.includes(handle)) out.push(handle);
   }
-  return out.length > 0 ? out : [LINEAR_DEFAULT_MENTION];
-}
-
-/** `options.onAssign`: `true` / `false` when set, else `null` (decided at start). */
-export function readLinearOnAssign(options: Options): boolean | null {
-  return typeof options.onAssign === "boolean" ? options.onAssign : null;
+  return out.length > 0 ? out : ["agent"];
 }
 
 /** A Linear user or app as webhooks carry it. */

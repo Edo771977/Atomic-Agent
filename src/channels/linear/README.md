@@ -1,70 +1,36 @@
-# Linear channel
+# Linear webhook admission — partial W22.1 foundation
 
 Status: current
 Owner: src/channels/linear/
 
-Mention the agent in a Linear issue comment, or assign it the issue, and it starts working and answers as a comment in the same thread (ATO-2324). Each issue is one conversation: later mentions on the same issue continue the same session (`<stateDir>/linear-session.json`). The channel never edits an issue on its own; changing a status is a tool call, which goes through the approval gate, and the approval prompt arrives as a comment you answer with `yes <code>` or `no <code>`.
+This is a partial port of upstream #1840, not an enabled Linear channel. The three source commits were cherry-picked separately with `-x`; the candidate's listener, API client, credential resolver, comment approvals and turn dispatcher were removed from the final tree. Linear is not registered in the channel catalog and no HTTP route, configuration control, provider request or publication is added.
 
-Linear talks to a small endpoint on your machine through a webhook. Atomic Agent runs no relay. The channel is off by default and only answers the Linear users you list as owners. Same design as the Cline CLI Linear connector (Apache-2.0): signed webhook in, GraphQL `commentCreate` out.
+## Pure contract
 
-## 1. Create an API key and a webhook in Linear
+`createLinearIngress` in [linear-server.ts](linear-server.ts) is an in-memory verifier, despite the historical filename. It opens no server and reads no environment, credential file or session. Its caller supplies synthetic or operator-owned request bytes, a signing secret and the clock. It returns ordinary **untrusted data**, never an execution or publication capability.
 
-1. Linear, Settings, Account, Security & access, **Personal API keys**: create a key (`lin_api_...`). The agent posts its comments as this key's user. A separate Linear member for the agent (for example "Atomic Agent") keeps its comments apart from yours; your own key works too.
-2. Linear, Settings, API, **Webhooks**, New webhook: URL is your public tunnel URL plus `/linear/webhook` (step 3), resource types **Comments** and **Issues**. Copy the **signing secret** (shown once).
+- The only recognized path shape is the explicitly pinned `/webhooks/{binding}`. There is no listener here; future integration must use the existing tunnel gateway. Main-API paths, the upstream `/linear/webhook`, alternative names, trailing slashes and query suffixes are refused.
+- At most 512 KiB, HMAC-SHA256 of the exact bytes before JSON parsing, then a nonnegative safe-integer timestamp within 60 seconds. Malformed input returns a fixed status and no event.
+- The operator pins the organization, viewer id, exact owner allowlist and mention handles. A signed user actor must agree with the comment author; app authors, foreign organizations and ambiguous expanded issue ids are refused. Display names, titles and body text confer no authority.
+- Comments require a mention. Assignments are off by default and require an explicit transition to the pinned viewer when enabled. The result preserves organization, actor, issue and thread as separate fields for a future session partition.
+- Event ids from the signed body drive deduplication, not the unsigned delivery header. At most 512 entries by default, hard ceiling 4096. Unexpired entries are never evicted to admit a new event; saturation refuses with 429. Expiry preserves the inclusive signed freshness boundary, including future-dated deliveries. Default admission quota: 20 events per minute. A backwards clock refuses with 503.
+- Titles, names and text are bounded and passed through `frameUntrustedText`; chat-template control markers are neutralized. The result's `outsideContentSource` is data describing what a future runtime must mark **after** its turn-start reset. It does not mark a live approval gate or provider-policy cell itself.
 
-## 2. Configure Atomic Agent
+The cache and quota are per instance and in memory. They do not prove durable exactly-once task creation, process leadership, cross-process quotas or replay protection across restarts. A new authentically re-signed event after the freshness window is not a recorded task. Those remain activation gates.
 
-Secrets go in `<stateDir>/.env` (normally `~/.atomic-agent/.env`), never in `config.json`:
+## Activation remains held
 
-```
-LINEAR_API_KEY=lin_api_...
-LINEAR_WEBHOOK_SECRET=lin_wh_...
-```
+No `channels.linear` setting starts anything in this build. Do not configure production keys or a Linear webhook for this slice. No key writer/reader or new credential path ships. Existing `.env` and user-config protected inventories remain unchanged; the held-activation test pins them and the absence of the candidate resolver. This is not a certification of a future credential owner or protection against arbitrary same-UID native code.
 
-Then in `config.json`:
+Before enabling the channel, a separate #1840 integration slice must prove all of the following with tests written first:
 
-```json
-{
-  "channels": {
-    "linear": {
-      "enabled": true,
-      "ownerIds": ["<your Linear user id>"],
-      "options": { "port": 3979, "mention": "agent" }
-    }
-  }
-}
-```
+1. Authenticated ingress only through the tunnel gateway; signature and durable idempotency before queue admission, bounded body/time/task quotas, offline startup and live shutdown.
+2. Current organization/owner and resource authority at the runtime boundary. Session partition by organization, actor, issue and thread, validated birth/ownership, no incognito or foreign reuse, queued cancellation and cleanup.
+3. External-content taint after the agent's turn-start reset, persisted read/folder policy, B1 dispatch and send-time egress; the owning ordinary chat's Privacy Shield archive. Framing alone is not taint.
+4. Operator-only credential loading with existing validated owners, child read/write/delete refusal in supported guarded paths, exact API origin and redirect policy, bounded responses, no key in prompt, logs, status, traces or Sentry. Do not rewrite the concurrently owned credential foundations #316/#320 here.
+5. Explicit local-human consent binding exact destination and exact draft before publication, rechecked after waits. No owner API key, model text, high trust level or Linear comment grants authority. An external session must refuse unavailable approvals, and a comment must never resolve one.
+6. Mandatory serve authentication and explicit admin/read route scopes for any future configuration/status APIs; no identity, issue text, numbers or raw errors in named-token status.
 
-- `ownerIds`: Linear user ids allowed to drive the agent. An empty list refuses everyone. The id is easiest to get from the log: mention the agent once, and the channel logs `linear: dropping mention from non-owner` with your `userId`.
-- `mention`: the handle(s) that address the agent, comma separated, without `@`. Default `agent`, so `@agent please triage this` works. Linear profile links (`https://linear.app/<org>/profiles/<handle>`) count too, so mentioning the agent's Linear member by name works when `mention` is its username.
-- `onAssign`: start work when an issue is assigned to the API key's user. Default: on when the key belongs to a separate agent member, off when the key is one of the owners' own (assigning yourself an issue would otherwise start the agent).
-- `port` defaults to 3979; the endpoint binds `127.0.0.1` only.
+Upstream follow-ups #2083/#2087/#2089/#2090/#2125 are not imported, and must not be started or counted as done merely because this foundation merges. #1840 remains partial. [Provenance, RED/GREEN evidence and review gates](../../../docs/reviews/w221-linear-admission.md).
 
-## 3. Expose the endpoint with your own tunnel
-
-Linear must reach `http://127.0.0.1:3979/linear/webhook` over public HTTPS, for example:
-
-- Cloudflare Tunnel: `cloudflared tunnel --url http://127.0.0.1:3979` (a named tunnel keeps the URL stable).
-- ngrok: `ngrok http 3979`.
-
-Every request is checked before its body is read: `Linear-Signature` must be the HMAC-SHA256 of the exact body with your signing secret, and `webhookTimestamp` must be within one minute of now. Anything else gets a 401. A repeated `Linear-Delivery` id runs once. A quick tunnel URL changes on every restart; update the webhook URL when it does.
-
-## 4. Try it
-
-1. Start the agent (`atag serve`, the TUI, or the desktop app) with the channel enabled.
-2. In a test issue, comment `@agent summarize this issue and suggest next steps`.
-3. The agent answers as a reply in that comment thread. Mention it again on the same issue and it remembers the earlier exchange.
-4. A forged request is refused: `curl -X POST -H 'Linear-Signature: 00' -d '{}' http://127.0.0.1:3979/linear/webhook` answers 401.
-
-## Not yet supported
-
-Linear Agent sessions (`AgentSessionEvent`, the "agent" app actor), polling without a public URL, slash commands in comments, and file attachments.
-
-## Files
-
-- [index.ts](index.ts): the catalog entry and exports.
-- [linear-channel.ts](linear-channel.ts): lifecycle, lock, loop guard and approval routing.
-- [linear-server.ts](linear-server.ts) and [linear-signature.ts](linear-signature.ts): the signed endpoint.
-- [linear-inbound-handler.ts](linear-inbound-handler.ts) and [linear-mention.ts](linear-mention.ts): what starts a turn.
-- [linear-api.ts](linear-api.ts): `viewer` and `commentCreate`.
-- [linear-approval-bridge.ts](linear-approval-bridge.ts): approvals as comments.
+Checks: `npx vitest run src/channels/linear` and the catalog/tunnel/credential seams listed in the review; production lint, import boundaries, test types and documentation checks. Tests use artificial signed bodies and simulated transports; no Linear account, key or external service is contacted.
