@@ -121,8 +121,8 @@ it.skipIf(process.platform !== "linux" || process.env.ATOMIC_AGENT_REQUIRE_BWRAP
     )}`);
     const preparation = warm.map(([policyMs, wrapMs]) => policyMs! + wrapMs!);
     const warmPreparationMs = median(preparation);
-    // Shared runners are normally around 100–250 ms and can drift above that.
-    // Leave scheduling headroom while catching the historical 10–19 s stalls.
+    // Shared runners are normally around 100â€“250 ms and can drift above that.
+    // Leave scheduling headroom while catching the historical 10â€“19 s stalls.
     const launchBudgetMs = 1_000;
     console.info(`Safe Mode warm preparation median: ${warmPreparationMs.toFixed(1)} ms`);
     expect(warmPreparationMs, `warm preparation in ms: ${format(preparation)}`).toBeLessThan(launchBudgetMs);
@@ -304,6 +304,7 @@ describe("wrapWithOsSandbox", () => {
   it("wraps with bwrap on Linux and drops the network", () => {
     const w = wrapWithOsSandbox("/bin/sh", ["-c", "ls"], policy(), {
       platform: "linux",
+      arch: "x64",
       bwrap: "/usr/bin/bwrap",
     });
     expect(w.ok).toBe(true);
