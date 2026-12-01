@@ -96,6 +96,21 @@ describe("W40.2a generation measurements", () => {
     timing: { promptMs: 0, promptTokens: 100, predictedTokens: tokens, predictedMs: ms },
   } } });
 
+  it.each([1.5, Number.MAX_VALUE, Number.MAX_SAFE_INTEGER + 2])("W40.2a R5 rejects unsafe completion token counts %s without changing usage", tokens => {
+    const collector = new WorkerRunCollector();
+    collector.observe(decode(tokens, 2_000));
+    const row = finish(collector);
+    expect(row.localTokens?.predictedTokens).toBe(tokens);
+    expect(row.generation).toBeUndefined();
+  });
+
+  it("W40.2a R5 omits a task whose accumulated token count is unsafe", () => {
+    const collector = new WorkerRunCollector();
+    collector.observe(decode(Number.MAX_SAFE_INTEGER, 2_000));
+    collector.observe(decode(2, 2_000));
+    expect(finish(collector).generation).toBeUndefined();
+  });
+
   it("W40.2a R4 measures request wall time monotonically across a partial wall-clock rollback", () => {
     let wall = 10_000;
     let monotonic = 100;

@@ -619,7 +619,7 @@ export class WorkerRunCollector {
     const sentAt = this.requestSentAt;
     this.requestSentAt = undefined;
     const tokens = completion.usage?.completionTokens ?? completion.timing?.predictedTokens;
-    if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens < 0) {
+    if (typeof tokens !== "number" || !Number.isSafeInteger(tokens) || tokens < 0) {
       this.generationAmbiguous = true;
       return;
     }
@@ -641,7 +641,7 @@ export class WorkerRunCollector {
     } else {
       this.generationModelUnknown = true;
     }
-    if (!Number.isFinite(this.genTokens + tokens) || !Number.isFinite(this.genMs + ms)) {
+    if (!Number.isSafeInteger(this.genTokens + tokens) || !Number.isFinite(this.genMs + ms)) {
       this.generationAmbiguous = true;
       return;
     }

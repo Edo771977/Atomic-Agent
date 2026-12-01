@@ -61,7 +61,7 @@ export function workerSpeedSample(
   if (result.status !== "ok" || (result.escalations ?? 0) > 0 || result.escalationRerun !== undefined || result.generation?.basis === "mixed") return null;
   const tokens = result.generation?.tokens;
   const ms = result.generation?.ms;
-  if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens <= 0) {
+  if (typeof tokens !== "number" || !Number.isSafeInteger(tokens) || tokens <= 0) {
     return null;
   }
   if (typeof ms !== "number" || !Number.isFinite(ms) || ms < MIN_SPEED_SAMPLE_MS) {
@@ -71,14 +71,13 @@ export function workerSpeedSample(
 }
 
 export function validSpeedSample(sample: LegSpeedSample): boolean {
-  return Number.isFinite(sample.tokens) && sample.tokens > 0 && Number.isFinite(sample.ms) && sample.ms >= MIN_SPEED_SAMPLE_MS
-    && Number.isSafeInteger(sample.tasks) && sample.tasks > 0 && Number.isFinite(sampleTokensPerSecond(sample));
+  return Number.isSafeInteger(sample.tokens) && sample.tokens > 0 && Number.isFinite(sample.ms) && sample.ms >= MIN_SPEED_SAMPLE_MS
+    && Number.isSafeInteger(sample.tasks) && sample.tasks > 0 && Number.isFinite(sampleTokensPerSecond(sample)) && sampleTokensPerSecond(sample) > 0;
 }
 
-/** Tokens per second of a sample: whole above 10, one decimal below. */
+/** Unrounded measured rate: retain positive quantities in durable data. */
 export function sampleTokensPerSecond(sample: LegSpeedSample): number {
-  const value = sample.tokens / (sample.ms / 1000);
-  return value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
+  return sample.tokens / (sample.ms / 1000);
 }
 
 /** Add `next` into `into` (token-weighted: total tokens over total time). */
@@ -117,7 +116,12 @@ export function renderLegSpeedLine(speeds: readonly LegSpeed[]): string {
   if (speeds.length === 0) return "";
   const parts = speeds.map(
     (s) =>
-      `${s.label}${s.basis === undefined ? "" : s.basis === "decode" ? " (decode)" : " (request wall, includes prefill)"} ${s.tokensPerSecond} tok/s (${s.tasks} task${s.tasks === 1 ? "" : "s"})`,
+      `${s.label}${s.basis === undefined ? "" : s.basis === "decode" ? " (decode)" : " (request wall, includes prefill)"} ${displaySpeed(s.tokensPerSecond)} tok/s (${s.tasks} task${s.tasks === 1 ? "" : "s"})`,
   );
   return `\n\nMeasured speed this turn: ${parts.join(", ")}. Size the next tasks from these.`;
+}
+
+/** Presentation precision must not change the stored measurement. */
+function displaySpeed(value: number): string {
+  return value < 0.1 ? "<0.1" : String(value >= 10 ? Math.round(value) : Math.round(value * 10) / 10);
 }

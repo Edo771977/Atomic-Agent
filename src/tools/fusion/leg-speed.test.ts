@@ -5,6 +5,7 @@ import {
   renderLegSpeedLine,
   sampleTokensPerSecond,
   workerSpeedSample,
+  validSpeedSample,
 } from "./leg-speed.js";
 import { outcomeRowFor, parseOutcomeRow } from "./outcome-journal.js";
 import { FusionTurnBudget } from "./turn-budget.js";
@@ -231,5 +232,33 @@ describe("W40.2a R3 journal provenance", () => {
       expect(measured).not.toHaveProperty("speedBasis");
       expect(measured).toEqual(outcomeRowFor({ ...input, result: result() }));
     }
+  });
+});
+
+
+describe("W40.2a R5 numeric measurements", () => {
+  it.each([1.5, Number.MAX_VALUE, Number.MAX_SAFE_INTEGER + 2])("rejects unsafe output token counts %s", tokens => {
+    expect(workerSpeedSample(result({ generation: { tokens, ms: 2_000 } }))).toBeNull();
+    expect(validSpeedSample({ tokens, ms: 2_000, tasks: 1 })).toBe(false);
+  });
+
+  it("keeps unsafe counts and sums out of the turn map", () => {
+    const budget = new FusionTurnBudget(() => 0); budget.begin("s");
+    budget.noteSpeed("s", "fractional", { tokens: 1.5, ms: 2_000, tasks: 1 });
+    expect(budget.speeds("s")).toEqual([]);
+    expect(validSpeedSample(addSpeedSample({ tokens: Number.MAX_SAFE_INTEGER, ms: 2_000, tasks: 1 },
+      { tokens: 2, ms: 2_000, tasks: 1 }))).toBe(false);
+  });
+
+  it("persists a positive sub-decimal rate and rounds only its display", () => {
+    const sample = { tokens: 1, ms: 30_000, tasks: 1 };
+    expect(sampleTokensPerSecond(sample)).toBeCloseTo(1 / 30, 15);
+    const row = outcomeRowFor({ result: result({ generation: sample }), task: undefined, leg: "local",
+      providerId: "local", model: "model", costUsd: null, at: 1 });
+    expect(parseOutcomeRow(JSON.stringify(row))?.tokensPerSecond).toBeCloseTo(1 / 30, 15);
+    expect(renderLegSpeedLine(legSpeeds(new Map([["local:model", sample]])))).toContain("<0.1 tok/s");
+    const precise = { tokens: 123, ms: 2_000, tasks: 1 };
+    expect(legSpeeds(new Map([["local:model", precise]]))[0]?.tokensPerSecond).toBe(61.5);
+    expect(renderLegSpeedLine(legSpeeds(new Map([["local:model", precise]])))).toContain("62 tok/s");
   });
 });
