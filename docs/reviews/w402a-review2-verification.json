@@ -1,0 +1,303 @@
+{
+  "work": "W40.2a / upstream #1602 / independent review corrections",
+  "reviewedHead": "4b133f8817c20e04ed28a7350d9f20deade77a2b",
+  "integratedMain": "d95703c62b59767e2d1810ac84cb6a5a7fdadf0d",
+  "merge": "827fc011e273f7fcdf0fa07e50b993a76755f383",
+  "testedProduction": "b7cfbf5a5ce589bb682017547b9c1204b97bc7e9",
+  "corrections": [
+    {
+      "finding": "R1",
+      "commit": "7f632e0eaa22d242f61fe6fc615bdc385f87a7b9",
+      "redSource": "827fc011e273f7fcdf0fa07e50b993a76755f383",
+      "redFailures": 3,
+      "redPassed": 0,
+      "greenPassed": 3,
+      "greenFailed": 0,
+      "redTests": [
+        {
+          "file": "src/agent/step/step-answer-continuation.test.ts",
+          "test": "W40.2a R1 omits incomplete request-wall samples on a real executeStep continuation"
+        },
+        {
+          "file": "src/tools/fusion/worker-result.test.ts",
+          "test": "W40.2a generation measurements W40.2a R1 omits the whole sample if a repair completion has no observable span"
+        },
+        {
+          "file": "src/tools/fusion/worker-result.test.ts",
+          "test": "W40.2a generation measurements W40.2a R1 retains measurable zero-output spans in the task time"
+        }
+      ],
+      "testFiles": [
+        "src/agent/step/step-answer-continuation.test.ts",
+        "src/tools/fusion/worker-result.test.ts"
+      ],
+      "redCommand": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/agent/step/step-answer-continuation.test.ts src/tools/fusion/worker-result.test.ts -t \"W40.2a R1\""
+    },
+    {
+      "finding": "R2",
+      "commit": "b81e292c6f2087a1740aa5cabd777c7595134cb7",
+      "redSource": "7f632e0eaa22d242f61fe6fc615bdc385f87a7b9",
+      "redFailures": 5,
+      "redPassed": 0,
+      "greenPassed": 5,
+      "greenFailed": 0,
+      "redTests": [
+        {
+          "file": "src/tools/fusion/fusion-delegate.test.ts",
+          "test": "W40.2a measured worker throughput W40.2a R2 separates observed model identities behind one automatic alias"
+        },
+        {
+          "file": "src/tools/fusion/fusion-delegate.test.ts",
+          "test": "W40.2a measured worker throughput W40.2a R2 preserves distinct safe labels for shared-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-one and shared-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-two"
+        },
+        {
+          "file": "src/tools/fusion/fusion-delegate.test.ts",
+          "test": "W40.2a measured worker throughput W40.2a R2 preserves distinct safe labels for /private-one/shared.gguf and /private-two/shared.gguf"
+        },
+        {
+          "file": "src/tools/fusion/fusion-delegate.test.ts",
+          "test": "W40.2a measured worker throughput W40.2a R2 omits an automatic alias without an observed model identity"
+        },
+        {
+          "file": "src/tools/fusion/worker-result.test.ts",
+          "test": "W40.2a generation measurements W40.2a R2 carries an opaque observation identity without persisting the raw model path"
+        }
+      ],
+      "testFiles": [
+        "src/tools/fusion/fusion-delegate.test.ts",
+        "src/tools/fusion/worker-result.test.ts"
+      ],
+      "redCommand": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/tools/fusion/fusion-delegate.test.ts src/tools/fusion/worker-result.test.ts -t \"W40.2a R2\""
+    },
+    {
+      "finding": "R3",
+      "commit": "c6d6ece191858061c25c5bef814358050fd574d9",
+      "redSource": "b81e292c6f2087a1740aa5cabd777c7595134cb7",
+      "redFailures": 2,
+      "redPassed": 0,
+      "greenPassed": 4,
+      "greenFailed": 0,
+      "redTests": [
+        {
+          "file": "src/tools/fusion/fusion-delegate.test.ts",
+          "test": "W40.2a measured worker throughput W40.2a R3 journals distinct provider provenance for equal cloud model labels"
+        },
+        {
+          "file": "src/tools/fusion/leg-speed.test.ts",
+          "test": "W40.2a R3 journal provenance omits only new metrics when a provider identity is unsafe or unavailable"
+        }
+      ],
+      "testFiles": [
+        "src/tools/fusion/fusion-delegate.test.ts",
+        "src/tools/fusion/leg-speed.test.ts"
+      ],
+      "redCommand": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/tools/fusion/fusion-delegate.test.ts src/tools/fusion/leg-speed.test.ts -t \"W40.2a R3\""
+    },
+    {
+      "finding": "R4",
+      "commit": "24858fc9b4e11e02a5ea358827d56fa73651f9b7",
+      "redSource": "c6d6ece191858061c25c5bef814358050fd574d9",
+      "redFailures": 1,
+      "redPassed": 0,
+      "greenPassed": 15,
+      "greenFailed": 0,
+      "redTests": [
+        {
+          "file": "src/tools/fusion/worker-result.test.ts",
+          "test": "W40.2a generation measurements W40.2a R4 measures request wall time monotonically across a partial wall-clock rollback"
+        }
+      ],
+      "testFiles": [
+        "src/tools/fusion/fusion-delegate.test.ts",
+        "src/tools/fusion/worker-result.test.ts"
+      ],
+      "redCommand": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/tools/fusion/fusion-delegate.test.ts src/tools/fusion/worker-result.test.ts -t \"W40.2a R4\""
+    },
+    {
+      "finding": "R5",
+      "commit": "7ca3e8229f7c1e734c9247e7776ffed785310139",
+      "redSource": "24858fc9b4e11e02a5ea358827d56fa73651f9b7",
+      "redFailures": 9,
+      "redPassed": 0,
+      "greenPassed": 9,
+      "greenFailed": 0,
+      "redTests": [
+        {
+          "file": "src/tools/fusion/leg-speed.test.ts",
+          "test": "W40.2a R5 numeric measurements rejects unsafe output token counts 1.5"
+        },
+        {
+          "file": "src/tools/fusion/leg-speed.test.ts",
+          "test": "W40.2a R5 numeric measurements rejects unsafe output token counts 1.7976931348623157e+308"
+        },
+        {
+          "file": "src/tools/fusion/leg-speed.test.ts",
+          "test": "W40.2a R5 numeric measurements rejects unsafe output token counts 9007199254740992"
+        },
+        {
+          "file": "src/tools/fusion/leg-speed.test.ts",
+          "test": "W40.2a R5 numeric measurements keeps unsafe counts and sums out of the turn map"
+        },
+        {
+          "file": "src/tools/fusion/leg-speed.test.ts",
+          "test": "W40.2a R5 numeric measurements persists a positive sub-decimal rate and rounds only its display"
+        },
+        {
+          "file": "src/tools/fusion/worker-result.test.ts",
+          "test": "W40.2a generation measurements W40.2a R5 rejects unsafe completion token counts 1.5 without changing usage"
+        },
+        {
+          "file": "src/tools/fusion/worker-result.test.ts",
+          "test": "W40.2a generation measurements W40.2a R5 rejects unsafe completion token counts 1.7976931348623157e+308 without changing usage"
+        },
+        {
+          "file": "src/tools/fusion/worker-result.test.ts",
+          "test": "W40.2a generation measurements W40.2a R5 rejects unsafe completion token counts 9007199254740992 without changing usage"
+        },
+        {
+          "file": "src/tools/fusion/worker-result.test.ts",
+          "test": "W40.2a generation measurements W40.2a R5 omits a task whose accumulated token count is unsafe"
+        }
+      ],
+      "testFiles": [
+        "src/tools/fusion/leg-speed.test.ts",
+        "src/tools/fusion/worker-result.test.ts"
+      ],
+      "redCommand": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/tools/fusion/leg-speed.test.ts src/tools/fusion/worker-result.test.ts -t \"W40.2a R5\""
+    },
+    {
+      "finding": "R6",
+      "commit": "822f149bcc2fb4487d1e2476018e8f19c14d64de",
+      "redSource": "7ca3e8229f7c1e734c9247e7776ffed785310139",
+      "redFailures": 6,
+      "redPassed": 0,
+      "greenPassed": 6,
+      "greenFailed": 0,
+      "redTests": [
+        {
+          "file": "src/tools/fusion/outcome-journal.test.ts",
+          "test": "fusion outcome log (ATO-949) W40.2a R6 strips orphan speedBasis {\"synthetic\":true} while preserving the legacy outcome"
+        },
+        {
+          "file": "src/tools/fusion/outcome-journal.test.ts",
+          "test": "fusion outcome log (ATO-949) W40.2a R6 strips orphan speedBasis \"decode\" while preserving the legacy outcome"
+        },
+        {
+          "file": "src/tools/fusion/outcome-journal.test.ts",
+          "test": "fusion outcome log (ATO-949) W40.2a R6 strips orphan speedBasis \"guessed\" while preserving the legacy outcome"
+        },
+        {
+          "file": "src/tools/fusion/outcome-journal.test.ts",
+          "test": "fusion outcome log (ATO-949) W40.2a R6 strips orphan speedBasis null while preserving the legacy outcome"
+        },
+        {
+          "file": "src/tools/fusion/outcome-journal.test.ts",
+          "test": "fusion outcome log (ATO-949) W40.2a R6 strips orphan speedBasis \"decode\" while preserving the legacy outcome"
+        },
+        {
+          "file": "src/tools/fusion/outcome-journal.test.ts",
+          "test": "fusion outcome log (ATO-949) W40.2a R6 removes orphan speed metadata during real journal compaction"
+        }
+      ],
+      "testFiles": [
+        "src/tools/fusion/outcome-journal.test.ts"
+      ],
+      "redCommand": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 src/tools/fusion/outcome-journal.test.ts -t \"W40.2a R6\""
+    },
+    {
+      "finding": "R7",
+      "commit": "b7cfbf5a5ce589bb682017547b9c1204b97bc7e9",
+      "redSource": "822f149bcc2fb4487d1e2476018e8f19c14d64de",
+      "redFailures": 2,
+      "redPassed": 0,
+      "greenPassed": 7,
+      "greenFailed": 0,
+      "redTests": [
+        {
+          "file": "scripts/run-windows-core-tests.test.ts",
+          "test": "Windows core gate scope W40.2a R7 exports throughput tests as critical, never deferred or supplemental"
+        },
+        {
+          "file": "scripts/run-windows-core-tests.test.ts",
+          "test": "Windows core gate scope W40.2a R7 passes the whole throughput file to the actual gate subprocess"
+        }
+      ],
+      "testFiles": [
+        "scripts/run-windows-core-tests.test.ts"
+      ],
+      "redCommand": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 scripts/run-windows-core-tests.test.ts -t \"W40.2a R7\""
+    }
+  ],
+  "correctionTestCount": 28,
+  "wholeFilesNative": {
+    "files": 17,
+    "passed": 424,
+    "failed": 0,
+    "skipped": 0,
+    "failedTests": [],
+    "testFiles": [
+      "scripts/run-windows-core-tests.test.ts",
+      "src/tools/subagent-deferred.test.ts",
+      "src/agent/step/step-answer-continuation.test.ts",
+      "src/tools/fusion/escalation-snapshot-pricing.test.ts",
+      "src/tools/fusion/fusion-delegate.outcome-log.test.ts",
+      "src/tools/fusion/fusion-delegate.test.ts",
+      "src/tools/fusion/fusion-resume-accounting.test.ts",
+      "src/tools/fusion/leg-speed.test.ts",
+      "src/tools/fusion/outcome-journal.test.ts",
+      "src/tools/fusion/outcome-log.test.ts",
+      "src/tools/fusion/turn-budget.test.ts",
+      "src/tools/fusion/turn-receipt.subscription-cli.test.ts",
+      "src/tools/fusion/turn-receipt.test.ts",
+      "src/tools/fusion/worker-result.test.ts",
+      "src/tools/fusion/worker-runner-core.test.ts",
+      "src/tools/fusion/worker-runner-origin.test.ts",
+      "src/tools/fusion/worker-tool-policy.test.ts"
+    ],
+    "testedSource": "b7cfbf5a5ce589bb682017547b9c1204b97bc7e9",
+    "finalSourceReport": "w402a-review2-whole-files-native-final.json",
+    "command": "node node_modules/vitest/vitest.mjs run --maxWorkers=1 scripts/run-windows-core-tests.test.ts src/tools/subagent-deferred.test.ts src/agent/step/step-answer-continuation.test.ts src/tools/fusion/escalation-snapshot-pricing.test.ts src/tools/fusion/fusion-delegate.outcome-log.test.ts src/tools/fusion/fusion-delegate.test.ts src/tools/fusion/fusion-resume-accounting.test.ts src/tools/fusion/leg-speed.test.ts src/tools/fusion/outcome-journal.test.ts src/tools/fusion/outcome-log.test.ts src/tools/fusion/turn-budget.test.ts src/tools/fusion/turn-receipt.subscription-cli.test.ts src/tools/fusion/turn-receipt.test.ts src/tools/fusion/worker-result.test.ts src/tools/fusion/worker-runner-core.test.ts src/tools/fusion/worker-runner-origin.test.ts src/tools/fusion/worker-tool-policy.test.ts"
+  },
+  "restrictedFirstAttempt": {
+    "files": 17,
+    "passed": 422,
+    "failed": 2,
+    "skipped": 0,
+    "failedTests": [
+      "runWorkerTasksCore (ATO-1669) W2.1 cancel reaches fusion dispatch, its process tree and network request",
+      "runWorkerTasksCore (ATO-1669) W2.1 cancel reaches subagent dispatch, its process tree and network request"
+    ],
+    "note": "Two existing W2.1 child-process/loopback cancellation fixtures could not reach networkStarted in the sandbox. Same full selection passed natively, with no assertion or timeout changes."
+  },
+  "setup": {
+    "npmCi": "Passed on original head; package.json and package-lock.json unchanged by integrated main and these fixes. No reinstall or lockfile change.",
+    "nativeWindowsCI": "45-minute budget from main retained; full native matrix is CI, not a local full-matrix claim.",
+    "paidInferenceOrEval": false,
+    "independentEvidenceModified": false,
+    "newDiagnosticAllowances": 0,
+    "authorAndCommitter": "209531336+Edo771977@users.noreply.github.com"
+  },
+  "checks": {
+    "lint": 0,
+    "imports:check": 0,
+    "typecheck:tests": 0,
+    "tsc -p tsconfig.scripts.json --noEmit": 0,
+    "quarantine:check": 0,
+    "docs:check": 0,
+    "git diff --check": 0
+  },
+  "testTypes": {
+    "roots": 5665,
+    "testTsx": 133,
+    "explicitDebtDiagnostics": 665,
+    "newErrors": 0,
+    "newAllowances": 0
+  },
+  "imports": {
+    "modules": 2826,
+    "localEdges": 11860,
+    "runtimeCycles": 0,
+    "exceptions": 0
+  },
+  "scriptTypes": "Initial script check found an optional argv restore in the new R7 test. Corrected within R7; final script check and repeated 424-test whole-file run passed."
+}

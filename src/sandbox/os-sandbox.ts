@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { withoutLocalSocketEnv } from "./os-sandbox-sockets.js";
 
 export type OsSandboxMode = "off" | "workspace";
 
@@ -38,8 +39,9 @@ export function readOsSandboxSettings(
 }
 
 /** Prepare the wrapper environment before the kernel has installed confinement. */
-export function buildOsSandboxEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const safe = Object.fromEntries(Object.entries(env).filter(([key]) =>
+export function buildOsSandboxEnv(env: NodeJS.ProcessEnv, network = false): NodeJS.ProcessEnv {
+  const commandEnv = network ? env : withoutLocalSocketEnv(env);
+  const safe = Object.fromEntries(Object.entries(commandEnv).filter(([key]) =>
     !/^(?:LD_|DYLD_|_RLD_)|^(?:GLIBC_TUNABLES|GCONV_PATH|LOCPATH|NLSPATH|GIO_EXTRA_MODULES|GIO_MODULE_DIR|SSH_AUTH_SOCK|DOCKER_HOST|DBUS_SESSION_BUS_ADDRESS|DISPLAY|XAUTHORITY|WAYLAND_DISPLAY|TMUX|XDG_RUNTIME_DIR)$/.test(key)));
   const temp = process.platform === "linux" ? "/tmp" : tmpdir();
   const cache = join(temp, `atomic-agent-tool-cache-${randomUUID()}`);
@@ -299,6 +301,7 @@ export function buildOsSandboxPolicy(
       join(home, ".docker/run/docker.sock"),
       process.env.SSH_AUTH_SOCK,
       process.env.DOCKER_HOST?.startsWith("unix://") ? process.env.DOCKER_HOST.slice(7) : undefined,
+      process.env.CONTAINER_HOST?.startsWith("unix://") ? process.env.CONTAINER_HOST.slice(7) : undefined,
       runtime === undefined ? undefined : join(runtime, "docker.sock"),
       runtime === undefined ? undefined : join(runtime, "podman/podman.sock"),
     ];

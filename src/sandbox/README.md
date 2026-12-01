@@ -23,6 +23,8 @@ Windows internal executables use [windows-system-executable.ts](windows-system-e
 
 Native Windows Safe Mode refuses commands when requested. The [Windows assessment](../../docs/user/windows-sandbox-assessment.md) records the research results. Run the CLI or TUI inside WSL2 to use the Linux backend.
 
+An offline workspace command drops the container, SSH/GPG agent and D-Bus socket variables. On Linux the filesystem masks include the absolute Unix socket selected by `CONTAINER_HOST`. A one-time network approval retains the fork's existing SSH, Docker and session-bus environment restrictions.
+
 The working directory and temporary directories are writable. A command-supplied `cwd` adds no permissions. The state directory and known credential locations are hidden. On Linux, the available mounts also limit ordinary reads. OS permissions and the dispatch read scope still apply. See the user guide for the Linux mount list and coverage of local and directory-service homes. Linux blocks direct IP access to the host and the outside network when isolated. Pathname Unix sockets on Linux and process metadata on macOS have separate security boundaries.
 
 On Linux, Safe Mode starts an asynchronous read of the system trees during runtime startup to warm the kernel filesystem cache. Each launch still scans the current mounts, socket masks and workspace Git metadata. If inventory exhausts its 30-second budget, Safe Mode reports the slow phase and refuses the command. A single blocked filesystem call may run past that deadline.

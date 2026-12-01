@@ -163,6 +163,17 @@ describe("readProviderErrorReason", () => {
     ).toEqual({ kind: "credit_exhausted", code: "insufficient_credits" });
   });
 
+  it("keeps the existing retry decision for new-api 403 while the UI presents its quota code", () => {
+    expect(
+      read(
+        403,
+        JSON.stringify({
+          error: { code: "insufficient_user_quota", message: "user quota is not enough", type: "new_api_error" },
+        }),
+      ),
+    ).toBeNull();
+  });
+
   it("treats a 402 that talks about credit as exhausted credit", () => {
     expect(
       read(

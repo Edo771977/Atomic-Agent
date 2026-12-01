@@ -469,8 +469,8 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
     let spawnCommand = spawnSpec.command;
     let spawnArgs = spawnSpec.args;
     let sandboxNotice: string | null = null;
+    const network = rawArgs.network === true;
     if (sandbox.mode === "workspace") {
-      const network = rawArgs.network === true;
       if (network && (!sandbox.network || isOfflineNetwork())) {
         throw new Error("Safe Mode networking is disabled by the operator or offline mode.");
       }
@@ -525,7 +525,7 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
     const job = startCommandJob(spawnCommand, spawnArgs, {
       cwd: pinned?.cwd ?? cwd,
       // A pinned run gets only the pin's filtered PATH (issue #95).
-      env: markAgentToolChild(sandbox.mode === "workspace" ? buildOsSandboxEnv(commandEnv) : commandEnv),
+      env: markAgentToolChild(sandbox.mode === "workspace" ? buildOsSandboxEnv(commandEnv, network) : commandEnv),
       ...(facts.gog ? { maxOutputBytes: GOG_MAX_OUTPUT_BYTES } : {}),
       ...(spawnSpec.windowsVerbatimArguments
         ? { windowsVerbatimArguments: true }
@@ -688,14 +688,15 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
       // A call that put the whole command in `args` and named no `cmd`
       // is read back from its argv when that is unambiguous (#901); the
       // recovered call goes through the same guard and approval.
-      const recovered = recoverMissingShellCmd(rawArgs);
+      const platform = process.platform;
+      const recovered = ctx.recoveredShellCmd ?? recoverMissingShellCmd(rawArgs, platform);
       if (recovered === null) return runCommand(rawArgs, ctx, null);
       const result = await runCommand(
-        { ...rawArgs, cmd: recovered.cmd, args: recovered.args },
+        ctx.recoveredShellCmd ? rawArgs : { ...rawArgs, cmd: recovered.cmd, args: recovered.args },
         ctx,
         recovered,
       );
-      return markRecoveredResult(result, recovered);
+      return markRecoveredResult(result, recovered, platform);
     },
   };
 }

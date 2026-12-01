@@ -1,9 +1,11 @@
 import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { compressToolResult, type CompressedToolResult } from "../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../tool-registry.js";
 import { requireFsApproval, type FsDangerousToolOptions } from "../os/fs/fs-require-approval.js";
+import { checkPageScripts, scriptProblemsText } from "./canvas-script-check.js";
+import { CANVAS_LIMITS, checkCanvasInputBudget } from "./canvas-limits.js";
+import { prepareCanvasDestination, writeCanvasPage, type CanvasDestination, type CanvasWriteReceipt } from "./canvas-file.js";
 import { CHART_TYPES, renderChartPage, renderHtmlPage, type ChartSeries, type ChartSpec, type ChartType } from "./canvas-chart.js";
 
 export const CANVAS_RENDER_TOOL = "canvas.render";
@@ -156,62 +158,91 @@ export function buildCanvasRenderTool(options: CanvasRenderToolOptions): ToolDef
       "Draw a chart (bar, line, area, pie, table) from data, or save an HTML page you wrote, as a self-contained HTML file in the working folder that the chat shows as a canvas.",
     readonly: false,
     async run(rawArgs, ctx): Promise<CompressedToolResult> {
+      ctx.signal.throwIfAborted();
       let args: Parsed;
       try {
+        checkCanvasInputBudget(rawArgs);
         args = parseArgs(rawArgs);
       } catch (err) {
+        ctx.signal.throwIfAborted();
         return errorResult((err as Error).message);
+      }
+      // ATO-2457: a page whose script does not parse is sent back to the
+      // model to fix, before any approval or file (canvas-script-check.ts).
+      if (args.kind === "html") {
+        const problems = checkPageScripts(args.html, ctx.signal);
+        if (problems.length > 0) return errorResult(scriptProblemsText(problems));
       }
       const page = args.kind === "html"
         ? renderHtmlPage(args.title, args.subtitle, args.html)
         : renderChartPage(args.title, args.subtitle, args.chart);
-      let path: string;
+      if (Buffer.byteLength(page, "utf8") > CANVAS_LIMITS.pageBytes) {
+        return errorResult("rendered canvas exceeds the 2 MiB UTF-8 page budget; split the canvas");
+      }
+      const data = Buffer.from(page, "utf8");
+      let destination: CanvasDestination;
       try {
-        path = freeCanvasPath(ctx.workingDir, canvasSlug(args.name ?? args.title), now());
+        const candidate = freeCanvasPath(ctx.workingDir, canvasSlug(args.name ?? args.title), now());
+        destination = await prepareCanvasDestination(candidate, ctx.signal);
       } catch (err) {
+        ctx.signal.throwIfAborted();
         return errorResult((err as Error).message);
       }
+      const path = destination.path;
       // Throws `ApprovalDeniedError` on a no or a saved deny rule.
-      await requireFsApproval(options, {
-        kind: "write",
-        paths: [path],
-        sessionId: ctx.sessionId,
-        tool: CANVAS_RENDER_TOOL,
-        reason: `save the canvas "${args.title}" as a new file in the working folder`,
-        preview: path,
-        workingDir: ctx.workingDir,
-        ...(options.trustConfigPaths !== undefined ? { trustConfigPaths: options.trustConfigPaths } : {}),
-      }, ctx.signal);
       try {
-        await writeFile(path, page, { encoding: "utf8", flag: "wx" });
+        await requireFsApproval(options, {
+          kind: "write",
+          paths: [path],
+          sessionId: ctx.sessionId,
+          tool: CANVAS_RENDER_TOOL,
+          reason: `save the canvas "${args.title}" as a new file in the working folder`,
+          preview: path,
+          workingDir: ctx.workingDir,
+          ...(options.trustConfigPaths !== undefined ? { trustConfigPaths: options.trustConfigPaths } : {}),
+        }, ctx.signal);
+      } catch (error) {
+        ctx.signal.throwIfAborted();
+        throw error;
+      }
+      ctx.signal.throwIfAborted();
+      let receipt: CanvasWriteReceipt | undefined;
+      try {
+        receipt = await writeCanvasPage(destination, data, ctx.signal);
+        ctx.signal.throwIfAborted();
+        const record: CanvasRecord = {
+          path,
+          title: args.title,
+          kind: args.kind,
+          ...(args.kind === "chart" ? { chart: args.chart.type } : {}),
+          bytes: data.length,
+        };
+        const what = args.kind === "chart"
+          ? `${args.chart.type} chart of ${args.chart.series.length === 1 ? "1 series" : `${args.chart.series.length} series`} over ${args.chart.labels.length} labels`
+          : "HTML page";
+        const result = compressToolResult(
+          {
+            tool: CANVAS_RENDER_TOOL,
+            status: "ok",
+            output: [
+              `Saved canvas "${args.title}" (${what}) to ${path}`,
+              "The chat shows it as a canvas. To also send it as a file (Telegram, Discord), pass this path in reply.attachments.",
+            ].join("\n"),
+            details: { [CANVAS_DETAIL]: record },
+          },
+          { maxSummaryLength: 2_000 },
+        );
+        ctx.signal.throwIfAborted();
+        receipt.release();
+        return result;
       } catch (err) {
+        await receipt?.discard();
+        ctx.signal.throwIfAborted();
         const code = (err as NodeJS.ErrnoException).code;
         return errorResult(code === "EEXIST"
           ? `a file appeared at ${path} while waiting; call canvas.render again`
           : `could not write the canvas file: ${(err as Error).message}`);
       }
-      const record: CanvasRecord = {
-        path,
-        title: args.title,
-        kind: args.kind,
-        ...(args.kind === "chart" ? { chart: args.chart.type } : {}),
-        bytes: Buffer.byteLength(page, "utf8"),
-      };
-      const what = args.kind === "chart"
-        ? `${args.chart.type} chart of ${args.chart.series.length === 1 ? "1 series" : `${args.chart.series.length} series`} over ${args.chart.labels.length} labels`
-        : "HTML page";
-      return compressToolResult(
-        {
-          tool: CANVAS_RENDER_TOOL,
-          status: "ok",
-          output: [
-            `Saved canvas "${args.title}" (${what}) to ${path}`,
-            "The chat shows it as a canvas. To also send it as a file (Telegram, Discord), pass this path in reply.attachments.",
-          ].join("\n"),
-          details: { [CANVAS_DETAIL]: record },
-        },
-        { maxSummaryLength: 2_000 },
-      );
     },
   };
 }
@@ -221,5 +252,5 @@ function errorResult(message: string): CompressedToolResult {
     tool: CANVAS_RENDER_TOOL,
     status: "error",
     output: `canvas.render: ${message}`,
-  });
+  }, { maxSummaryLength: 1_500 });
 }

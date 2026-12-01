@@ -28,6 +28,7 @@ import {
 } from "../attachments/inbox.js";
 import { runModelCommand } from "../model-command.js";
 import { runCronCommand } from "./cron-command.js";
+import { runTelegramFork } from "./telegram-fork-command.js";
 import { cronTaskServiceFromRuntime } from "./cron-task-service.js";
 import { formatTaskLiveStatus } from "./task-status-message.js";
 import {
@@ -88,6 +89,8 @@ function toTelegramLogger(logger: StructuredLogger): TelegramLogger {
  * shape.
  */
 export interface InboundTextUpdate {
+  /** Forwarded, bot-authored, or sent on behalf of another chat. */
+  indirectSender?: boolean;
   from?: {
     id: number;
     /** Telegram's own display fields, for the `[from]` line. Untrusted. */
@@ -305,6 +308,7 @@ function helpText(ctx: InboundContext): string {
     "  /sessions — every chat this bot has a session for\n" +
     "  /switch <session-id> — point this chat at an existing session\n" +
     "  /new — rotate this chat to a fresh session (current one is archived)\n" +
+    "  /fork — continue a copy in your private DM\n" +
     "  /model — show the provider and model in use; /model <provider> [model-id] switches\n" +
     "  /plan — the fusion project gate waiting on you; /plan approve <version> or /plan cancel decides it\n" +
     "  /defer <id> or /reactivate <id> — review a status change for a decision at the project plan gate\n" +
@@ -377,8 +381,14 @@ export async function handleInboundText(
   const text = addressed.text.trim();
   if (text.length === 0) return;
 
-  ctx.onMessageReceived?.();
   const ref = chatRefOf(update, isPrivate);
+  if (/^\/fork(?:\s|$)/.test(text)) {
+    if (update.indirectSender) return;
+    const reply = runTelegramFork(ref, ctx, fromId);
+    if (reply !== null) await sendText(ctx, ref.target, reply);
+    return;
+  }
+  ctx.onMessageReceived?.();
   // Resolve the pre-per-chat pointer before anything reads this chat's
   // entry, so `/status`, `/new` and `/switch` act on the real session
   // rather than on an empty entry that the next text message would
@@ -1213,7 +1223,7 @@ function acquireOrCreateSession(
   const fresh = ctx.runtime.createSession({
     metadata: { telegramChannel: true, telegramChat: chat },
   });
-  ctx.sessionPointer.setCurrent(ref.key, fresh.id, ref.label);
+  ctx.sessionPointer.setCurrent(ref.key, fresh.id, ref.label, ref.isPrivate && ref.target.chatId === ctx.ownerUserId ? fresh.birthId : undefined);
   return fresh;
 }
 

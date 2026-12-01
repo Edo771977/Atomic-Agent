@@ -9,7 +9,9 @@ import {
 import { randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 
+import { measuredLegIdentity, observedModelKey } from "./measurement-identity.js";
 import type { DelegateTask } from "./delegate-args.js";
+import { sampleTokensPerSecond, workerSpeedSample } from "./leg-speed.js";
 import { summarizeOutcomes } from "./outcome-summary.js";
 import type { WorkerTaskResult, WorkerTaskStatus } from "./worker-result.js";
 
@@ -64,6 +66,12 @@ export interface FusionOutcomeRow {
   writes: number;
   /** Generated tokens, when the provider reported usage. */
   outputTokens?: number;
+  /** Observed output throughput when enough generation was measured. */
+  tokensPerSecond?: number;
+  speedBasis?: "decode" | "request-wall";
+  /** Safe configured provider and opaque route/observation identity for this metric. */
+  speedProviderId?: string;
+  speedIdentity?: string;
   /** Priced spend, `null` when no price is known (a local leg). */
   costUsd: number | null;
 }
@@ -92,6 +100,7 @@ export function outcomeRowFor(input: {
   task: DelegateTask | undefined;
   leg: "local" | "cloud";
   model: string;
+  providerId?: string;
   costUsd: number | null;
   at: number;
 }): FusionOutcomeRow {
@@ -100,6 +109,11 @@ export function outcomeRowFor(input: {
     (task?.instructions.length ?? 0) + (task?.deliverable?.length ?? 0);
   const files = task?.files?.length ?? 0;
   const outputTokens = result.usage?.completionTokens;
+  const candidate = workerSpeedSample(result);
+  const provider = input.providerId;
+  const identity = candidate !== null && provider !== undefined && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(provider)
+    ? measuredLegIdentity(provider, result.model ?? input.model, "", candidate.modelKey) : null;
+  const speed = identity === null ? null : candidate;
   return {
     v: OUTCOME_ROW_VERSION,
     at: input.at,
@@ -116,6 +130,9 @@ export function outcomeRowFor(input: {
     ...(typeof outputTokens === "number" && Number.isFinite(outputTokens)
       ? { outputTokens }
       : {}),
+    ...(speed === null || identity === null ? {} : { tokensPerSecond: sampleTokensPerSecond(speed),
+      speedProviderId: provider, speedIdentity: observedModelKey(identity.key) }),
+    ...(speed?.basis === undefined ? {} : { speedBasis: speed.basis }),
     costUsd:
       input.costUsd !== null && Number.isFinite(input.costUsd)
         ? input.costUsd
@@ -157,6 +174,20 @@ export function parseOutcomeRow(line: string): FusionOutcomeRow | null {
     typeof row.at !== "number"
   ) {
     return null;
+  }
+  const hasSpeedMetadata = row.tokensPerSecond !== undefined || row.speedBasis !== undefined ||
+    row.speedProviderId !== undefined || row.speedIdentity !== undefined;
+  if (hasSpeedMetadata &&
+    (typeof row.tokensPerSecond !== "number" || !Number.isFinite(row.tokensPerSecond) || row.tokensPerSecond <= 0 ||
+      (row.speedBasis !== undefined && row.speedBasis !== "decode" && row.speedBasis !== "request-wall") ||
+      // New provenance is atomic; rows predating both fields remain readable.
+      ((row.speedProviderId !== undefined) !== (row.speedIdentity !== undefined)) ||
+      (row.speedProviderId !== undefined && (typeof row.speedProviderId !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(row.speedProviderId))) ||
+      (row.speedIdentity !== undefined && (typeof row.speedIdentity !== "string" || !/^[a-f0-9]{64}$/.test(row.speedIdentity))))) {
+    delete row.tokensPerSecond;
+    delete row.speedBasis;
+    delete row.speedProviderId;
+    delete row.speedIdentity;
   }
   return row as FusionOutcomeRow;
 }
