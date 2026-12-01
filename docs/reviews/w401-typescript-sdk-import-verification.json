@@ -520,5 +520,116 @@
       "MERGE_HEAD": "eb36bb6bbef08c76ab14ad56dd3b55aad48b7355",
       "policy": "Only the fetched/pinned eb36bb6b integration was performed, once. The shared remote ref advanced during gates through #389; it was not silently folded into this tested tree. Coordinator delta review precedes push."
     }
+  },
+  "r4_main_595_integration": {
+    "published_reviewed_head": "03711a92c22e5ad612b8392aedff23f7aee96589",
+    "pinned_main": "595bfbb613f1c6852e9c88ec56e43eb981b6f1c8",
+    "authorization_scope": "Single integration after exact conflict localization/proposed hunk approval; local SHA/receipt before push. SDK code review R3 remains attached to identical SDK code.",
+    "preflight": "Both reported main bd3e7383 and effective post-398 main 595bfbb6 have only src/sidecar/README.md hunk 8-14 in merge-tree. Actual merge confirms the same single conflict.",
+    "resolution": "Retain the complete main Child CLI consent paragraph for merged #351, followed by reviewed SDK Entry point paragraph. Exact pre-approved proposal SHA-256 d51f89e4801fbdb2429086c64c67761ea04192191c9c550404e9d3f208b4b24a. No production/source conflict or manual production edit.",
+    "main_provenance": "#351 is now merged into accepted main; no open feature branch is imported. #398 is documentation-only and is included through its exact merge 595bfbb6. Its census section/W14.4 note and all main documentation are preserved.",
+    "union_and_hash_proof": {
+      "head": "03711a92c22e5ad612b8392aedff23f7aee96589",
+      "main": "595bfbb613f1c6852e9c88ec56e43eb981b6f1c8",
+      "auto_tree": "8827d5f77addf92a781d38e3788a5debcbdf4996",
+      "main_includes_398": true,
+      "workflow_count": 13,
+      "workflows_exact_parent_union": true,
+      "manifest_exact_auto_merge": true,
+      "manifest_sets": {
+        "coreDirectories": {
+          "reviewed": 3,
+          "main": 2,
+          "result": 3,
+          "exact_union": true
+        },
+        "externalCriticalFiles": {
+          "reviewed": 108,
+          "main": 124,
+          "result": 124,
+          "exact_union": true
+        },
+        "criticalFiles": {
+          "reviewed": 243,
+          "main": 255,
+          "result": 259,
+          "exact_union": true
+        },
+        "supplementalFiles": {
+          "reviewed": 132,
+          "main": 146,
+          "result": 146,
+          "exact_union": true
+        },
+        "deferredFiles": {
+          "reviewed": 70,
+          "main": 70,
+          "result": 70,
+          "exact_union": true
+        }
+      },
+      "entire_sdk_tree": "eeceb09abe30153425e987cd212da3369a3afaf4",
+      "sdk_src_tree": "119d7c0b50a90fb025496911233b10fad8957b59",
+      "SDK_all_working_bytes_unchanged": true,
+      "root_source_matches_main_except_README": true
+    },
+    "probe_scope": "Existing real compiled-sidecar credential/environment ping/shutdown test only; existing env/marker and startup-lifetime cases plus Windows manifest checks. Synthetic offline state, inert sentinels, existing network tripwire. No session/turn, provider HTTP/SSE responder, model, tools or paid eval is started.",
+    "not_repeated": [
+      "full SDK suite",
+      "global suite",
+      "full Windows core suite",
+      "R3 independent code review",
+      "root lint/test-type gates already recorded for prior head"
+    ],
+    "publication": "local candidate only; no push or PR merge in this integration task",
+    "verification": {
+      "build_root": "passed fresh on integrated #351/post-398 root",
+      "build_SDK": "passed separately",
+      "SDK_test_types": "passed",
+      "selected_runs": {
+        "real_startup": {
+          "passed": 1,
+          "failed": 0,
+          "excluded_by_case_filter": 1,
+          "files": 1,
+          "workers": 1,
+          "report": "w401-r4-real-startup-probe.json"
+        },
+        "environment_marker_lifetime": {
+          "passed": 11,
+          "failed": 0,
+          "excluded_by_case_filter": 37,
+          "files": 1,
+          "workers": 1,
+          "report": "w401-r4-env-marker-lifetime.json"
+        },
+        "windows_manifest": {
+          "passed": 6,
+          "failed": 0,
+          "excluded_by_case_filter": 0,
+          "files": 1,
+          "workers": 1,
+          "report": "w401-r4-manifest.json"
+        }
+      },
+      "selected_passed_total": 18,
+      "case_filter_note": "Other real-turn/provider cases and unrelated lifecycle cases intentionally excluded with -t as requested; no test/timeout/quarantine change. No provider, HTTP/SSE responder or network permission override used.",
+      "real_startup_observation": "Both owner/launch credential presence booleans false, tool-child absent, parent env/marker preserved, shutdown/close completed and network-attempt log empty.",
+      "lifetime_controls": "Six existing startup reentry/coercion/marker cases prove no owned child survives normal close before cleanup; nine inherited marker variants remain authoritative; four explicit credential forwards reject before spawn.",
+      "all_3_artifact_hashes_and_mtimes_unchanged": true,
+      "entire_SDK_working_bytes_and_Git_tree_unchanged": true,
+      "398_final_triage_section_and_all_added_lines_preserved": {
+        "docs/user/fork-differences.md": 0,
+        "docs/user/upstream-2026-11-triage.md": 100
+      },
+      "main_non_W40_fork_difference_paragraphs_preserved": true,
+      "docs_check": "passed",
+      "commands": [
+        "npx vitest run sdk/typescript/src/real-sidecar.test.ts -t \"R1 omits implicit owner/launch\" --maxWorkers=1",
+        "npx vitest run sdk/typescript/src/lifecycle.test.ts -t \"R1 permits redundant secret removal|R1 rejects explicit stdio launch-secret|R2 owns spawn\" --maxWorkers=1",
+        "npx vitest run scripts/run-windows-core-tests.test.ts --maxWorkers=1",
+        "npm run docs:check"
+      ]
+    }
   }
 }

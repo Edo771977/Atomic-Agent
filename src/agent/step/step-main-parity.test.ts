@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
+import { PRE_W16_W18_TOOL_DESCRIPTORS } from "../../llm/grammar/fixtures/pre-w16-w18-tool-descriptors.js";
 import { compressToolResult } from "../../compressor/result-compressor.js";
 import { createEmptySessionState } from "../../session/session-state.js";
 import { SlotManager } from "../../llm/slot-manager.js";
@@ -44,7 +45,12 @@ function fixture(execute: Executor, content: string, path: Path, qwen = false, r
   const registry = new ToolRegistry();
   for (const descriptor of DEFAULT_TOOL_DESCRIPTORS) registry.register({ name: descriptor.name, description: "inert catalog", readonly: true,
     run: async () => { throw new Error("dispatch must stay behind the spy"); } });
-  expect(registry.list()).toHaveLength(123);
+  // Exercise the real current catalog on both executors; the only new identifier is W16.1.
+  const expectedNames = [...PRE_W16_W18_TOOL_DESCRIPTORS.map(tool => tool.name), "conversation.history"].sort();
+  expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(124);
+  expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(124);
+  expect(registry.list().map(tool => tool.name).sort()).toEqual(expectedNames);
+  expect(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name).sort()).toEqual(expectedNames);
   const dispatch = vi.spyOn(registry, "invoke").mockImplementation(async (name, args) =>
     compressToolResult({ tool: name, status: "ok", output: name === "reply" ? String(args.text) : "inert" }));
   let requests = 0;
@@ -77,6 +83,110 @@ function fixture(execute: Executor, content: string, path: Path, qwen = false, r
   } };
 }
 
+type CostSide = "main" | "branch";
+type CostPair = Record<CostSide, number>;
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b), middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+async function sampleStepCost(run: (side: CostSide) => Promise<number>) {
+  const pairs: CostPair[] = [];
+  async function pair(index: number, batch: boolean) {
+    const values: CostPair = { main: 0, branch: 0 };
+    for (const side of index % 2 ? ["branch", "main"] as const : ["main", "branch"] as const) {
+      let elapsed = 0, steps = 0;
+      do { elapsed += await run(side); steps++; } while (batch && elapsed < 500);
+      values[side] = elapsed / steps;
+    }
+    pairs.push(values);
+  }
+  const ratio = ({ main, branch }: CostPair) => branch / main;
+  await pair(0, false);
+  // Only the reference chooses batching. A candidate spike cannot disable it.
+  if (pairs[0]!.main < 1000) {
+    pairs.length = 0;
+    // Discard calibration, then balance six batches in alternating order.
+    for (let sample = 1; sample <= 6; sample++) await pair(sample, true);
+  } else if (pairs[0]!.main < 30_000) {
+    // Seconds-long steps can afford five fixed pairs, including two outliers.
+    // Always finish all five: neither early agreement nor a pass stops sampling.
+    for (let sample = 1; sample < 5; sample++) await pair(sample, false);
+  } else {
+    // A 1 MiB step can take five minutes. Two agreeing observations suffice;
+    // resolve a disagreement with a third, never retry until the limit passes.
+    await pair(1, false);
+    if ((ratio(pairs[0]!) <= 1.2) !== (ratio(pairs[1]!) <= 1.2)) await pair(2, false);
+  }
+  return { mainMs: median(pairs.map(p => p.main)), branchMs: median(pairs.map(p => p.branch)),
+    ratio: median(pairs.map(ratio)), pairs };
+}
+
+describe("paired cost sampling", () => {
+  function durations(main: number[], branch: number[]) {
+    const calls: CostSide[] = [], at = { main: 0, branch: 0 }, times = { main, branch };
+    return { calls, run: async (side: CostSide) => {
+      calls.push(side);
+      return times[side][Math.min(at[side]++, times[side].length - 1)]!;
+    } };
+  }
+  it("does not turn a first candidate spike across 1000 ms into a regression", async () => {
+    const f = durations([838.827668], [1047.621821, 838.827668]);
+    expect((await sampleStepCost(f.run)).ratio).toBeLessThanOrEqual(1.2);
+  });
+  it("alternates paired order and resolves contradictory long observations", async () => {
+    const f = durations([30_000], [40_560, 30_000, 30_000]);
+    expect((await sampleStepCost(f.run)).ratio).toBeLessThanOrEqual(1.2);
+    expect(f.calls).toEqual(["main", "branch", "branch", "main", "main", "branch"]);
+  });
+  it("uses five fixed medium pairs even when the first two spikes agree", async () => {
+    const f = durations([2420.88396], [3337.70498, 3337.70498, 2420.88396]);
+    const result = await sampleStepCost(f.run);
+    expect(result.ratio).toBe(1);
+    expect(result.pairs).toHaveLength(5);
+    expect(f.calls).toEqual(["main", "branch", "branch", "main", "main", "branch", "branch", "main", "main", "branch"]);
+  });
+  it("retains a medium slowdown after two initially healthy pairs", async () => {
+    const f = durations([1000], [1000, 1000, 1300, 1300, 1300]);
+    expect((await sampleStepCost(f.run)).ratio).toBeGreaterThan(1.2);
+  });
+  it("uses two agreeing pairs for a five-minute step instead of tripling its cost", async () => {
+    const f = durations([300_000], [300_000]);
+    const result = await sampleStepCost(f.run);
+    expect(result.ratio).toBe(1);
+    expect(f.calls).toEqual(["main", "branch", "branch", "main"]);
+  });
+  it("retains a stable 30 percent slowdown above the unchanged limit", async () => {
+    const f = durations([1000], [1300]);
+    const result = await sampleStepCost(f.run);
+    expect(result.ratio).toBeGreaterThan(1.2);
+    expect(result.pairs).toHaveLength(5);
+  });
+  it("does not hide a real slowdown behind one slow first reference", async () => {
+    const f = durations([2000, 1000], [1300]);
+    expect((await sampleStepCost(f.run)).ratio).toBeGreaterThan(1.2);
+  });
+  it("normalizes timed batches to the same per-step ratio", async () => {
+    const f = durations([100], [110]);
+    const result = await sampleStepCost(f.run);
+    expect(result.ratio).toBeCloseTo(1.1, 10);
+    expect(result.pairs).toHaveLength(6);
+  });
+  it("compares ratios within pairs when the reference drifts between observations", async () => {
+    const f = durations([30_000, 300_000, 60_000], [39_000, 330_000, 63_000]);
+    expect((await sampleStepCost(f.run)).ratio).toBeCloseTo(1.1, 10);
+  });
+  it.each([
+    { ratios: [1, 1, 1], allowed: true }, { ratios: [1, 1, 1.3], allowed: true },
+    { ratios: [1, 1.3, 1], allowed: true }, { ratios: [1, 1.3, 1.3], allowed: false },
+    { ratios: [1.3, 1, 1], allowed: true }, { ratios: [1.3, 1, 1.3], allowed: false },
+    { ratios: [1.3, 1.3, 1], allowed: false }, { ratios: [1.3, 1.3, 1.3], allowed: false },
+    { ratios: [1.2, 1.2, 1.3], allowed: true },
+  ])("retains the fixed three-pair majority decision for $ratios", async ({ ratios, allowed }) => {
+    const f = durations([30_000], ratios.map(value => value * 30_000));
+    expect((await sampleStepCost(f.run)).ratio <= 1.2).toBe(allowed);
+  });
+});
+
 describe("sixth review: parity outside the retained guarantees", () => {
   const corpus = [
     '{"name":"my-app","version":"1.0.0"}', '{"name":"Alice","age":30}',
@@ -93,6 +203,7 @@ describe("sixth review: parity outside the retained guarantees", () => {
     `${"prose ".repeat(50_000)}{"action":"os.shell.run","action_input":{"cmd":"fixture only"}}${" prose".repeat(50_000)}`,
     'A 27" monitor: [{"tool":"browser.tabs","args":{"action":"list"}}] is only an example.',
     'He said "hi, then cited [{"tool":"browser.tabs","args":{"action":"list"}}] as an example.',
+    '[{"tool":"conversation.history","args":{"from":0}}]',
   ];
   for (const path of paths) it.each(corpus.map((text, index) => ({ text, index })).filter(({ index }) =>
     // These are precisely the retained skipped-prose behavior change.
@@ -104,8 +215,10 @@ describe("sixth review: parity outside the retained guarantees", () => {
   });
 });
 
-// Every PR/main push runs this entire matrix in the dedicated CI gate.
+// Every PR/main push runs this entire matrix across three required transport jobs.
 // Keep the ordinary functional suite within its own job deadline.
+const costPath = process.env.ATOMIC_AGENT_W102_COST_PATH;
+if (costPath !== undefined && !paths.includes(costPath as Path)) throw new Error("invalid W10.2 cost transport");
 describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: complete-step cost relative to main", () => {
   const forms = [
     { label: "object openers", unit: "[{" }, { label: "array openers", unit: "[" },
@@ -113,7 +226,7 @@ describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: 
     { label: "unknown tools", unit: '{"tool":"x","n":1}\n' },
     { label: "long name", unit: "a." }, { label: "think openers", unit: "<think>" },
   ];
-  for (const bytes of [65_536, 262_144, 1_048_576]) for (const path of paths) it.each(forms)(`${bytes / 1024} KiB ${path}: $label`, async ({ unit, label }) => {
+  for (const bytes of [65_536, 262_144, 1_048_576]) for (const path of paths.filter(path => costPath === undefined || path === costPath)) it.each(forms)(`${bytes / 1024} KiB ${path}: $label`, async ({ unit, label }) => {
     const repeated = unit.repeat(Math.ceil(bytes / unit.length)).slice(0, bytes);
     const text = label === "long name" ? JSON.stringify({ tool: repeated, args: {} }) : repeated;
     const qwen = label === "think openers";
@@ -129,30 +242,21 @@ describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: 
         expect(result.requests).toBeLessThanOrEqual(2);
         return elapsed;
       };
-      const firstMain = await run(main);
-      console.info("main-relative-step-reference", JSON.stringify({ bytes, path, label, mainMs: firstMain }));
-      const firstBranch = await run(branch);
-      const times = { main: [] as number[], branch: [] as number[] };
-      // A long CPU-bound step is already a stable measurement. Short steps
-      // need batches so timer resolution, setup and scheduling do not dominate.
-      if (Math.max(firstMain, firstBranch) >= 1000) {
-        times.main.push(firstMain); times.branch.push(firstBranch);
-      }
-      for (let sample = 0; Math.max(firstMain, firstBranch) < 1000 && sample < 6; sample++) {
-        for (const key of sample % 2 ? ["branch", "main"] as const : ["main", "branch"] as const) {
-          const execute = key === "main" ? main : branch;
-          let elapsed = 0, steps = 0;
-          do { elapsed += await run(execute); steps++; } while (elapsed < 500);
-          times[key].push(elapsed / steps);
+      let firstReference = true;
+      const sampled = await sampleStepCost(async side => {
+        const elapsed = await run(side === "main" ? main : branch);
+        if (side === "main" && firstReference) {
+          console.info("main-relative-step-reference", JSON.stringify({ bytes, path, label, mainMs: elapsed }));
+          firstReference = false;
         }
-      }
-      const median = (values: number[]) => {
-        const sorted = [...values].sort((a, b) => a - b), middle = Math.floor(sorted.length / 2);
-        return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
-      };
-      const baseline = median(times.main), candidate = median(times.branch);
-      console.info("main-relative-step-budget", JSON.stringify({ bytes, path, label, mainMs: baseline, branchMs: candidate, ratio: candidate / baseline }));
-      expect(candidate / baseline).toBeLessThanOrEqual(1.2);
+        return elapsed;
+      });
+      console.info("main-relative-step-budget", JSON.stringify({ bytes, path, label,
+        mainMs: sampled.mainMs, branchMs: sampled.branchMs, ratio: sampled.ratio,
+        pairRatios: sampled.pairs.map(p => p.branch / p.main), samples: sampled.pairs.length }));
+      expect(sampled.ratio).toBeLessThanOrEqual(1.2);
     } finally { reference.dispose(); candidateFixture.dispose(); }
-  }, 1_800_000);
+  // Three paired five-minute observations can exceed the old per-case 30 minutes.
+  // The transport job retains its existing hard 60-minute ceiling.
+  }, 3_600_000);
 });

@@ -9,6 +9,15 @@ ToolRegistry owns explicit definitions and invocation. A new tool must be regist
 
 [The 14 core filesystem contracts](../os/fs/docs/contracts.md) own descriptor, wire schema, definition metadata and class without imports. Pure parsers share those owners; IO/path-policy validation stays in execution. Consumers select projections explicitly, preserving serialized order and text. [Global conformance](../tool-contract-conformance.test.ts) joins real static registrations before Map replacement with descriptor/schema/class inventories. It proves canonical agreement for these 14 tools, and presence/format plus actual taxonomy lookup for the other built-ins. Independent fixtures detect missing, orphan, duplicate and changed canonical facets; there is no catalog-wide generator.
 
+A tool that truncates source content can use the registry-installed
+`ToolContext.maskToolOutput` to mask complete fields before cutting them.
+The registry overwrites any caller value and still applies its ordinary final
+masking. This helper grants no read scope, approval or egress permission.
+`untrustedOutputBudget` optionally caps masked, sanitized summary/full-output
+text inside a complete nonce frame, before cloud promotion or the existing
+spill service. History opts into a 16,000-byte/character text ceiling; other
+tools keep their existing output contract.
+
 Every descriptor name is unique, with no exemption: the three old Git duplicates were removed by ATO-1296 ([follow-up](../../../docs/proposals/tool-catalog-deduplication.md)). Static registrations have no duplicate exemption either. ToolRegistry replacement remains intentional for read-scope decoration and dynamic MCP lifecycle, each tested separately.
 
 `ask_user` (ATO-489, [ask-user.ts](../conversation/ask-user.ts)) is the one tool that waits for the person: its question goes through the approval gate as a `user_question` request, resource class `approval_gated` so it runs alone, read-only so it works in plan mode, and hidden from fusion workers. Both reply and finish have static descriptors and schemas. The native adapter supplies terminal wire overrides and may include them beyond a role's visible catalog. Conditional registration (browser/memory/tasks/vision/audio/screen), descriptor-only availability (web/email/GitHub/fusion/image/video), four static MCP meta tools and server-qualified external schemas have explicit owners in the conformance tests. Do not infer roles or batching permission from readonly metadata.
