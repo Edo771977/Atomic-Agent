@@ -26,9 +26,11 @@ export const CORE_RECORD_READ_RETRY_MS = 50;
  */
 export async function readCoreRecordSettled(
   path: string,
-  pause: (ms: number) => Promise<unknown> = delay,
+  pause: (ms: number) => Promise<unknown> = ms => delay(ms, undefined, signal ? { signal } : {}),
+  signal?: AbortSignal,
 ): Promise<CoreSessionRecord | null> {
   for (let attempt = 0; ; attempt += 1) {
+    signal?.throwIfAborted();
     const record = readCoreJson<CoreSessionRecord>(path);
     if (record) return record;
     if (attempt >= CORE_RECORD_READ_RETRIES || !existsSync(path)) return null;

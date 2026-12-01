@@ -145,6 +145,24 @@ describe("Core records never authorize a foreign listener", () => {
     expect(status).not.toHaveBeenCalled();
   });
 
+  it.each(["before-status", "after-status"])("cancels the refresh identity probe %s", async phase => {
+    vi.useFakeTimers();
+    const controller = new AbortController();
+    const identity = { pidStartTimeMs: record.pidStartTimeMs, pidExecutable: join(dataDir, "core/versions/v/data/llama-server") };
+    vi.mocked(readEngineIdentity).mockImplementation(() => new Promise(() => {}));
+    if (phase === "after-status") vi.mocked(readEngineIdentity).mockResolvedValueOnce(identity);
+    const status = vi.fn(async () => record);
+    let settled = false;
+    const pending = refreshCoreKeyForUrl(dataDir, URL, status, controller.signal).then(() => { settled = true; }, () => { settled = true; });
+    try {
+      await vi.advanceTimersByTimeAsync(0);
+      controller.abort();
+      await vi.advanceTimersByTimeAsync(20);
+      expect(settled).toBe(true);
+      expect(status).toHaveBeenCalledTimes(phase === "before-status" ? 0 : 1);
+    } finally { await vi.runAllTimersAsync(); await pending; vi.useRealTimers(); }
+  });
+
   it.each([-1000, 1000])("keeps Linux boot/start identity across wall-clock movement %s", async drift => {
     writeFileSync(coreSessionPath(dataDir, "chat"), JSON.stringify({ ...record, pidStartId: "same-boot:42" }));
     vi.mocked(readEngineIdentity).mockResolvedValue({ pidStartId: "same-boot:42", pidStartTimeMs: record.pidStartTimeMs! + drift, pidExecutable: join(dataDir, "core/versions/v/data/llama-server") });

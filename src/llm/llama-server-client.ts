@@ -678,7 +678,7 @@ export interface LlamaServerClientOptions {
    * the server at `url`, or `null`. Defaults to re-reading the managed
    * Core session's key (`refreshCoreKeyForUrl`). Injectable for tests.
    */
-  refreshApiKey?: (url: string) => Promise<string | null>;
+  refreshApiKey?: (url: string, signal?: AbortSignal) => Promise<string | null>;
   /**
    * Asked when a 401 stands after the key refresh: whether our own model
    * process is behind `url` (ATO-1732). Defaults to `readOwnEngineState`
@@ -740,7 +740,7 @@ export class LlamaServerClient {
   private readonly completionRetriesOverride: number | undefined;
   private readonly completionRetryBackoffMsOverride: number | undefined;
   private readonly sleep: (ms: number) => Promise<void>;
-  private readonly refreshApiKey: (url: string) => Promise<string | null>;
+  private readonly refreshApiKey: (url: string, signal?: AbortSignal) => Promise<string | null>;
   private readonly ownEngineState: (url: string) => OwnEngineState;
   private readonly drySamplerOverride: boolean | undefined;
   private readonly logger:
@@ -843,7 +843,7 @@ export class LlamaServerClient {
     this.completionRetryBackoffMsOverride = options.completionRetryBackoffMs;
     this.sleep = options.sleep ?? defaultSleep;
     this.refreshApiKey = options.refreshApiKey ??
-      ((url) => refreshCoreKeyForUrl(getConfig().paths.localModelsDataDir, url));
+      ((url, signal) => refreshCoreKeyForUrl(getConfig().paths.localModelsDataDir, url, undefined, signal));
     this.ownEngineState = options.ownEngineState ?? ((url) => readOwnEngineState(url, getConfig()));
     this.drySamplerOverride = options.drySampler;
     this.logger = options.logger;
@@ -2204,7 +2204,7 @@ export class LlamaServerClient {
   private async refreshKey(url: string, headers: Record<string, string>, signal?: AbortSignal): Promise<boolean> {
     if (!(await this.credentialsAllowed(url, signal))) return false;
     let key: string | null;
-    try { key = await this.refreshApiKey(url); } catch { key = null; }
+    try { key = await (signal ? this.refreshApiKey(url, signal) : this.refreshApiKey(url)); } catch { key = null; }
     if (!(await this.credentialsAllowed(url, signal))) return false;
     if (!key || headers.authorization === `Bearer ${key}`) return false;
     headers.authorization = `Bearer ${key}`;

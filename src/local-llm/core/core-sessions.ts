@@ -234,7 +234,8 @@ export async function recoverOrphanedCoreSessions(dataDir: string): Promise<bool
   });
 }
 
-export async function coreSessionStatus(dataDir: string, role: "chat" | "embedding"): Promise<CoreSession | null> {
+export async function coreSessionStatus(dataDir: string, role: "chat" | "embedding", signal?: AbortSignal): Promise<CoreSession | null> {
+  signal?.throwIfAborted();
   const record = readCoreJson<CoreSessionRecord>(coreSessionPath(dataDir, role));
   if (!record || record.awaitingExit) return null;
   /* ATO-920: a record from a Core this build does not know (a newer
@@ -243,9 +244,9 @@ export async function coreSessionStatus(dataDir: string, role: "chat" | "embeddi
      would throw "not supported by this Agent build" out of a status poll,
      which on Windows surfaced as an unhandled rejection. */
   if (!isSupportedCoreVersion(record.coreVersion)) return null;
-  const client = await connectCore(dataDir, record.coreVersion);
+  const client = await (signal ? connectCore(dataDir, record.coreVersion, signal) : connectCore(dataDir, record.coreVersion));
   if (!client) return null;
-  const snapshot = await client.snapshot();
+  const snapshot = await (signal ? client.snapshot(undefined, signal) : client.snapshot());
   const session = snapshot.sessions.find(s => s.provider === record.provider && s.model_id === record.model_id && s.port === record.port && s.model_path === record.model_path);
   if (!session) return null;
   if (session.pid !== record.pid || session.generation !== record.generation || client.instanceId !== record.instanceId ||
@@ -255,10 +256,13 @@ export async function coreSessionStatus(dataDir: string, role: "chat" | "embeddi
     await withCoreOperation(dataDir, async () => {
       const current = readCoreJson<CoreSessionRecord>(coreSessionPath(dataDir, role));
       if (current?.instanceId !== record.instanceId || current?.generation !== record.generation) return;
-      writeCoreJson(coreSessionPath(dataDir, role), await withCoreProcessIdentity({ ...session, coreVersion: client.version, instanceId: client.instanceId }));
+      const identified = await withCoreProcessIdentity({ ...session, coreVersion: client.version, instanceId: client.instanceId });
+      signal?.throwIfAborted();
+      writeCoreJson(coreSessionPath(dataDir, role), identified);
       writeFileSync(join(dataDir, role === "chat" ? "llama-server.pid" : "llama-embed.pid"), String(session.pid), { mode: 0o600 });
     }, { waitMs: 0 }).catch(() => {});
   }
+  signal?.throwIfAborted();
   return session;
 }
 
@@ -272,27 +276,29 @@ export async function coreSessionStatus(dataDir: string, role: "chat" | "embeddi
  * URL to another host. Never starts Core. `null` when nothing better is
  * known: no Core session on that port, Core down, or the session gone.
  */
-export async function refreshCoreKeyForUrl(dataDir: string, url: string, status: typeof coreSessionStatus = coreSessionStatus): Promise<string | null> {
+export async function refreshCoreKeyForUrl(dataDir: string, url: string, status: typeof coreSessionStatus = coreSessionStatus, signal?: AbortSignal): Promise<string | null> {
+  signal?.throwIfAborted();
   const port = coreLoopbackPort(url);
   if (port === null) return null;
   for (const role of ["chat", "embedding"] as const) {
     // A record that is there but did not read is read again (ATO-2460).
-    const record = await readCoreRecordSettled(coreSessionPath(dataDir, role));
+    const record = await readCoreRecordSettled(coreSessionPath(dataDir, role), undefined, signal);
     if (!record || record.awaitingExit || String(record.port) !== port) continue;
     try {
-      if (!(await managedListenerAllowsCredentials(dataDir, record.port, undefined, record))) return null;
-      const session = await status(dataDir, role);
+      if (!(await managedListenerAllowsCredentials(dataDir, record.port, signal, record))) return null;
+      const session = await (signal ? status(dataDir, role, signal) : status(dataDir, role));
       if (!session) return null;
       // Status may refresh under its own operation lock. Never nest that call.
       return await withCoreOperation(dataDir, async () => {
+        signal?.throwIfAborted();
         const current = readCoreJson<CoreSessionRecord>(coreSessionPath(dataDir, role));
         if (!current || current.awaitingExit || current.pid !== session.pid || current.port !== session.port ||
             current.generation !== session.generation || current.model_id !== session.model_id ||
             current.model_path !== session.model_path || current.provider !== session.provider || current.api_key !== session.api_key ||
-            !(await managedListenerAllowsCredentials(dataDir, current.port, undefined, current))) return null;
+            !(await managedListenerAllowsCredentials(dataDir, current.port, signal, current))) return null;
         return typeof current.api_key === "string" && current.api_key ? current.api_key : null;
       }, { waitMs: 0 });
-    } catch { return null; }
+    } catch { signal?.throwIfAborted(); return null; }
   }
   return null;
 }
