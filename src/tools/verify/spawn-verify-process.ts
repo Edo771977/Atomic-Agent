@@ -17,7 +17,8 @@
  * keys, bot tokens or other secret-looking variables. A run's own `env`
  * still wins.
  */
-import { spawn, type ChildProcess } from "node:child_process";
+import { type ChildProcess } from "node:child_process";
+import { spawnAttestedCommand } from "../../sandbox/spawn-attested-command.js";
 
 import { canonicalVerifyCwd } from "./verify-canonical-cwd.js";
 import { activePolicy } from "../../policy/policy-active.js";
@@ -172,7 +173,7 @@ export function spawnVerifyProcess(
     ...buildCommandEnv(process.env),
     ...(options.network ? {} : networkBlockEnv()),
   }, options.env ?? {});
-  const child = spawn(wrapped.command, wrapped.args, {
+  const child = spawnAttestedCommand(wrapped.command, wrapped.args, {
     cwd,
     env: markAgentToolChild(sandboxed ? buildOsSandboxEnv(env) : env),
     detached,

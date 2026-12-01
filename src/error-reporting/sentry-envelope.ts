@@ -1,3 +1,4 @@
+import { isFailureOwner } from "./failure-owner.js";
 import { randomUUID } from "node:crypto";
 
 import { isUpstreamReason } from "./upstream-error-detail.js";
@@ -96,6 +97,8 @@ export function buildEnvelope(
   if (isUpstreamReason(reason)) tags.upstream_reason = reason;
   if (ev.upstreamErrorParam) tags.upstream_error_param = ev.upstreamErrorParam;
   if (ev.upstreamErrorCode) tags.upstream_error_code = ev.upstreamErrorCode;
+  // ATO-2419: person / ours / provider / unknown. Tag only.
+  if (isFailureOwner(ev.failureOwner)) tags.failure_owner = ev.failureOwner;
   // Context tags never re-group issues: they stay out of the fingerprint.
   if (ev.llmFailureTags) Object.assign(tags, ev.llmFailureTags);
   if (ev.cliFailureTags) Object.assign(tags, ev.cliFailureTags);

@@ -3,7 +3,7 @@
 Status: current
 Owner: src/error-reporting/
 
-An unhandled rejection from a closed loopback connection is omitted from reporting. An uncaught exception or a tool failure still reaches the usual error handler. For global socket failures, [socket diagnostics](socket-error.ts) classify the error code, peer and presence of an undici frame. Addresses and ports stay on this machine.
+An unhandled rejection from a closed loopback connection is omitted from reporting. In `serve`, an uncaught reset with a proven local peer writes a fixed line to stderr and keeps the server running. The CLI keeps its usual fatal handling, and individual request failures still reach their caller. For global socket failures, [socket diagnostics](socket-error.ts) classify the error code, peer and presence of an undici frame. Addresses and ports stay on this machine.
 
 Owns outbound error scrubbing/report envelopes and failure-safe delivery. Reports are opt-in: the runtime builds the Sentry client only when `analytics.errorReports` and `analytics.enabled` are both true and no kill switch (`DO_NOT_TRACK`, `ATOMIC_AGENT_ANALYTICS=off`, offline) is on (`buildRuntimeTelemetry`), and its reporter getter answers `null` while an incognito chat is open (`IncognitoSessions.anyOpen`, issue #29). Scrub credentials before external reports; local traces have a different privacy contract.
 
@@ -16,6 +16,8 @@ B7a3 adds provider-refusal reason, structural request path and code tags. Reason
 Prompt-budget and truncation tags report numeric token counts for the failed request (ATO-1678). Cut metadata adds only closed enums: cut_part (reasoning/tool_call/text) and cut_repeated (cut/loop); cutTool and raw response text never enter the envelope. Runtime excludes a model loop repeated after its truncation retry from capture, while trace, events and metrics remain; ordinary cuts still report. This #1981 filter is separate from the #1947 repeated-empty suppression still deferred to W31.
 
 [Grammar failure tags](grammar-failure-tag.ts) add `grammar_path` (`server_refused_grammar`, `server_refused_request`, `parse_failed`, `repair_failed`) to a `GrammarError` and, for `repair_failed`, `grammar_skipped` (`yes` / `no`), outside the fingerprint (ATO-2422).
+
+The `failure_owner` tag on an LLM HTTP refusal is one of `person`, `ours`, `provider` or `unknown`. Account attribution requires an HTTP(S) URL belonging to a known cloud provider and a matching status or structured provider code. A structured parameter or schema error can identify a request the agent built. Status 408 and 5xx identify provider failures. Other cases remain unknown. The tag is diagnostic and leaves the fingerprint and reporting decisions unchanged. [Ownership classifier](failure-owner.ts).
 
 Checks: `npx vitest run src/error-reporting` when tests are present; `npm run lint`; `npm run docs:check`.
 
