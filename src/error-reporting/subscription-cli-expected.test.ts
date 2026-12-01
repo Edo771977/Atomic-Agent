@@ -100,6 +100,16 @@ describe("captureError and a subscription CLI's account state (ATO-2417)", () =>
     expect(captured).toHaveLength(0);
   });
 
+  it.each(["uncaughtException", "unhandledRejection", "tool_failure"])(
+    "reports %s even with a confirmed CLI account error as its cause",
+    (source) => {
+      const { client, captured } = fakeClient();
+      const error = new Error("failed outside a turn", { cause: failure("Claude AI usage limit reached") });
+      captureError(client, error, { source });
+      expect(captured).toHaveLength(1);
+    },
+  );
+
   it("still reports an exit it cannot explain", () => {
     const { client, captured } = fakeClient();
     captureError(client, failure("Segmentation fault"), { source: "llm_failure", category: "tool" });

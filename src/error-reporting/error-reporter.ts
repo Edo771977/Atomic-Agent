@@ -71,7 +71,7 @@ export function captureError(
   if (isFusionStopError(err)) return;
   // A signed-out Claude Code or Codex, a spent plan limit, or a plan
   // without the CLI: the account's state, told in chat (ATO-2417).
-  if (isExpectedSubscriptionCliFailure(err)) return;
+  if (opts.source === "llm_failure" && isExpectedSubscriptionCliFailure(err)) return;
   const error =
     err instanceof Error
       ? err
