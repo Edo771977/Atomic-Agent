@@ -21,9 +21,8 @@ describe("tool_update over SSE: slide", () => {
   };
   const slide = { index: 2, count: 12, layout: "bullets", title: "Goals", bullets: ["Ship"], moved: 0, theme: "light" };
 
-  it("carries the slide next to the label", () => {
-    const [frame] = run({ type: "tool_progress", tool: "os.fs.write_pptx", fraction: 0.25, elapsedMs: 12, label: "Slide 3 of 12 (bullets): Goals", slide });
-    expect(frame).toMatchObject({ tool: "os.fs.write_pptx", fraction: 0.25, label: "Slide 3 of 12 (bullets): Goals", slide });
+  it("does not give a public event authority to send a slide or label", () => {
+    expect(run({ type: "tool_progress", tool: "os.fs.write_pptx", fraction: 0.25, elapsedMs: 12, label: "Slide 3 of 12 (bullets): Goals", slide })).toEqual([]);
   });
 
   it("leaves it out for another tool's progress, and sends nothing without extensions", () => {

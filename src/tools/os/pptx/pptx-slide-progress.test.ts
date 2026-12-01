@@ -10,11 +10,10 @@ import {
   THUMB_CHARS,
   slideProgressLabel,
   slideProgressOf,
-  slideReporter,
-  type PptxProgressUpdate,
 } from "./pptx-slide-progress.js";
 import { parseBullet, type PptxDeckSpec, type PptxSlideSpec } from "./pptx-spec.js";
 import { buildOsFsWritePptxTool } from "./write-pptx-tool.js";
+import { createOfficePublicationScope } from "../office/office-publication.js";
 
 /** ATO-2444: each slide of a deck, as it is laid out, for the chat to draw small. */
 const deck = (slides: PptxSlideSpec[]): Pick<PptxDeckSpec, "slides" | "theme" | "accentColor"> => ({
@@ -50,15 +49,7 @@ describe("slideProgressOf", () => {
   });
 });
 
-describe("slideReporter", () => {
-  it("is undefined without a sink, and a sink that throws never fails the build", () => {
-    expect(slideReporter(undefined, "s", deck([slide()]), Date.now())).toBeUndefined();
-    const report = slideReporter(() => { throw new Error("host gone"); }, "s", deck([slide()]), Date.now())!;
-    expect(() => report(layoutSlide(slide()), 0)).not.toThrow();
-  });
-});
-
-describe("os.fs.write_pptx: onProgress", () => {
+describe("os.fs.write_pptx: request-owned progress", () => {
   let dir: string;
   let gate: ApprovalGate;
   let prompts: ApprovalRequest[];
@@ -78,29 +69,31 @@ describe("os.fs.write_pptx: onProgress", () => {
   });
   const ctx = (): ToolContext => ({ workingDir: dir, sessionId: "s-p", stepIndex: 0, signal: new AbortController().signal });
 
-  it("reports every slide in order, before the approval prompt is raised", async () => {
-    const seen: { sessionId: string; update: PptxProgressUpdate; promptsSoFar: number }[] = [];
+  it("holds real layout previews until approval, then reports them in order", async () => {
+    const scope = createOfficePublicationScope("s-p", () => true, text => text);
+    const context = ctx(); context.officePublication = scope.forCall({ ...context, tool: "os.fs.write_pptx", batchIndex: 0 })!;
     const tool = buildOsFsWritePptxTool({
       approvals: gate,
       approvalRequired: true,
-      onProgress: (sessionId, update) => seen.push({ sessionId, update, promptsSoFar: prompts.length }),
     });
     const result = await tool.run(
       { path: "plan.pptx", slides: [{ title: "Plan", subtitle: "Team" }, { title: "Goals", bullets: ["Ship"] }, { title: "42%" }] },
-      ctx(),
+      context,
     );
     expect(result.status).toBe("ok");
-    expect(seen.map((s) => s.update.slide.index)).toEqual([0, 1, 2]);
-    expect(seen.map((s) => s.update.slide.layout)).toEqual(["title", "bullets", "big-number"]);
-    expect(seen.every((s) => s.sessionId === "s-p" && s.promptsSoFar === 0)).toBe(true);
-    expect(seen.map((s) => s.update.fraction)).toEqual([1 / 3, 2 / 3, 1]);
-    expect(seen[1]!.update.label).toBe("Slide 2 of 3 (bullets): Goals");
+    const seen = scope.takeSlides(200);
+    expect(seen.map(s => s.slide.index)).toEqual([0, 1, 2]);
+    expect(seen.map(s => s.slide.layout)).toEqual(["title", "bullets", "big-number"]);
+    expect(seen.map(s => s.fraction)).toEqual([1 / 3, 2 / 3, 1]);
+    expect(seen[1]!.label).toBe("Slide 2 of 3 (bullets): Goals");
+    expect(prompts).toHaveLength(1);
   });
 
   it("reports nothing for a deck refused before it is built", async () => {
-    const seen: unknown[] = [];
-    const tool = buildOsFsWritePptxTool({ approvals: gate, approvalRequired: true, onProgress: (_s, u) => seen.push(u) });
-    await expect(tool.run({ path: "bad.txt", slides: [{ title: "x" }] }, ctx())).rejects.toThrow(/\.pptx/);
-    expect(seen).toEqual([]);
+    const scope = createOfficePublicationScope("s-p", () => true, text => text);
+    const context = ctx(); context.officePublication = scope.forCall({ ...context, tool: "os.fs.write_pptx", batchIndex: 0 })!;
+    const tool = buildOsFsWritePptxTool({ approvals: gate, approvalRequired: true });
+    await expect(tool.run({ path: "bad.txt", slides: [{ title: "x" }] }, context)).rejects.toThrow(/\.pptx/);
+    expect(scope.takeSlides(200)).toEqual([]);
   });
 });

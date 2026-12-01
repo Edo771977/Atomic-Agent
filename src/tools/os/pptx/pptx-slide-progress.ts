@@ -1,93 +1,69 @@
 import type { LaidOutSlide } from "./pptx-layout.js";
 import type { PptxDeckSpec } from "./pptx-spec.js";
 
-/**
- * ATO-2444: what a host needs to draw one slide of a deck as a thumbnail
- * while `os.fs.write_pptx` builds it. The text is clipped here, once, so
- * a 200-slide deck never floods the stream with whole paragraphs; the
- * thumbnail shows a handful of short lines anyway.
- */
-
-/** Bullets a thumbnail shows; the slide may keep more. */
 export const THUMB_BULLETS = 6;
-/** Characters of a title, subtitle or bullet a thumbnail shows. */
 export const THUMB_CHARS = 80;
-
-/** The same shape as `ToolProgressSlide` on the agent's `tool_progress` event (agent-contract.ts). */
+export const THUMB_BYTES = 96;
+export const MAX_PROGRESS_EVENTS = 200;
+export const MAX_RAW_PROGRESS_BYTES = 2 * 1024 * 1024;
+export const MAX_PROGRESS_BYTES = 256 * 1024;
+export const MAX_SLIDE_BYTES = 2048;
+const layouts = new Set(["title", "bullets", "two-column", "quote", "big-number", "image-full", "chart"]);
+const themes = new Set(["light", "dark", "blue", "warm"]);
 export interface PptxSlideProgress {
-  index: number;
-  count: number;
-  layout: string;
-  title: string;
-  subtitle?: string;
-  bullets: string[];
-  visual?: "image" | "table" | "chart";
-  moved: number;
-  theme: string;
-  accent?: string;
+  index: number; count: number; layout: string; title: string; subtitle?: string;
+  bullets: string[]; visual?: "image" | "table" | "chart"; moved: number; theme: string; accent?: string;
+}
+export interface PptxProgressUpdate {
+  stepIndex: number; batchIndex: number; fraction: number; elapsedMs: number;
+  label: string; slide: PptxSlideProgress;
 }
 
-function clip(text: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length <= THUMB_CHARS ? flat : `${flat.slice(0, THUMB_CHARS - 1).trimEnd()}…`;
-}
-
-export function slideProgressOf(
-  laid: LaidOutSlide,
-  index: number,
-  spec: Pick<PptxDeckSpec, "slides" | "theme" | "accentColor">,
-): PptxSlideProgress {
+/** A bounded raw, closed projection, kept private until approval and emission.
+ * No image path, chart values, table cells, notes or callbacks enter the queue.
+ */
+export function captureSlideProgress(laid: LaidOutSlide, index: number, spec: Pick<PptxDeckSpec, "slides" | "theme" | "accentColor">): PptxSlideProgress {
+  const count = spec.slides.length;
   const { slide } = laid;
-  const visual =
-    slide.image !== undefined ? "image" : slide.table !== undefined ? "table" : slide.chart !== undefined ? "chart" : undefined;
-  return {
-    index,
-    count: spec.slides.length,
-    layout: laid.layout,
-    title: clip(slide.title),
-    ...(slide.subtitle === undefined ? {} : { subtitle: clip(slide.subtitle) }),
-    bullets: slide.bullets.slice(0, THUMB_BULLETS).map((b) => `${"  ".repeat(b.level)}${clip(b.text)}`),
-    ...(visual === undefined ? {} : { visual }),
-    moved: laid.moved,
-    theme: spec.theme,
-    ...(spec.accentColor === undefined ? {} : { accent: spec.accentColor }),
+  const strings = [slide.title, ...(slide.subtitle === undefined ? [] : [slide.subtitle]), ...slide.bullets.slice(0, THUMB_BULLETS).map(b => b.text)];
+  if (!Number.isSafeInteger(index) || index < 0 || count < 1 || count > MAX_PROGRESS_EVENTS || index >= count
+    || !layouts.has(laid.layout) || !themes.has(spec.theme) || !Number.isSafeInteger(laid.moved) || laid.moved < 0 || laid.moved > 40
+    || strings.some(text => typeof text !== "string" || text.length > 2000)) throw new Error("Invalid slide progress");
+  const visual = slide.image !== undefined ? "image" : slide.table !== undefined ? "table" : slide.chart !== undefined ? "chart" : undefined;
+  return { index, count, layout: laid.layout, title: slide.title,
+    ...(slide.subtitle === undefined ? {} : { subtitle: slide.subtitle }),
+    bullets: slide.bullets.slice(0, THUMB_BULLETS).map(b => `${"  ".repeat(Math.max(0, Math.min(3, b.level)))}${b.text}`),
+    ...(visual === undefined ? {} : { visual }), moved: laid.moved, theme: spec.theme,
+    ...(typeof spec.accentColor === "string" && /^[0-9a-f]{6}$/i.test(spec.accentColor) ? { accent: spec.accentColor } : {}),
   };
 }
 
-/** The running card's (and the terminal feed's) line for that slide: "Slide 3 of 12 (two-column): Goals". */
+/** Mask whole strings before whitespace normalization or either clipping limit. */
+export function clipProgressText(text: string, mask: (text: string) => string, indent = ""): string {
+  const clean = Buffer.from(mask(text)).toString("utf8").replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim();
+  if (clean.length + indent.length <= THUMB_CHARS && Buffer.byteLength(clean) + indent.length <= THUMB_BYTES) return indent + clean;
+  let out = "";
+  for (const point of clean) {
+    if (out.length + point.length > THUMB_CHARS - indent.length - 1 || Buffer.byteLength(out) + Buffer.byteLength(point) > THUMB_BYTES - indent.length - 3) break;
+    out += point;
+  }
+  return indent + out.trimEnd() + "…";
+}
+
+export function projectSlideProgress(raw: PptxSlideProgress, mask: (text: string) => string): PptxSlideProgress {
+  if (mask(raw.layout) !== raw.layout || mask(raw.theme) !== raw.theme || (raw.visual !== undefined && mask(raw.visual) !== raw.visual)) throw new Error("Withheld slide metadata");
+  return { index: raw.index, count: raw.count, layout: raw.layout, title: clipProgressText(raw.title, mask),
+    ...(raw.subtitle === undefined ? {} : { subtitle: clipProgressText(raw.subtitle, mask) }),
+    bullets: raw.bullets.map(text => {
+      const indent = /^ {0,6}/.exec(text)?.[0] ?? "";
+      return clipProgressText(text, mask, indent);
+    }), ...(raw.visual === undefined ? {} : { visual: raw.visual }), moved: raw.moved, theme: raw.theme,
+    ...(raw.accent === undefined || mask(raw.accent) !== raw.accent ? {} : { accent: raw.accent }),
+  };
+}
+export function slideProgressOf(laid: LaidOutSlide, index: number, spec: Pick<PptxDeckSpec, "slides" | "theme" | "accentColor">, mask: (text: string) => string = text => text): PptxSlideProgress {
+  return projectSlideProgress(captureSlideProgress(laid, index, spec), mask);
+}
 export function slideProgressLabel(progress: PptxSlideProgress): string {
   return `Slide ${progress.index + 1} of ${progress.count} (${progress.layout}): ${progress.title}`;
-}
-
-export interface PptxProgressUpdate {
-  fraction: number;
-  elapsedMs: number;
-  label: string;
-  slide: PptxSlideProgress;
-}
-
-/**
- * The build's `onSlide` for a tool with an `onProgress` sink, or
- * undefined without one. A sink that throws never fails the deck.
- */
-export function slideReporter(
-  onProgress: ((sessionId: string, update: PptxProgressUpdate) => void) | undefined,
-  sessionId: string,
-  spec: Pick<PptxDeckSpec, "slides" | "theme" | "accentColor">,
-  startedAt: number,
-): ((laid: LaidOutSlide, index: number) => void) | undefined {
-  if (onProgress === undefined) return undefined;
-  return (laid, index) => {
-    const slide = slideProgressOf(laid, index, spec);
-    try {
-      onProgress(sessionId, {
-        fraction: (index + 1) / slide.count,
-        elapsedMs: Math.max(0, Date.now() - startedAt),
-        label: slideProgressLabel(slide),
-        slide,
-      });
-    } catch {
-      // The deck is what was asked for; a host that cannot draw it changes nothing.
-    }
-  };
 }

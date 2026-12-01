@@ -62,6 +62,7 @@ import { claimScreenOverlay } from "../tools/os/screen/screen-overlay-hosts.js";
 import { buildSlowFirstTokenHint } from "./slow-first-token-hint.js";
 import { turnBudgetStopLine } from "../llm/reliability/turn-budget-error.js";
 import { officeFileFrame } from "./office-file-frame.js";
+import { createPptxProgressFrames, type PptxProgressFrames } from "./pptx-progress-frames.js";
 import { createOfficePublicationScope, isOfficeWriter, type OfficePublicationScope } from "../tools/os/office/office-publication.js";
 import { sessionBirthId } from "../session/session-state.js";
 import { maskSecrets, maskSecretsDeep } from "../error-reporting/secret-detector.js";
@@ -466,7 +467,9 @@ async function handleStream(
     const stored = ctx.runtime.sessionStore.load(env.session.id);
     return canReadSession(ctx, stored) && sessionBirthId(stored) === birth && !serveWithheld(ctx, stored)();
   }, path => maskSecrets(path, runtimeKnownSecrets(getConfig()))) : undefined;
-  const frames = buildStreamEventHook(sse, env, currentLlamaUrl, officeScope);
+  const slideFrames = officeScope ? createPptxProgressFrames(sse, { id: env.completionId, created: env.created, sessionId: env.session.id },
+    officeScope, text => maskSecrets(text, runtimeKnownSecrets(getConfig()))) : undefined;
+  const frames = buildStreamEventHook(sse, env, currentLlamaUrl, officeScope, slideFrames);
   // ATO-1027: what the turn is doing while no text shows, and a word
   // when a local model is slow to start. Extensions-only.
   const phases = env.request.extensionsEnabled
@@ -550,6 +553,7 @@ async function handleStream(
     // catch only fires for unclassified exceptions.
     error = err instanceof Error ? err : new Error(String(err));
   } finally {
+    slideFrames?.close();
     officeScope?.close();
     phases?.dispose();
     releaseProgress?.();
@@ -689,6 +693,7 @@ export function buildStreamEventHook(
   /** `localModels.url`, for the local-server failure codes. Test seam. */
   llamaUrl: () => string | null = currentLlamaUrl,
   officeScope?: OfficePublicationScope,
+  slideFrames?: PptxProgressFrames,
 ): (event: AgentLoopEvent) => void {
   /* Reply text already streamed as deltas: `turnStreamed` for the whole
      turn, `stepStreamed` since the current step began. A terminal
@@ -809,6 +814,7 @@ export function buildStreamEventHook(
         if (!env.request.extensionsEnabled) return;
         const resultCallId = toolCallId(stepIndex, inner.batchIndex);
         const status = toolResultStatus(inner.result);
+        if (status === "ok") slideFrames?.flushCall(stepIndex, inner.batchIndex);
         const resultArgs = openCallArgs.get(resultCallId);
         openCallArgs.delete(resultCallId);
         sse.writeEvent("tool_result", {
@@ -845,6 +851,7 @@ export function buildStreamEventHook(
             ? { approvals: inner.result.approvals }
             : {}),
         });
+        officeScope?.finishCall(stepIndex, inner.batchIndex);
       } else if (inner.type === "prompt_built") {
         /* ATO-42: the local prompt carried the chat's project instructions,
            and whether they were cut to PROJECT_SECTION_MAX_TOKENS, so a
@@ -1161,6 +1168,8 @@ export function buildStreamEventHook(
        "a call was parsed" and would draw a new card for every update.
        Extensions-only, like the rest. */
     if (event.type === "tool_progress") {
+      // PPTX previews come only from the private request/call capability.
+      if (event.tool === "os.fs.write_pptx") return;
       if (env.request.extensionsEnabled) {
         sse.writeEvent("tool_update", {
           object: "atomic.tool_update",
@@ -1169,8 +1178,6 @@ export function buildStreamEventHook(
           fraction: Number.isFinite(event.fraction) ? Math.min(Math.max(event.fraction, 0), 1) : 0,
           elapsed_ms: Number.isFinite(event.elapsedMs) ? Math.max(0, Math.round(event.elapsedMs)) : 0,
           label: event.label,
-          // ATO-2444: a slide os.fs.write_pptx laid out, for the chat to draw small.
-          ...(event.slide === undefined ? {} : { slide: event.slide }),
         });
       }
       return;

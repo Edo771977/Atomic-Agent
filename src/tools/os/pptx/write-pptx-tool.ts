@@ -22,20 +22,18 @@ import {
 import { buildPptx, type BuildPptxResult, type PptxImageInput } from "./pptx-build.js";
 import { OS_FS_WRITE_PPTX_CONTRACT } from "./pptx-contract.js";
 import { MAX_IMAGE_BYTES, sniffImage } from "./pptx-image.js";
-import { slideReporter, type PptxProgressUpdate } from "./pptx-slide-progress.js";
 import { parseDeckSpec, type PptxDeckSpec } from "./pptx-spec.js";
 import { MAX_DECK_IMAGE_BYTES } from "./pptx-budget.js";
 
 const TOOL = OS_FS_WRITE_PPTX_CONTRACT.name;
 
 /**
- * The option bag `os.fs.write` gets (`fsMutation` in `registerOsTools`),
- * plus ATO-2444's `onProgress`: each slide as it is laid out, before the
- * approval prompt, sent by the runtime as the agent's `tool_progress`.
+ * The same option bag `os.fs.write` gets (`fsMutation` in `registerOsTools`):
+ * restore and declared inputs decide whether a deck can be replaced.
+ * Progress uses the request-owned ToolContext capability, never a global
+ * emitter or arbitrary host callback in this option bag.
  */
-export type OsFsWritePptxOptions = FsDangerousToolOptions & {
-  onProgress?: (sessionId: string, update: PptxProgressUpdate) => void;
-};
+export type OsFsWritePptxOptions = FsDangerousToolOptions;
 
 /**
  * `os.fs.write_pptx`: a deck from a slide list, written in-process
@@ -52,7 +50,6 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
     async run(rawArgs, ctx) {
       ctx.signal.throwIfAborted();
       const spec = parseDeckSpec(rawArgs);
-      const onSlide = slideReporter(options.onProgress, ctx.sessionId, spec, Date.now());
       const absolute = resolveUserPath(spec.path, ctx.workingDir);
       const exists = await targetExists(absolute);
       if (exists && !spec.overwrite) {
@@ -83,7 +80,7 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
         if (refused !== null) return refuseInputReplacement(TOOL, refused);
       }
       const images = await loadImages(spec, ctx.workingDir, ctx.signal);
-      const built = await buildPptx({ spec, images, signal: ctx.signal, ...(onSlide === undefined ? {} : { onSlide }) });
+      const built = await buildPptx({ spec, images, signal: ctx.signal, ...(ctx.officePublication === undefined ? {} : { progress: ctx.officePublication }) });
 
       await requireFsApproval(
         options,
@@ -108,6 +105,7 @@ export function buildOsFsWritePptxTool(options: OsFsWritePptxOptions): ToolDefin
 
       ctx.signal.throwIfAborted();
       await checkDestinationVersion(absolute, destination);
+      ctx.officePublication?.approveSlides();
 
       // Re-read the unchanged approved file for the restore copy. A save
       // or replacement while the prompt was pending requires a fresh call.
