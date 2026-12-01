@@ -1,3 +1,4 @@
+import { observedModelKey } from "./measurement-identity.js";
 import type { WatchRecord } from "./worker-watch.js";
 import type { FusionRole } from "../../config/llm-run-mode-config.js";
 import type { CompletionUsage } from "../../llm/provider/completion-types.js";
@@ -244,7 +245,7 @@ export interface WorkerTaskResult {
   grammarSkipped?: true;
   usage?: CompletionUsage;
   /** Observed output tokens/time per completion, separate from usage and billing. */
-  generation?: { tokens: number; ms: number; basis?: "decode" | "request-wall" | "mixed" };
+  generation?: { tokens: number; ms: number; basis?: "decode" | "request-wall" | "mixed"; modelKey?: string };
   /**
    * Token counts of the completions that reported no `usage` (a
    * llama-server worker reports only its `timing` and `cacheHitTokens`),
@@ -471,6 +472,7 @@ export class WorkerRunCollector {
   private readonly now: () => number;
   private generationBasis: "decode" | "request-wall" | "mixed" | undefined;
   private generationModel: string | undefined;
+  private generationModelUnknown = false;
   private generationAmbiguous = false;
   /** Σ timing tokens of the completions without `usage` (issue #30). */
   private localTokens: WorkerLocalTokens | undefined;
@@ -636,6 +638,8 @@ export class WorkerRunCollector {
     if (completion.modelId) {
       if (this.generationModel !== undefined && this.generationModel !== completion.modelId) this.generationAmbiguous = true;
       this.generationModel = completion.modelId;
+    } else {
+      this.generationModelUnknown = true;
     }
     if (!Number.isFinite(this.genTokens + tokens) || !Number.isFinite(this.genMs + ms)) {
       this.generationAmbiguous = true;
@@ -768,7 +772,10 @@ export class WorkerRunCollector {
       ...(this.grammarSkipped ? { grammarSkipped: true as const } : {}),
       ...(this.usage ? { usage: this.usage } : {}),
       ...(!this.generationAmbiguous && this.genTokens > 0 && this.genMs > 0
-        ? { generation: { tokens: this.genTokens, ms: this.genMs, basis: this.generationBasis } } : {}),
+        ? { generation: { tokens: this.genTokens, ms: this.genMs, basis: this.generationBasis,
+          ...(!this.generationModelUnknown && this.generationModel !== undefined
+            ? { modelKey: observedModelKey(this.generationModel) } : {}),
+        } } : {}),
       ...(this.localTokens ? { localTokens: { ...this.localTokens } } : {}),
       // A sum that still carries the whole bill (`usage.costUsd`) needs
       // no split.

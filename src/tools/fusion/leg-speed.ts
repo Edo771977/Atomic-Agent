@@ -34,6 +34,8 @@ export interface LegSpeedSample {
   basis?: "decode" | "request-wall";
   /** Display only: aggregation can use an untruncated provider/model key. */
   label?: string;
+  /** Opaque identity of the consistently observed model, when known. */
+  modelKey?: string;
 }
 
 /** One leg's line in the readout. */
@@ -65,7 +67,7 @@ export function workerSpeedSample(
   if (typeof ms !== "number" || !Number.isFinite(ms) || ms < MIN_SPEED_SAMPLE_MS) {
     return null;
   }
-  return { tokens, ms, tasks: 1, ...(result.generation?.basis === undefined ? {} : { basis: result.generation.basis }) };
+  return { tokens, ms, tasks: 1, ...(result.generation?.modelKey === undefined ? {} : { modelKey: result.generation.modelKey }), ...(result.generation?.basis === undefined ? {} : { basis: result.generation.basis }) };
 }
 
 export function validSpeedSample(sample: LegSpeedSample): boolean {

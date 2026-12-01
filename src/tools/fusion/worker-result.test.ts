@@ -175,6 +175,16 @@ describe("W40.2a generation measurements", () => {
     collector.observe(changed);
     expect(finish(collector).generation).toBeUndefined();
   });
+
+  it("W40.2a R2 carries an opaque observation identity without persisting the raw model path", () => {
+    const collector = new WorkerRunCollector();
+    const event = decode(60, 2_000);
+    if (event.type === "llm_event" && event.event.type === "llm_completed") event.event.completion.modelId = "/private/model/shared.gguf";
+    collector.observe(event);
+    const generation = finish(collector).generation;
+    expect(generation).toMatchObject({ modelKey: expect.stringMatching(/^[a-f0-9]{64}$/) });
+    expect(JSON.stringify(generation)).not.toContain("/private/");
+  });
 });
 
 describe("WorkerRunCollector", () => {

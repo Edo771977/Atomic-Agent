@@ -141,10 +141,10 @@ const TASKS = [
 ];
 
 describe("W40.2a measured worker throughput", () => {
-  function measured(options: Parameters<FusionDelegateDeps["runTurn"]>[2], modelId: string, predictedMs = 2_000) {
+  function measured(options: Parameters<FusionDelegateDeps["runTurn"]>[2], modelId: string | null, predictedMs = 2_000, tokens = 60) {
     options.eventHook?.({ type: "llm_event", event: { type: "llm_completed", completion: {
       content: "", reasoningContent: "", stop: true, truncated: false, cacheHitTokens: 0, slotId: 0, modelId,
-      timing: { promptMs: 0, predictedMs, promptTokens: 0, predictedTokens: 60 },
+      timing: { promptMs: 0, predictedMs, promptTokens: 0, predictedTokens: tokens },
     } } });
     options.eventHook?.({ type: "llm_event", event: { type: "assistant_reply", text: "Complete." } });
   }
@@ -160,6 +160,50 @@ describe("W40.2a measured worker throughput", () => {
     expect(result.summary).toContain("base:shared");
     expect(result.summary).toContain("reviewer:shared");
     expect(result.summary).toContain("(decode)");
+  });
+
+  it("W40.2a R2 separates observed model identities behind one automatic alias", async () => {
+    const budget = new FusionTurnBudget(() => 0); budget.begin("s-parent");
+    let response = "vendor/fast";
+    const tool = buildFusionDelegateTool(deps({ turnBudget: budget, workerSupportsSlotAffinity: () => false,
+      resolveRunMode: () => fusionMode({ workerProviderId: "openrouter", workerModel: "openrouter/auto" }),
+      runTurn: async (_session, _brief, options) => { measured(options, response, 2_000, response === "vendor/fast" ? 60 : 4); return turnResult(); },
+    }));
+    await tool.run({ tasks: [{ id: "fast", instructions: "Read" }] }, ctx());
+    response = "vendor/slow";
+    await tool.run({ tasks: [{ id: "slow", instructions: "Read" }] }, ctx());
+    const speeds = budget.speeds("s-parent");
+    expect(speeds.map(speed => speed.tokensPerSecond).sort((a, b) => a - b)).toEqual([2, 30]);
+    expect(new Set(speeds.map(speed => speed.label)).size).toBe(2);
+    expect(speeds.every(speed => speed.tasks === 1)).toBe(true);
+  });
+
+  it.each([
+    ["shared-" + "x".repeat(90) + "-one", "shared-" + "x".repeat(90) + "-two"],
+    ["/private-one/shared.gguf", "/private-two/shared.gguf"],
+  ])("W40.2a R2 preserves distinct safe labels for %s and %s", async (one, two) => {
+    const budget = new FusionTurnBudget(() => 0); budget.begin("s-parent");
+    let configured = one;
+    const tool = buildFusionDelegateTool(deps({ turnBudget: budget,
+      resolveRunMode: () => fusionMode({ workerProviderId: "same", workerModel: configured, workerPinModel: configured }),
+      runTurn: async (_session, _brief, options) => { measured(options, configured); return turnResult(); },
+    }));
+    await tool.run({ tasks: [{ id: "one", instructions: "Read" }] }, ctx());
+    configured = two;
+    await tool.run({ tasks: [{ id: "two", instructions: "Read" }] }, ctx());
+    const labels = budget.speeds("s-parent").map(speed => speed.label);
+    expect(labels).toHaveLength(2);
+    expect(labels[0]).not.toBe(labels[1]);
+    expect(labels.every(label => label.length <= 240 && !label.includes("/private-") && !/[\r\n]/.test(label))).toBe(true);
+  });
+
+  it("W40.2a R2 omits an automatic alias without an observed model identity", async () => {
+    const budget = new FusionTurnBudget(() => 0); budget.begin("s-parent");
+    await buildFusionDelegateTool(deps({ turnBudget: budget,
+      resolveRunMode: () => fusionMode({ workerProviderId: "openrouter", workerModel: "openrouter/auto" }),
+      runTurn: async (_session, _brief, options) => { measured(options, null); return turnResult(); },
+    })).run({ tasks: [{ id: "unknown", instructions: "Read" }] }, ctx());
+    expect(budget.speeds("s-parent")).toEqual([]);
   });
 
   it.each(["replaced", "ended"])("does not write late measurements into a %s owning turn", async change => {

@@ -107,6 +107,7 @@ import {
 } from "./task-tree.js";
 import { newFusionRunId, type FusionRunRecorder, type FusionRunStore } from "./run-checkpoint.js";
 import { cleanModelLabel, outcomeRowFor, type FusionOutcomeJournal } from "./outcome-journal.js";
+import { measuredLegIdentity } from "./measurement-identity.js";
 import { renderLegSpeedLine, workerSpeedSample } from "./leg-speed.js";
 import {
   outcomeLogPath,
@@ -2116,7 +2117,8 @@ export function buildFusionDelegateTool(
             const sample = awaitsExpansion(result) ? null : workerSpeedSample(result);
             if (sample !== null) {
               const label = `${cleanModelLabel(outcomeLabel(providerId))}:${cleanModelLabel(outcomeLabel(result.model ?? model))}`;
-              speedMeasurements.note(JSON.stringify([providerId, result.model ?? model, sample.basis ?? "decode"]), { ...sample, label });
+              const identity = measuredLegIdentity(providerId, result.model ?? model, label, sample.modelKey);
+              if (identity !== null) speedMeasurements.note(JSON.stringify([identity.key, sample.basis ?? "decode"]), { ...sample, label: identity.label });
             }
           },
         };
