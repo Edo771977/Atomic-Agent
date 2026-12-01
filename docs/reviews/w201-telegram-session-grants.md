@@ -3,7 +3,7 @@
 Status: current
 Owner: src/channels/
 
-Candidate port of upstream #1859 for issue #233. No real Telegram sends, provider calls or model runs were performed. Tests use synthetic requests, fake bot APIs and disposable state. Follow-ups #1922 and #1938 are not imported. This work does not close the broader consent/runtime deferrals #235 and #266, change existing REST approval authority, or add permanent grants.
+Candidate port of upstream #1859 for issue #233, frozen locally for independent C2 review before any push or PR. No real Telegram sends, provider calls or model runs were performed. Tests use synthetic requests, fake bot APIs and disposable state. Follow-ups #1922 and #1938 are not imported. This work does not close the broader consent/runtime deferrals #235 and #266, change existing REST approval authority, or add permanent grants.
 
 ## Source and fork map
 
@@ -25,6 +25,8 @@ Both fork commits retain their individual `cherry picked from commit` trailers. 
 | `src/channels/telegram/approval-bridge-grants.test.ts` | Imported including the separate source typing fix; same explicit host harness dependency |
 
 Initial checkout: `origin/main` at `bd3e738378a6f1f647b7a23c88ecb8998da7da59`. Integrated main: `5fbd35727f2649fde99582715831562105cda4ea`, via `8b92936caa296a46feb7e20cba25fd44e64c4acd`. The added main commits concern subscription reporting and the provenance census; they do not supply Telegram grants. The feature remains separate from W21.1/#1820.
+
+Final integrated main is `9ca97b8ab7e9dddabe7cb073c38ad6d4d7db09f0` (#367), via `3f091941a2e5b2eb092855409ddc24acc411a290`. Its Fusion throughput delta changes neither Telegram nor ApprovalGate. The manifest merge preserves both features' registrations; the triage delta against that main changes only the #1859 source row. Production code has not changed since the three adaptation commits above; subsequent local work only merges main and records documentation/test registration.
 
 ## Adaptations and observed fail-before checks
 
@@ -51,16 +53,18 @@ Existing one-off answers and saved-rule choices are preserved, including a one-o
 The focused command on the integrated candidate was:
 
 ```text
-node node_modules/vitest/vitest.mjs run src/channels/telegram src/approval src/runtime/composition/runtime-approval-pending.test.ts src/runtime/cross-session-policy.test.ts src/tools/os/fs/fs-input-guard.test.ts src/tools/os/fs/fs-input-consent.test.ts src/tools/os/fs/fs-masked-secret-guard.test.ts --configLoader native --maxWorkers=1
+node node_modules/vitest/vitest.mjs run src/channels/telegram src/approval src/runtime/composition/runtime-approval-pending.test.ts src/runtime/cross-session-policy.test.ts src/tools/os/fs/fs-input-guard.test.ts src/tools/os/fs/fs-input-consent.test.ts src/tools/os/fs/fs-masked-secret-guard.test.ts scripts/run-windows-core-tests.test.ts --configLoader native --maxWorkers=1
 ```
 
-Result: 70 files passed, 1,040 tests passed and 2 skipped on Windows. The skips remain visible; no exclusion, quarantine, timeout or test-typecheck allowance was added. The Windows manifest registers the eight bridge/gate/channel files as whole-file critical tests. No global suite was run.
+Final result on integrated main #367: 71 files passed, 1,048 tests passed and 2 skipped on Windows, including all 8 manifest tests. The earlier run before #367 passed 1,040 tests in 70 files, with the same 2 skips and the manifest separately passing its then 6 tests. The skips remain visible; no exclusion, quarantine, timeout or test-typecheck allowance was added. The Windows manifest registers the eight bridge/gate/channel files as whole-file critical tests. No global suite was run.
 
-The two skipped tests are the existing POSIX permission checks for an unreadable Telegram lockfile and failed unlink on this Windows host. The manifest regression passes all 6 tests. Static gates pass: `npm run lint`, `npm run imports:check` (2,903 modules, 12,159 local edges, zero runtime cycles/exceptions), `npm run typecheck:tests` (5,859 roots, 136 test TSX, 663 existing debt diagnostics, no new errors) and `npm run docs:check` (443 active files, 21 instruction files). Local raw logs are retained outside the checkout in `w201-evidence-20261201`.
+The two skipped tests are the existing POSIX permission checks for an unreadable Telegram lockfile and failed unlink on this Windows host. Static gates pass: `npm run lint`, `npm run imports:check` (2,906 modules, 12,168 local edges, zero runtime cycles/exceptions), `npm run typecheck:tests` (5,863 roots, 136 test TSX, 663 existing debt diagnostics, no new errors) and `npm run docs:check`. Local raw logs are retained outside the checkout in `w201-evidence-20261201`.
 
 ## Frozen W21.1 integration check
 
 PR #405 was inspected at `958c59833ea9fd392de39daa27399db707044ce8`, separately from its author's reported results. `git merge-tree --write-tree 8b92936caa296a46feb7e20cba25fd44e64c4acd 958c59833ea9fd392de39daa27399db707044ce8` succeeds with tree `9422ea92bd3f689b52c8c0f8217c257cb3449d0c`. A separate detached worktree materializes exactly that tree at local-only synthetic commit `4a253389c79187b646147c07204efd020c2a9760`. No #405 production code is imported into this PR, and its author checkout is untouched.
+
+After integrating main #367, `git merge-tree --write-tree 3f091941a2e5b2eb092855409ddc24acc411a290 958c59833ea9fd392de39daa27399db707044ce8` also succeeds, now with tree `8d94d5b6e805f0bec92c2b70700ae3e5b270cc63`. The same private worktree was advanced to local-only commit `f0560a389daba8111287c7841f11fb0fcd189744`, with that exact production tree and the same four added test cases. The final five-file command below was rerun on this combination: 228/228 pass in one worker. Neither text compatibility nor the other author's 125 tests is substituted for this run.
 
 The combined map, inbound handler, channel, bridge-security and session-fork files pass 228 tests, including four added local integration cases. Those four cases use the public fake-bot inbound/callback handlers, a real ApprovalGate, the real `/fork` handler and a disposable SQLite SessionStore. They cover normal owner DM and private topic, after either a genuine session grant or an externally ended request: a fork changes session/birth, preserves origin/topic and releases the parent route; it has no parent grant, asks again and requires its own offered button. Replaying the parent's old button leaves the new request pending. The fork itself is exercised between turns, not by assuming an unreachable busy-turn admission.
 
