@@ -411,7 +411,7 @@ export function runSlashCommand(
   if (result.queueMove) {
     // ATO-2476: `/queue next` / `/queue move` reorder what is parked.
     const line = queueMoveLine(result.queueMove, state.queuedMessages, (from, to) =>
-      callbacks.onQueueMoveRequested?.(from, to) ?? false);
+      callbacks.onQueueMoveRequested?.(from, to, { sessionId: state.session.sessionId, queued: state.queuedMessages }) ?? false);
     dispatch({ type: "runtime_info", line });
     dispatch({ type: "system_message", text: line });
   }

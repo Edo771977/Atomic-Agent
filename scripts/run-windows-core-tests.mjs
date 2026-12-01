@@ -236,6 +236,8 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/tui/commands/queue-move-command.test.ts',
+  'src/tui/queue-order.test.ts',
   'src/llm/provider/subscription-cli/vendor-node-options.test.ts',
   'src/llm/provider/subscription-cli/vendor-proxy-secrets.test.ts',
   'src/llm/provider/subscription-cli/vendor-operating-env.test.ts',

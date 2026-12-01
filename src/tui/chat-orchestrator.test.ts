@@ -180,11 +180,15 @@ describe("ChatOrchestrator message queue", () => {
     orchestrator.sendMessage("parked-a");
     orchestrator.sendMessage("parked-b");
     orchestrator.sendMessage("parked-c");
-    expect(orchestrator.moveQueued(2, 0)).toBe(true);
+    const snapshot = { sessionId: "s1", queued: ["parked-a", "parked-b", "parked-c"] };
+    expect(orchestrator.moveQueued(2, 0, { ...snapshot, sessionId: "another-chat" })).toBe(false);
+    expect(orchestrator.moveQueued(2, 0, { ...snapshot, queued: ["old", "parked-b", "parked-c"] })).toBe(false);
+    expect(orchestrator.moveQueued(2, 0, snapshot)).toBe(true);
     expect(queueSnapshots(actions).at(-1)).toEqual(["parked-c", "parked-a", "parked-b"]);
     const published = queueSnapshots(actions).length;
-    expect(orchestrator.moveQueued(0, 0)).toBe(false);
-    expect(orchestrator.moveQueued(5, 0)).toBe(false);
+    const current = { ...snapshot, queued: queueSnapshots(actions).at(-1)! };
+    expect(orchestrator.moveQueued(0, 0, current)).toBe(false);
+    expect(orchestrator.moveQueued(5, 0, current)).toBe(false);
     expect(queueSnapshots(actions).length).toBe(published);
 
     first.resolve();

@@ -1,3 +1,8 @@
+export interface QueueSnapshot {
+  readonly sessionId: string | null;
+  readonly queued: readonly string[];
+}
+
 /**
  * Reordering the parked-message queue (ATO-2476). Pure: `ChatOrchestrator`
  * owns the queue and the steer watermark and calls this.

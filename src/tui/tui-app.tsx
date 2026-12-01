@@ -1,3 +1,4 @@
+import type { QueueSnapshot } from "./queue-order.js";
 import { ContextChip } from "./context/context-chip.js";
 import { UsageReadout, usageReadoutLabel } from "./context/usage-readout.js";
 import {
@@ -324,7 +325,7 @@ export interface TuiAppCallbacks {
    * `/queue move`, ATO-2476). False when the orchestrator's queue has no
    * such message or place.
    */
-  onQueueMoveRequested?(from: number, to: number): boolean;
+  onQueueMoveRequested?(from: number, to: number, expected: QueueSnapshot): boolean;
   /**
    * Fold a message into the turn already running (`steer` mode). The
    * orchestrator falls back to the queue when the runtime refuses —

@@ -428,7 +428,7 @@ describe("/queue", () => {
       }) as never,
       stubCallbacks({ onQueueMoveRequested }),
     );
-    expect(onQueueMoveRequested).toHaveBeenCalledWith(1, 0);
+    expect(onQueueMoveRequested).toHaveBeenCalledWith(1, 0, { sessionId: state.session.sessionId, queued: state.queuedMessages });
     expect(messages).toContain("queue: message 2 goes next");
   });
 
