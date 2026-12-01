@@ -175,7 +175,9 @@ export function parseOutcomeRow(line: string): FusionOutcomeRow | null {
   ) {
     return null;
   }
-  if (row.tokensPerSecond !== undefined &&
+  const hasSpeedMetadata = row.tokensPerSecond !== undefined || row.speedBasis !== undefined ||
+    row.speedProviderId !== undefined || row.speedIdentity !== undefined;
+  if (hasSpeedMetadata &&
     (typeof row.tokensPerSecond !== "number" || !Number.isFinite(row.tokensPerSecond) || row.tokensPerSecond <= 0 ||
       (row.speedBasis !== undefined && row.speedBasis !== "decode" && row.speedBasis !== "request-wall") ||
       (row.speedProviderId !== undefined && (typeof row.speedProviderId !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(row.speedProviderId))) ||

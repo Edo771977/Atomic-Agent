@@ -62,6 +62,22 @@ describe("fusion outcome log (ATO-949)", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it.each([{ synthetic: true }, "decode", "guessed", null, ["decode"]])("W40.2a R6 strips orphan speedBasis %j while preserving the legacy outcome", speedBasis => {
+    const legacy = row({ outputTokens: 42, role: "review", costUsd: 0.02 });
+    const parsed = parseOutcomeRow(JSON.stringify({ ...legacy, speedBasis }));
+    expect(parsed).toEqual(legacy);
+  });
+
+  it("W40.2a R6 removes orphan speed metadata during real journal compaction", () => {
+    const path = join(dir, "fusion-outcomes.jsonl");
+    const legacy = row({ at: 1, outputTokens: 42, role: "review", costUsd: 0.02 });
+    writeFileSync(path, `${JSON.stringify({ ...legacy, speedBasis: { synthetic: true } })}\n${"x".repeat(3_000)}\n`);
+    const log = new FusionOutcomeJournal({ path, maxBytes: 2_000 });
+    log.append(row({ at: 2 }));
+    expect(log.read()).toEqual([legacy, row({ at: 2 })]);
+    expect(readFileSync(path, "utf8")).not.toContain("speedBasis");
+  });
+
   it("sizes a task by its brief length and declared files", () => {
     expect(outcomeSize(200, 0)).toBe("small");
     expect(outcomeSize(1_499, 1)).toBe("small");
