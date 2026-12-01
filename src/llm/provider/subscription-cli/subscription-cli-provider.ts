@@ -211,6 +211,8 @@ export class SubscriptionCliProvider implements LlmProvider {
     }
 
     const verdict = await this.preflight(request.signal);
+    request.signal?.throwIfAborted();
+    this.refuseWhenOffline();
     const args = this.descriptor.streamArgs(this.argsInput(request));
     // A failed run's message gets the outdated sentence in front (ATO-1685).
     const lines = noteOutdatedOnThrow(
