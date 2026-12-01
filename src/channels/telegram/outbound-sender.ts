@@ -77,6 +77,7 @@ export interface TelegramApi {
       /** Forum topic to deliver into, when the chat has topics. */
       threadId?: number;
     },
+    withheld?: () => boolean,
   ): Promise<unknown>;
 
   /**

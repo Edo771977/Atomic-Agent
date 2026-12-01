@@ -1,3 +1,6 @@
+import { basename } from "node:path";
+import { AttachmentWithheld, readReplyAttachment } from "../reply-attachment-bytes.js";
+import { TELEGRAM_DOCUMENT_UPLOAD_LIMIT_BYTES, TELEGRAM_PHOTO_UPLOAD_LIMIT_BYTES } from "./outbound-attachments.js";
 import type { Transformer } from "grammy";
 
 import type { InboundCallbackUpdate } from "./approval-bridge.js";
@@ -364,14 +367,14 @@ export const defaultGrammyBotFactory: BotFactory = async (token, hooks) => {
     }
     return new Uint8Array(await res.arrayBuffer());
   };
-  // Outbound files go through grammy's `InputFile` so the adapter
-  // streams the file from disk; the rest of the channel only ever
-  // handles paths.
   const sendFile = async (
     chatId: number,
     file: { path: string; kind: "photo" | "video" | "document"; threadId?: number },
+    withheld?: () => boolean,
   ): Promise<unknown> => {
-    const input = new grammy.InputFile(file.path);
+    const bytes = await readReplyAttachment(file.path, file.kind === "photo" ? TELEGRAM_PHOTO_UPLOAD_LIMIT_BYTES : TELEGRAM_DOCUMENT_UPLOAD_LIMIT_BYTES);
+    if (withheld?.()) throw new AttachmentWithheld();
+    const input = new grammy.InputFile(bytes, basename(file.path));
     // A file answering a question asked in a forum topic belongs in
     // that topic, same as the text reply.
     const other =

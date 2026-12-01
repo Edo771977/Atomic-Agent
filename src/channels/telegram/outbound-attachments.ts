@@ -16,6 +16,7 @@
  * announcing it.
  */
 
+import { AttachmentWithheld } from "../reply-attachment-bytes.js";
 import { stat } from "node:fs/promises";
 import { basename, extname } from "node:path";
 
@@ -44,6 +45,7 @@ export interface SendAttachmentsOptions {
   threadId?: number;
   /** Absolute paths, as validated by the `reply` tool. */
   paths: ReadonlyArray<string>;
+  withheld?: () => boolean;
   logger?: TelegramLogger;
 }
 
@@ -87,6 +89,7 @@ export async function sendAttachments(
   const result: SendAttachmentsResult = { sent: 0, failed: [] };
   const sendFile = opts.api.sendFile;
   for (const path of opts.paths) {
+    if (opts.withheld?.()) break;
     if (!sendFile) {
       result.failed.push({
         path,
@@ -115,14 +118,16 @@ export async function sendAttachments(
     }
     const kind = classifyOutboundFile(path, bytes);
     try {
+      if (opts.withheld?.()) break;
       await sendFile.call(opts.api, opts.chatId, {
         path,
         kind,
         ...(opts.threadId === undefined ? {} : { threadId: opts.threadId }),
-      });
+      }, opts.withheld);
       result.sent += 1;
       continue;
     } catch (err) {
+      if (err instanceof AttachmentWithheld) break;
       if (kind === "document") {
         result.failed.push({ path, reason: scrubErrorMessage(err) });
         opts.logger?.warn("telegram: attachment send failed", {
@@ -144,13 +149,15 @@ export async function sendAttachments(
       });
     }
     try {
+      if (opts.withheld?.()) break;
       await sendFile.call(opts.api, opts.chatId, {
         path,
         kind: "document",
         ...(opts.threadId === undefined ? {} : { threadId: opts.threadId }),
-      });
+      }, opts.withheld);
       result.sent += 1;
     } catch (err) {
+      if (err instanceof AttachmentWithheld) break;
       result.failed.push({ path, reason: scrubErrorMessage(err) });
       opts.logger?.warn("telegram: attachment send failed", {
         chatId: opts.chatId,

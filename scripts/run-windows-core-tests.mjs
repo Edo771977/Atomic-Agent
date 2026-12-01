@@ -262,6 +262,7 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/tools/read-scope/reply-attachments.test.ts',
   'src/tui/commands/keys-help.test.ts',
   'src/tui/commands/queue-move-command.test.ts',
   'src/tui/queue-order.test.ts',
