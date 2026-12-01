@@ -217,7 +217,7 @@ const SAFE_CODES: ReadonlySet<string> = new Set([
   "invalid_value", "invalid_request_error", "invalid_parameter", "unsupported_parameter",
   "unsupported_value", "context_length_exceeded", "model_not_found", "insufficient_quota",
   "invalid_json_schema", "string_above_max_length", "rate_limit_exceeded",
-  "content_policy_violation", "authentication_error", "permission_denied",
+  "content_policy_violation", "API_KEY_INVALID", "authentication_error", "permission_denied",
   "INVALID_ARGUMENT", "FAILED_PRECONDITION", "RESOURCE_EXHAUSTED", "NOT_FOUND",
   "PERMISSION_DENIED", "UNAUTHENTICATED", "OUT_OF_RANGE", "UNIMPLEMENTED",
   "INTERNAL", "UNAVAILABLE", "DEADLINE_EXCEEDED", "CANCELLED", "UNKNOWN",

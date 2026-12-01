@@ -638,17 +638,17 @@ describe("scrubError failure_owner (ATO-2419)", () => {
     return Object.assign(new Error("humanized"), { name: "TransportError", status, url, cause });
   }
 
-  it("reads Gemini's 400 for a bad key as the person's", () => {
+  it("keeps ownership unknown for a Gemini 400 that names the key only in prose", () => {
     const raw =
       '[{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}]';
     const ev = scrubError(refusal(400, raw), { source: "llm_failure", category: "transport" });
     expect(ev.upstreamReason).toBe("key_refused");
-    expect(ev.failureOwner).toBe("person");
+    expect(ev.failureOwner).toBe("unknown");
   });
 
-  it("reads a tool result out of order as ours", () => {
+  it("reads a structured request parameter refusal as ours", () => {
     const raw =
-      '{"error":{"message":"messages.5: `tool_use` ids were found without `tool_result` blocks immediately after","type":"invalid_request_error"}}';
+      '{"error":{"message":"messages.5: `tool_use` ids were found without `tool_result` blocks immediately after","type":"invalid_request_error","code":"invalid_parameter"}}';
     const ev = scrubError(refusal(400, raw, "https://api.anthropic.com/v1/chat/completions"), {
       source: "llm_failure",
       category: "transport",
