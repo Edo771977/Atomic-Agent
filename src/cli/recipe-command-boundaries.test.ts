@@ -80,13 +80,15 @@ describe("recipe inspection file and transport boundaries", () => {
     fs.writeFileSync(file, GOOD + " ".repeat(RECIPE_FILE_MAX_BYTES - Buffer.byteLength(GOOD)));
     expect((await inspect(["check", file])).code).toBe(0);
   });
-  it("rejects a special-file snapshot before opening it", async () => {
+  it("rejects a special-file snapshot without reading it", async () => {
     vi.mocked(fs.statSync).mockImplementation(((path, options) => {
       const stat = real.statSync(path, options);
       return String(path) === file ? Object.assign(Object.create(stat), { isFile: () => false, size: 0 }) : stat;
     }) as typeof fs.statSync);
+    vi.mocked(fs.fstatSync).mockImplementation(((fd, options) => Object.assign(Object.create(real.fstatSync(fd, options)), { isFile: () => false, size: 0 })) as typeof fs.fstatSync);
     expect((await inspect(["check", file])).code).toBe(1);
-    expect(vi.mocked(fs.openSync).mock.calls.filter(([path]) => String(path) === file)).toEqual([]);
+    expect(fs.readSync).not.toHaveBeenCalled();
+    expect(vi.mocked(fs.readFileSync).mock.calls.filter(([path]) => String(path) === file)).toEqual([]);
   });
   it("rechecks the opened descriptor and closes it when its type changed", async () => {
     vi.mocked(fs.fstatSync).mockImplementation(((fd, options) => Object.assign(Object.create(real.fstatSync(fd, options)), { isFile: () => false })) as typeof fs.fstatSync);
