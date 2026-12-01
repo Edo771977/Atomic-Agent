@@ -116,6 +116,13 @@ const outdated: CliVersionVerdict = {
 };
 
 describe("noteOutdatedCli (ATO-1685)", () => {
+  it("preserves main's expected plan refusal without outdated advice or a report flag", () => {
+    const plan = new SubscriptionCliInvocationError("inert account plan refusal", null, "plan_required");
+    noteOutdatedCli(plan, outdated);
+    expect(plan.message).toBe("inert account plan refusal");
+    expect((plan as unknown as { cliVersionOutdated?: boolean }).cliVersionOutdated).toBeUndefined();
+  });
+
   it("puts the sentence in front of a failed run and flags it", () => {
     const err = new SubscriptionCliInvocationError('"claude" exited with code 1: no output', 1);
     noteOutdatedCli(err, outdated);
