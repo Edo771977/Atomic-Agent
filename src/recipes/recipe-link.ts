@@ -72,6 +72,14 @@ export function parseRecipeLink(raw: string): RecipeParseResult {
   if (text.length > RECIPE_LINK_MAX_LENGTH) return { ok: false, error: `The link is too long (over ${RECIPE_LINK_MAX_LENGTH} characters).` };
   if (!text.toLowerCase().startsWith("atomicagent://")) return { ok: false, error: "Not an atomicagent:// link." };
   if (CONTROL_RE.test(text)) return { ok: false, error: "The link holds control characters." };
+  // URL and URLSearchParams replace malformed text/UTF-8 with U+FFFD. Validate
+  // before either conversion; an intentionally encoded U+FFFD remains valid.
+  if (/[\uD800-\uDFFF]/u.test(text)) return { ok: false, error: "The link is not well-formed Unicode." };
+  try {
+    decodeURIComponent(text);
+  } catch {
+    return { ok: false, error: "The link has invalid percent-encoded UTF-8." };
+  }
   let url: URL;
   try {
     url = new URL(text);

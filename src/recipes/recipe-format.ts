@@ -96,7 +96,9 @@ export function parseRecipe(text: string): RecipeParseResult {
     else {
       // YAML.parse emits warnings directly, outside the CLI's safe reporting.
       // Inspect a document instead; do not use logLevel:silent (it drops errors).
-      const doc = parseDocument(body, { prettyErrors: false });
+      // Validate every mapping key before toJS can stringify collections and
+      // emit a process warning, including nested or aliased collection keys.
+      const doc = parseDocument(body, { prettyErrors: false, stringKeys: true });
       if (doc.errors.length > 0) throw doc.errors[0];
       if (doc.warnings.length > 0) throw doc.warnings[0];
       data = doc.toJS({ maxAliasCount: 100 });

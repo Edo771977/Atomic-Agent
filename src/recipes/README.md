@@ -13,7 +13,7 @@ The fork exposes only inert inspection utilities. The CLI does not open a protoc
 
 ## Link
 
-[recipe-link.ts](recipe-link.ts): `recipeToLink` makes `atomicagent://recipe/open?title=..&description=..&prompt=..&param=key=default`, the shape the desktop opens, and refuses a link over 8192 characters or with invisible characters. A param's description stays in the file. `parseRecipeLink` reads such a link back with the desktop parser's shape rules and then the file rules. Nothing is downloaded: a v1 recipe travels inside its link.
+[recipe-link.ts](recipe-link.ts): `recipeToLink` makes `atomicagent://recipe/open?title=..&description=..&prompt=..&param=key=default`, the shape the desktop opens, and refuses a link over 8192 characters or with invisible characters. A param's description stays in the file. `parseRecipeLink` checks Unicode and percent-encoded UTF-8 before the URL parser can replace invalid input, then applies the desktop parser's shape rules and the file rules. A correctly encoded intentional U+FFFD remains valid. Nothing is downloaded: a v1 recipe travels inside its link.
 
 ## Content check
 
@@ -29,7 +29,7 @@ File paths are for the operator's terminal. A CLI launched from an agent tool ha
 
 Other URI schemes and UNC/device path spellings are refused before a reader. There is no application network transport or OS URI-opening call. Ordinary filesystem mounts/aliases remain OS behavior when the operator explicitly names a file; this does not certify mount locality. Human reports display hidden/control characters visibly; JSON escapes non-ASCII code units while preserving the exact decoded recipe, findings and scan identifier. Stored recipe text is not silently rewritten.
 
-YAML document errors and warnings (including unknown tags) are rejected as returned data before conversion; they do not emit process warnings outside the report. Alias conversion retains its 100-reference expansion bound and multiple-document errors remain refused. Parsers validate untrusted text first; check/render/serialization helpers consume a validated `Recipe`. Unknown fields (including inherited-name link keys), malformed Unicode and invalid cyclic/non-scalar metadata return validation errors. The regex scanner stays a heuristic. B1, approvals, read/input protection, dispatch and cancellation continue to govern any later turn independently.
+YAML document errors and warnings (including unknown tags) are rejected as returned data before conversion. Every mapping key must be a string scalar at parse time, so conversion cannot stringify a collection key and emit a process warning outside the report. Alias conversion retains its 100-reference expansion bound and multiple-document errors remain refused. Parsers validate untrusted text first; check/render/serialization helpers consume a validated `Recipe`. Unknown fields (including inherited-name link keys), malformed Unicode and invalid cyclic/non-scalar metadata return validation errors. The regex scanner stays a heuristic. B1, approvals, read/input protection, dispatch and cancellation continue to govern any later turn independently.
 
 ## Verification
 
