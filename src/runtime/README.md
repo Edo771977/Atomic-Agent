@@ -21,6 +21,14 @@ This area owns runtime assembly and ownership. Read [AGENTS.md](AGENTS.md) befor
 
 ## Ownership and dependencies
 
+An opted-in HTTP turn may pass an ephemeral Office publication scope explicitly
+through runTurn, the loop, step and batch dispatcher. It follows the existing
+FIFO and never enters model/provider requests or a worker's independent turn.
+Only builtin writer completions can attach opaque per-invocation receipts;
+the owning HTTP stream consumes them after fresh visibility/birth checks.
+Settling or cancelling the request closes this scope; it grants no reads,
+approvals or persistent trust. [Scope](../tools/os/office/office-publication.ts).
+
 Plain completions, side questions and prompt enhancement run each logical call in a fresh Privacy Shield archive. Their policy/fallback partitions remain stable, and concurrent callers cannot restore each other's placeholders. Session-title generation uses the same request scope; ordinary chat turns retain their session archives. See [Privacy Shield](../privacy/README.md).
 
 Compaction (including memory flush), next-step, risk and browser extraction, memory reflection/rewriting/linking/voting/reconciliation, each consolidator cluster and each skill-eval judge case also own fresh per-call archives. Side questions use this same scope, including draft and overlapping calls, with one archive per request. Stored and live read taint resolve the same originating chat ID across auxiliary routing prefixes. A successful rollback or rewind releases the chat archive after the new history is saved.
@@ -86,3 +94,5 @@ W17.1 shares [the rewind service](session-rewind-service.ts) between HTTP and th
 Rewind fingerprints include a digest of the session birth as well as the transcript. A preview from a deleted birth cannot authorize a reimport with the same id, rows, timestamps and copies. The birth id itself is not exposed. Older fingerprints require a fresh preview.
 
 The link-attempt seam closes an internal request-local completion boundary immediately after successful transport, before synchronous settlement, usage meters and optional history writes. It captures the registered observer's own clock directly, before later trace/presenter I/O. The hook is omitted from provider requests and reads no provider timestamp. Its failure cannot skip accounting; failed or abandoned streams emit no successful boundary. Owner/birth/privacy capture, synchronous history and count-once completion paths stay in place.
+
+A smaller known local link still goes through prepareForLink and its window guard before either unary or streamed send; same/larger local windows retain the built prompt. This reconstruction preserves the private R10 completion hook. Settlement and history remain synchronous after the successful transport boundary.

@@ -44,6 +44,8 @@ W10.2b partially imports upstream #1947 with `cherry-pick -x`: the repair notice
 
 W10.3 imports upstream #1862/#1879 with source trailers after W10.2b/#365. The fork bounds the breaker summary to one completion, keeps cancellation and cost/step metadata, requires complete text-call evidence for that summary and leaves finalReport authorization unchanged. Unparsed tagged output cannot dispatch recovered text calls; native provenance is recorded only after the actual adapter accepts it. Independently supplied native calls retain truthful receipts, and quoted fences must match. The HTTP loop_stopped frame uses the existing token/chat/taint boundaries. [Source map, scope and test-first evidence](../reviews/w103-loop-reply.md).
 
+W10.3a imports all three source commits of upstream #1981 after #375. Cut notices distinguish reasoning, tool arguments and text, while retry/cap/cancellation budgets stay unchanged. Consecutive cuts use the previous attempt without losing the original raised-cap provenance. Only a repeated truncated model loop is omitted from capture; canonical transport/grammar/tool failures still report and traces/events remain. External tags are closed enums, with no cut tool name or raw response. The #1947 repeated-empty filter remains deferred to W31. [Source map and test-first evidence](../reviews/w103a-truncation.md).
+
 W40.1 (upstream #1615, TypeScript SDK) is deferred at a verified Windows startup prerequisite. The real built sidecar exits successfully without reading or answering a ping because its direct-entry guard compares a module URL with a noncanonical argv path. This deferral imports no SDK source, build or tests; sidecar main/router, runTurn/executeTurn, C1/Fusion ownership and tool-child/CLI restrictions remain unchanged. The isolated client rehearsal does not establish real-sidecar usability. [Offline proof and reopening conditions](../reviews/w401-typescript-sdk.md).
 
 These imports are new commits, so GitHub's "commits behind" count against upstream does not go down. The triage is the reference for what is imported.
@@ -128,7 +130,7 @@ C2a keeps upstream #1570 deferred. Its candidate retains unbounded archived answ
 
 W14.2 imports upstream #1848 with `-x`, retaining the fork's privacy exclusions before text reads, cache admission and results. Writes, deletion and store close invalidate the prepared picker cache; other connections are checked by revision, including same-timestamp visibility changes. Preparation, eligibility checks and lowercasing yield between batches, including with 5,000 loaded sessions. The TUI cache stays in memory; the existing SQLite FTS stores eligible current lines only. Deferred #1570 variants and #281 export work are unchanged. Local writes refresh one ID; external revisions recheck admission while reusing unchanged text, including during partial builds. Build-owned admission prevents lost rows and duplicate IDs. Double FTS failure requests a global rebuild; checkpoints and insert-only writes notify. [Evidence](../reviews/w142-session-index.md); [third review](../reviews/w142-third-review.md).
 
-W14.3 imports both upstream #1911 commits separately with `cherry-pick -x`. Trash is excluded from query matches and searchable hit reads; stale saves and checkpoints preserve its stored flag, including equal-clock moves. The mutation requires admin, checks private/incognito visibility before transcript loading, and runs under the turn controller plus an immediate store transaction. Existing incremental search invalidation remains; previousReplies #1570/#282 is still deferred.
+W14.3 imports both upstream #1911 commits separately with `cherry-pick -x`. Trash is excluded from query matches and searchable hit reads; stale saves and checkpoints preserve its stored flag, including equal-clock moves. The mutation requires admin, checks private/incognito visibility before transcript loading, and runs under the turn controller plus an immediate store transaction. W14.3a imports #1969 with `-x`: normal summary pages, pins and pending rail entries exclude Trash/nonpublic chats before list admission; `/sessions --deleted` lists public Trash summaries and `--restore` rechecks birth, Trash event, scope and live-turn ownership under lock. The already stronger #341 paged implicit export/handoff selection and per-birth tombstones are retained, including incognito isolation. Numeric restores use the list actually shown in that chat birth and refuse without it, so external reordering cannot change the selected chat. New public projections also exclude legacy incognito arrays before previews and LIMIT. Existing incremental search invalidation remains; previousReplies #1570/#282 is still deferred. [24-file reconciliation and fail-before evidence](../reviews/w143a-trash-followup.md).
 
 ## Chosen folders and file search
 
@@ -317,6 +319,10 @@ The HTTP MCP endpoint from upstream #1705 remains deferred in B3. Its transport 
 
 ## Crawling a site
 
+W33.3 brings the embedded IPv4 checks from upstream #2022. The fork additionally blocks the entire NAT64 and 6to4 prefixes, and crawl remains static for every caller. Fetch retains its existing public DNS rotation, per-hop pinning for curl and per-step egress checks. [Web tool boundaries](../../src/tools/os/web/README.md).
+
+W33.4 ports upstream #2131. The fork checks reply attachments against the same protected files and read scope as other file readers at dispatch, then uploads from the admitted real path on Telegram and Discord. Channel egress grants and size limits apply at delivery. [Reply attachment boundaries](../../src/tools/README.md).
+
 B7b1 imports upstream #1714 gzip sitemaps and start redirects. A start move that changes host requires both the site-name check and the exact validated public DNS address set of the start host. On the current host, public DNS rotation is allowed; every request/retry still rejects an entire answer containing a private address and pins curl to the freshly checked public set. Every URL passes offline, organization policy, project egress and URL-data consent before transport, including robots, sitemap and cached-page reuse. Sitemap admission is capped at 2,000,000 decompressed bytes. Automatic crawl JavaScript rendering remains deferred. [Review](../reviews/b7b1-crawl.md), [review corrections](../reviews/b7b1-review-followup.md).
 
 ## Folder constraints for confidential data
@@ -356,6 +362,10 @@ The [sixth PR 281 review](../reviews/b7a-281-review6.md) charges harmless and re
 ## Provider refusal reports
 
 B7a3 imports upstream #1727 refusal tags, with a stricter closed vocabulary for provider error codes. Structural paths cannot carry user-chosen names; offline, reporting opt-out and incognito suppress delivery as before. [Review](../reviews/b7a3-provider-refusals.md).
+
+## Docker self-host
+
+W41.1 (upstream #1640, candidate awaiting independent review) imports both source commits separately with `cherry-pick -x`. The template keeps the owner credential in the existing protected `/data/serve-api.key` and passes only its path to the unchanged CLI. Compose has no owner environment/dotenv input, publishes only host loopback and keeps dedicated data/work volumes. The image uses a verified Node digest, signed Debian snapshot and lockfile install with lifecycle scripts disabled. The health check skips the model probe. The dedicated real-image gate checks UID/tools/authentication, SQLite persistence, signal/reaping, offline operation and filtered context. No Docker socket or personal state is mounted; #235/#266 remain unresolved boundaries. [Usage](self-host.md); [source mapping and proof](../reviews/w411-docker-self-host.md).
 
 ## Security and reliability
 
@@ -402,7 +412,9 @@ Child process environment filtering depends on the launcher. The shell builder n
 
 ## PowerPoint slide layouts
 
-W18.1 ports both upstream #1807 commits separately with `cherry-pick -x`: seven slide layouts, automatic selection and overflow to notes. The fork preserves approved destinations, declared inputs, image read scope/taint and restore behavior, and rejects oversized post-layout notes, aggregate text/images and expanded ZIP parts instead of truncating content. Cancellation prevents publication. Adjacent exclusive temporary files still publish with rename, without requiring hard links; the existing final filesystem race window and Windows ACL limits remain explicit. W18.1a #1976, W18.1b #2070 and W18.1c #2071 wait for sequential review/merge. [Source mapping, failing controls and limits](../reviews/w181-slide-layouts.md).
+W18.1 ports both upstream #1807 commits separately with `cherry-pick -x`: seven slide layouts, automatic selection and overflow to notes. The fork preserves approved destinations, declared inputs, image read scope/taint and restore behavior, and rejects oversized post-layout notes, aggregate text/images and expanded ZIP parts instead of truncating content. Cancellation prevents publication. Adjacent exclusive temporary files still publish with rename, without requiring hard links; the existing final filesystem race window and Windows ACL limits remain explicit. W18.1 is merged in #364; W18.1b #2070 and W18.1c #2071 wait, in order, for the preceding slice to merge. [Source mapping, failing controls and limits](../reviews/w181-slide-layouts.md).
+
+W18.1a ports #1976 separately with `cherry-pick -x`. Office file cards require a completed builtin publication and a request-owned receipt, bound to the real chat birth, turn and call generation. Only that opted-in SSE stream may consume it, once, after fresh auth/visibility/egress checks. Paths are bounded and masked before transmission; paths changed by masking are omitted. No file read, grant, new route or event-bus broadcast is added. Source summaries, args and serializable MCP results cannot attest publication. The slice awaits independent review/merge; #2070/#2071 have not started. [Source mapping and proof](../reviews/w181a-office-file-frames.md).
 
 ## Chat document export
 

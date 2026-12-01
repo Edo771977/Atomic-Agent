@@ -1,0 +1,162 @@
+{
+  "status": "candidate-awaiting-independent-review",
+  "base": "40f11f9a73c93a26904d9ddc5531f7ce207655ad",
+  "sourceToFork": {
+    "de83437eff77b0cabd0752d3d048a66588869338": "5e1c51ee761a2ec208e036d14ad379fd560e7c71",
+    "daf2a96c77d5882c2bb9a029afe13a4383b39413": "9cd9eb766d80f977528a3c3438a2f1143419cf75"
+  },
+  "baseImage": "node:25.7.0-bookworm-slim@sha256:e07427bc8f075386eafa62c1ddab758815f1fd11dd8eaacb61919e8b09ab00b3",
+  "imagePlatform": "linux/amd64",
+  "nativeGate": {
+    "image": "atomic-w411:self-host-20261201",
+    "checks": [
+      {
+        "name": "real image build",
+        "passed": true,
+        "elapsedMs": 80672
+      },
+      {
+        "name": "actual filtered context excludes state and credentials",
+        "passed": true,
+        "elapsedMs": 6666
+      },
+      {
+        "name": "inert offline fixture with real SQLite state",
+        "passed": true,
+        "elapsedMs": 2182
+      },
+      {
+        "name": "network-disabled runtime boots with UID/tools/auth and protected key",
+        "passed": true,
+        "elapsedMs": 3633
+      },
+      {
+        "name": "configured Docker healthcheck reports healthy without a model",
+        "passed": true,
+        "elapsedMs": 2779
+      },
+      {
+        "name": "existing named-token roles and revocation keep their scopes",
+        "passed": true,
+        "elapsedMs": 671
+      },
+      {
+        "name": "tini adopts and reaps a real orphan",
+        "passed": true,
+        "elapsedMs": 872
+      },
+      {
+        "name": "SIGTERM exits cleanly and restart retains key/work/chat",
+        "passed": true,
+        "elapsedMs": 3261
+      },
+      {
+        "name": "no owner value in logs/metadata and no outbound attempt",
+        "passed": true,
+        "elapsedMs": 325
+      },
+      {
+        "name": "shim refusal precedes key access or state initialization and preserves markers",
+        "passed": true,
+        "elapsedMs": 7165
+      },
+      {
+        "name": "published socket binds host loopback only",
+        "passed": true,
+        "elapsedMs": 3341
+      }
+    ],
+    "cleanup": [
+      "w411-4140e107-c3f-published",
+      "w411-4140e107-c3f-negative-5",
+      "w411-4140e107-c3f-negative-4",
+      "w411-4140e107-c3f-negative-3",
+      "w411-4140e107-c3f-negative-2",
+      "w411-4140e107-c3f-runtime",
+      "w411-4140e107-c3f-init",
+      "w411-4140e107-c3f-work",
+      "w411-4140e107-c3f-data"
+    ],
+    "platform": "win32",
+    "imageId": "sha256:6bc49901aef8dd69e29770b3f61291599809c6c08b2733dd03f510193131b567",
+    "contextFiles": 3224,
+    "runtime": {
+      "node": "v25.7.0",
+      "uid": 1000,
+      "packages": "ca-certificates\t20250419~deb12u2\ngit\t1:2.39.5-0+deb12u3\nripgrep\t13.0.0-4+b2\ntini\t0.19.0-1+b3\n"
+    }
+  },
+  "nativeCommand": "node scripts/self-host-smoke.mjs --image atomic-w411:self-host-20261201 --build-ca <trusted-public-ca.pem> --output <evidence>",
+  "composeConfig": "docker compose --project-name w411-config-audit-20261201 config --format json: host_ip=127.0.0.1, named /data and /work volumes, no environment/env_file",
+  "checks": {
+    "npm ci": "pass",
+    "lint": "pass",
+    "imports:check": "pass; 2837 modules, 11908 local edges, zero cycles/exceptions",
+    "typecheck:tests": "pass; 5694 roots, no new errors against 665 explicit diagnostics",
+    "scripts typecheck": "pass",
+    "docs:check": "pass; 427 active documents",
+    "template/fork/manifest focused": "17 passed",
+    "current focused": "89 passed, 5 skipped, zero failures across 7 files, one worker"
+  },
+  "windowsFocused": {
+    "files": 11,
+    "passed": 149,
+    "failed": 5,
+    "skipped": 5,
+    "baselineFailedNames": [
+      "atag http tokens (ATO-583) accepts --role=<role>",
+      "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it",
+      "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error",
+      "refuses token management from an agent tool child",
+      "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+    ],
+    "base": "fb3763f975f64e03520bc95d6c158fd6621875ff"
+  },
+  "baseline": {
+    "commit": "fb3763f975f64e03520bc95d6c158fd6621875ff",
+    "files": 2,
+    "passed": 49,
+    "failed": 5,
+    "sameFailures": true,
+    "productionSrcChanged": false
+  },
+  "notRun": [
+    "full configured suite",
+    "other image architectures",
+    "remote-model/browser/GPU/channel operation",
+    "independent byte-for-byte two-build comparison",
+    "remote dedicated workflow before PR publication"
+  ],
+  "limits": [
+    "#235 inherited-owner boundary unchanged",
+    "#266 command-boundary limits unchanged",
+    "no Docker socket/host home/host PID namespace mounted",
+    "optional public CA is build-only; TLS verification enabled"
+  ],
+  "initialBase": "fb3763f975f64e03520bc95d6c158fd6621875ff",
+  "integrationCommit": "3b40945c307aad0c77a5ed5aab82023dbadb3c2e",
+  "currentFocusedCommand": "npx vitest run scripts/self-host-template.test.ts scripts/self-host-fork.test.ts scripts/run-windows-core-tests.test.ts src/cli/serve-args.test.ts src/cli/serve-api-key.test.ts src/cli/serve-api-key-input.test.ts src/cli/serve-key-boundaries.test.ts --maxWorkers=1",
+  "shimAdmission": {
+    "markerValues": [
+      "1",
+      "0",
+      ""
+    ],
+    "markerUnchanged": true,
+    "markedStateAccesses": 0,
+    "keyCreated": false,
+    "sentinelUnchanged": true,
+    "stateFilesAfter": [
+      "existing-sentinel"
+    ],
+    "unknownOption": "full default serve arguments plus --w411-unknown; no key access or state write",
+    "testedBeforeProductionChange": "Existing early refusal already passed; this follow-up strengthens the behavioral gate without changing the shim."
+  },
+  "cleanup": {
+    "containers": 7,
+    "volumes": 2,
+    "ownershipChecked": true,
+    "removed": true,
+    "retained": "Local built image, BuildKit cache and external evidence; no global prune."
+  }
+}

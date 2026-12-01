@@ -216,6 +216,7 @@ export function createRuntimeTurnService(
     taskMaxDurationMs?: number;
     taskMaxCostUsd?: number;
     toolFilter?: (name: string) => boolean;
+    officePublicationScope?: import("../../tools/os/office/office-publication.js").OfficePublicationScope;
     memoryReadOnly?: boolean;
     toolRole?: ToolRole;
     reasoningEffort?: ReasoningEffort;
@@ -224,6 +225,7 @@ export function createRuntimeTurnService(
     reasoningBudgetTokens?: number;
     interactive?: boolean;
   }) => ({
+    ...(runOptions.officePublicationScope ? { officePublicationScope: runOptions.officePublicationScope } : {}),
     // A person is watching this chat: a model that runs out of memory
     // is restarted only after they say so (ATO-334).
     ...(runOptions.interactive === true ? { localOutOfMemory: "ask" as const } : {}),
@@ -723,6 +725,7 @@ export function createRuntimeTurnService(
       taskMaxDurationMs?: number;
       taskMaxCostUsd?: number;
       toolFilter?: (name: string) => boolean;
+      officePublicationScope?: import("../../tools/os/office/office-publication.js").OfficePublicationScope;
       /** See `RunTurnOptions.memoryReadOnly` (a `skill eval` run). */
       memoryReadOnly?: boolean;
       toolRole?: ToolRole;
@@ -1286,6 +1289,7 @@ export function createRuntimeTurnService(
       taskMaxDurationMs?: number;
       taskMaxCostUsd?: number;
       toolFilter?: (name: string) => boolean;
+      officePublicationScope?: import("../../tools/os/office/office-publication.js").OfficePublicationScope;
       /** See `RunTurnOptions.memoryReadOnly` (a `skill eval` run). */
       memoryReadOnly?: boolean;
       toolRole?: ToolRole;
