@@ -1,0 +1,428 @@
+{
+  "base": "dfe1e54754a7527c9c87f1bdb7a96e3b7754a050",
+  "environment": {
+    "platform": "Windows",
+    "node": "v26.13.1",
+    "npm": "11.20.0"
+  },
+  "network": "synthetic signed bodies; fetch forbidden in ingress tests; no Linear account/service used",
+  "reports": {
+    "before": {
+      "passed": 3,
+      "failed": 0,
+      "skipped": 0,
+      "suiteErrors": [
+        "channels/linear/linear-ingress.test.ts"
+      ],
+      "tests": {
+        "channels/linear/linear-activation-held.test.ts": {
+          "passed": [
+            "keeps Linear unregistered until session, credentials, taint and publication gates are integrated",
+            "does not ship the candidate's credential resolver, autonomous listener, turn dispatcher or comment approvals",
+            "does not add an unauthenticated Linear listener or configuration/status route"
+          ]
+        }
+      }
+    },
+    "upstreamRed": {
+      "passed": 2,
+      "failed": 36,
+      "skipped": 0,
+      "suiteErrors": [],
+      "tests": {
+        "channels/linear/linear-activation-held.test.ts": {
+          "passed": [
+            "keeps Linear unregistered until session, credentials, taint and publication gates are integrated",
+            "does not add an unauthenticated Linear listener or configuration/status route"
+          ],
+          "failed": [
+            "does not ship the candidate's credential resolver, autonomous listener, turn dispatcher or comment approvals"
+          ]
+        },
+        "channels/linear/linear-ingress.test.ts": {
+          "failed": [
+            "admits only inert framed data, partitioned by organization, actor, issue and thread",
+            "does not accept an alternative listener path: /linear/webhook",
+            "does not accept an alternative listener path: /api/webhooks/linear-fixture",
+            "does not accept an alternative listener path: /webhooks/foreign",
+            "does not accept an alternative listener path: /webhooks/linear-fixture/",
+            "does not accept an alternative listener path: /webhooks/linear-fixture?extra=1",
+            "refuses an unauthenticated body without an event: undefined",
+            "refuses an unauthenticated body without an event: 00",
+            "refuses an unauthenticated body without an event: gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+            "refuses an unauthenticated body without an event: 0000000000000000000000000000000000000000000000000000000000000000",
+            "checks body size before authentication and JSON parsing",
+            "refuses a stale or malformed signed timestamp: 1799999939999",
+            "refuses a stale or malformed signed timestamp: 1800000060001",
+            "refuses a stale or malformed signed timestamp: 1800000000000",
+            "refuses a stale or malformed signed timestamp: null",
+            "refuses a stale or malformed signed timestamp: 1800000000000.5",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"organizationId\":\"foreign-org\"}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"actor\":{\"id\":\"stranger\",\"type\":\"user\"}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"actor\":{\"id\":\"owner-fixture\",\"type\":\"integration\"}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"actor\":{\"id\":\"owner-fixture\\n\",\"type\":\"user\"}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"data\":{\"id\":\"comment-fixture\",\"issueId\":\"issue-fixture\",\"userId\":\"stranger\",\"body\":\"@agent summarize this issue\",\"issue\":{\"title\":\"Artificial issue\"}}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"data\":{\"id\":\"comment-fixture\",\"issueId\":\"issue-fixture\",\"body\":\"@agent summarize this issue\",\"issue\":{\"title\":\"Artificial issue\"}}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"data\":{\"id\":\"comment-fixture\",\"issueId\":\"issue-fixture\",\"userId\":\"owner-fixture\",\"body\":\"@agent summarize this issue\",\"issue\":{\"title\":\"Artificial issue\"},\"botActor\":{\"id\":\"external-app\"}}}",
+            "does not consume deduplication space on an invalid actor",
+            "does not trust a changed unsigned delivery header to admit the same signed event twice",
+            "deduplicates an event id even if the body and signature change",
+            "retains replay protection at the inclusive timestamp boundary",
+            "does not evict an unexpired authenticated event when capacity is full",
+            "does not mix independent configured organizations or bindings",
+            "bounds framing and neutralizes an injected chat-template marker",
+            "ignores nonmentions, own comments and unsupported signed events",
+            "ignores assignment by default and admits only an explicit transition to the pinned viewer",
+            "distinguishes successive authenticated assignment transitions but deduplicates each delivery",
+            "fails closed for malformed configuration without echoing values"
+          ]
+        }
+      }
+    },
+    "edgeRed": {
+      "passed": 58,
+      "failed": 1,
+      "skipped": 0,
+      "suiteErrors": [],
+      "tests": {
+        "channels/linear/linear-activation-held.test.ts": {
+          "passed": [
+            "keeps Linear unregistered until session, credentials, taint and publication gates are integrated",
+            "does not ship the candidate's credential resolver, autonomous listener, turn dispatcher or comment approvals",
+            "does not add an unauthenticated Linear listener or configuration/status route"
+          ]
+        },
+        "channels/linear/linear-ingress.test.ts": {
+          "passed": [
+            "admits only inert framed data, partitioned by organization, actor, issue and thread",
+            "does not accept an alternative listener path: /linear/webhook",
+            "does not accept an alternative listener path: /api/webhooks/linear-fixture",
+            "does not accept an alternative listener path: /webhooks/foreign",
+            "does not accept an alternative listener path: /webhooks/linear-fixture/",
+            "does not accept an alternative listener path: /webhooks/linear-fixture?extra=1",
+            "refuses an unauthenticated body without an event: undefined",
+            "refuses an unauthenticated body without an event: 00",
+            "refuses an unauthenticated body without an event: gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+            "refuses an unauthenticated body without an event: 0000000000000000000000000000000000000000000000000000000000000000",
+            "checks body size before authentication and JSON parsing",
+            "refuses a stale or malformed signed timestamp: 1799999939999",
+            "refuses a stale or malformed signed timestamp: 1800000060001",
+            "refuses a stale or malformed signed timestamp: 1800000000000",
+            "refuses a stale or malformed signed timestamp: null",
+            "refuses a stale or malformed signed timestamp: 1800000000000.5",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"organizationId\":\"foreign-org\"}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"actor\":{\"id\":\"stranger\",\"type\":\"user\"}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"actor\":{\"id\":\"owner-fixture\",\"type\":\"integration\"}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"actor\":{\"id\":\"owner-fixture\\n\",\"type\":\"user\"}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"data\":{\"id\":\"comment-fixture\",\"issueId\":\"issue-fixture\",\"userId\":\"stranger\",\"body\":\"@agent summarize this issue\",\"issue\":{\"title\":\"Artificial issue\"}}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"data\":{\"id\":\"comment-fixture\",\"issueId\":\"issue-fixture\",\"body\":\"@agent summarize this issue\",\"issue\":{\"title\":\"Artificial issue\"}}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"data\":{\"id\":\"comment-fixture\",\"issueId\":\"issue-fixture\",\"userId\":\"owner-fixture\",\"body\":\"@agent summarize this issue\",\"issue\":{\"title\":\"Artificial issue\"},\"botActor\":{\"id\":\"external-app\"}}}",
+            "does not consume deduplication space on an invalid actor",
+            "does not trust a changed unsigned delivery header to admit the same signed event twice",
+            "deduplicates an event id even if the body and signature change",
+            "retains replay protection at the inclusive timestamp boundary",
+            "does not evict an unexpired authenticated event when capacity is full",
+            "does not mix independent configured organizations or bindings",
+            "bounds framing and neutralizes an injected chat-template marker",
+            "ignores nonmentions, own comments and unsupported signed events",
+            "ignores assignment by default and admits only an explicit transition to the pinned viewer",
+            "distinguishes successive authenticated assignment transitions but deduplicates each delivery",
+            "fails closed for malformed configuration without echoing values",
+            "keeps future-dated deliveries until the entire signed freshness window expires",
+            "bounds accepted events per minute independently of unsigned header ids",
+            "fails closed when the caller's clock moves backwards",
+            "takes an immutable snapshot of the configured identity, binding and handles",
+            "returns no executable authority and never uses an external transport in a tool child"
+          ],
+          "failed": [
+            "refuses a negative signed timestamp even near the Unix epoch"
+          ]
+        },
+        "channels/linear/linear-mention.test.ts": {
+          "passed": [
+            "mentionsAgent finds a plain @handle anywhere in the comment, any case",
+            "mentionsAgent finds a Linear profile link mention",
+            "mentionsAgent ignores emails, longer handles and comments without a mention",
+            "mentionsAgent matches any configured handle",
+            "stripAgentMention leaves only the request",
+            "stripAgentMention keeps line breaks of a multi-line request",
+            "readLinearMentions defaults to agent and drops invalid handles"
+          ]
+        },
+        "channels/linear/linear-signature.test.ts": {
+          "passed": [
+            "verifyLinearSignature accepts the hex HMAC-SHA256 of the exact body",
+            "verifyLinearSignature refuses a signature made with another secret",
+            "verifyLinearSignature refuses when the body changed after signing",
+            "verifyLinearSignature refuses a missing or malformed header",
+            "verifyLinearSignature never matches with an empty secret",
+            "checkLinearTimestamp accepts a timestamp inside the window, either side of now",
+            "checkLinearTimestamp refuses a stale delivery (a replay)",
+            "checkLinearTimestamp refuses a missing or non-numeric timestamp"
+          ]
+        }
+      }
+    },
+    "contextRed": {
+      "passed": 0,
+      "failed": 2,
+      "skipped": 41,
+      "suiteErrors": [],
+      "tests": {
+        "channels/linear/linear-ingress.test.ts": {
+          "skipped": [
+            "admits only inert framed data, partitioned by organization, actor, issue and thread",
+            "does not accept an alternative listener path: /linear/webhook",
+            "does not accept an alternative listener path: /api/webhooks/linear-fixture",
+            "does not accept an alternative listener path: /webhooks/foreign",
+            "does not accept an alternative listener path: /webhooks/linear-fixture/",
+            "does not accept an alternative listener path: /webhooks/linear-fixture?extra=1",
+            "refuses an unauthenticated body without an event: undefined",
+            "refuses an unauthenticated body without an event: 00",
+            "refuses an unauthenticated body without an event: gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+            "refuses an unauthenticated body without an event: 0000000000000000000000000000000000000000000000000000000000000000",
+            "checks body size before authentication and JSON parsing",
+            "refuses a stale or malformed signed timestamp: 1799999939999",
+            "refuses a stale or malformed signed timestamp: 1800000060001",
+            "refuses a stale or malformed signed timestamp: 1800000000000",
+            "refuses a stale or malformed signed timestamp: null",
+            "refuses a stale or malformed signed timestamp: 1800000000000.5",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"organizationId\":\"foreign-org\"}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"actor\":{\"id\":\"stranger\",\"type\":\"user\"}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"actor\":{\"id\":\"owner-fixture\",\"type\":\"integration\"}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"actor\":{\"id\":\"owner-fixture\\n\",\"type\":\"user\"}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"data\":{\"id\":\"comment-fixture\",\"issueId\":\"issue-fixture\",\"userId\":\"stranger\",\"body\":\"@agent summarize this issue\",\"issue\":{\"title\":\"Artificial issue\"}}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"data\":{\"id\":\"comment-fixture\",\"issueId\":\"issue-fixture\",\"body\":\"@agent summarize this issue\",\"issue\":{\"title\":\"Artificial issue\"}}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"data\":{\"id\":\"comment-fixture\",\"issueId\":\"issue-fixture\",\"userId\":\"owner-fixture\",\"body\":\"@agent summarize this issue\",\"issue\":{\"title\":\"Artificial issue\"},\"botActor\":{\"id\":\"external-app\"}}}",
+            "does not consume deduplication space on an invalid actor",
+            "does not trust a changed unsigned delivery header to admit the same signed event twice",
+            "deduplicates an event id even if the body and signature change",
+            "retains replay protection at the inclusive timestamp boundary",
+            "does not evict an unexpired authenticated event when capacity is full",
+            "does not mix independent configured organizations or bindings",
+            "bounds framing and neutralizes an injected chat-template marker",
+            "ignores nonmentions, own comments and unsupported signed events",
+            "ignores assignment by default and admits only an explicit transition to the pinned viewer",
+            "distinguishes successive authenticated assignment transitions but deduplicates each delivery",
+            "fails closed for malformed configuration without echoing values",
+            "keeps future-dated deliveries until the entire signed freshness window expires",
+            "bounds accepted events per minute independently of unsigned header ids",
+            "fails closed when the caller's clock moves backwards",
+            "takes an immutable snapshot of the configured identity, binding and handles",
+            "returns no executable authority and never uses an external transport in a tool child",
+            "does not collapse separate actors or threads into one prospective session identity"
+          ],
+          "failed": [
+            "refuses a negative signed timestamp even near the Unix epoch",
+            "refuses a signed event whose expanded issue disagrees with issueId"
+          ]
+        }
+      }
+    },
+    "focused": {
+      "passed": 119,
+      "failed": 1,
+      "skipped": 0,
+      "suiteErrors": [],
+      "tests": {
+        "channels/build-extra-channels.test.ts": {
+          "failed": [
+            "buildExtraChannels builds every definition with its own config and inbox, and returns the enabled ids"
+          ],
+          "passed": [
+            "buildExtraChannels skips adapters for other platforms",
+            "buildExtraChannels logs and skips an adapter that throws or builds the wrong id, keeping the rest"
+          ]
+        },
+        "channels/channel-registry.test.ts": {
+          "passed": [
+            "ChannelRegistry lists channels in registration order and finds them by id",
+            "ChannelRegistry refuses a second channel with the same id",
+            "ChannelRegistry starts only the requested ids and logs a rejected start instead of throwing",
+            "ChannelRegistry stops every channel except the skipped ones, even when one fails",
+            "channelStatusOf carries lastError only while down",
+            "channelStatusOf offline mode (ATO-1084) starts no registered channel while offline"
+          ]
+        },
+        "cli/serve-webhook-tunnel.test.ts": {
+          "passed": [
+            "tunnelPreflight (ATO-625) refuses without cloudflared on PATH and says how to install it",
+            "tunnelPreflight (ATO-625) refuses when no webhooks are configured",
+            "tunnelPreflight (ATO-625) refuses when no webhook has a secret, naming them",
+            "tunnelPreflight (ATO-625) refuses when tasks are off",
+            "tunnelPreflight (ATO-625) starts with the secret ones and lists the rest as unreachable",
+            "startWebhookTunnel gateway (ATO-625) points cloudflared at the gateway port, not the main API",
+            "startWebhookTunnel gateway (ATO-625) serves only webhook delivery routes",
+            "startWebhookTunnel gateway (ATO-625) refuses a binding without a secret, and an unsigned hit on one with a secret",
+            "startWebhookTunnel gateway (ATO-625) round2-7 does not mount the old API webhook path",
+            "startWebhookTunnel gateway (ATO-625) accepts a GitHub-signed delivery and makes a task",
+            "startWebhookTunnel gateway (ATO-625) runs the same GitHub delivery id once: the repeat is 200 and starts nothing",
+            "startWebhookTunnel gateway (ATO-625) runs the same Stripe event id once, and Standard Webhooks webhook-id once",
+            "startWebhookTunnel gateway (ATO-625) rejects a Standard Webhooks or Stripe signature made 6 minutes ago",
+            "startWebhookTunnel gateway (ATO-625) reports the public URL, lists it on GET /api/webhooks, and stops cloudflared",
+            "startWebhookTunnel gateway (ATO-625) marks the tunnel failed when cloudflared dies"
+          ]
+        },
+        "config/state-credential-paths.test.ts": {
+          "passed": [
+            "state credential files (ATO-2496) puts the named token file in the trust surface and the secret list",
+            "state credential files (ATO-2496) pins every caller key against the path its owner writes",
+            "state credential files (ATO-2496) pins the sign-in folders against their owners, as directory entries",
+            "state credential files (ATO-2496) asks trust_config for a write to http-tokens.json, not a plain home write",
+            "state credential files (ATO-2496) asks trust_config for a write under a sign-in folder, existing or not"
+          ]
+        },
+        "http/webhook-replay-cache.test.ts": {
+          "passed": [
+            "WebhookReplayCache remembers ids it was given",
+            "WebhookReplayCache drops the oldest id once full",
+            "WebhookReplayCache treats a remembered-again id as the newest",
+            "WebhookReplayCache refuses capacity 0",
+            "WebhookReplayCache refuses capacity -1",
+            "WebhookReplayCache refuses capacity 1.5"
+          ]
+        },
+        "http/webhook-signature.test.ts": {
+          "passed": [
+            "verifyGithubSignature accepts the HMAC of the exact body",
+            "verifyGithubSignature accepts upper-case hex",
+            "verifyGithubSignature rejects a missing header",
+            "verifyGithubSignature rejects another secret",
+            "verifyGithubSignature rejects a changed body",
+            "verifyGithubSignature rejects the legacy sha1 form",
+            "verifyGithubSignature rejects a truncated digest",
+            "verifyGithubSignature rejects no prefix",
+            "verifyStandardWebhook accepts the published Svix test vector (ATO-1542)",
+            "verifyStandardWebhook accepts a valid v1 signature",
+            "verifyStandardWebhook accepts any matching entry of a rotated signature list",
+            "verifyStandardWebhook uses the same key with or without the whsec_ prefix",
+            "verifyStandardWebhook rejects a signature made with another key",
+            "verifyStandardWebhook rejects a changed body, id or timestamp",
+            "verifyStandardWebhook rejects missing headers",
+            "verifyStandardWebhook rejects a non-numeric timestamp",
+            "verifyStandardWebhook rejects a timestamp older or newer than the tolerance, even when signed",
+            "verifyStandardWebhook accepts a timestamp at the edge of the tolerance",
+            "verifyStripeSignature (ATO-625) accepts the HMAC of `<t>.<body>` keyed with the secret as text",
+            "verifyStripeSignature (ATO-625) accepts any one of several v1 entries (secret roll)",
+            "verifyStripeSignature (ATO-625) rejects a missing header, a missing or malformed t",
+            "verifyStripeSignature (ATO-625) rejects a timestamp more than 5 minutes off, even when correctly signed",
+            "verifyStripeSignature (ATO-625) rejects a changed body, a wrong secret and a v0-only header"
+          ]
+        },
+        "channels/linear/linear-activation-held.test.ts": {
+          "passed": [
+            "keeps Linear unregistered until session, credentials, taint and publication gates are integrated",
+            "does not ship the candidate's credential resolver, autonomous listener, turn dispatcher or comment approvals",
+            "does not add an unauthenticated Linear listener or configuration/status route",
+            "does not expose a credential resolver and preserves both existing protected credential inventories"
+          ]
+        },
+        "channels/linear/linear-ingress.test.ts": {
+          "passed": [
+            "admits only inert framed data, partitioned by organization, actor, issue and thread",
+            "does not accept an alternative listener path: /linear/webhook",
+            "does not accept an alternative listener path: /api/webhooks/linear-fixture",
+            "does not accept an alternative listener path: /webhooks/foreign",
+            "does not accept an alternative listener path: /webhooks/linear-fixture/",
+            "does not accept an alternative listener path: /webhooks/linear-fixture?extra=1",
+            "refuses an unauthenticated body without an event: undefined",
+            "refuses an unauthenticated body without an event: 00",
+            "refuses an unauthenticated body without an event: gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+            "refuses an unauthenticated body without an event: 0000000000000000000000000000000000000000000000000000000000000000",
+            "checks body size before authentication and JSON parsing",
+            "refuses a stale or malformed signed timestamp: 1799999939999",
+            "refuses a stale or malformed signed timestamp: 1800000060001",
+            "refuses a stale or malformed signed timestamp: 1800000000000",
+            "refuses a stale or malformed signed timestamp: null",
+            "refuses a stale or malformed signed timestamp: 1800000000000.5",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"organizationId\":\"foreign-org\"}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"actor\":{\"id\":\"stranger\",\"type\":\"user\"}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"actor\":{\"id\":\"owner-fixture\",\"type\":\"integration\"}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"actor\":{\"id\":\"owner-fixture\\n\",\"type\":\"user\"}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"data\":{\"id\":\"comment-fixture\",\"issueId\":\"issue-fixture\",\"userId\":\"stranger\",\"body\":\"@agent summarize this issue\",\"issue\":{\"title\":\"Artificial issue\"}}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"data\":{\"id\":\"comment-fixture\",\"issueId\":\"issue-fixture\",\"body\":\"@agent summarize this issue\",\"issue\":{\"title\":\"Artificial issue\"}}}",
+            "requires the signed actor, resource author and configured organization/allowlist to agree: {\"data\":{\"id\":\"comment-fixture\",\"issueId\":\"issue-fixture\",\"userId\":\"owner-fixture\",\"body\":\"@agent summarize this issue\",\"issue\":{\"title\":\"Artificial issue\"},\"botActor\":{\"id\":\"external-app\"}}}",
+            "does not consume deduplication space on an invalid actor",
+            "does not trust a changed unsigned delivery header to admit the same signed event twice",
+            "deduplicates an event id even if the body and signature change",
+            "retains replay protection at the inclusive timestamp boundary",
+            "does not evict an unexpired authenticated event when capacity is full",
+            "does not mix independent configured organizations or bindings",
+            "bounds framing and neutralizes an injected chat-template marker",
+            "ignores nonmentions, own comments and unsupported signed events",
+            "ignores assignment by default and admits only an explicit transition to the pinned viewer",
+            "distinguishes successive authenticated assignment transitions but deduplicates each delivery",
+            "fails closed for malformed configuration without echoing values",
+            "keeps future-dated deliveries until the entire signed freshness window expires",
+            "bounds accepted events per minute independently of unsigned header ids",
+            "fails closed when the caller's clock moves backwards",
+            "takes an immutable snapshot of the configured identity, binding and handles",
+            "returns no executable authority and never uses an external transport in a tool child",
+            "refuses a negative signed timestamp even near the Unix epoch",
+            "refuses a signed event whose expanded issue disagrees with issueId",
+            "does not collapse separate actors or threads into one prospective session identity"
+          ]
+        },
+        "channels/linear/linear-mention.test.ts": {
+          "passed": [
+            "mentionsAgent finds a plain @handle anywhere in the comment, any case",
+            "mentionsAgent finds a Linear profile link mention",
+            "mentionsAgent ignores emails, longer handles and comments without a mention",
+            "mentionsAgent matches any configured handle",
+            "stripAgentMention leaves only the request",
+            "stripAgentMention keeps line breaks of a multi-line request",
+            "readLinearMentions defaults to agent and drops invalid handles"
+          ]
+        },
+        "channels/linear/linear-signature.test.ts": {
+          "passed": [
+            "verifyLinearSignature accepts the hex HMAC-SHA256 of the exact body",
+            "verifyLinearSignature refuses a signature made with another secret",
+            "verifyLinearSignature refuses when the body changed after signing",
+            "verifyLinearSignature refuses a missing or malformed header",
+            "verifyLinearSignature never matches with an empty secret",
+            "checkLinearTimestamp accepts a timestamp inside the window, either side of now",
+            "checkLinearTimestamp refuses a stale delivery (a replay)",
+            "checkLinearTimestamp refuses a missing or non-numeric timestamp"
+          ]
+        }
+      }
+    },
+    "mainCatalog": {
+      "passed": 2,
+      "failed": 1,
+      "skipped": 0,
+      "suiteErrors": [],
+      "tests": {
+        "channels/build-extra-channels.test.ts": {
+          "failed": [
+            "buildExtraChannels builds every definition with its own config and inbox, and returns the enabled ids"
+          ],
+          "passed": [
+            "buildExtraChannels skips adapters for other platforms",
+            "buildExtraChannels logs and skips an adapter that throws or builds the wrong id, keeping the rest"
+          ]
+        }
+      }
+    }
+  },
+  "gates": {
+    "npmCi": "passed; existing esbuild@0.28.2 postinstall only; no dependency changes",
+    "lint": "passed",
+    "importsCheck": "passed: 2911 modules, 12174 local edges, zero cycles or exceptions",
+    "typecheckTests": "passed: 5872 roots, 136 test TSX, 663 existing debt diagnostics, no new errors or allowances",
+    "docsCheck": "passed: 446 active files, 21 instruction files",
+    "linearTests": "62 passed, zero failed or skipped",
+    "focusedTests": "119 passed, 1 baseline Windows path failure, zero skipped",
+    "fullSuite": "not run for this pure inactive foundation; not claimed passing"
+  },
+  "reproduce": {
+    "candidate": "npx vitest run src/channels/linear src/channels/build-extra-channels.test.ts src/channels/channel-registry.test.ts src/http/webhook-signature.test.ts src/http/webhook-replay-cache.test.ts src/cli/serve-webhook-tunnel.test.ts src/config/state-credential-paths.test.ts",
+    "baseline": "git worktree add --detach <disposable-main-checkout> dfe1e54754a7527c9c87f1bdb7a96e3b7754a050; use the same lockfile dependencies and run npx vitest run src/channels/build-extra-channels.test.ts",
+    "redAssertions": "Apply the added ingress/activation tests to the three source cherry-picks before the adaptation, then run npx vitest run src/channels/linear/linear-ingress.test.ts src/channels/linear/linear-activation-held.test.ts. Module absence on clean main is only a collection RED. Edge/context REDs are recorded independently."
+  }
+}

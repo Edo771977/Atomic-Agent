@@ -283,6 +283,10 @@ W3.1 imports upstream #1777/#1798. Core's downloaded-binary check reports fixed 
 - **Runtime-written changes and replies.** The runtime writes the changed lines, replies are compact while tasks are green, and a syntax pass runs before delegation ([#10](https://github.com/Edo771977/atomic-agent/pull/10)).
 - **Verified delivery.** Only green tasks merge under isolation ([#11](https://github.com/Edo771977/atomic-agent/pull/11)). Verified candidate delivery has rollback, artifact evidence and measured routing ([#16](https://github.com/Edo771977/atomic-agent/pull/16), [#17](https://github.com/Edo771977/atomic-agent/pull/17), [#22](https://github.com/Edo771977/atomic-agent/pull/22), [#25](https://github.com/Edo771977/atomic-agent/pull/25)). Its recovery command is `atomic-agent fusion recover`.
 
+## Linear webhook admission
+
+W22.1 / upstream #1840 is partial: a pure bounded signature/identity/replay verifier and untrusted-text framing are imported, with three separate source cherry-picks. The channel stays unregistered: no listener, credential reader, comment approvals, session dispatcher or automatic publication. Runtime activation and the Linear follow-ups remain held behind explicit integration gates. [Scope and provenance](../reviews/w221-linear-admission.md).
+
 ## WhatsApp channel
 
 The B5b WhatsApp Web channel (#1672) is deferred: Baileys/protobufjs add install hooks, inbound text is unframed, and auth/QR paths are outside the protected inventories. No dependency or runtime/turn-controller change is imported. [Evidence and reopening tests](../reviews/b5b-whatsapp.md).
