@@ -226,6 +226,10 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/config/state-credential-paths.test.ts',
+  'src/tools/read-scope/secret-directories.test.ts',
+  'src/tools/read-scope/recursive-readers.test.ts',
+  'src/tools/read-scope/padded-paths.test.ts',
   'src/llm/provider/subscription-cli/vendor-node-options.test.ts',
   'src/llm/provider/subscription-cli/vendor-proxy-secrets.test.ts',
   'src/llm/provider/subscription-cli/vendor-operating-env.test.ts',

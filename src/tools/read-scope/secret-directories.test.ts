@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import {
   getStateSecretDirectories,
@@ -64,6 +65,14 @@ describe("sign-in folders and the named-token file (ATO-2496)", () => {
     expect(
       findStateSecretReads("os.fs.read", { path: join(stateDir, "whatsapp-auth", "creds.json") }, ctx(), secrets),
     ).toHaveLength(1);
+  });
+
+  it("protects a file URL in a sign-in folder created after initialization", () => {
+    const root = join(stateDir, "whatsapp-auth");
+    mkdirSync(root);
+    const file = join(root, "creds.json");
+    writeFileSync(file, "{}");
+    expect(findStateSecretReads("os.fs.read", { path: pathToFileURL(file).href }, ctx(), secrets)).toHaveLength(1);
   });
 
   it("follows a symlink from the workspace into a sign-in folder", () => {
