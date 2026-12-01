@@ -11,7 +11,7 @@ import { checkCi, testArgs } from './run-tests.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 /** Directories whose test files must each be classified below. */
-export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
+export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
   'src/llm/llama-core-record-security.test.ts',
@@ -305,6 +305,11 @@ export const criticalFiles = [
   'src/tools/fusion/outcome-report.test.ts',
   'src/tools/fusion/outcome-log.test.ts',
   'src/tools/fusion/measured-routing.test.ts',
+  // W40.1: private SDK ownership, protocol and actual-sidecar regression.
+  'sdk/typescript/src/agent.test.ts',
+  'sdk/typescript/src/lifecycle.test.ts',
+  'sdk/typescript/src/protocol-compat.test.ts',
+  'sdk/typescript/src/real-sidecar.test.ts',
   ...externalCriticalFiles,
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
