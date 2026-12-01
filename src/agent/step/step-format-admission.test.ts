@@ -6,6 +6,7 @@ import { SlotManager } from "../../llm/slot-manager.js";
 import { createEmptySessionState } from "../../session/session-state.js";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
+import { PRE_W16_W18_TOOL_DESCRIPTORS } from "../../llm/grammar/fixtures/pre-w16-w18-tool-descriptors.js";
 import { executeStep } from "../step-executor.js";
 import type { StepEvent } from "../step-events.js";
 import type { StepContext, StepDependencies } from "./step-contract.js";
@@ -33,7 +34,12 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
   if (fullCatalog) {
     registry.unregister(toolName);
     for (const descriptor of DEFAULT_TOOL_DESCRIPTORS) registry.register({ name: descriptor.name, description: "inert catalog fixture", readonly: true, run: noop });
-    expect(registry.list()).toHaveLength(123);
+    // Exercise the real current catalog on both executors; the only new identifier is W16.1.
+    const expectedNames = [...PRE_W16_W18_TOOL_DESCRIPTORS.map(tool => tool.name), "conversation.history"].sort();
+    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(124);
+    expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(124);
+    expect(registry.list().map(tool => tool.name).sort()).toEqual(expectedNames);
+    expect(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name).sort()).toEqual(expectedNames);
   }
   const dispatch = vi.spyOn(registry, "invoke");
   if (fullCatalog) dispatch.mockImplementation(async (name, args) => compressToolResult({ tool: name, status: "ok", output: name === "reply" ? String(args.text) : "inert" }));
@@ -284,4 +290,15 @@ describe("third review: trailing tagged reasoning is not trailing answer prose",
       expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["test.noop"]);
     });
   }
+});
+
+
+it.each(["grammar", "skipped", "native_tools"] as const)("admits the sole W16 catalog addition on %s", async path => {
+  const body = '[{"tool":"conversation.history","args":{"from":0}}]';
+  const f = fixture([completion(body, path === "skipped" ? { grammarSkipped: true } : {})],
+    PLAIN_INSTRUCT_PROFILE, path === "native_tools" ? "native_tools" : "grammar", "conversation.history", true);
+  const result = await f.run();
+  expect(result.toolCalls).toEqual([{ tool: "conversation.history", args: { from: 0 } }]);
+  expect(f.provider).toHaveBeenCalledTimes(1);
+  expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["conversation.history"]);
 });
