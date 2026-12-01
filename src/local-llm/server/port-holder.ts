@@ -104,7 +104,13 @@ async function findListeningPid(
 ): Promise<number | null> {
   if (platform === "win32") {
     const out = await run("netstat", ["-ano", "-p", "TCP"]);
-    if (requireSingleOwner) return out ? singlePid(out.stdout.split(/\r?\n/).map(line => parseNetstatListeningPid(line, port)).filter((pid): pid is number => pid !== null)) : null;
+    if (requireSingleOwner) {
+      if (!out || out.code !== 0) return null;
+      const rows = out.stdout.split(/\r?\n/).map(line => line.trim().split(/\s+/))
+        .filter(cols => cols[0]?.toUpperCase() === "TCP" && cols[1]?.endsWith(`:${port}`) && cols[3]?.toUpperCase() === "LISTENING");
+      if (rows.some(cols => !/^[1-9]\d*$/.test(cols[4] ?? ""))) return null;
+      return singlePid(rows.map(cols => Number(cols[4])));
+    }
     return out ? parseNetstatListeningPid(out.stdout, port) : null;
   }
   if (requireSingleOwner && platform === "linux") {
@@ -118,7 +124,10 @@ async function findListeningPid(
   const lsof = await run("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"]);
   if (lsof && lsof.code === 0) {
     const pids = parseLsofPids(lsof.stdout);
-    if (requireSingleOwner) return singlePid(pids);
+    if (requireSingleOwner) {
+      if (lsof.stdout.split(/\r?\n/).some(line => line.trim() && !/^[1-9]\d*$/.test(line.trim()))) return null;
+      return singlePid(pids);
+    }
     if (pids.length > 0) return pids[0]!;
   }
   if (platform === "linux" && !requireSingleOwner) {
@@ -129,6 +138,7 @@ async function findListeningPid(
 }
 
 function singlePid(pids: number[]): number | null {
+  if (pids.some(pid => !Number.isSafeInteger(pid) || pid <= 0)) return null;
   const unique = [...new Set(pids)];
   return unique.length === 1 ? unique[0]! : null;
 }

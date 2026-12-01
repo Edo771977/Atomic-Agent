@@ -16,6 +16,16 @@ const hasVersionFile = (dirs: string[]) => (path: string) =>
   dirs.some((d) => path === join(d, "backend", "backend-version.json"));
 
 describe("credential probes require an unambiguous listener owner", () => {
+  it.each(["failed", "unknown-pid", "truncated-pid"])("rejects partial Windows listener evidence: %s", async kind => {
+    const run: RunCommand = async file => ({ code: kind === "failed" ? 1 : 0, stdout: file === "netstat"
+      ? "TCP 127.0.0.1:19091 0.0.0.0:0 LISTENING 42000\n" + (kind === "failed" ? "" : `TCP [::1]:19091 [::]:0 LISTENING ${kind === "unknown-pid" ? "?" : "42001?"}\n`)
+      : "/fixture/backend/llama-server" });
+    expect(await findPortHolder(19091, { run, platform: "win32", requireSingleOwner: true, exists: () => true })).toBeNull();
+  });
+  it("rejects malformed lsof evidence instead of ignoring an unreadable owner", async () => {
+    const run: RunCommand = async file => ({ code: 0, stdout: file === "lsof" ? "42000\nunknown\n" : "/fixture/backend/llama-server" });
+    expect(await findPortHolder(19091, { run, platform: "darwin", requireSingleOwner: true, exists: () => true })).toBeNull();
+  });
   it.each(["win32", "darwin"] as const)("rejects multiple listener PIDs on %s", async platform => {
     const run: RunCommand = async file => ({ code: 0, stdout: file === "netstat"
       ? "TCP 127.0.0.1:19091 0.0.0.0:0 LISTENING 42000\nTCP [::1]:19091 [::]:0 LISTENING 42001\n"
