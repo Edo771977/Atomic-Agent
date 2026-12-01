@@ -316,7 +316,7 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
     const organization = ctx.organizationPolicy ?? createPolicyEvaluation(activePolicy(), cwd);
     const organizationRefusal = organization.refusal("os.shell.run", { cmd, args: execArgs }, cwd);
     if (organizationRefusal !== null) throw new Error(organizationRefusal);
-    const dangerous = isDangerousGuardRule(guardVerdict.rule);
+    const dangerous = isDangerousGuardRule(guardVerdict.rule) || guardVerdict.requireExplicitDecision === true;
     const commandSegments = shellRuleSegments(cmd, execArgs, useShell);
     const commandUnreadable = shellRunsUnreadableScript(cmd, execArgs, useShell, undefined, cwd);
     const ruleCheck = {
@@ -373,6 +373,7 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
       // --hard`, `sudo`) asks as `shell_dangerous` with no shape: no
       // `shell` grant, no `[a]` on `git` and no level below full trust
       // runs it unasked, and no prompt offers to remember it (ATO-1220).
+      // Credential moves additionally require a one-shot decision at level 5.
       const commandShape = dangerous
         ? undefined
         : shellGrantShape(guardInput.cmd, commandLine, useShell);
@@ -416,7 +417,7 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
           targetPaths,
         },
         ctx.signal,
-        organizationAsk || guardVerdict.rule.startsWith("dangerous.secrets_") ? true : undefined,
+        organizationAsk || guardVerdict.requireExplicitDecision ? true : undefined,
       );
       pinned = approval.pinnedExec;
     }

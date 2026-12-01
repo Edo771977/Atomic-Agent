@@ -1,5 +1,6 @@
 import type { Rule } from "./guard-types.js";
 import { matchDangerousArgv } from "./rules-dangerous-argv.js";
+import { credentialLiteralCodeConsent } from "./credential-literal-consent.js";
 
 interface PatternRule {
   id: string;
@@ -143,7 +144,15 @@ const DANGEROUS_PATTERNS: readonly PatternRule[] = [
 export const dangerousRule: Rule = {
   id: "dangerous",
   layer: "dangerous",
-  match(input) {
+  match(input, raw) {
+    const argv = matchDangerousArgv(input, raw);
+    if (credentialLiteralCodeConsent(raw)) return argv?.requireExplicitDecision ? argv : {
+      action: "approval_required", rule: "dangerous.secrets_literal_code",
+      reason: "literal agent credential command text together with a code consumer",
+      requireExplicitDecision: true,
+    };
+    // The credential decision must survive generic eval/nested-shell matches.
+    if (argv?.requireExplicitDecision) return argv;
     for (const pattern of DANGEROUS_PATTERNS) {
       const line = pattern.caseSensitive ? input.joined : input.joinedLower;
       if (pattern.regex.test(line)) {
@@ -154,6 +163,6 @@ export const dangerousRule: Rule = {
         };
       }
     }
-    return matchDangerousArgv(input);
+    return argv;
   },
 };
