@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { setOfflineNetwork } from "../../offline-network.js";
+import { isOfflineNetwork, setOfflineNetwork } from "../../offline-network.js";
 import { claudeCliAdapter } from "./claude-cli-adapter.js";
 import { codexCliAdapter } from "./codex-cli-adapter.js";
 import type { CliRunner } from "./run-cli-completion.js";
@@ -97,6 +97,37 @@ describe("version preflight dispatch boundaries", () => {
     };
     await expect(new SubscriptionCliProvider(options).complete(request)).resolves.toMatchObject({ content: "ok" });
     expect(onNotice).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["cancel", "offline"] as const)("rechecks %s at the stream continuation boundary", async (stop) => {
+    const unsafeDispatches: number[] = [];
+    // Explore adjacent microtask interleavings without depending on one
+    // particular number of promise reactions inside the preflight.
+    for (let depth = 0; depth < 12; depth += 1) {
+      setOfflineNetwork(false);
+      const controller = new AbortController();
+      const schedule = (remaining: number): void => {
+        queueMicrotask(() => {
+          if (remaining > 0) schedule(remaining - 1);
+          else if (stop === "cancel") controller.abort();
+          else setOfflineNetwork(true);
+        });
+      };
+      const options = {
+        id: "fixture", descriptor: claudeCliAdapter, cwd: process.cwd(),
+        versionCheck: async () => { schedule(depth); return current; },
+        streamCliImpl: async function* () {
+          if (controller.signal.aborted || isOfflineNetwork()) unsafeDispatches.push(depth);
+          yield success;
+        },
+      };
+      try {
+        for await (const _chunk of new SubscriptionCliProvider(options).completeStream({ ...request, signal: controller.signal })) { /* drain */ }
+      } catch (error) {
+        if (!(error instanceof Error) || (error.name !== "AbortError" && !/offline/i.test(error.message))) throw error;
+      }
+    }
+    expect(unsafeDispatches).toEqual([]);
   });
 });
 
