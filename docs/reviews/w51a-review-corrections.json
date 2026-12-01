@@ -1,0 +1,1020 @@
+{
+  "status": "complete",
+  "main": "d9a07c0165e970f71e31d9c30573d8fc077af497",
+  "branch": "codex/w51a-secrets-approval",
+  "independentPr": 307,
+  "correctionCommits": [
+    {
+      "sha": "25ad9e05da53789e294f57bbec2c26d21122896c",
+      "subject": "fix: keep printed credential text outside one-shot command consent"
+    },
+    {
+      "sha": "0ba3deb7fa6f223113d03f2c92fcb82fa1f31880",
+      "subject": "docs: bound credential coverage for inline languages and file indirection"
+    },
+    {
+      "sha": "895165bca818e2953ea3dc22a00c6b750d032fc6",
+      "subject": "fix: inspect credential commands in quoted wrappers and stdin executors"
+    },
+    {
+      "sha": "bcbcdfdc61f588ea058b2f48e6ca92db11538ac1",
+      "subject": "fix: require explicit credential consent in verify authorization"
+    }
+  ],
+  "redCycles": [
+    {
+      "report": "w51a-r1-red.json",
+      "counts": {
+        "failed": 24,
+        "passed": 2
+      },
+      "overall": {
+        "numPassedTests": 2,
+        "numFailedTests": 24,
+        "numPendingTests": 0
+      },
+      "failures": [
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 1 env/argv/once waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 1 env/argv/always waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 1 env/argv/saved allow waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 1 env/shell/once waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 1 env/shell/always waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 1 env/shell/saved allow waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 1 keychain/argv/once waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 1 keychain/argv/always waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 1 keychain/argv/saved allow waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 1 keychain/shell/once waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 1 keychain/shell/always waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 1 keychain/shell/saved allow waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 5 env/argv/once waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 5 env/argv/always waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 5 env/argv/saved allow waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 5 env/shell/once waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 5 env/shell/always waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 5 env/shell/saved allow waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 5 keychain/argv/once waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 5 keychain/argv/always waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 5 keychain/argv/saved allow waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 5 keychain/shell/once waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 5 keychain/shell/always waits for an explicit decision"
+        },
+        {
+          "file": "tools/verify/verify-credential-consent.test.ts",
+          "test": "verify credential consent at level 5 keychain/shell/saved allow waits for an explicit decision"
+        }
+      ],
+      "collectionFailures": []
+    },
+    {
+      "report": "w51a-r2-red.json",
+      "counts": {
+        "failed": 78
+      },
+      "overall": {
+        "numPassedTests": 0,
+        "numFailedTests": 78,
+        "numPendingTests": 0
+      },
+      "failures": [
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds env -S 'atag config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds env --split-string='atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds script -qc 'atag config secrets env' /dev/null"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds script --command='atag config secrets keychain' /dev/null"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds su -c 'atag config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds watch 'atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds watch -n 2 'atag config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds tmux new -d 'atag config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds tmux new-session -d -s fixture 'atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds echo 'atag config secrets env' | sh"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds printf '%s' 'atag config secrets keychain' | sh"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds echo 'atag config secrets env' | bash -s"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds bash <<< 'atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds printf '%s' 'atag config secrets env' | sh /dev/stdin"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds echo secrets env | xargs atag config"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds echo 'config secrets env' | xargs -L1 atag"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds printf '%s' secrets | xargs -I X atag config X env"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds xargs -IX atag config X keychain"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds parallel atag config secrets ::: env"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds parallel ::: 'atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds echo env | parallel atag config secrets"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds parallel -j 2 atag config {} env ::: secrets"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds parallel -j 2 atag config ::: 'secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds echo 'config secrets env' | parallel atag"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds env -S 'node dist/index.js config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 1 holds watch 'node dist/index.js config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds env -S 'atag config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds env --split-string='atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds script -qc 'atag config secrets env' /dev/null"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds script --command='atag config secrets keychain' /dev/null"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds su -c 'atag config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds watch 'atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds watch -n 2 'atag config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds tmux new -d 'atag config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds tmux new-session -d -s fixture 'atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds echo 'atag config secrets env' | sh"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds printf '%s' 'atag config secrets keychain' | sh"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds echo 'atag config secrets env' | bash -s"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds bash <<< 'atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds printf '%s' 'atag config secrets env' | sh /dev/stdin"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds echo secrets env | xargs atag config"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds echo 'config secrets env' | xargs -L1 atag"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds printf '%s' secrets | xargs -I X atag config X env"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds xargs -IX atag config X keychain"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds parallel atag config secrets ::: env"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds parallel ::: 'atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds echo env | parallel atag config secrets"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds parallel -j 2 atag config {} env ::: secrets"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds parallel -j 2 atag config ::: 'secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds echo 'config secrets env' | parallel atag"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds env -S 'node dist/index.js config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 3 holds watch 'node dist/index.js config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds env -S 'atag config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds env --split-string='atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds script -qc 'atag config secrets env' /dev/null"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds script --command='atag config secrets keychain' /dev/null"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds su -c 'atag config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds watch 'atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds watch -n 2 'atag config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds tmux new -d 'atag config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds tmux new-session -d -s fixture 'atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds echo 'atag config secrets env' | sh"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds printf '%s' 'atag config secrets keychain' | sh"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds echo 'atag config secrets env' | bash -s"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds bash <<< 'atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds printf '%s' 'atag config secrets env' | sh /dev/stdin"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds echo secrets env | xargs atag config"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds echo 'config secrets env' | xargs -L1 atag"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds printf '%s' secrets | xargs -I X atag config X env"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds xargs -IX atag config X keychain"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds parallel atag config secrets ::: env"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds parallel ::: 'atag config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds echo env | parallel atag config secrets"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds parallel -j 2 atag config {} env ::: secrets"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds parallel -j 2 atag config ::: 'secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds echo 'config secrets env' | parallel atag"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds env -S 'node dist/index.js config secrets env'"
+        },
+        {
+          "file": "tools/os/shell/shell-credential-wrappers.test.ts",
+          "test": "credential wrapper consent at 5 holds watch 'node dist/index.js config secrets keychain'"
+        }
+      ],
+      "collectionFailures": []
+    },
+    {
+      "report": "w51a-r3-red.json",
+      "counts": {
+        "failed": 2,
+        "passed": 4
+      },
+      "overall": {
+        "numPassedTests": 4,
+        "numFailedTests": 2,
+        "numPendingTests": 0
+      },
+      "failures": [
+        {
+          "file": "tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+          "test": "states the inline-language and file-indirection limits next to credential coverage"
+        },
+        {
+          "file": "tools/os/shell-command-guard/credential-coverage-doc.test.ts",
+          "test": "does not mistake opaque git language parsing for credential coverage"
+        }
+      ],
+      "collectionFailures": []
+    },
+    {
+      "report": "w51a-r4-red.json",
+      "counts": {
+        "failed": 5,
+        "passed": 7
+      },
+      "overall": {
+        "numPassedTests": 7,
+        "numFailedTests": 5,
+        "numPendingTests": 0
+      },
+      "failures": [
+        {
+          "file": "tools/os/shell-command-guard/credential-text-data.test.ts",
+          "test": "text data does not acquire credential one-shot consent: echo config secrets env"
+        },
+        {
+          "file": "tools/os/shell-command-guard/credential-text-data.test.ts",
+          "test": "text data does not acquire credential one-shot consent: env echo config secrets env"
+        },
+        {
+          "file": "tools/os/shell-command-guard/credential-text-data.test.ts",
+          "test": "text data does not acquire credential one-shot consent: sh -c 'echo config secrets keychain'"
+        },
+        {
+          "file": "tools/os/shell-command-guard/credential-text-data.test.ts",
+          "test": "text data does not acquire credential one-shot consent: watch 'echo config secrets env'"
+        },
+        {
+          "file": "tools/os/shell-command-guard/credential-text-data.test.ts",
+          "test": "text data does not acquire credential one-shot consent: echo config secrets env; sh -c true"
+        }
+      ],
+      "collectionFailures": []
+    }
+  ],
+  "checks": {
+    "lint": "pass",
+    "imports:check": "pass",
+    "typecheck:tests": "pass, 666 existing explicit diagnostics, no new errors",
+    "docs:check": "pass",
+    "npm ci": "completed during original branch preparation; package.json and lockfile unchanged by corrections/main merge"
+  },
+  "requiredSuite": {
+    "report": "w51a-review-publish-required.json",
+    "counts": {
+      "passed": 9201,
+      "skipped": 202,
+      "failed": 15
+    },
+    "overall": {
+      "numPassedTests": 9201,
+      "numFailedTests": 15,
+      "numPendingTests": 202
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "mainWindowsRecheck": {
+    "report": "w51-review-main-windows.json",
+    "counts": {
+      "failed": 15,
+      "passed": 91,
+      "skipped": 10
+    },
+    "overall": {
+      "numPassedTests": 102,
+      "numFailedTests": 15,
+      "numPendingTests": 10
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "mainUnionAtPreviousMerge": {
+    "sha": "9b5e72d43f3bab5b085aa7e6df41dca3203712d2",
+    "report": "w51-review-main-union.json",
+    "counts": {
+      "passed": 8923,
+      "skipped": 201,
+      "failed": 16
+    },
+    "overall": {
+      "numPassedTests": 14314,
+      "numFailedTests": 16,
+      "numPendingTests": 204
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "cli/skill.test.ts",
+        "test": "skillCommand real CLI refuses a tool child's global install and allows the operator install"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "comparison": {
+    "sameNamedFailures": 15,
+    "additionalFailures": [],
+    "mainOnlyFailures": []
+  },
+  "initialCorrectionSuite": {
+    "report": "w51a-review-required.json",
+    "counts": {
+      "passed": 9173,
+      "skipped": 202,
+      "failed": 15
+    },
+    "overall": {
+      "numPassedTests": 9173,
+      "numFailedTests": 15,
+      "numPendingTests": 202
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "intermediateSuiteAtPreviousMain": {
+    "report": "w51a-review-final-required.json",
+    "counts": {
+      "passed": 9201,
+      "skipped": 202,
+      "failed": 15
+    },
+    "overall": {
+      "numPassedTests": 9201,
+      "numFailedTests": 15,
+      "numPendingTests": 202
+    },
+    "failures": [
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "cli/http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "cli/memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects closed stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects empty stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects unterminated stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects oversized stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects short stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-auth-process.test.ts",
+        "test": "rejects invalid stdin before starting serve"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "cli/serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "cli/skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "focused": {
+    "report": "w51a-review-publish-focused.json",
+    "counts": {
+      "passed": 222
+    },
+    "overall": {
+      "numPassedTests": 222,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "intermediateFocused": {
+    "report": "w51a-review-focused.json",
+    "counts": {
+      "passed": 913,
+      "failed": 1,
+      "skipped": 11
+    },
+    "overall": {
+      "numPassedTests": 913,
+      "numFailedTests": 1,
+      "numPendingTests": 11
+    },
+    "failures": [
+      {
+        "file": "llm/provider/subscription-oauth/subscription-signin-deferred.test.ts",
+        "test": "keeps chatgpt login/logout absent offline and in a marked child, with no token or chat state"
+      }
+    ],
+    "collectionFailures": []
+  },
+  "mainSkillTimeoutRecheck": {
+    "report": "w51-review-main-skill.json",
+    "counts": {
+      "passed": 38
+    },
+    "overall": {
+      "numPassedTests": 38,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "deferredApis": "No secret-value or OAuth API added; existing absence tests retained.",
+  "absenceRecheck": {
+    "report": "w51a-review-publish-absence.json",
+    "counts": {
+      "passed": 11
+    },
+    "overall": {
+      "numPassedTests": 11,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "retainedLevelConservation": {
+    "report": "w51a-review-retained-conservation.json",
+    "counts": {
+      "passed": 96
+    },
+    "overall": {
+      "numPassedTests": 96,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "finalEchoConservation": {
+    "report": "w51a-r4-final-conservation.json",
+    "counts": {
+      "passed": 16
+    },
+    "overall": {
+      "numPassedTests": 16,
+      "numFailedTests": 0,
+      "numPendingTests": 0
+    },
+    "failures": [],
+    "collectionFailures": []
+  },
+  "personalParity": {
+    "previous": "c9aaeedadad412242b00ed230da369ffb7223f81",
+    "decisions": 348,
+    "changes": [],
+    "ruleDecisions": 4176,
+    "decisionChanges": [],
+    "structuralComparisons": 303,
+    "structuralDifferences": [],
+    "sourceDifferences": [],
+    "identicalTransitiveSourceModules": 31
+  },
+  "notes": [
+    "The focused run mixed in absence tests and hit one CLI spawn timeout. The isolated absence rerun passed all 11 assertions.",
+    "The original 7287-decision and 143-form reviewer corpora were not supplied as fixtures. Local counts are supplemental; the complete personal parser/ApprovalGate dependency source manifest is identical.",
+    "The initial inline-language RED included an overly strict Git probe. Only the README contract is counted as repaired; the corrected Git probe conserves the existing hold."
+  ]
+}

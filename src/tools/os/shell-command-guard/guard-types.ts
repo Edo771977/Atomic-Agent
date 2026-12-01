@@ -4,6 +4,8 @@ export interface GuardVerdict {
   action: GuardAction;
   rule: string;
   reason: string;
+  /** A human must decide this invocation, regardless of the selected reason or saved allow. */
+  requireExplicitDecision?: true;
 }
 
 export interface GuardInput {
