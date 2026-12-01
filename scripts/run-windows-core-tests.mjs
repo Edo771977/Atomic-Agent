@@ -38,6 +38,9 @@ export const externalCriticalFiles = [
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
   'src/error-reporting/subscription-cli-expected.test.ts',
+  // W15.3a: launcher advice and both filtered runner environments.
+  'src/llm/provider/subscription-cli/cli-launcher-failures.test.ts',
+  'src/llm/provider/subscription-cli/cli-path-boundaries.test.ts',
   'src/error-reporting/socket-error.test.ts',
   'src/error-reporting/error-reporter-stdio-guard.test.ts',
   'src/llm/loopback-socket-mark.test.ts',
