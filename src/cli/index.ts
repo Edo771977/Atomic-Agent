@@ -39,6 +39,7 @@ import { pushCommand } from "./push-command.js";
 import { providersCommand } from "./providers-command.js";
 import { setupCommand } from "./setup-command.js";
 import { whisperCommand } from "./whisper-command.js";
+import { diarizeCommand } from "./diarize-command.js";
 import { tuiCommand } from "../tui/index.js";
 import { recoverInterruptedFitTest, releaseSuspendedChatBeforeTui, warnLiveFitTestBeforeTui } from "./models-fit-test-restore.js";
 import { installTransportDeadlines } from "../llm/transport-deadlines.js";
@@ -272,6 +273,11 @@ const COMMANDS: CommandDescriptor[] = [
     name: "whisper",
     summary: "Speech to text: status, download whisper.cpp and the speech model, set the default model",
     run: whisperCommand,
+  },
+  {
+    name: "diarize",
+    summary: "Who spoke when: status, download the sherpa-onnx speaker diarizer, run it on a WAV (ATO-2514)",
+    run: diarizeCommand,
   },
   {
     name: "update",

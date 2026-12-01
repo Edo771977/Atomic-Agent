@@ -37,6 +37,9 @@ export const externalCriticalFiles = [
   'src/tools/os/git/git-transport-guard.test.ts',
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
+  'src/error-reporting/socket-error.test.ts',
+  'src/error-reporting/error-reporter-stdio-guard.test.ts',
+  'src/llm/loopback-socket-mark.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
   'src/runtime/session-rewind-service.test.ts',
   'src/runtime/session-rewind-contract.test.ts',
@@ -284,6 +287,13 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/cli/diarize-admission.test.ts',
+  'src/cli/diarize-command.test.ts',
+  'src/tools/audio/diarize-install.test.ts',
+  'src/tools/audio/diarize-recording.test.ts',
+  'src/tools/audio/diarize-release.test.ts',
+  'src/tools/audio/diarize-run-boundaries.test.ts',
+  'src/tools/audio/diarize-run.test.ts',
   'src/tools/read-scope/reply-attachments.test.ts',
   'src/tui/commands/keys-help.test.ts',
   'src/tui/commands/queue-move-command.test.ts',
@@ -297,6 +307,8 @@ export const supplementalFiles = [
   'src/runtime/llm-link-attempt-window-fit.test.ts',
   'src/tui/context/crowded-reply-reserve.test.ts',
   'src/cli/trace-command.test.ts',
+  'src/i18n/i18n.test.ts',
+  'src/tui/onboarding/onboarding-i18n.test.tsx',
   'src/tui/pet/pet-chip.test.tsx',
   'src/tui/pet/pet-inputs.test.ts',
   'src/tui/pet/pet-machine.test.ts',
