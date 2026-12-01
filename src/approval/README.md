@@ -35,6 +35,8 @@ A local page probe's turn grant: the authorizer offers a turn grant (`offerVerif
 
 ApprovalRouter selects the handler for the owning session; level/grant logic decides whether a dispatch can proceed unattended or needs a decision. Frontends and channel bridges provide interaction, while tools consume the decision. Approval state is separate from offered prompt schemas and from the currently selected UI chat.
 
+`capturePendingGrantContext` returns a read-only validity check for the exact pending entry. Resolving or aborting that request, or clearing its session grants (including a global reset), retires the captured check without answering the pending question. Telegram combines it with the live route, session birth, owner and egress checks before offering or accepting a session grant. The check cannot approve a tool or create a grant.
+
 ## Task-specific reading
 
 Read README.md, ../tools/docs/contracts.md and ../runtime/docs/lifecycle.md before approval/read-scope changes.

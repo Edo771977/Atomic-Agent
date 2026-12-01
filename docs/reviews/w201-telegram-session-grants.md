@@ -1,0 +1,69 @@
+# W20.1 base: Telegram session grants
+
+Status: current
+Owner: src/channels/
+
+Candidate port of upstream #1859 for issue #233. No real Telegram sends, provider calls or model runs were performed. Tests use synthetic requests, fake bot APIs and disposable state. Follow-ups #1922 and #1938 are not imported. This work does not close the broader consent/runtime deferrals #235 and #266, change existing REST approval authority, or add permanent grants.
+
+## Source and fork map
+
+The two commits were selected from the second-parent histories of the upstream merges, not from their merge diffs. The first-parent/second-parent ranges each contain exactly one source commit; the second source directly follows the first. There is no separate merge-base prerequisite in this chain.
+
+| Source | Upstream merge | Fork commit | Scope |
+| --- | --- | --- | --- |
+| `ef4cc19fc9ce1776883bc2dfef048adfd5f88ccd` | `53692a423655baf3ae0b20c6951eea528305a59a` | `7e807d3b530378c2a45e0a9fdd598e2eb0ed0eee` | Telegram category/shape buttons, labels, callback decisions and tests |
+| `0799315ab67486c351c4beb7ea31c4b39e24cfe8` | `5a64d0ef2564c8fe952d0038785eb89fb77cf4f7` | `964312c5ea4451a4302fdb20a7e08399326f31f3` | Widen mock call tuples before indexing |
+
+Both fork commits retain their individual `cherry picked from commit` trailers. Source authors and the fork committer use noreply addresses. All adaptation commits use the fork owner's noreply address.
+
+| Source file (5/5 accounted for) | Fork treatment |
+| --- | --- |
+| `src/channels/docs/adapters.md` | Imported paragraph, preserving the existing fork guide |
+| `src/channels/telegram/approval-grant-buttons.ts` | Imported unchanged; no #1922 label/layout follow-up |
+| `src/channels/telegram/approval-bridge.ts` | Imported, then guarded by live host context |
+| `src/channels/telegram/approval-bridge.test.ts` | Imported; trusted host capture added to the existing unit harness, without weakening assertions |
+| `src/channels/telegram/approval-bridge-grants.test.ts` | Imported including the separate source typing fix; same explicit host harness dependency |
+
+Initial checkout: `origin/main` at `bd3e738378a6f1f647b7a23c88ecb8998da7da59`. Integrated main: `5fbd35727f2649fde99582715831562105cda4ea`, via `8b92936caa296a46feb7e20cba25fd44e64c4acd`. The added main commits concern subscription reporting and the provenance census; they do not supply Telegram grants. The feature remains separate from W21.1/#1820.
+
+## Adaptations and observed fail-before checks
+
+| Problem | Adaptation commit | Test and observed result before correction |
+| --- | --- | --- |
+| The gate had no read-only context invalidated by a grant reset | `08f62d0ff62b69e157b5f1351f480861281b573c` | [pending-grant-context.test.ts](../../src/approval/pending-grant-context.test.ts): 4 failures before, 4 passes after. Tests cover exact pending entry, abort, external resolution, per-chat/global reset and another chat remaining live. |
+| A source button could outlive its request, birth, route or owner; delayed sends could resurrect offers | `d3a223ae507cd67afa4b3e77ab4279cfb7216735` | [approval-bridge-session-security.test.ts](../../src/channels/telegram/approval-bridge-session-security.test.ts): full 19-case test copied to the source-only baseline produced 9 failures / 10 passing controls, then 19 passes. Real channel/gate tests initially produced 4 failures / 1 passing control for current, birth replacement, `/new`, withheld-before and withheld-after. |
+| A changed live owner during a poller outage left an old callback registered until reconnect | `4f4a5d3b0bf7830e3ab72100a07e3a8f50de80c3` | [telegram-channel.test.ts](../../src/channels/telegram/telegram-channel.test.ts), `W20.1 binds a real gate's session-grant buttons through the channel: owner-revoked-down`: 1 failure before, pass after. All seven binding cases pass, including same-owner reconnect. |
+
+The source grant test was first copied onto the initial main: 7 failures / 2 passes. Two failures were waits for the absent grant decision, not test collection failures. After the two source picks, the original bridge, question and grant files passed 52 tests. Before the second source commit, test typechecking reported four diagnostics in the upstream mock tuples; that diagnostic run also caught one incorrect AbortSignal argument in the new local fixture, corrected before its behavioral RED run. It is not attributed to upstream.
+
+[approval-grant-context.test.ts](../../src/channels/telegram/approval-grant-context.test.ts) adds nine host capture checks. Its initial missing-module collection error is recorded as such, not counted as behavioral fail-before evidence. [approval-bridge-grant-policy.test.ts](../../src/channels/telegram/approval-bridge-grant-policy.test.ts) adds ten preservation controls: protected categories, one-shot consent, exact grantKey, B1 hard deny, a distinct fork and refused worker. These are passing invariants, not claimed prior regressions.
+
+## Preserved authority and lifetime
+
+The offered `s` and `a` choices use the existing TUI predicates and `ApprovalGate.resolve`/`recordGrant`. Only an offered callback from the paired owner, in its exact chat/message, can request that grant. The host checks the same pending request object, gate context, session birth, approval subscription, live owner generation and egress before offering it and again before accepting it. A retired check stays retired. Missing/legacy state, absent host capture and failed policy/store checks cannot offer a session grant. The gate context uses weak ownership of pending entries, not an accumulating per-session registry.
+
+Category grants keep the gate's grantKey restriction; command-shape grants do not cover dangerous commands. Existing protected-input, credential, configuration, organization-policy and worker refusal paths remain dispatch guards. A new chat/fork has a different identity and no inherited grant. Grants retain the existing TUI session lifetime; the new pending offer is bound to the exact live request and expires with the existing bridge timer. There is no new persisted grant store or TTL design.
+
+Existing one-off answers and saved-rule choices are preserved, including a one-off prompt answered by a newly paired owner after reconnect. The added validity check governs the new session-grant buttons; it is not a redesign of existing owner/REST/launch consent. Real owner-bearer and launch consent work remains separately owned.
+
+## Verification
+
+The focused command on the integrated candidate was:
+
+```text
+node node_modules/vitest/vitest.mjs run src/channels/telegram src/approval src/runtime/composition/runtime-approval-pending.test.ts src/runtime/cross-session-policy.test.ts src/tools/os/fs/fs-input-guard.test.ts src/tools/os/fs/fs-input-consent.test.ts src/tools/os/fs/fs-masked-secret-guard.test.ts --configLoader native --maxWorkers=1
+```
+
+Result: 70 files passed, 1,040 tests passed and 2 skipped on Windows. The skips remain visible; no exclusion, quarantine, timeout or test-typecheck allowance was added. The Windows manifest registers the eight bridge/gate/channel files as whole-file critical tests. No global suite was run.
+
+The two skipped tests are the existing POSIX permission checks for an unreadable Telegram lockfile and failed unlink on this Windows host. The manifest regression passes all 6 tests. Static gates pass: `npm run lint`, `npm run imports:check` (2,903 modules, 12,159 local edges, zero runtime cycles/exceptions), `npm run typecheck:tests` (5,859 roots, 136 test TSX, 663 existing debt diagnostics, no new errors) and `npm run docs:check` (443 active files, 21 instruction files). Local raw logs are retained outside the checkout in `w201-evidence-20261201`.
+
+## Frozen W21.1 integration check
+
+PR #405 was inspected at `958c59833ea9fd392de39daa27399db707044ce8`, separately from its author's reported results. `git merge-tree --write-tree 8b92936caa296a46feb7e20cba25fd44e64c4acd 958c59833ea9fd392de39daa27399db707044ce8` succeeds with tree `9422ea92bd3f689b52c8c0f8217c257cb3449d0c`. A separate detached worktree materializes exactly that tree at local-only synthetic commit `4a253389c79187b646147c07204efd020c2a9760`. No #405 production code is imported into this PR, and its author checkout is untouched.
+
+The combined map, inbound handler, channel, bridge-security and session-fork files pass 228 tests, including four added local integration cases. Those four cases use the public fake-bot inbound/callback handlers, a real ApprovalGate, the real `/fork` handler and a disposable SQLite SessionStore. They cover normal owner DM and private topic, after either a genuine session grant or an externally ended request: a fork changes session/birth, preserves origin/topic and releases the parent route; it has no parent grant, asks again and requires its own offered button. Replaying the parent's old button leaves the new request pending. The fork itself is exercised between turns, not by assuming an unreachable busy-turn admission.
+
+Reproduce the combined checks in the prospective tree with `node node_modules/vitest/vitest.mjs run src/channels/chat-session-map.test.ts src/channels/telegram/inbound-handler.test.ts src/channels/telegram/telegram-channel.test.ts src/channels/telegram/approval-bridge-session-security.test.ts src/session/session-fork.test.ts --configLoader native --maxWorkers=1`. Apply the local evidence patch `w21-real-fork-integration.patch` there to include the four extra cases. Their production tree remains the exact merge-tree result; only the test file is augmented in that disposable copy. The recorded first combined command also named nonexistent `src/channels/channel-fork.test.ts`, which Vitest did not select; the actual `src/session/session-fork.test.ts` was then run explicitly (8 passes). Counts include only files actually collected.
+
+This establishes compatibility for these frozen heads, not a future merge approval. Later main or W21.1 changes require the corresponding seam check again. No Slack/topic-creation follow-up, global suite, paid inference, real Telegram transport or CI result is claimed here.

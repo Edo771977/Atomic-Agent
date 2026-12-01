@@ -95,6 +95,15 @@ export const externalCriticalFiles = [
   'src/cli/launch-consent.test.ts',
   'src/cli/launch-process.test.ts',
   'src/http/http-launch-binding.test.ts',
+  // W20.1: offered Telegram grants retain their live gate and channel ownership.
+  'src/approval/pending-grant-context.test.ts',
+  'src/channels/telegram/approval-bridge.test.ts',
+  'src/channels/telegram/approval-bridge-question.test.ts',
+  'src/channels/telegram/approval-bridge-grants.test.ts',
+  'src/channels/telegram/approval-bridge-session-security.test.ts',
+  'src/channels/telegram/approval-bridge-grant-policy.test.ts',
+  'src/channels/telegram/approval-grant-context.test.ts',
+  'src/channels/telegram/telegram-channel.test.ts',
   // W18.1a: real Office publication receipts and request-isolated file frames.
   'src/http/office-file-frame.test.ts',
   'src/http/office-file-frame-security.test.ts',
