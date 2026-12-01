@@ -25,6 +25,13 @@ unterminated block. Script count and aggregate classic-source bytes are checked
 before compilation. At most three syntax problems are returned. This is not a
 full HTML parser; unusual inert markup can still need editing after a diagnostic.
 
+Script diagnostics use fixed text plus numeric script/line coordinates. V8 messages,
+source excerpts, identifiers and stacks are never returned: they can contain
+credentials or instructions supplied by an imported page. No source text is
+clipped before masking or promoted as trusted feedback. Since the diagnostics
+carry no outside text, they do not need an untrusted-content fence or taint;
+this does not classify the saved HTML as safe or execute it.
+
 | Surface | Limit |
 | --- | --- |
 | Raw JSON argument text/work | 1 MiB UTF-8/work budget including keys and scalar values |

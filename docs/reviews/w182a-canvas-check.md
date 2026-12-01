@@ -5,8 +5,8 @@ Owner: src/tools/canvas/, docs/reviews/
 
 Only A is authorized: compile-only diagnostics, bounded work/bytes, cancellation
 and checked new-file publication. B/C/D (UI data, catalog/TUI, transport/host)
-remain proposals, not assigned implementations. Trash stays frozen separately
-at `3468995b8b33a11e0a135c543bef0012746a6fe4`.
+remain proposals, not assigned implementations. Trash #381 stays separately
+frozen at `a4570548102d7500416313a2b550772d4247e12e` during its own review.
 
 ## Baseline and complete provenance
 
@@ -166,3 +166,58 @@ child fixture and is removed afterwards; no global TEMP/TMP setting is changed.
 errors; `docs:check` passes again. The earlier production lint/import checks
 remain applicable because this follow-up changes only the test fixture and this
 receipt. The published branch is then frozen for independent review.
+
+## Independent R1: closed script diagnostics
+
+R1 reviewed frozen head `ad4565130971e52e3fcbc5a68229aab95c331e4e` and found
+two new-checker output defects: clipping a V8 duplicate-declaration message
+before canonical masking leaks a long known credential's prefix (P1); an
+invalid-regexp message echoes arbitrary source instructions as ordinary tool
+feedback without framing/taint (P2). The reviewer evidence is the external
+`review-378-ad456513-20261201/review-summary.json`; it is read-only input.
+
+Before production changed, two distinct permanent tests were added to the
+already registered `canvas-script-check.test.ts`. The definitive RED run
+`w182a-r1-red-diagnostics-final.log` has **two functional failures and six
+passing controls**. The first uses a synthetic >500-character identifier held
+as a known environment credential, proves canonical whole-credential masking,
+then exposes its >100-character prefix in registered-tool summary/fullOutput.
+The second uses the real invalid regexp containing source instructions and
+checks both local and cloud results. Cloud promotes the transient fullOutput
+into summary; its absent transient field is asserted separately. An initial
+test-setup assertion on that absent field was corrected and the RED repeated
+while production was still unchanged; it is not counted as a product defect.
+
+One cohesive fix closes both findings at their common source: the checker now
+returns the fixed phrase `classic JavaScript compilation failed` and numeric
+script/line coordinates. It never returns V8 names/messages, source excerpts,
+identifiers or stacks, and does not clip source-derived text. Removing that
+content avoids both prefix leaks and instruction promotion, so this path needs
+neither an additional masker nor an untrusted-content fence/taint callback.
+The script-line fixture now asserts that exact closed diagnostic. Existing
+canonical credential masking remains unchanged; no unmerged #368 code is used.
+
+Only the checker, its existing test file, module guide and these receipts are
+changed. There is no registry metadata, saved-HTML, writer, renderer, UI, PPTX,
+protocol, process or source-selection change. Original S/hunk inventories and
+all four Canvas manifest registrations remain intact. Fewer parser details are
+reported by design; script and line still locate the code for correction.
+
+After the fix, the four Canvas files pass **34/34** tests. Six focused output
+consumer/contract files pass another **46/46**: tool-output-secrets (14),
+untrusted-text (7), runtime tool-contract composition (3), conformance (8),
+Windows manifest (5) and result-compressor (9). Total for this R1 delta:
+**80 distinct tests in ten files**, zero skips, one worker sequentially, plus
+**10/10** registry self-checks. The original 302-test integration above is
+historical; it is not claimed as rerun for this diagnostic-only delta.
+
+The GREEN logs are external `w182a-r1-green-canvas.log`,
+`w182a-r1-green-seams.log` and `w182a-r1-green-quarantine-registry.log`.
+No installation, browser, provider, renderer or global suite was used.
+
+| Check repeated for the R1 fix | Result |
+| --- | --- |
+| `npm run lint` | Pass |
+| `npm run imports:check` | Pass: 2,851 modules, 11,954 edges, zero cycles/exceptions |
+| `npm run typecheck:tests` | Pass: 5,726 roots, 134 test TSX, 665 existing debt diagnostics; no new errors/allowances |
+| `npm run docs:check` | Pass: 431 active files, 21 instruction files; links/metadata/pointers/archive coverage valid |

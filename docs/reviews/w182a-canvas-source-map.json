@@ -659,6 +659,14 @@
     "commit": "cf41229b92a8dffdef87eb1c5d6272ab12b6fc07",
     "scope": "Canvas-only input/output/work bounds, compile-only diagnostics, cancellation and owned new-file publication"
   },
+  "reviewFollowup": {
+    "reviewedHead": "ad4565130971e52e3fcbc5a68229aab95c331e4e",
+    "findings": ["P1: V8 clipping before credential masking", "P2: V8 source echoed as trusted feedback"],
+    "fix": "One closed-vocabulary compile diagnostic with numeric script/line coordinates; no V8 message, name, source, stack or identifier returned",
+    "red": { "file": "src/tools/canvas/canvas-script-check.test.ts", "failures": 2, "controls": 6 },
+    "verification": { "canvasTests": 34, "consumerTests": 46, "totalTests": 80, "totalFiles": 10, "skips": 0, "registryChecks": 10 },
+    "scope": "Canvas checker and its existing registered test file only; no dependency on unmerged #368, registry changes, renderer, UI, PPTX or protocol"
+  },
   "verification": {
     "sourceTests": 17,
     "baselineFailures": 13,

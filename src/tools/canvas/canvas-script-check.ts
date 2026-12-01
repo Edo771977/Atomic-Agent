@@ -5,7 +5,7 @@ import { CANVAS_LIMITS } from "./canvas-limits.js";
  * ATO-2457: check the script of a page `canvas.render` is about to save,
  * before anyone sees it. A page whose script does not parse draws as a
  * blank or half-built card, and the model never learns why; here the call
- * fails with the line and the parser's message, so the model fixes it on
+ * fails with the line and a fixed diagnostic, so the model fixes it on
  * the next step (Claude artifacts' "Try fixing", Cursor's lint-after-edit).
  *
  * Only parsing: `new vm.Script` compiles the text and runs nothing. Checked
@@ -108,7 +108,9 @@ export function checkPageScripts(html: string, signal?: AbortSignal): ScriptProb
       problems.push({
         script: n,
         line: inScript > 0 ? lineAt(html, start) + inScript - 1 : 0,
-        message: `${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`.slice(0, 300),
+        // V8 messages can echo credentials or instructions from source. Keep
+        // only numeric coordinates and a closed diagnostic, never source text.
+        message: "classic JavaScript compilation failed",
       });
     }
   }
