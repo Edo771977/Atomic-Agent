@@ -42,7 +42,7 @@ function rig(overrides: Partial<NextStepSuggesterDeps> = {}) {
   const llmComplete = vi.fn(async () => completion("Add tests for the parser"));
   const deps: NextStepSuggesterDeps = {
     getConfig: () => cfg(true),
-    sessionStore: { save: (s) => { rows.set(s.id, s); }, load: (id) => rows.get(id) ?? null },
+    sessionStore: { save: (s) => { rows.set(s.id, s); return true; }, load: (id) => rows.get(id) ?? null },
     llmComplete,
     slotManager: { sideCallSlotId: () => 3 },
     resolveTransport: () => "grammar",

@@ -72,8 +72,15 @@ describe("run facts are bound to the criterion text they tested (issue #87)", ()
   const runs = () => join(state, FUSION_RUNS_DIR_NAME);
 
   function reopen(p: ProjectState): ProjectState {
-    store.save(withProject(createEmptySessionState({ id: "s1", workingDir: "/w" }), p));
-    return readProject(store.load("s1")!)!;
+    // Revise the same persisted birth; a fresh state with this id is a
+    // different birth and must not overwrite the existing session.
+    const session = store.load("s1") ?? createEmptySessionState({ id: "s1", workingDir: "/w" });
+    expect(store.save(withProject(session, p))).toBe(true);
+    const reloaded = store.load("s1")!;
+    expect(reloaded.birthId).toBe(session.birthId);
+    const project = readProject(reloaded)!;
+    expect(project).toEqual(p);
+    return project;
   }
 
   /** A run of m1 whose checks passed both criteria, as the brief then read. */

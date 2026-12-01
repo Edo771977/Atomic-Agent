@@ -49,6 +49,8 @@ function compactedAt(turns: readonly ConversationTurn[], through: number): Sessi
 function session(id: string, turns: ConversationTurn[], through?: number): SessionState {
   return {
     ...createEmptySessionState({ id, workingDir: "/w" }),
+    // Repeated helper calls model snapshots of one birth, not replacement sessions.
+    birthId: `archive-fixture:${id}`,
     turns,
     turnCount: turns.length / 2,
     status: "completed",

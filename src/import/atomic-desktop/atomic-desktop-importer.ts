@@ -16,7 +16,7 @@ import {
 } from "../../memory/index.js";
 import { Database as DatabaseCtor } from "../../native/load-better-sqlite3.js";
 import { isIncognitoSession, normalizeSessionState, type SessionStore } from "../../session/index.js";
-import type { SessionState, SessionStatus } from "../../session/session-state.js";
+import { withNewSessionBirth, type SessionState, type SessionStatus } from "../../session/session-state.js";
 import { TaskStore } from "../../tasks/index.js";
 import { splitMemoryNote } from "../split-note.js";
 import { snapshotSqlite } from "./sqlite-snapshot.js";
@@ -98,7 +98,7 @@ export interface ImportAtomicDesktopOptions {
   /** Count what would be merged without writing to the targets. */
   dryRun?: boolean;
   /** Each session / task id met, and whether it is (or would be) new here. */
-  onItem?: (part: "sessions" | "tasks", id: string, imported: boolean) => void;
+  onItem?: (part: "sessions" | "tasks", id: string, imported: boolean, reason?: "deleted") => void;
 }
 
 const DEFAULT_BATCH_SIZE = 200;
@@ -243,7 +243,7 @@ function importSessions(
   result: AtomicDesktopImportResult,
   batchSize: number,
   dryRun = false,
-  onItem: (part: "sessions", id: string, imported: boolean) => void = () => {},
+  onItem: (part: "sessions", id: string, imported: boolean, reason?: "deleted") => void = () => {},
 ): void {
   const counts = result.sessions;
   const db = new DatabaseCtor(snapshotFile, { fileMustExist: true });
@@ -258,9 +258,13 @@ function importSessions(
       const inserted = new Set(
         dryRun
           ? batch.filter((s) => store.load(s.id) === null).map((s) => s.id)
-          : store.insertMissing(batch),
+          : store.insertMissing(batch.map(withNewSessionBirth)),
       );
-      for (const s of batch) onItem("sessions", s.id, inserted.has(s.id));
+      for (const s of batch) {
+        const imported = inserted.has(s.id);
+        if (!imported && !dryRun && store.load(s.id) === null) onItem("sessions", s.id, false, "deleted");
+        else onItem("sessions", s.id, imported);
+      }
       counts.imported += inserted.size;
       counts.skipped += batch.length - inserted.size;
       batch = [];

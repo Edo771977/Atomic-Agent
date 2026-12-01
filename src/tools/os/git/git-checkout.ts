@@ -1,3 +1,4 @@
+import { refuseGitOperands, refuseOptionLike } from "./git-arg-guard.js";
 import { join } from "node:path";
 import { activePolicy } from "../../../policy/policy-active.js";
 import { checkPolicyMutation } from "../../../policy/policy-mutations.js";
@@ -29,6 +30,7 @@ export function buildOsGitCheckoutTool(
       "Switch to a branch, or create one and switch to it. Args: `branch` (required), `create` (default false — create the branch first), `startPoint` (commit-ish the new branch starts from; default HEAD), `repo` (optional path). May require approval.",
     readonly: false,
     async run(rawArgs, ctx) {
+      refuseGitOperands("os.git.checkout", rawArgs, ["repo", "branch", "startPoint"]);
       const repo = typeof rawArgs.repo === "string" ? rawArgs.repo : undefined;
       const branch = requireBranchName(rawArgs.branch, "os.git.checkout");
       const create = rawArgs.create === true;
@@ -164,10 +166,8 @@ function checkRef(raw: unknown, tool: string, field: string): string {
   if (typeof raw !== "string" || raw.trim().length === 0) {
     throw new Error(`${tool}: \`${field}\` must be a non-empty string`);
   }
+  refuseOptionLike(tool, field, raw);
   const branch = raw.trim();
-  if (branch.startsWith("-")) {
-    throw new Error(`${tool}: \`${field}\` must not start with '-'`);
-  }
   if (/\s/.test(branch)) {
     throw new Error(`${tool}: \`${field}\` must not contain whitespace`);
   }

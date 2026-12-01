@@ -300,8 +300,9 @@ describe.each(["complete", "completeStream"] as const)("short credentials in %s"
       await measure(1 - run % 2);
     }
     const [baselineMedian, fallbackMedian] = samples.map(values => values.sort((a, b) => a - b)[2]!);
-    // Allow scheduling/GC noise while detecting repeated whole-body decoding.
-    expect(fallbackMedian! / baselineMedian!, `${mode}: ${JSON.stringify({ form, head, key })}`).toBeLessThan(6);
+    // Loaded Windows runners exceeded 6x with the optimized code. Repeating
+    // whole-body decoding still crosses 8x on the same fixtures.
+    expect(fallbackMedian! / baselineMedian!, `${mode}: ${JSON.stringify({ form, head, key })}`).toBeLessThan(8);
   });
   it("masks a short key containing a vendor shape at the preview cutoff", async () => {
     const key = "a.sk-ab";

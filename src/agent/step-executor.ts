@@ -179,7 +179,7 @@ async function executeStepInner(
         transport: initialParseDeps.toolTransport,
         assumesOpenReasoning,
         parse: (next, rewrite) =>
-          parseStepBatch({ ctx, deps, prepared, completion: next, assumesOpenReasoning, policy, rewrite }),
+          parseStepBatch({ ctx, deps, prepared, completion: next, assumesOpenReasoning, policy, rewrite, requireInitialFormat: true }),
       });
     }
     if (terminal && continued === null) {
@@ -224,7 +224,7 @@ async function executeStepInner(
     }
   }
   if (continued !== null) completion = continued.completion;
-  const parsingArgs = { ctx, deps, prepared, completion, assumesOpenReasoning, policy };
+  const parsingArgs = { ctx, deps, prepared, completion, assumesOpenReasoning, policy, requireInitialFormat: true };
   let parsed: ToolCallBatchParseResult =
     continued !== null
       ? { ok: true, batch: continued.batch }

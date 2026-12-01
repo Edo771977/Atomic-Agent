@@ -82,7 +82,7 @@ describe("a session's fusion director in the turn (issue #37)", () => {
     const deps: RuntimeTurnDependencies = {
       sessions: {
         sessionStore: {
-          save: (v) => { rows.set(v.id, v); }, load: (id) => rows.get(id) ?? null,
+          save: (v) => { rows.set(v.id, v); return true; }, load: (id) => rows.get(id) ?? null,
           beginTurn: () => true, releaseTurn: () => true,
           finishTurn: (v) => { rows.set(v.id, v); }, checkpointTurn: () => true,
         },

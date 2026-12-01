@@ -1,0 +1,13 @@
+{
+  "commit": "7c8d56e0fa33e57c9118e0a56d6fb828ee48cfb3",
+  "sources": {
+    "src/agent/step/step-batch-parsing.ts": {
+      "fixture": "step-batch-parsing.ts",
+      "sha256": "1842ea8e668d36fde254117951c378399ff1b38b47e792ecccf8619d065f94ca"
+    },
+    "src/llm/grammar/repair-tool-call-json.ts": {
+      "fixture": "repair-tool-call-json.ts",
+      "sha256": "4633348a4a025cbb00d976ea5a5c4fcbb229062a092a0a5cd3f55420e4df8326"
+    }
+  }
+}

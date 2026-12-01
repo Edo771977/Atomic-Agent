@@ -102,6 +102,9 @@ describe("the run memory trace (issue #106)", () => {
     writeFileSync(fixture, [
       `import { startRunMemoryTrace } from ${JSON.stringify(pathToFileURL(join(process.cwd(), "src", "cli", "run-memory-trace.ts")).href)};`,
       `const trace = startRunMemoryTrace({ ${RUN_MEMORY_TRACE_ENV}: ${JSON.stringify(path)} }, { intervalMs: 250 });`,
+      // Keep shutdown open across sampler ticks: the independent worker can
+      // append after the trace's exit handler has written the main thread's exit.
+      'process.on("exit", () => { const until = Date.now() + 500; while (Date.now() < until) {} });',
       'import { readFileSync } from "node:fs";',
       // Wait for an actual baseline sample before blocking the main loop.
       `while (!readFileSync(${JSON.stringify(path)}, "utf8").includes('"kind":"worker"')) {`,
@@ -138,7 +141,9 @@ describe("the run memory trace (issue #106)", () => {
     // The worker saw the process grow while the heap's own samples stopped.
     const before = records.filter((r) => r.kind === "worker" && r.t < entered.t).at(-1)!;
     expect((during.at(-1)!.rss as number) - (before.rss as number)).toBeGreaterThan(50 * 1024 * 1024);
-    expect(records.at(-1)).toMatchObject({ kind: "exit", code: 0, phase: "spin-phase" });
+    // The main thread's last record is exit; the independent sampler may
+    // append another worker record before the process has finished exiting.
+    expect(records.filter((record) => record.kind !== "worker").at(-1)).toMatchObject({ kind: "exit", code: 0, phase: "spin-phase" });
   }, 40_000);
 });
 

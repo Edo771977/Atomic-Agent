@@ -50,6 +50,7 @@ describe("SessionStore keeps a stored read taint (issue #74)", () => {
 
   const fresh = (id: string, metadata: Record<string, unknown> = {}): SessionState => ({
     ...createEmptySessionState({ id, workingDir: "/w" }),
+    birthId: `taint-fixture:${id}`, // These are copies of the same session.
     updatedAt: 5_000,
     metadata,
   });

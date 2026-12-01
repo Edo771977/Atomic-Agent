@@ -1,3 +1,4 @@
+import { latestActiveChat } from "./latest-active-chat.js";
 import { resolve } from "node:path";
 
 import { getConfig } from "../config/index.js";
@@ -134,5 +135,5 @@ export function parseExportArgs(args: readonly string[]): ParsedExportArgs | str
 
 /** The newest chat someone has written in; unnamed empty sessions are skipped. */
 function lastChat(store: SessionStore): SessionState | null {
-  return store.listRecent(20).find((s) => s.turns.some((t) => t.kind === "user")) ?? null;
+  return latestActiveChat(store, undefined, true);
 }

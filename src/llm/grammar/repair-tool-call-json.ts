@@ -102,6 +102,17 @@ export function repairJsonText(input: string): JsonRepairResult | null {
       out += '"';
       continue;
     }
+    // Look ahead in the input instead of trimming the growing output at
+    // every closer. Each whitespace run is visited at most twice.
+    if (ch === ",") {
+      let end = i + 1;
+      while (end < text.length && /\s/.test(text[end]!)) end++;
+      if (text[end] === "}" || text[end] === "]" || (end === text.length && stack.length > 0)) {
+        fixes.add(JSON_FIX.trailingComma);
+        i = end - 1;
+        continue;
+      }
+    }
     if (ch === "{" || ch === "[") {
       stack.push(ch === "{" ? "}" : "]");
       out += ch;
@@ -109,7 +120,6 @@ export function repairJsonText(input: string): JsonRepairResult | null {
     }
     if (ch === "}" || ch === "]") {
       if (stack.pop() !== ch) return null;
-      out = dropTrailingComma(out, fixes);
       out += ch;
       continue;
     }
@@ -123,7 +133,6 @@ export function repairJsonText(input: string): JsonRepairResult | null {
     fixes.add(JSON_FIX.unclosedString);
   }
   if (stack.length > 0) {
-    out = dropTrailingComma(out, fixes);
     // A key waiting for its value has nothing honest to close with.
     if (/:\s*$/.test(out)) return null;
     // A number right before the cut may itself be cut (`"pid": 12` of
@@ -158,9 +167,3 @@ export function mergeJsonRepair(
   };
 }
 
-function dropTrailingComma(out: string, fixes: Set<string>): string {
-  const trimmed = out.replace(/\s+$/, "");
-  if (!trimmed.endsWith(",")) return out;
-  fixes.add(JSON_FIX.trailingComma);
-  return trimmed.slice(0, -1);
-}

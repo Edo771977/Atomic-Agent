@@ -1,3 +1,4 @@
+import { gitDestinationDisplay } from "./git-remote-destinations.js";
 import { needsGitPolicyPlan, gitPlanPaths } from "./git-policy-plan.js";
 import { authorizeGitPolicyMutation } from "./git-mutation-approval.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
@@ -13,9 +14,11 @@ import {
   refuseWhenRemoteSyncOff,
   requireGitRemoteApproval,
   runGitRemote,
+  validateGitRemoteDestinations,
   type GitRemoteToolOptions,
 } from "./git-remote-policy.js";
 import { requireGitSuccess, runGit } from "./git-runner.js";
+import { refuseGitOperands, refuseUnsafeGitTransport } from "./git-arg-guard.js";
 
 const TOOL = "os.git.pull";
 const NETWORK_TIMEOUT_MS = 120_000;
@@ -35,8 +38,10 @@ export function buildOsGitPullTool(
       "Pull from a remote branch (default: the current branch's upstream on origin). Fast-forward only unless `rebase: true`. Needs Remote sync on; asks for approval.",
     readonly: false,
     async run(rawArgs, ctx) {
+      refuseGitOperands("os.git.pull", rawArgs, ["repo", "remote", "branch"]);
       const repo = optionalString(rawArgs.repo);
       const remote = optionalString(rawArgs.remote) ?? "origin";
+      refuseUnsafeGitTransport(TOOL, "remote", remote);
       const branch = optionalString(rawArgs.branch);
       const rebase = rawArgs.rebase === true;
       const refused = refuseWhenRemoteSyncOff(TOOL, options, { remote, branch });
@@ -58,15 +63,16 @@ export function buildOsGitPullTool(
         remote,
       ];
       if (branch) args.push(branch);
-      const preview = `git ${args.join(" ")}`;
+      const remoteUrls = await validateGitRemoteDestinations({ repo: repoRoot, workingDir: ctx.workingDir, signal: ctx.signal, args, checkGitRemoteRead: ctx.checkGitRemoteRead });
+      const preview = `git ${args.map(gitDestinationDisplay).join(" ")}\nremote: ${remoteUrls.map(gitDestinationDisplay).join("\nremote: ")}`;
       await requireGitRemoteApproval(
         options,
         {
           sessionId: ctx.sessionId,
           tool: TOOL,
-          reason: `pull ${remote}${branch ? ` ${branch}` : ""} into ${repoRoot}`,
+          reason: `pull ${gitDestinationDisplay(remote)}${branch ? ` ${branch}` : ""} into ${repoRoot}`,
           preview,
-          affectedResources: [repoRoot],
+          affectedResources: [repoRoot, ...remoteUrls],
         },
         ctx.signal,
       );
@@ -86,7 +92,7 @@ export function buildOsGitPullTool(
           fetchBranch = ref;
         }
         // Fetch one source so FETCH_HEAD cannot select a different remote ref.
-        const fetched = await runGitRemote(options, { sessionId: ctx.sessionId, repo: repoRoot, workingDir: ctx.workingDir,
+        const fetched = await runGitRemote(options, { checkGitRemoteRead: ctx.checkGitRemoteRead, expectedRemoteUrls: remoteUrls, sessionId: ctx.sessionId, repo: repoRoot, workingDir: ctx.workingDir,
           args: ["fetch", NO_PROGRESS, remote, fetchBranch], signal: ctx.signal, timeoutMs: NETWORK_TIMEOUT_MS });
         if (fetched.exitCode !== 0) return gitFailureResult(TOOL, fetched, { remote, branch, rebase, repoRoot });
         const probe = { repo: repoRoot, workingDir: ctx.workingDir, signal: ctx.signal };
@@ -103,7 +109,7 @@ export function buildOsGitPullTool(
         await authorizeGitPolicyMutation(options, TOOL, repoRoot, paths, ctx);
         result = await runGit({ ...probe, args: rebase ? ["rebase", revision] : ["merge", "--ff-only", revision], timeoutMs: NETWORK_TIMEOUT_MS });
       } else {
-        result = await runGitRemote(options, { sessionId: ctx.sessionId, repo: repoRoot, workingDir: ctx.workingDir, args, signal: ctx.signal, timeoutMs: NETWORK_TIMEOUT_MS });
+        result = await runGitRemote(options, { checkGitRemoteRead: ctx.checkGitRemoteRead, expectedRemoteUrls: remoteUrls, sessionId: ctx.sessionId, repo: repoRoot, workingDir: ctx.workingDir, args, signal: ctx.signal, timeoutMs: NETWORK_TIMEOUT_MS });
       }
       if (result.exitCode !== 0) {
         return gitFailureResult(TOOL, result, { remote, branch, rebase, repoRoot });

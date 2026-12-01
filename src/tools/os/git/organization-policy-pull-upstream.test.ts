@@ -1,3 +1,4 @@
+import { gitTestMetadataProbe } from "./test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -15,16 +16,18 @@ describe("policy pull retains the configured upstream when branch is omitted", (
       const calls: string[][] = [];
       let configuredRemote = "origin";
       vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
         calls.push(input.args);
         const stdout = input.args.includes("--show-toplevel") ? root : input.args[0] === "symbolic-ref" ? "fixture-local" : input.args[0] === "config" ? input.args[2]?.endsWith(".remote") ? configuredRemote : "refs/heads/fixture-upstream" : input.args[0] === "rev-parse" ? "a".repeat(40) : "";
         return { repoRoot: root, command: "fake", args: input.args, exitCode: 0, signal: null, stdout, stderr: "", durationMs: 0, timedOut: false, truncated: false, inputTruncated: false };
       });
       const tool = buildOsGitPullTool({ approvals: new ApprovalGate({ level: 5, emit: () => undefined }), approvalRequired: false, isRemoteSyncEnabled: () => true, urlDataGuard: "off", env: {} });
       expect((await tool.run({}, { workingDir: root, sessionId: "fixture", stepIndex: 0, signal: new AbortController().signal })).status).toBe("ok");
-      expect(calls.find(args => args[0] === "fetch")).toContain("refs/heads/fixture-upstream");
+      expect(calls.find(args => args.includes("fetch"))).toContain("refs/heads/fixture-upstream");
       configuredRemote = "other"; calls.length = 0;
       await expect(tool.run({}, { workingDir: root, sessionId: "fixture", stepIndex: 0, signal: new AbortController().signal })).rejects.toThrow(/configured pull remote/);
-      expect(calls.some(args => args[0] === "fetch")).toBe(false);
+      expect(calls.some(args => args.includes("fetch"))).toBe(false);
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });

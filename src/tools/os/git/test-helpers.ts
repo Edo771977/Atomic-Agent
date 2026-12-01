@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -7,6 +7,20 @@ import {
 } from "../../../approval/approval-gate.js";
 import { runCommand } from "../../../sandbox/command-runner.js";
 import type { ToolContext } from "../../tool-registry.js";
+import type { GitRunOptions, GitRunResult } from "./git-runner.js";
+
+/** Neutral repository metadata for runner fakes; real transport tests never use this helper. */
+export function gitTestMetadataProbe(input: GitRunOptions): GitRunResult | undefined {
+  const key = input.args[2] ?? "";
+  const absent = input.args[0] === "config" && (
+    input.args[1] === "--get-all" && (key.startsWith("remotes.") || /^remote\..*\.vcs$/.test(key)) ||
+    input.args[1] === "--type=bool" && input.args[2] === "--get-regexp"
+  );
+  const branch = input.args[0] === "check-ref-format" && input.args[1] === "--branch";
+  if (!absent && !branch) return undefined;
+  return { repoRoot: input.repo ?? input.workingDir, command: "fixture-git", args: input.args, exitCode: absent ? 1 : 0,
+    signal: null, stdout: branch ? input.args[2]! + "\n" : "", stderr: "", durationMs: 0, timedOut: false, truncated: false, inputTruncated: false };
+}
 
 /** Gate that approves every request. */
 export function makeApprovingGate(): ApprovalGate {
@@ -36,7 +50,9 @@ export function makeRecordingGate(prompts: ApprovalRequest[]): ApprovalGate {
 }
 
 export async function makeGitRepo(prefix = "atomic-git-"): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), prefix));
+  // Windows runners can expose TEMP through an 8.3 name or directory alias.
+  // Physical-path guards and Git's conditional includes use the real spelling.
+  const dir = await realpath(await mkdtemp(join(tmpdir(), prefix)));
   await runGitInit(dir);
   return dir;
 }

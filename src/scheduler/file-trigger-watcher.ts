@@ -36,7 +36,7 @@ export type FileWatcherFactory = (
   root: string,
   options: FileWatchOptions,
   listeners: FileWatchListeners,
-) => FileWatchHandle;
+) => FileWatchHandle | Promise<FileWatchHandle>;
 
 export interface FileTriggerStat {
   size: number;
@@ -84,7 +84,7 @@ export interface FileTriggerWatcherOptions {
 /** How many `path|mtime|size` signatures one trigger remembers. */
 const SEEN_LIMIT = 2_000;
 /** Bound pending delivery and handle closure, even on an unreachable mount. */
-const FILE_TRIGGER_STOP_GRACE_MS = 2_000;
+export const FILE_TRIGGER_IO_GRACE_MS = 2_000;
 
 export class FileTriggerWatcher {
   private handle: FileWatchHandle | null = null;
@@ -109,10 +109,10 @@ export class FileTriggerWatcher {
     return this.stopped;
   }
 
-  start(): void {
+  async start(): Promise<void> {
     if (this.handle || this.stopped) return;
     const { root, config } = this.options;
-    this.handle = this.options.factory(
+    const opening = this.options.factory(
       root,
       {
         depth: this.options.rootIsFile ? 0 : config.depth,
@@ -130,6 +130,13 @@ export class FileTriggerWatcher {
         onError: (err) => this.stopSelf(`watcher error: ${err.message}`),
       },
     );
+    const handle = "then" in opening ? await opening : opening;
+    if (this.stopped || this.stopping) {
+      // An abandoned open still owns its eventual handle, never its events.
+      void Promise.resolve().then(() => handle.close()).catch(() => {});
+      return;
+    }
+    this.handle = handle;
   }
 
   /** Settles once every file handled so far has been processed. */
@@ -158,13 +165,13 @@ export class FileTriggerWatcher {
       await closing;
       finished = true;
     })();
-    await settleWithGrace(finishing, FILE_TRIGGER_STOP_GRACE_MS);
+    await settleWithGrace(finishing, FILE_TRIGGER_IO_GRACE_MS);
     // Fence late stat/read completions and queued callbacks before returning.
     this.stopped = true;
     if (!finished) {
       this.options.logger?.warn("file trigger: stop grace expired; discarding remaining events", {
         trigger: this.options.name,
-        graceMs: FILE_TRIGGER_STOP_GRACE_MS,
+        graceMs: FILE_TRIGGER_IO_GRACE_MS,
       });
     }
   }

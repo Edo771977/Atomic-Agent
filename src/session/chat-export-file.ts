@@ -69,8 +69,22 @@ function assertDestination(path: string, directory: string, workspaces: readonly
   }
 }
 
+/** Read-only admission; the writer repeats these checks and still creates exclusively. */
+export function validateExportFile(path: string, force: boolean, workspaces: readonly string[], option = "--out"): string | null {
+  try {
+    const directory = realpathSync.native(dirname(resolve(path)));
+    assertDestination(path, directory, workspaces);
+    try {
+      const stat = lstatSync(join(directory, basename(path)));
+      if (stat.isSymbolicLink() || !stat.isFile() || stat.nlink > 1) throw new Error("linked or non-regular export destination");
+      if (!force) return `${path} already exists; use --force to overwrite it, or choose another ${option}`;
+    } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    return null;
+  } catch (error) { return `could not write ${path}: ${error instanceof Error ? error.message : String(error)}`; }
+}
+
 /** Exclusive create, or an adjacent owner-only temporary file atomically replacing a regular destination. */
-export function writeExportFile(path: string, body: string | Buffer, force: boolean, workspaces: readonly string[] = [process.cwd()]): string | null {
+export function writeExportFile(path: string, body: string | Buffer, force: boolean, workspaces: readonly string[] = [process.cwd()], option = "--out"): string | null {
   let temporary: string | undefined;
   try {
     const directory = realpathSync.native(dirname(resolve(path)));
@@ -90,7 +104,7 @@ export function writeExportFile(path: string, body: string | Buffer, force: bool
     } else writeFileSync(target, body, { flag: "wx", mode: 0o600 });
     return null;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") return `${path} already exists; use --force to overwrite it, or choose another --out`;
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return `${path} already exists; use --force to overwrite it, or choose another ${option}`;
     return `could not write ${path}: ${error instanceof Error ? error.message : String(error)}`;
   } finally {
     if (temporary) {

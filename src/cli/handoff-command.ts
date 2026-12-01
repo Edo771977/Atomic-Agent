@@ -1,3 +1,4 @@
+import { latestActiveChat, type LatestChatStore } from "./latest-active-chat.js";
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -271,7 +272,7 @@ export function parseHandoffToArgs(
 }
 
 /** The sessions the `--to` path reads; never written to. */
-export type HandoffToStore = Pick<SessionStore, "load" | "listByWorkingDir" | "listRecent">;
+export type HandoffToStore = LatestChatStore;
 
 /**
  * `atag handoff --to claude|codex [--out file]`. Reads one chat and
@@ -310,7 +311,7 @@ export async function handoffToCommand(
   try {
     session =
       parsed.session === "latest"
-        ? (store.listByWorkingDir(cwd, 1)[0] ?? store.listRecent(1)[0] ?? null)
+        ? latestActiveChat(store, cwd)
         : store.load(parsed.session);
   } finally {
     if (owned) store.close?.();

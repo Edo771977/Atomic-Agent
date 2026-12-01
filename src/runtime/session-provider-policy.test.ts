@@ -65,7 +65,7 @@ describe("session provider policy (issue #33)", () => {
     const { project, policy } = setup();
     const temp = mkdtempSync(join(tmpdir(), "pc-worker-copy-"));
     try {
-      const factories = createRuntimeSessionFactories(project, { save: () => {} }, () => null);
+      const factories = createRuntimeSessionFactories(project, { save: () => true }, () => null);
       const parentPolicy = makeProviderPolicy({ key: project, allowedProviders: ["local-llama"], matchedDir: project });
       const worker = runWithProviderPolicy(parentPolicy, () =>
         factories.createEphemeralSession({ parentSessionId: "s-1", taskId: "t1" }, temp, true));
@@ -83,7 +83,7 @@ describe("session provider policy (issue #33)", () => {
 
   it("a worker of an unconstrained parent runs unconstrained; an unstamped worker is refused everything", () => {
     const { project, policy } = setup();
-    const factories = createRuntimeSessionFactories(project, { save: () => {} }, () => null);
+    const factories = createRuntimeSessionFactories(project, { save: () => true }, () => null);
     const free = runWithProviderPolicy(undefined, () =>
       factories.createEphemeralSession({ parentSessionId: "s-1", taskId: "t1" }, project));
     expect(policy.forSession(free)).toBeUndefined();
@@ -187,7 +187,7 @@ describe("session provider policy (issue #33)", () => {
       const { project, policy } = setup();
       const temp = mkdtempSync(join(tmpdir(), "pc-worker-egress-"));
       try {
-        const factories = createRuntimeSessionFactories(project, { save: () => {} }, () => null);
+        const factories = createRuntimeSessionFactories(project, { save: () => true }, () => null);
         const parentPolicy = makeProviderPolicy({ key: project, allowedProviders: ["local-llama"], allowedEgress: ["github"], matchedDir: project });
         const worker = runWithProviderPolicy(parentPolicy, () =>
           factories.createEphemeralSession({ parentSessionId: "s-1", taskId: "t1" }, temp, true));
@@ -205,7 +205,7 @@ describe("session provider policy (issue #33)", () => {
       const { project, policy } = setup();
       const home = mkdtempSync(join(tmpdir(), "pc-home-"));
       try {
-        const factories = createRuntimeSessionFactories(home, { save: () => {} }, () => null);
+        const factories = createRuntimeSessionFactories(home, { save: () => true }, () => null);
         const callerPolicy = policy.forSessionId("s-1");
         const seed = runWithProviderPolicy(callerPolicy, () =>
           childSessionSeed(policy, { sessionId: "s-1", workingDir: join(project, "src") }), { sessionId: "s-1" });
@@ -222,7 +222,7 @@ describe("session provider policy (issue #33)", () => {
       const { project, policy } = setup();
       const home = mkdtempSync(join(tmpdir(), "pc-home-"));
       try {
-        const factories = createRuntimeSessionFactories(home, { save: () => {} }, () => null);
+        const factories = createRuntimeSessionFactories(home, { save: () => true }, () => null);
         const tainted = makeProviderPolicy({ key: project, allowedProviders: ["local-llama"], matchedDir: project, readFrom: [project] });
         const seed = runWithProviderPolicy(tainted, () =>
           childSessionSeed(policy, { sessionId: "s-home", workingDir: home }), { sessionId: "s-home" });
@@ -238,7 +238,7 @@ describe("session provider policy (issue #33)", () => {
     it("fails closed for a caller it cannot resolve, and adds nothing when no constraint exists", () => {
       const { config, policy } = setup();
       const seed = childSessionSeed(policy, { sessionId: "s-gone", workingDir: tmpdir() });
-      const fresh = createRuntimeSessionFactories(tmpdir(), { save: () => {} }, () => null).createSession(seed);
+      const fresh = createRuntimeSessionFactories(tmpdir(), { save: () => true }, () => null).createSession(seed);
       expect(policy.forSession(fresh)?.allowedProviders).toEqual([]);
       config.projects.constraints = {} as never;
       expect(childSessionSeed(policy, { sessionId: "s-gone", workingDir: "/w" }).metadata).toEqual({});

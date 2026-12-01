@@ -4,7 +4,7 @@ import { sessionSummaryCursorAfter, type SessionSummaryCursor } from "../session
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
 
 /** What `run --resume` / `--continue` reads from the store. */
-export type ResumeSessionStore = Pick<SessionStore, "load" | "listSummaryPage" | "isSessionSearchable" | "liveTurnElsewhere">;
+export type ResumeSessionStore = Pick<SessionStore, "load" | "listSummaryPage" | "isSessionSearchable" | "isArchived" | "liveTurnElsewhere">;
 
 /**
  * The saved chat `run --resume <id>` or `run --continue` goes on with
@@ -20,14 +20,14 @@ export function loadResumeSession(
 ): SessionState | { error: string } {
   if (projectDecisionOriginRefusal() !== undefined) return { error: "Resuming chats requires the operator's own terminal." };
   const missing = { error: `no chat with id ${wanted}` };
-  let id = wanted !== "latest" && store.isSessionSearchable(wanted) ? wanted : null;
+  let id = wanted !== "latest" && store.isSessionSearchable(wanted) && !store.isArchived(wanted) ? wanted : null;
   if (id === null) {
     let after: SessionSummaryCursor | undefined;
     const matches: string[] = [];
     for (let n = 0; n < 100; n++) {
-      const page = store.listSummaryPage({ limit: 200, ...(after ? { after } : {}) });
+      const page = store.listSummaryPage({ limit: 200, excludeArchived: true, ...(after ? { after } : {}) });
       for (const row of page) {
-        if (!store.isSessionSearchable(row.id)) continue;
+        if (row.archived || !store.isSessionSearchable(row.id) || store.isArchived(row.id)) continue;
         if (wanted === "latest" ? row.workingDir === cwd : row.id.startsWith(wanted)) matches.push(row.id);
         if (wanted === "latest" && matches.length > 0) break;
       }
@@ -38,7 +38,7 @@ export function loadResumeSession(
     if (matches.length === 0) return wanted === "latest" ? { error: `there is no saved chat in ${cwd} to continue` } : missing;
     id = matches[0]!;
   }
-  if (!store.isSessionSearchable(id)) return missing;
+  if (!store.isSessionSearchable(id) || store.isArchived(id)) return missing;
   if (store.liveTurnElsewhere(id)) return { error: "the chat is already in use" };
   const session = store.load(id);
   return session ?? missing;

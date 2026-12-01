@@ -1,3 +1,4 @@
+import { refuseGitOperands } from "./git-arg-guard.js";
 import { realpath, stat } from "node:fs/promises";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
@@ -155,6 +156,11 @@ function parseArgs(
   rawArgs: Record<string, unknown>,
   workingDir: string,
 ): { ok: true; value: InitArgs } | { ok: false; message: string } {
+  try {
+    refuseGitOperands(TOOL, rawArgs, ["path", "initialBranch", "userName", "userEmail"]);
+  } catch (error) {
+    return { ok: false, message: (error as Error).message };
+  }
   const path = optionalString(rawArgs.path);
   const initialBranch = optionalString(rawArgs.initialBranch);
   const userName = optionalString(rawArgs.userName);
@@ -168,9 +174,6 @@ function parseArgs(
     if (value === "") {
       return { ok: false, message: `${TOOL}: \`${field}\` must be a non-empty string` };
     }
-  }
-  if (initialBranch !== undefined && initialBranch.startsWith("-")) {
-    return { ok: false, message: `${TOOL}: \`initialBranch\` may not start with "-"` };
   }
   const value: InitArgs = {
     target: path !== undefined ? resolveUserPath(path, workingDir) : workingDir,

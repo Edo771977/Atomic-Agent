@@ -73,7 +73,7 @@ describe("project state across a session save and load (issue #80)", () => {
 
   /** Save the project on the session, then read it back from disk. */
   function reopen(project: ProjectState): ProjectState {
-    store.save(withProject(createEmptySessionState({ id: "s1", workingDir: tmp }), project));
+    store.save(withProject(store.load("s1") ?? createEmptySessionState({ id: "s1", workingDir: tmp }), project));
     store.close();
     store = new SessionStore({ dbFile: join(tmp, "sessions.sqlite") });
     const loaded = store.load("s1");

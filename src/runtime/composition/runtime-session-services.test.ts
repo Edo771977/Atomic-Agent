@@ -447,7 +447,7 @@ describe("runtime session phases", () => {
 
   it("deferred and ephemeral factories allocate state without saving or opening traces", () => {
     const calls: string[] = [];
-    const factories = createRuntimeSessionFactories(dir, { save: state => { calls.push(`save:${state.id}`); } }, state => { calls.push(`trace:${state.id}`); return null; });
+    const factories = createRuntimeSessionFactories(dir, { save: state => { calls.push(`save:${state.id}`); return true; } }, state => { calls.push(`trace:${state.id}`); return null; });
     const metadata = { custom: 1 };
     const deferred = factories.createSession({ persist: false, metadata });
     const worker = factories.createEphemeralSession({ parentSessionId: deferred.id, taskId: "task" });
@@ -468,7 +468,7 @@ describe("runtime session phases", () => {
   });
 
   it("createSession starts in the folder it is given, else the launch folder (ATO-570)", () => {
-    const factories = createRuntimeSessionFactories(dir, { save: () => {} }, () => null);
+    const factories = createRuntimeSessionFactories(dir, { save: () => true }, () => null);
     expect(factories.createSession({ persist: false, workingDir: "/tmp/x" }).workingDir).toBe("/tmp/x");
     expect(factories.createSession({ persist: false }).workingDir).toBe(dir);
   });

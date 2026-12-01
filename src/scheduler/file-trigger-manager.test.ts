@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { join, resolve } from "node:path";
 import type { FileTriggerConfig } from "../config/file-trigger-config.js";
 import { StructuredLogger, type LogRecord } from "../tracing/structured-logger.js";
@@ -15,7 +15,9 @@ const HOME = resolve("/home/user");
 const INBOX = join(HOME, "Inbox");
 const LOGS = join(HOME, "logs");
 
-function setup(definitions: Record<string, FileTriggerConfig>, maxWatchers?: number) {
+afterEach(() => vi.useRealTimers());
+
+function setup(definitions: Record<string, FileTriggerConfig>, maxWatchers?: number, close?: (index: number) => Promise<void>) {
   const { factory, watches } = fakeWatcherFactory();
   const disk = memoryFs();
   disk.dirs.add(INBOX);
@@ -25,7 +27,11 @@ function setup(definitions: Record<string, FileTriggerConfig>, maxWatchers?: num
   const records: LogRecord[] = [];
   const manager = new FileTriggerManager({
     definitions,
-    factory,
+    factory: (...args) => {
+      const handle = factory(...args);
+      const index = watches.length - 1;
+      return close ? { close: () => close(index) } : handle;
+    },
     fs: disk.fs,
     clock: time.clock,
     homeDir: HOME,
@@ -38,6 +44,31 @@ function setup(definitions: Record<string, FileTriggerConfig>, maxWatchers?: num
 }
 
 describe("FileTriggerManager", () => {
+  it("reload closes changed and removed watchers in parallel within one stop grace", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const inbox = triggerConfig({ path: "~/Inbox" });
+    const logs = triggerConfig({ path: "~/logs" });
+    const keptConfig = triggerConfig({ path: "~/logs", glob: "*.txt" });
+    const closes = [vi.fn(() => new Promise<void>(() => {})), vi.fn(() => new Promise<void>(() => {}))];
+    const t = setup({ inbox, logs, kept: keptConfig }, undefined, index => closes[index]?.() ?? Promise.resolve());
+    await t.manager.setLeader(true);
+    const kept = t.manager.watcher("kept");
+    const previous = [t.manager.watcher("inbox")!, t.manager.watcher("logs")!];
+    const reloaded = vi.fn();
+    const reloading = t.manager.reload({ inbox: { ...inbox, glob: "*.pdf" }, kept: keptConfig }).then(reloaded);
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(reloaded).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(reloaded).toHaveBeenCalledOnce();
+    for (const close of closes) expect(close).toHaveBeenCalledOnce();
+    expect(previous.every(watcher => watcher.isStopped)).toBe(true);
+    expect(t.manager.watcher("kept")).toBe(kept);
+    expect(t.manager.watcher("inbox")).not.toBe(previous[0]);
+    expect(t.manager.activeNames().sort()).toEqual(["inbox", "kept"]);
+    expect(t.watches).toHaveLength(4);
+    await reloading; await t.manager.stop();
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it("watches nothing until this process leads, and closes everything when it stops leading", async () => {
     const t = setup({ inbox: triggerConfig({ path: "~/Inbox" }) });
     expect(t.watches).toEqual([]);
