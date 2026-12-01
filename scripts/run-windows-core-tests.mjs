@@ -74,6 +74,7 @@ export const externalCriticalFiles = [
   'src/session/session-summary-trash.test.ts',
   'src/session/session-trash-list.test.ts',
   'src/session/session-trash-list-boundaries.test.ts',
+  'src/session/session-incognito-legacy-array.test.ts',
   'src/session/session-trash-boundaries.test.ts',
   'src/http/route-session-trashed.test.ts',
   'src/http/route-session-trash-boundaries.test.ts',
