@@ -8,13 +8,15 @@
  * traffic that is almost never concurrent.
  */
 
-import { readFile } from "node:fs/promises";
+import { AttachmentWithheld, readReplyAttachment } from "../reply-attachment-bytes.js";
 
 import {
   DISCORD_API_BASE,
   chunkMessage,
   scrubDiscordError,
 } from "./discord-channel-types.js";
+
+export const DISCORD_UPLOAD_SANITY_LIMIT_BYTES = 100 * 1024 * 1024;
 
 export interface DiscordUser {
   id: string;
@@ -151,8 +153,9 @@ export class DiscordApi {
   async sendFile(
     channelId: string,
     file: { path: string; filename: string },
+    withheld?: () => boolean,
   ): Promise<string | null> {
-    const bytes = await readFile(file.path);
+    const bytes = await readReplyAttachment(file.path, DISCORD_UPLOAD_SANITY_LIMIT_BYTES);
     const form = new FormData();
     form.append(
       "payload_json",
@@ -162,7 +165,7 @@ export class DiscordApi {
     const body = (await this.request(
       "POST",
       `/channels/${channelId}/messages`,
-      form,
+      form, 0, withheld,
     )) as { id?: unknown } | undefined;
     return typeof body?.id === "string" ? body.id : null;
   }
@@ -183,11 +186,13 @@ export class DiscordApi {
     path: string,
     body?: unknown,
     attempt = 0,
+    withheld?: () => boolean,
   ): Promise<unknown> {
     // A FormData body is a multipart upload: fetch writes the boundary
     // into Content-Type itself, so the JSON header must stay off.
     const multipart = body instanceof FormData;
     let res: Response;
+    if (withheld?.()) throw new AttachmentWithheld();
     try {
       res = await (this.opts.fetchImpl ?? fetch)(`${this.base}${path}`, {
         method,
@@ -210,7 +215,7 @@ export class DiscordApi {
     if (res.status === 429 && attempt === 0) {
       const retryAfter = await readRetryAfter(res);
       await sleep(Math.min(retryAfter * 1000, 10_000));
-      return this.request(method, path, body, attempt + 1);
+      return this.request(method, path, body, attempt + 1, withheld);
     }
     if (res.status === 401 || res.status === 403) {
       throw new DiscordApiError(
