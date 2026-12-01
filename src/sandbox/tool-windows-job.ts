@@ -73,7 +73,7 @@ public static class AtomicToolJob {
   [DllImport("kernel32.dll")] static extern bool QueryInformationJobObject(IntPtr job, int info, IntPtr buffer, int size, IntPtr returned);
   public static bool Contains(int pid, string name) {
     IntPtr j=OpenJobObject(4, false, name), p=OpenProcess(0x1000, false, pid);
-    try { bool found; return j!=IntPtr.Zero && p!=IntPtr.Zero && IsProcessInJob(p,j,out found) && found; }
+    try { bool found; if(j==IntPtr.Zero || p==IntPtr.Zero || !IsProcessInJob(p,j,out found)) throw new Exception("Tool job membership unavailable"); return found; }
     finally { if(p!=IntPtr.Zero) CloseHandle(p); if(j!=IntPtr.Zero) CloseHandle(j); }
   }
   public static int Active(IntPtr job) {
@@ -84,7 +84,7 @@ public static class AtomicToolJob {
 }`;
 export function isProcessInToolJob(pid: number, job: string): boolean {
   if (!Number.isSafeInteger(pid) || !/^Local\\atag-[a-f0-9]{32}$/.test(job)) return false;
-  try {
-    return runWindowsProbe(`Add-Type -TypeDefinition @'\n${WINDOWS_JOB_API}\n'@\n[AtomicToolJob]::Contains(${pid}, '${job}')`).trim() === "True";
-  } catch { return false; }
+  const result = runWindowsProbe(`$ErrorActionPreference='Stop'\nAdd-Type -TypeDefinition @'\n${WINDOWS_JOB_API}\n'@\n[AtomicToolJob]::Contains(${pid}, '${job}')`).trim();
+  if (result !== "True" && result !== "False") throw new Error("Tool job membership is indeterminate");
+  return result === "True";
 }

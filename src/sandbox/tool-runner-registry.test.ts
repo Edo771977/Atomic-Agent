@@ -69,6 +69,11 @@ it("uses a runner-specific Windows job membership, never an unrelated job", () =
   expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "win32", isInJob: () => false })).toBeUndefined();
   expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "win32", isInJob: (_pid, job) => job === f.record.job })).toEqual(f.record);
 });
+it("refuses indeterminate Windows membership instead of treating probe failure as a terminal", () => {
+  const f = fixture(); f.record.job = `Local\\atag-${f.record.executionId}`; writeToolRunnerRecord(f.registry, f.record);
+  f.table.get(43)!.ppid = 1;
+  expect(() => findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "win32", isInJob: () => { throw new Error("inert probe unavailable"); } })).toThrow(/indeterminate/i);
+});
 it("recognizes a reparented POSIX process only in the runner's own session or group", () => {
   const f = fixture(); writeToolRunnerRecord(f.registry, f.record); f.table.get(43)!.ppid = 1;
   expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "darwin" })).toEqual(f.record);

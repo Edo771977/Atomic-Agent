@@ -96,7 +96,7 @@ export function findToolRunner(options: {
   for (let depth = 0; current && depth < 128 && !ancestors.has(current.pid); depth++) {
     ancestors.set(current.pid, depth); current = table.get(current.ppid);
   }
-  const indeterminate = current !== undefined || !own;
+  let indeterminate = current !== undefined || !own;
   let closest: { record: ToolRunnerRecord; depth: number } | undefined;
   const accept = (record: ToolRunnerRecord) => {
     if (closest?.record.executionId === record.executionId) return;
@@ -109,12 +109,14 @@ export function findToolRunner(options: {
   for (const dir of dirs) {
     if (!ownerOnlyPath(dir, true)) continue;
     for (const name of readdirSync(dir).filter(name => /^[a-f0-9]{32}\.json$/.test(name))) {
+      let verifiedOwner = false;
       try {
         const record = readRecord(join(dir, name));
         if (!record || table.get(record.pid)?.startTime !== record.startTime) continue;
         // Reject stale identities before the expensive Windows ACL probe. The
         // parsed bytes are not authority until this permission check succeeds.
         if (!ownerOnlyPath(join(dir, name), false)) continue;
+        verifiedOwner = true;
         if (platform === "win32" && record.job) {
           if ((options.isInJob ?? isProcessInToolJob)(pid, record.job)) accept(record);
           continue;
@@ -123,7 +125,11 @@ export function findToolRunner(options: {
         // Runner has its own session/group. Never match the agent's terminal group.
         if (record.group === String(record.pid) && own?.group === record.group ||
             record.session === String(record.pid) && own?.session === record.session) accept(record);
-      } catch { /* stale, replaced, inaccessible, malformed: never authority */ }
+      } catch {
+        // Metadata parsing is untrusted; containment probes for a verified live
+        // owner are authority checks and cannot turn errors into negative proof.
+        if (verifiedOwner) indeterminate = true;
+      }
     }
   }
   // Keep positive evidence already collected before a cycle/depth boundary.
