@@ -107,6 +107,8 @@ function withheldRow(s: Pick<SessionState, "id" | "workingDir" | "status" | "tur
     goal: null,
     nextStep: null,
     archived: readSessionArchived(s.metadata),
+    trashed: readSessionTrashed(s.metadata),
+    trashedAt: readSessionTrashed(s.metadata) ? readSessionTrashedSetAt(s.metadata) : null,
     restricted: true,
   };
 }
