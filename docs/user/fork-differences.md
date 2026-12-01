@@ -1,5 +1,7 @@
 # How this fork differs from upstream
 
+W14.1c imports upstream #2013 with two separate cherry-picks after the W14.1b reserve readout. `/context detail` and `d` expand per-tool token costs, including native schemas; short panes fold the remaining tools. The fork additionally authorizes full tool names against structured descriptors, preserves fixed section labels, local role-based schema reserves, zero cost for empty schemas, cloud/project counts and stable-prefix bytes. Tests use sentinels in skills, tool summaries, wire schemas and disabled MCP env/header/argv configuration. The HTTP projection retains its existing chat scope and visibility checks. W2.5's packer is not imported.
+
 Status: current
 Owner: docs/user/
 
