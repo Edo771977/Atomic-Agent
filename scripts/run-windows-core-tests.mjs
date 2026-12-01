@@ -20,6 +20,10 @@ export const externalCriticalFiles = [
   'src/sandbox/tool-runner.test.ts',
   'src/sandbox/tool-runner-payload.test.ts',
   'src/sandbox/tool-windows-job.test.ts',
+  // W4.3b: fixed-port CLI startup and fork ownership regressions.
+  'src/cli/models-start-port-clearance.test.ts',
+  'src/local-llm/server/port-reclaim.test.ts',
+  'src/local-llm/server/port-reclaim-core-ownership.test.ts',
   // W33.1: upstream guard, complete operand inventory and resolved transports.
   'src/tools/os/git/git-network-barrier.test.ts',
   'src/tools/os/git/git-local-scope.test.ts',
@@ -242,6 +246,7 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/tui/commands/keys-help.test.ts',
   'src/atomic-mail/agent-email-address.test.ts',
   'src/cli/trace-command.test.ts',
   'src/llm/provider/subscription-cli/vendor-node-options.test.ts',

@@ -61,6 +61,23 @@ const holder = (dir: string | null, pid = 46051): PortHolder => ({
 });
 
 describe("reclaimManagedPort", () => {
+  it("restarts a verified server whose catalog matches but health is not ready", async () => {
+    const d = deps({ holder: holder(OWN), servedModels: async () => [req.alias], healthy: async () => false });
+    const outcome = await reclaimManagedPort({ ...req, move: false }, d);
+    expect(outcome).toMatchObject({ kind: "stopped", why: expect.stringContaining("health check did not pass") });
+    expect(d.stopped).toEqual([46051]);
+  });
+
+  it("keeps a foreign holder on the configured port without searching another port", async () => {
+    const d = deps({ holder: holder(null) });
+    const probe = vi.fn(d.portOpen);
+    d.portOpen = probe;
+    const outcome = await reclaimManagedPort({ ...req, move: false }, d);
+    expect(outcome).toMatchObject({ kind: "held" });
+    expect(d.stopped).toEqual([]);
+    expect(probe.mock.calls).toEqual([[req.port]]);
+  });
+
   it.each(["deleted", "old"])("describes an unregistered previous managed image truthfully: %s", async kind => {
     const dir = mkdtempSync(join(tmpdir(), "previous-image-warning-"));
     try {
@@ -96,7 +113,7 @@ describe("reclaimManagedPort", () => {
     expect(out).toMatchObject({ kind: "stopped", pid: 46051 });
     expect(d.stopped).toEqual([46051]);
     expect(describeReclaim(out, "chat server", 19091)).toBe(
-      `local-llm: chat server — stopped a leftover llama-server pid 46051 (llama-server) — nothing of ${QA} is running`,
+      `local-llm: chat server — stopped a leftover llama-server pid 46051 (llama-server): nothing of ${QA} is running`,
     );
   });
 
@@ -160,7 +177,78 @@ describe("reclaimManagedPort", () => {
   });
 });
 
+describe("reclaimManagedPort with move: false (models start, ATO-2458)", () => {
+  const keep: ReclaimRequest = { ...req, move: false };
+
+  it("leaves a stranger on the port: held, nothing stopped, no other port probed", async () => {
+    const probed: number[] = [];
+    const d = deps({ holder: holder(null) });
+    d.portOpen = async (p) => (probed.push(p), p === 19091);
+    const out = await reclaimManagedPort(keep, d);
+    expect(out).toEqual({
+      kind: "held",
+      why: expect.stringContaining("which is not an atomic-agent server"),
+    });
+    expect(d.stopped).toEqual([]);
+    expect(probed.every((p) => p === 19091)).toBe(true);
+  });
+
+  it("never moves off another state dir that is still in use, nor off a holder that would not let go", async () => {
+    for (const d of [
+      deps({ holder: holder(QA), liveSessions: () => true }),
+      deps({ holder: holder(QA), stopProcess: async () => {} }),
+      deps({ holder: null }),
+    ]) {
+      expect(await reclaimManagedPort(keep, d)).toMatchObject({ kind: "held" });
+    }
+  });
+
+  it("still stops another state dir's abandoned server and our own wedged one, and adopts our own", async () => {
+    const leftover = deps({ holder: holder(QA) });
+    expect(await reclaimManagedPort(keep, leftover)).toMatchObject({ kind: "stopped", pid: 46051 });
+    const wrongModel = deps({ holder: holder(OWN, 61655), servedModels: async () => ["gemma-4-12b"] });
+    expect(await reclaimManagedPort(keep, wrongModel)).toMatchObject({ kind: "stopped", pid: 61655 });
+    const same = deps({ holder: holder(OWN, 61655), servedModels: async () => [req.alias] });
+    expect(await reclaimManagedPort(keep, same)).toEqual({ kind: "adopted", pid: 61655 });
+  });
+});
+
 describe("reclaimManagedPort under Atomic Core", () => {
+  it("does not unload Core after cancellation during ownership validation", async () => {
+    const controller = new AbortController();
+    const unload = vi.fn(async () => true);
+    const d = deps({
+      holder: { ...holder(OWN, 777), coreManaged: true },
+      coreSessionOnPort: () => ({ role: "chat", pid: 777, modelId: "another-model" }),
+      validateCoreSession: async () => { controller.abort(); return true; },
+      stopCoreRole: unload,
+    });
+    await expect(reclaimManagedPort({ ...req, signal: controller.signal }, d)).rejects.toMatchObject({ name: "AbortError" });
+    expect(unload).not.toHaveBeenCalled();
+  });
+
+  it.each(["chat", "embedding"] as const)("refuses Core %s adoption when the actual port holder differs", async role => {
+    const d = deps({
+      holder: holder(null, 888),
+      coreSessionOnPort: () => ({ role, pid: 777, modelId: req.alias }),
+    });
+    expect(await reclaimManagedPort({ ...req, role, move: false }, d)).toMatchObject({ kind: "held" });
+    expect(d.pidFiles).toEqual([]);
+    expect(d.stopped).toEqual([]);
+  });
+  it("refuses an unverified Core start before adopting or unloading", async () => {
+    const unload = vi.fn(async () => true);
+    const d = deps({
+      holder: { ...holder(OWN, 777), coreManaged: true },
+      coreSessionOnPort: () => ({ role: "chat", pid: 777, modelId: req.alias }),
+      validateCoreSession: async () => false,
+      stopCoreRole: unload,
+    });
+    expect(await reclaimManagedPort({ ...req, move: false }, d)).toMatchObject({ kind: "held" });
+    expect(d.pidFiles).toEqual([]);
+    expect(unload).not.toHaveBeenCalled();
+  });
+
   const embReq: ReclaimRequest = { ...req, role: "embedding", port: 19092, alias: "nomic-embed-text-v1.5", avoidPorts: [19091] };
   const coreHolder = (dir: string, pid = 777): PortHolder => ({
     pid,
@@ -273,6 +361,7 @@ describe("reclaimManagedPort with a LoRA adapter (ATO-1106)", () => {
     const unloaded: string[] = [];
     const d = deps({
       open,
+      holder: { ...holder(OWN, 777), coreManaged: true },
       coreSessionOnPort: () => ({ role: "chat", pid: 777, modelId: "qwen-3.8-27b-uncensored" }),
       stopCoreRole: async (_dir, role) => { unloaded.push(role); open.delete(19091); return true; },
       launchedLoraAdapter: () => null,

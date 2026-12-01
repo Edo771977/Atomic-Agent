@@ -258,9 +258,10 @@ jobs:
   windows-core:
     name: Windows core reliability
     runs-on: windows-latest
-    # The single-worker native gate plus setup exceeded 20 minutes on #337.
+    # The single-worker native gate plus setup exceeded 30 minutes on main
+    # after #354, while tests were still completing successfully.
     # Per-test/hook limits remain 60 seconds in run-windows-core-tests.mjs.
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       # Apply to checkout and every child Git process without changing machine configuration.
       GIT_CONFIG_COUNT: "1"
