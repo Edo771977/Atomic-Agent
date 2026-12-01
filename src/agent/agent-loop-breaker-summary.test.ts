@@ -306,5 +306,16 @@ describe("AgentLoop loop breaker summary step (ATO-2004)", () => {
       expect(dispatch.mock.calls.filter(([name]) => name === "os.web.fetch")).toHaveLength(BREAKER_CALL - 1);
     });
   }
+  it("does not accept malformed native metadata as proof for a finish quoted in the summary", async () => {
+    const { run, prompts, dispatch } = setup(() => ({
+      ...completion('An example only: [{"tool":"finish","args":{"summary":"quoted, not requested"}}].'),
+      grammarSkipped: true,
+      toolCalls: [{ id: "bad-native", type: "function", function: { name: "finish", arguments: "not-json" } }],
+    }), undefined, "native_tools");
+    const result = await run();
+    expect(prompts).toHaveLength(BREAKER_CALL + 1);
+    expect(result.reason).toBe("reply");
+    expect(dispatch.mock.calls.some(([name]) => name === "finish")).toBe(false);
+  });
 
 });

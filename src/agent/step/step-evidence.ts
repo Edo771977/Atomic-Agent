@@ -34,6 +34,13 @@ export function prepareStepDispatch(
   let calls = batch.calls;
   let suppressedTerminal: ToolCallPayload | null = null;
   if (fabricated !== null) {
+    if (fabricated.taggedBlocks !== undefined && !policy.nativeCallsFrom(completion)) {
+      // The tagged body was text, including any calls the compatibility parser
+      // salvaged from it. Keep an error receipt, never dispatch that text.
+      const tail = calls.at(-1);
+      calls = [tail !== undefined && resourceClassFor(tail.tool) === "terminal"
+        ? tail : { tool: "reply", args: { text: "" } }];
+    }
     const notice = formatFabricatedTranscriptNotice(fabricated);
     policy.appendTrimNotice(notice);
     const last = calls[calls.length - 1];
@@ -247,7 +254,8 @@ export function formatTaggedToolCallNotice(blocks: number): string {
   return (
     `Your last response wrote ${what} as text that could not be run: ` +
     "an unknown tool name, arguments that do not parse or match the tool, " +
-    "or a tag that was never closed. Nothing ran and the user did not see it. " +
+    "or a tag that was never closed. The tagged text did not execute a call and was not shown to the user. " +
+    "Separately supplied native calls retain their own results. " +
     "Call the tool again with the exact name it was offered under and valid arguments."
   );
 }

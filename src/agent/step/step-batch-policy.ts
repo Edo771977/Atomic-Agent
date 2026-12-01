@@ -33,6 +33,8 @@ export function createStepBatchPolicy(
   // trim fires; left undefined otherwise so the agent loop knows not to
   // overwrite a higher-priority pending notice (loop-detector hint).
   let trimmedBatchNotice: string | undefined;
+  // Proof belongs to this step/completion, before foreign text salvage or rewrites.
+  const nativeParses = new WeakSet<CompletionResult>();
 
   // Same lifecycle for the wave-split path: when an oversized pure-read
   // batch was mechanically split (issue #111), tell the model on the
@@ -378,6 +380,11 @@ export function createStepBatchPolicy(
   };
   return {
     fabricationOf, takeProgressNote, tryTrimApprovalGated, trySplitPureReadWaves,
+    recordNativeParse(result: CompletionResult, accepted: boolean) {
+      if (accepted) nativeParses.add(result);
+      else nativeParses.delete(result);
+    },
+    nativeCallsFrom(result: CompletionResult) { return nativeParses.has(result); },
     get runInOrder() { return runInOrder; },
     get runBehindBarriers() { return runBehindBarriers; },
     get progressNote() { return progressNote; },

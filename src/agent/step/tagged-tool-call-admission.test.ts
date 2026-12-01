@@ -82,6 +82,14 @@ describe("tagged call text stays outside dispatch", () => {
     expect(outcome.trimmedBatchNotice).not.toContain("Nothing ran");
     expect(provider).toHaveBeenCalledTimes(1);
   });
+  it("does not treat malformed native metadata as proof for a call salvaged from tagged prose", async () => {
+    const { outcome, dispatch } = await run(quotedCall, "native_tools", true, {
+      toolCalls: [{ id: "malformed-native", type: "function", function: { name: "test.noop", arguments: "not-json" } }],
+    });
+    expect(outcome.terminal).toBeNull();
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(outcome.trimmedBatchNotice).toContain("<tool_call>");
+  });
   it("does not hold a native answer whose tagged example is confined to reasoning", async () => {
     const { outcome, dispatch, provider } = await run("A plain answer.", "native_tools", false, { reasoningContent: unknownBlock });
     expect(outcome.terminal).toBe("turn");

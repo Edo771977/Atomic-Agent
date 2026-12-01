@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { join } from "node:path";
 
 import { executeStep, type StepEvent } from "../step-executor.js";
@@ -82,17 +82,15 @@ function loggingRegistry(log: string[]): ToolRegistry {
 async function runStep(
   completion: CompletionResult,
   transport: ToolCallTransport,
-): Promise<{
-  outcome: Awaited<ReturnType<typeof executeStep>>;
-  log: string[];
-  events: StepEvent[];
-}> {
+) {
   const log: string[] = [];
   const events: StepEvent[] = [];
   const grammar =
     transport === "grammar"
       ? await buildGrammar(PLAIN_INSTRUCT_PROFILE, join(process.cwd(), "grammars"))
       : "";
+  const registry = loggingRegistry(log);
+  const dispatch = vi.spyOn(registry, "invoke");
   const outcome = await executeStep(
     {
       session: createEmptySessionState({ id: "s-tagged", workingDir: "/w" }),
@@ -104,7 +102,7 @@ async function runStep(
       userMessage: "search the web for test",
     },
     {
-      registry: loggingRegistry(log),
+      registry,
       slotManager: new SlotManager(2),
       llmComplete: async () => completion,
       grammar,
@@ -115,16 +113,17 @@ async function runStep(
       onEvent: (event) => events.push(event),
     },
   );
-  return { outcome, log, events };
+  return { outcome, log, events, dispatch };
 }
 
 function expectHeld(
   result: Awaited<ReturnType<typeof runStep>>,
   blocks = 1,
 ): void {
-  const { outcome, log, events } = result;
+  const { outcome, log, events, dispatch } = result;
   expect(outcome.terminal).toBeNull();
   expect(log).toEqual([]);
+  expect(dispatch).not.toHaveBeenCalled();
   expect(events.some((e) => e.type === "assistant_reply")).toBe(false);
   expect(outcome.toolCalls.map((c) => c.tool)).toEqual(["reply"]);
   expect(outcome.toolResults[0]!.status).toBe("error");
