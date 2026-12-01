@@ -9,7 +9,7 @@ function report(status: number, url?: string, body: Record<string, unknown> = {}
 }
 
 describe("failure ownership at the privacy boundary", () => {
-  it.each([undefined, "invalid url", "http://127.0.0.1:1234", "http://10.2.3.4", "https://third-party.example", "ftp://api.openai.com"])(
+  it.each([undefined, "invalid url", "https:api.openai.com", "https://api.open\nai.com", "http://127.0.0.1:1234", "http://10.2.3.4", "https://third-party.example", "ftp://api.openai.com"])(
     "requires a known HTTP provider for account attribution (%s)", url => {
       for (const status of [400, 401, 402, 403, 404, 413, 429]) {
         expect(report(status, url, { code: "authentication_error", message: "Invalid API key" }).failureOwner).toBe("unknown");
