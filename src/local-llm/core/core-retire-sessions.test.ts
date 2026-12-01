@@ -94,3 +94,14 @@ describe("unloading the agent's sessions on a retired Core (ATO-304)", () => {
     expect(existsSync(coreSessionPath(dir, "chat"))).toBe(false);
   });
 });
+it("does not mark retirement done before an aborted pass has looked at the older instances", async () => {
+  const { retireOlderCores } = await import("./core-client.js");
+  const connect = vi.fn(async () => null);
+  const expired = new AbortController();
+  const reason = new DOMException("preparation expired", "TimeoutError");
+  expired.abort(reason);
+  await expect(retireOlderCores(dir, connect, { retireSessions: true, signal: expired.signal })).rejects.toBe(reason);
+  expect(connect).not.toHaveBeenCalled();
+  await retireOlderCores(dir, connect, { retireSessions: true });
+  expect(connect).toHaveBeenCalled();
+});

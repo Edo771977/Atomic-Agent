@@ -18,7 +18,7 @@ import { withChatStartPending } from "./chat-start-pending.js";
 import type { LocalLegRole } from "./worker-slots.js";
 import { holdEmbeddingForLowMemory, type EmbeddingMemoryVerdict } from "./embedding-memory-gate.js";
 import { MAX_AUTO_SLOTS, resolveConfiguredSlots } from "./worker-slots.js";
-import { currentRunLog, describeServerFault } from "./server-fault.js";
+import { currentRunLog } from "./server-fault.js";
 import { readLogTail } from "./log-tail.js";
 import {
   promptCacheFingerprint,
@@ -42,7 +42,6 @@ import {
   openSync,
   readFileSync,
   realpathSync,
-  statSync,
   unlinkSync,
   writeFileSync,
   writeSync,
@@ -1344,7 +1343,6 @@ export async function startDaemon(
 
 async function startDaemonNow(
   opts: DaemonStartOptions,
-  retryLoad?: { identity: string; deadline: number; instanceId?: string },
 ): Promise<DaemonStartResult> {
   // A crashed Core may have left its model running on our pid mirror and
   // port: a new Core reaps it before this start reads either.
@@ -1356,9 +1354,8 @@ async function startDaemonNow(
   }
   await assertPortFree(opts.port);
 
-  const placementIdentity = opts.engine === "atomic-core" && (retryLoad || (opts.cpuMoe && opts.cpuMoe !== "off"))
+  const placementIdentity = opts.engine === "atomic-core" && opts.cpuMoe && opts.cpuMoe !== "off"
     ? cpuMoeBackendIdentity(opts.dataDir) : null;
-  if (retryLoad && placementIdentity !== retryLoad.identity) throw new Error("Atomic Core backend changed before retry");
 
   const { binaryName } = resolvePlatformAsset();
   const binPath = resolveServerBinPath(opts.dataDir, binaryName, opts.engine);
@@ -1491,49 +1488,55 @@ async function startDaemonNow(
   // The speed an earlier start measured on this same launch, read before
   // this one clears the record: carried over, it spares the probe
   // (`readReusableThroughput`).
-  const speedBasis = throughputBasis(
-    opts.dataDir,
-    model.id,
-    device,
-    { contextSize, fitsDevice, cpuMoeLayers: cpuMoe.layers },
-    opts.engine,
-  );
-  const knownSpeed =
-    opts.throughputProbe === false
-      ? null
-      : readReusableThroughput(opts.dataDir, speedBasis);
   const apiKey =
     opts.apiKey ??
     resolveManagedServerApiKey(opts.dataDir, readConfiguredApiKey());
-  const args = buildLlamaServerArgs(
-    {
-      ...opts,
-      device,
-      swaFullFlag: swaFull.enabled,
-      cpuMoeLayers: cpuMoe.layers,
-      ...(completionMaxTokens === undefined ? {} : { completionMaxTokens }),
-      ...(autoSlotsCap === null ? {} : { autoSlotsCap }),
-    },
-    modelPath,
-    model.id,
-    contextSize,
-  );
-  // ATO-456: off by default. The fingerprint is taken before the save
-  // path is added, which is not part of what a saved cache depends on.
-  // A suspended launch reads the setting as unknown: it touches nothing.
   const promptDiskCache = opts.promptCache === "suspend" ? null : readConfiguredPromptDiskCache();
-  const promptCacheFp = promptDiskCache === true
-    ? promptCacheFingerprint({
-        args,
-        engineBuild: (() => {
-          const v = readBackendVersion(opts.dataDir, opts.engine);
-          return `${opts.engine ?? "llama-server"}|${v?.tag ?? "?"}|${v?.asset ?? "?"}`;
-        })(),
-        modelFile: statModelFile(modelPath),
-      })
-    : null;
-  // Off: an earlier run's saves are deleted rather than left behind.
-  args.push(...promptCacheAtLaunch(opts.dataDir, promptDiskCache));
+  const cacheArgs = promptCacheAtLaunch(opts.dataDir, promptDiskCache);
+  const prepareArgs = (cpuMoeLayers: number) => {
+    const speedBasis = throughputBasis(
+      opts.dataDir,
+      model.id,
+      device,
+      { contextSize, fitsDevice, cpuMoeLayers },
+      opts.engine,
+    );
+    const knownSpeed =
+      opts.throughputProbe === false
+        ? null
+        : readReusableThroughput(opts.dataDir, speedBasis);
+    const args = buildLlamaServerArgs(
+      {
+        ...opts,
+        device,
+        swaFullFlag: swaFull.enabled,
+        cpuMoeLayers,
+        ...(completionMaxTokens === undefined ? {} : { completionMaxTokens }),
+        ...(autoSlotsCap === null ? {} : { autoSlotsCap }),
+      },
+      modelPath,
+      model.id,
+      contextSize,
+    );
+    // ATO-456: off by default. The fingerprint is taken before the save
+    // path is added, which is not part of what a saved cache depends on.
+    // A suspended launch reads the setting as unknown: it touches nothing.
+    const promptCacheFp = promptDiskCache === true
+      ? promptCacheFingerprint({
+          args,
+          engineBuild: (() => {
+            const v = readBackendVersion(opts.dataDir, opts.engine);
+            return `${opts.engine ?? "llama-server"}|${v?.tag ?? "?"}|${v?.asset ?? "?"}`;
+          })(),
+          modelFile: statModelFile(modelPath),
+        })
+      : null;
+    // Off: an earlier run's saves are deleted rather than left behind.
+    args.push(...cacheArgs);
+    return { speedBasis, knownSpeed, args, promptCacheFp };
+  };
+  let activeLayers = cpuMoe.layers;
+  let { speedBasis, knownSpeed, args, promptCacheFp } = prepareArgs(activeLayers);
 
   // The launch decisions, in the daemon's own log where a reader looking
   // at the flags will look for them. Their first line is also the marker
@@ -1575,34 +1578,31 @@ async function startDaemonNow(
     // last llama-server-engine launch and report its stale faults. Best
     // effort: a log that cannot be written must not fail the start.
     const logPath = resolveLogFilePath(opts.dataDir);
-    let loadLogStart: number | undefined;
     try {
       appendFileSync(logPath, launchNotes);
-      if (cpuMoe.layers > 0) loadLogStart = statSync(logPath).size;
     } catch {
       /* no marker: faults stay unscoped, as before */
     }
-    const placement = retryLoad ?? (placementIdentity && cpuMoe.layers > 0
-      ? { identity: placementIdentity, deadline: performance.now() + CORE_MODEL_LOAD_TIMEOUT_MS } : undefined);
+    const placement: NonNullable<Parameters<typeof loadCoreSession>[1]["placement"]> | undefined =
+      placementIdentity && activeLayers > 0
+        ? { identity: placementIdentity, deadline: performance.now() + CORE_MODEL_LOAD_TIMEOUT_MS }
+        : undefined;
+    const load = () => loadCoreSession(opts.dataDir, {
+      role: "chat", modelId: model.id, modelPath, port: opts.port, args,
+      ...(placement ? { placement } : {}),
+      ...(opts.mmprojFile ? { mmprojPath: opts.mmprojFile } : {}),
+      ...(opts.signal ? { signal: opts.signal } : {}),
+    });
     let session: Awaited<ReturnType<typeof loadCoreSession>>;
     try {
-      session = await loadCoreSession(opts.dataDir, {
-        role: "chat", modelId: model.id, modelPath, port: opts.port, args,
-        ...(placement ? { placement } : {}),
-        ...(opts.mmprojFile ? { mmprojPath: opts.mmprojFile } : {}),
-        ...(opts.signal ? { signal: opts.signal } : {}),
-      });
+      session = await load();
     } catch (err) {
-      const retry = cpuMoeRetryOptions(opts, cpuMoe.layers, err, () => {
-        if (loadLogStart === undefined) return false;
-        try {
-          const added = statSync(logPath).size - loadLogStart;
-          return added > 0 && describeServerFault(readLogTail(logPath, Math.min(added, 64 * 1024)).text)?.kind === "out_of_memory";
-        } catch { return false; }
-      });
-      if (!retry || !placement || performance.now() >= placement.deadline || cpuMoeBackendIdentity(opts.dataDir) !== placement.identity) throw err;
+      if (!placement || !cpuMoeRetryOptions(opts, activeLayers, err, () => placement.loadOutOfMemory === true) ||
+          performance.now() >= placement.deadline || cpuMoeBackendIdentity(opts.dataDir) !== placement.identity) throw err;
       appendCpuMoeRetryNote(opts.dataDir);
-      return startDaemonNow(retry, placement);
+      activeLayers = 0;
+      ({ speedBasis, knownSpeed, args, promptCacheFp } = prepareArgs(activeLayers));
+      session = await load();
     }
     writeFileSync(pidPath, String(session.pid), "utf8");
     const coreShrink = partialOffloadShrinkAfterStart(opts, { contextSize, device });
@@ -1634,7 +1634,7 @@ async function startDaemonNow(
     // reports `mmproj_path: null`; an older Core omits the field.
     const projectorDropped = Boolean(opts.mmprojFile) && (session.mmproj_path === null || session.mmproj_path === "");
     return { pid: session.pid, contextSize, swaFull, prefixReuse: effectivePrefixReuse, tokensPerSecond,
-      autoContextCeiling, cpuMoeLayers: cpuMoe.layers, ...(projectorDropped ? { projectorDropped } : {}) };
+      autoContextCeiling, cpuMoeLayers: activeLayers, ...(projectorDropped ? { projectorDropped } : {}) };
   }
 
   const logFd = openSync(resolveLogFilePath(opts.dataDir), "a");

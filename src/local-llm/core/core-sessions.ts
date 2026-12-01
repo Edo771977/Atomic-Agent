@@ -1,6 +1,8 @@
+import { classifyEngineExitReason } from "../server/engine-exit-reason.js";
+import { readLogTail } from "../server/log-tail.js";
 import { cpuMoeBackendIdentity } from "./core-moe-backend.js";
 import { CORE_OPERATION_WAIT_MS, withCoreOperation } from "./core-operation.js";
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CoreUnavailableError } from "./core-errors.js";
 import { setTimeout as delay } from "node:timers/promises";
@@ -57,7 +59,7 @@ export async function loadCoreSession(dataDir: string, options: {
   signal?: AbortSignal;
   /** Bound for an unloaded server still holding `port` (ATO-1748); `PENDING_EXIT_WAIT_MS` by default. */
   pendingExitWaitMs?: number;
-  placement?: { identity: string; deadline: number; instanceId?: string };
+  placement?: { identity: string; deadline: number; instanceId?: string; loadOutOfMemory?: boolean };
   /** Windows release wait after cancellation unloads a newly created session. */
   releaseWaitMs?: number;
 }): Promise<CoreSession> {
@@ -74,6 +76,8 @@ export async function loadCoreSession(dataDir: string, options: {
   const preparationSignal = options.placement
     ? options.signal ? AbortSignal.any([options.signal, deadlineController.signal]) : deadlineController.signal
     : options.signal;
+  let cleanupFailed = false;
+  let cleanupFailure: unknown;
   try {
   return await withCoreOperation(dataDir, async () => {
   remaining();
@@ -113,6 +117,11 @@ export async function loadCoreSession(dataDir: string, options: {
     options.signal?.addEventListener("abort", cancel, { once: true });
     try {
       options.signal?.throwIfAborted();
+      const logPath = join(dataDir, options.role === "embedding" ? "llama-embed.log" : "llama-server.log");
+      const logStart = options.placement ? (() => {
+        try { return statSync(logPath); } catch { return undefined; }
+      })() : undefined;
+      if (options.placement) options.placement.loadOutOfMemory = false;
       const result = await client.call<{ session: CoreSession; created: boolean }>(`${path}/load`, {
         modelPath: options.modelPath,
         ...(options.mmprojPath ? { mmprojPath: options.mmprojPath } : {}),
@@ -120,9 +129,20 @@ export async function loadCoreSession(dataDir: string, options: {
         isEmbedding: options.role === "embedding",
         bypassAutoUnload: true,
         timeoutSecs: Math.min(180, Math.ceil(loadRemaining / 1000)),
-        logPath: join(dataDir, options.role === "embedding" ? "llama-embed.log" : "llama-server.log"),
+        logPath,
         overrides: { ...coreLoadOverrides(options.args), version_backend: `${backend.version}/${backend.backend}` },
-      }, { timeoutMs: loadRemaining });
+      }, { timeoutMs: loadRemaining }).catch((error: unknown) => {
+        if (options.placement && logStart && error instanceof Error && "code" in error && error.code === "MODEL_LOAD_FAILED") {
+          try {
+            const end = statSync(logPath);
+            const added = end.size - logStart.size;
+            if (end.dev === logStart.dev && end.ino === logStart.ino && added > 0) {
+              options.placement.loadOutOfMemory = classifyEngineExitReason(readLogTail(logPath, Math.min(added, 65_536)).text) === "out_of_memory";
+            }
+          } catch { /* an unavailable log supplies no retry evidence */ }
+        }
+        throw error;
+      });
       options.signal?.throwIfAborted();
       const s = result.session;
       if (!Number.isInteger(s.pid) || s.pid <= 0 || s.port !== options.port || s.model_id !== options.modelId || s.model_path !== options.modelPath || s.is_embedding !== (options.role === "embedding") || typeof s.api_key !== "string" || !s.api_key) {
@@ -132,6 +152,7 @@ export async function loadCoreSession(dataDir: string, options: {
       writeCoreJson(coreSessionPath(dataDir, options.role), record);
       return s;
     } catch (err) {
+      try {
       // Keep the request alive until Core answers cancellation: aborting only the
       // HTTP socket can leave a load that has already become ready untracked.
       await client.call(`${path}/load/cancel`, {}).catch(() => {});
@@ -151,11 +172,19 @@ export async function loadCoreSession(dataDir: string, options: {
           else throw new Error("Model startup was interrupted; Core could not stop the model. Retry Stop models.");
         }
       }
+      } catch (cleanupError) {
+        // A live session may remain. Its cleanup diagnosis takes precedence over
+        // the cancellation/deadline that initiated recovery.
+        cleanupFailed = true;
+        cleanupFailure = cleanupError;
+        throw cleanupError;
+      }
       throw err;
     } finally { options.signal?.removeEventListener("abort", cancel); }
   }, preparationSignal, { retireSessions: true });
   }, { ...(options.placement ? { waitMs: Math.min(CORE_OPERATION_WAIT_MS, initialRemaining) } : {}), ...(preparationSignal ? { signal: preparationSignal } : {}) });
   } catch (err) {
+    if (cleanupFailed) throw cleanupFailure;
     // Node's cancellable lock polling wraps the reason in an AbortError.
     options.signal?.throwIfAborted();
     if (deadlineController.signal.aborted) throw deadlineController.signal.reason;

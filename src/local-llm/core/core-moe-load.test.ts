@@ -240,3 +240,143 @@ it.each(["structured", "run log"])("allows a fallback for an allocation failure 
   expect(calls).toHaveLength(2);
   expect((calls[1]?.[1] as { overrides: { extra_args: string } }).overrides.extra_args).not.toContain("--n-cpu-moe");
 });
+it("does not use output written before the current load was submitted as evidence for retry", async () => {
+  stage();
+  const { CoreRequestError } = await import("./core-client.js");
+  const { resolveLogFilePath } = await import("../backend-paths.js");
+  const { appendFileSync } = await import("node:fs");
+  const owner = client("same-owner");
+  const log = resolveLogFilePath(dataDir);
+  stubs.pending.mockImplementationOnce(async () => {
+    appendFileSync(log, "ggml_backend_cuda_buffer_type_alloc_buffer: cudaMalloc failed: out of memory\n");
+  });
+  stubs.withCoreClient.mockImplementation(async (_data, _version, fn) => fn(owner));
+  const error = new CoreRequestError(500, "Could not load model after fallback attempts", "MODEL_LOAD_FAILED");
+  owner.call.mockImplementation(async path => {
+    if (path.endsWith("/load")) throw error;
+    return { cancelled: true };
+  });
+  await expect(launch()).rejects.toBe(error);
+  expect(loadCalls(owner)).toHaveLength(1);
+});
+
+it("does not use a previous run's OOM already on disk to retry a generic load failure", async () => {
+  stage();
+  const { CoreRequestError } = await import("./core-client.js");
+  const { resolveLogFilePath } = await import("../backend-paths.js");
+  writeFileSync(resolveLogFilePath(dataDir), "ggml_backend_cuda_buffer_type_alloc_buffer: cudaMalloc failed: out of memory\n");
+  const owner = client("same-owner");
+  stubs.withCoreClient.mockImplementation(async (_data, _version, fn) => fn(owner));
+  const error = new CoreRequestError(500, "Could not load model after fallback attempts", "MODEL_LOAD_FAILED");
+  owner.call.mockImplementation(async path => {
+    if (path.endsWith("/load")) throw error;
+    return { cancelled: true };
+  });
+  await expect(launch()).rejects.toBe(error);
+  expect(loadCalls(owner)).toHaveLength(1);
+});
+
+it("uses the current Vulkan log's allocation signature for a generic MODEL_LOAD_FAILED", async () => {
+  stage();
+  const { CoreRequestError } = await import("./core-client.js");
+  const { resolveLogFilePath } = await import("../backend-paths.js");
+  const { appendFileSync } = await import("node:fs");
+  const owner = client("same-owner");
+  stubs.withCoreClient.mockImplementation(async (_data, _version, fn) => fn(owner));
+  const error = new CoreRequestError(500, "Could not load model after fallback attempts", "MODEL_LOAD_FAILED");
+  owner.call.mockImplementation(async path => {
+    if (path.endsWith("/load")) {
+      appendFileSync(resolveLogFilePath(dataDir), "ggml_vulkan: vk::Device::allocateMemory: ErrorOutOfDeviceMemory\n");
+      throw error;
+    }
+    return { cancelled: true };
+  });
+  await expect(launch()).rejects.toBe(error);
+  expect(loadCalls(owner)).toHaveLength(2);
+});
+
+
+it("reuses the initial port and device preparation when retrying without placement", async () => {
+  stage();
+  const owner = client("same-owner");
+  stubs.withCoreClient.mockImplementation(async (_data, _version, fn) => fn(owner));
+  const listDevices = vi.fn(async () => [{ id: "CUDA0", description: "NVIDIA GPU", freeMemMiB: 1024, totalMemMiB: 1024 }]);
+  await expect(startDaemon({
+    engine: "atomic-core", dataDir, modelId: model.id, port, device: "CUDA0", cpuMoe: "auto",
+    listDevices, throughputProbe: false,
+  })).rejects.toThrow("GPU allocation failed");
+  expect(loadCalls(owner)).toHaveLength(2);
+  expect(listDevices).toHaveBeenCalledTimes(1);
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+it("reports an unload failure after abort and leaves the new session recoverable", async () => {
+  stage();
+  const { coreSessionPath, readCoreJson } = await import("./core-state.js");
+  const caller = new AbortController();
+  const owner = client("same-owner");
+  stubs.withCoreClient.mockImplementation(async (_data, _version, fn) => fn(owner));
+  const created = {
+    pid: process.pid, port, model_id: model.id, model_path: modelPath, is_embedding: false,
+    api_key: "synthetic-session-key", provider: "llamacpp", pidStartTimeMs: 42,
+  };
+  owner.snapshot
+    .mockResolvedValueOnce({ sessions: [] })
+    .mockResolvedValue({ sessions: [created] } as never);
+  owner.call.mockImplementation(async path => {
+    if (path.endsWith("/load")) { caller.abort(); return { session: created, created: true }; }
+    if (path.endsWith("/unload")) return { success: false };
+    return { cancelled: true };
+  });
+  const result = await loadCoreSession(dataDir, {
+    role: "chat", modelId: model.id, modelPath, port, args: ["--n-cpu-moe", "3"], signal: caller.signal,
+    placement: { identity: cpuMoeBackendIdentity(dataDir)!, deadline: performance.now() + 10_000 },
+  }).then(() => null, (err: unknown) => err);
+  expect(owner.snapshot.mock.calls).toHaveLength(2);
+  expect(owner.call.mock.calls.filter(([path]) => path.endsWith("/unload"))).toHaveLength(1);
+  expect(readCoreJson(coreSessionPath(dataDir, "chat"))).toMatchObject({ instanceId: "same-owner", pid: process.pid });
+  expect(result).toHaveProperty("message", expect.stringContaining("Retry Stop models"));
+});
+
+it("does not use an expired preparation signal for cancellation, reconciliation or unload", async () => {
+  stage();
+  const { CoreControlClient } = await import("./core-client.js");
+  const { coreSessionPath, readCoreJson } = await import("./core-state.js");
+  let loads = 0;
+  let snapshotCount = 0;
+  const cleanupSignals: Array<boolean | undefined> = [];
+  let preparationSignal: AbortSignal | undefined;
+  const created = {
+    pid: process.pid, port, model_id: model.id, model_path: modelPath, is_embedding: false,
+    api_key: "synthetic-session-key", provider: "llamacpp", pidStartTimeMs: 42,
+  };
+  const request = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/snapshot")) {
+      const sessionExists = ++snapshotCount > 1;
+      if (sessionExists) cleanupSignals.push(init?.signal?.aborted);
+      return Response.json({ sessions: sessionExists ? [created] : [], instance_id: "same-owner", version: CORE_VERSION, protocol: 2, owner_scope: "cli" });
+    }
+    if (url.endsWith("/load")) {
+      loads++;
+      await new Promise<void>(resolve => preparationSignal?.addEventListener("abort", () => resolve(), { once: true }));
+      throw new DOMException("synthetic transport deadline", "TimeoutError");
+    }
+    cleanupSignals.push(init?.signal?.aborted);
+    if (url.endsWith("/load/cancel")) return Response.json({ cancelled: false });
+    if (url.endsWith("/unload")) return Response.json({ success: false });
+    throw new Error("unexpected local fixture route");
+  });
+  const owner = new CoreControlClient("http://127.0.0.1:19999", "synthetic-control-key", CORE_VERSION, "same-owner", request as typeof fetch);
+  stubs.withCoreClient.mockImplementation(async (_data, _version, fn, signal) => {
+    preparationSignal = signal;
+    return fn(owner);
+  });
+  const result = loadCoreSession(dataDir, {
+    role: "chat", modelId: model.id, modelPath, port, args: ["--n-cpu-moe", "3"],
+    placement: { identity: cpuMoeBackendIdentity(dataDir)!, deadline: performance.now() + 300 },
+  });
+  await expect(result).rejects.toThrow("Retry Stop models");
+  expect(loads).toBe(1);
+  expect(preparationSignal?.aborted).toBe(true);
+  expect(cleanupSignals).toEqual([false, false, false]);
+  expect(readCoreJson(coreSessionPath(dataDir, "chat"))).toMatchObject({ instanceId: "same-owner", pid: process.pid });
+});

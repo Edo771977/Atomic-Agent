@@ -220,10 +220,10 @@ const sessionsRetiredDataDirs = new Set<string>();
  * ensureCore caller does).
  */
 export async function retireOlderCores(dataDir: string, connect: typeof connectCore = connectCore, opts: { retireSessions?: boolean; signal?: AbortSignal } = {}): Promise<void> {
+  opts.signal?.throwIfAborted();
   const retireSessions = opts.retireSessions === true && !sessionsRetiredDataDirs.has(dataDir);
   if (retiredDataDirs.has(dataDir) && !retireSessions) return;
-  retiredDataDirs.add(dataDir);
-  if (retireSessions) sessionsRetiredDataDirs.add(dataDir);
+  let completed = true;
   for (const version of CORE_VERSIONS) {
     opts.signal?.throwIfAborted();
     if (version === CORE_VERSION) continue;
@@ -231,9 +231,17 @@ export async function retireOlderCores(dataDir: string, connect: typeof connectC
       const connected = await (opts.signal ? connect(dataDir, version, opts.signal) : connect(dataDir, version));
       if (!connected) continue;
       const client = opts.signal ? connected.withSignal(opts.signal) : connected;
-      if (retireSessions) await unloadRetiredCoreSessions(dataDir, client).catch(() => {});
-      await shutdownIdleCoreClient(client);
-    } catch { /* best effort: an older Core that will not answer is left alone */ }
+      if (retireSessions) await unloadRetiredCoreSessions(dataDir, client).catch(() => { completed = false; });
+      if (!(await shutdownIdleCoreClient(client))) completed = false;
+    } catch {
+      opts.signal?.throwIfAborted();
+      completed = false; // Best effort; a later valid operation can try again.
+    }
+  }
+  opts.signal?.throwIfAborted();
+  if (completed) {
+    retiredDataDirs.add(dataDir);
+    if (retireSessions) sessionsRetiredDataDirs.add(dataDir);
   }
 }
 
