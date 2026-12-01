@@ -124,7 +124,7 @@ export async function checkLocalGitSource(
   };
   const seenObjects = new Set<string>();
   const objects = async (path: string, depth: number, optional = false): Promise<void> => {
-    if (depth > 5) throw new Error("Local Git alternate chain exceeds its five-level limit");
+    if (depth > 6) throw new Error("Local Git alternate chain exceeds Git's six-edge limit");
     if (seenObjects.size > 4096) throw new Error("Local Git alternate graph exceeds its selector limit");
     const actual = await checked(path, optional);
     if (actual === null || seenObjects.has(actual)) return;
@@ -134,7 +134,9 @@ export async function checkLocalGitSource(
     // Selectors remain mandatory even when a bulk-file inspection is incomplete.
     await checked(join(actual, "info"), true);
     const alternates = await text(join(actual, "info/alternates"), true);
-    if (alternates !== null) for (const target of alternates.split("\n").filter(Boolean)) {
+    // Git opens this selector at depth six but ignores its outgoing records.
+    // At shallower levels only a hash in column zero starts a comment.
+    if (depth < 6 && alternates !== null) for (const target of alternates.split("\n").filter(line => line && !line.startsWith("#"))) {
       if (target.startsWith('"') || /\p{Cc}/u.test(target)) throw new Error("Cannot inspect quoted or control-containing local Git alternates");
       await objects(isAbsolute(target) ? target : `${actual}/${target}`, depth + 1);
     }

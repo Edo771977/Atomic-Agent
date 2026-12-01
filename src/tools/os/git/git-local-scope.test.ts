@@ -2,7 +2,7 @@ import { buildOsGitCloneTool } from "./git-clone.js";
 import * as localReadScope from "../../read-scope/git-local-read-scope.js";
 import { buildOsGitPullTool } from "./git-pull.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { checkLocalGitSource } from "../../read-scope/git-local-read-scope.js";
@@ -127,7 +127,7 @@ function scopedTransfer(verb: string) {
   return registry;
 }
 describe("round 5.1: exact alternate lines and bounded nesting",()=>{
-  it.each(["fetch","pull"].flatMap(verb=>["CR","CRLF","tab","control","DEL","nested missing","six levels"].map(kind=>({verb,kind}))))("$verb refuses $kind before transfer",async({verb,kind})=>{
+  it.each(["fetch","pull"].flatMap(verb=>["CR","CRLF","tab","control","DEL","nested missing"].map(kind=>({verb,kind}))))("$verb refuses $kind before transfer",async({verb,kind})=>{
     const f=await fixture(),inside=join(f.work,"alternate-objects");mkdirSync(join(inside,"info"),{recursive:true});
     let target=inside;
     if(kind==="CR")target+="\r";
@@ -136,10 +136,6 @@ describe("round 5.1: exact alternate lines and bounded nesting",()=>{
     if(kind==="DEL")target+="\u007f";
     if(kind==="control")target+="\u0001";
     if(kind==="nested missing")writeFileSync(join(inside,"info/alternates"),"missing-target\n");
-    if(kind==="six levels") {
-      let previous=inside;
-      for(let i=1;i<=5;i++){const next=join(f.work,`alternate-${i}`);mkdirSync(join(next,"info"),{recursive:true});writeFileSync(join(previous,"info/alternates"),next+"\n");previous=next;}
-    }
     writeFileSync(join(f.source,"objects/info/alternates"),target+(kind==="CRLF"||kind==="CR"?"":"\n"));
     const trace=join(f.root,"trace");vi.stubEnv("GIT_TRACE",trace);
     const registry=scopedTransfer(verb);
@@ -264,5 +260,29 @@ describe.skipIf(process.platform === "win32")("round 6.1: dangling symbolic HEAD
   const f=await fixture();rmSync(join(f.source,"HEAD"));symlinkSync("refs/heads/unborn",join(f.source,"HEAD"));
   await runGitRaw(f.work,["remote","add","origin",f.source]);
   expect((await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:"origin",url:f.source,branch:"main",dest:join(f.work,"cloned")},makeCtx(f.work))).status).toBe("ok");
+ });
+});
+
+describe("round 6.2: Git alternate comments and six-edge reachability",()=>{
+ it.each(["fetch","pull"])("%s ignores column-zero comments without resolving their text",async verb=>{
+  const f=await fixture();writeFileSync(join(f.source,"objects/info/alternates"),"# inert missing path\n# inert CRLF comment\r\n\n");
+  expect((await runGitRaw(f.source,["cat-file","-p","HEAD"])).stdout).toContain("seed");
+  expect((await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:f.source,branch:"main"},makeCtx(f.work))).status).toBe("ok");
+ });
+ it.each(["fetch","pull"].flatMap(verb=>[false,true].map(ignoredSeventh=>({verb,ignoredSeventh}))))("$verb reads six edges and matches Git's ignored seventh=$ignoredSeventh",async({verb,ignoredSeventh})=>{
+  const f=await fixture(),original=join(f.source,"objects");let last=original;
+  for(let i=1;i<=6;i++){const next=join(f.work,`sixth-store-${i}`);mkdirSync(join(next,"info"),{recursive:true});writeFileSync(join(last,"info/alternates"),`${next}\n`);last=next;}
+  for(const name of readdirSync(original).filter(name=>name!=="info")){cpSync(join(original,name),join(last,name),{recursive:true});rmSync(join(original,name),{recursive:true,force:true});}
+  if(ignoredSeventh)writeFileSync(join(last,"info/alternates"),join(f.root,"ignored-outside-seventh")+"\n");
+  expect((await runGitRaw(f.source,["cat-file","-p","HEAD"])).stdout).toContain("seed");
+  expect((await scopedTransfer(verb).invoke(`os.git.${verb}`,{remote:f.source,branch:"main"},makeCtx(f.work))).status).toBe("ok");
+ });
+ it("does not mistake an indented hash path for a comment",async()=>{
+  const f=await fixture();writeFileSync(join(f.source,"objects/info/alternates")," #missing-object-store\n");
+  await expect(checkLocalGitSource(f.source,f.work,async()=>undefined)).rejects.toThrow();
+ });
+ it("keeps the selector byte budget for ignored or comment-only records",async()=>{
+  const f=await fixture();writeFileSync(join(f.source,"objects/info/alternates"),"#"+"x".repeat(8192));
+  await expect(checkLocalGitSource(f.source,f.work,async()=>undefined)).rejects.toThrow(/complete local Git selector/);
  });
 });
