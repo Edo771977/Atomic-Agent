@@ -112,7 +112,7 @@ describe("traceCommand", () => {
     rmSync(stateDir, { recursive: true, force: true });
     delete process.env.ATOMIC_AGENT_STATE_DIR;
     delete process.env.ATOMIC_AGENT_SKILLS_CATALOG_BUDGET;
-    delete process.env.ATOMIC_MAIL_API_KEY;
+    vi.unstubAllEnvs();
     resetConfigCache();
     vi.restoreAllMocks();
   });
@@ -324,6 +324,7 @@ describe("traceCommand", () => {
       return columns[columns.length - 1] as string;
     };
 
+    vi.stubEnv("ATOMIC_MAIL_API_KEY", undefined);
     const noInboxHash = await currentHashFromReplay();
 
     writeUserConfigFileSync(getUserConfigPath(stateDir), {
@@ -338,7 +339,7 @@ describe("traceCommand", () => {
     // inbox: the runtime leaves the line out, and so must the replay.
     expect(await currentHashFromReplay()).toBe(noInboxHash);
 
-    process.env.ATOMIC_MAIL_API_KEY = "test-atomic-mail-key";
+    vi.stubEnv("ATOMIC_MAIL_API_KEY", "test-atomic-mail-key");
     resetConfigCache();
     expect(await currentHashFromReplay()).not.toBe(noInboxHash);
   });
