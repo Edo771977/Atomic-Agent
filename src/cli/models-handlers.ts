@@ -611,6 +611,7 @@ async function runLocalModelsStartNow(
   } = {},
 ): Promise<number> {
   const { signal } = opts;
+  signal?.throwIfAborted();
   // Re-read after a fallback from Atomic Core switches the engine.
   let cfg = getConfig();
   if (cfg.localModels.mode !== "managed") {
@@ -694,7 +695,10 @@ async function runLocalModelsStartNow(
 
   // ATO-2458: our own stale or wedged server on the port is adopted or stopped; the port is never moved.
   // A one-start `--ctx-size` (the desktop's restart after running out of memory) must launch, never adopt.
-  const adoptedChatPid = opts.contextSize === undefined ? await clearChatPortForStart(cfg, mid) : null;
+  signal?.throwIfAborted();
+  const canAdopt = opts.contextSize === undefined && !opts.growContext && opts.contextAtLeast === undefined && opts.promptCache === undefined;
+  const adoptedChatPid = canAdopt ? await clearChatPortForStart(cfg, mid, undefined, signal) : null;
+  signal?.throwIfAborted();
   if (adoptedChatPid !== null) {
     // Same shape as a fresh start: the desktop reads its ready line from it (backend-switch readyLine).
     process.stdout.write(
@@ -737,7 +741,7 @@ async function runLocalModelsStartNow(
     } else {
       const emb = await getEmbeddingDaemonStatus(dataDir, embCfg.port);
       if (emb.running) embRunningPid = emb.pid;
-      else embRunningPid = await clearEmbeddingPortForStart(cfg, embCfg.modelId as string);
+      else embRunningPid = await clearEmbeddingPortForStart(cfg, embCfg.modelId as string, undefined, signal);
     }
   }
 
@@ -1023,7 +1027,9 @@ export async function runLocalModelsStartEmbedding(signal?: AbortSignal): Promis
     process.stdout.write(`embedding: already ${what} on port ${now.port} (${modelId})\n`);
     return 0;
   }
-  const adoptedPid = await clearEmbeddingPortForStart(cfg, modelId);
+  signal?.throwIfAborted();
+  const adoptedPid = await clearEmbeddingPortForStart(cfg, modelId, undefined, signal);
+  signal?.throwIfAborted();
   if (adoptedPid !== null) {
     process.stdout.write(`embedding: already running pid ${adoptedPid} on port ${emb.port} (${modelId})\n`);
     return 0;

@@ -146,6 +146,27 @@ describe("models start port clearance", () => {
     expect(reclaim).not.toHaveBeenCalled();
   });
 
+  it.each([{ growContext: true }, { contextAtLeast: 65536 }, { promptCache: "suspend" as const }])("never adopts with unverifiable start options %j", async options => {
+    vi.mocked(localLlm.reclaimManagedPort).mockResolvedValue({ kind: "adopted", pid: 61655 });
+    vi.mocked(localLlm.startChatAndEmbeddingDaemons).mockResolvedValue({ chat: { pid: 777 }, embedding: { skipped: true } } as never);
+    expect(await runLocalModelsStart(options)).toBe(0);
+    expect(localLlm.reclaimManagedPort).not.toHaveBeenCalled();
+    expect(localLlm.startChatAndEmbeddingDaemons).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["before", "during"])("does not report ready or launch after cancellation %s clearance", async when => {
+    const controller = new AbortController();
+    if (when === "before") controller.abort();
+    vi.mocked(localLlm.reclaimManagedPort).mockImplementation(async () => {
+      controller.abort();
+      return { kind: "adopted", pid: 61655 };
+    });
+    await expect(runLocalModelsStart({ signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+    expect(out.join("")).not.toContain("chat: started");
+    expect(localLlm.startChatAndEmbeddingDaemons).not.toHaveBeenCalled();
+    if (when === "before") expect(localLlm.reclaimManagedPort).not.toHaveBeenCalled();
+  });
+
   it("a reclaim that throws leaves the launch to report the port", async () => {
     const reclaim = vi.fn(async () => {
       throw new Error("lsof failed");

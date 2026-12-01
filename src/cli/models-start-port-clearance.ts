@@ -31,7 +31,9 @@ export async function clearChatPortForStart(
   cfg: Config,
   modelId: string,
   reclaim: Reclaim = reclaimManagedPort,
+  signal?: AbortSignal,
 ): Promise<number | null> {
+  signal?.throwIfAborted();
   const dataDir = cfg.paths.localModelsDataDir;
   if (readRunningPid(dataDir, "chat") !== null) return null;
   const outcome = await safely(reclaim, {
@@ -43,7 +45,9 @@ export async function clearChatPortForStart(
     // A server launched with another LoRA adapter is restarted, not adopted.
     loraAdapter: loraAdapterKey(loraAdapterForModel(cfg.localModels.managed.loraAdapters, modelId)),
     move: false,
+    ...(signal ? { signal } : {}),
   });
+  signal?.throwIfAborted();
   return settle(outcome, "chat");
 }
 
@@ -52,7 +56,9 @@ export async function clearEmbeddingPortForStart(
   cfg: Config,
   modelId: string,
   reclaim: Reclaim = reclaimManagedPort,
+  signal?: AbortSignal,
 ): Promise<number | null> {
+  signal?.throwIfAborted();
   if (EMBEDDING_MODELS_CATALOG.find((m) => m.id === modelId)?.requiresCoreEmbeddingModule) return null;
   const dataDir = cfg.paths.localModelsDataDir;
   if (readRunningPid(dataDir, "embedding") !== null) return null;
@@ -63,7 +69,9 @@ export async function clearEmbeddingPortForStart(
     alias: modelId,
     avoidPorts: [cfg.localModels.managed.port],
     move: false,
+    ...(signal ? { signal } : {}),
   });
+  signal?.throwIfAborted();
   return settle(outcome, "embedding");
 }
 
@@ -72,6 +80,7 @@ async function safely(reclaim: Reclaim, req: ReclaimRequest): Promise<ReclaimOut
   try {
     return await reclaim(req);
   } catch {
+    req.signal?.throwIfAborted();
     return { kind: "held", why: "the port holder could not be checked" };
   }
 }

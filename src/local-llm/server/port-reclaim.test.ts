@@ -61,6 +61,12 @@ const holder = (dir: string | null, pid = 46051): PortHolder => ({
 });
 
 describe("reclaimManagedPort", () => {
+  it("restarts a verified server whose catalog matches but health is not ready", async () => {
+    const d = deps({ holder: holder(OWN), servedModels: async () => [req.alias], healthy: async () => false });
+    expect(await reclaimManagedPort({ ...req, move: false }, d)).toMatchObject({ kind: "stopped" });
+    expect(d.stopped).toEqual([46051]);
+  });
+
   it("keeps a foreign holder on the configured port without searching another port", async () => {
     const d = deps({ holder: holder(null) });
     const probe = vi.fn(d.portOpen);
@@ -207,6 +213,41 @@ describe("reclaimManagedPort with move: false (models start, ATO-2458)", () => {
 });
 
 describe("reclaimManagedPort under Atomic Core", () => {
+  it("does not unload Core after cancellation during ownership validation", async () => {
+    const controller = new AbortController();
+    const unload = vi.fn(async () => true);
+    const d = deps({
+      holder: { ...holder(OWN, 777), coreManaged: true },
+      coreSessionOnPort: () => ({ role: "chat", pid: 777, modelId: "another-model" }),
+      validateCoreSession: async () => { controller.abort(); return true; },
+      stopCoreRole: unload,
+    });
+    await expect(reclaimManagedPort({ ...req, signal: controller.signal }, d)).rejects.toMatchObject({ name: "AbortError" });
+    expect(unload).not.toHaveBeenCalled();
+  });
+
+  it.each(["chat", "embedding"] as const)("refuses Core %s adoption when the actual port holder differs", async role => {
+    const d = deps({
+      holder: holder(null, 888),
+      coreSessionOnPort: () => ({ role, pid: 777, modelId: req.alias }),
+    });
+    expect(await reclaimManagedPort({ ...req, role, move: false }, d)).toMatchObject({ kind: "held" });
+    expect(d.pidFiles).toEqual([]);
+    expect(d.stopped).toEqual([]);
+  });
+  it("refuses an unverified Core start before adopting or unloading", async () => {
+    const unload = vi.fn(async () => true);
+    const d = deps({
+      holder: { ...holder(OWN, 777), coreManaged: true },
+      coreSessionOnPort: () => ({ role: "chat", pid: 777, modelId: req.alias }),
+      validateCoreSession: async () => false,
+      stopCoreRole: unload,
+    });
+    expect(await reclaimManagedPort({ ...req, move: false }, d)).toMatchObject({ kind: "held" });
+    expect(d.pidFiles).toEqual([]);
+    expect(unload).not.toHaveBeenCalled();
+  });
+
   const embReq: ReclaimRequest = { ...req, role: "embedding", port: 19092, alias: "nomic-embed-text-v1.5", avoidPorts: [19091] };
   const coreHolder = (dir: string, pid = 777): PortHolder => ({
     pid,
@@ -319,6 +360,7 @@ describe("reclaimManagedPort with a LoRA adapter (ATO-1106)", () => {
     const unloaded: string[] = [];
     const d = deps({
       open,
+      holder: { ...holder(OWN, 777), coreManaged: true },
       coreSessionOnPort: () => ({ role: "chat", pid: 777, modelId: "qwen-3.8-27b-uncensored" }),
       stopCoreRole: async (_dir, role) => { unloaded.push(role); open.delete(19091); return true; },
       launchedLoraAdapter: () => null,
