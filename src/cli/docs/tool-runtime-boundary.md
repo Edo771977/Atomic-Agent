@@ -117,7 +117,11 @@ Each trusted bootstrap role can consume it once. Only the endpoint/capability,
 never the serialized payload, travels in the bootstrap environment. No payload
 spool is written, including in incognito; a crash leaves no argv/environment
 file. Channel clients neither read nor delete arbitrary filesystem paths.
-The channel expires after 30 seconds or closes with its runner; leftover POSIX
+The channel stays available while its runner is starting, including cold native
+helper compilation. It closes once all one-use trusted roles consumed the data,
+or on runner close/error/cancellation; synchronous launch failures also clean up.
+It has no independent startup lease that can expire before a valid runner connects.
+Unauthenticated connections retain their short idle deadline. Leftover POSIX
 socket names after a host crash contain no payload. This is never CLI identity
 evidence. The command still receives only its requested environment.
 Source checkouts use Node's built-in TypeScript stripping with a resolver scoped

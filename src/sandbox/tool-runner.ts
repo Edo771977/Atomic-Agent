@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { isSea } from "node:sea";
@@ -68,6 +68,10 @@ export function spawnToolRunner(command: string, args: string[], options: ToolRu
     child.once("close", transport.cleanup); child.once("error", transport.cleanup);
     return trackCommandPid(child, payload);
   };
+  const launch = (executable: string, argv: string[], spawnOptions: SpawnOptions) => {
+    try { return track(spawn(executable, argv, spawnOptions)); }
+    catch (error) { transport.cleanup(); throw error; }
+  };
   if (process.platform === "win32") {
     // PowerShell owns the job from outside it. Creation-time job attributes
     // contain the runner before its first instruction. Owner death kills the job.
@@ -129,11 +133,11 @@ try {
 }`;
     // -Command avoids the 2x UTF-16 base64 expansion of the native helper.
     env.PSModulePath = join(dirname(powershellPath()), "Modules");
-    return track(spawn(powershellPath(), ["-NoProfile", "-NonInteractive", "-Command", script], { cwd: options.cwd, env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] }));
+    return launch(powershellPath(), ["-NoProfile", "-NonInteractive", "-Command", script], { cwd: options.cwd, env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"] });
   }
   if (process.platform === "linux" && options.linuxSubreaper !== false && existsSync("/usr/bin/python3")) {
     const python = "import ctypes,os,sys\nlibc=ctypes.CDLL(None,use_errno=True)\nif libc.prctl(36,1,0,0,0)!=0: sys.stderr.write('Tool runner: subreaper unavailable; session/group fallback only\\n')\nos.execv(sys.argv[1],sys.argv[1:])";
-    return track(spawn("/usr/bin/python3", ["-I", "-c", python, process.execPath, ...nodeArgs], { cwd: options.cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"] }));
+    return launch("/usr/bin/python3", ["-I", "-c", python, process.execPath, ...nodeArgs], { cwd: options.cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"] });
   }
-  return track(spawn(process.execPath, nodeArgs, { cwd: options.cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"] }));
+  return launch(process.execPath, nodeArgs, { cwd: options.cwd, env, detached: true, stdio: ["pipe", "pipe", "pipe"] });
 }
