@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { isLoopback } from "./route-health.js";
+import { busyTurnFields, createHealthHandler, isLoopback } from "./route-health.js";
 import { startTestHarness, type Harness } from "./test-harness.js";
 
 /** A port that was just bound and released — as closed as a port gets. */
@@ -123,6 +123,37 @@ describe("GET /health", () => {
     expect(body.busyTurns).toBe(0);
   });
 
+  it("treats a loopback request from the cloudflared tunnel as remote (ATO-2308)", async () => {
+    harness = await startTestHarness({
+      localModelsUrl: `http://127.0.0.1:${await closedPort()}`,
+    });
+
+    const tunnelled = (await (await fetch(`${harness.baseUrl}/health?llama=0`, {
+      headers: { "cf-connecting-ip": "203.0.113.50" },
+    })).json()) as Record<string, unknown> & { runtime: string; llama: Record<string, unknown> };
+    expect(tunnelled.runtime).toBe("atomic-agent");
+    expect(tunnelled.pid).toBeUndefined();
+    expect(tunnelled.ppid).toBeUndefined();
+    expect(tunnelled.busyTurns).toBeUndefined();
+    expect((tunnelled as { busyTurnOrigins?: unknown }).busyTurnOrigins).toBeUndefined();
+    // A folder path names the user and the project; Allow phones on this Wi-Fi opens this route to the LAN.
+    expect(tunnelled).not.toHaveProperty("workingDir");
+    expect(tunnelled.llama).not.toHaveProperty("url");
+    expect(tunnelled.llama).not.toHaveProperty("error");
+    expect(tunnelled.llama).toHaveProperty("reachable");
+
+    const local = (await (await fetch(`${harness.baseUrl}/health?llama=0`)).json()) as {
+      pid?: number;
+      busyTurns?: number;
+      workingDir?: string;
+      llama: { url?: string };
+    };
+    expect(local.pid).toBe(process.pid);
+    expect(local.busyTurns).toBe(0);
+    expect(typeof local.workingDir).toBe("string");
+    expect(typeof local.llama.url).toBe("string");
+  });
+
   it("leaves the llama probe out for ?llama=0 and still counts the turns", async () => {
     harness = await startTestHarness({
       localModelsUrl: `http://127.0.0.1:${await closedPort()}`,
@@ -139,6 +170,101 @@ describe("GET /health", () => {
     expect(body.status).toBe("ok");
     expect(body.llama.reachable).toBeNull();
     expect(body.busyTurns).toBe(0);
+  });
+});
+
+// ATO-2519: the desktop's quit question names what is running ("a reply in
+// Telegram", "an API request") from where each busy turn came from.
+describe("GET /health busyTurnOrigins (ATO-2519)", () => {
+  let harness: Harness | null = null;
+
+  afterEach(async () => {
+    if (harness) await harness.cleanup();
+    harness = null;
+  });
+
+  it("names the origin of each running turn, next to the same busyTurns count", async () => {
+    harness = await startTestHarness({
+      localModelsUrl: `http://127.0.0.1:${await closedPort()}`,
+    });
+    const idle = (await (await fetch(`${harness.baseUrl}/health?llama=0`)).json()) as {
+      busyTurns?: number;
+      busyTurnOrigins?: unknown;
+    };
+    expect(idle.busyTurns).toBe(0);
+    expect(idle.busyTurnOrigins).toEqual([]);
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolvePromise) => {
+      release = resolvePromise;
+    });
+    let started = 0;
+    const hold = async (): Promise<void> => {
+      started += 1;
+      await gate;
+    };
+    const controller = harness.runtime.turnController;
+    const tg = controller.enqueue({ sessionId: "health-tg", origin: "telegram", run: hold });
+    const task = controller.enqueue({ sessionId: "health-task", origin: "scheduler", wakeReason: "scheduler", run: hold });
+    for (let i = 0; i < 50 && started < 2; i += 1) await Promise.resolve();
+    expect(started).toBe(2);
+
+    const busy = (await (await fetch(`${harness.baseUrl}/health?llama=0`)).json()) as {
+      busyTurns?: number;
+      busyTurnOrigins?: unknown;
+    };
+    expect(busy.busyTurns).toBe(2);
+    expect(busy.busyTurnOrigins).toEqual([
+      { origin: "telegram" },
+      { origin: "scheduler", wakeReason: "scheduler" },
+    ]);
+
+    release();
+    await Promise.all([tg, task]);
+  });
+
+  it("only projects closed origin and scheduler reason values", () => {
+    const data = busyTurnFields([
+      { sessionId: "private-id", origin: "PRIVATE_ORIGIN" as "http" },
+      { sessionId: "private-id", origin: "scheduler", wakeReason: "PRIVATE_REASON" },
+      { sessionId: "private-id", origin: "http", wakeReason: "file" },
+    ]);
+    expect(data).toEqual({ busyTurns: 3, busyTurnOrigins: [
+      { origin: "other" }, { origin: "scheduler" }, { origin: "http" },
+    ] });
+  });
+
+  it("answers a remote peer without consulting the local activity snapshot", async () => {
+    const handler = createHealthHandler();
+    type Args = Parameters<typeof handler>;
+    const request = { url: "/health?llama=0", headers: {}, socket: { remoteAddress: "192.0.2.1" } };
+    let body = "";
+    const response = { writeHead() {}, end(text: string) { body = text; } };
+    // A public liveness probe needs neither a turn controller nor the working directory.
+    await handler(request as Args[0], response as unknown as Args[1], {} as Args[2]);
+    expect(JSON.parse(body)).toEqual({
+      status: "ok", runtime: "atomic-agent", llama: { reachable: null, latencyMs: null },
+    });
+  });
+
+  it.each(["forwarded", "x-forwarded-for", "x-real-ip", "x-forwarded-host", "x-forwarded-proto", "x-forwarded-port"])("limits health for requests with %s", async header => {
+    harness = await startTestHarness();
+    const response = await fetch(`${harness.baseUrl}/health?llama=0`, { headers: { [header]: "fixture" } });
+    expect(await response.json()).toEqual({
+      status: "ok", runtime: "atomic-agent", llama: { reachable: null, latencyMs: null },
+    });
+  });
+
+  it("busyTurnFields: the count and the list come from one snapshot, without session ids", () => {
+    expect(busyTurnFields([])).toEqual({ busyTurns: 0, busyTurnOrigins: [] });
+    expect(busyTurnFields([
+      { sessionId: "a", origin: "http" },
+      { sessionId: "b", origin: "discord" },
+      { sessionId: "c", origin: "scheduler", wakeReason: "webhook" },
+    ])).toEqual({
+      busyTurns: 3,
+      busyTurnOrigins: [{ origin: "http" }, { origin: "discord" }, { origin: "scheduler", wakeReason: "webhook" }],
+    });
   });
 });
 

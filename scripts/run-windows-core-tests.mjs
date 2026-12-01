@@ -334,6 +334,7 @@ export const supplementalFiles = [
   'src/runtime/llm-link-attempt-window-fit.test.ts',
   'src/tui/context/crowded-reply-reserve.test.ts',
   'src/cli/trace-command.test.ts',
+  'src/runtime/turn-controller-busy-origins.test.ts',
   'src/i18n/i18n.test.ts',
   'src/tui/onboarding/onboarding-i18n.test.tsx',
   'src/tui/pet/pet-chip.test.tsx',
