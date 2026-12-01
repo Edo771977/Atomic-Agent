@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { isUpstreamReason } from "./upstream-error-detail.js";
 import { copySocketTags } from "./socket-error.js";
 import type { ParsedSentryDsn } from "./sentry-config.js";
 import type { ScrubbedErrorEvent, SentryStackFrame } from "./error-scrubber.js";
@@ -86,7 +87,7 @@ export function buildEnvelope(
   // ATO-1673: what was refused, as fixed words. ATO-1687: the reason is
   // also a fingerprint element (see `buildFingerprint`); param and code
   // stay tags only.
-  if (ev.upstreamReason) tags.upstream_reason = ev.upstreamReason;
+  if (isUpstreamReason(ev.upstreamReason)) tags.upstream_reason = ev.upstreamReason;
   if (ev.upstreamErrorParam) tags.upstream_error_param = ev.upstreamErrorParam;
   if (ev.upstreamErrorCode) tags.upstream_error_code = ev.upstreamErrorCode;
   // Context tags never re-group issues: they stay out of the fingerprint.
@@ -189,7 +190,7 @@ export function buildFingerprint(ev: ScrubbedErrorEvent): string[] {
     ev.category ?? "",
     discriminatorOf(ev),
     ...(ev.upstreamErrorType !== undefined ? [ev.upstreamErrorType] : []),
-    ...(ev.upstreamReason !== undefined ? [ev.upstreamReason] : []),
+    ...(isUpstreamReason(ev.upstreamReason) ? [ev.upstreamReason] : []),
     topFrame,
   ];
 }
