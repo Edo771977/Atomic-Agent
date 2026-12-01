@@ -1,24 +1,23 @@
 import { createHash } from "node:crypto";
-import { basename, resolve } from "node:path";
+import { resolve } from "node:path";
 
 import { USAGE_NO_PROJECT_KEY, type UsageProjectRef } from "./usage-history-types.js";
 
 /**
  * How `usage-history.json` names a project and a session (ATO-2442)
- * without storing a path or an id: a project is its folder's own name
- * plus the first 12 hex of a SHA-256 of the full path (two folders
- * called `app` stay apart), a session is the first 12 hex of a SHA-256
- * of its id (enough to count distinct sessions per day).
+ * without storing a path, folder name or session id. Full SHA-256
+ * keys identify aggregates; project labels show only a hash prefix.
+ * These hashes are data, not authorization or an anonymity guarantee.
  *
  * The path is resolved first and, on Windows, compared without case,
  * so `C:\Code\App` and `c:\code\app\` are one project.
  */
 export function usageProjectRef(workingDir: string | null | undefined): UsageProjectRef {
-  if (typeof workingDir !== "string" || workingDir.trim() === "") return noProject();
+  if (typeof workingDir !== "string" || workingDir.trim() === "" || Buffer.byteLength(workingDir) > 4096) return noProject();
   const full = resolve(workingDir);
-  const label = basename(full) || full;
   const canonical = process.platform === "win32" ? full.toLowerCase() : full;
-  return { key: shortHash(canonical), label };
+  const key = shortHash(canonical);
+  return { key, label: `project-${key.slice(0, 12)}` };
 }
 
 export function usageSessionKey(sessionId: string): string {
@@ -30,5 +29,5 @@ export function noProject(): UsageProjectRef {
 }
 
 function shortHash(text: string): string {
-  return createHash("sha256").update(text).digest("hex").slice(0, 12);
+  return createHash("sha256").update(text).digest("hex");
 }

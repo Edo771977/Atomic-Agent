@@ -4,16 +4,13 @@ import type { CompletionPrice } from "./usage-meter.js";
 /**
  * The shape of `<stateDir>/usage-history.json` (ATO-2352, ATO-2442).
  *
- * `days` is the first slice's table and is never changed: an older
- * build reads and writes it as before. The other maps came later
- * (ATO-2442) and are optional, so a file written before them still
- * loads, and an older build that rewrites the file only drops them.
- * The version stays 1 on purpose: a bump would make every older build
- * stop counting (it refuses to overwrite a newer file).
+ * Valid v1 files migrate under the existing write mutex to v2 when
+ * new counts are recorded. The shipped v1 writer refuses v2 rather
+ * than silently dropping the added sections. Invalid/future files
+ * remain untouched. Optional sections distinguish uncollected data.
  *
- * Only counts, model ids, tool names, a project folder's name with a
- * short hash of its path, and a short hash of each session id are
- * stored: no prompt, no reply, no full path.
+ * Counts and projected model/tool labels, opaque project labels and
+ * hashed session keys only: no prompt, reply, arguments or full path.
  */
 export type UsageBilling = "cloud" | "local" | "plan";
 
@@ -28,6 +25,8 @@ export interface UsageCounts {
   usd: number;
   pricedCalls: number;
   unpricedCalls: number;
+  estimatedUsd?: number;
+  estimatedCalls?: number;
 }
 
 export interface UsageHistoryRow extends UsageCounts {
@@ -40,9 +39,9 @@ export interface UsageHistoryRow extends UsageCounts {
 /** One project's tokens for one day and billing kind (ATO-2442). */
 export interface UsageProjectRow extends UsageCounts {
   billing: UsageBilling;
-  /** A short hash of the project folder's full path; `-` for calls outside any chat. */
+  /** SHA-256 of the canonical project path; `-` for calls outside any chat. */
   project: string;
-  /** The folder's own name, for display. */
+  /** Opaque project label, never the folder's own name. */
   label: string;
 }
 
@@ -53,14 +52,14 @@ export interface UsageToolCount {
 }
 
 export interface UsageHistoryFile {
-  version: 1;
+  version: 1 | 2;
   /** `YYYY-MM-DD` (the spend day, same reset hour as the daily ceiling) → rows. */
   days: Record<string, UsageHistoryRow[]>;
   /** Day → tokens per project folder. Absent in a file from before ATO-2442. */
   projects?: Record<string, UsageProjectRow[]>;
   /** Day → tool name → calls. Absent in a file from before ATO-2442. */
   tools?: Record<string, Record<string, UsageToolCount>>;
-  /** Day → short hashes of the sessions that made a model call that day. */
+  /** Day → SHA-256 keys of sessions that made a model call that day. */
   sessions?: Record<string, string[]>;
 }
 
@@ -74,6 +73,8 @@ export interface UsageHistoryInput {
   price: CompletionPrice;
   /** The chat the call belongs to, when there is one (ATO-2442). */
   sessionId?: string;
+  /** Captured by the runtime before inference; data, never an authorization. */
+  context?: UsageHistoryContext;
 }
 
 /** Where a session's calls are filed: a project folder, or none. */
@@ -82,9 +83,13 @@ export interface UsageProjectRef {
   label: string;
 }
 
+export interface UsageHistoryContext { project: UsageProjectRef; sessionKey: string }
+
 export const USAGE_HISTORY_FILE_NAME = "usage-history.json";
 /** Days kept; older days are dropped on the next write. */
 export const USAGE_HISTORY_MAX_DAYS = 400;
+export const USAGE_HISTORY_MAX_ROWS = 4000;
+export const USAGE_HISTORY_MAX_ROWS_PER_DAY = 100;
 /** Distinct tools kept per day; a runaway MCP catalogue cannot grow the file without bound. */
 export const USAGE_HISTORY_MAX_TOOLS_PER_DAY = 300;
 /** Distinct projects kept per day and billing kind. */

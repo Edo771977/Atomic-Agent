@@ -9,6 +9,8 @@ vi.mock("node:fs", async (importOriginal) => {
   return { ...actual, readSync: vi.fn(actual.readSync) };
 });
 
+import { usageProjectRef } from "./usage-project-key.js";
+
 import {
   readUsageHistory,
   USAGE_HISTORY_MAX_DAYS,
@@ -97,7 +99,7 @@ describe("UsageHistoryStore", () => {
     new UsageHistoryStore({ path, now: () => NOON }).record(cloudCall({ modelId: "other" }));
     const days = readUsageHistory(path).days;
     expect(days["2026-11-12"]?.map((r) => r.model)).toEqual(["gpt-x", "other"]);
-    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({ version: 1 });
+    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({ version: 2 });
   });
 
   it("files each call under its spend day, with the configured reset hour", () => {
@@ -165,7 +167,7 @@ describe("UsageHistoryStore", () => {
   });
 
   it("never overwrites a file it could not parse or a newer version's file", () => {
-    for (const text of ["{not json", JSON.stringify({ version: 2, days: {} })]) {
+    for (const text of ["{not json", JSON.stringify({ version: 3, days: {} })]) {
       const path = tempPath();
       writeFileSync(path, text);
       new UsageHistoryStore({ path, now: () => NOON }).record(cloudCall());
@@ -179,7 +181,7 @@ describe("UsageHistoryStore", () => {
  * breaking a file from before them.
  */
 describe("UsageHistoryStore, per project, tool and session", () => {
-  it("files a session's calls under its folder's name, one row per folder and billing", () => {
+  it("files a session's calls under an opaque project label, one row per folder and billing", () => {
     const store = new UsageHistoryStore({
       path: tempPath(),
       now: () => NOON,
@@ -191,8 +193,8 @@ describe("UsageHistoryStore, per project, tool and session", () => {
     store.record(cloudCall());
     const projects = store.read().projects?.["2026-11-12"] ?? [];
     expect(projects.map((p) => [p.label, p.calls])).toEqual([
-      ["app", 2],
-      ["app", 1],
+      [usageProjectRef("/work/app").label, 2],
+      [usageProjectRef("/other/app").label, 1],
       ["(no project)", 1],
     ]);
     // Two folders called `app` stay apart; no path is stored.
@@ -228,17 +230,17 @@ describe("UsageHistoryStore, per project, tool and session", () => {
     const rows = store.read().projects?.["2026-11-12"] ?? [];
     expect(rows.map((p) => [p.label, p.calls])).toEqual([
       ["(no project)", 2],
-      ["app", 1],
+      [usageProjectRef("/work/app").label, 1],
     ]);
   });
 
   it("counts tool calls and their errors per day, but not the turn's reply or finish", () => {
     const store = new UsageHistoryStore({ path: tempPath(), now: () => NOON });
-    store.recordTool("fs.read", false);
-    store.recordTool("fs.read", true);
-    store.recordTool("shell.run", false);
-    store.recordTool("reply", false);
-    store.recordTool("finish", false);
+    store.recordTool("fs.read", false, "ordinary-owner");
+    store.recordTool("fs.read", true, "ordinary-owner");
+    store.recordTool("shell.run", false, "ordinary-owner");
+    store.recordTool("reply", false, "ordinary-owner");
+    store.recordTool("finish", false, "ordinary-owner");
     expect(store.read().tools?.["2026-11-12"]).toEqual({
       "fs.read": { calls: 2, errors: 1 },
       "shell.run": { calls: 1, errors: 0 },
@@ -262,14 +264,14 @@ describe("UsageHistoryStore, per project, tool and session", () => {
     expect(before.tools).toBeUndefined();
     const store = new UsageHistoryStore({ path, now: () => NOON });
     store.record(cloudCall({ sessionId: "s1" }));
-    store.recordTool("fs.read", false);
+    store.recordTool("fs.read", false, "ordinary-owner");
     const after = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
-    expect(after.version).toBe(1);
+    expect(after.version).toBe(2);
     expect(readUsageHistory(path).days["2026-11-11"]?.[0]?.calls).toBe(4);
     expect(Object.keys(after).sort()).toEqual(["days", "projects", "sessions", "tools", "version"]);
   });
 
-  it("drops a damaged project row, tool entry or session list and keeps the rest", () => {
+  it("preserves a file containing damaged metadata instead of partially rewriting it", () => {
     const path = tempPath();
     writeFileSync(
       path,
@@ -282,8 +284,9 @@ describe("UsageHistoryStore, per project, tool and session", () => {
       }),
     );
     const file = readUsageHistory(path);
-    expect(file.projects?.["2026-11-12"]?.map((p) => p.project)).toEqual(["abc"]);
-    expect(file.tools?.["2026-11-12"]).toEqual({ "fs.read": { calls: 2, errors: 2 } });
-    expect(file.sessions?.["2026-11-12"]).toEqual(["a"]);
+    expect(file).toEqual({ version: 1, days: {} });
+    const before = readFileSync(path, "utf8");
+    expect(new UsageHistoryStore({ path, now: () => NOON }).record(cloudCall())).toBe(false);
+    expect(readFileSync(path, "utf8")).toBe(before);
   });
 });
