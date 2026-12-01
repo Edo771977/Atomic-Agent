@@ -10,7 +10,7 @@ import { spawnToolRunner } from "../sandbox/tool-runner.js";
 
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
-function fixture(consent = false) {
+function fixture(consent = false, indeterminateRefresh = false) {
   const root = mkdtempSync(join(tmpdir(), "usage-operator-os-")); roots.push(root);
   const discoveryDir = join(root, "discovery");
   const registry = new URL("../sandbox/tool-runner-registry.ts", import.meta.url).href;
@@ -18,15 +18,18 @@ function fixture(consent = false) {
   const cli = new URL("./usage-command.ts", import.meta.url).href;
   const tui = new URL("../tui/commands/usage-history-command.ts", import.meta.url).href;
   const boundary = new URL("./runtime-tool-boundary.ts", import.meta.url).href;
+  const identity = new URL("../sandbox/tool-process-identity.ts", import.meta.url).href;
   // Only discovery location is isolated. The records, process table, ACL,
   // ancestry/group and Windows Job checks remain the actual #351 machinery.
   const wrapper = `import {findToolRunner as real} from ${JSON.stringify(registry)};export const findToolRunner=options=>real({...options,registryDirs:[${JSON.stringify(discoveryDir)}]});`;
+  const faultyProbe = `import {readProcessTable as real} from ${JSON.stringify(identity)};export const readProcessTable=()=>{if(globalThis.usageFixtureProbeFailed)throw Error('injected OS probe failure');return real()};`;
   const code = `import {registerHooks} from 'node:module';import {existsSync} from 'node:fs';
-    registerHooks({resolve(s,c,next){if(s.endsWith('/tool-runner-registry.js')&&c.parentURL?.includes('/usage-operator-context.'))return {url:${JSON.stringify("data:text/javascript," + encodeURIComponent(wrapper))},shortCircuit:true};return next(s,c)}});
+    registerHooks({resolve(s,c,next){if(c.parentURL?.includes('/usage-operator-context.')){if(s.endsWith('/tool-runner-registry.js'))return {url:${JSON.stringify("data:text/javascript," + encodeURIComponent(wrapper))},shortCircuit:true};${indeterminateRefresh ? `if(s.endsWith('/tool-process-identity.js'))return {url:${JSON.stringify("data:text/javascript," + encodeURIComponent(faultyProbe))},shortCircuit:true};` : ""}}return next(s,c)}});
     ${consent ? `const gate=await import(${JSON.stringify(boundary)});if(await gate.enforceCliToolBoundary(['config','set','inert','fixture'],{registryDirs:[${JSON.stringify(discoveryDir)}]})!==undefined)throw Error('consent refused');` : ""}
     for(const k of Object.keys(process.env))if(k.toUpperCase()==='ATOMIC_AGENT_TOOL_CHILD')delete process.env[k];
     const accessUrl=${JSON.stringify(access)};
     const operatorContext=existsSync(new URL(accessUrl))?(await import(accessUrl)).captureUsageOperatorContext():undefined;
+    ${indeterminateRefresh ? "globalThis.usageFixtureProbeFailed=true;" : ""}
     const c=await import(${JSON.stringify(cli)}),t=await import(${JSON.stringify(tui)});
     let reads=0;const deps={operatorContext,readHistory:()=>{reads++;return {version:2,days:{}}},providers:()=>{reads++;return {providers:[]}},today:()=>{reads++;return '2026-12-01'}};
     const codes=[],messages=[];for(let i=0;i<2;i++){codes.push(await c.usageCommand(['--all','--json'],{...deps,write:()=>{},writeErr:()=>{}}));t.runUsageHistoryCommand('--all --json',a=>messages.push(a.text),deps)}
@@ -59,7 +62,10 @@ it("refuses indirect detached env-cleared tool children before CLI/TUI I/O, incl
   const gate = new ApprovalGate({ level: 5, emit: () => { throw new Error("usage must not ask for consent"); } });
   const context = createToolExecution({ approvals: gate, sessionId: "fixture", tool: "os.shell.run", workdir: f.root,
     stateDir: f.root, discoveryDir: f.discoveryDir, signal: new AbortController().signal });
-  const indirect = `require('node:child_process').spawn(${JSON.stringify(process.execPath)},${JSON.stringify(f.args)},{env:{},detached:true,stdio:'inherit',windowsHide:true}).unref()`;
+  // Windows exercises the orphaned child in its Job. POSIX keeps the
+  // ancestor alive: reparented setsid escape is outside macOS/fallback
+  // guarantees documented by #351, not a guarantee this test invents.
+  const indirect = `const c=require('node:child_process').spawn(${JSON.stringify(process.execPath)},${JSON.stringify(f.args)},{env:{},detached:true,stdio:'inherit',windowsHide:true});${process.platform === "win32" ? "c.unref()" : "c.on('exit',code=>{process.exitCode=code??1})"}`;
   const result = await collect(runInToolExecution(context, () => spawnAttestedCommand(process.execPath, ["-e", indirect],
     { cwd: f.root, env: { ATOMIC_AGENT_TOOL_CHILD: "1" } })));
   expect(result.code, result.stderr).toBe(0);
@@ -73,5 +79,12 @@ it("a real one-shot consent never promotes the tool child to a global usage oper
   const result = await collect(runInToolExecution(context, () => spawnAttestedCommand(process.execPath, f.args,
     { cwd: f.root, env: { ATOMIC_AGENT_TOOL_CHILD: "1" } })));
   expect(result.code, result.stderr).toBe(0); expect(prompts).toBe(1);
+  expect(JSON.parse(result.stdout.trim())).toEqual({ reads: 0, codes: [1, 1], denied: true });
+}, 45_000);
+
+it("a later indeterminate OS probe refuses both real-process helpers before global reads", async () => {
+  const f = fixture(false, true);
+  const result = await collect(spawn(process.execPath, f.args, { cwd: f.root, env: {}, windowsHide: true }));
+  expect(result.code, result.stderr).toBe(0);
   expect(JSON.parse(result.stdout.trim())).toEqual({ reads: 0, codes: [1, 1], denied: true });
 }, 45_000);
