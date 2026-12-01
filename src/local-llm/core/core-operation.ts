@@ -325,18 +325,19 @@ export function coreOperationInProgress(dataDir: string): boolean {
  * (default CORE_OPERATION_WAIT_MS), so a desktop `models stop` during a TUI
  * load waits for the load instead of failing; `waitMs: 0` answers at once.
  */
-export async function withCoreOperation<T>(dataDir: string, operation: () => Promise<T>, opts: { waitMs?: number } = {}): Promise<T> {
-  const release = await acquireWithin(dataDir, Math.max(0, opts.waitMs ?? CORE_OPERATION_WAIT_MS));
-  try { return await operation(); } finally { release(); }
+export async function withCoreOperation<T>(dataDir: string, operation: () => Promise<T>, opts: { waitMs?: number; signal?: AbortSignal } = {}): Promise<T> {
+  const release = await acquireWithin(dataDir, Math.max(0, opts.waitMs ?? CORE_OPERATION_WAIT_MS), opts.signal);
+  try { opts.signal?.throwIfAborted(); return await operation(); } finally { release(); }
 }
 
-async function acquireWithin(dataDir: string, waitMs: number): Promise<() => void> {
+async function acquireWithin(dataDir: string, waitMs: number, signal?: AbortSignal): Promise<() => void> {
   const deadline = Date.now() + waitMs;
   for (;;) {
+    signal?.throwIfAborted();
     try { return acquire(dataDir); }
     catch (err) {
       if (!(err instanceof CoreOperationBusyError) || Date.now() >= deadline) throw err;
-      await delay(Math.min(CORE_OPERATION_POLL_MS, Math.max(1, deadline - Date.now())));
+      await delay(Math.min(CORE_OPERATION_POLL_MS, Math.max(1, deadline - Date.now())), undefined, signal ? { signal } : {});
     }
   }
 }

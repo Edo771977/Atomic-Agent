@@ -1,7 +1,8 @@
 import { stopOwnedEngineChild } from "./engine-owned-stop.js";
 import { engineStopWarning } from "./engine-stop-warning.js";
 import { readManagedChatPid } from "./managed-chat-pid.js";
-import { loadCoreSession, recoverOrphanedCoreSessions, stopCoreSession, coreSessionStatus } from "../core/core-sessions.js";
+import { CORE_MODEL_LOAD_TIMEOUT_MS, loadCoreSession, recoverOrphanedCoreSessions, stopCoreSession, coreSessionStatus } from "../core/core-sessions.js";
+import { cpuMoeBackendIdentity } from "../core/core-moe-backend.js";
 import { coreSessionPath, orphanedCoreSession, type ManagedEngine } from "../core/core-state.js";
 import {
   coreEmbeddingRunning,
@@ -99,6 +100,13 @@ import {
   type SwaFullDecision,
   type SwaFullPreference,
 } from "./swa-full.js";
+import {
+  CPU_MOE_RETRY_NOTE,
+  cpuMoeRetryOptions,
+  decideCpuMoeLayers,
+  moeShapeFromMetadata,
+  type CpuMoePreference,
+} from "./cpu-moe.js";
 import {
   getEmbeddingModelDef,
   getLocalModelDef,
@@ -255,6 +263,16 @@ export interface DaemonStartOptions {
    */
   swaFullFlag?: boolean;
   /**
+   * `localModels.managed.cpuMoe` (ATO-2380, see `cpu-moe.ts`). Undefined
+   * means `"off"`. Enabling offload requires a verified Atomic Core installation.
+   */
+  cpuMoe?: CpuMoePreference;
+  /**
+   * Resolved by `startDaemon` from `cpuMoe`, the header and the device
+   * budget; internal. A positive value appends `--n-cpu-moe <n>`.
+   */
+  cpuMoeLayers?: number;
+  /**
    * Run the throughput probe once the server is healthy (default
    * `true`): one 64-token completion whose `timings.predicted_per_second`
    * is written next to the pid file and shown to the fusion orchestrator
@@ -342,7 +360,7 @@ export function throughputBasis(
   dataDir: string,
   modelId: string,
   device: string | undefined,
-  launch: { contextSize: number; fitsDevice: boolean | null },
+  launch: { contextSize: number; fitsDevice: boolean | null; cpuMoeLayers?: number },
   engine?: ManagedEngine,
 ): string {
   // Under Atomic Core the build is the backend Core installed (its tag and
@@ -356,6 +374,7 @@ export function throughputBasis(
     device ?? null,
     launch.contextSize,
     launch.fitsDevice,
+    ...(launch.cpuMoeLayers ? [launch.cpuMoeLayers] : []),
   ]);
 }
 
@@ -734,6 +753,9 @@ export function buildLlamaServerArgs(
   if (opts.swaFullFlag === true) {
     args.push("--swa-full");
   }
+  if (opts.device !== "cpu" && opts.cpuMoeLayers !== undefined && opts.cpuMoeLayers > 0) {
+    args.push("--n-cpu-moe", String(opts.cpuMoeLayers));
+  }
   if (opts.mmprojFile) {
     args.push("--mmproj", opts.mmprojFile);
     // Vision-capable models (notably Gemma-4 with `gemma4v` projector and
@@ -793,6 +815,7 @@ export async function resolveEffectiveContextSize(
   },
   opts: {
     configured: number;
+    measurePlacementMemory?: boolean;
     hasMmproj: boolean;
     /** The model's attention layout from its header, when readable. */
     kvLayout?: KvLayoutSource | null;
@@ -821,13 +844,15 @@ export async function resolveEffectiveContextSize(
   autoSlotsCap: number | null;
   kvBudgetBytes: number | null;
   deviceBudgetBytes: number | null;
+  /** The device shares the system's RAM (Apple silicon, integrated GPU). */
+  sharesSystemMemory: boolean;
   note: string | null;
   /** What was set aside beside weights and cache, for the daemon log. */
   reserveNote: string | null;
 }> {
   let freeVramMiB: number | null = null;
   let systemMemoryMiB: number | null = null;
-  if (opts.configured <= 0 && device && device !== "cpu") {
+  if ((opts.configured <= 0 || opts.measurePlacementMemory) && device && device !== "cpu") {
     const devices = await opts.listDevices();
     freeVramMiB = resolveDeviceFreeVramMiB(devices, device);
     const target = devices.find((d) => d.id === device);
@@ -950,7 +975,7 @@ export async function resolveEffectiveContextSize(
         1024 *
         1024
       : null;
-  const kvBudgetBytes = budgetBytes(true);
+  const kvBudgetBytes = opts.configured > 0 ? null : budgetBytes(true);
   const reserveNote =
     freeVramMiB !== null && freeVramMiB > 0 && opts.configured <= 0
       ? `reserved ${computeReserveMiB} MiB beside weights and KV cache for ${sized.slots} slot(s)` +
@@ -967,6 +992,7 @@ export async function resolveEffectiveContextSize(
     autoSlotsCap: gpu ? gpu.maxSlots : null,
     kvBudgetBytes: kvBudgetBytes === null ? null : Math.max(0, kvBudgetBytes),
     deviceBudgetBytes: budgetBytes(false),
+    sharesSystemMemory: systemMemoryMiB !== null,
     note,
     reserveNote,
   };
@@ -1243,6 +1269,8 @@ export interface DaemonStartResult {
    * model without it (its session reports no mmproj), so vision is off.
    */
   projectorDropped?: boolean;
+  /** `--n-cpu-moe` the launch used (`cpu-moe.ts`); 0 / absent: none. */
+  cpuMoeLayers?: number;
 }
 
 /**
@@ -1315,16 +1343,27 @@ export async function startDaemon(
 
 async function startDaemonNow(
   opts: DaemonStartOptions,
+  continuedPlacement?: NonNullable<Parameters<typeof loadCoreSession>[1]["placement"]>,
 ): Promise<DaemonStartResult> {
   // A crashed Core may have left its model running on our pid mirror and
   // port: a new Core reaps it before this start reads either.
-  await recoverOrphanedCoreSessions(opts.dataDir);
+  const checkContinuation = () => {
+    opts.signal?.throwIfAborted();
+    if (continuedPlacement && performance.now() >= continuedPlacement.deadline)
+      throw new DOMException("Model load deadline reached", "TimeoutError");
+  };
+  checkContinuation();
+  if (!continuedPlacement) await recoverOrphanedCoreSessions(opts.dataDir);
   const pidPath = resolvePidFilePath(opts.dataDir);
   const existing = readRunningPid(opts.dataDir);
   if (existing !== null) {
     throw new Error(`already running at pid ${existing}`);
   }
-  await assertPortFree(opts.port);
+  await assertPortFree(opts.port, continuedPlacement?.deadline);
+  checkContinuation();
+
+  const placementIdentity = opts.engine === "atomic-core" && opts.cpuMoe && opts.cpuMoe !== "off"
+    ? cpuMoeBackendIdentity(opts.dataDir) : null;
 
   const { binaryName } = resolvePlatformAsset();
   const binPath = resolveServerBinPath(opts.dataDir, binaryName, opts.engine);
@@ -1362,7 +1401,9 @@ async function startDaemonNow(
   // One `--list-devices` for the whole launch: the device pick and the
   // context fit below read the same table (`deviceTableOnce`). Under
   // Atomic Core it is Core's own llama-server, run as Core runs it.
-  const listDevices = opts.listDevices ?? managedDeviceTable(opts.dataDir, opts.engine);
+  const readDevices = opts.listDevices ?? managedDeviceTable(opts.dataDir, opts.engine);
+  let launchDevices: ReturnType<ListDevices> | undefined;
+  const listDevices: ListDevices = placementIdentity ? () => launchDevices ??= readDevices() : readDevices;
   const device = await resolveManagedDevice(binPath, opts.device, {
     multiGpu: (opts.tensorSplit?.length ?? 0) > 0,
     listDevices,
@@ -1374,16 +1415,19 @@ async function startDaemonNow(
   const prefixReuse = header ? classifyPrefixReuse(header) : null;
   const completionMaxTokens =
     opts.completionMaxTokens ?? readConfiguredCompletionMaxTokens();
+  const expertShape = header ? moeShapeFromMetadata(header, model.fileSizeGb * 1e9) : null;
   const {
     contextSize,
     autoContextCeiling,
     autoSlotsCap,
     kvBudgetBytes,
     deviceBudgetBytes,
+    sharesSystemMemory,
     note: contextNote,
     reserveNote,
   } = await resolveEffectiveContextSize(device, model, {
     configured: opts.contextSize ?? 0,
+    measurePlacementMemory: placementIdentity !== null && expertShape !== null && opts.cpuMoe === "auto",
     hasMmproj: Boolean(opts.mmprojFile),
     kvLayout,
     listDevices,
@@ -1436,51 +1480,73 @@ async function startDaemonNow(
           contextSize,
           swaFull: swaFull.enabled,
         }) <= deviceBudgetBytes;
+  // ATO-2380: a mixture-of-experts model that overflows the GPU keeps
+  // some layers' experts in system RAM instead of whole layers.
+  const cpuMoe = decideCpuMoeLayers({
+    preference: placementIdentity ? opts.cpuMoe ?? "off" : "off",
+    shape: expertShape,
+    device,
+    sharesSystemMemory,
+    deviceBudgetBytes,
+    kvBytes: estimateLaunchKvBytes({
+      kvLayout: kvLayout ? buildKvLayout(kvLayout) : null,
+      modelSizeGb: model.fileSizeGb,
+      contextSize,
+      swaFull: swaFull.enabled,
+    }),
+  });
   // The speed an earlier start measured on this same launch, read before
   // this one clears the record: carried over, it spares the probe
   // (`readReusableThroughput`).
-  const speedBasis = throughputBasis(
-    opts.dataDir,
-    model.id,
-    device,
-    { contextSize, fitsDevice },
-    opts.engine,
-  );
-  const knownSpeed =
-    opts.throughputProbe === false
-      ? null
-      : readReusableThroughput(opts.dataDir, speedBasis);
   const apiKey =
     opts.apiKey ??
     resolveManagedServerApiKey(opts.dataDir, readConfiguredApiKey());
-  const args = buildLlamaServerArgs(
-    {
-      ...opts,
-      device,
-      swaFullFlag: swaFull.enabled,
-      ...(completionMaxTokens === undefined ? {} : { completionMaxTokens }),
-      ...(autoSlotsCap === null ? {} : { autoSlotsCap }),
-    },
-    modelPath,
-    model.id,
-    contextSize,
-  );
-  // ATO-456: off by default. The fingerprint is taken before the save
-  // path is added, which is not part of what a saved cache depends on.
-  // A suspended launch reads the setting as unknown: it touches nothing.
   const promptDiskCache = opts.promptCache === "suspend" ? null : readConfiguredPromptDiskCache();
-  const promptCacheFp = promptDiskCache === true
-    ? promptCacheFingerprint({
-        args,
-        engineBuild: (() => {
-          const v = readBackendVersion(opts.dataDir, opts.engine);
-          return `${opts.engine ?? "llama-server"}|${v?.tag ?? "?"}|${v?.asset ?? "?"}`;
-        })(),
-        modelFile: statModelFile(modelPath),
-      })
-    : null;
-  // Off: an earlier run's saves are deleted rather than left behind.
-  args.push(...promptCacheAtLaunch(opts.dataDir, promptDiskCache));
+  const cacheArgs = promptCacheAtLaunch(opts.dataDir, promptDiskCache);
+  const prepareArgs = (cpuMoeLayers: number) => {
+    const speedBasis = throughputBasis(
+      opts.dataDir,
+      model.id,
+      device,
+      { contextSize, fitsDevice, cpuMoeLayers },
+      opts.engine,
+    );
+    const knownSpeed =
+      opts.throughputProbe === false
+        ? null
+        : readReusableThroughput(opts.dataDir, speedBasis);
+    const args = buildLlamaServerArgs(
+      {
+        ...opts,
+        device,
+        swaFullFlag: swaFull.enabled,
+        cpuMoeLayers,
+        ...(completionMaxTokens === undefined ? {} : { completionMaxTokens }),
+        ...(autoSlotsCap === null ? {} : { autoSlotsCap }),
+      },
+      modelPath,
+      model.id,
+      contextSize,
+    );
+    // ATO-456: off by default. The fingerprint is taken before the save
+    // path is added, which is not part of what a saved cache depends on.
+    // A suspended launch reads the setting as unknown: it touches nothing.
+    const promptCacheFp = promptDiskCache === true
+      ? promptCacheFingerprint({
+          args,
+          engineBuild: (() => {
+            const v = readBackendVersion(opts.dataDir, opts.engine);
+            return `${opts.engine ?? "llama-server"}|${v?.tag ?? "?"}|${v?.asset ?? "?"}`;
+          })(),
+          modelFile: statModelFile(modelPath),
+        })
+      : null;
+    // Off: an earlier run's saves are deleted rather than left behind.
+    args.push(...cacheArgs);
+    return { speedBasis, knownSpeed, args, promptCacheFp };
+  };
+  let activeLayers = cpuMoe.layers;
+  let { speedBasis, knownSpeed, args, promptCacheFp } = prepareArgs(activeLayers);
 
   // The launch decisions, in the daemon's own log where a reader looking
   // at the flags will look for them. Their first line is also the marker
@@ -1509,6 +1575,7 @@ async function startDaemonNow(
         ]
       : []),
     `[atomic-agent] launch: ${swaFull.reason}`,
+    `[atomic-agent] launch: ${cpuMoe.reason}`,
     `[atomic-agent] launch: prefix reuse ${effectivePrefixReuse ?? "unknown"}${reuseWhy}`,
     "",
   ].join("\n");
@@ -1520,21 +1587,48 @@ async function startDaemonNow(
     // the managed server's. Without this marker they would scope by the
     // last llama-server-engine launch and report its stale faults. Best
     // effort: a log that cannot be written must not fail the start.
+    const logPath = resolveLogFilePath(opts.dataDir);
     try {
-      appendFileSync(resolveLogFilePath(opts.dataDir), launchNotes);
+      appendFileSync(logPath, launchNotes);
     } catch {
       /* no marker: faults stay unscoped, as before */
     }
-    const session = await loadCoreSession(opts.dataDir, {
+    const placement = continuedPlacement ?? (placementIdentity && activeLayers > 0
+        ? { identity: placementIdentity, deadline: performance.now() + CORE_MODEL_LOAD_TIMEOUT_MS }
+        : undefined);
+    const load = () => loadCoreSession(opts.dataDir, {
       role: "chat", modelId: model.id, modelPath, port: opts.port, args,
+      ...(placement ? { placement } : {}),
       ...(opts.mmprojFile ? { mmprojPath: opts.mmprojFile } : {}),
       ...(opts.signal ? { signal: opts.signal } : {}),
     });
+    let session: Awaited<ReturnType<typeof loadCoreSession>>;
+    try {
+      session = await load();
+    } catch (err) {
+      if (!placement || !cpuMoeRetryOptions(opts, activeLayers, err, () => placement.loadOutOfMemory === true) ||
+          performance.now() >= placement.deadline || cpuMoeBackendIdentity(opts.dataDir) !== placement.identity) throw err;
+      appendCpuMoeRetryNote(opts.dataDir, model.id);
+      activeLayers = 0;
+      ({ speedBasis, knownSpeed, args, promptCacheFp } = prepareArgs(activeLayers));
+      session = await load();
+    }
     writeFileSync(pidPath, String(session.pid), "utf8");
+    // Load and lease release have completed. Keep ownership of the live session
+    // even if the caller cancelled during release.
+    opts.signal?.throwIfAborted();
     const coreShrink = partialOffloadShrinkAfterStart(opts, { contextSize, device });
-    if (coreShrink) {
-      await stopDaemon(opts.dataDir, { port: opts.port, savePromptCache: false });
-      return startDaemon({ ...opts, offloadShrink: coreShrink });
+    if (coreShrink && (!placement || performance.now() < placement.deadline)) {
+      const stopped = placement
+        ? await stopCoreSession(opts.dataDir, "chat", { resize: { ...placement, pid: session.pid, signal: opts.signal } })
+        : !(await stopDaemon(opts.dataDir, { port: opts.port, savePromptCache: false }));
+      opts.signal?.throwIfAborted();
+      if (stopped) {
+        return startDaemonNow({
+          ...opts, listDevices, offloadShrink: coreShrink,
+          ...(placement && activeLayers === 0 ? { cpuMoe: "off" as const } : {}),
+        }, placement);
+      }
     }
     // Core's session is a llama-server on this port that takes the
     // session's key: its speed is measured, or carried over, as ours is.
@@ -1559,8 +1653,9 @@ async function startDaemonNow(
     // Core retries a load that fails with the projector once without it and
     // reports `mmproj_path: null`; an older Core omits the field.
     const projectorDropped = Boolean(opts.mmprojFile) && (session.mmproj_path === null || session.mmproj_path === "");
+    opts.signal?.throwIfAborted();
     return { pid: session.pid, contextSize, swaFull, prefixReuse: effectivePrefixReuse, tokensPerSecond,
-      autoContextCeiling, ...(projectorDropped ? { projectorDropped } : {}) };
+      autoContextCeiling, cpuMoeLayers: activeLayers, ...(projectorDropped ? { projectorDropped } : {}) };
   }
 
   const logFd = openSync(resolveLogFilePath(opts.dataDir), "a");
@@ -1641,9 +1736,18 @@ async function startDaemonNow(
       swaFull,
       prefixReuse: effectivePrefixReuse,
       autoContextCeiling,
+      cpuMoeLayers: cpuMoe.layers,
     };
   } finally {
     closeSync(logFd);
+  }
+}
+
+function appendCpuMoeRetryNote(dataDir: string, modelId: string): void {
+  try {
+    appendFileSync(resolveLogFilePath(dataDir), `[atomic-agent] launch: model ${modelId}\n${CPU_MOE_RETRY_NOTE}`);
+  } catch {
+    /* best effort, like the launch notes */
   }
 }
 
