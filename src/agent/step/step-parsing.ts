@@ -3,6 +3,7 @@ import { completionDefectLogFields } from "./completion-defect-log.js";
 import type { StepDependencies, StepContext, LlmStreamParams } from "./step-contract.js";
 import type { CompletionResult } from "../../llm/llama-server-client.js";
 import type { ToolCallTransport } from "../../llm/provider/completion-types.js";
+import { assertContextCapacity } from "../../llm/provider/context-capacity.js";
 import type { ModelProfile } from "../../llm/model-profile.js";
 import type { ToolDescriptor } from "../../prompt/stable-prefix.js";
 import { completionAssumesOpenReasoning, resolveReasoning, normalizeContent, getReasoningTagOptions, memoizeText } from "./step-reasoning.js";
@@ -649,6 +650,14 @@ function repairCapFor(args: Pick<StepRepairArgs, "deps" | "replyCap" | "thinking
   });
 }
 
+/** A rebuilt link chooses the actual window/schema before this final check. */
+function admitRepairContext(request: LlmStreamParams, deferToLink = false): LlmStreamParams {
+  if (!deferToLink && request.contextBudget) {
+    assertContextCapacity(request.prompt + JSON.stringify(request.tools ?? []), request.contextBudget);
+  }
+  return request;
+}
+
 export function prepareStepRepair(args: StepRepairArgs) {
   const { ctx, deps, prompt, llmParams, grammarPrompt, promptCarriesPrefill, thinkingOff, parsed } = args;
   // One-shot repair: grammar outputs can be truncated or malformed for
@@ -672,7 +681,7 @@ export function prepareStepRepair(args: StepRepairArgs) {
 
   const retryStartedAt = Date.now();
   const repairError = parsed.error;
-  return { retryStartedAt, buildRequest: (): LlmStreamParams => ({
+  return { retryStartedAt, buildRequest: (): LlmStreamParams => admitRepairContext({
     ...llmParams,
     prompt: buildToolCallRepairPrompt(
       prompt.text,
@@ -730,7 +739,7 @@ export function prepareStepRepair(args: StepRepairArgs) {
       ? {
           prepareForLink: (link) => {
             const rebuilt = llmParams.prepareForLink!(link);
-            return {
+            const repaired = {
               ...rebuilt,
               prompt: buildToolCallRepairPrompt(
                 rebuilt.prompt, repairError, deps.profile, link.transport,
@@ -747,6 +756,11 @@ export function prepareStepRepair(args: StepRepairArgs) {
                   ) } }
                 : {}),
             };
+            // The original rebuild admitted the prompt before the notice.
+            // Check the final prompt and actual schemas, without dropping
+            // content or changing the link's declared output reserve.
+            admitRepairContext({ ...llmParams, ...repaired });
+            return repaired;
           },
         }
       : {}),
@@ -793,7 +807,7 @@ export function prepareStepRepair(args: StepRepairArgs) {
     // meant to save. A thinking profile on a grammar link gets its
     // reasoning budget on top. See `repairReplyCap`.
     maxTokens: repairCapFor(args),
-  }) };
+  }, llmParams.prepareForLink !== undefined) };
 }
 
 export type PreparedStepRepair = ReturnType<typeof prepareStepRepair>;

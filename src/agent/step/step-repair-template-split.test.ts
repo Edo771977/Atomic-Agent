@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { GEMMA4_THINK_PROFILE, PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE } from "../../llm/model-profile.js";
 import { createEmptySessionState } from "../../session/session-state.js";
+import { estimateTokens } from "../../prompt/token-budget.js";
 import type { LlmStreamParams } from "./step-contract.js";
 import { prepareStepRepair, type StepRepairArgs } from "./step-parsing.js";
 
@@ -73,6 +74,12 @@ describe("one-shot repair on the chat-template path", () => {
     const request = prepareStepRepair(repairArgs(baseParams(false))).buildRequest();
     expect(request.chat).toBeUndefined();
     expect(request.prompt).toContain("### tool-call-repair");
+  });
+
+  it("rejects an oversized repair even when no link rebuild callback exists", () => {
+    const params = baseParams(true);
+    params.contextBudget = { window: estimateTokens(params.prompt + "[]") + 1024 + 1024, replyReserve: 1024 };
+    expect(() => prepareStepRepair(repairArgs(params)).buildRequest()).toThrow("Full cloud context exceeds context window");
   });
 
   it.each([QWEN_THINK_PROFILE, GEMMA4_THINK_PROFILE])("preserves template thinking, cancellation and caps: $id", profile => {
