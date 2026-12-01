@@ -25,7 +25,7 @@ export interface TextArea {
   heightEmu: number;
   /** Most bullets (any level), whatever their length. */
   maxBullets: number;
-  /** Scale on the level sizes (a caption is set smaller than the body). */
+  /** Optional scale for renderers with explicitly scaled text; body placeholders inherit the master. */
   scale?: number;
 }
 

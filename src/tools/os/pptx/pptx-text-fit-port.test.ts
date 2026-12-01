@@ -51,6 +51,16 @@ describe("W18.1c source behavior", () => {
     expect(scope.takeSlides(200)[0]?.slide.bullets).toEqual(["Before", "  a", "  b", "After", "  f"]);
   });
 
+  it("masks a complete right comparison heading before clipping that newly selected text", () => {
+    const deck = spec([{ title: "Comparison", bullets: [...comparison.slice(0, 6), "x".repeat(72) + "private-sentinel", "  right"] }]);
+    const scope = createOfficePublicationScope("s", () => true, text => text.replaceAll("private-sentinel", "[redacted]"));
+    const call = scope.forCall({ sessionId: "s", tool: "os.fs.write_pptx", stepIndex: 0, batchIndex: 0, signal: new AbortController().signal })!;
+    call.collectSlide(layoutSlide(deck.slides[0]!), 0, deck); call.approveSlides();
+    const heading = scope.takeSlides(200)[0]!.slide.bullets[3]!;
+    expect(heading).toContain("["); expect(heading).not.toContain("priv");
+    expect(Buffer.byteLength(heading)).toBeLessThanOrEqual(96);
+  });
+
   it("fits comparison sides independently and keeps both headings", async () => {
     const bullets = ["Left", ...Array.from({ length: 9 }, (_, i) => "  " + `Point ${i} ` + "wide words ".repeat(7)), "Right", "  short"];
     const deck = spec([{ title: "Uneven", layout: "comparison", bullets }]);

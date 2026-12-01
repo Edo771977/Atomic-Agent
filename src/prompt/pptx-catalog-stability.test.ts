@@ -6,10 +6,15 @@ import { createEmptySessionState } from "../session/session-state.js";
 import { buildPrompt } from "./build-prompt.js";
 import type { ToolDescriptor } from "./stable-prefix.js";
 import { DEFAULT_TOOL_DESCRIPTORS } from "./tool-descriptors.js";
+import { buildGrammar, buildGrammarForTools, grammarToolNames } from "../llm/grammar/build-grammar.js";
+import { gbnfAccepts } from "../llm/grammar/gbnf-test-helpers.js";
+import { PLAIN_INSTRUCT_PROFILE } from "../llm/model-profile.js";
+import { parseDeckSpec } from "../tools/os/pptx/pptx-spec.js";
+import { applyStrictToolArgs } from "../llm/grammar/strict-tool-args.js";
 
 const legacy = PRE_W16_W18_TOOL_DESCRIPTORS.find(tool => tool.name === "os.fs.write_pptx")!;
 const current = DEFAULT_TOOL_DESCRIPTORS.find(tool => tool.name === "os.fs.write_pptx")!;
-const layouts = ["title", "bullets", "two-column", "quote", "big-number", "image-full", "chart"];
+const layouts = ["title", "bullets", "two-column", "quote", "big-number", "image-full", "chart", "section", "comparison", "timeline", "table"];
 
 /** Explicit expected W18 delta, independent of the production PPTX contract constants. */
 function expectedCurrent(): ToolDescriptor {
@@ -18,8 +23,8 @@ function expectedCurrent(): ToolDescriptor {
   properties.slides!.items.properties.layout = { type: "string", enum: layouts };
   return {
     ...legacy,
-    summary: "Create an editable PowerPoint .pptx deck (may require approval): per slide a title, bullets, at most one of a png/jpg/gif image path, a table (rows, first row = header) or a chart (column, bar, line, pie), and speaker notes. Layout is picked from content (a title that is one figure like '42%' becomes a big number, a quoted title a quote, 7+ bullets two columns, a lone image full width); extra bullets move to the notes. Numbers and quotes only from the user's own sources, never invented. Use it instead of scripts or pandoc for presentations.",
-    argsSchema: legacy.argsSchema.replace("notes?: string }[]", 'notes?: string, layout?: "title" | "bullets" | "two-column" | "quote" | "big-number" | "image-full" | "chart" /* omit to auto-pick */ }[]'),
+    summary: "Create an editable PowerPoint .pptx deck (may require approval): per slide a title, bullets, at most one of a png/jpg/gif image path, a table (rows, first row = header) or a chart (column, bar, line, pie), and speaker notes. Layout is picked from content (a title that is one figure like '42%' becomes a big number, a quoted title a quote, a title-only slide after the first a section header, two top-level bullets with sub-points a comparison, 3-6 bullets like '2024: Launch' a timeline, a table with at most 2 bullets a full-width table, 7+ bullets two columns, a lone image full width); bullets that do not fit move to the notes. Numbers and quotes only from the user's own sources, never invented. Use it instead of scripts or pandoc for presentations.",
+    argsSchema: legacy.argsSchema.replace("notes?: string }[]", 'notes?: string, layout?: "title" | "bullets" | "two-column" | "quote" | "big-number" | "image-full" | "chart" | "section" | "comparison" | "timeline" | "table" /* omit to auto-pick */ }[]'),
     argsJsonSchema: schema,
     compact: {
       ...legacy.compact,
@@ -34,6 +39,21 @@ const capabilities = { platform: "linux", arch: "x64", browserChannel: "chrome",
   hasClipboard: false, hasWmctrl: false, hasNotifications: false } as const;
 
 describe("current PPTX catalog contract (separate from the historical W10 golden)", () => {
+  it("keeps new layout values inside the existing tool and array-root grammar", async () => {
+    const grammar = buildGrammarForTools(await buildGrammar(PLAIN_INSTRUCT_PROFILE), [current.name, "reply"]);
+    expect(current.name).toBe(legacy.name);
+    expect(grammarToolNames(grammar)?.filter(name => name.startsWith(current.name))).toEqual([current.name]);
+    const strict = applyStrictToolArgs(grammar, [{ name: current.name, schema: current.argsJsonSchema }]);
+    for (const layout of layouts.slice(7)) {
+      const args = { path: "test.pptx", slides: [{ title: "Inert fixture", layout }] };
+      const call = { tool: current.name, args };
+      for (const variant of [grammar, strict]) {
+        expect(gbnfAccepts(variant, "root", JSON.stringify([call]))).toBe(true);
+        expect(gbnfAccepts(variant, "root", JSON.stringify(call))).toBe(false);
+      }
+      expect(parseDeckSpec(args).slides[0]!.layout).toBe(layout);
+    }
+  });
   it("changes only the approved summary, args layout schema and compact summary", () => {
     expect(current).toEqual(expectedCurrent());
     expect(current.summary).not.toBe(legacy.summary);
