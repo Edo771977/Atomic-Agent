@@ -61,6 +61,7 @@ function makeHarness(overrides: Partial<ApprovalBridgeDeps> = {}): TestHarness {
       sendTextDocument,
     },
     approvals: { resolve },
+    captureGrantContext: () => () => true,
     ownerUserId: 42,
     logger: new StructuredLogger({ level: "warn", sinks: [] }),
     schedule,

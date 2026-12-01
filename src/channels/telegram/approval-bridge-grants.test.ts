@@ -34,6 +34,7 @@ function harness(overrides: Partial<ApprovalBridgeDeps> = {}) {
   const bridge = new ApprovalBridge({
     api,
     approvals: { resolve },
+    captureGrantContext: () => () => true,
     ownerUserId: 42,
     logger: new StructuredLogger({ level: "warn", sinks: [] }),
     schedule: () => () => undefined,

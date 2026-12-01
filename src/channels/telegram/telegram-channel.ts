@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 
-import { gateApprovalHandler } from "../channel-egress.js";
+import { gateApprovalHandler, channelSendWithheld } from "../channel-egress.js";
 import type { ChannelStatus } from "../../runtime/channel-status.js";
 import type { Channel } from "../channel.js";
 import { getUserConfigPath } from "../../config/index.js";
@@ -25,6 +25,7 @@ import {
   type TelegramTarget,
 } from "./inbound-handler.js";
 import { ApprovalBridge } from "./approval-bridge.js";
+import { captureTelegramGrantContext } from "./approval-grant-context.js";
 import { TelegramSessionPointer } from "./telegram-session-pointer.js";
 import { TelegramLockfile, type ChannelLock } from "./telegram-lockfile.js";
 import { defaultGrammyBotFactory } from "./telegram-bot-factory.js";
@@ -405,6 +406,15 @@ export class TelegramChannel implements Channel {
         bridge = new ApprovalBridge({
           api: bot.api,
           approvals: this.deps.runtime.approvals,
+          captureGrantContext: request => {
+            const route = this.approvalSubscriptions.get(request.sessionId);
+            return captureTelegramGrantContext({
+              approvals: this.deps.runtime.approvals,
+              loadSession: id => this.deps.runtime.sessionStore.load(id),
+              allowed: () => !channelSendWithheld(this.deps.runtime, request.sessionId)(),
+              routed: () => route !== undefined && this.approvalSubscriptions.get(request.sessionId) === route,
+            }, request);
+          },
           ownerUserId: this.currentOwnerUserId,
           logger: this.deps.logger,
         });
