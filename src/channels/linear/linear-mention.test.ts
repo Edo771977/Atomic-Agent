@@ -45,6 +45,24 @@ describe("stripAgentMention", () => {
   it("keeps line breaks of a multi-line request", () => {
     expect(stripAgentMention("@agent do this:\n- one\n- two", HANDLES)).toBe("do this:\n- one\n- two");
   });
+
+  it("preserves unrelated opening brackets before a profile link on another line", () => {
+    const prose = "[".repeat(16_384) + "\n";
+    expect(stripAgentMention(prose + "[Artificial Analyst](https://linear.app/acme/profiles/agent) summarize", HANDLES)).toBe(prose + "summarize");
+  });
+
+  it("bounds markdown label removal while still recognizing the profile URL", () => {
+    const label = "l".repeat(300);
+    const body = `[${label}](https://linear.app/acme/profiles/agent) summarize`;
+    expect(mentionsAgent(body, HANDLES)).toBe(true);
+    expect(stripAgentMention(body, HANDLES)).toBe(`[${label}]( ) summarize`);
+  });
+
+  it("handles synthetic documents with many unmatched opening brackets and no profile URL", () => {
+    const body = "[".repeat(16_384) + "ordinary artificial prose";
+    expect(mentionsAgent(body, HANDLES)).toBe(false);
+    expect(stripAgentMention(body, HANDLES)).toBe(body);
+  });
 });
 
 describe("readLinearMentions", () => {
