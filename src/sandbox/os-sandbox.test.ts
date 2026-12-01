@@ -172,6 +172,18 @@ it("prepares the wrapper without caller-controlled native loader settings", () =
   });
 });
 
+it("removes socket addresses and agent hints from an offline sandbox", () => {
+  const hints = {
+    SSH_AGENT_PID: "907",
+    CONTAINER_HOST: "unix:///fixture/container.sock",
+    DBUS_SYSTEM_BUS_ADDRESS: "unix:path=/fixture/bus",
+    GPG_AGENT_INFO: "/fixture/agent:907:1",
+  };
+  const child = buildOsSandboxEnv({ ...hints, LANG: "C" });
+  for (const name of Object.keys(hints)) expect(child).not.toHaveProperty(name);
+  expect(child.LANG).toBe("C");
+});
+
 it("ignores a Bubblewrap executable supplied by the command PATH", () => {
   const dir = mkdtempSync(join(tmpdir(), "atomic-sbx-path-"));
   const fake = join(dir, "bwrap");
