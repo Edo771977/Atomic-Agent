@@ -134,6 +134,33 @@ describe("handleEditorSubmit under an approval prompt", () => {
   });
 });
 
+describe("Trash submit integration alongside queue and pet", () => {
+  it.each([
+    ["/sessions --deleted", { verb: "list" }],
+    ["/sessions --restore 1", { verb: "restore", target: "1" }],
+  ] as const)("keeps %s local and calls only the Trash adapter", (command, request) => {
+    const onSessionsTrashRequested = vi.fn();
+    const onSessionPickerRequested = vi.fn();
+    const onMessageSubmitted = vi.fn();
+    const onQueueMoveRequested = vi.fn();
+    const onPetPersistRequested = vi.fn();
+    const actions: import("./tui-action.js").TuiAction[] = [];
+    const state = { ...createInitialTuiState(fakeSession()), queuedMessages: ["already parked"], pet: true };
+
+    handleEditorSubmit(command, state, action => actions.push(action), stubCallbacks({
+      onSessionsTrashRequested, onSessionPickerRequested, onMessageSubmitted,
+      onQueueMoveRequested, onPetPersistRequested,
+    }));
+
+    expect(onSessionsTrashRequested).toHaveBeenCalledExactlyOnceWith(request);
+    expect(onSessionPickerRequested).not.toHaveBeenCalled();
+    expect(onMessageSubmitted).not.toHaveBeenCalled();
+    expect(onQueueMoveRequested).not.toHaveBeenCalled();
+    expect(onPetPersistRequested).not.toHaveBeenCalled();
+    expect(actions).not.toContainEqual(expect.objectContaining({ type: "message_queued" }));
+  });
+});
+
 describe("handleEditorSubmit", () => {
   it("runs a registered command from the buffer even when the palette is closed", () => {
     const state = createInitialTuiState(fakeSession());

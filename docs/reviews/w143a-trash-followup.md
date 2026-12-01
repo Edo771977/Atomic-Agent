@@ -1,6 +1,6 @@
 # W14.3a — Trash lists and terminal restore
 
-Status: implementation prepared for second independent review; no merge performed.
+Status: final main integration prepared for independent delta review; no port merge performed.
 Owner: src/session/, src/tui/, src/http/
 
 ## Source and fork baseline
@@ -115,3 +115,88 @@ Post-merge verification used the same single worker, sequentially: 12 TUI/P2 fil
 | `npm run docs:check` | Pass: 423 active files, 21 instruction files; links/metadata/pointers/archive coverage valid |
 
 Compared with integrated main, the W14.3a delta leaves the excluded code areas, the three stronger CLI equivalents and workflow thresholds unchanged. The review ZIP digest above is unchanged. Both P2 commits and the integration/evidence commits use the noreply committer. No branch push, PR update, self-approval or port merge was performed for this second-review handoff.
+
+## Final integration after W35.4
+
+The coordinator reported a positive independent R2 on
+`3468995b8b33a11e0a135c543bef0012746a6fe4`: the two P2 regressions and its
+then-current integration passed. That receipt covers only that tree. It is not
+used as evidence for the following integration.
+
+After #357 merged, origin/main was fetched once at
+`a2c13dfa107bc83f5676c4265df8038a31fed20c`, which includes W35.1–4 and
+W17.1/#363. Merge `f8257ccc8817642e3426c1fe95b39091e0b55a63` integrates that
+complete base. #351 remained open and was not imported. The only conflict was
+adjacent triage rows: main's W14.1c/#371 record and this port's W14.3a record are
+both retained. All source merges were automatic. No additional code from other
+series was copied or rewritten.
+
+Against that main, the orchestrator, submit, slash, menu and app/command wiring
+delta contains only the Trash additions and admission guards. Queue movement,
+menu/help/pet, FIFO, rewind fingerprints and ownership remain main's code. The
+store delta adds only the Trash summary/restore methods and their prepared query;
+birth/tombstone/incognito implementations are unchanged from main. All **406**
+base Windows test paths remain; the port registers fifteen whole test files
+(**421** total), including the newly exercised submit and steering fixtures.
+No workflow threshold, timeout or quarantine change is made.
+
+The inherited lockfile was aligned with
+`npm ci --offline --ignore-scripts --no-audit --no-fund` (557 cached packages),
+then native SQLite SELECT succeeded in memory. No download, native build,
+browser or provider was used.
+
+Two permanent integration extensions exercise the actual new seams without
+changing production: five cases use a displayed numeric list, mutate its target
+through another SQLite connection (birth, Trash event, folder, privacy or a
+legacy incognito array), then assert refusal and byte-for-byte unchanged stored
+payload; two submit cases route the typed list/restore commands solely to the
+Trash adapter while queue/pet state is present. These are positive integration
+controls, not new fail-before claims. The original P2 RED evidence remains in
+the table above.
+
+One newly exercised integration fixture failed before its correction: the
+ordinary-turn steering test emitted two `session list unavailable` notices
+because its simulated store lacked `hasSession`. The same eight-test file
+passed on an isolated exact main `a2c13dfa1` checkout. Commit
+`366594a7b8f65ff1dc292b0ac51d28afcfa96218` adds only `hasSession: () => false`
+to that in-memory, nonpersisting fixture; the assertion requiring no extra
+messages is unchanged. No production fallback or admission relaxation was
+introduced. The main comparison used a temporary dependency junction, no
+installation or source edit; both owned fixture paths were removed afterwards.
+
+The immutable first-review package still has the SHA-256 stated above. Canvas
+#378 remains a separate frozen branch and is absent from this tree. This
+integration requires a new independent delta review before any port merge;
+neither earlier R2 nor these implementation checks constitutes approval.
+
+Final focused verification on the integrated tree is **514 distinct tests in
+35 files, all passing with zero skips**, through one worker sequentially:
+
+- Nine P2/list/Trash files: 68 tests, counting the final nine-case ordinal file
+  once (the first block had 63 tests before its five integration controls).
+- Twelve TUI files: 294 tests, including the corrected steering fixture,
+  submit/slash/menu/help, queue movement and draining, pet inputs, and rewind
+  ownership/fingerprints. The one earlier fixture failure is retained in the
+  RED log, not hidden by summing successful executions.
+- Thirteen HTTP/runtime/session/Fusion/manifest files: 140 tests, including
+  FIFO, acquire cancellation, shared rewind service/contract, admin/private and
+  scope admission, birth migration and tombstone regressions.
+- The explicit HTTP Trash-admission file adds twelve tests: four named-token
+  roles, six private/incognito/unknown-before-load equivalence cases, busy
+  controller ownership and live-owner discovery returning 409 under the lock.
+
+The final steering/manifest rerun passes 13/13; those repeated cases are not
+added to the distinct total. The registry self-test passes 10/10 with no
+quarantine change. Logs are the external `w143a-final-{p2,tui,seams}.log`,
+`w143a-final-ordinal-integration.log`, `w143a-steering-main-comparison.log`,
+`w143a-final-steering-manifest.log` and `w143a-final-quarantine-registry.log`.
+The twelve HTTP admission checks are in `w143a-final-http-admission.log`.
+The global Linux suite and complete Windows gate remain CI work; no local
+global-suite claim or timeout increase is made.
+
+| Required static check on the final integrated tree | Result |
+| --- | --- |
+| `npm run lint` | Pass |
+| `npm run imports:check` | Pass: 2,857 modules, 11,987 local edges, zero cycles/exceptions |
+| `npm run typecheck:tests` | Pass after the final fixture edit: 5,750 roots, 135 test TSX, 665 existing debt diagnostics; no new errors/allowances |
+| `npm run docs:check` | Pass: 433 active files, 21 instruction files; links/metadata/pointers/archive coverage valid |

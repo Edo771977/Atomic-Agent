@@ -70,6 +70,46 @@ describe("Trash ordinals refer to the displayed snapshot", () => {
     expect(store.load("alpha")?.metadata?.trashed).toBe(true);
   });
 
+  it.each(["birth", "event", "folder", "private", "legacy incognito array"] as const)(
+    "refuses the displayed ordinal after its %s changes on another connection", async change => {
+      const shown = await showList();
+      expect(shown.text).toContain("1. Alpha");
+      const other = new SessionStore({ dbFile: file });
+      try {
+        const state = other.load("alpha")!;
+        if (change === "birth") {
+          other.delete(state.id);
+          const replacement = createEmptySessionState({ id: state.id, workingDir: state.workingDir,
+            metadata: { ...state.metadata, title: "Replacement" } });
+          replacement.turns.push({ kind: "user", text: "Replacement", at: 1 });
+          expect(other.save(replacement)).toBe(true);
+          expect(replacement.birthId).not.toBe(state.birthId);
+        } else if (change === "event") {
+          expect(other.setSessionTrashed(state.id, false, 1_500)).not.toBeNull();
+          expect(other.setSessionTrashed(state.id, true, 2_000)).not.toBeNull();
+        } else if (change === "legacy incognito array") {
+          other.getDatabaseHandleForRetention().prepare(
+            "UPDATE sessions SET payload = json_set(payload, '$.incognito', json('[]')) WHERE id = ?",
+          ).run(state.id);
+        } else {
+          if (change === "folder") state.workingDir = "/moved";
+          else state.metadata = { ...state.metadata, private: true };
+          expect(other.save(state)).toBe(true);
+        }
+      } finally { other.close(); }
+      const row = store.getDatabaseHandleForRetention().prepare("SELECT payload, working_dir FROM sessions WHERE id = ?");
+      const before = row.get("alpha");
+
+      const out = await runSessionsTrash(store, { verb: "restore", target: "1" }, 4_000,
+        { turnController, listing: shown.listing });
+
+      expect(out.restoredId).toBeUndefined();
+      expect(out.text).toContain("no longer available");
+      expect(row.get("alpha")).toEqual(before);
+      expect(turnController.isBusy("alpha")).toBe(false);
+    },
+  );
+
   it("uses Beta as ordinal one after the user refreshes the displayed list", async () => {
     const original = await showList();
     expect(original.text).toContain("1. Alpha");

@@ -99,6 +99,8 @@ export const externalCriticalFiles = [
   'src/http/route-session-trash-scope.test.ts',
   // W14.3a: terminal Trash admission and locked restore, whole files.
   'src/tui/rail-session-trash.test.ts',
+  'src/tui/chat-orchestrator-steering.test.ts',
+  'src/tui/submit-handler.test.ts',
   'src/tui/session-rail/session-search-trash.test.ts',
   'src/tui/session-trash/session-trash-command.test.ts',
   'src/tui/session-trash/session-trash-ordinal-snapshot.test.ts',
