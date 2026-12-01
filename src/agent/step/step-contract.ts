@@ -427,6 +427,8 @@ export interface StepContext {
    * result (`batch-executor.ts`), a tail terminal still lands.
    */
   terminalOnly?: boolean;
+  /** One-shot loop-breaker summary: no repair, continuation or text-salvaged calls. */
+  loopSummary?: boolean;
   /**
    * The final report after the fusion turn's USD cap refused a request
    * (issue #29): rides on the step's completions as
