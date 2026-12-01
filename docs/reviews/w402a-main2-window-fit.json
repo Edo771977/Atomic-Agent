@@ -1,0 +1,189 @@
+{
+  "preMerge": "7fe6b91d94aa1038f5d4bfbe2f0adc7f3c3024df",
+  "main": "c08b595ffb5403d18747e83a41656204e35d5c55",
+  "351": "08cce9be20aa6ead5ef49dc54b7560853a53f7ae",
+  "base": "a2c13dfa107bc83f5676c4265df8038a31fed20c",
+  "mainSourceChain": {
+    "f4242be047cbab2ffde9b3834247ab9c0b183e89": "4d34e1e4929208241e0befcf9788cd7f9b30bcf2",
+    "fe1a4d06e8ad4f31709908039a123968d297ea56": "957c468ed47ba2369348faef257aebaa9dd41920",
+    "d038376cebd8dd12bb70fe1d6f4de9fa76ad50eb": "4ba9fcd432d7da943a56d6818e78afb5c41eda0c"
+  },
+  "resolutions": [
+    {
+      "file": "src/agent/step/step-inference.ts",
+      "hunk": 1,
+      "ours": "  const completionBoundary = new CompletionBoundary();\n  deps.onEvent?.(attachCompletionBoundary({ type: \"prompt_built\" as const, prompt, slotId: slot.slotId }, completionBoundary));\n",
+      "main": "  deps.onEvent?.({ type: \"prompt_built\", prompt, slotId: slot.slotId });\n  // A window the instructions and tool schemas alone fill gets a plain\n  // error before the request, not a reply cut after a few tokens (ATO-1678).\n  assertPromptFitsWindow(prompt, deps.modelMode?.mode);\n",
+      "resolution": "  const completionBoundary = new CompletionBoundary();\n  deps.onEvent?.(attachCompletionBoundary({ type: \"prompt_built\" as const, prompt, slotId: slot.slotId }, completionBoundary));\n  // A window the instructions and tool schemas alone fill gets a plain\n  // error before the request, not a reply cut after a few tokens (ATO-1678).\n  assertPromptFitsWindow(prompt, deps.modelMode?.mode);\n",
+      "contract": "Keep the R10 private prompt boundary and main fit assertion in main order (prompt event, guard, subsequent processing)."
+    },
+    {
+      "file": "src/agent/step/step-inference.ts",
+      "hunk": 2,
+      "ours": "      deps.onEvent?.(attachCompletionBoundary({ type: \"prompt_built\" as const, prompt: next, slotId: slot.slotId }, completionBoundary));\n",
+      "main": "      deps.onEvent?.({ type: \"prompt_built\", prompt: next, slotId: slot.slotId });\n      // A fallback link's own window may be too small for the tools (ATO-1678).\n      assertPromptFitsWindow(next, link.modelMode.mode);\n",
+      "resolution": "      deps.onEvent?.(attachCompletionBoundary({ type: \"prompt_built\" as const, prompt: next, slotId: slot.slotId }, completionBoundary));\n      // A fallback link's own window may be too small for the tools (ATO-1678).\n      assertPromptFitsWindow(next, link.modelMode.mode);\n",
+      "contract": "Keep the R10 private prompt boundary and main fit assertion in main order (prompt event, guard, subsequent processing)."
+    },
+    {
+      "file": "src/runtime/llm-link-attempt.ts",
+      "hunk": 1,
+      "ours": "/** Timing observation cannot skip or duplicate synchronous accounting. */\nfunction notifyTransportCompleted(params: LlmStreamParams): void {\n  try { params.onTransportCompleted?.(); } catch { /* Optional timing telemetry only. */ }\n",
+      "main": "/**\n * A local link whose known window is smaller than the one the step's\n * prompt was built for (ATO-1678): the prompt is rebuilt for that window,\n * and `prepareForLink`'s window check refuses a link the tools alone\n * fill, instead of sending a request that overflows. A same or larger\n * window keeps the prompt as it is, so nothing is rebuilt needlessly.\n */\nfunction smallerLocalWindow(params: LlmStreamParams, contextWindow: number | null | undefined): boolean {\n  return (\n    typeof contextWindow === \"number\" && contextWindow > 0 &&\n    typeof params.promptWindow === \"number\" && params.promptWindow > 0 &&\n    contextWindow < params.promptWindow\n  );\n",
+      "resolution": "Keep main smallerLocalWindow with its original closing brace; append the complete unchanged R10 notifyTransportCompleted helper. All auto-merged call sites and prepareParams condition remain unchanged.",
+      "contract": "Rebuild on a smaller local link exactly as main; notify the per-request clock only after provider success and before settlement/history."
+    }
+  ],
+  "semanticPolicyChoice": false,
+  "r10Only": {
+    "passed": 0,
+    "failed": 4,
+    "testResults": [
+      {
+        "test": "W40.2a main2 window-fit and R10 boundary rebuilds the attempted local prompt and excludes synchronous I/O (stream=false)",
+        "status": "failed"
+      },
+      {
+        "test": "W40.2a main2 window-fit and R10 boundary rebuilds the attempted local prompt and excludes synchronous I/O (stream=true)",
+        "status": "failed"
+      },
+      {
+        "test": "W40.2a main2 window-fit and R10 boundary refuses an unfit attempted window before send/accounting/boundary (stream=false)",
+        "status": "failed"
+      },
+      {
+        "test": "W40.2a main2 window-fit and R10 boundary refuses an unfit attempted window before send/accounting/boundary (stream=true)",
+        "status": "failed"
+      }
+    ]
+  },
+  "mainOnly": {
+    "passed": 4,
+    "failed": 6,
+    "testResults": [
+      {
+        "test": "W40.2a main2 window-fit and R10 boundary rebuilds the attempted local prompt and excludes synchronous I/O (stream=false)",
+        "status": "failed"
+      },
+      {
+        "test": "W40.2a main2 window-fit and R10 boundary rebuilds the attempted local prompt and excludes synchronous I/O (stream=true)",
+        "status": "failed"
+      },
+      {
+        "test": "W40.2a main2 window-fit and R10 boundary refuses an unfit attempted window before send/accounting/boundary (stream=false)",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a main2 window-fit and R10 boundary refuses an unfit attempted window before send/accounting/boundary (stream=true)",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a R10 keeps synchronous usage history out of transport time (stream=false decode=false)''",
+        "status": "failed"
+      },
+      {
+        "test": "W40.2a R10 keeps synchronous usage history out of transport time (stream=true decode=false)''",
+        "status": "failed"
+      },
+      {
+        "test": "W40.2a R10 keeps synchronous usage history out of transport time (stream=false decode=true)''",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a R10 keeps synchronous usage history out of transport time (stream=true decode=true)''",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a R10 keeps synchronous usage history out of transport time (stream=false decode=false)' delayed-event-observer'",
+        "status": "failed"
+      },
+      {
+        "test": "W40.2a R10 keeps accounting synchronous and once when its timing observer throws",
+        "status": "failed"
+      }
+    ]
+  },
+  "composed": {
+    "passed": 10,
+    "failed": 0,
+    "testResults": [
+      {
+        "test": "W40.2a main2 window-fit and R10 boundary rebuilds the attempted local prompt and excludes synchronous I/O (stream=false)",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a main2 window-fit and R10 boundary rebuilds the attempted local prompt and excludes synchronous I/O (stream=true)",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a main2 window-fit and R10 boundary refuses an unfit attempted window before send/accounting/boundary (stream=false)",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a main2 window-fit and R10 boundary refuses an unfit attempted window before send/accounting/boundary (stream=true)",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a R10 keeps synchronous usage history out of transport time (stream=false decode=false)''",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a R10 keeps synchronous usage history out of transport time (stream=true decode=false)''",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a R10 keeps synchronous usage history out of transport time (stream=false decode=true)''",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a R10 keeps synchronous usage history out of transport time (stream=true decode=true)''",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a R10 keeps synchronous usage history out of transport time (stream=false decode=false)' delayed-event-observer'",
+        "status": "passed"
+      },
+      {
+        "test": "W40.2a R10 keeps accounting synchronous and once when its timing observer throws",
+        "status": "passed"
+      }
+    ]
+  },
+  "negativeControlMethod": "In the partially merged tree with all other main modules present, replace only the two conflicting modules with the R10 parent versions, then separately with main versions. No negative-control source is committed.",
+  "verificationScope": "Focused transport/window-fit/parity plus four static gates and manifest; no local global suite, paid inference, #351 import or push.",
+  "focused": {
+    "numTotalTests": 538,
+    "numPassedTests": 536,
+    "numFailedTests": 2
+  },
+  "functionalParity": {
+    "passed": 47,
+    "skippedCostBenchmarkCases": 63,
+    "selector": "sixth review: parity outside the retained guarantees"
+  },
+  "visionParityMainModuleControl": {
+    "composedFailures": [
+      "keeps the main text body: 'llama-public'",
+      "keeps the main text body: 'llama-shield'"
+    ],
+    "mainModuleControlFailures": [
+      "keeps the main text body: 'llama-public'",
+      "keeps the main text body: 'llama-shield'"
+    ],
+    "sameFailingNames": true,
+    "mainControl": "Only the two seam modules replaced with original c08 versions; all other merged modules/fixtures unchanged. No golden expectation was modified.",
+    "scopeLimit": "This control replaces only the two conflicting modules, not the entire checkout with pure main. No independent full-main pass is claimed."
+  },
+  "staticGates": {
+    "lint": "PASS",
+    "imports:check": "PASS (2871 modules, 12047 edges, 0 cycles, 0 exceptions)",
+    "typecheck:tests": "PASS (5788 roots, 135 test TSX, 663 explicit debt diagnostics; no new errors)",
+    "docs:check": "PASS (439 active files, 21 instruction files)"
+  },
+  "manifest": {
+    "file": "scripts/run-windows-core-tests.test.ts",
+    "passed": 7,
+    "failed": 0,
+    "includedInFocusedRun": true
+  }
+}

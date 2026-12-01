@@ -1,0 +1,136 @@
+{
+  "finalSource": "5bd9fc4cc5556d2da0ccbdaa1f4ea57e52fd1720",
+  "phases": [
+    {
+      "phase": "Result line on base main",
+      "source": "7e5f3d256d4ac61b5eaeddc0c9e163b1e7283e58",
+      "before": {
+        "passed": 0,
+        "failed": 1,
+        "skipped": 145,
+        "failedNames": [
+          "W40.2a measured worker throughput reports measured local speed to the planner without changing worker selection"
+        ]
+      },
+      "firstPortSmoke": {
+        "passed": 7,
+        "failed": 0,
+        "skipped": 142,
+        "failedNames": []
+      },
+      "finalMatch": [
+        {
+          "name": "W40.2a measured worker throughput reports measured local speed to the planner without changing worker selection",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "phase": "Source gate fix",
+      "source": "48e49f58362b278e0750eb0ccd377911d34b17cb",
+      "before": {
+        "passed": 0,
+        "failed": 3,
+        "skipped": 87,
+        "failedNames": [
+          "W40.2a generation measurements sums decode spans rather than task and tool wall time, without synthetic usage",
+          "W40.2a generation measurements measures cloud request spans independently of time between requests",
+          "W40.2a generation measurements does not present a failed task as a successful leg speed sample"
+        ]
+      },
+      "afterGateFix": {
+        "passed": 12,
+        "failed": 0,
+        "skipped": 229,
+        "failedNames": []
+      },
+      "finalMatch": [
+        {
+          "name": "W40.2a generation measurements sums decode spans rather than task and tool wall time, without synthetic usage",
+          "passed": true
+        },
+        {
+          "name": "W40.2a generation measurements measures cloud request spans independently of time between requests",
+          "passed": true
+        },
+        {
+          "name": "W40.2a generation measurements does not present a failed task as a successful leg speed sample",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "phase": "Fork boundaries with corrected sensitivity",
+      "source": "66c132ded92e61f165f76bc8f44873a440475e7e",
+      "before": {
+        "passed": 3,
+        "failed": 12,
+        "skipped": 240,
+        "failedNames": [
+          "W40.2a measured worker throughput keeps equal model names on different providers distinct",
+          "W40.2a measured worker throughput does not write late measurements into a replaced owning turn",
+          "W40.2a measured worker throughput does not write late measurements into a ended owning turn",
+          "W40.2a measured worker throughput keeps decode and request-wall samples separate across fan-outs",
+          "W40.2a fork measurement boundaries round-trips the timing basis beside the optional journal speed",
+          "W40.2a fork measurement boundaries does not trust malformed optional speeds in an otherwise valid journal row",
+          "W40.2a fork measurement boundaries does not label a mixed escalation as one worker leg",
+          "W40.2a fork measurement boundaries keeps invalid samples and overflowing sums out of turn averages",
+          "W40.2a generation measurements identifies request wall time rather than calling it server decode time",
+          "W40.2a generation measurements does not pool unlike timing bases into one decode speed",
+          "W40.2a generation measurements leaves a provider-switched worker unattributed",
+          "W40.2a generation measurements leaves changing completion model identities unattributed"
+        ]
+      },
+      "finalMatch": [
+        {
+          "name": "W40.2a measured worker throughput keeps equal model names on different providers distinct",
+          "passed": true
+        },
+        {
+          "name": "W40.2a measured worker throughput does not write late measurements into a replaced owning turn",
+          "passed": true
+        },
+        {
+          "name": "W40.2a measured worker throughput does not write late measurements into a ended owning turn",
+          "passed": true
+        },
+        {
+          "name": "W40.2a measured worker throughput keeps decode and request-wall samples separate across fan-outs",
+          "passed": true
+        },
+        {
+          "name": "W40.2a fork measurement boundaries round-trips the timing basis beside the optional journal speed",
+          "passed": true
+        },
+        {
+          "name": "W40.2a fork measurement boundaries does not trust malformed optional speeds in an otherwise valid journal row",
+          "passed": true
+        },
+        {
+          "name": "W40.2a fork measurement boundaries does not label a mixed escalation as one worker leg",
+          "passed": true
+        },
+        {
+          "name": "W40.2a fork measurement boundaries keeps invalid samples and overflowing sums out of turn averages",
+          "passed": true
+        },
+        {
+          "name": "W40.2a generation measurements identifies request wall time rather than calling it server decode time",
+          "passed": true
+        },
+        {
+          "name": "W40.2a generation measurements does not pool unlike timing bases into one decode speed",
+          "passed": true
+        },
+        {
+          "name": "W40.2a generation measurements leaves a provider-switched worker unattributed",
+          "passed": true
+        },
+        {
+          "name": "W40.2a generation measurements leaves changing completion model identities unattributed",
+          "passed": true
+        }
+      ]
+    }
+  ]
+}
