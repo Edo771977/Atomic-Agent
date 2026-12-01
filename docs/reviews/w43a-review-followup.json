@@ -1,0 +1,355 @@
+{
+  "series": "W4.3a",
+  "pr": 337,
+  "main_merged": "0fc7358489894d337992a2cc0f11968404ff94b8",
+  "merge_commit": "692218f9a",
+  "validated_code_head": "692218f9ae6f242275d8c33d0c708c686cb67fb4",
+  "date": "2026-11-29",
+  "node": "26.13.1",
+  "checks": {
+    "lint": "pass",
+    "imports:check": "pass",
+    "typecheck:tests": "pass",
+    "docs:check": "pass"
+  },
+  "test_type_debt": 666,
+  "new_type_diagnostics": 0,
+  "command": "npx vitest run src/local-llm scripts/run-windows-core-tests.test.ts",
+  "execution": "Both complete selections use --maxWorkers=2 and JSON reporting; no exclusions added.",
+  "windows": {
+    "report": "w43a-windows-final.json",
+    "passed": 1436,
+    "failed": 2,
+    "skipped": 20,
+    "files": 111,
+    "failures": [
+      {
+        "file": "backend-installer-stable-repo.test.ts",
+        "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+      },
+      {
+        "file": "core-contract.test.ts",
+        "test": "Core host contract accepts its own data folder reported through a symlinked path"
+      }
+    ]
+  },
+  "linux": {
+    "report": "w43a-linux-final.json",
+    "passed": 1455,
+    "failed": 0,
+    "skipped": 3,
+    "files": 111,
+    "failures": []
+  },
+  "windows_failures_reproduced_on_main": true,
+  "baseline": {
+    "report": "main-windows-comparison.json",
+    "passed": 104,
+    "failed": 20,
+    "skipped": 2,
+    "files": 8,
+    "failures": [
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) add returns the token once and stores only its hash, owner-only"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) two tokens never come out the same"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) refuses a duplicate name and a bad name"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) remove drops one token and reports an unknown name"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) never writes over a broken file"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "http token store (ATO-583) the serve source reloads after add and remove, and a broken file yields no tokens"
+      },
+      {
+        "file": "http-token-store.test.ts",
+        "test": "does not store a bearer token accidentally supplied as a name"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for viewer until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for member until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for operator until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for admin until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for owner until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "mcp-http-deferred.test.ts",
+        "test": "keeps MCP HTTP absent for anonymous until transport ownership and expiry are enforced"
+      },
+      {
+        "file": "scoped-auth.test.ts",
+        "test": "scoped auth: roles against route scopes applies scope on registered routes and revokes the persisted token on the next request"
+      },
+      {
+        "file": "project-instructions.test.ts",
+        "test": "cloud project instructions expands relative imports once, reports cycles and skips external imports/symlinks"
+      },
+      {
+        "file": "project-instructions.test.ts",
+        "test": "cloud project instructions loads a rule file once when another tool's file links to an own root rule"
+      },
+      {
+        "file": "project-trust.test.ts",
+        "test": "project folder trust (ATO-298 soft trust) keys the answer by the real folder: a symlink alias or another letter case shares it"
+      },
+      {
+        "file": "backend-installer-stable-repo.test.ts",
+        "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+      },
+      {
+        "file": "core-contract.test.ts",
+        "test": "Core host contract accepts its own data folder reported through a symlinked path"
+      },
+      {
+        "file": "runtime-egress-guard.test.ts",
+        "test": "runtime egress guard (issue #33) adds the write-out rule, exempting only a fusion worker's own temp copy"
+      }
+    ]
+  },
+  "points": [
+    {
+      "point": "1 + 6: percorsi canonici e registrazione prima dei probe",
+      "commit": "5b8becb1c",
+      "red": [
+        "w43a-1-red"
+      ],
+      "green": [
+        "w43a-1-green"
+      ],
+      "detail": "realpath.native risolve symlink/junction/nomi brevi; Windows confronta senza differenze di maiuscole o separatori. Il record iniziale viene scritto prima dei probe e non dipende dall’immagine o dal tempo di avvio di PowerShell. Una start identity leggibile viene conservata anche se manca l’immagine. Se manca anche lo start, il record resta provvisorio e non autorizza kill; il README descrive il recupero prudente.",
+      "red_reports": [
+        {
+          "report": "w43a-1-red.json",
+          "passed": 0,
+          "failed": 3,
+          "skipped": 2,
+          "files": 2,
+          "failures": [
+            {
+              "file": "engine-child-registration.test.ts",
+              "test": "registration of a child we just spawned records its start identity even when the image cannot be read"
+            },
+            {
+              "file": "engine-child-registration.test.ts",
+              "test": "registration of a child we just spawned keeps tracking when a bounded PowerShell probe times out, without permitting a kill"
+            },
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses registers and stops its child through a real data-directory symlink or junction"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "w43a-1-green.json",
+          "passed": 3,
+          "failed": 0,
+          "skipped": 2,
+          "files": 2,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "2: backend sostituito o rinominato",
+      "commit": "16d7a1537",
+      "red": [
+        "w43a-2-red",
+        "w43a-2-native-red"
+      ],
+      "green": [
+        "w43a-2-green",
+        "w43a-2-native-green"
+      ],
+      "detail": "PID e start verificati identificano la stessa istanza anche con immagine (deleted) o backend.old. L’immagine resta una prova aggiuntiva: un eseguibile non motore o uno start cambiato non ricevono segnali. La fixture Windows distingue lo start verificato dall’identità ignota; con start verificato e immagine illeggibile avviene un solo taskkill. Le due prove reali unlink/rename sono Linux, esplicitamente saltate su Windows.",
+      "red_reports": [
+        {
+          "report": "w43a-2-red.json",
+          "passed": 0,
+          "failed": 1,
+          "skipped": 4,
+          "files": 1,
+          "failures": [
+            {
+              "file": "engine-registered-identity.test.ts",
+              "test": "registered engine identity, beyond its process name keeps the same start identity after the executable is deleted or moved"
+            }
+          ]
+        },
+        {
+          "report": "w43a-2-native-red.json",
+          "passed": 0,
+          "failed": 2,
+          "skipped": 3,
+          "files": 1,
+          "failures": [
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses stops the same registered process after a backend replace"
+            },
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses stops the same registered process after a backend rename"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "w43a-2-green.json",
+          "passed": 8,
+          "failed": 0,
+          "skipped": 2,
+          "files": 2,
+          "failures": []
+        },
+        {
+          "report": "w43a-2-native-green.json",
+          "passed": 2,
+          "failed": 0,
+          "skipped": 3,
+          "files": 1,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "3: recupero legacy senza segnali e avviso visibile",
+      "commit": "bcc8eaefa",
+      "red": [
+        "w43a-3-red"
+      ],
+      "green": [
+        "w43a-3-green"
+      ],
+      "detail": "Adozione solo con PID file proprio, listener OS sulla porta, eseguibile del motore nella propria data dir, health e alias atteso, adapter compatibile e start leggibile. Holder e start vengono riletti prima della registrazione; un’identità già diversa non viene ricatturata come legacy. Le richieste sono senza credenziali. Se non verificabile, il messaggio di avvio mostra PID, porta e comando manuale; nessun segnale al processo estraneo.",
+      "red_reports": [
+        {
+          "report": "w43a-3-red.json",
+          "passed": 0,
+          "failed": 1,
+          "skipped": 5,
+          "files": 1,
+          "failures": [
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses adopts a healthy legacy server on its recorded port, registers it, then stops it"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "w43a-3-green.json",
+          "passed": 24,
+          "failed": 0,
+          "skipped": 2,
+          "files": 2,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "4: rimozione dei due record dopo lo stop",
+      "commit": "8341b9bde",
+      "red": [
+        "w43a-4-red"
+      ],
+      "green": [
+        "w43a-4-green"
+      ],
+      "detail": "La pulizia elimina PID e identity.json solo per l’istanza corrispondente, anche nei percorsi di abbandono del figlio.",
+      "red_reports": [
+        {
+          "report": "w43a-4-red.json",
+          "passed": 0,
+          "failed": 1,
+          "skipped": 6,
+          "files": 1,
+          "failures": [
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses removes both PID and identity records after a verified stop"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "w43a-4-green.json",
+          "passed": 1,
+          "failed": 0,
+          "skipped": 6,
+          "files": 1,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "5: errore durante la registrazione",
+      "commit": "1b98162af",
+      "red": [
+        "w43a-5-red"
+      ],
+      "green": [
+        "w43a-5-green"
+      ],
+      "detail": "Registrazione e scrittura PID sono nel try che abbandona il figlio appena creato. ENOSPC non lascia attivo un processo privo di tracking, per chat ed embedding.",
+      "red_reports": [
+        {
+          "report": "w43a-5-red.json",
+          "passed": 0,
+          "failed": 2,
+          "skipped": 65,
+          "files": 1,
+          "failures": [
+            {
+              "file": "daemon-lifecycle.test.ts",
+              "test": "managed launch requires an api key (#582) abandons the chat child if identity registration fails with ENOSPC"
+            },
+            {
+              "file": "daemon-lifecycle.test.ts",
+              "test": "managed launch requires an api key (#582) abandons the embedding child if identity registration fails with ENOSPC"
+            }
+          ]
+        }
+      ],
+      "green_reports": [
+        {
+          "report": "w43a-5-green.json",
+          "passed": 2,
+          "failed": 0,
+          "skipped": 65,
+          "files": 1,
+          "failures": []
+        }
+      ]
+    }
+  ]
+}

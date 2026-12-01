@@ -1164,7 +1164,8 @@ export async function runLocalModelsStop(opts?: {
   const stopOpts = opts?.savePromptCache === false ? { savePromptCache: false } : undefined;
   if (opts?.chatOnly && embeddingModelWanted(cfg)) {
     try {
-      await stopDaemon(dataDir, stopOpts);
+      const result = await stopDaemon(dataDir, stopOpts);
+      if (result) throw new Error(result.message);
     } catch (e) {
       process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
       return 1;

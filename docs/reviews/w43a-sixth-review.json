@@ -1,0 +1,311 @@
+{
+  "base_main": "7c8d56e0fa33e57c9118e0a56d6fb828ee48cfb3",
+  "code_head": "f519188c841dd555b4045e01599c27481fd6a10f",
+  "points": [
+    {
+      "point": "Importante: reclaim del record Windows provvisorio",
+      "commit": "ed383d7d1",
+      "detail": "Il verifyHolder del reclaim completa un record provvisorio della propria data dir con engineStopIdentity, anche da un processo nuovo. Alias uguale: adopted; alias diverso: stopped, con un solo taskkill /T /F. CIM illeggibile: moved con avviso e nessun segnale. Holder e identità vengono ricontrollati prima dello stop. Il recupero mantiene percorso canonico, versione presente, due snapshot coerenti, limite sulla data di registrazione e confronto dei file invariati.",
+      "red": [
+        {
+          "report": "1-red.json",
+          "passed": 2,
+          "failed": 1,
+          "skipped": 0,
+          "files": 1,
+          "failures": [
+            {
+              "file": "port-reclaim-provisional.test.ts",
+              "test": "Windows reclaim of a provisional record from another process recovers or refuses the provisional holder: m2"
+            }
+          ]
+        }
+      ],
+      "green": [
+        {
+          "report": "1-green.json",
+          "passed": 25,
+          "failed": 0,
+          "skipped": 0,
+          "files": 2,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Minore: budget totale delle letture Windows",
+      "commit": "fa4c31835",
+      "detail": "Chat ed embedding condividono una scadenza assoluta per lettura CIM, conferma, retry/backoff e diagnostica del port holder. Ogni comando riceve solo il tempo rimanente; dopo la scadenza non parte una nuova lettura. Un lettore appeso restituisce unknown entro timeoutMs, default 3 s (4 s per il chiamante TUI embedding). I test con orologio controllato usano 100 ms e coprono anche una diagnostica appesa. Il percorso POSIX conserva il controllo di identità prima di SIGKILL dopo la grazia SIGTERM; ha una regressione dedicata.",
+      "red": [
+        {
+          "report": "2-red.json",
+          "passed": 0,
+          "failed": 2,
+          "skipped": 18,
+          "files": 1,
+          "failures": [
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows bounds all stalled Windows identity and diagnostic reads by the caller budget: stopDaemon"
+            },
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows bounds all stalled Windows identity and diagnostic reads by the caller budget: stopEmbeddingDaemon"
+            }
+          ]
+        },
+        {
+          "report": "2-posix-red.json",
+          "passed": 0,
+          "failed": 1,
+          "skipped": 26,
+          "files": 1,
+          "failures": [
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows preserves the POSIX identity recheck before escalation after the SIGTERM grace"
+            }
+          ]
+        }
+      ],
+      "green": [
+        {
+          "report": "2-green-final.json",
+          "passed": 22,
+          "failed": 0,
+          "skipped": 0,
+          "files": 1,
+          "failures": []
+        },
+        {
+          "report": "2-posix-green.json",
+          "passed": 27,
+          "failed": 0,
+          "skipped": 0,
+          "files": 1,
+          "failures": []
+        },
+        {
+          "report": "budget-deterministic.json",
+          "passed": 27,
+          "failed": 0,
+          "skipped": 0,
+          "files": 1,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Minore: prove native senza handle",
+      "commit": "a3dcc6081",
+      "detail": "I due stop accettano un lettore opzionale come dipendenza esplicita. Il test Windows crea un server reale esterno al lifecycle, verifica che ownedEngineChild sia assente e inietta uno snapshot stabile oppure una lettura vuota. Successo: processo/porta chiusi e entrambi i record rimossi. Rifiuto: avviso, server vivo e record conservati. I test preesistenti che interrogano davvero Windows usano un budget esplicito di 10 s; i nuovi rami deterministici non dipendono da PowerShell.",
+      "red": [
+        {
+          "report": "3-red.json",
+          "passed": 0,
+          "failed": 2,
+          "skipped": 12,
+          "files": 1,
+          "failures": [
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses stops or refuses a real provisional child without a lifecycle handle using an injected identity reader: readable=true"
+            },
+            {
+              "file": "engine-registered-identity-native.test.ts",
+              "test": "native registered PID safety, real OS and subprocesses stops or refuses a real provisional child without a lifecycle handle using an injected identity reader: readable=false"
+            }
+          ]
+        }
+      ],
+      "green": [
+        {
+          "report": "3-green-native.json",
+          "passed": 2,
+          "failed": 0,
+          "skipped": 12,
+          "files": 1,
+          "failures": []
+        },
+        {
+          "report": "native-final.json",
+          "passed": 40,
+          "failed": 0,
+          "skipped": 4,
+          "files": 3,
+          "failures": []
+        }
+      ]
+    },
+    {
+      "point": "Minore: taskkill fallito con processo ancora vivo",
+      "commit": "56cbb66b4",
+      "detail": "Lo stop Windows conserva PID e identità e restituisce DaemonNotStopped quando la verifica di rilascio vede il processo ancora vivo, anche se taskkill ha fallito. Il testo indica che il processo verificato non è uscito, senza inventare un problema di identità. Se taskkill dà errore ma il processo è già morto, la pulizia resta riuscita. Chat ed embedding sono entrambi coperti.",
+      "red": [
+        {
+          "report": "4-red.json",
+          "passed": 2,
+          "failed": 3,
+          "skipped": 21,
+          "files": 1,
+          "failures": [
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows retains both records and reports not-stopped when taskkill fails and the process lives: stopDaemon"
+            },
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows retains both records and reports not-stopped when taskkill fails and the process lives: stopEmbeddingDaemon"
+            },
+            {
+              "file": "daemon-lifecycle-windows-stop.test.ts",
+              "test": "stopDaemon on Windows gives up after the bound, notes it in the server log and retains the live process record"
+            }
+          ]
+        }
+      ],
+      "green": [
+        {
+          "report": "4-green.json",
+          "passed": 26,
+          "failed": 0,
+          "skipped": 0,
+          "files": 1,
+          "failures": []
+        }
+      ]
+    }
+  ],
+  "windows": {
+    "report": "windows-final.json",
+    "passed": 2942,
+    "failed": 11,
+    "skipped": 53,
+    "files": 246,
+    "failures": [
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "backend-installer-stable-repo.test.ts",
+        "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+      },
+      {
+        "file": "core-contract.test.ts",
+        "test": "Core host contract accepts its own data folder reported through a symlinked path"
+      }
+    ]
+  },
+  "linux": {
+    "report": "linux-final.json",
+    "passed": 2998,
+    "failed": 0,
+    "skipped": 8,
+    "files": 246,
+    "failures": []
+  },
+  "baseline_windows": {
+    "report": "main-windows-baseline.json",
+    "passed": 79,
+    "failed": 11,
+    "skipped": 4,
+    "files": 6,
+    "failures": [
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "backend-installer-stable-repo.test.ts",
+        "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+      },
+      {
+        "file": "core-contract.test.ts",
+        "test": "Core host contract accepts its own data folder reported through a symlinked path"
+      }
+    ]
+  },
+  "windows_node25": {
+    "report": "windows-node25.json",
+    "passed": 76,
+    "failed": 0,
+    "skipped": 4,
+    "files": 8,
+    "failures": []
+  },
+  "native": {
+    "report": "native-final.json",
+    "passed": 40,
+    "failed": 0,
+    "skipped": 4,
+    "files": 3,
+    "failures": []
+  },
+  "baseline_test_types": "main-typecheck-tests.log: two TS2345 diagnostics in src/agent/step-executor.test.ts:6493, reproduced on clean main 0c6ff8361; this file and the diagnostic ledger are unchanged by main 7c8d56e0f.",
+  "environment": "Native Windows tests require permission to taskkill their own temporary child processes. Linux uses Node 26.13.1, npm ci with trusted public host CA certificates, lsof/iproute2/procps and LF source files. Initial reports and the restricted-context taskkill refusal are retained."
+}
