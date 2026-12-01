@@ -36,7 +36,7 @@ export function formatSavedByLocal(saved: SavedByLocal): string | null {
   const why = r.source === "configured" ? "your cloud model" : r.source === "compare" ? "the model you chose" : "a cheap cloud model";
   return [
     `Saved by local (estimate): about ${formatUsd(saved.usd)}, the ${tokens} local tokens at ${r.provider}/${r.model} list prices (${rates}; ${why}).`,
-    "A rough figure: another model would not use the same tokens. Price it at another model with --compare <provider/model>.",
+    "A counterfactual estimate, not a bill: another model would not use the same tokens. Compare with --compare <provider/model>.",
   ].join("\n");
 }
 
@@ -65,8 +65,9 @@ export function formatProjectTable(breakdown: UsageBreakdown, firstDay: string |
     formatTokenCount(p.outputTokens),
     localShare(p),
     costCell(p),
+    p.estimatedCalls > 0 ? formatUsd(p.estimatedUsd) : "-",
   ]);
-  return ["Projects", ...table(["Project", "Calls", "Input", "Output", "Local", "Cloud cost"], rows), countedNote(breakdown, firstDay)]
+  return ["Projects", ...table(["Project", "Calls", "Input", "Output", "Local", "Cloud cost", "Estimated"], rows), countedNote(breakdown, firstDay)]
     .filter(Boolean)
     .join("\n");
 }
@@ -91,8 +92,9 @@ function localShare(t: UsageTotals): string {
 }
 
 function costCell(t: UsageTotals): string {
-  if (t.pricedCalls > 0) return `${formatUsd(t.usd)}${t.unpricedCalls > 0 ? "+" : ""}`;
-  if (t.unpricedCalls > 0) return "n/a";
+  const missing = t.unpricedCalls > 0 || t.estimatedCalls > 0;
+  if (t.pricedCalls > 0) return `${formatUsd(t.usd)}${missing ? "+" : ""}`;
+  if (missing) return "n/a";
   return "-";
 }
 

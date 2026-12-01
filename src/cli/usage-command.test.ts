@@ -100,7 +100,7 @@ describe("usageCommand", () => {
       providers: () => ({ providers: [] }),
     });
     expect(code).toBe(0);
-    expect(out).toMatch(/Cloud cost\s+Sessions\n2026-11-12.*\s2\n/);
+    expect(out).toMatch(/Cloud cost\s+Estimated\s+Sessions\n2026-11-12.*\s2\n/);
     expect(out).toMatch(/\nTools\nTool\s+Calls\s+Errors\s+Share\nfs\.read\s+2\s+-\s+100%/);
     expect(out).toMatch(/\nProjects\n.*\nsite\s+1\s+1\.0k\s+100\s+0%\s+\$0\.20/);
   });

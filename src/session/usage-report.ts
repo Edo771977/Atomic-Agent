@@ -58,7 +58,7 @@ export function usageReportJson(
   return {
     ...summary,
     savedByLocal:
-      report.savedByLocal.status === "estimate" ? { ...report.savedByLocal, estimate: true } : report.savedByLocal,
+      report.savedByLocal.status === "estimate" ? { ...report.savedByLocal, estimate: true, counterfactual: true } : report.savedByLocal,
     ...(options.tools ? { tools: report.breakdown.tools } : {}),
     ...(options.projects ? { projects: report.breakdown.projects } : {}),
     ...(options.tools || options.projects ? { breakdownCountedFrom: report.breakdown.countedFrom } : {}),

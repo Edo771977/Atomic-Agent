@@ -5,6 +5,8 @@ import { MODELS_DEV_SNAPSHOT, type ModelsDevRow } from "../llm/provider/models-d
 import type { LlmProviderConfigEntry } from "../llm/provider/registry/provider-types.js";
 import { estimateUsageCostUsd } from "../llm/provider/usage-cost.js";
 import type { UsageHistoryRow } from "./usage-history-types.js";
+import { knownSecretsFromEnv } from "../error-reporting/secret-detector.js";
+import { projectUsageId, safeUsageId } from "./usage-history-projection.js";
 
 /**
  * "Saved by local" (ATO-2442): what the tokens a local model served
@@ -84,17 +86,19 @@ export function estimateSavedByLocal(
   const output = local.reduce((n, r) => n + r.outputTokens, 0);
   const cached = local.reduce((n, r) => n + Math.min(r.cachedTokens, r.inputTokens), 0);
   if (input + output === 0) return { status: "none" };
-  if (reference === null) return { status: "unknown", requested, localInputTokens: input, localOutputTokens: output };
+  const label = (value: string): string => safeUsageId(value) ? projectUsageId(value, knownSecretsFromEnv()) : "[hidden-id]";
+  const safeRequested = requested === null ? null : label(requested);
+  if (reference === null) return { status: "unknown", requested: safeRequested, localInputTokens: input, localOutputTokens: output };
   const usd = estimateUsageCostUsd(
     { promptTokens: input, completionTokens: output, totalTokens: input + output, cachedTokens: cached },
     reference.pricing,
   );
-  if (!Number.isFinite(usd)) return { status: "unknown", requested, localInputTokens: input, localOutputTokens: output };
+  if (!Number.isFinite(usd)) return { status: "unknown", requested: safeRequested, localInputTokens: input, localOutputTokens: output };
   const { pricing, ...named } = reference;
   return {
     status: "estimate",
     usd,
-    reference: { ...named, inputPerMTok: pricing.input, outputPerMTok: pricing.output },
+    reference: { ...named, provider: label(named.provider), model: label(named.model), inputPerMTok: pricing.input, outputPerMTok: pricing.output },
     localInputTokens: input,
     localOutputTokens: output,
     localCachedTokens: cached,

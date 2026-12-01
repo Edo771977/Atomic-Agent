@@ -163,7 +163,7 @@ describe("the report", () => {
   it("adds the tool and project tables when asked", () => {
     const text = formatUsageReportText(buildUsageReport(HISTORY, inputs), { models: false, tools: true, projects: true, sessions: false });
     expect(text).toMatch(/\nTools\nTool\s+Calls\s+Errors\s+Share\nfs\.read\s+4\s+1\s+50%/);
-    expect(text).toMatch(/\nProjects\nProject\s+Calls\s+Input\s+Output\s+Local\s+Cloud cost\napp \(cccc\)\s+2\s+10\.0k/);
+    expect(text).toMatch(/\nProjects\nProject\s+Calls\s+Input\s+Output\s+Local\s+Cloud cost\s+Estimated\napp \(cccc\)\s+2\s+10\.0k/);
   });
 
   it("JSON carries savedByLocal with estimate: true, tools and projects only when asked", () => {

@@ -115,7 +115,7 @@ describe("sessions per day (ATO-2442)", () => {
     const summary = summarizeUsageHistory(WITH_SESSIONS, { days: "all", today: "2026-11-12" });
     expect(formatUsageHistory(summary).split("\n")[1]).not.toContain("Sessions");
     const lines = formatUsageHistory(summary, { sessions: true }).split("\n");
-    expect(lines[1]).toMatch(/Cloud cost\s+Sessions$/);
+    expect(lines[1]).toMatch(/Cloud cost\s+Estimated\s+Sessions$/);
     expect(lines.find((l) => l.startsWith("2026-11-01"))).toMatch(/\s-$/);
     expect(lines.find((l) => l.startsWith("2026-11-10"))).toMatch(/\s2$/);
     expect(lines.find((l) => l.startsWith("Total"))).toMatch(/\s3$/);
