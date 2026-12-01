@@ -546,6 +546,36 @@ describe("runtime provider/context/fallback/reload phases", () => {
       return { usageHistory, deps: { ...fixture.deps, usageHistory, captureUsageHistory: () => () => true } };
     }
 
+    it.each([false, true])("classifies a gateway from the served model, not its unpriced default (stream=%s)", async streaming => {
+      config.llm!.providers = config.llm!.providers.map(entry => entry.id === "served"
+        ? { ...entry, baseUrl: "http://127.0.0.1:19001/v1", defaultChatModel: "unpriced-default" } : entry);
+      const fixture = withHistory();
+      const served = providers.providerRegistry.getProvider("served")!;
+      vi.spyOn(served, "complete").mockResolvedValue(completion("priced-model"));
+      vi.spyOn(served, "completeStream").mockImplementation(async function* () { return completion("priced-model"); });
+      const wired = connectRuntimeFallback({}, fixture.deps);
+      if (streaming) { const stream = wired.llmCompleteStream!({ ...params, providerId: "served" }); while (!(await stream.next()).done) { /* drain */ } }
+      else await wired.llmComplete({ ...params, providerId: "served" });
+      expect(fixture.usageHistory.read().days["2026-11-12"]?.[0]).toMatchObject({ billing: "cloud", model: "priced-model", usd: 0,
+        pricedCalls: 0, estimatedCalls: 1, estimatedUsd: 0.00002 });
+    });
+
+    it("does not borrow a priced default for an unpriced served model, but retains a reported bill", async () => {
+      config.llm!.providers = config.llm!.providers.map(entry => entry.id === "served"
+        ? { ...entry, baseUrl: "http://127.0.0.1:19001/v1" } : entry);
+      const fixture = withHistory();
+      const served = providers.providerRegistry.getProvider("served")!;
+      vi.spyOn(served, "complete").mockResolvedValueOnce(completion("unpriced-served"))
+        .mockResolvedValueOnce({ ...completion("unpriced-served"), usage: { ...completion().usage!, costUsd: 0.3 } });
+      const wired = connectRuntimeFallback({}, fixture.deps);
+      await wired.llmComplete({ ...params, providerId: "served" });
+      await wired.llmComplete({ ...params, providerId: "served" });
+      expect(fixture.usageHistory.read().days["2026-11-12"]).toMatchObject([
+        { billing: "local", model: "unpriced-served", usd: 0, estimatedCalls: 0, unpricedCalls: 0 },
+        { billing: "cloud", model: "unpriced-served", usd: 0.3, pricedCalls: 1 },
+      ]);
+    });
+
     it("does not persist private or unknown owners in unary or streamed completions", async () => {
       const fixture = withHistory();
       const allowed = vi.fn(() => undefined);

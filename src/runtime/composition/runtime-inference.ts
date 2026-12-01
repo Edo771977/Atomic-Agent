@@ -504,7 +504,9 @@ export function connectRuntimeFallback(
         const metered = completionUsageForTurn(result);
         if (!metered) return;
         const model = result.usage ? resolveModelPricing(result.modelId, servedProviderId) : undefined;
-        const billing = spendBilling(servedProviderId);
+        const entry = resolveLlmConfig(getConfig()).providers.find(p => p.id === servedProviderId);
+        const kind = linkSpendBilling(entry, verifiedAdmissionPricing(model));
+        const billing = { local: kind === "local", plan: kind === "plan" };
         usageHistory.record({
           providerId: servedProviderId,
           modelId: result.modelId,
