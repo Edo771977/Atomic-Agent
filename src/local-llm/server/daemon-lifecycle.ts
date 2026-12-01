@@ -1616,12 +1616,15 @@ async function startDaemonNow(
     writeFileSync(pidPath, String(session.pid), "utf8");
     const coreShrink = partialOffloadShrinkAfterStart(opts, { contextSize, device });
     if (coreShrink && (!placement || performance.now() < placement.deadline)) {
-      const stop = await stopDaemon(opts.dataDir, { port: opts.port, savePromptCache: false });
-      if (stop) throw new Error("Cannot resize context because the previous Core model did not stop.");
-      return startDaemonNow({
-        ...opts, listDevices, offloadShrink: coreShrink,
-        ...(placement && activeLayers === 0 ? { cpuMoe: "off" as const } : {}),
-      }, placement);
+      const stopped = placement
+        ? await stopCoreSession(opts.dataDir, "chat", { resize: { ...placement, pid: session.pid } })
+        : !(await stopDaemon(opts.dataDir, { port: opts.port, savePromptCache: false }));
+      if (stopped) {
+        return startDaemonNow({
+          ...opts, listDevices, offloadShrink: coreShrink,
+          ...(placement && activeLayers === 0 ? { cpuMoe: "off" as const } : {}),
+        }, placement);
+      }
     }
     // Core's session is a llama-server on this port that takes the
     // session's key: its speed is measured, or carried over, as ours is.

@@ -450,3 +450,59 @@ it("keeps the flag off after the permitted fallback if the legacy context shrink
   expect(flags).toEqual([true, false, false]);
   expect(budgets).toEqual([240_000, 239_000, 238_000]);
 });
+it.each(["before unload deadline", "changed instance after unload"])("keeps resize within the same load contract when %s", async scenario => {
+  stage();
+  const { CoreRequestError } = await import("./core-client.js");
+  const { resolveLogFilePath } = await import("../backend-paths.js");
+  const { coreSessionPath, readCoreJson } = await import("./core-state.js");
+  const { appendFileSync } = await import("node:fs");
+  const owner = client("same-owner");
+  const replacement = client("replacement-owner");
+  let connections = 0;
+  let now = 1000;
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  stubs.withCoreClient.mockImplementation(async (_data, _version, fn) => fn(++connections <= 2 ? owner : replacement));
+  const created = {
+    pid: process.pid, port, model_id: model.id, model_path: modelPath, is_embedding: false,
+    api_key: "synthetic-session-key", provider: "llamacpp", pidStartTimeMs: 42, generation: "fixture-load",
+  };
+  let live: typeof created | null = null;
+  let requests = 0;
+  const unloadTimes: number[] = [];
+  owner.snapshot.mockImplementation(async () => ({ instance_id: "same-owner", sessions: live ? [live] : [] } as never));
+  stubs.connect.mockImplementation(async () => {
+    if (scenario === "before unload deadline") now = 241_001;
+    return owner;
+  });
+  owner.call.mockImplementation(async path => {
+    if (path.endsWith("/unload")) {
+      unloadTimes.push(now);
+      live = null;
+      return { success: true };
+    }
+    if (!path.endsWith("/load")) return { cancelled: true };
+    if (++requests === 1) {
+      now = 2000;
+      throw new CoreRequestError(507, "load failed", "OUT_OF_MEMORY");
+    }
+    now = scenario === "before unload deadline" ? 240_995 : 3000;
+    appendFileSync(resolveLogFilePath(dataDir), "load_tensors: offloaded 6/8 layers to GPU\n");
+    live = created;
+    return { session: created, created: true };
+  });
+  const result = await startDaemon({
+    engine: "atomic-core", dataDir, modelId: model.id, port, device: "CUDA0", cpuMoe: "auto",
+    listDevices: async () => [{ id: "CUDA0", description: "NVIDIA GPU", freeMemMiB: 5400, totalMemMiB: 5400 }],
+    throughputProbe: false,
+  }).then(value => ({ value }), (error: unknown) => ({ error }));
+  expect(requests).toBe(2);
+  expect(loadCalls(replacement)).toHaveLength(0);
+  if (scenario === "before unload deadline") {
+    const outcome = "error" in result && result.error instanceof Error ? result.error.name : "ready";
+    expect({ unloadTimes, stillOwned: readCoreJson(coreSessionPath(dataDir, "chat")), outcome })
+      .toMatchObject({ unloadTimes: [], stillOwned: { instanceId: "same-owner" }, outcome: "ready" });
+  } else {
+    expect(unloadTimes).toEqual([3000]);
+    expect(result).toMatchObject({ error: { message: expect.stringContaining("instance changed") } });
+  }
+});

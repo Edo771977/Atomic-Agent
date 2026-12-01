@@ -196,7 +196,7 @@ export async function loadCoreSession(dataDir: string, options: {
  * Return true even for a stale record: falling through to kill(pid) would bypass Core ownership.
  * `waitMs` bounds the wait for the engine lock; `releaseWaitMs` the Windows wait for the unloaded server to exit.
  */
-export async function stopCoreSession(dataDir: string, role: "chat" | "embedding", opts: { waitMs?: number; releaseWaitMs?: number } = {}): Promise<boolean> {
+export async function stopCoreSession(dataDir: string, role: "chat" | "embedding", opts: { waitMs?: number; releaseWaitMs?: number; resize?: { deadline: number; instanceId?: string; pid: number } } = {}): Promise<boolean> {
   // Every llama-server stop asks here first. A user who never ran Core has no
   // core folder, and must not contend for its lock. Otherwise skip the lock only
   // when there is no record and no engine operation: a Core load in another
@@ -205,10 +205,19 @@ export async function stopCoreSession(dataDir: string, role: "chat" | "embedding
   if (!existsSync(root)) return false;
   if (!existsSync(coreSessionPath(dataDir, role)) &&
       !existsSync(join(root, "operation.lock")) && !existsSync(join(root, "operation-gate.lock"))) return false;
-  return withCoreOperation(dataDir, async () => {
+  const resize = opts.resize;
+  const budget = resize ? Math.max(0, Math.ceil(resize.deadline - performance.now())) : undefined;
+  if (budget === 0) return false;
+  const signal = budget === undefined ? undefined : AbortSignal.timeout(budget);
+  const expired = () => signal?.aborted || (resize !== undefined && performance.now() >= resize.deadline);
+  let unloadSent = false;
+  try {
+  return await withCoreOperation(dataDir, async () => {
   const path = coreSessionPath(dataDir, role);
   const record = readCoreJson<CoreSessionRecord>(path);
-  if (!record) return false;
+  if (resize && (!record || record.awaitingExit || record.instanceId !== resize.instanceId || record.pid !== resize.pid))
+    throw new Error("The Core session changed before context resizing.");
+  if (!record || expired()) return false;
   // Unloaded by an earlier stop whose release wait ran out (ATO-1748): Core
   // no longer has it, up or down. Wait for it again; the record stays while it
   // holds on. Never the crashed-Core reap below: there is nothing to reap.
@@ -216,7 +225,9 @@ export async function stopCoreSession(dataDir: string, role: "chat" | "embedding
     await settlePendingExit(dataDir, role, record, opts.releaseWaitMs ?? RELEASE_WAIT_MS);
     return true;
   }
-  const client = await connectCore(dataDir, record.coreVersion);
+  const client = await connectCore(dataDir, record.coreVersion, signal);
+  if (expired()) return false;
+  if (resize && !client) throw new Error("Cannot verify the Core session before context resizing.");
   if (!client) {
     let alive = true;
     try { process.kill(record.pid, 0); } catch (err) { alive = (err as NodeJS.ErrnoException).code !== "ESRCH"; }
@@ -224,7 +235,8 @@ export async function stopCoreSession(dataDir: string, role: "chat" | "embedding
     if (alive) { await reapThroughNewCore(dataDir, role, record); return true; }
   }
   if (client) {
-    const snapshot = await client.snapshot();
+    const snapshot = await client.snapshot(undefined, signal);
+    if (expired()) return false;
     const session = snapshot.sessions.find(s => s.provider === record.provider && s.model_id === record.model_id);
     if (session) {
       if (snapshot.instance_id !== record.instanceId || session.pid !== record.pid ||
@@ -232,6 +244,8 @@ export async function stopCoreSession(dataDir: string, role: "chat" | "embedding
         throw new Error("The Core session changed. Refresh engine status before stopping it.");
       }
       const identified = await withCoreProcessIdentity(record);
+      if (expired()) return false;
+      unloadSent = true;
       const result = await client.call<{ success: boolean; error?: string }>(`/models/${record.provider}/${encodeURIComponent(record.model_id)}/unload`, {}, { timeoutMs: 30_000 });
       if (!result.success) throw new Error(result.error ?? "Atomic Core could not stop the model.");
       // On Windows the unload can answer before Core's llama-server has exited and
@@ -251,7 +265,11 @@ export async function stopCoreSession(dataDir: string, role: "chat" | "embedding
   try { if (readFileSync(pidPath, "utf8").trim() === String(record.pid)) unlinkSync(pidPath); } catch { /* no legacy mirror */ }
   unlinkSync(path);
   return true;
-  }, opts);
+  }, { ...(opts.waitMs === undefined ? {} : { waitMs: opts.waitMs }), ...(signal ? { signal } : {}) });
+  } catch (error) {
+    if (!unloadSent && expired()) return false;
+    throw error;
+  }
 }
 
 const ORPHAN_EXIT_WAIT_MS = 6_000;
