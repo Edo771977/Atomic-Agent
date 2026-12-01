@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createHash } from "node:crypto";
 import { DIARIZE_MEMBERS } from "./diarize-members.js";
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { installDiarizeEngine, installDiarizeModel, type DiarizeInstallDeps } from "./diarize-install.js";
@@ -37,7 +37,7 @@ describe("diarizer first-use download (ATO-2514)", () => {
   it("downloads, checks, unpacks into bin/ and lib/, and keeps only the diarizer", async () => {
     const net = fakeNet();
     const bin = await installDiarizeEngine(data, asset, "linux", { signal, deps: net });
-    expect(bin).toBe(managedDiarizeBinary(data, "linux"));
+    expect(bin).toBe(realpathSync.native(managedDiarizeBinary(data, "linux")));
     expect(existsSync(bin)).toBe(true);
     expect(existsSync(join(managedDiarizeDir(data), "lib", "libonnxruntime.so"))).toBe(true);
     expect(readdirSync(join(managedDiarizeDir(data), "bin"))).toEqual(["sherpa-onnx-offline-speaker-diarization"]);
@@ -59,7 +59,7 @@ describe("diarizer first-use download (ATO-2514)", () => {
     const seen: string[] = [];
     const net = fakeNet();
     const path = await installDiarizeModel(data, models[1]!, { signal, deps: net, onProgress: (p) => seen.push(p.item) });
-    expect(path).toBe(join(diarizeDir(data), DIARIZE_MODELS[1]!.file));
+    expect(path).toBe(realpathSync.native(join(diarizeDir(data), DIARIZE_MODELS[1]!.file)));
     expect(existsSync(path)).toBe(true);
     expect(existsSync(`${path}.download`)).toBe(false);
     expect(seen).toEqual(["embedding"]);
