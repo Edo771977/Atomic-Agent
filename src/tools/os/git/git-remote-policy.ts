@@ -1,4 +1,8 @@
+import { remotePolicyUrls, standardGitRemoteArgs, gitDestinationDisplay } from "./git-remote-destinations.js";
+import type { ToolContext } from "../../tool-registry.js";
+export { remotePolicyUrls } from "./git-remote-destinations.js";
 import { authorizeGitPolicyMutation } from "./git-mutation-approval.js";
+import { refuseUnsafeGitTransport } from "./git-arg-guard.js";
 import { resolveUserPath } from "../expand-home.js";
 import { activePolicy } from "../../../policy/policy-active.js";
 import { requirePolicyWebUrl } from "../../../policy/policy-web.js";
@@ -97,7 +101,7 @@ export async function requireGitRemoteApproval(
       category: "git_remote",
       reason: request.reason,
       preview: request.preview,
-      affectedResources: request.affectedResources,
+      affectedResources: request.affectedResources.map(gitDestinationDisplay),
     },
     signal,
   );
@@ -108,17 +112,35 @@ export async function requireGitRemoteApproval(
  * github.com only, SSH in batch mode, and every byte of output scrubbed
  * of the token before it can reach the transcript or the trace.
  */
+export type GitRemoteRunOptions = Omit<GitRunOptions, "env"> & {
+  sessionId?: string;
+  checkGitRemoteRead?: ToolContext["checkGitRemoteRead"];
+  expectedRemoteUrls?: readonly string[];
+};
+
+export async function validateGitRemoteDestinations(run: GitRemoteRunOptions): Promise<string[]> {
+  const urls = await remotePolicyUrls(run);
+  for (const url of urls) refuseUnsafeGitTransport(`os.git.${run.args[0]}`, "url", url);
+  if (run.expectedRemoteUrls !== undefined && JSON.stringify(urls) !== JSON.stringify(run.expectedRemoteUrls)) {
+    throw new Error("Git destinations changed after approval; request a new decision");
+  }
+  if (["fetch", "pull", "clone"].includes(run.args[0] ?? "")) await run.checkGitRemoteRead?.(urls, run.repo ?? run.workingDir);
+  return urls;
+}
+
 export async function runGitRemote(
   options: GitRemoteToolOptions,
-  run: Omit<GitRunOptions, "env"> & { sessionId?: string },
+  run: GitRemoteRunOptions,
 ): Promise<GitRunResult> {
   const verb = run.args[0];
   if (verb === "clone" || verb === "fetch" || verb === "pull") {
     const root = resolveUserPath(verb === "clone" ? run.args.at(-1)! : run.repo ?? run.workingDir, run.workingDir);
     await authorizeGitPolicyMutation(options, `os.git.${verb}`, root, verb === "clone" || verb === "pull" ? [root] : [], run);
   }
+  // Resolve even with URL-data and organization URL policies disabled:
+  // insteadOf and configured remotes may hide an executable transport.
+  const urls = await validateGitRemoteDestinations(run);
   if (activePolicy().rules.some(rule => rule.action === "webfetch" && rule.effect !== "allow") || (options.urlDataGuard ?? DEFAULT_URL_DATA_GUARD) !== "off") {
-    const urls = await remotePolicyUrls(run);
     for (const url of urls.filter(value => /^https?:\/\//i.test(value))) {
       const sessionId = run.sessionId ?? "git-no-session";
       const mode = options.urlDataGuard ?? DEFAULT_URL_DATA_GUARD;
@@ -132,7 +154,7 @@ export async function runGitRemote(
   const injection = buildCredentialInjection(token);
   const result = await runGit({
     ...run,
-    args: [...injection.args, ...run.args],
+    args: [...injection.args, ...await standardGitRemoteArgs(run)],
     env: { ...sshBatchEnv(env), ...injection.env },
   });
   return {
@@ -178,36 +200,4 @@ export function optionalString(value: unknown): string | undefined {
   return typeof value === "string" && value.trim().length > 0
     ? value.trim()
     : undefined;
-}
-
-/** Read-only URL resolution, including configured insteadOf rewrites, never a network probe. */
-async function remotePolicyUrls(run: Omit<GitRunOptions, "env">): Promise<string[]> {
-  const inspect = async (args: string[]): Promise<string[]> => {
-    const result = await runGit({ ...run, args });
-    if (result.exitCode !== 0 || result.timedOut || result.truncated) throw new Error("Cannot inspect complete Git destinations for organization policy");
-    return result.stdout.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
-  };
-  const verb = run.args[0];
-  if (verb === "clone") {
-    const at = run.args.indexOf("--");
-    const url = at === -1 ? undefined : run.args[at + 1];
-    if (url === undefined) throw new Error("Cannot inspect Git clone destination for organization policy");
-    return inspect(["ls-remote", "--get-url", "--", url]);
-  }
-  if (verb !== "fetch" && verb !== "pull") return [];
-  const remotes = run.args.includes("--all") ? await inspect(["remote"]) : [run.args.find((arg, index) => index > 0 && !arg.startsWith("-")) ?? "origin"];
-  const urls: string[] = [];
-  for (const remote of remotes) {
-    if (/^https?:\/\//i.test(remote)) urls.push(...await inspect(["ls-remote", "--get-url", "--", remote]));
-    else {
-      const configured = await runGit({ ...run, args: ["remote", "get-url", "--all", remote] });
-      if (configured.timedOut || configured.truncated) throw new Error("Cannot inspect complete Git destinations for organization policy");
-      // Git accepts repository paths, SSH URLs and insteadOf aliases as
-      // operands too. --get-url resolves those without contacting a server;
-      // a missing name retains Git's ordinary eventual error.
-      if (configured.exitCode === 0) urls.push(...configured.stdout.split(/\r?\n/).map(value => value.trim()).filter(Boolean));
-      else urls.push(...await inspect(["ls-remote", "--get-url", "--", remote]));
-    }
-  }
-  return [...new Set(urls)];
 }

@@ -1,3 +1,4 @@
+import { refuseGitOperands } from "./git-arg-guard.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
 import { requireGitSuccess, revisionArg, runGit } from "./git-runner.js";
@@ -16,6 +17,7 @@ export const osGitShowTool: ToolDefinition = {
     "Show a commit (or any revision): metadata, message, and the patch. Arg `revision` is required (defaults to 'HEAD'). Arg `patch=false` suppresses the diff body.",
   readonly: true,
   async run(rawArgs, ctx) {
+    refuseGitOperands("os.git.show", rawArgs, ["repo"]);
     const repo = typeof rawArgs.repo === "string" ? rawArgs.repo : undefined;
     const revision =
       typeof rawArgs.revision === "string" && rawArgs.revision.length > 0
