@@ -1,0 +1,112 @@
+{
+  "reviewed_head": "45552d7b12a86581d32252ee6cabfd3b9b035353",
+  "main_merged": "d49bfea1a7314bedd3e3084fa47f2eca680157ea",
+  "red": {
+    "report": "red.json",
+    "passed": 18,
+    "failed": 4,
+    "skipped": 0,
+    "files": 1,
+    "failures": [
+      {
+        "file": "engine-registered-identity.test.ts",
+        "test": "registered engine identity, beyond its process name keeps Linux boot/ticks identity authoritative across a wall-clock jump of -1000 ms"
+      },
+      {
+        "file": "engine-registered-identity.test.ts",
+        "test": "registered engine identity, beyond its process name keeps Linux boot/ticks identity authoritative across a wall-clock jump of 1000 ms"
+      },
+      {
+        "file": "engine-registered-identity.test.ts",
+        "test": "registered engine identity, beyond its process name retains both records when only the derived Linux wall time jumps by -1000 ms"
+      },
+      {
+        "file": "engine-registered-identity.test.ts",
+        "test": "registered engine identity, beyond its process name retains both records when only the derived Linux wall time jumps by 1000 ms"
+      }
+    ]
+  },
+  "green": {
+    "report": "green.json",
+    "passed": 74,
+    "failed": 0,
+    "skipped": 0,
+    "files": 4,
+    "failures": []
+  },
+  "node25": {
+    "report": "node25.json",
+    "passed": 74,
+    "failed": 0,
+    "skipped": 0,
+    "files": 4,
+    "failures": []
+  },
+  "windows": {
+    "report": "windows-final.json",
+    "passed": 2972,
+    "failed": 11,
+    "skipped": 53,
+    "files": 246,
+    "failures": [
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) accepts --role=<role>"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+      },
+      {
+        "file": "http-command.test.ts",
+        "test": "refuses token management from an agent tool child"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+      },
+      {
+        "file": "memory-backup.test.ts",
+        "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+      },
+      {
+        "file": "serve-command.test.ts",
+        "test": "registers the active serve key for masking (undefined)"
+      },
+      {
+        "file": "skill-history-command.test.ts",
+        "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+      },
+      {
+        "file": "backend-installer-stable-repo.test.ts",
+        "test": "direct engine downloads from the stable turboquant repo (ATO-619) recreates the shared-library symlinks the stable Linux zips carry"
+      },
+      {
+        "file": "core-contract.test.ts",
+        "test": "Core host contract accepts its own data folder reported through a symlinked path"
+      }
+    ]
+  },
+  "linux_native": {
+    "red": {
+      "platform": "linux",
+      "passed": 2,
+      "failed": 4,
+      "real_kernel_start_id": true
+    },
+    "green": {
+      "platform": "linux",
+      "passed": 6,
+      "failed": 0,
+      "real_kernel_start_id": true
+    }
+  }
+}

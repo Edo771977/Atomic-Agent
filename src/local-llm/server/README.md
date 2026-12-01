@@ -54,6 +54,8 @@ Child registration writes a tracking record before OS probes. Canonical executab
 
 A verified matching process start is authoritative across backend replacement: Linux's (deleted) suffix or a move into backend.old does not change that instance's ownership. Executable evidence can still reject a non-engine process; a changed start always rejects PID reuse. When start identity cannot be verified, image evidence can refuse an inconsistent record but never authorizes a signal by itself.
 
+On Linux, two available boot UUID/start-ticks IDs determine whether the recorded process is the same instance. Matching IDs remain valid if a wall-clock correction changes the btime-derived epoch start time in either direction; divergent IDs reject PID reuse even when epoch times coincide. The existing time fallback and missing-ID behavior remain unchanged, as do the self, parent and non-engine image guards.
+
 
 A healthy legacy daemon can be adopted without sending a signal. Recovery permits an absent PID file; an existing PID file must name the actual OS listener. The real executable must be this data directory's backend/llama-server with the backend version file, a successful credential-free health check and the expected alias, and a fresh readable start identity. The port holder and start identity are checked again before writing the new identity record. A changed known identity is never recovered as legacy. An unverified holder receives no signal; the startup message displays PID and port. It adds a manual stop command only for an identifiable own managed candidate, while foreign applications receive the free/change-port advice below.
 

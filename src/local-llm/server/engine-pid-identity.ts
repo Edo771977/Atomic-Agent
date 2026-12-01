@@ -173,8 +173,12 @@ export async function judgeEnginePid(pid: number, deps: EnginePidDeps = {}): Pro
   if (image !== null && !isEngineImage(image)) return { signal: false, why: "not-engine", image };
   const expected = deps.record;
   if (!expected || expected.pid !== pid) return { signal: false, why: "unknown", image };
+  // Linux boot UUID/start ticks do not move when btime is wall-clock corrected.
+  // Compare derived epoch times only when that pair is not available on both sides.
+  const hasStartIds = typeof expected.pidStartId === "string" && expected.pidStartId.length > 0 &&
+    typeof current.pidStartId === "string" && current.pidStartId.length > 0;
   if ((expected.pidStartId && current.pidStartId && expected.pidStartId !== current.pidStartId) ||
-    (typeof expected.pidStartTimeMs === "number" && typeof current.pidStartTimeMs === "number" &&
+    (!hasStartIds && typeof expected.pidStartTimeMs === "number" && typeof current.pidStartTimeMs === "number" &&
       Number.isFinite(expected.pidStartTimeMs) && Number.isFinite(current.pidStartTimeMs) &&
       Math.abs(expected.pidStartTimeMs - current.pidStartTimeMs) > (platform === "linux" ? 10 : 0))) {
     return { signal: false, why: "different", image };

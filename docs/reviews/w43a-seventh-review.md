@@ -3,6 +3,8 @@
 Status: current
 Owner: docs/reviews/
 
+Aggiornamento: la [correzione Linux dello start ID](w43a-linux-start-id.md) rende boot UUID/start ticks prioritari rispetto ai tempi derivati dopo un salto del wall clock.
+
 La settima revisione ripristina lo stop con PowerShell freddo senza timeout esplicito: 25 s complessivi per le letture Windows, oppure il limite passato dal chiamante. Corregge inoltre timeout non positivi, il limite del reclaim e la documentazione del lettore riservato ai test.
 
 Main `711271afb` è stata unita prima del lavoro (`77facba06`). Upstream #1953 conserva il `cherry-pick -x` da `26b27a38338ed779d32ead31964fe83c9041a76d`. Ogni punto ha il proprio commit con indirizzo noreply; il quarto è solo documentale.
