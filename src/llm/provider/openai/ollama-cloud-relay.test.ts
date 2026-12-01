@@ -126,3 +126,27 @@ it("requires both the named provider and the private daemon host under constrain
   }
   expect(bodies).toEqual([]);
 });
+
+it.each(["https://gateway.example:11434", "https://notollama.com:11434"])(
+  "recognizes a remote daemon when judging both cloud destinations at %s", async url => {
+    const { provider, bodies } = fixture(cloud, url, "lab");
+    const policy = makeProviderPolicy({ key: "/project", matchedDir: "/project", allowedProviders: ["lab"] });
+    await expect(runWithProviderPolicy(policy, () => provider.complete(request))).rejects.toMatchObject({
+      reason: "remote-endpoint", endpointHost: "ollama.com",
+    });
+    expect(bodies).toEqual([]);
+  },
+);
+
+it("classifies the daemon once for context windows and cloud admission", async () => {
+  const { isOllamaDaemon } = await import("../ollama/model-destination.js");
+  const { isOllamaEntry } = await import("../ollama/ollama-context-window.js");
+  for (const [url, expected] of [
+    ["https://ollama.com:11434", false], ["https://api.ollama.com:11434", false],
+    ["https://notollama.com:11434", true], ["https://gateway.example:11434", true],
+    ["https://gateway.example:8443", false], ["invalid", false],
+  ] as const) {
+    expect(isOllamaDaemon("lab", url), url).toBe(expected);
+    expect(isOllamaEntry({ id: "lab", baseUrl: url }), url).toBe(expected);
+  }
+});

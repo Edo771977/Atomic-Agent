@@ -1,3 +1,4 @@
+import { isOllamaDaemon } from "./model-destination.js";
 /**
  * The context window an Ollama server will really give a model (ATO-1276).
  *
@@ -134,18 +135,7 @@ export function ollamaApiBase(baseUrl: string): string {
 
 /** Whether a provider entry is a local Ollama server. */
 export function isOllamaEntry(entry: { id: string; baseUrl?: string; url?: string }): boolean {
-  const url = entry.baseUrl ?? entry.url;
-  if (!url) return false;
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return false;
-  }
-  // Ollama Cloud (`ollama.com`) serves its own windows; only a server
-  // on this machine or network allocates `num_ctx` this way.
-  if (parsed.hostname.toLowerCase().endsWith("ollama.com")) return false;
-  return parsed.port === "11434" || entry.id === "ollama";
+  return isOllamaDaemon(entry.id, entry.baseUrl ?? entry.url);
 }
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
