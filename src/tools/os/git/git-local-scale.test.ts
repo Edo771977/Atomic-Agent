@@ -3,7 +3,8 @@ import * as localReadScope from "../../read-scope/git-local-read-scope.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
 import { checkLocalGitSource } from "../../read-scope/git-local-read-scope.js";
@@ -33,6 +34,14 @@ function registry(scope:"working-dir"|"unrestricted",stateSecrets?:secretChecks.
  confineReads(registry,{grantedDirs:()=>[],readScope:()=>scope,stateSecrets,approvals:{approvals:gate,approvalRequired:true}});return {registry,requests};
 }
 describe("round 5.2: large local repositories",()=>{
+ it("fixture repositories use canonical paths even through a temporary-directory alias",async()=>{
+  const root=mkdtempSync(join(tmpdir(),"git-fixture-alias-"));roots.push(root);
+  const physical=join(root,"physical"),alias=join(root,"alias");mkdirSync(physical);
+  symlinkSync(physical,alias,process.platform==="win32"?"junction":"dir");
+  for(const name of ["TMPDIR","TEMP","TMP"])vi.stubEnv(name,alias);
+  const repo=await makeGitRepo("canonical-fixture-");
+  expect(repo).toBe(realpathSync.native(repo));
+ },30000);
  it("checks regular-file secrets without canonicalizing every loose object",async()=>{
   const f=await fixture();objects(f.source,5000);
   const checks=vi.spyOn(secretChecks,"findStateSecretReads"),{registry:tools}=registry("working-dir",{stateDir:f.work,files:[join(f.work,"private-key")]});

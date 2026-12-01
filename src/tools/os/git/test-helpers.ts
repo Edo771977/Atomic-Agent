@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -50,7 +50,9 @@ export function makeRecordingGate(prompts: ApprovalRequest[]): ApprovalGate {
 }
 
 export async function makeGitRepo(prefix = "atomic-git-"): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), prefix));
+  // Windows runners can expose TEMP through an 8.3 name or directory alias.
+  // Physical-path guards and Git's conditional includes use the real spelling.
+  const dir = await realpath(await mkdtemp(join(tmpdir(), prefix)));
   await runGitInit(dir);
   return dir;
 }

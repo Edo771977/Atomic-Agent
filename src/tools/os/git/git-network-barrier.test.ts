@@ -51,7 +51,8 @@ describe("round 3.1: command-line pack programs with real Git", () => {
     if (kind === "include" || kind === "includeIf") {
       const included = join(f.root, "included");
       await runGitRaw(f.work, ["config", "--file", included, key, f.sentinel]);
-      await runGitRaw(f.work, ["config", kind === "include" ? "include.path" : `includeIf.gitdir/i:${posix(f.work)}/.git.path`, included]);
+      const gitDir = (await runGitRaw(f.work, ["rev-parse", "--absolute-git-dir"])).stdout.trim();
+      await runGitRaw(f.work, ["config", kind === "include" ? "include.path" : `includeIf.gitdir/i:${posix(gitDir)}.path`, included]);
     } else await runGitRaw(f.work, ["config", key, f.sentinel]);
     // Positive control: the configured program really runs without our barrier.
     await runCommand("git", [verb, remote, "main"], { cwd: f.work, env: process.env, timeoutMs: 5000 });

@@ -59,4 +59,6 @@ The workspace Git prefix does not neutralize filters, diff.external, textconv or
 
 Read [tool instructions](../../AGENTS.md), [Git API helpers](../../../github/README.md), [git registry](index.ts), and adjacent git tests. Remote fetch/pull/push/clone behavior must be checked separately from read-only status/diff/log.
 
+The shared repository fixture resolves temporary roots physically; includeIf fixtures derive their conditions from Git's actual --absolute-git-dir. A directory-alias regression covers Windows TEMP spellings such as RUNNER~1, preserving strict scope comparisons and the real sentinel positive controls.
+
 The read tools (`status`, `branch`, `show`, `log`, `blame`, `diff`) are read-scope tools: `repo` and every pathspec, resolved against `repo`, are read targets. Revision validation in `git-runner.ts` delegates to the shared guard; read-scope and protected-file checks still run at dispatch.
