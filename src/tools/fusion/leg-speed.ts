@@ -7,7 +7,8 @@
  * by what the workers really did: tokens written over the time the
  * model spent producing them (summed per completion, so tool runs and
  * checks between completions do not count), averaged per leg and model
- * over the turn, from tasks that ended `ok`.
+ * over the turn, from worker executions that ended `ok`. The fork keeps
+ * configured providers and timing bases distinct, and skips ambiguous legs.
  *
  * The figure rides the `fusion.delegate` result, not the prompt prefix:
  * it moves after every task, and the `### fusion` block sits in the
@@ -29,14 +30,19 @@ export interface LegSpeedSample {
   ms: number;
   /** Tasks that contributed. */
   tasks: number;
+  /** Request wall time includes prefill/first-token wait; it is not decode time. */
+  basis?: "decode" | "request-wall";
+  /** Display only: aggregation can use an untruncated provider/model key. */
+  label?: string;
 }
 
 /** One leg's line in the readout. */
 export interface LegSpeed {
-  /** `local qwen3.8-27b`, `cloud gpt-5-mini`. */
+  /** Safe display label; production uses configured provider:model. */
   label: string;
   tokensPerSecond: number;
   tasks: number;
+  basis?: "decode" | "request-wall";
 }
 
 /**
@@ -48,9 +54,9 @@ export interface LegSpeed {
  * would drag the leg down), no generation recorded, or too little of it.
  */
 export function workerSpeedSample(
-  result: Pick<WorkerTaskResult, "status" | "generation">,
+  result: Pick<WorkerTaskResult, "status" | "generation" | "escalations" | "escalationRerun">,
 ): LegSpeedSample | null {
-  if (result.status !== "ok") return null;
+  if (result.status !== "ok" || (result.escalations ?? 0) > 0 || result.escalationRerun !== undefined || result.generation?.basis === "mixed") return null;
   const tokens = result.generation?.tokens;
   const ms = result.generation?.ms;
   if (typeof tokens !== "number" || !Number.isFinite(tokens) || tokens <= 0) {
@@ -59,7 +65,12 @@ export function workerSpeedSample(
   if (typeof ms !== "number" || !Number.isFinite(ms) || ms < MIN_SPEED_SAMPLE_MS) {
     return null;
   }
-  return { tokens, ms, tasks: 1 };
+  return { tokens, ms, tasks: 1, ...(result.generation?.basis === undefined ? {} : { basis: result.generation.basis }) };
+}
+
+export function validSpeedSample(sample: LegSpeedSample): boolean {
+  return Number.isFinite(sample.tokens) && sample.tokens > 0 && Number.isFinite(sample.ms) && sample.ms >= MIN_SPEED_SAMPLE_MS
+    && Number.isSafeInteger(sample.tasks) && sample.tasks > 0 && Number.isFinite(sampleTokensPerSecond(sample));
 }
 
 /** Tokens per second of a sample: whole above 10, one decimal below. */
@@ -76,6 +87,7 @@ export function addSpeedSample(
   return into === undefined
     ? { ...next }
     : {
+        ...into,
         tokens: into.tokens + next.tokens,
         ms: into.ms + next.ms,
         tasks: into.tasks + next.tasks,
@@ -86,10 +98,11 @@ export function addSpeedSample(
 export function legSpeeds(
   samples: ReadonlyMap<string, LegSpeedSample>,
 ): LegSpeed[] {
-  return [...samples].map(([label, sample]) => ({
-    label,
+  return [...samples].filter(([, sample]) => validSpeedSample(sample)).map(([label, sample]) => ({
+    label: sample.label ?? label,
     tokensPerSecond: sampleTokensPerSecond(sample),
     tasks: sample.tasks,
+    ...(sample.basis === undefined ? {} : { basis: sample.basis }),
   }));
 }
 
@@ -102,7 +115,7 @@ export function renderLegSpeedLine(speeds: readonly LegSpeed[]): string {
   if (speeds.length === 0) return "";
   const parts = speeds.map(
     (s) =>
-      `${s.label} ${s.tokensPerSecond} tok/s (${s.tasks} task${s.tasks === 1 ? "" : "s"})`,
+      `${s.label}${s.basis === undefined ? "" : s.basis === "decode" ? " (decode)" : " (request wall, includes prefill)"} ${s.tokensPerSecond} tok/s (${s.tasks} task${s.tasks === 1 ? "" : "s"})`,
   );
   return `\n\nMeasured speed this turn: ${parts.join(", ")}. Size the next tasks from these.`;
 }

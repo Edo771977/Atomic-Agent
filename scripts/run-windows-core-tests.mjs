@@ -357,6 +357,7 @@ export const deferredFiles = [
   'src/tools/fusion/outcome-summary.test.ts',
   'src/tools/fusion/worker-files-written.test.ts',
   'src/tools/fusion/worker-fit.test.ts',
+  'src/tools/fusion/leg-speed.test.ts',
   // Needs a launchable headless Chromium; skips without one.
   'src/tools/verify/run-page-real-browser.test.ts',
   // Pure rules (issue #40): criteria facts and the vision judge's prompt and answer.

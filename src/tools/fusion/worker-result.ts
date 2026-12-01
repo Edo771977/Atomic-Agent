@@ -244,7 +244,7 @@ export interface WorkerTaskResult {
   grammarSkipped?: true;
   usage?: CompletionUsage;
   /** Observed output tokens/time per completion, separate from usage and billing. */
-  generation?: { tokens: number; ms: number };
+  generation?: { tokens: number; ms: number; basis?: "decode" | "request-wall" | "mixed" };
   /**
    * Token counts of the completions that reported no `usage` (a
    * llama-server worker reports only its `timing` and `cacheHitTokens`),
@@ -469,6 +469,9 @@ export class WorkerRunCollector {
   private genMs = 0;
   private requestSentAt: number | undefined;
   private readonly now: () => number;
+  private generationBasis: "decode" | "request-wall" | "mixed" | undefined;
+  private generationModel: string | undefined;
+  private generationAmbiguous = false;
   /** Σ timing tokens of the completions without `usage` (issue #30). */
   private localTokens: WorkerLocalTokens | undefined;
   /**
@@ -502,6 +505,11 @@ export class WorkerRunCollector {
 
   /** Feed one `AgentLoopEvent` from the worker turn's hook. */
   observe(event: AgentLoopEvent): void {
+    if (event.type === "provider_switched") {
+      // The completion event cannot attribute individual spans to providers.
+      this.generationAmbiguous = true;
+      return;
+    }
     if (event.type === "loop_failed") {
       // A cancelled turn reports its abort through the same event; that
       // is not a cause, and the status already says `cancelled`.
@@ -604,6 +612,7 @@ export class WorkerRunCollector {
   private noteGeneration(completion: {
     usage?: CompletionUsage;
     timing?: { predictedMs: number; predictedTokens: number };
+    modelId?: string | null;
   }): void {
     const sentAt = this.requestSentAt;
     this.requestSentAt = undefined;
@@ -613,6 +622,17 @@ export class WorkerRunCollector {
     const ms = Number.isFinite(decodeMs) && decodeMs > 0
       ? decodeMs : sentAt === undefined ? 0 : this.now() - sentAt;
     if (!Number.isFinite(ms) || ms <= 0) return;
+    const basis = Number.isFinite(decodeMs) && decodeMs > 0 ? "decode" : "request-wall";
+    if (this.generationBasis === undefined) this.generationBasis = basis;
+    else if (this.generationBasis !== basis) this.generationBasis = "mixed";
+    if (completion.modelId) {
+      if (this.generationModel !== undefined && this.generationModel !== completion.modelId) this.generationAmbiguous = true;
+      this.generationModel = completion.modelId;
+    }
+    if (!Number.isFinite(this.genTokens + tokens) || !Number.isFinite(this.genMs + ms)) {
+      this.generationAmbiguous = true;
+      return;
+    }
     this.genTokens += tokens;
     this.genMs += ms;
   }
@@ -739,7 +759,8 @@ export class WorkerRunCollector {
       },
       ...(this.grammarSkipped ? { grammarSkipped: true as const } : {}),
       ...(this.usage ? { usage: this.usage } : {}),
-      ...(this.genTokens > 0 && this.genMs > 0 ? { generation: { tokens: this.genTokens, ms: this.genMs } } : {}),
+      ...(!this.generationAmbiguous && this.genTokens > 0 && this.genMs > 0
+        ? { generation: { tokens: this.genTokens, ms: this.genMs, basis: this.generationBasis } } : {}),
       ...(this.localTokens ? { localTokens: { ...this.localTokens } } : {}),
       // A sum that still carries the whole bill (`usage.costUsd`) needs
       // no split.

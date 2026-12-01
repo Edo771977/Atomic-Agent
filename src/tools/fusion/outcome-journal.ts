@@ -67,6 +67,7 @@ export interface FusionOutcomeRow {
   outputTokens?: number;
   /** Observed output throughput when enough generation was measured. */
   tokensPerSecond?: number;
+  speedBasis?: "decode" | "request-wall";
   /** Priced spend, `null` when no price is known (a local leg). */
   costUsd: number | null;
 }
@@ -121,6 +122,7 @@ export function outcomeRowFor(input: {
       ? { outputTokens }
       : {}),
     ...(speed === null ? {} : { tokensPerSecond: sampleTokensPerSecond(speed) }),
+    ...(speed?.basis === undefined ? {} : { speedBasis: speed.basis }),
     costUsd:
       input.costUsd !== null && Number.isFinite(input.costUsd)
         ? input.costUsd
@@ -162,6 +164,12 @@ export function parseOutcomeRow(line: string): FusionOutcomeRow | null {
     typeof row.at !== "number"
   ) {
     return null;
+  }
+  if (row.tokensPerSecond !== undefined &&
+    (typeof row.tokensPerSecond !== "number" || !Number.isFinite(row.tokensPerSecond) || row.tokensPerSecond <= 0 ||
+      (row.speedBasis !== undefined && row.speedBasis !== "decode" && row.speedBasis !== "request-wall"))) {
+    delete row.tokensPerSecond;
+    delete row.speedBasis;
   }
   return row as FusionOutcomeRow;
 }

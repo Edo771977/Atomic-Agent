@@ -1,5 +1,5 @@
 import type { BreakerTrip } from "./failure-breaker.js";
-import { addSpeedSample, legSpeeds, type LegSpeed, type LegSpeedSample } from "./leg-speed.js";
+import { addSpeedSample, legSpeeds, validSpeedSample, type LegSpeed, type LegSpeedSample } from "./leg-speed.js";
 import { TurnBudgetExhaustedError } from "../../llm/reliability/turn-budget-error.js";
 
 /**
@@ -495,13 +495,25 @@ export class FusionTurnBudget {
   }
 
   noteSpeed(sessionId: string, label: string, sample: LegSpeedSample): void {
-    const speeds = this.turn(sessionId).speeds;
-    speeds.set(label, addSpeedSample(speeds.get(label), sample));
+    const state = this.turn(sessionId);
+    if (!state.active || !validSpeedSample(sample)) return;
+    const next = addSpeedSample(state.speeds.get(label), sample);
+    if (validSpeedSample(next)) state.speeds.set(label, next);
+  }
+
+  /** Measurement observer tied to this turn, with no spend/limit mutations. */
+  openSpeedMeasurements(sessionId: string): { note: (key: string, sample: LegSpeedSample) => void; speeds: () => LegSpeed[] } {
+    const state = this.turn(sessionId);
+    const current = () => this.turns.get(sessionId) === state && state.active;
+    return {
+      note: (key, sample) => { if (current()) this.noteSpeed(sessionId, key, sample); },
+      speeds: () => current() ? legSpeeds(state.speeds) : [],
+    };
   }
 
   speeds(sessionId: string): LegSpeed[] {
     const state = this.turns.get(sessionId);
-    return state === undefined ? [] : legSpeeds(state.speeds);
+    return state?.active ? legSpeeds(state.speeds) : [];
   }
 
   workerSpend(sessionId: string): number {

@@ -6,7 +6,7 @@ import {
   sampleTokensPerSecond,
   workerSpeedSample,
 } from "./leg-speed.js";
-import { outcomeRowFor } from "./outcome-journal.js";
+import { outcomeRowFor, parseOutcomeRow } from "./outcome-journal.js";
 import { FusionTurnBudget } from "./turn-budget.js";
 import type { AgentLoopEvent } from "../../agent/agent-contract.js";
 import { WorkerRunCollector, type WorkerTaskResult } from "./worker-result.js";
@@ -114,7 +114,7 @@ describe("WorkerRunCollector generation time", () => {
     c.observe(promptBuilt);
     clock += 5_000;
     c.observe(completion({ predictedTokens: 20, predictedMs: 2_000 }));
-    expect(finish(c).generation).toEqual({ tokens: 60, ms: 10_000 });
+    expect(finish(c).generation).toEqual({ tokens: 60, ms: 10_000, basis: "decode" });
   });
 
   it("falls back to the request's wall time when the provider states no decode time", () => {
@@ -124,7 +124,7 @@ describe("WorkerRunCollector generation time", () => {
     clock += 2_000;
     c.observe(completion({ completionTokens: 96 }));
     clock += 40_000; // tools
-    expect(finish(c).generation).toEqual({ tokens: 96, ms: 2_000 });
+    expect(finish(c).generation).toEqual({ tokens: 96, ms: 2_000, basis: "request-wall" });
   });
 });
 
@@ -185,5 +185,36 @@ describe("outcome log row", () => {
       at: 1,
     });
     expect(unmeasured).not.toHaveProperty("tokensPerSecond");
+  });
+});
+
+describe("W40.2a fork measurement boundaries", () => {
+  it("round-trips the timing basis beside the optional journal speed", () => {
+    const row = outcomeRowFor({ result: result({ generation: Object.assign({ tokens: 60, ms: 2_000 }, { basis: "request-wall" as const }) }),
+      task: undefined, leg: "cloud", model: "model", costUsd: null, at: 1 });
+    expect(parseOutcomeRow(JSON.stringify(row))).toMatchObject({ tokensPerSecond: 30, speedBasis: "request-wall" });
+  });
+
+  it("does not trust malformed optional speeds in an otherwise valid journal row", () => {
+    const row = outcomeRowFor({ result: result(), task: undefined, leg: "local", model: "model", costUsd: null, at: 1 });
+    const parsed = parseOutcomeRow(JSON.stringify({ ...row, tokensPerSecond: "not a number", speedBasis: "guessed" }));
+    expect(parsed).not.toBeNull();
+    expect(parsed).not.toHaveProperty("tokensPerSecond");
+    expect(parsed).not.toHaveProperty("speedBasis");
+  });
+
+  it("does not label a mixed escalation as one worker leg", () => {
+    expect(workerSpeedSample(result({ generation: { tokens: 60, ms: 10_000 }, escalations: 1 }))).toBeNull();
+    expect(workerSpeedSample(result({ generation: { tokens: 60, ms: 10_000 }, escalationRerun: { providerId: "strong", model: "other", requestedModel: "other" } }))).toBeNull();
+  });
+
+  it("keeps invalid samples and overflowing sums out of turn averages", () => {
+    const budget = new FusionTurnBudget(() => 0);
+    budget.begin("s");
+    budget.noteSpeed("s", "bad", { tokens: Number.NaN, ms: 2_000, tasks: 1 });
+    expect(budget.speeds("s")).toEqual([]);
+    budget.noteSpeed("s", "large", { tokens: Number.MAX_VALUE, ms: 2_000, tasks: 1 });
+    budget.noteSpeed("s", "large", { tokens: Number.MAX_VALUE, ms: 2_000, tasks: 1 });
+    expect(budget.speeds("s").every(s => Number.isFinite(s.tokensPerSecond))).toBe(true);
   });
 });

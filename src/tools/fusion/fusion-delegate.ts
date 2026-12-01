@@ -115,6 +115,7 @@ import {
   taskOutcomeRecord,
   criteriaOutcome,
   gamesOutcome,
+  outcomeLabel,
   shotsOutcome,
   type TaskOutcomeContext,
   type FusionOutcomeSink,
@@ -645,6 +646,7 @@ export function buildFusionDelegateTool(
       // approval, the checkpoint unchanged, adds nothing; new spend on the
       // checkpoint adds only its increment.
       const runAccounting = turnBudget.openRunAccounting(ctx.sessionId);
+      const speedMeasurements = turnBudget.openSpeedMeasurements(ctx.sessionId);
       if (resume !== undefined && resume.carriedSpendUsd > 0) {
         runAccounting.importCarried(resume.runId, resume.carriedSpendUsd);
       }
@@ -2113,7 +2115,8 @@ export function buildFusionDelegateTool(
             logOutcome(result);
             const sample = awaitsExpansion(result) ? null : workerSpeedSample(result);
             if (sample !== null) {
-              turnBudget.noteSpeed(ctx.sessionId, `${leg} ${cleanModelLabel(result.model ?? model)}`, sample);
+              const label = `${cleanModelLabel(outcomeLabel(providerId))}:${cleanModelLabel(outcomeLabel(result.model ?? model))}`;
+              speedMeasurements.note(JSON.stringify([providerId, result.model ?? model, sample.basis ?? "decode"]), { ...sample, label });
             }
           },
         };
@@ -3947,7 +3950,7 @@ export function buildFusionDelegateTool(
               noReviewVerdict.length === 0
                 ? ""
                 : `\n\nno review verdict: ${noReviewVerdict.map((n) => `${n.taskId} (${n.reason})`).join("; ")}. To get one, re-delegate each with its own task id (the plan row's): a fix under another id does not count.`
-            }${renderLegSpeedLine(turnBudget.speeds(ctx.sessionId))}${treeNote}${replan === undefined ? "" : renderReplanBlock(replan)}${renderMergeBlock(merges)}${resumeNote}${checkpointNote}${budgetNote}${breakerNote}${
+            }${renderLegSpeedLine(speedMeasurements.speeds())}${treeNote}${replan === undefined ? "" : renderReplanBlock(replan)}${renderMergeBlock(merges)}${resumeNote}${checkpointNote}${budgetNote}${breakerNote}${
               sizeWarnings.length === 0
                 ? ""
                 : `\n\nWarning: ${sizeWarnings.join("; ")}.`
