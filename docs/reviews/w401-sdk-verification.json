@@ -87,5 +87,7 @@
     "SDK_build": "passed separately; local experiment only; not a root-build result",
     "published_as_import": false
   },
-  "baseline_type_logs_identical": true
+  "baseline_type_logs_identical": true,
+  "integrated_main": "d95703c62",
+  "integration_note": "Main advanced during publication; retained both W10.2b and W40.1 paragraphs in the sole docs conflict, and every new main test. Startup source unchanged."
 }

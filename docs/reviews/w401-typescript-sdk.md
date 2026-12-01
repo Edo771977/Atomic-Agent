@@ -11,6 +11,8 @@ The dedicated deferral checkout starts at refreshed `origin/main` `13c49e6e77b18
 
 Upstream #1615 belongs to batch #1740. Its merge `664e164270c2ee3ec36057c9e7f47cb8169dae8b` has exactly one source commit in the second-parent range: `ed97e46bb3d0f25e097e88fdd5f92a49851f8c29`. The complete S changes 13 files: eleven under `sdk/typescript/`, the sidecar README and root Vitest config. Main has no SDK path, source trailer or patch equivalent (`git cherry` returns `+`); the recent PR census had no equivalent import.
 
+During publication, main advanced to `d95703c62` (#365). The branch integrates it, retaining all new main tests and both W10.2b/W40.1 paragraphs at the sole documentation conflict. The sidecar startup source is unchanged; the failing startup evidence and non-doc static checks remain pinned to the refreshed base above. Documentation is checked again after integration.
+
 The local rehearsal began at `7e5f3d256d4ac61b5eaeddc0c9e163b1e7283e58`. `src/sidecar/main.ts` and its guard are identical on that base and the refreshed base above. Rehearsal source commits are **not ancestors of this PR** and are not an accepted import.
 
 ## Reproducible failing prerequisite

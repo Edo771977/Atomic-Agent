@@ -3,6 +3,7 @@ import { completionDefectLogFields } from "./completion-defect-log.js";
 import type { StepDependencies, StepContext, LlmStreamParams } from "./step-contract.js";
 import type { CompletionResult } from "../../llm/llama-server-client.js";
 import type { ToolCallTransport } from "../../llm/provider/completion-types.js";
+import { assertContextCapacity } from "../../llm/provider/context-capacity.js";
 import type { ModelProfile } from "../../llm/model-profile.js";
 import type { ToolDescriptor } from "../../prompt/stable-prefix.js";
 import { completionAssumesOpenReasoning, resolveReasoning, normalizeContent, getReasoningTagOptions, memoizeText } from "./step-reasoning.js";
@@ -649,6 +650,14 @@ function repairCapFor(args: Pick<StepRepairArgs, "deps" | "replyCap" | "thinking
   });
 }
 
+/** A rebuilt link chooses the actual window/schema before this final check. */
+function admitRepairContext(request: LlmStreamParams, deferToLink = false): LlmStreamParams {
+  if (!deferToLink && request.contextBudget) {
+    assertContextCapacity(request.prompt + JSON.stringify(request.tools ?? []), request.contextBudget);
+  }
+  return request;
+}
+
 export function prepareStepRepair(args: StepRepairArgs) {
   const { ctx, deps, prompt, llmParams, grammarPrompt, promptCarriesPrefill, thinkingOff, parsed } = args;
   // One-shot repair: grammar outputs can be truncated or malformed for
@@ -672,7 +681,7 @@ export function prepareStepRepair(args: StepRepairArgs) {
 
   const retryStartedAt = Date.now();
   const repairError = parsed.error;
-  return { retryStartedAt, buildRequest: (): LlmStreamParams => ({
+  return { retryStartedAt, buildRequest: (): LlmStreamParams => admitRepairContext({
     ...llmParams,
     prompt: buildToolCallRepairPrompt(
       prompt.text,
@@ -697,6 +706,61 @@ export function prepareStepRepair(args: StepRepairArgs) {
               deps.toolTransport,
               false,
             ),
+          },
+        }
+      : {}),
+    // The template split must be repair-shaped too (ATO-1676). A grammar
+    // link on the model's own chat template (`useServerTemplate`, the
+    // default for every family without a hand-built profile) renders
+    // `head + chat.user + foot` and never reads `prompt`, so spreading
+    // `llmParams` alone re-sent the failed request byte for byte: the
+    // same prompt, the same empty answer, `ModelError(empty, repair)`.
+    // The template opens the assistant turn itself, so there is no
+    // prefill to strip, the same as the continuation request.
+    ...(llmParams.chat
+      ? {
+          chat: {
+            ...llmParams.chat,
+            user: buildToolCallRepairPrompt(
+              llmParams.chat.user,
+              repairError,
+              deps.profile,
+              "grammar",
+              false,
+              thinkingOff,
+            ),
+          },
+        }
+      : {}),
+    // The fork rebuilds the actual link's context immediately before
+    // admission. Keep that rebuild and its policy/window/schema fields,
+    // then repair each returned prompt shape for that link's transport.
+    ...(llmParams.prepareForLink
+      ? {
+          prepareForLink: (link) => {
+            const rebuilt = llmParams.prepareForLink!(link);
+            const repaired = {
+              ...rebuilt,
+              prompt: buildToolCallRepairPrompt(
+                rebuilt.prompt, repairError, deps.profile, link.transport,
+                link.transport === "grammar" && rebuilt.chat === undefined, thinkingOff,
+              ),
+              ...(rebuilt.messages
+                ? { messages: { ...rebuilt.messages, tail: buildToolCallRepairPrompt(
+                    rebuilt.messages.tail, repairError, deps.profile, link.transport, false, thinkingOff,
+                  ) } }
+                : {}),
+              ...(rebuilt.chat
+                ? { chat: { ...rebuilt.chat, user: buildToolCallRepairPrompt(
+                    rebuilt.chat.user, repairError, deps.profile, "grammar", false, thinkingOff,
+                  ) } }
+                : {}),
+            };
+            // The original rebuild admitted the prompt before the notice.
+            // Check the final prompt and actual schemas, without dropping
+            // content or changing the link's declared output reserve.
+            admitRepairContext({ ...llmParams, ...repaired });
+            return repaired;
           },
         }
       : {}),
@@ -743,7 +807,7 @@ export function prepareStepRepair(args: StepRepairArgs) {
     // meant to save. A thinking profile on a grammar link gets its
     // reasoning budget on top. See `repairReplyCap`.
     maxTokens: repairCapFor(args),
-  }) };
+  }, llmParams.prepareForLink !== undefined) };
 }
 
 export type PreparedStepRepair = ReturnType<typeof prepareStepRepair>;
