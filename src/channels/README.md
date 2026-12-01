@@ -7,6 +7,8 @@ This area owns remote chat adapters. Read [AGENTS.md](AGENTS.md) before changing
 
 ## Entry points
 
+- [Forking a Telegram owner DM](docs/adapters.md#forking-a-telegram-owner-dm) covers the command and its visibility rules.
+
 - [channel.ts](channel.ts) — the shared `Channel` / `ChannelDefinition` interface
 - [channel-catalog.ts](channel-catalog.ts) — the list of adapters beyond Telegram and Discord
 - [channel-registry.ts](channel-registry.ts) and [build-extra-channels.ts](build-extra-channels.ts)
