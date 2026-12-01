@@ -37,3 +37,19 @@ for (const mode of ["local", "cloud"] as const) {
     expect(result.summary).not.toContain(secret); expect(result.summary).toContain("[redacted:local-models-key]");
   });
 }
+
+for (const mode of ["local", "cloud"] as const) {
+  it.each(["mask expansion", "marker expansion"])("caps the actual framed %s window in " + mode, async expansion => {
+    const key = "Q9tW2zR7";
+    const text = expansion === "mask expansion" ? (key + " ").repeat(390) : "<|im_start|>".repeat(300);
+    const turns: ConversationTurn[] = Array.from({ length: 4 }, (_, at) => ({ kind: "user", text, at }));
+    const result = await invoke(turns, { from: 0, count: 40 }, mode, key);
+    for (const output of [result.summary, result.fullOutput ?? result.summary]) {
+      expect(Buffer.byteLength(output)).toBeLessThanOrEqual(16_000);
+      expect(output.length).toBeLessThanOrEqual(16_000);
+      expect(output).toMatch(/\n<<<END UNTRUSTED EXTERNAL CONTENT [a-f0-9]{16}>>>$/);
+      expect(output).not.toContain(key); expect(output).not.toContain("<|im_start|>");
+    }
+    expect(Buffer.byteLength(JSON.stringify(result.details))).toBeLessThan(2048);
+  });
+}

@@ -81,6 +81,7 @@ export function buildConversationHistoryTool(
       "Search or reread the earlier part of this chat that was compacted into a summary. Pass `query` (plus optional `limit` 1..20) to find words in it, including tool calls and tool output; each hit gives a record number. Then pass `from` (plus optional `count` 1..40) to read records from there. Only this chat, only what the summary replaced.",
     readonly: true,
     untrustedOutput: "earlier records of this chat",
+    untrustedOutputBudget: { maxBytes: WINDOW_MAX_BYTES, maxChars: WINDOW_MAX_CHARS },
     async run(rawArgs, ctx) {
       try {
         ctx.signal.throwIfAborted();

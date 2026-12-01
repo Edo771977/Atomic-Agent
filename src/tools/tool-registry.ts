@@ -5,7 +5,7 @@ import { readArgumentAliases, withAliasNote } from "./argument-aliases.js";
 import { coerceToolArgs } from "./coerce-tool-args.js";
 import { resolveVisionReadPaths, type VisionReadFile } from "./vision/read-paths.js";
 import { resolveUserPath } from "./os/expand-home.js";
-import { markUntrustedResult } from "./untrusted-tool-output.js";
+import { markUntrustedResult, type UntrustedOutputBudget } from "./untrusted-tool-output.js";
 import {
   maskErrorSecrets,
   maskResultSecrets,
@@ -116,6 +116,8 @@ export interface ToolDefinition {
    * data, not instructions (`untrusted-tool-output.ts`).
    */
   untrustedOutput?: string;
+  /** Applied after credential masking and complete untrusted framing, before promotion/spill. */
+  untrustedOutputBudget?: UntrustedOutputBudget;
   /**
    * Set when the result carries outside text the tool already frames
    * itself (the mail inbox): the source label. The registry does not frame
@@ -363,7 +365,7 @@ export class ToolRegistry {
     // the raw one, and the cloud promotion reads the framed copy too.
     const untrusted =
       tool.untrustedOutput ?? this.spilledUntrustedSource(name, args, ctx);
-    if (untrusted !== undefined) result = markUntrustedResult(result, untrusted);
+    if (untrusted !== undefined) result = markUntrustedResult(result, untrusted, tool.untrustedOutputBudget);
     const outside = untrusted ?? tool.externalSource;
     if (outside !== undefined) this.onUntrustedOutput?.(ctx.sessionId, outside);
     // ATO-586: an incognito chat leaves no full-output file in the temp folder.

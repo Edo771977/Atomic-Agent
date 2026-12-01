@@ -48,18 +48,47 @@ export function frameUntrustedText(text: string, source: string): string {
   return `${note}\n${wrapUntrusted(UNTRUSTED_TOOL_OUTPUT_LABEL, body, nonce)}`;
 }
 
+/** Opt-in ceiling on the actual masked, sanitised and fenced text. */
+export interface UntrustedOutputBudget { maxBytes: number; maxChars: number }
+
+function fitFramedOutput(text: string, source: string, budget: UntrustedOutputBudget): string {
+  if (text.length <= budget.maxChars && Buffer.byteLength(text) <= budget.maxBytes) return text;
+  const noteLength = untrustedContentNote(source).length + 1;
+  const wrapped = text.slice(noteLength);
+  const head = /^<<<UNTRUSTED EXTERNAL CONTENT ([a-f0-9]{16})>>>\n/.exec(wrapped);
+  if (!head || !isWrappedUntrusted(wrapped, UNTRUSTED_TOOL_OUTPUT_LABEL)) throw new Error("invalid untrusted output frame");
+  const prefix = text.slice(0, noteLength + head[0].length);
+  const suffix = `\n<<<END UNTRUSTED EXTERNAL CONTENT ${head[1]}>>>`;
+  const maxBytes = budget.maxBytes - Buffer.byteLength(prefix + suffix) - 3;
+  const maxChars = budget.maxChars - prefix.length - suffix.length - 1;
+  if (maxBytes < 0 || maxChars < 0) throw new Error("untrusted output budget cannot fit its frame");
+  const body = text.slice(prefix.length, text.length - suffix.length);
+  const kept: string[] = []; let bytes = 0; let chars = 0;
+  for (const char of body) {
+    const size = Buffer.byteLength(char);
+    if (bytes + size > maxBytes || chars + char.length > maxChars) break;
+    kept.push(char); bytes += size; chars += char.length;
+  }
+  return prefix + kept.join("") + "…" + suffix;
+}
+
 /** Frame the summary (and the kept full output) as outside data. */
 export function markUntrustedResult(
   result: CompressedToolResult,
   source: string,
+  budget?: UntrustedOutputBudget,
 ): CompressedToolResult {
-  const frame = (text: string): string => frameUntrustedText(text, source);
-  const marked: CompressedToolResult = { ...result, summary: frame(result.summary) };
-  // The uncompressed copy is a non-enumerable property the spread above
-  // drops; keep it, marked the same way, for a later `fullToolResult`.
+  const frame = (text: string) => {
+    const whole = frameUntrustedText(text, source);
+    const bounded = budget ? fitFramedOutput(whole, source, budget) : whole;
+    return { text: bounded, truncated: bounded !== whole };
+  };
+  const summary = frame(result.summary);
+  const marked: CompressedToolResult = { ...result, summary: summary.text, truncated: result.truncated || summary.truncated };
   if (result.fullOutput !== undefined) {
-    Object.defineProperty(marked, "fullOutput", { value: frame(result.fullOutput), enumerable: false });
-    Object.defineProperty(marked, "fullOutputTruncated", { value: result.fullOutputTruncated, enumerable: false });
+    const full = frame(result.fullOutput);
+    Object.defineProperty(marked, "fullOutput", { value: full.text, enumerable: false });
+    Object.defineProperty(marked, "fullOutputTruncated", { value: result.fullOutputTruncated === true || full.truncated, enumerable: false });
   }
   return marked;
 }
