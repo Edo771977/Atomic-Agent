@@ -1,5 +1,5 @@
 import { spawn, type ChildProcessByStdio } from "node:child_process";
-import { dirname, join } from "node:path";
+import { posix, win32 } from "node:path";
 import type { Readable } from "node:stream";
 
 /**
@@ -42,7 +42,7 @@ export function parseDiarizeOutput(stdout: string): SpeakerSpan[] {
     if (!m) continue;
     const start = Number(m[1]);
     const end = Number(m[2]);
-    if (!(end > start)) continue;
+    if (!Number.isFinite(end) || !(end > start) || !Number.isSafeInteger(Number(m[3]))) continue;
     out.push({ start, end, speaker: Number(m[3]) });
   }
   return out.sort((a, b) => a.start - b.start);
@@ -65,22 +65,16 @@ export function diarizeArgs(o: DiarizeArgsInput): string[] {
   return args;
 }
 
-/**
- * The environment the CLI runs with: its `bin` and `lib` folders on the
- * loader path (PATH on Windows, LD_LIBRARY_PATH on Linux, DYLD_LIBRARY_PATH
- * on macOS), in front of what was there.
- */
+/** Only the installed libraries and operating-system runtime are visible to the native child. */
 export function diarizeEnv(binary: string, platform: NodeJS.Platform, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const bin = dirname(binary);
-  const lib = join(dirname(bin), "lib");
-  const key = platform === "win32" ? "Path" : platform === "darwin" ? "DYLD_LIBRARY_PATH" : "LD_LIBRARY_PATH";
-  const sep = platform === "win32" ? ";" : ":";
-  const existingKey = platform === "win32" ? Object.keys(env).find((k) => k.toLowerCase() === "path") ?? key : key;
-  const before = env[existingKey];
-  const next = { ...env };
-  if (existingKey !== key) delete next[existingKey];
-  next[key] = [bin, lib, ...(before ? [before] : [])].join(sep);
-  return next;
+  const path = platform === "win32" ? win32 : posix;
+  const bin = path.normalize(path.dirname(binary));
+  const lib = path.join(path.dirname(bin), "lib");
+  if (platform === "win32") {
+    const system = env.SystemRoot ?? env.SYSTEMROOT ?? "C:\\Windows";
+    return { SystemRoot: system, Path: [bin, lib, win32.join(system, "System32")].join(";") };
+  }
+  return { PATH: "/usr/bin:/bin", LC_ALL: "C", [platform === "darwin" ? "DYLD_LIBRARY_PATH" : "LD_LIBRARY_PATH"]: [bin, lib].join(":") };
 }
 
 export interface DiarizeRunResult {
@@ -94,49 +88,57 @@ export interface DiarizeRunOptions {
   onProgress?: (fraction: number) => void;
   platform?: NodeJS.Platform;
   env?: NodeJS.ProcessEnv;
+  timeoutMs?: number;
 }
 
 /** One run of the CLI; never throws. */
 export function runDiarize(binary: string, input: DiarizeArgsInput, opts: DiarizeRunOptions = {}): Promise<DiarizeRunResult> {
   const platform = opts.platform ?? process.platform;
-  return new Promise((resolve) => {
-    let stdout = "";
-    let stderr = "";
-    let pending = "";
-    let settled = false;
-    const finish = (r: DiarizeRunResult) => { if (!settled) { settled = true; resolve(r); } };
+  const fail = (error: string): DiarizeRunResult => ({ ok: false, spans: [], error });
+  if (opts.signal?.aborted) return Promise.resolve(fail("cancelled"));
+  return new Promise(resolve => {
     let child: ChildProcessByStdio<null, Readable, Readable>;
     try {
       child = spawn(binary, diarizeArgs(input), {
         env: diarizeEnv(binary, platform, opts.env ?? process.env),
-        stdio: ["ignore", "pipe", "pipe"],
-        windowsHide: true,
+        cwd: (platform === "win32" ? win32 : posix).dirname(binary),
+        stdio: ["ignore", "pipe", "pipe"], windowsHide: true,
       });
-    } catch (err) {
-      finish({ ok: false, spans: [], error: (err as Error).message });
-      return;
-    }
-    const onAbort = () => child.kill();
+    } catch { resolve(fail("could not start the diarizer")); return; }
+    let stdout = "", pending = "", seen = 0, settled = false;
+    const finish = (result: DiarizeRunResult) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      opts.signal?.removeEventListener("abort", onAbort);
+      resolve(result);
+    };
+    const stop = (reason: string) => {
+      if (settled) return;
+      child.kill("SIGKILL");
+      finish(fail(reason));
+    };
+    const onAbort = () => stop("cancelled");
+    const timer = setTimeout(() => stop("diarization timed out"), Math.min(opts.timeoutMs ?? 300_000, 300_000));
     opts.signal?.addEventListener("abort", onAbort, { once: true });
-    child.stdout.on("data", (c: Buffer) => { stdout += c.toString("utf8"); });
-    child.stderr.on("data", (c: Buffer) => {
-      const text = c.toString("utf8");
-      stderr = (stderr + text).slice(-4000);
-      pending += text;
-      let nl = pending.indexOf("\n");
-      while (nl >= 0) {
-        const p = parseDiarizeProgress(pending.slice(0, nl));
-        if (p !== null) opts.onProgress?.(p);
-        pending = pending.slice(nl + 1);
-        nl = pending.indexOf("\n");
+    const bounded = (chunk: Buffer) => {
+      seen += chunk.byteLength;
+      if (seen > 1024 * 1024) stop("diarizer output exceeded its limit");
+      return !settled;
+    };
+    child.stdout.on("data", (chunk: Buffer) => { if (bounded(chunk)) stdout += chunk.toString("utf8"); });
+    child.stderr.on("data", (chunk: Buffer) => {
+      if (!bounded(chunk)) return;
+      const lines = (pending + chunk.toString("utf8")).split("\n");
+      pending = lines.pop() ?? "";
+      if (pending.length > 16_384) { stop("diarizer output exceeded its limit"); return; }
+      for (const line of lines) {
+        const progress = parseDiarizeProgress(line);
+        if (progress !== null) opts.onProgress?.(progress);
       }
     });
-    child.on("error", (err) => finish({ ok: false, spans: [], error: err.message }));
-    child.on("exit", (code) => {
-      opts.signal?.removeEventListener("abort", onAbort);
-      if (opts.signal?.aborted) { finish({ ok: false, spans: [], error: "cancelled" }); return; }
-      if (code !== 0) { finish({ ok: false, spans: [], error: `the diarizer exited with code ${code ?? "null"}: ${stderr.trim().split("\n").pop() ?? ""}` }); return; }
-      finish({ ok: true, spans: parseDiarizeOutput(stdout) });
-    });
+    child.on("error", () => finish(fail("could not run the diarizer")));
+    child.on("close", code => finish(code === 0 ? { ok: true, spans: parseDiarizeOutput(stdout) } : fail("the diarizer did not complete")));
+    if (opts.signal?.aborted) onAbort();
   });
 }

@@ -323,6 +323,8 @@ W33.3 brings the embedded IPv4 checks from upstream #2022. The fork additionally
 
 W33.4 ports upstream #2131. The fork checks reply attachments against the same protected files and read scope as other file readers at dispatch, then uploads from the admitted real path on Telegram and Discord. Channel egress grants and size limits apply at delivery. [Reply attachment boundaries](../../src/tools/README.md).
 
+W39.1 ports upstream #2114. Speaker diarization runs locally on an explicitly selected recording after operator installation and verification of the pinned engine and models. [Diarization and read scope](../../src/tools/audio/README.md#speaker-diarization-ato-2514).
+
 B7b1 imports upstream #1714 gzip sitemaps and start redirects. A start move that changes host requires both the site-name check and the exact validated public DNS address set of the start host. On the current host, public DNS rotation is allowed; every request/retry still rejects an entire answer containing a private address and pins curl to the freshly checked public set. Every URL passes offline, organization policy, project egress and URL-data consent before transport, including robots, sitemap and cached-page reuse. Sitemap admission is capped at 2,000,000 decompressed bytes. Automatic crawl JavaScript rendering remains deferred. [Review](../reviews/b7b1-crawl.md), [review corrections](../reviews/b7b1-review-followup.md).
 
 ## Folder constraints for confidential data

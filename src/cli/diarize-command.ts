@@ -1,9 +1,16 @@
 import { existsSync, statSync } from "node:fs";
-import { getConfig } from "../config/index.js";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { isOfflineNetwork } from "../llm/offline-network.js";
+import { AGENT_TOOL_CHILD_ENV } from "../sandbox/command-env.js";
+import { withAsyncFileLock } from "../session/project-lock.js";
+import { prepareDiarizeRecording, type DiarizeAdmission } from "../tools/audio/diarize-recording.js";
+import { getConfig, getStateSecretDirectories, getStateSecretPaths } from "../config/index.js";
 import {
   installDiarizeEngine,
   installDiarizeModel,
   removeDiarize,
+  verifyDiarizeInstall,
   type DiarizeInstallDeps,
 } from "../tools/audio/diarize-install.js";
 import {
@@ -20,11 +27,8 @@ import { runDiarize, type DiarizeRunResult } from "../tools/audio/diarize-run.js
 /**
  * `atomic-agent diarize status|install|run|remove` (ATO-2514): who spoke
  * when in a recording, on this computer, with sherpa-onnx. `install` is the
- * first-use download (the pinned build and two models, about 55 to 65 MB,
- * see diarize-release.ts); the desktop runs it when the person turns
- * "Tell speakers apart" on or records a meeting with it on, so running it
- * is the go-ahead and it does not ask again. `run` reads a 16 kHz mono WAV
- * and prints the speaker turns. `--json` prints one JSON object per line.
+ * explicit operator download. Run checks the installation and reads a private
+ * snapshot of the admitted WAV. JSON output contains progress and speaker turns.
  */
 const HELP = [
   "Usage: atomic-agent diarize <status|install|run|remove> [options]",
@@ -45,6 +49,8 @@ export interface DiarizeCommandDeps {
   install?: DiarizeInstallDeps;
   signal?: AbortSignal;
   run?: typeof runDiarize;
+  verify?: typeof verifyDiarizeInstall;
+  admission?: () => Omit<DiarizeAdmission, "signal">;
 }
 
 /** Installed means the CLI is there and both models have their full size. */
@@ -71,9 +77,17 @@ export async function diarizeCommand(args: string[], deps: DiarizeCommandDeps = 
     write(`${HELP}\n`);
     return sub ? 0 : 2;
   }
-  const dataDir = (deps.dataDir ?? (() => getConfig().paths.localModelsDataDir))();
   const json = rest.includes("--json");
   const out = (obj: Record<string, unknown>, text: string) => write(json ? `${JSON.stringify(obj)}\n` : `${text}\n`);
+  const error = (code: string, message: string): number => {
+    out({ type: "error", code, message }, message);
+    return 1;
+  };
+  if (!["status", "install", "run", "remove"].includes(sub)) { write(HELP + "\n"); return 2; }
+  if (sub !== "status" && process.env[AGENT_TOOL_CHILD_ENV] !== undefined) return error("operator-required", "Run diarize directly as the operator.");
+  if (sub === "install" && isOfflineNetwork()) return error("offline", "Offline mode prevents installation.");
+  if (deps.signal?.aborted) return error("cancelled", "Cancelled.");
+  const dataDir = (deps.dataDir ?? (() => getConfig().paths.localModelsDataDir))();
   const supported = diarizeAssetFor(platform, arch) !== null;
 
   if (sub === "status") {
@@ -88,13 +102,14 @@ export async function diarizeCommand(args: string[], deps: DiarizeCommandDeps = 
     return 0;
   }
 
-  if (sub === "remove") {
+  async function remove() {
     await removeDiarize(dataDir);
     out({ type: "removed" }, "Speaker diarization removed.");
     return 0;
   }
 
   const controller = new AbortController();
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(sub === "install" ? 600_000 : 300_000)]);
   async function install(): Promise<number> {
     const asset = diarizeAssetFor(platform, arch);
     if (!asset) {
@@ -111,7 +126,7 @@ export async function diarizeCommand(args: string[], deps: DiarizeCommandDeps = 
       out({ type: "progress", item, fraction, totalBytes: total }, `${item}: ${Math.round(fraction * 100)}%`);
     };
     try {
-      const opts = { signal: controller.signal, deps: deps.install, onProgress: (p: { item: string; transferred: number }) => progress(p.item, p.transferred) };
+      const opts = { signal, deps: deps.install, onProgress: (p: { item: string; transferred: number }) => progress(p.item, p.transferred) };
       const binary = await installDiarizeEngine(dataDir, asset, platform, opts);
       doneBytes += asset.sizeBytes;
       for (const m of DIARIZE_MODELS) {
@@ -120,10 +135,8 @@ export async function diarizeCommand(args: string[], deps: DiarizeCommandDeps = 
       }
       out({ type: "done", binary }, `Ready: ${binary}`);
       return 0;
-    } catch (err) {
-      const message = (err as Error).message;
-      out({ type: "error", code: controller.signal.aborted ? "cancelled" : "download", message }, `Download failed: ${message}`);
-      return 1;
+    } catch {
+      return error(signal.aborted ? "cancelled" : "download", "Installation failed or was cancelled.");
     }
   }
 
@@ -140,12 +153,25 @@ export async function diarizeCommand(args: string[], deps: DiarizeCommandDeps = 
       out({ type: "error", code: "not-installed", message: "run `atomic-agent diarize install` first" }, "Not installed: run `atomic-agent diarize install` first.");
       return 1;
     }
+    const asset = diarizeAssetFor(platform, arch);
+    if (!asset || !await (deps.verify ?? verifyDiarizeInstall)(dataDir, asset, signal)) {
+      return error("integrity", "The installation failed verification. Run diarize install.");
+    }
+    const admission = deps.admission?.() ?? (() => {
+      const config = getConfig();
+      return { cwd: process.cwd(), scope: config.agent.readScope, secrets: {
+        stateDir: config.paths.stateDir, files: getStateSecretPaths(config.paths),
+        secretDirectories: getStateSecretDirectories(config.paths.stateDir),
+      } };
+    })();
+    const recording = await prepareDiarizeRecording(wav, { ...admission, signal });
+    try {
     const res: DiarizeRunResult = await (deps.run ?? runDiarize)(managedDiarizeBinary(dataDir, platform), {
       segmentation: diarizeModelPath(dataDir, diarizeModel("segmentation")),
       embedding: diarizeModelPath(dataDir, diarizeModel("embedding")),
-      wav,
+      wav: recording.path,
       ...(speakers !== undefined ? { speakers } : {}),
-    }, { signal: controller.signal, platform, onProgress: (fraction) => { if (json) out({ type: "progress", fraction }, ""); } });
+    }, { signal, platform, onProgress: (fraction) => { if (json) out({ type: "progress", fraction }, ""); } });
     if (!res.ok) {
       out({ type: "error", code: controller.signal.aborted ? "cancelled" : "run", message: res.error ?? "failed" }, `Diarization failed: ${res.error ?? "failed"}`);
       return 1;
@@ -155,18 +181,22 @@ export async function diarizeCommand(args: string[], deps: DiarizeCommandDeps = 
       res.spans.map((s) => `${s.start.toFixed(2)} -- ${s.end.toFixed(2)} speaker ${s.speaker + 1}`).join("\n") || "(no speech found)",
     );
     return 0;
+    } finally { await recording.release(); }
   }
 
-  deps.signal?.addEventListener("abort", () => controller.abort(), { once: true });
   const onSignal = (): void => controller.abort();
+  deps.signal?.addEventListener("abort", onSignal, { once: true });
   const own = deps.signal === undefined;
   if (own) { process.on("SIGTERM", onSignal); process.on("SIGINT", onSignal); }
   try {
-    if (sub === "install") return await install();
-    if (sub === "run") return await run();
-    write(`unknown diarize command "${sub}"\n\n${HELP}\n`);
-    return 2;
+    await mkdir(dataDir, { recursive: true, mode: 0o700 });
+    const result = await withAsyncFileLock(join(dataDir, ".diarize.lock"), sub === "install" ? install : sub === "remove" ? remove : run,
+      { waitMs: 0, staleMs: 3_600_000 });
+    return result.ok ? result.value : error("busy", "Another diarization operation is active.");
+  } catch {
+    return error(signal.aborted ? "cancelled" : "failed", "Diarization did not complete. Check the recording, read permissions and installation.");
   } finally {
+    deps.signal?.removeEventListener("abort", onSignal);
     if (own) { process.off("SIGTERM", onSignal); process.off("SIGINT", onSignal); }
   }
 }

@@ -36,11 +36,11 @@ describe("sherpa-onnx diarizer output (ATO-2514)", () => {
 
   it("puts the build's bin and lib folders on each OS's library path", () => {
     const mac = diarizeEnv("/d/v1/bin/sherpa-onnx-offline-speaker-diarization", "darwin", { DYLD_LIBRARY_PATH: "/old" });
-    expect(mac.DYLD_LIBRARY_PATH).toBe("/d/v1/bin:/d/v1/lib:/old");
+    expect(mac.DYLD_LIBRARY_PATH).toBe("/d/v1/bin:/d/v1/lib");
     const linux = diarizeEnv("/d/v1/bin/sherpa-onnx-offline-speaker-diarization", "linux", {});
     expect(linux.LD_LIBRARY_PATH).toBe("/d/v1/bin:/d/v1/lib");
     const win = diarizeEnv("C:/d/v1/bin/sherpa-onnx-offline-speaker-diarization.exe", "win32", { PATH: "C:/Windows" });
     expect(win.PATH).toBeUndefined();
-    expect(win.Path).toBe("C:/d/v1/bin;C:/d/v1/lib;C:/Windows");
+    expect(win.Path).toBe("C:\\d\\v1\\bin;C:\\d\\v1\\lib;C:\\Windows\\System32");
   });
 });

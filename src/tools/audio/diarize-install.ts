@@ -1,174 +1,137 @@
 import { execFile } from "node:child_process";
-import { chmod, mkdir, readdir, rename, rm, stat } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { createHash } from "node:crypto";
+import { lstat, mkdir, mkdtemp, readdir, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { basename, join, relative, win32 } from "node:path";
+import { promisify } from "node:util";
 import { downloadFile } from "../../local-llm/downloads/download-file.js";
-import {
-  DIARIZE_BINARY,
-  DIARIZE_RELEASE,
-  diarizeAssetUrl,
-  diarizeDir,
-  diarizeModelPath,
-  managedDiarizeBinary,
-  managedDiarizeDir,
-  type DiarizeAsset,
-  type DiarizeModel,
-} from "./diarize-release.js";
-import { sha256File } from "./whisper-install.js";
-
-/**
- * First-use downloads for speaker diarization (ATO-2514): the pinned
- * sherpa-onnx build and its two models, each through the agent's resumable
- * `downloadFile` and checked against its published SHA-256 before it is
- * used, like whisper.cpp (whisper-install.ts). The release is a `.tar.bz2`,
- * which the agent's own tar code cannot read (gzip only), so it is unpacked
- * by the system `tar` (bsdtar on macOS and Windows 10+, GNU tar on Linux),
- * only after the digest matched, into a staging folder renamed into place.
- */
+import { isOfflineNetwork } from "../../llm/offline-network.js";
+import { readAdmittedFile } from "../read-scope/read-admitted-file.js";
+import { DIARIZE_MEMBERS, type DiarizeMember } from "./diarize-members.js";
+import { DIARIZE_MODELS, diarizeAssetUrl, diarizeDir, diarizeModelPath, managedDiarizeBinary, managedDiarizeDir, type DiarizeAsset, type DiarizeModel } from "./diarize-release.js";
 
 export type DiarizeDownloadItem = "engine" | "segmentation" | "embedding";
-
-export interface DiarizeInstallProgress {
-  item: DiarizeDownloadItem;
-  transferred: number;
-  total: number;
-}
-
+export interface DiarizeInstallProgress { item: DiarizeDownloadItem; transferred: number; total: number }
 export interface DiarizeInstallDeps {
   download?: (url: string, dest: string, opts: { signal: AbortSignal; onProgress: (transferred: number, total: number) => void }) => Promise<void>;
-  hashFile?: (path: string) => Promise<string>;
-  /** Unpacks a `.tar.bz2` into `destDir`. */
-  extract?: (archive: string, destDir: string) => Promise<void>;
+  /** Inert fixtures supply their own cryptographic manifest and member reader. */
+  members?: readonly DiarizeMember[];
+  readMember?: (archive: string, name: string, limit: number, signal: AbortSignal) => Promise<Buffer>;
 }
-
 export interface DiarizeInstallOptions {
   signal: AbortSignal;
   onProgress?: (p: DiarizeInstallProgress) => void;
   deps?: DiarizeInstallDeps;
 }
+const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+const missing = (e: unknown) => (e as NodeJS.ErrnoException)?.code === "ENOENT";
 
-const defaultDownload: NonNullable<DiarizeInstallDeps["download"]> = (url, dest, opts) =>
-  downloadFile(url, dest, { signal: opts.signal, onProgress: (_percent, transferred, total) => opts.onProgress(transferred, total) });
-
-const defaultExtract: NonNullable<DiarizeInstallDeps["extract"]> = (archive, destDir) =>
-  new Promise((resolve, reject) => {
-    execFile("tar", ["-xjf", archive, "-C", destDir], { windowsHide: true, timeout: 300_000 }, (err) =>
-      err ? reject(new Error(`could not unpack ${basename(archive)}: ${err.message}`)) : resolve());
-  });
-
-async function findFile(root: string, name: string): Promise<string | null> {
-  const entries = await readdir(root, { withFileTypes: true });
-  for (const e of entries) if (e.isFile() && e.name === name) return join(root, e.name);
-  for (const e of entries) {
-    if (!e.isDirectory()) continue;
-    const hit = await findFile(join(root, e.name), name);
-    if (hit) return hit;
+async function canonicalDir(root: string, ...segments: string[]): Promise<string> {
+  await mkdir(root, { recursive: true, mode: 0o700 });
+  let current = await realpath(root);
+  for (const segment of segments) {
+    current = join(current, segment);
+    await mkdir(current, { mode: 0o700 }).catch(e => { if (e.code !== "EEXIST") throw e; });
+    if (!(await lstat(current)).isDirectory() || relative(current, await realpath(current))) throw new Error("Unsafe installation directory");
   }
-  return null;
+  return current;
 }
 
-async function verified(path: string, expected: string, what: string, hashFile: (p: string) => Promise<string>): Promise<void> {
-  const actual = await hashFile(path);
-  if (actual !== expected) {
-    await rm(path, { force: true });
-    throw new Error(`${what} did not match its published SHA-256 and was discarded (expected ${expected.slice(0, 12)}…, got ${actual.slice(0, 12)}…)`);
-  }
+async function matches(path: string, bytes: number, digest: string, signal: AbortSignal): Promise<boolean> {
+  signal.throwIfAborted();
+  try {
+    const info = await lstat(path);
+    if (!info.isFile() || info.size !== bytes) return false;
+    return sha256(await readAdmittedFile(path, bytes, signal)) === digest;
+  } catch (e) { signal.throwIfAborted(); if (missing(e)) return false; throw e; }
 }
 
-/** The release carries ~60 example CLIs; only the diarizer and the libraries are kept. */
-export function isUnusedTool(name: string, platform: NodeJS.Platform): boolean {
-  const keep = platform === "win32" ? `${DIARIZE_BINARY}.exe` : DIARIZE_BINARY;
-  if (name === keep || !name.startsWith("sherpa-onnx")) return false;
-  return !/\.(dll|so(\.\d+)*|dylib|lib)$/i.test(name);
+const defaultDownload: NonNullable<DiarizeInstallDeps["download"]> = (url, dest, options) =>
+  downloadFile(url, dest, { signal: options.signal, connections: 1, onProgress: (_pct, count, total) => options.onProgress(count, total) });
+
+async function downloadVerified(dest: string, item: DiarizeDownloadItem, url: string, size: number, digest: string, opts: DiarizeInstallOptions) {
+  if (isOfflineNetwork()) throw new Error("Offline mode prevents installation");
+  const exceeded = new AbortController();
+  const signal = AbortSignal.any([opts.signal, exceeded.signal]);
+  signal.throwIfAborted();
+  await (opts.deps?.download ?? defaultDownload)(url, dest, { signal, onProgress: (transferred, total) => {
+    if (transferred > size || total > size) { exceeded.abort(); return; }
+    opts.onProgress?.({ item, transferred, total: size });
+  } });
+  signal.throwIfAborted();
+  if (!await matches(dest, size, digest, signal)) throw new Error("Download failed the size or SHA-256 check");
 }
 
-async function tidy(dir: string, platform: NodeJS.Platform): Promise<void> {
-  const bin = join(dir, "bin");
-  for (const e of await readdir(bin, { withFileTypes: true }).catch(() => [])) {
-    if (e.isFile() && isUnusedTool(e.name, platform)) await rm(join(bin, e.name), { force: true });
-  }
-  if (platform === "win32") return;
-  // tar keeps modes, but a umask or a copied folder may not: the CLI and its libraries must run.
-  for (const sub of ["bin", "lib"]) {
-    for (const e of await readdir(join(dir, sub), { withFileTypes: true }).catch(() => [])) {
-      if (e.isFile()) await chmod(join(dir, sub, e.name), 0o755).catch(() => undefined);
+const exec = promisify(execFile);
+/** System tar writes one pinned member to stdout. Archive paths and links never write into the filesystem. */
+const readMember: NonNullable<DiarizeInstallDeps["readMember"]> = async (archive, name, limit, signal) => {
+  const system = process.env.SystemRoot ?? "C:\\Windows";
+  const windows = process.platform === "win32";
+  const tar = windows ? win32.join(system, "System32", "tar.exe") : "/usr/bin/tar";
+  const env = windows ? { SystemRoot: system, Path: win32.join(system, "System32") } : { PATH: "/usr/bin:/bin", LC_ALL: "C" };
+  const { stdout } = await exec(tar, ["-xOjf", archive, name], { env, signal, maxBuffer: limit + 1, timeout: 60_000, killSignal: "SIGKILL", windowsHide: true, encoding: "buffer" });
+  return stdout;
+};
+
+async function verifiedEngine(dir: string, members: readonly DiarizeMember[], signal: AbortSignal): Promise<boolean> {
+  try {
+    for (const sub of ["bin", "lib"]) {
+      const expected = new Set(members.filter(([path]) => path.startsWith(sub + "/")).map(([path]) => basename(path)));
+      const entries = await readdir(join(dir, sub), { withFileTypes: true });
+      if (entries.length !== expected.size || entries.some(e => !e.isFile() || !expected.has(e.name))) return false;
     }
-  }
+    for (const [path, size, hash] of members) if (!await matches(join(dir, path), size, hash, signal)) return false;
+    return true;
+  } catch (e) { if (missing(e)) return false; throw e; }
 }
 
-/**
- * Download, verify and unpack the pinned build into
- * `<models dir>/diarize/bin/<tag>/`. Returns the CLI's path; a build
- * already there is returned as is.
- */
-export async function installDiarizeEngine(
-  localModelsDataDir: string,
-  asset: DiarizeAsset,
-  platform: NodeJS.Platform,
-  options: DiarizeInstallOptions,
-): Promise<string> {
-  const bin = managedDiarizeBinary(localModelsDataDir, platform);
-  try {
-    if ((await stat(bin)).isFile()) return bin;
-  } catch {
-    /* not there yet */
-  }
-  const download = options.deps?.download ?? defaultDownload;
-  const hashFile = options.deps?.hashFile ?? sha256File;
-  const extract = options.deps?.extract ?? defaultExtract;
-  const finalDir = managedDiarizeDir(localModelsDataDir);
-  const root = dirname(finalDir);
-  await mkdir(root, { recursive: true });
-  const archive = join(root, asset.name);
-  const staging = join(root, `${DIARIZE_RELEASE.tag}.staging-${process.pid}`);
-  try {
-    await download(diarizeAssetUrl(asset), archive, {
-      signal: options.signal,
-      onProgress: (transferred, total) => options.onProgress?.({ item: "engine", transferred, total: total || asset.sizeBytes }),
-    });
-    await verified(archive, asset.sha256, `The speaker diarization download (${asset.name})`, hashFile);
-    await rm(staging, { recursive: true, force: true });
-    await mkdir(staging, { recursive: true });
-    await extract(archive, staging);
-    const found = await findFile(staging, basename(bin));
-    if (!found) throw new Error(`${basename(bin)} was not in ${asset.name}`);
-    if (basename(dirname(found)) !== "bin") throw new Error(`${asset.name} is not laid out as bin/ and lib/`);
-    await rm(finalDir, { recursive: true, force: true });
-    await rename(dirname(dirname(found)), finalDir);
-    await tidy(finalDir, platform);
-    return bin;
-  } finally {
-    await rm(staging, { recursive: true, force: true }).catch(() => undefined);
-    await rm(archive, { force: true }).catch(() => undefined);
-  }
+export async function verifyDiarizeInstall(data: string, asset: DiarizeAsset, signal: AbortSignal): Promise<boolean> {
+  const root = await realpath(data);
+  if (!await verifiedEngine(managedDiarizeDir(root), DIARIZE_MEMBERS[asset.name]!, signal)) return false;
+  for (const model of DIARIZE_MODELS) if (!await matches(diarizeModelPath(root, model), model.sizeBytes, model.sha256, signal)) return false;
+  return true;
 }
 
-/** Download and verify one model into `<models dir>/diarize/`; a complete file already there is kept. */
-export async function installDiarizeModel(
-  localModelsDataDir: string,
-  model: DiarizeModel,
-  options: DiarizeInstallOptions,
-): Promise<string> {
-  const path = diarizeModelPath(localModelsDataDir, model);
+export async function installDiarizeEngine(data: string, asset: DiarizeAsset, platform: NodeJS.Platform, opts: DiarizeInstallOptions): Promise<string> {
+  const root = await canonicalDir(data, "diarize", "bin");
+  const target = managedDiarizeDir(await realpath(data));
+  const binary = managedDiarizeBinary(await realpath(data), platform);
+  const members = opts.deps?.members ?? DIARIZE_MEMBERS[asset.name];
+  if (!members?.length) throw new Error("Unrecognized diarizer release");
+  if (await verifiedEngine(target, members, opts.signal)) return binary;
+  const staging = await mkdtemp(join(root, ".install-"));
+  const ready = join(staging, "ready"), backup = join(staging, "old");
   try {
-    if ((await stat(path)).size === model.sizeBytes) return path;
-  } catch {
-    /* not there yet */
-  }
-  const download = options.deps?.download ?? defaultDownload;
-  const hashFile = options.deps?.hashFile ?? sha256File;
-  await mkdir(diarizeDir(localModelsDataDir), { recursive: true });
-  // Beside the final name, renamed only once verified: the lookup never sees a half file.
-  const pending = `${path}.download`;
-  await download(model.url, pending, {
-    signal: options.signal,
-    onProgress: (transferred, total) => options.onProgress?.({ item: model.role, transferred, total: total || model.sizeBytes }),
-  });
-  await verified(pending, model.sha256, `The speaker model ${model.file}`, hashFile);
-  await rename(pending, path);
-  return path;
+    const archive = join(staging, "archive");
+    await downloadVerified(archive, "engine", diarizeAssetUrl(asset), asset.sizeBytes, asset.sha256, opts);
+    await mkdir(join(ready, "bin"), { recursive: true, mode: 0o700 });
+    await mkdir(join(ready, "lib"), { mode: 0o700 });
+    for (const [path, size, hash] of members) {
+      opts.signal.throwIfAborted();
+      const name = asset.name.slice(0, -".tar.bz2".length) + "/" + path;
+      const bytes = await (opts.deps?.readMember ?? readMember)(archive, name, size, opts.signal);
+      if (bytes.length !== size || sha256(bytes) !== hash) throw new Error("Archive member failed the size or SHA-256 check");
+      await writeFile(join(ready, path), bytes, { mode: 0o700, flag: "wx" });
+    }
+    opts.signal.throwIfAborted();
+    let hadTarget = true;
+    try { await rename(target, backup); } catch (e) { if (!missing(e)) throw e; hadTarget = false; }
+    try { await rename(ready, target); } catch (e) { if (hadTarget) await rename(backup, target); throw e; }
+    return binary;
+  } finally { await rm(staging, { recursive: true, force: true }); }
 }
 
-/** The engine and the models are deleted (Settings' Remove). */
-export async function removeDiarize(localModelsDataDir: string): Promise<void> {
-  await rm(diarizeDir(localModelsDataDir), { recursive: true, force: true });
+export async function installDiarizeModel(data: string, model: DiarizeModel, opts: DiarizeInstallOptions): Promise<string> {
+  const root = await canonicalDir(data, "diarize"), target = join(root, model.file);
+  if (await matches(target, model.sizeBytes, model.sha256, opts.signal)) return target;
+  const staging = await mkdtemp(join(root, ".model-"));
+  try {
+    const pending = join(staging, "model");
+    await downloadVerified(pending, model.role, model.url, model.sizeBytes, model.sha256, opts);
+    await rename(pending, target);
+    return target;
+  } finally { await rm(staging, { recursive: true, force: true }); }
+}
+
+export async function removeDiarize(data: string): Promise<void> {
+  await rm(diarizeDir(data), { recursive: true, force: true });
 }
