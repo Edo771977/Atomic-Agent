@@ -3,7 +3,7 @@ import { executeStep } from "../step-executor.js";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { compressToolResult } from "../../compressor/result-compressor.js";
 import { SlotManager } from "../../llm/slot-manager.js";
-import { PLAIN_INSTRUCT_PROFILE } from "../../llm/model-profile.js";
+import { PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE, type ModelProfile } from "../../llm/model-profile.js";
 import { createEmptySessionState } from "../../session/session-state.js";
 import type { CompletionResult, ToolCallTransport } from "../../llm/provider/completion-types.js";
 
@@ -16,7 +16,7 @@ function completion(content: string, extra: Partial<CompletionResult> = {}): Com
     cacheHitTokens: 0, slotId: -1, modelId: "inert-fixture", ...extra };
 }
 
-async function run(content: string, transport: ToolCallTransport, grammarSkipped = false, extra: Partial<CompletionResult> = {}) {
+async function run(content: string, transport: ToolCallTransport, grammarSkipped = false, extra: Partial<CompletionResult> = {}, profile: ModelProfile = PLAIN_INSTRUCT_PROFILE) {
   const registry = new ToolRegistry();
   for (const name of ["test.noop", "reply", "finish"]) registry.register({
     name, description: "inert fixture", readonly: true,
@@ -29,13 +29,29 @@ async function run(content: string, transport: ToolCallTransport, grammarSkipped
     toolDescriptors: [], skillCatalog: [], stepIndex: 0, signal: new AbortController().signal,
     capabilities: { platform: "darwin", arch: "arm64", browserChannel: "chrome", workingDir: "/fixture",
       hasClipboard: false, hasWmctrl: false, hasNotifications: false },
-  }, { registry, slotManager: new SlotManager(1), profile: PLAIN_INSTRUCT_PROFILE,
+  }, { registry, slotManager: new SlotManager(1), profile,
     toolTransport: transport, toolCallAdapter: null, supportsSlotAffinity: false,
     grammar: 'root ::= "fixture"', llmComplete: provider });
   return { outcome, dispatch, provider };
 }
 
 describe("tagged call text stays outside dispatch", () => {
+  for (const transport of ["grammar", "native_tools"] as const) for (const skipped of [false, true]) {
+    for (const closed of [false, true]) it(`holds raw tags before Qwen reasoning extraction (${transport}, skipped=${skipped}, closed=${closed})`, async () => {
+      const content = `${transport === "native_tools" ? "<think>\n" : ""}Plan:\n<tool_call>\n[{"tool":"test.noop","args":{}}]${closed ? "\n</tool_call>" : ""}`;
+      const { outcome, dispatch } = await run(content, transport, skipped, {}, QWEN_THINK_PROFILE);
+      expect(outcome.terminal).toBeNull();
+      expect(dispatch).not.toHaveBeenCalled();
+      expect(outcome.trimmedBatchNotice).toContain("<tool_call>");
+    });
+    it(`ignores a tagged example wholly inside explicitly closed Qwen reasoning (${transport}, skipped=${skipped})`, async () => {
+      const content = `<think>\n${unknownBlock}\n</think>\n[{"tool":"reply","args":{"text":"Answer."}}]`;
+      const { outcome, dispatch } = await run(content, transport, skipped, {}, QWEN_THINK_PROFILE);
+      expect(outcome.terminal).toBe("turn");
+      expect(dispatch.mock.calls.map(([name]) => name)).toEqual(["reply"]);
+      expect(outcome.toolCalls[0]?.args.text).toBe("Answer.");
+    });
+  }
   for (const transport of ["grammar", "native_tools"] as const) {
     it.each([
       `\`\`\`\`xml\n${unknownBlock}\n\`\`\``,

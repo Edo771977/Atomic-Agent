@@ -5,7 +5,7 @@ import type { StepContext, StepDependencies } from "./step-contract.js";
 import type { CompletionResult } from "../../llm/llama-server-client.js";
 import type { FabricatedToolTranscript } from "../../llm/index.js";
 import { detectFabricatedToolTranscript, detectTaggedToolCallText } from "../../llm/index.js";
-import { completionFreeText } from "./step-reasoning.js";
+import { completionFreeText, completionUnpeeledToolText } from "./step-reasoning.js";
 import type { ToolCallPayload, ToolCallBatch } from "../../llm/grammar/tool-call-grammar.js";
 import { closingReplyBatch, splitProgressNoteReply } from "../progress-note-reply.js";
 import type { BatchApprovalPosture } from "../tool-resource-class.js";
@@ -65,7 +65,7 @@ export function createStepBatchPolicy(
     const text = completionFreeText(result, deps.profile, assumesOpenReasoning(result));
     return (
       detectFabricatedToolTranscript(text) ??
-      detectTaggedToolCallText(text) ??
+      detectTaggedToolCallText(completionUnpeeledToolText(result, deps.profile, assumesOpenReasoning(result))) ??
       fabricationFromEarlyStop(result)
     );
   };
