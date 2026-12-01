@@ -52,6 +52,9 @@ export class FileTriggerManager {
   private chain: Promise<void> = Promise.resolve();
   private creationController = new AbortController();
   private retryPending = false;
+  // A timed-out stat/open can still occupy a native worker. Allow one retry
+  // alongside it, but never accumulate more work on the same stalled root.
+  private readonly pendingOpens = new Map<string, number>();
 
   constructor(private readonly options: FileTriggerManagerOptions) {
     this.definitions = { ...options.definitions };
@@ -160,6 +163,12 @@ export class FileTriggerManager {
       this.options.logger?.warn("file trigger refused", { trigger: name, path: cfg.path, reason: root.reason });
       return null;
     }
+    const pending = this.pendingOpens.get(root.path) ?? 0;
+    if (pending >= 2) {
+      this.retryPending = true;
+      return null;
+    }
+    this.pendingOpens.set(root.path, pending + 1);
     let watcher: FileTriggerWatcher | null = null;
     let result: FileTriggerWatcher | null = null;
     let finished = false;
@@ -201,7 +210,12 @@ export class FileTriggerManager {
         trigger: name,
         error: err instanceof Error ? err.message : String(err),
       });
-    }).finally(() => { finished = true; });
+    }).finally(() => {
+      finished = true;
+      const remaining = this.pendingOpens.get(root.path)! - 1;
+      if (remaining === 0) this.pendingOpens.delete(root.path);
+      else this.pendingOpens.set(root.path, remaining);
+    });
     try {
       await settleWithGrace(Promise.race([opening, cancelled]), FILE_TRIGGER_IO_GRACE_MS);
     } finally {

@@ -130,6 +130,27 @@ describe("file triggers across a leadership hand-over (ATO-2508)", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("bounds outstanding native operations when a root remains blocked across retries", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const w = world(); const a = w.processOn("A");
+    const originalStat = w.disk.fs.stat;
+    const outstanding: Array<(value: null) => void> = [];
+    w.disk.fs.stat = path => path === INBOX
+      ? new Promise(resolve => outstanding.push(resolve)) : originalStat(path);
+    for (let tick = 0; tick < 8; tick++) {
+      a.tick(); await settle(); await vi.advanceTimersByTimeAsync(2000);
+    }
+    expect(outstanding).toHaveLength(2);
+    w.disk.fs.stat = originalStat;
+    outstanding[0]!(null); await settle();
+    a.tick(); await settle();
+    expect(a.manager.activeNames()).toEqual(["inbox"]);
+    await a.scheduler.stop();
+    outstanding[1]!(null); await settle();
+    expect(a.release).toHaveBeenCalledOnce();
+    expect(a.watches).toHaveLength(1);
+  });
+
   it("bounds watcher opening and closes a handle returned after shutdown without delivering events", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     let finishOpen!: (handle: { close(): Promise<void> }) => void;
