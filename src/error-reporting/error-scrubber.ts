@@ -16,7 +16,7 @@ import { extractSubscriptionCliFailureTags } from "./subscription-cli-failure-ta
 import { extractGrammarFailureTags } from "./grammar-failure-tag.js";
 import { extractUpstreamErrorDetail } from "./upstream-error-detail.js";
 import { safeProviderErrorType } from "./provider-error-type.js";
-import { classifyFailureOwner, requestIsKnownCloud, type FailureOwner } from "./failure-owner.js";
+import { requestFailureOwner, type FailureOwner } from "./failure-owner.js";
 
 /** Neutral, transport-agnostic shape of a scrubbed error report. */
 export interface ScrubbedErrorEvent {
@@ -550,7 +550,7 @@ export function scrubError(
     event.upstreamErrorCode = detail.upstreamErrorCode;
   }
   if (opts.source === "llm_failure" && category !== "tool") {
-    const owner = classifyFailureOwner(httpStatus, detail.upstreamErrorCode, upstreamErrorType, requestIsKnownCloud(err, httpStatus));
+    const owner = requestFailureOwner(err, httpStatus);
     if (owner !== undefined) event.failureOwner = owner;
   }
   const llmFailureTags = sanitizeLlmFailureTags(opts.llmFailure);

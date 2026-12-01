@@ -22,6 +22,12 @@ describe("failure ownership at the privacy boundary", () => {
     });
     expect(scrubError(err, { source: "llm_failure" }).failureOwner).toBe("unknown");
   });
+  it.each([{ type: "authentication_error" }, { code: "unsupported_parameter" }])("isolates structured evidence from unrelated causes", body => {
+    const err = Object.assign(new Error("synthetic"), {
+      status: 400, url: "https://api.openai.com", cause: Object.assign(new Error("separate"), { status: 503, body }),
+    });
+    expect(scrubError(err, { source: "llm_failure" }).failureOwner).toBe("unknown");
+  });
   it("uses explicit structured provider evidence and status without inferring an account from prose", () => {
     const cloud = "https://api.openai.com/v1";
     expect(report(401, cloud).failureOwner).toBe("person");

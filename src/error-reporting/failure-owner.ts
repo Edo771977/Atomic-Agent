@@ -24,20 +24,38 @@ export function classifyFailureOwner(status: number | undefined, code: string | 
   return "unknown";
 }
 
-/** A missing URL, a custom hostname or contradictory routing evidence cannot prove a cloud account. */
-export function requestIsKnownCloud(err: unknown, status: number | undefined): boolean {
-  if (status === undefined) return false;
+/**
+ * A wrapper can carry a status while a different cause carries a body.
+ * Read each response's status, URL and structured fields from one object.
+ * Different destinations or statuses with their own URLs make ownership ambiguous.
+ */
+export function requestFailureOwner(err: unknown, status: number | undefined): FailureOwner | undefined {
+  const unknownOwner = classifyFailureOwner(status, undefined, undefined, false);
+  if (unknownOwner !== "unknown") return unknownOwner;
   let current = err;
-  let found = false;
+  let origin: string | undefined;
+  let owner: FailureOwner = "unknown";
   for (let depth = 0; depth < 5 && current !== null && typeof current === "object"; depth++) {
-    const { url, status: responseStatus, cause } = current as { url?: unknown; status?: unknown; cause?: unknown };
-    if (url !== undefined) {
-      if (typeof url !== "string" || !/^https?:\/\//i.test(url) || classifyTransportHost(url) !== "known_cloud") return false;
-      if (responseStatus !== undefined && responseStatus !== status) return false;
-      if (responseStatus === status) found = true;
+    const link = current as { url?: unknown; status?: unknown; body?: unknown; cause?: unknown };
+    if (link.url !== undefined) {
+      if (typeof link.url !== "string") return "unknown";
+      let url: URL;
+      try { url = new URL(link.url); } catch { return "unknown"; }
+      if (!["http:", "https:"].includes(url.protocol) || (origin !== undefined && origin !== url.origin)) return "unknown";
+      origin = url.origin;
+      if (link.status !== undefined && link.status !== status) return "unknown";
+      if (link.status === status) {
+        const body = link.body as { code?: unknown; type?: unknown; status?: unknown } | null;
+        const code = typeof body?.code === "string" ? body.code : typeof body?.status === "string" ? body.status : undefined;
+        const type = typeof body?.type === "string" ? body.type : undefined;
+        const candidate = classifyFailureOwner(status, code, type, classifyTransportHost(url.href) === "known_cloud");
+        if (candidate && candidate !== "unknown") {
+          if (owner !== "unknown" && owner !== candidate) return "unknown";
+          owner = candidate;
+        }
+      }
     }
-    if (cause === current) return false;
-    current = cause;
+    current = link.cause;
   }
-  return found && (current === null || typeof current !== "object");
+  return current === null || typeof current !== "object" ? owner : "unknown";
 }
