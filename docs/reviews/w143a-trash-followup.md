@@ -200,3 +200,42 @@ global-suite claim or timeout increase is made.
 | `npm run imports:check` | Pass: 2,857 modules, 11,987 local edges, zero cycles/exceptions |
 | `npm run typecheck:tests` | Pass after the final fixture edit: 5,750 roots, 135 test TSX, 665 existing debt diagnostics; no new errors/allowances |
 | `npm run docs:check` | Pass: 433 active files, 21 instruction files; links/metadata/pointers/archive coverage valid |
+
+## CI follow-up: rail-refresh fake store
+
+Linux CI on `a4570548102d7500416313a2b550772d4247e12e` failed the ordinary
+teardown/queue assertion in `chat-orchestrator-rail-refresh.test.ts`. B2 isolated
+the cause before author changes: original fork 7/8 passing, exact main
+`a2c13dfa107bc83f5676c4265df8038a31fed20c` 8/8 passing. The fake store omitted
+`hasSession`, called by the new pending-row admission check before the simulated
+close. Its missing-method notice remained in the feed and violated the existing
+quiet-teardown assertion. The failure was not established by assuming a fake
+problem from the assertion alone.
+
+B2 also supplied two passing probes with a genuinely closed SQLite store and
+correct queue draining. The author independently compared the unchanged test
+on detached fork/main copies and prepared a real-store probe outside this
+checkout; those results are recorded separately from the fake correction.
+The existing real closed-store test and every assertion remain unchanged.
+
+The authorized correction is one fake method, `hasSession: () => false`,
+consistent with this harness's in-memory chat and absent stored rows. Production,
+closed-handle recognition, error reporting, FIFO and admission guards are not
+changed. This is separate from the earlier steering fake fix. The 514-test
+integration and four static checks above remain historical results on the
+previous head; no broad rerun is claimed for this one-line test-only change.
+
+The focused file now passes **8/8** with all assertions retained
+(`w143a-rail-refresh-fixture-green.log`). The author's unchanged-fork and exact
+main runs are preserved in `w143a-rail-refresh-{fork,main}-baseline.log`.
+The independent author probe passes with native SQLite open before close and
+closed afterwards: `first` then `second` start, the parked queue drains to empty,
+the feed stays empty, rail repaint count stays at two, both tails log only the
+closed-handle debug diagnostic, and no unhandled rejection occurs
+(`w143a-rail-refresh-real-sqlite-clean-feed.log`). This probe uses the real store
+and does not simulate `hasSession`; it runs only in an external detached copy.
+The earlier minimal probe log is also preserved, including its two unrelated
+pre-close skills/plugin setup notices, which are absent from the completed
+hermetic probe. These are scoped teardown proofs, not a global production
+correctness claim. No other suite or static gate was repeated for this follow-up;
+the fake's one boolean-returning method introduces no type/interface change.
