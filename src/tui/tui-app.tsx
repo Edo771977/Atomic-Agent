@@ -1,3 +1,4 @@
+import type { QueueSnapshot } from "./queue-order.js";
 import { ContextChip } from "./context/context-chip.js";
 import { UsageReadout, usageReadoutLabel } from "./context/usage-readout.js";
 import {
@@ -319,6 +320,12 @@ export interface TuiAppCallbacks {
   onLastTurnRollbackRequested?(expect?: LastTurnRollbackOptions): LastTurnRollbackOutcome;
   /** Drop every message parked behind the running turn (`/queue clear`). */
   onQueueClearRequested?(): void;
+  /**
+   * Move parked message `from` to place `to`, 0-based (`/queue next`,
+   * `/queue move`, ATO-2476). False when the orchestrator's queue has no
+   * such message or place.
+   */
+  onQueueMoveRequested?(from: number, to: number, expected: QueueSnapshot): boolean;
   /**
    * Fold a message into the turn already running (`steer` mode). The
    * orchestrator falls back to the queue when the runtime refuses —
