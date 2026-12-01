@@ -4,7 +4,7 @@ import { posix, win32 } from "node:path";
 
 import type { SubscriptionCliName } from "../../../config/llm-config.js";
 import type { CliAdapterDescriptor } from "./cli-adapter-descriptor.js";
-import { compareCliVersions, minimumCliVersion, outdatedCliMessage } from "./cli-version-check.js";
+import { compareCliVersions, minimumCliVersion, outdatedCliMessage, parseCliVersion } from "./cli-version-check.js";
 import { resolveCliBinary } from "./resolve-cli-binary.js";
 import { runCliCommand, type CliRunner } from "./run-cli-completion.js";
 import { SubscriptionCliAuthError, SubscriptionCliNotInstalledError } from "./subscription-cli-errors.js";
@@ -148,7 +148,8 @@ export async function checkSubscriptionCli(
   if (report.version === null) return report;
   // ATO-1685: an old CLI fails our flags whatever its login says.
   const minimum = minimumCliVersion(adapter.cli, deps.platform ?? process.platform);
-  if (compareCliVersions(report.version, minimum) >= 0) return report;
+  const numericVersion = parseCliVersion(report.version);
+  if (numericVersion === null || compareCliVersions(numericVersion, minimum) >= 0) return report;
   const message = outdatedCliMessage(adapter.cli, adapter.productName, report.version, minimum);
   return { ...report, outdated: { minimum, message }, message: `${report.message} ${message}` };
 }

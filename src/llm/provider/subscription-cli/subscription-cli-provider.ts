@@ -154,10 +154,11 @@ export class SubscriptionCliProvider implements LlmProvider {
   }
 
   async complete(request: CompletionRequest): Promise<CompletionResult> {
-    this.refuseWhenOffline();
-    const verdict = await this.checkVersion();
+    const verdict = await this.preflight(request.signal);
     const staged = await this.stageSchema(request);
     try {
+      request.signal?.throwIfAborted();
+      this.refuseWhenOffline();
       const args = this.descriptor.completeArgs(
         this.argsInput(request, staged.path),
       );
@@ -209,8 +210,7 @@ export class SubscriptionCliProvider implements LlmProvider {
       return result;
     }
 
-    this.refuseWhenOffline();
-    const verdict = await this.checkVersion();
+    const verdict = await this.preflight(request.signal);
     const args = this.descriptor.streamArgs(this.argsInput(request));
     // A failed run's message gets the outdated sentence in front (ATO-1685).
     const lines = noteOutdatedOnThrow(
@@ -268,7 +268,7 @@ export class SubscriptionCliProvider implements LlmProvider {
   private checkVersion(): Promise<CliVersionVerdict | null> {
     const check = this.versionCheck;
     if (check === null) return Promise.resolve(null);
-    this.versionVerdict ??= check({
+    this.versionVerdict ??= Promise.resolve().then(() => check({
       cli: this.descriptor.cli,
       productName: this.descriptor.productName,
       binary: this.binary,
@@ -277,14 +277,36 @@ export class SubscriptionCliProvider implements LlmProvider {
       installHint: this.descriptor.installHint,
       authHint: this.descriptor.authHint,
       stripEnv: this.descriptor.billingEnvKeys,
-    }).then(
+    })).then(
       (verdict) => {
-        if (verdict.outdated && verdict.message) this.onNotice?.(verdict.message);
+        if (verdict.outdated && verdict.message) {
+          try { this.onNotice?.(verdict.message); } catch { /* advisory observer */ }
+        }
         return verdict;
       },
       () => null,
     );
     return this.versionVerdict;
+  }
+
+  private async preflight(signal?: AbortSignal): Promise<CliVersionVerdict | null> {
+    signal?.throwIfAborted();
+    this.refuseWhenOffline();
+    let onAbort: (() => void) | undefined;
+    try {
+      const canceled = new Promise<never>((_resolve, reject) => {
+        if (signal) {
+          onAbort = () => reject(signal.reason);
+          signal.addEventListener("abort", onAbort, { once: true });
+        }
+      });
+      const verdict = await Promise.race([this.checkVersion(), canceled]);
+      signal?.throwIfAborted();
+      this.refuseWhenOffline();
+      return verdict;
+    } finally {
+      if (onAbort) signal?.removeEventListener("abort", onAbort);
+    }
   }
 
   /**

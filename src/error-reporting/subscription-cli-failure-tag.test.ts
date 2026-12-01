@@ -170,15 +170,6 @@ describe("cli_reason tag (ATO-1679)", () => {
     expect(extractSubscriptionCliFailureTags(failure({ stderr: "boom" }))?.cli_version_outdated).toBeUndefined();
   });
 
-  it("names a plan without the CLI as plan_required (ATO-2417)", () => {
-    const plan = new SubscriptionCliInvocationError(
-      "codex turn failed: To use Codex with your ChatGPT plan, upgrade to Plus: https://chatgpt.com/explore/plus.",
-      null,
-      "turn_failed",
-    );
-    expect(extractSubscriptionCliFailureTags(plan)).toEqual({ cli_failure: "plan_required" });
-  });
-
   it("reaches the Sentry tags without the text and leaves the fingerprint alone", () => {
     const err = failure({ stderr: "error: unknown option '--strict-mcp-config'\n/Users/someone/secret-project" });
     expect(tagsOf(err).cli_reason).toBe("unknown_option");

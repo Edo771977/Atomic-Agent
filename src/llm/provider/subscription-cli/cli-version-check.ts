@@ -105,7 +105,7 @@ export interface CliVersionCheckInput {
 
 export type CliVersionCheck = (input: CliVersionCheckInput) => Promise<CliVersionVerdict>;
 
-/** One answer per CLI and binary for the life of the process. */
+/** Process-lifetime diagnostic cache; no credentials or raw CLI output are retained. */
 const verdicts = new Map<string, Promise<CliVersionVerdict>>();
 
 /**
@@ -114,7 +114,7 @@ const verdicts = new Map<string, Promise<CliVersionVerdict>>();
  * and the turn itself reports what is wrong.
  */
 export const checkCliVersionOnce: CliVersionCheck = (input) => {
-  const key = `${input.cli}\u0000${input.binary}`;
+  const key = JSON.stringify([input.cli, input.binary, input.cwd, input.platform ?? process.platform]);
   const cached = verdicts.get(key);
   if (cached) return cached;
   const verdict = readVerdict(input);
@@ -130,12 +130,19 @@ export function resetCliVersionChecks(): void {
 async function readVerdict(input: CliVersionCheckInput): Promise<CliVersionVerdict> {
   const minimum = minimumCliVersion(input.cli, input.platform ?? process.platform);
   const unknown: CliVersionVerdict = { version: null, minimum, outdated: false, message: null };
-  const timeoutMs = input.timeoutMs ?? CLI_VERSION_CHECK_TIMEOUT_MS;
+  const requested = input.timeoutMs ?? CLI_VERSION_CHECK_TIMEOUT_MS;
+  const timeoutMs = Number.isFinite(requested) && requested > 0
+    ? Math.min(requested, CLI_VERSION_CHECK_TIMEOUT_MS)
+    : CLI_VERSION_CHECK_TIMEOUT_MS;
+  const controller = new AbortController();
   let timer: NodeJS.Timeout | undefined;
-  // The runner has its own timeout and kills the child; this race is
-  // the promise that the turn is never held past the cap regardless.
+  // The shared deadline cancels the real runner too. A caller canceling
+  // its wait must not cancel the probe used by another live request.
   const capped = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), timeoutMs);
+    timer = setTimeout(() => {
+      resolve(null);
+      controller.abort();
+    }, timeoutMs);
     timer.unref?.();
   });
   try {
@@ -150,6 +157,8 @@ async function readVerdict(input: CliVersionCheckInput): Promise<CliVersionVerdi
         authHint: input.authHint,
         productName: input.productName,
         stripEnv: input.stripEnv,
+        subscriptionCli: input.cli,
+        signal: controller.signal,
       }),
       capped,
     ]);
@@ -180,7 +189,7 @@ async function readVerdict(input: CliVersionCheckInput): Promise<CliVersionVerdi
 export function noteOutdatedCli(err: unknown, verdict: CliVersionVerdict | null): unknown {
   if (!verdict?.outdated || verdict.message === null) return err;
   if (!(err instanceof SubscriptionCliInvocationError)) return err;
-  if (err.failureKind === "limit_reached" || err.failureKind === "plan_required") return err;
+  if (err.failureKind === "limit_reached") return err;
   Object.assign(err, { cliVersionOutdated: true });
   // `cli-exit-hint.ts` already said "may be older" for a refused flag.
   if (!err.message.includes("may be older than this version")) {
