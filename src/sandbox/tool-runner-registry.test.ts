@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { chmodSync, mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, closeSync, fstatSync, lstatSync, mkdtempSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { findToolRunner, writeToolRunnerRecord, type ToolRunnerRecord } from "./tool-runner-registry.js";
@@ -7,7 +7,8 @@ import type { ProcessIdentity } from "./tool-process-identity.js";
 
 vi.mock("node:fs", async importOriginal => {
   const fs = await importOriginal<typeof import("node:fs")>();
-  return { ...fs, readdirSync: vi.fn(fs.readdirSync) };
+  return { ...fs, readdirSync: vi.fn(fs.readdirSync), lstatSync: vi.fn(fs.lstatSync), openSync: vi.fn(fs.openSync),
+    fstatSync: vi.fn(fs.fstatSync), readFileSync: vi.fn(fs.readFileSync), closeSync: vi.fn(fs.closeSync) };
 });
 
 const roots: string[] = [];
@@ -122,4 +123,78 @@ it("strict discovery accepts an empty registry and an uncreated registry as veri
   for (const dir of [f.registry, join(f.root, "not-created")]) {
     expect(findToolRunner({ registryDirs: [dir], table: f.table, pid: 43, strictDiscovery: true })).toBeUndefined();
   }
+});
+
+const recordIO = { lstatSync, openSync, fstatSync, readFileSync, closeSync };
+it.each(Object.keys(recordIO) as Array<keyof typeof recordIO>)("strict record proof refuses %s I/O failure before metadata is returned", async operation => {
+  const f = fixture(); writeToolRunnerRecord(f.registry, f.record);
+  const options = { registryDirs: [f.registry], table: f.table, pid: 43, ownerOnly: () => true };
+  const actual = await vi.importActual<typeof import("node:fs")>("node:fs");
+  const fault = () => vi.mocked(recordIO[operation]).mockImplementationOnce((...args: unknown[]) => {
+    if (operation === "closeSync") actual.closeSync(args[0] as number);
+    throw Object.assign(new Error("injected record I/O failure"), { code: "EACCES" });
+  });
+  fault(); expect(findToolRunner(options)).toBeUndefined();
+  fault(); expect(() => findToolRunner({ ...options, strictDiscovery: true })).toThrow(/indeterminate/i);
+});
+
+it.each(["ENOENT", "EIO"])("strict record proof refuses an enumerated record whose open reports %s", code => {
+  const f = fixture(); writeToolRunnerRecord(f.registry, f.record);
+  const options = { registryDirs: [f.registry], table: f.table, pid: 43, ownerOnly: () => true };
+  const fault = () => vi.mocked(openSync).mockImplementationOnce(() => { throw Object.assign(new Error("injected record open failure"), { code }); });
+  fault(); expect(findToolRunner(options)).toBeUndefined();
+  fault(); expect(() => findToolRunner({ ...options, strictDiscovery: true })).toThrow(/indeterminate/i);
+});
+
+it.each(["malformed", "shape", "oversized", "not-file"])("strict record proof refuses unverifiable %s data without changing legacy handling", kind => {
+  const f = fixture(); const path = writeToolRunnerRecord(f.registry, f.record);
+  if (kind === "not-file") { rmSync(path); mkdirSync(path); }
+  else writeFileSync(path, kind === "malformed" ? "{" : kind === "shape" ? "null" : " ".repeat(65537));
+  const options = { registryDirs: [f.registry], table: f.table, pid: 43, ownerOnly: () => true };
+  expect(findToolRunner(options)).toBeUndefined();
+  expect(() => findToolRunner({ ...options, strictDiscovery: true })).toThrow(/indeterminate/i);
+});
+
+it.each(["directory", "record"])("strict record proof refuses a negative %s permission attestation", target => {
+  const f = fixture(); writeToolRunnerRecord(f.registry, f.record);
+  const options = { registryDirs: [f.registry], table: f.table, pid: 43, ownerOnly: (_path: string, directory: boolean) => directory !== (target === "directory") };
+  expect(findToolRunner(options)).toBeUndefined();
+  expect(() => findToolRunner({ ...options, strictDiscovery: true })).toThrow(/indeterminate/i);
+});
+
+it("strict record proof still permits verified stale records and an unrelated operator", () => {
+  const f = fixture(); writeToolRunnerRecord(f.registry, f.record);
+  const options = { registryDirs: [f.registry], table: f.table, pid: 43, strictDiscovery: true };
+  f.table.get(41)!.startTime = "boot:reused";
+  expect(findToolRunner(options)).toBeUndefined();
+  f.table.delete(41);
+  expect(findToolRunner(options)).toBeUndefined();
+  f.table.set(41, { pid: 41, ppid: 1, startTime: f.record.startTime, group: "41", session: "41" });
+  f.table.set(43, { pid: 43, ppid: 1, startTime: "boot:125", group: "90", session: "90" });
+  expect(findToolRunner({ ...options, platform: "linux" })).toBeUndefined();
+});
+
+it("strict record proof keeps positive containment even beside unverifiable metadata", () => {
+  const f = fixture(); writeToolRunnerRecord(f.registry, f.record);
+  writeFileSync(join(f.registry, `${"b".repeat(32)}.json`), "{", { mode: 0o600 });
+  expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "linux", strictDiscovery: true })).toEqual(f.record);
+});
+
+it.each(["missing-job", "invalid-job", "mismatched-job", "missing-private-group", "missing-own-group"])("strict record proof refuses incomplete containment data: %s", kind => {
+  const f = fixture();
+  if (kind === "invalid-job") f.record.job = "Local\\invalid";
+  if (kind === "mismatched-job") f.record.job = `Local\\atag-${"b".repeat(32)}`;
+  if (kind === "missing-private-group") { f.record.group = "90"; f.record.session = "90"; }
+  writeToolRunnerRecord(f.registry, f.record);
+  f.table.set(43, { pid: 43, ppid: 1, startTime: "boot:125", ...(kind === "missing-own-group" ? {} : { group: "90", session: "90" }) });
+  const options = { registryDirs: [f.registry], table: f.table, pid: 43, ownerOnly: () => true,
+    platform: (kind.includes("group") ? "linux" : "win32") as NodeJS.Platform, isInJob: () => false };
+  expect(findToolRunner(options)).toBeUndefined();
+  expect(() => findToolRunner({ ...options, strictDiscovery: true })).toThrow(/indeterminate/i);
+});
+
+it("strict record proof permits verified negative Windows Job membership", () => {
+  const f = fixture(); f.record.job = `Local\\atag-${f.record.executionId}`; writeToolRunnerRecord(f.registry, f.record);
+  f.table.get(43)!.ppid = 1;
+  expect(findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "win32", strictDiscovery: true, isInJob: () => false })).toBeUndefined();
 });

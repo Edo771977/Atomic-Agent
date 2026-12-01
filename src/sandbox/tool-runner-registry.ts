@@ -89,8 +89,9 @@ export function findToolRunner(options: {
   isInJob?: (pid: number, job: string) => boolean;
   /** Host-only seam for unavailable permission proof. */
   ownerOnly?: typeof ownerOnlyPath;
-  /** Negative authorization proof: enumeration errors except ENOENT must throw.
-   * Legacy callers retain best-effort initial enumeration unless opted in. */
+  /** Require complete negative proof from enumeration, records and attestation.
+   * An uncreated registry is absence; unreadable enumerated records are not.
+   * Legacy callers retain their existing handling unless opted in. */
   strictDiscovery?: boolean;
 } = {}): ToolRunnerRecord | undefined {
   const dirs = (options.registryDirs ?? [toolRunnerDiscoveryDir()]).filter(dir => {
@@ -125,33 +126,50 @@ export function findToolRunner(options: {
     if (!closest || depth < closest.depth || nestedJob) closest = { record, depth };
   };
   for (const dir of dirs) {
-    if (!permissions(dir, true)) continue;
+    if (!permissions(dir, true)) {
+      if (options.strictDiscovery) throw new Error("Tool runner directory attestation is indeterminate");
+      continue;
+    }
     for (const name of readdirSync(dir).filter(name => /^[a-f0-9]{32}\.json$/.test(name))) {
       let liveCandidate = false;
       try {
         const record = readRecord(join(dir, name));
-        if (!record || table.get(record.pid)?.startTime !== record.startTime) continue;
+        if (!record) {
+          if (options.strictDiscovery) throw new Error("Tool runner metadata is indeterminate");
+          continue;
+        }
+        if (table.get(record.pid)?.startTime !== record.startTime) continue;
         liveCandidate = true;
         // Reject stale identities before the expensive Windows ACL probe. The
         // parsed bytes are not authority until this permission check succeeds.
-        if (!permissions(join(dir, name), false)) continue;
+        if (!permissions(join(dir, name), false)) {
+          if (options.strictDiscovery) throw new Error("Tool runner record attestation is indeterminate");
+          continue;
+        }
+        if (options.strictDiscovery && platform === "win32" && record.job !== `Local\\atag-${record.executionId}`) {
+          throw new Error("Tool runner Job identity is indeterminate");
+        }
         if (platform === "win32" && record.job) {
           if ((options.isInJob ?? isProcessInToolJob)(pid, record.job)) accept(record);
           continue;
         }
         if (ancestors.has(record.pid)) { accept(record); continue; }
+        if (options.strictDiscovery && (record.group !== String(record.pid) && record.session !== String(record.pid) ||
+            typeof own?.group !== "string" || !own.group || typeof own.session !== "string" || !own.session)) {
+          throw new Error("Tool runner group/session identity is indeterminate");
+        }
         // Runner has its own session/group. Never match the agent's terminal group.
         if (record.group === String(record.pid) && own?.group === record.group ||
             record.session === String(record.pid) && own?.session === record.session) accept(record);
       } catch (error) {
-        // Metadata parsing is untrusted; containment probes for a verified live
-        // owner are authority checks and cannot turn errors into negative proof.
-        if (liveCandidate) { indeterminate = true; attestationError = error; }
+        // Strict negative proof cannot depend on liveness learned only after a
+        // successful read. Legacy callers keep their live-candidate behavior.
+        if (options.strictDiscovery || liveCandidate) { indeterminate = true; attestationError = error; }
       }
     }
   }
   // Keep positive evidence already collected before a cycle/depth boundary.
   // Incomplete traversal must never become permission to run as an operator.
-  if (!closest && indeterminate) throw new Error("Tool runner ancestry is indeterminate", { cause: attestationError });
+  if (!closest && indeterminate) throw new Error(options.strictDiscovery ? "Tool runner discovery is indeterminate" : "Tool runner ancestry is indeterminate", { cause: attestationError });
   return closest?.record;
 }
