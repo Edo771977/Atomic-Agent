@@ -23,18 +23,15 @@ export function looksLikeScriptCode(line: string): boolean {
   return SCRIPT_CODE_RE.test(line);
 }
 
-/**
- * Constructs that only a POSIX shell reads the way the model meant:
- * single quotes, `$` expansion (`$HOME`, `$(...)`), backticks, `~`,
- * `/dev/null`, `export`, a backslash-escaped space, and `;` as a command
- * separator (cmd.exe treats `;` as an argument delimiter, so `a; b`
- * would run `a` with `b` as its argument). A line free of these means
- * the same under `cmd.exe /c`: plain words, double quotes, `&&`, `|`.
- */
-const POSIX_ONLY_RE = /['$`~;]|\/dev\/null|(?:^|[&|(]\s*)export\s|\\ /;
-
-export function looksPosixOnly(line: string): boolean {
-  return POSIX_ONLY_RE.test(line);
+/** Windows recovery accepts plain argv words joined by pipes or conditional AND. */
+export function isPortableRecoveryLine(line: string): boolean {
+  return line.split(/&&|\|/).every((stage) => {
+    const words = stage.trim().split(/[ \t]+/);
+    const program = words[0] ?? "";
+    return /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(program)
+      && !["export", "set", "cd", "exit"].includes(program.toLowerCase())
+      && words.slice(1).every((word) => /^[A-Za-z0-9._:/-]+$/.test(word) && word !== "/dev/null");
+  }) && !/[\r\n]/.test(line);
 }
 
 /**
@@ -55,7 +52,7 @@ export function looksPosixOnly(line: string): boolean {
  *    form), so the guard sees the real binaries. Not when the line reads
  *    as Python / Node code. On Windows the line was written for `sh` and
  *    runs under `cmd.exe /c`, so it is read only when it uses nothing a
- *    POSIX shell reads differently (`looksPosixOnly`): `git status`,
+ *    POSIX shell reads differently (`isPortableRecoveryLine`): `git status`,
  *    `hostname`, `a && b`, `a | b` mean the same in both.
  *  - `[program, ...rest]` with a program that is not a flag (`-x`, or
  *    `/x` on Windows): the first token is the program.
@@ -80,7 +77,7 @@ export function recoverMissingShellCmd(
     const line = tokens[1]?.trim() ?? "";
     if (tokens.length !== 2 || line.length === 0) return null;
     if (looksLikeScriptCode(line)) return null;
-    if (platform === "win32" && looksPosixOnly(line)) return null;
+    if (platform === "win32" && !isPortableRecoveryLine(line)) return null;
     return { cmd: line, args: [], shellLine: true };
   }
   if (first.startsWith("-")) return null;

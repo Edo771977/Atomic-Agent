@@ -6,7 +6,7 @@ import type { ToolContext } from "../../tool-registry.js";
 import { ToolRegistry } from "../../tool-registry.js";
 import {
   looksLikeScriptCode,
-  looksPosixOnly,
+  isPortableRecoveryLine,
   markRecoveredResult,
   missingCmdNotice,
   recoverMissingShellCmd,
@@ -107,9 +107,13 @@ describe("recoverMissingShellCmd (#901)", () => {
     }
   });
 
+  it.each(["echo %FIXTURE%", "echo a^b", "echo label # note"])("declines ambiguous Windows recovery for %s", (line) => {
+    expect(recoverMissingShellCmd({ args: ["-c", line] }, "win32")).toBeNull();
+  });
+
   it("reads a plain `-c` tail on Windows, where it runs under cmd.exe /c", () => {
     for (const line of ["git status", "hostname", "pytest -q", "a && b", "git log -1 | more"]) {
-      expect(looksPosixOnly(line)).toBe(false);
+      expect(isPortableRecoveryLine(line)).toBe(true);
       expect(
         recoverMissingShellCmd({ args: ["-c", line], timeoutMs: 60_000 }, "win32"),
       ).toEqual({ cmd: line, args: [], shellLine: true });
@@ -129,7 +133,7 @@ describe("recoverMissingShellCmd (#901)", () => {
       "ls my\\ dir",
       "cd src; ls",
     ]) {
-      expect(looksPosixOnly(line)).toBe(true);
+      expect(isPortableRecoveryLine(line)).toBe(false);
       expect(recoverMissingShellCmd({ args: ["-c", line] }, "win32")).toBeNull();
     }
     expect(recoverMissingShellCmd({ args: ["-c", "print('x')"] }, "win32")).toBeNull();
