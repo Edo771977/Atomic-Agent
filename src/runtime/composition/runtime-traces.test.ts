@@ -225,11 +225,11 @@ describe("runtime trace ownership and deferred event routing", () => {
     expect(capture).toHaveBeenCalledTimes(2);
   });
 
-  it("hands every finished tool call of a session to the usage history (ATO-2442)", () => {
+  it("hands the explicit routing owner and lifecycle events to an optional observer without granting authority", () => {
     const { traces } = fixture();
-    const seen: Array<[string, boolean]> = [];
-    const routing = traces.createEventRouting({ emit: vi.fn() }, { handlers: {} }, () => null, (tool, failed) => {
-      seen.push([tool, failed]);
+    const seen: Array<[string | undefined, AgentLoopEvent]> = [];
+    const routing = traces.createEventRouting({ emit: vi.fn() }, { handlers: {} }, () => null, (owner, event) => {
+      seen.push([owner, event]);
     });
     const executed = (tool: string, status: "ok" | "error"): AgentLoopEvent => ({
       type: "llm_event",
@@ -243,6 +243,11 @@ describe("runtime trace ownership and deferred event routing", () => {
     routing.emitAgentLoopEventFor("s1", executed("fs.read", "ok"));
     routing.emitAgentLoopEventFor("s1", executed("shell.run", "error"));
     routing.emitAgentLoopEventFor("s1", { type: "llm_event", event: { type: "assistant_delta", text: "hi" } });
-    expect(seen).toEqual([["fs.read", false], ["shell.run", true]]);
+    expect(seen).toEqual([["s1", executed("fs.read", "ok")], ["s1", executed("shell.run", "error")],
+      ["s1", { type: "llm_event", event: { type: "assistant_delta", text: "hi" } }]]);
+    const emitted = vi.fn();
+    const throwing = traces.createEventRouting({ emit: emitted }, { handlers: {} }, () => null, () => { throw new Error("optional observer"); });
+    expect(() => throwing.emitAgentLoopEventFor("s2", executed("fs.read", "ok"))).not.toThrow();
+    expect(emitted).toHaveBeenCalledOnce();
   });
 });

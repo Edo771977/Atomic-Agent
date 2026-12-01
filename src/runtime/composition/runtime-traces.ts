@@ -218,8 +218,8 @@ export function createRuntimeTraces(
     turnController: Pick<TurnController, "emit">,
     options: Pick<CreateAgentRuntimeOptions, "handlers">,
     getErrorReporter: () => SentryClient | null,
-    /** Every finished tool call, for the per-tool usage history (ATO-2442). Must not throw. */
-    onToolExecuted?: (tool: string, failed: boolean) => void,
+    /** Optional host observer with explicit actor identity, never an authorization. */
+    observeEvent?: (actor: string | undefined, event: AgentLoopEvent) => void,
   ) => {
 
     /**
@@ -239,6 +239,7 @@ export function createRuntimeTraces(
       sessionId: string | undefined,
       event: AgentLoopEvent,
     ): void => {
+      try { observeEvent?.(sessionId, event); } catch { /* Optional reporting must not stop routing. */ }
       const ctx = sessionId === undefined ? undefined : { sessionId };
       if (ctx) {
         const recorder = touchRecorder(ctx.sessionId);
@@ -253,9 +254,6 @@ export function createRuntimeTraces(
         }
         if (event.type === "llm_event") {
           const step = event.event;
-          if (step.type === "tool_call_executed") {
-            onToolExecuted?.(step.result.tool, step.result.status === "error");
-          }
           if (step.type === "prompt_built") {
             lastTurnContextUsage.set(
               ctx.sessionId,
