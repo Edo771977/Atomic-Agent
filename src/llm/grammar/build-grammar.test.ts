@@ -605,7 +605,8 @@ describe("the reasoning budget (F49)", () => {
     });
     // Four chained body rules, about 70 bytes each.
     expect(Math.abs(bounded.length - unbounded.length)).toBeLessThan(512);
-    expect(bounded.length).toBeLessThan(16 * 1024);
+    // W16.1 adds a static tool group; reasoning-growth limits remain separate.
+    expect(bounded.length).toBeLessThan(17 * 1024);
     // The config ceiling, 32,768 tokens: 66 body rules, still a few KB.
     const ceiling = await buildGrammar(QWEN_THINK_PROFILE, undefined, {
       reasoningBudgetTokens: 32768,
@@ -877,14 +878,15 @@ describe("buildGrammarForTools — the per-request grammar", () => {
       const narrowedLines = narrowed.split("\n");
       expect(narrowedLines.length, profile.id).toBe(baseLines.length);
       for (let i = 0; i < baseLines.length; i += 1) {
+        const eol = baseLines[i]!.endsWith("\r") ? "\r" : "";
         if (baseLines[i]!.startsWith("tool-name ::=")) {
           // `reply` has its own branch (#681): `tool-name` lists the rest.
           expect(narrowedLines[i], profile.id).toBe(
-            'tool-name ::= "\\"os.git.status\\""',
+            'tool-name ::= "\\"os.git.status\\""' + eol,
           );
         } else if (baseLines[i]!.startsWith("tool-call ::=")) {
           // No tool with a dedicated branch is in this set, so those branches are dropped.
-          expect(narrowedLines[i], profile.id).toBe("tool-call ::= reply-call | other-call");
+          expect(narrowedLines[i], profile.id).toBe("tool-call ::= reply-call | other-call" + eol);
         } else {
           expect(narrowedLines[i], profile.id).toBe(baseLines[i]);
         }

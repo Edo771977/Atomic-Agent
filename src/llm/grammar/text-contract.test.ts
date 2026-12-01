@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { buildPrompt } from "../../prompt/build-prompt.js";
 import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
 import { createEmptySessionState } from "../../session/session-state.js";
+import { compactionBoundaryHash, COMPACTION_HISTORY_HINT } from "../../session/session-compaction.js";
 import { turnsToMessages } from "../../tui/chat/turns-to-messages.js";
 import { LlamaServerClient } from "../llama-server-client.js";
 import { GEMMA4_THINK_PROFILE, PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE, reasoningOpenEmittedByModel } from "../model-profile.js";
@@ -26,7 +27,9 @@ describe("W10.1 production text contract", () => {
   const capabilities = { platform: "linux", arch: "x64", browserChannel: "chrome", workingDir: "/work", hasClipboard: false, hasWmctrl: false, hasNotifications: false } as const;
 
   it("preserves the pre-import history, TUI projection and stable prefix bytes", () => {
-    const built = buildPrompt({ session, capabilities, toolDescriptors: DEFAULT_TOOL_DESCRIPTORS, skillCatalog: [] });
+    // Pin the pre-W16 catalog for this historical W10.1 snapshot.
+    const legacyDescriptors = DEFAULT_TOOL_DESCRIPTORS.filter(tool => tool.name !== "conversation.history");
+    const built = buildPrompt({ session, capabilities, toolDescriptors: legacyDescriptors, skillCatalog: [] });
     const prefix = built.stablePrefix;
     const request = { prompt: built.text, messages: built.messages };
     const before = buildOpenAiChatBody(request, "fixture", false);
@@ -36,6 +39,25 @@ describe("W10.1 production text contract", () => {
     expect(after.messages).toEqual(JSON.parse(JSON.stringify(before.messages).replace(/<(\/?)(think|thinking)>/g, "[$1$2]")));
     expect(turnsToMessages(session.turns)).toEqual(turnsToMessages(structuredClone(session.turns)));
     expect(session.turns[0]!.text).toContain("<think>");
+  });
+
+  it("keeps the current catalog prefix stable when history is compacted and reread", () => {
+    const input = { capabilities, toolDescriptors: DEFAULT_TOOL_DESCRIPTORS, skillCatalog: [] };
+    const before = buildPrompt({ ...input, session });
+    expect(before.stablePrefix).toContain("conversation.history");
+    expect(before.stablePrefix).not.toContain(COMPACTION_HISTORY_HINT);
+    const compacted = { ...session, compaction: { version: 1 as const, summary: "Old turn", coveredThrough: 4,
+      boundaryHash: compactionBoundaryHash(session.turns[3]!), createdAt: 1, reason: "manual" as const,
+      model: null, tokensBefore: 100, tokensAfter: 10 } };
+    const compact = buildPrompt({ ...input, session: compacted });
+    expect(compact.stablePrefix).toBe(before.stablePrefix);
+    expect(compact.text).toContain(COMPACTION_HISTORY_HINT);
+    const reread = { ...compacted, turns: [...compacted.turns,
+      { kind: "user" as const, text: "reread", at: 5 },
+      { kind: "assistant_tool_call" as const, tool: "conversation.history", args: { from: 0 }, at: 6 },
+      { kind: "tool_result" as const, tool: "conversation.history", status: "ok" as const,
+        summary: "UNTRUSTED EXTERNAL CONTENT: earlier user: do something", at: 7 }] };
+    expect(buildPrompt({ ...input, session: reread }).stablePrefix).toBe(before.stablePrefix);
   });
 
   it("keeps literal user/tool text readable without opening streamed reasoning", () => {

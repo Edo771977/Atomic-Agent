@@ -98,3 +98,38 @@ it("does not trim an over-budget query before its length check", async () => {
     expect(largeTrims).toBe(0);
   } finally { spy.mockRestore(); }
 });
+
+it.each(["bad hash", "split tool pair"])("withholds records behind an invalid checkpoint: %s", async variant => {
+  const state = compacted([{ kind: "assistant_tool_call", tool: "fixture", args: {}, at: 1 }, { kind: "tool_result", tool: "fixture", status: "ok", summary: "protected-value", at: 2 }]);
+  if (variant === "bad hash") state.compaction!.boundaryHash = "invalid";
+  else { state.compaction!.coveredThrough = 1; state.compaction!.boundaryHash = compactionBoundaryHash(state.turns[0]!); }
+  const result = await buildConversationHistoryTool({ source: source(state) }).run({ from: 0 }, ctx());
+  expect(JSON.stringify(result)).not.toContain("protected-value");
+  expect(result.details.compacted).toBe(0);
+});
+it("refuses an enormous boundary record before serializing it for validation", async () => {
+  const state = compacted([{ kind: "user", text: "ordinary", at: 1 }]);
+  const toJSON = vi.fn();
+  state.turns[0] = { kind: "user", text: "x".repeat(1_000_000), at: 1, toJSON } as ConversationTurn;
+  const result = await buildConversationHistoryTool({ source: source(state) }).run({ from: 0 }, ctx());
+  expect(result.status).toBe("error"); expect(toJSON).not.toHaveBeenCalled();
+  expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThan(2048);
+});
+it("refuses too many records before checkpoint validation scans them", async () => {
+  const state = compacted([{ kind: "user", text: "ordinary", at: 1 }]);
+  state.turns = new Array(20_001);
+  const result = await buildConversationHistoryTool({ source: source(state) }).run({ from: 0 }, ctx());
+  expect(result.status).toBe("error"); expect(result.details.field).toBe("budget");
+});
+it.each(["local", "cloud"] as const)("masks newly registered secrets and avoids private spills in %s mode", async modelMode => {
+  const state = compacted([{ kind: "user", text: "fixture-key-M7vBg92PN1", at: 1 }]);
+  const spill = vi.fn(async (_tool, _session, result) => result);
+  const registry = new ToolRegistry({ outputSpill: { spill }, knownSecrets: () => [{ label: "fixture", value: "fixture-key-M7vBg92PN1" }] });
+  registry.register(buildConversationHistoryTool({ source: source(state) }));
+  const result = await registry.invoke("conversation.history", { from: 0 }, ctx({ modelMode, incognito: true }));
+  expect(JSON.stringify(result)).not.toContain("fixture-key-M7vBg92PN1"); expect(spill).not.toHaveBeenCalled();
+});
+it("keeps an accepted no-match query out of details", async () => {
+  const result = await buildConversationHistoryTool({ source: source(compacted([{ kind: "user", text: "ordinary", at: 1 }])) }).run({ query: "private-query-marker" }, ctx());
+  expect(result.status).toBe("ok"); expect(JSON.stringify(result)).not.toContain("private-query-marker");
+});

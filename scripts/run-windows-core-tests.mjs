@@ -74,6 +74,7 @@ export const externalCriticalFiles = [
   'src/session/session-trash-boundaries.test.ts',
   'src/http/route-session-trashed.test.ts',
   'src/http/route-session-trash-boundaries.test.ts',
+  'src/http/conversation-history-boundaries.test.ts',
   'src/local-llm/core/core-process-identity.test.ts',
   // W2.3: durable file-trigger claims and owner handover.
   'src/tasks/task-file-trigger-claims.test.ts',
@@ -236,10 +237,6 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
-  // W16.1: current-chat history and bounded untrusted transcript reads.
-  'src/tools/memory/conversation-history.test.ts',
-  'src/tools/memory/conversation-history-contract.test.ts',
-  'src/tools/memory/conversation-history-security.test.ts',
   'src/atomic-mail/agent-email-address.test.ts',
   'src/cli/trace-command.test.ts',
   'src/llm/provider/subscription-cli/vendor-node-options.test.ts',
@@ -261,6 +258,10 @@ export const supplementalFiles = [
   // Learning source labels are deterministic and portable.
   'src/skills/learning/local-content-sources.test.ts',
   'src/skills/learning/draft-preview-secrets.test.ts',
+  // W16.1: current-chat history and bounded untrusted transcript reads.
+  'src/tools/memory/conversation-history.test.ts',
+  'src/tools/memory/conversation-history-contract.test.ts',
+  'src/tools/memory/conversation-history-security.test.ts',
   'src/llm/provider/openai/credential-punctuation.test.ts',
   'src/runtime/ripgrep-resolver.test.ts',
   'src/tools/os/fs/fs-grep.test.ts',
