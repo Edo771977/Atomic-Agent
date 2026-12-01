@@ -1,3 +1,4 @@
+import { refuseGitOperands } from "./git-arg-guard.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import { listingResultCaps } from "../../../compressor/listing-caps.js";
 import type { ToolDefinition } from "../../tool-registry.js";
@@ -41,6 +42,7 @@ export const osGitLogTool: ToolDefinition = {
     "Show commit history. Optional args: limit (default 20), revisionRange (e.g. 'main..HEAD'), path (filter by file). Returns structured commit records.",
   readonly: true,
   async run(rawArgs, ctx) {
+    refuseGitOperands("os.git.log", rawArgs, ["repo", "path"]);
     const repo = typeof rawArgs.repo === "string" ? rawArgs.repo : undefined;
     const limit = parseLimit(rawArgs.limit, 20);
     const rawRange = parseOptionalString(rawArgs.revisionRange);

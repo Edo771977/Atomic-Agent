@@ -103,6 +103,8 @@ Everything below exists only in this fork. Links are to the fork's pull requests
 
 ## Mailbox-triggered tasks
 
+Trace replay and runtime use the same local Atomic Mail address rule. See [prompt drift replay](../../src/replay/README.md).
+
 The B5a IMAP ingress (#1702 and #1719) is deferred: ambiguous sender headers, domain-wide auto-start and the trustFromHeader bypass can start unverified tasks, and the credential resolver does not refuse tool children. Existing Atomic Mail behavior and #240 extractor fixes are preserved. [Evidence and reopening tests](../reviews/b5a-imap.md).
 
 ## Regeneration history
@@ -339,6 +341,8 @@ The [sixth PR 281 review](../reviews/b7a-281-review6.md) charges harmless and re
 B7a3 imports upstream #1727 refusal tags, with a stricter closed vocabulary for provider error codes. Structural paths cannot carry user-chosen names; offline, reporting opt-out and incognito suppress delivery as before. [Review](../reviews/b7a3-provider-refusals.md).
 
 ## Security and reliability
+
+W33.1 imports upstream #1917 (`c77b0e983`) with `cherry-pick -x`. Its shared Git operand guard replaces the fork's scattered checks and covers all fifteen tools before probes or approval. Paths always follow `--`; bare dash-prefixed paths are refused consistently (use `./-x`). Original values with leading whitespace plus a dash, Unicode dash lookalikes, NUL/LF/CR, and dash-prefixed messages or identity values are also refused, without echoing secrets. Multiline commit messages remain supported as values of `-m`; NUL and leading dashes are refused. Direct and configured/rewritten `ext::`, `fd::` and all `file:` URLs are refused; ordinary local clone paths retain dispatch read scope. Legitimate revision expressions remain supported. Existing read/input protection, remote consent, organization policy, B1/egress and mutation approvals stay independent. [Git contract and tests](../../src/tools/os/git/README.md). Review corrections validate every push/fetch/pull URL, force standard pack-program command options and a protocol environment per invocation, and confine explicit and configured local fetch/pull sources. Fetch/pull validate before approval; all network operations share the invocation barrier, refuse vcs/groups, and check physical local sources and gitfile targets at dispatch. Individual metadata/object files and nested local alternates are inspected for links outside scope; Dirent-based scanning and an operation-local snapshot cover up to 200000 bulk entries, with one read-scope decision for incomplete inspection (none for unrestricted reads), and mandatory alternate validation. Push previews also hide URL userinfo while preserving scp usernames. Arbitrary helper syntax and leading `+` push branches are refused; legitimate multiline commit messages are preserved.
 
 W8.1 imports upstream #1804 local learning-source provenance, retaining the fork's unconditional draft mode, project scope, incognito exclusions, content fingerprint and one-use TUI confirmation from #201. Review prompts use the shared secret detector with runtime-known credentials; proposals containing them are refused before draft persistence and again at activation. Dispatch taint and B1 remain independent. [Review](../reviews/w81-learning-sources.md).
 

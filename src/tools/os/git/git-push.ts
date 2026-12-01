@@ -1,3 +1,5 @@
+import { remotePolicyUrls, standardGitRemoteArgs, gitDestinationDisplay } from "./git-remote-destinations.js";
+import { refuseGitOperands, refuseUnsafeGitTransport } from "./git-arg-guard.js";
 import { authorizeGitPolicyMutation } from "./git-mutation-approval.js";
 import { resolveGitToplevel } from "./git-repo-probe.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
@@ -43,15 +45,21 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
       "Push a branch to a remote. Args: `remote` (default origin), `branch` (default: current branch), `setUpstream` (default true — `-u` so later pushes need no args), `repo` (optional path). Uses the GitHub token from the Integrations tab for github.com remotes. Needs Remote sync on (Integrations \u2192 GitHub). No force-push. Asks for approval \u2014 this is the moment a repository leaves the machine.",
     readonly: false,
     async run(rawArgs, ctx) {
+      refuseGitOperands("os.git.push", rawArgs, ["repo", "remote", "branch"]);
       const repo = typeof rawArgs.repo === "string" ? rawArgs.repo : undefined;
       const remote =
         typeof rawArgs.remote === "string" && rawArgs.remote.trim()
           ? requireBranchName(rawArgs.remote, "os.git.push")
           : "origin";
+      refuseUnsafeGitTransport("os.git.push", "remote", remote);
       const branch =
         rawArgs.branch === undefined || rawArgs.branch === null
           ? await currentBranch(repo, ctx)
-          : requireBranchName(rawArgs.branch, "os.git.push");
+          : requirePushBranch(rawArgs.branch);
+      const branchCheck = await runGit({ repo, workingDir: ctx.workingDir, signal: ctx.signal, args: ["check-ref-format", "--branch", branch] });
+      if (branchCheck.exitCode !== 0 || branchCheck.timedOut || branchCheck.truncated || branchCheck.stdout.trim() !== branch) {
+        throw new Error("os.git.push: `branch` must be a valid literal branch name");
+      }
       // `-u` is for a branch's *first* push. Asking for it again on a
       // branch that already tracks one is noise in the preview and a
       // second write to .git/config for no gain, so the flag is
@@ -77,7 +85,9 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
       const mutationRoot = await resolveGitToplevel({ repo, workingDir: ctx.workingDir, signal: ctx.signal });
       if (!mutationRoot.ok) throw new Error("Cannot inspect Git metadata for organization policy");
       await authorizeGitPolicyMutation(options, "os.git.push", mutationRoot.root, [], ctx);
-      const remoteUrl = await readRemoteUrl(repo, ctx, remote);
+      const remoteUrls = await remotePolicyUrls({ repo, workingDir: ctx.workingDir, signal: ctx.signal, args: ["push", remote] });
+      for (const url of remoteUrls) refuseUnsafeGitTransport("os.git.push", "remote", url);
+      const remoteUrl = remoteUrls[0]!;
       const invocation = buildPushInvocation({
         remote,
         branch,
@@ -85,6 +95,7 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
         remoteUrl,
         token: resolveToken(),
       });
+      invocation.args = await standardGitRemoteArgs({ repo, workingDir: ctx.workingDir, signal: ctx.signal, args: invocation.args });
       // `git_remote`, not `shell`: this is the moment a repository
       // leaves the machine, and a session grant answered on an
       // unrelated shell prompt must not be able to silence it.
@@ -94,8 +105,8 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
           sessionId: ctx.sessionId,
           tool: "os.git.push",
           reason: `push ${branch} to ${remote}`,
-          preview: `git ${invocation.args.join(" ")}\nremote: ${remoteUrl}${invocation.authenticated ? "\nauth: GitHub token from the Integrations tab" : ""}`,
-          affectedResources: [remoteUrl],
+          preview: `git ${invocation.args.map(gitDestinationDisplay).join(" ")}\nremote: ${remoteUrls.map(gitDestinationDisplay).join("\nremote: ")}${invocation.authenticated ? "\nauth: GitHub token from the Integrations tab" : ""}`,
+          affectedResources: remoteUrls,
         },
         ctx.signal,
       );
@@ -135,6 +146,7 @@ export function buildOsGitPushTool(options: OsGitPushOptions): ToolDefinition {
           setUpstream,
           authenticated: invocation.authenticated,
           remoteUrl,
+          remoteUrls,
           repoRoot: result.repoRoot,
         },
       });
@@ -162,6 +174,7 @@ export function buildPushInvocation(input: {
   remoteUrl: string;
   token: string | null;
 }): PushInvocation {
+  requirePushBranch(input.branch);
   const args = [
     "push",
     ...(input.setUpstream ? ["-u"] : []),
@@ -193,6 +206,13 @@ async function currentBranch(
       "os.git.push: HEAD is detached — pass `branch` explicitly or check out a branch first",
     );
   }
+  return requirePushBranch(branch);
+}
+
+function requirePushBranch(raw: unknown): string {
+  const branch = requireBranchName(raw, "os.git.push");
+  if (branch.startsWith("+")) throw new Error("os.git.push: `branch` must not start with '+' (forced refspecs are refused)");
+  if (branch.includes("*") || branch.includes(":") || branch === "HEAD") throw new Error("os.git.push: `branch` must be a literal branch name, not a refspec or HEAD");
   return branch;
 }
 
@@ -209,24 +229,4 @@ async function hasUpstream(
     timeoutMs: 5_000,
   });
   return res.exitCode === 0 && res.stdout.trim().length > 0;
-}
-
-async function readRemoteUrl(
-  repo: string | undefined,
-  ctx: { workingDir: string; signal: AbortSignal },
-  remote: string,
-): Promise<string> {
-  const res = await runGit({
-    repo,
-    workingDir: ctx.workingDir,
-    args: ["remote", "get-url", "--push", remote],
-    signal: ctx.signal,
-    timeoutMs: 5_000,
-  });
-  if (res.exitCode !== 0) {
-    throw new Error(
-      `os.git.push: remote ${JSON.stringify(remote)} is not configured: ${res.stderr.trim()}`,
-    );
-  }
-  return res.stdout.trim();
 }

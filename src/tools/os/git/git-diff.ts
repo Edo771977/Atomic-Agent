@@ -1,3 +1,4 @@
+import { refuseGitOperands } from "./git-arg-guard.js";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import type { ToolDefinition } from "../../tool-registry.js";
 import { requireGitSuccess, revisionArg, runGit } from "./git-runner.js";
@@ -8,6 +9,7 @@ export const osGitDiffTool: ToolDefinition = {
     "Show a unified diff. Args (all optional): revisionRange (e.g. 'HEAD~3..HEAD' or single 'HEAD~1'), staged (bool — --cached), paths (array of path filters), context (lines of context, default 3). Read-only.",
   readonly: true,
   async run(rawArgs, ctx) {
+    refuseGitOperands("os.git.diff", rawArgs, ["repo", "paths"]);
     const repo = typeof rawArgs.repo === "string" ? rawArgs.repo : undefined;
     const revisionRange =
       typeof rawArgs.revisionRange === "string" &&

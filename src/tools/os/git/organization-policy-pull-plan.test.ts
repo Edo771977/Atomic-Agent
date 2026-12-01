@@ -1,3 +1,4 @@
+import { gitTestMetadataProbe } from "./test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -16,6 +17,8 @@ describe("pull fetches then plans a pinned local integration", () => {
       let file = "ordinary.txt", history = false;
       const calls: string[][] = [];
       vi.spyOn(runner, "runGit").mockImplementation(async input => {
+        const metadata = gitTestMetadataProbe(input);
+        if (metadata !== undefined) return metadata;
         calls.push(input.args);
         const stdout = input.args.includes("--show-toplevel") ? root : input.args[0] === "rev-parse" ? "a".repeat(40) : input.args[0] === "rev-list" ? history ? "b".repeat(40) : "" : input.args[0] === "diff-tree" ? "blocked.txt\0" : input.args[0] === "diff" ? file + "\0" : "";
         return { repoRoot: root, command: "fake", args: input.args, exitCode: 0, signal: null, stdout, stderr: "", durationMs: 0, timedOut: false, truncated: false, inputTruncated: false };

@@ -192,6 +192,12 @@ const gitCloneSource: ReadTargetsOf = (args) => {
   return [isAbsolute(url) || drive || url.startsWith("~") || dest === undefined ? url : join(dirname(dest), url)];
 };
 
+const gitFetchSource: ReadTargetsOf = (args) => {
+  const repo = nonEmpty(args.repo);
+  return [...gitRepoArg()(args), ...gitCloneSource({ url: args.remote }).map(path =>
+    isAbsolute(path) || repo === undefined ? path : join(repo, path))];
+};
+
 /**
  * The read-class filesystem tools and the argument(s) naming what they
  * read. A search tool's omitted root is the working directory, which is
@@ -330,6 +336,8 @@ export const READ_TOOL_TARGETS: ReadonlyMap<string, ReadTargetsOf> = new Map<
   ["os.git.diff", gitRepoArg("paths")],
   // A clone from a local path copies that repository's files and history.
   ["os.git.clone", gitCloneSource],
+  ["os.git.fetch", gitFetchSource],
+  ["os.git.pull", gitFetchSource],
   // A file:// page (or its view-source:) reads that file into the
   // browser, and the page text comes back to the model.
   ...Array.from(URL_READ_TARGETS, ([name, urlOf]): [string, ReadTargetsOf] => [name, (args) => {
