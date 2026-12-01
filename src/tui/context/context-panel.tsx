@@ -23,6 +23,7 @@ import { formatTokens } from "../components/format-tokens.js";
 import { renderProgressBar } from "../components/render-progress-bar.js";
 import { isKnownLimit } from "./context-chip.js";
 import { fitBody, hasToolRows, type PanelRow } from "./context-panel-body.js";
+import { contextToolLabel } from "./context-tool-label.js";
 
 /** Panel width, clamped to the pane on narrow terminals. */
 const PREFERRED_WIDTH = 58;
@@ -279,12 +280,8 @@ function renderRow(
   // A part's label is an MCP server's name and can be any length; cut
   // it with an ellipsis so the numbers stay in their column and the cut
   // shows (ATO-2772).
-  const label = (
-    row.tool
-      ? fitToWidth(`       ${row.label}`, LABEL_WIDTH - 1)
-      : row.part
-        ? fitToWidth(`   · ${row.label}`, LABEL_WIDTH - 1)
-        : ` ${row.label}`
+  const label = row.tool ? contextToolLabel(row.label, LABEL_WIDTH) : (
+    row.part ? fitToWidth(`   · ${row.label}`, LABEL_WIDTH - 1) : ` ${row.label}`
   ).padEnd(LABEL_WIDTH);
   const tokens = formatTokens(row.tokens).padStart(TOKENS_WIDTH);
   if (usage.contextWindow === null) return `${label}${tokens}`;
