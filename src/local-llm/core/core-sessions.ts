@@ -196,7 +196,9 @@ export async function loadCoreSession(dataDir: string, options: {
  * Return true even for a stale record: falling through to kill(pid) would bypass Core ownership.
  * `waitMs` bounds the wait for the engine lock; `releaseWaitMs` the Windows wait for the unloaded server to exit.
  */
-export async function stopCoreSession(dataDir: string, role: "chat" | "embedding", opts: { waitMs?: number; releaseWaitMs?: number; resize?: { deadline: number; instanceId?: string; pid: number } } = {}): Promise<boolean> {
+export async function stopCoreSession(dataDir: string, role: "chat" | "embedding", opts: { waitMs?: number; releaseWaitMs?: number; resize?: { deadline: number; instanceId?: string; pid: number; signal?: AbortSignal } } = {}): Promise<boolean> {
+  const resize = opts.resize;
+  resize?.signal?.throwIfAborted();
   // Every llama-server stop asks here first. A user who never ran Core has no
   // core folder, and must not contend for its lock. Otherwise skip the lock only
   // when there is no record and no engine operation: a Core load in another
@@ -205,11 +207,16 @@ export async function stopCoreSession(dataDir: string, role: "chat" | "embedding
   if (!existsSync(root)) return false;
   if (!existsSync(coreSessionPath(dataDir, role)) &&
       !existsSync(join(root, "operation.lock")) && !existsSync(join(root, "operation-gate.lock"))) return false;
-  const resize = opts.resize;
   const budget = resize ? Math.max(0, Math.ceil(resize.deadline - performance.now())) : undefined;
   if (budget === 0) return false;
-  const signal = budget === undefined ? undefined : AbortSignal.timeout(budget);
-  const expired = () => signal?.aborted || (resize !== undefined && performance.now() >= resize.deadline);
+  const deadlineSignal = budget === undefined ? undefined : AbortSignal.timeout(budget);
+  const signal = resize?.signal && deadlineSignal ? AbortSignal.any([resize.signal, deadlineSignal]) : deadlineSignal;
+  const expired = () => {
+    // Caller cancellation is an explicit refusal; an exhausted optional resize
+    // budget merely leaves the already-ready model in service.
+    resize?.signal?.throwIfAborted();
+    return deadlineSignal?.aborted || (resize !== undefined && performance.now() >= resize.deadline);
+  };
   let unloadSent = false;
   try {
   return await withCoreOperation(dataDir, async () => {
@@ -237,7 +244,10 @@ export async function stopCoreSession(dataDir: string, role: "chat" | "embedding
   if (client) {
     const snapshot = await client.snapshot(undefined, signal);
     if (expired()) return false;
+    if (resize && snapshot.instance_id !== record.instanceId)
+      throw new Error("The Core instance changed before context resizing.");
     const session = snapshot.sessions.find(s => s.provider === record.provider && s.model_id === record.model_id);
+    if (resize && !session) throw new Error("Cannot verify the Core session before context resizing.");
     if (session) {
       if (snapshot.instance_id !== record.instanceId || session.pid !== record.pid ||
           session.generation !== record.generation || session.model_path !== record.model_path) {

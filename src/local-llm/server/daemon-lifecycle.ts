@@ -1617,7 +1617,7 @@ async function startDaemonNow(
     const coreShrink = partialOffloadShrinkAfterStart(opts, { contextSize, device });
     if (coreShrink && (!placement || performance.now() < placement.deadline)) {
       const stopped = placement
-        ? await stopCoreSession(opts.dataDir, "chat", { resize: { ...placement, pid: session.pid } })
+        ? await stopCoreSession(opts.dataDir, "chat", { resize: { ...placement, pid: session.pid, signal: opts.signal } })
         : !(await stopDaemon(opts.dataDir, { port: opts.port, savePromptCache: false }));
       if (stopped) {
         return startDaemonNow({

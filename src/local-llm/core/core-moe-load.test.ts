@@ -427,11 +427,14 @@ it("keeps the flag off after the permitted fallback if the legacy context shrink
     pid: process.pid, port, model_id: model.id, model_path: modelPath, is_embedding: false,
     api_key: "synthetic-session-key", provider: "llamacpp", pidStartTimeMs: 42,
   };
+  let live = false;
+  owner.snapshot.mockImplementation(async () => ({ instance_id: owner.instanceId, sessions: live ? [successful] : [] } as never));
   const flags: boolean[] = [];
   const budgets: number[] = [];
   let now = 1000;
   vi.spyOn(performance, "now").mockImplementation(() => now);
   owner.call.mockImplementation(async (path, body, options) => {
+    if (path.endsWith("/unload")) { live = false; return { success: true }; }
     if (!path.endsWith("/load")) return { cancelled: true };
     const flag = (body as { overrides: { extra_args: string } }).overrides.extra_args.includes("--n-cpu-moe");
     flags.push(flag);
@@ -439,6 +442,7 @@ it("keeps the flag off after the permitted fallback if the legacy context shrink
     now += 1000;
     if (flag) throw new CoreRequestError(507, "load failed", "OUT_OF_MEMORY");
     if (flags.length === 2) appendFileSync(resolveLogFilePath(dataDir), "load_tensors: offloaded 6/8 layers to GPU\n");
+    live = true;
     return { session: successful, created: true };
   });
   const result = await startDaemon({
@@ -505,4 +509,63 @@ it.each(["before unload deadline", "changed instance after unload"])("keeps resi
     expect(unloadTimes).toEqual([3000]);
     expect(result).toMatchObject({ error: { message: expect.stringContaining("instance changed") } });
   }
+});
+
+it.each(["caller cancels during connection", "replacement Core returns an empty snapshot", "same Core omits its session"])("preserves the ready session when %s", async scenario => {
+  stage();
+  const { CoreRequestError } = await import("./core-client.js");
+  const { resolveLogFilePath } = await import("../backend-paths.js");
+  const { coreSessionPath, readCoreJson } = await import("./core-state.js");
+  const { appendFileSync } = await import("node:fs");
+  const owner = client("same-owner");
+  const replacement = client(scenario === "same Core omits its session" ? "same-owner" : "replacement-owner");
+  replacement.snapshot.mockResolvedValue({ instance_id: replacement.instanceId, sessions: [] } as never);
+  const controller = new AbortController();
+  const cancellation = new Error("cancel optional resize fixture");
+  let connections = 0;
+  stubs.withCoreClient.mockImplementation(async (_data, _version, fn) => fn(++connections <= 2 ? owner : replacement));
+  const created = {
+    pid: process.pid, port, model_id: model.id, model_path: modelPath, is_embedding: false,
+    api_key: "synthetic-session-key", provider: "llamacpp", pidStartTimeMs: 42, generation: "fixture-load",
+  };
+  let live: typeof created | null = null;
+  let loads = 0;
+  let unloads = 0;
+  owner.snapshot.mockImplementation(async () => ({ instance_id: "same-owner", sessions: live ? [live] : [] } as never));
+  stubs.connect.mockImplementation(async () => {
+    if (scenario === "caller cancels during connection") {
+      controller.abort(cancellation);
+      return owner;
+    }
+    return replacement;
+  });
+  owner.call.mockImplementation(async path => {
+    if (path.endsWith("/unload")) {
+      unloads++;
+      live = null;
+      return { success: true };
+    }
+    if (!path.endsWith("/load")) return { cancelled: true };
+    if (++loads === 1) throw new CoreRequestError(507, "load failed", "OUT_OF_MEMORY");
+    appendFileSync(resolveLogFilePath(dataDir), "load_tensors: offloaded 6/8 layers to GPU\n");
+    live = created;
+    return { session: created, created: true };
+  });
+  const result = await startDaemon({
+    engine: "atomic-core", dataDir, modelId: model.id, port, device: "CUDA0", cpuMoe: "auto",
+    listDevices: async () => [{ id: "CUDA0", description: "NVIDIA GPU", freeMemMiB: 5400, totalMemMiB: 5400 }],
+    throughputProbe: false, signal: controller.signal,
+  }).then(value => ({ value }), (error: unknown) => ({ error }));
+  if (scenario === "caller cancels during connection") expect(result).toEqual({ error: cancellation });
+  else expect(result).toHaveProperty("error");
+  expect(loads).toBe(2);
+  expect(loadCalls(replacement)).toHaveLength(0);
+  expect({
+    unloads,
+    live: live !== null,
+    record: readCoreJson(coreSessionPath(dataDir, "chat")),
+    error: "error" in result && result.error instanceof Error ? result.error.message : null,
+  }).toMatchObject({
+    unloads: 0, live: true, record: { instanceId: "same-owner", generation: "fixture-load" },
+  });
 });
