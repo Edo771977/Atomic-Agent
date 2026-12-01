@@ -20,6 +20,7 @@ vi.mock("../local-llm/index.js", async () => {
     holdEmbeddingForLowMemory: vi.fn(async () => ({ ok: true })),
     stopDaemon: vi.fn(),
     stopChatAndEmbeddingDaemons: vi.fn(),
+    reclaimManagedPort: vi.fn(async () => ({ kind: "free" })),
     probeNvidiaGpuUsage: vi.fn(async () => null),
     getDaemonStatus: vi.fn(actual.getDaemonStatus),
   };
