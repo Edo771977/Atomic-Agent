@@ -80,6 +80,7 @@ function stubRuntime(args: {
       listSummaryPage: () => args.listSummaries(),
       countUnreadable: () => 0,
       listRecent: () => [],
+      hasSession: () => false,
       load: () => null,
     },
     approvals: { clearSessionGrants: () => undefined },

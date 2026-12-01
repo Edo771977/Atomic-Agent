@@ -5,8 +5,9 @@ import { widestLine } from "./centre-onboarding-block.js";
 import type { OnboardingFit } from "./onboarding-fit.js";
 import { handleOnboardingStepKey } from "./onboarding-step-keys.js";
 import { ROW_MARKER, rowPrefix } from "./onboarding-rows.js";
-import { ONBOARDING_CHOICES } from "./onboarding-state.js";
+import { onboardingChoices } from "./onboarding-state.js";
 import { theme } from "../theme/theme.js";
+import { english, type Translator } from "../../i18n/index.js";
 
 /**
  * The one decision the flow actually needs: where the model runs. The
@@ -27,10 +28,9 @@ const LABEL_COLUMNS = 20;
  * measured width, and a line that rewraps at a width the measure did
  * not predict would move the whole box.
  */
-const EXPLAINER: readonly string[] = [
-  "atomic-agent can drive models three ways. Nothing here is permanent — you",
-  "can add the others at any time from the menu.",
-];
+function explainerLines(t: Translator): readonly string[] {
+  return [t("onboarding.choose.explainer1"), t("onboarding.choose.explainer2")];
+}
 
 /** Where a choice row's detail column starts. */
 const DETAIL_COLUMN = ROW_MARKER.length + LABEL_COLUMNS;
@@ -52,9 +52,9 @@ function labelCell(
 }
 
 /** Widest line this step draws, for the block that centres it. */
-export function measureOnboardingChooseStep(fit: OnboardingFit): number {
-  const lines: string[] = fit.explainer ? [...EXPLAINER] : [];
-  for (const choice of ONBOARDING_CHOICES) {
+export function measureOnboardingChooseStep(fit: OnboardingFit, t = english): number {
+  const lines: string[] = fit.explainer ? [...explainerLines(t)] : [];
+  for (const choice of onboardingChoices(t)) {
     // Measured as selected: the marker and the indent are the same width.
     lines.push(
       `${labelCell(true, choice.label, fit)}${fit.rowDetails ? choice.detail[0] : ""}`,
@@ -66,21 +66,23 @@ export function measureOnboardingChooseStep(fit: OnboardingFit): number {
 }
 
 export function OnboardingChooseStep(props: {
+  translate?: Translator;
   cursor: number;
   fit: OnboardingFit;
 }): ReactElement {
+  const t = props.translate ?? english;
   return (
     <Box flexDirection="column" flexShrink={0}>
       {props.fit.explainer ? (
         <Box flexDirection="column" marginBottom={1}>
-          {EXPLAINER.map((line) => (
+          {explainerLines(t).map((line) => (
             <Text key={line} color={theme.colors.muted}>
               {line}
             </Text>
           ))}
         </Box>
       ) : null}
-      {ONBOARDING_CHOICES.map((choice, idx) => {
+      {onboardingChoices(t).map((choice, idx) => {
         const selected = idx === props.cursor;
         return (
           // First click selects, second activates — the same Enter the

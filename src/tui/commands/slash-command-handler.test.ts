@@ -179,6 +179,18 @@ describe("dispatchSlashCommand", () => {
     expect(result.triggerSessionNew).toBe(false);
   });
 
+  it("asks for the Trash list or a restore for /sessions --deleted | --restore (ATO-2474)", () => {
+    const list = dispatchSlashCommand("/sessions --deleted");
+    expect(list.sessionsTrash).toEqual({ verb: "list" });
+    expect(list.triggerSessionPicker).toBe(false);
+    const restore = dispatchSlashCommand("/sessions --restore 3");
+    expect(restore.sessionsTrash).toEqual({ verb: "restore", target: "3" });
+    const odd = dispatchSlashCommand("/sessions --nope");
+    expect(odd.sessionsTrash).toBeUndefined();
+    expect(odd.triggerSessionPicker).toBe(false);
+    expect(odd.systemMessage).toContain("--deleted");
+  });
+
   it("signals triggerRewindPicker for /rewind (ATO-1057)", () => {
     const result = dispatchSlashCommand("/rewind");
     expect(result.triggerRewindPicker).toBe(true);
@@ -757,6 +769,15 @@ describe("/enhance", () => {
     expect(bad.showStepsVerb).toBeUndefined();
     expect(bad.systemMessage).toMatch(/usage: \/steps/);
     expect(dispatchSlashCommand("/steps").forwardAsMessage).toBe(false);
+  });
+
+  it("/pet toggles the terminal pet, on and off set it (ATO-2513)", () => {
+    expect(dispatchSlashCommand("/pet").petVerb).toBe("toggle");
+    expect(dispatchSlashCommand("/pet on").petVerb).toBe("on");
+    expect(dispatchSlashCommand("/pet OFF").petVerb).toBe("off");
+    const bad = dispatchSlashCommand("/pet cat");
+    expect(bad.petVerb).toBeUndefined();
+    expect(bad.systemMessage).toContain("usage: /pet [on|off]");
   });
 
   it("/verbose toggles the step notes, on and off set them (ATO-34)", () => {

@@ -22,6 +22,7 @@ import { parseLearnCommand, type LearnCommand } from "../../skills/learning/lear
 import { describeThinkLevel, parseThinkCommand } from "./think-command.js";
 import type { ReasoningLevel } from "../../llm/reasoning-levels.js";
 import { parseExportCommand, type ChatExportRequest } from "./export-command.js";
+import { parseSessionsArgs, type SessionsTrashRequest } from "../session-trash/session-trash-command.js";
 import { formatKeysHelp } from "./keys-help.js";
 
 export interface SlashDispatchCallbacks {
@@ -94,6 +95,8 @@ export interface SlashDispatchResult {
   readonly triggerQuit: boolean;
   /** When true the caller should ask the orchestrator to open the session picker. */
   readonly triggerSessionPicker: boolean;
+  /** `/sessions --deleted | --restore <n|id>` (ATO-2474): list or restore chats in Trash. */
+  readonly sessionsTrash?: SessionsTrashRequest;
   /** `/rewind` (ATO-1057): ask the orchestrator to open the rewind picker. */
   readonly triggerRewindPicker?: boolean;
   /** `/export [format] [path]` (ATO-1054): the orchestrator writes the open chat. */
@@ -212,6 +215,11 @@ export interface SlashDispatchResult {
    * `/verbose` is `toggle`; the caller sets `TuiState.verboseSteps`.
    */
   readonly verboseStepsVerb?: "on" | "off" | "toggle";
+  /**
+   * `/pet [on|off]` (ATO-2513): the terminal pet in the top bar. Bare
+   * `/pet` is `toggle`; the caller sets `TuiState.pet` and writes `tui.pet`.
+   */
+  readonly petVerb?: "on" | "off" | "toggle";
   /**
    * `/vim [on|off]` — vim keys in the composer (ATO-662). Bare `/vim` is
    * `toggle`. The caller sets `TuiState.vimMode` and writes
@@ -563,14 +571,21 @@ export function dispatchSlashCommand(buffer: string, skills: readonly SlashComma
       return dispatchStepsSub(parsed.args);
     case "verbose":
       return dispatchVerboseSub(parsed.args);
+    case "pet":
+      return dispatchPetSub(parsed.args);
     case "vim":
       return dispatchVimSub(parsed.args);
     case "session":
       return pureActions([], {
         systemMessage: "use /sessions to switch, /new to start fresh",
       });
-    case "sessions":
-      return pureActions([], { triggerSessionPicker: true });
+    case "sessions": {
+      // ATO-2474: `--deleted` lists the chats in Trash, `--restore` brings one back.
+      const wanted = parseSessionsArgs(parsed.args);
+      if ("picker" in wanted) return pureActions([], { triggerSessionPicker: true });
+      if ("usage" in wanted) return pureActions([], { systemMessage: wanted.usage });
+      return pureActions([], { sessionsTrash: wanted.trash });
+    }
     case "new":
       // `/new worktree`: the session gets a git worktree of its own (ATO-576).
       if (/^(--)?worktree$/i.test(parsed.args.trim())) {
@@ -877,6 +892,16 @@ function dispatchStepsSub(rawArgs: string): SlashDispatchResult {
   if (verb === "off") return pureActions([], { showStepsVerb: "off" });
   return pureActions([], {
     systemMessage: `usage: /steps [on|off] (got "${rawArgs.trim()}")`,
+  });
+}
+
+/** `/pet` toggles the terminal pet (ATO-2513); `on` / `off` set it. */
+function dispatchPetSub(rawArgs: string): SlashDispatchResult {
+  const verb = rawArgs.trim().toLowerCase();
+  if (verb.length === 0) return pureActions([], { petVerb: "toggle" });
+  if (verb === "on" || verb === "off") return pureActions([], { petVerb: verb });
+  return pureActions([], {
+    systemMessage: `usage: /pet [on|off] (got "${rawArgs.trim()}")`,
   });
 }
 

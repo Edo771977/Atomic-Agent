@@ -42,6 +42,7 @@ import {
   persistUserTuiShowSteps,
   persistUserTuiVimMode,
   persistUserTuiVerboseSteps,
+  persistUserTuiPet,
   persistUserTuiTheme,
   persistUserWhileBusySubmit,
 } from "./persist-user-tui-config.js";
@@ -85,6 +86,7 @@ import {
   resolveStartupTheme,
 } from "./theme/detect-terminal-background.js";
 import { resolveThemeName, setActiveTheme, THEMES } from "./theme/theme.js";
+import { createTranslator, resolveUiLanguage } from "../i18n/index.js";
 import { formatStartupFusionNotice } from "./fusion-resume-notice.js";
 import {
   outcomeLogPath,
@@ -149,6 +151,10 @@ export async function tuiCommand(args: string[]): Promise<number> {
     recentDirs: () => readRecentWorkingDirs(getConfig().paths.sessionsDbFile),
   });
   const workingDir = startupDir.workingDir;
+  // Interface language, before the first render for the same reason as the
+  // theme below (ATO-571): `tui.language`, then ATOMIC_AGENT_LANG, then
+  // the system locale, then English.
+  const translate = createTranslator(resolveUiLanguage({ setting: getConfig().tui.language }));
   // Theme selection BEFORE any Ink render or stdin listener (the first-run
   // flow and the main render). An explicit
   // `tui.theme` (a registered name) wins; otherwise `"auto"` (or an unknown
@@ -219,6 +225,8 @@ export async function tuiCommand(args: string[]): Promise<number> {
     vimMode: config.tui.vimMode,
     // Step notes under tool cards, off unless `/verbose` turned them on (ATO-34).
     verboseSteps: config.tui.verboseSteps,
+    // The pet in the top bar, off unless `/pet` turned it on (ATO-2513).
+    pet: config.tui.pet,
     // The composer's route controls read these on the home screen, and
     // the local-models slice only refreshes while the Models tab is
     // open — unseeded, a managed install mislabels itself `custom`
@@ -544,6 +552,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
   });
   const ink = render(
     React.createElement(TuiApp, {
+      translate,
       session: sessionInfo,
       bus,
       ...(initialLayout ? { initialLayout } : {}),
@@ -609,6 +618,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
         // ATO-490: `/think`, for this window's next turns; never written to config.json.
         onReasoningLevelChanged: (level) => orchestrator.setReasoningLevel(level),
         onSessionPickerRequested: () => orchestrator.openSessionPicker(),
+        onSessionsTrashRequested: (request) => { void orchestrator.sessionsTrash(request); },
         onRewindPickerRequested: () => orchestrator.openRewindPicker(),
         onRewindPickerClosed: () => orchestrator.closeRewindPicker(),
         onChatExportRequested: (request) => { void orchestrator.exportOpenChat(request); },
@@ -665,6 +675,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
         onShowStepsPersistRequested: (on) => persistShowSteps(on, bus),
         onVimModePersistRequested: (on) => persistVimMode(on, bus),
         onVerboseStepsPersistRequested: (on) => persistVerboseSteps(on, bus),
+        onPetPersistRequested: (on) => persistPet(on, bus),
         onTasksAutoRefreshStart: () => orchestrator.tasks.startAutoRefresh(),
         onTasksRefreshRequested: () => orchestrator.tasks.refresh(),
         onTaskDetailRequested: (taskId) =>
@@ -1431,6 +1442,19 @@ function persistVerboseSteps(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     bus.emit({ type: "runtime_info", line: `verbose setting not saved: ${msg}` });
+  }
+}
+
+/** `/pet` said in the chat what changed; only a failed write is reported. */
+function persistPet(
+  on: boolean,
+  bus: ReturnType<typeof makeTuiEventBus>,
+): void {
+  try {
+    persistUserTuiPet(on);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    bus.emit({ type: "runtime_info", line: `pet setting not saved: ${msg}` });
   }
 }
 

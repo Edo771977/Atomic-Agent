@@ -32,7 +32,7 @@ import { PLAIN_INSTRUCT_PROFILE } from "../llm/model-profile.js";
 
 import type { SessionState } from "../session/session-state.js";
 import { recordTurn } from "../session/session-state.js";
-import { assistantReplyTurn, steeredUserTurn } from "../session/conversation-turn.js";
+import { steeredUserTurn } from "../session/conversation-turn.js";
 import { formatProgressNoteStepSummary, isProgressNoteResult } from "./progress-note-reply.js";
 
 import type { ProfileFact } from "../memory/profile-store.js";
@@ -44,7 +44,8 @@ import {
 } from "./request-deadline.js";
 
 import { OUTCOME_REPEAT_WARNING_THRESHOLD, READ_REPEAT_WARNING_THRESHOLD, TEST_REPEAT_WARNING_THRESHOLD } from "./progress/loop-constants.js";
-import { formatOutcomeRepeatNotice, formatReadRepeatNotice, formatRepeatNotice, formatTestRepeatNotice, formatWanderingRedirect, formatForcedLoopReply } from "./progress/loop-notices.js";
+import { formatOutcomeRepeatNotice, formatReadRepeatNotice, formatRepeatNotice, formatTestRepeatNotice, formatWanderingRedirect } from "./progress/loop-notices.js";
+import { LOOP_FINAL_STEP_NOTICE, loopFinalStepFrom, recordForcedLoopReply, type LoopFinalStep } from "./progress/loop-final-step.js";
 import type { BatchLoopSignal } from "./dispatch/batch-contract.js";
 import { composeSteerNotice } from "./steer-notice.js";
 import { planReminderNotice } from "./plan/plan-snapshot.js";
@@ -251,6 +252,19 @@ export class AgentLoop {
     // Once the budget asked for the summary step it stays asked for: a
     // cheap retry of that step must not read as room for more work.
     let budgetSummaryDue = false;
+    // The loop breaker tripped (ATO-2004): the next step is the turn's
+    // last, a terminal-only summary; its canned reply is the fallback.
+    let loopFinal: LoopFinalStep | null = null;
+    const closeWithForcedLoopReply = (pending: LoopFinalStep, ceilingFinal = false): void => {
+      state = recordForcedLoopReply(state, pending, (text) =>
+        this.deps.onEvent?.({
+          type: "llm_event",
+          event: { type: "assistant_reply", text },
+        }),
+      );
+      turn.reason = "reply";
+      turn.endedOnFinalizationStep = ceilingFinal;
+    };
     // Non-terminal tools that ran in this turn (ATO-1476): a turn that
     // fails after one ran says so in its failure record, so "Try again"
     // never treats the turn as one that changed nothing.
@@ -294,7 +308,7 @@ export class AgentLoop {
       }
       // Leg boundary. Everything the task needs to keep running is
       // decided here, once per `legSteps` steps, and never mid-leg.
-      if (i > 0 && i % legSteps === 0 && i !== turn.lastBoundaryIndex) {
+      if (loopFinal === null && i > 0 && i % legSteps === 0 && i !== turn.lastBoundaryIndex) {
         turn.lastBoundaryIndex = i;
         if (!turn.legMadeProgress) {
           // A whole leg with nothing usable coming back is the honest
@@ -341,6 +355,19 @@ export class AgentLoop {
       let budgetPlan = budgetStepPlan(turn.spendUsd, lastStepUsd, costCeilingUsd);
       if (budgetPlan === "work" && budgetSummaryDue) budgetPlan = "summary";
       if (budgetPlan === "summary") budgetSummaryDue = true;
+      // No time or money left for the breaker's summary step: the
+      // canned stop reply closes the turn, as it did before ATO-2004.
+      if (
+        loopFinal !== null &&
+        (budgetPlan === "stop" ||
+          turn.ceilingFiredMidRequest ||
+          Date.now() - taskStartedAt >= durationCeilingMs)
+      ) {
+        turn.stopCause = turn.ceilingFiredMidRequest || Date.now() - taskStartedAt >= durationCeilingMs
+          ? "time_ceiling" : "cost_ceiling";
+        closeWithForcedLoopReply(loopFinal, true);
+        break;
+      }
       if (budgetPlan === "stop") {
         turn.stopCause = "cost_ceiling";
         turn.reason = "max_steps";
@@ -399,7 +426,8 @@ export class AgentLoop {
       // The fusion turn's USD cap refused the last request (issue #29):
       // this is the one final report step, admitted past the cap.
       const turnBudgetStop = turn.turnBudgetStop;
-      const finalizationStep = i === stepCeiling - 1 || outOfTime || outOfBudget || turnBudgetStop !== null;
+      const ceilingFinal = i === stepCeiling - 1 || outOfTime || outOfBudget || turnBudgetStop !== null;
+      const finalizationStep = ceilingFinal || loopFinal !== null;
       // Re-plan cadence (ATO-609): every `replanEveryNSteps` completed
       // steps the model is asked, in this step's `### notice`, to check
       // its live plan against what it has found and resend it. No extra
@@ -462,12 +490,18 @@ export class AgentLoop {
       }
       const effectiveTransport: ToolCallTransport =
         pinnedSlice?.toolTransport ?? this.deps.toolTransport ?? "grammar";
-      const finalizationNotice = turnBudgetStop !== null
+      const ceilingNotice = turnBudgetStop !== null
         ? turnBudgetFinalReportNotice(turnBudgetStop.spentUsd, turnBudgetStop.capUsd)
         : outOfBudget
         ? costCeilingNotice(turn.spendUsd, costCeilingUsd)
         : "This is the final allowed step. Do not call any non-terminal tool; " +
           "summarize the completed work with reply, or end the session with finish.";
+      const finalizationNotice =
+        loopFinal === null
+          ? ceilingNotice
+          : outOfBudget || turnBudgetStop !== null
+            ? `${LOOP_FINAL_STEP_NOTICE}\n\n${ceilingNotice}`
+            : LOOP_FINAL_STEP_NOTICE;
       // The ceiling holds while waiting on a provider: the step's
       // completion request gets the task's remaining time as a deadline
       // (composed with the user's signal), so a turn parked in a queue
@@ -538,6 +572,7 @@ export class AgentLoop {
                 }
               : {}),
             ...(finalizationStep ? { terminalOnly: true } : {}),
+            ...(loopFinal !== null ? { loopSummary: true } : {}),
             ...(turnBudgetStop !== null ? { finalReport: true } : {}),
             ...(replanSet !== null
               ? { toolSet: replanSet }
@@ -658,6 +693,7 @@ export class AgentLoop {
               ? { fusionPastRuns: this.deps.fusionPastRuns }
               : {}),
             toolTransport: contextSlice?.toolTransport ?? effectiveTransport,
+            ...(options.officePublicationScope ? { officePublicationScope: options.officePublicationScope } : {}),
             ...(options.modelModePolicy ? {
               modelModePolicy: options.modelModePolicy,
               modelMode,
@@ -785,7 +821,7 @@ export class AgentLoop {
             tracker: loopTracker,
           };
         refreshStepWorkspace(stepContext, stepDeps);
-        if (this.deps.compaction) {
+        if (this.deps.compaction && loopFinal === null) {
           compactionInput = prepareStepPrompt(stepContext, stepDeps).promptInput;
           let maintenance = this.deps.compaction.beforeStep(compactionPlanInput(compactionInput), {
             signal: requestDeadline.signal,
@@ -958,20 +994,25 @@ export class AgentLoop {
         }
         if (outcome.terminal === "session") {
           turn.reason = "finish";
-          turn.endedOnFinalizationStep = finalizationStep;
+          turn.endedOnFinalizationStep = ceilingFinal;
           state = { ...state, status: "completed" };
           break;
         }
         if (outcome.terminal === "turn") {
           turn.reason = "reply";
-          turn.endedOnFinalizationStep = finalizationStep;
+          turn.endedOnFinalizationStep = ceilingFinal;
           break;
         }
         // The reserved final step ran and the model still did not close
         // the turn: its non-terminal calls were refused at dispatch
         // (`final step: only reply or finish run here`), nothing more
         // may execute, and the ceiling that made the step final is what
-        // ends the turn — `stopCause` already names it.
+        // ends the turn — `stopCause` already names it. On the breaker's
+        // summary step the canned stop reply closes the turn instead.
+        if (loopFinal !== null) {
+          closeWithForcedLoopReply(loopFinal, ceilingFinal);
+          break;
+        }
         if (finalizationStep) {
           turn.reason = "max_steps";
           break;
@@ -1025,22 +1066,15 @@ export class AgentLoop {
         }
 
         // Breaker: the model ignored repeated vetoes of the same call, or
-        // a wandering spread crossed the escalation cap.
-        // Force a graceful synthetic reply (NOT a `loop_failed` — the
-        // turn ends with a best-effort answer, the session stays usable).
+        // a wandering spread crossed the escalation cap. No more work
+        // runs (NOT a `loop_failed`; the session stays usable): the next
+        // step is a terminal-only summary of what the turn gathered, the
+        // wrap-up Claude Code and Codex ask for at a turn cap (ATO-2004).
         const breaker = loopSignals.find((s) => s.kind === "breaker");
         if (breaker) {
-          const replyText = formatForcedLoopReply(
-            breaker.tool,
-            breaker.count,
-            breaker.detector,
-            breaker.blockedCount,
-          );
-          state = recordTurn(state, assistantReplyTurn(replyText));
-          this.deps.onEvent?.({
-            type: "llm_event",
-            event: { type: "assistant_reply", text: replyText },
-          });
+          loopFinal = loopFinalStepFrom(breaker);
+          // A trim notice asks for calls the summary step may not make.
+          turn.pendingNotice = undefined;
           this.deps.onEvent?.({
             type: "loop_detected",
             tool: breaker.tool,
@@ -1051,7 +1085,7 @@ export class AgentLoop {
             failure: loopDetectorVerdict(breaker.detector),
           });
           this.deps.logger?.warn(
-            "loop breaker tripped; forcing graceful reply",
+            "loop breaker tripped; asking for a final summary step",
             {
               sessionId: state.id,
               stepIndex: i,
@@ -1060,8 +1094,7 @@ export class AgentLoop {
               detector: breaker.detector,
             },
           );
-          turn.reason = "reply";
-          break;
+          continue;
         }
 
         // Critical vetoes: the synthetic veto result already carries the
@@ -1175,11 +1208,11 @@ export class AgentLoop {
       } catch (err) {
         // A refused inference has executed no tools. Spend at most one compaction
         // retry, before recovery emits a terminal failure or touches step counters.
-        const overflow = planOverflowCompaction({
+        const overflow = loopFinal === null ? planOverflowCompaction({
           error: err, attempted: overflowCompactionAttempted, aborted: requestDeadline.signal.aborted,
           canCompact: this.deps.compaction !== undefined && compactionInput !== undefined,
           promptTokens: turn.lastPromptTokens, believedWindow: lastPromptWindow,
-        });
+        }) : null;
         if (overflow !== null && this.deps.compaction && compactionInput) {
           overflowCompactionAttempted = true;
           const logFields = {
@@ -1244,6 +1277,17 @@ export class AgentLoop {
           ...(stepModelMode !== undefined ? { modelMode: stepModelMode } : {}),
           ...(contextExhausted !== undefined ? { contextExhausted } : {}),
         }, this.deps, turn);
+        // Recovery still owns cancellation and policy/budget failures. Its
+        // retry/stop decisions cannot open a second summary or a compaction.
+        if (loopFinal !== null && decision.kind !== "failure") {
+          if (turn.turnBudgetStop !== null) turn.reason = "budget";
+          else {
+            const deadlineFired = requestDeadline.fired();
+            if (deadlineFired) turn.stopCause = "time_ceiling";
+            closeWithForcedLoopReply(loopFinal, ceilingFinal || deadlineFired);
+          }
+          break;
+        }
         if (decision.kind === "wait") {
           const nextRetryMs = decision.nextRetryMs;
           await abortableSleep(nextRetryMs, options.signal);

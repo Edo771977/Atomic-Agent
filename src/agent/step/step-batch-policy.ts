@@ -4,8 +4,8 @@ import { compressToolResult, type CompressedToolResult } from "../../compressor/
 import type { StepContext, StepDependencies } from "./step-contract.js";
 import type { CompletionResult } from "../../llm/llama-server-client.js";
 import type { FabricatedToolTranscript } from "../../llm/index.js";
-import { detectFabricatedToolTranscript } from "../../llm/index.js";
-import { completionFreeText } from "./step-reasoning.js";
+import { detectFabricatedToolTranscript, readTaggedToolCallText } from "../../llm/index.js";
+import { completionFreeText, completionUnpeeledToolText } from "./step-reasoning.js";
 import type { ToolCallPayload, ToolCallBatch } from "../../llm/grammar/tool-call-grammar.js";
 import { closingReplyBatch, splitProgressNoteReply } from "../progress-note-reply.js";
 import type { BatchApprovalPosture } from "../tool-resource-class.js";
@@ -33,6 +33,32 @@ export function createStepBatchPolicy(
   // trim fires; left undefined otherwise so the agent loop knows not to
   // overwrite a higher-priority pending notice (loop-detector hint).
   let trimmedBatchNotice: string | undefined;
+  // Proof belongs to this step/completion, before foreign text salvage or rewrites.
+  const nativeParses = new WeakSet<CompletionResult>();
+  const quotedReplies = new WeakSet<CompletionResult>();
+  const heldQuotes = new WeakSet<CompletionResult>();
+  type TaggedText = { text: string; raw: NonNullable<ReturnType<typeof readTaggedToolCallText>>; visible: ReturnType<typeof readTaggedToolCallText> };
+  const taggedTexts = new WeakMap<CompletionResult, TaggedText | null>();
+  const taggedTextOf = (result: CompletionResult): TaggedText | null => {
+    if (taggedTexts.has(result)) return taggedTexts.get(result) ?? null;
+    let evidence: TaggedText | null = null;
+    // The compatibility parser can recover a call from an otherwise empty
+    // native completion's reasoning. Tagged text there is still not native proof.
+    const reasoningOnly = !result.toolCalls?.length &&
+      (result.servedTransport ?? deps.toolTransport) === "native_tools" && !/\S/.test(result.content);
+    const source = reasoningOnly ? result.reasoningContent ?? "" : result.content;
+    if (source.includes("<tool_call>") || source.includes("<function=")) {
+      const rawText = completionUnpeeledToolText(reasoningOnly ? { ...result, content: source } : result,
+        deps.profile, reasoningOnly ? false : assumesOpenReasoning(result));
+      const raw = readTaggedToolCallText(rawText);
+      if (raw !== null) {
+        const text = reasoningOnly ? "" : completionFreeText(result, deps.profile, assumesOpenReasoning(result));
+        evidence = { text, raw, visible: rawText === text ? raw : readTaggedToolCallText(text) };
+      }
+    }
+    taggedTexts.set(result, evidence);
+    return evidence;
+  };
 
   // Same lifecycle for the wave-split path: when an oversized pure-read
   // batch was mechanically split (issue #111), tell the model on the
@@ -53,14 +79,22 @@ export function createStepBatchPolicy(
   /**
    * Did this completion write tool calls and results out as text? Read
    * before the batch is touched and again once it is final — the same
-   * scan, so the two cannot disagree.
+   * scan, so the two cannot disagree. A tagged `<tool_call>` block the
+   * adapter could not run counts too (GitHub #999): its raw XML is not
+   * an answer to show.
    */
   const fabricationOf = (
     result: CompletionResult,
-  ): FabricatedToolTranscript | null =>
-    detectFabricatedToolTranscript(
-      completionFreeText(result, deps.profile, assumesOpenReasoning(result)),
-    ) ?? fabricationFromEarlyStop(result);
+  ): FabricatedToolTranscript | null => {
+    const tagged = taggedTextOf(result);
+    const text = tagged?.text ?? completionFreeText(result, deps.profile, assumesOpenReasoning(result));
+    const blocks = (tagged?.raw.unparsedBlocks ?? 0) + (heldQuotes.has(result) ? tagged?.raw.quotedBlocks ?? 0 : 0);
+    return (
+      detectFabricatedToolTranscript(text) ??
+      (blocks > 0 ? { calls: blocks, results: 0, taggedBlocks: blocks } : null) ??
+      fabricationFromEarlyStop(result)
+    );
+  };
 
   // A `reply` batched with work tools is a progress note, not the end of
   // the turn (`progress-note-reply.ts`). Taken out before validation so
@@ -372,6 +406,15 @@ export function createStepBatchPolicy(
   };
   return {
     fabricationOf, takeProgressNote, tryTrimApprovalGated, trySplitPureReadWaves,
+    taggedTextOf,
+    markTaggedQuoteReply(result: CompletionResult) { quotedReplies.add(result); },
+    isTaggedQuoteReply(result: CompletionResult) { return quotedReplies.has(result); },
+    holdTaggedQuotes(result: CompletionResult) { heldQuotes.add(result); },
+    recordNativeParse(result: CompletionResult, accepted: boolean) {
+      if (accepted) nativeParses.add(result);
+      else nativeParses.delete(result);
+    },
+    nativeCallsFrom(result: CompletionResult) { return nativeParses.has(result); },
     get runInOrder() { return runInOrder; },
     get runBehindBarriers() { return runBehindBarriers; },
     get progressNote() { return progressNote; },

@@ -44,6 +44,7 @@ import type { ProjectLessonChoice } from "../session/project-lesson-operations.j
 import type { ProjectBacklogDecision } from "../session/project-backlog.js";
 import type { IssueReportLevel } from "./issue-report/report-levels.js";
 import type { IssueReportToggle } from "./issue-report/issue-report-state.js";
+import type { Translator } from "../i18n/index.js";
 import { OnboardingScreen } from "./onboarding/onboarding-screen.js";
 import { TerminalTooSmall } from "./components/terminal-too-small.js";
 import { ContextPanel } from "./context/context-panel.js";
@@ -351,6 +352,8 @@ export interface TuiAppCallbacks {
   onReasoningLevelChanged?(level: ReasoningLevel): void;
   /** Ask the orchestrator to emit the recent-sessions list to the bus. */
   onSessionPickerRequested?(): void;
+  /** `/sessions --deleted | --restore` (ATO-2474): list Trash in the chat, or restore a chat from it. */
+  onSessionsTrashRequested?(request: import("./session-trash/session-trash-command.js").SessionsTrashRequest): void;
   /**
    * `/rewind` (ATO-1057): open the picker of the chat's earlier
    * questions, or say in the chat why it cannot (a turn is running,
@@ -446,6 +449,8 @@ export interface TuiAppCallbacks {
   onVimModePersistRequested?(on: boolean): void;
   /** Persist verbose step notes into `tui.verboseSteps` (`/verbose`). */
   onVerboseStepsPersistRequested?(on: boolean): void;
+  /** Persist the terminal pet into `tui.pet` (`/pet`, ATO-2513). */
+  onPetPersistRequested?(on: boolean): void;
   /**
    * `/mouse on|off` — flip terminal mouse reporting live. `null` asks
    * for the current state to be reported without changing it. The
@@ -1017,6 +1022,7 @@ export interface TuiAppCallbacks {
 }
 
 export interface TuiAppProps {
+  translate?: Translator;
   session: TuiSessionInfo;
   bus: TuiEventBus;
   callbacks: TuiAppCallbacks;
@@ -1093,6 +1099,7 @@ const noSearchStatusSubscribe = (): (() => void) => () => {};
 const noSearchStatusVersion = (): number => 0;
 
 export function TuiApp({
+  translate,
   session,
   bus,
   callbacks,
@@ -2604,6 +2611,7 @@ export function TuiApp({
           >
             <OnboardingScreen
               state={state}
+              translate={translate}
               onboarding={state.onboarding}
               dispatch={dispatch}
               callbacks={callbacks}

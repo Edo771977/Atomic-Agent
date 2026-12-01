@@ -14,6 +14,7 @@ import type { LlmFailureCategory } from "./failure-category.js";
 import { GrammarError, ModelError, ToolExecutionError } from "./llm-failures.js";
 import { isLocalEngineDown } from "./local-engine-down.js";
 import { isAtomicChatNotRunning } from "./atomic-chat-not-running.js";
+import { isContextWindowTooSmall } from "./context-window-too-small.js";
 import { RequestTooLargeError } from "./request-too-large.js";
 import { DailySpendLimitError } from "./spend-limit-error.js";
 import {
@@ -79,6 +80,7 @@ function pickCause(err: unknown, category: LlmFailureCategory): FailureCauseId {
   if (isAtomicChatNotRunning(err)) return "atomic_chat_not_running";
 
   const chain = causeChain(err);
+  if (chain.some(isContextWindowTooSmall)) return "context_window_too_small";
   const webSearch = chain.find(isWebSearchError);
   if (webSearch !== undefined) {
     return webSearch.keyRequired !== undefined
@@ -174,6 +176,9 @@ function modelCause(err: ModelError): FailureCauseId {
   if (err.reason === "no_stop") return "unfinished_reply";
   if (err.truncation?.repetitive === true) return "repeating_output";
   if (err.truncation?.cause === "context_window") return "context_too_long";
+  // ATO-1678: cut again after the agent's own retry; "Retry" would ask
+  // the same model the same thing a third time.
+  if (err.repeatedCut === "cut") return "reply_cut_off_repeated";
   return "reply_cut_off";
 }
 
@@ -221,6 +226,11 @@ function isWebSearchError(
   link: unknown,
 ): link is Error & { keyRequired?: unknown } {
   return link instanceof Error && WEB_SEARCH_ERROR_NAMES.has(link.name);
+}
+
+export function contextWindowGuidance(err: unknown): string {
+  return causeChain(err).find(isContextWindowTooSmall)?.message ??
+    "The model's context window is too small. Load a larger context or turn off tools or MCP servers.";
 }
 
 function causeChain(err: unknown): unknown[] {

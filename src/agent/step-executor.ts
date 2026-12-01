@@ -17,7 +17,7 @@ import type { StepDependencies, StepContext, StepOutcome } from "./step/step-con
 export type { LlmStreamParams, LlmCompleteStream, StepDependencies, StepApprovalPostureSource, StepContext, StepTerminal, StepOutcome } from "./step/step-contract.js";
 import { requireWorkerGrammar, toLlmFailure } from "./step/step-errors.js";
 export { BatchValidationError } from "./step/step-errors.js";
-import { completionAssumesOpenReasoning, resolveReasoning } from "./step/step-reasoning.js";
+import { completionAssumesOpenReasoning, cutReadingFor, resolveReasoning } from "./step/step-reasoning.js";
 import { runInitialCompletion } from "./step/step-inference.js";
 import { completionDefectLogFields } from "./step/completion-defect-log.js";
 import { continueCutAnswer, type ContinuedAnswer } from "./step/step-answer-continuation.js";
@@ -30,7 +30,7 @@ import { executeBatch, toBatchInputs } from "./dispatch/batch-scheduler.js";
 import { toolLogFields } from "./tool-log-fields.js";
 
 import { attachFailingLink } from "../llm/fallback/failed-attempts.js";
-import { ModelError, detectModelFailure } from "../llm/index.js";
+import { GrammarError, ModelError, detectModelFailure } from "../llm/index.js";
 // The detector moved to the llm layer so the stream consumer can share its
 // rules; re-exported for existing importers.
 export {
@@ -149,6 +149,7 @@ async function executeStepInner(
     defaultReplyCap: replyCap,
     stage: "initial",
     contextWindow: deps.contextWindow ?? null,
+    cutReading: cutReadingFor(deps.profile, assumesOpenReasoning(completion)),
   });
   const policy = createStepBatchPolicy(ctx, deps, assumesOpenReasoning);
   // Set when a reply cut at its length limit was continued (ATO-1031):
@@ -169,7 +170,7 @@ async function executeStepInner(
       );
     // An answer cut at its length limit is continued once before the
     // cut is reported; at most one continuation per step, never chained.
-    if (terminal && initialModelFailure.reason === "truncated") {
+    if (!ctx.loopSummary && terminal && initialModelFailure.reason === "truncated") {
       continued = await continueCutAnswer({
         ctx,
         deps,
@@ -230,6 +231,11 @@ async function executeStepInner(
       ? { ok: true, batch: continued.batch }
       : parseStepBatch(parsingArgs);
   if (!parsed.ok) {
+    if (ctx.loopSummary) {
+      throw new GrammarError("the loop summary could not be parsed", "", {
+        cause: parsed.error, transport: parseDepsFor(completion, deps).toolTransport,
+      });
+    }
     const repairArgs = { ctx, deps, ...prepared, parsed, grammarSkipped: completion.grammarSkipped === true, assumesOpenReasoning, onRetryReasoning: (retryReasoning: string) => { reasoning = retryReasoning; } };
     const repair = prepareStepRepair(repairArgs);
     completion = await deps.llmComplete(repair.buildRequest());
@@ -285,6 +291,7 @@ async function executeStepInner(
   const visionProvider = visionMode?.providerId ?? deps.providerId;
   const visionModel = completion.servedVisionModelMode?.modelId ?? deps.model ?? visionMode?.modelId;
   const batchOutcome = await runBatch(inputs, deps.registry, {
+    ...(deps.officePublicationScope ? { officePublicationScope: deps.officePublicationScope } : {}),
     ...(ctx.workspace ? { workspaceSkills: ctx.workspace.skills } : {}),
     ...(typeof stepWindow === "number" && stepWindow > 0 ? { contextWindowTokens: stepWindow } : {}),
     ...(servingModelMode ? { modelMode: servingModelMode.mode, modelModeSource: servingModelMode.source } : {}),

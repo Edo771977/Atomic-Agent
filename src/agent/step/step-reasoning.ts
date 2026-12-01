@@ -134,6 +134,33 @@ export function completionFreeText(
   ).body;
 }
 
+/**
+ * Admission evidence before open-reasoning JSON salvage can discard tags.
+ * Remove only explicitly closed reasoning blocks. This raw remainder is
+ * never a reply body; completionFreeText still owns what may be displayed.
+ */
+export function completionUnpeeledToolText(
+  completion: CompletionResult,
+  profile: ModelProfile,
+  assumeOpenReasoning: boolean,
+): string {
+  const text = normalizeContent(completion, profile, assumeOpenReasoning);
+  const options = getReasoningTagOptions(profile);
+  const open = options.openTag ?? "<think>";
+  const close = options.closeTag ?? "</think>";
+  const parts: string[] = [];
+  let cursor = 0;
+  while (cursor < text.length) {
+    const start = text.indexOf(open, cursor);
+    if (start < 0) break;
+    const end = text.indexOf(close, start + open.length);
+    if (end < 0) break;
+    parts.push(text.slice(cursor, start));
+    cursor = end + close.length;
+  }
+  return parts.length === 0 ? text : parts.join("") + text.slice(cursor);
+}
+
 
 export function getReasoningOpenTagPrefix(profile: ModelProfile): string {
   if (profile.reasoningStyle === "none") return "";
@@ -154,4 +181,16 @@ export function getReasoningTagOptions(profile: ModelProfile): {
     openTag: profile.reasoningOpenTag,
     closeTag: profile.reasoningCloseTag,
   };
+}
+
+/**
+ * What `detectModelFailure` needs to place a cut inside the think block
+ * (ATO-1678): whether the completion starts mid thought, and the
+ * profile's own tags.
+ */
+export function cutReadingFor(
+  profile: ModelProfile,
+  openReasoning: boolean,
+): { openReasoning: boolean; openTag?: string; closeTag?: string } {
+  return { openReasoning, ...getReasoningTagOptions(profile) };
 }

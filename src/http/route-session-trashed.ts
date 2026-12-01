@@ -1,6 +1,7 @@
 import { SessionTurnInProgressError } from "../session/session-store.js";
 import { readSessionTrashed } from "../session/session-trashed.js";
 import { openaiError } from "./openai-errors.js";
+import { serveWithheld, SERVE_RESTRICTED_CODE, SERVE_RESTRICTED_NOTICE } from "./serve-egress.js";
 import {
   readJsonBody,
   sendError,
@@ -56,6 +57,10 @@ export function createSetSessionTrashedHandler(): HttpHandler {
         return;
       }
       if (!ctx.runtime.sessionStore.isSessionTrashVisible(id)) return notFound();
+      if (serveWithheld(ctx, id)()) {
+        sendError(res, 403, openaiError(SERVE_RESTRICTED_NOTICE, "permission_error", null, SERVE_RESTRICTED_CODE));
+        return;
+      }
       if (ctx.runtime.sessionStore.liveTurnElsewhere(id)) {
         sendError(res, 409, openaiError("this chat has a turn in progress", "invalid_request_error", null, "turn_in_progress"));
         return;

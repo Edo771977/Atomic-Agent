@@ -509,6 +509,7 @@ export function runSlashCommand(
     callbacks.onQuit();
   }
   if (result.triggerSessionPicker) callbacks.onSessionPickerRequested?.();
+  if (result.sessionsTrash) callbacks.onSessionsTrashRequested?.(result.sessionsTrash);
   if (result.triggerSessionNew) {
     if (result.sessionNewWorktree) callbacks.onSessionNewRequested?.({ worktree: true });
     else callbacks.onSessionNewRequested?.();
@@ -596,6 +597,18 @@ export function runSlashCommand(
       text: on
         ? "verbose steps on: each finished step gets a plain note under its tool card (/verbose off to hide)"
         : "verbose steps off",
+    });
+  }
+  // `/pet` (ATO-2513): same shape as `/verbose`, written to `tui.pet`.
+  if (result.petVerb) {
+    const on = result.petVerb === "toggle" ? !state.pet : result.petVerb === "on";
+    dispatch({ type: "pet_set", on });
+    callbacks.onPetPersistRequested?.(on);
+    dispatch({
+      type: "system_message",
+      text: on
+        ? "pet on: it sits in the top bar and shows what the agent is doing (/pet off to hide)"
+        : "pet off",
     });
   }
   // `/vim`: same shape as `/steps`, written to `tui.vimMode` (ATO-662).

@@ -30,6 +30,12 @@ export interface LlmStreamParams {
   /** The turn's one report after its USD cap refused (`CompletionRequest.finalReport`). */
   finalReport?: boolean;
   contextBudget?: { window: number | null; replyReserve: number };
+  /**
+   * The window the step's local prompt was built for (`BuiltPrompt.contextWindow`).
+   * A local link whose known window is smaller gets the prompt rebuilt
+   * (and window-checked) through `prepareForLink` (ATO-1678).
+   */
+  promptWindow?: number | null;
   /** Rebuild and commit context for the actual attempted policy/window, including fallback. */
   prepareForLink?: (options: {
     modelMode: import("../../llm/model-mode.js").ResolvedModelMode;
@@ -170,6 +176,7 @@ export type LlmCompleteStream = (
 
 
 export interface StepDependencies {
+  officePublicationScope?: import("../../tools/os/office/office-publication.js").OfficePublicationScope;
   prepareWorkspace?: (session: SessionState, cloud: boolean, signal?: AbortSignal, options?: import("../../session/workspace-context.js").WorkspacePrepareOptions) => import("../../session/workspace-context.js").SessionWorkspace;
   /** Publish completed cloud tool pairs even if the batch then cancels. */
   commitSession?: (state: SessionState) => void;
@@ -426,6 +433,8 @@ export interface StepContext {
    * result (`batch-executor.ts`), a tail terminal still lands.
    */
   terminalOnly?: boolean;
+  /** One-shot loop-breaker summary: no repair, continuation or text-salvaged calls. */
+  loopSummary?: boolean;
   /**
    * The final report after the fusion turn's USD cap refused a request
    * (issue #29): rides on the step's completions as
