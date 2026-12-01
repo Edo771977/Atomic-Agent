@@ -38,6 +38,8 @@ W2.3 imports both #1928 commits separately with `cherry-pick -x`. Each delivered
 
 W10.2 imports upstream #1837 with `cherry-pick -x`. Repair prose is a reply; executable repair content needs a complete JSON value or native tool calls, so JSON examples inside prose cannot dispatch tools. The fork continuation rewriter, bounded explicit repair attempt, name refusals and production root array remain. Closed grammar-origin tags carry no model text.
 
+W10.2b partially imports upstream #1947 with `cherry-pick -x`: the repair notice reaches the server template's `chat.user` as well as the flat and native prompt shapes. The fork also reapplies the notice after its actual-link context rebuild, using that link's transport and preserving prefix/hash, schemas, policy/window metadata, cancellation and output caps. The final prompt and actual schemas are checked again against the selected window and reply reserve before sending; no content is dropped to make them fit. The notice itself is never execution or format evidence. The repeated-empty-answer reporting suppression and its documentation remain deferred to W31; no analytics behavior changes. [Port scope and fail-before evidence](../reviews/w102b-repair-template.md).
+
 These imports are new commits, so GitHub's "commits behind" count against upstream does not go down. The triage is the reference for what is imported.
 
 Selective imports for offline use and chat data cleanup:
