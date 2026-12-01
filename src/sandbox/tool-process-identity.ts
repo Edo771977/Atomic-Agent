@@ -22,11 +22,13 @@ export function parseMacProcessTable(rows: string, observerPid: number): Map<num
   }
   return result;
 }
-export function readProcessTable(): Map<number, ProcessIdentity> {
+export function readProcessTable(options: { /** Host-only synthetic snapshot seam. */ linuxEntries?: readonly string[] } = {}): Map<number, ProcessIdentity> {
   const result = new Map<number, ProcessIdentity>();
   if (process.platform === "linux") {
     const boot = readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim();
-    for (const name of readdirSync("/proc").filter(name => /^\d+$/.test(name)).slice(0, 65536)) {
+    const names = (options.linuxEntries ?? readdirSync("/proc")).filter(name => /^\d+$/.test(name));
+    if (names.length > 65536) throw new Error("Process identity is indeterminate: Linux snapshot exceeds the enumeration limit");
+    for (const name of names) {
       try { const p = parseLinuxProcessStat(Number(name), readFileSync(`/proc/${name}/stat`, "utf8"), boot); result.set(p.pid, p); }
       catch { /* exited, zombie, or inaccessible */ }
     }

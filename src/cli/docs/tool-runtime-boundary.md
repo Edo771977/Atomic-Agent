@@ -35,7 +35,8 @@ including live records after 4,096 stale entries. Cycles, depth exhaustion and
 unavailable permission/containment probes retain already verified positive evidence;
 without positive evidence they refuse with exit 77 rather than identify an
 operator terminal. A successful negative membership check still permits an
-unrelated terminal. Linux process enumeration is bounded to 65,536 entries.
+unrelated terminal. Linux process enumeration is bounded to 65,536 entries;
+overflow refuses as indeterminate rather than truncating the snapshot.
 Records are capped at 64 KiB; an oversized publication refuses tool launch.
 
 After positive proof, the CLI restores the compatibility marker and the runner's
