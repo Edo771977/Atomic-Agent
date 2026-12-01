@@ -470,8 +470,8 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
     let spawnCommand = spawnSpec.command;
     let spawnArgs = spawnSpec.args;
     let sandboxNotice: string | null = null;
+    const network = rawArgs.network === true;
     if (sandbox.mode === "workspace") {
-      const network = rawArgs.network === true;
       if (network && (!sandbox.network || isOfflineNetwork())) {
         throw new Error("Safe Mode networking is disabled by the operator or offline mode.");
       }
@@ -526,7 +526,7 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
     const job = startCommandJob(spawnCommand, spawnArgs, {
       cwd: pinned?.cwd ?? cwd,
       // A pinned run gets only the pin's filtered PATH (issue #95).
-      env: markAgentToolChild(sandbox.mode === "workspace" ? buildOsSandboxEnv(commandEnv) : commandEnv),
+      env: markAgentToolChild(sandbox.mode === "workspace" ? buildOsSandboxEnv(commandEnv, network) : commandEnv),
       ...(facts.gog ? { maxOutputBytes: GOG_MAX_OUTPUT_BYTES } : {}),
       ...(spawnSpec.windowsVerbatimArguments
         ? { windowsVerbatimArguments: true }

@@ -81,6 +81,42 @@ describe("classifyUpstreamReason (ATO-1673)", () => {
     ["a bare prefill mention", "The prefill was ignored.", "other"],
     ["model id", "The model `gpt-9` does not exist or you do not have access to it.", "model_not_found"],
     ["nothing known", "Something odd happened.", "other"],
+    // ATO-2419: a refused key, whatever status it came with.
+    [
+      "Gemini key on a 400",
+      '[{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}]',
+      "key_refused",
+    ],
+    [
+      "Anthropic key",
+      '{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}',
+      "key_refused",
+    ],
+    ["OpenAI key", "Incorrect API key provided: sk-abc***. You can find your API key in your account.", "key_refused"],
+    ["DeepSeek key", "Authentication Fails, Your api key: ****abcd is invalid", "key_refused"],
+    ["OpenRouter no key", "No auth credentials found", "key_refused"],
+    // ATO-1673: vendor words seen on 0.9.0 refusals.
+    [
+      "new-api empty balance",
+      '{"error":{"code":"insufficient_user_quota","message":"user quota is not enough","type":"new_api_error"}}',
+      "out_of_credit",
+    ],
+    [
+      "DeepSeek balance type",
+      '{"error":{"message":"Not enough","type":"insufficient_balance_error"}}',
+      "out_of_credit",
+    ],
+    [
+      "account not activated",
+      '{"error":{"code":"activation_required","message":"Please activate your account first"}}',
+      "key_refused",
+    ],
+    [
+      "OpenRouter no tool endpoint",
+      '{"error":{"message":"No endpoints found that support tool use. To learn more about provider routing, visit: https://openrouter.ai/docs","code":404}}',
+      "tools_unsupported",
+    ],
+    ["model cannot use tools", "This model cannot use tools.", "tools_unsupported"],
   ])("%s", (_label, text, expected) => {
     expect(classifyUpstreamReason(text)).toBe(expected);
   });

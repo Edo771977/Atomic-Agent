@@ -1,0 +1,926 @@
+{
+  "schemaVersion": 1,
+  "measuredHead": "7f6dd4724303b49b9421e52a6bd1e560a77461b6",
+  "baseline": {
+    "commit": "7c8d56e0fa33e57c9118e0a56d6fb828ee48cfb3",
+    "sources": {
+      "src/agent/step/step-batch-parsing.ts": {
+        "fixture": "step-batch-parsing.ts",
+        "sha256": "1842ea8e668d36fde254117951c378399ff1b38b47e792ecccf8619d065f94ca"
+      },
+      "src/llm/grammar/repair-tool-call-json.ts": {
+        "fixture": "repair-tool-call-json.ts",
+        "sha256": "4633348a4a025cbb00d976ea5a5c4fcbb229062a092a0a5cd3f55420e4df8326"
+      }
+    }
+  },
+  "benchmarkSourceSha256": "6b32585a51216df02c390c3303efe5e834258f71718a360a5cf334b3c434a479",
+  "maxWorkers": 1,
+  "env": {
+    "ATOMIC_AGENT_W102_COST_GATE": "1"
+  },
+  "limit": 1.2,
+  "sizes": [
+    65536,
+    262144,
+    1048576
+  ],
+  "paths": [
+    "grammar",
+    "skipped",
+    "native_tools"
+  ],
+  "forms": [
+    "object openers",
+    "array openers",
+    "data arrays",
+    "trailing commas",
+    "unknown tools",
+    "long name",
+    "think openers"
+  ],
+  "caseCount": 63,
+  "uniqueCaseCount": 63,
+  "worstRatio": 1.0921822047858407,
+  "interruptedRunIsSuitePass": false,
+  "observedInterruption": {
+    "error": "[vitest-pool]: Worker forks emitted error.",
+    "cause": "Worker exited unexpectedly",
+    "rootCause": "undetermined"
+  },
+  "processIsolation": "Continuation starts a fresh Vitest process/worker with fresh heap and JIT state. Same setup, reference, input generator, timing/median policy and 1.2 threshold. First 56 cases are not rerun.",
+  "ciRequirement": "The complete unsharded CI gate remains mandatory; no workflow assertion, input or timeout is bypassed.",
+  "runs": [
+    {
+      "id": "interrupted",
+      "log": "review-parity-cost-green.log",
+      "sha256": "1506af63981f86402982fd6543927550ca2a07acd27a97f38ba2120e4cdf30ee",
+      "exitCode": 1,
+      "completedCases": 56,
+      "selector": "complete-step cost",
+      "sourceCommit": "7f6dd4724303b49b9421e52a6bd1e560a77461b6",
+      "sourceManifestSha256": "6ab833bccf9199ff9c70f803c9b1af6ddefc6cc52410a0346b897d9aec9f6b42"
+    },
+    {
+      "id": "continuation",
+      "log": "review-parity-cost-native-1m.log",
+      "sha256": "5ccaa9c9c2df3eb5243f5bc2e79a1d1bd64725c3c9da7e6c469420fc7d1bb4c1",
+      "exitCode": 0,
+      "completedCases": 7,
+      "selector": "1024 KiB native_tools:",
+      "sourceCommit": "7f6dd4724303b49b9421e52a6bd1e560a77461b6",
+      "sourceManifestSha256": "6ab833bccf9199ff9c70f803c9b1af6ddefc6cc52410a0346b897d9aec9f6b42"
+    }
+  ],
+  "cases": [
+    {
+      "bytes": 65536,
+      "path": "grammar",
+      "label": "object openers",
+      "mainMs": 4.581789798898583,
+      "branchMs": 4.640466130952394,
+      "ratio": 1.0128064216450776,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "grammar",
+      "label": "array openers",
+      "mainMs": 9.83211666666671,
+      "branchMs": 9.799708842383085,
+      "ratio": 0.9967038812310379,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "grammar",
+      "label": "data arrays",
+      "mainMs": 4.431527876106232,
+      "branchMs": 4.39195083142636,
+      "ratio": 0.9910692100362807,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "grammar",
+      "label": "trailing commas",
+      "mainMs": 38.835716483515924,
+      "branchMs": 38.835023076923164,
+      "ratio": 0.9999821451319675,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "grammar",
+      "label": "unknown tools",
+      "mainMs": 2.150544234453384,
+      "branchMs": 2.208349054882584,
+      "ratio": 1.0268791590068793,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "grammar",
+      "label": "long name",
+      "mainMs": 640.55645,
+      "branchMs": 641.22595,
+      "ratio": 1.0010451850106263,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "grammar",
+      "label": "think openers",
+      "mainMs": 878.816350000001,
+      "branchMs": 880.5522999999994,
+      "ratio": 1.001975327382107,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "skipped",
+      "label": "object openers",
+      "mainMs": 7.497571409749658,
+      "branchMs": 7.392574264705752,
+      "ratio": 0.985995845947213,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "skipped",
+      "label": "array openers",
+      "mainMs": 17.301325344826342,
+      "branchMs": 16.809683333334398,
+      "ratio": 0.9715835635887304,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "skipped",
+      "label": "data arrays",
+      "mainMs": 7.88270625000041,
+      "branchMs": 7.827811802884473,
+      "ratio": 0.9930360912388516,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "skipped",
+      "label": "trailing commas",
+      "mainMs": 73.61137142857166,
+      "branchMs": 72.87692857142869,
+      "ratio": 0.990022698356386,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "skipped",
+      "label": "unknown tools",
+      "mainMs": 2.224347265394362,
+      "branchMs": 2.1882984716157408,
+      "ratio": 0.9837935405413283,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "skipped",
+      "label": "long name",
+      "mainMs": 991.2511999999988,
+      "branchMs": 1005.1227000000072,
+      "ratio": 1.013993930095629,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "skipped",
+      "label": "think openers",
+      "mainMs": 1439.3194000000076,
+      "branchMs": 1362.8478000000032,
+      "ratio": 0.9468696107340706,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "native_tools",
+      "label": "object openers",
+      "mainMs": 3.4807797318014075,
+      "branchMs": 3.296637670938872,
+      "ratio": 0.9470974680816023,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "native_tools",
+      "label": "array openers",
+      "mainMs": 3.4038264457113576,
+      "branchMs": 3.3743756666669102,
+      "ratio": 0.9913477436308323,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "native_tools",
+      "label": "data arrays",
+      "mainMs": 6.101265625918192,
+      "branchMs": 5.892477647058994,
+      "ratio": 0.965779562526787,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "native_tools",
+      "label": "trailing commas",
+      "mainMs": 38.94421923076824,
+      "branchMs": 39.76713846153983,
+      "ratio": 1.0211307158552927,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "native_tools",
+      "label": "unknown tools",
+      "mainMs": 2.865521504189539,
+      "branchMs": 3.0507437047296584,
+      "ratio": 1.0646382169072244,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "native_tools",
+      "label": "long name",
+      "mainMs": 1018.9017999999924,
+      "branchMs": 981.9302000000025,
+      "ratio": 0.9637142656927389,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 65536,
+      "path": "native_tools",
+      "label": "think openers",
+      "mainMs": 1788.3386000000028,
+      "branchMs": 1813.518200000006,
+      "ratio": 1.0140798839772307,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "grammar",
+      "label": "object openers",
+      "mainMs": 13.454335028449574,
+      "branchMs": 13.631753876244364,
+      "ratio": 1.013186742222461,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "grammar",
+      "label": "array openers",
+      "mainMs": 41.91907532051333,
+      "branchMs": 41.695286538464316,
+      "ratio": 0.9946614093861107,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "grammar",
+      "label": "data arrays",
+      "mainMs": 16.78609500000166,
+      "branchMs": 15.53068030302838,
+      "ratio": 0.9252110334790101,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "grammar",
+      "label": "trailing commas",
+      "mainMs": 154.22638750000624,
+      "branchMs": 158.87315000000308,
+      "ratio": 1.0301294906489116,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "grammar",
+      "label": "unknown tools",
+      "mainMs": 3.94277648578751,
+      "branchMs": 4.106788524589573,
+      "ratio": 1.0415981071697258,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "grammar",
+      "label": "long name",
+      "mainMs": 4059.17300000001,
+      "branchMs": 3728.846500000014,
+      "ratio": 0.9186222168899935,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "grammar",
+      "label": "think openers",
+      "mainMs": 11435.534000000014,
+      "branchMs": 10339.171099999978,
+      "ratio": 0.9041266546887942,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "skipped",
+      "label": "object openers",
+      "mainMs": 23.09293467908929,
+      "branchMs": 22.83847944663716,
+      "ratio": 0.9889812517989521,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "skipped",
+      "label": "array openers",
+      "mainMs": 72.80894910714207,
+      "branchMs": 78.55334285714031,
+      "ratio": 1.0788968089835367,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "skipped",
+      "label": "data arrays",
+      "mainMs": 38.2451917582455,
+      "branchMs": 36.34049285713575,
+      "ratio": 0.9501976898651815,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "skipped",
+      "label": "trailing commas",
+      "mainMs": 289.70659999998315,
+      "branchMs": 297.8052499999976,
+      "ratio": 1.0279546617164226,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "skipped",
+      "label": "unknown tools",
+      "mainMs": 4.491552939781268,
+      "branchMs": 4.6054652311201565,
+      "ratio": 1.02536144911707,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "skipped",
+      "label": "long name",
+      "mainMs": 4204.001499999984,
+      "branchMs": 4088.9545999999973,
+      "ratio": 0.9726339536272793,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "skipped",
+      "label": "think openers",
+      "mainMs": 23948.329599999997,
+      "branchMs": 23983.9418,
+      "ratio": 1.0014870431714789,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "native_tools",
+      "label": "object openers",
+      "mainMs": 9.016034821430885,
+      "branchMs": 8.6098602863776,
+      "ratio": 0.9549497597227754,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "native_tools",
+      "label": "array openers",
+      "mainMs": 8.919800673561067,
+      "branchMs": 9.49881886792744,
+      "ratio": 1.064913804193251,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "native_tools",
+      "label": "data arrays",
+      "mainMs": 18.95122211538706,
+      "branchMs": 19.118205199430218,
+      "ratio": 1.008811203996579,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "native_tools",
+      "label": "trailing commas",
+      "mainMs": 152.81633750000037,
+      "branchMs": 153.4033999999956,
+      "ratio": 1.0038416213187626,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "native_tools",
+      "label": "unknown tools",
+      "mainMs": 4.9993854385952305,
+      "branchMs": 5.460239810899166,
+      "ratio": 1.0921822047858407,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "native_tools",
+      "label": "long name",
+      "mainMs": 4176.78899999999,
+      "branchMs": 4075.2650999999605,
+      "ratio": 0.9756933136914435,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 262144,
+      "path": "native_tools",
+      "label": "think openers",
+      "mainMs": 28148.50429999997,
+      "branchMs": 27296.783599999966,
+      "ratio": 0.9697418842961398,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "grammar",
+      "label": "object openers",
+      "mainMs": 138.9265000000014,
+      "branchMs": 146.33304999999382,
+      "ratio": 1.0533127229145796,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "grammar",
+      "label": "array openers",
+      "mainMs": 280.3057750000007,
+      "branchMs": 277.5911000000051,
+      "ratio": 0.9903153083449828,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "grammar",
+      "label": "data arrays",
+      "mainMs": 84.59333333333294,
+      "branchMs": 80.02469285714324,
+      "ratio": 0.9459929016133298,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "grammar",
+      "label": "trailing commas",
+      "mainMs": 564.2716000000073,
+      "branchMs": 579.9920000000275,
+      "ratio": 1.0278596335523886,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "grammar",
+      "label": "unknown tools",
+      "mainMs": 10.986992931444995,
+      "branchMs": 10.608723957414231,
+      "ratio": 0.9655712007470079,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "grammar",
+      "label": "long name",
+      "mainMs": 15093.251700000023,
+      "branchMs": 15051.96769999998,
+      "ratio": 0.9972647378563201,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "grammar",
+      "label": "think openers",
+      "mainMs": 224790.33530000004,
+      "branchMs": 219059.8874,
+      "ratio": 0.9745075877379146,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "skipped",
+      "label": "object openers",
+      "mainMs": 278.4401249999937,
+      "branchMs": 279.14634999996633,
+      "ratio": 1.0025363621711225,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "skipped",
+      "label": "array openers",
+      "mainMs": 553.3948999999557,
+      "branchMs": 551.9816499999724,
+      "ratio": 0.9974462178816911,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "skipped",
+      "label": "data arrays",
+      "mainMs": 167.5552833333495,
+      "branchMs": 173.76546249999473,
+      "ratio": 1.037063463730297,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "skipped",
+      "label": "trailing commas",
+      "mainMs": 1190.1944000000367,
+      "branchMs": 1237.40830000001,
+      "ratio": 1.0396690658265337,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "skipped",
+      "label": "unknown tools",
+      "mainMs": 11.396215378774407,
+      "branchMs": 11.444778888890752,
+      "ratio": 1.0042613717363393,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "skipped",
+      "label": "long name",
+      "mainMs": 16161.49270000006,
+      "branchMs": 17064.150599999935,
+      "ratio": 1.0558523842293275,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "skipped",
+      "label": "think openers",
+      "mainMs": 393930.8391,
+      "branchMs": 365978.42779999995,
+      "ratio": 0.9290423380818269,
+      "sourceRun": "interrupted"
+    },
+    {
+      "bytes": 1048576,
+      "path": "native_tools",
+      "label": "object openers",
+      "mainMs": 21.14605833333337,
+      "branchMs": 21.69459538043464,
+      "ratio": 1.0259403922213053,
+      "sourceRun": "continuation"
+    },
+    {
+      "bytes": 1048576,
+      "path": "native_tools",
+      "label": "array openers",
+      "mainMs": 21.563416666666473,
+      "branchMs": 21.990397916666748,
+      "ratio": 1.0198011871959196,
+      "sourceRun": "continuation"
+    },
+    {
+      "bytes": 1048576,
+      "path": "native_tools",
+      "label": "data arrays",
+      "mainMs": 80.56319285714302,
+      "branchMs": 83.17636904761846,
+      "ratio": 1.0324363533494656,
+      "sourceRun": "continuation"
+    },
+    {
+      "bytes": 1048576,
+      "path": "native_tools",
+      "label": "trailing commas",
+      "mainMs": 534.1572499999984,
+      "branchMs": 532.8335000000006,
+      "ratio": 0.9975217971861324,
+      "sourceRun": "continuation"
+    },
+    {
+      "bytes": 1048576,
+      "path": "native_tools",
+      "label": "unknown tools",
+      "mainMs": 14.17213611111088,
+      "branchMs": 13.696671621621775,
+      "ratio": 0.9664507533824528,
+      "sourceRun": "continuation"
+    },
+    {
+      "bytes": 1048576,
+      "path": "native_tools",
+      "label": "long name",
+      "mainMs": 10624.5127,
+      "branchMs": 10443.395700000001,
+      "ratio": 0.982952912278038,
+      "sourceRun": "continuation"
+    },
+    {
+      "bytes": 1048576,
+      "path": "native_tools",
+      "label": "think openers",
+      "mainMs": 435777.8335,
+      "branchMs": 450478.9359,
+      "ratio": 1.0337353148092145,
+      "sourceRun": "continuation"
+    }
+  ],
+  "finalCatalogAudit": {
+    "baselineCount": 123,
+    "count": 124,
+    "added": [
+      "conversation.history"
+    ],
+    "removed": [],
+    "changed": [
+      {
+        "name": "os.fs.write_pptx",
+        "fields": [
+          "summary",
+          "argsSchema",
+          "argsJsonSchema",
+          "compact"
+        ]
+      }
+    ],
+    "descriptorHash": "3e43f7e6c6897511d85f3ffa7516d1d9d9a026bd80a7edf07e2144a840d44a9f",
+    "names": [
+      "ask_user",
+      "audio.listen",
+      "audio.transcribe",
+      "browser.act",
+      "browser.annotate",
+      "browser.click",
+      "browser.debug",
+      "browser.extract",
+      "browser.navigate",
+      "browser.read_aria",
+      "browser.screenshot",
+      "browser.scroll",
+      "browser.search",
+      "browser.site_tools",
+      "browser.tabs",
+      "browser.type",
+      "canvas.render",
+      "conversation.history",
+      "finish",
+      "fusion.delegate",
+      "github.issue.comment",
+      "github.issue.create",
+      "github.issue.list",
+      "github.pr.create",
+      "github.pr.list",
+      "github.whoami",
+      "image.generate",
+      "mcp.prompt.get",
+      "mcp.prompt.list",
+      "mcp.resource.list",
+      "mcp.resource.read",
+      "memory.lessons.recall",
+      "memory.notes.forget",
+      "memory.notes.recall",
+      "memory.notes.store",
+      "memory.procedures.recall",
+      "memory.profile.history",
+      "memory.profile.list",
+      "memory.profile.remove",
+      "memory.profile.set",
+      "memory.sessions.search",
+      "os.clipboard.read",
+      "os.clipboard.write",
+      "os.code.rewrite",
+      "os.code.search",
+      "os.email.inbox",
+      "os.email.send",
+      "os.fs.archive.extract",
+      "os.fs.archive.list",
+      "os.fs.archive.read_entry",
+      "os.fs.code_map",
+      "os.fs.diff",
+      "os.fs.docx",
+      "os.fs.edit",
+      "os.fs.glob",
+      "os.fs.grep",
+      "os.fs.hash",
+      "os.fs.list",
+      "os.fs.locate_project",
+      "os.fs.move",
+      "os.fs.patch",
+      "os.fs.read",
+      "os.fs.read_document",
+      "os.fs.restore",
+      "os.fs.trash",
+      "os.fs.watch",
+      "os.fs.write",
+      "os.fs.write_pptx",
+      "os.fs.xlsx",
+      "os.git.add",
+      "os.git.blame",
+      "os.git.branch",
+      "os.git.checkout",
+      "os.git.clone",
+      "os.git.commit",
+      "os.git.diff",
+      "os.git.fetch",
+      "os.git.init",
+      "os.git.log",
+      "os.git.pull",
+      "os.git.push",
+      "os.git.remote",
+      "os.git.show",
+      "os.git.status",
+      "os.http.request",
+      "os.notify",
+      "os.proc.kill",
+      "os.proc.list",
+      "os.screen.capture",
+      "os.screen.click",
+      "os.screen.key",
+      "os.screen.point",
+      "os.screen.type",
+      "os.shell.run",
+      "os.web.crawl",
+      "os.web.fetch",
+      "os.web.search",
+      "os.window.focus",
+      "os.window.list",
+      "plan.update",
+      "project.backlog.add",
+      "project.brief",
+      "project.lesson.propose",
+      "project.milestone",
+      "project.plan",
+      "reply",
+      "sessions.check",
+      "sessions.list",
+      "sessions.read",
+      "sessions.send",
+      "skill.run_script",
+      "skill.view",
+      "tasks.cancel",
+      "tasks.cron",
+      "tasks.list",
+      "tasks.schedule",
+      "tasks.show",
+      "tool.search",
+      "tool.view",
+      "verify.run",
+      "verify.syntax",
+      "video.generate",
+      "video.render_html",
+      "vision.describe"
+    ]
+  },
+  "laterIntegration": {
+    "mergeCommit": "944bf83c9f13b90371b6c68249209320bc6a9ef9",
+    "mainCommit": "ef4a7049339c01ae4017b76ab3d70d70f675b6e3",
+    "note": "The 63 local measurements are evidence for measuredHead, before this later main integration. Main also changed common step/prompt code. They are not represented as a full cost-gate PASS on the final head; the unchanged complete CI gate must rerun on the published head."
+  },
+  "sourceProvenance": {
+    "sourceCommitForBothRuns": "7f6dd4724303b49b9421e52a6bd1e560a77461b6",
+    "repositoryTree": "36bdf6c112c7e260a21c9a176b5643747a2b1e96",
+    "srcTree": "14edaa2106c3549b521387bcde927dd663868054",
+    "packageLockCanonicalSha256": "9ca918b7ac620e547d384e492a511417a89bb80e125b0883a634fea9269f54fb",
+    "knownImportedSources": {
+      "src/agent/step/step-main-parity.test.ts": {
+        "measuredGitBlob": "9b66612b30b8b521ff7c62c510da823642fb9b48",
+        "measuredCanonicalSha256": "6b32585a51216df02c390c3303efe5e834258f71718a360a5cf334b3c434a479",
+        "finalCanonicalSha256": "6b32585a51216df02c390c3303efe5e834258f71718a360a5cf334b3c434a479",
+        "unchangedAtFinalVerification": true
+      },
+      "src/agent/step-executor.ts": {
+        "measuredGitBlob": "9058cddcee54cdf7844a804ae1a43bd65c443253",
+        "measuredCanonicalSha256": "688217102d4d110fe3abee21d5a52c4d863f072f6b17643c48d9d12c42186b83",
+        "finalCanonicalSha256": "059a7a09485f4e86575223af2d3ee6daa4e03254c6c3bfcde7e1bd0c8d39c025",
+        "unchangedAtFinalVerification": false
+      },
+      "src/agent/step/step-batch-parsing.ts": {
+        "measuredGitBlob": "7dcfd638be3be7cbf5cf15bc5f15412fc99c91bf",
+        "measuredCanonicalSha256": "bdfff84d26bab9a3fc082b1bab426ae7447821f7b593c55cab6f183b2854b5cb",
+        "finalCanonicalSha256": "0c04bad14de79e68221c2f740639de12544f8f749a98cb5780788062cb2ac9c3",
+        "unchangedAtFinalVerification": false
+      },
+      "src/agent/step/step-parsing.ts": {
+        "measuredGitBlob": "b1797281cd2deea70c52e3a90c02f49014529736",
+        "measuredCanonicalSha256": "70d90a2ff12d8a4cc1fd127b14cb59f8e587b0029682f448f7bce78fc782a4ff",
+        "finalCanonicalSha256": "70d90a2ff12d8a4cc1fd127b14cb59f8e587b0029682f448f7bce78fc782a4ff",
+        "unchangedAtFinalVerification": true
+      },
+      "src/agent/step/step-inference.ts": {
+        "measuredGitBlob": "1b88ff7c03128c3dd33a8fe8ed350fc16390ad27",
+        "measuredCanonicalSha256": "5f547c36c8072e3d736bcbaccc1545b5dff399096014d24db242ecf4f4dbe1be",
+        "finalCanonicalSha256": "13faa0b88d5d0ef04ce7e34a79e965a935c3a5a06001430b5cd35ef80fdbf9ea",
+        "unchangedAtFinalVerification": false
+      },
+      "src/agent/step/step-reasoning.ts": {
+        "measuredGitBlob": "2c735a7ee7887716d7978a0c29a1be41fc84a2d5",
+        "measuredCanonicalSha256": "7e7170631288ec20e18f721502244cdc8073c8e0b2762906ddf4f06429b48bbb",
+        "finalCanonicalSha256": "18fcced35ba2c87b8bd6dbc8467b5e98e64cf4fcd7bacbdf44e78f20883fffcb",
+        "unchangedAtFinalVerification": false
+      },
+      "src/tools/tool-registry.ts": {
+        "measuredGitBlob": "a58db4f0139b87d007298a9182ad6ff17020e1d4",
+        "measuredCanonicalSha256": "d81384f2f402f1965b3b1f927c3d9966fe769b7a3befbcad74eb063762e3cbd8",
+        "finalCanonicalSha256": "d81384f2f402f1965b3b1f927c3d9966fe769b7a3befbcad74eb063762e3cbd8",
+        "unchangedAtFinalVerification": true
+      },
+      "src/tools/untrusted-tool-output.ts": {
+        "measuredGitBlob": "29fa33e03f39e6391db4bbfd212aaaf9849b7b4b",
+        "measuredCanonicalSha256": "3753a0c829f0f37ea1186ca102291a0facc2298c3931fda210d2d382526ef7fd",
+        "finalCanonicalSha256": "3753a0c829f0f37ea1186ca102291a0facc2298c3931fda210d2d382526ef7fd",
+        "unchangedAtFinalVerification": true
+      },
+      "src/compressor/result-compressor.ts": {
+        "measuredGitBlob": "a24791f6f81d52e19a45af95a1b58c0630927e7a",
+        "measuredCanonicalSha256": "c7b12558d7c9f8eb4910b74d022a4fe94e9e512362870d7b92120b6b7c02e3c6",
+        "finalCanonicalSha256": "c7b12558d7c9f8eb4910b74d022a4fe94e9e512362870d7b92120b6b7c02e3c6",
+        "unchangedAtFinalVerification": true
+      },
+      "src/prompt/tool-descriptors.ts": {
+        "measuredGitBlob": "153a0cd5ffe7f320b92488419cc06e16d2c0b4de",
+        "measuredCanonicalSha256": "b412ac878e4af57d591eba040de1fb2dc63d42d9157f4ebc310b1ae37ed6a2fb",
+        "finalCanonicalSha256": "b412ac878e4af57d591eba040de1fb2dc63d42d9157f4ebc310b1ae37ed6a2fb",
+        "unchangedAtFinalVerification": true
+      },
+      "src/prompt/default-tool-descriptors-b.ts": {
+        "measuredGitBlob": "62e4511077ee70268c5ee34708a224d7c84c345a",
+        "measuredCanonicalSha256": "1f9c90cda4c75c7df45d9f9c0ed71f7747814ada6ef8d7b7b13ad561e685f210",
+        "finalCanonicalSha256": "1f9c90cda4c75c7df45d9f9c0ed71f7747814ada6ef8d7b7b13ad561e685f210",
+        "unchangedAtFinalVerification": true
+      },
+      "src/prompt/default-tool-args-schemas.ts": {
+        "measuredGitBlob": "4fc15985f6c4cb0a4ac447ef914fefdffba09d30",
+        "measuredCanonicalSha256": "3e6f392cb597ba094733edab681a05069e892da6265523b33da818def7f4276a",
+        "finalCanonicalSha256": "3e6f392cb597ba094733edab681a05069e892da6265523b33da818def7f4276a",
+        "unchangedAtFinalVerification": true
+      },
+      "src/llm/grammar/repair-tool-call-json.ts": {
+        "measuredGitBlob": "6474263b471fbf1f715f7d653d9865a31078766f",
+        "measuredCanonicalSha256": "8e2f938edef4b255498daef1e9d2cc63353a4929b5e2536618e5aecf6d3ff848",
+        "finalCanonicalSha256": "8e2f938edef4b255498daef1e9d2cc63353a4929b5e2536618e5aecf6d3ff848",
+        "unchangedAtFinalVerification": true
+      },
+      "test-fixtures/w102-main/manifest.json": {
+        "measuredGitBlob": "c7bc92beadb2335ce1c858bf6dd6039237a98c18",
+        "measuredCanonicalSha256": "f14cfe10a10ef1277e48299a5aa4e6268558e8c1754cbaff916f57673e26e44a",
+        "finalCanonicalSha256": "f14cfe10a10ef1277e48299a5aa4e6268558e8c1754cbaff916f57673e26e44a",
+        "unchangedAtFinalVerification": true
+      },
+      "test-fixtures/w102-main/step-batch-parsing.ts": {
+        "measuredGitBlob": "e93c825cedbf059c2fa3c2ac2a8fdcf272786f8e",
+        "measuredCanonicalSha256": "1842ea8e668d36fde254117951c378399ff1b38b47e792ecccf8619d065f94ca",
+        "finalCanonicalSha256": "1842ea8e668d36fde254117951c378399ff1b38b47e792ecccf8619d065f94ca",
+        "unchangedAtFinalVerification": true
+      },
+      "test-fixtures/w102-main/repair-tool-call-json.ts": {
+        "measuredGitBlob": "a2fbdc2e63eaa7ca37d04ad9d5a277dfe20c1c94",
+        "measuredCanonicalSha256": "4633348a4a025cbb00d976ea5a5c4fcbb229062a092a0a5cd3f55420e4df8326",
+        "finalCanonicalSha256": "4633348a4a025cbb00d976ea5a5c4fcbb229062a092a0a5cd3f55420e4df8326",
+        "unchangedAtFinalVerification": true
+      }
+    },
+    "sourceManifestSha256": "6ab833bccf9199ff9c70f803c9b1af6ddefc6cc52410a0346b897d9aec9f6b42",
+    "basis": "Known harness, injected reference and candidate/common source files identified from the imports at measuredHead. Hashes are canonical Git blob bytes; the reference guard normalizes CRLF to LF before its own checksum checks. No runtime source, selected test, reference fixture or dependency install changed between the two runs.",
+    "limits": "An exhaustive runtime module-load trace, generated JavaScript hashes and per-module raw working-tree EOL byte hashes were not captured. The complete src tree identity is supplied for the remaining source snapshot. Unselected redaction/HTTP tests and documentation were edited during the measurements; they were not loaded by the selected benchmark file.",
+    "historyRendererExecution": "The benchmark uses inert tool implementations and a dispatch spy; it does not execute conversation.history record IO/redaction."
+  },
+  "changesAfterMeasurement": [
+    {
+      "commit": "3d6332d0756843904f290731323be74036ec369c",
+      "date": "2026-12-01T11:58:50+01:00",
+      "change": "Stored status enum/non-string validation; after both measurements."
+    },
+    {
+      "commit": "944bf83c9f13b90371b6c68249209320bc6a9ef9",
+      "date": "2026-12-01T11:59:55+01:00",
+      "change": "Later main integration, including shared catalog/vision fixture and common step/prompt changes; after both measurements."
+    },
+    {
+      "commit": "a4b137af2bbbe4d1dba8710d931f27f890f5b3ff",
+      "date": "2026-12-01T12:06:10+01:00",
+      "change": "Pinned historical vision grammar input; after both measurements."
+    },
+    {
+      "commit": "2da09f2e394be93ae5bae29df1977d7352bfac60",
+      "date": "2026-12-01T12:20:42+01:00",
+      "change": "Whitespace/CRLF normalization secret rechecks and nonsecret argument fidelity; after both measurements."
+    }
+  ],
+  "evidenceClassification": "Diagnostic per-case measurements from the identified measured source snapshot, not a passed full suite or a passed cost gate of the final integrated head."
+}

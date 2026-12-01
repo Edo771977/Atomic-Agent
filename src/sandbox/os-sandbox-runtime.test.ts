@@ -16,7 +16,7 @@ function fixtureCommand(source: string, args: string[], network: boolean, worksp
   }), { bwrap });
   if (!launch.ok) throw new Error(launch.reason);
   return new Promise((resolve, reject) => {
-    const child = spawn(launch.command, launch.args, { cwd, env: buildOsSandboxEnv(process.env), timeout: 5000 });
+    const child = spawn(launch.command, launch.args, { cwd, env: buildOsSandboxEnv(process.env, network), timeout: 5000 });
     let output = "";
     child.stdout.on("data", chunk => { output += String(chunk); });
     child.stderr.on("data", chunk => { output += String(chunk); });
@@ -24,6 +24,17 @@ function fixtureCommand(source: string, args: string[], network: boolean, worksp
     child.once("close", code => resolve({ code, output }));
   });
 }
+
+it.skipIf(bwrap === null || process.env.ATOMIC_AGENT_REQUIRE_BWRAP !== "1")("an offline Linux child receives no local socket hints", async () => {
+  vi.stubEnv("CONTAINER_HOST", "unix:///fixture/w61.sock");
+  vi.stubEnv("GPG_AGENT_INFO", "/fixture/agent:907:1");
+  try {
+    const probe = await fixtureCommand(
+      "console.log(JSON.stringify([process.env.CONTAINER_HOST, process.env.GPG_AGENT_INFO]))", [], false,
+    );
+    expect(probe).toMatchObject({ code: 0, output: "[null,null]\n" });
+  } finally { vi.unstubAllEnvs(); }
+});
 
 it.skipIf(bwrap === null || process.env.ATOMIC_AGENT_REQUIRE_BWRAP !== "1")("runtime fixtures refuse sockets under var/tmp and CI runtime mounts", async () => {
   const local = mkdtempSync("/var/tmp/atomic-runtime-");

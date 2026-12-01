@@ -151,3 +151,15 @@ describe("audio.listen (ATO-497)", () => {
     expect(provider.describeAudio).not.toHaveBeenCalled();
   });
 });
+it("checks audio relay admission before loading the file", async () => {
+  const { OpenAiProvider } = await import("../../llm/provider/openai/openai-provider.js");
+  const { setOfflineNetwork } = await import("../../llm/offline-network.js");
+  const provider = new OpenAiProvider({ id: "ollama", baseUrl: "http://localhost:11434", defaultChatModel: "gemma4:cloud", apiKey: "", supportsAudio: true, fetchImpl: vi.fn() });
+  const tool = buildAudioListenTool({ provider, maxAudioBytes: 1024 });
+  try {
+    setOfflineNetwork(true);
+    const result = await tool.run({ path: "nonexistent-fixture.wav" }, ctx(tmpdir()));
+    expect(result.summary).toMatch(/offline/i);
+    expect(result.summary).not.toContain("ENOENT");
+  } finally { setOfflineNetwork(false); }
+});

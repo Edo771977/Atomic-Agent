@@ -5,7 +5,8 @@ import { join } from "node:path";
 
 import type { AgentLoopEvent } from "../../agent/agent-loop.js";
 import type { AgentRuntime } from "../../runtime/bootstrap.js";
-import { CHANNEL_RESTRICTED_NOTICE, ChannelRestrictedError } from "../../runtime/session-provider-policy.js";
+import { CHANNEL_RESTRICTED_NOTICE, ChannelRestrictedError, channelNotifyRefusal, createSessionProviderPolicy } from "../../runtime/session-provider-policy.js";
+import { SessionStore } from "../../session/session-store.js";
 import {
   createEmptySessionState,
   type SessionState,
@@ -23,7 +24,7 @@ import {
 } from "./inbound-handler.js";
 import type { TelegramApi } from "./outbound-sender.js";
 import type { InboundFileUpdate } from "./telegram-file-update.js";
-import { TelegramSessionPointer } from "./telegram-session-pointer.js";
+import { TelegramSessionPointer, telegramChatKey } from "./telegram-session-pointer.js";
 
 interface RunTurnCall {
   sessionId: string;
@@ -218,6 +219,115 @@ describe("handleInboundText", () => {
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
   });
+
+  it("binds a newly created owner DM to its birth and reaches its fork after a restart", async () => {
+    const file = join(dir, "sessions.sqlite");
+    const api = makeFakeApi();
+    const update = (text: string) => ({ ...makeUpdate(text), chat: { id: OWNER, type: "private" } });
+    const sessionId = async (text: string) => {
+      const store = new SessionStore({ dbFile: file });
+      try {
+        const bindings = new TelegramSessionPointer(join(dir, "telegram-session.json"));
+        const { runtime } = makeFakeRuntime();
+        Object.assign(runtime, {
+          sessionStore: store, offlineMode: { isEnabled: () => false }, channelSendRefusal: () => null,
+          createSession: ({ metadata }: { metadata: Record<string, unknown> }) => {
+            const state = createEmptySessionState({ id: "s-original", workingDir: dir, metadata });
+            store.save(state);
+            return state;
+          },
+          runTurn: async (state: SessionState, prompt: string) => {
+            state.status = "completed";
+            state.turns.push({ kind: "user", text: prompt, at: 1 });
+            store.save(state);
+            return { session: state, reason: "reply", stepCount: 1 };
+          },
+        });
+        await handleInboundText(update(text), makeContext(runtime, api, bindings, OWNER, join(dir, "inbox")));
+        const pointer = bindings.get(String(OWNER));
+        const current = store.load(pointer.current!)!;
+        expect(pointer.dmBirthId).toBe(current.birthId);
+        return current;
+      } finally { store.close(); }
+    };
+    const source = await sessionId("first question");
+    const fork = await sessionId("/fork");
+    expect(fork.id).not.toBe(source.id);
+    expect(fork.birthId).not.toBe(source.birthId);
+    const continued = await sessionId("second question");
+    expect(continued.id).toBe(fork.id);
+    expect(continued.turns).toHaveLength(2);
+  });
+
+  it.each(["owner", "owner-topic", "forward", "guest", "wrong-chat", "wrong-topic", "legacy", "switched", "reborn",
+    "archived", "trash", "active", "offline", "incognito", "internal", "restricted"] as const)(
+    "owner DM fork checks the live source and sender (%s)", async (mode) => {
+      const { runtime, calls } = makeFakeRuntime();
+      const api = makeFakeApi();
+      const ctx = makeContext(runtime, api, pointer, OWNER, join(dir, "inbox"));
+      const store = new SessionStore({ dbFile: join(dir, "sessions.sqlite") });
+      const other = new SessionStore({ dbFile: join(dir, "sessions.sqlite") });
+      try {
+        const workingDir = join(dir, "project");
+        const stamp = { key: workingDir, matchedDir: workingDir, allowedProviders: ["local"], allowedEgress: mode === "restricted" ? [] : ["channels"] };
+        const source = createEmptySessionState({ id: "s-owner", workingDir, metadata: {
+          telegramChannel: true, telegramChat: { id: mode === "wrong-chat" ? NON_OWNER : OWNER, type: "private",
+            ...(["wrong-topic", "owner-topic"].includes(mode) ? { threadId: 7 } : {}) },
+          providerReadTaint: stamp, internal: mode === "internal", unknownGrant: "fixture",
+        } });
+        if (mode === "incognito") source.incognito = { since: 1, owner: "fixture" };
+        source.status = "completed";
+        source.turns.push({ kind: "user", text: "private text fixture", at: 1 });
+        store.save(source);
+        const key = telegramChatKey(OWNER, mode === "owner-topic" ? 7 : undefined);
+        pointer.setCurrent(key, source.id, "DM", mode === "legacy" ? undefined : mode === "reborn" ? "old-birth" : source.birthId);
+        if (mode === "switched") {
+          pointer.rotate(key);
+          pointer.setCurrent(key, source.id, "DM");
+        }
+        const policy = createSessionProviderPolicy({
+          readConfig: () => ({ projects: { roots: [], constraints: { [workingDir]: { allowedProviders: ["local"], allowedEgress: ["channels"] } } } }),
+          loadSession: (id) => store.load(id),
+        });
+        Object.assign(runtime, { sessionStore: store, offlineMode: { isEnabled: () => mode === "offline" },
+          channelSendRefusal: (id: string) => channelNotifyRefusal(policy, id) });
+        if (mode === "archived") other.setSessionArchived(source.id, true);
+        if (mode === "trash") other.setSessionTrashed(source.id, true);
+        if (mode === "active") other.beginTurn(source.id);
+        const update = makeUpdate("/fork", mode === "guest" ? NON_OWNER : OWNER);
+        update.chat.id = OWNER;
+        if (mode === "owner-topic") { update.is_topic_message = true; update.message_thread_id = 7; }
+        if (mode === "forward") update.indirectSender = true;
+        await handleInboundText(update, ctx);
+        const reopened = new TelegramSessionPointer(join(dir, "telegram-session.json"));
+        const current = reopened.get(key).current!;
+        expect(calls).toHaveLength(0);
+        if (mode === "owner" || mode === "owner-topic") {
+          expect(current).not.toBe(source.id);
+          const copy = other.load(current)!;
+          expect(copy.turns).toEqual(source.turns);
+          expect(copy.birthId).not.toBe(source.birthId);
+          expect(reopened.get(key).dmBirthId).toBe(copy.birthId);
+          expect(copy.workingDir).toBe(workingDir);
+          expect(copy.metadata.providerReadTaint).toEqual(stamp);
+          expect(copy.metadata.unknownGrant).toBeUndefined();
+          expect(policy.effectivePolicyForSession(copy.id)?.allowedProviders).toEqual(["local"]);
+          const nextRuntime = makeFakeRuntime();
+          Object.assign(nextRuntime.runtime, { sessionStore: other });
+          const restarted = makeContext(nextRuntime.runtime, api, reopened, OWNER, join(dir, "inbox"));
+          await handleInboundText({ ...update, text: "continue", message_id: 2 }, restarted);
+          expect(nextRuntime.calls.map(call => call.sessionId)).toEqual([copy.id]);
+        } else {
+          expect(current).toBe(source.id);
+        }
+        if (["forward", "guest", "offline"].includes(mode)) expect(api.sent).toEqual([]);
+        expect(JSON.stringify(api.sent)).not.toContain("private text fixture");
+      } finally {
+        other.close();
+        store.close();
+      }
+    },
+  );
 
   it("delivers budget advice once to its owning chat before the reply", async () => {
     const notice = { type: "budget_notice", sessionId: "s-1", providerId: "cloud", reason: "meter", text: "Budget uses reported cost only." } as const;

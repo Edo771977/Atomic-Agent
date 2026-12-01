@@ -9,6 +9,7 @@ import {
   SubscriptionCliAuthError,
   SubscriptionCliInvocationError,
   looksLikeAuthFailure,
+  confirmedCliLogin,
 } from "./subscription-cli-errors.js";
 
 /**
@@ -159,9 +160,10 @@ function parseResult(stdout: string, fallbackModel: string): CompletionResult {
         "codex",
         "Run `codex login` and sign in with your ChatGPT account, then retry.",
         detail.slice(0, 500),
+        confirmedCliLogin(detail),
       );
     }
-    throw new SubscriptionCliInvocationError(`codex turn failed: ${detail}`, null, "turn_failed");
+    throw new SubscriptionCliInvocationError(`codex turn failed: ${detail}`, null, "turn_failed", detail);
   }
 
   // `cached_input_tokens` is a subset of `input_tokens` here, unlike

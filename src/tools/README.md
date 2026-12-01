@@ -28,8 +28,11 @@ C4b also leaves automatic sqlite-vec loading and the optional HTTP reranker unav
 - [tool-output-secrets.ts](tool-output-secrets.ts)
 - [verify/](verify/README.md): `verify.run` / `verify.syntax`, the check language, the page game harness and screenshots
 - [describe-tool-call.ts](describe-tool-call.ts): a tool call as one readable line ("Read config.ts", "Ran npm test · failed") for the TUI, Telegram and desktop frames
+- [canvas/](canvas/README.md): canvas files, bounded compile-only script diagnostics and owned new-file publication; no renderer or widget bridge
 
 ## Ownership and dependencies
+
+[conversation.history](memory/conversation-history.ts) searches or rereads only the owning birth of the current chat’s valid compacted records, checked before transcript load and after the operation. `query` accepts up to 512 characters / 1,024 UTF-8 bytes; `from` reads a bounded window. The answer is secret-masked, framed as untrusted history and bounded to 16,000 characters / bytes. Search scans at most 2,000 records and reports incomplete scans; no query is echoed in details. Complete fields are masked before trimming; a field above 64,000 characters or UTF-8 bytes is omitted whole with a fixed notice. The 16,000-byte text ceiling includes the final masking and nonce frame; pagination advances only over record rows retained in both summary and full output. It adds no archive/export or incognito writes. [Full limits and provenance](../../docs/reviews/w161-conversation-history.md).
 
 ToolRegistry owns registered definitions and invocation; role predicates and discovery determine offered schemas. OS/browser/memory/conversation tool families implement operations using explicit ToolContext dependencies. Agent dispatch owns approval, batching and progress guards; prompt owns descriptors and LLM adapters own wire schemas. A catalog change crosses these boundaries.
 
