@@ -20,13 +20,15 @@ it("separates owners, installations and threads", () => {
     { ...address, owner: "U2" }, { ...address, threadTs: "12.4" }].map(slackDmPointerKey);
   expect(new Set(keys).size).toBe(5);
 });
-it("does not mistake an immediate reply thread for the origin of the next DM", () => {
+it("keeps top-level DMs together when replies are sent top-level", () => {
   const event = { type: "message", channel: "D1", user: "U1", ts: "12.4" };
-  const top = refOf(event, true, true, { team: "T1", bot: "B1" });
-  const reply = refOf({ ...event, thread_ts: event.ts }, true, true, { team: "T1", bot: "B1" });
-  expect(top.target.threadTs).toBe("12.4");
+  const top = refOf(event, true, false, address);
+  const next = refOf({ ...event, ts: "13.5" }, true, false, address);
+  const explicitThread = refOf({ ...event, thread_ts: event.ts }, true, false, address);
+  expect(top.target.threadTs).toBeUndefined();
+  expect(next.key).toBe(top.key);
   expect(top.key).toBe(slackDmPointerKey(address));
-  expect(reply.key).toBe(slackDmPointerKey({ ...address, threadTs: "12.4" }));
+  expect(explicitThread.key).not.toBe(top.key);
 });
 
 it("restores the same birth and inbound address across pointer readers", () => {
@@ -47,11 +49,16 @@ it("restores the same birth and inbound address across pointer readers", () => {
       },
     };
     const source = refOf({ type: "message", channel: "D1", user: "U1", ts: "12.4" }, true, true, address);
+    ctx.sessions.setCurrent("dm:D1", "mixed-legacy", "DM");
     const first = acquireOrCreateSession(source, ctx as unknown as SlackInboundContext);
     const restarted = { ...ctx, sessions: new ChatSessionMap(file) };
     expect(restarted.sessions.get(source.key)).toMatchObject({ current: first.id, dmBirthId: first.birthId });
-    expect(acquireOrCreateSession(source, restarted as unknown as SlackInboundContext)).toBe(first);
-    expect(first.metadata.slackChat).toEqual({ channel: "D1", label: "DM" });
+    const reply = refOf({ type: "message", channel: "D1", user: "U1", ts: "13.5", thread_ts: source.target.threadTs! }, true, true, address);
+    const other = refOf({ type: "message", channel: "D1", user: "U1", ts: "14.6" }, true, true, address);
+    expect(acquireOrCreateSession(reply, restarted as unknown as SlackInboundContext)).toBe(first);
+    expect(acquireOrCreateSession(other, restarted as unknown as SlackInboundContext).id).not.toBe(first.id);
+    expect(restarted.sessions.get("dm:D1").current).toBe("mixed-legacy");
+    expect(first.metadata.slackChat).toEqual({ channel: "D1", threadTs: "12.4", label: "DM" });
     restarted.sessions.setCurrent(source.key, first.id, "DM");
     expect(acquireOrCreateSession(source, restarted as unknown as SlackInboundContext).id).not.toBe(first.id);
   } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -62,5 +69,5 @@ it("keeps a DM on an unidentified connection out of persisted verified addresses
   const key = refOf(event, true, true, { team: null, bot: "B1", connectionId: "connection-1" }).key;
   expect(readSlackDmOrigin(key)).toBeNull();
   expect(refOf(event, true, true, { team: null, bot: "B1", connectionId: "connection-2" }).key).not.toBe(key);
-  expect(refOf({ ...event, thread_ts: "12.4" }, true, true, { team: null, bot: "B1", connectionId: "connection-1" }).key).not.toBe(key);
+  expect(refOf({ ...event, thread_ts: "12.4" }, true, true, { team: null, bot: "B1", connectionId: "connection-1" }).key).toBe(key);
 });

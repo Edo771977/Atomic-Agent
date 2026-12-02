@@ -116,7 +116,7 @@ export function refOf(event: SlackMessageEvent, isDm: boolean, threadReplies: bo
   const root = event.thread_ts ?? event.ts ?? "";
   const threadTs = threadReplies ? root : event.thread_ts;
   const key = isDm
-    ? slackDmRouteKey(installation, event.user ?? "", channel, event.thread_ts)
+    ? slackDmRouteKey(installation, event.user ?? "", channel, threadTs)
     : threadReplies || event.thread_ts !== undefined
       ? `${channel}:${root}`
       : channel;
