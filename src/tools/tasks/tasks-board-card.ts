@@ -46,7 +46,7 @@ const ACTIONS: Record<string, CardAction> = {
   [TASKS_BLOCK_TOOL]: {
     tool: TASKS_BLOCK_TOOL,
     description:
-      "Mark the task you are running as blocked on the task board, with the reason. This changes the board lane. Args: { reason }.",
+      "Mark the task you are running as blocked on the task board, with the reason. If this run leaves a retry or future firing, it will wait for Run now or Resume. Args: { reason }.",
     textArg: "reason",
     textRequired: true,
     lane: "blocked",

@@ -5,10 +5,11 @@ import type { BoardTarget } from "./task-board.js";
 export const BOARD_COMMENT_MAX_LENGTH = BOARD_NOTE_MAX_LENGTH;
 export const BOARD_COMMENTS_KEPT_PER_TASK = 200;
 export const BOARD_COMMENTS_TOTAL_LIMIT = 12_000;
-export type BoardCommentKind = "comment" | "review" | "block";
-export type BoardCommentAuthor = "agent" | "person";
+export type BoardCommentKind = "comment" | "review" | "block" | "fuse";
+export type BoardCommentAuthor = "agent" | "person" | "system";
 
 const PERSON_COMMENT = "person_comment";
+const SYSTEM_FUSE = "system_fuse";
 
 export interface BoardComment {
   id: number;
@@ -102,13 +103,17 @@ export class TaskBoardComments {
     return this.insert(target, { kind: "comment", text }, "person", now);
   }
 
+  addFuse(target: BoardTarget, text: string, now: number): BoardComment {
+    return this.insert(target, { kind: "fuse", text }, "system", now);
+  }
+
   private insert(target: BoardTarget, input: BoardCommentInput, author: BoardCommentAuthor, now: number): BoardComment {
     const statements = this.statements;
     if (!statements) throw new Error("task board comments unavailable");
     statements.trim.run(target);
     if (statements.full.get() !== undefined) throw new Error("task board comments quota exhausted");
     // The W27.2a reader ignores unknown kinds, preserving attribution even on an already-open writer.
-    const kind = author === "person" ? PERSON_COMMENT : input.kind;
+    const kind = author === "person" ? PERSON_COMMENT : author === "system" ? SYSTEM_FUSE : input.kind;
     const id = Number(statements.insert.run({ ...target, kind, text: input.text, now }).lastInsertRowid);
     return { id, taskId: target.taskId, author, ...input, createdAt: now };
   }
@@ -120,6 +125,7 @@ export class TaskBoardComments {
     return (rows ?? []).flatMap<BoardComment>(row => {
       const { id, kind, text, createdAt } = row;
       if (!isBoardNote(text) || !text.length) return [];
+      if (kind === SYSTEM_FUSE) return [{ id, taskId: target.taskId, author: "system", kind: "fuse", text, createdAt }];
       if (kind === PERSON_COMMENT) return [{ id, taskId: target.taskId, author: "person", kind: "comment", text, createdAt }];
       if (kind !== "review" && kind !== "block" && kind !== "comment") return [];
       return [{ id, taskId: target.taskId, author: "agent", kind, text, createdAt }];

@@ -12,6 +12,7 @@ type Proof = {
   birthId: string;
   signal: AbortSignal;
   attest: () => boolean;
+  onEnter?: () => void;
   spent: boolean;
 };
 
@@ -37,6 +38,7 @@ export async function withTaskBoardAttempt<T>(
     return active.run(undefined, run);
   }
   proof.spent = true;
+  proof.onEnter?.();
   const frame = { attempt, proof, live: true };
   try { return await active.run(frame, run); }
   finally { frame.live = false; }

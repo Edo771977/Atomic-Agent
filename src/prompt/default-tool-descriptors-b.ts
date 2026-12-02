@@ -235,7 +235,7 @@ export const DEFAULT_TOOL_DESCRIPTORS_B: readonly ToolDescriptor[] = [
   {
     name: "tasks.block",
     summary:
-      "You cannot go on without a person (missing access, a decision, broken input): move your task's board card to Blocked with the reason. This only changes the board lane.",
+      "You cannot go on without a person (missing access, a decision, broken input): move your task's board card to Blocked with the reason. If this run leaves a retry or future firing, it will wait for Run now or Resume.",
     argsSchema: "{ reason: string /* max 2000 chars */ }",
     examples: ['{"reason":"I need confirmation of the design before proceeding."}'],
   },

@@ -5,7 +5,7 @@ Owner: docs/reviews/
 
 ## Perimetro e provenienza
 
-[Upstream #2109](https://github.com/AtomicBot-ai/atomic-agent/pull/2109) ha quattro S. Le fonti conservano il trailer `-x`: `c891b72e066cb6c71c191fb8b1ad0e6afe015148` → `6ce945dc5` per dipendenze/HTTP con adattamento del claim, `a228ba8825f4e83271ed0daeaf9a465108e19f33` → `db8515705` per il batch, `a645a1a7cfc4d9aaf6902e96e1bb9b72ae35b3c0` → `560fc67a2` per la verifica del confine provider/budget, `41b0926da8cb0f4bf7f1ac24c61b6da6d2ca7273` → `cbafb0f66` per il caso senza sessione adattato al rifiuto del fork. Base locale `e5d78a912` di W27.2a. Il port attiva le dipendenze. L’esecuzione come assignee resta rinviata. L’INT e hold/fuse restano fuori. Il POST commenti usa la rotta privata di W27.2a e i comandi CLI usano solo l’ingresso HTTP autenticato.
+[Upstream #2109](https://github.com/AtomicBot-ai/atomic-agent/pull/2109) ha quattro S. Le fonti conservano il trailer `-x`: `c891b72e066cb6c71c191fb8b1ad0e6afe015148` → `6ce945dc5` per dipendenze/HTTP con adattamento del claim, `a228ba8825f4e83271ed0daeaf9a465108e19f33` → `db8515705` per il batch, `a645a1a7cfc4d9aaf6902e96e1bb9b72ae35b3c0` → `560fc67a2` per la verifica del confine provider/budget, `41b0926da8cb0f4bf7f1ac24c61b6da6d2ca7273` → `cbafb0f66` per il caso senza sessione adattato al rifiuto del fork. Base locale `e5d78a912` di W27.2a. Il port attiva le dipendenze. L’esecuzione come assignee resta rinviata. L'INT resta fuori. Il seguito #2063 applica hold e fuse dopo l'installazione della barriera. Il POST commenti usa la rotta privata di W27.2a e i comandi CLI usano solo l’ingresso HTTP autenticato.
 
 ## Claim, scrittori e scoping
 
@@ -18,6 +18,12 @@ La barriera contiene un trigger SQLite. Un ticket transitorio identificato da ta
 Il POST sul thread della singola card accetta solo il testo. Il server assegna il ruolo `person` e verifica nuovamente autorizzazione, egress e nascita prima dell’append atomico. Il vecchio lettore già aperto continua a leggere i commenti agent e omette il nuovo tipo di riga. L’elenco globale e i prompt restano privi del thread.
 
 `task board`, `move`, `comment`, `assign` e `depends` attestano la provenienza OS del processo prima di ottenere una credenziale. Riutilizzano il serve loopback verificato mediante PID, nascita e porta nella stessa cartella. L’operatore fornisce il bearer esplicitamente dall’ambiente o con `--api-key-stdin`. Tutti i controlli HTTP restano attivi. `assign` modifica solo l’etichetta.
+
+## Hold e fuse #2063
+
+`tasks.block` associa un intento al nonce attivo nella stessa transazione di corsia e commento. Un successivo `tasks.request_review` dello stesso tentativo lo ritira. La corsia impostata da HTTP rimane visiva. Il runtime può sospendere solo il retry o la nuova ricorrenza che l'esito di quel tentativo avrebbe accodato. Claim, nonce, stato e nascita sono ricontrollati dentro la transazione. Una ricorrenza sospesa salva anche il prossimo orario e il reset del budget. Il registro best effort delle esecuzioni non concede autorità.
+
+Il fuse usa tre fallimenti attestati consecutivi mentre esiste ancora un retry. La nota contiene un motivo fisso. La migrazione v6 estende il fence ai record di lifecycle. Il writer precedente riceve un rifiuto esplicito, così il suo drain passa alla card successiva. La cancellazione e il recupero eliminano l'intento e interrompono la serie. Resume e Run now ripartono dopo la pausa senza ereditare il conteggio. Le prove iniettano un errore prima del commit di retry e ricorrenza, poi riaprono il database. La riapertura dopo il commit mantiene la sospensione.
 
 ## Enforcement ancora richiesto per l’assignee
 
