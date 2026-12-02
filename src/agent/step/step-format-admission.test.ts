@@ -34,10 +34,16 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
   if (fullCatalog) {
     registry.unregister(toolName);
     for (const descriptor of DEFAULT_TOOL_DESCRIPTORS) registry.register({ name: descriptor.name, description: "inert catalog fixture", readonly: true, run: noop });
-    // Exercise the real current catalog on both executors; the only new identifier is W16.1.
-    const expectedNames = [...PRE_W16_W18_TOOL_DESCRIPTORS.map(tool => tool.name), "conversation.history"].sort();
-    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(124);
-    expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(124);
+    // Check the current catalog against the frozen inventory plus the four shipped additions.
+    const expectedNames = [
+      ...PRE_W16_W18_TOOL_DESCRIPTORS.map(tool => tool.name),
+      "conversation.history",
+      "tasks.block",
+      "tasks.comment",
+      "tasks.request_review",
+    ].sort();
+    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(127);
+    expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(127);
     expect(registry.list().map(tool => tool.name).sort()).toEqual(expectedNames);
     expect(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name).sort()).toEqual(expectedNames);
   }
@@ -293,7 +299,7 @@ describe("third review: trailing tagged reasoning is not trailing answer prose",
 });
 
 
-it.each(["grammar", "skipped", "native_tools"] as const)("admits the sole W16 catalog addition on %s", async path => {
+it.each(["grammar", "skipped", "native_tools"] as const)("admits the history tool with the current catalog on %s", async path => {
   const body = '[{"tool":"conversation.history","args":{"from":0}}]';
   const f = fixture([completion(body, path === "skipped" ? { grammarSkipped: true } : {})],
     PLAIN_INSTRUCT_PROFILE, path === "native_tools" ? "native_tools" : "grammar", "conversation.history", true);
