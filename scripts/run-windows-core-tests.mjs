@@ -42,6 +42,12 @@ export const externalCriticalFiles = [
   'src/error-reporting/grammar-failure-tag.test.ts',
   'src/error-reporting/upstream-reason-fingerprint.test.ts',
   'src/error-reporting/subscription-cli-expected.test.ts',
+  // W15.3a: launcher advice and both filtered runner environments.
+  'src/llm/provider/subscription-cli/cli-launcher-failures.test.ts',
+  'src/llm/provider/subscription-cli/cli-path-boundaries.test.ts',
+  'src/llm/provider/subscription-cli/cli-install-hint.test.ts',
+  'src/llm/provider/subscription-cli/cli-exit-hint.test.ts',
+  'src/llm/provider/subscription-cli/cli-child-env.test.ts',
   'src/error-reporting/socket-error.test.ts',
   'src/error-reporting/llm-failure-port-taken-tags.test.ts',
   'src/runtime/composition/llm-failure-context-port-taken.test.ts',
