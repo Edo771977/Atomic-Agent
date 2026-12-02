@@ -2,11 +2,11 @@
 
 ### Forking a Telegram owner DM
 
-Telegram `/fork` continues a copy of the active conversation in the same authenticated owner DM and topic. The copy keeps the working directory, its provider restriction and stored read taint. It has a new session and birth ID. Its first approval follows the ordinary approval route. The reply contains no transcript, title or session ID. Offline mode suppresses the operation and its reply.
+Telegram `/fork [n]` continues a copy of the active conversation in the same authenticated owner DM and topic. The copy keeps the working directory, its provider restriction and stored read taint. It has a new session and birth ID. Its first approval follows the ordinary approval route. The reply contains no transcript, title or session ID. An optional one-based number keeps that question and its answer. An invalid number returns a generic refusal. Offline mode suppresses the operation and its reply.
 
 The session must have been born on its current pointer. A legacy pointer or a session selected by `/switch` lacks that proof. Start a fresh conversation with `/new` to enable forking. The store checks visibility and ongoing turns at the moment it writes the copy. Incognito, hidden, archived and trashed sessions cannot be copied. Sessions bound to a Fusion project or managed worktree are ineligible because their gate decisions or workspace lifecycle belong to the source.
 
-Public groups, forum topics and Discord forks are deferred until the adapters can verify the destination audience. Slack uses a single DM pointer across actual threads and top-level messages. Its fork requires separate proof of the transcript's origin and a pointer that keeps replies in that same conversation.
+Public groups, forum topics and Discord forks are deferred until the adapters can verify the destination audience. With a verified Slack workspace identity, new DM pointers persist the installation, operator, DM channel, and actual inbound thread. Top-level messages use a distinct pointer, including when the immediate reply is formatted as a thread response. The pointer records the new session birth, which is checked on reuse after a restart. Existing shared DM pointers are never promoted to verified addresses. If the startup identity has no workspace ID, ordinary DMs use connection-local keys and start fresh on reconnect. This identifies the destination and birth. Session snapshots may also be saved from other surfaces and transcript rows do not carry a verified Slack address. Slack fork and history switching remain deferred until the writer can attest the full transcript.
 
 Status: current
 Owner: src/channels/

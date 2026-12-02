@@ -1,3 +1,4 @@
+import { readSlackDmOrigin, slackDmRouteKey } from "./slack-dm-origin.js";
 /**
  * The `/atomic <command>` slash command (ATO-499).
  *
@@ -69,11 +70,12 @@ async function route(payload: SlackSlashCommandPayload, ctx: SlackSlashContext):
   }
   const isDm = channel.startsWith("D");
   const ref: SlackRef = {
-    key: isDm ? `dm:${channel}` : channel,
+    key: isDm ? slackDmRouteKey(ctx.installation, user, channel) : channel,
     target: { channel },
     isDm,
     label: isDm ? "DM" : `channel ${channel}`,
   };
+  if (isDm && ctx.installation?.team && !readSlackDmOrigin(ref.key)) return;
   const replyCtx = withResponseUrlFallback(ctx, payload.response_url);
   const text = (payload.text ?? "").trim();
   const [verb = "help", ...rest] = text.length > 0 ? text.split(/\s+/) : [];

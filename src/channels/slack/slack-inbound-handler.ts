@@ -1,3 +1,4 @@
+import { readSlackDmOrigin, slackDmRouteKey, type SlackInstallation } from "./slack-dm-origin.js";
 /**
  * Inbound dispatch for the Slack channel: drop, answer a command, or run
  * the message through the agent and post the reply in the thread.
@@ -35,6 +36,7 @@ export interface SlackInboundContext {
   ownerIds: readonly string[];
   /** The bot's own member id (`auth.test` `user_id`). */
   botUserId: string;
+  installation?: SlackInstallation;
   /** Reply in a thread under the triggering message (option `threadReplies`). */
   threadReplies: boolean;
   /** `sessionKey -> AbortController` for the turn in flight. */
@@ -101,19 +103,20 @@ async function route(event: SlackMessageEvent, ctx: SlackInboundContext): Promis
 
   const text = stripMention(event.text ?? "", ctx.botUserId).trim();
   if (text.length === 0) return;
-  const ref = refOf(event, isDm, ctx.threadReplies);
+  const ref = refOf(event, isDm, ctx.threadReplies, ctx.installation);
+  if (isDm && ctx.installation?.team && !readSlackDmOrigin(ref.key)) return;
   const command = /^[/!]([a-z]+)\b\s*(.*)$/is.exec(text);
   if (command && (await handleCommand(command[1]!.toLowerCase(), command[2] ?? "", ref, ctx))) return;
   await dispatchToRuntime(text, ref, ctx);
 }
 
 /** Session key and reply target for one event. */
-export function refOf(event: SlackMessageEvent, isDm: boolean, threadReplies: boolean): SlackRef {
+export function refOf(event: SlackMessageEvent, isDm: boolean, threadReplies: boolean, installation?: SlackInstallation): SlackRef {
   const channel = event.channel ?? "";
   const root = event.thread_ts ?? event.ts ?? "";
   const threadTs = threadReplies ? root : event.thread_ts;
   const key = isDm
-    ? `dm:${channel}`
+    ? slackDmRouteKey(installation, event.user ?? "", channel, event.thread_ts)
     : threadReplies || event.thread_ts !== undefined
       ? `${channel}:${root}`
       : channel;
@@ -247,11 +250,12 @@ export async function dispatchToRuntime(text: string, ref: SlackRef, ctx: SlackI
   }
 }
 
-function acquireOrCreateSession(ref: SlackRef, ctx: SlackInboundContext): SessionState {
-  const current = ctx.sessions.get(ref.key).current;
+export function acquireOrCreateSession(ref: SlackRef, ctx: SlackInboundContext): SessionState {
+  const { current, dmBirthId } = ctx.sessions.get(ref.key);
+  const origin = readSlackDmOrigin(ref.key);
   if (current) {
     const existing = ctx.runtime.sessionStore.load(current);
-    if (existing) {
+    if (existing && (!origin || (dmBirthId && existing.birthId === dmBirthId && existing.metadata.slackDmOriginKey === ref.key))) {
       // Keeps an active thread clear of the 30-day prune (ATO-1509).
       ctx.sessions.touch?.(ref.key);
       return existing;
@@ -259,17 +263,19 @@ function acquireOrCreateSession(ref: SlackRef, ctx: SlackInboundContext): Sessio
     ctx.logger.warn("slack: pointer references missing session, recreating", { sessionId: current });
     ctx.releaseApprovalSession?.(current);
   }
+  const threadTs = origin ? origin.threadTs : ref.target.threadTs;
   const fresh = ctx.runtime.createSession({
     metadata: {
       slackChannel: true,
+      ...(origin && { slackDmOriginKey: ref.key }),
       slackChat: {
         channel: ref.target.channel,
-        ...(ref.target.threadTs ? { threadTs: ref.target.threadTs } : {}),
+        ...(threadTs ? { threadTs } : {}),
         label: ref.label,
       },
     },
   });
-  ctx.sessions.setCurrent(ref.key, fresh.id, ref.label);
+  ctx.sessions.setCurrent(ref.key, fresh.id, ref.label, origin ? fresh.birthId : undefined);
   return fresh;
 }
 
