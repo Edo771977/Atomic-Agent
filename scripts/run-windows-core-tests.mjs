@@ -465,6 +465,7 @@ export const supplementalFiles = [
   'src/tasks/task-board-boundaries.test.ts',
   'src/tasks/task-board-comments.test.ts',
   'src/tasks/task-board-deps.test.ts',
+  'src/cli/task-board-command.test.ts',
   'src/tools/tasks/tasks-board-card.test.ts',
   'src/http/route-task-board.test.ts',
   'src/http/route-task-board-boundaries.test.ts',
