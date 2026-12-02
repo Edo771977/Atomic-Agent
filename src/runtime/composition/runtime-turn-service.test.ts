@@ -32,6 +32,8 @@ import { TaskRunner, TaskStore } from "../../tasks/index.js";
 import { sessionBirthId } from "../../session/session-state.js";
 import { buildBoardCardTools } from "../../tools/tasks/tasks-board-card.js";
 import { resolveStepGrammar } from "../../agent/step/step-inference.js";
+import { buildGrammar, grammarToolNames } from "../../llm/grammar/build-grammar.js";
+import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
 
 function deferred<T>() {
   let resolve: (value: T) => void = () => { throw new Error("promise not initialized"); };
@@ -390,9 +392,22 @@ describe("runtime turn ownership recipes", () => {
         backoff: { initialMs: 1, maxMs: 5 },
       });
       const card = store.create({ sessionId: chat.id, origin: "cli", userMessage: "task", maxAttempts: 1 });
-      const block = buildBoardCardTools({ taskStore: store }).find(tool => tool.name === "tasks.block")!;
+      const cardTools = buildBoardCardTools({ taskStore: store });
+      const block = cardTools.find(tool => tool.name === "tasks.block")!;
+      const boardNames = ["tasks.block", "tasks.comment", "tasks.request_review"];
+      expect(cardTools.map(tool => tool.name).sort()).toEqual(boardNames);
+      const baseGrammar = await buildGrammar(PLAIN_INSTRUCT_PROFILE);
+      let admittedBoardNames: string[] = [];
+      let turnGrammar = baseGrammar;
       fixture.loop.runTurn.mockImplementationOnce(async (value, options) => {
-        expect(options.toolFilter?.(block.name)).toBe(true);
+        admittedBoardNames = boardNames.filter(name => options.toolFilter?.(name));
+        turnGrammar = resolveStepGrammar(
+          options.toolFilter === undefined ? {} : { toolFilter: options.toolFilter },
+          { grammar: baseGrammar, registry: {} as never },
+          DEFAULT_TOOL_DESCRIPTORS,
+          false,
+          false,
+        );
         const written = await block.run({ reason: "Pending a review" }, {
           workingDir: value.workingDir, sessionId: value.id, sessionBirthId: sessionBirthId(value),
           stepIndex: 0, signal: options.signal!,
@@ -401,6 +416,13 @@ describe("runtime turn ownership recipes", () => {
         return result(value, options);
       });
       expect((await runner.runOne(card.id))?.status).toBe("completed");
+      expect(admittedBoardNames).toEqual(boardNames);
+      const unavailableToScheduler = new Set([
+        "ask_user", "project.backlog.add", "project.brief", "project.lesson.propose", "project.milestone", "project.plan",
+      ]);
+      const expectedGrammarNames = DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)
+        .filter(name => !unavailableToScheduler.has(name)).sort();
+      expect(grammarToolNames(turnGrammar)).toEqual(expectedGrammarNames);
       expect(store.boardCards().find(row => row.task.id === card.id)?.lane).toBe("blocked");
       expect(store.listBoardComments(card.id, () => true)?.[0]?.text).toBe("Pending a review");
     } finally { store.close(); }
@@ -423,7 +445,7 @@ describe("runtime turn ownership recipes", () => {
     );
     // A TUI turn had no filter: the base grammar goes out untouched.
     const tui = (await optionsFor("tui-grammar", { origin: "tui" }))?.toolFilter;
-    expect(tui?.("tasks.comment")).toBe(false);
+    expect(descriptors.filter(tool => tui?.(tool.name)).map(tool => tool.name)).toEqual(["reply", "finish", "tasks.list"]);
     expect(grammarFor(tui)).toBe(grammar);
     // A desktop turn already narrowed for ask_user still narrows.
     const desktop = (await optionsFor("desktop-grammar", { origin: "sidecar" }))?.toolFilter;
