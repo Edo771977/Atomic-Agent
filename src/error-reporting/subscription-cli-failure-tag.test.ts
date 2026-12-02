@@ -50,7 +50,7 @@ describe("cli_failure / cli_exit_code tags (ATO-1446)", () => {
   });
 
   it("names a stream with no final result line as no_result_envelope, with no reason (ATO-2522)", () => {
-    const err = noResultEnvelopeError("/opt/tools/claude", "Claude Code");
+    const err = noResultEnvelopeError("claude");
     expect(extractSubscriptionCliFailureTags(err)).toEqual({ cli_failure: "no_result_envelope", cli_exit_code: "0" });
     expect(tagsOf(err)).toMatchObject({ cli_failure: "no_result_envelope", cli_exit_code: "0" });
   });
