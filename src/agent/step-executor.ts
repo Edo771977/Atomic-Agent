@@ -32,6 +32,7 @@ import { toolLogFields } from "./tool-log-fields.js";
 
 import { attachFailingLink } from "../llm/fallback/failed-attempts.js";
 import { GrammarError, ModelError, detectModelFailure } from "../llm/index.js";
+import { completionFactsOf } from "../llm/reliability/model-completion-facts.js";
 // The detector moved to the llm layer so the stream consumer can share its
 // rules; re-exported for existing importers.
 export {
@@ -207,6 +208,7 @@ async function executeStepInner(
           ...(initialModelFailure.truncation
             ? { truncation: initialModelFailure.truncation }
             : {}),
+          completion: completionFactsOf(completion),
         },
       );
       const providerId = completion.servedModelMode?.providerId ?? deps.providerId;

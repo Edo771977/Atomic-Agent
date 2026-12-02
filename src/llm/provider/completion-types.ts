@@ -353,10 +353,14 @@ export type CompletionEarlyStop =
       periodChars: number;
     };
 
+export type CompletionServerKind = "ollama" | "llama_server" | "other";
+
 export interface CompletionResult {
   /** Image-only serving identity/policy; never used to pack or retain text. */
   servedVisionModelMode?: import("../model-mode.js").ResolvedModelMode;
   servedModelMode?: import("../model-mode.js").ResolvedModelMode;
+  /** Closed report-only category of the loaded text provider that answered. */
+  servedServerKind?: CompletionServerKind;
   content: string;
   reasoningContent: string;
   stop: boolean;
