@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { ApprovalRequest } from "../../approval/approval-gate.js";
+import { ApprovalGate } from "../../approval/approval-gate.js";
 import type { AtomicAgentConfig } from "../../config/index.js";
 import { USER_CONFIG_DEFAULTS } from "../../config/index.js";
 import type { AgentRuntime } from "../../runtime/bootstrap.js";
@@ -52,7 +53,7 @@ interface FakeBotState {
   callbackHandler: ((u: unknown) => void | Promise<void>) | null;
   fileHandler: ((u: unknown) => void | Promise<void>) | null;
   /** Aggregated `sendMessage` invocations across every bot the factory has created. */
-  sendMessageCalls: Array<{ chatId: number; text: string }>;
+  sendMessageCalls: Array<{ chatId: number; text: string; options?: unknown }>;
   /** Simulate the polling loop ending. Set once `start()` has run. */
   killPolling: ((error?: unknown) => void) | null;
   /** The hooks the channel handed the most recently built bot. */
@@ -90,9 +91,9 @@ function makeBotFactory(opts: FakeBotOptions = {}): {
     state.hooks = hooks;
     const bot: BotInstance = {
       api: {
-        sendMessage: vi.fn(async (chatId: number, text: string) => {
+        sendMessage: vi.fn(async (chatId: number, text: string, options?: unknown) => {
           if (opts.sendMessageError) throw opts.sendMessageError;
-          state.sendMessageCalls.push({ chatId, text });
+          state.sendMessageCalls.push({ chatId, text, ...(options === undefined ? {} : { options }) });
           return { message_id: state.sendMessageCalls.length };
         }),
         editMessageText: vi.fn(async () => undefined),
@@ -1767,6 +1768,49 @@ describe("TelegramChannel per-chat approval bindings", () => {
     expect(setHandler).toHaveBeenCalledTimes(1);
     await channel.stop();
     expect(unsubscribes[0]!).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["current", "reconnect", "birth", "new-chat", "withheld", "withheld-before", "owner-revoked-down"])("W20.1 binds a real gate's session-grant buttons through the channel: %s", async mode => {
+    const { factory, state } = makeBotFactory();
+    const setHandler = vi.fn<AgentRuntime["setApprovalHandlerForSession"]>(() => vi.fn());
+    const runtime = turnRuntime(setHandler);
+    let restricted = false;
+    Object.assign(runtime, { channelSendRefusal: () => restricted ? "synthetic restricted folder" : null });
+    const requests: ApprovalRequest[] = [];
+    const gate = new ApprovalGate({ level: 1, emit: request => { requests.push(request); setHandler.mock.calls.at(-1)![1](request); } });
+    Object.assign(runtime, { approvals: gate });
+    const channel = new TelegramChannel({ runtime, config: makeConfig(dir), token: "1234:inert-fixture", logger, botFactory: factory,
+      lock: fakeLock().lock, emitStatus: () => undefined });
+    await channel.start();
+    try {
+      const dm = { from: { id: 42 }, chat: { id: 42, type: "private" }, text: "hello", message_id: 1 };
+      await state.textHandler!(dm);
+      const session = runtime.sessionStore.load("s-1")!; session.birthId = "w201-first-birth";
+      if (mode === "withheld-before") restricted = true;
+      const decision = gate.request({ sessionId: session.id, tool: "os.shell.run", category: "shell", commandShape: "git", reason: "inert fixture" });
+      await new Promise(resolve => setImmediate(resolve));
+      const prompt = state.sendMessageCalls.at(-1)!; const promptId = state.sendMessageCalls.length;
+      expect(prompt.text).toContain("Approval requested");
+      if (mode === "withheld-before") {
+        expect(JSON.stringify(prompt.options)).not.toMatch(/appr:[^" ]+:[sa]/);
+        gate.resolve({ approvalId: requests[0]!.approvalId, approved: false }); await decision; return;
+      }
+      expect(JSON.stringify(prompt.options)).toContain(`appr:${requests[0]!.approvalId}:s`);
+      if (mode === "birth") session.birthId = "w201-replacement-birth";
+      if (mode === "new-chat") await state.textHandler!({ ...dm, text: "/new", message_id: 2 });
+      if (mode === "withheld") restricted = true;
+      if (mode === "reconnect") { state.killPolling?.(networkError()); await channel.start(); }
+      if (mode === "owner-revoked-down") {
+        state.killPolling?.(networkError());
+        expect(channel.state()).toBe("down");
+        await channel.setOwnerUserId(43);
+      }
+      await state.callbackHandler!({ id: "synthetic-callback", from: { id: 42 }, message: { chat: { id: 42 }, message_id: promptId }, data: `appr:${requests[0]!.approvalId}:s` });
+      if (gate.isPending(requests[0]!.approvalId)) gate.resolve({ approvalId: requests[0]!.approvalId, approved: false });
+      expect((await decision).approved).toBe(mode === "current" || mode === "reconnect");
+      expect(gate.sessionGrants("s-1").categories).toEqual(mode === "current" || mode === "reconnect" ? ["shell"] : []);
+      expect(gate.sessionGrants("s-2").categories).toEqual([]);
+    } finally { await channel.stop(); }
   });
 
   it("denies a pending approval at once when Telegram rejects the token", async () => {
