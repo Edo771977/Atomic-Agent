@@ -25,6 +25,7 @@ import { createInterruptedTurns } from "./interrupted-turns.js";
 import { prepareRuntimeTurnState, createRuntimeTurnService } from "./composition/runtime-turn-service.js";
 import { createIncognitoSessions } from "./incognito-sessions.js";
 import { createUsageHistoryPrivacy } from "./usage-history-privacy.js";
+import { createUsageToolObserver } from "./usage-tool-observer.js";
 import { installApprovalPendingNotifier } from "./composition/runtime-approval-pending.js";
 import { eraseManagedChatSlots, markPromptCachePrivate } from "../local-llm/index.js";
 import { createRuntimeKeepAwake, createRuntimeTaskStores, createRuntimeTaskRunner, createRuntimeScheduler } from "./composition/runtime-task-services.js";
@@ -205,8 +206,10 @@ export async function createAgentRuntime(
     },
   });
 
+  let observeUsageTool: ReturnType<typeof createUsageToolObserver> = () => {};
   const { emitAgentLoopEventFor, emitAgentLoopEvent } = traces.createEventRouting(
     turnController, options, observability.getErrorReporter,
+    (actor, event) => observeUsageTool(actor, event),
   );
 
   // Memory sub-calls run fire-and-forget and fail without a word. This
@@ -619,6 +622,7 @@ export async function createAgentRuntime(
     path: join(config.paths.stateDir, USAGE_HISTORY_FILE_NAME),
     resetHourUtc: () => getConfig().llm?.costTracking?.dailyResetHourUtc ?? 0,
     knownSecrets: () => runtimeKnownSecrets(getConfig()),
+    workingDirOf: id => sessionStore.loadPolicySubject(id)?.workingDir,
   });
   const sessionUsage = new SessionUsageLedger({
     onChange: (sessionId, usage) => {
@@ -674,7 +678,7 @@ export async function createAgentRuntime(
   }
 
   const budgetNotices = new RequestBudgetNotices(emitAgentLoopEventFor);
-  let captureUsageHistory: (id: string | undefined) => (() => boolean) | undefined = () => undefined;
+  let captureUsageHistory: ReturnType<typeof createUsageHistoryPrivacy> = () => undefined;
   const { prepareLocalLink, llmComplete, llmCompleteStream, dailySpendLimit, beginUsageHistory } = connectRuntimeFallback(options, {
     fallbackChain, resolveActiveLlmSlice, localBackend: connectedLocal.localBackend, profileManager,
     costAccumulator, turnUsageMeter, sessionUsage, dailySpend, resolveModelPricing, resolveCatalogContextWindow,
@@ -1198,6 +1202,8 @@ export async function createAgentRuntime(
   // Issue #29: no error report leaves while an incognito chat is open.
   captureUsageHistory = createUsageHistoryPrivacy({ ledger: sessionUsage,
     snapshot: id => sessionStore.getSessionUsageIdentity(id), activePrivate: incognitoSessions.hasOpenMark });
+  observeUsageTool = createUsageToolObserver({ store: usageHistory,
+    capture: id => captureUsageHistory(id), isKnownTool: name => toolRegistry.has(name) });
   observability.setErrorReportGate(incognitoSessions.anyOpen);
   const runTurn: typeof runQueuedTurn = (session, ...rest) => {
     incognitoSessions.noteTurn(session);

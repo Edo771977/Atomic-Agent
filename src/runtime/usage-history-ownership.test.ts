@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { getConfig, resetConfigCache } from "../config/index.js";
 import { UsageHistoryStore } from "../session/usage-history.js";
+import { usageProjectRef, usageSessionKey } from "../session/usage-project-key.js";
 import { SessionUsageLedger } from "../session/usage-meter.js";
 import { SessionStore } from "../session/session-store.js";
 import { createEmptySessionState } from "../session/session-state.js";
@@ -47,7 +48,8 @@ function fixture() {
   const policy = { ledger, activePrivate: privateChats.hasOpenMark,
     snapshot: (id: string) => store.getSessionUsageIdentity(id) };
   const capture = createUsageHistoryPrivacy(policy);
-  const history = new UsageHistoryStore({ path: join(dir, "usage-history.json") });
+  const history = new UsageHistoryStore({ path: join(dir, "usage-history.json"),
+    workingDirOf: id => store.loadPolicySubject(id)?.workingDir });
   const provider = { id: "served", kind: "openai-compatible" as const, chatModelId: "model", complete: vi.fn(async (_request: CompletionRequest) => reply()),
     completeStream: vi.fn(async function* (_request: CompletionRequest) { return reply(); }) };
   const wired = connectRuntimeFallback({}, { fallbackChain: new ProviderFallbackChain({ resolve: () => ({ chain: ["served"], timing: DEFAULT_FALLBACK_TIMING }) }),
@@ -59,9 +61,23 @@ function fixture() {
   const ask = (sessionId?: string, signal?: AbortSignal) => askSideQuestion("synthetic question", {
     sessionId, signal, toolTransport: "native_tools", slotId: () => -1, complete: params => wired.llmComplete(params),
   });
-  return { store, privateChats, save, history, provider, wired, ask };
+  return { store, privateChats, save, history, provider, wired, ask, ledger };
 }
 const rows = (history: UsageHistoryStore) => Object.values(history.read().days).flat();
+
+it("captures the real side-question owner's project before inference, without using the auxiliary alias", async () => {
+  const f = fixture(); const original = f.save("ordinary");
+  f.save("btw:ordinary");
+  f.provider.complete.mockImplementation(async () => {
+    original.workingDir = "/changed-after-admission"; f.store.save(original);
+    return reply();
+  });
+  const expected = usageProjectRef(f.store.loadPolicySubject("ordinary")?.workingDir);
+  await f.ask("ordinary");
+  const file = f.history.read();
+  expect(Object.values(file.projects ?? {}).flat()).toMatchObject([{ project: expected.key, label: expected.label, calls: 1 }]);
+  expect(Object.values(file.sessions ?? {}).flat()).toEqual([usageSessionKey("ordinary")]);
+});
 
 it("counts a foreground side question for its known ordinary source without an alias", async () => {
   const f = fixture(); f.save("ordinary");
@@ -82,6 +98,12 @@ it("a draft cannot borrow the identity of a stored ordinary btw:draft chat", asy
 it("an unowned routing partition cannot authorize persistence even if its ID names an ordinary chat", async () => {
   const f = fixture(); f.save("enhance:private");
   await f.wired.llmComplete({ sessionId: "enhance:private", prompt: "synthetic", grammar: "", slotId: -1 });
+  expect(rows(f.history)).toEqual([]);
+});
+it("does not resolve the ledger twice and borrow an ordinary grandparent for a private direct owner", async () => {
+  const f = fixture(); f.save("direct-owner", true); f.save("other-owner");
+  f.ledger.forward("worker", "direct-owner"); f.ledger.forward("direct-owner", "other-owner");
+  await f.wired.llmComplete({ sessionId: "worker", usageHistoryOwnerSessionId: "worker", prompt: "synthetic", grammar: "", slotId: -1 });
   expect(rows(f.history)).toEqual([]);
 });
 it.each([false, true])("revalidates the original owner birth at completion (stream=%s)", async streaming => {

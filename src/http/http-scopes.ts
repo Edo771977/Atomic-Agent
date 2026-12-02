@@ -50,6 +50,7 @@ export const ROUTE_SCOPES: Readonly<Record<string, HttpScope | "public-read">> =
   "POST /api/ag-ui": "chat",
   "GET /api/capabilities": "read",
   "GET /api/model-tiers": "read",
+  "GET /api/usage": "owner",
   "POST /api/sessions/{id}/compact": "chat",
   "GET /api/sessions/{id}/compaction": "read",
   "GET /api/config": "admin",

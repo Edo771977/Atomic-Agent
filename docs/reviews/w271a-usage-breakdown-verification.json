@@ -1,0 +1,310 @@
+{
+  "status": "local_candidate_with_baseline_gate_failure_and_pending_dependency",
+  "platform": "native Windows",
+  "workers": 1,
+  "base": "8bf309eb6119270e4efd685de31ab11af504e2eb",
+  "source_commits": [
+    "68c51f77e335ac7ab5b2cfcc66f80dd7a14c838c",
+    "2f00cf1b6ff6e17d2ab0b38b2051363adb883e32"
+  ],
+  "source_files": 37,
+  "checks": {
+    "lint": {
+      "command": "npm run lint",
+      "status": "passed"
+    },
+    "imports": {
+      "command": "npm run imports:check",
+      "status": "passed",
+      "modules": 2868,
+      "edges": 12026,
+      "cycles": 0,
+      "exceptions": 0
+    },
+    "test_types": {
+      "command": "npm run typecheck:tests",
+      "status": "passed",
+      "roots": 5760,
+      "test_tsx": 135,
+      "preexisting_debt": 665,
+      "new_errors": 0
+    },
+    "docs": {
+      "command": "npm run docs:check",
+      "status": "passed",
+      "active_documents": 432,
+      "instruction_files": 21,
+      "max_chain_bytes": 8693
+    },
+    "focused": {
+      "command": "node node_modules/vitest/vitest.mjs run <files_run> --maxWorkers=1 --reporter=json --outputFile=w271a-final-tests.json",
+      "files_run": [
+        "scripts/run-windows-core-tests.test.ts",
+        "src/config/config-file.test.ts",
+        "src/cli/usage-command-boundaries.test.ts",
+        "src/cli/usage-command.test.ts",
+        "src/http/http-scopes.test.ts",
+        "src/http/launch-token.test.ts",
+        "src/http/route-usage-owner.test.ts",
+        "src/http/route-usage.test.ts",
+        "src/http/scoped-auth.test.ts",
+        "src/runtime/bootstrap-fusion-seams.test.ts",
+        "src/runtime/incognito-sessions.test.ts",
+        "src/runtime/llm-fallback-seam.test.ts",
+        "src/runtime/side-question.test.ts",
+        "src/runtime/usage-history-ownership.test.ts",
+        "src/runtime/usage-history-privacy.test.ts",
+        "src/runtime/usage-tool-observer.test.ts",
+        "src/session/usage-history-fork.test.ts",
+        "src/session/usage-history-io.test.ts",
+        "src/session/usage-history-report.test.ts",
+        "src/session/usage-history-v2.test.ts",
+        "src/session/usage-history.test.ts",
+        "src/session/usage-meter.test.ts",
+        "src/session/usage-report-args.test.ts",
+        "src/session/usage-report-fork.test.ts",
+        "src/session/usage-report.test.ts",
+        "src/tui/submit-handler.test.ts",
+        "src/agent/step/step-inference.test.ts",
+        "src/runtime/composition/runtime-inference.test.ts",
+        "src/runtime/composition/runtime-tool-catalog.test.ts",
+        "src/runtime/composition/runtime-traces.test.ts",
+        "src/tools/fusion/fusion-resume-accounting.test.ts",
+        "src/tools/fusion/turn-budget.test.ts",
+        "src/tui/commands/slash-command-handler.test.ts",
+        "src/tui/commands/usage-history-command.test.ts",
+        "src/tui/menu/menu-registry.test.ts"
+      ],
+      "files": 35,
+      "total": 667,
+      "passed": 666,
+      "failed": 1,
+      "skipped": 0,
+      "exit_code": 1,
+      "failures": [
+        {
+          "file": "src/http/scoped-auth.test.ts",
+          "test": "applies scope on registered routes and revokes the persisted token on the next request",
+          "error": "Error: cannot update the token registry"
+        }
+      ]
+    }
+  },
+  "pending": [
+    "#351 OS provenance integration on main before final CLI/TUI attestation checks",
+    "Native ACL gate failure reproduced on main; report/coordinate without masking it",
+    "Independent Codex review",
+    "Publication and coordinated merge"
+  ],
+  "excluded_claims": [
+    "No telemetry/provider/network price lookup",
+    "No full CI or Linux/macOS claim",
+    "HTTP fixture isolates native ACL application"
+  ],
+  "manifest": {
+    "externalCriticalFiles": {
+      "base": 88,
+      "candidate": 88,
+      "removed": [],
+      "added": []
+    },
+    "criticalFiles": {
+      "base": 219,
+      "candidate": 219,
+      "removed": [],
+      "added": []
+    },
+    "supplementalFiles": {
+      "base": 120,
+      "candidate": 129,
+      "removed": [],
+      "added": [
+        "src/session/usage-history-v2.test.ts",
+        "src/session/usage-report.test.ts",
+        "src/session/usage-report-fork.test.ts",
+        "src/session/usage-report-args.test.ts",
+        "src/runtime/usage-tool-observer.test.ts",
+        "src/runtime/composition/runtime-traces.test.ts",
+        "src/http/route-usage.test.ts",
+        "src/http/route-usage-owner.test.ts",
+        "src/tui/commands/usage-history-command.test.ts"
+      ]
+    }
+  },
+  "identities": [
+    {
+      "sha": "de1d667d537ee9263eb1a8e97dfd55f9897328f4",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "7c5df778fa0eee42a0949d5603051f30adfe0a50",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "ea09524e62e9c151b9c5cb13e3997139508f1a72",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "21d53f5d2bb82aabc950aec975c42f90a5b7f9e5",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "bf69552f034af5f1afc4e585989811b68abe5fe0",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "6db42891d849726bca78625976fd8b9572c6789b",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "cdc11424562724c4cdda909f0cc686bfa6d15634",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "f46f910e28574314a45265b29a0626d2e5f65e28",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "3a14932eedbfc2e3895f808719975e5d880aa0f3",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "730ac5b534703d67d40620bb35aae296a6562d20",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "4aaa6f304e61d6b100f1d3264f3073e17eeb2c7e",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "f3b32d7b9a1e4e13e5bc089d28a9ec9de0654cce",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "264535934e9e5c167efa2aad457ae00a24c77c95",
+      "authorNoreply": true,
+      "committerNoreply": true
+    },
+    {
+      "sha": "669441b9e263fe0c30a4f24a3cace0228c2b3a7b",
+      "authorNoreply": true,
+      "committerNoreply": true
+    }
+  ],
+  "source_chain_verified": [
+    "68c51f77e335ac7ab5b2cfcc66f80dd7a14c838c",
+    "2f00cf1b6ff6e17d2ab0b38b2051363adb883e32"
+  ],
+  "implementation": "de1d667d537ee9263eb1a8e97dfd55f9897328f4",
+  "candidate_files": 54,
+  "candidate_files_by_area": {
+    "docs": 4,
+    "scripts": 1,
+    "src/cli": 4,
+    "src/http": 7,
+    "src/runtime": 10,
+    "src/session": 21,
+    "src/tui": 7
+  },
+  "source_files_by_area": {
+    "src/cli": 4,
+    "src/http": 5,
+    "src/runtime": 5,
+    "src/session": 17,
+    "src/tui": 6
+  },
+  "baseline_failure": {
+    "base": "8bf309eb6119270e4efd685de31ab11af504e2eb",
+    "checkout": "atomic-w271a-main-baseline-20261201",
+    "command": "npx vitest run src/http/scoped-auth.test.ts --maxWorkers=1 -t \"applies scope on registered routes\" --reporter=json --outputFile=w271a-main-acl-baseline.json",
+    "targeted_tests": 1,
+    "passed": 0,
+    "failed": 1,
+    "unselected_tests": 36,
+    "failure": "cannot update the token registry",
+    "unchanged_files": [
+      {
+        "path": "src/http/scoped-auth.test.ts",
+        "byte_identical_to_baseline": true,
+        "blob": "ed6b1e49935088b751f676e19707c7364448bfd9"
+      },
+      {
+        "path": "src/http/http-token-store.ts",
+        "byte_identical_to_baseline": true,
+        "blob": "b8729e9cae3934fca621bcfbe99a051fa6265cb4"
+      },
+      {
+        "path": "src/config/windows-acl.ts",
+        "byte_identical_to_baseline": true,
+        "blob": "11fd834a82996688e661d24ffd8488544fd8ae37"
+      }
+    ],
+    "inert_native_probe": {
+      "restrictWindowsAcl": true,
+      "hasOwnerOnlyWindowsAcl": false,
+      "systemRootPresent": true
+    },
+    "disposition": "No production ACL change, skip, quarantine, exclusion or threshold increase. Local gate remains failed."
+  },
+  "earlier_test_runs": [
+    {
+      "artifact": "w271a-focused-tests.json",
+      "passed": 661,
+      "failed": 3,
+      "failures": [
+        "source project-label fixture expected plaintext; changed to declared opaque projection",
+        "crash recovery 903.8187 ms exceeded unchanged 500 ms budget; both rerun and final same-suite run passed",
+        "same native ACL token registry failure"
+      ]
+    },
+    {
+      "artifact": "w271a-rerun-tests.json",
+      "passed": 103,
+      "failed": 1
+    },
+    {
+      "artifact": "w271a-owner-final-tests.json",
+      "files": 5,
+      "passed": 57,
+      "failed": 0
+    }
+  ],
+  "overlap_351": {
+    "state": "open",
+    "head": "6ddce8acf0f07616b6ecb1dd65022c24d48be57e",
+    "verified": [
+      "metadata",
+      "changed filenames",
+      "src/cli/index.ts patch"
+    ],
+    "functional_observer_collision": false,
+    "production_overlap": "src/cli/index.ts: usage summary here, pre-dispatch OS guard there",
+    "shared_merge_surfaces": [
+      "docs/user/fork-differences.md",
+      "src/cli/README.md",
+      "src/http/README.md",
+      "scripts/run-windows-core-tests.mjs"
+    ],
+    "not_modified_by_candidate": "src/runtime/composition/runtime-tool-catalog.test.ts",
+    "unmerged_branch_imported": false
+  },
+  "publication": {
+    "pushed": false,
+    "pr_created": false,
+    "tracking": "issue #233 comment 7309021783 centrally reserved; redundant rejected author comment not repeated"
+  },
+  "local_evidence_directory_relative_to_checkout": "../w271a-evidence-20261201",
+  "node": "v26.13.1"
+}

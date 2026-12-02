@@ -9,6 +9,8 @@ vi.mock("node:fs", async (importOriginal) => {
   return { ...actual, readSync: vi.fn(actual.readSync) };
 });
 
+import { usageProjectRef } from "./usage-project-key.js";
+
 import {
   readUsageHistory,
   USAGE_HISTORY_MAX_DAYS,
@@ -97,7 +99,7 @@ describe("UsageHistoryStore", () => {
     new UsageHistoryStore({ path, now: () => NOON }).record(cloudCall({ modelId: "other" }));
     const days = readUsageHistory(path).days;
     expect(days["2026-11-12"]?.map((r) => r.model)).toEqual(["gpt-x", "other"]);
-    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({ version: 1 });
+    expect(JSON.parse(readFileSync(path, "utf8"))).toMatchObject({ version: 2 });
   });
 
   it("files each call under its spend day, with the configured reset hour", () => {
@@ -165,11 +167,126 @@ describe("UsageHistoryStore", () => {
   });
 
   it("never overwrites a file it could not parse or a newer version's file", () => {
-    for (const text of ["{not json", JSON.stringify({ version: 2, days: {} })]) {
+    for (const text of ["{not json", JSON.stringify({ version: 3, days: {} })]) {
       const path = tempPath();
       writeFileSync(path, text);
       new UsageHistoryStore({ path, now: () => NOON }).record(cloudCall());
       expect(readFileSync(path, "utf8")).toBe(text);
     }
+  });
+});
+
+/**
+ * ATO-2442: the project, tool and session sections, added without
+ * breaking a file from before them.
+ */
+describe("UsageHistoryStore, per project, tool and session", () => {
+  it("files a session's calls under an opaque project label, one row per folder and billing", () => {
+    const store = new UsageHistoryStore({
+      path: tempPath(),
+      now: () => NOON,
+      workingDirOf: (id) => (id === "s1" || id === "s2" ? "/work/app" : id === "s3" ? "/other/app" : null),
+    });
+    store.record(cloudCall({ sessionId: "s1" }));
+    store.record(cloudCall({ sessionId: "s2" }));
+    store.record(cloudCall({ sessionId: "s3" }));
+    store.record(cloudCall());
+    const projects = store.read().projects?.["2026-11-12"] ?? [];
+    expect(projects.map((p) => [p.label, p.calls])).toEqual([
+      [usageProjectRef("/work/app").label, 2],
+      [usageProjectRef("/other/app").label, 1],
+      ["(no project)", 1],
+    ]);
+    // Two folders called `app` stay apart; no path is stored.
+    expect(projects[0]?.project).not.toBe(projects[1]?.project);
+    expect(JSON.stringify(store.read())).not.toContain("/work");
+  });
+
+  it("counts the distinct sessions of a day as hashes, never the ids", () => {
+    const store = new UsageHistoryStore({ path: tempPath(), now: () => NOON });
+    store.record(cloudCall({ sessionId: "chat-a" }));
+    store.record(cloudCall({ sessionId: "chat-a" }));
+    store.record(cloudCall({ sessionId: "chat-b" }));
+    store.record(cloudCall());
+    const seen = store.read().sessions?.["2026-11-12"] ?? [];
+    expect(seen).toHaveLength(2);
+    expect(seen.join(",")).not.toContain("chat-");
+  });
+
+  it("asks for a session's folder again until it is known, and survives a throwing lookup", () => {
+    let known = false;
+    const store = new UsageHistoryStore({
+      path: tempPath(),
+      now: () => NOON,
+      workingDirOf: (id) => {
+        if (id === "boom") throw new Error("db closed");
+        return known ? "/work/app" : undefined;
+      },
+    });
+    store.record(cloudCall({ sessionId: "s1" }));
+    known = true;
+    store.record(cloudCall({ sessionId: "s1" }));
+    store.record(cloudCall({ sessionId: "boom" }));
+    const rows = store.read().projects?.["2026-11-12"] ?? [];
+    expect(rows.map((p) => [p.label, p.calls])).toEqual([
+      ["(no project)", 2],
+      [usageProjectRef("/work/app").label, 1],
+    ]);
+  });
+
+  it("counts tool calls and their errors per day, but not the turn's reply or finish", () => {
+    const store = new UsageHistoryStore({ path: tempPath(), now: () => NOON });
+    store.recordTool("fs.read", false, "ordinary-owner");
+    store.recordTool("fs.read", true, "ordinary-owner");
+    store.recordTool("shell.run", false, "ordinary-owner");
+    store.recordTool("reply", false, "ordinary-owner");
+    store.recordTool("finish", false, "ordinary-owner");
+    expect(store.read().tools?.["2026-11-12"]).toEqual({
+      "fs.read": { calls: 2, errors: 1 },
+      "shell.run": { calls: 1, errors: 0 },
+    });
+  });
+
+  it("loads a file from before the new sections and keeps its days when adding to it", () => {
+    const path = tempPath();
+    const old = {
+      version: 1,
+      days: {
+        "2026-11-11": [
+          { billing: "local", providerId: "local", model: "qwen3-8b", calls: 4, inputTokens: 40, outputTokens: 4, cachedTokens: 0, usd: 0, pricedCalls: 0, unpricedCalls: 0 },
+        ],
+      },
+    };
+    writeFileSync(path, JSON.stringify(old));
+    const before = readUsageHistory(path);
+    expect(before.days["2026-11-11"]?.[0]?.calls).toBe(4);
+    expect(before.projects).toBeUndefined();
+    expect(before.tools).toBeUndefined();
+    const store = new UsageHistoryStore({ path, now: () => NOON });
+    store.record(cloudCall({ sessionId: "s1" }));
+    store.recordTool("fs.read", false, "ordinary-owner");
+    const after = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+    expect(after.version).toBe(2);
+    expect(readUsageHistory(path).days["2026-11-11"]?.[0]?.calls).toBe(4);
+    expect(Object.keys(after).sort()).toEqual(["days", "projects", "sessions", "tools", "version"]);
+  });
+
+  it("preserves a file containing damaged metadata instead of partially rewriting it", () => {
+    const path = tempPath();
+    writeFileSync(
+      path,
+      JSON.stringify({
+        version: 1,
+        days: {},
+        projects: { "2026-11-12": [{ billing: "cloud", project: "", label: "x" }, { billing: "local", project: "abc", label: "app", calls: 1 }] },
+        tools: { "2026-11-12": { "fs.read": { calls: 2, errors: 9 }, bad: "x", zero: { calls: 0 } }, nope: {} },
+        sessions: { "2026-11-12": ["a", "a", 3, ""] },
+      }),
+    );
+    const file = readUsageHistory(path);
+    expect(file).toEqual({ version: 1, days: {} });
+    const before = readFileSync(path, "utf8");
+    expect(new UsageHistoryStore({ path, now: () => NOON }).record(cloudCall())).toBe(false);
+    expect(readFileSync(path, "utf8")).toBe(before);
   });
 });
