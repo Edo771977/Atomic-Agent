@@ -36,6 +36,6 @@ export function setFusionRoleInConfig(role: FusionRole, pin: FusionRolePin): voi
       },
     },
   };
-  writeUserConfigFileSync(path, next);
+  writeUserConfigFileSync(path, next, { chosen: [`llm.runMode.fusion.roles.${role}`] });
   resetConfigCache();
 }
