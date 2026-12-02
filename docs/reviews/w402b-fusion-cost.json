@@ -1,0 +1,256 @@
+{
+  "base": "9ca97b8ab7e9dddabe7cb073c38ad6d4d7db09f0",
+  "source": "446f859b3cdae0dc64fb46437ec0646bfb631abf",
+  "sourceParent": "6d1f14fcd4ae08e592a71fe52f0146c5aa7bab64",
+  "sourceMerge": "db6ed436e82ffc8c5c693df292289f5f96fc3279",
+  "sourceChain": [
+    "446f859b3cdae0dc64fb46437ec0646bfb631abf"
+  ],
+  "sourceFiles": [
+    "src/tools/fusion/README.md",
+    "src/tools/fusion/cost-estimate.test.ts",
+    "src/tools/fusion/cost-estimate.ts",
+    "src/tools/fusion/fusion-delegate.ts"
+  ],
+  "tddCommit": "1e16eb344ce95aeab5177693ed40437a23ccb923",
+  "cherryPickCommit": "815466df0b7a362751a5a857947f40586bf2b2f1",
+  "mergeReconciliation": "M contains only the source plus coexistence import with prior served-model label and README measurements; no additional gate-fix source is hidden. Preserve fork files wholesale and insert the report surface at its current result stage. Upstream pure tests were committed before production to demonstrate RED, so their addition is in the TDD commit rather than repeated by the -x commit.",
+  "tests": {
+    "beforeSource": {
+      "passed": 1,
+      "failed": 5,
+      "unselected": 156,
+      "suiteFailures": 3,
+      "cases": [
+        {
+          "name": "W40.2b advisory task cost forecasts keeps two team members on one provider priced by their own models",
+          "status": "failed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts reports an unpriced forecast as unknown and preserves a reported bill undefined",
+          "status": "failed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts reports an unpriced forecast as unknown and preserves a reported bill 0.02",
+          "status": "failed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts does not admit or charge the forecast, retaining one physical settlement",
+          "status": "failed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts does not invent actual zero on cancellation or start another task",
+          "status": "failed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts never generates a new forecast for a carried result on resume",
+          "status": "passed"
+        }
+      ]
+    },
+    "beforeAdaptation": {
+      "passed": 7,
+      "failed": 7,
+      "unselected": 156,
+      "suiteFailures": 4,
+      "cases": [
+        {
+          "name": "estimateTaskCostUsd prices a one-step task: frame + brief in, the output out",
+          "status": "passed"
+        },
+        {
+          "name": "estimateTaskCostUsd bills repeated steps at the cache-read rate",
+          "status": "passed"
+        },
+        {
+          "name": "estimateTaskCostUsd reads a line estimate as 10 tokens a line",
+          "status": "passed"
+        },
+        {
+          "name": "estimateTaskCostUsd is null on a local leg or an unpriced model, and without an output estimate",
+          "status": "passed"
+        },
+        {
+          "name": "describeCostEstimate shows the forecast beside the actual spend",
+          "status": "passed"
+        },
+        {
+          "name": "W40.2b forecast price validity keeps missing and invalid prices unknown, while a known free model is zero",
+          "status": "failed"
+        },
+        {
+          "name": "W40.2b forecast price validity uses long-context prices per forecast request rather than on the summed tokens",
+          "status": "failed"
+        },
+        {
+          "name": "W40.2b forecast price validity labels unknown estimate and actual separately instead of displaying invented zero",
+          "status": "failed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts keeps two team members on one provider priced by their own models",
+          "status": "failed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts reports an unpriced forecast as unknown and preserves a reported bill undefined",
+          "status": "failed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts reports an unpriced forecast as unknown and preserves a reported bill 0.02",
+          "status": "failed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts does not admit or charge the forecast, retaining one physical settlement",
+          "status": "passed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts does not invent actual zero on cancellation or start another task",
+          "status": "passed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts never generates a new forecast for a carried result on resume",
+          "status": "failed"
+        }
+      ]
+    },
+    "afterAdaptation": {
+      "passed": 14,
+      "failed": 0,
+      "unselected": 156,
+      "suiteFailures": 0,
+      "cases": [
+        {
+          "name": "estimateTaskCostUsd prices a one-step task: frame + brief in, the output out",
+          "status": "passed"
+        },
+        {
+          "name": "estimateTaskCostUsd bills repeated steps at the cache-read rate",
+          "status": "passed"
+        },
+        {
+          "name": "estimateTaskCostUsd reads a line estimate as 10 tokens a line",
+          "status": "passed"
+        },
+        {
+          "name": "estimateTaskCostUsd is null on a local leg or an unpriced model, and without an output estimate",
+          "status": "passed"
+        },
+        {
+          "name": "describeCostEstimate shows the forecast beside the actual spend",
+          "status": "passed"
+        },
+        {
+          "name": "W40.2b forecast price validity keeps missing and invalid prices unknown, while a known free model is zero",
+          "status": "passed"
+        },
+        {
+          "name": "W40.2b forecast price validity uses long-context prices per forecast request rather than on the summed tokens",
+          "status": "passed"
+        },
+        {
+          "name": "W40.2b forecast price validity labels unknown estimate and actual separately instead of displaying invented zero",
+          "status": "passed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts keeps two team members on one provider priced by their own models",
+          "status": "passed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts reports an unpriced forecast as unknown and preserves a reported bill undefined",
+          "status": "passed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts reports an unpriced forecast as unknown and preserves a reported bill 0.02",
+          "status": "passed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts does not admit or charge the forecast, retaining one physical settlement",
+          "status": "passed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts does not invent actual zero on cancellation or start another task",
+          "status": "passed"
+        },
+        {
+          "name": "W40.2b advisory task cost forecasts never generates a new forecast for a carried result on resume",
+          "status": "passed"
+        }
+      ]
+    }
+  },
+  "sourceComplement": {
+    "base": "9ca97b8ab7e9dddabe7cb073c38ad6d4d7db09f0",
+    "delegateMinusForecastEqualsBase": true,
+    "delegateBaseSha256": "b8b5b3986153bdb9be0c18903952e87488c31a4d6a4ed8d6b8eccad761b76bdf",
+    "protectedMechanisms": "Existing delegate code is byte-identical after removing the new imports, report-only block and details field. No source under agent/runtime/llm, worker-runner/result, turn-budget, policy, approvals, receipts or profile catalog is modified."
+  },
+  "paidCalls": 0,
+  "nextPortsStarted": false,
+  "publication": "Not pushed or opened as PR; local review receipt precedes publication.",
+  "focusedValidation": {
+    "initial": {
+      "files": 13,
+      "passed": 518,
+      "failed": 1,
+      "unselected": 0,
+      "failure": "usage-history-ownership HTTP fixture: sandbox EACCES 127.0.0.1 plus matching unhandled fetch error"
+    },
+    "retry": {
+      "file": "src/runtime/usage-history-ownership.test.ts",
+      "passed": 13,
+      "failed": 0,
+      "mode": "Native, outside sandbox; same fixture and source; no provider inference"
+    },
+    "finalCoverage": "All 519 selected assertions pass across the 12 originally green files and the complete 13-test native rerun of the affected file. No combined all-green full selection rerun is claimed.",
+    "files": [
+      "run-windows-core-tests.test.ts",
+      "llm-link-attempt-window-fit.test.ts",
+      "request-budget.test.ts",
+      "usage-history-ownership.test.ts",
+      "usage-cost.test.ts",
+      "cost-estimate.test.ts",
+      "escalation-snapshot-pricing.test.ts",
+      "fusion-delegate.test.ts",
+      "fusion-resume-accounting.test.ts",
+      "role-models.test.ts",
+      "run-checkpoint.test.ts",
+      "turn-budget.test.ts",
+      "worker-result.test.ts"
+    ]
+  },
+  "fixtureTypeCorrection": {
+    "firstTypecheck": "Two new test-fixture errors: missing CompletionResult.modelId and required team.directors. Fixed with modelId:null and the configured director; no production code or diagnostic allowance changed.",
+    "selectedAfterCorrection": {
+      "passed": 14,
+      "failed": 0,
+      "unselected": 156
+    },
+    "note": "The 156 unselected existing cases are selection-only in this narrow repeat, not new exclusions. All existing cases had run in the full focused file."
+  },
+  "staticGates": {
+    "lint": "PASS",
+    "imports:check": "PASS: 2905 modules, 12166 edges, zero runtime cycles/exceptions",
+    "typecheck:tests": "PASS: 5858 roots, 136 test TSX, 663 explicit debt diagnostics, no new errors",
+    "docs:check": "PASS: 445 active files, 21 instruction files"
+  },
+  "checkoutEol": "Windows checkout conversion initially changed raw archive hashes. Twelve historical inputs were restored to exact Git bytes and existing manifest checksums verified; no tracked archive, checksum, grammar or diagnostic-fixture change remains. The unchanged step-executor test was likewise read on canonical index bytes for its diagnostic literal. See external w402b-checkout-eol.json.",
+  "setup": {
+    "node": "v26.13.1",
+    "dependencies": "Same physical node_modules already installed with npm ci for predecessor; package.json and lockfile identical to predecessor verified before linking. No install or lockfile change for this port.",
+    "packageLockSha256": "d0e0d90814641ba562a00905f797ac2c5f0b767b85a8147c1e163897943f869b",
+    "workers": 1,
+    "globalSuiteRun": false,
+    "paidInferenceOrEvalCalls": 0
+  },
+  "main367MergeChecks": {
+    "head": "9ca97b8ab7e9dddabe7cb073c38ad6d4d7db09f0",
+    "audit": {
+      "run": 46677892488,
+      "status": "success"
+    },
+    "test": {
+      "run": 46677892591,
+      "status": "pending; macOS job success, remaining jobs queued at latest observation"
+    },
+    "note": "Merge-commit CI is tracked independently; prior PR success is not relabeled as this merge run success."
+  }
+}

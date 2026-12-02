@@ -197,6 +197,7 @@ export const criticalFiles = [
   'src/tools/fusion/worker-runner-core.test.ts',
   'src/tools/fusion/worker-runner-origin.test.ts',
   'src/tools/fusion/leg-speed.test.ts',
+  'src/tools/fusion/cost-estimate.test.ts',
   'src/tools/fusion/worker-workspace.test.ts',
   'src/tools/verify/check-typescript-syntax.test.ts',
   'src/tools/verify/check-script-syntax.test.ts',

@@ -160,7 +160,7 @@ import {
 } from "./role-models.js";
 import { provideSearchPaths, type ContractCheck, type DelegateContract } from "./contract.js";
 import { checkSpecKey } from "./worker-self-check.js";
-import { completionCostUsd, estimateUsageCostUsd } from "../../llm/provider/usage-cost.js";
+import { reportedCostUsd, completionCostUsd, estimateUsageCostUsd } from "../../llm/provider/usage-cost.js";
 import { applyTaskProfiles, shadowedBuiltinNote, type AppliedProfileReport } from "./task-profiles.js";
 import {
   builtinAgentProfileSet,
@@ -218,6 +218,8 @@ import { receiptHash } from "../../session/receipt-signing.js";
 import type { CheckRunRecorder, ContractCheckRun, ContractCheckRunner } from "./contract-checks.js";
 import type { ShellGuardPolicy } from "../os/shell-command-guard/index.js";
 import type { CommandReadCheck, ReadTargetCheck } from "../read-scope/confine-reads.js";
+
+import { describeCostEstimate, estimateTaskCostUsd } from "./cost-estimate.js";
 
 export const FUSION_DELEGATE_TOOL = "fusion.delegate";
 
@@ -3725,6 +3727,45 @@ export function buildFusionDelegateTool(
               : { ...r, notes: [...(r.notes ?? []), warning] };
           });
         }
+        // The cost forecast beside the actual spend (ATO-1585), for every
+        // newly executed/planned task with an output estimate. Unknown prices
+        // stay explicit. This report never reserves, settles or admits work.
+        const pricingFor = (taskId: string): WorkerPricing | undefined => {
+          const leg = taskLegs.get(taskId);
+          if (leg === undefined || leg.isWorkerLeg) return workerPricing;
+          return rolePricing.get(legKey(leg));
+        };
+        const costEstimates: {
+          id: string;
+          estimateUsd: number | null;
+          actualUsd: number | null;
+        }[] = [];
+        const taskById = new Map(parsed.tasks.map((t) => [t.id, t]));
+        results = results.map((r) => {
+          const task = taskById.get(r.id);
+          const pricing = pricingFor(r.id);
+          if (task === undefined || notRunHere.has(r.id) ||
+              (task.outputTokens === undefined && task.outputLines === undefined)) return r;
+          const estimateUsd = estimateTaskCostUsd(
+            {
+              ...task,
+              briefChars:
+                task.instructions.length + (task.deliverable?.length ?? 0),
+            },
+            pricing,
+          );
+          const amount = r.usage === undefined ? undefined :
+            pricing === undefined ? reportedCostUsd(r.usage) : taskSpendUsd(r, pricing);
+          const actualUsd = amount !== undefined && Number.isFinite(amount) && amount >= 0 ? amount : null;
+          costEstimates.push({ id: r.id, estimateUsd, actualUsd });
+          return {
+            ...r,
+            notes: [
+              ...(r.notes ?? []),
+              describeCostEstimate(estimateUsd, actualUsd),
+            ],
+          };
+        });
         const estimates = estimateRows(
           parsed.tasks,
           results,
@@ -3975,6 +4016,7 @@ export function buildFusionDelegateTool(
               ...(judgeSpendUsd > 0 ? { judgeSpendUsd } : {}),
               ...(roleSpendUsd > 0 ? { roleSpendUsd } : {}),
               ...(estimates.length === 0 ? {} : { estimates }),
+            ...(costEstimates.length === 0 ? {} : { costEstimates }),
               ...(fit.oversized.length === 0
                 ? {}
                 : { oversizedTasks: fit.oversized }),
