@@ -4008,11 +4008,11 @@ export function buildFusionDelegateTool(
               roleSpendUsd > 0
                 ? `\n\nRole models cost ${formatUsd(roleSpendUsd)} this fan-out.`
                 : ""
-            }${
+            }${replan === undefined ? "" : renderReplanBlock(replan)}${
               noReviewVerdict.length === 0
                 ? ""
                 : `\n\nno review verdict: ${noReviewVerdict.map((n) => `${n.taskId} (${n.reason})`).join("; ")}. To get one, re-delegate each with its own task id (the plan row's): a fix under another id does not count.`
-            }${renderLegSpeedLine(speedMeasurements.speeds())}${renderPathLine(pathReport)}${treeNote}${replan === undefined ? "" : renderReplanBlock(replan)}${renderMergeBlock(merges)}${resumeNote}${checkpointNote}${budgetNote}${breakerNote}${
+            }${renderLegSpeedLine(speedMeasurements.speeds())}${renderPathLine(pathReport)}${treeNote}${renderMergeBlock(merges)}${resumeNote}${checkpointNote}${budgetNote}${breakerNote}${
               sizeWarnings.length === 0
                 ? ""
                 : `\n\nWarning: ${sizeWarnings.join("; ")}.`
