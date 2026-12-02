@@ -2,6 +2,7 @@ import type { LlmStreamParams } from "../agent/step/step-contract.js";
 import type {
   CompletionResult,
   CompletionRequest,
+  CompletionServerKind,
   StreamChunk,
   ToolCallTransport,
 } from "../llm/provider/completion-types.js";
@@ -30,6 +31,7 @@ export interface ResolvedLinkSlice {
   provider: LlmProvider;
   transport: ToolCallTransport;
   contextWindow?: number | null;
+  serverKind?: CompletionServerKind;
 }
 
 /**
@@ -178,10 +180,10 @@ export async function completeOnLink(
   deps: LinkAttemptDeps,
   params: LlmStreamParams,
   providerId: string,
-): Promise<{ result: CompletionResult; transport: ToolCallTransport; visionModelMode?: ResolvedModelMode }> {
+): Promise<{ result: CompletionResult; transport: ToolCallTransport; visionModelMode?: ResolvedModelMode; serverKind?: CompletionServerKind }> {
   checkLink(deps, providerId);
   await deps.prepareLink?.(providerId);
-  const { provider, transport, contextWindow } = await deps.resolveSlice(providerId, linkModel(deps, params, providerId));
+  const { provider, transport, contextWindow, serverKind } = await deps.resolveSlice(providerId, linkModel(deps, params, providerId));
   checkLink(deps, provider.id);
   const visionModelMode = resolveVisionModelMode(deps, params, providerId, provider);
   params = prepareParams(params, providerId, transport, contextWindow);
@@ -213,7 +215,8 @@ export async function completeOnLink(
   let result: CompletionResult | undefined;
   try {
     result = await provider.complete(request);
-    return { result, transport, ...(visionModelMode ? { visionModelMode } : {}) };
+    notifyTransportCompleted(params);
+    return { result, transport, serverKind, ...(visionModelMode ? { visionModelMode } : {}) };
   } finally {
     scope?.finish(result);
   }
@@ -232,10 +235,11 @@ export async function openStreamOnLink(
   primed: PrimedStream<StreamChunk, CompletionResult>;
   transport: ToolCallTransport;
   visionModelMode?: ResolvedModelMode;
+  serverKind?: CompletionServerKind;
 }> {
   checkLink(deps, providerId);
   await deps.prepareLink?.(providerId);
-  const { provider, transport, contextWindow } = await deps.resolveSlice(providerId, linkModel(deps, params, providerId));
+  const { provider, transport, contextWindow, serverKind } = await deps.resolveSlice(providerId, linkModel(deps, params, providerId));
   checkLink(deps, provider.id);
   const visionModelMode = resolveVisionModelMode(deps, params, providerId, provider);
   params = prepareParams(params, providerId, transport, contextWindow);
@@ -258,13 +262,18 @@ export async function openStreamOnLink(
       : { ...base, ...grammarRequestFields(params) };
   const scope = deps.requestBudget?.(providerId, request, provider);
   if (scope !== undefined) { request.requestBudget = scope; request.signal = scope.signal ?? request.signal; }
+  async function* observedStream(): AsyncGenerator<StreamChunk, CompletionResult, void> {
+    const result = yield* provider.completeStream(request);
+    notifyTransportCompleted(params);
+    return result;
+  }
   async function* budgetedStream(): AsyncGenerator<StreamChunk, CompletionResult, void> {
     let result: CompletionResult | undefined;
     // Reply text that arrived, for a stream that ends without a result
     // (a cancel): the day's ledger prices it instead of the whole hold.
     let outputBytes = 0;
     const counted = async function* (): AsyncGenerator<StreamChunk, CompletionResult, void> {
-      const inner = provider.completeStream(request);
+      const inner = observedStream();
       let finished = false;
       try {
         for (;;) {
@@ -289,8 +298,8 @@ export async function openStreamOnLink(
       scope?.finish(result, result === undefined ? { outputBytes } : undefined);
     }
   }
-  const stream = scope === undefined ? provider.completeStream(request) : budgetedStream();
-  return { primed: await primeStream(stream), transport, ...(visionModelMode ? { visionModelMode } : {}) };
+  const stream = scope === undefined ? observedStream() : budgetedStream();
+  return { primed: await primeStream(stream), transport, serverKind, ...(visionModelMode ? { visionModelMode } : {}) };
 }
 
 /**
@@ -336,4 +345,9 @@ function smallerLocalWindow(params: LlmStreamParams, contextWindow: number | nul
     typeof params.promptWindow === "number" && params.promptWindow > 0 &&
     contextWindow < params.promptWindow
   );
+}
+
+/** Timing observation cannot skip or duplicate synchronous accounting. */
+function notifyTransportCompleted(params: LlmStreamParams): void {
+  try { params.onTransportCompleted?.(); } catch { /* Optional timing telemetry only. */ }
 }

@@ -4,11 +4,13 @@
  * Seatbelt on macOS keeps host loopback and uses parameterized paths.
  * Callers must refuse to spawn when a requested wrapper is unavailable.
  */
+import { SECCOMP_PROGRAM_FD, unixSocketBlockProgram } from "./seccomp-unix-block.js";
 import { execFile, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { withoutLocalSocketEnv } from "./os-sandbox-sockets.js";
 
 export type OsSandboxMode = "off" | "workspace";
 
@@ -38,8 +40,9 @@ export function readOsSandboxSettings(
 }
 
 /** Prepare the wrapper environment before the kernel has installed confinement. */
-export function buildOsSandboxEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const safe = Object.fromEntries(Object.entries(env).filter(([key]) =>
+export function buildOsSandboxEnv(env: NodeJS.ProcessEnv, network = false): NodeJS.ProcessEnv {
+  const commandEnv = network ? env : withoutLocalSocketEnv(env);
+  const safe = Object.fromEntries(Object.entries(commandEnv).filter(([key]) =>
     !/^(?:LD_|DYLD_|_RLD_)|^(?:GLIBC_TUNABLES|GCONV_PATH|LOCPATH|NLSPATH|GIO_EXTRA_MODULES|GIO_MODULE_DIR|SSH_AUTH_SOCK|DOCKER_HOST|DBUS_SESSION_BUS_ADDRESS|DISPLAY|XAUTHORITY|WAYLAND_DISPLAY|TMUX|XDG_RUNTIME_DIR)$/.test(key)));
   const temp = process.platform === "linux" ? "/tmp" : tmpdir();
   const cache = join(temp, `atomic-agent-tool-cache-${randomUUID()}`);
@@ -299,6 +302,7 @@ export function buildOsSandboxPolicy(
       join(home, ".docker/run/docker.sock"),
       process.env.SSH_AUTH_SOCK,
       process.env.DOCKER_HOST?.startsWith("unix://") ? process.env.DOCKER_HOST.slice(7) : undefined,
+      process.env.CONTAINER_HOST?.startsWith("unix://") ? process.env.CONTAINER_HOST.slice(7) : undefined,
       runtime === undefined ? undefined : join(runtime, "docker.sock"),
       runtime === undefined ? undefined : join(runtime, "podman/podman.sock"),
     ];
@@ -336,7 +340,7 @@ export function buildOsSandboxPolicy(
 }
 
 export type OsSandboxWrap =
-  | { ok: true; command: string; args: string[] }
+  | { ok: true; command: string; args: string[]; fd3Input?: Buffer }
   | { ok: false; reason: string };
 
 /** Where `sandbox-exec` lives; a test can point elsewhere. */
@@ -749,6 +753,7 @@ function bwrapArgs(
   timing: InventoryTiming | undefined,
   cwd?: string,
   disableUserns = false,
+  seccomp = false,
 ): string[] {
   const out = ["--dev", "/dev", "--unshare-pid", "--unshare-ipc", "--unshare-user", "--cap-drop", "ALL"];
   const systemMounts = linuxSystemMounts(out);
@@ -809,12 +814,14 @@ function bwrapArgs(
     out.push("--ro-bind", excludes.source, excludes.destination);
   }
   if (!policy.network) out.push("--unshare-net");
+  if (seccomp) out.push("--seccomp", String(SECCOMP_PROGRAM_FD));
   if (cwd !== undefined) out.push("--chdir", cwd);
   out.push("--remount-ro", "/", "--die-with-parent", "--new-session", "--", command, ...args);
   return out;
 }
 
 export interface WrapOptions {
+  arch?: string;
   platform?: NodeJS.Platform;
   /** `bwrap` path for Linux; looked up in system locations when omitted. */
   bwrap?: string | null;
@@ -911,9 +918,10 @@ export function wrapWithOsSandbox(
       const hostMounts = measureInventory(timing, "mounts",
         () => process.platform === "linux" ? linuxHostMounts() : new Set<string>());
       const protectedPolicy = measureInventory(timing, "git", () => applyGitProtection(hostMounts, deadline));
-      const wrappedArgs = bwrapArgs(protectedPolicy, command, args, hostMounts, deadline, timing, cwd, disableUserns);
+      const filter = policy.network ? null : unixSocketBlockProgram(options.arch);
+      const wrappedArgs = bwrapArgs(protectedPolicy, command, args, hostMounts, deadline, timing, cwd, disableUserns, filter !== null);
       remainingInventoryTime(deadline);
-      return { ok: true, command: bwrap, args: wrappedArgs };
+      return { ok: true, command: bwrap, args: wrappedArgs, ...(filter === null ? {} : { fd3Input: filter }) };
     } catch (error) {
       if (error instanceof LinuxInventoryTimeout) return { ok: false, reason: error.message };
       throw error;

@@ -343,12 +343,14 @@ export function resolveRunMode(
     const entry = byId(fusion?.roles?.[role]);
     if (entry === undefined) continue;
     const defaultModel = entry.defaultChatModel ?? entry.model ?? null;
-    const model = entry.id === worker?.id
+    const ownModel = isLocalKind(entry) ? undefined : fusion?.roleModels?.[role];
+    const model = ownModel ?? (entry.id === worker?.id
       ? workerModelLabel
       : entry.id === orchestrator?.id
         ? orchestratorModelPin ?? defaultModel
-        : isLocalKind(entry) ? entry.model ?? defaultModel : defaultModel;
-    const pinModel = pinModelFor(entry, model);
+        : isLocalKind(entry) ? entry.model ?? defaultModel : defaultModel);
+    const pinModel = ownModel !== undefined && entry.id === orchestrator?.id && orchestratorPinModel !== undefined
+      ? ownModel : pinModelFor(entry, model);
     byRole[role] = { providerId: entry.id, model, local: isLocalKind(entry),
       ...(pinModel === undefined ? {} : { pinModel }),
     };
@@ -370,18 +372,29 @@ export function resolveRunMode(
   // The judge reads in a fresh context; any configured provider may be
   // it: the pinned judge, else the review role's model (ATO-943), else
   // the orchestrator leg.
+  const pinnedJudge = byId(fusion?.judgeProvider);
+  // Without its own pin the judge is the review role's model; when that
+  // role names its own model (`roleModels.review`), the judge asks for it
+  // too. Without one, the judge reads the entry as before.
+  const reviewRole =
+    pinnedJudge === undefined &&
+    fusion?.roleModels?.review !== undefined &&
+    byRole.review !== undefined &&
+    !byRole.review.local
+      ? byRole.review
+      : undefined;
   const judgeEntry =
-    byId(fusion?.judgeProvider) ??
+    pinnedJudge ??
     byId(fusion?.roles?.review) ??
     orchestrator;
   const judgeModel =
     judgeEntry === undefined
       ? null
-      : ((judgeEntry.id === orchestrator?.id ? orchestratorModelPin : undefined) ??
+      : (reviewRole?.model ?? (judgeEntry.id === orchestrator?.id ? orchestratorModelPin : undefined) ??
         judgeEntry.defaultChatModel ??
         judgeEntry.model ??
         null);
-  const judgePinModel = pinModelFor(judgeEntry, judgeModel);
+  const judgePinModel = reviewRole?.pinModel ?? pinModelFor(judgeEntry, judgeModel);
   const judge =
     fusion?.judge !== "on" || judgeEntry === undefined
       ? null

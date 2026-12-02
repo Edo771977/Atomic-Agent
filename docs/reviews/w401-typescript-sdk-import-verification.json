@@ -1,0 +1,635 @@
+{
+  "status": "proposal; SDK not recorded as already on main at publication",
+  "base": "7738f2cb9113a4c4ebc2921a956de4dd18bda839",
+  "source": [
+    "ed97e46bb3d0f25e097e88fdd5f92a49851f8c29"
+  ],
+  "source_merge": "664e164270c2ee3ec36057c9e7f47cb8169dae8b",
+  "source_import": "8dbfa23347525100586d4a23e7358cd147c06644",
+  "test_first": "80f844fb2",
+  "source_files": [
+    "sdk/typescript/README.md",
+    "sdk/typescript/package.json",
+    "sdk/typescript/src/agent.test.ts",
+    "sdk/typescript/src/agent.ts",
+    "sdk/typescript/src/index.ts",
+    "sdk/typescript/src/protocol-compat.test.ts",
+    "sdk/typescript/src/protocol.ts",
+    "sdk/typescript/src/thread.ts",
+    "sdk/typescript/src/transport.ts",
+    "sdk/typescript/test/fake-sidecar.mjs",
+    "sdk/typescript/tsconfig.json",
+    "src/sidecar/README.md",
+    "vitest.config.ts"
+  ],
+  "source_sha256": {
+    "agent": "8b9e24e99f059021e0789d815e61b6b552be44bec9275716c19c7c2171da1435",
+    "thread": "50af95ffec3bf37f03bf576675448aca836ba41c8025642fcaa11f5a8f6a6508",
+    "transport": "b266a2a8796270a01b30ed3b8c5db1c7b8ae2a4cc95f1e7161f954227411e04a",
+    "protocol": "46e39334e0b0a37a59db60d098c5d5420f78d9a84025e8c618a0cc75a6b7c847",
+    "index": "7e872b79086e5783a6472117772dbac8223db070502e1e051b96b88b5a5338c5"
+  },
+  "red_fixture": "Exact S via transpileModule ES2022, import suffixes .js -> .mjs only",
+  "commands": {
+    "unit_red": "W401_SDK_FIXTURE=<fresh exact-S artifact> W401_UPSTREAM_PEER=<S fake peer> npx vitest run sdk/typescript/src/lifecycle.test.ts --maxWorkers=1",
+    "real_red": "npm run build; npm run build --prefix sdk/typescript; npx vitest run sdk/typescript/src/real-sidecar.test.ts --maxWorkers=1 (S client before adapters)",
+    "final_green": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run sdk/typescript/src scripts/run-windows-core-tests.test.ts src/sidecar/turn-cancel-scope.test.ts src/cli/import-operator-only.test.ts --maxWorkers=1"
+  },
+  "runs": [
+    {
+      "name": "red",
+      "passed": 0,
+      "failed": 28,
+      "skipped": 0,
+      "files": 1,
+      "failed_cases": [
+        "W40.1 turn ownership isolates two concurrent runs and one approval with the serial peer",
+        "W40.1 turn ownership isolates two concurrent runs and one approval with the upstream peer",
+        "W40.1 turn ownership answers a duplicated approval ID only once and never forwards persistent grants",
+        "W40.1 turn ownership denies absent and rejected approval handlers once",
+        "W40.1 turn ownership aborts a client-queued run without sending cancel or stopping its predecessor",
+        "W40.1 turn ownership serializes start_session replacement and refuses stale handles without crossing events",
+        "W40.1 turn ownership awaits cancel acknowledgement before dispatching the next turn",
+        "W40.1 turn ownership preserves closed errors without reflecting remote text: closed-error",
+        "W40.1 turn ownership preserves closed errors without reflecting remote text: unknown-error",
+        "W40.1 turn ownership closes synchronous launch errors without leaking binary values",
+        "W40.1 turn ownership closes synchronous launch errors without leaking cwd values",
+        "W40.1 turn ownership refuses marked child launch before spawn, even if env tries to clear the marker",
+        "W40.1 bounded SDK ownership returning a queued stream drops only that operation",
+        "W40.1 bounded SDK ownership returning an active stream cancels once and releases the next owner",
+        "W40.1 bounded SDK ownership enforces the buffer byte budget independently of the event count",
+        "W40.1 bounded SDK ownership enforces the history byte budget independently of the event count",
+        "W40.1 bounded SDK ownership rejects an oversized queued prompt before it can retain or dispatch it",
+        "W40.1 bounded SDK ownership expires an unanswered request and rejects later calls with the same closed error",
+        "W40.1 bounded SDK ownership invalidates a late approval and bounds callbacks that ignore cancellation",
+        "W40.1 bounded SDK ownership closing settles active and queued streams without orphaning their result promises",
+        "W40.1 bounded SDK ownership fails closed on large-frame and settles queued work",
+        "W40.1 bounded SDK ownership fails closed on malformed and settles queued work",
+        "W40.1 bounded SDK ownership bounds overflow-events and cancels before the next dispatch",
+        "W40.1 bounded SDK ownership bounds overflow-history and cancels before the next dispatch",
+        "W40.1 bounded SDK ownership rejects excess queued work while its active turn remains usable",
+        "W40.1 bounded SDK ownership bounds unanswered requests and invalidates the process on overflow",
+        "W40.1 bounded SDK ownership bounds stderr bytes and does not append diagnostics to closed exit errors",
+        "W40.1 bounded SDK ownership retains at most 8 KiB of multibyte stderr, and releases it on exit"
+      ]
+    },
+    {
+      "name": "real-red",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 0,
+      "files": 1,
+      "failed_cases": [
+        "drives the actual compiled sidecar offline: ownership, approval, cancel, replacement and closed errors"
+      ]
+    },
+    {
+      "name": "extra-red",
+      "passed": 0,
+      "failed": 2,
+      "skipped": 29,
+      "files": 1,
+      "failed_cases": [
+        "W40.1 bounded SDK ownership denies an unserializable or oversized approval decision once: oversized",
+        "W40.1 bounded SDK ownership denies an unserializable or oversized approval decision once: cyclic"
+      ]
+    },
+    {
+      "name": "teardown-red",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 30,
+      "files": 1,
+      "failed_cases": [
+        "W40.1 bounded SDK ownership gives the owned sidecar a bounded shutdown opportunity after a fatal frame"
+      ]
+    },
+    {
+      "name": "owner-red",
+      "passed": 0,
+      "failed": 1,
+      "skipped": 31,
+      "files": 1,
+      "failed_cases": [
+        "W40.1 turn ownership never invokes approval callbacks for a prompt without its owning session"
+      ]
+    },
+    {
+      "name": "final-green",
+      "passed": 61,
+      "failed": 0,
+      "skipped": 0,
+      "files": 7,
+      "failed_cases": []
+    }
+  ],
+  "gates": {
+    "npm ci": "passed, 557 packages; no root lock/package change",
+    "npm run build": "passed, actual root tsc + starter skill copy, separate from SDK",
+    "npm run build --prefix sdk/typescript": "passed after final code changes",
+    "npm run typecheck:tests --prefix sdk/typescript": "passed; all SDK source/tests explicitly covered",
+    "npm run lint": "passed",
+    "npm run imports:check": "passed",
+    "npm run typecheck:tests": "R1 passed on canonical Git LF source bytes: 5736 roots, 135 test TSX, 665 explicit debt diagnostics, no new errors; no ledger/fixture/compiler change",
+    "npm run docs:check": "passed; checksum-verified archive bytes restored after checkout CRLF; no archive diff"
+  },
+  "baseline_type_log_identical": true,
+  "real_process": {
+    "binary": "root dist/sidecar/main.js",
+    "client": "emitted SDK",
+    "offline": true,
+    "state": "synthetic temporary only",
+    "LLM": "scripted loopback HTTP/SSE, no model",
+    "egress_attempt_log": "empty",
+    "approved_writes": 0,
+    "explicit_denials": 1,
+    "active_cancel_disconnected_held_http": true
+  },
+  "ci_build_policy": "Root build -> SDK build -> SDK test types -> Vitest; both Linux/Windows set #372 prebuilt flag. No per-file SDK build, missing artifacts fail, no skip.",
+  "unchanged_production": [
+    "src/sidecar/main.ts",
+    "src/sidecar/message-router.ts",
+    "src/runtime",
+    "src/cli",
+    "src/llm",
+    "src/local-llm",
+    "src/tools/fusion",
+    "package.json",
+    "package-lock.json"
+  ],
+  "history": "#370 observations and script preserved; #372 prerequisite resolved separately",
+  "not_run": [
+    "full global suite",
+    "full Windows core suite",
+    "live-model/paid-provider evals"
+  ],
+  "independent_review": "C2 R1 reviewed frozen b762944ce63605256ab28f0c465b6290537d5dc9 and reported four P2 findings; local corrections await independent R2 before push.",
+  "artifact_reuse_check": {
+    "command": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run src/sidecar/main-entry.test.ts sdk/typescript/src/real-sidecar.test.ts --maxWorkers=1",
+    "passed": 5,
+    "failed": 0,
+    "root_main_and_sdk_index_hash_and_mtime_unchanged": true
+  },
+  "fatal_shutdown_phase_budget_ms": 5000,
+  "followup_shutdown_check": {
+    "passed": 1,
+    "failed": 0,
+    "reason": "default graceful budget aligned with normal close, above the fork turn grace"
+  },
+  "final_code_retest": {
+    "passed": 61,
+    "failed": 0,
+    "files": 7,
+    "workers": 1,
+    "after_final_sdk_build_and_types": true
+  },
+  "integrated_main": "a2c13dfa107bc83f5676c4265df8038a31fed20c",
+  "integration_note": "preserved W10.3 and W40.1 paragraphs plus all new main tests/registrations; sidecar protocol/launch source unchanged",
+  "unchanged_production_relative_to": "a2c13dfa107bc83f5676c4265df8038a31fed20c",
+  "post_integration_checks": {
+    "target": "a2c13dfa107bc83f5676c4265df8038a31fed20c",
+    "root_and_sdk_build": "passed fresh",
+    "SDK_test_types": "passed",
+    "lint": "passed",
+    "imports": "passed",
+    "docs": "passed",
+    "root_test_types": "Historical CRLF checkout run reported TS2345 x2; corrected by the R1 canonical-LF verification below, without source or debt changes.",
+    "focused_passed": 61,
+    "focused_failed": 0,
+    "paired_passed": 5,
+    "paired_failed": 0,
+    "root_main_and_sdk_index_hash_and_mtime_unchanged_during_paired_tests": true
+  },
+  "baseline_type_log_scope": "Historical author checkout logs only. Their byte equality did not establish a main defect; the TS2345 x2 drift is not reproduced after restoring exact Git LF blobs in the same checkout.",
+  "r1": {
+    "reviewed_head": "b762944ce63605256ab28f0c465b6290537d5dc9",
+    "publication": "local only; no push, self-approval or merge",
+    "fixes": [
+      {
+        "issue": "scheduled approval callback after lifetime end",
+        "commit": "cd5d03904",
+        "red": {
+          "passed": 0,
+          "failed": 1
+        },
+        "green": {
+          "passed": 1,
+          "failed": 0
+        }
+      },
+      {
+        "issue": "late cancelled data while draining response and ACK",
+        "commit": "95ae0dabb",
+        "red": {
+          "passed": 0,
+          "failed": 1
+        },
+        "green": {
+          "passed": 1,
+          "failed": 0
+        }
+      },
+      {
+        "issue": "serialized grant injection and serialization-hook state reentrancy",
+        "commit": "0a5a292532dd14a40b6bef378bd092225bcd195b",
+        "red": {
+          "passed": 0,
+          "failed": 1
+        },
+        "state_red": {
+          "passed": 0,
+          "failed": 2
+        },
+        "green": {
+          "passed": 3,
+          "failed": 0
+        },
+        "stable_state_red": {
+          "source": "95ae0dabb; exact transpilation, import suffixes only",
+          "passed": 0,
+          "failed": 2,
+          "reason": "closed reentrant request remained pending; capacity reentrant request was forwarded"
+        }
+      },
+      {
+        "issue": "implicit owner/launch environment inheritance",
+        "commit": "dda41d95bd71ff338bfa630c75262d9110b50b0f",
+        "red": {
+          "passed": 0,
+          "failed": 5
+        },
+        "green": {
+          "passed": 5,
+          "failed": 0
+        },
+        "positive_control": {
+          "passed": 1,
+          "failed": 0,
+          "marker_variants": 9
+        }
+      }
+    ],
+    "environment_contract": "Omit ATOMIC_AGENT_API_KEY and ATOMIC_AGENT_TOKEN from inherited stdio environment, case-insensitively. Explicit defined values reject invalid_options before spawn; undefined permits redundant removal. Parent environment remains unchanged. Other entries retain overlay behavior. Inherited tool-child presence is checked first and never removed/overridden.",
+    "real_environment_probe": "Actual compiled sidecar, synthetic offline state and test-only Node preload reporting only presence booleans. No argv/bootstrap replacement. Both credential booleans false; parent and marker preserved; egress log empty. No escalation or change to PID/HTTP authority claimed.",
+    "type_receipt_correction": {
+      "old_observation": "CRLF working copy: TS2345 x2 fingerprint drift; prior byte-identical logs are historical observations, not proof main fails.",
+      "controlled_check": "Same checkout: verified unchanged root sources, restored only files whose LF-normalized bytes hash exactly to their indexed Git blob; 5745 files restored. No global Git config change. Root staged/content diff empty.",
+      "result": "npm run typecheck:tests exits 0: 5736 roots, 135 test TSX, 665 explicit debt diagnostics; no new errors.",
+      "unchanged": [
+        "source fixtures",
+        "test-type debt ledger",
+        "compiler options",
+        "sidecar/bootstrap/351"
+      ]
+    },
+    "limits": "No global or full Windows core suite, paid provider/model, npm publication, protocol/server/CLI/bootstrap change. Targeted skipped cases in individual RED/GREEN selections were excluded by -t, not quarantined.",
+    "initial_sandbox_runs": {
+      "focused": {
+        "passed": 71,
+        "failed": 1,
+        "skipped": 0
+      },
+      "paired": {
+        "passed": 5,
+        "failed": 1,
+        "skipped": 0
+      },
+      "failure": "Existing real-turn case reaches its unchanged request deadline because the managed sandbox rejects fixture loopback fetch with EACCES; the same test with the frozen b762 emitted SDK reproduces the error. This was not a RED for the R1 changes.",
+      "diagnostic_traces": "Temporary test-only phase/event tracing removed before final verification; no server or client production diagnostic bypass."
+    },
+    "root_build": "Fresh npm run build passed during diagnosis, separately from SDK build; no root production source difference from b762.",
+    "execution_policy": "Final real-turn verification uses an approved sandbox override to permit the synthetic loopback responder. Synthetic state, offline setting, network tripwire, finite deadlines and one worker remain in force; no non-loopback attempt or live provider is permitted by the fixture.",
+    "reentrancy_test_setup": "The hook uses the ordinary bounded close() lifecycle rather than imposing a 10 ms cold-process teardown race. Request assertions, request deadline, frame limits and production shutdown budgets are unchanged. Stable fixture repeated RED against exact pre-P3 source, then complete lifecycle selection passed 42/42.",
+    "authorized_intermediate_run": {
+      "focused": {
+        "passed": 71,
+        "failed": 1
+      },
+      "failure": "Artificial 10 ms close hook teardown deadline in the new reentrancy test; replaced by ordinary bounded close() and repeated RED/GREEN. Real sidecar tests passed.",
+      "paired": {
+        "passed": 6,
+        "failed": 0,
+        "files": 2,
+        "workers": 1,
+        "artifact_hashes_and_mtimes_unchanged": true
+      }
+    },
+    "commands": {
+      "final_focused": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run sdk/typescript/src scripts/run-windows-core-tests.test.ts src/sidecar/turn-cancel-scope.test.ts src/cli/import-operator-only.test.ts --maxWorkers=1",
+      "paired": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run src/sidecar/main-entry.test.ts sdk/typescript/src/real-sidecar.test.ts --maxWorkers=1",
+      "stable_state_red": "W401_SDK_FIXTURE=<exact 95ae0dabb transpilation> npx vitest run sdk/typescript/src/lifecycle.test.ts -t \"R1 rechecks transport state\" --maxWorkers=1",
+      "lifecycle_green": "npx vitest run sdk/typescript/src/lifecycle.test.ts --maxWorkers=1"
+    },
+    "final_verification": {
+      "focused": {
+        "passed": 72,
+        "failed": 0,
+        "skipped": 0,
+        "files": 7,
+        "workers": 1,
+        "report": "w401-r1-final-verified-green.json"
+      },
+      "paired": {
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0,
+        "files": 2,
+        "workers": 1,
+        "report": "w401-r1-paired-authorized-green.json"
+      },
+      "root_and_sdk_artifact_hashes_and_mtimes_unchanged": true,
+      "builds": {
+        "root": "passed fresh",
+        "SDK": "passed separately"
+      },
+      "gates": {
+        "root_lint": "passed",
+        "root_imports_check": "passed",
+        "root_typecheck_tests": "passed, 665 existing diagnostics, no new errors, canonical Git LF",
+        "SDK_typecheck_tests": "passed again after final LF test restoration",
+        "root_docs_check": "passed"
+      },
+      "no_production_change_after_gates": true
+    }
+  },
+  "r2_spawn_followup": {
+    "base": "dda41d95bd71ff338bfa630c75262d9110b50b0f",
+    "scope": "One pre-existing spawn-lifetime issue discovered by C2 during R2; separate correction after the four R1 commits. No claim that this completes the pending independent R2 report.",
+    "review_repros": "review-382-dda41d95-20261201/env-reentrancy-r1.test.mjs and env-reentrant-peer.mjs; ping reentry started two children and normal close left one alive; close reentry spawned after close.",
+    "red_before_production_change": {
+      "passed": 0,
+      "failed": 4,
+      "cases": [
+        "env getter ping",
+        "env getter close",
+        "env getter close then throw",
+        "args iterator close"
+      ],
+      "report": "w401-r2-spawn-complete-red.json"
+    },
+    "complete_red_replay": {
+      "source": "Exact frozen dda41d95bd71ff338bfa630c75262d9110b50b0f transpilation to mjs; only local import suffixes changed",
+      "passed": 0,
+      "failed": 6,
+      "additional_cases": [
+        "env value coercion close",
+        "marker added during env getter"
+      ],
+      "report": "w401-r2-spawn-all-red.json"
+    },
+    "focused_green": {
+      "passed": 6,
+      "failed": 0,
+      "report": "w401-r2-spawn-all-green.json"
+    },
+    "behavior": "Reserve startup before caller options. Reject synchronous reentrant startup requests with existing invalid_options; original startup can continue. Snapshot caller values once into primitive env/args/cwd/binary values, recheck closed/failure and inherited marker before spawn. Preserve closed error when a closing getter throws. No second getter/coercion/serialization pass, extra queue or changed budget.",
+    "cleanup_oracle": "Inert spawned peers record only their own PID. Assertions check child count, getter/iterator/coercion counts, absence of post-close child reference, and no live child after normal close before test-only orphan cleanup. Failing baseline cleanup terminates only observed fixture PIDs.",
+    "commands": {
+      "focused_red": "npx vitest run sdk/typescript/src/lifecycle.test.ts -t \"R2 owns spawn\" --maxWorkers=1 (before production edit)",
+      "complete_red": "W401_SDK_FIXTURE=<exact frozen dda transpilation> npx vitest run sdk/typescript/src/lifecycle.test.ts -t \"R2 owns spawn\" --maxWorkers=1",
+      "sdk": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run sdk/typescript/src --maxWorkers=1",
+      "paired": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run src/sidecar/main-entry.test.ts sdk/typescript/src/real-sidecar.test.ts --maxWorkers=1"
+    },
+    "gates": {
+      "SDK_build": "passed fresh, separate from root build",
+      "SDK_test_types": "passed",
+      "root_build": "not repeated: same root source/artifact as verified R1; no test-time builder",
+      "root_lint_and_test_types": "not repeated for SDK-only production change; prior R1 canonical-LF gates are recorded separately",
+      "imports_check": "passed, 2854 modules, 11966 local edges, 0 cycles/exceptions",
+      "docs_check": "passed"
+    },
+    "publication": "local only for independent narrow review; no push, self-approval or merge",
+    "unchanged": [
+      "src and root runtime/sidecar/bootstrap/351",
+      "root package/lock and CI",
+      "runTurn/executeTurn and C1/Fusion ownership",
+      "ACK/FIFO and frame/request/queue/event/approval/stderr budgets",
+      "owner/launch filtering and marker restrictions"
+    ],
+    "not_run": [
+      "global suite",
+      "full Windows core suite",
+      "live-model or paid-provider evaluation"
+    ],
+    "verification": {
+      "sdk": {
+        "passed": 66,
+        "failed": 0,
+        "skipped": 0,
+        "files": 4,
+        "workers": 1,
+        "report": "w401-r2-sdk-final-green.json"
+      },
+      "paired": {
+        "passed": 6,
+        "failed": 0,
+        "skipped": 0,
+        "files": 2,
+        "workers": 1,
+        "report": "w401-r2-paired-green.json"
+      },
+      "root_main_sdk_index_and_transport_hashes_and_mtimes_unchanged": true,
+      "loopback_execution": "Same approved synthetic offline loopback responder and non-loopback tripwire as R1; no build during Vitest."
+    }
+  },
+  "r3_main_integration": {
+    "status": "local integration candidate after independent positive R3; no push",
+    "reviewed_head": "5c6ceb155eae298b7de1750e15bcfcd2813cd1bc",
+    "main": "eb36bb6bbef08c76ab14ad56dd3b55aad48b7355",
+    "base": "a2c13dfa107bc83f5676c4265df8038a31fed20c",
+    "integration": "Single normal merge of refreshed origin/main; no open #351 branch imported.",
+    "preflight": "git merge-tree --write-tree reported only docs/user/fork-differences.md; actual merge had the same sole conflict and no production conflicts.",
+    "resolution": "Keep main W10.3a verbatim and the reviewed current W40.1 proposal verbatim. Supersede main old W40.1 deferral status with that proposal while preserving the original historical report/link. All other current main paragraphs, including main-updated W14.3/W18.1, remain verbatim; W40.1 triage lines retained.",
+    "union_verification": {
+      "reviewed": "5c6ceb155eae298b7de1750e15bcfcd2813cd1bc",
+      "integrated_main": "eb36bb6bbef08c76ab14ad56dd3b55aad48b7355",
+      "merge_base": "a2c13dfa107bc83f5676c4265df8038a31fed20c",
+      "auto_tree": "5438edb48059cf8e859bff10e02af45b2fca95e3",
+      "workflow_count": 13,
+      "all_workflows_exact_parent_union": true,
+      "windows_manifest_equals_auto_merge": true,
+      "windows_manifest_sets": {
+        "coreDirectories": {
+          "reviewed": 3,
+          "main": 2,
+          "result": 3,
+          "exact_union": true
+        },
+        "externalCriticalFiles": {
+          "reviewed": 88,
+          "main": 108,
+          "result": 108,
+          "exact_union": true
+        },
+        "criticalFiles": {
+          "reviewed": 223,
+          "main": 239,
+          "result": 243,
+          "exact_union": true
+        },
+        "supplementalFiles": {
+          "reviewed": 118,
+          "main": 132,
+          "result": 132,
+          "exact_union": true
+        },
+        "deferredFiles": {
+          "reviewed": 70,
+          "main": 70,
+          "result": 70,
+          "exact_union": true
+        }
+      },
+      "sdk_source_tree": "119d7c0b50a90fb025496911233b10fad8957b59",
+      "sdk_source_canonical_sha256": "258f3ec9b6f460263c057f39ada1e17dd78eeec33b6e17b4584aee1895ba71a0",
+      "sdk_source_working_bytes_unchanged": true
+    },
+    "code_preservation": "Entire sdk/typescript has zero staged diff from 5c6ceb15, including every src source/test file. Source working bytes also match the pre-merge snapshot. No SDK code/test/fixture/README edit for the integration.",
+    "canonical_source": "Only root working-copy CRLF files whose normalized bytes exactly matched indexed Git blobs were restored to canonical bytes for verification. No source, compiler option or debt allowance changed beyond accepted main.",
+    "not_run": [
+      "global suite",
+      "full Windows core suite",
+      "live-model/paid-provider evals"
+    ],
+    "publication": "local only for coordinator delta review before push; no self-approval or merge of PR",
+    "verification": {
+      "build_root": "passed fresh on the integrated root",
+      "build_SDK": "passed separately",
+      "SDK_test_types": "passed",
+      "selected_tests": {
+        "passed": 16,
+        "failed": 0,
+        "skipped": 0,
+        "files": 4,
+        "workers": 1,
+        "actual_process_cases": 6,
+        "CI_manifest_protocol_cases": 10,
+        "report": "w401-r3-integration-green.json"
+      },
+      "root_main_sdk_index_and_transport_hashes_and_mtimes_unchanged": true,
+      "SDK_source_working_byte_hashes_unchanged": true,
+      "root_production_source_matches_pinned_main": true,
+      "root_lint": "passed",
+      "imports_check": "passed",
+      "root_test_types": "passed: 5789 roots, 136 test TSX, 663 existing debt diagnostics, no new errors",
+      "docs_check": "passed",
+      "command": "ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1 npx vitest run scripts/run-windows-core-tests.test.ts sdk/typescript/src/protocol-compat.test.ts src/sidecar/main-entry.test.ts sdk/typescript/src/real-sidecar.test.ts --maxWorkers=1"
+    },
+    "concurrent_main_advance": {
+      "shared_origin_main_later": "9420e2b4092b4719852517e8d4297b07aab1df5a",
+      "MERGE_HEAD": "eb36bb6bbef08c76ab14ad56dd3b55aad48b7355",
+      "policy": "Only the fetched/pinned eb36bb6b integration was performed, once. The shared remote ref advanced during gates through #389; it was not silently folded into this tested tree. Coordinator delta review precedes push."
+    }
+  },
+  "r4_main_595_integration": {
+    "published_reviewed_head": "03711a92c22e5ad612b8392aedff23f7aee96589",
+    "pinned_main": "595bfbb613f1c6852e9c88ec56e43eb981b6f1c8",
+    "authorization_scope": "Single integration after exact conflict localization/proposed hunk approval; local SHA/receipt before push. SDK code review R3 remains attached to identical SDK code.",
+    "preflight": "Both reported main bd3e7383 and effective post-398 main 595bfbb6 have only src/sidecar/README.md hunk 8-14 in merge-tree. Actual merge confirms the same single conflict.",
+    "resolution": "Retain the complete main Child CLI consent paragraph for merged #351, followed by reviewed SDK Entry point paragraph. Exact pre-approved proposal SHA-256 d51f89e4801fbdb2429086c64c67761ea04192191c9c550404e9d3f208b4b24a. No production/source conflict or manual production edit.",
+    "main_provenance": "#351 is now merged into accepted main; no open feature branch is imported. #398 is documentation-only and is included through its exact merge 595bfbb6. Its census section/W14.4 note and all main documentation are preserved.",
+    "union_and_hash_proof": {
+      "head": "03711a92c22e5ad612b8392aedff23f7aee96589",
+      "main": "595bfbb613f1c6852e9c88ec56e43eb981b6f1c8",
+      "auto_tree": "8827d5f77addf92a781d38e3788a5debcbdf4996",
+      "main_includes_398": true,
+      "workflow_count": 13,
+      "workflows_exact_parent_union": true,
+      "manifest_exact_auto_merge": true,
+      "manifest_sets": {
+        "coreDirectories": {
+          "reviewed": 3,
+          "main": 2,
+          "result": 3,
+          "exact_union": true
+        },
+        "externalCriticalFiles": {
+          "reviewed": 108,
+          "main": 124,
+          "result": 124,
+          "exact_union": true
+        },
+        "criticalFiles": {
+          "reviewed": 243,
+          "main": 255,
+          "result": 259,
+          "exact_union": true
+        },
+        "supplementalFiles": {
+          "reviewed": 132,
+          "main": 146,
+          "result": 146,
+          "exact_union": true
+        },
+        "deferredFiles": {
+          "reviewed": 70,
+          "main": 70,
+          "result": 70,
+          "exact_union": true
+        }
+      },
+      "entire_sdk_tree": "eeceb09abe30153425e987cd212da3369a3afaf4",
+      "sdk_src_tree": "119d7c0b50a90fb025496911233b10fad8957b59",
+      "SDK_all_working_bytes_unchanged": true,
+      "root_source_matches_main_except_README": true
+    },
+    "probe_scope": "Existing real compiled-sidecar credential/environment ping/shutdown test only; existing env/marker and startup-lifetime cases plus Windows manifest checks. Synthetic offline state, inert sentinels, existing network tripwire. No session/turn, provider HTTP/SSE responder, model, tools or paid eval is started.",
+    "not_repeated": [
+      "full SDK suite",
+      "global suite",
+      "full Windows core suite",
+      "R3 independent code review",
+      "root lint/test-type gates already recorded for prior head"
+    ],
+    "publication": "local candidate only; no push or PR merge in this integration task",
+    "verification": {
+      "build_root": "passed fresh on integrated #351/post-398 root",
+      "build_SDK": "passed separately",
+      "SDK_test_types": "passed",
+      "selected_runs": {
+        "real_startup": {
+          "passed": 1,
+          "failed": 0,
+          "excluded_by_case_filter": 1,
+          "files": 1,
+          "workers": 1,
+          "report": "w401-r4-real-startup-probe.json"
+        },
+        "environment_marker_lifetime": {
+          "passed": 11,
+          "failed": 0,
+          "excluded_by_case_filter": 37,
+          "files": 1,
+          "workers": 1,
+          "report": "w401-r4-env-marker-lifetime.json"
+        },
+        "windows_manifest": {
+          "passed": 6,
+          "failed": 0,
+          "excluded_by_case_filter": 0,
+          "files": 1,
+          "workers": 1,
+          "report": "w401-r4-manifest.json"
+        }
+      },
+      "selected_passed_total": 18,
+      "case_filter_note": "Other real-turn/provider cases and unrelated lifecycle cases intentionally excluded with -t as requested; no test/timeout/quarantine change. No provider, HTTP/SSE responder or network permission override used.",
+      "real_startup_observation": "Both owner/launch credential presence booleans false, tool-child absent, parent env/marker preserved, shutdown/close completed and network-attempt log empty.",
+      "lifetime_controls": "Six existing startup reentry/coercion/marker cases prove no owned child survives normal close before cleanup; nine inherited marker variants remain authoritative; four explicit credential forwards reject before spawn.",
+      "all_3_artifact_hashes_and_mtimes_unchanged": true,
+      "entire_SDK_working_bytes_and_Git_tree_unchanged": true,
+      "398_final_triage_section_and_all_added_lines_preserved": {
+        "docs/user/fork-differences.md": 0,
+        "docs/user/upstream-2026-11-triage.md": 100
+      },
+      "main_non_W40_fork_difference_paragraphs_preserved": true,
+      "docs_check": "passed",
+      "commands": [
+        "npx vitest run sdk/typescript/src/real-sidecar.test.ts -t \"R1 omits implicit owner/launch\" --maxWorkers=1",
+        "npx vitest run sdk/typescript/src/lifecycle.test.ts -t \"R1 permits redundant secret removal|R1 rejects explicit stdio launch-secret|R2 owns spawn\" --maxWorkers=1",
+        "npx vitest run scripts/run-windows-core-tests.test.ts --maxWorkers=1",
+        "npm run docs:check"
+      ]
+    }
+  }
+}

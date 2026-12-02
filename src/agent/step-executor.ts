@@ -3,6 +3,7 @@ export { approvalBarrierSegments, emptyApprovalBarrierReport, formatApprovalBarr
 import { chatLinesOf, groundingTextsOf } from "../memory/name-grounding.js";
 import { restrictedProjectLessonsExposed } from "../session/project-lesson-exposure.js";
 import { memoryReadOnlyToolFilter } from "./tool-resource-class.js";
+import { sessionBirthId } from "../session/session-state.js";
 import { isIncognitoSession } from "../session/incognito.js";
 import { readProjectRef } from "../session/session-project-store.js";
 import { createStepBatchPolicy, executeCallsInOrder, emptyApprovalBarrierReport, executeWithApprovalBarriers, formatApprovalBarrierNotice } from "./step/step-batch-policy.js";
@@ -31,6 +32,7 @@ import { toolLogFields } from "./tool-log-fields.js";
 
 import { attachFailingLink } from "../llm/fallback/failed-attempts.js";
 import { GrammarError, ModelError, detectModelFailure } from "../llm/index.js";
+import { completionFactsOf } from "../llm/reliability/model-completion-facts.js";
 // The detector moved to the llm layer so the stream consumer can share its
 // rules; re-exported for existing importers.
 export {
@@ -206,6 +208,7 @@ async function executeStepInner(
           ...(initialModelFailure.truncation
             ? { truncation: initialModelFailure.truncation }
             : {}),
+          completion: completionFactsOf(completion),
         },
       );
       const providerId = completion.servedModelMode?.providerId ?? deps.providerId;
@@ -297,6 +300,7 @@ async function executeStepInner(
     ...(servingModelMode ? { modelMode: servingModelMode.mode, modelModeSource: servingModelMode.source } : {}),
     workingDir: ctx.session.workingDir,
     sessionId: ctx.session.id,
+    sessionBirthId: sessionBirthId(ctx.session),
     stepIndex: ctx.stepIndex,
     signal: ctx.signal,
     ...(readRoots.length > 0 ? { readRoots } : {}),

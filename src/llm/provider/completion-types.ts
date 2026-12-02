@@ -155,6 +155,8 @@ export interface CompletionRequestBudget {
 }
 
 export interface CompletionRequest {
+  /** Internal destination admission rechecked immediately before each physical send. */
+  beforeSend?: () => void;
   /** Internal active-turn budget owner; never serialized or used for provider routing. */
   budgetOwnerSessionId?: string;
   requestBudget?: CompletionRequestBudget;
@@ -351,10 +353,14 @@ export type CompletionEarlyStop =
       periodChars: number;
     };
 
+export type CompletionServerKind = "ollama" | "llama_server" | "other";
+
 export interface CompletionResult {
   /** Image-only serving identity/policy; never used to pack or retain text. */
   servedVisionModelMode?: import("../model-mode.js").ResolvedModelMode;
   servedModelMode?: import("../model-mode.js").ResolvedModelMode;
+  /** Closed report-only category of the loaded text provider that answered. */
+  servedServerKind?: CompletionServerKind;
   content: string;
   reasoningContent: string;
   stop: boolean;
@@ -425,6 +431,27 @@ export interface CompletionResult {
    * reply, as on native tools. Absent when the grammar went out.
    */
   grammarSkipped?: true;
+  /**
+   * The subscription CLI that served this completion is older than the
+   * oldest version Atomic Agent supports (ATO-1685's `--version` check).
+   * The agent loop turns it into one `cli_outdated` event per session
+   * (ATO-2523), so the person is told before a flag it lacks breaks a
+   * turn. Absent when the version is new enough or could not be read.
+   */
+  cliOutdated?: CliOutdated;
+}
+
+/** An outdated subscription CLI (`CompletionResult.cliOutdated`). */
+export interface CliOutdated {
+  cli: "claude" | "codex";
+  /** "Claude Code" or "Codex". */
+  productName: string;
+  /** `x.y.z` as `--version` printed it. */
+  version: string;
+  /** The oldest `x.y.z` Atomic Agent works with. */
+  minimum: string;
+  /** The update command(s) for this platform, plain text, in the order to offer them. */
+  updateCommands: readonly string[];
 }
 
 /** One tool a provider left out of a request (`CompletionResult.droppedTools`). */

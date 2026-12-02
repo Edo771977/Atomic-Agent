@@ -1,4 +1,5 @@
-import { spawn, type ChildProcessWithoutNullStreams, type SpawnOptions } from "node:child_process";
+import { spawnWithFilter } from "./command-job-spawn.js";
+import type { ChildProcessWithoutNullStreams, SpawnOptions } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readFileSync, unlinkSync } from "node:fs";
 import { inheritedPolicyStateDir } from "../config/org-policy-paths.js";
@@ -10,9 +11,9 @@ import { toolRunnerDiscoveryDir } from "./tool-runner-registry.js";
 import { join } from "node:path";
 
 /** The shared spawn seam, after the existing textual and OS sandbox guards. */
-export function spawnAttestedCommand(command: string, args: string[], options: SpawnOptions): ChildProcessWithoutNullStreams {
+export function spawnAttestedCommand(command: string, args: string[], options: SpawnOptions & { fd3Input?: Buffer }): ChildProcessWithoutNullStreams {
   const env = options.env ?? process.env;
-  if (!Object.keys(env).some(name => name.toUpperCase() === AGENT_TOOL_CHILD_ENV)) return spawn(command, args, options) as ChildProcessWithoutNullStreams;
+  if (!Object.keys(env).some(name => name.toUpperCase() === AGENT_TOOL_CHILD_ENV)) return spawnWithFilter(command, args, options);
   const context = currentToolExecution();
   const stateDir = context?.stateDir ?? inheritedPolicyStateDir(process.env);
   const discoveryDir = context?.discoveryDir ?? toolRunnerDiscoveryDir();
@@ -23,6 +24,7 @@ export function spawnAttestedCommand(command: string, args: string[], options: S
     executionId, context: grant, stateDir, registryDirs: [discoveryDir, join(stateDir, "tool-runners")],
   });
   const child = spawnToolRunner(command, args, {
+    ...(options.fd3Input === undefined ? {} : { seccompFilter: options.fd3Input.toString("base64") }),
     cwd: String(options.cwd), env, stateDir, discoveryDir, executionId, endpoint: channel?.endpoint,
     ...(options.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
     ...(options.shell ? { shell: options.shell } : {}),

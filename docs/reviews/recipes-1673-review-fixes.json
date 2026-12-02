@@ -1,0 +1,344 @@
+{
+  "date": "2026-12-01",
+  "review": "https://github.com/Edo771977/Atomic-Agent/pull/412#issuecomment-7317404244",
+  "reviewed_head": "d14134f3df73642593091fe35f52615e70dbf6a7",
+  "test_first_commit": "d74214243d32d66b96b3d7e285744a25507fe1c5",
+  "fix_commit": "3208f09db8876c2f265e9aed959b83d069084ad4",
+  "platform": "win32",
+  "node": "v26.13.1",
+  "fixes": [
+    {
+      "finding": "YAML collection keys emit process warnings during doc.toJS, after document warning checks.",
+      "change": "parseDocument stringKeys:true validates keys before conversion at every map level; doc.errors/doc.warnings remain rejected and maxAliasCount:100 remains unchanged.",
+      "coverage": [
+        "sequence key",
+        "nested mapping key",
+        "aliased collection key",
+        "actual recipe check --json subprocess stderr remains empty after fix; failed with the synthetic key in the process warning before fix"
+      ]
+    },
+    {
+      "finding": "URLSearchParams accepts malformed percent-encoded UTF-8 by replacing bytes with U+FFFD.",
+      "change": "Validate raw UTF-16 and strict decodeURIComponent before URL/URLSearchParams. Validation does not replace the input. Existing URL shape/schema/size checks still apply.",
+      "coverage": [
+        "invalid byte FF",
+        "overlong encoding",
+        "truncated sequence",
+        "encoded surrogate",
+        "code point above Unicode range",
+        "bad continuation",
+        "incomplete/nonhex percent escape",
+        "title/name/description/param as well as prompt",
+        "raw lone surrogate",
+        "valid Unicode, percent/plus, astral characters and intentionally encoded U+FFFD round-trip unchanged"
+      ]
+    }
+  ],
+  "red": {
+    "command": "npx vitest run src/recipes/recipe-inspection-security.test.ts src/recipes/recipe-link.test.ts src/cli/recipe-parser-boundaries.test.ts --configLoader runner --maxWorkers 1 --reporter=json",
+    "source": "Restore only the two production parsers to test-first d74214243 for the run, then restore both fixed files in finally. This is equivalent to the test-first commit for all three selected test files and their production imports.",
+    "exit": 1,
+    "summary": {
+      "files": 3,
+      "tests": 39,
+      "passed": 22,
+      "failed": 17,
+      "skipped": 0
+    },
+    "tests": [
+      {
+        "file": "src/cli/recipe-parser-boundaries.test.ts",
+        "test": "keeps collection-key YAML diagnostics in JSON without writing a process warning to real stderr",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority refuses inherited-name link key constructor",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority refuses inherited-name link key toString",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority refuses inherited-name link key valueOf",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority refuses inherited-name link key hasOwnProperty",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority returns an error for a cyclic YAML version without throwing",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority returns an error for a parameter key that cannot be converted to text",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority rejects unknown YAML tags without emitting a warning outside the report",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority continues to reject multiple YAML documents",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority rejects collection YAML keys before conversion without process warnings (? [synthetic-warning-marker]\n: value\n)",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority rejects collection YAML keys before conversion without process warnings (params:\n - key: a\n   ? {synthetic-warning-marker: value}\n   : ignored\n)",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority rejects collection YAML keys before conversion without process warnings (params: &keys [synthetic-warning-marker]\n? *keys\n: value\n)",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority refuses an unpaired surrogate in title",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority refuses an unpaired surrogate in description",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority refuses an unpaired surrogate in prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "test": "base recipe inspection is data, never authority round-trips an ordinary recipe locally, with no fetch, execution or trust state",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) makes an atomicagent://recipe/open link",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) round-trips through the link",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses malformed percent-encoded UTF-8 rather than replacing it (%FF)",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses malformed percent-encoded UTF-8 rather than replacing it (%C0%AF)",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses malformed percent-encoded UTF-8 rather than replacing it (%E2%82)",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses malformed percent-encoded UTF-8 rather than replacing it (%ED%A0%80)",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses malformed percent-encoded UTF-8 rather than replacing it (%F4%90%80%80)",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses malformed percent-encoded UTF-8 rather than replacing it (%E2%28%A1)",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses malformed percent-encoded UTF-8 rather than replacing it (%)",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses malformed percent-encoded UTF-8 rather than replacing it (%G0)",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) also rejects malformed UTF-8 in title",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) also rejects malformed UTF-8 in name",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) also rejects malformed UTF-8 in description",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) also rejects malformed UTF-8 in param",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses raw unpaired surrogates before URL normalization replaces them",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) round-trips valid Unicode including an intentional replacement character",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) drops a parameter's description, which a link has no room for",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) reads a hand-written link the way the desktop does",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses a link that would be too long",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses a link for text with hidden characters",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses keys that would pick the model, tools or permissions",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses unknown keys, repeats, other hosts and paths",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "test": "recipe links (ATO-1070, the shape ATO-1615 opens) applies the recipe rules to a link",
+        "status": "passed"
+      }
+    ]
+  },
+  "green": {
+    "command": "npx vitest run src/recipes src/cli/recipe-command.test.ts src/cli/recipe-command-boundaries.test.ts src/cli/recipe-dispatch.test.ts src/cli/recipe-runtime-boundary.test.ts src/cli/recipe-parser-boundaries.test.ts --configLoader runner --maxWorkers 1 --reporter=json",
+    "exit": 0,
+    "summary": {
+      "files": 9,
+      "tests": 117,
+      "passed": 116,
+      "failed": 0,
+      "skipped": 1
+    },
+    "files": [
+      "src/cli/recipe-command-boundaries.test.ts",
+      "src/cli/recipe-command.test.ts",
+      "src/cli/recipe-dispatch.test.ts",
+      "src/cli/recipe-parser-boundaries.test.ts",
+      "src/cli/recipe-runtime-boundary.test.ts",
+      "src/recipes/recipe-check.test.ts",
+      "src/recipes/recipe-format.test.ts",
+      "src/recipes/recipe-inspection-security.test.ts",
+      "src/recipes/recipe-link.test.ts"
+    ],
+    "review_reds_now_pass": 17,
+    "positive_unicode_control": "passed before and after",
+    "real_stderr_and_351_cases": [
+      {
+        "file": "src/cli/recipe-parser-boundaries.test.ts",
+        "test": "keeps collection-key YAML diagnostics in JSON without writing a process warning to real stderr",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "test": "keeps #351 attestation after erasing the environment (file recipe)",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "test": "keeps #351 attestation after erasing the environment (stdin recipe)",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "test": "refuses a real FIFO without waiting for a writer",
+        "status": "skipped"
+      }
+    ]
+  },
+  "checks": [
+    {
+      "command": "npm run lint",
+      "exit": 0
+    },
+    {
+      "command": "npm run imports:check",
+      "exit": 0
+    },
+    {
+      "command": "npm run typecheck:tests",
+      "exit": 0
+    },
+    {
+      "command": "npm run build",
+      "exit": 0
+    },
+    {
+      "command": "npm run docs:check",
+      "exit": 0
+    },
+    {
+      "command": "compiled check/link smoke without transport or trust grant",
+      "exit": 0
+    }
+  ],
+  "test_types": {
+    "roots": 5868,
+    "test_tsx": 136,
+    "explicit_debt": 663,
+    "new_errors": 0
+  },
+  "fixture_history": "The initial synchronous subprocess fixture had launch errors in early JSON runs (one GREEN attempt lasted about 10 seconds). Those are not behavior evidence. The final asynchronous fixture retains the 10-second subprocess deadline and was re-proved RED on the old YAML parser and GREEN on the fixed parser. The canonical RED above contains the actual stderr assertion failure.",
+  "limits": [
+    "POSIX FIFO remains the single explicit Windows skip; Linux CI is still required.",
+    "No full-suite pass is claimed by this delta. The earlier broad run and its pinned-base failures remain recorded in recipes-1673-verification.json."
+  ],
+  "unchanged": [
+    "#351 implementation",
+    "config",
+    "roles",
+    "policy",
+    "approval",
+    "dispatch",
+    "dependency lockfile",
+    "CI exclusions",
+    "existing test thresholds"
+  ],
+  "raw_result_sha256": {
+    "recipes1673-review-canonical-red.json": "b7e012a5f41895f0497954ce274d8a85f33f3d0293a22e4a869857c16b33923b",
+    "recipes1673-review-final-green.json": "63d787fe90ff56af54e92e706f59188be30ee8d8a972a840f3311cfe039dd300"
+  }
+}

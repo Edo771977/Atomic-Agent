@@ -11,10 +11,13 @@ import { checkCi, testArgs } from './run-tests.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 /** Directories whose test files must each be classified below. */
-export const coreDirectories = ['src/tools/fusion', 'src/tools/verify'];
+export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
   'src/llm/llama-core-record-security.test.ts',
+  'src/local-llm/core/core-moe-load.test.ts',
+  'src/local-llm/server/cpu-moe.test.ts',
+  'src/config/local-models/cpu-moe-config.test.ts',
   'src/local-llm/server/port-holder.test.ts',
   // W4.3c: transient records, closed 401 metadata and turn recovery.
   'src/local-llm/core/core-record-read.test.ts',
@@ -37,7 +40,17 @@ export const externalCriticalFiles = [
   'src/tools/os/git/git-transport-guard.test.ts',
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
+  'src/error-reporting/upstream-reason-fingerprint.test.ts',
+  'src/error-reporting/subscription-cli-expected.test.ts',
+  // W15.3a: launcher advice and both filtered runner environments.
+  'src/llm/provider/subscription-cli/cli-launcher-failures.test.ts',
+  'src/llm/provider/subscription-cli/cli-path-boundaries.test.ts',
+  'src/llm/provider/subscription-cli/cli-install-hint.test.ts',
+  'src/llm/provider/subscription-cli/cli-exit-hint.test.ts',
+  'src/llm/provider/subscription-cli/cli-child-env.test.ts',
   'src/error-reporting/socket-error.test.ts',
+  'src/error-reporting/llm-failure-port-taken-tags.test.ts',
+  'src/runtime/composition/llm-failure-context-port-taken.test.ts',
   'src/error-reporting/error-reporter-stdio-guard.test.ts',
   'src/llm/loopback-socket-mark.test.ts',
   'src/runtime/composition/runtime-tool-catalog.test.ts',
@@ -46,6 +59,8 @@ export const externalCriticalFiles = [
   'src/sandbox/usage-operator-context.test.ts',
   'src/http/tool-consent-channel.test.ts',
   'src/sandbox/tool-runner-registry.test.ts',
+  'src/sandbox/tool-runner-lifetime.test.ts',
+  'src/sandbox/tool-runner-entry.test.ts',
   'src/sandbox/tool-runner.test.ts',
   'src/sandbox/tool-runner-payload.test.ts',
   'src/sandbox/tool-windows-job.test.ts',
@@ -65,6 +80,11 @@ export const externalCriticalFiles = [
   'src/tools/os/shell/shell-credential-literal-bypasses.test.ts',
   'src/tools/os/shell-command-guard/credential-no-literal.test.ts',
   'src/tools/os/shell/shell-credential-groups.test.ts',
+  // W18.2a: canvas-only script diagnostics, budgets and owned publication.
+  'src/tools/canvas/canvas-render.test.ts',
+  'src/tools/canvas/canvas-script-check.test.ts',
+  'src/tools/canvas/canvas-render-boundaries.test.ts',
+  'src/tools/canvas/canvas-render-write-races.test.ts',
   'src/local-llm/core/core-process-identity-windows.test.ts',
   // W4.3a: whole-file PID safety and real Windows process tests.
   'src/local-llm/server/engine-pid-identity.test.ts',
@@ -96,6 +116,11 @@ export const externalCriticalFiles = [
   'src/cli/launch-consent.test.ts',
   'src/cli/launch-process.test.ts',
   'src/http/http-launch-binding.test.ts',
+  // W15.3b: fixed subscription CLI notices across provider, agent and stream.
+  'src/agent/agent-loop-cli-outdated.test.ts',
+  'src/agent/cli-outdated-notice.test.ts',
+  'src/http/cli-outdated-stream.test.ts',
+  'src/llm/provider/subscription-cli/cli-outdated-mark.test.ts',
   // W18.1a: real Office publication receipts and request-isolated file frames.
   'src/http/office-file-frame.test.ts',
   'src/http/office-file-frame-security.test.ts',
@@ -109,6 +134,13 @@ export const externalCriticalFiles = [
   'src/tools/os/office/office-publication.test.ts',
   'src/tools/os/pptx/pptx-slide-progress.test.ts',
   'src/tools/os/pptx/pptx-progress-security.test.ts',
+  // W18.1c: measured fit and all four new layouts, whole-file checks.
+  'src/tools/os/pptx/pptx-text-measure.test.ts',
+  'src/tools/os/pptx/pptx-layout-render-extra.test.ts',
+  'src/tools/os/pptx/pptx-text-fit-port.test.ts',
+  'src/tools/os/pptx/pptx-layout-bounds.test.ts',
+  'src/tools/os/pptx/pptx-review-regressions.test.ts',
+  'src/prompt/pptx-catalog-stability.test.ts',
   'src/session/session-search-trashed.test.ts',
   'src/session/session-summary-trash.test.ts',
   'src/session/session-trash-list.test.ts',
@@ -120,6 +152,7 @@ export const externalCriticalFiles = [
   'src/http/route-session-rewind-io.test.ts',
   'src/http/route-session-trashed.test.ts',
   'src/http/route-session-trash-boundaries.test.ts',
+  'src/http/conversation-history-boundaries.test.ts',
   'src/http/route-session-trash-scope.test.ts',
   // W14.3a: terminal Trash admission and locked restore, whole files.
   'src/tui/rail-session-trash.test.ts',
@@ -154,6 +187,7 @@ export const externalCriticalFiles = [
 /** Whole files the native Windows gate runs. */
 export const criticalFiles = [
   'src/tools/fusion/plan-checks.test.ts',
+  'src/tools/fusion/role-models-shared-provider.test.ts',
   // W5.1a: the credential verification seam is portable on Windows.
   'src/tools/verify/verify-credential-consent.test.ts',
   'src/tools/verify/credential-marker-integration.test.ts',
@@ -177,6 +211,8 @@ export const criticalFiles = [
   'src/tools/fusion/worker-runner.test.ts',
   'src/tools/fusion/worker-runner-core.test.ts',
   'src/tools/fusion/worker-runner-origin.test.ts',
+  'src/tools/fusion/leg-speed.test.ts',
+  'src/tools/fusion/cost-estimate.test.ts',
   'src/tools/fusion/worker-workspace.test.ts',
   'src/tools/verify/check-typescript-syntax.test.ts',
   'src/tools/verify/check-script-syntax.test.ts',
@@ -298,10 +334,19 @@ export const criticalFiles = [
   'src/tools/fusion/outcome-report.test.ts',
   'src/tools/fusion/outcome-log.test.ts',
   'src/tools/fusion/measured-routing.test.ts',
+  // W40.1: private SDK ownership, protocol and actual-sidecar regression.
+  'sdk/typescript/src/agent.test.ts',
+  'sdk/typescript/src/lifecycle.test.ts',
+  'sdk/typescript/src/protocol-compat.test.ts',
+  'sdk/typescript/src/real-sidecar.test.ts',
   ...externalCriticalFiles,
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  'src/approval/approval-gate-ask-every-level.test.ts',
+  'src/tools/os/shell-command-guard/rules-credentials.test.ts',
+  'src/tools/os/shell-command-guard/rules-encoded-exec.test.ts',
+  'src/tools/os/shell/shell-ask-every-level.test.ts',
   'src/cli/diarize-admission.test.ts',
   'src/cli/diarize-command.test.ts',
   'src/tools/audio/diarize-install.test.ts',
@@ -316,6 +361,10 @@ export const supplementalFiles = [
   'src/atomic-mail/agent-email-address.test.ts',
   'src/agent/step/window-fit-guard.test.ts',
   'src/error-reporting/failure-owner.test.ts',
+  'src/error-reporting/provider-refusal-boundaries.test.ts',
+  'src/error-reporting/person-refusal.test.ts',
+  'src/llm/provider/openai/cloud-tools-unsupported.test.ts',
+  'src/tui/chat/format-provider-refusal-for-chat.test.ts',
   'src/error-reporting/failure-owner-evidence.test.ts',
   'src/error-reporting/context-window-too-small-report.test.ts',
   'src/prompt/build-prompt-crowded-window.test.ts',
@@ -324,18 +373,24 @@ export const supplementalFiles = [
   'src/runtime/llm-link-attempt-window-fit.test.ts',
   'src/tui/context/crowded-reply-reserve.test.ts',
   'src/cli/trace-command.test.ts',
+  'src/runtime/turn-controller-busy-origins.test.ts',
   'src/i18n/i18n.test.ts',
   'src/tui/onboarding/onboarding-i18n.test.tsx',
   'src/tui/pet/pet-chip.test.tsx',
   'src/tui/pet/pet-inputs.test.ts',
   'src/tui/pet/pet-machine.test.ts',
   'src/tui/pet/pet-sprite.test.ts',
+  'src/llm/provider/openai/ollama-cloud-relay.test.ts',
+  'src/llm/provider/openai/openai-provider-think-tag-daemon.test.ts',
   'src/llm/provider/subscription-cli/vendor-node-options.test.ts',
   'src/llm/provider/subscription-cli/vendor-proxy-secrets.test.ts',
   'src/llm/provider/subscription-cli/vendor-operating-env.test.ts',
   'src/tools/os/shell-command-guard/marker-reset-scope.test.ts',
   'src/tools/os/shell-command-guard/marker-bindings-module.test.ts',
   'src/llm/provider/subscription-cli/vendor-cli-env.test.ts',
+  'src/llm/provider/subscription-cli/version-preflight-boundaries.test.ts',
+  'src/llm/provider/subscription-cli/cli-version-check.test.ts',
+  'src/llm/provider/subscription-cli/version-probe-safety.test.ts',
   'src/runtime/vision-request.test.ts',
   'src/runtime/vision-text-main-parity.test.ts',
   'src/config/provider-mode-defaults.test.ts',
@@ -352,6 +407,11 @@ export const supplementalFiles = [
   // Learning source labels are deterministic and portable.
   'src/skills/learning/local-content-sources.test.ts',
   'src/skills/learning/draft-preview-secrets.test.ts',
+  // W16.1: current-chat history and bounded untrusted transcript reads.
+  'src/tools/memory/conversation-history.test.ts',
+  'src/tools/memory/conversation-history-contract.test.ts',
+  'src/tools/memory/conversation-history-security.test.ts',
+  'src/tools/memory/conversation-history-redaction.test.ts',
   'src/llm/provider/openai/credential-punctuation.test.ts',
   'src/runtime/ripgrep-resolver.test.ts',
   'src/tools/os/fs/fs-grep.test.ts',
@@ -408,6 +468,9 @@ export const supplementalFiles = [
   'src/cli/overnight-args.test.ts',
   'src/plugins/plugin-mcp.test.ts',
   'src/runtime/bootstrap.test.ts',
+  'src/sandbox/os-sandbox-seccomp.test.ts',
+  'src/sandbox/os-sandbox-sockets.test.ts',
+  'src/sandbox/seccomp-unix-block.test.ts',
   'src/sandbox/command-runner-kill.test.ts',
   'src/sandbox/command-toolchain-env.test.ts',
   'src/sandbox/windows-system-executable.test.ts',
@@ -482,6 +545,8 @@ export const deferredFiles = [
   // Windows gate, so deferred until a Windows run promotes them.
   'src/tools/fusion/contract-example.test.ts',
   'src/tools/fusion/contract-waves-provided.test.ts',
+  'src/tools/fusion/critical-path-fork.test.ts',
+  'src/tools/fusion/critical-path.test.ts',
   'src/tools/fusion/outcome-journal.test.ts',
   'src/tools/fusion/outcome-summary.test.ts',
   'src/tools/fusion/worker-files-written.test.ts',

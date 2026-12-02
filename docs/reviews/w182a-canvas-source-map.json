@@ -1,0 +1,725 @@
+{
+  "series": "W18.2a / canvas-only A",
+  "forkBase": "054301c2bb22d6499856cfd4465d7437a8b0b69e",
+  "sourceRepository": "AtomicBot-ai/atomic-agent",
+  "partialImportMethod": "git cherry-pick -n -x; restore all 21 non-canvas paths to HEAD before committing the retained three paths with original author/date and exact source trailer",
+  "sourceRange": {
+    "base": "e89b59033db3494c0ffa6a3bc1786ba17c4ba894",
+    "head": "d5b1f084417a80b36759d330618a7ad622b1cd03",
+    "sourceCommits": 5,
+    "sourceBranchMerges": 0
+  },
+  "sources": [
+    {
+      "sha": "cd935c761a2c7b14e5c6600c2d0584da28c9d9d1",
+      "state": "deferred",
+      "forkCommit": null,
+      "reason": "Bridge descriptions need a demonstrated host; independent canvas diagnostic precedes them.",
+      "stats": {
+        "total": 20,
+        "additions": 18,
+        "deletions": 2
+      },
+      "files": [
+        {
+          "path": "src/prompt/default-tool-descriptors-b.ts",
+          "sourceBlob": "099240b1e3e2164722839e1caa7dec3e75e9a117",
+          "additions": 1,
+          "deletions": 1,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -453,7 +453,7 @@ export const DEFAULT_TOOL_DESCRIPTORS_B: readonly ToolDescriptor[] = [",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/canvas/canvas-render.test.ts",
+          "sourceBlob": "5f2d5f8a77bb7b3d3010ad165c8f146e1d982b3d",
+          "additions": 14,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -5,6 +5,7 @@ import { join } from \"node:path\";",
+              "disposition": "omitted"
+            },
+            {
+              "header": "@@ -177,3 +178,16 @@ describe(\"canvasRecordOf\", () => {",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/canvas/canvas-render.ts",
+          "sourceBlob": "d9ce5c3a82de8c8414d2e825814a8dfba5deae60",
+          "additions": 3,
+          "deletions": 1,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -153,7 +153,9 @@ export function buildCanvasRenderTool(options: CanvasRenderToolOptions): ToolDef",
+              "disposition": "omitted"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sha": "d49c018f5d0c611f65be8b7e7f9262037647e1cf",
+      "state": "partial",
+      "forkCommit": "1674e765fe74d68109eaa981239834b67328ae75",
+      "reason": "Only canvas files belong to authorized W18.2a A; every UI/catalog/HTTP/grammar/Fusion/TUI surface remains deferred.",
+      "stats": {
+        "total": 735,
+        "additions": 730,
+        "deletions": 5
+      },
+      "files": [
+        {
+          "path": "grammars/tool-call.gbnf",
+          "sourceBlob": "c325fcf20bfe386279e3aa76c0fe7154cfd76600",
+          "additions": 4,
+          "deletions": 3,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -155,9 +155,10 @@ files-tool ::= \"\\\"files.search\\\"\"",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/agent/tool-resource-class.ts",
+          "sourceBlob": "1b2c13dbabcb25285c44f6c11d27dbc12486e522",
+          "additions": 3,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -211,6 +211,9 @@ const TOOL_RESOURCE_CLASS: Record<string, ResourceClass> = {",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/http/openai-chat-completions.ts",
+          "sourceBlob": "f71b9da920a38d4bcf9eccabebc842330dbf9bd2",
+          "additions": 13,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -52,6 +52,7 @@ import { PROJECT_SECTION_MAX_TOKENS } from \"../prompt/build-prompt.js\";",
+              "disposition": "omitted"
+            },
+            {
+              "header": "@@ -713,6 +714,8 @@ export function buildStreamEventHook(",
+              "disposition": "omitted"
+            },
+            {
+              "header": "@@ -1195,6 +1198,16 @@ function canvasFrame(result: CompressedToolResult): { canvas?: CanvasRecord } {",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/http/stream-tool-result-frame.test.ts",
+          "sourceBlob": "c7599ad26df6599b76c592f185fae18b5b0f9d27",
+          "additions": 16,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -212,6 +212,22 @@ describe(\"tool_result over SSE\", () => {",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/prompt/compact-tool-forms.ts",
+          "sourceBlob": "b015473de2e5e10f1742ad4efdb4adddae7baf69",
+          "additions": 4,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -206,6 +206,10 @@ const FORMS: Record<string, CompactToolForm> = {",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/prompt/default-tool-args-schemas.ts",
+          "sourceBlob": "232d14120f742442186ce56558ca96d27d7680bf",
+          "additions": 52,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -620,6 +620,58 @@ const DEFAULT_TOOL_ARGS_SCHEMAS: ReadonlyMap<string, Schema> = new Map<",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/prompt/default-tool-descriptors-b.ts",
+          "sourceBlob": "fdc3fbc1afada97e8beff858efe60d18796191a5",
+          "additions": 13,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -492,6 +492,19 @@ export const DEFAULT_TOOL_DESCRIPTORS_B: readonly ToolDescriptor[] = [",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/runtime/composition/runtime-tool-catalog.ts",
+          "sourceBlob": "bf50097300d71d21367e6dede163409ebe34ef22",
+          "additions": 4,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -41,6 +41,7 @@ import { isProjectFolderTrusted } from \"../../skills/project-trust.js\";",
+              "disposition": "omitted"
+            },
+            {
+              "header": "@@ -358,6 +359,9 @@ export function registerRuntimeCoreTools(input: {",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/README.md",
+          "sourceBlob": "de37a2fdeaaecd63455e4342e0264af0b68da17b",
+          "additions": 2,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -18,6 +18,8 @@ This area owns tool registry and adapters. Read [AGENTS.md](AGENTS.md) before ch",
+              "disposition": "omitted"
+            }
+          ],
+          "laterForkDocumentation": "Source hunk omitted at partial cherry-pick; the fork separately adds a canvas-only module-guide link. Upstream UI entry stays deferred."
+        },
+        {
+          "path": "src/tools/canvas/canvas-render.ts",
+          "sourceBlob": "35d83d00a7498db0ec5f8c63fc94056080e369ee",
+          "additions": 8,
+          "deletions": 1,
+          "disposition": "retained",
+          "hunks": [
+            {
+              "header": "@@ -4,6 +4,7 @@ import { join } from \"node:path\";",
+              "disposition": "retained"
+            },
+            {
+              "header": "@@ -164,6 +165,12 @@ export function buildCanvasRenderTool(options: CanvasRenderToolOptions): ToolDef",
+              "disposition": "retained"
+            },
+            {
+              "header": "@@ -223,5 +230,5 @@ function errorResult(message: string): CompressedToolResult {",
+              "disposition": "retained"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/canvas/canvas-script-check.test.ts",
+          "sourceBlob": "c8b37a31fc91f2d268074dd810fa1ce079bb9975",
+          "additions": 66,
+          "deletions": 0,
+          "disposition": "retained",
+          "hunks": [
+            {
+              "header": "@@ -0,0 +1,66 @@",
+              "disposition": "retained"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/canvas/canvas-script-check.ts",
+          "sourceBlob": "0396ec3b0200de97772446493694f7755cd6e136",
+          "additions": 93,
+          "deletions": 0,
+          "disposition": "retained",
+          "hunks": [
+            {
+              "header": "@@ -0,0 +1,93 @@",
+              "disposition": "retained"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/describe-tool-call.ts",
+          "sourceBlob": "df4d8c4910341b14e56050ea7ec8f196eafcf713",
+          "additions": 1,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -248,6 +248,7 @@ const FIXED: Readonly<Record<string, Phrase>> = {",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/fusion/worker-tool-policy.test.ts",
+          "sourceBlob": "25601596a6d36916b227f482db9086f16db62324",
+          "additions": 2,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -56,6 +56,8 @@ describe(\"worker tool policy\", () => {",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/fusion/worker-tool-policy.ts",
+          "sourceBlob": "3657ce244765f29c9a124e31c356be58bb6b2e32",
+          "additions": 2,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -56,6 +56,8 @@ export const WORKER_EXCLUDED_TOOLS: ReadonlySet<string> = new Set([",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/tool-contract-conformance.test.ts",
+          "sourceBlob": "7df08ca4ef57f9d2a3e8a7dd5bd290ddf2f5c228",
+          "additions": 2,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -41,6 +41,7 @@ import { registerSkillTools } from \"./skill/index.js\";",
+              "disposition": "omitted"
+            },
+            {
+              "header": "@@ -310,6 +311,7 @@ beforeAll(() => {",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/ui/index.ts",
+          "sourceBlob": "adaabcba24292be949bdcf8290689219939f40c7",
+          "additions": 4,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -0,0 +1,4 @@",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/ui/ui-render-spec.ts",
+          "sourceBlob": "e2bc95795ccbdc4a029541f5b098d25ef6a06699",
+          "additions": 166,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -0,0 +1,166 @@",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/ui/ui-render-text.ts",
+          "sourceBlob": "02f99d8f09e87b736cc5b0445b57ed49063d8360",
+          "additions": 39,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -0,0 +1,39 @@",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/ui/ui-render.test.ts",
+          "sourceBlob": "8edc6082ca34ea5b2030c50710aed77fd86bfa28",
+          "additions": 82,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -0,0 +1,82 @@",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/ui/ui-render.ts",
+          "sourceBlob": "d1df3399c8f020b44055434c6e31b3a54291c2d1",
+          "additions": 58,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -0,0 +1,58 @@",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tui/chat/tool-card-ui-text.test.tsx",
+          "sourceBlob": "c8699ba6a91129e4cf502b3f3385b9ffcc7982d6",
+          "additions": 56,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -0,0 +1,56 @@",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tui/chat/tool-card-ui-text.tsx",
+          "sourceBlob": "c1f42ffc17ddd7345dfd20f11d68307f3a27cd23",
+          "additions": 35,
+          "deletions": 0,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -0,0 +1,35 @@",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tui/chat/tool-card.tsx",
+          "sourceBlob": "bbe0b6f5961b3ba73bbf9f8f95afe6aed756384f",
+          "additions": 5,
+          "deletions": 1,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -14,6 +14,7 @@ import {",
+              "disposition": "omitted"
+            },
+            {
+              "header": "@@ -109,7 +110,10 @@ export function ToolCard({",
+              "disposition": "omitted"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sha": "b4411398175b953eaabf3f7d28629b023c272d6c",
+      "state": "full",
+      "forkCommit": "bc1bfb52f56326c8b0ce559396c0d24f917c0ed3",
+      "reason": "Canvas compile-only test strengthening.",
+      "stats": {
+        "total": 2,
+        "additions": 2,
+        "deletions": 0
+      },
+      "files": [
+        {
+          "path": "src/tools/canvas/canvas-script-check.test.ts",
+          "sourceBlob": "60618b3015ebf284502c9727c6b77ec971ee7460",
+          "additions": 2,
+          "deletions": 0,
+          "disposition": "retained",
+          "hunks": [
+            {
+              "header": "@@ -41,6 +41,8 @@ describe(\"checkPageScripts (ATO-2457)\", () => {",
+              "disposition": "retained"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sha": "06b5c6b59f71ae0b291a9e164f8582523eee5736",
+      "state": "deferred",
+      "forkCommit": null,
+      "reason": "UI-driven grammar cap change deferred; fork caps and verify.run exception retained.",
+      "stats": {
+        "total": 9,
+        "additions": 6,
+        "deletions": 3
+      },
+      "files": [
+        {
+          "path": "src/llm/grammar/strict-tool-args.ts",
+          "sourceBlob": "1435320619bf924196f980878329c357b731236c",
+          "additions": 6,
+          "deletions": 3,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -52,13 +52,16 @@ export interface StrictArgsTool {",
+              "disposition": "omitted"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sha": "a170740a935114d65d82c580c6a0083b63791c16",
+      "state": "full",
+      "forkCommit": "b27e310026eacd4779b4584437c1051f4e98ca0f",
+      "reason": "Canvas V8 syntax-error fixture correction.",
+      "stats": {
+        "total": 2,
+        "additions": 1,
+        "deletions": 1
+      },
+      "files": [
+        {
+          "path": "src/tools/canvas/canvas-script-check.test.ts",
+          "sourceBlob": "bbec9db4d7a06a828a0096f680bdbe4670804520",
+          "additions": 1,
+          "deletions": 1,
+          "disposition": "retained",
+          "hunks": [
+            {
+              "header": "@@ -20,7 +20,7 @@ describe(\"checkPageScripts (ATO-2457)\", () => {",
+              "disposition": "retained"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sha": "d5b1f084417a80b36759d330618a7ad622b1cd03",
+      "state": "deferred",
+      "forkCommit": null,
+      "reason": "UI summary/test absent from A.",
+      "stats": {
+        "total": 9,
+        "additions": 6,
+        "deletions": 3
+      },
+      "files": [
+        {
+          "path": "src/prompt/default-tool-descriptors-b.ts",
+          "sourceBlob": "442dd6ea10a1816c5fd630928bc18b9af5618b44",
+          "additions": 1,
+          "deletions": 1,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -497,7 +497,7 @@ export const DEFAULT_TOOL_DESCRIPTORS_B: readonly ToolDescriptor[] = [",
+              "disposition": "omitted"
+            }
+          ]
+        },
+        {
+          "path": "src/tools/ui/ui-render.test.ts",
+          "sourceBlob": "b85817d5582a563383afbc11c92a99af3fc8ddbd",
+          "additions": 5,
+          "deletions": 2,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -72,11 +72,14 @@ describe(\"ui.render (ATO-2457)\", () => {",
+              "disposition": "omitted"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sha": "4c46c81f769c0cf68d330e11c586d41604e5fde3",
+      "state": "deferred",
+      "forkCommit": null,
+      "reason": "137 includes other absent app/task tools; catalog-count adjustment excluded.",
+      "stats": {
+        "total": 2,
+        "additions": 1,
+        "deletions": 1
+      },
+      "files": [
+        {
+          "path": "src/tools/tool-contract-conformance.test.ts",
+          "sourceBlob": "e47c706c7394de35dac05341c95db288934a7132",
+          "additions": 1,
+          "deletions": 1,
+          "disposition": "omitted",
+          "hunks": [
+            {
+              "header": "@@ -370,7 +370,7 @@ describe(\"whole built-in tool catalog conformance\", () => {",
+              "disposition": "omitted"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "merges": [
+    {
+      "sha": "d83266675b2c202044629d172440fefee4151fbb",
+      "parents": [
+        "7dcda3cd646002f733e2fc8574548c872b4b3711",
+        "cd935c761a2c7b14e5c6600c2d0584da28c9d9d1"
+      ],
+      "message": "Merge #1821: canvas.render: tell the model a page can be a live widget (ATO-2375)",
+      "files": [
+        "src/prompt/default-tool-descriptors-b.ts",
+        "src/tools/canvas/canvas-render.test.ts",
+        "src/tools/canvas/canvas-render.ts"
+      ]
+    },
+    {
+      "sha": "4ca3046a8437dad88c8edb231c2f66d189a708e7",
+      "parents": [
+        "8f723ba10c7160034916bf4e6d2f7aa1ca6a3a62",
+        "b4411398175b953eaabf3f7d28629b023c272d6c"
+      ],
+      "message": "Merge #2081: ui.render cards and a script check for canvas pages (ATO-2457)\n\n# Conflicts:\n#\tsrc/tools/README.md\n#\tsrc/tools/fusion/worker-tool-policy.test.ts",
+      "files": [
+        "grammars/tool-call.gbnf",
+        "src/agent/tool-resource-class.ts",
+        "src/http/openai-chat-completions.ts",
+        "src/http/stream-tool-result-frame.test.ts",
+        "src/prompt/compact-tool-forms.ts",
+        "src/prompt/default-tool-args-schemas.ts",
+        "src/prompt/default-tool-descriptors-b.ts",
+        "src/runtime/composition/runtime-tool-catalog.ts",
+        "src/tools/README.md",
+        "src/tools/canvas/canvas-render.ts",
+        "src/tools/canvas/canvas-script-check.test.ts",
+        "src/tools/canvas/canvas-script-check.ts",
+        "src/tools/describe-tool-call.ts",
+        "src/tools/fusion/worker-tool-policy.test.ts",
+        "src/tools/fusion/worker-tool-policy.ts",
+        "src/tools/tool-contract-conformance.test.ts",
+        "src/tools/ui/index.ts",
+        "src/tools/ui/ui-render-spec.ts",
+        "src/tools/ui/ui-render-text.ts",
+        "src/tools/ui/ui-render.test.ts",
+        "src/tools/ui/ui-render.ts",
+        "src/tui/chat/tool-card-ui-text.test.tsx",
+        "src/tui/chat/tool-card-ui-text.tsx",
+        "src/tui/chat/tool-card.tsx"
+      ]
+    },
+    {
+      "sha": "ccdfc04cc5a77a6916ad885d5c592cea7267bcad",
+      "parents": [
+        "df7539940a811483e2382ed309c7aadc988d6466",
+        "a170740a935114d65d82c580c6a0083b63791c16"
+      ],
+      "message": "Merge #2081 fix: ui.render cards and a script check for canvas pages (ATO-2457)",
+      "files": [
+        "src/llm/grammar/strict-tool-args.ts",
+        "src/tools/canvas/canvas-script-check.test.ts"
+      ]
+    },
+    {
+      "sha": "0bae6222ba6c439a692641b01d3370319c9bfc96",
+      "parents": [
+        "c937bb4f7c7e986c214b9d11d675bb494d37c607",
+        "d5b1f084417a80b36759d330618a7ad622b1cd03"
+      ],
+      "message": "Merge #2081 (ATO-2457): ui.render summary no longer names ask_user",
+      "files": [
+        "src/prompt/default-tool-descriptors-b.ts",
+        "src/tools/ui/ui-render.test.ts"
+      ]
+    }
+  ],
+  "excludedSurfaces": [
+    "ui.render",
+    "widget bridge",
+    "renderer/Chromium/process launch",
+    "UI catalog/HTTP frames",
+    "PPTX refactor",
+    "grammar cap bump",
+    "137 catalog count"
+  ],
+  "authorBaseline": {
+    "commit": "0802bea0e02d704a50ca9462ce47b6e5048a0c7b",
+    "functionalFailures": 13,
+    "positiveControls": 2,
+    "files": [
+      "src/tools/canvas/canvas-render-boundaries.test.ts",
+      "src/tools/canvas/canvas-render-write-races.test.ts"
+    ]
+  },
+  "adaptation": {
+    "commit": "cf41229b92a8dffdef87eb1c5d6272ab12b6fc07",
+    "scope": "Canvas-only input/output/work bounds, compile-only diagnostics, cancellation and owned new-file publication"
+  },
+  "reviewFollowup": {
+    "reviewedHead": "ad4565130971e52e3fcbc5a68229aab95c331e4e",
+    "findings": ["P1: V8 clipping before credential masking", "P2: V8 source echoed as trusted feedback"],
+    "fix": "One closed-vocabulary compile diagnostic with numeric script/line coordinates; no V8 message, name, source, stack or identifier returned",
+    "red": { "file": "src/tools/canvas/canvas-script-check.test.ts", "failures": 2, "controls": 6 },
+    "verification": { "canvasTests": 34, "consumerTests": 46, "totalTests": 80, "totalFiles": 10, "skips": 0, "registryChecks": 10 },
+    "scope": "Canvas checker and its existing registered test file only; no dependency on unmerged #368, registry changes, renderer, UI, PPTX or protocol"
+  },
+  "coordinateFollowup": {
+    "reviewedHead": "c4fc6edbcd52a4c4b7b0d40e6f5ff45eb62b0738",
+    "finding": "P2: sourceURL controls the stack-derived page line, including Infinity",
+    "fix": "Remove stack extraction; scanner-owned opening-tag line, explicitly labelled tag starts at page line; CRLF counts once, CR/LF/U+2028/U+2029 each once; no content-derived coordinate is clamped",
+    "red": { "file": "src/tools/canvas/canvas-script-check.test.ts", "sourceUrlFailures": 4, "scannerContractFailures": 5, "controls": 8 },
+    "verification": { "canvasTests": 43, "consumerTests": 46, "totalTests": 89, "totalFiles": 10, "skips": 0, "registryChecks": 10 },
+    "scope": "Checker coordinates, existing test file and receipts only; no writer/UI/PPTX/protocol/manifest changes; local R3 head before push"
+  },
+  "verification": {
+    "sourceTests": 17,
+    "baselineFailures": 13,
+    "baselinePositiveControls": 2,
+    "pureSourceRemainingFailures": 12,
+    "pureSourceControls": 3,
+    "adaptedCanvasTests": 32,
+    "integrationTests": 260,
+    "integrationFiles": 11,
+    "quarantineRegistryChecks": 10
+  },
+  "integration": {
+    "main": "0cdfefb8f52964ebfc5a7312e4becd3c317c7add",
+    "merge": "1eea7b869a40467d01747e9b6b0fd6d26383b417",
+    "mainManifestPathsPreserved": 402,
+    "conflicts": [
+      "docs/user/upstream-2026-11-triage.md: adjacent W18.1 and W18.2 rows both retained"
+    ],
+    "dependencies": "Inherited main string-width 8.3.0; complete lockfile reinstalled offline with scripts disabled; no A dependency change.",
+    "verification": {
+      "sourceAndContractFiles": 6,
+      "sourceAndContractTests": 42,
+      "integrationFiles": 11,
+      "integrationTests": 260,
+      "totalFiles": 17,
+      "totalTests": 302,
+      "quarantineRegistryChecks": 10,
+      "lint": "pass",
+      "imports": {
+        "modules": 2851,
+        "edges": 11954,
+        "cycles": 0,
+        "exceptions": 0
+      },
+      "testTypes": {
+        "roots": 5726,
+        "testTsx": 134,
+        "existingDebt": 665,
+        "newErrors": 0
+      },
+      "docs": {
+        "activeFiles": 431,
+        "instructionFiles": 21,
+        "passed": true
+      }
+    }
+  }
+}

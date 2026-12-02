@@ -17,6 +17,11 @@ function guardArgv(cmd: string, rawArgs: readonly string[]) {
   return checkShellCommandGuard({ cmd, rawArgs, cwd: "/tmp" });
 }
 
+it("requires a fresh decision for a synthetic credential path without executing the command", () => {
+  const verdict = guardArgv("cat", ["/home/fixture/.ssh/synthetic-fixture-key"]);
+  expect(verdict.requireExplicitDecision).toBe(true);
+});
+
 function expectNotDangerous(line: string): void {
   const verdict = guardLine(line);
   expect(verdict.rule).not.toMatch(/^dangerous\./);

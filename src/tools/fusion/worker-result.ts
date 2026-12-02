@@ -1,3 +1,5 @@
+import { observeCompletionBoundary } from "../../llm/provider/completion-boundary.js";
+import { isAutomaticModelSelector, observedModelKey } from "./measurement-identity.js";
 import type { WatchRecord } from "./worker-watch.js";
 import type { FusionRole } from "../../config/llm-run-mode-config.js";
 import type { CompletionUsage } from "../../llm/provider/completion-types.js";
@@ -199,7 +201,11 @@ export interface TaskReview {
   issues: ReviewIssue[];
 }
 
+/** In-memory timing for the fan-out report. JSON outcome rows keep their original fields. */
+export const rerunWorkMs = Symbol("fusion.rerunWorkMs");
+
 export interface WorkerTaskResult {
+  [rerunWorkMs]?: number;
   /** Author of the escalation re-run, when the first attempt was replaced. */
   escalationRerun?: { providerId: string; model: string | null; requestedModel: string | null };
   id: string;
@@ -243,6 +249,8 @@ export interface WorkerTaskResult {
   /** At least one completion ran without its requested grammar. */
   grammarSkipped?: true;
   usage?: CompletionUsage;
+  /** Observed output tokens/time per completion, separate from usage and billing. */
+  generation?: { tokens: number; ms: number; basis?: "decode" | "request-wall" | "mixed"; modelKey?: string };
   /**
    * Token counts of the completions that reported no `usage` (a
    * llama-server worker reports only its `timing` and `cacheHitTokens`),
@@ -463,6 +471,15 @@ export class WorkerRunCollector {
   private writes = 0;
   private readonly byTool: Record<string, number> = {};
   private usage: CompletionUsage | undefined;
+  private genTokens = 0;
+  private genMs = 0;
+  private requestSentAt: number | undefined;
+  private readRequestEnd: (() => number | undefined) | undefined;
+  private readonly now: () => number;
+  private generationBasis: "decode" | "request-wall" | "mixed" | undefined;
+  private generationModel: string | undefined;
+  private generationModelUnknown = false;
+  private generationAmbiguous = false;
   /** Σ timing tokens of the completions without `usage` (issue #30). */
   private localTokens: WorkerLocalTokens | undefined;
   /**
@@ -488,13 +505,19 @@ export class WorkerRunCollector {
    * `workingDir` is the worker's own (its workspace under isolation):
    * changed paths inside it are recorded relative to it.
    */
-  constructor(options: { workingDir?: string; pricing?: WorkerPricing } = {}) {
+  constructor(options: { workingDir?: string; pricing?: WorkerPricing; now?: () => number } = {}) {
     this.changes = new FileChangeLog(options.workingDir);
     this.pricing = options.pricing;
+    this.now = options.now ?? (() => performance.now());
   }
 
   /** Feed one `AgentLoopEvent` from the worker turn's hook. */
   observe(event: AgentLoopEvent): void {
+    if (event.type === "provider_switched") {
+      // The completion event cannot attribute individual spans to providers.
+      this.generationAmbiguous = true;
+      return;
+    }
     if (event.type === "loop_failed") {
       // A cancelled turn reports its abort through the same event; that
       // is not a cause, and the status already says `cancelled`.
@@ -558,6 +581,12 @@ export class WorkerRunCollector {
       if (this.recent.length > FINDINGS_KEPT) this.recent.shift();
       return;
     }
+    if (inner.type === "prompt_built") {
+      this.requestSentAt = this.now();
+      this.readRequestEnd = observeCompletionBoundary(inner, this.now);
+      return;
+    }
+    if (inner.type === "llm_completed") this.noteGeneration(inner.completion);
     if (inner.type === "llm_completed" && inner.completion.grammarSkipped === true) {
       this.grammarSkipped = true;
     }
@@ -587,6 +616,50 @@ export class WorkerRunCollector {
         this.unbilled = addCompletionUsage(this.unbilled, next);
       }
     }
+  }
+
+  private noteGeneration(completion: {
+    usage?: CompletionUsage;
+    timing?: { predictedMs: number; predictedTokens: number };
+    modelId?: string | null;
+  }): void {
+    const sentAt = this.requestSentAt;
+    const endedAt = this.readRequestEnd?.();
+    this.requestSentAt = undefined;
+    this.readRequestEnd = undefined;
+    const tokens = completion.usage?.completionTokens ?? completion.timing?.predictedTokens;
+    if (typeof tokens !== "number" || !Number.isSafeInteger(tokens) || tokens < 0) {
+      this.generationAmbiguous = true;
+      return;
+    }
+    const decodeMs = completion.timing?.predictedMs ?? 0;
+    const ms = Number.isFinite(decodeMs) && decodeMs > 0
+      ? decodeMs : sentAt === undefined ? 0 : (endedAt ?? this.now()) - sentAt;
+    if (!Number.isFinite(ms) || ms <= 0) {
+      // Continuation/repair may complete without another prompt_built.
+      // A partial task numerator/denominator would overstate its speed.
+      this.generationAmbiguous = true;
+      return;
+    }
+    const basis = Number.isFinite(decodeMs) && decodeMs > 0 ? "decode" : "request-wall";
+    if (this.generationBasis === undefined) this.generationBasis = basis;
+    else if (this.generationBasis !== basis) this.generationBasis = "mixed";
+    if (completion.modelId) {
+      // OpenAI adapters may replace an absent response model with their
+      // automatic request default. Hashing that selector cannot establish
+      // a completion model. Omit only telemetry, retaining all usage.
+      if (isAutomaticModelSelector(completion.modelId)) this.generationAmbiguous = true;
+      if (this.generationModel !== undefined && this.generationModel !== completion.modelId) this.generationAmbiguous = true;
+      this.generationModel = completion.modelId;
+    } else {
+      this.generationModelUnknown = true;
+    }
+    if (!Number.isSafeInteger(this.genTokens + tokens) || !Number.isFinite(this.genMs + ms)) {
+      this.generationAmbiguous = true;
+      return;
+    }
+    this.genTokens += tokens;
+    this.genMs += ms;
   }
 
   /**
@@ -711,6 +784,11 @@ export class WorkerRunCollector {
       },
       ...(this.grammarSkipped ? { grammarSkipped: true as const } : {}),
       ...(this.usage ? { usage: this.usage } : {}),
+      ...(!this.generationAmbiguous && this.genTokens > 0 && this.genMs > 0
+        ? { generation: { tokens: this.genTokens, ms: this.genMs, basis: this.generationBasis,
+          ...(!this.generationModelUnknown && this.generationModel !== undefined
+            ? { modelKey: observedModelKey(this.generationModel) } : {}),
+        } } : {}),
       ...(this.localTokens ? { localTokens: { ...this.localTokens } } : {}),
       // A sum that still carries the whole bill (`usage.costUsd`) needs
       // no split.

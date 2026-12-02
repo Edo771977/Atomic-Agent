@@ -10,6 +10,8 @@ import {
 } from "../config/config-file.js";
 import { USER_CONFIG_DEFAULTS } from "../config/config-schema.js";
 import { getConfig } from "../config/index.js";
+import { parseRunModeCommand } from "./commands/dispatch-run-mode.js";
+import { setFusionRoleInConfig } from "./persist-fusion-role.js";
 import {
   RunModePersistError,
   isManagedParallelPin,
@@ -54,6 +56,24 @@ describe("setRunModeInConfig", () => {
       readFileSync(getUserConfigPath(stateDir), "utf8"),
     ) as Record<string, unknown>;
   }
+
+  it("clears only the requested role on disk when its provider was set aside", () => {
+    const path = getUserConfigPath(stateDir);
+    const tree = JSON.parse(readFileSync(path, "utf8"));
+    const future = { id: "future", kind: "future-kind", futureOption: true };
+    tree.llm.providers.push(future);
+    tree.llm.runMode = { fusion: { roles: { build: "future", plan: "future" },
+      roleModels: { build: "build-model", plan: "plan-model" } } };
+    writeFileSync(path, JSON.stringify(tree));
+    resetConfigCache();
+    const command = parseRunModeCommand("role build off");
+    expect(command.role).toEqual({ role: "build", pin: null });
+    setFusionRoleInConfig(command.role!.role, command.role!.pin);
+    const stored = JSON.parse(readFileSync(path, "utf8"));
+    expect(stored.llm.runMode.fusion.roles).toEqual({ plan: "future" });
+    expect(stored.llm.runMode.fusion.roleModels).toEqual({ plan: "plan-model" });
+    expect(stored.llm.providers).toEqual(tree.llm.providers);
+  });
 
   it("moves the mode and the active provider in one write", () => {
     setRunModeInConfig({ mode: "fusion", activeTextProvider: "openrouter" });

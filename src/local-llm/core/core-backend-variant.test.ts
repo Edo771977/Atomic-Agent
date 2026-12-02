@@ -61,6 +61,7 @@ const installBody = () => fake.call.mock.calls.find(([path]) => path === "/backe
 it("cpu installs the CPU build despite a GPU recommendation", async () => {
   setConfiguredCoreBackendVariant("cpu");
   await expect(installCoreBackend(dir)).resolves.toMatchObject({ ok: true, tag: expect.stringContaining("b2") });
+  expect(readCoreBackend(dir)?.placementBuild).toBe("win32/x64/f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d");
   expect(installBody()).toMatchObject({ version: "b2", backend: "windows-x64-cpu", asset_name: "llama-turboquant-windows-x64-cpu.zip" });
   expect(readCoreBackend(dir)?.backend).toBe("windows-x64-cpu");
 });

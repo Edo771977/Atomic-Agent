@@ -105,8 +105,11 @@ import {
   hasSplitProposal,
   renderSplitInstructions,
 } from "./task-tree.js";
+import { FanoutPathTracker, renderPathLine } from "./critical-path.js";
 import { newFusionRunId, type FusionRunRecorder, type FusionRunStore } from "./run-checkpoint.js";
-import { outcomeRowFor, type FusionOutcomeJournal } from "./outcome-journal.js";
+import { cleanModelLabel, outcomeRowFor, type FusionOutcomeJournal } from "./outcome-journal.js";
+import { measuredLegIdentity } from "./measurement-identity.js";
+import { renderLegSpeedLine, workerSpeedSample } from "./leg-speed.js";
 import {
   outcomeLogPath,
   rowCostUsd,
@@ -114,6 +117,7 @@ import {
   taskOutcomeRecord,
   criteriaOutcome,
   gamesOutcome,
+  outcomeLabel,
   shotsOutcome,
   type TaskOutcomeContext,
   type FusionOutcomeSink,
@@ -157,7 +161,7 @@ import {
 } from "./role-models.js";
 import { provideSearchPaths, type ContractCheck, type DelegateContract } from "./contract.js";
 import { checkSpecKey } from "./worker-self-check.js";
-import { completionCostUsd, estimateUsageCostUsd } from "../../llm/provider/usage-cost.js";
+import { reportedCostUsd, completionCostUsd, estimateUsageCostUsd } from "../../llm/provider/usage-cost.js";
 import { applyTaskProfiles, shadowedBuiltinNote, type AppliedProfileReport } from "./task-profiles.js";
 import {
   builtinAgentProfileSet,
@@ -215,6 +219,8 @@ import { receiptHash } from "../../session/receipt-signing.js";
 import type { CheckRunRecorder, ContractCheckRun, ContractCheckRunner } from "./contract-checks.js";
 import type { ShellGuardPolicy } from "../os/shell-command-guard/index.js";
 import type { CommandReadCheck, ReadTargetCheck } from "../read-scope/confine-reads.js";
+
+import { describeCostEstimate, estimateTaskCostUsd } from "./cost-estimate.js";
 
 export const FUSION_DELEGATE_TOOL = "fusion.delegate";
 
@@ -644,6 +650,7 @@ export function buildFusionDelegateTool(
       // approval, the checkpoint unchanged, adds nothing; new spend on the
       // checkpoint adds only its increment.
       const runAccounting = turnBudget.openRunAccounting(ctx.sessionId);
+      const speedMeasurements = turnBudget.openSpeedMeasurements(ctx.sessionId);
       if (resume !== undefined && resume.carriedSpendUsd > 0) {
         runAccounting.importCarried(resume.runId, resume.carriedSpendUsd);
       }
@@ -876,6 +883,7 @@ export function buildFusionDelegateTool(
           turnBudget.trips(ctx.sessionId),
           workerProviderId,
           roleProviderIds,
+          [...taskLegs].filter(([id]) => !notRunHere.has(id)).map(([, leg]) => leg),
         );
         if (priorTrip !== undefined) {
           return error(
@@ -950,9 +958,8 @@ export function buildFusionDelegateTool(
       }
 
       const slotAffine = deps.workerSupportsSlotAffinity(workerProviderId);
-      const poolSize = slotAffine
-        ? Math.max(1, deps.slotManager.poolSize())
-        : Number.POSITIVE_INFINITY;
+      const measuredPool = slotAffine ? deps.slotManager.poolSize() : null;
+      const poolSize = measuredPool === null ? Number.POSITIVE_INFINITY : Math.max(1, measuredPool);
       // The ORCHESTRATOR decides the width. It is the party that knows
       // what this fan-out is made of, and the `### fusion` block tells
       // it what the machine can serve, so `runMode.workers` is only the
@@ -2040,11 +2047,13 @@ export function buildFusionDelegateTool(
       // already running finish. Fed by every finished row, consulted
       // with the turn's caps before each task starts.
       const breakers = new Map<string, FanoutFailureBreaker>();
-      const breakerFor = (providerId: string): FanoutFailureBreaker => {
-        let breaker = breakers.get(providerId);
+      const providerStops = new Map<string, string>();
+      const breakerFor = (providerId: string, model: string): FanoutFailureBreaker => {
+        const key = JSON.stringify([providerId, model]);
+        let breaker = breakers.get(key);
         if (breaker === undefined) {
-          breaker = new FanoutFailureBreaker(providerId);
-          breakers.set(providerId, breaker);
+          breaker = new FanoutFailureBreaker(providerId, undefined, model);
+          breakers.set(key, breaker);
         }
         return breaker;
       };
@@ -2066,7 +2075,7 @@ export function buildFusionDelegateTool(
           "shouldStart" | "onWorkerUsage"
         > = budgetOptionsFor(pricing);
         const checkpoint = checkpointOptionsFor(pricing);
-        const breaker = breakerFor(providerId);
+        const breaker = breakerFor(providerId, model);
         // The outcome journal (ATO-949): one row per finished task, counts
         // and labels only. A split's proposal is not an outcome.
         const briefs = new Map(tasks.map((t) => [t.id, t]));
@@ -2079,6 +2088,7 @@ export function buildFusionDelegateTool(
             redactPrivacyEvidence(ctx.sessionId, outcomeRowFor({
               result,
               task: briefs.get(result.id),
+              providerId,
               leg,
               model,
               costUsd:
@@ -2094,13 +2104,15 @@ export function buildFusionDelegateTool(
           ...checkpoint,
           // The breaker only gates new tasks; the budget's own check
           // still governs escalations and cuts (ATO-1406).
-          shouldStartTask: () => breaker.stopReason(),
+          shouldStartTask: () => providerStops.get(providerId) ?? breaker.stopReason(),
           onTaskFinished: (result: WorkerTaskResult): void => {
             if (candidate !== undefined) {
               completedCandidateRows.set(result.id, result);
               if (!(result.error ?? "").startsWith("not started:")) candidateWorkerRuns.set(result.id, Math.min(1_000_000, (candidateWorkerRuns.get(result.id) ?? 0) + 1));
             }
             breaker.observe(result);
+            const trip = breaker.tripped();
+            if (trip?.blocker && trip.model === undefined) providerStops.set(providerId, describeTrip(trip));
             // A finished worker that ran tools under the requested format answers the check.
             if (
               (result.status === "ok" || result.status === "no_changes") &&
@@ -2110,6 +2122,12 @@ export function buildFusionDelegateTool(
             }
             checkpoint.onTaskFinished?.(result);
             logOutcome(result);
+            const sample = awaitsExpansion(result) ? null : workerSpeedSample(result);
+            if (sample !== null) {
+              const label = `${cleanModelLabel(outcomeLabel(providerId))}:${cleanModelLabel(outcomeLabel(result.model ?? model))}`;
+              const identity = measuredLegIdentity(providerId, result.model ?? model, label, sample.modelKey);
+              if (identity !== null) speedMeasurements.note(JSON.stringify([identity.key, sample.basis ?? "decode"]), { ...sample, label: identity.label });
+            }
           },
         };
       };
@@ -2486,6 +2504,8 @@ export function buildFusionDelegateTool(
       // outcome log: merged (or conflicted), else held back. A task's
       // last run (a judge's retry) wins.
       const mergeOutcomes = new Map<string, MergeOutcome>();
+      const pathTracker = new FanoutPathTracker(plan.dependencies);
+      const isLocalTask = (id: string) => deps.workerSupportsSlotAffinity(taskLegs.get(id)?.providerId ?? workerProviderId);
       const runTasks = async (
         tasks: readonly DelegateTask[],
         contract: DelegateContract | undefined,
@@ -2719,11 +2739,15 @@ export function buildFusionDelegateTool(
         // worker's self-check must not ask of it (`concurrentPaths`).
         const concurrent = tasks.map((t) => t.id);
         if (roleLegs.size === 0) {
-          return runOnLeg(tasks, contract, briefSuffix, taskWorkspace, allowSplit, concurrent);
+          const start = Date.now();
+          const rows = await runOnLeg(tasks, contract, briefSuffix, taskWorkspace, allowSplit, concurrent);
+          pathTracker.record(rows, start, Date.now(), isLocalTask);
+          return rows;
         }
         const onWorkerLeg = tasks.filter(
           (t) => taskLegs.get(t.id)?.isWorkerLeg !== false,
         );
+        const start = Date.now();
         const groups = await Promise.all([
           onWorkerLeg.length === 0
             ? Promise.resolve<WorkerTaskResult[]>([])
@@ -2736,10 +2760,12 @@ export function buildFusionDelegateTool(
           }),
         ]);
         const byId = new Map(groups.flat().map((r) => [r.id, r]));
-        return tasks.flatMap((t) => {
+        const rows = tasks.flatMap((t) => {
           const row = byId.get(t.id);
           return row === undefined ? [] : [row];
         });
+        pathTracker.record(rows, start, Date.now(), isLocalTask);
+        return rows;
       };
       // A proposal's children: run through the same runner (width, caps,
       // approval scope), then their own contract is checked before their
@@ -2751,6 +2777,7 @@ export function buildFusionDelegateTool(
         if (tree === undefined) return rows;
         const proposed = new Set(rows.filter(awaitsExpansion).map((r) => r.id));
         const expanded = await expandSplits(tasks, rows, {
+              observeSplit: (parent, children, deps) => pathTracker.split(parent, children, deps),
               tree,
               workingDir: ctx.workingDir,
               ...(parsed.contract === undefined
@@ -3108,8 +3135,9 @@ export function buildFusionDelegateTool(
         // repeat are one round's evidence, not two.
         const seen = new Set<string>();
         for (const trip of trips) {
-          if (seen.has(trip.signature)) continue;
-          seen.add(trip.signature);
+          const scope = trip.blocker ? JSON.stringify([trip.signature, trip.providerId, trip.model]) : trip.signature;
+          if (seen.has(scope)) continue;
+          seen.add(scope);
           turnBudget.noteTrip(ctx.sessionId, trip);
         }
         // Rows a cap cut short say so, so a cancelled worker is not read
@@ -3714,12 +3742,60 @@ export function buildFusionDelegateTool(
               : { ...r, notes: [...(r.notes ?? []), warning] };
           });
         }
+        // The cost forecast beside the actual spend (ATO-1585), for every
+        // newly executed/planned task with an output estimate. Unknown prices
+        // stay explicit. This report never reserves, settles or admits work.
+        const pricingFor = (taskId: string): WorkerPricing | undefined => {
+          const leg = taskLegs.get(taskId);
+          if (leg === undefined || leg.isWorkerLeg) return workerPricing;
+          return rolePricing.get(legKey(leg));
+        };
+        const costEstimates: {
+          id: string;
+          estimateUsd: number | null;
+          actualUsd: number | null;
+        }[] = [];
+        const taskById = new Map(parsed.tasks.map((t) => [t.id, t]));
+        results = results.map((r) => {
+          const task = taskById.get(r.id);
+          const pricing = pricingFor(r.id);
+          if (task === undefined || notRunHere.has(r.id) ||
+              (task.outputTokens === undefined && task.outputLines === undefined)) return r;
+          const estimateUsd = estimateTaskCostUsd(
+            {
+              ...task,
+              briefChars:
+                task.instructions.length + (task.deliverable?.length ?? 0),
+            },
+            pricing,
+          );
+          const amount = r.usage === undefined ? undefined :
+            pricing === undefined ? reportedCostUsd(r.usage) : taskSpendUsd(r, pricing);
+          const actualUsd = amount !== undefined && Number.isFinite(amount) && amount >= 0 ? amount : null;
+          costEstimates.push({ id: r.id, estimateUsd, actualUsd });
+          return {
+            ...r,
+            notes: [
+              ...(r.notes ?? []),
+              describeCostEstimate(estimateUsd, actualUsd),
+            ],
+          };
+        });
         const estimates = estimateRows(
           parsed.tasks,
           results,
           localTokensPerSecond,
           maxWorkers,
         );
+        // A shared one-permit local ceiling is known even for local role legs.
+        // Otherwise only a single measured local provider proves the slot capacity.
+        const localProviders = new Set([...taskLegs.values()].map(leg => leg.providerId)
+          .filter(id => deps.workerSupportsSlotAffinity(id)));
+        if (slotAffine && legTaskCount > 0) localProviders.add(workerProviderId);
+        const localSlots = localWidth === 0 ? null : shareLocalCeiling ? 1 :
+          localProviders.size === 1 && localProviders.has(workerProviderId) && measuredPool !== null &&
+          Number.isSafeInteger(measuredPool) && measuredPool > 0 ? Math.min(measuredPool, localWidth, maxWorkers) : null;
+        const pathReport = pathTracker.report(localSlots);
         const estimateNote = renderEstimateBlock(estimates);
 
         // Where each task ran (ATO-943): the model and role on the row, and
@@ -3938,11 +4014,11 @@ export function buildFusionDelegateTool(
               roleSpendUsd > 0
                 ? `\n\nRole models cost ${formatUsd(roleSpendUsd)} this fan-out.`
                 : ""
-            }${
+            }${replan === undefined ? "" : renderReplanBlock(replan)}${
               noReviewVerdict.length === 0
                 ? ""
                 : `\n\nno review verdict: ${noReviewVerdict.map((n) => `${n.taskId} (${n.reason})`).join("; ")}. To get one, re-delegate each with its own task id (the plan row's): a fix under another id does not count.`
-            }${treeNote}${replan === undefined ? "" : renderReplanBlock(replan)}${renderMergeBlock(merges)}${resumeNote}${checkpointNote}${budgetNote}${breakerNote}${
+            }${renderLegSpeedLine(speedMeasurements.speeds())}${renderPathLine(pathReport)}${treeNote}${renderMergeBlock(merges)}${resumeNote}${checkpointNote}${budgetNote}${breakerNote}${
               sizeWarnings.length === 0
                 ? ""
                 : `\n\nWarning: ${sizeWarnings.join("; ")}.`
@@ -3963,7 +4039,12 @@ export function buildFusionDelegateTool(
               ...(escalationSpendUsd > 0 ? { escalationSpendUsd } : {}),
               ...(judgeSpendUsd > 0 ? { judgeSpendUsd } : {}),
               ...(roleSpendUsd > 0 ? { roleSpendUsd } : {}),
+              ...(pathReport.critical.path.length === 0 ? {} : { criticalPath: {
+                tasks: pathReport.critical.path, ms: pathReport.critical.ms, totalWorkMs: pathReport.totalWorkMs,
+                ...(pathReport.idleLocalSlotMs === null ? {} : { idleLocalSlotMs: pathReport.idleLocalSlotMs }),
+              } }),
               ...(estimates.length === 0 ? {} : { estimates }),
+            ...(costEstimates.length === 0 ? {} : { costEstimates }),
               ...(fit.oversized.length === 0
                 ? {}
                 : { oversizedTasks: fit.oversized }),

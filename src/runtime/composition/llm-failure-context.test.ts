@@ -287,3 +287,17 @@ describe("describeLlmFailure: why the engine's process is gone (ATO-1435)", () =
     expect(describeLlmFailure({ error: refusedError() }, d).engineExitReason).toBe("unknown");
   });
 });
+
+it("retains the original diagnostics if the later configured-port lookup fails", () => {
+  const cfg = config({});
+  let reads = 0;
+  Object.defineProperty(cfg.localModels.managed, "port", { get() {
+    if (++reads > 1) throw new Error("unavailable config snapshot");
+    return 19091;
+  } });
+  const result = describeLlmFailure({
+    error: new LocalPortTakenError("local-llama", "http://127.0.0.1:19091/v1/chat/completions"),
+  }, deps(cfg, "no_pid"));
+  expect(result).toMatchObject({ portHeldByOther: true, daemonState: "no_pid" });
+  expect(result.managedPortCustom).toBeUndefined();
+});

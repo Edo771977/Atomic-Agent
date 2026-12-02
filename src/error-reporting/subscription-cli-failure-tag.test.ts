@@ -114,6 +114,14 @@ describe("cli_reason tag (ATO-1679)", () => {
     ["command_not_recognized", "'claude' is not recognized as an internal or external command,\r\noperable program or batch file."],
     ["path_not_found", "The system cannot find the path specified."],
     ["path_not_found", "The system cannot find the file specified."],
+    // ATO-2417.
+    ["context_overflow", "Prompt is too long"],
+    [
+      "context_overflow",
+      "Codex ran out of room in the model's context window. Start a new thread or clear earlier history before retrying.",
+    ],
+    ["vendor_unavailable", 'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}'],
+    ["vendor_unavailable", "Selected model is at capacity. Please try a different model."],
     ["other", "Segmentation fault"],
   ];
 
@@ -127,8 +135,23 @@ describe("cli_reason tag (ATO-1679)", () => {
     expect(classifyCliReason('"claude" exited with code 1: no output')).toBe("no_output");
   });
 
+  it("reads GNU env's curly-quoted missing node as node_missing (CLI-E4)", () => {
+    const err = failure({ binary: "/home/a/.npm-global/bin/claude", exitCode: 127, stderr: "/usr/bin/env: ‘node’: No such file or directory" });
+    expect(extractSubscriptionCliFailureTags(err)).toEqual({ cli_failure: "exited", cli_exit_code: "127", cli_reason: "node_missing" });
+  });
+
+  it("says command_not_found for an exit 127 the text does not explain (CLI-E4)", () => {
+    for (const stderr of ["/home/a/.asdf/shims/claude: line 3: asdf: command not found", "env: bun: No such file or directory", ""]) {
+      const err = failure({ exitCode: 127, stderr });
+      expect(extractSubscriptionCliFailureTags(err)).toEqual({ cli_failure: "exited", cli_exit_code: "127", cli_reason: "command_not_found" });
+    }
+    expect(classifyCliReason('"claude" exited with code 127: Segmentation fault', 127)).toBe("command_not_found");
+    // Any other exit code with the same text stays `other`.
+    expect(classifyCliReason('"claude" exited with code 1: Segmentation fault', 1)).toBe("other");
+  });
+
   it("covers every word in the vocabulary", () => {
-    const seen = new Set([...CASES.map(([reason]) => reason), "no_output"]);
+    const seen = new Set([...CASES.map(([reason]) => reason), "no_output", "command_not_found"]);
     expect([...seen].sort()).toEqual([...CLI_REASONS].sort());
   });
 
@@ -157,6 +180,26 @@ describe("cli_reason tag (ATO-1679)", () => {
     const limit = failure({ stderr: "Claude AI usage limit reached|1762000000" });
     expect(extractSubscriptionCliFailureTags(limit)).toEqual({ cli_failure: "limit_reached", cli_exit_code: "1" });
     expect(extractSubscriptionCliFailureTags(new SubscriptionCliNotInstalledError("claude"))).toEqual({ cli_failure: "not_installed" });
+  });
+
+  it("says when the failing CLI was older than we support (ATO-1685)", () => {
+    const err = Object.assign(failure({ stderr: "boom" }), { cliVersionOutdated: true });
+    expect(extractSubscriptionCliFailureTags(err)).toEqual({
+      cli_failure: "exited",
+      cli_exit_code: "1",
+      cli_reason: "other",
+      cli_version_outdated: "true",
+    });
+    expect(extractSubscriptionCliFailureTags(failure({ stderr: "boom" }))?.cli_version_outdated).toBeUndefined();
+  });
+
+  it("names a plan without the CLI as plan_required (ATO-2417)", () => {
+    const plan = new SubscriptionCliInvocationError(
+      "codex turn failed: To use Codex with your ChatGPT plan, upgrade to Plus: https://chatgpt.com/explore/plus.",
+      null,
+      "turn_failed",
+    );
+    expect(extractSubscriptionCliFailureTags(plan)).toEqual({ cli_failure: "plan_required" });
   });
 
   it("reaches the Sentry tags without the text and leaves the fingerprint alone", () => {

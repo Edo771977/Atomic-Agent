@@ -8,6 +8,8 @@ import type { ContextCompactionControl, CompactionStepOptions } from "./compacti
 import { buildDefaultToolRegistry } from "../tools/index.js";
 import { SlotManager } from "../llm/slot-manager.js";
 import { LlamaServerError } from "../llm/llama-server-client.js";
+import { OpenAiProvider } from "../llm/provider/openai/openai-provider.js";
+import type { LlmCompleteStream } from "./step/step-contract.js";
 import type { CompletionResult } from "../llm/llama-server-client.js";
 import { PLAIN_INSTRUCT_PROFILE } from "../llm/model-profile.js";
 import { createEmptySessionState } from "../session/session-state.js";
@@ -83,6 +85,7 @@ describe("AgentLoop overflow compaction (ATO-1028)", () => {
     events: AgentLoopEvent[];
     observed?: Array<[number, string | undefined]>;
     profileWindow?: number;
+    stream?: LlmCompleteStream;
   }): AgentLoop {
     return new AgentLoop({
       registry: buildDefaultToolRegistry(),
@@ -90,6 +93,7 @@ describe("AgentLoop overflow compaction (ATO-1028)", () => {
       grammar: 'root ::= "ok"',
       profile: { ...PLAIN_INSTRUCT_PROFILE, contextWindow: extra.profileWindow ?? 32_768 },
       llmComplete,
+      llmCompleteStream: extra.stream,
       toolDescriptors: TOOLS,
       capabilities: CAPS,
       skillCatalog: [],
@@ -102,6 +106,30 @@ describe("AgentLoop overflow compaction (ATO-1028)", () => {
   function session(id: string): SessionState {
     return createEmptySessionState({ id, workingDir });
   }
+
+  it.each([false, true])("uses the existing retry budget for a streamed overflow (output=%s)", async committed => {
+    const { control, overflowCalls } = compactionStub();
+    const events: AgentLoopEvent[] = [];
+    const fetchImpl = vi.fn(async () => new Response(
+      (committed ? 'data: {"choices":[{"index":0,"delta":{"content":"shown"}}]}\n\n' : "") +
+      'error: {"code":400,"type":"exceed_context_size_error","n_ctx":8192,"n_prompt_tokens":12000}\n\n',
+      { headers: { "content-type": "text/event-stream" } },
+    ));
+    const provider = new OpenAiProvider({
+      id: "fixture", baseUrl: "http://127.0.0.1:1337/v1", apiKey: "", defaultChatModel: "fixture", fetchImpl,
+    });
+    const loop = loopWith(async () => { throw new Error("unexpected unary request"); }, {
+      compaction: control, events, stream: request => provider.completeStream({ ...request, grammar: undefined }),
+    });
+    const result = await loop.runTurn(session("s-stream-overflow"), {
+      userMessage: "keep going", maxSteps: 5, taskMaxSteps: 5, signal: new AbortController().signal,
+    });
+    expect(result.reason).toBe("failed");
+    expect(fetchImpl).toHaveBeenCalledTimes(committed ? 1 : 2);
+    expect(overflowCalls).toHaveLength(committed ? 0 : 1);
+    if (!committed) expect(overflowCalls[0]?.input.contextWindow).toBeLessThanOrEqual(8192);
+    expect(events.filter(event => event.type === "loop_failed")).toHaveLength(1);
+  });
 
   it("compacts and retries the step once when the first send overflows", async () => {
     const { control, overflowCalls, stepCalls } = compactionStub();

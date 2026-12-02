@@ -743,6 +743,16 @@ export class SessionStore {
     return this.db.transaction(() => this.isSessionSearchable(id) && !this.isArchived(id) ? this.load(id) : null)();
   }
 
+  /** Never commit a copy after another connection hides, deletes or takes its source. */
+  forkVisibleSession(id: string, prepare: (source: SessionState) => SessionState | null): SessionState | null {
+    return this.inWriteTransaction(() => {
+      if (!this.isSessionSearchable(id) || this.isArchived(id) || this.liveTurnElsewhere(id)) return null;
+      const source = this.load(id);
+      const copy = source && prepare(source);
+      return copy && this.insertMissing([copy]).length === 1 ? copy : null;
+    }, null);
+  }
+
   /**
    * One step's checkpoint (ATO-1109): the transcript as the turn now has
    * it and the turn's progress marker, in one row write, while the row

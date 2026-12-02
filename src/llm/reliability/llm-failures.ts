@@ -6,6 +6,7 @@ import type {
   ModelFailureStage,
   TruncationDetail,
 } from "./failure-category.js";
+import { snapshotModelCompletionFacts, type ModelCompletionFacts } from "./model-completion-facts.js";
 
 export interface LlmFailureOptions {
   cause?: unknown;
@@ -48,6 +49,11 @@ export interface ModelErrorOptions extends LlmFailureOptions {
    * model repeating one block of text; `cut`: anything else.
    */
   repeatedCut?: RepeatedCut;
+  /**
+   * The defective completion's shape (ATO-2421): finish reason, whether
+   * reasoning came back, the server's token counts. Report-only.
+   */
+  completion?: ModelCompletionFacts;
 }
 
 /**
@@ -184,6 +190,9 @@ export class ModelError extends LlmFailure {
   /** See `ModelErrorOptions.repeatedCut`. */
   readonly repeatedCut?: RepeatedCut;
 
+  /** See `ModelErrorOptions.completion`. */
+  declare readonly completion?: ModelCompletionFacts;
+
   constructor(
     readonly reason: ModelFailureReason,
     message: string,
@@ -205,6 +214,10 @@ export class ModelError extends LlmFailure {
     }
     if (options?.repeatedCut !== undefined) {
       this.repeatedCut = options.repeatedCut;
+    }
+    const facts = snapshotModelCompletionFacts(options?.completion);
+    if (facts !== undefined) {
+      Object.defineProperty(this, "completion", { value: Object.freeze(facts) });
     }
   }
 }

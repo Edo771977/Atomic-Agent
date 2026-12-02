@@ -29,6 +29,7 @@ import { readContextOverflowCounts, type ContextOverflowCounts } from "./context
 export function isRequestSizeRejection(error: unknown): boolean {
   const status = statusOf(error);
   if (status !== 400 && status !== 413) return false;
+  if (isStructuredNativeOverflow(error)) return true;
   return httpErrorClassificationInChain(error)?.size.rejected ?? requestSizeEvidence(status, messageChain(error)).rejected;
 }
 
@@ -39,7 +40,13 @@ export function isRequestSizeRejection(error: unknown): boolean {
  * is not fixed by a smaller prompt.
  */
 export function requestSizeRejectionNamesContext(error: unknown): boolean {
+  if (isStructuredNativeOverflow(error)) return true;
   return httpErrorClassificationInChain(error)?.size.namesContext ?? requestSizeEvidence(statusOf(error), messageChain(error)).namesContext;
+}
+
+function isStructuredNativeOverflow(error: unknown): boolean {
+  return error instanceof LlamaServerError && error.midStream &&
+    (error.status === 400 || error.status === 413) && error.body?.type === "exceed_context_size_error";
 }
 
 /**
@@ -55,6 +62,11 @@ export function readContextLengthFromRejection(error: unknown): number | null {
   const classified = httpErrorClassificationInChain(error);
   if (classified !== undefined) return classified.size.contextLength;
   return requestSizeEvidence(statusOf(error), messageChain(error)).contextLength ?? readServerContextCounts(error).contextWindow ?? null;
+}
+
+/** Message token count classified before an SSE error's prose was discarded. */
+export function readContextMessageTokensFromRejection(error: unknown): number | undefined {
+  return httpErrorClassificationInChain(error)?.size.messageTokens;
 }
 
 /**

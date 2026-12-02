@@ -1,3 +1,4 @@
+import { installedPlacementBuild } from "./core-moe-backend.js";
 import { withCoreOperation } from "./core-operation.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -141,6 +142,8 @@ export async function installCoreBackend(dataDir: string, opts: DownloadFileOpti
     const binary = [join(installed.path, "build", "bin", binaryName), join(installed.path, "bin", binaryName), join(installed.path, binaryName)].find(existsSync);
     if (!binary) throw new Error("Atomic Core installed a backend without an executable.");
     const record: CoreBackend = { coreVersion: version, provider: "llamacpp", version: tag, backend, binary, installedAt: new Date().toISOString() };
+    const placementBuild = installedPlacementBuild(binary);
+    if (placementBuild) record.placementBuild = placementBuild;
     opts.signal?.throwIfAborted();
     writeCoreJson(join(coreVersionDir(dataDir, version), "backend.json"), record);
     // A model may have started on the active Core during the install.

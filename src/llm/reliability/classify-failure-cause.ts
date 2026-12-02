@@ -4,6 +4,8 @@ import {
   SubscriptionCliAuthError,
   SubscriptionCliNotInstalledError,
 } from "../provider/subscription-cli/subscription-cli-errors.js";
+import { OpenAiHttpError } from "../provider/openai/openai-http.js";
+import { isCloudToolsUnsupported } from "../provider/openai/cloud-tools-unsupported.js";
 import { classifyFailure } from "./classify-failure.js";
 import {
   failureVerdict,
@@ -159,6 +161,11 @@ function pickCause(err: unknown, category: LlmFailureCategory): FailureCauseId {
     return spendLimit.wouldExceed ? "daily_allowance_insufficient" : "daily_limit_reached";
   }
 
+  // ATO-1673: a cloud model the person picked takes no tools. OpenRouter
+  // says it with a 404, which the status alone files as a model the
+  // provider does not have; the id is fine, the request was refused.
+  if (chain.some(isCloudToolsRefusal)) return "request_rejected";
+
   if (category === "transport") {
     return waitCauseToId(classifyProviderWaitCause(err));
   }
@@ -231,6 +238,15 @@ function isWebSearchError(
 export function contextWindowGuidance(err: unknown): string {
   return causeChain(err).find(isContextWindowTooSmall)?.message ??
     "The model's context window is too small. Load a larger context or turn off tools or MCP servers.";
+}
+
+function isCloudToolsRefusal(link: unknown): boolean {
+  return (
+    link instanceof OpenAiHttpError &&
+    link.status !== null &&
+    link.streamError === undefined &&
+    isCloudToolsUnsupported(link.status, link.url, link.body?.message ?? "")
+  );
 }
 
 function causeChain(err: unknown): unknown[] {

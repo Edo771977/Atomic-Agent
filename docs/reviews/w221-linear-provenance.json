@@ -1,0 +1,59 @@
+{
+  "base": "dfe1e54754a7527c9c87f1bdb7a96e3b7754a050",
+  "featureComplete": false,
+  "scope": "pure in-memory admission only; no runtime, endpoint, credential access or publication",
+  "sourceCommits": [
+    {
+      "source": "fae5b332dbf97f5cd97a32a56f2a8f113973a4ea",
+      "parent": "315d8b53c94d029667e51e6d032a94b5af581675",
+      "forkPick": "4bd647290a9eb2b33b2fef0ea487e69c9feeb51d",
+      "subject": "Linear channel: mention or assign the agent in an issue, it replies as a comment (ATO-2324)"
+    },
+    {
+      "source": "79d8917b05961d94855abf5750c2c39bdfb4ed01",
+      "parent": "fae5b332dbf97f5cd97a32a56f2a8f113973a4ea",
+      "forkPick": "c288271abfc78d328a7f8092bb213544b452f654",
+      "subject": "Linear channel: test that a non-owner cannot answer an approval (ATO-2324)"
+    },
+    {
+      "source": "7ec53de10367e3fb53fc39b5042004edf11bc995",
+      "parent": "79d8917b05961d94855abf5750c2c39bdfb4ed01",
+      "forkPick": "4b0751c4bdc6fa9f5efbaaf10c8b448567038a70",
+      "subject": "Linear channel: fix the GraphQL body cast that narrowed to null (ATO-2324)"
+    }
+  ],
+  "firstPickConflictsKeptFork": [
+    "src/channels/README.md",
+    "src/channels/channel-catalog.ts",
+    "src/runtime/turn-controller.ts"
+  ],
+  "upstreamFiles": {
+    "src/channels/README.md": "fork content preserved; partial admission guide appended",
+    "src/channels/channel-catalog.ts": "fork unchanged; registration/origin held",
+    "src/channels/linear/README.md": "retained/adapted pure admission or tests",
+    "src/channels/linear/index.ts": "removed from final slice; activation held",
+    "src/channels/linear/linear-api.test.ts": "removed from final slice; activation held",
+    "src/channels/linear/linear-api.ts": "removed from final slice; activation held",
+    "src/channels/linear/linear-approval-bridge.test.ts": "removed from final slice; activation held",
+    "src/channels/linear/linear-approval-bridge.ts": "removed from final slice; activation held",
+    "src/channels/linear/linear-channel.ts": "removed from final slice; activation held",
+    "src/channels/linear/linear-inbound-handler.test.ts": "removed from final slice; activation held",
+    "src/channels/linear/linear-inbound-handler.ts": "removed from final slice; activation held",
+    "src/channels/linear/linear-mention.test.ts": "retained/adapted pure admission or tests",
+    "src/channels/linear/linear-mention.ts": "retained/adapted pure admission or tests",
+    "src/channels/linear/linear-own-comments.ts": "removed from final slice; activation held",
+    "src/channels/linear/linear-server.test.ts": "removed from final slice; activation held",
+    "src/channels/linear/linear-server.ts": "retained/adapted pure admission or tests",
+    "src/channels/linear/linear-signature.test.ts": "retained/adapted pure admission or tests",
+    "src/channels/linear/linear-signature.ts": "retained/adapted pure admission or tests",
+    "src/channels/linear/linear-types.ts": "retained/adapted pure admission or tests",
+    "src/runtime/turn-controller.ts": "fork unchanged; registration/origin held"
+  },
+  "excludedFollowups": [
+    2083,
+    2087,
+    2089,
+    2090,
+    2125
+  ]
+}

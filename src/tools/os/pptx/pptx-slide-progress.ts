@@ -1,5 +1,6 @@
 import type { LaidOutSlide } from "./pptx-layout.js";
-import type { PptxDeckSpec } from "./pptx-spec.js";
+import type { PptxBullet, PptxDeckSpec } from "./pptx-spec.js";
+import { comparisonSides } from "./pptx-text-fit.js";
 
 export const THUMB_BULLETS = 6;
 export const THUMB_CHARS = 80;
@@ -8,7 +9,7 @@ export const MAX_PROGRESS_EVENTS = 200;
 export const MAX_RAW_PROGRESS_BYTES = 2 * 1024 * 1024;
 export const MAX_PROGRESS_BYTES = 256 * 1024;
 export const MAX_SLIDE_BYTES = 2048;
-const layouts = new Set(["title", "bullets", "two-column", "quote", "big-number", "image-full", "chart"]);
+const layouts = new Set(["title", "bullets", "two-column", "quote", "big-number", "image-full", "chart", "section", "comparison", "timeline", "table"]);
 const themes = new Set(["light", "dark", "blue", "warm"]);
 export interface PptxSlideProgress {
   index: number; count: number; layout: string; title: string; subtitle?: string;
@@ -19,20 +20,34 @@ export interface PptxProgressUpdate {
   label: string; slide: PptxSlideProgress;
 }
 
+/**
+ * The bullets a thumbnail gets, in order. A comparison sends both sides,
+ * each its heading and first points, so a long left side never leaves
+ * the thumbnail's right column empty (review of #2085).
+ */
+function thumbBullets(laid: LaidOutSlide): readonly PptxBullet[] {
+  const { bullets } = laid.slide;
+  if (laid.layout !== "comparison") return bullets.slice(0, THUMB_BULLETS);
+  const half = THUMB_BULLETS / 2;
+  const [left, right] = comparisonSides(bullets);
+  return [...left.slice(0, half), ...right.slice(0, half)];
+}
+
 /** A bounded raw, closed projection, kept private until approval and emission.
  * No image path, chart values, table cells, notes or callbacks enter the queue.
  */
 export function captureSlideProgress(laid: LaidOutSlide, index: number, spec: Pick<PptxDeckSpec, "slides" | "theme" | "accentColor">): PptxSlideProgress {
   const count = spec.slides.length;
   const { slide } = laid;
-  const strings = [slide.title, ...(slide.subtitle === undefined ? [] : [slide.subtitle]), ...slide.bullets.slice(0, THUMB_BULLETS).map(b => b.text)];
+  const bullets = thumbBullets(laid);
+  const strings = [slide.title, ...(slide.subtitle === undefined ? [] : [slide.subtitle]), ...bullets.map(b => b.text)];
   if (!Number.isSafeInteger(index) || index < 0 || count < 1 || count > MAX_PROGRESS_EVENTS || index >= count
     || !layouts.has(laid.layout) || !themes.has(spec.theme) || !Number.isSafeInteger(laid.moved) || laid.moved < 0 || laid.moved > 40
     || strings.some(text => typeof text !== "string" || text.length > 2000)) throw new Error("Invalid slide progress");
   const visual = slide.image !== undefined ? "image" : slide.table !== undefined ? "table" : slide.chart !== undefined ? "chart" : undefined;
   return { index, count, layout: laid.layout, title: slide.title,
     ...(slide.subtitle === undefined ? {} : { subtitle: slide.subtitle }),
-    bullets: slide.bullets.slice(0, THUMB_BULLETS).map(b => `${"  ".repeat(Math.max(0, Math.min(3, b.level)))}${b.text}`),
+    bullets: bullets.map(b => `${"  ".repeat(Math.max(0, Math.min(3, b.level)))}${b.text}`),
     ...(visual === undefined ? {} : { visual }), moved: laid.moved, theme: spec.theme,
     ...(typeof spec.accentColor === "string" && /^[0-9a-f]{6}$/i.test(spec.accentColor) ? { accent: spec.accentColor } : {}),
   };

@@ -3,10 +3,12 @@ import { statSync } from "node:fs";
 import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import { compressToolResult, fullToolResult } from "../compressor/result-compressor.js";
 import { readArgumentAliases, withAliasNote } from "./argument-aliases.js";
+import { recoverMissingShellCmd, type RecoveredShellCmd } from "./os/shell/recover-missing-cmd.js";
+import { classifyShellCall } from "./os/shell/shell-job-calls.js";
 import { coerceToolArgs } from "./coerce-tool-args.js";
 import { resolveVisionReadPaths, type VisionReadFile } from "./vision/read-paths.js";
 import { resolveUserPath } from "./os/expand-home.js";
-import { markUntrustedResult } from "./untrusted-tool-output.js";
+import { markUntrustedResult, type UntrustedOutputBudget } from "./untrusted-tool-output.js";
 import {
   maskErrorSecrets,
   maskResultSecrets,
@@ -14,6 +16,7 @@ import {
 } from "./tool-output-secrets.js";
 import {
   knownSecretsFromEnv,
+  maskSecrets,
   type KnownSecret,
 } from "../error-reporting/secret-detector.js";
 import { EgressNotAllowedError, isNetworkedResearch } from "./tool-egress.js";
@@ -25,6 +28,8 @@ import { policyCallRefusal, createPolicyEvaluation } from "../policy/policy-enfo
 import type { ResolvedModelMode } from "../llm/model-mode.js";
 
 export interface ToolContext {
+  /** Registry-owned current credential masker for tools that truncate source content. */
+  maskToolOutput?: (text: string) => string;
   /** Installed by read-scope decoration; checks resolved fetch/pull/clone sources before transfer. */
   checkGitRemoteRead?: (urls: readonly string[], repoRoot: string) => Promise<void>;
   /** Trusted channel adapter flag. Guest calls cannot use the web fetch browser fallback. */
@@ -33,6 +38,8 @@ export interface ToolContext {
   replyReadPaths?: readonly string[];
   /** Internal dispatch-only identities of image files admitted through real paths. */
   visionReadFiles?: ReadonlyMap<string, VisionReadFile | null>;
+  /** Original command form for approval and result notices after dispatch normalized its argv. */
+  recoveredShellCmd?: RecoveredShellCmd;
   /** Internal, fresh for this invocation; never a saved grant or session decision. */
   organizationPolicy?: ReturnType<typeof createPolicyEvaluation>;
   workspaceSkills?: import("../skills/workspace-skills.js").WorkspaceSkills;
@@ -47,6 +54,8 @@ export interface ToolContext {
   /** Working directory for OS tools and relative path resolution. */
   workingDir: string;
   sessionId: string;
+  /** Opaque birth of the owning turn; never an LLM argument or a fresh lookup. */
+  sessionBirthId?: string;
   stepIndex: number;
   signal: AbortSignal;
   /** Host-only receipt capability for this builtin invocation; never tool args. */
@@ -120,6 +129,8 @@ export interface ToolDefinition {
    * data, not instructions (`untrusted-tool-output.ts`).
    */
   untrustedOutput?: string;
+  /** Applied after credential masking and complete untrusted framing, before promotion/spill. */
+  untrustedOutputBudget?: UntrustedOutputBudget;
   /**
    * Set when the result carries outside text the tool already frames
    * itself (the mail inbox): the source label. The registry does not frame
@@ -202,6 +213,12 @@ export interface ToolRegistryOptions {
   ) => Promise<void>;
 }
 
+function recoveredShellCall(name: string, args: Record<string, unknown>) {
+  if (name !== "os.shell.run" || classifyShellCall(args).kind !== "cmd") return null;
+  const command = recoverMissingShellCmd(args);
+  return command ? { command, args: { ...args, cmd: command.cmd, args: command.args } } : null;
+}
+
 export class ToolRegistry {
   private readonly tools = new Map<string, ToolDefinition>();
   private readonly outputSpill:
@@ -261,8 +278,11 @@ export class ToolRegistry {
     args: Record<string, unknown>,
     ctx: Pick<ToolContext, "sessionId" | "workingDir">,
   ): Error | null {
-    const policy = policyCallRefusal(activePolicy(), name, args, ctx.workingDir);
-    return policy === null ? this.dispatchGuard?.(name, args, ctx) ?? null : new Error(policy);
+    const effective = recoveredShellCall(name, args)?.args ?? args;
+    const active = activePolicy();
+    const policy = policyCallRefusal(active, name, args, ctx.workingDir) ??
+      (effective === args ? null : policyCallRefusal(active, name, effective, ctx.workingDir));
+    return policy === null ? this.dispatchGuard?.(name, effective, ctx) ?? null : new Error(policy);
   }
 
   /**
@@ -302,7 +322,7 @@ export class ToolRegistry {
     ctx: ToolContext,
   ): Promise<CompressedToolResult> {
     const tool = this.get(name);
-    ctx = { ...ctx, organizationPolicy: createPolicyEvaluation(activePolicy(), ctx.workingDir) };
+    ctx = { ...ctx, maskToolOutput: text => maskSecrets(text, this.knownSecrets()), organizationPolicy: createPolicyEvaluation(activePolicy(), ctx.workingDir) };
     // An alias shape the tool reads (`argument-aliases.ts`: `os.fs.move`
     // `{paths, destination}`) is rewritten here, before any wrapper
     // (read scope) sees the call, and the result's last line says how
@@ -318,11 +338,13 @@ export class ToolRegistry {
       // before dispatch; anything that cannot be coerced is passed
       // through untouched so the tool reports its own error.
       const sourceArgs = coerceToolArgs(name, aliased?.args ?? args);
+      const shell = recoveredShellCall(name, sourceArgs);
+      if (shell) ctx = { ...ctx, recoveredShellCmd: shell.command };
       // Images are checked and loaded through the same real paths. Keep
       // the general filesystem tools' lexical-or-canonical scope contract.
       const vision = name === "vision.describe" ? resolveVisionReadPaths(sourceArgs, ctx.workingDir) : undefined;
       const reply = name === "reply" ? resolveReplyReadPaths(sourceArgs, ctx.workingDir) : undefined;
-      const runArgs = vision?.args ?? reply?.args ?? sourceArgs;
+      const runArgs = vision?.args ?? reply?.args ?? shell?.args ?? sourceArgs;
       if (reply) ctx = { ...ctx, replyReadPaths: reply.original };
       if (vision) ctx = { ...ctx, visionReadFiles: vision.files };
       const policy = ctx.organizationPolicy!.refusal(name, sourceArgs) ??
@@ -369,7 +391,7 @@ export class ToolRegistry {
     // the raw one, and the cloud promotion reads the framed copy too.
     const untrusted =
       tool.untrustedOutput ?? this.spilledUntrustedSource(name, args, ctx);
-    if (untrusted !== undefined) result = markUntrustedResult(result, untrusted);
+    if (untrusted !== undefined) result = markUntrustedResult(result, untrusted, tool.untrustedOutputBudget);
     const outside = untrusted ?? tool.externalSource;
     if (outside !== undefined) this.onUntrustedOutput?.(ctx.sessionId, outside);
     // ATO-586: an incognito chat leaves no full-output file in the temp folder.

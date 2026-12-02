@@ -1,8 +1,10 @@
+import { spawnSync } from "node:child_process";
+vi.mock("node:child_process", () => ({ spawnSync: vi.fn(() => ({ status: 0 })) }));
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 // @ts-expect-error -- plain .mjs script without declarations
 import { coreDirectories, criticalFiles, deferredFiles, externalCriticalFiles, supplementalFiles, scopeDrift, supplementalDrift, quarantinedGateFiles } from "./run-windows-core-tests.mjs";
 
@@ -12,7 +14,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 describe("Windows core gate scope", () => {
   it("runs the runtime CLI barrier, consent channel and real Job Object regressions", () => {
-    for (const file of ["src/cli/runtime-tool-boundary.test.ts", "src/http/tool-consent-channel.test.ts", "src/sandbox/tool-runner-registry.test.ts", "src/sandbox/tool-runner.test.ts"]) expect(externalCriticalFiles).toContain(file);
+    for (const file of ["src/cli/runtime-tool-boundary.test.ts", "src/http/tool-consent-channel.test.ts", "src/sandbox/tool-runner-registry.test.ts", "src/sandbox/tool-runner.test.ts", "src/sandbox/tool-runner-lifetime.test.ts", "src/sandbox/tool-runner-entry.test.ts"]) expect(externalCriticalFiles).toContain(file);
   });
   it("classifies every test file in its directories as critical or deferred", () => {
     expect(scopeDrift(root)).toEqual({ unclassified: [], missing: [], overlapping: [] });
@@ -60,6 +62,32 @@ describe("Windows core gate scope", () => {
       duplicated: ["src/missing.test.ts"],
       insideCore: [criticalFiles[0]],
     });
+  });
+
+  it("W40.2a R7 exports throughput tests as critical, never deferred or supplemental", () => {
+    const path = "src/tools/fusion/leg-speed.test.ts";
+    expect(criticalFiles).toContain(path);
+    expect(deferredFiles).not.toContain(path);
+    expect(supplementalFiles).not.toContain(path);
+  });
+
+  it("W40.2a R7 passes the whole throughput file to the actual gate subprocess", async () => {
+    const previous = process.argv[1];
+    vi.mocked(spawnSync).mockClear();
+    try {
+      process.argv[1] = join(root, "scripts", "run-windows-core-tests.mjs");
+      vi.resetModules();
+      // Execute the real entry point; intercept only the two Vitest processes.
+      // @ts-expect-error -- plain .mjs script without declarations
+      await import("./run-windows-core-tests.mjs");
+      expect(spawnSync).toHaveBeenCalledTimes(2);
+      const args = vi.mocked(spawnSync).mock.calls[0]?.[1];
+      expect(args).toContain("src/tools/fusion/leg-speed.test.ts");
+      expect(args).toContain("--maxWorkers=1");
+    } finally {
+      if (previous === undefined) delete process.argv[1];
+      else process.argv[1] = previous;
+    }
   });
 
   it("rejects quarantine of either a core or an additional regression", () => {

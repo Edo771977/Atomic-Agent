@@ -62,6 +62,48 @@ describe("fusion outcome log (ATO-949)", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  it.each([{ speedProviderId: "cloud" }, { speedIdentity: "a".repeat(64) }])("W40.2a R9 strips a half-written provenance pair %j without losing the legacy outcome", partial => {
+    const legacy = row({ at: 1, outputTokens: 42, role: "review", costUsd: 0.02 });
+    const parsed = parseOutcomeRow(JSON.stringify({ ...legacy, tokensPerSecond: 30, speedBasis: "decode", ...partial }));
+    expect(parsed).toEqual(legacy);
+  });
+
+  it.each([{ speedProviderId: "cloud" }, { speedIdentity: "a".repeat(64) }])("W40.2a R9 strips half-written provenance %j in real compaction", partial => {
+    const path = join(dir, "fusion-outcomes.jsonl");
+    const legacy = row({ at: 1, outputTokens: 42, role: "review", costUsd: 0.02 });
+    writeFileSync(path, `${JSON.stringify({ ...legacy, tokensPerSecond: 30, speedBasis: "decode", ...partial })}\n${"x".repeat(3_000)}\n`);
+    const log = new FusionOutcomeJournal({ path, maxBytes: 2_000 });
+    log.append(row({ at: 2 }));
+    expect(log.read()).toEqual([legacy, row({ at: 2 })]);
+    expect(readFileSync(path, "utf8")).not.toMatch(/speedProviderId|speedIdentity|speedBasis|tokensPerSecond/);
+  });
+
+  it("W40.2a R9 preserves legacy speeds without either new identity field", () => {
+    const legacy = row({ tokensPerSecond: 1 / 30, speedBasis: "request-wall" });
+    expect(parseOutcomeRow(JSON.stringify(legacy))).toEqual(legacy);
+  });
+
+  it("W40.2a R9 preserves a valid complete provenance pair", () => {
+    const complete = row({ tokensPerSecond: 1 / 30, speedBasis: "request-wall", speedProviderId: "cloud", speedIdentity: "a".repeat(64) });
+    expect(parseOutcomeRow(JSON.stringify(complete))).toEqual(complete);
+  });
+
+  it.each([{ synthetic: true }, "decode", "guessed", null, ["decode"]])("W40.2a R6 strips orphan speedBasis %j while preserving the legacy outcome", speedBasis => {
+    const legacy = row({ outputTokens: 42, role: "review", costUsd: 0.02 });
+    const parsed = parseOutcomeRow(JSON.stringify({ ...legacy, speedBasis }));
+    expect(parsed).toEqual(legacy);
+  });
+
+  it("W40.2a R6 removes orphan speed metadata during real journal compaction", () => {
+    const path = join(dir, "fusion-outcomes.jsonl");
+    const legacy = row({ at: 1, outputTokens: 42, role: "review", costUsd: 0.02 });
+    writeFileSync(path, `${JSON.stringify({ ...legacy, speedBasis: { synthetic: true } })}\n${"x".repeat(3_000)}\n`);
+    const log = new FusionOutcomeJournal({ path, maxBytes: 2_000 });
+    log.append(row({ at: 2 }));
+    expect(log.read()).toEqual([legacy, row({ at: 2 })]);
+    expect(readFileSync(path, "utf8")).not.toContain("speedBasis");
+  });
+
   it("sizes a task by its brief length and declared files", () => {
     expect(outcomeSize(200, 0)).toBe("small");
     expect(outcomeSize(1_499, 1)).toBe("small");

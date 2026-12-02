@@ -217,6 +217,7 @@ export const defaultGrammyBotFactory: BotFactory = async (token, hooks) => {
     const title = "title" in msg.chat ? msg.chat.title : undefined;
     const replyFrom = msg.reply_to_message?.from;
     const update: InboundTextUpdate = {
+      ...(msg.forward_origin || msg.via_bot || msg.sender_chat || msg.from?.is_bot ? { indirectSender: true } : {}),
       // The name fields feed the `[from]` identity line in a group.
       // Copied field by field (rather than spreading `gctx.from`) so
       // nothing else from the platform payload can drift into the

@@ -1,3 +1,4 @@
+import { assertOllamaCloudAdmission, isOllamaCloudRelay } from "../ollama/cloud-relay.js";
 import type { ProviderPrivacyConfig } from "../../../config/llm-config.js";
 import {
   AudioUnsupportedError,
@@ -37,7 +38,8 @@ import {
 } from "./openai-build-body.js";
 import { isNativeShapeRejection } from "./openai-native-messages.js";
 import { temperatureLessonFromError } from "./allowed-temperature.js";
-import { httpErrorClassification } from "./http-error-classification.js";
+import { httpErrorClassification, setHttpErrorClassification } from "./http-error-classification.js";
+import { markCommittedContextOverflow } from "../../reliability/request-size-evidence.js";
 import {
   rememberAllowedTemperature,
   rememberTemperatureForbidden,
@@ -63,7 +65,7 @@ import { normalizeOpenAiBaseUrl } from "./normalize-openai-base-url.js";
 import { openAiChatPathPrefix } from "./openai-chat-path.js";
 import type { ApiKeySource } from "./api-key-command.js";
 import { describeImageViaOpenAi } from "./openai-describe-image.js";
-import { isOllamaCloudHost } from "./think-tag-safe.js";
+import { needsThinkTagSafe } from "./think-tag-safe.js";
 import { describeAudioViaOpenAi } from "./openai-describe-audio.js";
 import { isAnthropicHost, isAnthropicModel } from "./prompt-cache-control.js";
 import { isLocalServerUrl } from "./local-server-url.js";
@@ -101,6 +103,8 @@ import {
 } from "../model-vision-rejections.js";
 
 export interface OpenAiProviderOptions {
+  modelMode?: "local" | "cloud" | undefined;
+  modelModes?: Readonly<Record<string, "local" | "cloud">> | undefined;
   privacy?: ProviderPrivacyConfig | undefined;
   id: string;
   baseUrl: string;
@@ -256,6 +260,7 @@ export class OpenAiProvider implements LlmProvider {
   readonly chatModelId: string | undefined;
   readonly supportsRequestBudget = true;
 
+  get textRequestBaseUrl(): string { return this.http.baseUrl; }
   get imageRequestBaseUrl(): string { return this.http.baseUrl; }
 
   private readonly http: OpenAiHttpDeps;
@@ -282,6 +287,7 @@ export class OpenAiProvider implements LlmProvider {
    */
   private readonly privacyShield: ProviderPrivacyConfig["shield"];
   private readonly localServer: boolean;
+  private readonly relaySettings: Pick<OpenAiProviderOptions, "providerKind" | "modelMode" | "modelModes">;
   /**
    * Sessions whose requests go out flat after the service rejected the
    * native layout (`"*"` for requests without a session id). Per
@@ -352,7 +358,12 @@ export class OpenAiProvider implements LlmProvider {
     this.messageShape = options.messageShape ?? "native";
     this.wire = options.wire;
     this.privacyShield = options.privacy?.shield;
-    this.localServer = isLocalServerUrl(options.baseUrl);
+    this.relaySettings = {
+      ...(options.providerKind ? { providerKind: options.providerKind } : {}),
+      modelMode: options.modelMode,
+      modelModes: { ...options.modelModes },
+    };
+    this.localServer = isLocalServerUrl(options.baseUrl) && !this.isRelay(options.baseUrl, options.defaultChatModel);
     this.bodyOptions = {
       nameEscape: (name) => this.toolCallAdapter.nameEscape(name),
       ...(options.providerKind ? { providerKind: options.providerKind } : {}),
@@ -365,8 +376,16 @@ export class OpenAiProvider implements LlmProvider {
         : {}),
       ...(isDeepSeekHost(options.baseUrl) ? { reasoningRequired: true } : {}),
       ...(isGeminiOpenAiCompatUrl(options.baseUrl) ? { thoughtSignatures: true } : {}),
-      // Ollama Cloud mangles literal thinking tags in content (issue #283).
-      ...(isOllamaCloudHost(options.baseUrl) ? { thinkTagSafe: true } : {}),
+      // Ollama Cloud mangles literal thinking tags in content (issue #283),
+      // also for a cloud model reached through a local daemon (ATO-2771).
+      ...(needsThinkTagSafe({
+        id: options.id,
+        baseUrl: options.baseUrl,
+        model: options.defaultChatModel,
+        kind: options.providerKind,
+      })
+        ? { thinkTagSafe: true }
+        : {}),
     };
     this.http = {
       baseUrl: normalizeOpenAiBaseUrl(options.baseUrl),
@@ -408,6 +427,28 @@ export class OpenAiProvider implements LlmProvider {
     return this.lastRateLimits === undefined
       ? result
       : { ...result, rateLimits: this.lastRateLimits };
+  }
+
+  private isRelay(url: string, model?: string): boolean {
+    const kind = this.relaySettings.providerKind;
+    return (kind === undefined || kind === "openai-compatible") && isOllamaCloudRelay(this.id, url, model);
+  }
+
+  private admittedRequest<T extends { beforeSend?: () => void }>(
+    request: T,
+    model: string,
+    media?: "image" | "audio",
+    mode?: CompletionRequest["modelMode"],
+    sessionId?: string,
+  ): T {
+    if (!this.isRelay(this.http.baseUrl, model)) return request;
+    const localOnly = mode && mode.source !== "legacy" ? mode.mode === "local" :
+      (this.relaySettings.modelModes?.[model] ?? this.relaySettings.modelMode) === "local";
+    const check = () => assertOllamaCloudAdmission({
+      providerId: this.id, daemonUrl: this.http.baseUrl, localOnly, ...(media ? { media } : {}), shield: this.privacyShield, sessionId,
+    });
+    check();
+    return { ...request, beforeSend: () => { request.beforeSend?.(); check(); } };
   }
 
   async complete(request: CompletionRequest): Promise<CompletionResult> {
@@ -475,6 +516,7 @@ export class OpenAiProvider implements LlmProvider {
         `openai-compatible provider "${this.name}" has no defaultChatModel configured`,
       );
     }
+    request = this.admittedRequest(request, model, undefined, request.modelMode, request.sessionId);
     // The body the response actually came from; see `OnOpenAiRequestBody`.
     let sentBody: Record<string, unknown> | undefined;
     // Privacy Shield (ATO-1081): one vault for the body and the reply.
@@ -894,6 +936,7 @@ export class OpenAiProvider implements LlmProvider {
         `openai-compatible provider "${this.name}" has no defaultChatModel configured`,
       );
     }
+    request = this.admittedRequest(request, model, undefined, request.modelMode, request.sessionId);
     let shape = this.shapeFor(request);
     // The request the body is built from: the caller's without the tools
     // this session already learned the server refuses (ATO-1443), until
@@ -1124,7 +1167,7 @@ export class OpenAiProvider implements LlmProvider {
         // loop classifies, carrying the generation id for the trace.
         const original = !committed ? schemaError : undefined;
         if (err instanceof OpenAiSseError) {
-          throw original ?? this.httpErrorFromSse(err, path);
+          throw original ?? this.httpErrorFromSse(err, path, committed);
         }
         if (!canReopenStream(err, committed, budget)) throw original ?? err;
         // Nothing to release here: the dead attempt's transport went
@@ -1215,8 +1258,8 @@ export class OpenAiProvider implements LlmProvider {
    * failure the rest of the runtime knows: a 5xx parks the turn like a
    * 5xx on the open would, and the generation id stays on it.
    */
-  private httpErrorFromSse(err: OpenAiSseError, path: string): OpenAiHttpError {
-    return new OpenAiHttpError(
+  private httpErrorFromSse(err: OpenAiSseError, path: string, committed: boolean): OpenAiHttpError {
+    const error = new OpenAiHttpError(
       `openai provider ${err.status ?? "stream"}: ${err.message}`,
       err.status,
       `${this.http.baseUrl}${path}`,
@@ -1232,6 +1275,14 @@ export class OpenAiProvider implements LlmProvider {
           : {}),
       },
     );
+    if (err.overflow !== undefined) {
+      if (committed) markCommittedContextOverflow(error);
+      setHttpErrorClassification(error, {
+        size: err.overflow, structuredOutput: false, toolSchema: null,
+        invalidSampling: null, nativeShape: false, localKind: null,
+      });
+    }
+    return error;
   }
 
   async health(): Promise<ProviderHealthResult> {
@@ -1279,6 +1330,7 @@ export class OpenAiProvider implements LlmProvider {
         `openai-compatible provider "${this.name}" has no defaultChatModel configured`,
       );
     }
+    request = this.admittedRequest(request, model, "image");
     try {
       return await describeImageViaOpenAi(
         this.http,
@@ -1293,7 +1345,7 @@ export class OpenAiProvider implements LlmProvider {
             ? { modelParams: this.bodyOptions.modelParams }
             : {}),
           ...(this.wire ? { wire: this.wire } : {}),
-          ...(this.bodyOptions.thinkTagSafe ? { thinkTagSafe: true } : {}),
+          ...(needsThinkTagSafe({ id: this.id, baseUrl: this.http.baseUrl, model, kind: this.relaySettings.providerKind }) ? { thinkTagSafe: true } : {}),
         },
       );
     } catch (error) {
@@ -1327,6 +1379,15 @@ export class OpenAiProvider implements LlmProvider {
     }
   }
 
+  checkAudioDestination(sessionId: string, localOnly: boolean): void {
+    const model = this.defaultChatModel;
+    if (!model || !this.isRelay(this.http.baseUrl, model)) return;
+    assertOllamaCloudAdmission({
+      providerId: this.id, daemonUrl: this.http.baseUrl, media: "audio", sessionId, shield: this.privacyShield,
+      localOnly: localOnly || (this.relaySettings.modelModes?.[model] ?? this.relaySettings.modelMode) === "local",
+    });
+  }
+
   async describeAudio(request: AudioRequest): Promise<VisionResult> {
     if (!this.capabilities.audio) {
       throw new AudioUnsupportedError(this.name);
@@ -1337,6 +1398,7 @@ export class OpenAiProvider implements LlmProvider {
         `openai-compatible provider "${this.name}" has no defaultChatModel configured`,
       );
     }
+    request = this.admittedRequest(request, model, "audio");
     return describeAudioViaOpenAi(
       this.http,
       model,

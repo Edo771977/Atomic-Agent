@@ -1,5 +1,9 @@
 import type { PptxBullet, PptxSlideSpec } from "./pptx-spec.js";
 import { checkNotesBudget } from "./pptx-budget.js";
+import { fitTable, tableArea, type TableFit } from "./pptx-table.js";
+import { bulletsThatFit, comparisonBulletsThatFit, comparisonSides, textAreaOf, timelineBulletsThatFit, twoColumnBulletsThatFit } from "./pptx-text-fit.js";
+import { timelineStep } from "./pptx-timeline.js";
+export { splitColumns } from "./pptx-text-fit.js";
 
 /**
  * Slide layouts for `os.fs.write_pptx` and the two pure decisions around
@@ -17,37 +21,22 @@ export const PPTX_LAYOUTS = [
   "big-number",
   "image-full",
   "chart",
+  "section",
+  "comparison",
+  "timeline",
+  "table",
 ] as const;
 export type PptxLayout = (typeof PPTX_LAYOUTS)[number];
-
-export interface TextCap {
-  /** Most bullets (any level) the layout shows. */
-  bullets: number;
-  /** Most characters of bullet text, all bullets together. */
-  chars: number;
-}
-
-/**
- * What each layout holds. `bullets` is narrower when a picture, table or
- * chart takes the right half. The numbers follow the usual 6x6 slide
- * rule of thumb at the master's 24 pt body size.
- */
-export const LAYOUT_TEXT_CAPS: Record<PptxLayout, TextCap> = {
-  title: { bullets: 0, chars: 0 },
-  bullets: { bullets: 6, chars: 600 },
-  "two-column": { bullets: 12, chars: 1_000 },
-  quote: { bullets: 0, chars: 0 },
-  "big-number": { bullets: 1, chars: 120 },
-  "image-full": { bullets: 0, chars: 0 },
-  chart: { bullets: 3, chars: 240 },
-};
-export const BULLETS_BESIDE_VISUAL_CAP: TextCap = { bullets: 5, chars: 300 };
 
 /** More top-level text than one column holds: auto layout splits it in two. */
 export const TWO_COLUMN_FROM = 7;
 /** A chart with more bullets than this keeps the half/half bullets layout. */
 const CHART_FOCUS_MAX_BULLETS = 3;
 const BIG_NUMBER_MAX_CHARS = 12;
+/** A table with at most this many bullets leads its slide (`table`); more keep the half/half bullets layout. */
+const TABLE_LED_MAX_BULLETS = 2;
+/** A timeline reads at a glance with three to six steps. */
+const TIMELINE_STEPS = { min: 3, max: 6 };
 
 /** "42%", "$1.2M", "3x", "10,000", "+18 pts", "~2.5bn": a headline that is one figure. */
 const NUMBER_LIKE =
@@ -65,18 +54,41 @@ export function isQuoteLike(text: string): boolean {
   return t.length >= 8 && QUOTE_OPEN.test(t) && QUOTE_CLOSE.test(t);
 }
 
-function hasVisual(slide: PptxSlideSpec): boolean {
+/** Every bullet a top-level step that starts with a date, quarter or step number. */
+export function isTimelineLike(bullets: readonly PptxBullet[]): boolean {
+  return (
+    bullets.length >= TIMELINE_STEPS.min &&
+    bullets.length <= TIMELINE_STEPS.max &&
+    bullets.every((b) => b.level === 0 && timelineStep(b.text)[0] !== "")
+  );
+}
+
+/** Exactly two top-level bullets (the sides), each with sub-points under it. */
+export function isComparisonLike(bullets: readonly PptxBullet[]): boolean {
+  const heads = bullets.flatMap((b, i) => (b.level === 0 ? [i] : []));
+  if (heads.length !== 2 || heads[0] !== 0) return false;
+  const second = heads[1]!;
+  return second > 1 && second < bullets.length - 1;
+}
+
+export function hasVisual(slide: PptxSlideSpec): boolean {
   return slide.image !== undefined || slide.table !== undefined || slide.chart !== undefined;
 }
 
-/** The layout a slide gets from its content alone. */
-export function pickLayout(slide: PptxSlideSpec): PptxLayout {
+/**
+ * The layout a slide gets from its content alone. `index` is its place
+ * in the deck: a slide of only a title after the first is a section
+ * header, the first is the deck's title slide.
+ */
+export function pickLayout(slide: PptxSlideSpec, index = 0): PptxLayout {
   const count = slide.bullets.length;
   if (slide.chart !== undefined) return count <= CHART_FOCUS_MAX_BULLETS ? "chart" : "bullets";
   if (slide.image !== undefined) return count === 0 ? "image-full" : "bullets";
-  if (slide.table !== undefined) return "bullets";
+  if (slide.table !== undefined) return count <= TABLE_LED_MAX_BULLETS ? "table" : "bullets";
   if (count <= 1 && isNumberLike(slide.title)) return "big-number";
-  if (count === 0) return isQuoteLike(slide.title) ? "quote" : "title";
+  if (count === 0) return isQuoteLike(slide.title) ? "quote" : index > 0 ? "section" : "title";
+  if (isTimelineLike(slide.bullets)) return "timeline";
+  if (isComparisonLike(slide.bullets)) return "comparison";
   const topLevel = slide.bullets.filter((b) => b.level === 0).length;
   if (count >= TWO_COLUMN_FROM && topLevel >= 2) return "two-column";
   return "bullets";
@@ -91,19 +103,21 @@ export function layoutFits(layout: PptxLayout, slide: PptxSlideSpec): boolean {
       return slide.image !== undefined;
     case "chart":
       return slide.chart !== undefined;
+    case "table":
+      return slide.table !== undefined;
+    case "comparison":
+      return !hasVisual(slide) && isComparisonLike(slide.bullets);
+    case "timeline":
+      return !hasVisual(slide) && slide.bullets.length > 0 && slide.bullets.every((b) => b.level === 0);
     default:
       return !hasVisual(slide);
   }
 }
 
 /** The model's layout when it fits the content, otherwise the automatic one. */
-export function resolveLayout(slide: PptxSlideSpec): PptxLayout {
+export function resolveLayout(slide: PptxSlideSpec, index = 0): PptxLayout {
   const asked = slide.layout;
-  return asked !== undefined && layoutFits(asked, slide) ? asked : pickLayout(slide);
-}
-
-export function textCap(layout: PptxLayout, slide: PptxSlideSpec): TextCap {
-  return layout === "bullets" && hasVisual(slide) ? BULLETS_BESIDE_VISUAL_CAP : LAYOUT_TEXT_CAPS[layout];
+  return asked !== undefined && layoutFits(asked, slide) ? asked : pickLayout(slide, index);
 }
 
 /** Bullets as notes lines, two spaces per level, the way the model wrote them. */
@@ -122,47 +136,86 @@ export interface FittedSlide {
 /**
  * Keep the bullets the layout holds, in order, and move the rest to the
  * end of the speaker notes, so nothing is lost and nothing spills off
- * the slide. The first bullet stays whenever the layout shows bullets at
+ * the slide. What it holds is measured (`pptx-text-fit.ts`, ATO-2444):
+ * the text's wrapped lines in the layout's text area, not a character
+ * count. The first bullet stays whenever the layout shows bullets at
  * all (the body's autofit shrinks one long line rather than leave the
  * slide empty).
  */
 export function fitSlideText(slide: PptxSlideSpec, layout: PptxLayout): FittedSlide {
+  return applyTextFit(slide, selectBulletFit(slide, layout));
+}
+
+type BulletFit = [kept: PptxBullet[], overflow: PptxBullet[], noteBullets?: PptxBullet[]];
+
+function selectBulletFit(slide: PptxSlideSpec, layout: PptxLayout): BulletFit {
+  return layout === "comparison" ? fitComparison(slide) : fitInOrder(slide, layout);
+}
+
+function applyTextFit(slide: PptxSlideSpec, [kept, overflow, noteBullets = overflow]: BulletFit): FittedSlide {
   checkNotesBudget(slide.notes);
-  const cap = textCap(layout, slide);
-  let keep = 0;
-  let chars = 0;
-  for (const bullet of slide.bullets) {
-    if (keep >= cap.bullets) break;
-    if (keep > 0 && chars + bullet.text.length > cap.chars) break;
-    chars += bullet.text.length;
-    keep += 1;
-  }
-  const overflow = slide.bullets.slice(keep);
   if (overflow.length === 0) return { slide, moved: 0 };
-  const extra = `${MOVED_NOTES_HEADING}\n${bulletLines(overflow)}`;
+  const extra = `${MOVED_NOTES_HEADING}\n${bulletLines(noteBullets)}`;
   const notes = slide.notes === undefined ? extra : `${slide.notes}\n\n${extra}`;
   checkNotesBudget(notes);
-  return { slide: { ...slide, bullets: slide.bullets.slice(0, keep), notes }, moved: overflow.length };
+  return { slide: { ...slide, bullets: kept, notes }, moved: overflow.length };
+}
+
+function fitInOrder(slide: PptxSlideSpec, layout: PptxLayout): [PptxBullet[], PptxBullet[]] {
+  const area = textAreaOf(layout, hasVisual(slide));
+  const keep = layout === "two-column" ? twoColumnBulletsThatFit(slide)
+    : layout === "timeline" ? timelineBulletsThatFit(slide)
+    : area === null ? 0 : bulletsThatFit(slide, area);
+  return [slide.bullets.slice(0, keep), slide.bullets.slice(keep)];
+}
+
+/** Each side fitted in its own column; what a side cannot hold goes to the notes, left side first. */
+function fitComparison(slide: PptxSlideSpec): [PptxBullet[], PptxBullet[], PptxBullet[]] {
+  const [left, right] = comparisonSides(slide.bullets);
+  const [keepLeft, keepRight] = comparisonBulletsThatFit(slide);
+  const overflowLeft = left.slice(keepLeft), overflowRight = right.slice(keepRight);
+  return [
+    [...left.slice(0, keepLeft), ...right.slice(0, keepRight)],
+    [...overflowLeft, ...overflowRight],
+    // Headings preserve side association without counting as moved points.
+    [...(overflowLeft.length > 0 ? [left[0]!, ...overflowLeft] : []),
+      ...(overflowRight.length > 0 ? [right[0]!, ...overflowRight] : [])],
+  ];
 }
 
 export interface LaidOutSlide extends FittedSlide {
   layout: PptxLayout;
+  tableFit?: TableFit;
 }
 
 /** Layout chosen, text fitted, and the slide stamped with the layout it renders with. */
-export function layoutSlide(slide: PptxSlideSpec): LaidOutSlide {
-  const layout = resolveLayout(slide);
-  const fitted = fitSlideText(slide, layout);
+export function layoutSlide(slide: PptxSlideSpec, index = 0): LaidOutSlide {
+  const layout = resolveLayout(slide, index);
+  const fit = selectBulletFit(slide, layout);
+  // A comparison with a side that lost all its points to the notes is
+  // no longer two sides: it falls back to plain bullets, so what is drawn
+  // and what is reported (`layouts`, the slide's progress) agree. A timeline
+  // without a retained step also falls back. Only the chosen fit writes notes.
+  if (!layoutFits(layout, { ...slide, bullets: fit[0] })) {
+    const plain = fitSlideText(slide, "bullets");
+    return { layout: "bullets", moved: plain.moved, slide: { ...plain.slide, layout: "bullets" } };
+  }
+  if (slide.table !== undefined) {
+    const area = tableArea(layout === "table", fit[0].length > 0 || slide.subtitle !== undefined);
+    const tableFit = fitTable(slide.table, area);
+    if (tableFit !== undefined) {
+      const fitted = applyTextFit(slide, fit);
+      return { ...fitted, layout, slide: { ...fitted.slide, layout }, tableFit };
+    }
+
+    // Keep an oversized grid in notes as one JSON array per row, retaining
+    // column order, empty cells, and cell contents (including line breaks).
+    const { table, notes, ...text } = slide;
+    const grid = `Table rows (JSON):\n${table.map(row => JSON.stringify(row)).join("\n")}`;
+    const plain = fitSlideText({ ...text, notes: notes === undefined ? grid : `${notes}\n\n${grid}` }, "bullets");
+    return { ...plain, layout: "bullets", slide: { ...plain.slide, layout: "bullets" } };
+  }
+  const fitted = applyTextFit(slide, fit);
   return { layout, moved: fitted.moved, slide: { ...fitted.slide, layout } };
 }
 
-/**
- * Two columns of bullets: the split lands on a top-level bullet at or
- * after the middle, so a sub-point stays with its parent.
- */
-export function splitColumns(bullets: readonly PptxBullet[]): [PptxBullet[], PptxBullet[]] {
-  const middle = Math.ceil(bullets.length / 2);
-  let at = bullets.findIndex((b, i) => i >= middle && b.level === 0);
-  if (at <= 0) at = middle;
-  return [bullets.slice(0, at), bullets.slice(at)];
-}

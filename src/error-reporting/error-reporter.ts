@@ -1,9 +1,11 @@
 import { isBrokenPipeError } from "./broken-pipe.js";
 import { isFusionStopError } from "./fusion-stop.js";
+import { isPersonRefusal } from "./person-refusal.js";
 import { isLoopbackPeerGone, socketErrorTags } from "./socket-error.js";
 import { survivesLoopbackReset } from "./loopback-reset.js";
 import type { LoopbackResetPolicy } from "./loopback-reset.js";
 import { scrubError } from "./error-scrubber.js";
+import { isExpectedSubscriptionCliFailure } from "./subscription-cli-expected.js";
 import type { LlmFailureContext } from "./llm-failure-tags.js";
 import type { SentryClient } from "./sentry-client.js";
 
@@ -68,6 +70,9 @@ export function captureError(
   // a replacement, a hand-back) is not a defect, and the rows already
   // say why (ATO-1677).
   if (isFusionStopError(err)) return;
+  // A signed-out Claude Code or Codex, a spent plan limit, or a plan
+  // without the CLI: the account's state, told in chat (ATO-2417).
+  if (opts.source === "llm_failure" && isExpectedSubscriptionCliFailure(err)) return;
   const error =
     err instanceof Error
       ? err
@@ -76,6 +81,7 @@ export function captureError(
         });
   const scrubbed = scrubError(error, opts);
   if (scrubbed.category === "cancelled") return;
+  if (isPersonRefusal(scrubbed)) return;
   if (isGlobalSource(opts.source)) {
     const socketTags = socketErrorTags(err);
     if (socketTags !== undefined) scrubbed.socketTags = socketTags;

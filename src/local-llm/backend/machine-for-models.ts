@@ -14,14 +14,18 @@
 import { statfs } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
-import { cpus, totalmem } from "node:os";
+import { cpus, freemem, totalmem } from "node:os";
 
 import type { MachineForModels } from "../catalog/model-upgrade.js";
 import type { ManagedEngine } from "../core/core-state.js";
 import { resolveGpuBudgetGb } from "./gpu-memory-budget.js";
 import { marketedRamGb } from "./host-ram.js";
 import { estimateMemoryBandwidth } from "./memory-bandwidth.js";
-import { pickBestDevice, type GpuDevice } from "./gpu-devices.js";
+import { pickBestDevice, resolveManagedDevice, sharesSystemMemory, type GpuDevice } from "./gpu-devices.js";
+import { readCoreBackend } from "../core/core-state.js";
+import { cpuMoeBackendIdentity } from "../core/core-moe-backend.js";
+import { coreBackendSpawn } from "../core/core-backend-env.js";
+import { probeDevices } from "./gpu-devices.js";
 import { probeManagedDevices } from "./managed-devices.js";
 import { probeNvidiaVramMiB } from "./nvidia-smi-vram.js";
 
@@ -32,9 +36,13 @@ export interface ProbeMachineInput {
   engine?: ManagedEngine;
   /** `config.localModels.managed.device`. */
   configuredDevice?: string;
+  /** A nonempty managed tensorSplit keeps all devices visible on auto. */
+  multiGpu?: boolean;
   platform?: NodeJS.Platform;
   /** Seams for tests. */
   totalRamBytes?: number;
+  freeRamBytes?: number;
+  measureExpertMemory?: boolean;
   listDevices?: () => Promise<{ devices: GpuDevice[]; error: string | null }>;
   nvidiaVramMiB?: () => Promise<number | null>;
   freeDiskBytes?: (path: string) => Promise<number | null>;
@@ -82,8 +90,15 @@ export async function probeMachineForModels(
     };
   }
 
-  const probe = await (input.listDevices ??
-    (() => probeManagedDevices(input.dataDir, input.engine)))().catch(
+  const measureExperts = input.engine === "atomic-core" && input.measureExpertMemory === true;
+  const backend = measureExperts ? readCoreBackend(input.dataDir) : null;
+  const identity = backend ? cpuMoeBackendIdentity(input.dataDir, backend) : null;
+  const readDevices = input.listDevices ?? (() => {
+    if (!measureExperts) return probeManagedDevices(input.dataDir, input.engine);
+    if (!backend || !identity) return Promise.resolve({ devices: [], error: "No verified backend for expert placement" });
+    return probeDevices(backend.binary, coreBackendSpawn(backend.binary));
+  });
+  const probe = await readDevices().catch(
     (err: unknown) => ({
       devices: [] as GpuDevice[],
       error: err instanceof Error ? err.message : String(err),
@@ -91,26 +106,30 @@ export async function probeMachineForModels(
   );
   if (probe.error === null) {
     const budget = resolveGpuBudgetGb({
-      platform,
-      totalRamBytes,
-      devices: probe.devices,
-      configuredDevice: input.configuredDevice,
+      platform, totalRamBytes, devices: probe.devices, configuredDevice: input.configuredDevice,
     });
-    // The engine answered: no real GPU in its list means the CPU runs it.
     const bestId = pickBestDevice(probe.devices);
     const cpuOnly = bestId === null;
-    const target =
-      input.configuredDevice && input.configuredDevice !== "auto"
-        ? input.configuredDevice
-        : bestId;
+    const capacityDevice = input.configuredDevice && input.configuredDevice !== "auto" ? input.configuredDevice : bestId;
+    // The catalog uses installed capacity for its ordinary picks. Only expert
+    // placement requires current headroom on one device actually pinned by the launch.
+    const placementDevice = identity && backend ? await resolveManagedDevice(backend.binary, input.configuredDevice, {
+      multiGpu: input.multiGpu, listDevices: async () => probe.devices,
+    }) : undefined;
+    const gpu = probe.devices.find(d => d.id === placementDevice);
+    const freeRam = input.freeRamBytes ?? freemem();
+    const expertMemory = identity && gpu && !sharesSystemMemory(gpu) && gpu.freeMemMiB > 0 && gpu.totalMemMiB >= gpu.freeMemMiB &&
+      Number.isFinite(freeRam) && freeRam > 0 && cpuMoeBackendIdentity(input.dataDir) === identity
+      ? { ramGb: freeRam / BYTES_PER_GB, gpuGb: gpu.freeMemMiB * 1024 ** 2 / BYTES_PER_GB } : undefined;
     return {
+      ...(expertMemory ? { expertMemory } : {}),
       ramGb,
       gpuBudgetGb: budget,
       freeDiskGb,
       cpuOnly,
       bandwidth: estimateMemoryBandwidth({
         platform,
-        gpuDescription: probe.devices.find((d) => d.id === target)?.description,
+        gpuDescription: probe.devices.find((d) => d.id === capacityDevice)?.description,
         hasGpu: !cpuOnly && budget !== null,
       }),
     };
