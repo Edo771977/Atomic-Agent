@@ -52,12 +52,12 @@ describe("TaskStore task board attempt", () => {
     });
     store.close();
     store = open();
-    const thread = store.listBoardComments(card.id, BOARD_COMMENTS_KEPT_PER_TASK + 3);
+    const thread = store.listBoardComments(card.id, () => true, BOARD_COMMENTS_KEPT_PER_TASK + 3);
     expect(thread).toHaveLength(BOARD_COMMENTS_KEPT_PER_TASK);
-    expect(thread[0]).toMatchObject({ author: "agent", text: "c202" });
-    expect(thread.at(-1)?.text).toBe("c3");
+    expect(thread?.[0]).toMatchObject({ author: "agent", text: "c202" });
+    expect(thread?.at(-1)?.text).toBe("c3");
     birthId = "birth-replacement";
-    expect(store.listBoardComments(card.id)).toEqual([]);
+    expect(store.listBoardComments(card.id, () => true)).toEqual([]);
   });
 
   it("requires the actual claim object, activated once, and abort revokes it", async () => {
@@ -73,7 +73,7 @@ describe("TaskStore task board attempt", () => {
       abort.abort();
       expect(store.applyBoardAction(attempt, comment)).toBeNull();
     });
-    expect(store.listBoardComments(card.id)).toHaveLength(1);
+    expect(store.listBoardComments(card.id, () => true)).toHaveLength(1);
   });
 
   it("rejects a claim settled by another writer before mutating the lane", async () => {
@@ -85,7 +85,7 @@ describe("TaskStore task board attempt", () => {
         other.markCompleted(card.id);
         expect(store.applyBoardAction(attempt, { kind: "block", text: "waiting" })).toBeNull();
       });
-      expect(store.listBoardComments(card.id)).toEqual([]);
+      expect(store.listBoardComments(card.id, () => true)).toEqual([]);
       expect(store.boardCards().find(row => row.task.id === card.id)?.lane).toBe("done");
     } finally { other.close(); }
   });
@@ -101,7 +101,7 @@ describe("TaskStore task board attempt", () => {
         expect(store.applyBoardAction(attempt, { kind: "review", text: "check" })).toBeNull();
       });
       expect(store.boardCards().find(row => row.task.id === card.id)?.lane).toBe("doing");
-      expect(store.listBoardComments(card.id)).toEqual([]);
+      expect(store.listBoardComments(card.id, () => true)).toEqual([]);
     } finally { writer.close(); }
   });
 
@@ -109,7 +109,7 @@ describe("TaskStore task board attempt", () => {
     incognito = true;
     const card = start();
     expect(store.createBoardAttempt(card, "chat", birthId, new AbortController().signal)).toBeUndefined();
-    expect(store.listBoardComments(card.id)).toEqual([]);
+    expect(store.listBoardComments(card.id, () => true)).toBeNull();
   });
 });
 

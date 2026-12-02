@@ -41,7 +41,7 @@ export class TaskBoardComments {
     full: Database.Statement;
   };
 
-  constructor(db: Database.Database) {
+  constructor(db: Database.Database, create: boolean) {
     try {
       const prepare = () => ({
         insert: db.prepare(`
@@ -65,6 +65,8 @@ export class TaskBoardComments {
           ('task_board_comments', 'task_board_comments_subject',
            'task_board_comments_task_deleted', 'task_board_comments_task_rebound')
       `).get() as { count: number };
+      this.unavailable = null;
+      if (schema.count !== 4 && !create) return;
       this.statements = schema.count === 4 ? prepare() : db.transaction(() => {
         db.exec(`
           CREATE TABLE IF NOT EXISTS task_board_comments (
@@ -83,7 +85,6 @@ export class TaskBoardComments {
         `);
         return prepare();
       }).immediate();
-      this.unavailable = null;
     } catch (error) {
       this.unavailable = error instanceof Error ? error.message : String(error);
     }

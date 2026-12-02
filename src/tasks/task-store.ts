@@ -65,6 +65,12 @@ import {
 /** Delivered file events are deduplicated for one day, not forever. */
 export const FILE_TRIGGER_RECEIPT_TTL_MS = 24 * 60 * 60 * 1000;
 
+function sameBoardTarget(expected: BoardTarget, current: BoardTarget | null): boolean {
+  return current !== null && current.taskId === expected.taskId &&
+    current.taskCreatedAt === expected.taskCreatedAt && current.sessionId === expected.sessionId &&
+    current.birthId === expected.birthId;
+}
+
 export interface TaskStoreOptions {
   dbFile: string;
   boardAttemptsEnabled?: boolean;
@@ -238,7 +244,7 @@ export class TaskStore {
   /** Lane, note and assignee of each card on the task board (ATO-2257). */
   private readonly board: TaskBoard;
   /** Each card's comment history (ATO-2497). */
-  private readonly boardComments?: TaskBoardComments;
+  private readonly boardComments: TaskBoardComments;
   private readonly boardClaims?: TaskBoardClaims;
   private readonly boardClaimRecords = new WeakMap<TaskRecord, { target: BoardTarget; runId: string }>();
   private readonly boardAttempts = new WeakMap<TaskBoardAttempt, { target: BoardTarget; runId: string }>();
@@ -285,10 +291,8 @@ export class TaskStore {
       this.dbIdentity = databaseIdentity(options.dbFile);
       this.runLog = new TaskRunLog(this.db);
       this.board = new TaskBoard(this.db);
-      if (options.boardAttemptsEnabled === true) {
-        this.boardClaims = new TaskBoardClaims(this.db);
-        this.boardComments = new TaskBoardComments(this.db);
-      }
+      if (options.boardAttemptsEnabled === true) this.boardClaims = new TaskBoardClaims(this.db);
+      this.boardComments = new TaskBoardComments(this.db, options.boardAttemptsEnabled === true);
       ensureFileTriggerSchema(this.db);
       this.pruneFileTriggerClaims();
 
@@ -926,9 +930,7 @@ export class TaskStore {
       const target = this.boardIdentity(task, scope?.allows);
       if (task === null || target === null) return null;
       const expected = scope?.expected;
-      if (expected !== undefined && (expected.taskId !== target.taskId ||
-          expected.taskCreatedAt !== target.taskCreatedAt || expected.sessionId !== target.sessionId ||
-          expected.birthId !== target.birthId)) return null;
+      if (expected !== undefined && !sameBoardTarget(expected, target)) return null;
       const entry = this.board.set(target, validateBoardPatch(patch), now);
       return buildBoardCards([task], new Map(entry ? [[id, entry]] : []))[0] ?? null;
     }).immediate();
@@ -979,7 +981,7 @@ export class TaskStore {
   applyBoardAction(attempt: TaskBoardAttempt, input: BoardCommentInput, now = Date.now()): BoardComment | null {
     const claim = this.boardAttempts.get(attempt);
     const comments = this.boardComments;
-    if (!claim || !comments || comments.unavailable !== null || this.board.unavailable !== null) return null;
+    if (!claim || comments.unavailable !== null || this.board.unavailable !== null) return null;
     const { target } = claim;
     const { kind } = input;
     if (kind !== "review" && kind !== "block" && kind !== "comment") return null;
@@ -998,12 +1000,18 @@ export class TaskStore {
     } catch { return null; }
   }
 
-  /** Scoped to the current card birth, for an already authorized board reader. */
-  listBoardComments(id: string, limit = 50): BoardComment[] {
+  /** Read an authorized card's thread from one task snapshot and recheck its live session. */
+  listBoardComments(id: string, allows: (task: TaskRecord) => boolean, limit = 50): BoardComment[] | null {
     try {
-      const target = this.boardIdentity(this.get(id));
-      return target ? this.boardComments?.list(target, limit) ?? [] : [];
-    } catch { return []; }
+      return this.db.transaction(() => {
+        const task = this.get(id);
+        const target = this.boardIdentity(task, allows);
+        if (!target || this.boardComments.unavailable !== null) return null;
+        const comments = this.boardComments.list(target, limit);
+        const current = this.boardIdentity(task, allows);
+        return sameBoardTarget(target, current) ? comments : null;
+      })();
+    } catch { return null; }
   }
 
   /** Remove a claimed incognito task whose session is missing, including its run log. */

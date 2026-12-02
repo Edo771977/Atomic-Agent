@@ -59,7 +59,7 @@ describe("board card tools", () => {
       expect(result.status, name).toBe("error");
       expect(result.details.notRunningTask, name).toBe(true);
     }
-    expect(store.listBoardComments(t.id)).toEqual([]);
+    expect(store.listBoardComments(t.id, () => true)).toEqual([]);
   });
 
   it("rejects a target override while a different card is running in the same chat", async () => {
@@ -69,8 +69,8 @@ describe("board card tools", () => {
       expect((await call("tasks.block", { reason: "pending review", taskId: other.id })).status).toBe("error");
       expect((await call("tasks.comment", { text: "own card" })).status).toBe("ok");
     });
-    expect(store.listBoardComments(other.id)).toEqual([]);
-    expect(store.listBoardComments(card.id)).toHaveLength(1);
+    expect(store.listBoardComments(other.id, () => true)).toEqual([]);
+    expect(store.listBoardComments(card.id, () => true)).toHaveLength(1);
   });
 
   it("request_review moves the running card to Review and records the note", async () => {
@@ -79,13 +79,13 @@ describe("board card tools", () => {
     expect(result.status).toBe("ok");
     expect(lane(t.id)).toBe("review");
     expect(store.get(t.id)?.status).toBe("running");
-    expect(store.listBoardComments(t.id)[0]).toMatchObject({ author: "agent", kind: "review", text: "check section 2" });
+    expect(store.listBoardComments(t.id, () => true)?.[0]).toMatchObject({ author: "agent", kind: "review", text: "check section 2" });
   });
 
   it("request_review without a note still leaves a line in the history", async () => {
     const t = startTask();
     await turn(t, () => call("tasks.request_review", {}));
-    expect(store.listBoardComments(t.id)[0]).toMatchObject({ kind: "review", text: "Ready for review." });
+    expect(store.listBoardComments(t.id, () => true)?.[0]).toMatchObject({ kind: "review", text: "Ready for review." });
   });
 
   it("block needs a reason, then moves the card to Blocked with it", async () => {
@@ -99,7 +99,7 @@ describe("board card tools", () => {
     const blocked = await call("tasks.block", { reason: "the API key is rejected" });
     expect(blocked.status).toBe("ok");
     expect(lane(t.id)).toBe("blocked");
-    expect(store.listBoardComments(t.id)[0]).toMatchObject({ kind: "block", text: "the API key is rejected" });
+    expect(store.listBoardComments(t.id, () => true)?.[0]).toMatchObject({ kind: "block", text: "the API key is rejected" });
     });
   });
 
@@ -110,7 +110,7 @@ describe("board card tools", () => {
     expect(empty.status).toBe("error");
     await call("tasks.comment", { text: "halfway there" });
     expect(lane(t.id)).toBe("doing");
-    expect(store.listBoardComments(t.id).map((c) => c.text)).toEqual(["halfway there"]);
+    expect(store.listBoardComments(t.id, () => true)?.map((c) => c.text)).toEqual(["halfway there"]);
     });
   });
 });

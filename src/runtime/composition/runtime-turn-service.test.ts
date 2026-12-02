@@ -335,7 +335,7 @@ describe("runtime turn ownership recipes", () => {
       });
       expect((await runner.runOne(card.id))?.status).toBe("completed");
       expect(store.boardCards().find(row => row.task.id === card.id)?.lane).toBe("blocked");
-      expect(store.listBoardComments(card.id)[0]?.text).toBe("Pending a review");
+      expect(store.listBoardComments(card.id, () => true)?.[0]?.text).toBe("Pending a review");
     } finally { store.close(); }
   });
 

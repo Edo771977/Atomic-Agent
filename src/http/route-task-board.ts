@@ -13,13 +13,14 @@ import {
   type TaskRecord,
 } from "../tasks/index.js";
 
+const BOARD_COMMENT_READ_LIMIT = 50;
 const BOARD_PATCH_FIELDS: ReadonlySet<string> = new Set(["lane", "note", "assignee"]);
 
 function owner(ctx: HandlerContext): boolean {
   return typeof ctx.apiKey === "string" && ctx.caller?.role === "owner" && !ctx.caller.launch;
 }
 
-function mayEdit(ctx: HandlerContext): boolean {
+function mayAccessCard(ctx: HandlerContext): boolean {
   if (owner(ctx)) return true;
   if (typeof ctx.apiKey !== "string" || ctx.caller?.role !== "admin" || ctx.caller.launch) return false;
   try { return ctx.stillAuthorized?.() === true; } catch { return false; }
@@ -66,10 +67,49 @@ export function createTaskBoardHandler(): HttpHandler {
   };
 }
 
+/** An operator-requested thread for one authorized card. */
+export function createTaskBoardCommentsHandler(): HttpHandler {
+  return async (req, res, ctx) => {
+    if (!mayAccessCard(ctx)) {
+      sendError(res, 403, noScope());
+      return;
+    }
+    if (!ctx.runtime.config.tasks.enabled) {
+      sendError(res, 404, openaiError("tasks subsystem disabled"));
+      return;
+    }
+    const id = ctx.params.id;
+    if (!id) {
+      sendError(res, 400, openaiError("task id is required"));
+      return;
+    }
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const limitParam = url.searchParams.get("limit");
+    const requested = limitParam === null ? BOARD_COMMENT_READ_LIMIT : Number(limitParam);
+    if ((limitParam !== null && !/^[0-9]+$/.test(limitParam)) ||
+        !Number.isSafeInteger(requested) || requested < 1) {
+      sendError(res, 400, openaiError("limit must be a positive integer"));
+      return;
+    }
+    const allows = (task: TaskRecord) => !res.destroyed && mayAccessCard(ctx) && mayExpose(ctx, task);
+    const comments = ctx.runtime.taskStore.listBoardComments(id, allows, Math.min(requested, BOARD_COMMENT_READ_LIMIT));
+    if (res.destroyed) return;
+    if (!mayAccessCard(ctx)) {
+      sendError(res, 403, noScope());
+      return;
+    }
+    if (comments === null) {
+      sendError(res, 404, notFound());
+      return;
+    }
+    sendJson(res, 200, { comments }, { "cache-control": "no-store" });
+  };
+}
+
 /** A lane, plain-text note or display assignee update. The queue stays untouched. */
 export function createUpdateTaskBoardCardHandler(): HttpHandler {
   return async (req, res, ctx) => {
-    if (!mayEdit(ctx)) {
+    if (!mayAccessCard(ctx)) {
       sendError(res, 403, noScope());
       return;
     }
@@ -83,7 +123,7 @@ export function createUpdateTaskBoardCardHandler(): HttpHandler {
       return;
     }
     const store = ctx.runtime.taskStore;
-    const allows = (task: TaskRecord): boolean => !res.destroyed && mayEdit(ctx) && mayExpose(ctx, task);
+    const allows = (task: TaskRecord): boolean => !res.destroyed && mayAccessCard(ctx) && mayExpose(ctx, task);
     const expected = store.boardTarget(id, allows);
     if (expected === null) {
       sendError(res, 404, notFound());
@@ -106,7 +146,7 @@ export function createUpdateTaskBoardCardHandler(): HttpHandler {
       return;
     }
     if (res.destroyed) return;
-    if (!mayEdit(ctx)) {
+    if (!mayAccessCard(ctx)) {
       sendError(res, 403, noScope());
       return;
     }
