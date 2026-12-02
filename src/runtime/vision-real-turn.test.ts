@@ -184,11 +184,14 @@ describe("vision through a real runTurn and HTTP transport", () => {
     const imageCalls = traffic.filter(body => JSON.stringify(body.messages ?? []).includes("image_url"));
     expect(traffic.filter(body => body.tools?.length).every(body => body.model === "vis-2")).toBe(true);
     expect(imageCalls.map(body => body.model)).toEqual(["vis-2"]);
-    // This suite uses the real current catalog, separately from the historical
-    // parity fixture. Check the entire native tool payload on both transports.
+    // Check the whole wire payload for an ordinary turn against today's
+    // registered catalog. Only a turn with an attested task owns these tools.
+    const boardTools = new Set(["tasks.block", "tasks.comment", "tasks.request_review"]);
+    expect(runtime.toolDescriptors.filter(tool => boardTools.has(tool.name)).map(tool => tool.name).sort())
+      .toEqual([...boardTools]);
     const textCalls = traffic.filter(body => body.tools?.length);
     expect(textCalls.length).toBeGreaterThan(0);
-    const expectedTools = descriptorsToOpenAiTools(runtime.toolDescriptors);
+    const expectedTools = descriptorsToOpenAiTools(runtime.toolDescriptors.filter(tool => !boardTools.has(tool.name)));
     for (const body of textCalls) expect(JSON.stringify(body.tools)).toBe(JSON.stringify(expectedTools));
     const pptx = DEFAULT_TOOL_DESCRIPTORS.find(tool => tool.name === "os.fs.write_pptx")!;
     const wirePptx = expectedTools.find(tool => (tool.function as { name?: string }).name === "os__fs__write_pptx")!;

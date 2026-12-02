@@ -1,3 +1,6 @@
+import { TASK_BOARD_LIFECYCLE_SCHEMA } from "./task-board-lifecycle.js";
+import { TASK_BOARD_EXECUTION_SCHEMA } from "./task-board-deps.js";
+
 /**
  * SQLite schema for the durable task queue. Lives in its own file
  * (`<stateDir>/tasks.sqlite`) — separate from `sessions.sqlite` and
@@ -11,7 +14,7 @@
  * `applyMigrations` with a new step. The `schema_meta` table records
  * the version actually present on disk so upgrades are idempotent.
  */
-export const TASK_SCHEMA_VERSION = 4 as const;
+export const TASK_SCHEMA_VERSION = 6 as const;
 
 const BASE_SCHEMA = `
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -107,6 +110,17 @@ export function applyMigrations(db: TaskDatabaseLike): void {
   }
   if (current < 4) {
     db.exec(V4_MIGRATION);
+  }
+  if (current < 5) {
+    db.exec(TASK_BOARD_EXECUTION_SCHEMA);
+    db.prepare("SELECT task_id, task_created_at, session_id, birth_id, valid FROM task_board_execution");
+    db.prepare("SELECT task_id, depends_on, depends_on_created_at, valid FROM task_board_deps");
+    db.prepare("SELECT task_id, started_at, attempts FROM task_board_claim_tickets");
+  }
+  if (current < 6) {
+    db.exec(TASK_BOARD_LIFECYCLE_SCHEMA);
+    db.prepare("SELECT task_id, task_created_at, session_id, birth_id, streak FROM task_board_lifecycle");
+    db.prepare("SELECT task_id, run_id FROM task_board_block_intents");
   }
   if (current === TASK_SCHEMA_VERSION) return;
   db.prepare(

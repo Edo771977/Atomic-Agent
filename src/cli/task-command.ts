@@ -18,6 +18,7 @@ import {
   handleResume,
   handleRuns,
 } from "./task-pause-command.js";
+import { TASK_BOARD_COMMANDS, TASK_BOARD_HELP, taskBoardCommand } from "./task-board-command.js";
 import { taskHeartbeatCommand } from "./task-heartbeat-command.js";
 
 const HELP =
@@ -60,6 +61,7 @@ const HELP =
     "                            date alone (YYYY-MM-DD) is midnight UTC.",
     "  cancel <id>               Move a task to 'cancelled' (idempotent on terminal rows)",
     ...TASK_PAUSE_HELP,
+    ...TASK_BOARD_HELP,
     "  run [<id>|--all-pending] [--session <id>]",
     "                            Manually drain — single task by id, or every pending row",
     "                            (optionally scoped to one session)",
@@ -86,6 +88,7 @@ export async function taskCommand(args: string[]): Promise<number> {
     process.stdout.write(HELP);
     return 0;
   }
+  if (TASK_BOARD_COMMANDS.has(sub)) return taskBoardCommand(sub, args.slice(1));
   const resources: { sessions: SessionStore | null } = { sessions: null };
   const openStore = () => openTaskStore((id) => {
     const file = getConfig().paths.sessionsDbFile;

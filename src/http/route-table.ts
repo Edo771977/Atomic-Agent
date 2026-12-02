@@ -83,6 +83,9 @@ import {
   createResumeTaskHandler,
 } from "./route-task-controls.js";
 import {
+  createAppendTaskBoardCommentHandler,
+  createTaskBoardCommentsHandler,
+  createTaskBoardDependenciesHandler,
   createTaskBoardHandler,
   createUpdateTaskBoardCardHandler,
 } from "./route-task-board.js";
@@ -431,6 +434,9 @@ export function buildRouteTable(options: RouteTableOptions = {}): RouteDefinitio
     { method: "GET", path: "/api/tasks/{id}/runs", handler: createListTaskRunsHandler() },
     // ATO-2257: the task board (cards in lanes); moving a card leaves the status alone.
     { method: "GET", path: "/api/task-board", handler: createTaskBoardHandler() },
+    { method: "GET", path: "/api/tasks/{id}/board/dependencies", handler: createTaskBoardDependenciesHandler() },
+    { method: "GET", path: "/api/tasks/{id}/board/comments", handler: createTaskBoardCommentsHandler() },
+    { method: "POST", path: "/api/tasks/{id}/board/comments", handler: createAppendTaskBoardCommentHandler() },
     { method: "POST", path: "/api/tasks/{id}/board", handler: createUpdateTaskBoardCardHandler() },
     {
       method: "POST",
