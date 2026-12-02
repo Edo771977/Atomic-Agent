@@ -32,6 +32,14 @@ import {
   serializeScheduleValue,
 } from "./task-schedule.js";
 import { TaskRunLog, type TaskRunRecord } from "./task-run-log.js";
+import { BOARD_CARD_LIMIT, TaskBoard, type BoardTarget } from "./task-board.js";
+import {
+  buildBoardCards,
+  validateBoardPatch,
+  type BoardCard,
+  type BoardEntry,
+  type BoardPatch,
+} from "./task-board-lanes.js";
 import {
   TASK_LAST_ERROR_MAX_LENGTH,
   TASK_NOTIFY_TARGETS,
@@ -55,6 +63,8 @@ export interface TaskStoreOptions {
   skipSession?: (sessionId: string) => boolean;
   /** Read the bound session’s privacy flag when creating a task. */
   isIncognitoSession?: (sessionId: string) => boolean;
+  /** Fresh host snapshot of the stored chat for passive board metadata. */
+  boardSessionIdentity?: (sessionId: string) => { birthId: string; incognito: boolean } | null;
   /**
    * The process and host a claim records as the run's owner, and that
    * `recoverInterrupted` judges an owner against. Defaults to this
@@ -216,6 +226,8 @@ export class TaskStore {
   private readonly resumeStmt: Database.Statement;
   /** One row per run, for the schedule's history (ATO-590). */
   private readonly runLog: TaskRunLog;
+  /** Lane, note and assignee of each card on the task board (ATO-2257). */
+  private readonly board: TaskBoard;
   /**
    * Why this database has no budget columns (see `ensureBudgetColumns`),
    * or `null`. Without them a task asking for a budget is refused.
@@ -258,6 +270,7 @@ export class TaskStore {
       this.ownerProbe = options.ownerProbe ?? currentTurnOwnerProbe();
       this.dbIdentity = databaseIdentity(options.dbFile);
       this.runLog = new TaskRunLog(this.db);
+      this.board = new TaskBoard(this.db);
       ensureFileTriggerSchema(this.db);
       this.pruneFileTriggerClaims();
 
@@ -854,6 +867,63 @@ export class TaskStore {
   /** Why this open keeps no run history, or `null` (see `TaskRunLog`). */
   get runLogUnavailable(): string | null {
     return this.runLog.unavailable;
+  }
+
+  /** Project only verified, authorized cards from the bounded task window. */
+  boardCards(options: TaskListOptions = {}, allows: (task: TaskRecord) => boolean = () => true): BoardCard[] {
+    const requested = options.limit ?? BOARD_CARD_LIMIT;
+    if (!Number.isSafeInteger(requested) || requested < 1) return [];
+    const tasks: TaskRecord[] = [];
+    const entries = new Map<string, BoardEntry>();
+    for (const task of this.list({ ...options, limit: Math.min(requested, BOARD_CARD_LIMIT) })) {
+      const target = this.boardIdentity(task, allows);
+      if (target === null) continue;
+      tasks.push(task);
+      const entry = this.board.get(target);
+      if (entry !== null) entries.set(task.id, entry);
+    }
+    return buildBoardCards(tasks, entries);
+  }
+
+  /** Capture the request's task and ordinary session birth before reading its body. */
+  boardTarget(id: string, allows: (task: TaskRecord) => boolean): BoardTarget | null {
+    return this.boardIdentity(this.get(id), allows);
+  }
+
+  /** Recheck task, chat and ingress authority within the metadata write transaction. */
+  updateBoardCard(
+    id: string,
+    patch: BoardPatch,
+    now: number = Date.now(),
+    scope?: { expected: BoardTarget; allows: (task: TaskRecord) => boolean },
+  ): BoardCard | null {
+    return this.db.transaction(() => {
+      const task = this.get(id);
+      const target = this.boardIdentity(task, scope?.allows);
+      if (task === null || target === null) return null;
+      const expected = scope?.expected;
+      if (expected !== undefined && (expected.taskId !== target.taskId ||
+          expected.taskCreatedAt !== target.taskCreatedAt || expected.sessionId !== target.sessionId ||
+          expected.birthId !== target.birthId)) return null;
+      const entry = this.board.set(target, validateBoardPatch(patch), now);
+      return buildBoardCards([task], new Map(entry ? [[id, entry]] : []))[0] ?? null;
+    }).immediate();
+  }
+
+  private boardIdentity(task: TaskRecord | null, allows?: (task: TaskRecord) => boolean): BoardTarget | null {
+    if (task === null || task.incognito === true || task.sessionId === null) return null;
+    try {
+      if (allows !== undefined && !allows(task)) return null;
+      const identity = this.options.boardSessionIdentity?.(task.sessionId);
+      if (identity?.incognito !== false || !identity.birthId || identity.birthId === "legacy" ||
+          identity.birthId.length > 128) return null;
+      return {taskId: task.id, taskCreatedAt: task.createdAt, sessionId: task.sessionId, birthId: identity.birthId};
+    } catch { return null; }
+  }
+
+  /** Why this open keeps no task board, or `null` (see `TaskBoard`). */
+  get boardUnavailable(): string | null {
+    return this.board.unavailable;
   }
 
   /** Remove a claimed incognito task whose session is missing, including its run log. */

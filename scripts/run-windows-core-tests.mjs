@@ -480,6 +480,11 @@ export const supplementalFiles = [
   'scripts/self-host-fork.test.ts',
   'src/tasks/task-store-open-failure.test.ts',
   'src/tasks/task-store.test.ts',
+  'src/tasks/task-board.test.ts',
+  'src/tasks/task-board-lanes.test.ts',
+  'src/tasks/task-board-boundaries.test.ts',
+  'src/http/route-task-board.test.ts',
+  'src/http/route-task-board-boundaries.test.ts',
   'src/import/atomic-desktop/atomic-desktop-importer.test.ts',
   // Windows 64-bit file ids compared exactly (the importer refused a real source as the target).
   'src/import/atomic-desktop/same-dir.test.ts',
