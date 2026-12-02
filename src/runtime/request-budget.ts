@@ -208,6 +208,7 @@ export function createRequestBudgetScope(
   entry: LlmProviderConfigEntry | undefined,
   model: ResolvedModel | undefined,
   daily?: DailySpendBudget,
+  options: { minimumInputTokens?: number } = {},
 ): RequestBudgetScope | undefined {
   const sessionId = request.budgetOwnerSessionId ?? request.sessionId;
   const limits = budget === undefined || sessionId === undefined ? undefined : budget.requestLimits(sessionId);
@@ -377,12 +378,13 @@ export function createRequestBudgetScope(
       // (web search results, server tools) that the body cannot bound.
       const serialized = JSON.stringify(body);
       const bodyTokens = Math.ceil(Buffer.byteLength(serialized, "utf8") / BODY_BYTES_PER_TOKEN) + FRAMING_TOKENS;
-      let inputTokens = bodyTokens;
+      // A caller with a verified hard input bound can reserve the full context.
+      let inputTokens = Math.max(bodyTokens, options.minimumInputTokens ?? 0);
       if (addsProviderSideInput(body)) {
         if (model?.source === "default" || !Number.isFinite(model?.contextWindow) || model!.contextWindow <= 0) {
           throw new Error(`${label} cannot bound provider-side input (web search plugins or server tools) without a verified model context window`);
         }
-        inputTokens = Math.max(bodyTokens, model!.contextWindow);
+        inputTokens = Math.max(inputTokens, model!.contextWindow);
       }
       const multiplier = serviceTierMultiplier(body, pricing!, label);
       // The bound can cross a long-context threshold the real prompt does
