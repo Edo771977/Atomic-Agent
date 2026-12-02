@@ -853,9 +853,7 @@ export class TaskRunner {
         this.options.store.recordStopCause(claimed.id, stopCause);
       }
       const completedAt = Date.now();
-      const scheduledHold = claimed.recurring && claimed.schedule
-        ? this.options.store.completeHeldRecurring(claimed, resolveNextRecurring(claimed.schedule, completedAt), completedAt)
-        : null;
+      const scheduledHold = this.options.store.completeHeldRecurring(claimed, completedAt);
       const completed = scheduledHold?.completed ?? this.options.store.markCompleted(claimed.id, completedAt, claimed);
       this.recordTerminal(completed);
       // Report off the completed row BEFORE the recurring requeue —

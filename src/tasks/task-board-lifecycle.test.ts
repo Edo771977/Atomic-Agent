@@ -171,7 +171,7 @@ describe("task board scheduling outcomes", () => {
     try {
       connection.exec(`CREATE TRIGGER stop_recurring_commit BEFORE INSERT ON task_board_lifecycle
         BEGIN SELECT RAISE(ABORT, 'fixture recurring commit refusal'); END`);
-      expect(() => store.completeHeldRecurring(claim, 300, 200)).toThrow("fixture recurring commit refusal");
+      expect(() => store.completeHeldRecurring(claim, 200)).toThrow("fixture recurring commit refusal");
       expect(store.get(card.id)).toMatchObject({
         status: "running", startedAt: 100, completedAt: null, scheduledFor: card.scheduledFor,
       });

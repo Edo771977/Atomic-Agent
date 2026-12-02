@@ -794,15 +794,16 @@ export class TaskStore {
   }
 
   /** Complete and pause the next recurring firing in one host-attested settlement. */
-  completeHeldRecurring(claimed: TaskRecord, nextScheduledFor: number, now: number): {
+  completeHeldRecurring(claimed: TaskRecord, now: number): {
     completed: TaskRecord; paused: TaskRecord;
   } | null {
-    if (!claimed.recurring) return null;
+    const schedule = claimed.schedule;
+    if (!claimed.recurring || !schedule) return null;
     return this.db.transaction(() => {
       const claim = this.boardOutcomeClaim(claimed);
       if (!claim || !this.boardLifecycle.hasIntent(claimed.id, claim.runId)) return null;
       const completed = this.markCompleted(claimed.id, now, claimed);
-      const paused = this.scheduleRecurring(claimed.id, nextScheduledFor, now, "paused");
+      const paused = this.scheduleRecurring(claimed.id, resolveScheduledFor(schedule, now), now, "paused");
       this.boardLifecycle.saveOutcome(claim.target, 0);
       return { completed, paused };
     }).immediate();
