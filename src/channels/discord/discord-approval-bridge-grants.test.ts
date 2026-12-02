@@ -49,6 +49,8 @@ function click(verb: string, approvalId = "ap-1"): DiscordInteractionEvent {
   return {
     id: "i1",
     token: "itok",
+    channel_id: "c1",
+    message: { id: "msg-1" },
     data: { custom_id: `atomic:approve:${verb}:${approvalId}` },
     user: { id: OWNER },
   };
@@ -59,7 +61,7 @@ const flush = () => new Promise((r) => setImmediate(r));
 describe("Discord session grant buttons (ATO-2509)", () => {
   it("adds a second row with Telegram's grant labels", async () => {
     const h = harness();
-    h.bridge.handlerFor("c1")(shellReq("ap-1", "git"));
+    h.bridge.handlerFor("c1", () => () => true)(shellReq("ap-1", "git"));
     await flush();
     const rows = h.rows();
     expect(rows[0]!.components.map((c) => c.custom_id)).toEqual([
@@ -83,7 +85,7 @@ describe("Discord session grant buttons (ATO-2509)", () => {
 
   it("offers no grant row for a category that is never granted", async () => {
     const h = harness();
-    h.bridge.handlerFor("c1")({ ...shellReq("tc"), tool: "trust.config.write", category: "trust_config" });
+    h.bridge.handlerFor("c1", () => () => true)({ ...shellReq("tc"), tool: "trust.config.write", category: "trust_config" });
     await flush();
     expect(h.rows()).toHaveLength(1);
     await h.bridge.handleInteraction(click("session", "tc"));
@@ -92,7 +94,7 @@ describe("Discord session grant buttons (ATO-2509)", () => {
 
   it("drops a shape click when no shape was offered", async () => {
     const h = harness();
-    h.bridge.handlerFor("c1")(shellReq("op"));
+    h.bridge.handlerFor("c1", () => () => true)(shellReq("op"));
     await flush();
     expect(h.rows()[1]!.components.map((c) => c.custom_id)).toEqual(["atomic:approve:session:op"]);
     await h.bridge.handleInteraction(click("shape", "op"));
@@ -104,7 +106,7 @@ describe("Discord session grant buttons (ATO-2509)", () => {
 
   it("resolves the kind click as an approval with a category grant", async () => {
     const h = harness();
-    h.bridge.handlerFor("c1")(shellReq("ap-1", "git"));
+    h.bridge.handlerFor("c1", () => () => true)(shellReq("ap-1", "git"));
     await flush();
     expect(await h.bridge.handleInteraction(click("session"))).toBe(true);
     expect(h.resolve).toHaveBeenCalledWith({
@@ -122,7 +124,7 @@ describe("Discord session grant buttons (ATO-2509)", () => {
 
   it("resolves the shape click with a shape grant", async () => {
     const h = harness();
-    h.bridge.handlerFor("c1")(shellReq("ap-1", "git"));
+    h.bridge.handlerFor("c1", () => () => true)(shellReq("ap-1", "git"));
     await flush();
     await h.bridge.handleInteraction(click("shape"));
     expect(h.resolve).toHaveBeenCalledWith(expect.objectContaining({ approved: true, grant: "shape" }));
@@ -130,11 +132,11 @@ describe("Discord session grant buttons (ATO-2509)", () => {
 
   it("leaves Approve and Deny as one-off answers", async () => {
     const h = harness();
-    h.bridge.handlerFor("c1")(shellReq("ap-1", "git"));
+    h.bridge.handlerFor("c1", () => () => true)(shellReq("ap-1", "git"));
     await flush();
     await h.bridge.handleInteraction(click("yes"));
     expect(h.resolve).toHaveBeenLastCalledWith({ approvalId: "ap-1", approved: true, reason: "approved from Discord" });
-    h.bridge.handlerFor("c1")(shellReq("ap-2", "git"));
+    h.bridge.handlerFor("c1", () => () => true)(shellReq("ap-2", "git"));
     await flush();
     await h.bridge.handleInteraction(click("no", "ap-2"));
     expect(h.resolve).toHaveBeenLastCalledWith({ approvalId: "ap-2", approved: false });
@@ -145,7 +147,7 @@ describe("Discord unoffered choices on an open prompt (ATO-2778)", () => {
   it("leaves the prompt and its buttons, and Approve still works", async () => {
     const h = harness();
     // A dangerous command: no Allow always and no session grant.
-    h.bridge.handlerFor("c1")({ ...shellReq("ap-1"), category: "shell_dangerous" });
+    h.bridge.handlerFor("c1", () => () => true)({ ...shellReq("ap-1"), category: "shell_dangerous" });
     await flush();
     await h.bridge.handleInteraction(click("always"));
     await h.bridge.handleInteraction(click("session"));
@@ -181,7 +183,7 @@ describe("Discord session grants against a real ApprovalGate", () => {
       commandShape: "git",
     };
     const first = gate.request(params);
-    h.bridge.handlerFor("c1")(emitted[0]!);
+    h.bridge.handlerFor("c1", () => () => true)(emitted[0]!);
     await flush();
     await h.bridge.handleInteraction(click("shape", emitted[0]!.approvalId));
 
@@ -204,7 +206,7 @@ describe("Discord session grants against a real ApprovalGate", () => {
       preview: "ls",
       commandShape: "ls",
     });
-    h.bridge.handlerFor("c1")(emitted[0]!);
+    h.bridge.handlerFor("c1", () => () => true)(emitted[0]!);
     await flush();
     await h.bridge.handleInteraction(click("session", emitted[0]!.approvalId));
 

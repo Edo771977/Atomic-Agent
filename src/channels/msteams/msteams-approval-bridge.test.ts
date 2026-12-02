@@ -34,7 +34,7 @@ function makeBridge(over: { canGrantAlways?: boolean; resolve?: boolean } = {}) 
 }
 
 async function posted(bridge: TeamsApprovalBridge): Promise<void> {
-  bridge.handlerFor(target)(request);
+  bridge.handlerFor(target, () => () => true)(request);
   await new Promise((r) => setImmediate(r));
 }
 

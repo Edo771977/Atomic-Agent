@@ -13,6 +13,7 @@
  * backoff on one unref'd timer.
  */
 
+import { bindChannelSessionGrant } from "../approval-grant-context.js";
 import { gateApprovalHandler } from "../channel-egress.js";
 import type { ApprovalGate } from "../../approval/approval-gate.js";
 import type { ApprovalRouter } from "../../approval/approval-router.js";
@@ -155,7 +156,7 @@ export class TeamsChannel implements Channel {
         ...(this.deps.fetchImpl === undefined ? {} : { fetchImpl: this.deps.fetchImpl }),
         ...(this.deps.openIdUrl === undefined ? {} : { openIdUrl: this.deps.openIdUrl }),
       }),
-      onActivity: (activity) => this.onActivity(activity),
+      onActivity: (activity) => { if (this.api === api) this.onActivity(activity); },
       logger: { warn: (m, c) => this.deps.logger.warn(m, c) },
     };
     this.endpoint = this.deps.createEndpoint?.(serverDeps) ?? new TeamsServer(serverDeps);
@@ -198,6 +199,7 @@ export class TeamsChannel implements Channel {
       }
     }
     if (this.api === null) return;
+    const bridge = this.bridge;
     void handleTeamsActivity(activity, {
       runtime: this.deps.runtime,
       api: this.api,
@@ -207,13 +209,15 @@ export class TeamsChannel implements Channel {
       bridge: this.bridge,
       inflight: this.inflight,
       seen: this.seen,
-      ensureApprovalSession: (sessionId, target) => this.bindApprovals(sessionId, target),
+      ensureApprovalSession: (sessionId, target, pointerKey) => {
+        if (this.bridge === bridge) this.bindApprovals(sessionId, target, pointerKey);
+      },
       releaseApprovalSession: (sessionId) => this.releaseApprovals(sessionId),
     });
   }
 
   /** Point approval prompts for `sessionId` at `target`. Idempotent. */
-  private bindApprovals(sessionId: string, target: TeamsTarget): void {
+  private bindApprovals(sessionId: string, target: TeamsTarget, pointerKey: string): void {
     const key = `${target.conversationId}:${target.replyToId ?? ""}`;
     const existing = this.approvalBindings.get(sessionId);
     if (existing?.key === key) return;
@@ -221,9 +225,16 @@ export class TeamsChannel implements Channel {
     this.approvalBindings.delete(sessionId);
     if (!this.bridge) return;
     // A restricted session's prompt goes without its details (issue #33).
-    const unsubscribe = this.deps.approvalRouter.setForSession(
-      sessionId,
-      gateApprovalHandler(this.deps.runtime, sessionId, this.bridge.handlerFor(target)),
+    const owners = this.ownerIds;
+    const bridge = this.bridge;
+    const handler = bridge.handlerFor(target, bindChannelSessionGrant(
+      this.deps.runtime, this.deps.approvals, sessionId,
+      () => owners.length > 0 && this.bridge === bridge && this.ownerIds === owners
+        && this.sessions.get(pointerKey).current === sessionId
+        && this.approvalBindings.get(sessionId)?.unsubscribe === unsubscribe,
+    ));
+    const unsubscribe: () => void = this.deps.approvalRouter.setForSession(
+      sessionId, gateApprovalHandler(this.deps.runtime, sessionId, handler),
     );
     this.approvalBindings.set(sessionId, { key, unsubscribe });
   }

@@ -61,7 +61,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 describe("Slack session grant buttons (ATO-2509)", () => {
   it("offers the kind and the command shape with Telegram's labels", async () => {
     const h = harness();
-    h.bridge.handlerFor(TARGET)(shellReq("ap-1", "git"));
+    h.bridge.handlerFor(TARGET, () => () => true)(shellReq("ap-1", "git"));
     await flush();
     expect(h.buttons()).toEqual([
       ["Approve", `${ACTION_ID_PREFIX}yes:ap-1`],
@@ -80,7 +80,7 @@ describe("Slack session grant buttons (ATO-2509)", () => {
 
   it("offers no grant for a category that is never granted, and a forged click settles nothing", async () => {
     const h = harness();
-    h.bridge.handlerFor(TARGET)({ ...shellReq("tc"), tool: "trust.config.write", category: "trust_config" });
+    h.bridge.handlerFor(TARGET, () => () => true)({ ...shellReq("tc"), tool: "trust.config.write", category: "trust_config" });
     await flush();
     expect(h.buttons().map(([, id]) => id)).toEqual([`${ACTION_ID_PREFIX}yes:tc`, `${ACTION_ID_PREFIX}no:tc`]);
     await h.bridge.handleBlockActions(click("session", "tc"));
@@ -90,7 +90,7 @@ describe("Slack session grant buttons (ATO-2509)", () => {
 
   it("drops a shape click when no shape was offered", async () => {
     const h = harness();
-    h.bridge.handlerFor(TARGET)(shellReq("op"));
+    h.bridge.handlerFor(TARGET, () => () => true)(shellReq("op"));
     await flush();
     await h.bridge.handleBlockActions(click("shape", "op"));
     expect(h.resolve).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ describe("Slack session grant buttons (ATO-2509)", () => {
 
   it("resolves the kind click as an approval with a category grant and says what was allowed", async () => {
     const h = harness();
-    h.bridge.handlerFor(TARGET)(shellReq("ap-1", "git"));
+    h.bridge.handlerFor(TARGET, () => () => true)(shellReq("ap-1", "git"));
     await flush();
     await expect(h.bridge.handleBlockActions(click("session"))).resolves.toBe(true);
     expect(h.resolve).toHaveBeenCalledWith({
@@ -116,7 +116,7 @@ describe("Slack session grant buttons (ATO-2509)", () => {
 
   it("resolves the shape click with a shape grant", async () => {
     const h = harness();
-    h.bridge.handlerFor(TARGET)(shellReq("ap-1", "git"));
+    h.bridge.handlerFor(TARGET, () => () => true)(shellReq("ap-1", "git"));
     await flush();
     await h.bridge.handleBlockActions(click("shape"));
     expect(h.resolve).toHaveBeenCalledWith(expect.objectContaining({ approved: true, grant: "shape" }));
@@ -125,7 +125,7 @@ describe("Slack session grant buttons (ATO-2509)", () => {
 
   it("leaves Approve and Deny as one-off answers", async () => {
     const h = harness();
-    h.bridge.handlerFor(TARGET)(shellReq("ap-1", "git"));
+    h.bridge.handlerFor(TARGET, () => () => true)(shellReq("ap-1", "git"));
     await flush();
     await h.bridge.handleBlockActions(click("yes"));
     expect(h.resolve).toHaveBeenLastCalledWith({ approvalId: "ap-1", approved: true, reason: "approved from Slack" });
@@ -148,7 +148,7 @@ describe("Slack session grants against a real ApprovalGate", () => {
       commandShape: "git",
     };
     const first = gate.request(params);
-    h.bridge.handlerFor(TARGET)(emitted[0]!);
+    h.bridge.handlerFor(TARGET, () => () => true)(emitted[0]!);
     await flush();
     await h.bridge.handleBlockActions(click("shape", emitted[0]!.approvalId));
 

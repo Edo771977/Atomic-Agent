@@ -1,3 +1,4 @@
+import { fitButtonText } from "./telegram/button-text.js";
 import type { ApprovalRequest } from "../approval/index.js";
 import {
   canGrantCategory,
@@ -32,12 +33,6 @@ export interface SessionGrantOffer {
 /** The grant scope a session-grant click asks the gate for. */
 export type SessionGrantScope = "category" | "shape";
 
-/**
- * Longest grant button text. Telegram cuts long buttons badly, and every
- * other bridge allows at least this much, so all four show the same words.
- */
-const GRANT_BUTTON_MAX_CHARS = 60;
-
 /** Said after a shell grant, as the TUI does: risky commands still ask. */
 const RISKY_STILL_ASK = " (risky commands still ask)";
 
@@ -50,6 +45,7 @@ const RISKY_STILL_ASK = " (risky commands still ask)";
 export function sessionGrantOffer(
   request: ApprovalRequest,
 ): SessionGrantOffer | null {
+  if (request.question) return null;
   const category = canGrantCategory(request)
     ? (describeMcpToolGrant(request) ??
       `${describeCategoryGrant(request)}${request.grantKey !== undefined ? ` to ${request.grantKey}` : ""}`)
@@ -78,10 +74,10 @@ export function sessionGrantLabels(offer: SessionGrantOffer | null): {
   if (offer === null) return {};
   return {
     ...(offer.category !== undefined
-      ? { category: clipGrantLabel(`Allow ${offer.category} this session`) }
+      ? { category: fitButtonText(`Allow ${offer.category} this session`) }
       : {}),
     ...(offer.shape !== undefined
-      ? { shape: clipGrantLabel(`Allow all ${offer.shape} this session`) }
+      ? { shape: fitButtonText(`Allow all ${offer.shape} this session`) }
       : {}),
   };
 }
@@ -113,8 +109,14 @@ export function sessionGrantSummary(
   return `${what}${note}`;
 }
 
-function clipGrantLabel(text: string): string {
-  return text.length <= GRANT_BUTTON_MAX_CHARS
-    ? text
-    : `${text.slice(0, GRANT_BUTTON_MAX_CHARS - 1)}…`;
+export function samePostedGrantMessage(
+  room: string, message: string | null, actualRoom?: string, actualMessage?: string,
+): boolean {
+  return room.length > 0 && room === actualRoom && !!message && message === actualMessage;
+}
+
+export type CaptureChannelGrant = (request: ApprovalRequest) => (() => boolean) | null;
+
+export function isPairedGrantOwner(owners: readonly string[], actor?: string): actor is string {
+  return typeof actor === "string" && actor.length > 0 && owners.includes(actor);
 }

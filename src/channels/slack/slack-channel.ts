@@ -7,6 +7,7 @@
  * lists and stops it like every other messenger.
  */
 
+import { bindChannelSessionGrant } from "../approval-grant-context.js";
 import { gateApprovalHandler } from "../channel-egress.js";
 import type { ApprovalGate } from "../../approval/approval-gate.js";
 import type { ApprovalRouter } from "../../approval/approval-router.js";
@@ -146,6 +147,7 @@ export class SlackChannel implements Channel {
       logger: this.deps.logger,
       ownerIds: () => this.ownerIds,
     });
+    const bridge = this.bridge;
     const socket = new SlackSocket({
       openUrl: () => api.openConnection(),
       logger: {
@@ -159,7 +161,9 @@ export class SlackChannel implements Channel {
       onClosed: (reason, fatal) => {
         if (fatal) this.fail(reason);
       },
-      onEnvelope: (envelope) => this.onEnvelope(envelope, api, botUserId),
+      onEnvelope: (envelope) => {
+        if (this.bridge === bridge) this.onEnvelope(envelope, api, botUserId);
+      },
       ...(this.deps.createSocket === undefined ? {} : { createSocket: this.deps.createSocket }),
     });
     this.socket = socket;
@@ -184,6 +188,7 @@ export class SlackChannel implements Channel {
   }
 
   private inboundContext(api: SlackApi, botUserId: string): SlackInboundContext & { api: SlackApi } {
+    const bridge = this.bridge;
     return {
       runtime: this.deps.runtime,
       api,
@@ -194,13 +199,15 @@ export class SlackChannel implements Channel {
       threadReplies: this.deps.threadReplies,
       inflight: this.inflight,
       seen: this.seen,
-      ensureApprovalSession: (sessionId, target) => this.bindApprovals(sessionId, target),
+      ensureApprovalSession: (sessionId, target, pointerKey) => {
+        if (this.bridge === bridge) this.bindApprovals(sessionId, target, pointerKey);
+      },
       releaseApprovalSession: (sessionId) => this.releaseApprovals(sessionId),
     };
   }
 
   /** Point approval prompts for `sessionId` at `target`. Idempotent. */
-  private bindApprovals(sessionId: string, target: SlackTarget): void {
+  private bindApprovals(sessionId: string, target: SlackTarget, pointerKey: string): void {
     const key = `${target.channel}:${target.threadTs ?? ""}`;
     const existing = this.approvalBindings.get(sessionId);
     if (existing?.key === key) return;
@@ -208,9 +215,16 @@ export class SlackChannel implements Channel {
     this.approvalBindings.delete(sessionId);
     if (!this.bridge) return;
     // A restricted session's prompt goes without its details (issue #33).
-    const unsubscribe = this.deps.approvalRouter.setForSession(
-      sessionId,
-      gateApprovalHandler(this.deps.runtime, sessionId, this.bridge.handlerFor(target)),
+    const owners = this.ownerIds;
+    const bridge = this.bridge;
+    const handler = bridge.handlerFor(target, bindChannelSessionGrant(
+      this.deps.runtime, this.deps.approvals, sessionId,
+      () => owners.length > 0 && this.bridge === bridge && this.ownerIds === owners
+        && this.sessions.get(pointerKey).current === sessionId
+        && this.approvalBindings.get(sessionId)?.unsubscribe === unsubscribe,
+    ));
+    const unsubscribe: () => void = this.deps.approvalRouter.setForSession(
+      sessionId, gateApprovalHandler(this.deps.runtime, sessionId, handler),
     );
     this.approvalBindings.set(sessionId, { key, unsubscribe });
   }

@@ -7,6 +7,7 @@
  * runtime, the TUI and the Integrations hub treat both alike.
  */
 
+import { bindChannelSessionGrant } from "../approval-grant-context.js";
 import { gateApprovalHandler } from "../channel-egress.js";
 import type { ApprovalGate } from "../../approval/approval-gate.js";
 import type { ApprovalRouter } from "../../approval/approval-router.js";
@@ -91,7 +92,7 @@ export class DiscordChannel implements Channel {
    */
   private readonly approvalBindings = new Map<
     string,
-    { channelId: string; unsubscribe: () => void }
+    { channelId: string; owners: readonly string[]; unsubscribe: () => void }
   >();
 
   constructor(private readonly deps: DiscordChannelDeps) {
@@ -201,6 +202,7 @@ export class DiscordChannel implements Channel {
     data: unknown,
     api: DiscordApi,
   ): Promise<void> {
+    if (this.api !== api) return;
     if (type === "INTERACTION_CREATE") {
       await this.bridge?.handleInteraction(data as DiscordInteractionEvent);
       return;
@@ -218,17 +220,19 @@ export class DiscordChannel implements Channel {
       mentionsBot: msg.mentions?.some((m) => m.id === this.botUserId) === true,
       attachments: msg.attachments?.length ?? 0,
     });
+    const owners = this.ownerIds;
+    const bridge = this.bridge;
     await handleDiscordMessage(data as DiscordMessageEvent, {
       runtime: this.deps.runtime,
       api,
       sessionPointer: this.pointer,
       logger: this.deps.logger,
-      ownerUserIds: this.ownerIds,
+      ownerUserIds: owners,
       botUserId: this.botUserId,
       inflight: this.inflight,
       inbox: this.inbox,
       ensureApprovalSession: (sessionId, channelId) => {
-        this.bindApprovals(sessionId, channelId);
+        if (this.bridge === bridge && this.ownerIds === owners) this.bindApprovals(sessionId, channelId);
       },
       releaseApprovalSession: (sessionId) => {
         this.releaseApprovals(sessionId);
@@ -244,7 +248,7 @@ export class DiscordChannel implements Channel {
    */
   private bindApprovals(sessionId: string, channelId: string): void {
     const existing = this.approvalBindings.get(sessionId);
-    if (existing?.channelId === channelId) return;
+    if (existing?.channelId === channelId && existing.owners === this.ownerIds) return;
     existing?.unsubscribe();
     this.approvalBindings.delete(sessionId);
     // A channel has exactly one current session, so any other session
@@ -257,11 +261,18 @@ export class DiscordChannel implements Channel {
     }
     if (!this.bridge) return;
     // A restricted session's prompt goes without its details (issue #33).
-    const unsubscribe = this.deps.approvalRouter.setForSession(
-      sessionId,
-      gateApprovalHandler(this.deps.runtime, sessionId, this.bridge.handlerFor(channelId)),
+    const owners = this.ownerIds;
+    const bridge = this.bridge;
+    const handler = bridge.handlerFor(channelId, bindChannelSessionGrant(
+      this.deps.runtime, this.deps.approvals, sessionId,
+      () => owners.length > 0 && this.bridge === bridge && this.ownerIds === owners
+        && this.pointer.get(channelId).current === sessionId
+        && this.approvalBindings.get(sessionId)?.unsubscribe === unsubscribe,
+    ));
+    const unsubscribe: () => void = this.deps.approvalRouter.setForSession(
+      sessionId, gateApprovalHandler(this.deps.runtime, sessionId, handler),
     );
-    this.approvalBindings.set(sessionId, { channelId, unsubscribe });
+    this.approvalBindings.set(sessionId, { channelId, owners, unsubscribe });
   }
 
   /** Drop the binding for a session no channel talks to anymore. */
@@ -318,6 +329,7 @@ export class DiscordChannel implements Channel {
    * window in which a removed owner can still drive the agent.
    */
   setOwnerUserIds(ownerUserIds: readonly string[]): void {
+    if (ownerUserIds.length === this.ownerIds.length && ownerUserIds.every((id, i) => this.ownerIds[i] === id)) return;
     this.ownerIds = [...ownerUserIds];
   }
 

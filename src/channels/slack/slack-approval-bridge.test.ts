@@ -50,7 +50,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 describe("SlackApprovalBridge", () => {
   it("posts the prompt with buttons in the requesting thread", async () => {
     const { bridge, api } = makeBridge();
-    bridge.handlerFor({ channel: "C1", threadTs: "99.0" })(request());
+    bridge.handlerFor({ channel: "C1", threadTs: "99.0" }, () => () => true)(request());
     await flush();
     const [target, , blocks] = api.postMessage.mock.calls[0] as unknown as [unknown, string, Array<Record<string, unknown>>];
     expect(target).toEqual({ channel: "C1", threadTs: "99.0" });

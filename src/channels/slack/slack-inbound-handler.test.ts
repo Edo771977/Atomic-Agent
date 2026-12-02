@@ -129,7 +129,7 @@ describe("handleSlackEvent", () => {
   it("binds approvals to the reply thread before the turn runs", async () => {
     const { ctx } = makeCtx();
     await handleSlackEvent(mention("go"), ctx);
-    expect(ctx.ensureApprovalSession).toHaveBeenCalledWith("s1", { channel: "C1", threadTs: "20.1" });
+    expect(ctx.ensureApprovalSession).toHaveBeenCalledWith("s1", { channel: "C1", threadTs: "20.1" }, "C1:20.1");
   });
 
   it("!new rotates the session and !status reports it", async () => {

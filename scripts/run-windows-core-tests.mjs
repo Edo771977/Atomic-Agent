@@ -125,6 +125,10 @@ export const externalCriticalFiles = [
   'src/channels/telegram/approval-bridge-grant-policy.test.ts',
   'src/channels/telegram/approval-grant-context.test.ts',
   'src/channels/telegram/approval-owner.test.ts',
+  'src/channels/approval-session-grants.test.ts',
+  'src/channels/discord/discord-approval-bridge-grants.test.ts',
+  'src/channels/slack/slack-approval-bridge-grants.test.ts',
+  'src/channels/msteams/msteams-approval-bridge-grants.test.ts',
   'src/channels/telegram/button-text.test.ts',
   'src/channels/telegram/telegram-channel.test.ts',
   // W15.3b: fixed subscription CLI notices across provider, agent and stream.

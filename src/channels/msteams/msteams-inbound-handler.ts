@@ -37,7 +37,7 @@ export interface TeamsInboundContext {
   inflight: Map<string, AbortController>;
   /** Recently handled `conversation:activity` keys, so a redelivery runs once. */
   seen: Set<string>;
-  ensureApprovalSession?: (sessionId: string, target: TeamsTarget) => void;
+  ensureApprovalSession?: (sessionId: string, target: TeamsTarget, pointerKey: string) => void;
   releaseApprovalSession?: (sessionId: string) => void;
 }
 
@@ -92,7 +92,7 @@ async function route(activity: TeamsActivity, ctx: TeamsInboundContext): Promise
   const ref = refOf(activity);
   // A card click carries no text and no mention.
   if (activity.value !== undefined && activity.value !== null && ctx.bridge) {
-    const reply = await ctx.bridge.handleSubmit(activity.value, sender, conversationId);
+    const reply = await ctx.bridge.handleSubmit(activity.value, sender, conversationId, activity.replyToId);
     if (reply !== null) {
       if (reply.length > 0) await post(ctx, ref, reply);
       return;
@@ -103,7 +103,7 @@ async function route(activity: TeamsActivity, ctx: TeamsInboundContext): Promise
   const text = stripBotMention(activity, botId);
   if (text.length === 0) return;
 
-  const answer = await ctx.bridge?.tryAnswer(conversationId, sender, text);
+  const answer = await ctx.bridge?.tryAnswer(conversationId, sender, text, activity.replyToId);
   if (answer !== null && answer !== undefined) {
     await post(ctx, ref, answer);
     return;
@@ -207,7 +207,7 @@ async function dispatchToRuntime(text: string, ref: TeamsRef, ctx: TeamsInboundC
   }
   const session = acquireOrCreateSession(ref, ctx);
   // Bound before any step can ask, so a card lands in this conversation.
-  ctx.ensureApprovalSession?.(session.id, ref.target);
+  ctx.ensureApprovalSession?.(session.id, ref.target, ref.key);
   const controller = new AbortController();
   ctx.inflight.set(ref.key, controller);
   const withheld = channelSendWithheld(ctx.runtime, session.id);

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { bindChannelSessionGrant, CHANNEL_GRANT_TTL_MS } from "./approval-grant-context.js";
 import type { ApprovalRequest } from "../approval/index.js";
 
 import {
+  samePostedGrantMessage,
+  isPairedGrantOwner,
   sessionGrantLabels,
   sessionGrantOffer,
   sessionGrantScope,
@@ -44,7 +47,7 @@ describe("sessionGrantLabels", () => {
     });
     const long = sessionGrantLabels({ shape: "x".repeat(200), shell: true }).shape!;
     expect(long).toHaveLength(60);
-    expect(long.endsWith("…")).toBe(true);
+    expect(long.endsWith(" this session")).toBe(true);
     expect(sessionGrantLabels(null)).toEqual({});
   });
 });
@@ -77,5 +80,62 @@ describe("Telegram keeps its wire form on the shared source", () => {
     expect(sessionGrantFinalText("category", offer!)).toBe(
       "✅ approved · allowed this session: shell command (risky commands still ask)",
     );
+  });
+});
+
+describe("posted message binding", () => {
+  it.each([
+    ["room", "msg", "room", "msg", true],
+    ["room", "msg", "other", "msg", false],
+    ["room", "msg", "room", "other", false],
+    ["room", null, "room", undefined, false],
+    ["room", "", "room", "", false],
+  ] as const)("checks exact, nonempty room and message identifiers", (room, message, actualRoom, actualMessage, expected) => {
+    expect(samePostedGrantMessage(room, message, actualRoom, actualMessage)).toBe(expected);
+  });
+});
+
+it.each([
+  ["operator-b", true], ["observer", false], ["", false], [undefined, false],
+] as const)("checks the actor against the paired role list", (actor, expected) => {
+  expect(isPairedGrantOwner(["operator-a", "operator-b"], actor)).toBe(expected);
+});
+
+describe("host grant context (static records)", () => {
+  function fixture() {
+    const request = shellReq();
+    const flags = { routed: true, allowed: true, pending: true, birth: "birth-a", time: 100 };
+    const runtime = {
+      sessionStore: { load: () => ({ id: request.sessionId, birthId: flags.birth }) },
+      channelSendRefusal: () => flags.allowed ? null : "withheld",
+    };
+    const gate = { pendingRequest: () => request, capturePendingGrantContext: () => () => flags.pending };
+    const capture = bindChannelSessionGrant(runtime, gate, request.sessionId, () => flags.routed, () => flags.time);
+    return { flags, request, capture };
+  }
+  it.each(["routed", "allowed", "pending"] as const)("retires on loss of %s", key => {
+    const { flags, request, capture } = fixture();
+    const current = capture(request)!;
+    expect(current()).toBe(true);
+    flags[key] = false;
+    expect(current()).toBe(false);
+    flags[key] = true;
+    expect(current()).toBe(false);
+  });
+  it("binds the gate object, birth and session", () => {
+    const { flags, request, capture } = fixture();
+    expect(capture({ ...request })).toBeNull();
+    expect(capture({ ...request, sessionId: "other" })).toBeNull();
+    const current = capture(request)!;
+    flags.birth = "birth-b";
+    expect(current()).toBe(false);
+  });
+  it("uses the same deadline through settlement", () => {
+    const { flags, request, capture } = fixture();
+    const current = capture(request)!;
+    flags.time += CHANNEL_GRANT_TTL_MS - 1;
+    expect(current()).toBe(true);
+    flags.time++;
+    expect(current()).toBe(false);
   });
 });

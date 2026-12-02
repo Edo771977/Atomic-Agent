@@ -1,3 +1,4 @@
+import { isPairedGrantOwner, samePostedGrantMessage, type CaptureChannelGrant } from "../approval-session-grants.js";
 /**
  * Route approval requests raised by a Discord-originated turn back into
  * the Discord channel as a two-button prompt.
@@ -39,6 +40,7 @@ export interface DiscordInteractionEvent {
   id: string;
   token: string;
   channel_id?: string;
+  message?: { id?: string };
   data?: { custom_id?: string };
   /** Guild interactions carry `member.user`; DM interactions carry `user`. */
   member?: { user?: { id?: string } };
@@ -63,6 +65,7 @@ interface Pending {
   alwaysLabel?: string;
   /** The session grants whose buttons were posted (ATO-2509). */
   sessionGrants?: SessionGrantOffer;
+  grantCurrent?: () => boolean;
 }
 
 export class DiscordApprovalBridge {
@@ -75,9 +78,9 @@ export class DiscordApprovalBridge {
    * by contract — the router never awaits — so the post is fired off
    * and its failure handled inside.
    */
-  handlerFor(channelId: string): (request: ApprovalRequest) => void {
+  handlerFor(channelId: string, captureGrant?: CaptureChannelGrant): (request: ApprovalRequest) => void {
     return (request) => {
-      void this.post(request, channelId).catch((err) => {
+      void this.post(request, channelId, captureGrant).catch((err) => {
         this.deps.logger.warn("discord: failed to post approval prompt", {
           error: scrubDiscordError(err),
         });
@@ -88,13 +91,15 @@ export class DiscordApprovalBridge {
   private async post(
     request: ApprovalRequest,
     channelId: string,
+    captureGrant?: CaptureChannelGrant,
   ): Promise<void> {
     const alwaysLabel =
       this.deps.approvals.canGrantAlways?.(request) === true
         ? describeAlwaysRule(request)
         : undefined;
     // The same "this session" grants Telegram and the TUI offer (ATO-2509).
-    const sessionGrants = request.question ? null : sessionGrantOffer(request);
+    const grantCurrent = request.question ? null : captureGrant?.(request);
+    const sessionGrants = grantCurrent?.() ? sessionGrantOffer(request) : null;
     const messageId = await this.deps.api.sendMessage(
       channelId,
       formatPrompt(request),
@@ -105,7 +110,7 @@ export class DiscordApprovalBridge {
       channelId,
       messageId,
       ...(alwaysLabel !== undefined ? { alwaysLabel } : {}),
-      ...(sessionGrants !== null ? { sessionGrants } : {}),
+      ...(sessionGrants && grantCurrent ? { sessionGrants, grantCurrent } : {}),
     });
   }
 
@@ -123,7 +128,7 @@ export class DiscordApprovalBridge {
     }
     const actorId = event.member?.user?.id ?? event.user?.id;
     const owners = this.deps.ownerUserIds();
-    if (actorId === undefined || !owners.includes(actorId)) {
+    if (!isPairedGrantOwner(owners, actorId)) {
       // Anyone in a shared guild can click a button. Only a paired
       // operator may decide whether a destructive tool runs — and
       // every owner is equally one, which is the whole point of the
@@ -145,7 +150,8 @@ export class DiscordApprovalBridge {
     const always = verb === "always" && posted?.alwaysLabel !== undefined;
     const grantKind = verb === "session" ? "s" : verb === "shape" ? "a" : null;
     const sessionGrant =
-      grantKind === null ? null : sessionGrantScope(grantKind, posted?.sessionGrants);
+      grantKind !== null && posted?.grantCurrent?.() && samePostedGrantMessage(posted.channelId, posted.messageId, event.channel_id, event.message?.id)
+        ? sessionGrantScope(grantKind, posted.sessionGrants) : null;
     if ((verb === "always" && !always) || (grantKind !== null && sessionGrant === null)) {
       if (posted === undefined) {
         await this.ack(event, GONE);

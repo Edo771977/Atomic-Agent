@@ -1,3 +1,4 @@
+import { isPairedGrantOwner, samePostedGrantMessage, type CaptureChannelGrant } from "../approval-session-grants.js";
 /**
  * Route approval requests raised by a Slack-originated turn back into
  * the Slack thread that asked, as a Block Kit prompt with buttons.
@@ -49,6 +50,7 @@ interface Pending {
   alwaysLabel?: string;
   /** The session grants whose buttons were posted (ATO-2509). */
   sessionGrants?: SessionGrantOffer;
+  grantCurrent?: () => boolean;
 }
 
 export class SlackApprovalBridge {
@@ -57,9 +59,9 @@ export class SlackApprovalBridge {
   constructor(private readonly deps: SlackApprovalBridgeDeps) {}
 
   /** Handler for `ApprovalRouter.setForSession`; synchronous by contract. */
-  handlerFor(target: SlackTarget): (request: ApprovalRequest) => void {
+  handlerFor(target: SlackTarget, captureGrant?: CaptureChannelGrant): (request: ApprovalRequest) => void {
     return (request) => {
-      void this.post(request, target).catch((err) => {
+      void this.post(request, target, captureGrant).catch((err) => {
         this.deps.logger.warn("slack: failed to post approval prompt", {
           error: scrubSlackError(err),
         });
@@ -67,13 +69,14 @@ export class SlackApprovalBridge {
     };
   }
 
-  private async post(request: ApprovalRequest, target: SlackTarget): Promise<void> {
+  private async post(request: ApprovalRequest, target: SlackTarget, captureGrant?: CaptureChannelGrant): Promise<void> {
     const alwaysLabel =
       this.deps.approvals.canGrantAlways?.(request) === true
         ? describeAlwaysRule(request)
         : undefined;
     // The same "this session" grants Telegram and the TUI offer (ATO-2509).
-    const sessionGrants = request.question ? null : sessionGrantOffer(request);
+    const grantCurrent = request.question ? null : captureGrant?.(request);
+    const sessionGrants = grantCurrent?.() ? sessionGrantOffer(request) : null;
     const headline = `Approval needed: \`${escapeSlackText(request.tool)}\` (${request.category})`;
     const ts = await this.deps.api.postMessage(
       target,
@@ -85,7 +88,7 @@ export class SlackApprovalBridge {
       ts,
       headline,
       ...(alwaysLabel !== undefined ? { alwaysLabel } : {}),
-      ...(sessionGrants !== null ? { sessionGrants } : {}),
+      ...(sessionGrants && grantCurrent ? { sessionGrants, grantCurrent } : {}),
     });
   }
 
@@ -103,7 +106,7 @@ export class SlackApprovalBridge {
     const channel = payload.container?.channel_id ?? payload.channel?.id;
     const messageTs = payload.container?.message_ts ?? payload.message?.ts;
     const threadTs = payload.container?.thread_ts ?? payload.message?.thread_ts;
-    if (actorId === undefined || !this.deps.ownerIds().includes(actorId)) {
+    if (!isPairedGrantOwner(this.deps.ownerIds(), actorId)) {
       // Anyone in a shared channel can click a button. Only an owner may
       // decide whether a destructive tool runs.
       this.deps.logger.warn("slack: ignoring approval click from non-owner", { actorId });
@@ -125,7 +128,8 @@ export class SlackApprovalBridge {
     // A session grant likewise counts only where its button was posted.
     const grantKind = verb === "session" ? "s" : verb === "shape" ? "a" : null;
     const sessionGrant =
-      grantKind === null ? null : sessionGrantScope(grantKind, posted?.sessionGrants);
+      grantKind !== null && posted?.grantCurrent?.() && samePostedGrantMessage(posted.target.channel, posted.ts, channel, messageTs) && posted.target.threadTs === threadTs
+        ? sessionGrantScope(grantKind, posted.sessionGrants) : null;
     const forged = (verb === "always" && !always) || (grantKind !== null && sessionGrant === null);
     if (forged && posted !== undefined) {
       // A choice this prompt never offered (ATO-2778): ignore it. The

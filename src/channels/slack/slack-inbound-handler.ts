@@ -41,7 +41,7 @@ export interface SlackInboundContext {
   inflight: Map<string, AbortController>;
   /** Recently handled `channel:ts` keys, so a redelivered event runs once. */
   seen: Set<string>;
-  ensureApprovalSession?: (sessionId: string, target: SlackTarget) => void;
+  ensureApprovalSession?: (sessionId: string, target: SlackTarget, pointerKey: string) => void;
   releaseApprovalSession?: (sessionId: string) => void;
 }
 
@@ -187,7 +187,7 @@ export async function dispatchToRuntime(text: string, ref: SlackRef, ctx: SlackI
   const session = acquireOrCreateSession(ref, ctx);
   // Bound before any step can ask, so a prompt lands in this thread
   // rather than on a TUI the requester cannot see.
-  ctx.ensureApprovalSession?.(session.id, ref.target);
+  ctx.ensureApprovalSession?.(session.id, ref.target, ref.key);
   const controller = new AbortController();
   ctx.inflight.set(ref.key, controller);
   const withheld = channelSendWithheld(ctx.runtime, session.id);

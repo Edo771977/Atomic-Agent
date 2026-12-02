@@ -45,3 +45,9 @@ After a Telegram turn that leaves a Fusion project at a gate, the owner receives
 At the plan gate, `/defer <id>` and `/reactivate <id>` show the selected decision and its current status. Confirm with `/defer <id> <version>` to defer an active decision, or `/reactivate <id> <version>` to restore a deferred decision. A stale version is refused. A successful edit shows the updated plan and leaves approval pending. Both commands act on the paired owner's current chat session. If that session is restricted, Telegram sends only the restricted notice. [Inbound project command tests](../telegram/inbound-project-command.test.ts).
 
 `/backlog` lists items and stale decisions in the current project's backlog. The owner can request a preview with `/promote <id>`, `/drop <id>` or `/reopen <id>`, then repeat the command with the displayed confirmation code. The code binds the command to this chat, session, and the item's displayed content and status. Edits work between turns, including between gates. They update the project record through the runtime. Telegram sends the backlog as plain text and escapes control characters in item text. [Backlog commands](../telegram/backlog-command.ts).
+
+Discord, Slack and Teams session-grant buttons require a current paired operator,
+the posted message, the current chat route and session birth, and a pending
+request that the gate still permits. These offers expire after six hours or as soon as the gate, route, birth or egress check becomes invalid. Slack also checks the reply thread. Teams
+requires the card activity ID for a submit or a typed session-grant reply. A
+refused grant choice leaves the pending decision available to the operator.

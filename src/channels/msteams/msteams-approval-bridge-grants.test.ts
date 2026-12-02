@@ -51,7 +51,7 @@ function harness(approvals?: ApprovalGate) {
 }
 
 async function post(bridge: TeamsApprovalBridge, request: ApprovalRequest): Promise<void> {
-  bridge.handlerFor(target)(request);
+  bridge.handlerFor(target, () => () => true)(request);
   await new Promise((r) => setImmediate(r));
 }
 
@@ -77,7 +77,7 @@ describe("Teams session grant actions (ATO-2509)", () => {
     const h = harness();
     await post(h.bridge, shellReq("appr-1", "git"));
     expect(h.card().body.at(-1)?.text).toBe(
-      'Or reply "yes abc123" / "no abc123". "session abc123": Allow shell command this session. "all abc123": Allow all git this session.',
+      'Or reply "yes abc123" / "no abc123". For a session grant, reply directly to this card. "session abc123": Allow shell command this session. "all abc123": Allow all git this session.',
     );
   });
 
@@ -86,8 +86,8 @@ describe("Teams session grant actions (ATO-2509)", () => {
     await post(h.bridge, { ...shellReq("tc"), tool: "trust.config.write", category: "trust_config" });
     expect(h.card().actions.map((a) => a.data.verdict)).toEqual(["yes", "no"]);
     expect(h.card().body.at(-1)?.text).toBe('Or reply "yes abc123" / "no abc123".');
-    expect(await h.bridge.handleSubmit({ atomicApproval: "tc", verdict: "session" }, OWNER, CONV)).toMatch(/not offered/);
-    expect(await h.bridge.tryAnswer(CONV, OWNER, "all abc123")).toMatch(/not offered/);
+    expect(await h.bridge.handleSubmit({ atomicApproval: "tc", verdict: "session" }, OWNER, CONV, "card-1")).toMatch(/not offered/);
+    expect(await h.bridge.tryAnswer(CONV, OWNER, "all abc123", "card-1")).toMatch(/not offered/);
     expect(h.resolve).not.toHaveBeenCalled();
     expect(h.bridge.pendingIn(CONV)).toBe(1);
   });
@@ -95,7 +95,7 @@ describe("Teams session grant actions (ATO-2509)", () => {
   it("resolves the kind click as an approval with a category grant", async () => {
     const h = harness();
     await post(h.bridge, shellReq("appr-1", "git"));
-    const reply = await h.bridge.handleSubmit({ atomicApproval: "appr-1", verdict: "session" }, OWNER, CONV);
+    const reply = await h.bridge.handleSubmit({ atomicApproval: "appr-1", verdict: "session" }, OWNER, CONV, "card-1");
     expect(reply).toBe("Approved for this session: shell command (risky commands still ask).");
     expect(h.resolve).toHaveBeenCalledWith({
       approvalId: "appr-1",
@@ -111,7 +111,7 @@ describe("Teams session grant actions (ATO-2509)", () => {
     expect(await h.bridge.tryAnswer(CONV, OWNER, "all")).toBeNull();
     expect(await h.bridge.tryAnswer(CONV, OWNER, "session")).toBeNull();
     expect(h.resolve).not.toHaveBeenCalled();
-    expect(await h.bridge.tryAnswer(CONV, OWNER, "all abc123")).toBe(
+    expect(await h.bridge.tryAnswer(CONV, OWNER, "all abc123", "card-1")).toBe(
       "Approved for this session: all git commands (risky commands still ask).",
     );
     expect(h.resolve).toHaveBeenCalledWith(expect.objectContaining({ approved: true, grant: "shape" }));
@@ -120,7 +120,7 @@ describe("Teams session grant actions (ATO-2509)", () => {
   it("leaves Approve and Deny as one-off answers", async () => {
     const h = harness();
     await post(h.bridge, shellReq("appr-1", "git"));
-    expect(await h.bridge.handleSubmit({ atomicApproval: "appr-1", verdict: "no" }, OWNER, CONV)).toBe("Denied.");
+    expect(await h.bridge.handleSubmit({ atomicApproval: "appr-1", verdict: "no" }, OWNER, CONV, "card-1")).toBe("Denied.");
     expect(h.resolve).toHaveBeenLastCalledWith({ approvalId: "appr-1", approved: false });
   });
 });
@@ -140,7 +140,7 @@ describe("Teams session grants against a real ApprovalGate", () => {
     };
     const first = gate.request(params);
     await post(h.bridge, emitted[0]!);
-    await h.bridge.handleSubmit({ atomicApproval: emitted[0]!.approvalId, verdict: "shape" }, OWNER, CONV);
+    await h.bridge.handleSubmit({ atomicApproval: emitted[0]!.approvalId, verdict: "shape" }, OWNER, CONV, "card-1");
 
     expect((await first).approved).toBe(true);
     expect(gate.sessionGrants("s-1")).toEqual({ categories: [], shapes: ["git"] });
