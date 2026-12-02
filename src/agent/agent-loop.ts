@@ -32,6 +32,7 @@ import { PLAIN_INSTRUCT_PROFILE } from "../llm/model-profile.js";
 
 import type { SessionState } from "../session/session-state.js";
 import { recordTurn } from "../session/session-state.js";
+import { isIncognitoSession } from "../session/incognito.js";
 import { steeredUserTurn } from "../session/conversation-turn.js";
 import { formatProgressNoteStepSummary, isProgressNoteResult } from "./progress-note-reply.js";
 
@@ -57,6 +58,7 @@ import { localChatReasoningBudgetTokens } from "../llm/reasoning-budget.js";
 import { ProfileClipWarnings, reportProfileClip } from "./profile-clip-warning.js";
 import { HistoryTrimWarnings, reportHistoryTrim } from "./history-trim-warning.js";
 import { toolDisabledEvents } from "./tool-disabled-notice.js";
+import { CliOutdatedWarnings, cliOutdatedEvent } from "./cli-outdated-notice.js";
 import { PrefixDriftTracker, reportPrefixDrift } from "./prefix-drift-warning.js";
 import { CompactPromptLatch } from "../prompt/compact-prompt.js";
 import { PersonaLatch } from "../prompt/persona-latch.js";
@@ -78,6 +80,8 @@ export class AgentLoop {
   private readonly profileClipWarnings = new ProfileClipWarnings();
   /** Once-per-cut notice that the packer left older history out (ATO-295). */
   private readonly historyTrimWarnings = new HistoryTrimWarnings();
+  /** ATO-2523: sessions told that their subscription CLI is outdated. */
+  private readonly cliOutdatedWarnings = new CliOutdatedWarnings();
   /** Stable-prefix change between steps of a session, by section (ATO-316). */
   private readonly prefixDrift = new PrefixDriftTracker();
   /**
@@ -760,6 +764,14 @@ export class AgentLoop {
                 )) {
                   this.deps.onEvent?.(disabled);
                 }
+                // ATO-2523: an outdated subscription CLI, once per session.
+                const outdated = options.ephemeral === true || isIncognitoSession(state) ? null : cliOutdatedEvent(
+                  event.completion.cliOutdated,
+                  this.cliOutdatedWarnings,
+                  state.id,
+                  i,
+                );
+                if (outdated) this.deps.onEvent?.(outdated);
               }
               if (event.type === "prompt_built") {
                 turn.lastPromptTokens = event.prompt.tokens.total;

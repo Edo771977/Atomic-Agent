@@ -114,6 +114,11 @@ export const externalCriticalFiles = [
   'src/cli/launch-consent.test.ts',
   'src/cli/launch-process.test.ts',
   'src/http/http-launch-binding.test.ts',
+  // W15.3b: fixed subscription CLI notices across provider, agent and stream.
+  'src/agent/agent-loop-cli-outdated.test.ts',
+  'src/agent/cli-outdated-notice.test.ts',
+  'src/http/cli-outdated-stream.test.ts',
+  'src/llm/provider/subscription-cli/cli-outdated-mark.test.ts',
   // W18.1a: real Office publication receipts and request-isolated file frames.
   'src/http/office-file-frame.test.ts',
   'src/http/office-file-frame-security.test.ts',
