@@ -7,7 +7,7 @@ import type Database from "better-sqlite3";
  *    terminal transition (a recurring task's `completed` run is followed
  *    by its requeue, which the log does not count as a run).
  *  - `retry`: the run failed and the task went back to `pending` for
- *    another attempt.
+ *    another attempt (or held that retry in `paused`).
  *  - `interrupted`: the run was stopped before it ended (shutdown, the
  *    turn stopped from outside, or the boot sweep took it back from a
  *    process that is gone).

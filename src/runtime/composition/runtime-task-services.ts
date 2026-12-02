@@ -45,6 +45,8 @@ export function createRuntimeTaskStores(args: {
   const retained = new Set(args.retainedIncognitoIds);
   const taskStore = new TaskStore({
     dbFile: config.paths.tasksDbFile,
+    boardAttemptsEnabled: config.tasks.enabled && config.tasks.agentToolsEnabled,
+    boardCommentsEnabled: config.tasks.enabled,
     isIncognitoSession: id => args.sessionStore?.isIncognito(id) === true,
     boardSessionIdentity: id => args.sessionStore?.getSessionUsageIdentity?.(id) ?? null,
     skipSession: id => retained.has(id) || args.sessionStore?.isOrphanIncognito(id) === true,

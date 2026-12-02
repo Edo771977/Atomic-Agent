@@ -45,10 +45,16 @@ function fixture(execute: Executor, content: string, path: Path, qwen = false, r
   const registry = new ToolRegistry();
   for (const descriptor of DEFAULT_TOOL_DESCRIPTORS) registry.register({ name: descriptor.name, description: "inert catalog", readonly: true,
     run: async () => { throw new Error("dispatch must stay behind the spy"); } });
-  // Exercise the real current catalog on both executors; the only new identifier is W16.1.
-  const expectedNames = [...PRE_W16_W18_TOOL_DESCRIPTORS.map(tool => tool.name), "conversation.history"].sort();
-  expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(124);
-  expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(124);
+  // Both executors exercise the current catalog: the frozen inventory plus the four shipped additions.
+  const expectedNames = [
+    ...PRE_W16_W18_TOOL_DESCRIPTORS.map(tool => tool.name),
+    "conversation.history",
+    "tasks.block",
+    "tasks.comment",
+    "tasks.request_review",
+  ].sort();
+  expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(127);
+  expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(127);
   expect(registry.list().map(tool => tool.name).sort()).toEqual(expectedNames);
   expect(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name).sort()).toEqual(expectedNames);
   const dispatch = vi.spyOn(registry, "invoke").mockImplementation(async (name, args) =>

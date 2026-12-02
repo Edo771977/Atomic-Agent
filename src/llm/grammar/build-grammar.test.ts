@@ -1057,12 +1057,12 @@ describe("the base grammar's vocabulary", () => {
     // Tools with required args have their own `tool-call` branch.
     grammar.includes(`"\\"tool\\"" ws ":" ws "\\"${name}\\""`);
 
-  it("admits every default tool descriptor, so a local model can call it", async () => {
+  it("excludes only the known gaps and the tools reserved for an attested board turn", async () => {
     const grammar = await readFile(GRAMMAR_FILE, "utf8");
     const missing = DEFAULT_TOOL_DESCRIPTORS.map((d) => d.name).filter(
       (name) => !NOT_YET_IN_GRAMMAR.has(name) && !admits(grammar, name),
     );
-    expect(missing).toEqual([]);
+    expect(missing.sort()).toEqual(["tasks.block", "tasks.comment", "tasks.request_review"]);
   });
 
   it("admits the plan, project and screen tools through the generic branch", async () => {

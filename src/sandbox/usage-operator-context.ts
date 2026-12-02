@@ -20,6 +20,11 @@ function operatorIdentity(): { pid: number; startTime: string } | undefined {
   } catch { return undefined; }
 }
 
+/** Strict one-shot provenance check for operator-only CLI requests, before acquiring credentials. */
+export function isVerifiedOperatorProcess(): boolean {
+  return operatorIdentity() !== undefined;
+}
+
 /** Capture once per frontend lifetime. A refused admission remains refused. */
 export function captureUsageOperatorContext(): UsageOperatorContext {
   const context = Object.freeze({}) as UsageOperatorContext;
