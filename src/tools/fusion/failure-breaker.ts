@@ -170,6 +170,8 @@ export interface BreakerTrip {
   label: string;
   /** How many identical failures tripped it. */
   count: number;
+  /** A tool-protocol refusal applies to this model on the provider. */
+  model?: string;
   /** The worker leg the failures came from. */
   providerId: string;
 }
@@ -187,6 +189,7 @@ export class FanoutFailureBreaker {
   constructor(
     private readonly providerId: string,
     private readonly streak: number = REPEAT_FAILURE_STREAK,
+    private readonly model?: string,
   ) {}
 
   observe(
@@ -226,6 +229,7 @@ export class FanoutFailureBreaker {
         label: failure.label,
         count: this.streakCount,
         providerId: this.providerId,
+        ...(failure.signature === TOOL_PROTOCOL_SIGNATURE && this.model !== undefined ? { model: this.model } : {}),
       };
     }
   }
@@ -260,9 +264,11 @@ export function refusalFromTrips(
   trips: readonly BreakerTrip[],
   providerId: string,
   otherLegs: readonly string[] = [],
+  tasks?: readonly { providerId: string; model: string }[],
 ): BreakerTrip | undefined {
   const legs = new Set([providerId, ...otherLegs]);
-  const blocker = trips.find((t) => t.blocker && legs.has(t.providerId));
+  const blocker = trips.find(t => t.blocker && legs.has(t.providerId) &&
+    (t.model === undefined || tasks === undefined || tasks.some(leg => leg.providerId === t.providerId && leg.model === t.model)));
   if (blocker !== undefined) return blocker;
   const counts = new Map<string, number>();
   for (const trip of trips) {

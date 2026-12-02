@@ -2677,7 +2677,10 @@ describe("fusion.delegate models by role (ATO-943)", () => {
     expect(rows[1]).toMatchObject({ model: "anthropic/claude-opus-5.5", modelRole: "plan" });
   });
 
-  it("keeps one failure breaker per model on a shared provider entry", async () => {
+  it.each([
+    ["invalid tool-call JSON: oops", true],
+    ["401 Unauthorized", false],
+  ] as const)("scopes a breaker on a shared provider entry (%s)", async (failure, modelOnly) => {
     // Review's model breaks the tool-call protocol (a blocker). Keyed by
     // provider alone, that breaker would also stop plan's tasks on the
     // same entry, though plan runs a different, healthy model.
@@ -2690,20 +2693,24 @@ describe("fusion.delegate models by role (ATO-943)", () => {
       localLegProviderIds: ["local-llama"],
     };
     const ran: string[] = [];
-    const result = await buildFusionDelegateTool(
+    const budget = new FusionTurnBudget();
+    budget.begin("s-parent");
+    const tool = buildFusionDelegateTool(
       deps({
+        turnBudget: budget,
         resolveRunMode: () => fusionMode({ roles: shared }),
         workerSupportsSlotAffinity: affine,
         runTurn: async (session, _msg, options) => {
           const meta = session.metadata?.fusionWorker as { taskId: string };
           ran.push(meta.taskId);
           if (options.model === "broken/model") {
-            throw new Error("invalid tool-call JSON: oops");
+            throw new Error(failure);
           }
           return turnResult();
         },
       }),
-    ).run(
+    );
+    const result = await tool.run(
       {
         maxWorkers: 1,
         tasks: [
@@ -2718,6 +2725,12 @@ describe("fusion.delegate models by role (ATO-943)", () => {
     const rows = result.details.tasks as WorkerTaskResult[];
     const byId = new Map(rows.map((r) => [r.id, r]));
     expect(byId.get("r1")?.status).toBe("failed");
+    if (!modelOnly) {
+      expect(byId.get("p2")?.error).toMatch(/not started:/);
+      const refused = await tool.run({ tasks: [{ id: "p3", role: "plan", instructions: "outline" }] }, ctx());
+      expect(refused.details.reason).toBe("failure-breaker");
+      return;
+    }
     // Plan's leg never tripped: both of its tasks started and finished.
     expect(ran).toEqual(expect.arrayContaining(["p1", "p2"]));
     expect(byId.get("p1")?.status).toBe("ok");
@@ -2725,6 +2738,10 @@ describe("fusion.delegate models by role (ATO-943)", () => {
     for (const id of ["p1", "p2"]) {
       expect(byId.get(id)?.error ?? "").not.toMatch(/^not started:/);
     }
+    const followup = await tool.run({ tasks: [{ id: "p3", role: "plan", instructions: "outline" }] }, ctx());
+    expect((followup.details.tasks as WorkerTaskResult[] | undefined)?.[0]?.status).toBe("ok");
+    const refused = await tool.run({ tasks: [{ id: "r3", role: "review", instructions: "check" }] }, ctx());
+    expect(refused.details.reason).toBe("failure-breaker");
   });
 
   it("refuses a model that is not on the allowed list before any worker starts", async () => {
@@ -3570,6 +3587,29 @@ describe("W40.2b advisory task cost forecasts", () => {
       { id: "b", estimateUsd: expect.closeTo(0.07201, 10), actualUsd: 0.04 },
     ]);
     expect(result.summary).toContain(" est");
+  });
+  it("prices configured roles sharing a provider by the dispatched model", async () => {
+    const roles: NonNullable<ResolvedRunMode["roles"]> = {
+      byRole: {
+        plan: { providerId: "shared", model: "cheap", pinModel: "cheap", local: false },
+        build: { providerId: "shared", model: "dear", pinModel: "dear", local: false },
+      },
+      mixLocalModels: false, localLegProviderIds: [],
+    };
+    const result = await buildFusionDelegateTool(deps({
+      resolveRunMode: () => fusionMode({ roles }),
+      workerSupportsSlotAffinity: () => false,
+      resolveWorkerPricing: (_provider, model) => model === "cheap" ? rates : { input: 10, output: 40, cacheRead: 1 },
+      runTurn: async (_session, _message, options) => {
+        usage(options, options.model === "cheap" ? 0.02 : 0.04);
+        return turnResult();
+      },
+    })).run({ tasks: [{ id: "a", instructions: "Read", role: "plan", outputTokens: 800 },
+      { id: "b", instructions: "Read", role: "build", outputTokens: 800 }] }, ctx());
+    expect(result.details.costEstimates).toEqual([
+      { id: "a", estimateUsd: expect.closeTo(0.007201, 10), actualUsd: 0.02 },
+      { id: "b", estimateUsd: expect.closeTo(0.07201, 10), actualUsd: 0.04 },
+    ]);
   });
   it.each([undefined, 0.02])("reports an unpriced forecast as unknown and preserves a reported bill %s", async bill => {
     const result = await buildFusionDelegateTool(deps({ workerSupportsSlotAffinity: () => false,

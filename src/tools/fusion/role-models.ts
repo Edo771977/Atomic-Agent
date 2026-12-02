@@ -84,7 +84,7 @@ export interface TeamTaskRouting {
   pinsModel: (providerId: string) => boolean;
 }
 
-/** Which leg a task runs on: the member when it is one, else the provider. */
+/** Group by provider and wire model, preserving the identity of configured team members. */
 export function legKey(leg: { providerId: string; member?: string; pinModel?: string }): string {
   return JSON.stringify([leg.providerId, leg.pinModel ?? null, leg.member ?? null]);
 }

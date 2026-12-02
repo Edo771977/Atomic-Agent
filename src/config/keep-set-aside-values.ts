@@ -159,7 +159,9 @@ function keepSetAsideProviders(out: Tree, disk: Tree, read: UserConfigFile): Tre
     for (const [role, id] of Object.entries(roles)) {
       if (!refers(id)) continue;
       next = keepAt(next, disk, read, `${FUSION_ROLES_KEY}.${role}`);
-      next = keepAt(next, disk, read, `${FUSION_ROLE_MODELS_KEY}.${role}`);
+      if (getPath(next, `${FUSION_ROLES_KEY}.${role}`) === id) {
+        next = keepAt(next, disk, read, `${FUSION_ROLE_MODELS_KEY}.${role}`);
+      }
     }
   }
   // A team with a member on a set-aside provider was read without it
