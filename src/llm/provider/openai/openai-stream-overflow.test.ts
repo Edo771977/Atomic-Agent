@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createOpenAiStreamConsumer, OpenAiSseError } from "./openai-stream-consumer.js";
 import { OpenAiHttpError } from "./openai-http.js";
 import { OpenAiProvider } from "./openai-provider.js";
-import { planOverflowCompaction } from "../../../agent/turn/overflow-compaction.js";
+import { isConversationSizeRefusal, planOverflowCompaction } from "../../../agent/turn/overflow-compaction.js";
 import { planSizeRejectionRepack } from "../../../agent/turn/size-rejection-recovery.js";
 import {
   isRequestSizeRejection,
@@ -116,6 +116,20 @@ describe("a llama.cpp overflow inside an OpenAI-compatible stream (ATO-2420)", (
     const http = await providerError('error: {"code":400,"type":"exceed_context_size_error","n_ctx":3.25,"n_prompt_tokens":1e40}\n\n');
     expect(readServerContextCounts(http)).toEqual({});
     expect(readContextLengthFromRejection(http)).toBeNull();
+  });
+
+  it.each([
+    { messages: 1000, reply: 8134, conversation: false },
+    { messages: 9000, reply: 134, conversation: true },
+  ])("preserves the reply-reserve distinction from standard SSE data (messages=$messages)", async ({ messages, reply, conversation }) => {
+    const raw = "maximum context length is 8192 tokens. You requested 9134 tokens " +
+      `(${messages} in the messages, ${reply} in the completion). private fixture`;
+    const error = await providerError(`data: ${JSON.stringify({ error: { code: 400, message: raw } })}\n\n`);
+    expect(isRequestSizeRejection(error)).toBe(true);
+    expect(readContextLengthFromRejection(error)).toBe(8192);
+    expect(String(error)).not.toContain("private fixture");
+    expect(String(error.cause)).not.toContain("private fixture");
+    expect(isConversationSizeRefusal(error)).toBe(conversation);
   });
 
   it("still ignores an event with neither line", async () => {

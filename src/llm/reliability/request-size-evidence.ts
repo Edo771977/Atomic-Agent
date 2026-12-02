@@ -5,6 +5,8 @@ export interface RequestSizeEvidence {
   namesContext: boolean;
   contextLength: number | null;
   counts: ContextOverflowCounts;
+  /** Tokens attributed to the input messages, excluding the reply reserve. */
+  messageTokens?: number;
 }
 
 const committedOverflows = new WeakSet<Error>();
@@ -58,19 +60,30 @@ export function streamContextOverflowEvidence(
   message: string,
 ): RequestSizeEvidence | undefined {
   if (status !== 400 && status !== 413) return undefined;
-  const wording = requestSizeEvidence(status, message.slice(0, 16_384));
+  const text = message.slice(0, 16_384);
+  const wording = requestSizeEvidence(status, text);
   if (record.type !== "exceed_context_size_error" && !(wording.rejected && wording.namesContext)) return undefined;
   const contextWindow = positiveSafeInteger(record.n_ctx);
   const promptTokens = positiveSafeInteger(record.n_prompt_tokens);
+  const messageTokens = readMessageTokenCount(text);
   return {
     rejected: true,
     namesContext: true,
     contextLength: contextWindow ?? positiveSafeInteger(wording.contextLength) ?? null,
+    ...(messageTokens === undefined ? {} : { messageTokens }),
     counts: {
       ...(contextWindow !== undefined ? { contextWindow } : {}),
       ...(promptTokens !== undefined ? { promptTokens } : {}),
     },
   };
+}
+
+/** "(1000 in the messages, …)" / "(130210 of text input, …)". */
+export function readMessageTokenCount(text: string): number | undefined {
+  const match = /\((\d[\d,_]*) (?:in the messages|of text input)/i.exec(text);
+  if (match === null) return undefined;
+  const count = Number.parseInt(match[1]!.replace(/[,_]/g, ""), 10);
+  return Number.isSafeInteger(count) ? count : undefined;
 }
 
 function positiveSafeInteger(value: unknown): number | undefined {

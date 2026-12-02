@@ -64,6 +64,11 @@ export function readContextLengthFromRejection(error: unknown): number | null {
   return requestSizeEvidence(statusOf(error), messageChain(error)).contextLength ?? readServerContextCounts(error).contextWindow ?? null;
 }
 
+/** Message token count classified before an SSE error's prose was discarded. */
+export function readContextMessageTokensFromRejection(error: unknown): number | undefined {
+  return httpErrorClassificationInChain(error)?.size.messageTokens;
+}
+
 /**
  * The counts a llama.cpp `exceed_context_size_error` body carries
  * (`n_ctx`, `n_prompt_tokens`), from the first link of the `cause`

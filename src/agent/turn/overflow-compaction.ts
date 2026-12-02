@@ -1,9 +1,10 @@
 import {
   readContextLengthFromRejection,
+  readContextMessageTokensFromRejection,
   readServerContextCounts,
 } from "../../llm/reliability/request-size-rejection.js";
 import { contextCompactionRejection } from "./compaction-recovery.js";
-import { isCommittedContextOverflow } from "../../llm/reliability/request-size-evidence.js";
+import { isCommittedContextOverflow, readMessageTokenCount } from "../../llm/reliability/request-size-evidence.js";
 import { SIZE_REJECTION_SHRINK } from "./size-rejection-recovery.js";
 
 /**
@@ -127,16 +128,9 @@ export function isConversationSizeRefusal(error: unknown): boolean {
   if (window === null) return true;
   const counted = readServerContextCounts(rejection).promptTokens;
   if (counted !== undefined && counted < window) return false;
-  const messages = MESSAGES_TOKENS.exec(causeChainText(rejection));
-  if (messages !== null) {
-    const inMessages = Number.parseInt(messages[1]!.replace(/[,_]/g, ""), 10);
-    if (Number.isFinite(inMessages) && inMessages < window) return false;
-  }
-  return true;
+  const messageTokens = readContextMessageTokensFromRejection(rejection) ?? readMessageTokenCount(causeChainText(rejection));
+  return messageTokens === undefined || messageTokens >= window;
 }
-
-/** "(1000 in the messages, …)" / "(130210 of text input, …)". */
-const MESSAGES_TOKENS = /\((\d[\d,_]*) (?:in the messages|of text input)/i;
 
 function causeChainText(error: unknown): string {
   const parts: string[] = [];
