@@ -903,6 +903,10 @@ Nessun seguito w11 esamina direttamente proxy #1609, MCP sandbox #1630, Hermes #
 | [#2062](https://github.com/AtomicBot-ai/atomic-agent/pull/2062) | S: `ef4e7991bf2f4c4e1622560fc71a10a31758052e` → `812599a1612450049a85193c0dea850b7bd5b37f` → `a06c9bebd532c62647cbb1eabbfa212f7d516cc9` → `77c4da162e49987c13845f73f9a1eb01d603ca5a`<br>M: `7e3362b85aad09dd7453dae53a2066f07e4a64a8` → `781a93b31980003e0e096b7e455851b68b6f5e33` | **21 file**<br>`src/cli/models-command.ts`<br>`src/cli/models-handlers.ts`<br>`src/cli/models-pull-draft.ts`<br>`src/config/local-models/local-models-defaults.ts`<br>Aree: `docs/user`, `src/cli`, `src/config`, `src/local-llm` | Carica draft model per speculative decoding quando entra nella memoria. | Nessun -x/patch equivalente w11. **W26.1b**. Dopo W26.1a e W28.3: provenienza/compatibilità Core e modelli, memoria reale e opzioni persona, fallback controllato senza download/escalation taciti; budget e precisione ricevute del fork. |
 | [#2121](https://github.com/AtomicBot-ai/atomic-agent/pull/2121) | S: `7ddd866165f34e12edc84937bd65f97595794d0b` → `9dc8a06ea1171d6bf1c8c3003dc194885c90f216`<br>MB: `e0f46a5e7dbf1fd2411e15025dbde6e474c4fd77`<br>M: `6b29d5e5a13201fa93dc8bd802944fc3e408bea3` | **15 file**<br>`src/cli/models-fit-test-command.ts`<br>`src/config/config-schema.ts`<br>`src/config/local-models/local-models-defaults.ts`<br>`src/fit-test/agent-task-runner.ts`<br>Aree: `docs/user`, `src/cli`, `src/config`, `src/fit-test`, `src/llm` | Sampling del modello per default e migrazione config 79→80. | Nessun -x/patch equivalente w11. **W28.3b**. Dopo W28.3a: migrazione del fork non sostituita dal numero versione upstream; mantenere scelte esplicite, prezzi/pin/Codex W4.2 e profili eval. Test upgrade/downgrade e default senza cambiare destinazioni/provider. |
 
+### W26.1a — #2016
+
+Sei commit sorgente riportati sulla base del merge #393. Il catalogo, il fit delle quantizzazioni e il refit del contesto usano la memoria disponibile con backend verificato. Il default del fork resta disattivato. La raccomandazione è consultiva e la selezione automatica per i download conserva il criterio preesistente. [Dettagli del fork](fork-differences.md).
+
 ### Release e analytics upstream
 
 | PR | Catena completa (SHA) | File principali e aree | Modifica | Raccomandazione |
@@ -1330,7 +1334,3 @@ Risultato atteso: `righe_pr=344`, `s_distinti=774`, `s_con_trailer_su_main=227`,
 ```powershell
 git log --reverse --format='%H %P %aI %cI %s' d2905606b39d3a3402a64090a11cc131c52340de..upstream/main
 ```
-
-### W26.1a — #2016
-
-Sei commit sorgente riportati sulla base del merge #393. Il catalogo, il fit delle quantizzazioni e il refit del contesto usano la memoria disponibile con backend verificato. Il default del fork resta disattivato. La raccomandazione è consultiva e la selezione automatica per i download conserva il criterio preesistente. [Dettagli del fork](fork-differences.md).
