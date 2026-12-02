@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { LlamaServerClient, LlamaServerError, parseSseErrorEvent } from "./llama-server-client.js";
 import { readServerContextCounts } from "./reliability/request-size-rejection.js";
 import { isCommittedContextOverflow } from "./reliability/request-size-evidence.js";
+import { planOverflowCompaction } from "../agent/turn/overflow-compaction.js";
+import { planSizeRejectionRepack } from "../agent/turn/size-rejection-recovery.js";
 
 /**
  * ATO-1279: a stream the server cuts after answering is marked
@@ -48,7 +50,10 @@ describe("parseSseErrorEvent", () => {
     expect(parseSseErrorEvent('data: {"error":"boom"}')).toEqual({ status: 500, detail: "boom" });
     expect(
       parseSseErrorEvent('data: {"error":{"code":400,"message":"too long","type":"exceed_context_size_error"}}'),
-    ).toEqual({ status: 400, detail: "too long", type: "exceed_context_size_error" });
+    ).toEqual({
+      status: 400, detail: "too long", type: "exceed_context_size_error",
+      overflow: { rejected: true, namesContext: true, contextLength: null, counts: {} },
+    });
   });
 
   it("keeps an overflow's n_ctx and n_prompt_tokens (ATO-2420)", () => {
@@ -61,7 +66,10 @@ describe("parseSseErrorEvent", () => {
       status: 400,
       detail: "the request exceeds the available context size, try increasing it",
       type: "exceed_context_size_error",
-      counts: { contextWindow: 32_768, promptTokens: 40_123 },
+      overflow: {
+        rejected: true, namesContext: true, contextLength: 32_768,
+        counts: { contextWindow: 32_768, promptTokens: 40_123 },
+      },
     });
   });
 
@@ -195,6 +203,40 @@ describe("LlamaServerClient.completeStream: a cut stream (ATO-1279)", () => {
     const error = await drain(client);
     expect(readServerContextCounts(error)).toEqual({ contextWindow: 8192, promptTokens: 9134 });
     expect(isCommittedContextOverflow(error)).toBe(true);
+  });
+
+  it.each([
+    { status: 400, output: false },
+    { status: 400, output: true },
+    { status: 413, output: false },
+    { status: 413, output: true },
+  ])("replays a prose-only native context refusal only before output ($status, output=$output)", async ({ status, output }) => {
+    const client = new LlamaServerClient({
+      baseUrl: "http://127.0.0.1:9999", progressWatch: false,
+      fetchImpl: fetchReturning(() => streamOf([
+        ...(output ? ['data: {"content":"seen","stop":false}\n\n'] : []),
+        `error: {"code":${status},"message":"maximum context length is 8192 tokens and the request exceeds it"}\n\n`,
+      ])),
+    });
+    const error = await drain(client);
+    expect(error).toBeInstanceOf(LlamaServerError);
+    expect(readServerContextCounts(error)).toEqual({});
+    const compaction = planOverflowCompaction({
+      error, attempted: false, aborted: false, canCompact: true, promptTokens: 12000, believedWindow: null,
+    });
+    const repack = planSizeRejectionRepack({
+      error, alreadyRetried: false, raisedCapRefused: false, transport: "native_tools",
+      promptTokens: 12000, contextWindow: null, canFitWindow: true,
+    });
+    expect({
+      committed: isCommittedContextOverflow(error),
+      compactionWindow: compaction?.compactionWindow ?? null,
+      repackWindow: repack?.contextWindow ?? null,
+    }).toEqual({
+      committed: output,
+      compactionWindow: output ? null : 8192,
+      repackWindow: output ? null : 8192,
+    });
   });
 
   it("marks a connection that breaks while the body is read", async () => {
