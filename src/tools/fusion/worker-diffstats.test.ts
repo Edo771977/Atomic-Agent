@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { join, resolve } from "node:path";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   addDiffStat,
@@ -103,4 +103,18 @@ it("projects only existing project-relative files whose labels survive masking",
     rmSync(root, { recursive: true, force: true });
     rmSync(outside, { recursive: true, force: true });
   }
+});
+
+it("omits an observation when its canonical project-relative name changes before projection", () => {
+  const root = resolve("fixture-project");
+  const source = join(root, "first", "file.ts");
+  const target = join(root, "other", "file.ts");
+  const canonical = vi.spyOn(realpathSync, "native");
+  try {
+    canonical.mockReturnValueOnce(root).mockReturnValueOnce(source);
+    const captured = projectDiffStats([{ path: source, added: 5, removed: 1 }], root, []);
+    expect(captured).toEqual([{ path: "first/file.ts", added: 5, removed: 1 }]);
+    canonical.mockReturnValueOnce(root).mockReturnValueOnce(target);
+    expect(projectDiffStats(captured, root, [])).toEqual([]);
+  } finally { canonical.mockRestore(); }
 });

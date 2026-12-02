@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
 
@@ -138,11 +138,13 @@ export function projectDiffStats(
   const out: FileDiffStat[] = [];
   for (const entry of readDiffStats(stats)) {
     const absolute = resolve(root, entry.path);
-    if (!inside(relative(root, absolute)) || maskSecrets(entry.path, secrets) !== entry.path) continue;
+    const expected = relative(root, absolute);
+    if (!inside(expected) || maskSecrets(entry.path, secrets) !== entry.path) continue;
     try {
-      const path = relative(physicalRoot, realpathSync.native(absolute)).split(sep).join("/");
-      if (!inside(path.split("/").join(sep)) || win32.isAbsolute(path) || !validPath(path) ||
-          /[\\:]/.test(path) || maskSecrets(path, secrets) !== path) continue;
+      const current = relative(physicalRoot, realpathSync.native(absolute));
+      if (current !== expected) continue;
+      const path = current.split(sep).join("/");
+      if (!validPath(path) || /[\\:]/.test(path) || maskSecrets(path, secrets) !== path) continue;
       out.push({ path, added: entry.added, removed: entry.removed });
     } catch { /* Missing or unresolvable paths have no scoped display name. */ }
   }
