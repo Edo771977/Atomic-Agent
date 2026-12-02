@@ -17,6 +17,15 @@ const PRICES: Record<string, CouncilPrice> = {
 const priceOf = (spec: string): CouncilPrice => PRICES[spec] ?? { kind: "unknown" };
 
 describe("forecastCouncilCost (ATO-2432)", () => {
+  it("uses a supplied full input window before pricing a short question", () => {
+    const forecast = forecastCouncilCost({
+      question: "q", seats: seats("or:a"), judge: "or:a", chairman: null, rank: false,
+      priceOf: () => ({ kind: "priced", contextWindow: 16_000, pricing: { input: 10, output: 100 } }),
+    });
+    expect(forecast.calls).toBe(1);
+    expect(forecast.maxUsd).toBeCloseTo(0.3648);
+  });
+
   it("counts every stage: 3 answers, judge, 3 rankers, chairman", () => {
     const f = forecastCouncilCost({ question: "q", seats: seats("or:a*3"), judge: "or:a", chairman: "or:a", rank: true, priceOf });
     expect(f.calls).toBe(8);
@@ -36,7 +45,7 @@ describe("forecastCouncilCost (ATO-2432)", () => {
     expect(local.free).toEqual(["local"]);
     const mixed = forecastCouncilCost({ question: "q", seats: seats("local,odd"), judge: "local", chairman: "local", rank: true, priceOf });
     expect(mixed.unpriced).toEqual(["odd"]);
-    expect(describeCouncilCost(mixed)).toBe("Up to 4 requests, at most $0.00 (free: local; price unknown: odd)");
+    expect(describeCouncilCost(mixed)).toBe("Up to 4 requests, estimated ceiling $0.00 (free: local; price unknown: odd)");
   });
 
   it("a local seat makes the cloud part smaller than three cloud seats", () => {

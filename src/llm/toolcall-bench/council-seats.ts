@@ -51,10 +51,10 @@ export function parseCouncilSeats(raw: string | undefined, fallback: string): Co
     const times = repeat ? Number.parseInt(repeat[2]!, 10) : 1;
     if (spec === "") return { ok: false, reason: `"${item}" names no model` };
     if (!Number.isFinite(times) || times < 1) return { ok: false, reason: `"${item}": the count after * must be 1 or more` };
-    for (let i = 0; i < times; i += 1) specs.push(spec);
-    if (specs.length > COUNCIL_MAX_SEATS) {
+    if (times > COUNCIL_MAX_SEATS - specs.length) {
       return { ok: false, reason: `a council has at most ${COUNCIL_MAX_SEATS} seats` };
     }
+    for (let i = 0; i < times; i += 1) specs.push(spec);
   }
   const total = new Map<string, number>();
   for (const spec of specs) total.set(spec, (total.get(spec) ?? 0) + 1);

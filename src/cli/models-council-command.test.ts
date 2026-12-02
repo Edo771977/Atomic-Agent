@@ -69,6 +69,9 @@ function model(answer: string, seen: CompletionRequest[], judgeReply: string | E
       if (judgeReply instanceof Error) throw judgeReply;
       return result(judgeReply);
     }
+    if (String(request.prompt).includes("reviewer on a model council")) {
+      return result("FINAL RANKING:\n1. Answer A\n2. Answer B");
+    }
     return result(answer);
   });
 }
@@ -266,6 +269,62 @@ describe("Council budget and policy", () => {
     expect(seen).toEqual(["a", "b", "j"]);
     expect(judgeSignal?.aborted).toBe(true);
     expect(JSON.parse(write.mock.calls[0]![0])).toMatchObject({ judgeError: "Council model call cancelled or timed out." });
+  });
+
+});
+
+describe("Council peer stages", () => {
+  const request = ["fixture question", "--models", "or:a*2,or:b", "--judge", "judge:j", "--chairman", "judge:j", "--rank"];
+  it("quotes all selected stages without building a handle or sending", async () => {
+    const h = harness({});
+    expect(await runModelsCouncil([...request, "--dry-run", "--json"], h.deps)).toBe(0);
+    expect(h.asked).toEqual([]);
+    const quote = JSON.parse(h.out.join(""));
+    expect(quote.forecast).toMatchObject({ calls: 8, unpriced: [] });
+  });
+
+  it("refuses an unaffordable quote or an unpriced chairman before construction", async () => {
+    const h = harness({});
+    expect(await runModelsCouncil([...request, "--consent", "--max-usd", "0.10"], h.deps)).toBe(1);
+    expect(h.asked).toEqual([]);
+    expect(h.err.join("")).toContain("nothing was sent");
+    const unknownChairman = request.map((flag, i) => request[i - 1] === "--chairman" ? "judge:unknown" : flag);
+    expect(await runModelsCouncil([...unknownChairman, "--consent", "--max-usd", "5"], h.deps)).toBe(1);
+    expect(h.asked).toEqual([]);
+    expect(h.err.join("")).toContain("verified pricing for every model");
+  });
+
+  it("runs the explicit repeated seats, peer reviews, judge and chairman", async () => {
+    const member: CompletionRequest[] = [];
+    const judge: CompletionRequest[] = [];
+    const h = harness({ "or:a": model("A", member), "or:b": model("B", member), "judge:j": model("final", judge) });
+    expect(await runModelsCouncil([...request, "--consent", "--budget-usd", "5", "--json"], h.deps)).toBe(0);
+    expect(member).toHaveLength(6);
+    expect(judge).toHaveLength(2);
+    expect(judge.map(call => call.maxTokens)).toEqual([2048, 3072]);
+    expect(member.map(call => call.maxTokens)).toEqual([2048, 2048, 2048, 1024, 1024, 1024]);
+    expect(member.slice(0, 3).map(call => call.temperature)).toEqual([undefined, 0.7, undefined]);
+    const report = JSON.parse(h.out.join(""));
+    expect(report.seats.map((seat: { id: string }) => seat.id)).toEqual(["or:a #1", "or:a #2", "or:b"]);
+    expect(report.rankings).toHaveLength(3);
+    expect(report.rankings.every((ranking: { ranker: string; order: string[] }) => !ranking.order.includes(ranking.ranker))).toBe(true);
+    expect(report.chairman).toEqual({ model: "judge:j", text: "final" });
+  });
+  it("uses the same physical cap for peer reviews and synthesis after the members settle", async () => {
+    const seen: CompletionRequest[] = [];
+    const billed = (name: string) => fakeProvider(name, "native_tools", async (call) => {
+      seen.push(call);
+      const content = isJudgePrompt(call) ? JUDGE_REPLY : name;
+      return { ...result(content), usage: { promptTokens: 10, completionTokens: 3, totalTokens: 13, costUsd: 0.25 } };
+    });
+    const h = harness({ "or:a": billed("A"), "or:b": billed("B"), "judge:j": billed("judge") });
+    expect(await runModelsCouncil([...request, "--consent", "--budget-usd", "1.10", "--json"], h.deps)).toBe(1);
+    expect(seen).toHaveLength(4);
+    expect(seen.slice(3).map(isJudgePrompt)).toEqual([true]);
+    const report = JSON.parse(h.out.join(""));
+    expect(report.rankings).toHaveLength(3);
+    expect(report.rankings.every((item: { error: string }) => item.error === "Council shared spend cap reached.")).toBe(true);
+    expect(report.chairman).toEqual({ model: "judge:j", error: "Council shared spend cap reached." });
   });
 
 });

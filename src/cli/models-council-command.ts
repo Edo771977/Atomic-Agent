@@ -8,14 +8,16 @@ import {
   runWithProviderPolicy,
 } from "../llm/provider-policy.js";
 import {
-  askManyModels,
-  buildCouncilPrompt,
   councilMembers,
-  formatAnswers,
-  formatCouncilSummary,
-  parseCouncilSummary,
-  type CouncilSummary,
-  type ModelAnswer,
+  councilOverBudget,
+  describeCouncilCost,
+  forecastCouncilCost,
+  formatCouncilReport,
+  parseCouncilSeats,
+  runCouncil,
+  seatSpecs,
+  type CouncilCall,
+  type CouncilSeat,
 } from "../llm/toolcall-bench/index.js";
 import { effectiveDailyLimitUsd } from "../session/daily-spend.js";
 import { AGENT_TOOL_CHILD_ENV } from "../sandbox/command-env.js";
@@ -25,34 +27,35 @@ import {
   attestCouncilHandle,
   completeCouncil,
   COUNCIL_BUDGET_OWNER,
+  COUNCIL_MAX_PROMPT_CHARS,
   CouncilAdmissionError,
   councilLeg,
+  councilLegPrice,
 } from "./models-council-admission.js";
 import type { ModelsBenchDeps } from "./models-toolcall-bench.js";
 
-const MAX_MEMBERS = 8;
 const MAX_QUESTION_CHARS = 8_000;
 const COUNCIL_TIME_MS = 120_000;
-const OPTIONS_WITH_VALUE = new Set(["--models", "--judge", "--budget-usd"]);
-const FLAGS = new Set(["--json", "--council", "--consent"]);
+const OPTIONS_WITH_VALUE = new Set(["--models", "--judge", "--chairman", "--budget-usd", "--max-usd"]);
+const FLAGS = new Set(["--json", "--council", "--consent", "--dry-run", "--rank", "--no-rank"]);
 const USAGE =
-  'usage: atomic-agent models council "<question>" --models <provider:model>,... --judge <provider:model> --consent --budget-usd <usd> [--json]\n';
+  'usage: atomic-agent models council "<question>" --models <provider:model>,... --judge <provider:model> [--chairman <provider:model>] [--rank] [--json] (--dry-run | --consent --budget-usd <usd> | --consent --max-usd <usd>)\n';
 
-interface CouncilOptions {
+type CouncilOptions = {
   question: string;
-  members: ModelSpec[];
-  judge: ModelSpec;
-  budgetUsd: number;
-  json: boolean;
-}
-
-export interface CouncilReport {
-  question: string;
-  answers: ModelAnswer[];
+  seats: CouncilSeat[];
+  recipients: ModelSpec[];
   judge: string;
-  summary?: CouncilSummary;
-  judgeError?: string;
-}
+  chairman: string | null;
+  rank: boolean;
+  rejectOverForecast: boolean;
+  json: boolean;
+} & (
+  | { dryRun: true; budgetUsd: number | undefined }
+  | { dryRun: false; budgetUsd: number }
+);
+
+const EXPLICIT_SPEC = /^[^:*,\s]+:[^*,\s]+$/;
 
 function readOptions(args: readonly string[]): CouncilOptions | undefined {
   const values = new Map<string, string>();
@@ -76,17 +79,30 @@ function readOptions(args: readonly string[]): CouncilOptions | undefined {
   const question = words.join(" ").trim();
   const rawModels = values.get("--models");
   const rawJudge = values.get("--judge");
-  const rawBudget = values.get("--budget-usd");
-  if (!question || question.length > MAX_QUESTION_CHARS || !rawModels || !rawJudge || !rawBudget
-    || !flags.has("--consent") || !/^\d+(?:\.\d+)?$/.test(rawBudget)) return undefined;
-  const budgetUsd = Number(rawBudget);
-  if (!Number.isFinite(budgetUsd) || budgetUsd <= 0) return undefined;
-  const selections = rawModels.split(",");
-  if (selections.length > MAX_MEMBERS || [...selections, rawJudge].some(s => !/^[^:,\s]+:[^,\s]+$/.test(s.trim()))) return undefined;
-  const members = parseModelSpecs(rawModels, "");
-  const judge = parseModelSpecs(rawJudge, "")[0]!;
-  if (new Set(members.map(s => s.spec)).size !== members.length) return undefined;
-  return { question, members, judge, budgetUsd, json: flags.has("--json") };
+  const selectedChairman = values.get("--chairman");
+  const chairman = selectedChairman === undefined || selectedChairman === "none" ? null : selectedChairman;
+  const ceiling = values.get("--max-usd");
+  const budget = values.get("--budget-usd");
+  const rawBudget = ceiling ?? budget;
+  const dryRun = flags.has("--dry-run");
+  const rank = flags.has("--rank");
+  if (!question || question.length > MAX_QUESTION_CHARS || !rawModels || !rawJudge || !EXPLICIT_SPEC.test(rawJudge)
+    || (chairman !== null && !EXPLICIT_SPEC.test(chairman)) || (rank && flags.has("--no-rank"))
+    || (budget !== undefined && ceiling !== undefined) || (!dryRun && (!flags.has("--consent") || !rawBudget))) return undefined;
+  const budgetUsd = rawBudget === undefined ? undefined : Number(rawBudget);
+  if (budgetUsd !== undefined && (!/^\d+(?:\.\d+)?$/.test(rawBudget ?? "")
+    || !Number.isFinite(budgetUsd) || budgetUsd <= 0)) return undefined;
+  // Do not let the upstream parser substitute the active model or accept an
+  // accidental empty item. Every recipient is chosen by the operator.
+  if (rawModels.split(",").some(entry => entry.trim() === "")) return undefined;
+  const seated = parseCouncilSeats(rawModels, "");
+  if (!seated.ok || seated.seats.some(seat => !EXPLICIT_SPEC.test(seat.spec))) return undefined;
+  const distinct = new Set([...seatSpecs(seated.seats), rawJudge, ...(chairman === null ? [] : [chairman])]);
+  const recipients = parseModelSpecs([...distinct].join(","), "");
+  const common = { question, seats: seated.seats, recipients, judge: rawJudge, chairman, rank,
+    rejectOverForecast: ceiling !== undefined, json: flags.has("--json") };
+  if (dryRun) return { ...common, dryRun, budgetUsd };
+  return budgetUsd === undefined ? undefined : { ...common, dryRun, budgetUsd };
 }
 
 export async function runModelsCouncil(
@@ -106,7 +122,7 @@ export async function runModelsCouncil(
     writeErr("Council consent is operator-only. Run it directly from your terminal.\n");
     return 1;
   }
-  const { question, members, judge, budgetUsd, json } = options;
+  const { question, seats, recipients, judge, chairman, rank, dryRun, budgetUsd, rejectOverForecast, json } = options;
   const config = deps.config ?? getConfig();
   const inherit = currentProviderPolicy();
   const folder = resolveProjectConstraint(config, process.cwd());
@@ -114,45 +130,41 @@ export async function runModelsCouncil(
   return runWithProviderPolicy(policy, async () => {
     const totalTime = AbortSignal.timeout(COUNCIL_TIME_MS);
     const signal = deps.signal === undefined ? totalTime : AbortSignal.any([deps.signal, totalTime]);
-    const specs = members.some(member => member.spec === judge.spec) ? members : [...members, judge];
     const llm = resolveLlmConfig(config);
-    let legs: Map<string, ReturnType<typeof councilLeg>>;
     let built: Awaited<ReturnType<typeof buildSpecProviders>> | undefined;
     const budget = new FusionTurnBudget();
     try {
       signal.throwIfAborted();
-      if (effectiveDailyLimitUsd(config.llm?.costTracking?.dailyLimitUsd) !== null) {
+      if (!dryRun && effectiveDailyLimitUsd(config.llm?.costTracking?.dailyLimitUsd) !== null) {
         throw new CouncilAdmissionError("Council cannot use the shared daily spend ledger from this command.");
       }
-      legs = new Map(specs.map(spec => [spec.spec, councilLeg(config, llm, spec)]));
-      built = await (deps.build ?? buildSpecProviders)(config, specs);
+      const legs = new Map(recipients.map(spec => [spec.spec, councilLeg(config, llm, spec)]));
+      const forecast = forecastCouncilCost({
+        question, seats, judge, chairman, rank, priceOf: spec => councilLegPrice(legs.get(spec)!),
+      });
+      if (!Number.isFinite(forecast.maxUsd)) throw new CouncilAdmissionError("Council could not price the selected stages.");
+      const costLine = describeCouncilCost(forecast);
+      const refused = councilOverBudget(forecast, rejectOverForecast ? budgetUsd : undefined);
+      if (refused !== null) throw new CouncilAdmissionError(refused);
+      if (dryRun) {
+        write(json ? `${JSON.stringify({ forecast, costLine })}\n` : `${costLine}. No model requests sent.\n`);
+        return 0;
+      }
+      writeErr(`${costLine}\n`);
+      built = await (deps.build ?? buildSpecProviders)(config, recipients);
       signal.throwIfAborted();
       for (const [spec, leg] of legs) attestCouncilHandle(leg, built.providers.get(spec));
       if (built.refused.length !== 0) throw new CouncilAdmissionError("Council could not build every selected model.");
       budget.begin(COUNCIL_BUDGET_OWNER, 0, { usd: budgetUsd, timeMs: COUNCIL_TIME_MS });
       const providers = built.providers;
-      const complete = (spec: string, text: string) => completeCouncil(config, budget, legs.get(spec)!, providers.get(spec)!, text, signal);
-      const answers = await askManyModels({ models: members.map(spec => spec.spec), prompt: question, complete });
-      const report: CouncilReport = { question, answers, judge: judge.spec };
-      const usable = councilMembers(answers);
-      if (usable.length === 0) {
-        writeErr("every model failed; nothing to judge\n");
-      } else if (usable.length === 1) {
-        writeErr("only one answer; nothing to compare\n");
-      } else if (!signal.aborted) {
-        try {
-          report.summary = parseCouncilSummary(await complete(judge.spec, buildCouncilPrompt(question, usable)), usable);
-        } catch (error) {
-          report.judgeError = error instanceof Error ? error.message : "Council judge failed.";
-          writeErr(`judge failed: ${report.judgeError}\n`);
-        }
-      }
-      if (json) write(`${JSON.stringify(report)}\n`);
-      else {
-        write(formatAnswers(answers));
-        if (report.summary) write(`\n${formatCouncilSummary(report.summary, judge.spec)}`);
-      }
-      return usable.length === 0 || signal.aborted || report.judgeError !== undefined ? 1 : 0;
+      const complete = (call: CouncilCall) => completeCouncil(config, budget, legs.get(call.spec)!, providers.get(call.spec)!, call, signal);
+      const report = await runCouncil({ question, seats, judge, chairman, rank, complete, signal, maxPromptChars: COUNCIL_MAX_PROMPT_CHARS });
+      for (const note of report.notes) writeErr(`${note}\n`);
+      if (report.judgeError) writeErr(`judge failed: ${report.judgeError}\n`);
+      if (json) write(`${JSON.stringify({ ...report, forecast, costLine })}\n`);
+      else write(formatCouncilReport(report));
+      return councilMembers(report.answers).length === 0 || signal.aborted || report.judgeError !== undefined
+        || report.chairman?.error !== undefined ? 1 : 0;
     } catch (error) {
       // Only fixed Council admission reasons can leave this standalone command.
       const message = error instanceof CouncilAdmissionError ? error.message

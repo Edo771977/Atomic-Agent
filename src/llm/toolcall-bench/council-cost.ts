@@ -4,8 +4,8 @@
  * the number of calls and an upper bound in dollars first, and a
  * `--max-usd` ceiling stops the council before any seat is asked.
  *
- * An upper bound, not a guess: every answer is counted at its full output
- * bound and every prompt that quotes answers at that size too. Local
+ * Estimates every answer at the full output cap and reserves room for
+ * quoted answers. A verified full input window can set the input bound. Local
  * seats cost nothing; a seat whose price is unknown is listed so the
  * bound does not pretend to cover it.
  *
@@ -30,13 +30,13 @@ export interface CouncilPricing {
 /** How a spec is billed. */
 export type CouncilPrice =
   | { kind: "free" }
-  | { kind: "priced"; pricing: CouncilPricing }
+  | { kind: "priced"; pricing: CouncilPricing; contextWindow?: number }
   | { kind: "unknown" };
 
 export interface CouncilCostForecast {
   /** Requests the council makes at most. */
   calls: number;
-  /** Upper bound over the priced specs, in USD. */
+  /** Estimated ceiling over the priced specs, in USD. */
   maxUsd: number;
   /** Specs that run locally or on a plan and add nothing. */
   free: string[];
@@ -90,7 +90,7 @@ export function forecastCouncilCost(options: {
     const price = options.priceOf(r.spec);
     if (price.kind === "free") free.add(r.spec);
     else if (price.kind === "unknown") unpriced.add(r.spec);
-    else maxUsd += usd(r.tokensIn, r.tokensOut, price.pricing);
+    else maxUsd += usd(Math.max(r.tokensIn, price.contextWindow ?? 0), r.tokensOut, price.pricing);
   }
   return { calls: requests.length, maxUsd, free: [...free], unpriced: [...unpriced] };
 }
@@ -100,9 +100,9 @@ function dollars(value: number): string {
   return value > 0 && value < 0.01 ? `$${value.toFixed(4)}` : `$${value.toFixed(2)}`;
 }
 
-/** One line for the person: `Up to 9 requests, at most $0.12 (local: x; price unknown: y)`. */
+/** One line for the person, separate from the live request budget. */
 export function describeCouncilCost(forecast: CouncilCostForecast): string {
-  const parts = [`Up to ${forecast.calls} requests, at most ${dollars(forecast.maxUsd)}`];
+  const parts = [`Up to ${forecast.calls} requests, estimated ceiling ${dollars(forecast.maxUsd)}`];
   const extra: string[] = [];
   if (forecast.free.length > 0) extra.push(`free: ${forecast.free.join(", ")}`);
   if (forecast.unpriced.length > 0) extra.push(`price unknown: ${forecast.unpriced.join(", ")}`);

@@ -112,6 +112,8 @@ const HELP =
     '  council "<question>"          Ask explicit models and send their answers to a selected judge',
     "    --models a:x,b:y --judge c:z  Agree / Disagree / Unique (also: ask --council)",
     "    --consent --budget-usd <usd>  Operator opt-in and one spend cap for all calls [--json]",
+    "    [--rank] [--chairman c:z]  Opt in to peer review and a final synthesis",
+    "    [--dry-run] [--max-usd N]  Quote without sending, or require the estimate to fit before sending",
     "",
     "GPU subcommands:",
     "  devices                       List GPU devices (llama-server --list-devices); active marked with *",

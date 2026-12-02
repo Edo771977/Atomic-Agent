@@ -11,6 +11,7 @@ import { isLoopbackHost, isOfflineNetwork } from "../llm/offline-network.js";
 import { assertProviderAllowed, hasProjectConstraints, providerEndpointOf } from "../llm/provider-policy.js";
 import { isPrivacyShieldEnabledForRequest, withFreshPrivacyVault } from "../privacy/index.js";
 import { verifiablePricing, verifiedAdmissionPricing } from "../runtime/link-spend-billing.js";
+import { type CouncilCall, type CouncilPrice } from "../llm/toolcall-bench/index.js";
 import { createRequestBudgetScope } from "../runtime/request-budget.js";
 import { resolveModelPricingFor } from "../runtime/resolve-model-pricing.js";
 import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
@@ -18,7 +19,7 @@ import type { FusionTurnBudget } from "../tools/fusion/turn-budget.js";
 import { TurnBudgetExhaustedError } from "../llm/reliability/turn-budget-error.js";
 import type { ModelSpec } from "./models-bench-providers.js";
 
-const MAX_OUTPUT = 2_048;
+export const COUNCIL_MAX_PROMPT_CHARS = 48_000;
 const MAX_CALL_MS = 30_000;
 export const COUNCIL_BUDGET_OWNER = "models-council";
 
@@ -79,13 +80,31 @@ export function attestCouncilHandle(leg: CouncilLeg, provider: LlmProvider | und
   }
 }
 
+/** Static planning uses known rates only. Physical admission still prices each body. */
+export function councilLegPrice(leg: CouncilLeg): CouncilPrice {
+  const pricing = verifiedAdmissionPricing(leg.model);
+  if (!pricing) return { kind: "unknown" };
+  const largestRate = (base: number, ...others: Array<number | undefined>) =>
+    Math.max(base, ...others.map(rate => rate ?? base));
+  const multiplier = Math.max(1, ...Object.values(pricing.serviceTierMultipliers ?? {}));
+  return {
+    kind: "priced",
+    contextWindow: leg.model.contextWindow,
+    pricing: {
+      input: largestRate(pricing.input, pricing.cacheRead, pricing.cacheWrite,
+        pricing.longContext?.input, pricing.longContext?.cacheRead, pricing.longContext?.cacheWrite) * multiplier,
+      output: largestRate(pricing.output, pricing.longContext?.output) * multiplier,
+    },
+  };
+}
+
 /** Every physical completion uses the same shared cap and a separate privacy vault. */
 export async function completeCouncil(
   config: AtomicAgentConfig,
   budget: FusionTurnBudget,
   leg: CouncilLeg,
   provider: LlmProvider,
-  prompt: string,
+  call: CouncilCall,
   signal: AbortSignal,
 ): Promise<string> {
   const callSignal = AbortSignal.any([signal, AbortSignal.timeout(MAX_CALL_MS)]);
@@ -94,9 +113,11 @@ export async function completeCouncil(
     attestCouncilHandle(leg, provider);
     assertCouncilEndpoint(config, leg.entry, leg.url);
   };
-  const maxTokens = Math.min(MAX_OUTPUT, leg.model.contextWindow);
+  if (call.prompt.length > COUNCIL_MAX_PROMPT_CHARS) throw new Error("Council prompt exceeds the per-call limit.");
+  const maxTokens = Math.min(call.maxTokens, leg.model.contextWindow);
   const request: CompletionRequest = {
-    prompt, maxTokens, budgetOwnerSessionId: COUNCIL_BUDGET_OWNER, signal: callSignal, beforeSend,
+    prompt: call.prompt, maxTokens, budgetOwnerSessionId: COUNCIL_BUDGET_OWNER, signal: callSignal, beforeSend,
+    ...(call.temperature === undefined ? {} : { temperature: call.temperature }),
   };
   let attempted = false;
   const scope = createRequestBudgetScope(budget, request, provider, leg.entry, leg.model, undefined, {

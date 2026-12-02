@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { COUNCIL_MAX_SEATS, SELF_MOA_TEMPERATURES, parseCouncilSeats, seatSpecs } from "./council-seats.js";
 
 describe("parseCouncilSeats (ATO-2432)", () => {
+  it("rejects a repeat count above the remaining seats before expanding it", () => {
+    expect(parseCouncilSeats("or:a,or:b*1000000000", "unused")).toMatchObject({ ok: false });
+  });
+
   it("keeps one seat per named model, with no temperature", () => {
     expect(parseCouncilSeats("or:a, ollama:qwen3:8b", "or")).toEqual({
       ok: true,
