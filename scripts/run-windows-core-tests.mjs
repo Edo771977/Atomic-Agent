@@ -180,6 +180,7 @@ export const externalCriticalFiles = [
 /** Whole files the native Windows gate runs. */
 export const criticalFiles = [
   'src/tools/fusion/plan-checks.test.ts',
+  'src/tools/fusion/role-models-shared-provider.test.ts',
   // W5.1a: the credential verification seam is portable on Windows.
   'src/tools/verify/verify-credential-consent.test.ts',
   'src/tools/verify/credential-marker-integration.test.ts',

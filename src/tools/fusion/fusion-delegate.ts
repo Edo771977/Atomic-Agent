@@ -883,6 +883,7 @@ export function buildFusionDelegateTool(
           turnBudget.trips(ctx.sessionId),
           workerProviderId,
           roleProviderIds,
+          [...taskLegs].filter(([id]) => !notRunHere.has(id)).map(([, leg]) => leg),
         );
         if (priorTrip !== undefined) {
           return error(
@@ -2046,11 +2047,13 @@ export function buildFusionDelegateTool(
       // already running finish. Fed by every finished row, consulted
       // with the turn's caps before each task starts.
       const breakers = new Map<string, FanoutFailureBreaker>();
-      const breakerFor = (providerId: string): FanoutFailureBreaker => {
-        let breaker = breakers.get(providerId);
+      const providerStops = new Map<string, string>();
+      const breakerFor = (providerId: string, model: string): FanoutFailureBreaker => {
+        const key = JSON.stringify([providerId, model]);
+        let breaker = breakers.get(key);
         if (breaker === undefined) {
-          breaker = new FanoutFailureBreaker(providerId);
-          breakers.set(providerId, breaker);
+          breaker = new FanoutFailureBreaker(providerId, undefined, model);
+          breakers.set(key, breaker);
         }
         return breaker;
       };
@@ -2072,7 +2075,7 @@ export function buildFusionDelegateTool(
           "shouldStart" | "onWorkerUsage"
         > = budgetOptionsFor(pricing);
         const checkpoint = checkpointOptionsFor(pricing);
-        const breaker = breakerFor(providerId);
+        const breaker = breakerFor(providerId, model);
         // The outcome journal (ATO-949): one row per finished task, counts
         // and labels only. A split's proposal is not an outcome.
         const briefs = new Map(tasks.map((t) => [t.id, t]));
@@ -2101,13 +2104,15 @@ export function buildFusionDelegateTool(
           ...checkpoint,
           // The breaker only gates new tasks; the budget's own check
           // still governs escalations and cuts (ATO-1406).
-          shouldStartTask: () => breaker.stopReason(),
+          shouldStartTask: () => providerStops.get(providerId) ?? breaker.stopReason(),
           onTaskFinished: (result: WorkerTaskResult): void => {
             if (candidate !== undefined) {
               completedCandidateRows.set(result.id, result);
               if (!(result.error ?? "").startsWith("not started:")) candidateWorkerRuns.set(result.id, Math.min(1_000_000, (candidateWorkerRuns.get(result.id) ?? 0) + 1));
             }
             breaker.observe(result);
+            const trip = breaker.tripped();
+            if (trip?.blocker && trip.model === undefined) providerStops.set(providerId, describeTrip(trip));
             // A finished worker that ran tools under the requested format answers the check.
             if (
               (result.status === "ok" || result.status === "no_changes") &&
@@ -3130,8 +3135,9 @@ export function buildFusionDelegateTool(
         // repeat are one round's evidence, not two.
         const seen = new Set<string>();
         for (const trip of trips) {
-          if (seen.has(trip.signature)) continue;
-          seen.add(trip.signature);
+          const scope = trip.blocker ? JSON.stringify([trip.signature, trip.providerId, trip.model]) : trip.signature;
+          if (seen.has(scope)) continue;
+          seen.add(scope);
           turnBudget.noteTrip(ctx.sessionId, trip);
         }
         // Rows a cap cut short say so, so a cancelled worker is not read
