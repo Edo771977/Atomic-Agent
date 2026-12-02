@@ -136,7 +136,7 @@ it("keeps a plain last edit at the requested question and refuses deeper branch 
     expect(store.listReplyVersions(state.id, () => true)?.versions.map(v => v.prompt)).toEqual(["edited"]);
   } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
 });
-it("caps distinct prompt slots collectively and never restores a clipped multibyte answer", () => {
+it("collects superseded prompt slots without clipping the remaining multibyte answer", () => {
   const dir = mkdtempSync(join(tmpdir(), "atomic-reply-cap-"));
   const store = new SessionStore({ dbFile: join(dir, "test.sqlite") });
   try {
@@ -148,7 +148,116 @@ it("caps distinct prompt slots collectively and never restores a clipped multiby
     }
     const stats = store.getDatabaseHandleForRetention().prepare("SELECT count(*) n, sum(bytes) bytes FROM session_reply_versions").get() as { n: number; bytes: number };
     expect(stats.bytes).toBeLessThanOrEqual(256 * 1024);
-    expect(stats.n).toBe(29);
+    expect(stats.n).toBe(1);
     expect(store.listReplyVersions(s.id, () => true)?.versions[0]?.answer).toBe("界".repeat(3000));
+  } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+it("collects expired replies in inactive chats and refuses stale refs at the seven-day boundary", () => {
+  const dir = mkdtempSync(join(tmpdir(), "reply-expiry-"));
+  const file = join(dir, "test.sqlite");
+  const store = new SessionStore({ dbFile: file });
+  try {
+    const s = createEmptySessionState({ id: "inactive", workingDir: dir });
+    s.turns = [{ kind: "user", text: "Q", at: 1 }, { kind: "assistant_reply", text: "A", at: 2 }];
+    store.save(s);
+    store.editReplyVersions(s.id, () => true, { kind: "rollback", options: {}, revision: replyRevision(s) });
+    const listing = store.listReplyVersions(s.id, () => true)!;
+    const db = store.getDatabaseHandleForRetention();
+    db.prepare("UPDATE session_reply_versions SET keptAt=?").run(Date.now() - 7 * 86400000);
+    expect(store.editReplyVersions(s.id, () => true, { kind: "restore", revision: listing.revision, ref: listing.versions[0]!.ref }).ok).toBe(false);
+    const reopened = new SessionStore({ dbFile: file });
+    try { expect(db.prepare("SELECT count(*) n FROM session_reply_versions").get()).toEqual({ n: 0 }); }
+    finally { reopened.close(); }
+  } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+it("physically removes an obsolete anchor once a later prompt has been saved", () => {
+  const dir = mkdtempSync(join(tmpdir(), "reply-anchor-"));
+  const store = new SessionStore({ dbFile: join(dir, "test.sqlite") });
+  try {
+    const s = createEmptySessionState({ id: "chat", workingDir: dir });
+    s.turns = [{ kind: "user", text: "Q", at: 1 }, { kind: "assistant_reply", text: "first", at: 2 }];
+    store.save(s);
+    store.editReplyVersions(s.id, () => true, { kind: "rollback", options: {}, revision: replyRevision(s) });
+    s.turns[1] = { kind: "assistant_reply", text: "second", at: 3 };
+    store.save(s);
+    expect(store.listReplyVersions(s.id, () => true)?.versions).toHaveLength(1);
+    s.turns.push({ kind: "user", text: "next", at: 4 });
+    store.save(s);
+    const db = store.getDatabaseHandleForRetention();
+    expect(db.prepare("SELECT count(*) n FROM session_reply_versions").get()).toEqual({ n: 0 });
+  } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+it.each([[140, 10, 128], [76, 65530, 64]])("evicts whole oldest variants across %i ordinary chats (%i-byte answers)", (count, size, remaining) => {
+  const dir = mkdtempSync(join(tmpdir(), "reply-global-"));
+  const store = new SessionStore({ dbFile: join(dir, "test.sqlite") });
+  try {
+    for (let n = 0; n < count; n++) {
+      const s = createEmptySessionState({ id: String(n), workingDir: dir });
+      s.turns = [{ kind: "user", text: "Q", at: 1 }, { kind: "assistant_reply", text: "x".repeat(size), at: 2 }];
+      store.save(s);
+      store.editReplyVersions(s.id, () => true, { kind: "rollback", options: {}, revision: replyRevision(s) });
+    }
+    const stats = store.getDatabaseHandleForRetention().prepare("SELECT count(*) n,sum(bytes) total FROM session_reply_versions").get() as { n: number; total: number };
+    expect(stats.n).toBe(remaining);
+    expect(stats.total).toBeLessThanOrEqual(4 * 1024 ** 2);
+    expect(store.listReplyVersions("0", () => true)?.versions).toEqual([]);
+    expect(store.listReplyVersions(String(count - 1), () => true)?.versions[0]?.answer.length).toBe(size);
+  } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+it("listings with no expired rows remain readable under an unrelated writer, and legacy writes invalidate retained content", () => {
+  const dir = mkdtempSync(join(tmpdir(), "reply-wal-"));
+  const file = join(dir, "test.sqlite");
+  const store = new SessionStore({ dbFile: file, busyTimeoutMs: 20 });
+  const other = new SessionStore({ dbFile: file, busyTimeoutMs: 20 });
+  try {
+    const s = createEmptySessionState({ id: "ordinary", workingDir: dir });
+    s.turns = [{ kind: "user", text: "Q", at: 1 }, { kind: "assistant_reply", text: "prior", at: 2 }];
+    store.save(s);
+    store.editReplyVersions(s.id, () => true, { kind: "rollback", options: {}, revision: replyRevision(s) });
+    const db = other.getDatabaseHandleForRetention();
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      expect(store.listReplyVersions("missing", () => true)).toBeNull();
+      expect(store.listReplyVersions(s.id, () => true)?.versions).toHaveLength(1);
+    } finally { db.exec("ROLLBACK"); }
+    // A turn that ends before it writes a different transcript leaves the old answer selectable.
+    expect(store.beginTurn(s.id)).toBe(true);
+    store.releaseTurn(s.id, { status: "failed", lastError: "inert fixture ending" });
+    expect(store.listReplyVersions(s.id, () => true)?.versions).toHaveLength(1);
+    // Previous fork writers have no reply-retention transaction guard.
+    db.prepare("UPDATE sessions SET payload=json_set(payload,'$.updatedAt',123) WHERE id=?").run(s.id);
+    expect(db.prepare("SELECT count(*) n FROM session_reply_versions").get()).toEqual({ n: 0 });
+    expect(db.prepare("SELECT count(*) n FROM reply_version_writes").get()).toEqual({ n: 0 });
+    store.save(s);
+    store.editReplyVersions(s.id, () => true, { kind: "rollback", options: {}, revision: replyRevision(s) });
+    db.prepare("UPDATE session_reply_versions SET keptAt=0").run();
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      expect(store.listReplyVersions(s.id, () => true)?.versions).toEqual([]);
+      expect(db.prepare("SELECT count(*) n FROM session_reply_versions").get()).toEqual({ n: 1 });
+    } finally { db.exec("ROLLBACK"); }
+    expect(store.listReplyVersions(s.id, () => true)?.versions).toEqual([]);
+    expect(db.prepare("SELECT count(*) n FROM session_reply_versions").get()).toEqual({ n: 0 });
+  } finally { other.close(); store.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+it("loads an unsupported embedded archive as a current-only transcript and strips it on the next save", () => {
+  const dir = mkdtempSync(join(tmpdir(), "reply-embedded-"));
+  const store = new SessionStore({ dbFile: join(dir, "test.sqlite") });
+  try {
+    const s = createEmptySessionState({ id: "legacy-json", workingDir: dir });
+    s.turns = [{ kind: "user", text: "visible", at: 1 }];
+    store.save(s);
+    const db = store.getDatabaseHandleForRetention();
+    db.prepare("UPDATE sessions SET payload=json_set(payload,'$.previousReplies',json(?),'$.messageBranches',json(?)) WHERE id=?")
+      .run('[{"text":"embedded-only"}]', '[{"turns":[]}]', s.id);
+    const loaded = store.load(s.id)!;
+    expect(loaded.turns).toEqual(s.turns);
+    expect(JSON.stringify(loaded)).not.toContain("embedded-only");
+    expect(store.listReplyVersions(s.id, () => true)?.versions).toEqual([]);
+    store.save(loaded);
+    expect(db.prepare("SELECT json_type(payload,'$.previousReplies') a,json_type(payload,'$.messageBranches') b FROM sessions WHERE id=?").get(s.id)).toEqual({ a: null, b: null });
+    expect(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='session_reply_versions'").get()).toBeUndefined();
   } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
 });

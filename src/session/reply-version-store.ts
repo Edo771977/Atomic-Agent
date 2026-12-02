@@ -8,6 +8,9 @@ import { READ_TAINT_METADATA_KEY } from "./stored-read-taint.js";
 export const REPLY_VERSION_BYTES = 64 * 1024;
 const SLOT_BYTES = 128 * 1024;
 const SESSION_BYTES = 256 * 1024;
+const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const GLOBAL_ROWS = 128;
+const GLOBAL_BYTES = 4 * 1024 * 1024;
 type PlainReply = { prompt: string; askedAt: number; answer: string; answeredAt: number; reasoning: string | null };
 export type ReplyVersion = PlainReply & { ref: string; anchor: string; keptAt: number };
 export type ReplyEdit = { kind: "rollback" | "keep-edit"; revision: string; options: LastTurnRollbackOptions }
@@ -15,15 +18,28 @@ export type ReplyEdit = { kind: "rollback" | "keep-edit"; revision: string; opti
 export type ReplyEditResult = { ok: true; text: string } | { ok: false; code: LastTurnRollbackRefusal | "unavailable" | "version_changed" | "version_not_keepable" };
 export type ReplyListing = { revision: string; versions: ReplyVersion[] };
 
-function transcriptKey(state: SessionState, end: number): string {
+function transcriptHash(state: SessionState, end: number) {
   const hash = createHash("sha256");
   hash.update(JSON.stringify([state.id, sessionBirthId(state), state.workingDir, state.metadata[READ_TAINT_METADATA_KEY] ?? null]));
   for (let i = 0; i < end; i++) hash.update("\n").update(JSON.stringify(state.turns[i]));
-  return hash.digest("hex");
+  return hash;
 }
 
-export function replyRevision(state: SessionState): string {
-  return createHash("sha256").update(transcriptKey(state, state.turns.length))
+function transcriptKey(state: SessionState, end: number): string {
+  return transcriptHash(state, end).digest("hex");
+}
+
+function activeAnchors(state: SessionState) {
+  const last = lastQuestion(state);
+  if (last < 0) return { full: transcriptKey(state, state.turns.length), question: "" };
+  const hash = transcriptHash(state, last);
+  const question = hash.copy().digest("hex");
+  for (let i = last; i < state.turns.length; i++) hash.update("\n").update(JSON.stringify(state.turns[i]));
+  return { full: hash.digest("hex"), question };
+}
+
+export function replyRevision(state: SessionState, full = transcriptKey(state, state.turns.length)): string {
+  return createHash("sha256").update(full)
     .update(JSON.stringify([state.status, state.compaction ?? null])).digest("hex");
 }
 
@@ -77,6 +93,68 @@ function prepareReplyVersions(db: Database.Database): void {
         OR json_extract(OLD.payload,'$.birthId') IS NOT json_extract(NEW.payload,'$.birthId')
       END
     BEGIN DELETE FROM ${TABLE} WHERE session=OLD.id; END;`);
+  installReplyRetention(db);
+}
+
+function installReplyRetention(db: Database.Database): void {
+  db.exec(`CREATE INDEX IF NOT EXISTS reply_versions_by_age ON ${TABLE}(keptAt,bytes);
+    CREATE TABLE IF NOT EXISTS reply_version_writes(session TEXT PRIMARY KEY) WITHOUT ROWID;
+    CREATE TRIGGER IF NOT EXISTS reply_versions_untracked AFTER UPDATE OF payload ON sessions
+    WHEN EXISTS(SELECT 1 FROM ${TABLE} WHERE session=OLD.id)
+      AND NOT EXISTS(SELECT 1 FROM reply_version_writes WHERE session=OLD.id)
+      AND OLD.payload IS NOT NEW.payload
+      AND CASE WHEN json_valid(OLD.payload) AND json_valid(NEW.payload)
+        THEN json_set(OLD.payload,'$.status',NEW.status,'$.lastError',json_extract(NEW.payload,'$.lastError')) IS NOT NEW.payload
+        ELSE 1 END
+    BEGIN DELETE FROM ${TABLE} WHERE session=OLD.id; END;`);
+}
+
+/** The index probe is read-only when empty or fresh, including under another WAL writer. */
+export function collectExpiredReplies(db: Database.Database): void {
+  if (!hasTable(db)) return;
+  const cutoff = Date.now() - MAX_AGE_MS;
+  if (db.prepare(`SELECT 1 FROM ${TABLE} WHERE keptAt<=? LIMIT 1`).get(cutoff)) {
+    try {
+      db.prepare(`DELETE FROM ${TABLE} WHERE keptAt<=?`).run(cutoff);
+    } catch (error) {
+      // A WAL reader can still hide expired refs while another connection owns the writer.
+      const code = error instanceof Error && "code" in error ? String(error.code) : "";
+      if (!code.startsWith("SQLITE_BUSY") && !code.startsWith("SQLITE_LOCKED")) throw error;
+    }
+  }
+}
+
+/** Install the additive retention schema on a database created by the original local candidate. */
+export function openReplyRetention(db: Database.Database): void {
+  if (!hasTable(db)) return;
+  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='reply_versions_untracked'").get()) {
+    db.transaction(() => { installReplyRetention(db); trimGlobalReplies(db); }).immediate();
+  }
+  collectExpiredReplies(db);
+}
+
+function trimGlobalReplies(db: Database.Database): void {
+  db.prepare(`DELETE FROM ${TABLE} WHERE rowid IN (SELECT rid FROM (
+    SELECT rowid AS rid, row_number() OVER newest AS n, sum(bytes) OVER newest AS used
+    FROM ${TABLE} INDEXED BY reply_versions_by_age WINDOW newest AS (ORDER BY keptAt DESC, rowid DESC ROWS UNBOUNDED PRECEDING)
+  ) WHERE n>? OR used>?)`).run(GLOBAL_ROWS, GLOBAL_BYTES);
+}
+
+/** Called inside the session write transaction. An older writer cannot see its guard.
+ * Untracked payload changes drop variants conservatively rather than reattaching stale text. */
+export function writeWithReplyRetention<T>(db: Database.Database, state: SessionState, write: () => T): T {
+  if (!hasTable(db)) return write();
+  collectExpiredReplies(db);
+  if (!db.prepare(`SELECT 1 FROM ${TABLE} WHERE session=? LIMIT 1`).get(state.id)) return write();
+  db.prepare("INSERT INTO reply_version_writes(session) VALUES(?)").run(state.id);
+  try {
+    const result = write();
+    const anchors = activeAnchors(state);
+    db.prepare(`DELETE FROM ${TABLE} WHERE session=? AND
+      (birth<>? OR anchor NOT IN (?,?))`).run(state.id, sessionBirthId(state),
+      anchors.full, anchors.question);
+    return result;
+  } finally { db.prepare("DELETE FROM reply_version_writes WHERE session=?").run(state.id); }
 }
 
 function lastQuestion(state: SessionState): number {
@@ -89,17 +167,18 @@ function lastQuestion(state: SessionState): number {
 
 export function listStoredReplies(db: Database.Database, state: SessionState): ReplyListing {
   if (!hasTable(db)) return { revision: replyRevision(state), versions: [] };
-  const last = lastQuestion(state);
+  const anchors = activeAnchors(state);
   const versions = db.prepare(`SELECT ref, anchor, prompt, askedAt, answer, answeredAt, reasoning, keptAt
-    FROM ${TABLE} WHERE session=? AND birth=? AND anchor IN (?,?) ORDER BY rowid DESC LIMIT 32`).all(
-    state.id, sessionBirthId(state), transcriptKey(state, state.turns.length), last >= 0 ? transcriptKey(state, last) : "",
+    FROM ${TABLE} WHERE session=? AND birth=? AND anchor IN (?,?) AND keptAt>? ORDER BY rowid DESC LIMIT 32`).all(
+    state.id, sessionBirthId(state), anchors.full, anchors.question, Date.now() - MAX_AGE_MS,
   ) as ReplyVersion[];
-  return { revision: replyRevision(state), versions };
+  return { revision: replyRevision(state, anchors.full), versions };
 }
 
 /** Evict complete variants. A clipped row cannot restore an exact answer. */
 function keep(db: Database.Database, state: SessionState, start: number, pair: PlainReply): void {
   prepareReplyVersions(db);
+  collectExpiredReplies(db);
   const birth = sessionBirthId(state);
   const anchor = transcriptKey(state, start);
   db.prepare(`INSERT INTO ${TABLE}(ref,session,birth,anchor,prompt,askedAt,answer,answeredAt,reasoning,keptAt)
@@ -115,6 +194,7 @@ function keep(db: Database.Database, state: SessionState, start: number, pair: P
     FROM ${TABLE} WHERE session=? AND birth=?
     WINDOW allrows AS (ORDER BY rowid DESC ROWS UNBOUNDED PRECEDING)
   ) WHERE n>32 OR used>?)`).run(state.id, birth, SESSION_BYTES);
+  trimGlobalReplies(db);
 }
 
 /** Called only inside the same immediate transaction as the transcript save. */
