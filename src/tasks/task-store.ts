@@ -32,9 +32,10 @@ import {
   serializeScheduleValue,
 } from "./task-schedule.js";
 import { TaskRunLog, type TaskRunRecord } from "./task-run-log.js";
-import { TaskBoard } from "./task-board.js";
+import { BOARD_CARD_LIMIT, TaskBoard, type BoardTarget } from "./task-board.js";
 import {
   buildBoardCards,
+  validateBoardPatch,
   type BoardCard,
   type BoardEntry,
   type BoardPatch,
@@ -62,6 +63,8 @@ export interface TaskStoreOptions {
   skipSession?: (sessionId: string) => boolean;
   /** Read the bound session’s privacy flag when creating a task. */
   isIncognitoSession?: (sessionId: string) => boolean;
+  /** Fresh host snapshot of the stored chat for passive board metadata. */
+  boardSessionIdentity?: (sessionId: string) => { birthId: string; incognito: boolean } | null;
   /**
    * The process and host a claim records as the run's owner, and that
    * `recoverInterrupted` judges an owner against. Defaults to this
@@ -866,27 +869,56 @@ export class TaskStore {
     return this.runLog.unavailable;
   }
 
-  /**
-   * The tasks `list` gives, as cards on the task board (ATO-2257): each
-   * with its lane (set by someone or derived from the status), note and
-   * assignee. The board is a view; it never changes a task's status.
-   */
-  boardCards(options: TaskListOptions = {}): BoardCard[] {
-    return buildBoardCards(this.list(options), this.board.all());
+  /** Project only verified, authorized cards from the bounded task window. */
+  boardCards(options: TaskListOptions = {}, allows: (task: TaskRecord) => boolean = () => true): BoardCard[] {
+    const requested = options.limit ?? BOARD_CARD_LIMIT;
+    if (!Number.isSafeInteger(requested) || requested < 1) return [];
+    const tasks: TaskRecord[] = [];
+    const entries = new Map<string, BoardEntry>();
+    for (const task of this.list({ ...options, limit: Math.min(requested, BOARD_CARD_LIMIT) })) {
+      const target = this.boardIdentity(task, allows);
+      if (target === null) continue;
+      tasks.push(task);
+      const entry = this.board.get(target);
+      if (entry !== null) entries.set(task.id, entry);
+    }
+    return buildBoardCards(tasks, entries);
   }
 
-  /**
-   * Move a card, or change its note or assignee, with a patch checked by
-   * `validateBoardPatch`. Returns the card after the write, or `null`
-   * for an unknown task. The task's status is left as it is.
-   */
-  updateBoardCard(id: string, patch: BoardPatch, now: number = Date.now()): BoardCard | null {
-    const task = this.get(id);
-    if (!task) return null;
-    const entry = this.board.set(id, patch, now);
-    const entries = new Map<string, BoardEntry>();
-    if (entry) entries.set(id, entry);
-    return buildBoardCards([task], entries)[0] ?? null;
+  /** Capture the request's task and ordinary session birth before reading its body. */
+  boardTarget(id: string, allows: (task: TaskRecord) => boolean): BoardTarget | null {
+    return this.boardIdentity(this.get(id), allows);
+  }
+
+  /** Recheck task, chat and ingress authority within the metadata write transaction. */
+  updateBoardCard(
+    id: string,
+    patch: BoardPatch,
+    now: number = Date.now(),
+    scope?: { expected: BoardTarget; allows: (task: TaskRecord) => boolean },
+  ): BoardCard | null {
+    return this.db.transaction(() => {
+      const task = this.get(id);
+      const target = this.boardIdentity(task, scope?.allows);
+      if (task === null || target === null) return null;
+      const expected = scope?.expected;
+      if (expected !== undefined && (expected.taskId !== target.taskId ||
+          expected.taskCreatedAt !== target.taskCreatedAt || expected.sessionId !== target.sessionId ||
+          expected.birthId !== target.birthId)) return null;
+      const entry = this.board.set(target, validateBoardPatch(patch), now);
+      return buildBoardCards([task], new Map(entry ? [[id, entry]] : []))[0] ?? null;
+    }).immediate();
+  }
+
+  private boardIdentity(task: TaskRecord | null, allows?: (task: TaskRecord) => boolean): BoardTarget | null {
+    if (task === null || task.incognito === true || task.sessionId === null) return null;
+    try {
+      if (allows !== undefined && !allows(task)) return null;
+      const identity = this.options.boardSessionIdentity?.(task.sessionId);
+      if (identity?.incognito !== false || !identity.birthId || identity.birthId === "legacy" ||
+          identity.birthId.length > 128) return null;
+      return {taskId: task.id, taskCreatedAt: task.createdAt, sessionId: task.sessionId, birthId: identity.birthId};
+    } catch { return null; }
   }
 
   /** Why this open keeps no task board, or `null` (see `TaskBoard`). */
@@ -1013,9 +1045,7 @@ export class TaskStore {
         "DELETE FROM task_runs WHERE session_id = ? OR task_id IN (SELECT id FROM tasks WHERE session_id = ?)",
       ).run(sessionId, sessionId);
     }
-    const removed = this.db.prepare("DELETE FROM tasks WHERE session_id = ?").run(sessionId).changes;
-    this.board.pruneOrphans();
-    return removed;
+    return this.db.prepare("DELETE FROM tasks WHERE session_id = ?").run(sessionId).changes;
   }
 
   /**

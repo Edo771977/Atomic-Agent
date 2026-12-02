@@ -167,3 +167,4 @@ export type {
   IdeaTaskCarry,
   IdeaTaskFactory,
 } from "./idea-service.js";
+export { BOARD_CARD_LIMIT, BoardCapacityError } from "./task-board.js";

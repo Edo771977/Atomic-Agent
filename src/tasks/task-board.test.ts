@@ -15,7 +15,7 @@ describe("TaskStore task board", () => {
   beforeEach(() => {
     tmp = mkdtempSync(join(tmpdir(), "atomic-agent-task-board-"));
     dbFile = join(tmp, "tasks.sqlite");
-    store = new TaskStore({ dbFile });
+    store = new TaskStore({ dbFile, boardSessionIdentity: id => ({ birthId: id, incognito: false }) });
   });
 
   afterEach(() => {
@@ -48,7 +48,7 @@ describe("TaskStore task board", () => {
     expect(store.get(t.id)?.status).toBe("completed");
 
     store.close();
-    store = new TaskStore({ dbFile });
+    store = new TaskStore({ dbFile, boardSessionIdentity: id => ({ birthId: id, incognito: false }) });
     const [card] = store.boardCards();
     expect(card).toMatchObject({ lane: "review", note: "check the diff", assignee: "reviewer", boardUpdatedAt: 2_000 });
   });
@@ -78,18 +78,18 @@ describe("TaskStore task board", () => {
   });
 
   it("drops the notes of tasks removed with their session", () => {
-    const secret = create("s-incognito");
+    const removed = create("s-removed");
     const kept = create("s-2");
-    store.updateBoardCard(secret.id, { note: "private" }, 100);
+    store.updateBoardCard(removed.id, { note: "discarded" }, 100);
     store.updateBoardCard(kept.id, { note: "keep me" }, 100);
-    store.removeForSession("s-incognito");
+    store.removeForSession("s-removed");
     store.close();
     // The orphan row is gone from the file, not only hidden from the cards.
     const raw = new Database(dbFile);
     const notes = raw.prepare(`SELECT note FROM task_board`).all() as Array<{ note: string }>;
     raw.close();
     expect(notes.map((n) => n.note)).toEqual(["keep me"]);
-    store = new TaskStore({ dbFile });
-    expect(store.updateBoardCard(secret.id, { note: "x" })).toBeNull();
+    store = new TaskStore({ dbFile, boardSessionIdentity: id => ({ birthId: id, incognito: false }) });
+    expect(store.updateBoardCard(removed.id, { note: "x" })).toBeNull();
   });
 });

@@ -1,75 +1,78 @@
 import { openaiError } from "./openai-errors.js";
-import { readJsonBody, sendError, sendJson, type HttpHandler } from "./request-context.js";
+import { readJsonBody, sendError, sendJson, type HandlerContext, type HttpHandler } from "./request-context.js";
 import { recordToJson } from "./route-tasks.js";
+import { serveWithheldRecord, taskUnavailableToCaller } from "./serve-egress.js";
 import {
+  BOARD_CARD_LIMIT,
   BOARD_LANES,
+  BoardCapacityError,
   BoardValidationError,
   groupCardsByLane,
   validateBoardPatch,
   type BoardCard,
+  type TaskRecord,
 } from "../tasks/index.js";
 
-/**
- * The task board (ATO-2257): agent tasks as cards in five lanes
- * (`todo`, `doing`, `review`, `blocked`, `done`), the way Vibe Kanban
- * and the Hermes/OpenClaw workboards show agent work. The board is a
- * view over the queue: a card's lane comes from the task's status
- * unless someone moved it, and moving a card never changes the status.
- * Running a card uses the existing `POST /api/tasks/:id/run`. An agent
- * from before these routes answers 404 "no route"; the desktop then
- * shows its plain task list.
- */
+const BOARD_PATCH_FIELDS: ReadonlySet<string> = new Set(["lane", "note", "assignee"]);
 
-/** Most cards one board answer holds, as `GET /api/tasks` caps its list. */
-const BOARD_LIMIT_MAX = 500;
+function owner(ctx: HandlerContext): boolean {
+  return typeof ctx.apiKey === "string" && ctx.caller?.role === "owner" && !ctx.caller.launch;
+}
 
-/**
- * `GET /api/task-board?limit=N`: `{ lanes: ["todo", ...], cards: [card],
- * counts: { todo: n, ... }, available }`, newest task first. A card is
- * `{ task, lane, laneSource, note, assignee, boardUpdatedAt }`, `task`
- * being the same record `GET /api/tasks/:id` answers. `available: false`
- * when this agent could not keep a board on its tasks file: cards are
- * then in their status lanes and moves are refused. Default limit 200.
- */
+function mayEdit(ctx: HandlerContext): boolean {
+  if (owner(ctx)) return true;
+  if (typeof ctx.apiKey !== "string" || ctx.caller?.role !== "admin" || ctx.caller.launch) return false;
+  try { return ctx.stillAuthorized?.() === true; } catch { return false; }
+}
+
+function mayExpose(ctx: HandlerContext, task: TaskRecord): boolean {
+  if (ctx.networkServe === true && ctx.runtime.serveRefusal === undefined) return false;
+  return !taskUnavailableToCaller(ctx, task) && !serveWithheldRecord(ctx, task.sessionId);
+}
+
+const noScope = () => openaiError("This task board action requires an authorized token", "permission_error", null, "insufficient_scope");
+const notFound = () => openaiError("task board card not found");
+
+/** Owner-only bounded board window; lane counts describe the returned cards. */
 export function createTaskBoardHandler(): HttpHandler {
   return async (req, res, ctx) => {
+    if (!owner(ctx)) {
+      sendError(res, 403, noScope());
+      return;
+    }
     if (!ctx.runtime.config.tasks.enabled) {
       sendError(res, 404, openaiError("tasks subsystem disabled"));
       return;
     }
     const url = new URL(req.url ?? "/", "http://localhost");
     const limitParam = url.searchParams.get("limit");
-    let limit = 200;
+    let limit = 50;
     if (limitParam !== null) {
-      const parsed = Number.parseInt(limitParam, 10);
-      if (!Number.isFinite(parsed) || parsed <= 0) {
+      if (!/^[0-9]+$/.test(limitParam) || !Number.isSafeInteger(Number(limitParam)) || Number(limitParam) < 1) {
         sendError(res, 400, openaiError("limit must be a positive integer"));
         return;
       }
-      limit = Math.min(parsed, BOARD_LIMIT_MAX);
+      limit = Math.min(Number(limitParam), BOARD_CARD_LIMIT);
     }
     const store = ctx.runtime.taskStore;
-    const cards = store.boardCards({ limit });
+    const cards = store.boardCards({ limit }, task => mayExpose(ctx, task));
     const grouped = groupCardsByLane(cards);
-    const counts = Object.fromEntries(BOARD_LANES.map((lane) => [lane, grouped[lane].length]));
     sendJson(res, 200, {
       lanes: [...BOARD_LANES],
       cards: cards.map(cardToJson),
-      counts,
+      counts: Object.fromEntries(BOARD_LANES.map(lane => [lane, grouped[lane].length])),
       available: store.boardUnavailable === null,
     });
   };
 }
 
-/**
- * `POST /api/tasks/:id/board` with `{ lane?, note?, assignee? }`: move
- * the card and/or change its note or assignee (an agent profile name).
- * A field left out keeps its value; `null` clears it (a cleared lane
- * goes back to the one the status gives). 200 with the card, 400 for a
- * bad field, 404 unknown task, 503 when the board is off for this file.
- */
+/** A lane, plain-text note or display assignee update. The queue stays untouched. */
 export function createUpdateTaskBoardCardHandler(): HttpHandler {
   return async (req, res, ctx) => {
+    if (!mayEdit(ctx)) {
+      sendError(res, 403, noScope());
+      return;
+    }
     if (!ctx.runtime.config.tasks.enabled) {
       sendError(res, 404, openaiError("tasks subsystem disabled"));
       return;
@@ -79,27 +82,39 @@ export function createUpdateTaskBoardCardHandler(): HttpHandler {
       sendError(res, 400, openaiError("task id is required"));
       return;
     }
+    const store = ctx.runtime.taskStore;
+    const allows = (task: TaskRecord): boolean => !res.destroyed && mayEdit(ctx) && mayExpose(ctx, task);
+    const expected = store.boardTarget(id, allows);
+    if (expected === null) {
+      sendError(res, 404, notFound());
+      return;
+    }
+    if (store.boardUnavailable !== null) {
+      sendError(res, 503, openaiError("task board unavailable"));
+      return;
+    }
     let body: Record<string, unknown>;
     try {
       body = await readJsonBody<Record<string, unknown>>(req);
-    } catch (err) {
-      sendError(res, 400, openaiError(err instanceof Error ? err.message : "invalid body"));
+    } catch {
+      sendError(res, 400, openaiError("invalid task board body"));
       return;
     }
-    if (body === null || typeof body !== "object" || Array.isArray(body)) {
-      sendError(res, 400, openaiError("body must be a JSON object"));
+    if (body === null || typeof body !== "object" || Array.isArray(body) ||
+        Object.keys(body).some(key => !BOARD_PATCH_FIELDS.has(key))) {
+      sendError(res, 400, openaiError("body must contain only lane, note or assignee"));
       return;
     }
-    const store = ctx.runtime.taskStore;
-    if (store.boardUnavailable !== null) {
-      sendError(res, 503, openaiError(`task board unavailable: ${store.boardUnavailable}`));
+    if (res.destroyed) return;
+    if (!mayEdit(ctx)) {
+      sendError(res, 403, noScope());
       return;
     }
     try {
-      const patch = validateBoardPatch({ lane: body.lane, note: body.note, assignee: body.assignee });
-      const card = store.updateBoardCard(id, patch);
-      if (!card) {
-        sendError(res, 404, openaiError(`task not found: ${id}`));
+      const patch = validateBoardPatch(body);
+      const card = store.updateBoardCard(id, patch, Date.now(), { expected, allows });
+      if (card === null) {
+        sendError(res, 404, notFound());
         return;
       }
       sendJson(res, 200, cardToJson(card));
@@ -108,12 +123,16 @@ export function createUpdateTaskBoardCardHandler(): HttpHandler {
         sendError(res, 400, openaiError(err.message, "invalid_request_error", err.field));
         return;
       }
+      if (err instanceof BoardCapacityError) {
+        sendError(res, 409, openaiError(err.message));
+        return;
+      }
       throw err;
     }
   };
 }
 
-export function cardToJson(card: BoardCard): Record<string, unknown> {
+function cardToJson(card: BoardCard): Record<string, unknown> {
   return {
     task: recordToJson(card.task),
     lane: card.lane,

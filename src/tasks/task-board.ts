@@ -1,150 +1,155 @@
 import type Database from "better-sqlite3";
 
-import { isBoardLane, type BoardEntry, type BoardPatch } from "./task-board-lanes.js";
+import {
+  BOARD_ASSIGNEE_PATTERN,
+  BOARD_NOTE_MAX_BYTES,
+  isBoardLane,
+  isBoardNote,
+  type BoardEntry,
+  type BoardPatch,
+} from "./task-board-lanes.js";
+
+export const BOARD_CARD_LIMIT = 100;
+export const BOARD_ENTRY_LIMIT = 4_000;
+
+/** The task and the ordinary session birth that can read or change its metadata. */
+export interface BoardTarget {
+  taskId: string;
+  taskCreatedAt: number;
+  sessionId: string;
+  birthId: string;
+}
+
+export class BoardCapacityError extends Error {
+  constructor() {
+    super("task board has reached its stored-card limit");
+    this.name = "BoardCapacityError";
+  }
+}
 
 interface BoardRow {
   task_id: string;
-  lane: string | null;
-  lane_set_at: number | null;
-  note: string | null;
-  assignee: string | null;
-  updated_at: number;
+  lane: unknown;
+  lane_set_at: unknown;
+  note: unknown;
+  assignee: unknown;
+  updated_at: unknown;
 }
 
 /**
- * What the task board keeps per task (ATO-2257): the lane a card was
- * put in, a note and an assignee (an agent profile name). Kept beside
- * the queue in `tasks.sqlite` (`task_board`), one row per task that has
- * any of these; a task with no row shows in the lane its status gives.
- *
- * The table is added outside the numbered migrations, as `task_runs`
- * and `run_owner` are: a binary that predates it refuses a newer schema
- * version, while an extra table it never names leaves it working. When
- * it cannot be added (a read-only file, a lock not got in time) the
- * board is off for this open: reads are empty, `set` answers `null`,
- * and the queue works as before. The board never changes a task's
- * status; it is a view over the queue.
+ * Passive task metadata in tasks.sqlite. Task deletion or reassignment removes
+ * its row in the same SQL transaction, including for a previous writer that
+ * does not open the board. An unavailable board leaves the queue usable.
  */
 export class TaskBoard {
-  /** Why the board is off for this open, or `null`. */
   readonly unavailable: string | null;
-  private readonly getStmt: Database.Statement | null = null;
-  private readonly allStmt: Database.Statement | null = null;
-  private readonly upsertStmt: Database.Statement | null = null;
-  private readonly deleteStmt: Database.Statement | null = null;
-  private readonly pruneStmt: Database.Statement | null = null;
+  private readonly getStmt?: Database.Statement;
+  private readonly upsertStmt?: Database.Statement;
+  private readonly deleteStmt?: Database.Statement;
+  private readonly fullStmt?: Database.Statement;
+  private readonly presentStmt?: Database.Statement;
 
   constructor(db: Database.Database) {
-    this.unavailable = ensureBoardTable(db);
-    if (this.unavailable !== null) return;
-    this.getStmt = db.prepare(`SELECT * FROM task_board WHERE task_id = ?`);
-    this.allStmt = db.prepare(`SELECT * FROM task_board`);
-    this.upsertStmt = db.prepare(
-      `INSERT INTO task_board (task_id, lane, lane_set_at, note, assignee, updated_at)
-       VALUES (@task_id, @lane, @lane_set_at, @note, @assignee, @now)
-       ON CONFLICT(task_id) DO UPDATE SET
-         lane = excluded.lane,
-         lane_set_at = excluded.lane_set_at,
-         note = excluded.note,
-         assignee = excluded.assignee,
-         updated_at = excluded.updated_at`,
-    );
-    this.deleteStmt = db.prepare(`DELETE FROM task_board WHERE task_id = ?`);
-    this.pruneStmt = db.prepare(
-      `DELETE FROM task_board WHERE task_id NOT IN (SELECT id FROM tasks)`,
-    );
-  }
-
-  get(taskId: string): BoardEntry | null {
-    if (!this.getStmt) return null;
-    const row = this.getStmt.get(taskId) as BoardRow | undefined;
-    return row ? rowToEntry(row) : null;
-  }
-
-  /** Every stored entry, keyed by task id. */
-  all(): Map<string, BoardEntry> {
-    const entries = new Map<string, BoardEntry>();
-    if (!this.allStmt) return entries;
-    for (const row of this.allStmt.all() as BoardRow[]) {
-      const entry = rowToEntry(row);
-      entries.set(entry.taskId, entry);
+    try {
+      const ensureSchema = () => {
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS task_board (
+            task_id         TEXT PRIMARY KEY NOT NULL,
+            task_created_at INTEGER NOT NULL,
+            session_id      TEXT NOT NULL,
+            session_birth   TEXT NOT NULL,
+            lane            TEXT,
+            lane_set_at     INTEGER,
+            note            TEXT,
+            assignee        TEXT,
+            updated_at      INTEGER NOT NULL
+          );
+          CREATE TRIGGER IF NOT EXISTS task_board_task_deleted
+          AFTER DELETE ON tasks BEGIN
+            DELETE FROM task_board WHERE task_id = OLD.id;
+          END;
+          CREATE TRIGGER IF NOT EXISTS task_board_task_rebound
+          AFTER UPDATE OF session_id ON tasks
+          WHEN OLD.session_id IS NOT NEW.session_id
+          BEGIN
+            DELETE FROM task_board WHERE task_id = OLD.id;
+          END;
+        `);
+      };
+      const prepare = () => ({
+        get: db.prepare(`
+          SELECT task_id, lane, lane_set_at,
+            CASE WHEN length(CAST(note AS BLOB)) <= ${BOARD_NOTE_MAX_BYTES} THEN note END AS note,
+            CASE WHEN length(CAST(assignee AS BLOB)) <= 64 THEN assignee END AS assignee,
+            updated_at
+          FROM task_board
+          WHERE task_id = @taskId AND task_created_at = @taskCreatedAt
+            AND session_id = @sessionId AND session_birth = @birthId
+        `),
+        upsert: db.prepare(`
+          INSERT INTO task_board (task_id, task_created_at, session_id, session_birth, lane, lane_set_at, note, assignee, updated_at)
+          VALUES (@taskId, @taskCreatedAt, @sessionId, @birthId, @lane, @laneSetAt, @note, @assignee, @now)
+          ON CONFLICT(task_id) DO UPDATE SET
+            task_created_at = excluded.task_created_at,
+            session_id = excluded.session_id, session_birth = excluded.session_birth,
+            lane = excluded.lane, lane_set_at = excluded.lane_set_at, note = excluded.note,
+            assignee = excluded.assignee, updated_at = excluded.updated_at
+        `),
+        del: db.prepare(`DELETE FROM task_board WHERE task_id = @taskId`),
+        full: db.prepare(`SELECT 1 FROM task_board LIMIT 1 OFFSET ${BOARD_ENTRY_LIMIT - 1}`),
+        present: db.prepare(`SELECT 1 FROM task_board WHERE task_id = ?`),
+      });
+      const schema = db.prepare(`
+        SELECT COUNT(*) AS count FROM sqlite_schema
+        WHERE (type = 'table' AND name = 'task_board')
+           OR (type = 'trigger' AND name IN ('task_board_task_deleted', 'task_board_task_rebound'))
+      `).get() as { count: number };
+      // A current queue must still open under another writer's lock.
+      const statements = schema.count === 3 ? prepare() : db.transaction(() => {
+        ensureSchema();
+        return prepare();
+      }).immediate();
+      this.getStmt = statements.get;
+      this.upsertStmt = statements.upsert;
+      this.deleteStmt = statements.del;
+      this.fullStmt = statements.full;
+      this.presentStmt = statements.present;
+      this.unavailable = null;
+    } catch (error) {
+      this.unavailable = error instanceof Error ? error.message : String(error);
     }
-    return entries;
   }
 
-  /**
-   * Apply a checked patch (see `validateBoardPatch`) to the task's entry.
-   * A field the patch leaves `undefined` keeps its stored value; setting
-   * `lane` stamps `laneSetAt` with `now`. An entry left with nothing in
-   * it is deleted. Returns the entry after the write (`null` when it is
-   * empty or the board is off). The caller checks the task exists.
-   */
-  set(taskId: string, patch: BoardPatch, now: number): BoardEntry | null {
-    if (!this.upsertStmt || !this.deleteStmt) return null;
-    const before = this.get(taskId);
-    const laneChanged = patch.lane !== undefined;
-    const next = {
-      task_id: taskId,
-      lane: laneChanged ? patch.lane ?? null : before?.lane ?? null,
-      lane_set_at: laneChanged
-        ? patch.lane === null
-          ? null
-          : now
-        : before?.laneSetAt ?? null,
-      note: patch.note !== undefined ? patch.note : before?.note ?? null,
-      assignee: patch.assignee !== undefined ? patch.assignee : before?.assignee ?? null,
-      now,
+  get(target: BoardTarget): BoardEntry | null {
+    const row = this.getStmt?.get(target) as BoardRow | undefined;
+    if (!row || typeof row.updated_at !== "number" || !Number.isSafeInteger(row.updated_at)) return null;
+    const lane = isBoardLane(row.lane) ? row.lane : null;
+    return {
+      taskId: row.task_id,
+      lane,
+      laneSetAt: lane !== null && typeof row.lane_set_at === "number" && Number.isSafeInteger(row.lane_set_at)
+        ? row.lane_set_at : null,
+      note: isBoardNote(row.note) ? row.note : null,
+      assignee: typeof row.assignee === "string" && BOARD_ASSIGNEE_PATTERN.test(row.assignee) ? row.assignee : null,
+      updatedAt: row.updated_at,
     };
-    if (next.lane === null && next.note === null && next.assignee === null) {
-      this.deleteStmt.run(taskId);
+  }
+
+  /** Called inside TaskStore's immediate transaction, after authority is rechecked. */
+  set(target: BoardTarget, patch: BoardPatch, now: number): BoardEntry | null {
+    if (!this.upsertStmt || !this.deleteStmt) return null;
+    const before = this.get(target);
+    if (patch.lane === undefined && patch.note === undefined && patch.assignee === undefined) return before;
+    const lane = patch.lane === undefined ? before?.lane ?? null : patch.lane;
+    const laneSetAt = patch.lane === undefined ? before?.laneSetAt ?? null : lane === null ? null : now;
+    const note = patch.note === undefined ? before?.note ?? null : patch.note;
+    const assignee = patch.assignee === undefined ? before?.assignee ?? null : patch.assignee;
+    if (lane === null && note === null && assignee === null) {
+      this.deleteStmt.run({ taskId: target.taskId });
       return null;
     }
-    this.upsertStmt.run(next);
-    return this.get(taskId);
+    if (!this.presentStmt?.get(target.taskId) && this.fullStmt?.get()) throw new BoardCapacityError();
+    this.upsertStmt.run({ ...target, lane, laneSetAt, note, assignee, now });
+    return this.get(target);
   }
-
-  /**
-   * Drop entries whose task is gone (an incognito chat's tasks deleted,
-   * ATO-586), so no note about them stays in the file. Best effort.
-   */
-  pruneOrphans(): void {
-    const prune = this.pruneStmt;
-    if (!prune) return;
-    try {
-      prune.run();
-    } catch {
-      // A busy file keeps the orphan rows until the next prune; cards
-      // are only built for tasks that exist, so nothing shows them.
-    }
-  }
-}
-
-function ensureBoardTable(db: Database.Database): string | null {
-  try {
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS task_board (
-        task_id     TEXT PRIMARY KEY,
-        lane        TEXT,
-        lane_set_at INTEGER,
-        note        TEXT,
-        assignee    TEXT,
-        updated_at  INTEGER NOT NULL
-      );
-    `);
-    return null;
-  } catch (err) {
-    return err instanceof Error ? err.message : String(err);
-  }
-}
-
-function rowToEntry(row: BoardRow): BoardEntry {
-  return {
-    taskId: row.task_id,
-    // A lane this binary does not know (a newer one wrote it) reads as unset.
-    lane: isBoardLane(row.lane) ? row.lane : null,
-    laneSetAt: row.lane_set_at,
-    note: row.note,
-    assignee: row.assignee,
-    updatedAt: row.updated_at,
-  };
 }

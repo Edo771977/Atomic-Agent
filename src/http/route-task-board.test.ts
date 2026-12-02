@@ -13,9 +13,11 @@ type CardJson = {
 /** ATO-2257: the task board over HTTP. */
 describe("/api/task-board and /api/tasks/:id/board", () => {
   let harness: Harness;
+  const apiKey = "SyntheticBoardOwnerFixture";
+  const auth = { headers: { authorization: `Bearer ${apiKey}` } };
 
   beforeEach(async () => {
-    harness = await startTestHarness();
+    harness = await startTestHarness({ apiKey });
   });
 
   afterEach(async () => {
@@ -36,7 +38,7 @@ describe("/api/task-board and /api/tasks/:id/board", () => {
   function move(id: string, body: unknown) {
     return fetch(`${harness.baseUrl}/api/tasks/${id}/board`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { ...auth.headers, "content-type": "application/json" },
       body: JSON.stringify(body),
     });
   }
@@ -46,7 +48,7 @@ describe("/api/task-board and /api/tasks/:id/board", () => {
     const running = createTask();
     harness.runtime.taskStore.markRunning(running.id, 1_000);
 
-    const res = await fetch(`${harness.baseUrl}/api/task-board`);
+    const res = await fetch(`${harness.baseUrl}/api/task-board`, auth);
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       lanes: string[];
@@ -75,7 +77,7 @@ describe("/api/task-board and /api/tasks/:id/board", () => {
     });
     expect(harness.runtime.taskStore.get(task.id)?.status).toBe("pending");
 
-    const board = (await (await fetch(`${harness.baseUrl}/api/task-board`)).json()) as {
+    const board = (await (await fetch(`${harness.baseUrl}/api/task-board`, auth)).json()) as {
       cards: CardJson[];
     };
     expect(board.cards[0]).toMatchObject({ lane: "review", note: "check the wording" });
@@ -90,7 +92,7 @@ describe("/api/task-board and /api/tasks/:id/board", () => {
     expect(badAssignee.status).toBe(400);
     const missing = await move("missing", { lane: "done" });
     expect(missing.status).toBe(404);
-    const badLimit = await fetch(`${harness.baseUrl}/api/task-board?limit=0`);
+    const badLimit = await fetch(`${harness.baseUrl}/api/task-board?limit=0`, auth);
     expect(badLimit.status).toBe(400);
   });
 });

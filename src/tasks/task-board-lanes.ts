@@ -12,6 +12,13 @@ export type BoardLane = (typeof BOARD_LANES)[number];
 
 /** Longest note a card keeps (a person's or an agent's comment). */
 export const BOARD_NOTE_MAX_LENGTH = 2_000;
+export const BOARD_NOTE_MAX_BYTES = 8_000;
+const UNSAFE_BOARD_NOTE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u;
+
+export function isBoardNote(note: unknown): note is string {
+  return typeof note === "string" && note.length <= BOARD_NOTE_MAX_LENGTH &&
+    Buffer.byteLength(note) <= BOARD_NOTE_MAX_BYTES && !UNSAFE_BOARD_NOTE.test(note);
+}
 /**
  * An assignee is an agent profile name; the same rule as
  * `agent-profiles/agent-profile.ts` (`NAME_PATTERN`), kept here so the
@@ -126,6 +133,9 @@ export function validateBoardPatch(raw: {
     const note = typeof rawNote === "string" ? rawNote.trim() : "";
     if (note.length > BOARD_NOTE_MAX_LENGTH) {
       throw new BoardValidationError("note", `note is longer than ${BOARD_NOTE_MAX_LENGTH} characters`);
+    }
+    if (!isBoardNote(note)) {
+      throw new BoardValidationError("note", `note must be plain text of at most ${BOARD_NOTE_MAX_LENGTH} characters`);
     }
     patch.note = note.length > 0 ? note : null;
   }

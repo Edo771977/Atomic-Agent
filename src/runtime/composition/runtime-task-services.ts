@@ -37,7 +37,8 @@ import { createPushTaskReportSink, readCurrentPushConfig } from "../../notificat
 export function createRuntimeTaskStores(args: {
   config: Pick<AtomicAgentConfig, "paths" | "tasks">;
   logger: StructuredLogger;
-  sessionStore?: Pick<SessionStore, "isOrphanIncognito" | "isIncognito">;
+  sessionStore?: Pick<SessionStore, "isOrphanIncognito" | "isIncognito">
+    & Partial<Pick<SessionStore, "getSessionUsageIdentity">>;
   retainedIncognitoIds?: readonly string[];
 }): { taskStore: TaskStore; webhookSessionStore: WebhookSessionStore } {
   const { config, logger } = args;
@@ -45,6 +46,7 @@ export function createRuntimeTaskStores(args: {
   const taskStore = new TaskStore({
     dbFile: config.paths.tasksDbFile,
     isIncognitoSession: id => args.sessionStore?.isIncognito(id) === true,
+    boardSessionIdentity: id => args.sessionStore?.getSessionUsageIdentity?.(id) ?? null,
     skipSession: id => retained.has(id) || args.sessionStore?.isOrphanIncognito(id) === true,
   });
   const webhookSessionStore = new WebhookSessionStore(
