@@ -2,7 +2,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stagePlacementBackend } from "../core/core-moe-backend.fixtures.js";
-import { describe, expect, it } from "vitest";
+import * as config from "../../config/index.js";
+import { probeConfiguredMachine } from "../model-upgrade-runner.js";
+import { quantFitFor } from "../catalog/quant-fit.js";
+import { describe, expect, it, vi } from "vitest";
 
 import { probeMachineForModels } from "./machine-for-models.js";
 
@@ -134,4 +137,37 @@ it("ties live memory to the selected device and the same attested backend across
     } });
     expect(changed.expertMemory).toBeUndefined();
   } finally { rmSync(dataDir, { recursive: true, force: true }); }
+});
+
+it("recommends expert placement only on the device the configured launch selects", async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "moe-tensor-split-"));
+  const devices = [
+    { id: "CUDA0", description: "NVIDIA RTX 4080", totalMemMiB: 16000, freeMemMiB: 8000 },
+    { id: "CUDA1", description: "NVIDIA RTX 4060", totalMemMiB: 8000, freeMemMiB: 7500 },
+  ];
+  const listDevices = vi.fn(async () => ({ devices, error: null }));
+  const base = config.getConfig();
+  const configured = vi.spyOn(config, "getConfig");
+  async function measure(device: string, tensorSplit: number[]) {
+    configured.mockReturnValue({ ...base, paths: { ...base.paths, localModelsDataDir: dataDir },
+      localModels: { ...base.localModels, mode: "managed", managed: { ...base.localModels.managed,
+        engine: "atomic-core", cpuMoe: "auto", device, tensorSplit } },
+    });
+    return probeConfiguredMachine(input => probeMachineForModels({
+      ...input, platform: "linux", freeRamBytes: 32 * GB, totalRamBytes: 32 * GB,
+      freeDiskBytes: async () => 200 * GB, listDevices,
+    }));
+  }
+  try {
+    stagePlacementBackend(dataDir);
+    const multi = await measure("auto", [1, 1]);
+    expect(multi.expertMemory).toBeUndefined();
+    expect(quantFitFor(22.4, multi, 3 / 35).placement).not.toBe("split");
+    const single = await measure("auto", []);
+    expect(single.expertMemory?.gpuGb).toBe(8000 * 1024 ** 2 / GB);
+    expect(quantFitFor(22.4, single, 3 / 35).placement).toBe("split");
+    expect((await measure("CUDA1", [1, 1])).expertMemory?.gpuGb).toBe(7500 * 1024 ** 2 / GB);
+    expect((await measure("CUDA0,CUDA1", [1, 1])).expertMemory).toBeUndefined();
+    expect(listDevices).toHaveBeenCalledTimes(4);
+  } finally { configured.mockRestore(); rmSync(dataDir, { recursive: true, force: true }); }
 });

@@ -44,6 +44,7 @@ export function probeConfiguredMachine(
     dataDir: cfg.paths.localModelsDataDir,
     engine: cfg.localModels.managed.engine,
     configuredDevice: cfg.localModels.managed.device,
+    multiGpu: (cfg.localModels.managed.tensorSplit?.length ?? 0) > 0,
     measureExpertMemory: cfg.localModels.mode === "managed" && cpuMoe === "auto",
   }).then((machine) => (cpuMoe === undefined ? machine : { ...machine, cpuMoe }));
 }

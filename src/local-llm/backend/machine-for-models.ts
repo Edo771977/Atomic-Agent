@@ -21,7 +21,7 @@ import type { ManagedEngine } from "../core/core-state.js";
 import { resolveGpuBudgetGb } from "./gpu-memory-budget.js";
 import { marketedRamGb } from "./host-ram.js";
 import { estimateMemoryBandwidth } from "./memory-bandwidth.js";
-import { pickBestDevice, sharesSystemMemory, type GpuDevice } from "./gpu-devices.js";
+import { pickBestDevice, resolveManagedDevice, sharesSystemMemory, type GpuDevice } from "./gpu-devices.js";
 import { readCoreBackend } from "../core/core-state.js";
 import { cpuMoeBackendIdentity } from "../core/core-moe-backend.js";
 import { coreBackendSpawn } from "../core/core-backend-env.js";
@@ -36,6 +36,8 @@ export interface ProbeMachineInput {
   engine?: ManagedEngine;
   /** `config.localModels.managed.device`. */
   configuredDevice?: string;
+  /** A nonempty managed tensorSplit keeps all devices visible on auto. */
+  multiGpu?: boolean;
   platform?: NodeJS.Platform;
   /** Seams for tests. */
   totalRamBytes?: number;
@@ -103,19 +105,15 @@ export async function probeMachineForModels(
     }),
   );
   if (probe.error === null) {
-    const budget = resolveGpuBudgetGb({
-      platform,
-      totalRamBytes,
-      devices: probe.devices,
-      configuredDevice: input.configuredDevice,
+    // Reuse the launch resolver on this exact device table. An automatic tensor
+    // split has no single device whose headroom can support a placement claim.
+    const target = await resolveManagedDevice(backend?.binary ?? "", input.configuredDevice, {
+      multiGpu: input.multiGpu, listDevices: async () => probe.devices,
     });
-    // The engine answered: no real GPU in its list means the CPU runs it.
-    const bestId = pickBestDevice(probe.devices);
-    const cpuOnly = bestId === null;
-    const target =
-      input.configuredDevice && input.configuredDevice !== "auto"
-        ? input.configuredDevice
-        : bestId;
+    const budget = target ? resolveGpuBudgetGb({
+      platform, totalRamBytes, devices: probe.devices, configuredDevice: target,
+    }) : null;
+    const cpuOnly = pickBestDevice(probe.devices) === null;
     const gpu = probe.devices.find(d => d.id === target);
     const freeRam = input.freeRamBytes ?? freemem();
     const expertMemory = identity && gpu && !sharesSystemMemory(gpu) && gpu.freeMemMiB > 0 && gpu.totalMemMiB >= gpu.freeMemMiB &&
