@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawnWithFilter } from "./command-job-spawn.js";
 import { unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readProcessTable } from "./tool-process-identity.js";
@@ -24,7 +24,8 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
       };
       for (const dir of new Set([join(payload.stateDir, "tool-runners"), payload.discoveryDir])) paths.push(writeToolRunnerRecord(dir, record));
     }
-    const child = spawn(payload.command, payload.args, {
+    const child = spawnWithFilter(payload.command, payload.args, {
+      ...(payload.seccompFilter === undefined ? {} : { fd3Input: Buffer.from(payload.seccompFilter, "base64") }),
       cwd: payload.cwd, env: payload.env, stdio: "inherit", windowsHide: true,
       ...(payload.shell ? { shell: payload.shell } : {}),
       ...(payload.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),

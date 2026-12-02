@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { runCommand } from "./command-runner.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   chmodSync,
@@ -93,7 +93,7 @@ function policy(network = false, stateDir = "/home/op/.atomic-agent") {
   });
 }
 
-it.skipIf(process.platform !== "linux" || process.env.ATOMIC_AGENT_REQUIRE_BWRAP !== "1")("prepares a typical warmed Linux workspace within the launch budget", () => {
+it.skipIf(process.platform !== "linux" || process.env.ATOMIC_AGENT_REQUIRE_BWRAP !== "1")("prepares a typical warmed Linux workspace within the launch budget", async () => {
   const root = mkdtempSync(join(tmpdir(), "atomic-launch-budget-"));
   try {
     for (let i = 0; i < 80; i++) {
@@ -102,17 +102,18 @@ it.skipIf(process.platform !== "linux" || process.env.ATOMIC_AGENT_REQUIRE_BWRAP
       writeFileSync(join(dir, "fixture.txt"), "fixture");
     }
     mkdirSync(join(root, ".git"));
-    const timings = Array.from({ length: 6 }, () => {
+    const timings: number[][] = [];
+    for (let i = 0; i < 6; i++) {
       const started = performance.now();
       const p = buildOsSandboxPolicy({ workspaceRoots: [root], network: false });
       const built = performance.now();
       const wrapped = wrapWithOsSandbox("/bin/ls", [], p, { cwd: root });
       const prepared = performance.now();
       if (!wrapped.ok) throw new Error(wrapped.reason);
-      const child = spawnSync(wrapped.command, wrapped.args, { cwd: root, env: buildOsSandboxEnv(process.env), encoding: "utf8" });
-      expect(child.status, child.stderr).toBe(0);
-      return [built - started, prepared - built, performance.now() - prepared];
-    });
+      const child = await runCommand(wrapped.command, wrapped.args, { cwd: root, env: buildOsSandboxEnv(process.env), fd3Input: wrapped.fd3Input });
+      expect(child.exitCode, child.stderr).toBe(0);
+      timings.push([built - started, prepared - built, performance.now() - prepared]);
+    }
     const warm = timings.slice(1);
     const median = (values: number[]) => values.sort((a, b) => a - b)[2]!;
     const format = (values: number[]) => values.map(value => value.toFixed(1)).join("/");
@@ -121,8 +122,8 @@ it.skipIf(process.platform !== "linux" || process.env.ATOMIC_AGENT_REQUIRE_BWRAP
     )}`);
     const preparation = warm.map(([policyMs, wrapMs]) => policyMs! + wrapMs!);
     const warmPreparationMs = median(preparation);
-    // Shared runners are normally around 100–250 ms and can drift above that.
-    // Leave scheduling headroom while catching the historical 10–19 s stalls.
+    // Shared runners are normally around 100â€“250 ms and can drift above that.
+    // Leave scheduling headroom while catching the historical 10â€“19 s stalls.
     const launchBudgetMs = 1_000;
     console.info(`Safe Mode warm preparation median: ${warmPreparationMs.toFixed(1)} ms`);
     expect(warmPreparationMs, `warm preparation in ms: ${format(preparation)}`).toBeLessThan(launchBudgetMs);
@@ -304,6 +305,7 @@ describe("wrapWithOsSandbox", () => {
   it("wraps with bwrap on Linux and drops the network", () => {
     const w = wrapWithOsSandbox("/bin/sh", ["-c", "ls"], policy(), {
       platform: "linux",
+      arch: "x64",
       bwrap: "/usr/bin/bwrap",
     });
     expect(w.ok).toBe(true);
@@ -312,6 +314,10 @@ describe("wrapWithOsSandbox", () => {
     expect(w.args.slice(0, 2)).toEqual(["--dev", "/dev"]);
     expect(w.args).toContain("--unshare-net");
     expect(w.args).toContain("--unshare-pid");
+    const filter = w.args.indexOf("--seccomp");
+    expect(filter).toBeGreaterThanOrEqual(0);
+    expect(w.args[filter + 1]).toBe("3");
+    expect(w).toHaveProperty("fd3Input", expect.any(Buffer));
     expect(w.args).toContain("--proc");
     expect(w.args.slice(-4)).toEqual(["--", "/bin/sh", "-c", "ls"]);
   });
@@ -456,7 +462,7 @@ it("round 4 point 7: refuses a cwd outside the workspace", () => {
   })).toEqual({ ok: false, reason: expect.stringContaining("outside the authorized workspace") });
 });
 
-it("round 4 point 4: mounts a workspace toolchain read-only after the writable workspace", () => {
+it("round 4 point 4: mounts a workspace toolchain read-only after the writable workspace", async () => {
   const root = mkdtempSync(join(tmpdir(), "atomic-toolchain-"));
   try {
     const toolchain = join(root, "toolchain");
@@ -472,29 +478,29 @@ it("round 4 point 4: mounts a workspace toolchain read-only after the writable w
         join(toolchain, "marker"),
       ], buildOsSandboxPolicy({ workspaceRoots: [root], network: false, toolchainDirectories: [toolchain] }), { cwd: root });
       if (!real.ok) throw new Error(real.reason);
-      const child = spawnSync(real.command, real.args, { cwd: root, env: buildOsSandboxEnv(process.env), encoding: "utf8" });
-      expect(child.status, child.stderr).toBe(0);
+      const child = await runCommand(real.command, real.args, { cwd: root, env: buildOsSandboxEnv(process.env), fd3Input: real.fd3Input });
+      expect(child.exitCode, child.stderr).toBe(0);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 });
 
-it.skipIf(process.platform !== "linux")("round 4 point 2: hides backup and private host credential paths", () => {
+it.skipIf(process.platform !== "linux")("round 4 point 2: hides backup and private host credential paths", async () => {
   expect(policy().denyRead).toEqual(expect.arrayContaining([
     "/etc/shadow-", "/etc/gshadow-", "/etc/ssh", "/etc/ssl/private", "/var/backups",
   ]));
   for (const path of (process.env.ATOMIC_AGENT_TEST_PRIVATE_FILES ?? "").split(":").filter(Boolean)) {
     const launch = wrapWithOsSandbox("/bin/cat", [path], policy(), { bwrap: "/usr/bin/bwrap" });
     if (!launch.ok) throw new Error(launch.reason);
-    const child = spawnSync(launch.command, launch.args, { cwd: "/", env: buildOsSandboxEnv(process.env), encoding: "utf8" });
-    expect(child.error).toBeUndefined();
+    const child = await runCommand(launch.command, launch.args, { cwd: "/", env: buildOsSandboxEnv(process.env), fd3Input: launch.fd3Input });
+    expect(child.timedOut).toBe(false);
     expect(child.stderr).not.toContain("bwrap:");
     expect(child.stdout, path).toBe("");
   }
 });
 
-it("round 4 point 5: a large dependency tree stays read-only without blocking shell launch", () => {
+it("round 4 point 5: a large dependency tree stays read-only without blocking shell launch", async () => {
   const root = mkdtempSync(join(tmpdir(), "atomic-large-workspace-"));
   try {
     const deps = join(root, "node_modules");
@@ -519,8 +525,8 @@ it("round 4 point 5: a large dependency tree stays read-only without blocking sh
         workspaceRoots: [root], network: false,
       }), { cwd: root });
       if (!writable.ok) throw new Error(writable.reason);
-      const child = spawnSync(writable.command, writable.args, { cwd: root, env: buildOsSandboxEnv(process.env), encoding: "utf8" });
-      expect(child.status, child.stderr).toBe(0);
+      const child = await runCommand(writable.command, writable.args, { cwd: root, env: buildOsSandboxEnv(process.env), fd3Input: writable.fd3Input });
+      expect(child.exitCode, child.stderr).toBe(0);
       expect(existsSync(join(root, "ordinary"))).toBe(true);
     }
   } finally {

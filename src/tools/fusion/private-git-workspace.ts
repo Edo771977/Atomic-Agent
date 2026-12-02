@@ -1,6 +1,6 @@
 import { sandboxGitArgs, sandboxGitEnv, runSandboxGit, prepareSandboxGit } from "../../sandbox/sandbox-git.js";
 /** Independent Git stores. Only object data, refs and shallow boundaries cross the source boundary. */
-import { spawn } from "node:child_process";
+import { spawnWithFilter } from "../../sandbox/command-job-spawn.js";
 import { createHash, randomBytes } from "node:crypto";
 import { constants, createWriteStream, type Stats } from "node:fs";
 import { lstat, mkdir, open, readFile, readdir, readlink, realpath, rename, rm, writeFile } from "node:fs/promises";
@@ -58,8 +58,8 @@ async function importObjects(source: string, destination: string, tips: string[]
   const options = { env: env(snapshot.emptyConfig), windowsHide: true, stdio: "pipe" as const };
   const producerGit = prepareSandboxGit([...prefix, ...sandboxGitArgs(), "pack-objects", "--stdout", "--threads=1", "--window=0"], source, options.env);
   const consumerGit = prepareSandboxGit([...prefix, ...sandboxGitArgs(), "index-pack", "--stdin"], destination, options.env);
-  const producer = spawn(producerGit.command, producerGit.args, { ...options, env: producerGit.env, cwd: source });
-  const consumer = spawn(consumerGit.command, consumerGit.args, { ...options, env: consumerGit.env, cwd: destination });
+  const producer = spawnWithFilter(producerGit.command, producerGit.args, { ...options, fd3Input: producerGit.fd3Input, env: producerGit.env, cwd: source });
+  const consumer = spawnWithFilter(consumerGit.command, consumerGit.args, { ...options, fd3Input: consumerGit.fd3Input, env: consumerGit.env, cwd: destination });
   const children = [producer, consumer];
   let error: Error | undefined;
   const stop = (reason: unknown): void => {

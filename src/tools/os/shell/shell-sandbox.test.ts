@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
+import { runCommand } from "../../../sandbox/command-runner.js";
 import { existsSync, realpathSync } from "node:fs";
 import { createServer } from "node:net";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -17,9 +18,9 @@ import { buildOsShellTool } from "./shell.js";
 
 const fixturePolicy = buildOsSandboxPolicy({ workspaceRoots: [], network: false });
 const smoke = wrapWithOsSandbox(process.execPath, ["-e", ""], fixturePolicy);
-const availability = smoke.ok ? spawnSync(smoke.command, smoke.args, { encoding: "utf8", timeout: 5000 }) : undefined;
-const unavailable = !smoke.ok ? smoke.reason : availability?.status === 0 ? undefined
-  : availability?.stderr?.trim() || availability?.error?.message || "backend probe failed";
+const availability = smoke.ok ? await runCommand(smoke.command, smoke.args, { cwd: process.cwd(), timeoutMs: 5000, fd3Input: smoke.fd3Input }) : undefined;
+const unavailable = !smoke.ok ? smoke.reason : availability?.exitCode === 0 ? undefined
+  : availability?.stderr?.trim() || "backend probe failed";
 
 if (unavailable !== undefined && process.env.ATOMIC_AGENT_REQUIRE_BWRAP === "1") {
   throw new Error(`Bubblewrap required for this job: ${unavailable}`);
@@ -172,7 +173,7 @@ describe.skipIf(unavailable !== undefined)(
         home, workspaceRoots: [work], network: false,
       }));
       if (!invocation.ok) throw new Error(invocation.reason);
-      const child = spawnSync(invocation.command, invocation.args, { encoding: "utf8" });
+      const child = await runCommand(invocation.command, invocation.args, { cwd: work, fd3Input: invocation.fd3Input });
       expect(child.stderr).toContain("No such file");
       expect(child.stdout).toBe("");
     });
