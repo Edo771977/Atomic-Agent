@@ -6,7 +6,9 @@ export const BOARD_COMMENT_MAX_LENGTH = BOARD_NOTE_MAX_LENGTH;
 export const BOARD_COMMENTS_KEPT_PER_TASK = 200;
 export const BOARD_COMMENTS_TOTAL_LIMIT = 12_000;
 export type BoardCommentKind = "comment" | "review" | "block";
-export type BoardCommentAuthor = "agent";
+export type BoardCommentAuthor = "agent" | "person";
+
+const PERSON_COMMENT = "person_comment";
 
 export interface BoardComment {
   id: number;
@@ -92,21 +94,34 @@ export class TaskBoardComments {
 
   /** Requires the same transaction that checks the claim and changes the lane. */
   add(target: BoardTarget, input: BoardCommentInput, now: number): BoardComment {
+    return this.insert(target, input, "agent", now);
+  }
+
+  /** Requires the same transaction that verifies the authenticated card target. */
+  addOperator(target: BoardTarget, text: string, now: number): BoardComment {
+    return this.insert(target, { kind: "comment", text }, "person", now);
+  }
+
+  private insert(target: BoardTarget, input: BoardCommentInput, author: BoardCommentAuthor, now: number): BoardComment {
     const statements = this.statements;
     if (!statements) throw new Error("task board comments unavailable");
     statements.trim.run(target);
     if (statements.full.get() !== undefined) throw new Error("task board comments quota exhausted");
-    const id = Number(statements.insert.run({ ...target, ...input, now }).lastInsertRowid);
-    return { id, taskId: target.taskId, author: "agent", ...input, createdAt: now };
+    // The W27.2a reader ignores unknown kinds, preserving attribution even on an already-open writer.
+    const kind = author === "person" ? PERSON_COMMENT : input.kind;
+    const id = Number(statements.insert.run({ ...target, kind, text: input.text, now }).lastInsertRowid);
+    return { id, taskId: target.taskId, author, ...input, createdAt: now };
   }
 
   list(target: BoardTarget, limit = 50): BoardComment[] {
     if (!Number.isSafeInteger(limit) || limit < 1) return [];
     const rows = this.statements?.list.all({ ...target, limit: Math.min(limit, BOARD_COMMENTS_KEPT_PER_TASK) }) as
       ReadonlyArray<{id: number; kind: unknown; text: unknown; createdAt: number}> | undefined;
-    return (rows ?? []).flatMap(row => {
+    return (rows ?? []).flatMap<BoardComment>(row => {
       const { id, kind, text, createdAt } = row;
-      if ((kind !== "review" && kind !== "block" && kind !== "comment") || !isBoardNote(text) || !text.length) return [];
+      if (!isBoardNote(text) || !text.length) return [];
+      if (kind === PERSON_COMMENT) return [{ id, taskId: target.taskId, author: "person", kind: "comment", text, createdAt }];
+      if (kind !== "review" && kind !== "block" && kind !== "comment") return [];
       return [{ id, taskId: target.taskId, author: "agent", kind, text, createdAt }];
     });
   }

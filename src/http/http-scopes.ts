@@ -154,6 +154,7 @@ export const ROUTE_SCOPES: Readonly<Record<string, HttpScope | "public-read">> =
   "GET /api/task-board": "owner",
   "GET /api/tasks/{id}/board/dependencies": "admin",
   "GET /api/tasks/{id}/board/comments": "admin",
+  "POST /api/tasks/{id}/board/comments": "admin",
   "POST /api/tasks/{id}/board": "admin",
   "POST /api/tasks/drain": "admin",
   "GET /api/ideas": "read",

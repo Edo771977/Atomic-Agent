@@ -245,3 +245,55 @@ it("lets scoped administrators edit and read dependencies without changing the q
     expect(store.markRunning(next.id)).toBeNull();
   } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+it("accepts a bounded human comment on the authorized card and derives its author on the host", async () => {
+  const pattern = "/api/tasks/{id}/board/comments";
+  const append = buildRouteTable().find(route => route.method === "POST" && route.path === pattern)?.handler;
+  expect(append).toBeDefined();
+  expect(scopeForRoute("POST", pattern)).toBe("admin");
+  expect(HTTP_LAUNCH_ROUTES).not.toContain(`POST ${pattern}`);
+  const dir = mkdtempSync(join(tmpdir(), "board-http-human-comment-"));
+  let birthId = "birth-A";
+  let authorized = true;
+  const store = new TaskStore({
+    dbFile: join(dir, "tasks.sqlite"), boardCommentsEnabled: true,
+    boardSessionIdentity: () => ({ birthId, incognito: false }),
+  });
+  try {
+    const task = store.create({ sessionId: "chat", userMessage: "fixture", origin: "http", maxAttempts: 1 });
+    const ctx = {
+      apiKey: "fixture", caller: { role: "admin" }, stillAuthorized: () => authorized,
+      params: { id: task.id },
+      runtime: { config: { tasks: { enabled: true } }, taskStore: store, sessionStore: { load: () => ({}) } },
+    };
+    const post = async (value: unknown, onRead?: () => void, context = ctx) => {
+      const out = response();
+      await append!(bodyRequest(value, onRead) as never, out.asResponse, context as never);
+      return out;
+    };
+    const readBody = vi.fn();
+    const denied = await post({ text: "hidden" }, readBody, { ...ctx, caller: { role: "member" } });
+    expect(denied.writeHead).toHaveBeenCalledWith(403, expect.any(Object));
+    expect(readBody).not.toHaveBeenCalled();
+    const comment = await post({ text: "  <b>Reviewed</b>  " });
+    expect(comment.writeHead).toHaveBeenCalledWith(201, expect.objectContaining({ "cache-control": "no-store" }));
+    expect(JSON.parse(comment.end.mock.calls[0]![0])).toMatchObject({
+      author: "person", kind: "comment", text: "<b>Reviewed</b>",
+    });
+    expect((await post({ text: "x", author: "agent" })).writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+    expect((await post({ text: "x".repeat(2001) })).writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+    expect((await post({ text: "revoked" }, () => { authorized = false; })).writeHead)
+      .toHaveBeenCalledWith(403, expect.any(Object));
+    authorized = true;
+    expect((await post({ text: "wrong birth" }, () => { birthId = "birth-B"; })).writeHead)
+      .toHaveBeenCalledWith(404, expect.any(Object));
+    birthId = "birth-A";
+    const read = response();
+    const get = buildRouteTable().find(route => route.method === "GET" && route.path === pattern)!.handler;
+    await get({ url: pattern } as never, read.asResponse, ctx as never);
+    expect(JSON.parse(read.end.mock.calls[0]![0]).comments).toEqual([
+      expect.objectContaining({ author: "person", kind: "comment", text: "<b>Reviewed</b>" }),
+    ]);
+    expect(store.get(task.id)?.status).toBe("pending");
+  } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
+});

@@ -105,6 +105,31 @@ describe("TaskStore task board attempt", () => {
     } finally { writer.close(); }
   });
 
+  it("keeps operator and agent authors separate and rolls back quota trimming on append failure", async () => {
+    const card = start();
+    const allow = () => true;
+    const target = store.boardTarget(card.id, allow)!;
+    for (let i = 0; i < BOARD_COMMENTS_KEPT_PER_TASK - 1; i++) {
+      expect(store.appendBoardComment(target, `human ${i}`, allow)).toMatchObject({ author: "person", kind: "comment" });
+    }
+    const attempt = store.createBoardAttempt(card, "chat", birthId, new AbortController().signal)!;
+    await withTaskBoardAttempt(attempt, "chat", birthId, async () => {
+      expect(store.applyBoardAction(attempt, { kind: "comment", text: "agent comment" })).toMatchObject({ author: "agent" });
+    });
+    const connection = new Database(dbFile);
+    try {
+      expect(connection.prepare("SELECT kind FROM task_board_comments ORDER BY id LIMIT 1").get())
+        .toEqual({ kind: "person_comment" });
+      connection.exec(`CREATE TRIGGER reject_human_comment BEFORE INSERT ON task_board_comments
+        WHEN NEW.kind = 'person_comment' BEGIN SELECT RAISE(ABORT, 'fixture append refusal'); END`);
+      expect(() => store.appendBoardComment(target, "rejected", allow)).toThrow("fixture append refusal");
+      const comments = store.listBoardComments(card.id, allow, BOARD_COMMENTS_KEPT_PER_TASK);
+      expect(comments).toHaveLength(BOARD_COMMENTS_KEPT_PER_TASK);
+      expect(comments?.at(-1)).toMatchObject({ author: "person", text: "human 0" });
+      expect(comments?.[0]).toMatchObject({ author: "agent", text: "agent comment" });
+    } finally { connection.close(); }
+  });
+
   it("omits a claim when the session is incognito", () => {
     incognito = true;
     const card = start();

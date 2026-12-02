@@ -77,6 +77,7 @@ function sameBoardTarget(expected: BoardTarget, current: BoardTarget | null): bo
 export interface TaskStoreOptions {
   dbFile: string;
   boardAttemptsEnabled?: boolean;
+  boardCommentsEnabled?: boolean;
   /** Refuse due selection, claims and recovery for these sessions. */
   skipSession?: (sessionId: string) => boolean;
   /** Read the bound session’s privacy flag when creating a task. */
@@ -299,7 +300,7 @@ export class TaskStore {
       this.db.function("board_session_birth", (id: string) => this.ordinaryBoardBirth(id));
       this.boardDeps = new TaskBoardDeps(this.db);
       this.boardClaims = new TaskBoardClaims(this.db);
-      this.boardComments = new TaskBoardComments(this.db, options.boardAttemptsEnabled === true);
+      this.boardComments = new TaskBoardComments(this.db, options.boardAttemptsEnabled === true || options.boardCommentsEnabled === true);
       ensureFileTriggerSchema(this.db);
       this.pruneFileTriggerClaims();
 
@@ -1082,6 +1083,19 @@ export class TaskStore {
         return comments.add(target, { kind, text: checked.text }, now);
       }).immediate();
     } catch { return null; }
+  }
+
+  /** Append an operator comment under the rechecked card authority. */
+  appendBoardComment(
+    expected: BoardTarget, text: string, allows: (task: TaskRecord) => boolean, now = Date.now(),
+  ): BoardComment | null {
+    const checked = validateBoardComment(text);
+    if ("error" in checked) return null;
+    return this.db.transaction(() => {
+      const current = this.boardIdentity(this.get(expected.taskId), allows);
+      if (!sameBoardTarget(expected, current)) return null;
+      return this.boardComments.addOperator(expected, checked.text, now);
+    }).immediate();
   }
 
   /** Read an authorized card's thread from one task snapshot and recheck its live session. */

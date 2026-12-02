@@ -10,6 +10,7 @@ import {
   BoardValidationError,
   groupCardsByLane,
   validateBoardPatch,
+  validateBoardComment,
   type BoardCard,
   type TaskRecord,
 } from "../tasks/index.js";
@@ -104,6 +105,59 @@ export function createTaskBoardCommentsHandler(): HttpHandler {
       return;
     }
     sendJson(res, 200, { comments }, { "cache-control": "no-store" });
+  };
+}
+
+/** The caller supplies plain text; the host supplies the author and comment kind. */
+export function createAppendTaskBoardCommentHandler(): HttpHandler {
+  return async (req, res, ctx) => {
+    if (!mayAccessCard(ctx)) {
+      sendError(res, 403, noScope());
+      return;
+    }
+    const id = ctx.params.id;
+    if (!ctx.runtime.config.tasks.enabled || !id) {
+      sendError(res, 404, notFound());
+      return;
+    }
+    const allows = (task: TaskRecord) => !res.destroyed && mayAccessCard(ctx) && mayExpose(ctx, task);
+    const store = ctx.runtime.taskStore;
+    const expected = store.boardTarget(id, allows);
+    if (!expected) {
+      sendError(res, 404, notFound());
+      return;
+    }
+    let body: Record<string, unknown>;
+    try {
+      body = await readJsonBody<Record<string, unknown>>(req);
+    } catch {
+      sendError(res, 400, openaiError("invalid task board comment body"));
+      return;
+    }
+    if (!body || typeof body !== "object" || Object.keys(body).length !== 1 || !Object.hasOwn(body, "text")) {
+      sendError(res, 400, openaiError("body must contain only text"));
+      return;
+    }
+    const text = validateBoardComment(body.text);
+    if ("error" in text) {
+      sendError(res, 400, openaiError(text.error, "invalid_request_error", "text"));
+      return;
+    }
+    if (res.destroyed) return;
+    if (!mayAccessCard(ctx)) {
+      sendError(res, 403, noScope());
+      return;
+    }
+    try {
+      const comment = store.appendBoardComment(expected, text.text, allows);
+      if (!comment) {
+        sendError(res, 404, notFound());
+        return;
+      }
+      sendJson(res, 201, comment, { "cache-control": "no-store" });
+    } catch {
+      sendError(res, 503, openaiError("task board comments unavailable"));
+    }
   };
 }
 
