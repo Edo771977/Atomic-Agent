@@ -31,6 +31,7 @@ import { CHECK_OUTPUT_CHARS, tailClip } from "./contract-checks.js";
 import { describeChanges, FileChangeLog, type FileChange } from "./worker-changes.js";
 import { describeSyntax, type TaskSyntaxSummary } from "./syntax-pass.js";
 import type { ArtifactManifest } from "./artifact-manifest-types.js";
+import type { FileDiffStat } from "./worker-diffstats.js";
 import { MAX_WORKER_QUESTION_CHARS } from "./worker-question.js";
 import { classifyWorkerFailure } from "./failure-breaker.js";
 
@@ -361,6 +362,8 @@ export interface WorkerTaskResult {
    * is held as a patch, not merged (`runIsolatedWave`).
    */
   finishedWithoutReply?: true;
+  /** Counts from observed worker file tool calls. */
+  diffstats?: FileDiffStat[];
   /**
    * The model the task ran on, set when models by role are configured
    * (ATO-943); absent, it ran on the worker leg as every task did.

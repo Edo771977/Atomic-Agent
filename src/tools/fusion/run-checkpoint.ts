@@ -1,3 +1,4 @@
+import { projectDiffStats, readStoredDiffStats, sumDiffStats, type FileDiffStat } from "./worker-diffstats.js";
 import {
   chmodSync,
   existsSync,
@@ -147,6 +148,7 @@ export interface CheckpointTaskResult {
   /** The worker leg's priced spend for this task, `0` when unpriced. */
   costUsd: number;
   changes?: FileChange[];
+  diffstats?: FileDiffStat[];
   shellRan?: true;
   /** Absent in older v1 files. Incomplete coverage must never resume green. */
   artifactMetadata?: "complete" | "incomplete";
@@ -176,6 +178,8 @@ export interface CheckpointTask {
 export type FusionRunState = "running" | "interrupted";
 
 export interface FusionRunCheckpoint {
+  /** Session incarnation that owns optional file observations. */
+  observationBirthId?: string;
   version: typeof CHECKPOINT_VERSION;
   runId: string;
   /** The orchestrator's session the fan-out ran on. */
@@ -222,7 +226,17 @@ export interface FusionRunCheckpoint {
   criteria?: Array<{ id: string; text: string }>;
 }
 
+export function sameObservationScope(
+  checkpoint: FusionRunCheckpoint,
+  scope: { sessionId: string; birthId?: string; workingDir: string } | undefined,
+): boolean {
+  return scope !== undefined && !!scope.birthId && scope.birthId !== "legacy" &&
+    checkpoint.sessionId === scope.sessionId && checkpoint.observationBirthId === scope.birthId && checkpoint.workingDir === scope.workingDir;
+}
+
 export interface FusionRunStartInput {
+  /** Session incarnation that owns optional file observations. */
+  observationBirthId?: string;
   /** Continue this run's file (a resume); absent mints a new id. */
   runId?: string;
   sessionId: string;
@@ -328,6 +342,7 @@ export class FusionRunStore {
     );
     const checkpoint: FusionRunCheckpoint = {
       version: CHECKPOINT_VERSION,
+      ...(input.observationBirthId && input.observationBirthId !== "legacy" ? { observationBirthId: input.observationBirthId } : {}),
       runId,
       sessionId: input.sessionId,
       workingDir: input.workingDir,
@@ -348,6 +363,11 @@ export class FusionRunStore {
       wavesDone: 0,
       tasks: input.tasks.map((t) => {
         const prior = before.get(t.id);
+        if (prior?.result?.diffstats && input.resumedFrom &&
+            !sameObservationScope(input.resumedFrom, { sessionId: input.sessionId, birthId: input.observationBirthId, workingDir: input.workingDir })) {
+          const { diffstats: _files, ...result } = prior.result;
+          return { ...prior, title: t.title, result };
+        }
         // A finished task stands; an unfinished one keeps what is known
         // about its side effects, so a second resume still asks.
         return prior === undefined
@@ -502,6 +522,7 @@ export class FusionRunStore {
         for (const task of durable.tasks) {
           if (task.result === undefined) continue;
           task.result.changes = [];
+          delete task.result.diffstats;
           task.result.notes = ["checkpoint detail omitted to stay within its storage budget"];
           task.result.reply = "";
           task.result.tools.byTool = {};
@@ -577,6 +598,9 @@ export class FusionRunStore {
 export class FusionRunRecorder {
   private ended = false;
   private warning: string | undefined;
+  /** Completed attempts before the current judge pass, held fixed across its state writes. */
+  private priorFileObservations = new Map<string, readonly FileDiffStat[]>();
+
   /** The task tree's parent links (ATO-1320); absent without a tree. */
   private parentOf: ((taskId: string) => string | undefined) | undefined;
 
@@ -660,6 +684,10 @@ export class FusionRunRecorder {
       return;
     }
     const changes = result.changes ?? [];
+    const previous = this.priorFileObservations.get(result.id);
+    const diffstats = this.checkpoint.observationBirthId
+      ? projectDiffStats(previous ? sumDiffStats([{ diffstats: previous }, result]) : result.diffstats ?? [], this.checkpoint.workingDir)
+      : [];
     const artifactManifest = result.artifactManifest === undefined ? undefined : storedArtifactManifest(result.artifactManifest);
     const shellRan = result.shellRan === true ||
       Object.keys(result.tools.byTool).some((tool) => UNTRACKED_WRITE_TOOLS.has(tool));
@@ -677,6 +705,7 @@ export class FusionRunRecorder {
       ...(result.notes === undefined ? {} : { notes: result.notes.slice(0, 64).map((n) => n.slice(0, CHECKPOINT_REPLY_CHARS)) }),
       ...(result.question === undefined ? {} : { question: result.question.slice(0, MAX_WORKER_QUESTION_CHARS) }),
       costUsd: spend,
+      ...(diffstats.length ? { diffstats } : {}),
       changes: changes.filter(validChange).slice(0, CHECKPOINT_MAX_CHANGES),
       ...(shellRan ? { shellRan: true } : {}),
       artifactMetadata: complete ? "complete" : "incomplete",
@@ -684,6 +713,16 @@ export class FusionRunRecorder {
     };
     this.checkpoint.spentUsd += spend;
     this.flush();
+  }
+
+  /** Every durable write during the retry includes the earlier observations atomically. */
+  async recordRetry<T>(
+    earlier: readonly WorkerTaskResult[], perform: () => Promise<T>,
+  ): Promise<T> {
+    const before = this.priorFileObservations;
+    this.priorFileObservations = new Map(earlier.map(row => [row.id, row.diffstats ?? []]));
+    try { return await perform(); }
+    finally { this.priorFileObservations = before; }
   }
 
   /** Final evidence augments an existing row without charging its spend twice. */
@@ -781,6 +820,11 @@ function readCheckpoint(file: string, strict = false): FusionRunCheckpoint | nul
     delete c.criteria;
   }
   for (const task of c.tasks) {
+    if (task.result?.diffstats !== undefined) {
+      const files = readStoredDiffStats(task.result.diffstats);
+      if (files.length) task.result.diffstats = files;
+      else delete task.result.diffstats;
+    }
     if (task.result?.artifactManifest !== undefined) {
       task.result.artifactManifest = storedArtifactManifest(task.result.artifactManifest);
       if (task.result.artifactManifest.coverage.reasons.includes("metadata_truncated")) task.result.artifactMetadata = "incomplete";

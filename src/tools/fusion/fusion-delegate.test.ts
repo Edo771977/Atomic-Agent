@@ -1419,6 +1419,77 @@ describe("fusion.delegate", () => {
     expect(result.details.outcome).toBe("all_ok");
   });
 
+  it.each([
+    { incognito: false, failed: false },
+    { incognito: true, failed: false },
+    { incognito: false, failed: true },
+  ])("scopes observations with incognito=$incognito, failed=$failed (ATO-1700)", async ({ incognito, failed }) => {
+    const dir = mkdtempSync(join(tmpdir(), "fusion-file-observations-"));
+    writeFileSync(join(dir, "shared.ts"), "fixture");
+    writeFileSync(join(dir, "one.md"), "fixture");
+    const edit = (path: string, added: number, removed: number, tool = "os.fs.edit", status: "ok" | "error" = "ok") => ({
+      type: "llm_event" as const,
+      event: {
+        type: "tool_call_executed" as const,
+        result: {
+          tool,
+          status,
+          summary: `edited ${path}`,
+          details: { path, diffstat: { added, removed } },
+          truncated: false,
+        },
+        batchIndex: 0,
+        batchSize: 1,
+      },
+    });
+    const tool = buildFusionDelegateTool(
+      deps({ workingDir: dir,
+        runTurn: async (session, _message, options) => {
+          if (session.id.endsWith("1")) {
+            options.eventHook?.(edit(join(dir, "shared.ts"), 3, 1));
+            options.eventHook?.(edit(join(dir, "one.md"), 10, 0, "os.fs.write"));
+          } else {
+            options.eventHook?.(edit(join(dir, "shared.ts"), 2, 2));
+            options.eventHook?.(edit(join(dir, "failed.ts"), 7, 0, "os.fs.edit", "error"));
+            options.eventHook?.(edit(join(dir, "ran.txt"), 1, 0, "os.shell.run"));
+          }
+          if (failed) return turnResult({ reason: "cancelled" });
+          options.eventHook?.({
+            type: "llm_event",
+            event: { type: "assistant_reply", text: "done" },
+          });
+          return turnResult();
+        },
+      }),
+    );
+    const result = await tool.run({ tasks: TASKS }, ctx({ workingDir: dir, incognito }));
+    rmSync(dir, { recursive: true, force: true });
+    if (incognito) {
+      expect(result.status).toBe("ok");
+      expect(result.details).not.toHaveProperty("diffstats");
+      for (const row of result.details.tasks as WorkerTaskResult[]) expect(row).not.toHaveProperty("diffstats");
+      return;
+    }
+    expect(result.status).toBe(failed ? "error" : "ok");
+    if (failed) expect(result.details.outcome).toBe("all_failed");
+    expect(result.details.diffstats).toEqual([
+      { path: "shared.ts", added: 5, removed: 3 },
+      { path: "one.md", added: 10, removed: 0 },
+    ]);
+    const rows = result.details.tasks as WorkerTaskResult[];
+    expect(rows[0]?.diffstats).toEqual([
+      { path: "shared.ts", added: 3, removed: 1 },
+      { path: "one.md", added: 10, removed: 0 },
+    ]);
+    // The model reads the summary, never the list.
+    expect(result.summary).not.toContain("diffstats");
+  });
+
+  it("leaves details.diffstats out when no worker changed a file (ATO-1700)", async () => {
+    const result = await buildFusionDelegateTool(deps()).run({ tasks: TASKS }, ctx());
+    expect(result.details).not.toHaveProperty("diffstats");
+  });
+
   it("carries a worker's replaced input into the head line, the row and details.tasks (F43)", async () => {
     // Live, 2026-09-15: the worker's write result warned that it had
     // replaced the user's 2,401-row `sales.csv`; the orchestrator saw

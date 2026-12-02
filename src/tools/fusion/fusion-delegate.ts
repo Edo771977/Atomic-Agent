@@ -125,6 +125,7 @@ import {
   type OutcomeLeg,
 } from "./outcome-log.js";
 import type { FusionTurnLedger } from "./turn-receipt.js";
+import { projectDiffStats, sumDiffStats } from "./worker-diffstats.js";
 import { workerInheritsWorkspace } from "./worker-workspace.js";
 import {
   planResume,
@@ -589,7 +590,7 @@ export function buildFusionDelegateTool(
             { reason: "resume-live", runId: resumeRequest.runId },
           );
         }
-        resume = planResume(resumedFrom, resumeRequest.confirm);
+        resume = planResume(resumedFrom, resumeRequest.confirm, { sessionId: ctx.sessionId, birthId: ctx.sessionBirthId, workingDir: ctx.workingDir });
       }
       // The session's director now (issue #37): recorded in the run's
       // checkpoint, and compared with the one a resumed run started under.
@@ -1711,6 +1712,7 @@ export function buildFusionDelegateTool(
       const executionIdentities = new Map<string, string | undefined>();
       const workerDeps: FusionDelegateDeps = {
         ...deps,
+        omitFileObservations: !!ctx.incognito || shieldEnabled || candidate !== undefined,
         ...(heldRunChecks === undefined ? {} : { runChecks: heldRunChecks }),
         recordCheckRun,
         ...(deps.knownSecrets === undefined ? {} : { knownSecrets: () => collectKnownSecrets() ?? [] }),
@@ -1826,6 +1828,7 @@ export function buildFusionDelegateTool(
         workingDir: ctx.workingDir,
         ...(originalRequest === undefined ? {} : { originalRequest }),
         args: checkpointArgs(delegateArgs),
+        ...(shieldEnabled ? {} : { observationBirthId: ctx.sessionBirthId }),
         protect: (checkpoint) => {
           const visible = protectEvidence(checkpoint);
           return visible.args === checkpoint.args ? visible : { ...visible, redactedArgs: true };
@@ -3402,7 +3405,7 @@ export function buildFusionDelegateTool(
             // workspace while another pass may follow.
             for (const id of retryIds) gateState.verdicts.delete(id);
             reviewPass = pass;
-            const retried = await expandWave(
+            const retry = async () => expandWave(
               retryTasks,
               await runTasks(
                 retryTasks,
@@ -3414,9 +3417,13 @@ export function buildFusionDelegateTool(
                 true,
               ),
             );
-            const merged = results.map(
-              (r) => retried.find((x) => x.id === r.id) ?? r,
-            );
+            const retried = run ? await run.recordRetry(results.filter(r => retryIds.has(r.id)), retry) : await retry();
+            const merged = results.map((original) => {
+              const again = retried.find((r) => r.id === original.id);
+              if (!again) return original;
+              const diffstats = sumDiffStats([original, again]);
+              return diffstats.length ? { ...again, diffstats } : again;
+            });
             // The retried rows, and any task the retry's merges made stale.
             const evaluated = await syntaxPass(
               await evaluateContract(
@@ -3988,6 +3995,19 @@ export function buildFusionDelegateTool(
           trips.length === 0
             ? ""
             : `\n\nStopped: ${trips.map(describeTrip).join("; ")}. ${FAILURE_BREAKER_INSTRUCTION}`;
+        let outputKnownSecrets: readonly KnownSecret[] | undefined;
+        try { outputKnownSecrets = collectKnownSecrets(); }
+        catch { return terminalMetadataUnavailable(candidateReport, terminalTaskCount, deps.outputCharCap, outcome === "all_failed" ? "error" : "ok"); }
+        // Candidate observations live in a private workspace. Its separate
+        // acceptance receipt records the verified disposition.
+        const reportRows = results.map((row): WorkerTaskResult => {
+          if (!row.diffstats?.length) return row;
+          const { diffstats, ...rest } = row;
+          if (candidate !== undefined || ctx.incognito || shieldEnabled) return rest;
+          const files = projectDiffStats(diffstats, ctx.workingDir, outputKnownSecrets);
+          return files.length ? { ...rest, diffstats: files } : rest;
+        });
+        const changedFiles = sumDiffStats(reportRows);
         const result = compressToolResult(
           {
             tool: FUSION_DELEGATE_TOOL,
@@ -4024,7 +4044,7 @@ export function buildFusionDelegateTool(
                 : `\n\nWarning: ${sizeWarnings.join("; ")}.`
             }`,
             details: {
-              tasks: results,
+              tasks: reportRows,
               ...(noReviewVerdict.length === 0 ? {} : { noReviewVerdict }),
               ...(routing === undefined ? {} : { routing: routing.decisions }),
               outcome,
@@ -4039,6 +4059,7 @@ export function buildFusionDelegateTool(
               ...(escalationSpendUsd > 0 ? { escalationSpendUsd } : {}),
               ...(judgeSpendUsd > 0 ? { judgeSpendUsd } : {}),
               ...(roleSpendUsd > 0 ? { roleSpendUsd } : {}),
+              ...(changedFiles.length === 0 ? {} : { diffstats: changedFiles }),
               ...(pathReport.critical.path.length === 0 ? {} : { criticalPath: {
                 tasks: pathReport.critical.path, ms: pathReport.critical.ms, totalWorkMs: pathReport.totalWorkMs,
                 ...(pathReport.idleLocalSlotMs === null ? {} : { idleLocalSlotMs: pathReport.idleLocalSlotMs }),
@@ -4113,7 +4134,6 @@ export function buildFusionDelegateTool(
           { maxSummaryLength: deps.outputCharCap + 400, maxTailLines: 2000 },
         );
         try {
-          const outputKnownSecrets = collectKnownSecrets();
           return candidateReport === undefined ? projectFusionArtifactEvidence(result, deps.outputCharCap, { knownSecrets: outputKnownSecrets }) : candidateToolResult(result, candidateReport, candidate!.dir, candidateOriginalDir, deps.outputCharCap, outputKnownSecrets);
         } catch {
           return terminalMetadataUnavailable(candidateReport, terminalTaskCount, deps.outputCharCap, outcome === "all_failed" ? "error" : "ok");
