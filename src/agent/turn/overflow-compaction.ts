@@ -1,8 +1,10 @@
 import {
   readContextLengthFromRejection,
+  readContextMessageTokensFromRejection,
   readServerContextCounts,
 } from "../../llm/reliability/request-size-rejection.js";
 import { contextCompactionRejection } from "./compaction-recovery.js";
+import { isCommittedContextOverflow, readMessageTokenCount } from "../../llm/reliability/request-size-evidence.js";
 import { SIZE_REJECTION_SHRINK } from "./size-rejection-recovery.js";
 
 /**
@@ -72,7 +74,7 @@ const MIN_PLAUSIBLE_WINDOW = 512;
 export function planOverflowCompaction(
   input: PlanOverflowCompactionInput,
 ): OverflowCompactionPlan | null {
-  if (input.attempted || input.aborted || !input.canCompact) return null;
+  if (input.attempted || input.aborted || !input.canCompact || isCommittedContextOverflow(input.error)) return null;
   const rejection = contextCompactionRejection(input.error);
   if (rejection === null) return null;
   const named = readContextLengthFromRejection(rejection);
@@ -126,16 +128,9 @@ export function isConversationSizeRefusal(error: unknown): boolean {
   if (window === null) return true;
   const counted = readServerContextCounts(rejection).promptTokens;
   if (counted !== undefined && counted < window) return false;
-  const messages = MESSAGES_TOKENS.exec(causeChainText(rejection));
-  if (messages !== null) {
-    const inMessages = Number.parseInt(messages[1]!.replace(/[,_]/g, ""), 10);
-    if (Number.isFinite(inMessages) && inMessages < window) return false;
-  }
-  return true;
+  const messageTokens = readContextMessageTokensFromRejection(rejection) ?? readMessageTokenCount(causeChainText(rejection));
+  return messageTokens === undefined || messageTokens >= window;
 }
-
-/** "(1000 in the messages, …)" / "(130210 of text input, …)". */
-const MESSAGES_TOKENS = /\((\d[\d,_]*) (?:in the messages|of text input)/i;
 
 function causeChainText(error: unknown): string {
   const parts: string[] = [];
@@ -154,10 +149,18 @@ function causeChainText(error: unknown): string {
  * `cause` for logs and error reporting.
  */
 export class ContextWindowExhaustedError extends Error {
-  constructor(message: string, options: { cause: unknown }) {
+  /**
+   * Whether the turn's one overflow compaction freed room before this
+   * refusal (`false`: it ran and could not). Read by error reporting for
+   * the `overflow_compaction` tag (ATO-2420).
+   */
+  readonly compacted: boolean;
+
+  constructor(message: string, options: { cause: unknown; compacted?: boolean }) {
     super(message);
     this.name = "ContextWindowExhaustedError";
     (this as { cause?: unknown }).cause = options.cause;
+    this.compacted = options.compacted === true;
   }
 }
 
@@ -177,6 +180,6 @@ export function contextWindowExhaustedError(input: {
   return new ContextWindowExhaustedError(
     `The conversation no longer fits ${window}, ${after}. ` +
       "Start a new session, or load the model with a larger context size.",
-    { cause: input.cause },
+    { cause: input.cause, compacted: input.compacted },
   );
 }
