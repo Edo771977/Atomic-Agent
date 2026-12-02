@@ -115,6 +115,8 @@ export interface CpuMoeDecisionInput {
 }
 
 export interface CpuMoeDecision {
+  /** Deficit left after all available expert layers are placed in RAM. */
+  remainingDeficitBytes?: number;
   /** `--n-cpu-moe` value; 0 means no flag. */
   layers: number;
   /** One line for the daemon log. */
@@ -150,6 +152,7 @@ export function decideCpuMoeLayers(input: CpuMoeDecisionInput): CpuMoeDecision {
   const gib = (b: number): string => (b / 1024 ** 3).toFixed(1);
   return {
     layers,
+    ...(remaining > 0 ? { remainingDeficitBytes: remaining } : {}),
     reason:
       `cpu-moe: experts of the first ${layers}/${shape.blockCount} layers on the CPU ` +
       `(GPU short by ~${gib(shortBytes)} GiB, ~${gib(shape.expertBytesPerLayer)} GiB of experts per layer, estimated)` +

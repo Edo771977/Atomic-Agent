@@ -819,6 +819,8 @@ export async function resolveEffectiveContextSize(
   opts: {
     configured: number;
     measurePlacementMemory?: boolean;
+    /** For expert refits, price placement against all weights at the newly fitted slot count. */
+    wholeModelSizeGb?: number;
     hasMmproj: boolean;
     /** The model's attention layout from its header, when readable. */
     kvLayout?: KvLayoutSource | null;
@@ -932,7 +934,6 @@ export async function resolveEffectiveContextSize(
           const computeReserveMiB = reserveFor(slots);
           return { contextSize: fitWith(computeReserveMiB, true), slots, computeReserveMiB };
         })();
-  const computeReserveMiB = sized.computeReserveMiB;
   // ATO-868: a restart after the server left layers on the CPU holds the
   // auto window (and with it the ceiling a growing window may reach) to
   // half of what it had.
@@ -952,6 +953,10 @@ export async function resolveEffectiveContextSize(
         })
       : null;
   const contextSize = gpu ? gpu.contextSize : fitContext;
+  // A refit may be capped below the window used to solve the slot fixed point.
+  // Price the full model against the slots actually passed to this launch.
+  const reservedSlots = opts.wholeModelSizeGb === undefined ? sized.slots : slotsFor(contextSize);
+  const computeReserveMiB = reserveFor(reservedSlots);
   let note: string | null = null;
   if (gpu && gpu.ceiling !== null) {
     note = `started small to grow with the conversation, up to ${gpu.ceiling}`;
@@ -972,7 +977,7 @@ export async function resolveEffectiveContextSize(
     freeVramMiB !== null && freeVramMiB > 0
       ? resolveKvBudgetMiB({
           freeVramMiB,
-          modelSizeGb: model.fileSizeGb,
+          modelSizeGb: opts.wholeModelSizeGb ?? model.fileSizeGb,
           mmprojSizeGb,
           systemMemoryMiB: withSystemMemory ? systemMemoryMiB : null,
           computeReserveMiB,
@@ -983,7 +988,7 @@ export async function resolveEffectiveContextSize(
   const kvBudgetBytes = opts.configured > 0 ? null : budgetBytes(true);
   const reserveNote =
     freeVramMiB !== null && freeVramMiB > 0 && opts.configured <= 0
-      ? `reserved ${computeReserveMiB} MiB beside weights and KV cache for ${sized.slots} slot(s)` +
+      ? `reserved ${computeReserveMiB} MiB beside weights and KV cache for ${reservedSlots} slot(s)` +
         ` (ubatch ${ubatchSize}, vocab ${vocabSize ?? "unknown"}` +
         (opts.hasMmproj ? ", vision encoder" : "") +
         (recurrentStateBytesPerSlot > 0
@@ -1473,12 +1478,13 @@ async function startDaemonNow(
         { ...model, fileSizeGb: Math.max(0, model.fileSizeGb - cpuMoeRefit.offDeviceGb) },
         {
           ...contextFitOpts,
+          wholeModelSizeGb: model.fileSizeGb,
           autoContextAtMost: Math.min(cpuMoeRefit.atMost, opts.offloadShrink?.to ?? cpuMoeRefit.atMost),
         },
       )
     : null;
-  const { kvBudgetBytes, deviceBudgetBytes, sharesSystemMemory } = firstFit;
   const launchProfile = (fit: typeof firstFit) => {
+    const { kvBudgetBytes, deviceBudgetBytes, sharesSystemMemory } = fit;
     const { contextSize, autoContextCeiling, autoSlotsCap, reserveNote } = fit;
     const swaFull =
       opts.swaFullFlag !== undefined
@@ -1541,7 +1547,7 @@ async function startDaemonNow(
   };
   const ordinaryProfile = launchProfile(firstFit);
   const expanded = refit ? launchProfile(refit) : null;
-  const useRefit = expanded !== null && expanded.cpuMoe.layers > 0;
+  const useRefit = expanded !== null && expanded.cpuMoe.layers > 0 && !expanded.cpuMoe.remainingDeficitBytes;
   let { contextSize, autoContextCeiling, autoSlotsCap, swaFull, effectivePrefixReuse, fitsDevice } = useRefit ? expanded : ordinaryProfile;
   const { reserveNote, cpuMoe } = useRefit ? expanded : ordinaryProfile;
   const contextNote = useRefit && cpuMoeRefit

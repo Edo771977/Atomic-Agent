@@ -12,6 +12,8 @@ vi.mock("../core/core-sessions.js", async original => ({
 }));
 import { encodeSyntheticGguf, qwen36_35bA3bPairs } from "../catalog/gguf-metadata.fixtures.js";
 import { getLocalModelDef } from "../catalog/models-catalog.js";
+import * as metadata from "../catalog/gguf-metadata.js";
+import * as placement from "./cpu-moe.js";
 import { CPU_MOE_AUTO_CONTEXT } from "./cpu-moe-context.js";
 import { startDaemon, type DaemonStartOptions } from "./daemon-lifecycle.js";
 
@@ -72,6 +74,7 @@ async function startOn8gbCard(extra: Partial<DaemonStartOptions>): Promise<{ log
 describe("startDaemon: the MoE window refit (ATO-2455)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     load.mockReset();
   });
 
@@ -107,6 +110,25 @@ describe("startDaemon: the MoE window refit (ATO-2455)", () => {
     await startOn8gbCard({ cpuMoe: "auto", freeRamBytes: () => 2e9 });
     expect(arg("--ctx-size")).toBe("32768");
     expect(arg("--n-cpu-moe")).toBeUndefined();
+  });
+
+  it.each([
+    { expertBytes: 460e6, context: "65536", layers: "40" },
+    { expertBytes: 450e6, context: "32768", layers: "39" },
+  ])("prices the expanded slot reserve before accepting a refit ($expertBytes bytes/layer)", async ({ expertBytes, context, layers }) => {
+    vi.spyOn(metadata, "kvLayoutSourceFromMetadata").mockReturnValue({
+      blockCount: 40, headCountKv: 4, keyLength: 128, valueLength: 128, fullAttentionInterval: 4,
+    });
+    vi.spyOn(metadata, "vocabSizeFromMetadata").mockReturnValue(152064);
+    vi.spyOn(metadata, "recurrentStateBytesPerSequence").mockReturnValue(640 * 1024 ** 2);
+    vi.spyOn(placement, "moeShapeFromMetadata").mockReturnValue({
+      blockCount: 40, leadingDenseLayers: 0, expertCount: 32, expertBytesPerLayer: expertBytes,
+    });
+    await startOn8gbCard({ cpuMoe: "auto", parallel: "auto",
+      listDevices: async () => [{ id: "CUDA0", description: "NVIDIA RTX", totalMemMiB: 16000, freeMemMiB: 7500 }],
+    });
+    expect(arg("--ctx-size")).toBe(context);
+    expect(arg("--n-cpu-moe")).toBe(layers);
   });
 
 });
