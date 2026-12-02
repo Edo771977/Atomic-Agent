@@ -57,6 +57,8 @@ import { fusionPolicyDegradation, withoutFusionDelegate } from "../fusion-policy
 import { answerChannelForOrigin, type AnswerChannel } from "../../prompt/answer-style.js";
 import type { RequestBudgetNotices } from "../request-budget-notices.js";
 import { surfaceShowsQuestions, withAskUserVisibility } from "../../tools/conversation/ask-user-surface.js";
+import { currentTaskBoardAttempt, withTaskBoardAttempt, type TaskBoardAttempt } from "../../tasks/index.js";
+import { sessionBirthId } from "../../session/session-state.js";
 import { withBoardCardVisibility } from "../../tools/tasks/board-card-visibility.js";
 
 export function prepareRuntimeTurnState() {
@@ -1039,9 +1041,12 @@ export function createRuntimeTurnService(
         const baseFilter = withProjectToolVisibility(
           withAskUserVisibility(runOptions.toolFilter, showsQuestions), projectGates,
         );
-        const boardFilter = withBoardCardVisibility(baseFilter, runOptions.checkpoint?.taskId !== undefined);
-        const toolFilter = baseFilter === undefined && boardFilter !== undefined
-          ? promptOnlyToolFilter(boardFilter) : boardFilter;
+        const boardAttempt = currentTaskBoardAttempt(session.id, sessionBirthId(session));
+        const boardFilter = withBoardCardVisibility(baseFilter, boardAttempt !== undefined);
+        const toolFilter = boardAttempt
+          ? boardFilter ?? (() => true)
+          : baseFilter === undefined && boardFilter !== undefined
+            ? promptOnlyToolFilter(boardFilter) : boardFilter;
         // A model that calls the hidden tool anyway gets an answer at
         // once rather than a question nobody can see (ask-user.ts).
         if (!showsQuestions) turnsWithoutQuestions?.add(session.id);
@@ -1238,7 +1243,12 @@ export function createRuntimeTurnService(
       sessionId: session.id,
     });
   };
-  const executeTurn: typeof executeTurnInPolicy = async (session, userMessage, runOptions) => {
+  const executeTurnWithBoardAttempt = async (
+    session: SessionState,
+    userMessage: string,
+    runOptions: Parameters<typeof executeTurnInPolicy>[2],
+    attempt?: TaskBoardAttempt,
+  ): Promise<RunTurnResult> => {
     const worker = readFusionWorkerMeta(session.metadata);
     if (worker) linkPrivacyVault(session.id, worker.parentSessionId);
     const release = pinPrivacyVault(session.id);
@@ -1246,13 +1256,19 @@ export function createRuntimeTurnService(
       return await withPrivacyShieldTurn(session.id, () =>
         inSessionPolicy(session, () => {
           const run = () => executeTurnInPolicy(session, userMessage, runOptions);
-          return deps.experienceReview?.withTurn(session, run) ?? run();
+          const boardAttempt = runOptions?.origin === "scheduler" && !worker &&
+            !isIncognitoSession(session) ? attempt : undefined;
+          return withTaskBoardAttempt(boardAttempt, session.id, sessionBirthId(session), () =>
+            deps.experienceReview?.withTurn(session, run) ?? run());
         }));
     } finally {
       if (worker) unlinkPrivacyVault(session.id);
       release();
     }
   };
+
+  const executeTurn: typeof executeTurnInPolicy = (session, userMessage, runOptions) =>
+    executeTurnWithBoardAttempt(session, userMessage, runOptions);
 
   // ATO-646: every turn, whatever its origin, counted and timed for
   // `/metrics`. Timed from the queue's hand-over, so the wait behind
@@ -1292,6 +1308,7 @@ export function createRuntimeTurnService(
       model?: string;
       taskMaxDurationMs?: number;
       taskMaxCostUsd?: number;
+      boardAttempt?: TaskBoardAttempt;
       toolFilter?: (name: string) => boolean;
       officePublicationScope?: import("../../tools/os/office/office-publication.js").OfficePublicationScope;
       /** See `RunTurnOptions.memoryReadOnly` (a `skill eval` run). */
@@ -1378,7 +1395,8 @@ export function createRuntimeTurnService(
           if (fresh === null || fresh === undefined) throw new Error("chat unavailable");
           // ATO-42: on the copy the turn runs and saves, never before the lock.
           applySessionProject(fresh, runOptions.project);
-          return executeTurn(fresh, userMessage, runOptions);
+          const { boardAttempt, ...turnOptions } = runOptions;
+          return executeTurnWithBoardAttempt(fresh, userMessage, turnOptions, boardAttempt);
         }),
       ...(runOptions.eventHook ? { eventHook: runOptions.eventHook } : {}),
       ...(runOptions.signal ? { signal: runOptions.signal } : {}),

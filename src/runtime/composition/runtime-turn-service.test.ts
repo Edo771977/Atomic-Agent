@@ -28,6 +28,9 @@ import { currentProviderPolicy, currentProviderPolicyFrame, makeProviderPolicy }
 import { createSessionReadTaint, READ_TAINT_METADATA_KEY } from "../session-read-taint.js";
 import { INTERRUPTED_TURN_ENDING } from "../../session/session-store.js";
 import { currentBrowserScope, onBrowserWorkerEnd, runInBrowserScope, type BrowserRunScope } from "../../tools/browser/browser-run-scope.js";
+import { TaskRunner, TaskStore } from "../../tasks/index.js";
+import { sessionBirthId } from "../../session/session-state.js";
+import { buildBoardCardTools } from "../../tools/tasks/tasks-board-card.js";
 import { resolveStepGrammar } from "../../agent/step/step-inference.js";
 
 function deferred<T>() {
@@ -237,10 +240,10 @@ describe("runtime turn ownership recipes", () => {
     }
     // The TUI and a declaring client keep them.
     const tui = await turn(session("tui"), { origin: "tui" });
-    expect(tui.options).not.toHaveProperty("toolFilter");
+    expect(tui.options?.toolFilter?.("project.plan")).toBe(true);
     expect(tui.session.metadata?.projectGates).toBe(true);
     const declared = await turn(session("declared"), { origin: "http", answerChannel: "desktop", questions: true, projectGates: true });
-    expect(declared.options).not.toHaveProperty("toolFilter");
+    expect(declared.options?.toolFilter?.("project.plan")).toBe(true);
     // Fixed for the session, so the stable prefix stays: a later turn from
     // another surface keeps the first decision either way.
     const later = await turn(tui.session, { origin: "discord" });
@@ -250,35 +253,90 @@ describe("runtime turn ownership recipes", () => {
     expect(plain.options?.toolFilter?.("project.plan")).toBe(false);
   });
 
-  it("offers the board card tools only on a task's run (ATO-2497)", async () => {
-    const optionsFor = async (id: string, extra: Parameters<typeof fixture.service.executeTurn>[2]) => {
-      await fixture.service.executeTurn(session(id), "request", extra);
-      return fixture.loop.runTurn.mock.calls.at(-1)?.[1];
-    };
-    const board = ["tasks.request_review", "tasks.block", "tasks.comment"];
-    for (const [id, extra] of [
-      ["tui", { origin: "tui" as const }],
-      ["sidecar", { origin: "sidecar" as const }],
-      // The scheduler's origin alone is not a task run: the task id is.
-      ["scheduler-no-task", { origin: "scheduler" as const }],
-    ] as const) {
-      const filter = (await optionsFor(id, extra))?.toolFilter;
-      for (const name of board) expect(filter!(name), `${id} ${name}`).toBe(false);
-      expect(filter!("tasks.list"), id).toBe(true);
-    }
-    const task = await optionsFor("task-run", {
-      origin: "scheduler",
-      checkpoint: { taskId: "t-1", resumes: 0, request: "request" },
+  it("does not grant a card from an unverified checkpoint", async () => {
+    await fixture.service.executeTurn(session("checkpoint"), "request", {
+      origin: "scheduler", checkpoint: { taskId: "card" },
     });
-    for (const name of board) expect(task?.toolFilter?.(name) ?? true, name).toBe(true);
-    // A caller's own filter still applies on a task's run.
-    const own = await optionsFor("task-own", {
-      origin: "scheduler",
-      checkpoint: { taskId: "t-2" },
-      toolFilter: (name) => name !== "tasks.comment",
+    const filter = fixture.loop.runTurn.mock.calls.at(-1)?.[1].toolFilter;
+    expect(filter?.("tasks.block")).toBe(false);
+  });
+
+  it("only exposes card actions in the actual FIFO-held attempt", async () => {
+    const chat = session("board-chat");
+    fixture.rows.set(chat.id, chat);
+    const birthId = sessionBirthId(chat);
+    const store = new TaskStore({
+      dbFile: join(dir, "board.sqlite"), boardAttemptsEnabled: true,
+      boardSessionIdentity: () => ({ birthId, incognito: false }),
     });
-    expect(own?.toolFilter?.("tasks.comment")).toBe(false);
-    expect(own?.toolFilter?.("tasks.block")).toBe(true);
+    try {
+      const card = store.create({ sessionId: chat.id, origin: "cli", userMessage: "task", maxAttempts: 1 });
+      const claimed = store.markRunning(card.id)!;
+      const signal = new AbortController().signal;
+      const attempt = store.createBoardAttempt(claimed, chat.id, birthId, signal);
+      expect(attempt).toBeDefined();
+      const checkpoint = { taskId: card.id, resumes: 0, request: "request" };
+      const entered = deferred<void>();
+      const leave = deferred<void>();
+      fixture.loop.runTurn.mockImplementationOnce(async (value, options) => {
+        entered.resolve();
+        await leave.promise;
+        return result(value, options);
+      });
+      const direct = fixture.service.runTurn(chat, "ordinary", { origin: "tui" });
+      await entered.promise;
+      const task = fixture.service.runTurn(chat, "attested", {
+        origin: "scheduler", checkpoint, signal, boardAttempt: attempt!,
+        toolFilter: (name) => name !== "tasks.comment",
+      });
+      const scheduler = fixture.service.runTurn(chat, "checkpoint only", { origin: "scheduler", checkpoint });
+      leave.resolve();
+      await Promise.all([direct, task, scheduler]);
+
+      const [ordinary, attested, checkpointOnly] = fixture.loop.runTurn.mock.calls.map(([, options]) => options);
+      for (const options of [ordinary, checkpointOnly]) {
+        for (const name of ["tasks.request_review", "tasks.block", "tasks.comment"]) {
+          expect(options?.toolFilter?.(name), name).toBe(false);
+        }
+        expect(options?.toolFilter?.("tasks.list")).toBe(true);
+      }
+      expect(attested?.toolFilter?.("tasks.comment")).toBe(false);
+      expect(attested?.toolFilter?.("tasks.block")).toBe(true);
+
+      await fixture.service.runTurn(chat, "already spent", { origin: "scheduler", checkpoint, boardAttempt: attempt! });
+      expect(fixture.loop.runTurn.mock.calls.at(-1)?.[1].toolFilter?.("tasks.block")).toBe(false);
+    } finally { store.close(); }
+  });
+
+  it("writes the running card through the real runner and FIFO tool handler", async () => {
+    const chat = session("runner-board");
+    fixture.rows.set(chat.id, chat);
+    const birthId = sessionBirthId(chat);
+    const store = new TaskStore({
+      dbFile: join(dir, "runner-board.sqlite"), boardAttemptsEnabled: true,
+      boardSessionIdentity: () => ({ birthId, incognito: false }),
+    });
+    try {
+      const runner = new TaskRunner({
+        store, runtime: fixture.service, sessionLoader: fixture.sessionStore,
+        defaultMaxSteps: 3, enabled: true, runOnCreate: false,
+        backoff: { initialMs: 1, maxMs: 5 },
+      });
+      const card = store.create({ sessionId: chat.id, origin: "cli", userMessage: "task", maxAttempts: 1 });
+      const block = buildBoardCardTools({ taskStore: store }).find(tool => tool.name === "tasks.block")!;
+      fixture.loop.runTurn.mockImplementationOnce(async (value, options) => {
+        expect(options.toolFilter?.(block.name)).toBe(true);
+        const written = await block.run({ reason: "Pending a review" }, {
+          workingDir: value.workingDir, sessionId: value.id, sessionBirthId: sessionBirthId(value),
+          stepIndex: 0, signal: options.signal!,
+        });
+        expect(written.status).toBe("ok");
+        return result(value, options);
+      });
+      expect((await runner.runOne(card.id))?.status).toBe("completed");
+      expect(store.boardCards().find(row => row.task.id === card.id)?.lane).toBe("blocked");
+      expect(store.listBoardComments(card.id)[0]?.text).toBe("Pending a review");
+    } finally { store.close(); }
   });
 
   it("keeps a chat turn's grammar byte-identical while hiding the board card tools (ATO-2497)", async () => {
@@ -1092,7 +1150,8 @@ describe("runtime turn ownership recipes", () => {
       });
       await serviceWith(["local-llama", "cloudy"], fusionMode("cloudy", "local-llama")).executeTurn(session(), "request");
       expect(options?.providerId).toBeUndefined();
-      expect(options?.toolFilter).toBeUndefined();
+      expect(options?.toolFilter?.("fusion.delegate")).toBe(true);
+      expect(options?.toolFilter?.("tasks.block")).toBe(false);
     });
 
     it("saves the read taint a fusion worker handed to the orchestrator, at the checkpoint and at the end (issue #74)", async () => {

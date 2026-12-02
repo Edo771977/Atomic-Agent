@@ -463,6 +463,8 @@ export const supplementalFiles = [
   'src/tasks/task-board.test.ts',
   'src/tasks/task-board-lanes.test.ts',
   'src/tasks/task-board-boundaries.test.ts',
+  'src/tasks/task-board-comments.test.ts',
+  'src/tools/tasks/tasks-board-card.test.ts',
   'src/http/route-task-board.test.ts',
   'src/http/route-task-board-boundaries.test.ts',
   'src/import/atomic-desktop/atomic-desktop-importer.test.ts',

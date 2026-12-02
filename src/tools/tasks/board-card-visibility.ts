@@ -13,8 +13,7 @@ export const BOARD_CARD_TOOLS: ReadonlySet<string> = new Set([
 
 /**
  * The turn's tool filter with the board card tools hidden unless the
- * turn runs a task (`checkpoint.taskId`, set by the task runner for
- * every run: a schedule, a retry, "Run now" on the board). The same
+ * turn owns an attested task-board attempt. The same
  * shape as `withAskUserVisibility`: a hidden tool leaves the prompt
  * catalog and the native wire, and dispatch refuses it. On a turn that
  * had no filter the runtime marks this one prompt-only, so the grammar

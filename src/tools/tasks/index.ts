@@ -77,10 +77,8 @@ export function registerTaskTools(
   );
   registry.register(buildTasksCancelTool({ taskStore: options.taskStore }));
   registry.register(buildTasksShowTool({ taskStore: options.taskStore }));
-  const runner = options.taskRunner;
   for (const tool of buildBoardCardTools({
     taskStore: options.taskStore,
-    runningTaskInSession: (sessionId) => runner.runningTaskInSession(sessionId),
   })) {
     registry.register(tool);
   }

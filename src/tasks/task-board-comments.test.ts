@@ -3,6 +3,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { Database } from "../native/load-better-sqlite3.js";
+import { withTaskBoardAttempt } from "./task-board-attempt.js";
 import { TaskStore } from "./task-store.js";
 import {
   BOARD_COMMENT_MAX_LENGTH,
@@ -10,16 +12,23 @@ import {
   validateBoardComment,
 } from "./task-board-comments.js";
 
-/** ATO-2497: a card keeps a thread of comments, not one overwritten note. */
-describe("TaskStore board comments", () => {
+describe("TaskStore task board attempt", () => {
   let tmp: string;
   let dbFile: string;
   let store: TaskStore;
+  let birthId: string;
+  let incognito: boolean;
+  const open = () => new TaskStore({
+    dbFile, boardAttemptsEnabled: true,
+    boardSessionIdentity: () => ({ birthId, incognito }),
+  });
 
   beforeEach(() => {
     tmp = mkdtempSync(join(tmpdir(), "atomic-agent-board-comments-"));
     dbFile = join(tmp, "tasks.sqlite");
-    store = new TaskStore({ dbFile });
+    birthId = "birth-1";
+    incognito = false;
+    store = open();
   });
 
   afterEach(() => {
@@ -27,56 +36,80 @@ describe("TaskStore board comments", () => {
     rmSync(tmp, { recursive: true, force: true });
   });
 
-  const create = (sessionId = "s-1") =>
-    store.create({ sessionId, userMessage: "do it", origin: "cli", maxAttempts: 1 });
+  const start = () => {
+    const task = store.create({ sessionId: "chat", userMessage: "do it", origin: "cli", maxAttempts: 2 });
+    return store.markRunning(task.id)!;
+  };
 
-  it("keeps every comment, newest first, across opens", () => {
-    const t = create();
-    expect(store.boardCommentsUnavailable).toBeNull();
-    store.addBoardComment(t.id, { author: "agent", kind: "comment", text: "started" }, 1_000);
-    store.addBoardComment(t.id, { author: "person", kind: "comment", text: "thanks" }, 2_000);
-    store.addBoardComment(t.id, { author: "agent", kind: "review", text: "please check" }, 3_000);
+  it("persists the bounded thread newest first across opens and scopes it by birth", async () => {
+    const card = start();
+    const attempt = store.createBoardAttempt(card, "chat", birthId, new AbortController().signal);
+    expect(attempt).toBeDefined();
+    await withTaskBoardAttempt(attempt, "chat", birthId, async () => {
+      for (let i = 0; i < BOARD_COMMENTS_KEPT_PER_TASK + 3; i += 1) {
+        expect(store.applyBoardAction(attempt!, { kind: "comment", text: `c${i}` }, 5_000)).not.toBeNull();
+      }
+    });
     store.close();
-    store = new TaskStore({ dbFile });
-    const thread = store.listBoardComments(t.id);
-    expect(thread.map((c) => [c.author, c.kind, c.text])).toEqual([
-      ["agent", "review", "please check"],
-      ["person", "comment", "thanks"],
-      ["agent", "comment", "started"],
-    ]);
-    expect(store.boardCommentCounts().get(t.id)).toBe(3);
+    store = open();
+    const thread = store.listBoardComments(card.id, BOARD_COMMENTS_KEPT_PER_TASK + 3);
+    expect(thread).toHaveLength(BOARD_COMMENTS_KEPT_PER_TASK);
+    expect(thread[0]).toMatchObject({ author: "agent", text: "c202" });
+    expect(thread.at(-1)?.text).toBe("c3");
+    birthId = "birth-replacement";
+    expect(store.listBoardComments(card.id)).toEqual([]);
   });
 
-  it("orders comments written in the same millisecond by when they were added", () => {
-    const t = create();
-    store.addBoardComment(t.id, { author: "agent", kind: "comment", text: "first" }, 5_000);
-    store.addBoardComment(t.id, { author: "agent", kind: "comment", text: "second" }, 5_000);
-    expect(store.listBoardComments(t.id).map((c) => c.text)).toEqual(["second", "first"]);
+  it("requires the actual claim object, activated once, and abort revokes it", async () => {
+    const card = start();
+    const abort = new AbortController();
+    expect(store.createBoardAttempt({ ...card }, "chat", birthId, abort.signal)).toBeUndefined();
+    expect(store.createBoardAttempt(card, "chat", "other-birth", abort.signal)).toBeUndefined();
+    const attempt = store.createBoardAttempt(card, "chat", birthId, abort.signal)!;
+    const comment = { kind: "comment", text: "note" } as const;
+    expect(store.applyBoardAction(attempt, comment)).toBeNull();
+    await withTaskBoardAttempt(attempt, "chat", birthId, async () => {
+      expect(store.applyBoardAction(attempt, comment)).not.toBeNull();
+      abort.abort();
+      expect(store.applyBoardAction(attempt, comment)).toBeNull();
+    });
+    expect(store.listBoardComments(card.id)).toHaveLength(1);
   });
 
-  it("answers null for an unknown task and writes nothing", () => {
-    expect(store.addBoardComment("nope", { author: "agent", kind: "comment", text: "x" })).toBeNull();
-    expect(store.boardCommentCounts().size).toBe(0);
+  it("rejects a claim settled by another writer before mutating the lane", async () => {
+    const card = start();
+    const attempt = store.createBoardAttempt(card, "chat", birthId, new AbortController().signal)!;
+    const other = open();
+    try {
+      await withTaskBoardAttempt(attempt, "chat", birthId, async () => {
+        other.markCompleted(card.id);
+        expect(store.applyBoardAction(attempt, { kind: "block", text: "waiting" })).toBeNull();
+      });
+      expect(store.listBoardComments(card.id)).toEqual([]);
+      expect(store.boardCards().find(row => row.task.id === card.id)?.lane).toBe("done");
+    } finally { other.close(); }
   });
 
-  it("drops the oldest comments beyond the per-card bound", () => {
-    const t = create();
-    for (let i = 0; i < BOARD_COMMENTS_KEPT_PER_TASK + 3; i += 1) {
-      store.addBoardComment(t.id, { author: "agent", kind: "comment", text: `c${i}` }, 1_000 + i);
-    }
-    expect(store.boardCommentCounts().get(t.id)).toBe(BOARD_COMMENTS_KEPT_PER_TASK);
-    const oldest = store.listBoardComments(t.id, BOARD_COMMENTS_KEPT_PER_TASK).at(-1);
-    expect(oldest?.text).toBe("c3");
+  it("rolls back the lane if a benign database error prevents appending a comment", async () => {
+    const card = start();
+    const attempt = store.createBoardAttempt(card, "chat", birthId, new AbortController().signal)!;
+    const writer = new Database(dbFile);
+    try {
+      writer.exec(`CREATE TRIGGER reject_test_comment BEFORE INSERT ON task_board_comments
+        BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END`);
+      await withTaskBoardAttempt(attempt, "chat", birthId, async () => {
+        expect(store.applyBoardAction(attempt, { kind: "review", text: "check" })).toBeNull();
+      });
+      expect(store.boardCards().find(row => row.task.id === card.id)?.lane).toBe("doing");
+      expect(store.listBoardComments(card.id)).toEqual([]);
+    } finally { writer.close(); }
   });
 
-  it("removes a closed incognito chat's comments with its tasks (ATO-586)", () => {
-    const gone = create("incognito");
-    const kept = create("other");
-    store.addBoardComment(gone.id, { author: "agent", kind: "comment", text: "secret" });
-    store.addBoardComment(kept.id, { author: "agent", kind: "comment", text: "fine" });
-    store.removeForSession("incognito");
-    expect(store.listBoardComments(gone.id)).toEqual([]);
-    expect(store.listBoardComments(kept.id).map((c) => c.text)).toEqual(["fine"]);
+  it("omits a claim when the session is incognito", () => {
+    incognito = true;
+    const card = start();
+    expect(store.createBoardAttempt(card, "chat", birthId, new AbortController().signal)).toBeUndefined();
+    expect(store.listBoardComments(card.id)).toEqual([]);
   });
 });
 

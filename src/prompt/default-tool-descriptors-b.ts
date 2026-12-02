@@ -235,9 +235,9 @@ export const DEFAULT_TOOL_DESCRIPTORS_B: readonly ToolDescriptor[] = [
   {
     name: "tasks.block",
     summary:
-      "You cannot go on without a person (missing access, a decision, broken input): move your task's board card to Blocked with the reason. It is not run again until a person runs or resumes it.",
+      "You cannot go on without a person (missing access, a decision, broken input): move your task's board card to Blocked with the reason. This only changes the board lane.",
     argsSchema: "{ reason: string /* max 2000 chars */ }",
-    examples: ['{"reason":"The API key in config is rejected; I need a new one."}'],
+    examples: ['{"reason":"I need confirmation of the design before proceeding."}'],
   },
   {
     name: "tasks.comment",

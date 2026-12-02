@@ -46,7 +46,8 @@ import {
 } from "./task-types.js";
 import type { TaskCreateInput, TaskStore } from "./task-store.js";
 import { TASK_OWNER_GONE_ERROR } from "./task-store.js";
-import { holdBlockedCard, tripBoardFuse } from "./task-board-fuse.js";
+import type { TaskBoardAttempt } from "./task-board-attempt.js";
+import { sessionBirthId } from "../session/session-state.js";
 
 /**
  * Subset of `AgentRuntime` consumed by the task runner. Declared
@@ -69,6 +70,7 @@ export interface TaskRunnerRuntime {
       taskMaxDurationMs?: number;
       /** What the task may still spend, USD (`TaskRecord.maxCostUsd`). */
       taskMaxCostUsd?: number;
+      boardAttempt?: TaskBoardAttempt;
     },
   ): Promise<RunTurnResult>;
 }
@@ -746,6 +748,9 @@ export class TaskRunner {
         if (run.signal.aborted) throw new Error("stopped before resuming");
         turnStarted = true;
         runStartedAt = Date.now();
+        const boardAttempt = this.options.store.createBoardAttempt(
+          claimed, session.id, sessionBirthId(session), run.signal,
+        );
         result = await this.options.runtime.runTurn(
           session,
           plan.kind === "resume"
@@ -757,6 +762,7 @@ export class TaskRunner {
             maxSteps,
             origin: "scheduler",
             signal: run.signal,
+            ...(boardAttempt ? { boardAttempt } : {}),
             ...(eventHook ? { eventHook } : {}),
             ...(timeLeft !== undefined ? { taskMaxDurationMs: timeLeft } : {}),
             ...(costLeft !== undefined ? { taskMaxCostUsd: costLeft } : {}),
@@ -863,12 +869,7 @@ export class TaskRunner {
       } else {
         this.maybeReport(completed, replyText, facts);
       }
-      // A card the agent blocked in this run waits for a person (ATO-2497).
-      return holdBlockedCard(
-        this.options.store,
-        this.maybeRequeueRecurring(completed),
-        claimed.startedAt,
-      );
+      return this.maybeRequeueRecurring(completed);
     } finally {
       snapshots?.stop();
       this.live.delete(claimed.id);
@@ -956,22 +957,6 @@ export class TaskRunner {
       resumes: plan.resumes,
     });
     return failed;
-  }
-
-  /**
-   * The task this runner is running in `sessionId` right now, or `null`
-   * (ATO-2497): the card the board tools (`tasks.request_review`,
-   * `tasks.block`, `tasks.comment`) act on. Only runs of this process
-   * count; a session runs one task at a time (per-session FIFO).
-   */
-  runningTaskInSession(sessionId: string): TaskRecord | null {
-    for (const taskId of this.runs.keys()) {
-      const record = this.options.store.get(taskId);
-      if (record && record.status === "running" && record.sessionId === sessionId) {
-        return record;
-      }
-    }
-    return null;
   }
 
   /**
@@ -1281,12 +1266,7 @@ export class TaskRunner {
       maxAttempts: retried.maxAttempts,
       retryAt,
     });
-    // The board (ATO-2497): a card the agent blocked, or one that keeps
-    // failing, is paused in Blocked rather than tried again unattended.
-    return tripBoardFuse(
-      this.options.store,
-      holdBlockedCard(this.options.store, retried, task.startedAt),
-    );
+    return retried;
   }
 
   /**

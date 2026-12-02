@@ -1,9 +1,9 @@
 import { compressToolResult } from "../../compressor/result-compressor.js";
 import {
+  currentTaskBoardAttempt,
   validateBoardComment,
   type BoardCommentKind,
   type BoardLane,
-  type TaskRecord,
   type TaskStore,
 } from "../../tasks/index.js";
 import type { ToolDefinition } from "../tool-registry.js";
@@ -13,22 +13,9 @@ import {
   TASKS_REQUEST_REVIEW_TOOL,
 } from "./board-card-visibility.js";
 
-/**
- * The agent's tools on its own board card (ATO-2497), after the Hermes
- * kanban tools (`kanban_request_review`, `kanban_block`,
- * `kanban_comment`) and the OpenClaw Workboard: while a task runs, the
- * agent can hand its card to a person for review, mark it blocked with
- * a reason, or leave a comment. They act only on the task this session
- * is running right now: the turn's filter shows them only on a task run
- * (`board-card-visibility.ts`), and a call from any other turn is
- * refused here as well. They never change the task's status; the lane
- * is a view (`task-board-lanes.ts`). A card blocked during a run is
- * held paused after it (`holdBlockedCard`).
- */
+/** These actions mutate only the card bound to the current host task attempt. */
 export interface BoardCardToolOptions {
   taskStore: TaskStore;
-  /** The task this process is running in the session (`TaskRunner.runningTaskInSession`). */
-  runningTaskInSession(sessionId: string): TaskRecord | null;
 }
 
 export { TASKS_BLOCK_TOOL, TASKS_COMMENT_TOOL, TASKS_REQUEST_REVIEW_TOOL };
@@ -59,12 +46,12 @@ const ACTIONS: Record<string, CardAction> = {
   [TASKS_BLOCK_TOOL]: {
     tool: TASKS_BLOCK_TOOL,
     description:
-      "Mark the task you are running as blocked on the task board, with the reason. It is not run again until a person runs or resumes it. Args: { reason }.",
+      "Mark the task you are running as blocked on the task board, with the reason. This changes the board lane. Args: { reason }.",
     textArg: "reason",
     textRequired: true,
     lane: "blocked",
     kind: "block",
-    done: (id) => `card ${id} moved to blocked; it waits for a person`,
+    done: (id) => `card ${id} moved to blocked`,
   },
   [TASKS_COMMENT_TOOL]: {
     tool: TASKS_COMMENT_TOOL,
@@ -90,21 +77,15 @@ function buildBoardCardTool(action: CardAction, options: BoardCardToolOptions): 
   return {
     name: action.tool,
     description: action.description,
-    // Only the running task's own card changes, nothing in the working
-    // tree or outside: declared like `plan.update`, so a fusion
-    // orchestrator running a task may still move its card.
-    readonly: true,
+    readonly: false,
     async run(rawArgs, ctx) {
-      const task = options.runningTaskInSession(ctx.sessionId);
-      if (!task) {
-        return fail(
-          "this chat is not running a task from the board; these tools only work inside a task run",
-          { notRunningTask: true },
-        );
+      const attempt = currentTaskBoardAttempt(ctx.sessionId, ctx.sessionBirthId);
+      if (!attempt || ctx.incognito || ctx.signal.aborted ||
+          (ctx.toolRole !== undefined && ctx.toolRole !== "full")) {
+        return fail("this turn is not an active task board attempt", { notRunningTask: true });
       }
-      const store = options.taskStore;
-      if (store.boardUnavailable !== null) {
-        return fail("the task board is not available on this agent", { boardUnavailable: true });
+      if (Object.keys(rawArgs).some(key => key !== action.textArg)) {
+        return fail("unexpected task board argument", { field: action.textArg });
       }
       const raw = rawArgs[action.textArg];
       let text: string | null = null;
@@ -117,27 +98,20 @@ function buildBoardCardTool(action: CardAction, options: BoardCardToolOptions): 
         }
         text = checked.text;
       }
-      const now = Date.now();
-      if (action.lane !== null) store.updateBoardCard(task.id, { lane: action.lane }, now);
-      // A review request without a note still leaves a line in the history.
-      const commentText = text ?? (action.kind === "review" ? "Ready for review." : null);
-      const comment =
-        commentText === null
-          ? null
-          : store.addBoardComment(task.id, { author: "agent", kind: action.kind, text: commentText }, now);
-      if (action.lane === null && comment === null) {
-        return fail("comments are not available on this agent's task board", {
-          commentsUnavailable: true,
-        });
+      const comment = options.taskStore.applyBoardAction(attempt, {
+        kind: action.kind, text: text ?? "Ready for review.",
+      });
+      if (!comment) {
+        return fail("the task board action could not be recorded", { boardUnavailable: true });
       }
       return compressToolResult({
         tool: action.tool,
         status: "ok",
-        output: action.done(task.id),
+        output: action.done(comment.taskId),
         details: {
-          taskId: task.id,
+          taskId: comment.taskId,
           ...(action.lane !== null ? { lane: action.lane } : {}),
-          ...(comment ? { commentId: comment.id } : {}),
+          commentId: comment.id,
         },
       });
     },

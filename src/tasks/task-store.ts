@@ -32,10 +32,13 @@ import {
   serializeScheduleValue,
 } from "./task-schedule.js";
 import { TaskRunLog, type TaskRunRecord } from "./task-run-log.js";
+import { currentTaskBoardAttempt, issueTaskBoardAttempt, type TaskBoardAttempt } from "./task-board-attempt.js";
+import { TaskBoardClaims } from "./task-board-claims.js";
 import { BOARD_CARD_LIMIT, TaskBoard, type BoardTarget } from "./task-board.js";
 import {
   TaskBoardComments,
   type BoardComment,
+  validateBoardComment,
   type BoardCommentInput,
 } from "./task-board-comments.js";
 import {
@@ -64,6 +67,7 @@ export const FILE_TRIGGER_RECEIPT_TTL_MS = 24 * 60 * 60 * 1000;
 
 export interface TaskStoreOptions {
   dbFile: string;
+  boardAttemptsEnabled?: boolean;
   /** Refuse due selection, claims and recovery for these sessions. */
   skipSession?: (sessionId: string) => boolean;
   /** Read the bound session’s privacy flag when creating a task. */
@@ -234,7 +238,10 @@ export class TaskStore {
   /** Lane, note and assignee of each card on the task board (ATO-2257). */
   private readonly board: TaskBoard;
   /** Each card's comment history (ATO-2497). */
-  private readonly boardComments: TaskBoardComments;
+  private readonly boardComments?: TaskBoardComments;
+  private readonly boardClaims?: TaskBoardClaims;
+  private readonly boardClaimRecords = new WeakMap<TaskRecord, { target: BoardTarget; runId: string }>();
+  private readonly boardAttempts = new WeakMap<TaskBoardAttempt, { target: BoardTarget; runId: string }>();
   /**
    * Why this database has no budget columns (see `ensureBudgetColumns`),
    * or `null`. Without them a task asking for a budget is refused.
@@ -278,7 +285,10 @@ export class TaskStore {
       this.dbIdentity = databaseIdentity(options.dbFile);
       this.runLog = new TaskRunLog(this.db);
       this.board = new TaskBoard(this.db);
-      this.boardComments = new TaskBoardComments(this.db);
+      if (options.boardAttemptsEnabled === true) {
+        this.boardClaims = new TaskBoardClaims(this.db);
+        this.boardComments = new TaskBoardComments(this.db);
+      }
       ensureFileTriggerSchema(this.db);
       this.pruneFileTriggerClaims();
 
@@ -715,11 +725,17 @@ export class TaskStore {
     const stmt = options.fromPaused
       ? this.markRunningPausedStmt
       : this.markRunningStmt;
-    const result = stmt.run(
-      owner === null ? { id, now } : { id, now, owner },
-    ) as { changes: number };
-    if (result.changes === 0) return null;
-    const claimed = this.get(id);
+    const claim = () => {
+      const result = stmt.run(owner === null ? { id, now } : { id, now, owner });
+      if (result.changes === 0) return { claimed: null };
+      const claimed = this.get(id);
+      const target = owner !== null && this.boardClaims?.available ? this.boardIdentity(claimed) : null;
+      const runId = target === null ? undefined : this.boardClaims?.record(id);
+      return { claimed, target, runId };
+    };
+    const { claimed, target, runId } =
+      owner !== null && this.boardClaims?.available ? this.db.transaction(claim).immediate() : claim();
+    if (claimed && target && runId) this.boardClaimRecords.set(claimed, { target, runId });
     if (claimed) this.runLog.open(id, claimed.attempts, claimed.sessionId, now);
     return claimed;
   }
@@ -934,39 +950,60 @@ export class TaskStore {
     return this.board.unavailable;
   }
 
-  /** What the board stores for one task, or `null` (no row, board off). */
-  boardEntry(id: string): BoardEntry | null {
-    const target = this.boardIdentity(this.get(id));
-    return target ? this.board.get(target) : null;
+  createBoardAttempt(
+    claimed: TaskRecord, sessionId: string, birthId: string, signal: AbortSignal,
+  ): TaskBoardAttempt | undefined {
+    const claim = this.boardClaimRecords.get(claimed);
+    if (!claim || signal.aborted || claim.target.sessionId !== sessionId ||
+        claim.target.birthId !== birthId || !this.isBoardClaimCurrent(claim)) return undefined;
+    this.boardClaimRecords.delete(claimed);
+    const attempt = issueTaskBoardAttempt({
+      sessionId, birthId, signal, attest: () => this.isBoardClaimCurrent(claim),
+    });
+    this.boardAttempts.set(attempt, claim);
+    return attempt;
   }
 
-  /**
-   * Add a comment to a card (ATO-2497), its text checked by
-   * `validateBoardComment`. Returns the comment, or `null` for an
-   * unknown task or when comments are off for this open.
-   */
-  addBoardComment(
-    id: string,
-    input: BoardCommentInput,
-    now: number = Date.now(),
-  ): BoardComment | null {
-    if (!this.get(id)) return null;
-    return this.boardComments.add(id, input, now);
+  private isBoardClaimCurrent(claim: { target: BoardTarget; runId: string }): boolean {
+    const { target, runId } = claim;
+    try {
+      if (!this.boardClaims?.isCurrent(target.taskId, runId)) return false;
+      const task = this.get(target.taskId);
+      const current = this.boardIdentity(task);
+      return task?.status === "running" && current?.taskCreatedAt === target.taskCreatedAt &&
+        current.sessionId === target.sessionId && current.birthId === target.birthId;
+    } catch { return false; }
   }
 
-  /** A card's comments, newest first (empty when comments are off). */
+  /** Verify the claim, change its presentation lane and append a note in one write. */
+  applyBoardAction(attempt: TaskBoardAttempt, input: BoardCommentInput, now = Date.now()): BoardComment | null {
+    const claim = this.boardAttempts.get(attempt);
+    const comments = this.boardComments;
+    if (!claim || !comments || comments.unavailable !== null || this.board.unavailable !== null) return null;
+    const { target } = claim;
+    const { kind } = input;
+    if (kind !== "review" && kind !== "block" && kind !== "comment") return null;
+    const checked = validateBoardComment(input.text);
+    if ("error" in checked) return null;
+    try {
+      return this.db.transaction(() => {
+        if (currentTaskBoardAttempt(target.sessionId, target.birthId) !== attempt ||
+            !this.isBoardClaimCurrent(claim)) return null;
+        if (kind !== "comment") {
+          const lane = kind === "review" ? "review" : "blocked";
+          if (!this.board.set(target, { lane }, now)) throw new Error("task board lane unavailable");
+        }
+        return comments.add(target, { kind, text: checked.text }, now);
+      }).immediate();
+    } catch { return null; }
+  }
+
+  /** Scoped to the current card birth, for an already authorized board reader. */
   listBoardComments(id: string, limit = 50): BoardComment[] {
-    return this.boardComments.list(id, limit);
-  }
-
-  /** How many comments each card has, keyed by task id. */
-  boardCommentCounts(): Map<string, number> {
-    return this.boardComments.counts();
-  }
-
-  /** Why this open keeps no card comments, or `null`. */
-  get boardCommentsUnavailable(): string | null {
-    return this.boardComments.unavailable;
+    try {
+      const target = this.boardIdentity(this.get(id));
+      return target ? this.boardComments?.list(target, limit) ?? [] : [];
+    } catch { return []; }
   }
 
   /** Remove a claimed incognito task whose session is missing, including its run log. */
@@ -1089,7 +1126,6 @@ export class TaskStore {
       ).run(sessionId, sessionId);
     }
     const count = this.db.prepare("DELETE FROM tasks WHERE session_id = ?").run(sessionId).changes;
-    this.boardComments.pruneOrphans();
     return count;
   }
 
