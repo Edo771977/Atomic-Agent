@@ -32,6 +32,7 @@ import { PLAIN_INSTRUCT_PROFILE } from "../llm/model-profile.js";
 
 import type { SessionState } from "../session/session-state.js";
 import { recordTurn } from "../session/session-state.js";
+import { isIncognitoSession } from "../session/incognito.js";
 import { steeredUserTurn } from "../session/conversation-turn.js";
 import { formatProgressNoteStepSummary, isProgressNoteResult } from "./progress-note-reply.js";
 
@@ -764,7 +765,7 @@ export class AgentLoop {
                   this.deps.onEvent?.(disabled);
                 }
                 // ATO-2523: an outdated subscription CLI, once per session.
-                const outdated = options.ephemeral === true ? null : cliOutdatedEvent(
+                const outdated = options.ephemeral === true || isIncognitoSession(state) ? null : cliOutdatedEvent(
                   event.completion.cliOutdated,
                   this.cliOutdatedWarnings,
                   state.id,

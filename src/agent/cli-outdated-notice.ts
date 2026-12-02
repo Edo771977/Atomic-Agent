@@ -1,3 +1,4 @@
+import { cliOutdatedForVersion } from "../llm/provider/subscription-cli/cli-version-check.js";
 import type { CliOutdated } from "../llm/provider/completion-types.js";
 
 /**
@@ -59,15 +60,7 @@ export function cliOutdatedEvent(
   sessionId: string,
   stepIndex: number,
 ): CliOutdatedEvent | null {
-  if (!mark) return null;
-  if (!warnings.shouldWarn(sessionId, mark.cli)) return null;
-  return {
-    type: "cli_outdated",
-    stepIndex,
-    cli: mark.cli,
-    productName: mark.productName,
-    version: mark.version,
-    minimum: mark.minimum,
-    updateCommands: mark.updateCommands,
-  };
+  const facts = cliOutdatedForVersion(mark?.cli, mark?.version);
+  if (facts === null || !warnings.shouldWarn(sessionId, facts.cli)) return null;
+  return { type: "cli_outdated", stepIndex, ...facts };
 }

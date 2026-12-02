@@ -140,3 +140,33 @@ describe("AgentLoop says when the subscription CLI is outdated", () => {
     expect(outdated(events)).toEqual([]);
   });
 });
+
+describe("outdated notice visibility", () => {
+  it.each(["incognito", "ephemeral"] as const)("keeps %s turns out of the outward notice", async kind => {
+    const workingDir = mkdtempSync(join(tmpdir(), "atomic-cli-visibility-"));
+    try {
+      const events: AgentLoopEvent[] = [];
+      const loop = new AgentLoop({
+        registry: buildDefaultToolRegistry(),
+        slotManager: new SlotManager(2),
+        grammar: 'root ::= "ok"',
+        llmComplete: async () => completion(REPLY),
+        toolDescriptors: TOOLS,
+        capabilities: CAPS,
+        skillCatalog: [],
+        memoryContextProvider: NOOP_PROVIDER,
+        onEvent: event => events.push(event),
+      });
+      const state = createEmptySessionState({id: "private", workingDir,
+        ...(kind === "incognito" ? { incognito: { since: 1, owner: "fixture" } } : {}),
+      });
+      await loop.runTurn(state, { userMessage: "hello", maxSteps: 3, signal: new AbortController().signal,
+        ...(kind === "ephemeral" ? {ephemeral: true} : {}),
+      });
+      expect(events.some(event => event.type === "llm_event" && event.event.type === "llm_completed")).toBe(true);
+      expect(events.filter(event => event.type === "cli_outdated")).toEqual([]);
+    } finally {
+      rmSync(workingDir, {recursive:true, force:true});
+    }
+  });
+});

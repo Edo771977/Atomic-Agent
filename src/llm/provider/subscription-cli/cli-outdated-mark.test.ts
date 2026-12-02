@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { claudeCliAdapter } from "./claude-cli-adapter.js";
 import {
+  checkCliVersionOnce,
   cliOutdatedMark,
   cliUpdateCommands,
   withCliOutdated,
   type CliVersionVerdict,
 } from "./cli-version-check.js";
-import type { CliRunOutcome } from "./run-cli-completion.js";
+import type { CliRunOptions, CliRunOutcome } from "./run-cli-completion.js";
 import type { CliStreamRunner } from "./stream-cli-completion.js";
 import { SubscriptionCliProvider } from "./subscription-cli-provider.js";
 
@@ -39,16 +40,16 @@ describe("the update commands per platform", () => {
 
 describe("cliOutdatedMark", () => {
   it("marks only a version read and found too old", () => {
-    expect(cliOutdatedMark(outdated, "claude", "Claude Code", "darwin")).toEqual({
+    expect(cliOutdatedMark(outdated, "claude", "darwin")).toEqual({
       cli: "claude",
       productName: "Claude Code",
       version: "2.1.0",
       minimum: "2.1.22",
       updateCommands: ["claude update"],
     });
-    expect(cliOutdatedMark(current, "claude", "Claude Code", "darwin")).toBeNull();
-    expect(cliOutdatedMark({ version: null, minimum: "2.1.22", outdated: false, message: null }, "claude", "Claude Code")).toBeNull();
-    expect(cliOutdatedMark(null, "codex", "Codex")).toBeNull();
+    expect(cliOutdatedMark(current, "claude", "darwin")).toBeNull();
+    expect(cliOutdatedMark({ version: null, minimum: "2.1.22", outdated: false, message: null }, "claude")).toBeNull();
+    expect(cliOutdatedMark(null, "codex")).toBeNull();
   });
 
   it("leaves a completion alone without a mark", () => {
@@ -98,5 +99,49 @@ describe("SubscriptionCliProvider marks a successful turn on an outdated CLI", (
     });
     const done = await provider.complete({ prompt: "p" } as never);
     expect(done.cliOutdated).toBeUndefined();
+  });
+});
+
+describe("the outdated notice uses the executed CLI selection", () => {
+  it.each([false, true])("uses the same pinned binary, cwd and adapter policy (streamed=%s)", async streamed => {
+    const seen: CliRunOptions[] = [];
+    const binPath = `fixture/explicit-claude-path-${streamed}`;
+    const provider = new SubscriptionCliProvider({
+      id: "claude-fixture",
+      descriptor: claudeCliAdapter,
+      binPath,
+      cwd: "/synthetic-project",
+      versionCheck: checkCliVersionOnce,
+      runCliImpl: async (options) => {
+        seen.push(options);
+        return answer(options.args[0] === "--version" ? "2.1.0 (Claude Code)\nignored diagnostic text" : SUCCESS);
+      },
+      streamCliImpl: async function* (options) {
+        seen.push(options);
+        yield JSON.stringify({ type: "result", subtype: "success", is_error: false, result: "hi", usage: {} });
+      },
+    });
+    const request = { prompt: "p", maxOutputTokens: 10 };
+    let done;
+    if (streamed) {
+      const iterator = provider.completeStream(request);
+      let chunk = await iterator.next();
+      while (!chunk.done) chunk = await iterator.next();
+      done = chunk.value;
+    } else {
+      done = await provider.complete(request);
+    }
+    const [probe, inference] = seen;
+    expect(seen).toHaveLength(2);
+    expect(probe?.args).toEqual(["--version"]);
+    expect(probe?.timeoutMs).toBeLessThanOrEqual(3_000);
+    expect(probe?.maxOutputBytes).toBeLessThanOrEqual(64 * 1024);
+    expect(inference?.args).not.toContain("--version");
+    const launch = {binary: binPath, cwd: "/synthetic-project",
+      subscriptionCli: "claude", stripEnv: claudeCliAdapter.billingEnvKeys};
+    expect(probe).toMatchObject(launch);
+    expect(inference).toMatchObject(launch);
+    expect(done.cliOutdated).toEqual({cli:"claude",productName:"Claude Code",version:"2.1.0",
+      minimum:"2.1.22",updateCommands:["claude update"]});
   });
 });

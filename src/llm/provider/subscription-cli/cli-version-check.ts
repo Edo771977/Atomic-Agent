@@ -199,15 +199,27 @@ async function readVerdict(input: CliVersionCheckInput): Promise<CliVersionVerdi
 export function cliOutdatedMark(
   verdict: CliVersionVerdict | null,
   cli: SubscriptionCliName,
-  productName: string,
   platform: NodeJS.Platform = process.platform,
 ): CliOutdated | null {
-  if (!verdict?.outdated || verdict.version === null) return null;
+  return verdict?.outdated ? cliOutdatedForVersion(cli, verdict.version, platform) : null;
+}
+
+/** Project only bounded version evidence and fixed, platform-specific advice. */
+export function cliOutdatedForVersion(
+  cli: unknown,
+  version: unknown,
+  platform: NodeJS.Platform = process.platform,
+): CliOutdated | null {
+  if (cli !== "claude" && cli !== "codex") return null;
+  if (typeof version !== "string" || version !== version.trim() ||
+      !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(version)) return null;
+  const minimum = minimumCliVersion(cli, platform);
+  if (compareCliVersions(version, minimum) >= 0) return null;
   return {
     cli,
-    productName,
-    version: verdict.version,
-    minimum: verdict.minimum,
+    productName: cli === "claude" ? "Claude Code" : "Codex",
+    version,
+    minimum,
     updateCommands: cliUpdateCommands(cli, platform),
   };
 }

@@ -39,10 +39,28 @@ describe("cliOutdatedEvent", () => {
     expect(cliOutdatedEvent(CLAUDE, warnings, "s1", 0)).toEqual({ type: "cli_outdated", stepIndex: 0, ...CLAUDE });
     expect(cliOutdatedEvent(CLAUDE, warnings, "s1", 3)).toBeNull();
     expect(cliOutdatedEvent(CLAUDE, warnings, "s2", 0)).not.toBeNull();
-    expect(cliOutdatedEvent({ ...CLAUDE, cli: "codex", productName: "Codex" }, warnings, "s1", 1)).not.toBeNull();
+    expect(cliOutdatedEvent({ ...CLAUDE, cli: "codex", version: "0.121.0" }, warnings, "s1", 1)).not.toBeNull();
   });
 
   it("says nothing for a completion without the mark", () => {
     expect(cliOutdatedEvent(undefined, new CliOutdatedWarnings(), "s1", 0)).toBeNull();
   });
+});
+
+describe("closed outdated CLI projection", () => {
+  it("rebuilds the outward fields and copies no arbitrary product, minimum or command", () => {
+    const event = cliOutdatedEvent({
+      ...CLAUDE, productName: "RAW-OUTPUT", minimum: "arbitrary", updateCommands: ["arbitrary-command"],
+    }, new CliOutdatedWarnings(), "s1", 0);
+    expect(event).toEqual({ type: "cli_outdated", stepIndex: 0, ...CLAUDE });
+  });
+
+  it.each(["2.1.0 suffix", "000000000000000000000000.1.0", "2.1.0\n", "2.1.22"])(
+    "does not emit malformed, overlong or supported version %j or burn the once guard",
+    version => {
+      const warnings = new CliOutdatedWarnings();
+      expect(cliOutdatedEvent({...CLAUDE, version}, warnings, "s1", 0)).toBeNull();
+      expect(cliOutdatedEvent(CLAUDE, warnings, "s1", 1)).toMatchObject({ version: "2.1.0" });
+    },
+  );
 });

@@ -321,7 +321,7 @@ export class SubscriptionCliProvider implements LlmProvider {
 
   /** ATO-2523: the completion's `cliOutdated` mark for this verdict, or null. */
   private outdatedMark(verdict: CliVersionVerdict | null): ReturnType<typeof cliOutdatedMark> {
-    return cliOutdatedMark(verdict, this.descriptor.cli, this.descriptor.productName);
+    return cliOutdatedMark(verdict, this.descriptor.cli);
   }
 
   /**
