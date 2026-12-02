@@ -81,6 +81,8 @@ export const ROUTE_SCOPES: Readonly<Record<string, HttpScope | "public-read">> =
   "GET /api/sessions/{id}/next-step": "read",
   "POST /api/sessions/{id}/archived": "chat",
   "POST /api/sessions/{id}/rollback-last-turn": "admin",
+  "GET /api/sessions/{id}/previous-replies": "read",
+  "POST /api/sessions/{id}/restore-previous-reply": "admin",
   "POST /api/sessions/{id}/trashed": "admin",
   "GET /api/sessions/{id}/rewind-points": "read",
   "POST /api/sessions/{id}/rewind/preview": "chat",
