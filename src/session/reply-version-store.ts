@@ -10,7 +10,7 @@ const SLOT_BYTES = 128 * 1024;
 const SESSION_BYTES = 256 * 1024;
 type PlainReply = { prompt: string; askedAt: number; answer: string; answeredAt: number; reasoning: string | null };
 export type ReplyVersion = PlainReply & { ref: string; anchor: string; keptAt: number };
-export type ReplyEdit = { kind: "rollback"; revision: string; options: LastTurnRollbackOptions }
+export type ReplyEdit = { kind: "rollback" | "keep-edit"; revision: string; options: LastTurnRollbackOptions }
   | { kind: "restore"; revision: string; ref: string };
 export type ReplyEditResult = { ok: true; text: string } | { ok: false; code: LastTurnRollbackRefusal | "unavailable" | "version_changed" | "version_not_keepable" };
 export type ReplyListing = { revision: string; versions: ReplyVersion[] };
@@ -44,6 +44,10 @@ function plainPair(state: SessionState, index: number): PlainReply | null {
   const bytes = Buffer.byteLength(question.text) + Buffer.byteLength(reply.text) + Buffer.byteLength(reply.reasoning ?? "");
   if (bytes > REPLY_VERSION_BYTES || [question.text, reply.text, reply.reasoning ?? ""].some(text => Buffer.from(text).toString() !== text)) return null;
   return { prompt: question.text, askedAt: question.at, answer: reply.text, answeredAt: reply.at, reasoning: reply.reasoning ?? null };
+}
+
+export function canKeepLastReply(state: SessionState, turnIndex: number): boolean {
+  return plainPair(state, turnIndex) !== null;
 }
 
 const TABLE = "session_reply_versions";
@@ -117,10 +121,11 @@ function keep(db: Database.Database, state: SessionState, start: number, pair: P
 export function editStoredReplies(db: Database.Database, state: SessionState, edit: ReplyEdit, retain: boolean):
   { ok: true; state: SessionState; text: string } | Exclude<ReplyEditResult, { ok: true }> {
   if (edit.revision !== replyRevision(state)) return { ok: false, code: "version_changed" };
-  if (edit.kind === "rollback") {
+  if (edit.kind !== "restore") {
     const plan = planLastTurnRollback(state, edit.options);
     if (!plan.ok) return plan;
     const pair = retain && plainPair(state, plan.start);
+    if (edit.kind === "keep-edit" && !pair) return { ok: false, code: "version_not_keepable" };
     if (pair) keep(db, state, plan.start, pair);
     return { ok: true, state: plan.state, text: plan.text };
   }

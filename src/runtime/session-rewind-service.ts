@@ -1,3 +1,4 @@
+import { canKeepLastReply, replyRevision } from "../session/reply-version-store.js";
 import { releasePrivacyVault } from "../privacy/index.js";
 import type { ConversationTurn } from "../session/conversation-turn.js";
 import { planRewind, type RewindRefusal } from "../session/session-rewind.js";
@@ -13,8 +14,9 @@ import type { TurnOrigin } from "./turn-controller.js";
 /** One implementation for HTTP and the local terminal. Ingress owns authority;
  * this service owns admission, fresh state, the ordinary turn lock and restore. */
 export type RewindScope = "all" | "conversation" | "files";
-export type SessionRewindRefusal = RewindRefusal | "session_not_found" | "restore_failed" | "plan_changed" | "skip_unknown";
+export type SessionRewindRefusal = RewindRefusal | "session_not_found" | "restore_failed" | "plan_changed" | "skip_unknown" | "version_not_keepable";
 export interface RewindOptions {
+  keepBranch?: boolean;
   skip?: string[];
   acceptFailed?: boolean;
   expectPlanHash?: string;
@@ -44,7 +46,8 @@ export type RewindResult<T> = { ok: true; value: T } | {
   ok: false; code: SessionRewindRefusal; partial?: true; value?: RewindOutcome; unknownSkip?: string[];
 };
 export interface SessionRewindDeps {
-  sessionStore: Pick<AgentRuntime["sessionStore"], "load" | "save" | "clearTurnProgress">;
+  sessionStore: Pick<AgentRuntime["sessionStore"], "load" | "save" | "clearTurnProgress">
+    & Partial<Pick<AgentRuntime["sessionStore"], "editReplyVersions">>;
   turnController: Pick<AgentRuntime["turnController"], "isBusy" | "enqueue">;
   origin: TurnOrigin;
   cancelSessionCompaction(sessionId: string): boolean;
@@ -81,6 +84,7 @@ export async function previewSessionRewind(
   if (transcriptRev(session, turnIndex) !== transcriptRev(snapshot, turnIndex)) return { ok: false, code: "point_mismatch" };
   const plan = planRewind(session, turnIndex, expectText);
   if (!plan.ok) return plan;
+  if (options.keepBranch && !canKeepLastReply(session, turnIndex)) return { ok: false, code: "version_not_keepable" };
   const files = await planFileRestore(deps.checkpoints, session.id, session.turns[turnIndex]!.at, { skip: options.skip, cwd: session.workingDir });
   if (files.unknownSkip.length > 0) return { ok: false, code: "skip_unknown", unknownSkip: files.unknownSkip };
   return { ok: true, value: {
@@ -107,6 +111,9 @@ export async function applySessionRewind(
   const plan = planRewind(session, turnIndex, expectText);
   if (!plan.ok) return plan;
   if (transcriptRev(session, turnIndex) !== transcriptRev(snapshot, turnIndex)) return { ok: false, code: "point_mismatch" };
+  if (options.keepBranch && (scope !== "conversation" || !canKeepLastReply(session, turnIndex))) {
+    return { ok: false, code: "version_not_keepable" };
+  }
   const at = session.turns[turnIndex]!.at;
   const initialRev = transcriptRev(session, turnIndex);
   // Preserve the fork's preflight and in-lock replan: a transiently blocked
@@ -147,7 +154,12 @@ export async function applySessionRewind(
     if (!restoreConversation) return { ok: true, value };
     // #341: save can reject a deleted/replaced birth. Never release its vault,
     // clear progress or drop the remaining recovery copies on that refusal.
-    if (!deps.sessionStore.save(final.state)) return partial("plan_changed");
+    if (options.keepBranch) {
+      const result = deps.sessionStore.editReplyVersions?.(session.id, deps.canAccess ?? (() => true), {
+        kind: "keep-edit", revision: replyRevision(latest.value), options: { expectText: final.text },
+      });
+      if (!result?.ok) return { ok: false, code: result?.code === "turn_in_progress" ? "turn_in_progress" : "version_not_keepable" };
+    } else if (!deps.sessionStore.save(final.state)) return partial("plan_changed");
     releasePrivacyVault(session.id);
     deps.sessionStore.clearTurnProgress(session.id);
     await deps.checkpoints.dropSince(session.id, at);

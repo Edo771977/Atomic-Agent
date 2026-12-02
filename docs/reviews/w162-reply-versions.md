@@ -1,0 +1,14 @@
+# W16.2 bounded reply versions
+
+Status: current
+Owner: docs/reviews/
+
+The source adaptations cover upstream #1570 `31783844561946cab87294d441bcb8d856839f70` and `dc5a4b980ef152d467f71d23822d86254fffc466`, then the final plain conversation-edit case of #1961 `54811a2b608abe8a4c84addc3c753a1bca39d83a`. Fork #282 records the original [deferral and reopening criteria](c2a-previous-replies.md).
+
+Regenerating an ordinary chat keeps the previous plain answer and prompt in a separate SQLite row. A conversation-only rewind of the last plain prompt and reply can explicitly request `keepBranch: true`. The client can send an edited prompt, then switch between the two plain versions. Deep branches, tool results, annotations, attachments, stops, oversized answers and file restoration are outside the retained-edit scope. When retention is explicitly requested, an unsupported edit refuses before cutting the chat. Ordinary rollback keeps its original refusal rules and can still discard a variant too large to retain.
+
+The read lists return opaque refs, timestamps, masked prompt and answer previews, a truncation flag and the current transcript revision. Each preview field is limited to 4096 UTF-8 bytes after masking. Raw reasoning stays outside the response. Administrative restoration accepts a ref and the matching revision. Vault and compaction invalidation accompany a successful mutation. Session birth, prefix, working directory and stored read taint bind a row to its slot. Both endpoints recheck HTTP authority and serve egress. Private, hidden and archived sessions have no version listing. The transaction reloads the durable turn state before mutation under the ordinary turn controller.
+
+The SQLite table stores scalar prompt and answer fields independently of the session JSON. Complete variants are evicted oldest first. Limits are 64 KiB of prompt, answer and optional reasoning per version, 10 versions or 128 KiB per slot, and 32 versions or 256 KiB per chat. These byte limits describe logical UTF-8 text, excluding SQLite indexes, metadata, WAL and unused pages. Incognito rollback adds no version row. Deletion or replacement of a birth clears its rows. Previous binaries can continue reading ordinary session payloads. Embedded upstream history is discarded on normalization and serialization. Only the selected transcript reaches the ordinary export and model prompt builders.
+
+[SQLite and local/cloud prompt fixtures](../../src/session/reply-version-store.test.ts) exercise retention, exact restoration, stale revisions, birth changes, ownership, Unicode limits, archive visibility, plain edits and unsupported deep cuts. [In-process route projection and queue checks](../../src/http/reply-versions-projection.test.ts) exercise the role matrix, masking surface and queued admission.
