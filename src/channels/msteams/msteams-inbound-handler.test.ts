@@ -114,10 +114,11 @@ describe("handleTeamsActivity", () => {
     expect(b.runTurn).not.toHaveBeenCalled();
   });
 
-  it("routes an owner's card click to the bridge and posts its answer", async () => {
+  it.each([undefined, "fixture-card-id"])("routes an owner's card click to the bridge with replyToId %s", async replyToId => {
     const { ctx, posted, bridge, runTurn } = makeCtx();
-    await handleTeamsActivity(personal("", { value: { atomicApproval: "appr-1", verdict: "yes" } }), ctx);
-    expect(bridge.handleSubmit).toHaveBeenCalledWith({ atomicApproval: "appr-1", verdict: "yes" }, OWNER, "a:personal-1");
+    const value = { atomicApproval: "appr-1", verdict: "yes" };
+    await handleTeamsActivity(personal("", { value, ...(replyToId !== undefined && { replyToId }) }), ctx);
+    expect(bridge.handleSubmit).toHaveBeenCalledWith(value, OWNER, "a:personal-1", replyToId);
     expect(posted[0]?.text).toBe("Approved.");
     expect(runTurn).not.toHaveBeenCalled();
   });
