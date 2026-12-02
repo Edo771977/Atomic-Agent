@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { readSlackDmOrigin, type SlackInstallation } from "./slack-dm-origin.js";
 /**
  * Lifecycle orchestrator for the Slack channel (ATO-499).
  *
@@ -7,6 +9,7 @@
  * lists and stops it like every other messenger.
  */
 
+import { bindChannelSessionGrant } from "../approval-grant-context.js";
 import { gateApprovalHandler } from "../channel-egress.js";
 import type { ApprovalGate } from "../../approval/approval-gate.js";
 import type { ApprovalRouter } from "../../approval/approval-router.js";
@@ -45,7 +48,10 @@ import {
 export const SLACK_SESSION_PRUNE: ChatSessionPrunePolicy = {
   maxAgeMs: 30 * 24 * 60 * 60 * 1000,
   maxEntries: 500,
-  keep: (chatKey) => chatKey.startsWith("dm:") || !chatKey.includes(":"),
+  keep: (chatKey) => {
+    const origin = readSlackDmOrigin(chatKey);
+    return origin ? origin.threadTs === undefined : chatKey.startsWith("dm:") || !chatKey.includes(":");
+  },
 };
 
 export interface SlackChannelDeps {
@@ -129,8 +135,11 @@ export class SlackChannel implements Channel {
       ...(this.deps.fetchImpl === undefined ? {} : { fetchImpl: this.deps.fetchImpl }),
     });
     let botUserId: string;
+    let teamId: string | null;
     try {
-      botUserId = (await api.authTest()).userId;
+      const identity = await api.authTest();
+      botUserId = identity.userId;
+      teamId = identity.teamId;
     } catch (err) {
       this.releaseLock();
       this.fail(
@@ -146,6 +155,10 @@ export class SlackChannel implements Channel {
       logger: this.deps.logger,
       ownerIds: () => this.ownerIds,
     });
+    const bridge = this.bridge;
+    const installation: SlackInstallation = teamId
+      ? { team: teamId, bot: botUserId }
+      : { team: null, bot: botUserId, connectionId: randomUUID() };
     const socket = new SlackSocket({
       openUrl: () => api.openConnection(),
       logger: {
@@ -159,14 +172,16 @@ export class SlackChannel implements Channel {
       onClosed: (reason, fatal) => {
         if (fatal) this.fail(reason);
       },
-      onEnvelope: (envelope) => this.onEnvelope(envelope, api, botUserId),
+      onEnvelope: (envelope) => {
+        if (this.bridge === bridge) this.onEnvelope(envelope, api, installation);
+      },
       ...(this.deps.createSocket === undefined ? {} : { createSocket: this.deps.createSocket }),
     });
     this.socket = socket;
     socket.start();
   }
 
-  private onEnvelope(envelope: SlackEnvelope, api: SlackApi, botUserId: string): void {
+  private onEnvelope(envelope: SlackEnvelope, api: SlackApi, installation: SlackInstallation): void {
     if (envelope.type === "interactive") {
       const interactive = envelope.payload as SlackBlockActionsPayload | undefined;
       if (interactive?.type === "block_actions") void this.bridge?.handleBlockActions(interactive);
@@ -174,33 +189,36 @@ export class SlackChannel implements Channel {
     }
     if (envelope.type === "slash_commands") {
       const command = envelope.payload as SlackSlashCommandPayload | undefined;
-      if (command) void handleSlackSlashCommand(command, this.inboundContext(api, botUserId));
+      if (command) void handleSlackSlashCommand(command, this.inboundContext(api, installation));
       return;
     }
     const payload = envelope.payload as { event?: SlackMessageEvent } | undefined;
     const event = payload?.event;
     if (!event || typeof event.type !== "string") return;
-    void handleSlackEvent(event, this.inboundContext(api, botUserId));
+    void handleSlackEvent(event, this.inboundContext(api, installation));
   }
 
-  private inboundContext(api: SlackApi, botUserId: string): SlackInboundContext & { api: SlackApi } {
+  private inboundContext(api: SlackApi, installation: SlackInstallation): SlackInboundContext & { api: SlackApi } {
+    const bridge = this.bridge;
     return {
       runtime: this.deps.runtime,
       api,
       sessions: this.sessions,
       logger: this.deps.logger,
       ownerIds: this.ownerIds,
-      botUserId,
+      botUserId: installation.bot, installation,
       threadReplies: this.deps.threadReplies,
       inflight: this.inflight,
       seen: this.seen,
-      ensureApprovalSession: (sessionId, target) => this.bindApprovals(sessionId, target),
+      ensureApprovalSession: (sessionId, target, pointerKey) => {
+        if (this.bridge === bridge) this.bindApprovals(sessionId, target, pointerKey);
+      },
       releaseApprovalSession: (sessionId) => this.releaseApprovals(sessionId),
     };
   }
 
   /** Point approval prompts for `sessionId` at `target`. Idempotent. */
-  private bindApprovals(sessionId: string, target: SlackTarget): void {
+  private bindApprovals(sessionId: string, target: SlackTarget, pointerKey: string): void {
     const key = `${target.channel}:${target.threadTs ?? ""}`;
     const existing = this.approvalBindings.get(sessionId);
     if (existing?.key === key) return;
@@ -208,9 +226,16 @@ export class SlackChannel implements Channel {
     this.approvalBindings.delete(sessionId);
     if (!this.bridge) return;
     // A restricted session's prompt goes without its details (issue #33).
-    const unsubscribe = this.deps.approvalRouter.setForSession(
-      sessionId,
-      gateApprovalHandler(this.deps.runtime, sessionId, this.bridge.handlerFor(target)),
+    const owners = this.ownerIds;
+    const bridge = this.bridge;
+    const handler = bridge.handlerFor(target, bindChannelSessionGrant(
+      this.deps.runtime, this.deps.approvals, sessionId,
+      () => owners.length > 0 && this.bridge === bridge && this.ownerIds === owners
+        && this.sessions.get(pointerKey).current === sessionId
+        && this.approvalBindings.get(sessionId)?.unsubscribe === unsubscribe,
+    ));
+    const unsubscribe: () => void = this.deps.approvalRouter.setForSession(
+      sessionId, gateApprovalHandler(this.deps.runtime, sessionId, handler),
     );
     this.approvalBindings.set(sessionId, { key, unsubscribe });
   }

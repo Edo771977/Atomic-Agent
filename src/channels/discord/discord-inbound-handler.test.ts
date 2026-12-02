@@ -1,3 +1,4 @@
+import { discordCommandWords } from "./discord-inbound-handler.js";
 import {
   afterAll,
   afterEach,
@@ -1075,4 +1076,8 @@ describe("handleDiscordMessage — sender identity", () => {
     await handleDiscordMessage(msg({ content: "/status" }), ctx);
     expect(ctx.runTurn).not.toHaveBeenCalled();
   });
+});
+
+it("removes standalone bot mentions from command words", () => {
+  expect(discordCommandWords("/model alpha <@!12> <@99>", "12")).toEqual(["/model", "alpha", "<@99>"]);
 });
