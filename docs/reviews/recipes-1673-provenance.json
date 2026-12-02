@@ -1,0 +1,58 @@
+{
+  "base": "5fbd35727f2649fde99582715831562105cda4ea",
+  "origin": "https://github.com/Edo771977/Atomic-Agent.git",
+  "upstream": "https://github.com/AtomicBot-ai/atomic-agent.git",
+  "sources": [
+    {
+      "sha": "a4685b3f4651a865d86fc9383b88eec6fe387e4d",
+      "parents": [
+        "6d1f14fcd4ae08e592a71fe52f0146c5aa7bab64"
+      ],
+      "subject": "feat(core): recipe file format and a content check before a shared recipe runs (ATO-1070)"
+    },
+    {
+      "sha": "453a202b18d90d56325a4ea4f62a432a09e0df20",
+      "parents": [
+        "a4685b3f4651a865d86fc9383b88eec6fe387e4d"
+      ],
+      "subject": "fix(core): catch plain-language download-and-run and data sending in recipe check, and say ok is not a guarantee (ATO-1070)"
+    },
+    {
+      "sha": "2564b0af397bc5b473cda004686899042ca8c8ca",
+      "parents": [
+        "453a202b18d90d56325a4ea4f62a432a09e0df20"
+      ],
+      "subject": "fix(core): escape the invisible characters in the hidden-character pattern (ATO-1070)"
+    }
+  ],
+  "intermediate_merge": {
+    "sha": "5f2092e7b26c524146d03ba4cc929acd3b1c2553",
+    "parents": [
+      "a13259b51d4e5c3a8d961f1933c3807315f5ba71",
+      "453a202b18d90d56325a4ea4f62a432a09e0df20"
+    ],
+    "subject": "Merge PR #1673 (feat/ato-1070-recipe-check): feat(core): recipe file format and a content check before a shared recipe runs (ATO-1070)",
+    "payload_diff_from_453a202b1": ""
+  },
+  "imports": {
+    "a4685b3f4": "f7c43805b",
+    "453a202b1": "90064c4e5",
+    "2564b0af3": "4dc4fb0f7"
+  },
+  "assignment": "https://github.com/Edo771977/Atomic-Agent/issues/233#issuecomment-7315688996",
+  "existing_surface_on_base": "",
+  "preexisting_source_trailers": [
+    {
+      "source": "a4685b3f4651a865d86fc9383b88eec6fe387e4d",
+      "matching_commits": ""
+    },
+    {
+      "source": "453a202b18d90d56325a4ea4f62a432a09e0df20",
+      "matching_commits": ""
+    },
+    {
+      "source": "2564b0af397bc5b473cda004686899042ca8c8ca",
+      "matching_commits": ""
+    }
+  ]
+}
