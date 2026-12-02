@@ -2245,7 +2245,9 @@ describe("fusion.delegate", () => {
       // Which task is "slowest" is decided by wall-clock milliseconds both
       // tasks round to 0s on, so the snapshot pins the line's shape only.
       const prose = lines.join("\n").replace(/slowest \[t[12]\]/, "slowest [t?]");
-      expect(prose).toMatchInlineSnapshot(`
+      const pathLine = /\n\nCritical path \d+s \(tasks t[12]\), total work \d+s, idle local slot \d+s\.$/;
+      expect(prose).toMatch(pathLine);
+      expect(prose.replace(pathLine, "")).toMatchInlineSnapshot(`
         "2 tasks: 2 ok
         - [t1] ok — One
         - [t2] ok — Two
@@ -2258,7 +2260,9 @@ describe("fusion.delegate", () => {
         (the worker produced no reply)"
       `);
       expect(result.details).not.toHaveProperty("waves");
-      expect({ ...result.details, tasks: rows }).toMatchInlineSnapshot(`
+      const { criticalPath, ...details } = result.details;
+      expect(criticalPath).toMatchObject({ tasks: [expect.stringMatching(/^t[12]$/)] });
+      expect({ ...details, tasks: rows }).toMatchInlineSnapshot(`
         {
           "maxWorkers": 2,
           "outcome": "all_ok",

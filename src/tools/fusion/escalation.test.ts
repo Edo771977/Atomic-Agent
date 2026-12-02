@@ -1,3 +1,4 @@
+import { workMs } from "./critical-path.js";
 import { describe, expect, it, vi } from "vitest";
 import type { RunTurnResult } from "../../agent/agent-loop.js";
 import type { AgentLoopEvent } from "../../agent/agent-contract.js";
@@ -363,10 +364,13 @@ describe("the re-run holds a call-wide permit", () => {
       await vi.advanceTimersByTimeAsync(0);
       // t1 holds the only permit: the re-run waits for it.
       expect(started).not.toContain("t0:cloud");
+      await vi.advanceTimersByTimeAsync(500);
       releaseT1();
       await vi.advanceTimersByTimeAsync(0);
       const rows = await run;
       expect(started).toEqual(["t0:local", "t1:local", "t0:cloud"]);
+      const replaced = rows[0]!;
+      expect(workMs(replaced)).toBe(replaced.durationMs - (replaced.queuedMs ?? 0) - 500);
       expect(rows.map((r) => r.status)).toEqual(["ok", "ok"]);
     } finally {
       vi.useRealTimers();

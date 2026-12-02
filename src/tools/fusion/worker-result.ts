@@ -201,7 +201,11 @@ export interface TaskReview {
   issues: ReviewIssue[];
 }
 
+/** In-memory timing for the fan-out report. JSON outcome rows keep their original fields. */
+export const rerunWorkMs = Symbol("fusion.rerunWorkMs");
+
 export interface WorkerTaskResult {
+  [rerunWorkMs]?: number;
   /** Author of the escalation re-run, when the first attempt was replaced. */
   escalationRerun?: { providerId: string; model: string | null; requestedModel: string | null };
   id: string;

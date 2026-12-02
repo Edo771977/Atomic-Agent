@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RunTurnResult } from "../../agent/agent-loop.js";
 import type { AgentLoopEvent } from "../../agent/agent-contract.js";
 import type { FusionWorkerMeta } from "../../session/fusion-worker-session.js";
@@ -6,6 +6,7 @@ import { createEmptySessionState } from "../../session/session-state.js";
 import { FUSION_WORKER_ID_PREFIX } from "../../session/fusion-worker-session.js";
 import type { FusionEscalationTarget } from "../../llm/run-mode/index.js";
 import { runWorkerTasks, type WorkerRunnerDeps } from "./worker-runner.js";
+import { FanoutPathTracker } from "./critical-path.js";
 import type { EscalationComplete } from "./escalation.js";
 import type { DelegateTask } from "./delegate-args.js";
 
@@ -116,4 +117,33 @@ describe("worker turn origin (ATO-1669)", () => {
     });
     expect(h.seen.map((s) => s.origin)).toEqual(["fusion", "fusion"]);
   });
+});
+
+it.each([true, false])("counts only served time across the original and replacement (replacement served: %s)", async replacementServed => {
+  const { deps } = harness();
+  const runTurn = deps.runTurn;
+  let now = 1000;
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+  try {
+    deps.runTurn = async (session, message, options) => {
+      const replacement = options.providerId === "cloud";
+      now += replacement ? 700 : 100;
+      if (!replacement || replacementServed) sameStep(options.eventHook, 0);
+      now += 200;
+      return runTurn(session, message, options);
+    };
+    const rows = await runWorkerTasks(deps, {
+      ...BASE, tasks: TASK, signal: new AbortController().signal,
+      escalation: { target: TARGET, pricing: PRICING },
+    });
+    expect(rows[0]).toMatchObject({ queuedMs: 100, durationMs: 1200, escalationRerun: { providerId: "cloud" } });
+    const tracker = new FanoutPathTracker(new Map());
+    tracker.record(rows, 1000, now, () => true);
+    const expected = replacementServed ? 400 : 200;
+    expect(tracker.report(1)).toEqual({
+      critical: { path: ["t0"], ms: expected }, totalWorkMs: expected, idleLocalSlotMs: null,
+    });
+  } finally {
+    clock.mockRestore();
+  }
 });
