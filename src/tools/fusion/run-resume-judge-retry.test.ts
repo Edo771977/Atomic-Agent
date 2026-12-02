@@ -11,6 +11,7 @@ import { createEmptySessionState } from "../../session/session-state.js";
 import { StructuredLogger } from "../../tracing/structured-logger.js";
 import { buildFusionDelegateTool, type FusionDelegateDeps } from "./fusion-delegate.js";
 import { FusionRunStore, type FusionRunCheckpoint } from "./run-checkpoint.js";
+import type { FileDiffStat } from "./worker-diffstats.js";
 import { planResume } from "./run-resume.js";
 
 /**
@@ -57,10 +58,14 @@ describe("a judge retry keeps the first attempt's files in the checkpoint (ATO-2
     const store = new FusionRunStore({ dir: runsDir });
     // The run completes and its file is removed: keep what it last wrote.
     let last: FusionRunCheckpoint | undefined;
+    const savedLists: FileDiffStat[][] = [];
     const write = store.write.bind(store);
     store.write = (checkpoint) => {
       last = JSON.parse(JSON.stringify(checkpoint)) as FusionRunCheckpoint;
-      return write(checkpoint);
+      const warning = write(checkpoint);
+      const files = store.load(checkpoint.runId)?.tasks[0]?.result?.diffstats;
+      if (files) savedLists.push(files);
+      return warning;
     };
     let judged = 0;
     let attempt = 0;
@@ -135,6 +140,9 @@ describe("a judge retry keeps the first attempt's files in the checkpoint (ATO-2
     ];
     expect(attempt).toBe(2);
     expect(result.details.diffstats).toEqual(both);
+    const afterSecond = savedLists.filter(files => files.some(f => f.path === "b.txt"));
+    expect(afterSecond.length).toBeGreaterThan(0);
+    for (const files of afterSecond) expect(files).toEqual(both);
     // The row as a restart would read it, and what the resume reports.
     expect(last?.tasks.find((t) => t.id === "t")?.result?.diffstats).toEqual(both);
     expect(planResume(last!, [], { sessionId: "s-p", birthId: "test-birth", workingDir: dir }).carried[0]?.diffstats).toEqual(both);

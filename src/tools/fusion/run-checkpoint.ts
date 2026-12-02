@@ -1,4 +1,4 @@
-import { projectDiffStats, readStoredDiffStats, type FileDiffStat } from "./worker-diffstats.js";
+import { projectDiffStats, readStoredDiffStats, sumDiffStats, type FileDiffStat } from "./worker-diffstats.js";
 import {
   chmodSync,
   existsSync,
@@ -598,6 +598,9 @@ export class FusionRunStore {
 export class FusionRunRecorder {
   private ended = false;
   private warning: string | undefined;
+  /** Completed attempts before the current judge pass, held fixed across its state writes. */
+  private priorFileObservations = new Map<string, readonly FileDiffStat[]>();
+
   /** The task tree's parent links (ATO-1320); absent without a tree. */
   private parentOf: ((taskId: string) => string | undefined) | undefined;
 
@@ -681,7 +684,10 @@ export class FusionRunRecorder {
       return;
     }
     const changes = result.changes ?? [];
-    const diffstats = this.checkpoint.observationBirthId ? projectDiffStats(result.diffstats ?? [], this.checkpoint.workingDir) : [];
+    const previous = this.priorFileObservations.get(result.id);
+    const diffstats = this.checkpoint.observationBirthId
+      ? projectDiffStats(previous ? sumDiffStats([{ diffstats: previous }, result]) : result.diffstats ?? [], this.checkpoint.workingDir)
+      : [];
     const artifactManifest = result.artifactManifest === undefined ? undefined : storedArtifactManifest(result.artifactManifest);
     const shellRan = result.shellRan === true ||
       Object.keys(result.tools.byTool).some((tool) => UNTRACKED_WRITE_TOOLS.has(tool));
@@ -709,15 +715,14 @@ export class FusionRunRecorder {
     this.flush();
   }
 
-  /** Report metadata on a settled row; the individual attempts were already charged. */
-  recordFiles(taskId: string, observations: readonly FileDiffStat[]): void {
-    if (this.ended) return;
-    const result = this.checkpoint.tasks.find(task => task.id === taskId)?.result;
-    if (result === undefined) return;
-    const diffstats = this.checkpoint.observationBirthId ? projectDiffStats(observations, this.checkpoint.workingDir) : [];
-    if (diffstats.length) result.diffstats = diffstats;
-    else delete result.diffstats;
-    this.flush();
+  /** Every durable write during the retry includes the earlier observations atomically. */
+  async recordRetry<T>(
+    earlier: readonly WorkerTaskResult[], perform: () => Promise<T>,
+  ): Promise<T> {
+    const before = this.priorFileObservations;
+    this.priorFileObservations = new Map(earlier.map(row => [row.id, row.diffstats ?? []]));
+    try { return await perform(); }
+    finally { this.priorFileObservations = before; }
   }
 
   /** Final evidence augments an existing row without charging its spend twice. */

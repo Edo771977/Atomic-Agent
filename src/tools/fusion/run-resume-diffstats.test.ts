@@ -97,16 +97,21 @@ describe("changed files survive a resume (ATO-1756)", () => {
     expect(sumDiffStats(plan.carried)).toEqual(files);
   });
 
-  it("updates only observations on a settled row, without a second charge or settling another task", () => {
+  it("preserves earlier counts and spend exactly once across repeated retry state writes", async () => {
     const store = new FusionRunStore({ dir, probe: deadProbe });
     const recorder = start(store);
-    const observed = [{ path: "b.md", added: 3, removed: 1 }];
-    recorder.recordTask(row("t1", { status: "failed" }), 0.25);
-    recorder.recordFiles("t1", observed);
-    recorder.recordFiles("t2", observed);
+    const earlier = row("t1", { diffstats: [{ path: "b.md", added: 2, removed: 1 }] });
+    const again = row("t1", { status: "failed", diffstats: [{ path: "b.md", added: 3, removed: 1 }] });
+    recorder.recordTask(earlier, 0.1);
+    await recorder.recordRetry([earlier], async () => {
+      recorder.recordTask(again, 0.15);
+      recorder.recordTask({ ...again, notes: ["rechecked"] });
+    });
     const saved = store.load(recorder.runId)!;
     expect(saved.spentUsd).toBe(0.25);
-    expect(saved.tasks[0]?.result).toMatchObject({ status: "failed", costUsd: 0.25, diffstats: observed });
+    expect(saved.tasks[0]?.result).toMatchObject({
+      status: "failed", notes: ["rechecked"], diffstats: [{ path: "b.md", added: 5, removed: 2 }],
+    });
     expect(saved.tasks[1]?.result).toBeUndefined();
   });
 

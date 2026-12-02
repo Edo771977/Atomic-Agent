@@ -3405,7 +3405,7 @@ export function buildFusionDelegateTool(
             // workspace while another pass may follow.
             for (const id of retryIds) gateState.verdicts.delete(id);
             reviewPass = pass;
-            const retried = await expandWave(
+            const retry = async () => expandWave(
               retryTasks,
               await runTasks(
                 retryTasks,
@@ -3417,11 +3417,11 @@ export function buildFusionDelegateTool(
                 true,
               ),
             );
+            const retried = run ? await run.recordRetry(results.filter(r => retryIds.has(r.id)), retry) : await retry();
             const merged = results.map((original) => {
               const again = retried.find((r) => r.id === original.id);
               if (!again) return original;
               const diffstats = sumDiffStats([original, again]);
-              run?.recordFiles(again.id, diffstats);
               return diffstats.length ? { ...again, diffstats } : again;
             });
             // The retried rows, and any task the retry's merges made stale.
