@@ -95,7 +95,10 @@ function harness(providers: Record<string, LlmProvider>, refused: BuiltSpecs["re
             supportsRequestBudget: provider.supportsRequestBudget ?? true,
             async complete(request) {
               request.beforeSend?.();
-              const body = { model: modelId, max_tokens: request.maxTokens };
+              const body = {
+                model: modelId, max_tokens: request.maxTokens,
+                messages: [{ role: "user", content: request.prompt }],
+              };
               request.requestBudget?.beforeSend(body);
               return provider.complete(request);
             },
@@ -310,6 +313,40 @@ describe("Council peer stages", () => {
     expect(report.rankings.every((ranking: { ranker: string; order: string[] }) => !ranking.order.includes(ranking.ranker))).toBe(true);
     expect(report.chairman).toEqual({ model: "judge:j", text: "final" });
   });
+  it.each([
+    { title: "multibyte member prompt", question: "界".repeat(8000), stages: [], maxUsd: "1.25", seats: "or:a,or:b" },
+    { title: "ranker and chairman frames", question: "q", stages: ["--rank", "--chairman", "judge:j"], maxUsd: "4", seats: "or:a*2,or:b" },
+  ])("rejects a $title bound before building or sending", async ({ question, stages, maxUsd, seats }) => {
+    const seen: CompletionRequest[] = [];
+    const h = harness({ "or:a": model("A", seen), "or:b": model("B", seen), "judge:j": model("judge", seen) });
+    const original = h.deps.config;
+    h.deps.config = {
+      ...original,
+      llm: { ...original.llm!, providers: original.llm!.providers.map(entry => ({
+        ...entry,
+        ...(entry.userModels === undefined ? {} : { userModels: entry.userModels.map(model => ({
+          ...model, contextWindow: 1000, pricing: { input: 100, output: 0 },
+        })) }),
+      })) },
+    };
+    expect(await runModelsCouncil([question, "--models", seats, "--judge", "judge:j",
+      ...stages, "--consent", "--max-usd", maxUsd], h.deps)).toBe(1);
+    expect(h.asked).toEqual([]);
+    expect(seen).toEqual([]);
+    expect(h.err.join("")).toContain("nothing was sent");
+  });
+
+  it("admits every planned stage when --max-usd equals the quoted ceiling", async () => {
+    const seen: CompletionRequest[] = [];
+    const h = harness({ "or:a": model("A", seen), "or:b": model("B", seen), "judge:j": model("judge", seen) });
+    expect(await runModelsCouncil([...request, "--dry-run", "--json"], h.deps)).toBe(0);
+    const { forecast } = JSON.parse(h.out[0]!);
+    expect(forecast.typicalUsd).toBeLessThan(forecast.maxUsd);
+    expect(h.asked).toEqual([]);
+    expect(await runModelsCouncil([...request, "--consent", "--max-usd", String(forecast.maxUsd)], h.deps)).toBe(0);
+    expect(seen).toHaveLength(8);
+  });
+
   it("uses the same physical cap for peer reviews and synthesis after the members settle", async () => {
     const seen: CompletionRequest[] = [];
     const billed = (name: string) => fakeProvider(name, "native_tools", async (call) => {

@@ -8,6 +8,7 @@ import {
   runWithProviderPolicy,
 } from "../llm/provider-policy.js";
 import {
+  COUNCIL_MAX_PROMPT_CHARS,
   councilMembers,
   councilOverBudget,
   describeCouncilCost,
@@ -27,7 +28,6 @@ import {
   attestCouncilHandle,
   completeCouncil,
   COUNCIL_BUDGET_OWNER,
-  COUNCIL_MAX_PROMPT_CHARS,
   CouncilAdmissionError,
   councilLeg,
   councilLegPrice,

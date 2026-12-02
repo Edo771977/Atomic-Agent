@@ -48,7 +48,9 @@ const PROMPT_FRAME_CHARS = 1_500;
 const MIN_ANSWER_CHARS = 500;
 
 /** One request of the council. May throw; a throw counts as that call failing. */
+export type CouncilStage = "answer" | "judge" | "rank" | "chairman";
 export interface CouncilCall {
+  stage: CouncilStage;
   spec: string;
   prompt: string;
   maxTokens: number;
@@ -141,6 +143,7 @@ export async function runCouncil(options: RunCouncilOptions): Promise<CouncilRep
       let ok = false;
       try {
         const text = await complete({
+          stage: "answer",
           spec: seat.spec,
           prompt,
           maxTokens: COUNCIL_ANSWER_MAX_TOKENS,
@@ -179,6 +182,7 @@ export async function runCouncil(options: RunCouncilOptions): Promise<CouncilRep
   const judging = (async () => {
     try {
       const reply = await complete({
+        stage: "judge",
         spec: judge,
         prompt: buildCouncilPrompt(question, members, judgeBudget),
         maxTokens: COUNCIL_JUDGE_MAX_TOKENS,
@@ -195,6 +199,7 @@ export async function runCouncil(options: RunCouncilOptions): Promise<CouncilRep
           const ballot = rankBallot(member.model, members);
           try {
             const reply = await complete({
+              stage: "rank",
               spec: bySeat.get(member.model)?.spec ?? member.model,
               prompt: buildRankPrompt(question, ballot, rankBudget),
               maxTokens: COUNCIL_RANK_MAX_TOKENS,
@@ -230,6 +235,7 @@ export async function runCouncil(options: RunCouncilOptions): Promise<CouncilRep
     );
     try {
       const text = await complete({
+        stage: "chairman",
         spec: chairman,
         prompt: buildChairmanPrompt({
           question,

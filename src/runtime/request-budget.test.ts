@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { requestBodyInputTokens } from "../llm/provider/request-body-tokens.js";
 import { createRequestBudgetScope } from "./request-budget.js";
 import { createDailySpendBudget } from "./daily-spend-budget.js";
 import { DailySpendStore } from "../session/daily-spend.js";
@@ -40,6 +41,26 @@ describe("request budget scope", () => {
       catch (error) { return (error as Error).message; }
     });
     expect(outcomes).toEqual(["ok", "ok", "ok"]);
+  });
+
+  it("rejects a prepared body beyond the declared input ceiling without settling spend", () => {
+    const budget = new FusionTurnBudget();
+    budget.begin("p", 0, { usd: 2 });
+    const request = { sessionId: "p", prompt: "hi", maxTokens: 1024 };
+    const body = { model: "m", max_tokens: 1024, messages: [{ role: "user", content: "界".repeat(8000) }] };
+    const maximumInputTokens = requestBodyInputTokens(Buffer.byteLength(JSON.stringify(body), "utf8"));
+    const refused = createRequestBudgetScope(budget, request, provider, entry, model, undefined, {
+      maximumInputTokens: maximumInputTokens - 1,
+    })!;
+    expect(() => refused.beforeSend({ ...body })).toThrow(/declared input ceiling/);
+    refused.finish();
+    expect(spent(budget)).toBe(0);
+    const admitted = createRequestBudgetScope(budget, request, provider, entry, model, undefined, {
+      maximumInputTokens,
+    })!;
+    expect(() => admitted.beforeSend({ ...body })).not.toThrow();
+    admitted.finish();
+    expect(spent(budget)).toBeGreaterThan(0);
   });
 
   it("estimates about one input token per character of a 3-byte CJK prompt", () => {

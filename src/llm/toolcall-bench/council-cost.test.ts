@@ -26,6 +26,19 @@ describe("forecastCouncilCost (ATO-2432)", () => {
     expect(forecast.maxUsd).toBeCloseTo(0.3648);
   });
 
+  it("prices the accepted JSON envelopes and the effective caps of every stage", () => {
+    const forecast = forecastCouncilCost({
+      question: "界".repeat(8000), seats: seats("or:a*3"), judge: "or:a", chairman: "or:a", rank: true,
+      priceOf: () => ({ kind: "priced", contextWindow: 1000, pricing: { input: 100, output: 100 } }),
+    });
+    const answerInput = Math.ceil((8_000 * 6 + 4_096) / 3) + 1_024;
+    const reviewInput = Math.ceil((48_000 * 6 + 4_096) / 3) + 1_024;
+    const ceiling = (3 * answerInput + 5 * reviewInput + 8 * 1000) * 100 / 1_000_000;
+    expect(forecast.calls).toBe(8);
+    expect(forecast.maxUsd).toBeCloseTo(ceiling, 8);
+    expect(forecast.typicalUsd).toBeLessThan(ceiling);
+  });
+
   it("counts every stage: 3 answers, judge, 3 rankers, chairman", () => {
     const f = forecastCouncilCost({ question: "q", seats: seats("or:a*3"), judge: "or:a", chairman: "or:a", rank: true, priceOf });
     expect(f.calls).toBe(8);
@@ -45,7 +58,7 @@ describe("forecastCouncilCost (ATO-2432)", () => {
     expect(local.free).toEqual(["local"]);
     const mixed = forecastCouncilCost({ question: "q", seats: seats("local,odd"), judge: "local", chairman: "local", rank: true, priceOf });
     expect(mixed.unpriced).toEqual(["odd"]);
-    expect(describeCouncilCost(mixed)).toBe("Up to 4 requests, estimated ceiling $0.00 (free: local; price unknown: odd)");
+    expect(describeCouncilCost(mixed)).toBe("Up to 4 requests, typical estimate $0.00, conservative ceiling $0.00 (free: local; price unknown: odd)");
   });
 
   it("a local seat makes the cloud part smaller than three cloud seats", () => {
@@ -62,10 +75,10 @@ describe("forecastCouncilCost (ATO-2432)", () => {
   });
 
   it("refuses unpriced seats under a limit, naming them; free seats do not count", () => {
-    expect(councilOverBudget({ calls: 2, maxUsd: 0, free: [], unpriced: ["x"] }, 0.1)).toBe(
+    expect(councilOverBudget({ calls: 2, typicalUsd: 0, maxUsd: 0, free: [], unpriced: ["x"] }, 0.1)).toBe(
       "the price of x is unknown, so this council cannot be kept under the $0.10 limit; nothing was sent",
     );
-    expect(councilOverBudget({ calls: 2, maxUsd: 0, free: [], unpriced: ["x"] }, undefined)).toBeNull();
+    expect(councilOverBudget({ calls: 2, typicalUsd: 0, maxUsd: 0, free: [], unpriced: ["x"] }, undefined)).toBeNull();
     const local = forecastCouncilCost({ question: "q", seats: seats("local*3"), judge: "local", chairman: "local", rank: true, priceOf });
     expect(councilOverBudget(local, 0.1)).toBeNull();
   });

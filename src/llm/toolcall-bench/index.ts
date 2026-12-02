@@ -65,6 +65,8 @@ export {
   type RunCouncilOptions,
 } from "./run-council.js";
 export {
+  COUNCIL_MAX_PROMPT_CHARS,
+  councilMaximumInputTokens,
   councilOverBudget,
   describeCouncilCost,
   forecastCouncilCost,

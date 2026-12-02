@@ -11,7 +11,7 @@ import { isLoopbackHost, isOfflineNetwork } from "../llm/offline-network.js";
 import { assertProviderAllowed, hasProjectConstraints, providerEndpointOf } from "../llm/provider-policy.js";
 import { isPrivacyShieldEnabledForRequest, withFreshPrivacyVault } from "../privacy/index.js";
 import { verifiablePricing, verifiedAdmissionPricing } from "../runtime/link-spend-billing.js";
-import { type CouncilCall, type CouncilPrice } from "../llm/toolcall-bench/index.js";
+import { COUNCIL_MAX_PROMPT_CHARS, councilMaximumInputTokens, type CouncilCall, type CouncilPrice } from "../llm/toolcall-bench/index.js";
 import { createRequestBudgetScope } from "../runtime/request-budget.js";
 import { resolveModelPricingFor } from "../runtime/resolve-model-pricing.js";
 import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
@@ -19,7 +19,6 @@ import type { FusionTurnBudget } from "../tools/fusion/turn-budget.js";
 import { TurnBudgetExhaustedError } from "../llm/reliability/turn-budget-error.js";
 import type { ModelSpec } from "./models-bench-providers.js";
 
-export const COUNCIL_MAX_PROMPT_CHARS = 48_000;
 const MAX_CALL_MS = 30_000;
 export const COUNCIL_BUDGET_OWNER = "models-council";
 
@@ -90,6 +89,7 @@ export function councilLegPrice(leg: CouncilLeg): CouncilPrice {
   return {
     kind: "priced",
     contextWindow: leg.model.contextWindow,
+    ...(leg.entry.maxOutputTokens === undefined ? {} : { maxOutputTokens: leg.entry.maxOutputTokens }),
     pricing: {
       input: largestRate(pricing.input, pricing.cacheRead, pricing.cacheWrite,
         pricing.longContext?.input, pricing.longContext?.cacheRead, pricing.longContext?.cacheWrite) * multiplier,
@@ -122,6 +122,7 @@ export async function completeCouncil(
   let attempted = false;
   const scope = createRequestBudgetScope(budget, request, provider, leg.entry, leg.model, undefined, {
     minimumInputTokens: leg.model.contextWindow,
+    maximumInputTokens: councilMaximumInputTokens(call.stage, call.prompt.length, leg.model.contextWindow),
   });
   if (scope?.mode !== "hard") {
     scope?.finish();
