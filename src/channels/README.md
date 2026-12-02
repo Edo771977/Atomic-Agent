@@ -40,3 +40,5 @@ Read docs/adapters.md for Telegram/Discord/Swarm changes; ../approval/AGENTS.md 
 The B5b WhatsApp Web channel (#1672) is deferred: Baileys/protobufjs add install hooks, inbound text is unframed, and auth/QR paths are outside the protected inventories. No dependency or runtime/turn-controller change is imported. [B5 review](../../docs/reviews/b5b-whatsapp.md).
 
 [Linear admission](linear/README.md) (W22.1/#1840) is a partial pure verifier, not a registered adapter. It opens no listener, reads no credential, starts no turn and publishes nothing. Activation remains held pending session/taint, credential, policy/egress and local-human publication gates.
+
+[Session grant offers](./approval-session-grants.ts) share their scope labels across Telegram, Discord, Slack and Teams. [Grant context](./approval-grant-context.ts) checks the pending request, session birth and current route.
