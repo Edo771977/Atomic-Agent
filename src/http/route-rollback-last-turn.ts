@@ -1,5 +1,6 @@
-import { releasePrivacyVault } from "../privacy/index.js";
-import { planLastTurnRollback, type LastTurnRollbackOptions } from "../session/session-truncate.js";
+import { replyRevision } from "../session/reply-version-store.js";
+import { lockedReplyEdit, missingReplySession, replyAccessible } from "./route-reply-versions.js";
+import type { LastTurnRollbackOptions } from "../session/session-truncate.js";
 import { openaiError } from "./openai-errors.js";
 import { readJsonBody, sendError, sendJson, type HttpHandler } from "./request-context.js";
 
@@ -42,6 +43,9 @@ const REFUSAL_MESSAGES: Record<string, string> = {
 export function createRollbackLastTurnHandler(): HttpHandler {
   return async (req, res, ctx) => {
     const id = ctx.params.id ?? "";
+    const session = ctx.runtime.sessionStore.load(id);
+    if (!session || !replyAccessible(ctx, session)) return missingReplySession(res);
+    const revision = replyRevision(session);
     const options: LastTurnRollbackOptions = {};
     try {
       const body = (await readJsonBody<unknown>(req)) as
@@ -69,27 +73,12 @@ export function createRollbackLastTurnHandler(): HttpHandler {
       sendError(res, 400, openaiError(`Invalid JSON: ${err instanceof Error ? err.message : String(err)}`));
       return;
     }
-    const session = ctx.runtime.sessionStore.load(id);
-    if (!session) {
-      sendError(res, 404, openaiError(`session not found: ${id}`, "invalid_request_error", null, "session_not_found"));
-      return;
-    }
-    // This process's turn, or one another process on the same state dir runs (the store's live statuses).
-    const plan = ctx.runtime.turnController.isBusy(id)
-      ? ({ ok: false, code: "turn_in_progress" } as const)
-      : planLastTurnRollback(session, options);
+    const plan = await lockedReplyEdit(ctx, id, { kind: "rollback", options, revision });
     if (!plan.ok) {
+      if (plan.code === "unavailable") return missingReplySession(res);
       sendError(res, 409, openaiError(REFUSAL_MESSAGES[plan.code] ?? plan.code, "invalid_request_error", null, plan.code));
       return;
     }
-    // Stop a compaction the person started on this chat: it would summarise
-    // the turn being removed. A background rolling summary needs no stop: it
-    // reloads the session and checks its boundary before it saves.
-    ctx.runtime.cancelSessionCompaction(id);
-    ctx.runtime.sessionStore.save(plan.state);
-    releasePrivacyVault(id);
-    // A stopped turn keeps its resume marker; the turn it points at is gone.
-    ctx.runtime.sessionStore.clearTurnProgress(id);
     sendJson(res, 200, { id, text: plan.text });
   };
 }

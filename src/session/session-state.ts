@@ -474,6 +474,12 @@ export function incrementTurnCount(state: SessionState): SessionState {
  * next turn begins.
  */
 export function stripEphemeral(state: SessionState): SessionState {
+  if (Object.hasOwn(state, "previousReplies") || Object.hasOwn(state, "messageBranches")) {
+    const current = { ...state };
+    Reflect.deleteProperty(current, "previousReplies");
+    Reflect.deleteProperty(current, "messageBranches");
+    return stripEphemeral(current);
+  }
   if (state.projectProblem !== undefined || (state.projectRef !== undefined && state.project !== undefined)) {
     // Issue #109: a referenced project lives in its folder store.
     const { projectProblem: _pp, ...kept } = state;

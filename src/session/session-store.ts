@@ -1,3 +1,4 @@
+import { editStoredReplies, listStoredReplies, type ReplyEdit, type ReplyEditResult, type ReplyListing } from "./reply-version-store.js";
 import type Database from "better-sqlite3";
 import { Database as DatabaseCtor } from "../native/load-better-sqlite3.js";
 import { mkdirSync } from "node:fs";
@@ -741,6 +742,30 @@ export class SessionStore {
   /** Visibility and transcript are read from one snapshot under the frontend's turn lock. */
   loadHeadlessResume(id: string): SessionState | null {
     return this.db.transaction(() => this.isSessionSearchable(id) && !this.isArchived(id) ? this.load(id) : null)();
+  }
+
+  listReplyVersions(id: string, allowed: (state: SessionState) => boolean): ReplyListing | null {
+    return this.db.transaction(() => {
+      if (!this.isSessionSearchable(id) || this.isArchived(id)) return null;
+      const state = this.load(id);
+      if (!state || isIncognitoSession(state) || sessionBirthId(state) === "legacy" || !allowed(state)) return null;
+      return listStoredReplies(this.db, state);
+    })();
+  }
+
+  editReplyVersions(id: string, allowed: (state: SessionState) => boolean, edit: ReplyEdit): ReplyEditResult {
+    return this.inWriteTransaction<ReplyEditResult>(() => {
+      const current = this.load(id);
+      if (!current || !allowed(current)) return { ok: false, code: "unavailable" };
+      if (LIVE_STATUSES.has(current.status) || this.liveTurnElsewhere(id)) return { ok: false, code: "turn_in_progress" };
+      const retain = !isIncognitoSession(current) && sessionBirthId(current) !== "legacy"
+        && this.isSessionSearchable(id) && !this.isArchived(id);
+      const result = editStoredReplies(this.db, current, edit, retain);
+      if (!result.ok) return result;
+      if (!this.write(result.state, false, true)) throw ROLLBACK;
+      this.clearTurnProgress(id);
+      return { ok: true, text: result.text };
+    }, { ok: false, code: "version_changed" });
   }
 
   /** Never commit a copy after another connection hides, deletes or takes its source. */

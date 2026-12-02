@@ -32,6 +32,9 @@ export function normalizeSessionState(raw: unknown): SessionState {
     metadata: s.metadata ?? {},
     lastError: s.lastError ?? null,
   };
+  // Upstream embedded variants are untrusted import data; the fork owns its normalized tables.
+  Reflect.deleteProperty(normalized, "previousReplies");
+  Reflect.deleteProperty(normalized, "messageBranches");
   if (normalized.compaction && !validSessionCompaction(normalized)) {
     delete normalized.compaction;
     normalized.compactionWarning = "Ignored an invalid context compaction checkpoint.";
