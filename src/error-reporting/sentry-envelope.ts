@@ -1,6 +1,7 @@
 import { isFailureOwner } from "./failure-owner.js";
 import { randomUUID } from "node:crypto";
 
+import { isUpstreamReason } from "./upstream-error-detail.js";
 import { copySocketTags } from "./socket-error.js";
 import type { ParsedSentryDsn } from "./sentry-config.js";
 import type { ScrubbedErrorEvent, SentryStackFrame } from "./error-scrubber.js";
@@ -49,11 +50,17 @@ export interface BuiltEnvelope {
  *   - only the allowlisted scalar fields from {@link ScrubbedErrorEvent}
  *     become tags.
  */
+export function buildEnvelope(dsn: ParsedSentryDsn, ev: ScrubbedErrorEvent, meta: EnvelopeMeta): BuiltEnvelope;
+export function buildEnvelope(dsn: ParsedSentryDsn, ev: ScrubbedErrorEvent, meta: EnvelopeMeta, admit: (fingerprint: readonly string[]) => boolean): BuiltEnvelope | undefined;
 export function buildEnvelope(
   dsn: ParsedSentryDsn,
   ev: ScrubbedErrorEvent,
   meta: EnvelopeMeta,
-): BuiltEnvelope {
+  admit?: (fingerprint: readonly string[]) => boolean,
+): BuiltEnvelope | undefined {
+  const reason = ev.upstreamReason;
+  const fingerprint = fingerprintWithReason(ev, reason);
+  if (admit && !admit(fingerprint)) return undefined;
   const eventId = randomUUID().replace(/-/g, "");
   const timestamp = Date.now() / 1000;
 
@@ -84,13 +91,15 @@ export function buildEnvelope(
   if (ev.upstreamErrorType) {
     tags.upstream_error_type = ev.upstreamErrorType;
   }
-  // ATO-1673: what was refused, as fixed words. Tags only: the
-  // fingerprint keeps the shape it has, so no live issue re-groups.
-  if (ev.upstreamReason) tags.upstream_reason = ev.upstreamReason;
+  // ATO-1673: what was refused, as fixed words. ATO-1687: the reason is
+  // also a fingerprint element (see `buildFingerprint`); param and code
+  // stay tags only.
+  if (isUpstreamReason(reason)) tags.upstream_reason = reason;
   if (ev.upstreamErrorParam) tags.upstream_error_param = ev.upstreamErrorParam;
   if (ev.upstreamErrorCode) tags.upstream_error_code = ev.upstreamErrorCode;
   // ATO-2419: person / ours / provider / unknown. Tag only.
-  if (isFailureOwner(ev.failureOwner)) tags.failure_owner = ev.failureOwner;
+  const owner = ev.failureOwner;
+  if (isFailureOwner(owner)) tags.failure_owner = owner;
   // Context tags never re-group issues: they stay out of the fingerprint.
   if (ev.llmFailureTags) Object.assign(tags, ev.llmFailureTags);
   if (ev.cliFailureTags) Object.assign(tags, ev.cliFailureTags);
@@ -106,7 +115,7 @@ export function buildEnvelope(
     // Anonymous id only; `ip_address: null` opts out of IP collection.
     user: { id: meta.installId, ip_address: null },
     tags,
-    fingerprint: buildFingerprint(ev),
+    fingerprint,
     exception: {
       values: [
         {
@@ -136,6 +145,10 @@ export function buildEnvelope(
  * (`sentry-rate-limit.ts`) counts "identical" by exactly this array.
  */
 export function buildFingerprint(ev: ScrubbedErrorEvent): string[] {
+  return fingerprintWithReason(ev, ev.upstreamReason);
+}
+
+function fingerprintWithReason(ev: ScrubbedErrorEvent, reason: unknown): string[] {
   // `frames[0]` is the innermost frame (V8 lists the throw site first),
   // i.e. where the failure actually originated. `.at(-1)` would instead
   // pick the outermost caller (e.g. the TUI's turn entry point), which is
@@ -174,12 +187,24 @@ export function buildFingerprint(ev: ScrubbedErrorEvent): string[] {
   // argument does NOT hold for `httpStatus`, which is already live on
   // every transport issue — putting it here re-groups all of them, so
   // it is deliberately left out. See the follow-up note in the PR.
+  //
+  // ATO-1687: `upstreamReason` follows the same rule, for the same
+  // reason one level down. Cloud providers send the same
+  // `invalid_request_error` type (or none) for no credit (402,
+  // `out_of_credit`), a wrong model id (404, `model_not_found`) and a
+  // malformed request of ours (400, `tool_result_missing`, ...), so all
+  // of them shared one issue. The reason is a fixed word read on this machine
+  // (`upstream-error-detail.ts`), so the split stays bounded. Spread like
+  // the type: an event without a reason keeps its fingerprint element
+  // for element. `upstreamErrorParam` and `upstreamErrorCode` stay tags
+  // only; they are finer than an issue should be.
   return [
     "{{ default }}",
     ev.errorType,
     ev.category ?? "",
     discriminatorOf(ev),
     ...(ev.upstreamErrorType !== undefined ? [ev.upstreamErrorType] : []),
+    ...(isUpstreamReason(reason) ? [reason] : []),
     topFrame,
   ];
 }

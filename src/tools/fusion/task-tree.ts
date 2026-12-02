@@ -1,5 +1,6 @@
 import type { CompletionUsage } from "../../llm/provider/completion-types.js";
 import type { DelegateContract } from "./contract.js";
+import { sumDiffStats } from "./worker-diffstats.js";
 import {
   completedWaveNotes,
   contractForWave,
@@ -463,6 +464,8 @@ const PROPOSING_STATUSES: ReadonlySet<WorkerTaskStatus> = new Set([
 ]);
 
 export interface ExpandSplitsDeps {
+  /** Optional timing observer for the child dependency graph and its join. */
+  observeSplit?: (parent: string, children: readonly string[], dependencies: ReadonlyMap<string, readonly string[]>) => () => void;
   tree: TaskTreeState;
   workingDir: string;
   /** The fan-out's own contract; its `inputs` stay protected for every child. */
@@ -619,6 +622,7 @@ async function runChildTasks(
     children.map((t) => t.id),
     contract,
   );
+  const finishTiming = deps.observeSplit?.(parent.id, children.map(child => child.id), plan.dependencies);
   const finished = new Map<string, WorkerTaskResult>();
   const warnings: string[] = plan.cycle === undefined ? [] : [plan.cycle];
   for (const wave of plan.waves) {
@@ -634,6 +638,7 @@ async function runChildTasks(
     const expanded = await expandSplits(waveTasks, ran, deps);
     for (const r of expanded) finished.set(r.id, r);
   }
+  finishTiming?.();
   let rows = children.flatMap((t) => {
     const r = finished.get(t.id);
     return r === undefined ? [] : [r];
@@ -688,6 +693,7 @@ async function closeParent(
   const usage = sumUsage([row, ...children]);
   const billing = sumWorkerBilling([row, ...children]);
   const { error: _parentError, billing: _parentBilling, ...parentRow } = row;
+  const diffstats = sumDiffStats([row, ...children]);
   let closed: WorkerTaskResult = {
     ...parentRow,
     status,
@@ -702,6 +708,7 @@ async function closeParent(
     ...([row, ...children].some((r) => r.shellRan === true) ? { shellRan: true as const } : {}),
     ...(usage === undefined ? {} : { usage }),
     ...(billing === undefined ? {} : { billing }),
+    ...(diffstats.length === 0 ? {} : { diffstats }),
     notes: [
       ...(row.notes ?? []).filter((n) => !FILE_CHECK_NOTE.test(n)),
       `split into ${children.length} subtasks: ${children.map((c) => `${c.id} ${c.status}`).join(", ")}`,

@@ -22,6 +22,7 @@ import {
   type DailySpendStore,
 } from "../../session/daily-spend.js";
 import type { UsageHistoryStore } from "../../session/usage-history.js";
+import type { UsageHistoryPermit } from "../usage-history-privacy.js";
 import { DailySpendLimitError } from "../../llm/reliability/spend-limit-error.js";
 import { isLocalServerUrl } from "../../llm/provider/openai/local-server-url.js";
 import { linkSpendBilling, verifiedAdmissionPricing } from "../link-spend-billing.js";
@@ -30,7 +31,7 @@ import { createRequestBudgetScope } from "../request-budget.js";
 import { createDailySpendBudget } from "../daily-spend-budget.js";
 import type { RequestBudgetNotices } from "../request-budget-notices.js";
 import type { RequestBudgetScope } from "../request-budget.js";
-import type { CompletionRequest } from "../../llm/provider/completion-types.js";
+import type { CompletionRequest, CompletionServerKind } from "../../llm/provider/completion-types.js";
 import type { FusionTurnBudget } from "../../tools/fusion/turn-budget.js";
 import { LearnedContextWindows } from "../learned-context-windows.js";
 import { isOllamaEntry, readOllamaContextWindow } from "../../llm/provider/ollama/ollama-context-window.js";
@@ -443,17 +444,17 @@ export function connectRuntimeFallback(
     /** Today's spend over every session, and the daily ceiling's source (ATO-649). */
     dailySpend?: DailySpendStore;
     /** Tokens and spend per day and model, for `atomic-agent usage` (ATO-2352). */
-    usageHistory?: Pick<UsageHistoryStore, "record">;
+    usageHistory?: Pick<UsageHistoryStore, "record"> & Partial<Pick<UsageHistoryStore, "contextFor">>;
     /** Fail closed when no ordinary owning session is known. */
-    captureUsageHistory?: (sessionId: string | undefined) => (() => boolean) | undefined;
+    captureUsageHistory?: (sessionId: string | undefined) => UsageHistoryPermit | undefined;
     resolveModelPricing: RuntimeModelContext["resolveModelPricing"];
     resolveCatalogContextWindow?: RuntimeModelContext["resolveCatalogContextWindow"];
     turnBudget?: FusionTurnBudget;
     budgetNotices?: RequestBudgetNotices;
     /** Per-folder provider constraints at the seam (issue #33). */
     providerPolicy?: FallbackSeamDeps["providerPolicy"];
-    /** Builds a pinned provider's per-turn model copy (ATO-1148). */
-    providerRegistry?: Pick<ProviderRegistry, "modelVariant">;
+    /** Builds pinned model copies and exposes the entry kind of loaded handles. */
+    providerRegistry?: Pick<ProviderRegistry, "modelVariant"> & Partial<Pick<ProviderRegistry, "getImageRequestPolicy">>;
     /** A session director's model on its link (issue #37); `LinkAttemptDeps.turnModel`. */
     turnModel?: FallbackSeamDeps["turnModel"];
   },
@@ -496,8 +497,14 @@ export function connectRuntimeFallback(
   // ATO-2352: every metered completion's tokens into the per-day
   // history, local ones included (their tokens come from the timings).
   const beginUsageHistory = (ownerSessionId: string | undefined) => {
-    let permitted: (() => boolean) | undefined;
-    try { permitted = deps.captureUsageHistory?.(ownerSessionId); } catch { /* fail closed */ }
+    let permitted: UsageHistoryPermit | undefined;
+    let context: ReturnType<UsageHistoryStore["contextFor"]>;
+    let owner: string | undefined;
+    try {
+      permitted = deps.captureUsageHistory?.(ownerSessionId);
+      owner = permitted?.ownerSessionId;
+      if (permitted && owner !== undefined) context = usageHistory?.contextFor?.(owner);
+    } catch { permitted = undefined; }
     return (result: CompletionResult, servedProviderId: string): void => {
       try {
         if (!usageHistory || permitted?.() !== true) return;
@@ -511,6 +518,8 @@ export function connectRuntimeFallback(
           providerId: servedProviderId,
           modelId: result.modelId,
           usage: metered,
+          ...(owner !== undefined ? { sessionId: owner } : {}),
+          ...(context !== undefined ? { context } : {}),
           ...billing,
           price: priceCompletion({ ...(result.usage ? { usage: result.usage } : {}), ...(model ? { model } : {}), ...billing }),
         });
@@ -681,13 +690,27 @@ export function connectRuntimeFallback(
     },
   });
 
+  function serverKindFor(provider: LlmProvider): CompletionServerKind | undefined {
+    try {
+      // The registry keeps the entry kind on the loaded handle, including
+      // variants. Use the actual text endpoint and never copy it to a result.
+      const kind = deps.providerRegistry?.getImageRequestPolicy?.(provider)?.kind;
+      if (kind === undefined) return undefined;
+      if (kind === "llama-server") return "llama_server";
+      const baseUrl = provider.textRequestBaseUrl;
+      return isOllamaEntry({ id: provider.id, baseUrl }) ? "ollama" : "other";
+    } catch {
+      return undefined;
+    }
+  }
+
   const fallbackSeamDeps: FallbackSeamDeps = {
     observeCompletion: params => beginUsageHistory(params.usageHistoryOwnerSessionId === null ? undefined
       : params.budgetOwnerSessionId ?? params.usageHistoryOwnerSessionId ?? undefined),
     fallbackChain,
     resolveSlice: (providerId, model) => {
       const { provider, transport, isLlamaServer } = resolveActiveLlmSlice(providerId);
-      const slice = { provider, transport, contextWindow: (isLlamaServer ? profileManager?.getProfile().contextWindow : undefined)
+      const slice = { provider, transport, serverKind: serverKindFor(provider), contextWindow: (isLlamaServer ? profileManager?.getProfile().contextWindow : undefined)
         ?? deps.resolveCatalogContextWindow?.(providerId) ?? null };
       if (model === undefined || isLlamaServer || !deps.providerRegistry) return slice;
       // ATO-1148: a turn on a project's own cloud model asks the pinned
@@ -696,7 +719,7 @@ export function connectRuntimeFallback(
       // entry's default model's.
       return deps.providerRegistry.modelVariant(providerId, model).then((variant) => {
         if (!variant) throw new Error(`cannot run llm provider "${providerId}" on model "${model}"`);
-        return { provider: variant, transport, contextWindow: catalogWindowOf(resolveModelPricing(model, providerId)) };
+        return { provider: variant, transport, serverKind: serverKindFor(variant), contextWindow: catalogWindowOf(resolveModelPricing(model, providerId)) };
       });
     },
     // Issue #112. The one place that knows a cloud→local fallover is

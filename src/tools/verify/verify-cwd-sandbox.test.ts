@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createServer } from "node:net";
+import { PassThrough } from "node:stream";
 import { expect, it, vi } from "vitest";
 
 import { resolveVerifyCwd } from "./verify-authorization.js";
@@ -48,28 +48,21 @@ it.skipIf(process.platform !== "linux")("CI regression: supervisor does not depe
   const { linuxServiceInvocation } = await import("./linux-service-probe.js");
   const result = linuxServiceInvocation({
     command: "/bin/true", args: [], commandLine: "true", windowsVerbatimArguments: false,
-  }, "/tmp/fixture.sock");
+  });
   expect(result.args.some(arg => arg.startsWith("data:text/javascript;base64,"))).toBe(true);
 });
 
-it.skipIf(process.platform !== "linux")("round 3 point 9: rejects a symbolic link to a synthetic relay socket", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "relay-identity-"));
-  const realSocket = join(dir, "actual.sock");
-  const alias = join(dir, "alias.sock");
-  const server = createServer({ allowHalfOpen: true }, socket => {
-    socket.resume();
-    socket.on("end", () => socket.end(JSON.stringify({ status: 200, body: "fixture" })));
-  });
-  try {
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(realSocket, resolve);
-    });
-    symlinkSync(realSocket, alias);
-    const { probeLinuxService } = await import("./linux-service-probe.js");
-    await expect(probeLinuxService(alias, { port: 1234 }, AbortSignal.timeout(1000))).rejects.toThrow("relay socket");
-  } finally {
-    await new Promise<void>(resolve => server.close(() => resolve()));
-    rmSync(dir, { recursive: true, force: true });
-  }
+it("keeps a service log separate from the supervisor reply without opening a socket", async () => {
+  const { linuxProbeClient } = await import("./linux-service-probe.js");
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const logs: string[] = [];
+  const probe = linuxProbeClient(input, output, text => logs.push(text));
+  const pending = probe({ port: 23456 }, AbortSignal.timeout(1000));
+  const { id } = JSON.parse(input.read().toString());
+  const log = JSON.stringify({ id, result: { status: 501, body: "service output" } });
+  output.write(JSON.stringify({ stdout: log }) + "\n");
+  output.end(JSON.stringify({ id, result: { status: 200, body: "fixture" } }) + "\n");
+  expect(await pending).toEqual({ status: 200, body: "fixture" });
+  expect(logs).toEqual([log]);
 });

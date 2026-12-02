@@ -7,6 +7,8 @@ This area owns remote chat adapters. Read [AGENTS.md](AGENTS.md) before changing
 
 ## Entry points
 
+- [Forking a Telegram owner DM](docs/adapters.md#forking-a-telegram-owner-dm) covers the command and its visibility rules.
+
 - [channel.ts](channel.ts) — the shared `Channel` / `ChannelDefinition` interface
 - [channel-catalog.ts](channel-catalog.ts) — the list of adapters beyond Telegram and Discord
 - [channel-registry.ts](channel-registry.ts) and [build-extra-channels.ts](build-extra-channels.ts)
@@ -36,3 +38,5 @@ Read docs/adapters.md for Telegram/Discord/Swarm changes; ../approval/AGENTS.md 
 `npx vitest run src/channels`; `npm run lint`; `npm run docs:check`. The production typecheck excludes tests; see [development checks](../../docs/development.md).
 
 The B5b WhatsApp Web channel (#1672) is deferred: Baileys/protobufjs add install hooks, inbound text is unframed, and auth/QR paths are outside the protected inventories. No dependency or runtime/turn-controller change is imported. [B5 review](../../docs/reviews/b5b-whatsapp.md).
+
+[Linear admission](linear/README.md) (W22.1/#1840) is a partial pure verifier, not a registered adapter. It opens no listener, reads no credential, starts no turn and publishes nothing. Activation remains held pending session/taint, credential, policy/egress and local-human publication gates.

@@ -1340,6 +1340,9 @@ export interface UserConfigFile {
 // default true): one short completion under the workers' grammar before
 // the first fan-out on a local worker leg. An older file has no field and
 // gets the check; `false` turns it off.
+// Unversioned, additive: `llm.runMode.fusion.roleModels` (role → model
+// name on that role's provider). A separate key, so an older build that
+// reads it skips it and runs each role on its entry's model.
 // Unversioned, additive: `llm.runMode.fusion.outcomeJournal` (default
 // true), ATO-949. `false` keeps no outcome rows and states no past-run
 // summary; an older file has none and journals.

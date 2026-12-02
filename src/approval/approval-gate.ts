@@ -160,6 +160,14 @@ export interface ApprovalRequest {
    */
   literalExec?: true;
   /**
+   * Ask about this request at every approval level, bypass (level 5)
+   * included: no level, grant or allow rule answers it. Set by the shell
+   * tool for a credential read or an encoded command the guard is sure
+   * of (`GuardVerdict.askEveryLevel`, ATO-2126). A deny rule and a
+   * refuse policy still refuse it.
+   */
+  askEveryLevel?: true;
+  /**
    * Set by the gate, never by a caller: what the smart-approval risk
    * review (`risk-review.ts`) said about a request it did not let
    * through, e.g. `risk check: medium (installs a package)`. A surface
@@ -803,6 +811,7 @@ export class ApprovalGate {
     params: Omit<ApprovalRequest, "approvalId"> & { approvalId?: string },
     { signal, requireExplicitDecision }: { signal?: AbortSignal; requireExplicitDecision?: boolean } = {},
   ): Promise<ApprovalDecision> {
+    requireExplicitDecision ||= params.askEveryLevel === true;
     const approvalId = params.approvalId ?? randomUUID();
     const workdir = params.workdir ?? currentApprovalWorkdir();
     // A question asked after outside content may be that content's: warn.
@@ -1100,6 +1109,7 @@ export class ApprovalGate {
    * on auto-approval, or `null` to prompt.
    */
   private autoApproval(request: ApprovalRequest): string | null {
+    if (request.askEveryLevel === true) return null;
     if (isAutoApprovedAt(this.level, request.category)) {
       return `auto-approved (level ${this.level})`;
     }

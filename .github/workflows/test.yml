@@ -148,8 +148,14 @@ jobs:
           npm run imports:check
           npm run imports:self-test
 
-      - name: Typecheck
-        run: npx tsc -p tsconfig.json --noEmit
+      - name: Build root
+        run: npm run build
+
+      - name: Build private TypeScript SDK
+        run: npm run build --prefix sdk/typescript
+
+      - name: Check SDK test types
+        run: npm run typecheck:tests --prefix sdk/typescript
 
       - name: Check test type debt
         if: matrix.drop_canvas == 'false'
@@ -175,6 +181,7 @@ jobs:
       - name: Run tests
         id: suite
         env:
+          ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT: "1"
           ATAG_VERIFY_REQUIRE_BROWSER: ${{ matrix.drop_canvas == 'false' && '1' || '0' }}
           ATAG_VERIFY_TEST_REPORT: ${{ matrix.drop_canvas == 'false' && format('{0}/verify-tests.json', runner.temp) || '' }}
         run: node scripts/run-tests.mjs ${{ matrix.scope }}
@@ -317,5 +324,13 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Build private TypeScript SDK
+        run: npm run build --prefix sdk/typescript
+
+      - name: Check SDK test types
+        run: npm run typecheck:tests --prefix sdk/typescript
+
       - name: Run native core and pure harness tests
+        env:
+          ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT: "1"
         run: node scripts/run-windows-core-tests.mjs

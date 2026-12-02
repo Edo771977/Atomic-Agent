@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import net from "node:net";
+import { createInterface } from "node:readline";
 
 interface ProbeRequest {
   port?: number;
@@ -30,42 +31,52 @@ async function probe(request: ProbeRequest): Promise<{ status: number; body: str
     headers: request.headers,
     signal: AbortSignal.timeout(10_000),
   });
-  return { status: response.status, body: await response.text() };
+  const chunks: Buffer[] = [];
+  let bytes = 0;
+  for await (const chunk of response.body ?? []) {
+    bytes += chunk.length;
+    if (bytes > 2 * 1024 * 1024) throw new Error("the sandbox service response exceeded the probe limit");
+    chunks.push(Buffer.from(chunk));
+  }
+  return { status: response.status, body: Buffer.concat(chunks).toString("utf8") };
 }
 
 /** Fixed relay for the host verifier and the service sharing this Bubblewrap sandbox. */
-export async function serveLinuxServiceProbe([socketPath, command, ...args]: readonly string[]): Promise<number> {
+export async function serveLinuxServiceProbe([command, ...args]: readonly string[]): Promise<number> {
   if (process.platform !== "linux" || process.ppid !== 1 || process.env.ATOMIC_AGENT_TOOL_CHILD !== "1" ||
-      readFileSync("/proc/1/comm", "utf8").trim() !== "bwrap" || !socketPath || !command) {
+      readFileSync("/proc/1/comm", "utf8").trim() !== "bwrap" || !command) {
     process.stderr.write("Safe Mode: the verify service probe must be launched inside its Bubblewrap sandbox.\n");
     return 1;
   }
   return await new Promise(resolve => {
-    const service = spawn(command, args, { stdio: "inherit" });
-    const server = net.createServer({ allowHalfOpen: true }, socket => {
-      const chunks: Buffer[] = [];
-      let size = 0;
-      socket.on("error", () => {});
-      socket.on("data", (chunk: Buffer) => {
-        size += chunk.length;
-        if (size > 2 * 1024 * 1024) socket.destroy();
-        else chunks.push(chunk);
-      });
-      socket.once("end", async () => {
-        try {
-          socket.end(JSON.stringify(await probe(JSON.parse(Buffer.concat(chunks).toString("utf8")) as ProbeRequest)));
-        } catch (error) {
-          socket.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
-        }
-      });
+    // Only the trusted supervisor owns the protocol stream. The service's stdout
+    // is a separate pipe and is always encoded as a log frame.
+    const service = spawn(command, args, { stdio: ["ignore", "pipe", "inherit"] });
+    const send = (frame: object) => process.stdout.write(JSON.stringify(frame) + "\n");
+    service.stdout.setEncoding("utf8").on("data", (stdout: string) => {
+      if (!send({ stdout })) {
+        service.stdout.pause();
+        process.stdout.once("drain", () => service.stdout.resume());
+      }
+    });
+    const lines = createInterface({ input: process.stdin });
+    lines.on("line", async (line: string) => {
+      if (Buffer.byteLength(line) > 2 * 1024 * 1024) return;
+      let id: number | undefined;
+      try {
+        const message = JSON.parse(line) as { id: number; request: ProbeRequest };
+        id = message.id;
+        const result = await probe(message.request);
+        send({ id, result });
+      } catch (error) {
+        send({ id, error: error instanceof Error ? error.message : "service probe failed" });
+      }
     });
     const fail = (error: Error): void => {
       process.stderr.write(`${error.message}\n`);
       resolve(1);
     };
-    server.once("error", fail);
     service.once("error", fail);
-    service.once("exit", code => resolve(code ?? 1));
-    server.listen(socketPath);
+    service.once("close", code => { lines.close(); resolve(code ?? 1); });
   });
 }

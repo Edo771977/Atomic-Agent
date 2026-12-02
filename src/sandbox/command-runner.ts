@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawnWithFilter } from "./command-job-spawn.js";
 
 import { buildCommandEnv } from "./command-env.js";
 import { killProcessTree } from "./kill-process-tree.js";
@@ -25,6 +25,7 @@ export function isBrokenPipe(err: unknown): boolean {
 }
 
 export interface CommandOptions {
+  fd3Input?: Buffer;
   cwd: string;
   timeoutMs?: number;
   /**
@@ -99,7 +100,8 @@ export async function runCommand(
   const timeoutMs = options.timeoutMs ?? 60_000;
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   return new Promise<CommandResult>((resolve, reject) => {
-    const child = spawn(command, args, {
+    const child = spawnWithFilter(command, args, {
+      fd3Input: options.fd3Input,
       cwd: options.cwd,
       env: options.env ?? buildCommandEnv(process.env),
       shell: options.shell ?? false,

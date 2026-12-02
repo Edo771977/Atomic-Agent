@@ -4,12 +4,10 @@
  * group. A page run with `start` uses the same lifecycle and does its
  * browser work in `whileReady`, before the group is killed.
  */
-import { mkdtemp, rm } from "node:fs/promises";
 import net from "node:net";
-import { dirname, join } from "node:path";
 
 import { readOsSandboxSettings } from "../../sandbox/os-sandbox.js";
-import { linuxServiceInvocation, probeLinuxService } from "./linux-service-probe.js";
+import { linuxServiceInvocation } from "./linux-service-probe.js";
 
 import { resolveInvocation, spawnVerifyProcess, type VerifyProcess } from "./spawn-verify-process.js";
 import type { VerifyRequestSpec, VerifyRunArgs } from "./verify-run-args.js";
@@ -166,19 +164,13 @@ export async function runServiceKind(args: VerifyRunArgs, ctx: ServiceContext): 
   if (ctx.whileReady !== undefined) {
     throw new Error("Safe Mode: a host browser cannot reach a service in the private Linux network namespace.");
   }
-  // Linux Unix sockets have a short path limit, independent of TMPDIR.
-  const relay = await mkdtemp("/tmp/atomic-verify-probe-");
-  try {
-    return await runServiceProcess(args, ctx, join(relay, "probe.sock"));
-  } finally {
-    await rm(relay, { recursive: true, force: true });
-  }
+  return await runServiceProcess(args, ctx, true);
 }
 
 async function runServiceProcess(
   args: VerifyRunArgs,
   ctx: ServiceContext,
-  socketPath?: string,
+  privateNetwork = false,
 ): Promise<ServiceRunOutcome> {
   const started = Date.now();
   let fetchImpl: FetchLike = ctx.fetchImpl ?? ((url, init) => fetch(url, init));
@@ -192,23 +184,24 @@ async function runServiceProcess(
     network: args.network,
     timeoutMs: args.timeoutMs,
     signal: ctx.signal,
-    ...(socketPath === undefined ? {} : {
-      relayDir: dirname(socketPath),
-      invocation: linuxServiceInvocation(resolveInvocation(start.cmd, start.args ?? []), socketPath),
+    ...(!privateNetwork ? {} : {
+      serviceProbe: true as const,
+      invocation: linuxServiceInvocation(resolveInvocation(start.cmd, start.args ?? [])),
     }),
   });
   const requests: RequestOutcome[] = [];
   let readiness: Awaited<ReturnType<typeof waitForReady>>;
   try {
-    if (socketPath !== undefined) {
+    const probe = proc.probe;
+    if (probe) {
       const inNamespace = (signal: AbortSignal) => ctx.signal === undefined ? signal : AbortSignal.any([ctx.signal, signal]);
       fetchImpl = async (url, { signal, ...request }) => {
-        const result = await probeLinuxService(socketPath, { url, ...request }, inNamespace(signal));
+        const result = await probe({ url, ...request }, inNamespace(signal));
         return { status: result.status, text: async () => result.body };
       };
       openPort = async port => {
         try {
-          await probeLinuxService(socketPath, { port }, inNamespace(AbortSignal.timeout(1000)));
+          await probe({ port }, inNamespace(AbortSignal.timeout(1000)));
           return true;
         } catch {
           return false;

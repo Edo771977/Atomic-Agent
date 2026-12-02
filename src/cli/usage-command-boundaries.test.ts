@@ -2,6 +2,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { usageCommand } from "./usage-command.js";
 import { getStateSecretPaths } from "../config/config-file.js";
 import { join, sep } from "node:path";
+vi.mock("../sandbox/tool-process-identity.js", () => ({ readProcessTable: () => new Map([[process.pid, { pid: process.pid, ppid: 1, startTime: "fixture" }]]) }));
+vi.mock("../sandbox/tool-runner-registry.js", () => ({ findToolRunner: () => undefined }));
 
 afterEach(() => { vi.unstubAllEnvs(); });
 it("does not open cross-session history from an agent tool child", async () => {

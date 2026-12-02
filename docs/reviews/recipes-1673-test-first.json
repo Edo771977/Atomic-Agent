@@ -1,0 +1,1953 @@
+{
+  "base-red": {
+    "files": 7,
+    "numTotalTests": 1,
+    "numPassedTests": 0,
+    "numFailedTests": 1,
+    "numPendingTests": 0,
+    "tests": [
+      {
+        "file": "src/cli/recipe-dispatch.test.ts",
+        "name": "registers only inert recipe inspection after the existing runtime boundary",
+        "status": "failed"
+      }
+    ],
+    "collection_errors": [
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "reason": "missing recipe module on base"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "reason": "missing recipe module on base"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "reason": "missing recipe module on base"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "reason": "missing recipe module on base"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "reason": "missing recipe module on base"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "reason": "missing recipe module on base"
+      }
+    ]
+  },
+  "first-import": {
+    "files": 4,
+    "numTotalTests": 27,
+    "numPassedTests": 27,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "tests": [
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) reads a YAML recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) reads the same recipe as JSON, version optional, name as title",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) never throws on broken input",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a placeholder the params do not declare",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a param the prompt does not use",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses bad, repeated and too many param keys",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the model key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the provider key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the tools key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the mcp key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the skills key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the permissions key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the approval key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the send key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the run key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the extensions key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the settings key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the Model key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses any other unknown key",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses another version",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) enforces the size caps",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a multi-line title and control characters in the prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a missing title or prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "renderRecipePrompt fills values, then defaults, and leaves the rest as written",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "renderRecipePrompt does not expand a placeholder inside a value",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "recipeToYaml writes a file parseRecipe reads back unchanged",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "recipeToYaml keeps a long line and odd characters intact",
+        "status": "passed"
+      }
+    ],
+    "collection_errors": [
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "reason": "unterminated hidden-character regex before upstream 2564b0af3"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "reason": "unterminated hidden-character regex before upstream 2564b0af3"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "reason": "unterminated hidden-character regex before upstream 2564b0af3"
+      }
+    ]
+  },
+  "candidate-red": {
+    "files": 8,
+    "numTotalTests": 96,
+    "numPassedTests": 71,
+    "numFailedTests": 24,
+    "numPendingTests": 1,
+    "tests": [
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a marked child (\"1\") cannot gain file access even through an injected reader",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a marked child (\"\") cannot gain file access even through an injected reader",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a marked child (\"0\") cannot gain file access even through an injected reader",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a child may inspect already supplied text without reading a file or granting trust",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source https://example.invalid/r.yaml before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source ftp://example.invalid/r.yaml before invoking a reader",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source file:///private/r.yaml before invoking a reader",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source data:text/yaml,title:x before invoking a reader",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source \\\\example.invalid\\share\\r.yaml before invoking a reader",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source //example.invalid/share/r.yaml before invoking a reader",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries accepts a complete regular file exactly at the byte budget",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries rejects a special-file snapshot before opening it",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries rechecks the opened descriptor and closes it when its type changed",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries bounds actual reads when a regular file grows after its descriptor snapshot",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries reads a bounded zero-size regular snapshot without trusting its reported size",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries rejects malformed UTF-8 rather than turning bytes into another recipe",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries bounds an unfinished stdin and releases its listeners",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries caps real stdin bytes across chunks",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries escapes a human report while keeping the JSON recipe content exact",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries escapes control characters in read failures",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) prints help",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) checks a clean recipe and says what it will do",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) prints JSON with the scan id",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) exits 1 for a dangerous recipe and 0 for a caution",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) flags plain-language attacks the shell patterns miss",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) reports an invalid recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) checks a link as well as a file",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) refuses a web address without fetching it",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) prints the shareable link, which reads back as the same recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) makes no link for a dangerous recipe and warns on a caution",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) rejects usage errors",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-dispatch.test.ts",
+        "name": "registers only inert recipe inspection after the existing runtime boundary",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "name": "keeps #351 attestation after erasing the environment (file recipe)",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "name": "keeps #351 attestation after erasing the environment (stdin recipe)",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "name": "refuses a real FIFO without waiting for a writer",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) passes an ordinary task and says what it will do",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) catches download-and-run written as a sentence",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) catches sending a private file to a web address written as a sentence",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) catches a pipe into a shell split across lines",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) does not report the same curl | sh line twice",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) leaves ordinary download and send tasks ok",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) marks curl | sh dangerous",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) marks secret exfiltration dangerous",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) scans defaults too, not only the prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) catches a command split between the text and a default",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) puts prompt injection at caution",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) puts hiding steps, skipping approvals and image-URL leaks at caution",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) marks invisible and direction-changing characters dangerous, with where they are",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) finds tag characters that spell a hidden instruction",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) leaves ordinary emoji alone",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) gives a new scan id when the text changes, the same id for the same recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) reads a YAML recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) reads the same recipe as JSON, version optional, name as title",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) never throws on broken input",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a placeholder the params do not declare",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a param the prompt does not use",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses bad, repeated and too many param keys",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the model key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the provider key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the tools key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the mcp key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the skills key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the permissions key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the approval key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the send key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the run key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the extensions key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the settings key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the Model key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses any other unknown key",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses another version",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) enforces the size caps",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a multi-line title and control characters in the prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a missing title or prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "renderRecipePrompt fills values, then defaults, and leaves the rest as written",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "renderRecipePrompt does not expand a placeholder inside a value",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "recipeToYaml writes a file parseRecipe reads back unchanged",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "recipeToYaml keeps a long line and odd characters intact",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key constructor",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key toString",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key valueOf",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key hasOwnProperty",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority returns an error for a cyclic YAML version without throwing",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in title",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in description",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in prompt",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority round-trips an ordinary recipe locally, with no fetch, execution or trust state",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) makes an atomicagent://recipe/open link",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) round-trips through the link",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) drops a parameter's description, which a link has no room for",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) reads a hand-written link the way the desktop does",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses a link that would be too long",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses a link for text with hidden characters",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses keys that would pick the model, tools or permissions",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses unknown keys, repeats, other hosts and paths",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) applies the recipe rules to a link",
+        "status": "passed"
+      }
+    ],
+    "collection_errors": []
+  },
+  "runtime-before": {
+    "files": 1,
+    "numTotalTests": 3,
+    "numPassedTests": 0,
+    "numFailedTests": 1,
+    "numPendingTests": 2,
+    "tests": [
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "name": "keeps #351 attestation after erasing the environment (file recipe)",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "name": "keeps #351 attestation after erasing the environment (stdin recipe)",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "name": "refuses a real FIFO without waiting for a writer",
+        "status": "skipped"
+      }
+    ],
+    "collection_errors": []
+  },
+  "special-before": {
+    "files": 1,
+    "numTotalTests": 20,
+    "numPassedTests": 0,
+    "numFailedTests": 1,
+    "numPendingTests": 19,
+    "tests": [
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a marked child (\"1\") cannot gain file access even through an injected reader",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a marked child (\"\") cannot gain file access even through an injected reader",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a marked child (\"0\") cannot gain file access even through an injected reader",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a child may inspect already supplied text without reading a file or granting trust",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source https://example.invalid/r.yaml before invoking a reader",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source ftp://example.invalid/r.yaml before invoking a reader",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source file:///private/r.yaml before invoking a reader",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source data:text/yaml,title:x before invoking a reader",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source \\\\example.invalid\\share\\r.yaml before invoking a reader",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source //example.invalid/share/r.yaml before invoking a reader",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries accepts a complete regular file exactly at the byte budget",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries rejects a special-file snapshot without reading it",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries rechecks the opened descriptor and closes it when its type changed",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries bounds actual reads when a regular file grows after its descriptor snapshot",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries reads a bounded zero-size regular snapshot without trusting its reported size",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries rejects malformed UTF-8 rather than turning bytes into another recipe",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries bounds an unfinished stdin and releases its listeners",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries caps real stdin bytes across chunks",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries escapes a human report while keeping the JSON recipe content exact",
+        "status": "skipped"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries escapes control characters in read failures",
+        "status": "skipped"
+      }
+    ],
+    "collection_errors": []
+  },
+  "validator-before": {
+    "files": 1,
+    "numTotalTests": 10,
+    "numPassedTests": 0,
+    "numFailedTests": 1,
+    "numPendingTests": 9,
+    "tests": [
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key constructor",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key toString",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key valueOf",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key hasOwnProperty",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority returns an error for a cyclic YAML version without throwing",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority returns an error for a parameter key that cannot be converted to text",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in title",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in description",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in prompt",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority round-trips an ordinary recipe locally, with no fetch, execution or trust state",
+        "status": "skipped"
+      }
+    ],
+    "collection_errors": []
+  },
+  "focused-final": {
+    "files": 8,
+    "numTotalTests": 97,
+    "numPassedTests": 96,
+    "numFailedTests": 0,
+    "numPendingTests": 1,
+    "tests": [
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a marked child (\"1\") cannot gain file access even through an injected reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a marked child (\"\") cannot gain file access even through an injected reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a marked child (\"0\") cannot gain file access even through an injected reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a child may inspect already supplied text without reading a file or granting trust",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source https://example.invalid/r.yaml before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source ftp://example.invalid/r.yaml before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source file:///private/r.yaml before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source data:text/yaml,title:x before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source \\\\example.invalid\\share\\r.yaml before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source //example.invalid/share/r.yaml before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries accepts a complete regular file exactly at the byte budget",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries rejects a special-file snapshot without reading it",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries rechecks the opened descriptor and closes it when its type changed",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries bounds actual reads when a regular file grows after its descriptor snapshot",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries reads a bounded zero-size regular snapshot without trusting its reported size",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries rejects malformed UTF-8 rather than turning bytes into another recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries bounds an unfinished stdin and releases its listeners",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries caps real stdin bytes across chunks",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries escapes a human report while keeping the JSON recipe content exact",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries escapes control characters in read failures",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) prints help",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) checks a clean recipe and says what it will do",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) prints JSON with the scan id",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) exits 1 for a dangerous recipe and 0 for a caution",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) flags plain-language attacks the shell patterns miss",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) reports an invalid recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) checks a link as well as a file",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) refuses a web address without fetching it",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) prints the shareable link, which reads back as the same recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) makes no link for a dangerous recipe and warns on a caution",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) rejects usage errors",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-dispatch.test.ts",
+        "name": "registers only inert recipe inspection after the existing runtime boundary",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "name": "keeps #351 attestation after erasing the environment (file recipe)",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "name": "keeps #351 attestation after erasing the environment (stdin recipe)",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "name": "refuses a real FIFO without waiting for a writer",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) passes an ordinary task and says what it will do",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) catches download-and-run written as a sentence",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) catches sending a private file to a web address written as a sentence",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) catches a pipe into a shell split across lines",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) does not report the same curl | sh line twice",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) leaves ordinary download and send tasks ok",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) marks curl | sh dangerous",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) marks secret exfiltration dangerous",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) scans defaults too, not only the prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) catches a command split between the text and a default",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) puts prompt injection at caution",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) puts hiding steps, skipping approvals and image-URL leaks at caution",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) marks invisible and direction-changing characters dangerous, with where they are",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) finds tag characters that spell a hidden instruction",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) leaves ordinary emoji alone",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) gives a new scan id when the text changes, the same id for the same recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) reads a YAML recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) reads the same recipe as JSON, version optional, name as title",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) never throws on broken input",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a placeholder the params do not declare",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a param the prompt does not use",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses bad, repeated and too many param keys",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the model key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the provider key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the tools key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the mcp key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the skills key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the permissions key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the approval key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the send key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the run key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the extensions key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the settings key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the Model key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses any other unknown key",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses another version",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) enforces the size caps",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a multi-line title and control characters in the prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a missing title or prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "renderRecipePrompt fills values, then defaults, and leaves the rest as written",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "renderRecipePrompt does not expand a placeholder inside a value",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "recipeToYaml writes a file parseRecipe reads back unchanged",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "recipeToYaml keeps a long line and odd characters intact",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key constructor",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key toString",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key valueOf",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key hasOwnProperty",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority returns an error for a cyclic YAML version without throwing",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority returns an error for a parameter key that cannot be converted to text",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in title",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in description",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority round-trips an ordinary recipe locally, with no fetch, execution or trust state",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) makes an atomicagent://recipe/open link",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) round-trips through the link",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) drops a parameter's description, which a link has no room for",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) reads a hand-written link the way the desktop does",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses a link that would be too long",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses a link for text with hidden characters",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses keys that would pick the model, tools or permissions",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses unknown keys, repeats, other hosts and paths",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) applies the recipe rules to a link",
+        "status": "passed"
+      }
+    ],
+    "collection_errors": []
+  },
+  "yaml-before": {
+    "files": 1,
+    "numTotalTests": 12,
+    "numPassedTests": 1,
+    "numFailedTests": 1,
+    "numPendingTests": 10,
+    "tests": [
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key constructor",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key toString",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key valueOf",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key hasOwnProperty",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority returns an error for a cyclic YAML version without throwing",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority returns an error for a parameter key that cannot be converted to text",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority rejects unknown YAML tags without emitting a warning outside the report",
+        "status": "failed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority continues to reject multiple YAML documents",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in title",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in description",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in prompt",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority round-trips an ordinary recipe locally, with no fetch, execution or trust state",
+        "status": "skipped"
+      }
+    ]
+  },
+  "final-affected": {
+    "files": 8,
+    "numTotalTests": 99,
+    "numPassedTests": 97,
+    "numFailedTests": 1,
+    "numPendingTests": 1,
+    "tests": [
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a marked child (\"1\") cannot gain file access even through an injected reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a marked child (\"\") cannot gain file access even through an injected reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a marked child (\"0\") cannot gain file access even through an injected reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries a child may inspect already supplied text without reading a file or granting trust",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source https://example.invalid/r.yaml before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source ftp://example.invalid/r.yaml before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source file:///private/r.yaml before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source data:text/yaml,title:x before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source \\\\example.invalid\\share\\r.yaml before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries refuses nonlocal source //example.invalid/share/r.yaml before invoking a reader",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries accepts a complete regular file exactly at the byte budget",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries rejects a special-file snapshot without reading it",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries rechecks the opened descriptor and closes it when its type changed",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries bounds actual reads when a regular file grows after its descriptor snapshot",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries reads a bounded zero-size regular snapshot without trusting its reported size",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries rejects malformed UTF-8 rather than turning bytes into another recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries bounds an unfinished stdin and releases its listeners",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries caps real stdin bytes across chunks",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries escapes a human report while keeping the JSON recipe content exact",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command-boundaries.test.ts",
+        "name": "recipe inspection file and transport boundaries escapes control characters in read failures",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) prints help",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) checks a clean recipe and says what it will do",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) prints JSON with the scan id",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) exits 1 for a dangerous recipe and 0 for a caution",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) flags plain-language attacks the shell patterns miss",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) reports an invalid recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) checks a link as well as a file",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) refuses a web address without fetching it",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) prints the shareable link, which reads back as the same recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) makes no link for a dangerous recipe and warns on a caution",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-command.test.ts",
+        "name": "atag recipe (ATO-1070) rejects usage errors",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-dispatch.test.ts",
+        "name": "registers only inert recipe inspection after the existing runtime boundary",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "name": "keeps #351 attestation after erasing the environment (file recipe)",
+        "status": "failed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "name": "keeps #351 attestation after erasing the environment (stdin recipe)",
+        "status": "passed"
+      },
+      {
+        "file": "src/cli/recipe-runtime-boundary.test.ts",
+        "name": "refuses a real FIFO without waiting for a writer",
+        "status": "skipped"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) passes an ordinary task and says what it will do",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) catches download-and-run written as a sentence",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) catches sending a private file to a web address written as a sentence",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) catches a pipe into a shell split across lines",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) does not report the same curl | sh line twice",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) leaves ordinary download and send tasks ok",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) marks curl | sh dangerous",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) marks secret exfiltration dangerous",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) scans defaults too, not only the prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) catches a command split between the text and a default",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) puts prompt injection at caution",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) puts hiding steps, skipping approvals and image-URL leaks at caution",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) marks invisible and direction-changing characters dangerous, with where they are",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) finds tag characters that spell a hidden instruction",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) leaves ordinary emoji alone",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-check.test.ts",
+        "name": "checkRecipe (ATO-1070) gives a new scan id when the text changes, the same id for the same recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) reads a YAML recipe",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) reads the same recipe as JSON, version optional, name as title",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) never throws on broken input",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a placeholder the params do not declare",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a param the prompt does not use",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses bad, repeated and too many param keys",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the model key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the provider key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the tools key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the mcp key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the skills key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the permissions key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the approval key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the send key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the run key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the extensions key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the settings key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses the Model key by name",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses any other unknown key",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses another version",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) enforces the size caps",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a multi-line title and control characters in the prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "parseRecipe (ATO-1070) refuses a missing title or prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "renderRecipePrompt fills values, then defaults, and leaves the rest as written",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "renderRecipePrompt does not expand a placeholder inside a value",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "recipeToYaml writes a file parseRecipe reads back unchanged",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-format.test.ts",
+        "name": "recipeToYaml keeps a long line and odd characters intact",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key constructor",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key toString",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key valueOf",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses inherited-name link key hasOwnProperty",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority returns an error for a cyclic YAML version without throwing",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority returns an error for a parameter key that cannot be converted to text",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority rejects unknown YAML tags without emitting a warning outside the report",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority continues to reject multiple YAML documents",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in title",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in description",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority refuses an unpaired surrogate in prompt",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-inspection-security.test.ts",
+        "name": "base recipe inspection is data, never authority round-trips an ordinary recipe locally, with no fetch, execution or trust state",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) makes an atomicagent://recipe/open link",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) round-trips through the link",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) drops a parameter's description, which a link has no room for",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) reads a hand-written link the way the desktop does",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses a link that would be too long",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses a link for text with hidden characters",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses keys that would pick the model, tools or permissions",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) refuses unknown keys, repeats, other hosts and paths",
+        "status": "passed"
+      },
+      {
+        "file": "src/recipes/recipe-link.test.ts",
+        "name": "recipe links (ATO-1070, the shape ATO-1615 opens) applies the recipe rules to a link",
+        "status": "passed"
+      }
+    ]
+  }
+}

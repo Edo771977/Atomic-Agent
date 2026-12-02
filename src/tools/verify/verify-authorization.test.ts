@@ -52,6 +52,23 @@ describe("verification environment and lifecycle", () => {
 });
 
 describe("verifyPlainCommand on the approval request (issue #95)", () => {
+  it("requests one-shot consent for a synthetic credential path without granting CLI mutation credit", async () => {
+    const { authorizeVerifyBatch } = await import("./verify-authorization.js");
+    const { ApprovalGate } = await import("../../approval/approval-gate.js");
+    const { VERIFY_TOOL_EXECUTION } = await import("../../approval/tool-execution-context.js");
+    const seen: boolean[] = [];
+    const gate = new ApprovalGate({ level: 5, emit: request => {
+      seen.push(request.askEveryLevel === true && request.oneShot === true);
+      gate.resolve({ approvalId: request.approvalId, approved: true });
+    } });
+    const [admitted] = await authorizeVerifyBatch([
+      { kind: "command", cmd: "cat", args: ["/home/fixture/.ssh/synthetic-fixture-key"] },
+    ], { approvals: gate, approvalRequired: true }, {
+      sessionId: "review", workingDir, stepIndex: 0, signal: new AbortController().signal,
+    } as never);
+    expect(seen).toEqual([true]);
+    expect(Reflect.get(admitted!, VERIFY_TOOL_EXECUTION).explicitCredits).toBe(0);
+  });
   const ask = async (spec: Record<string, unknown>) => {
     const { authorizeVerifyBatch } = await import("./verify-authorization.js");
     const seen: Record<string, unknown>[] = [];

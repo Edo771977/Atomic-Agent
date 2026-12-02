@@ -173,6 +173,26 @@ describe("SentryClient rate limiting", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(12);
   });
 
+  it("charges the fingerprint emitted even when the reason is an accessor", async () => {
+    const rateLimiter = new SentryRateLimiter();
+    const admission = vi.spyOn(rateLimiter, "shouldSend");
+    const bodies: string[] = [];
+    const client = new SentryClient({
+      dsn: DSN, installId: "i", release: "1", platform: "linux", rateLimiter,
+      fetchImpl: async (_url, init) => { bodies.push(init.body); return { ok: true, status: 200 }; },
+    });
+    let reads = 0;
+    client.capture({
+      source: "llm_failure", errorType: "TransportError", frames: [],
+      get upstreamReason() { return ++reads === 1 ? "out_of_credit" : "model_not_found"; },
+    });
+    await client.flush();
+    const sent = JSON.parse(bodies[0]!.split("\n")[2]!);
+    expect(admission).toHaveBeenCalledWith(sentryGroupingKey(sent.fingerprint));
+    expect(sent.tags.upstream_reason).toBe("out_of_credit");
+    expect(reads).toBe(1);
+  });
+
   it("gives copies with the same fingerprint one shared budget", async () => {
     const fetchImpl = vi.fn(async () => ({ ok: true, status: 200 }));
     const client = new SentryClient({

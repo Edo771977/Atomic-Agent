@@ -219,6 +219,7 @@ describe("a provider a newer build added (ATO-1241)", () => {
           escalationProvider: "future",
           judgeProvider: "future",
           roles: { build: "future", review: "cloud" },
+          roleModels: { build: "future-model" },
         },
       };
       return tree;
@@ -260,6 +261,7 @@ describe("a provider a newer build added (ATO-1241)", () => {
       const fusion = disk().llm.runMode.fusion;
       expect(fusion.judgeProvider).toBe("cloud");
       expect(fusion.roles).toEqual({ build: "cloud", review: "cloud" });
+      expect(fusion.roleModels?.build).toBeUndefined();
       expect(fusion.escalationProvider).toBe("future");
     });
 

@@ -247,6 +247,9 @@ export interface SlashDispatchResult {
     import("../../config/index.js").RunModeName | "status" | "swap";
   /** `/runmode workers N`: persist the fusion worker count. */
   readonly runModeWorkers?: number;
+  /** `/runmode role ...` / `/runmode roles`: set or list the fusion roles. */
+  readonly runModeRole?: import("./dispatch-run-mode.js").RunModeCommand["role"];
+  readonly runModeListRoles?: boolean;
   /**
    * `/status` (ATO-965): print a status snapshot of the running turn. It
    * is built from `TuiState`, which this pure dispatcher cannot see, so
@@ -276,6 +279,12 @@ export interface SlashDispatchResult {
   };
   /** `/fusion report [flags]`: the outcome report; the caller reads the log. */
   readonly fusionReport?: { args: readonly string[] };
+  /**
+   * `/usage [options]` (ATO-2442): the per-day history over every chat,
+   * with the same options as `atomic-agent usage`. The file is read on
+   * the submit path (`usage-history-command.ts`), not here.
+   */
+  readonly usageHistoryArgs?: string;
   /**
    * `/resume`: continue the current session's last turn when a restart
    * cut it off (ATO-448). Needs the runtime, so the caller runs it.
@@ -525,7 +534,12 @@ export function dispatchSlashCommand(buffer: string, skills: readonly SlashComma
           : { type: "context_panel_toggled" },
       ]);
     case "usage":
-      return pureActions([{ type: "usage_report_requested", now: Date.now() }]);
+      // ATO-2442: bare `/usage` is this chat's cost and limits, then the
+      // last days over every chat; with options (`/usage --days 30
+      // --tools`) only the history. The submit path reads the file.
+      return parsed.args.trim() === ""
+        ? pureActions([{ type: "usage_report_requested", now: Date.now() }], { usageHistoryArgs: "" })
+        : pureActions([], { usageHistoryArgs: parsed.args });
     case "chat":
       return pureActions([{ type: "ui_mode_set", mode: "chat" }]);
     case "observe":
@@ -674,6 +688,8 @@ export function dispatchSlashCommand(buffer: string, skills: readonly SlashComma
       }
       if (cmd.workers !== undefined)
         return pureActions([], { runModeWorkers: cmd.workers });
+      if (cmd.role !== undefined) return pureActions([], { runModeRole: cmd.role });
+      if (cmd.listRoles) return pureActions([], { runModeListRoles: true });
       if (cmd.swap) return pureActions([], { runModeVerb: "swap" });
       return pureActions([], { runModeVerb: cmd.status ? "status" : cmd.mode });
     }
@@ -843,6 +859,8 @@ function pureActions(
     setWhileBusyMode: undefined,
     runModeVerb: undefined,
     runModeWorkers: undefined,
+    runModeRole: undefined,
+    runModeListRoles: undefined,
     ...overrides,
   };
 }

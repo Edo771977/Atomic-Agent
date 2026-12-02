@@ -23,6 +23,24 @@ it("preserves inert argv and aggregate environment sizes supported by direct spa
   expect(direct).toEqual({ code: 0, output: "60 2000\n", error: "" });
   expect(await collect(spawnToolRunner(process.execPath, args, { cwd: root, env, stateDir: root, discoveryDir: join(root, "discovery") }))).toEqual(direct);
 }, 30_000);
+it.skipIf(process.platform !== "linux")("delivers the filter pipe and ordinary stdin separately to an attested child", async () => {
+  const root = mkdtempSync(join(tmpdir(), "runner-filter-pipe-"));
+  roots.push(root);
+  const fields = "const fs=require('node:fs'); console.log(fs.readFileSync(0,'utf8') + ':' + fs.readFileSync(3,'utf8'))";
+  const child = spawnToolRunner(process.execPath, ["-e", fields], {
+    cwd: root, env: {}, stateDir: root, discoveryDir: join(root, "discovery"),
+    seccompFilter: Buffer.from("filter-fixture").toString("base64"),
+  });
+  let output = "";
+  child.stdout!.on("data", bytes => { output += bytes; });
+  child.stdin!.end("stdin-fixture");
+  const code = await new Promise<number | null>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", resolve);
+  });
+  expect(code).toBe(0);
+  expect(output.trim()).toBe("stdin-fixture:filter-fixture");
+});
 it("registers before executing real code, survives empty env and removes its record", async () => {
   const root = mkdtempSync(join(tmpdir(), "atag-runner-real-")); roots.push(root);
   const discoveryDir = join(root, "discovery");

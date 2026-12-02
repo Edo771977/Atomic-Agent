@@ -72,6 +72,8 @@ const PROVIDER_REF_KEYS: ReadonlyArray<readonly [string, string?]> = [
 
 const FUSION_ROLES_KEY = "llm.runMode.fusion.roles";
 const FUSION_TEAM_KEY = "llm.runMode.fusion.team";
+/** A role's model label, kept and dropped with its pin (`roleModels`). */
+const FUSION_ROLE_MODELS_KEY = "llm.runMode.fusion.roleModels";
 
 /**
  * The write half of reading a newer build's values leniently. A
@@ -91,7 +93,7 @@ const FUSION_TEAM_KEY = "llm.runMode.fusion.team";
  * (ATO-1265).
  */
 export function keepSetAsideConfigValues(data: UserConfigFile, disk: Tree, chosen: readonly string[] = []): UserConfigFile {
-  const kept = keepSetAsideValues(data, disk);
+  const kept = keepSetAsideValues(data, disk, chosen);
   let out = kept as unknown as Tree;
   for (const key of chosen) {
     const value = getPath(data, key);
@@ -110,7 +112,7 @@ export function setAsideEnumValueAt(disk: unknown, key: string): string | undefi
   return known && typeof d === "string" && d.length > 0 && !known.includes(d) ? d : undefined;
 }
 
-function keepSetAsideValues(data: UserConfigFile, disk: Tree): UserConfigFile {
+function keepSetAsideValues(data: UserConfigFile, disk: Tree, chosen: readonly string[]): UserConfigFile {
   const withLocalModels = keepSetAsideLocalModelValues(data, disk);
   let read: UserConfigFile;
   try {
@@ -122,13 +124,13 @@ function keepSetAsideValues(data: UserConfigFile, disk: Tree): UserConfigFile {
   for (const key of SET_ASIDE_ENUM_KEYS.keys()) {
     if (setAsideEnumValueAt(disk, key) !== undefined) out = keepAt(out, disk, read, key);
   }
-  out = keepSetAsideProviders(out, disk, read);
+  out = keepSetAsideProviders(out, disk, read, chosen);
   out = keepUnknownRolePins(out, disk, read);
   out = keepSkippedAgentProfiles(out, disk);
   return out === (withLocalModels as unknown) ? withLocalModels : (out as unknown as UserConfigFile);
 }
 
-function keepSetAsideProviders(out: Tree, disk: Tree, read: UserConfigFile): Tree {
+function keepSetAsideProviders(out: Tree, disk: Tree, read: UserConfigFile, chosen: readonly string[]): Tree {
   const diskProviders = getPath(disk, "llm.providers");
   const outProviders = getPath(out, "llm.providers");
   if (!Array.isArray(diskProviders) || !Array.isArray(outProviders)) return out;
@@ -155,7 +157,13 @@ function keepSetAsideProviders(out: Tree, disk: Tree, read: UserConfigFile): Tre
   const roles = getPath(disk, FUSION_ROLES_KEY);
   if (isPlain(roles)) {
     for (const [role, id] of Object.entries(roles)) {
-      if (refers(id)) next = keepAt(next, disk, read, `${FUSION_ROLES_KEY}.${role}`);
+      const roleKey = `${FUSION_ROLES_KEY}.${role}`;
+      // An explicit choice (including "off") replaces this pin and its model.
+      if (!refers(id) || chosen.includes(roleKey)) continue;
+      next = keepAt(next, disk, read, roleKey);
+      if (getPath(next, roleKey) === id) {
+        next = keepAt(next, disk, read, `${FUSION_ROLE_MODELS_KEY}.${role}`);
+      }
     }
   }
   // A team with a member on a set-aside provider was read without it
@@ -184,6 +192,7 @@ function keepUnknownRolePins(out: Tree, disk: Tree, read: UserConfigFile): Tree 
   for (const [role, id] of Object.entries(roles)) {
     if ((FUSION_ROLES as readonly string[]).includes(role) || !ids.has(id)) continue;
     next = keepAt(next, disk, read, `${FUSION_ROLES_KEY}.${role}`);
+    next = keepAt(next, disk, read, `${FUSION_ROLE_MODELS_KEY}.${role}`);
   }
   return next;
 }

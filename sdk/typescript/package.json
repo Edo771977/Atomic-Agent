@@ -1,0 +1,27 @@
+{
+  "name": "@atomicagent/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript client for the Atomic Agent NDJSON sidecar: start threads, run turns, stream typed events.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/**"
+  ],
+  "engines": {
+    "node": ">=25.7.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "cd ../.. && npm run build && npm run build --prefix sdk/typescript && npm run typecheck:tests --prefix sdk/typescript && npx vitest run sdk/typescript/src --maxWorkers=1",
+    "typecheck:tests": "tsc -p tsconfig.test.json"
+  }
+}

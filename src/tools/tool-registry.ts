@@ -3,6 +3,8 @@ import { statSync } from "node:fs";
 import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import { compressToolResult, fullToolResult } from "../compressor/result-compressor.js";
 import { readArgumentAliases, withAliasNote } from "./argument-aliases.js";
+import { recoverMissingShellCmd, type RecoveredShellCmd } from "./os/shell/recover-missing-cmd.js";
+import { classifyShellCall } from "./os/shell/shell-job-calls.js";
 import { coerceToolArgs } from "./coerce-tool-args.js";
 import { resolveVisionReadPaths, type VisionReadFile } from "./vision/read-paths.js";
 import { resolveUserPath } from "./os/expand-home.js";
@@ -36,6 +38,8 @@ export interface ToolContext {
   replyReadPaths?: readonly string[];
   /** Internal dispatch-only identities of image files admitted through real paths. */
   visionReadFiles?: ReadonlyMap<string, VisionReadFile | null>;
+  /** Original command form for approval and result notices after dispatch normalized its argv. */
+  recoveredShellCmd?: RecoveredShellCmd;
   /** Internal, fresh for this invocation; never a saved grant or session decision. */
   organizationPolicy?: ReturnType<typeof createPolicyEvaluation>;
   workspaceSkills?: import("../skills/workspace-skills.js").WorkspaceSkills;
@@ -209,6 +213,12 @@ export interface ToolRegistryOptions {
   ) => Promise<void>;
 }
 
+function recoveredShellCall(name: string, args: Record<string, unknown>) {
+  if (name !== "os.shell.run" || classifyShellCall(args).kind !== "cmd") return null;
+  const command = recoverMissingShellCmd(args);
+  return command ? { command, args: { ...args, cmd: command.cmd, args: command.args } } : null;
+}
+
 export class ToolRegistry {
   private readonly tools = new Map<string, ToolDefinition>();
   private readonly outputSpill:
@@ -268,8 +278,11 @@ export class ToolRegistry {
     args: Record<string, unknown>,
     ctx: Pick<ToolContext, "sessionId" | "workingDir">,
   ): Error | null {
-    const policy = policyCallRefusal(activePolicy(), name, args, ctx.workingDir);
-    return policy === null ? this.dispatchGuard?.(name, args, ctx) ?? null : new Error(policy);
+    const effective = recoveredShellCall(name, args)?.args ?? args;
+    const active = activePolicy();
+    const policy = policyCallRefusal(active, name, args, ctx.workingDir) ??
+      (effective === args ? null : policyCallRefusal(active, name, effective, ctx.workingDir));
+    return policy === null ? this.dispatchGuard?.(name, effective, ctx) ?? null : new Error(policy);
   }
 
   /**
@@ -325,11 +338,13 @@ export class ToolRegistry {
       // before dispatch; anything that cannot be coerced is passed
       // through untouched so the tool reports its own error.
       const sourceArgs = coerceToolArgs(name, aliased?.args ?? args);
+      const shell = recoveredShellCall(name, sourceArgs);
+      if (shell) ctx = { ...ctx, recoveredShellCmd: shell.command };
       // Images are checked and loaded through the same real paths. Keep
       // the general filesystem tools' lexical-or-canonical scope contract.
       const vision = name === "vision.describe" ? resolveVisionReadPaths(sourceArgs, ctx.workingDir) : undefined;
       const reply = name === "reply" ? resolveReplyReadPaths(sourceArgs, ctx.workingDir) : undefined;
-      const runArgs = vision?.args ?? reply?.args ?? sourceArgs;
+      const runArgs = vision?.args ?? reply?.args ?? shell?.args ?? sourceArgs;
       if (reply) ctx = { ...ctx, replyReadPaths: reply.original };
       if (vision) ctx = { ...ctx, visionReadFiles: vision.files };
       const policy = ctx.organizationPolicy!.refusal(name, sourceArgs) ??

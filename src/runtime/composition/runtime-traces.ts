@@ -219,6 +219,8 @@ export function createRuntimeTraces(
     turnController: Pick<TurnController, "emit">,
     options: Pick<CreateAgentRuntimeOptions, "handlers">,
     getErrorReporter: () => SentryClient | null,
+    /** Optional host observer with explicit actor identity, never an authorization. */
+    observeEvent?: (actor: string | undefined, event: AgentLoopEvent) => void,
   ) => {
 
     /**
@@ -238,6 +240,7 @@ export function createRuntimeTraces(
       sessionId: string | undefined,
       event: AgentLoopEvent,
     ): void => {
+      try { observeEvent?.(sessionId, event); } catch { /* Optional reporting must not stop routing. */ }
       const ctx = sessionId === undefined ? undefined : { sessionId };
       if (ctx) {
         const recorder = touchRecorder(ctx.sessionId);

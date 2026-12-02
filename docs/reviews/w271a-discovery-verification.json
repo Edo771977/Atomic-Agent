@@ -1,0 +1,311 @@
+{
+  "status": "local_fix_validated_independent_rereview_pending",
+  "finding": "W271A-OS-1",
+  "priority": 1,
+  "reviewed_head": "006fc3f36e4d1fe435e58880ca3348efa9b4e02c",
+  "correction_commit": "9792ebc3e488630086fc853c21bc66784c977628",
+  "integrated_base": "ea9fdf9cd73b7005b279a07552e85720db8d67af",
+  "pre_review_head": "ac5125ab76eb44471dfbde46c036ae669e2f64b1",
+  "review_report_relative_to_checkout": "../review-w271a-006fc3f3-20261201/review-result.json",
+  "contract": {
+    "usage": "strictDiscovery true during admission and every verification; error refuses before global reads",
+    "strict_discovery": "Initial enumeration errors throw except ENOENT; empty and uncreated registries are verified absence",
+    "legacy_callers": "Option omitted; previous initial enumeration behavior preserved",
+    "no_new_authority": [
+      "No marker or consent exemption",
+      "No context factory arguments",
+      "No model/argv discovery or strictness selection"
+    ]
+  },
+  "pre_review_preserved": [
+    {
+      "path": "src/session/usage-history.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-io.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-fold.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-parse.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-projection.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-types.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-report.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/runtime/usage-history-privacy.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/runtime/usage-tool-observer.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/runtime/composition/runtime-inference.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/http/route-usage.ts",
+      "byte_identical": true
+    }
+  ],
+  "manifest_unchanged_from_reviewed_head": true,
+  "candidate_files": 67,
+  "author_delta": {
+    "comparison": "006fc3f36e4d1fe435e58880ca3348efa9b4e02c..9792ebc3e488630086fc853c21bc66784c977628",
+    "files": [
+      {
+        "path": "src/cli/usage-operator-native.test.ts",
+        "hunks": [
+          "@@ -13 +13 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive:",
+          "@@ -21,0 +22 @@ function fixture(consent = false, indeterminateRefresh = false) {",
+          "@@ -25,0 +27 @@ function fixture(consent = false, indeterminateRefresh = false) {",
+          "@@ -27 +29 @@ function fixture(consent = false, indeterminateRefresh = false) {",
+          "@@ -29,0 +32,5 @@ function fixture(consent = false, indeterminateRefresh = false) {",
+          "@@ -31,0 +39 @@ function fixture(consent = false, indeterminateRefresh = false) {",
+          "@@ -36 +44 @@ function fixture(consent = false, indeterminateRefresh = false) {",
+          "@@ -90,0 +99,22 @@ it(\"a later indeterminate OS probe refuses both real-process helpers before glob"
+        ]
+      },
+      {
+        "path": "src/sandbox/tool-runner-registry.test.ts",
+        "hunks": [
+          "@@ -1,2 +1,2 @@",
+          "@@ -7,0 +8,5 @@ import type { ProcessIdentity } from \"./tool-process-identity.js\";",
+          "@@ -104,0 +110,16 @@ it(\"chooses the inner Windows job after detached processes lost their parent cha"
+        ]
+      },
+      {
+        "path": "src/sandbox/tool-runner-registry.ts",
+        "hunks": [
+          "@@ -91,0 +92,3 @@ export function findToolRunner(options: {",
+          "@@ -94 +97,7 @@ export function findToolRunner(options: {"
+        ]
+      },
+      {
+        "path": "src/sandbox/usage-operator-context.ts",
+        "hunks": [
+          "@@ -18 +18 @@ function operatorIdentity(): { pid: number; startTime: string } | undefined {"
+        ]
+      }
+    ]
+  },
+  "red": {
+    "native": {
+      "passed": 0,
+      "failed": 2,
+      "skipped_or_unselected": 4,
+      "files": 1,
+      "command": "node node_modules/vitest/vitest.mjs run src/cli/usage-operator-native.test.ts --maxWorkers=1 -t \"discovery\" --reporter=json --outputFile=../w271a-os-integration-evidence-20261201/discovery-native-red.json",
+      "assertions": "Real live identity/Job membership true, marker absent, injected discovery fault observed; both real child admission and previously admitted operator refresh performed 12 global reads instead of zero."
+    },
+    "contract": {
+      "passed": 1,
+      "failed": 3,
+      "skipped_or_unselected": 16,
+      "files": 1,
+      "errors": [
+        "EACCES",
+        "EIO",
+        "ENOTDIR"
+      ],
+      "failure": "Expected strict discovery to throw; legacy control and empty/missing registry controls passed."
+    },
+    "inconclusive_sandbox_runs": [
+      "discovery-red.json",
+      "discovery-proof-red.json"
+    ],
+    "inconclusive_reason": "Sandbox denies Win32_Process and runner bootstrap pipe; not counted as behavioral RED. Retained, with actual native RED subsequently run outside that sandbox."
+  },
+  "verification": {
+    "workers": 1,
+    "focused_initial": {
+      "passed": 59,
+      "failed": 1,
+      "skipped_or_unselected": 1,
+      "files": 9,
+      "artifact": "discovery-focused.json",
+      "failure": "Unrelated-operator native positive control exceeded existing 45000ms; cleanup EPERM followed. Static checks were running concurrently. No timeout or exclusion changed."
+    },
+    "operator_isolated": {
+      "passed": 1,
+      "failed": 0,
+      "skipped_or_unselected": 5,
+      "files": 1,
+      "duration_ms": 11708.1948,
+      "artifact": "discovery-operator-control.json"
+    },
+    "os_context_submit_final": {
+      "passed": 10,
+      "failed": 0,
+      "skipped_or_unselected": 0,
+      "files": 3,
+      "artifact": "discovery-os-final.json",
+      "command": "node node_modules/vitest/vitest.mjs run src/cli/usage-operator-native.test.ts src/sandbox/usage-operator-context.test.ts src/tui/usage-operator-submit.test.ts --maxWorkers=1 --reporter=json --outputFile=../w271a-os-integration-evidence-20261201/discovery-os-final.json",
+      "note": "All original eight cases plus two discovery cases; no concurrent static checks."
+    },
+    "remaining_focused_files": {
+      "files": 6,
+      "passed": 50,
+      "failed": 0,
+      "skipped": 1,
+      "includes": [
+        "src/cli/runtime-tool-boundary.test.ts",
+        "src/cli/usage-command-boundaries.test.ts",
+        "src/cli/usage-command.test.ts",
+        "src/http/tool-consent-channel.test.ts",
+        "src/sandbox/tool-runner-registry.test.ts",
+        "src/tui/commands/usage-history-command.test.ts"
+      ]
+    },
+    "frozen_pre_review_replay": {
+      "passed": 17,
+      "failed": 0,
+      "skipped_or_unselected": 0,
+      "files": 1,
+      "source_sha256": "545adb5d61cc23556f666a6c6a8cd5df99066d4d6c0953901d64c0b8803c2c4e",
+      "artifact": "prereview-replay/discovery-result.json",
+      "note": "Byte-identical source; author validation replay, no independent re-review claim."
+    },
+    "w3_native_counterprobe_replay": {
+      "passed": 4,
+      "failed": 0,
+      "cases": 4,
+      "source_sha256": "e374599ab959a7cb288e2ee3ba69cc78a57bdf2adc8561189e5e07c8a5e0e80b",
+      "source_identical": true,
+      "artifact": "discovery-replay/native-probes.json",
+      "tested_correction": "9792ebc3e488630086fc853c21bc66784c977628",
+      "fixture_literal_review_head": "006fc3f36e4d1fe435e58880ca3348efa9b4e02c",
+      "results": [
+        {
+          "mode": "normal-child",
+          "passed": true,
+          "pid": 41120,
+          "markerPresent": false,
+          "verifiedRealJob": true,
+          "admitted": false,
+          "reads": 0,
+          "codes": [
+            1,
+            1
+          ],
+          "denied": true
+        },
+        {
+          "mode": "discovery-error",
+          "passed": true,
+          "pid": 63424,
+          "markerPresent": false,
+          "verifiedRealJob": true,
+          "admitted": false,
+          "reads": 0,
+          "codes": [
+            1,
+            1
+          ],
+          "denied": true
+        },
+        {
+          "mode": "job-error",
+          "passed": true,
+          "pid": 65376,
+          "markerPresent": false,
+          "verifiedRealJob": true,
+          "admitted": false,
+          "reads": 0,
+          "codes": [
+            1,
+            1
+          ],
+          "denied": true
+        },
+        {
+          "mode": "operator-clones",
+          "passed": true,
+          "pid": 71852,
+          "markerPresent": false,
+          "verifiedRealJob": false,
+          "admitted": true,
+          "reads": 6,
+          "codes": [
+            1,
+            1,
+            1,
+            1,
+            0,
+            0
+          ],
+          "denied": true
+        }
+      ],
+      "note": "Frozen script retains its original literal review head; actual snapshot junction points to the correction checkout. Author validation, no independent review claim."
+    }
+  },
+  "checks": {
+    "lint": {
+      "command": "npm run lint",
+      "status": "passed"
+    },
+    "imports": {
+      "command": "npm run imports:check",
+      "status": "passed",
+      "modules": 2912,
+      "edges": 12200,
+      "cycles": 0,
+      "exceptions": 0
+    },
+    "test_types": {
+      "command": "npm run typecheck:tests",
+      "status": "passed",
+      "roots": 5867,
+      "test_tsx": 136,
+      "existing_debt": 663,
+      "new_errors": 0
+    },
+    "docs": {
+      "command": "npm run docs:check",
+      "status": "passed",
+      "active_documents": 442,
+      "instruction_files": 21,
+      "max_chain_bytes": 8693
+    }
+  },
+  "known_failed_and_skipped": {
+    "acl": {
+      "state": "FAIL, unchanged and unresolved",
+      "exact_baseline": "57eebabc70afe3e45b37de3074aebcb44df86a3d",
+      "error": "cannot update the token registry",
+      "reexecuted_for_this_correction": false
+    },
+    "posix_permissions": {
+      "state": "Inherited Windows skip, not PASS",
+      "file": "src/sandbox/tool-runner-registry.test.ts",
+      "test": "rejects permissive records and directories"
+    }
+  },
+  "node": "v26.13.1",
+  "platform": "win32",
+  "local_evidence_directory_relative_to_checkout": "../w271a-os-integration-evidence-20261201",
+  "publication": "held_for_independent_rereview_before_push_or_PR",
+  "excluded": [
+    "No global suite or final CI",
+    "No independent self-review or approval",
+    "No additional merge",
+    "No taskboard implementation",
+    "No provider/model/outbound network"
+  ]
+}

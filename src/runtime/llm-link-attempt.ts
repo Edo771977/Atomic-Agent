@@ -2,6 +2,7 @@ import type { LlmStreamParams } from "../agent/step/step-contract.js";
 import type {
   CompletionResult,
   CompletionRequest,
+  CompletionServerKind,
   StreamChunk,
   ToolCallTransport,
 } from "../llm/provider/completion-types.js";
@@ -30,6 +31,7 @@ export interface ResolvedLinkSlice {
   provider: LlmProvider;
   transport: ToolCallTransport;
   contextWindow?: number | null;
+  serverKind?: CompletionServerKind;
 }
 
 /**
@@ -178,10 +180,10 @@ export async function completeOnLink(
   deps: LinkAttemptDeps,
   params: LlmStreamParams,
   providerId: string,
-): Promise<{ result: CompletionResult; transport: ToolCallTransport; visionModelMode?: ResolvedModelMode }> {
+): Promise<{ result: CompletionResult; transport: ToolCallTransport; visionModelMode?: ResolvedModelMode; serverKind?: CompletionServerKind }> {
   checkLink(deps, providerId);
   await deps.prepareLink?.(providerId);
-  const { provider, transport, contextWindow } = await deps.resolveSlice(providerId, linkModel(deps, params, providerId));
+  const { provider, transport, contextWindow, serverKind } = await deps.resolveSlice(providerId, linkModel(deps, params, providerId));
   checkLink(deps, provider.id);
   const visionModelMode = resolveVisionModelMode(deps, params, providerId, provider);
   params = prepareParams(params, providerId, transport, contextWindow);
@@ -214,7 +216,7 @@ export async function completeOnLink(
   try {
     result = await provider.complete(request);
     notifyTransportCompleted(params);
-    return { result, transport, ...(visionModelMode ? { visionModelMode } : {}) };
+    return { result, transport, serverKind, ...(visionModelMode ? { visionModelMode } : {}) };
   } finally {
     scope?.finish(result);
   }
@@ -233,10 +235,11 @@ export async function openStreamOnLink(
   primed: PrimedStream<StreamChunk, CompletionResult>;
   transport: ToolCallTransport;
   visionModelMode?: ResolvedModelMode;
+  serverKind?: CompletionServerKind;
 }> {
   checkLink(deps, providerId);
   await deps.prepareLink?.(providerId);
-  const { provider, transport, contextWindow } = await deps.resolveSlice(providerId, linkModel(deps, params, providerId));
+  const { provider, transport, contextWindow, serverKind } = await deps.resolveSlice(providerId, linkModel(deps, params, providerId));
   checkLink(deps, provider.id);
   const visionModelMode = resolveVisionModelMode(deps, params, providerId, provider);
   params = prepareParams(params, providerId, transport, contextWindow);
@@ -296,7 +299,7 @@ export async function openStreamOnLink(
     }
   }
   const stream = scope === undefined ? observedStream() : budgetedStream();
-  return { primed: await primeStream(stream), transport, ...(visionModelMode ? { visionModelMode } : {}) };
+  return { primed: await primeStream(stream), transport, serverKind, ...(visionModelMode ? { visionModelMode } : {}) };
 }
 
 /**

@@ -135,8 +135,23 @@ describe("cli_reason tag (ATO-1679)", () => {
     expect(classifyCliReason('"claude" exited with code 1: no output')).toBe("no_output");
   });
 
+  it("reads GNU env's curly-quoted missing node as node_missing (CLI-E4)", () => {
+    const err = failure({ binary: "/home/a/.npm-global/bin/claude", exitCode: 127, stderr: "/usr/bin/env: ‘node’: No such file or directory" });
+    expect(extractSubscriptionCliFailureTags(err)).toEqual({ cli_failure: "exited", cli_exit_code: "127", cli_reason: "node_missing" });
+  });
+
+  it("says command_not_found for an exit 127 the text does not explain (CLI-E4)", () => {
+    for (const stderr of ["/home/a/.asdf/shims/claude: line 3: asdf: command not found", "env: bun: No such file or directory", ""]) {
+      const err = failure({ exitCode: 127, stderr });
+      expect(extractSubscriptionCliFailureTags(err)).toEqual({ cli_failure: "exited", cli_exit_code: "127", cli_reason: "command_not_found" });
+    }
+    expect(classifyCliReason('"claude" exited with code 127: Segmentation fault', 127)).toBe("command_not_found");
+    // Any other exit code with the same text stays `other`.
+    expect(classifyCliReason('"claude" exited with code 1: Segmentation fault', 1)).toBe("other");
+  });
+
   it("covers every word in the vocabulary", () => {
-    const seen = new Set([...CASES.map(([reason]) => reason), "no_output"]);
+    const seen = new Set([...CASES.map(([reason]) => reason), "no_output", "command_not_found"]);
     expect([...seen].sort()).toEqual([...CLI_REASONS].sort());
   });
 
@@ -165,6 +180,17 @@ describe("cli_reason tag (ATO-1679)", () => {
     const limit = failure({ stderr: "Claude AI usage limit reached|1762000000" });
     expect(extractSubscriptionCliFailureTags(limit)).toEqual({ cli_failure: "limit_reached", cli_exit_code: "1" });
     expect(extractSubscriptionCliFailureTags(new SubscriptionCliNotInstalledError("claude"))).toEqual({ cli_failure: "not_installed" });
+  });
+
+  it("says when the failing CLI was older than we support (ATO-1685)", () => {
+    const err = Object.assign(failure({ stderr: "boom" }), { cliVersionOutdated: true });
+    expect(extractSubscriptionCliFailureTags(err)).toEqual({
+      cli_failure: "exited",
+      cli_exit_code: "1",
+      cli_reason: "other",
+      cli_version_outdated: "true",
+    });
+    expect(extractSubscriptionCliFailureTags(failure({ stderr: "boom" }))?.cli_version_outdated).toBeUndefined();
   });
 
   it("names a plan without the CLI as plan_required (ATO-2417)", () => {

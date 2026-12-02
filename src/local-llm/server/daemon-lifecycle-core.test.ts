@@ -1,3 +1,6 @@
+import { installedPlacementBuild } from "../core/core-moe-backend.js";
+import { createHash } from "node:crypto";
+import { CoreRequestError } from "../core/core-client.js";
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -13,23 +16,25 @@ vi.mock("../core/core-sessions.js", async (importOriginal) => ({
 
 import { resolveLogFilePath, resolveModelFilePath, resolvePidFilePath } from "../backend-paths.js";
 import { getLocalModelDef } from "../catalog/models-catalog.js";
-import { CORE_VERSION, coreVersionDir } from "../core/core-state.js";
+import { encodeSyntheticGguf } from "../catalog/gguf-metadata.fixtures.js";
+import { CORE_VERSION, coreBinary, coreVersionDir } from "../core/core-state.js";
 import { readThroughputRecord, startDaemon } from "./daemon-lifecycle.js";
 import { describeServerFault } from "./server-fault.js";
 
 const MODEL = "qwen-3.5-4b";
+const HOST_BUILD = [process.platform, process.arch].join("-");
 
 /** Core installed with a backend whose llama-server is `script`, and the model on disk. */
 function stage(dataDir: string, script: string[]): { runs: string } {
-  const binDir = join(coreVersionDir(dataDir, CORE_VERSION), "data", "llamacpp", "backends", "b9001", "macos-arm64", "build", "bin");
+  const binDir = join(coreVersionDir(dataDir, CORE_VERSION), "data", "llamacpp", "backends", "b9001", HOST_BUILD, "build", "bin");
   mkdirSync(binDir, { recursive: true });
-  const bin = join(binDir, "llama-server");
+  const bin = join(binDir, process.platform === "win32" ? "llama-server.exe" : "llama-server");
   const runs = join(dataDir, "runs");
   writeFileSync(runs, "");
   writeFileSync(bin, ["#!/bin/sh", `echo "core $*" >> '${runs}'`, ...script].join("\n"), { mode: 0o755 });
   writeFileSync(
     join(coreVersionDir(dataDir, CORE_VERSION), "backend.json"),
-    JSON.stringify({ coreVersion: CORE_VERSION, provider: "llamacpp", version: "b9001", backend: "macos-arm64", binary: bin, installedAt: "2026-10-12T00:00:00.000Z" }),
+    JSON.stringify({ coreVersion: CORE_VERSION, provider: "llamacpp", version: "b9001", backend: HOST_BUILD, binary: bin, placementBuild: installedPlacementBuild(bin), installedAt: "2026-10-12T00:00:00.000Z" }),
   );
   const model = getLocalModelDef(MODEL);
   const modelPath = resolveModelFilePath(dataDir, model.id, model.filename);
@@ -56,6 +61,37 @@ afterEach(() => {
 });
 
 describe("startDaemon under Atomic Core", () => {
+  it.each([false, true])("sends a pinned expert count only for a verified Core install (verified=%s)", async verified => {
+    const dataDir = mkdtempSync(join(tmpdir(), "daemon-core-experts-"));
+    const port = 19_315;
+    try {
+      stage(dataDir, []);
+      const model = getLocalModelDef(MODEL);
+      writeFileSync(resolveModelFilePath(dataDir, model.id, model.filename), encodeSyntheticGguf({
+        "general.architecture": "llama", "llama.block_count": 8, "llama.embedding_length": 2048,
+        "llama.expert_count": 4, "llama.expert_feed_forward_length": 4096,
+      }));
+      if (verified) {
+        writeFileSync(coreBinary(dataDir, CORE_VERSION), "fixture");
+        writeFileSync(join(coreVersionDir(dataDir, CORE_VERSION), "verified.json"),
+          JSON.stringify({ version: CORE_VERSION, sha256: "a".repeat(64) }));
+      }
+      const core = coreLoads(port);
+      vi.stubGlobal("fetch", vi.fn(async () => {
+        if (!core.loaded()) throw new Error("ECONNREFUSED");
+        return new Response("{}", { status: 200 });
+      }));
+      await startDaemon({ engine: "atomic-core", dataDir, modelId: MODEL, port, device: "CUDA0", cpuMoe: 3,
+        listDevices: async () => [{ id: "CUDA0", description: "NVIDIA GPU", freeMemMiB: 8192, totalMemMiB: 8192 }],
+        throughputProbe: false });
+      const args = core.args();
+      if (verified) expect(args.slice(args.indexOf("--n-cpu-moe"), args.indexOf("--n-cpu-moe") + 2)).toEqual(["--n-cpu-moe", "3"]);
+      else expect(args).not.toContain("--n-cpu-moe");
+    } finally {
+      rmSync(dataDir, { recursive: true, force: true });
+    }
+  });
+
   it("measures the session's speed with the session's key, then carries it over to the next start on Core's backend", async () => {
     const dataDir = mkdtempSync(join(tmpdir(), "daemon-core-speed-"));
     const port = 19_311;
@@ -157,4 +193,155 @@ describe("startDaemon under Atomic Core", () => {
       }
     },
   );
+});
+
+function armMoe(dataDir: string, version: string = CORE_VERSION): void {
+  const model = getLocalModelDef(MODEL);
+  writeFileSync(resolveModelFilePath(dataDir, model.id, model.filename), encodeSyntheticGguf({
+    "general.architecture": "llama", "llama.block_count": 8, "llama.embedding_length": 2048,
+    "llama.expert_count": 4, "llama.expert_feed_forward_length": 4096,
+  }));
+  const payload = "inert synthetic Core bytes";
+  writeFileSync(coreBinary(dataDir, version), payload);
+  writeFileSync(join(coreVersionDir(dataDir, version), "verified.json"),
+    JSON.stringify({ version, sha256: createHash("sha256").update(payload).digest("hex") }));
+}
+const startMoe = (dataDir: string, port: number, extra: Partial<Parameters<typeof startDaemon>[0]> = {}) => startDaemon({
+  engine: "atomic-core", dataDir, modelId: MODEL, port, device: "CUDA0", cpuMoe: "auto",
+  listDevices: async () => [{ id: "CUDA0", description: "NVIDIA GPU", freeMemMiB: 1024, totalMemMiB: 1024 }],
+  throughputProbe: false, ...extra,
+});
+function healthFixture(core: ReturnType<typeof coreLoads>) {
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    if (!core.loaded()) throw new Error("ECONNREFUSED");
+    return new Response("{}", { status: 200 });
+  }));
+}
+it("honors explicit auto CPU MoE with a pinned context and known VRAM", async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "review-w261-fixed-context-"));
+  const port = 19_355;
+  try {
+    stage(dataDir, []); armMoe(dataDir);
+    const core = coreLoads(port); healthFixture(core);
+    const result = await startMoe(dataDir, port, { contextSize: 4096 });
+    expect(result.contextSize).toBe(4096);
+    expect(core.args()).toContain("--n-cpu-moe");
+    expect(result.cpuMoeLayers).toBeGreaterThan(0);
+  } finally { rmSync(dataDir, { recursive: true, force: true }); }
+});
+it.each([
+  ["transport deadline", new DOMException("synthetic transport deadline", "TimeoutError")],
+  ["control authorization", new CoreRequestError(401, "synthetic control authorization")],
+] as const)("avoids a second managed load after %s", async (_label, error) => {
+  const dataDir = mkdtempSync(join(tmpdir(), "review-w261-no-retry-"));
+  const port = 19_356;
+  try {
+    stage(dataDir, []); armMoe(dataDir);
+    const core = coreLoads(port); healthFixture(core);
+    loadCoreSessionMock.mockRejectedValueOnce(error);
+    const settled = await startMoe(dataDir, port).then(() => null, (err: unknown) => err);
+    expect(loadCoreSessionMock.mock.calls[0]?.[1].args).toContain("--n-cpu-moe");
+    expect({ attempts: loadCoreSessionMock.mock.calls.length, preservedError: settled === error }).toEqual({ attempts: 1, preservedError: true });
+  } finally { rmSync(dataDir, { recursive: true, force: true }); }
+});
+it("retries a synthetic GPU allocation failure once and reports the flag-free load", async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "review-w261-supported-retry-"));
+  const port = 19_357;
+  try {
+    stage(dataDir, []); armMoe(dataDir);
+    const core = coreLoads(port); healthFixture(core);
+    loadCoreSessionMock.mockRejectedValueOnce(new Error("synthetic llama-server: failed to allocate CUDA0 buffer"));
+    const result = await startMoe(dataDir, port);
+    expect(loadCoreSessionMock).toHaveBeenCalledTimes(2);
+    expect(loadCoreSessionMock.mock.calls[0]?.[1].args).toContain("--n-cpu-moe");
+    expect(loadCoreSessionMock.mock.calls[1]?.[1].args).not.toContain("--n-cpu-moe");
+    expect(result.cpuMoeLayers).toBe(0);
+  } finally { rmSync(dataDir, { recursive: true, force: true }); }
+});
+it("does not arm a backend outside the selected verified Core's folder", async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "review-w261-managed-root-"));
+  const foreign = mkdtempSync(join(tmpdir(), "review-w261-other-root-"));
+  const port = 19_358;
+  try {
+    stage(dataDir, []); armMoe(dataDir);
+    const record = join(coreVersionDir(dataDir, CORE_VERSION), "backend.json");
+    const inertForeign = join(foreign, "inert-not-a-server.bin");
+    writeFileSync(inertForeign, "no executable is started");
+    writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record, "utf8")), binary: inertForeign }));
+    const core = coreLoads(port); healthFixture(core);
+    const result = await startMoe(dataDir, port, { cpuMoe: 3 });
+    expect(core.args()).not.toContain("--n-cpu-moe");
+    expect(result.cpuMoeLayers).toBe(0);
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true });
+    rmSync(foreign, { recursive: true, force: true });
+  }
+});
+
+it("does not carry an offload throughput sample into the flag-free fallback", async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "review-w261-stale-speed-"));
+  const port = 19_362;
+  try {
+    stage(dataDir, []);
+    armMoe(dataDir);
+    const core = coreLoads(port);
+    const speeds = [18.5, 85];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (!core.loaded()) throw new Error("ECONNREFUSED");
+      if (String(url).endsWith("/slots")) return Response.json([{ id: 0, is_processing: false }]);
+      if (String(url).endsWith("/completion")) {
+        return Response.json({ timings: { predicted_n: 64, predicted_per_second: speeds.shift() } });
+      }
+      return Response.json({});
+    }));
+    const first = await startMoe(dataDir, port, { cpuMoe: 3, throughputProbe: true });
+    expect(first.cpuMoeLayers).toBe(3);
+    expect(first.tokensPerSecond).toBe(18.5);
+    unlinkSync(resolvePidFilePath(dataDir));
+    core.stop();
+    loadCoreSessionMock.mockRejectedValueOnce(new Error("GPU allocation failed"));
+    const fallback = await startMoe(dataDir, port, { throughputProbe: true });
+    expect(fallback.cpuMoeLayers).toBe(0);
+    expect(core.args()).not.toContain("--n-cpu-moe");
+    expect({
+      returned: fallback.tokensPerSecond,
+      stored: readThroughputRecord(dataDir, process.pid)?.tokensPerSecond,
+      unusedFixtureSamples: speeds.length,
+    }).toEqual({ returned: 85, stored: 85, unusedFixtureSamples: 0 });
+  } finally { rmSync(dataDir, { recursive: true, force: true }); }
+});
+it("never moves an allocation retry onto another active Core", async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "review-w261-retry-core-"));
+  const port = 19_363;
+  const otherVersion = "0.16.0";
+  try {
+    stage(dataDir, []);
+    armMoe(dataDir);
+    const otherDir = coreVersionDir(dataDir, otherVersion);
+    mkdirSync(otherDir, { recursive: true });
+    const otherBackend = join(otherDir, "other-llama-server");
+    writeFileSync(otherBackend, "inert synthetic alternate backend");
+    writeFileSync(join(otherDir, "backend.json"), JSON.stringify({
+      coreVersion: otherVersion,
+      provider: "llamacpp",
+      version: "b8000",
+      backend: "win-cuda",
+      binary: otherBackend,
+      installedAt: "2026-10-12T00:00:00.000Z",
+    }));
+    armMoe(dataDir, otherVersion);
+    const { readCoreBackend, coreRoot } = await import("../core/core-state.js");
+    const observed: Array<string | undefined> = [];
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("ECONNREFUSED"); }));
+    loadCoreSessionMock.mockImplementation(async (dir: string) => {
+      observed.push(readCoreBackend(dir)?.coreVersion);
+      if (observed.length === 1) {
+        writeFileSync(join(coreRoot(dir), "active.json"), JSON.stringify({ version: otherVersion }));
+      }
+      throw new Error("synthetic GPU allocation failed");
+    });
+    await expect(startMoe(dataDir, port)).rejects.toThrow("GPU allocation failed");
+    expect(loadCoreSessionMock.mock.calls[0]?.[1].args).toContain("--n-cpu-moe");
+    expect(observed).toEqual([CORE_VERSION]);
+  } finally { rmSync(dataDir, { recursive: true, force: true }); }
 });

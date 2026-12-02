@@ -1,0 +1,343 @@
+{
+  "status": "local_strict_fix_validated_independent_rereview_pending",
+  "finding": "W271A-OS-2",
+  "reviewed_head": "559abe3fba1fe33967346579ea5cb653bcb46aa1",
+  "correction_commits": [
+    "d4e41a49dfca1b81c2c8eb01c2f40746b5a7298e",
+    "fe15e7c64d0f78d85ac864746c385c8f0c830ffd"
+  ],
+  "code_snapshot": "fe15e7c64d0f78d85ac864746c385c8f0c830ffd",
+  "integrated_base": "ea9fdf9cd73b7005b279a07552e85720db8d67af",
+  "pre_review_head": "ac5125ab76eb44471dfbde46c036ae669e2f64b1",
+  "pre_review_preserved": [
+    {
+      "path": "src/session/usage-history.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-io.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-fold.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-parse.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-projection.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-history-types.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/session/usage-report.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/runtime/usage-history-privacy.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/runtime/usage-tool-observer.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/runtime/composition/runtime-inference.ts",
+      "byte_identical": true
+    },
+    {
+      "path": "src/http/route-usage.ts",
+      "byte_identical": true
+    }
+  ],
+  "production_paths_changed": [
+    "src/sandbox/tool-runner-registry.ts"
+  ],
+  "scope": {
+    "strict": "Unavailable enumeration, record I/O, metadata, permission or containment proof is indeterminate; never depends on successful metadata read to set liveCandidate.",
+    "stale": "File attestation precedes stale PID/start negative proof in strict. Valid authenticated stale records remain ignored.",
+    "platform": "Live Windows Job must match execution identity; POSIX negative proof needs private group/session and complete caller fields.",
+    "legacy": "Option omitted retains old parsing/catch/stale-order/fallback behavior. No marker or consent exemption.",
+    "negative_controls": [
+      "Empty or uncreated registry",
+      "Authenticated terminated/reused identity",
+      "Verified unrelated operator/negative Job membership"
+    ],
+    "positive_containment": "Verified runner evidence still denies usage even beside other indeterminate metadata."
+  },
+  "source_files": 37,
+  "candidate_files": 68,
+  "author_delta": {
+    "comparison": "559abe3fba1fe33967346579ea5cb653bcb46aa1..fe15e7c64d0f78d85ac864746c385c8f0c830ffd",
+    "commits": [
+      {
+        "commit": "d4e41a49dfca1b81c2c8eb01c2f40746b5a7298e",
+        "files": [
+          {
+            "path": "src/cli/usage-operator-native.test.ts",
+            "hunks": [
+              "@@ -9,0 +10 @@ import { spawnToolRunner } from \"../sandbox/tool-runner.js\";",
+              "@@ -13 +14 @@ afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive:",
+              "@@ -22,0 +24 @@ function fixture(consent = false, indeterminateRefresh = false, discoveryFault?:",
+              "@@ -27,0 +30 @@ function fixture(consent = false, indeterminateRefresh = false, discoveryFault?:",
+              "@@ -29 +32 @@ function fixture(consent = false, indeterminateRefresh = false, discoveryFault?:",
+              "@@ -32 +35 @@ function fixture(consent = false, indeterminateRefresh = false, discoveryFault?:",
+              "@@ -36 +39 @@ function fixture(consent = false, indeterminateRefresh = false, discoveryFault?:",
+              "@@ -39 +42 @@ function fixture(consent = false, indeterminateRefresh = false, discoveryFault?:",
+              "@@ -44 +47 @@ function fixture(consent = false, indeterminateRefresh = false, discoveryFault?:",
+              "@@ -55,2 +58 @@ function collect(child: ChildProcess, endInput = true) {",
+              "@@ -63,3 +65 @@ it(\"admits an unrelated real operator while another OS runner is live\", async ()",
+              "@@ -66,0 +67,5 @@ it(\"admits an unrelated real operator while another OS runner is live\", async ()",
+              "@@ -120,0 +126,28 @@ it(\"refuses an admitted real operator on every refresh after discovery becomes u"
+            ]
+          },
+          {
+            "path": "src/sandbox/tool-runner-registry.test.ts",
+            "hunks": [
+              "@@ -2 +2 @@ import { afterEach, expect, it, vi } from \"vitest\";",
+              "@@ -10 +10,2 @@ vi.mock(\"node:fs\", async importOriginal => {",
+              "@@ -125,0 +127,74 @@ it(\"strict discovery accepts an empty registry and an uncreated registry as veri"
+            ]
+          },
+          {
+            "path": "src/sandbox/tool-runner-registry.ts",
+            "hunks": [
+              "@@ -92,2 +92,3 @@ export function findToolRunner(options: {",
+              "@@ -128 +129,4 @@ export function findToolRunner(options: {",
+              "@@ -133 +137,5 @@ export function findToolRunner(options: {",
+              "@@ -137 +145,7 @@ export function findToolRunner(options: {",
+              "@@ -142,0 +157,4 @@ export function findToolRunner(options: {",
+              "@@ -147,3 +165,3 @@ export function findToolRunner(options: {",
+              "@@ -155 +173 @@ export function findToolRunner(options: {"
+            ]
+          }
+        ]
+      },
+      {
+        "commit": "fe15e7c64d0f78d85ac864746c385c8f0c830ffd",
+        "files": [
+          {
+            "path": "src/sandbox/tool-runner-registry.test.ts",
+            "hunks": [
+              "@@ -200,0 +201,13 @@ it(\"strict record proof permits verified negative Windows Job membership\", () =>"
+            ]
+          },
+          {
+            "path": "src/sandbox/tool-runner-registry.ts",
+            "hunks": [
+              "@@ -136 +136,3 @@ export function findToolRunner(options: {",
+              "@@ -143,6 +145,3 @@ export function findToolRunner(options: {"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "manifest_unchanged": true,
+  "red_before_production": {
+    "w3_unchanged_native": {
+      "snapshot": "559abe3fba1fe33967346579ea5cb653bcb46aa1",
+      "source_sha256": "ceab3c646217a4b2551f7fd246a77ad0565d770a81f75172eda6d9652e669c42",
+      "artifact": "w3-red/native-record-faults.json",
+      "passed": 0,
+      "failed": 1,
+      "mode": "record-open-error",
+      "pid": 20748,
+      "markerPresent": false,
+      "verifiedRealJob": true,
+      "recordFaults": 6,
+      "admitted": true,
+      "reads": 12,
+      "codes": [
+        0,
+        0
+      ],
+      "denied": false
+    },
+    "author_native": {
+      "passed": 1,
+      "failed": 2,
+      "skipped_or_unselected": 6,
+      "files": 1,
+      "artifact": "record-native-red.json",
+      "assertions": "Admission and later-open I/O faults each read global state twelve times instead of zero; real containment and initial operator admission asserted; stale operator control passed."
+    },
+    "record_contract": {
+      "passed": 2,
+      "failed": 13,
+      "skipped_or_unselected": 20,
+      "files": 1,
+      "artifact": "record-contract-red.json",
+      "failures": "lstat/open/fstat/read/close, ENOENT after enumeration, unverifiable metadata, false permission proof"
+    },
+    "containment_contract": {
+      "passed": 1,
+      "failed": 5,
+      "skipped_or_unselected": 35,
+      "files": 1,
+      "artifact": "record-attestation-red.json",
+      "failures": "Missing/invalid/mismatched Job and unavailable POSIX group/caller data"
+    },
+    "stale_permission_contract": {
+      "passed": 0,
+      "failed": 4,
+      "skipped_or_unselected": 41,
+      "files": 1,
+      "artifact": "record-stale-attestation-red.json",
+      "failures": "Reused/terminated identity claims with false or unavailable file attestation"
+    },
+    "inconclusive_junction_attempt": {
+      "artifact": "w3-replay/native-record-faults.json",
+      "record_faults": 0,
+      "reason": "Node resolves the snapshot junction to a real parent URL, so the exact-URL loader hook was not applied. Not counted as fault RED or GREEN."
+    }
+  },
+  "verification": {
+    "workers": 1,
+    "initial_focused": {
+      "passed": 83,
+      "failed": 1,
+      "skipped_or_unselected": 1,
+      "files": 9,
+      "artifact": "focused.json",
+      "files_run": [
+        "src/cli/runtime-tool-boundary.test.ts",
+        "src/cli/usage-command-boundaries.test.ts",
+        "src/cli/usage-command.test.ts",
+        "src/cli/usage-operator-native.test.ts",
+        "src/http/tool-consent-channel.test.ts",
+        "src/sandbox/tool-runner-registry.test.ts",
+        "src/sandbox/usage-operator-context.test.ts",
+        "src/tui/usage-operator-submit.test.ts",
+        "src/tui/commands/usage-history-command.test.ts"
+      ],
+      "failure": "Existing unrelated-operator control reached unchanged45000ms and cleanup EPERM. Preserved; no attribution to a measured cause.",
+      "note": "Other five legacy CLI/TUI/consent boundary files contributed31passes; no global suite."
+    },
+    "operator_isolated": {
+      "passed": 1,
+      "failed": 0,
+      "skipped_or_unselected": 8,
+      "files": 1,
+      "duration_ms": 13912.7989,
+      "artifact": "operator-isolated.json"
+    },
+    "strict_final": {
+      "passed": 57,
+      "failed": 0,
+      "skipped_or_unselected": 1,
+      "files": 4,
+      "artifact": "strict-final.json",
+      "files_run": [
+        "src/sandbox/tool-runner-registry.test.ts",
+        "src/cli/usage-operator-native.test.ts",
+        "src/sandbox/usage-operator-context.test.ts",
+        "src/tui/usage-operator-submit.test.ts"
+      ],
+      "note": "All original ten OS/context/submit cases plus three new native controls and complete strict registry tests. One unchanged POSIX permissions skip; no concurrent statics."
+    },
+    "physical_snapshot": {
+      "commit": "fe15e7c64d0f78d85ac864746c385c8f0c830ffd",
+      "physical_snapshot": true,
+      "files": 7386,
+      "mismatches": [],
+      "probes": {
+        "record": "ceab3c646217a4b2551f7fd246a77ad0565d770a81f75172eda6d9652e669c42",
+        "old": "e374599ab959a7cb288e2ee3ba69cc78a57bdf2adc8561189e5e07c8a5e0e80b",
+        "frozen17": "545adb5d61cc23556f666a6c6a8cd5df99066d4d6c0953901d64c0b8803c2c4e"
+      }
+    },
+    "w3_record_replay": {
+      "artifact": "final-replay/native-record-faults.json",
+      "cases": 1,
+      "passed": 1,
+      "failed": 0,
+      "source_origin_literal_head": "559abe3fba1fe33967346579ea5cb653bcb46aa1",
+      "mode": "record-open-error",
+      "pid": 53772,
+      "markerPresent": false,
+      "verifiedRealJob": true,
+      "recordFaults": 1,
+      "admitted": false,
+      "reads": 0,
+      "codes": [
+        1,
+        1
+      ],
+      "denied": true
+    },
+    "older_native_replay": {
+      "artifact": "final-replay/native-probes.json",
+      "cases": 4,
+      "passed": 4,
+      "failed": 0,
+      "source_origin_literal_head": "006fc3f36e4d1fe435e58880ca3348efa9b4e02c"
+    },
+    "frozen17": {
+      "passed": 17,
+      "failed": 0,
+      "skipped_or_unselected": 0,
+      "files": 1,
+      "artifact": "final-replay/frozen-result.json"
+    },
+    "replay_note": "All three probe sources unchanged and SHA256-verified. Literal fixture heads identify source origin; actual executed physical snapshot is code_snapshot with all7386Git blobs verified. Author validation, not independent review."
+  },
+  "checks": {
+    "lint": {
+      "command": "npm run lint",
+      "status": "passed"
+    },
+    "imports": {
+      "command": "npm run imports:check",
+      "status": "passed",
+      "modules": 2912,
+      "edges": 12200,
+      "cycles": 0,
+      "exceptions": 0
+    },
+    "test_types": {
+      "command": "npm run typecheck:tests",
+      "status": "passed",
+      "roots": 5867,
+      "test_tsx": 136,
+      "existing_debt": 663,
+      "new_errors": 0
+    },
+    "docs": {
+      "command": "npm run docs:check",
+      "status": "passed",
+      "active_documents": 442,
+      "instruction_files": 21,
+      "max_chain_bytes": 8693
+    }
+  },
+  "known_failed_and_skipped": {
+    "acl": {
+      "state": "Pre-existing FAIL, not re-executed or reclassified",
+      "exact_baseline": "57eebabc70afe3e45b37de3074aebcb44df86a3d",
+      "error": "cannot update the token registry"
+    },
+    "posix_permissions": {
+      "state": "Inherited Windows skip, not PASS",
+      "file": "src/sandbox/tool-runner-registry.test.ts",
+      "test": "rejects permissive records and directories"
+    },
+    "initial_native_positive_timeout": "Both earlier recorded timeout and current83/1/1focused run retained. Isolated positive and final57/0/1strict run do not erase them."
+  },
+  "node": "v26.13.1",
+  "platform": "win32",
+  "evidence_relative_to_checkout": "../w271a-record-io-evidence-20261201",
+  "publication": "held_for_independent_rereview_before_push_or_PR",
+  "excluded": [
+    "No global suite or final CI",
+    "No self-review/approval",
+    "No new merge",
+    "No provider/model/outbound network",
+    "No taskboard"
+  ]
+}

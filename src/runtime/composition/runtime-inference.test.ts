@@ -18,6 +18,7 @@ import { StructuredLogger } from "../../tracing/structured-logger.js";
 import { OpenAiHttpError } from "../../llm/provider/openai/openai-http.js";
 import { DailySpendStore } from "../../session/daily-spend.js";
 import { UsageHistoryStore } from "../../session/usage-history.js";
+import { usageProjectRef } from "../../session/usage-project-key.js";
 import { EMPTY_SESSION_USAGE, SessionUsageLedger } from "../../session/usage-meter.js";
 import { DailySpendLimitError } from "../../llm/reliability/spend-limit-error.js";
 import { connectRuntimeFallback, connectRuntimeProviders, createRuntimeModelContext, createRuntimeProviderReloads, type RuntimeProviders } from "./runtime-inference.js";
@@ -255,6 +256,83 @@ describe("runtime provider/context/fallback/reload phases", () => {
     expect(pick).not.toHaveBeenCalled();
     expect(fixture.turnUsageMeter.snapshot("turn")).toMatchObject({ promptTokens: 10, completionTokens: 5, costUsd: 0.00002 });
     expect(fixture.costAccumulator.snapshot().sessionUsd).toBeCloseTo(0.00002);
+  });
+
+  it.each([false, true])("tags the loaded handle rather than the selected id (stream=%s)", async streaming => {
+    const fixture = fallback();
+    const actual = await providers.providerRegistry.swapActive("local");
+    const answer = { ...completion(), servedServerKind: "ollama" as const };
+    vi.spyOn(actual, "complete").mockImplementation(async request => {
+      expect(request).not.toHaveProperty("servedServerKind");
+      return answer;
+    });
+    vi.spyOn(actual, "completeStream").mockImplementation(async function* (request) {
+      expect(request).not.toHaveProperty("servedServerKind");
+      yield { delta: "answer", reasoningDelta: "", done: false };
+      return answer;
+    });
+    const wired = connectRuntimeFallback({}, { ...fixture.deps, providerRegistry: providers.providerRegistry });
+    // The pinned id disappeared; the existing resolver chose the loaded active handle.
+    const request = { ...params, providerId: "missing" };
+    if (streaming) {
+      const stream = wired.llmCompleteStream!(request);
+      let next = await stream.next();
+      while (!next.done) next = await stream.next();
+      expect(next.value.servedServerKind).toBe("llama_server");
+    } else {
+      expect((await wired.llmComplete(request)).servedServerKind).toBe("llama_server");
+    }
+  });
+
+  it.each([
+    { streaming: false, model: undefined },
+    { streaming: true, model: undefined },
+    { streaming: false, model: "fixture-variant" },
+    { streaming: true, model: "fixture-variant" },
+  ])("tags the real Ollama text endpoint (stream=$streaming, model=$model)", async ({ streaming, model }) => {
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      expect(new URL(url).origin).toBe("http://localhost:11434");
+      const request = JSON.parse(String(init?.body));
+      expect(request.model).toBe(model ?? "fixture-default");
+      expect(request).not.toHaveProperty("servedServerKind");
+      if (streaming) {
+        return new Response(
+          'data: {"choices":[{"index":0,"delta":{"content":"ok"},"finish_reason":null}]}\n\n' +
+          'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      }
+      return Response.json({ choices: [{ message: { role: "assistant", content: "ok" }, finish_reason: "stop" }] });
+    });
+    vi.stubGlobal("fetch", fetchImpl);
+    try {
+      const llm = resolveLlmConfig(config);
+      config = { ...config, llm: { ...llm, providers: [
+        ...llm.providers,
+        { id: "ollama", kind: "openai-compatible", baseUrl: "http://localhost:11434/v1", defaultChatModel: "fixture-default" },
+      ] } };
+      const { providerRegistry } = providers;
+      await providerRegistry.mergeProvidersFromConfig(config, { config, logger });
+      const actual = model === undefined ? providerRegistry.getProvider("ollama") : await providerRegistry.modelVariant("ollama", model);
+      if (!actual) throw new Error("Ollama fixture missing");
+      vi.spyOn(actual, "imageRequestBaseUrl", "get").mockReturnValue("https://vision.invalid");
+      const wired = connectRuntimeFallback({}, { ...fallback().deps, providerRegistry });
+      const request = { ...params, providerId: "ollama", model };
+      let result: CompletionResult;
+      if (streaming) {
+        const stream = wired.llmCompleteStream!(request);
+        let next = await stream.next();
+        while (!next.done) next = await stream.next();
+        result = next.value;
+      } else {
+        result = await wired.llmComplete(request);
+      }
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      expect(result.servedServerKind).toBe("ollama");
+      expect(actual.textRequestBaseUrl).toBe("http://localhost:11434");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   // ATO-277: message_sent reads the served link from the meter.
@@ -541,9 +619,14 @@ describe("runtime provider/context/fallback/reload phases", () => {
   describe("per-day token history (ATO-2352)", () => {
     function withHistory() {
       const dir = mkdtempSync(join(tmpdir(), "usage-history-"));
-      const usageHistory = new UsageHistoryStore({ path: join(dir, "usage-history.json"), now: () => Date.UTC(2026, 10, 12, 12) });
+      const usageHistory = new UsageHistoryStore({
+        path: join(dir, "usage-history.json"),
+        now: () => Date.UTC(2026, 10, 12, 12),
+        workingDirOf: (id) => (id === "turn" ? join(dir, "my-project") : null),
+      });
       const fixture = fallback();
-      return { usageHistory, deps: { ...fixture.deps, usageHistory, captureUsageHistory: () => () => true } };
+      return { usageHistory, projectDir: join(dir, "my-project"), deps: { ...fixture.deps, usageHistory,
+        captureUsageHistory: (id: string | undefined) => id === undefined ? undefined : Object.assign(() => true, { ownerSessionId: id }) } };
     }
 
     it.each([false, true])("classifies a gateway from the served model, not its unpriced default (stream=%s)", async streaming => {
@@ -599,7 +682,7 @@ describe("runtime provider/context/fallback/reload phases", () => {
       sessionUsage.forward("worker-resumed", "parent");
       const served = providers.providerRegistry.getProvider("served")!;
       vi.spyOn(served, "complete").mockResolvedValue({ ...completion(), usage: { ...completion().usage!, costUsd: 0.3 } });
-      const allowed = vi.fn(() => () => true);
+      const allowed = vi.fn((id: string | undefined) => id === undefined ? undefined : Object.assign(() => true, { ownerSessionId: id }));
       const wired = connectRuntimeFallback({}, { ...fixture.deps, sessionUsage, captureUsageHistory: allowed });
       await wired.llmComplete({ ...params, sessionId: "worker", budgetOwnerSessionId: "parent", providerId: "served" });
       sessionUsage.seed("parent", carried);
@@ -639,6 +722,20 @@ describe("runtime provider/context/fallback/reload phases", () => {
       expect(fixture.usageHistory.read().days["2026-11-12"]?.[0]).toMatchObject({
         billing: "local", model: "local-id", inputTokens: 300, outputTokens: 20, cachedTokens: 100, usd: 0, unpricedCalls: 0,
       });
+    });
+
+    it("files the call under the session's project and counts the session (ATO-2442)", async () => {
+      const fixture = withHistory();
+      const localLink = providers.providerRegistry.getProvider("local");
+      if (!localLink) throw new Error("local fixture missing");
+      const local: CompletionResult = { ...completion("local-id"), timing: { promptMs: 1, predictedMs: 2, promptTokens: 300, predictedTokens: 20 } };
+      delete local.usage;
+      vi.spyOn(localLink, "complete").mockResolvedValue(local);
+      const wired = connectRuntimeFallback({}, fixture.deps);
+      await wired.llmComplete({ ...params, providerId: "local" });
+      const file = fixture.usageHistory.read();
+      expect(file.projects?.["2026-11-12"]?.map((p) => [p.label, p.billing, p.inputTokens])).toEqual([[usageProjectRef(fixture.projectDir).label, "local", 300]]);
+      expect(file.sessions?.["2026-11-12"]).toHaveLength(1);
     });
   });
 

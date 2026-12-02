@@ -23,7 +23,7 @@ export function prepareSandboxGit(
   env: NodeJS.ProcessEnv,
   readOnlyWorkspaceRoots: readonly string[] = [],
   workspaceRoots: readonly string[] = [cwd],
-): { command: string; args: string[]; env: NodeJS.ProcessEnv } {
+): { command: string; args: string[]; env: NodeJS.ProcessEnv; fd3Input?: Buffer } {
   if (readOsSandboxSettings().mode !== "workspace") return { command: "git", args: [...args], env };
   const wrapped = wrapWithOsSandbox("git", args, buildOsSandboxPolicy({
     workspaceRoots, readOnlyWorkspaceRoots, gitMetadataWritable: true,
@@ -40,5 +40,5 @@ export function runSandboxGit(
   workspaceRoots?: readonly string[],
 ): ReturnType<typeof runCommand> {
   const launch = prepareSandboxGit(args, options.cwd, options.env, readOnlyWorkspaceRoots, workspaceRoots);
-  return runCommand(launch.command, launch.args, { ...options, env: launch.env });
+  return runCommand(launch.command, launch.args, { ...options, env: launch.env, fd3Input: launch.fd3Input });
 }

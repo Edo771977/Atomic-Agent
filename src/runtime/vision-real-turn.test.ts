@@ -194,7 +194,10 @@ describe("vision through a real runTurn and HTTP transport", () => {
     const wirePptx = expectedTools.find(tool => (tool.function as { name?: string }).name === "os__fs__write_pptx")!;
     expect(wirePptx.function).toMatchObject({ description: `${pptx.summary}\nArgs: ${pptx.argsSchema}`, parameters: {
       properties: { slides: { items: { properties: { layout: {
-        type: "string", enum: ["title", "bullets", "two-column", "quote", "big-number", "image-full", "chart"],
+        type: "string", enum: [
+          "title", "bullets", "two-column", "quote", "big-number", "image-full", "chart",
+          "section", "comparison", "timeline", "table",
+        ],
       } } } } },
     } });
   });

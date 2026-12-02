@@ -17,6 +17,7 @@
  * keys, bot tokens or other secret-looking variables. A run's own `env`
  * still wins.
  */
+import { linuxProbeClient } from "./linux-service-probe.js";
 import { type ChildProcess } from "node:child_process";
 import { spawnAttestedCommand } from "../../sandbox/spawn-attested-command.js";
 
@@ -87,7 +88,7 @@ export function networkBlockEnv(): Record<string, string> {
 
 export interface SpawnVerifyOptions {
   cwd: string;
-  relayDir?: string;
+  serviceProbe?: true;
   workspaceRoot: string;
   env?: Readonly<Record<string, string>>;
   network: boolean;
@@ -110,6 +111,7 @@ export interface VerifyProcessExit {
 
 export interface VerifyProcess {
   readonly child: ChildProcess;
+  readonly probe?: ReturnType<typeof linuxProbeClient>;
   readonly commandLine: string;
   readonly sandboxNotice?: string;
   readonly stdout: TailBuffer;
@@ -162,7 +164,7 @@ export function spawnVerifyProcess(
   const cwd = sandboxed ? canonicalVerifyCwd(options.workspaceRoot, options.cwd) : options.cwd;
   const wrapped = sandboxed
     ? wrapWithOsSandbox(invocation.command, invocation.args, buildOsSandboxPolicy({
-      workspaceRoots: [options.workspaceRoot, ...(options.relayDir === undefined ? [] : [options.relayDir])],
+      workspaceRoots: [options.workspaceRoot],
       stateDir: resolveStateDir(),
       protectedPaths: getStateSecretPaths(getConfig().paths),
       network: false,
@@ -174,10 +176,11 @@ export function spawnVerifyProcess(
     ...(options.network ? {} : networkBlockEnv()),
   }, options.env ?? {});
   const child = spawnAttestedCommand(wrapped.command, wrapped.args, {
+    fd3Input: wrapped.fd3Input,
     cwd,
     env: markAgentToolChild(sandboxed ? buildOsSandboxEnv(env) : env),
     detached,
-    stdio: [options.stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+    stdio: [options.stdin === undefined && !options.serviceProbe ? "ignore" : "pipe", "pipe", "pipe"],
     windowsHide: true,
     ...(invocation.windowsVerbatimArguments
       ? { windowsVerbatimArguments: true }
@@ -185,7 +188,8 @@ export function spawnVerifyProcess(
   });
   const stdout = new TailBuffer();
   const stderr = new TailBuffer();
-  child.stdout?.setEncoding("utf8").on("data", (chunk: string) => stdout.append(chunk));
+  const probe = options.serviceProbe ? linuxProbeClient(child.stdin, child.stdout, chunk => stdout.append(chunk)) : undefined;
+  if (!probe) child.stdout?.setEncoding("utf8").on("data", (chunk: string) => stdout.append(chunk));
   child.stderr?.setEncoding("utf8").on("data", (chunk: string) => stderr.append(chunk));
   if (options.stdin !== undefined && child.stdin !== null) {
     // A child that exits without reading closes the pipe (EPIPE): its
@@ -241,6 +245,7 @@ export function spawnVerifyProcess(
 
   return {
     child, commandLine: invocation.commandLine, stdout, stderr, exited, killGroup,
+    ...(probe ? { probe } : {}),
     ...(sandboxed && options.network ? { sandboxNotice: "Safe Mode: external network access is disabled for this check." } : {}),
   };
 }

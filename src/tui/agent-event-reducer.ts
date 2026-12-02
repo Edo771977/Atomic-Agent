@@ -1,7 +1,9 @@
+import { formatProviderRefusalForChat, isAccountStateFailure } from "./chat/format-provider-refusal-for-chat.js";
 import { contextWindowGuidance } from "../llm/reliability/classify-failure-cause.js";
 import type { AgentLoopEvent } from "../agent/agent-contract.js";
 import { HISTORY_TRIMMED_NOTICE } from "../agent/history-trim-warning.js";
 import { toolDisabledNotice } from "../agent/tool-disabled-notice.js";
+import { cliOutdatedNotice } from "../agent/cli-outdated-notice.js";
 import { prefixDriftInfoLine, prefixDriftWarning } from "../agent/prefix-drift-warning.js";
 import { formatUsageReport } from "../session/usage-meter.js";
 import { describeFailedAttempts, falloverSentence } from "../llm/fallback/index.js";
@@ -859,6 +861,12 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
       const constraint = findConstraintRefusal(event.error);
       // ATO-334: the out-of-memory sentence is already plain and says
       // what to do; the transport wording around it would not.
+      const providerRefusal = formatProviderRefusalForChat(
+        event.failure,
+        event.error.message,
+        !["cloud", "fusion"].includes(selectComposerBackend(state)),
+        describeFailedAttempts(event.error),
+      );
       const chatError = constraint !== null
         ? `Turn stopped. ${formatConstraintRefusal(constraint, { localModelConfigured: state.session.localBackendConfigured })}`
         : windowRefusal
@@ -873,6 +881,8 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
         ? formatAtomicChatNotRunningForChat()
         : badRequest !== null
           ? formatLocalServerErrorForChat(badRequest, event.error.message)
+          : providerRefusal !== null
+          ? providerRefusal
           : formatAgentErrorForChat(
         event.category,
         event.error.message,
@@ -925,7 +935,7 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
           }),
           {
             role: "system",
-            text: constraint !== null || windowRefusal ? failureText : withReportHint(failureText),
+            text: constraint !== null || windowRefusal || (providerRefusal !== null && isAccountStateFailure(event.failure)) ? failureText : withReportHint(failureText),
             variant: "warn",
             retryText: failedPrompt.length > 0 ? failedPrompt : undefined,
             // ATO-1457: a refused key gets a `[check key]` button.
@@ -1196,6 +1206,10 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
       return event.sessionId === state.session.sessionId
         ? appendChatMessage(state, { role: "system", text: event.text })
         : state;
+    case "cli_outdated":
+      // ATO-2523: the Claude Code / Codex CLI is older than we support.
+      // The loop says so once per session, before a missing flag breaks a turn.
+      return appendChatMessage(state, { role: "system", text: cliOutdatedNotice(event) });
     case "prefix_drift":
       // ATO-316: the cached prompt prefix moved between steps. A change
       // the runtime made on purpose (skills refreshed, a new model) is a
