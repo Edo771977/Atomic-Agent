@@ -142,8 +142,17 @@ export interface FittedSlide {
  * slide empty).
  */
 export function fitSlideText(slide: PptxSlideSpec, layout: PptxLayout): FittedSlide {
+  return applyTextFit(slide, selectBulletFit(slide, layout));
+}
+
+type BulletFit = [kept: PptxBullet[], overflow: PptxBullet[], noteBullets?: PptxBullet[]];
+
+function selectBulletFit(slide: PptxSlideSpec, layout: PptxLayout): BulletFit {
+  return layout === "comparison" ? fitComparison(slide) : fitInOrder(slide, layout);
+}
+
+function applyTextFit(slide: PptxSlideSpec, [kept, overflow, noteBullets = overflow]: BulletFit): FittedSlide {
   checkNotesBudget(slide.notes);
-  const [kept, overflow, noteBullets = overflow] = layout === "comparison" ? fitComparison(slide) : fitInOrder(slide, layout);
   if (overflow.length === 0) return { slide, moved: 0 };
   const extra = `${MOVED_NOTES_HEADING}\n${bulletLines(noteBullets)}`;
   const notes = slide.notes === undefined ? extra : `${slide.notes}\n\n${extra}`;
@@ -180,14 +189,16 @@ export interface LaidOutSlide extends FittedSlide {
 /** Layout chosen, text fitted, and the slide stamped with the layout it renders with. */
 export function layoutSlide(slide: PptxSlideSpec, index = 0): LaidOutSlide {
   const layout = resolveLayout(slide, index);
-  const fitted = fitSlideText(slide, layout);
+  const fit = selectBulletFit(slide, layout);
   // A comparison with a side that lost all its points to the notes is
   // no longer two sides: it falls back to plain bullets, so what is drawn
-  // and what is reported (`layouts`, the slide's progress) agree.
-  if (!layoutFits(layout, fitted.slide)) {
+  // and what is reported (`layouts`, the slide's progress) agree. A timeline
+  // without a retained step also falls back. Only the chosen fit writes notes.
+  if (!layoutFits(layout, { ...slide, bullets: fit[0] })) {
     const plain = fitSlideText(slide, "bullets");
     return { layout: "bullets", moved: plain.moved, slide: { ...plain.slide, layout: "bullets" } };
   }
+  const fitted = applyTextFit(slide, fit);
   return { layout, moved: fitted.moved, slide: { ...fitted.slide, layout } };
 }
 

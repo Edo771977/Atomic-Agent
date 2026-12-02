@@ -163,3 +163,16 @@ it.each(["characters", "paragraphs"])("charges comparison headings in the final 
   const notes = mode === "characters" ? "n".repeat(19_900) : "\n".repeat(993);
   await expect(buildPptx({ spec: spec({ title: "Budget", layout: "comparison", bullets, notes }) })).rejects.toThrow(/notes/);
 });
+
+it("checks the final notes when a timeline falls back to bullets", async () => {
+  const notes = "n".repeat(19_980);
+  const bullets = ["2024: Plan", "2025: Build", "2026: Ship"];
+  const slide = { title: "Schedule", subtitle: "W".repeat(180), notes, bullets };
+  const original = spec(slide).slides[0]!;
+  expect(fitSlideText(original, "bullets")).toEqual({ moved: 0, slide: original });
+  expect(layoutSlide(original)).toMatchObject({ layout: "bullets", moved: 0, slide: { notes } });
+  const { built, zip, xml } = await build(slide);
+  expect(built.layouts[0]).toEqual({ layout: "bullets", moved: 0 });
+  for (const bullet of bullets) expect(xml).toContain(bullet);
+  expect(await zip.file("ppt/notesSlides/notesSlide1.xml")!.async("text")).toContain(`<a:t>${notes}</a:t>`);
+});
