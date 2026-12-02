@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 
-import { gateApprovalHandler } from "../channel-egress.js";
+import { gateApprovalHandler, channelSendWithheld } from "../channel-egress.js";
 import type { ChannelStatus } from "../../runtime/channel-status.js";
 import type { Channel } from "../channel.js";
 import { getUserConfigPath } from "../../config/index.js";
@@ -25,6 +25,7 @@ import {
   type TelegramTarget,
 } from "./inbound-handler.js";
 import { ApprovalBridge } from "./approval-bridge.js";
+import { bindTelegramApprovalRoute, captureTelegramGrantContext, type TelegramApprovalOwner } from "./approval-grant-context.js";
 import { TelegramSessionPointer } from "./telegram-session-pointer.js";
 import { TelegramLockfile, type ChannelLock } from "./telegram-lockfile.js";
 import { defaultGrammyBotFactory } from "./telegram-bot-factory.js";
@@ -190,7 +191,8 @@ export class TelegramChannel implements Channel {
    * Live owner-id mirror. Mutated by `setOwnerUserId` / pairing claim.
    * Inbound handler + approval bridge re-capture it on each `start()`.
    */
-  private currentOwnerUserId: number | null;
+  private approvalOwner: TelegramApprovalOwner;
+  private get currentOwnerUserId(): number | null { return this.approvalOwner.userId; }
   /**
    * Live parse-mode mirror for agent replies. Captured from
    * `config.telegram.parseMode` at construction. Re-captured by the
@@ -228,7 +230,7 @@ export class TelegramChannel implements Channel {
    */
   private readonly approvalSubscriptions = new Map<
     string,
-    { target: TelegramTarget; unsubscribe: () => void }
+    { target: TelegramTarget; bridge: ApprovalBridge; unsubscribe: () => void }
   >();
   private currentState: ChannelStatus["state"] = "disabled";
   private currentError: string | null = null;
@@ -267,10 +269,9 @@ export class TelegramChannel implements Channel {
   constructor(deps: TelegramChannelDeps) {
     this.deps = deps;
     this.currentToken = resolveTokenFromDeps(deps);
-    this.currentOwnerUserId =
-      deps.ownerUserId !== undefined
-        ? deps.ownerUserId
-        : deps.config.telegram.ownerUserId;
+    this.approvalOwner = {
+      userId: deps.ownerUserId !== undefined ? deps.ownerUserId : deps.config.telegram.ownerUserId,
+    };
     this.currentParseMode = deps.config.telegram.parseMode;
     this.stateDir = deps.config.paths.stateDir;
     this.userConfigPath =
@@ -398,13 +399,28 @@ export class TelegramChannel implements Channel {
       // session bindings that dispatch to it: its pending approvals'
       // keyboards are still in the chat, and their clicks now arrive
       // through this bot.
+      const owner = this.approvalOwner;
       let bridge = this.approvalBridge;
+      const currentBinding = bindTelegramApprovalRoute(
+        owner, () => this.approvalOwner, () => bridge !== null && this.approvalBridge === bridge,
+      );
       if (bridge) {
         bridge.rebind(bot.api, this.currentOwnerUserId);
       } else {
         bridge = new ApprovalBridge({
           api: bot.api,
           approvals: this.deps.runtime.approvals,
+          captureGrantContext: request => {
+            const route = this.approvalSubscriptions.get(request.sessionId);
+            if (!currentBinding() || route?.bridge !== bridge) return null;
+            return captureTelegramGrantContext({
+              approvals: this.deps.runtime.approvals,
+              loadSession: id => this.deps.runtime.sessionStore.load(id),
+              allowed: () => !channelSendWithheld(this.deps.runtime, request.sessionId)(),
+              routed: () => route !== undefined && this.approvalSubscriptions.get(request.sessionId) === route
+                && currentBinding(),
+            }, request);
+          },
           ownerUserId: this.currentOwnerUserId,
           logger: this.deps.logger,
         });
@@ -444,14 +460,16 @@ export class TelegramChannel implements Channel {
         mediaGroups: this.mediaGroups,
         botIdentity: this.currentBotIdentity,
         ensureApprovalSession: (sessionId, target) =>
-          this.ensureApprovalSession(sessionId, target),
-        releaseApprovalSession: (sessionId) =>
-          this.releaseApprovalSession(sessionId),
+          this.ensureApprovalSession(sessionId, target, activeBridge, currentBinding),
+        releaseApprovalSession: (sessionId) => { if (currentBinding()) this.releaseApprovalSession(sessionId); },
         tryClaimForPairing: (u) => this.handlePairingClaim(u),
       };
       bot.setTextHandler((update) => handleInboundText(update, inboundCtx));
       bot.setFileHandler?.((update) => handleInboundFile(update, inboundCtx));
-      bot.setCallbackHandler?.((update) => activeBridge.handleCallback(update));
+      bot.setCallbackHandler?.((update) => {
+        if (!currentBinding()) return;
+        return activeBridge.handleCallback(update);
+      });
       try {
         await bot.api.setMyCommands?.([
           { command: "start", description: "Show help" },
@@ -833,7 +851,12 @@ export class TelegramChannel implements Channel {
    */
   async setOwnerUserId(ownerUserId: number | null): Promise<void> {
     this.settings.writeSettings({ ownerUserId });
-    this.currentOwnerUserId = ownerUserId;
+    if (ownerUserId !== this.currentOwnerUserId) {
+      this.approvalOwner = { userId: ownerUserId };
+      const previous = this.approvalBridge;
+      this.approvalBridge = null;
+      previous?.expireAll("telegram approval owner changed");
+    }
     if (this.currentState === "up") {
       await this.restart();
     }
@@ -1265,10 +1288,13 @@ export class TelegramChannel implements Channel {
   private ensureApprovalSession(
     sessionId: string,
     target: TelegramTarget,
+    bridge: ApprovalBridge,
+    currentBinding: () => boolean,
   ): void {
+    if (!currentBinding()) return;
     const existing = this.approvalSubscriptions.get(sessionId);
     if (
-      existing &&
+      existing?.bridge === bridge &&
       existing.target.chatId === target.chatId &&
       existing.target.threadId === target.threadId
     ) {
@@ -1288,16 +1314,18 @@ export class TelegramChannel implements Channel {
         this.approvalSubscriptions.delete(otherId);
       }
     }
-    const bridge = this.approvalBridge;
-    if (!bridge) return;
     // A restricted session's prompt goes without its details (issue #33).
     const unsubscribe = this.deps.runtime.setApprovalHandlerForSession(
       sessionId,
       gateApprovalHandler(this.deps.runtime, sessionId, (request) => {
+        if (!currentBinding() || this.approvalSubscriptions.get(sessionId)?.unsubscribe !== unsubscribe) {
+          this.deps.runtime.approvals.resolve({ approvalId: request.approvalId, approved: false, automatic: true, reason: "telegram approval route unavailable" });
+          return;
+        }
         void bridge.dispatch(request, target.chatId, target.threadId);
       }),
     );
-    this.approvalSubscriptions.set(sessionId, { target, unsubscribe });
+    this.approvalSubscriptions.set(sessionId, { target, bridge, unsubscribe });
   }
 
   /** Drop the approval binding for a session no chat talks to anymore. */
