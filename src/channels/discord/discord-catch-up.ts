@@ -16,6 +16,7 @@
  * which answers messages sent while it was offline.
  */
 
+import { isOfflineNetwork } from "../../llm/offline-network.js";
 import type { StructuredLogger } from "../../tracing/structured-logger.js";
 import { DiscordApiError, type DiscordApi } from "./discord-api.js";
 import { scrubDiscordError } from "./discord-channel-types.js";
@@ -38,6 +39,8 @@ export const CATCH_UP_MAX_DELIVERED = 20;
 
 export interface DiscordCatchUpDeps {
   api: Pick<DiscordApi, "listMessagesAfter">;
+  allowed?: (channelId: string, entry: DiscordCursorEntry) => boolean;
+  verifyRecipient?: (channelId: string, entry: DiscordCursorEntry) => Promise<boolean>;
   cursor: DiscordMessageCursor;
   /**
    * Where to start reading, per channel. Defaults to the cursor as it
@@ -64,13 +67,18 @@ export interface DiscordCatchUpResult {
 export async function catchUpDiscordChannels(
   deps: DiscordCatchUpDeps,
 ): Promise<DiscordCatchUpResult> {
-  const known = deps.from ?? deps.cursor.entries();
-  const counts = await Promise.all(
-    known.map(({ channelId, entry }) =>
-      catchUpChannel(channelId, entry.lastMessageId, entry.guildId, deps),
-    ),
-  );
-  const delivered = counts.reduce((a, b) => a + b, 0);
+  if (isOfflineNetwork()) return { channels: 0, delivered: 0 };
+  const known = (deps.from ?? deps.cursor.entries()).filter(({ channelId, entry }) => deps.allowed?.(channelId, entry) !== false)
+    .sort((a, b) => (b.entry.updatedAt ?? 0) - (a.entry.updatedAt ?? 0)).slice(0, 8);
+  let delivered = 0;
+  for (const { channelId, entry } of known) {
+    if (isOfflineNetwork()) break;
+    if (deps.allowed?.(channelId, entry) === false) continue;
+    try {
+      if (deps.verifyRecipient && !await deps.verifyRecipient(channelId, entry)) continue;
+      delivered += await catchUpChannel(channelId, entry, deps);
+    } catch { deps.logger.warn("discord: catch-up unavailable"); }
+  }
   if (delivered > 0) {
     deps.logger.info("discord: caught up on missed messages", {
       channels: known.length,
@@ -82,10 +90,11 @@ export async function catchUpDiscordChannels(
 
 async function catchUpChannel(
   channelId: string,
-  cursorId: string,
-  guildId: string | undefined,
+  entry: DiscordCursorEntry,
   deps: DiscordCatchUpDeps,
 ): Promise<number> {
+  const { lastMessageId: cursorId, guildId } = entry;
+  const allowed = () => !isOfflineNetwork() && deps.allowed?.(channelId, entry) !== false;
   const now = (deps.now ?? Date.now)();
   const oldest = now - (deps.maxAgeMs ?? CATCH_UP_MAX_AGE_MS);
   const ageFloor = snowflakeAtMs(oldest);
@@ -97,8 +106,9 @@ async function catchUpChannel(
   let newest: string | null = null;
   try {
     for (let page = 0; page < (deps.maxPages ?? CATCH_UP_MAX_PAGES); page++) {
+      if (!allowed()) return 0;
       const batch = (await deps.api.listMessagesAfter(channelId, after, 100))
-        .map((raw) => toEvent(raw, channelId, guildId))
+        .slice(0, 100).map((raw) => toEvent(raw, channelId, guildId))
         .filter((e): e is DiscordMessageEvent => e !== null)
         .sort((a, b) => compareSnowflakes(a.id, b.id));
       if (batch.length === 0) break;
@@ -138,7 +148,7 @@ async function catchUpChannel(
   for (const event of toDeliver) {
     // Advance first: a crash in the middle of a turn must not run that
     // turn a second time on the next start.
-    deps.cursor.advance(channelId, event.id, guildId);
+    if (!allowed() || !deps.cursor.advance(channelId, event.id, guildId)) return 0;
     try {
       await deps.deliver(event);
     } catch (err) {
@@ -150,7 +160,7 @@ async function catchUpChannel(
   }
   // Past everything read, not just what was delivered, so the next
   // catch-up does not page through the same bot replies again.
-  if (newest !== null) deps.cursor.advance(channelId, newest, guildId);
+  if (newest !== null && allowed()) deps.cursor.advance(channelId, newest, guildId);
   return toDeliver.length;
 }
 
@@ -164,14 +174,16 @@ function toEvent(
   channelId: string,
   guildId: string | undefined,
 ): DiscordMessageEvent | null {
-  if (!isSnowflake(raw.id)) return null;
-  const rest: Record<string, unknown> = { ...raw };
-  delete rest.guild_id;
-  return {
-    ...(rest as unknown as DiscordMessageEvent),
-    id: raw.id,
-    channel_id: channelId,
-    content: typeof raw.content === "string" ? raw.content : "",
-    ...(guildId === undefined ? {} : { guild_id: guildId }),
-  };
+  if (!isSnowflake(raw.id) || (raw.channel_id !== undefined && raw.channel_id !== channelId)
+      || (raw.guild_id !== undefined && raw.guild_id !== guildId) || typeof raw.content !== "string"
+      || Buffer.byteLength(raw.content) > 8000) return null;
+  if ((raw.type !== undefined && raw.type !== 0 && raw.type !== 19) || raw.webhook_id || raw.application_id
+      || (raw.attachments !== undefined && (!Array.isArray(raw.attachments) || raw.attachments.length > 0))) return null;
+  const author = raw.author as { id?: unknown; bot?: unknown } | undefined;
+  if (!author || typeof author.id !== "string") return null;
+  return { id: raw.id, channel_id: channelId, content: raw.content,
+    author: { id: author.id, bot: author.bot === true },
+    mentions: Array.isArray(raw.mentions) ? raw.mentions.slice(0, 100).flatMap(m =>
+      m && typeof m.id === "string" ? [{ id: m.id }] : []) : [],
+    ...(guildId === undefined ? {} : { guild_id: guildId }) };
 }

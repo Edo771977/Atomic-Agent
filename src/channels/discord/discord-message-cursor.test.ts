@@ -106,3 +106,12 @@ describe("RecentMessageIds", () => {
     expect(ids.claim("a")).toBe(true);
   });
 });
+it("remembers a retroactive replay reservation after reopen even when a newer live message advanced the watermark", () => {
+  const path = tmpFile();
+  const cursor = new DiscordMessageCursor(path);
+  const binding = { botId: "9", ownerId: "111", sessionId: "fixture", birthId: "birth" };
+  cursor.advance("11", "300", undefined, binding);
+  expect(cursor.claimDelivery("11", "200", binding)).toBe(true);
+  expect(new DiscordMessageCursor(path).claimDelivery("11", "200", binding)).toBe(false);
+  expect(new DiscordMessageCursor(path).get("11")?.lastMessageId).toBe("300");
+});

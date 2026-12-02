@@ -25,6 +25,7 @@
 
 import {
   existsSync,
+  statSync,
   mkdirSync,
   readFileSync,
   renameSync,
@@ -32,7 +33,12 @@ import {
 } from "node:fs";
 import { dirname } from "node:path";
 
+export type DiscordReplayBinding = { ownerId: string; botId: string; sessionId: string; birthId: string };
+
 export interface DiscordCursorEntry {
+  binding?: DiscordReplayBinding;
+  claims?: string[];
+  droppedThrough?: string;
   lastMessageId: string;
   /** Absent for a DM channel. */
   guildId?: string;
@@ -41,7 +47,8 @@ export interface DiscordCursorEntry {
 
 const FILE_VERSION = 1;
 /** Oldest entries go first past this many channels. */
-const MAX_CHANNELS = 500;
+const MAX_CHANNELS = 32;
+const MAX_CLAIMS = 64;
 /** Discord epoch (2015-01-01T00:00:00Z) in ms. */
 const DISCORD_EPOCH_MS = 1_420_070_400_000n;
 
@@ -102,23 +109,40 @@ export class DiscordMessageCursor {
    * stored one (creating the entry if needed). Never moves backwards
    * and never throws: a non-snowflake id is ignored.
    */
-  advance(channelId: string, messageId: string, guildId?: string): void {
-    if (!isSnowflake(messageId)) return;
+  advance(channelId: string, messageId: string, guildId?: string, binding?: DiscordReplayBinding): boolean {
+    if (!isSnowflake(messageId)) return false;
     const chats = this.load();
     const existing = chats[channelId];
     if (
       existing &&
       compareSnowflakes(messageId, existing.lastMessageId) <= 0
     ) {
-      return;
+      return true;
     }
     const kept = guildId ?? existing?.guildId;
-    chats[channelId] = {
-      lastMessageId: messageId,
+    const next = { ...chats };
+    next[channelId] = {
+      ...existing,
       ...(kept === undefined ? {} : { guildId: kept }),
+      lastMessageId: messageId,
+      binding: binding ?? existing?.binding,
       updatedAt: this.now(),
     };
-    this.write(chats);
+    return this.write(next);
+  }
+
+  /** A reservation is durable before dispatch; a failed write leaves eligibility unchanged. */
+  claimDelivery(channelId: string, id: string, scope: DiscordReplayBinding): boolean {
+    const rows = this.load();
+    const entry = rows[channelId];
+    const binding = entry?.binding;
+    if (!isSnowflake(id) || !entry || !binding || binding.ownerId !== scope.ownerId || binding.botId !== scope.botId
+      || binding.sessionId !== scope.sessionId || binding.birthId !== scope.birthId || entry.claims?.includes(id)
+      || (entry.droppedThrough && compareSnowflakes(id, entry.droppedThrough) <= 0)) return false;
+    const claims = [...(entry.claims ?? []), id].sort(compareSnowflakes);
+    const droppedThrough = claims.length > MAX_CLAIMS ? claims.shift() : entry.droppedThrough;
+    return this.write({ ...rows, [channelId]: { ...entry, claims, droppedThrough,
+      lastMessageId: compareSnowflakes(id, entry.lastMessageId) > 0 ? id : entry.lastMessageId, updatedAt: this.now() } });
   }
 
   /** Forget a channel (deleted, or the bot lost access). */
@@ -135,7 +159,7 @@ export class DiscordMessageCursor {
     return this.cache;
   }
 
-  private write(chats: Record<string, DiscordCursorEntry>): void {
+  private write(chats: Record<string, DiscordCursorEntry>): boolean {
     const keys = Object.keys(chats);
     if (keys.length > MAX_CHANNELS) {
       keys
@@ -149,9 +173,12 @@ export class DiscordMessageCursor {
       const payload = { version: FILE_VERSION, channels: chats };
       writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
       renameSync(tmp, this.path);
+      this.cache = chats;
+      return true;
     } catch {
       // A failed write only costs a catch-up after the next restart;
-      // the in-memory cursor still dedupes this process.
+      // Replay requires a durable reservation.
+      return false;
     }
   }
 }
@@ -160,6 +187,7 @@ function readCursorFile(path: string): Record<string, DiscordCursorEntry> {
   if (!existsSync(path)) return {};
   let parsed: unknown;
   try {
+    if (statSync(path).size > 512 * 1024) return {};
     parsed = JSON.parse(readFileSync(path, "utf8"));
   } catch {
     return {};
@@ -169,10 +197,16 @@ function readCursorFile(path: string): Record<string, DiscordCursorEntry> {
     return {};
   }
   const out: Record<string, DiscordCursorEntry> = {};
-  for (const [channelId, raw] of Object.entries(channels)) {
+  for (const [channelId, raw] of Object.entries(channels).slice(0, MAX_CHANNELS)) {
     const entry = raw as Record<string, unknown> | null;
     if (!entry || !isSnowflake(entry.lastMessageId)) continue;
+    const binding = entry.binding as DiscordReplayBinding | undefined;
     out[channelId] = {
+      ...(Array.isArray(entry.claims) && { claims: entry.claims.filter(isSnowflake).slice(-MAX_CLAIMS) }),
+      ...(isSnowflake(entry.droppedThrough) && { droppedThrough: entry.droppedThrough }),
+      ...(binding && isSnowflake(binding.ownerId) && isSnowflake(binding.botId) &&
+        typeof binding.sessionId === "string" && binding.sessionId.length <= 160 && typeof binding.birthId === "string" && binding.birthId.length <= 160
+        ? { binding: { ownerId: binding.ownerId, botId: binding.botId, sessionId: binding.sessionId, birthId: binding.birthId } } : {}),
       lastMessageId: entry.lastMessageId,
       ...(typeof entry.guildId === "string" ? { guildId: entry.guildId } : {}),
       ...(typeof entry.updatedAt === "number"

@@ -1,3 +1,4 @@
+import { DiscordSessionPointer } from "./discord-session-pointer.js";
 /**
  * End to end through the gateway: a READY makes the channel read the
  * history it missed and run it through the live inbound path (ATO-2248).
@@ -55,6 +56,9 @@ function setup(history: unknown[], holdFirstRead?: Promise<void>) {
       if (url.endsWith("/users/@me")) {
         return new Response(JSON.stringify({ id: BOT, username: "b" }));
       }
+      if (url.endsWith("/channels/11") || url.endsWith("/channels/22")) {
+        return new Response(JSON.stringify({ id: url.split("/").at(-1), type: 1, recipients: [OWNER] }));
+      }
       if (url.endsWith("/gateway/bot")) {
         return new Response(JSON.stringify({ url: "wss://gw.test" }));
       }
@@ -70,7 +74,7 @@ function setup(history: unknown[], holdFirstRead?: Promise<void>) {
     }),
   );
   let n = 0;
-  const sessions = new Map<string, { id: string; metadata: unknown }>();
+  const sessions = new Map<string, { id: string; birthId: string; metadata: unknown }>();
   const runTurn = vi.fn(
     async (_s: unknown, _t: string, opts: { eventHook?: (e: unknown) => void }) => {
       opts.eventHook?.({
@@ -82,11 +86,11 @@ function setup(history: unknown[], holdFirstRead?: Promise<void>) {
   );
   const runtime = {
     createSession: (input?: { metadata?: unknown }) => {
-      const s = { id: `s${++n}`, metadata: input?.metadata ?? {} };
+      const s = { id: `s${++n}`, birthId: `birth-${n}`, metadata: input?.metadata ?? {} };
       sessions.set(s.id, s);
       return s;
     },
-    sessionStore: { load: (id: string) => sessions.get(id) ?? null },
+    sessionStore: { load: (id: string) => sessions.get(id) ?? null, loadHeadlessResume: (id: string) => sessions.get(id) ?? null },
     turnController: { isBusy: () => false },
     runTurn,
   };
@@ -110,6 +114,11 @@ function setup(history: unknown[], holdFirstRead?: Promise<void>) {
   });
   const cursorPath = join(dir, "discord-session-cursor.json");
   return {
+    seedCursor: (start: string) => {
+      const session = runtime.createSession({ metadata: { discordChat: { channelId: "11", ownerId: OWNER.id, botId: BOT } } });
+      new DiscordSessionPointer(pointerPath).setCurrent("11", session.id, "DM", session.birthId);
+      new DiscordMessageCursor(cursorPath).advance("11", start, undefined, { sessionId: session.id, birthId: session.birthId, ownerId: OWNER.id, botId: BOT });
+    },
     channel,
     runTurn,
     historyReads,
@@ -131,12 +140,12 @@ describe("DiscordChannel catch-up on READY", () => {
     const history = [
       { id: selfReply, content: "my reply", author: { id: BOT, bot: true } },
       { id: sf(6, 4), content: `<@${BOT}> hi`, author: { id: "77", bot: true }, mentions: [{ id: BOT }] },
-      { id: sf(7, 5), content: "chatter, not for the bot", author: OWNER },
-      { id: second, content: `<@${BOT}> second`, author: OWNER, mentions: [{ id: BOT }] },
-      { id: first, content: `<@${BOT}> first`, author: OWNER, mentions: [{ id: BOT }] },
+      { id: sf(7, 5), content: "ordinary message from a different sender", author: { id: "77" } },
+      { id: second, content: "second", author: OWNER },
+      { id: first, content: "first", author: OWNER },
     ];
     const t = setup(history);
-    new DiscordMessageCursor(t.cursorPath).advance("c1", cursorId, "g1");
+    t.seedCursor(cursorId);
 
     await t.channel.start();
     await vi.waitFor(() => expect(t.socket()).not.toBeNull());
@@ -146,10 +155,10 @@ describe("DiscordChannel catch-up on READY", () => {
     const [p1, p2] = prompts(t.runTurn);
     expect(p1).toContain("first");
     expect(p2).toContain("second");
-    expect(t.historyReads[0]).toContain(`/channels/c1/messages?after=${cursorId}`);
+    expect(t.historyReads[0]).toContain(`/channels/11/messages?after=${cursorId}`);
     // The cursor moved past everything read, bot replies included.
     await vi.waitFor(() =>
-      expect(new DiscordMessageCursor(t.cursorPath).get("c1")?.lastMessageId).toBe(
+      expect(new DiscordMessageCursor(t.cursorPath).get("11")?.lastMessageId).toBe(
         selfReply,
       ),
     );
@@ -159,9 +168,8 @@ describe("DiscordChannel catch-up on READY", () => {
       OP.DISPATCH,
       {
         id: second,
-        channel_id: "c1",
-        guild_id: "g1",
-        content: `<@${BOT}> second`,
+        channel_id: "11",
+        content: "second",
         author: OWNER,
         mentions: [{ id: BOT }],
       },
@@ -194,12 +202,13 @@ describe("DiscordChannel catch-up on READY", () => {
     const id = sf(1);
     t.socket().frame(
       OP.DISPATCH,
-      { id, channel_id: "d1", content: "hello", author: OWNER },
+      { id, channel_id: "22", content: "hello", author: OWNER },
       "MESSAGE_CREATE",
     );
 
     await vi.waitFor(() => expect(t.runTurn).toHaveBeenCalledTimes(1));
-    const entry = new DiscordMessageCursor(t.cursorPath).get("d1");
+    await vi.waitFor(() => expect(new DiscordMessageCursor(t.cursorPath).get("22")?.lastMessageId).toBe(id));
+    const entry = new DiscordMessageCursor(t.cursorPath).get("22");
     expect(entry?.lastMessageId).toBe(id);
     // A DM has no guild.
     expect(entry?.guildId).toBeUndefined();
@@ -212,7 +221,7 @@ describe("DiscordChannel catch-up on READY", () => {
       release = r;
     });
     const t = setup([], held);
-    new DiscordMessageCursor(t.cursorPath).advance("c1", sf(30), "g1");
+    t.seedCursor(sf(30));
 
     await t.channel.start();
     await vi.waitFor(() => expect(t.socket()).not.toBeNull());
@@ -239,7 +248,7 @@ describe("DiscordChannel catch-up on READY", () => {
     });
     const t = setup([], held);
     const atSecondReady = sf(30);
-    new DiscordMessageCursor(t.cursorPath).advance("c1", atSecondReady, "g1");
+    t.seedCursor(atSecondReady);
 
     await t.channel.start();
     await vi.waitFor(() => expect(t.socket()).not.toBeNull());
@@ -253,25 +262,33 @@ describe("DiscordChannel catch-up on READY", () => {
       OP.DISPATCH,
       {
         id: live,
-        channel_id: "c1",
-        guild_id: "g1",
-        content: `<@${BOT}> live`,
+        channel_id: "11",
+        content: "live",
         author: OWNER,
         mentions: [{ id: BOT }],
       },
       "MESSAGE_CREATE",
     );
     await vi.waitFor(() => expect(t.runTurn).toHaveBeenCalledTimes(1));
-    expect(new DiscordMessageCursor(t.cursorPath).get("c1")?.lastMessageId).toBe(
-      live,
-    );
+    await vi.waitFor(() => expect(new DiscordMessageCursor(t.cursorPath).get("11")?.lastMessageId).toBe(live));
 
     release();
     await vi.waitFor(() => expect(t.historyReads).toHaveLength(2));
     expect(t.historyReads[1]).toContain(
-      `/channels/c1/messages?after=${atSecondReady}`,
+      `/channels/11/messages?after=${atSecondReady}`,
     );
     expect(t.historyReads[1]).not.toContain(`after=${live}`);
     await t.channel.stop();
   });
+});
+it("leaves a historical cursor without a proven session birth untouched", async () => {
+  const t = setup([]);
+  new DiscordMessageCursor(t.cursorPath).advance("11", sf(12));
+  await t.channel.start();
+  try {
+    await vi.waitFor(() => expect(t.socket()).not.toBeNull());
+    t.socket().frame(OP.DISPATCH, { session_id: "fixture-ready" }, "READY");
+    for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 0));
+    expect(t.historyReads).toEqual([]);
+  } finally { await t.channel.stop(); }
 });

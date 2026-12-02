@@ -196,3 +196,15 @@ describe("catchUpDiscordChannels", () => {
     expect(cursor.has("c1")).toBe(false);
   });
 });
+it("performs no history read, cursor advance or delivery while offline", async () => {
+  const { cursor } = cursorWith({ c1: { id: sf(2) } });
+  const listMessagesAfter = vi.fn(async () => [raw(sf(1), "fixture")]);
+  const deliver = vi.fn(async () => {});
+  vi.stubEnv("ATOMIC_AGENT_OFFLINE", "1");
+  try {
+    await catchUpDiscordChannels({ cursor, logger, api: { listMessagesAfter }, deliver, now: () => NOW });
+    expect(listMessagesAfter).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
+    expect(cursor.get("c1")?.lastMessageId).toBe(sf(2));
+  } finally { vi.unstubAllEnvs(); }
+});

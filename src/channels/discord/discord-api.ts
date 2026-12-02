@@ -8,6 +8,7 @@
  * traffic that is almost never concurrent.
  */
 
+import { isOfflineNetwork } from "../../llm/offline-network.js";
 import { AttachmentWithheld, readReplyAttachment } from "../reply-attachment-bytes.js";
 
 import {
@@ -92,6 +93,7 @@ export class DiscordApi {
     channelId: string,
     text: string,
     components?: readonly DiscordComponentRow[],
+    withheld?: () => boolean,
   ): Promise<string | null> {
     const chunks = chunkMessage(text);
     if (chunks.length === 0) return null;
@@ -105,7 +107,7 @@ export class DiscordApi {
           content: chunk,
           // Buttons belong on the final chunk, where the question is.
           ...(isLast && components ? { components } : {}),
-        },
+        }, 0, withheld,
       )) as { id?: unknown } | undefined;
       if (typeof body?.id === "string") lastId = body.id;
     }
@@ -191,15 +193,24 @@ export class DiscordApi {
    * objects. Discord returns them newest first; the caller sorts. Used
    * by the catch-up after a restart (ATO-2248).
    */
+  async isOwnerDm(channelId: string, ownerId: string, allowed: () => boolean): Promise<boolean> {
+    if (!/^\d{1,20}$/.test(channelId)) return false;
+    const channel = await this.request("GET", `/channels/${channelId}`, undefined, 0, () => !allowed(), 16384) as
+      { id?: string; type?: number; recipients?: { id?: string }[] } | undefined;
+    return channel?.id === channelId && channel.type === 1 && Array.isArray(channel.recipients)
+      && channel.recipients.length === 1 && channel.recipients[0]?.id === ownerId;
+  }
+
   async listMessagesAfter(
     channelId: string,
     afterId: string,
     limit = 100,
+    allowed?: () => boolean,
   ): Promise<ReadonlyArray<Record<string, unknown>>> {
     const n = Math.max(1, Math.min(100, Math.floor(limit)));
     const body = await this.request(
       "GET",
-      `/channels/${channelId}/messages?after=${encodeURIComponent(afterId)}&limit=${n}`,
+      `/channels/${channelId}/messages?after=${encodeURIComponent(afterId)}&limit=${n}`, undefined, 0, allowed && (() => !allowed()), 1024 * 1024,
     );
     return Array.isArray(body)
       ? body.filter(
@@ -226,12 +237,13 @@ export class DiscordApi {
     body?: unknown,
     attempt = 0,
     withheld?: () => boolean,
+    bodyLimit?: number,
   ): Promise<unknown> {
     // A FormData body is a multipart upload: fetch writes the boundary
     // into Content-Type itself, so the JSON header must stay off.
     const multipart = body instanceof FormData;
     let res: Response;
-    if (withheld?.()) throw new AttachmentWithheld();
+    if (isOfflineNetwork() || withheld?.()) throw new AttachmentWithheld();
     try {
       res = await (this.opts.fetchImpl ?? fetch)(`${this.base}${path}`, {
         method,
@@ -252,6 +264,7 @@ export class DiscordApi {
       );
     }
     if (res.status === 429 && attempt === 0) {
+      if (bodyLimit !== undefined) { await res.body?.cancel(); throw new DiscordApiError("Discord history is rate limited.", 429); }
       const retryAfter = await readRetryAfter(res);
       await sleep(Math.min(retryAfter * 1000, 10_000));
       return this.request(method, path, body, attempt + 1, withheld);
@@ -269,6 +282,23 @@ export class DiscordApi {
       );
     }
     if (res.status === 204) return undefined;
+    if (bodyLimit !== undefined) {
+      const reader = res.body?.getReader();
+      if (!reader) return undefined;
+      const chunks: Buffer[] = [];
+      let bytes = 0;
+      try {
+        for (;;) {
+          if (isOfflineNetwork() || withheld?.()) throw new AttachmentWithheld();
+          const item = await reader.read();
+          if (item.done) break;
+          bytes += item.value.byteLength;
+          if (bytes > bodyLimit) throw new DiscordApiError("Discord history response is too large.", 0);
+          chunks.push(Buffer.from(item.value));
+        }
+        return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+      } finally { await reader.cancel(); reader.releaseLock(); }
+    }
     try {
       return await res.json();
     } catch {

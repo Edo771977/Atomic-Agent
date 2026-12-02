@@ -97,6 +97,7 @@ export interface DiscordInboundContext {
    * channel moves its catch-up cursor here (ATO-2248).
    */
   onAccepted?: (event: DiscordMessageEvent) => void;
+  replayAllowed?: () => boolean;
   /**
    * Where inbound files land — `<stateDir>/inbox/discord` in
    * production, a tmp dir in tests. The agent is told the saved path
@@ -137,6 +138,7 @@ const HELP_TEXT = [
 
 /** Where a message came from, resolved once per event. */
 interface ChannelRef {
+  ownerId?: string;
   channelId: string;
   guildId: string | undefined;
   isDm: boolean;
@@ -205,6 +207,7 @@ async function route(
   const attachments = event.attachments ?? [];
   if (text.length === 0 && attachments.length === 0) return;
   const ref: ChannelRef = {
+    ownerId: authorId,
     channelId: event.channel_id,
     guildId: event.guild_id,
     isDm,
@@ -214,7 +217,9 @@ async function route(
   // channel's entry, so `/status`, `/new` and `/switch` act on the real
   // session rather than on an empty entry the next text message would
   // then silently fill from `legacy`.
-  adoptLegacyForDm(ref, ctx);
+  if (ctx.replayAllowed) {
+    if (!ctx.replayAllowed() || !isDm || mentionsBot || attachments.length || text.startsWith("/") || text.startsWith("!")) return;
+  } else adoptLegacyForDm(ref, ctx);
   // A message with files is a request about those files, even when
   // the text is empty or looks like a command — download first, then
   // run one turn that names every saved path. It belongs to this
@@ -570,7 +575,8 @@ async function dispatchToRuntime(
   ctx.inflight.set(ref.channelId, controller);
   // Asked before the sends below (issue #33): a read inside a constrained
   // folder can taint the session mid-turn, after the runtime let it in.
-  const withheld = channelSendWithheld(ctx.runtime, session.id);
+  const restricted = channelSendWithheld(ctx.runtime, session.id);
+  const withheld = () => ctx.replayAllowed?.() === false || restricted();
 
   let reply: string | null = null;
   let replyAttachments: ReadonlyArray<string> = [];
@@ -672,12 +678,14 @@ function acquireOrCreateSession(
       discordChannel: true,
       discordChat: {
         channelId: ref.channelId,
+        ...(ref.isDm && ref.ownerId && { ownerId: ref.ownerId, botId: ctx.botUserId }),
         ...(ref.guildId === undefined ? {} : { guildId: ref.guildId }),
         label: ref.label,
       },
     },
   });
-  ctx.sessionPointer.setCurrent(ref.channelId, fresh.id, ref.label);
+  if (ref.isDm && fresh.birthId) ctx.sessionPointer.setCurrent(ref.channelId, fresh.id, ref.label, fresh.birthId);
+  else ctx.sessionPointer.setCurrent(ref.channelId, fresh.id, ref.label);
   return fresh;
 }
 
@@ -735,7 +743,10 @@ async function send(
   text: string,
 ): Promise<void> {
   try {
-    await ctx.api.sendMessage(channelId, text);
+    if (ctx.replayAllowed) {
+      if (!ctx.replayAllowed()) return;
+      await ctx.api.sendMessage(channelId, text, undefined, () => !ctx.replayAllowed!());
+    } else await ctx.api.sendMessage(channelId, text);
   } catch (err) {
     ctx.logger.warn("discord: outbound send failed", {
       error: scrubDiscordError(err),
