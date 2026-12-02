@@ -129,7 +129,7 @@ export async function buildPptx(input: BuildPptxInput): Promise<BuildPptxResult>
     const n = index + 1;
     // Layout picked (or the model's kept), and bullets the layout cannot
     // hold moved to the speaker notes, before anything is written.
-    const laid = layoutSlide(asked);
+    const laid = layoutSlide(asked, index);
     const slide = laid.slide;
     layouts.push({ layout: laid.layout, moved: laid.moved });
     input.progress?.collectSlide(laid, index, spec);
@@ -176,7 +176,7 @@ export async function buildPptx(input: BuildPptxInput): Promise<BuildPptxResult>
       chartRelId = "rId4";
       rels.push({ id: chartRelId, type: "chart", target: `../charts/chart${chartCount}.xml` });
     }
-    addPart(`ppt/slides/slide${n}.xml`, slideXml(slide, palette, placed, chartRelId));
+    addPart(`ppt/slides/slide${n}.xml`, slideXml(laid, palette, placed, chartRelId));
     addPart(`ppt/slides/_rels/slide${n}.xml.rels`, relationships(rels));
   }
 

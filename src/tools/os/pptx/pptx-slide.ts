@@ -1,6 +1,6 @@
 import { BODY_BOX, GROUP_HEADER, TITLE_BOX } from "./pptx-parts.js";
 import { chartReference } from "../ooxml/ooxml-chart.js";
-import { resolveLayout } from "./pptx-layout.js";
+import type { LaidOutSlide } from "./pptx-layout.js";
 import {
   bigNumberSlide,
   chartSlide,
@@ -8,6 +8,8 @@ import {
   quoteSlide,
   twoColumnSlide,
 } from "./pptx-layout-render.js";
+import { comparisonSlide, sectionSlide, tableSlide, timelineSlide } from "./pptx-layout-render-extra.js";
+import { tableShape, type TableFit } from "./pptx-table.js";
 import {
   AUTOFIT,
   BODY_PH,
@@ -46,46 +48,6 @@ export function isTitleSlide(slide: PptxSlideSpec): boolean {
   );
 }
 
-/** The built-in "Medium Style 2 - Accent 1", the table style PowerPoint and python-pptx default to. */
-export const TABLE_STYLE_ID = "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}";
-const ROW_HEIGHT = 370_840;
-
-/**
- * A native table (`a:tbl`), header row first, in the deck's default
- * table style, so PowerPoint's table tools work on it. Columns share the
- * width evenly; rows get a fixed height that PowerPoint grows to fit.
- */
-function tableShape(rows: readonly string[][], area: Box): string {
-  const cols = rows[0]?.length ?? 1;
-  const colWidth = Math.floor(area.cx / cols);
-  const textSize = rows.length > 12 || cols > 6 ? 1200 : 1600;
-  const grid = Array.from({ length: cols }, () => `<a:gridCol w="${colWidth}"/>`).join("");
-  const body = rows
-    .map((row) => {
-      const cells = row
-        .map((value) => {
-          const paragraph =
-            value.length === 0
-              ? `<a:p><a:endParaRPr lang="en-US" sz="${textSize}"/></a:p>`
-              : `<a:p>${runs(value, ` sz="${textSize}"`)}</a:p>`;
-          return `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>${paragraph}</a:txBody><a:tcPr/></a:tc>`;
-        })
-        .join("");
-      return `<a:tr h="${ROW_HEIGHT}">${cells}</a:tr>`;
-    })
-    .join("");
-  const box: Box = { ...area, cy: Math.min(area.cy, ROW_HEIGHT * rows.length) };
-  return graphicFrame(
-    6,
-    "Table 5",
-    box,
-    '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table">' +
-      `<a:tbl><a:tblPr firstRow="1" bandRow="1"><a:tableStyleId>${TABLE_STYLE_ID}</a:tableStyleId></a:tblPr>` +
-      `<a:tblGrid>${grid}</a:tblGrid>${body}</a:tbl>` +
-      "</a:graphicData></a:graphic>",
-  );
-}
-
 function titleSlide(slide: PptxSlideSpec, palette: PptxPalette): string {
   const titleBox: Box = { x: TITLE_BOX.x, y: 2_057_400, cx: TITLE_BOX.cx, cy: 1_463_040 };
   const subBox: Box = { x: TITLE_BOX.x, y: 3_611_880, cx: TITLE_BOX.cx, cy: 1_188_720 };
@@ -113,6 +75,7 @@ function titleSlide(slide: PptxSlideSpec, palette: PptxPalette): string {
 function contentSlide(
   slide: PptxSlideSpec,
   palette: PptxPalette,
+  tableFit: TableFit | undefined,
   image?: PlacedImage,
   chartRelId?: string,
 ): string {
@@ -129,7 +92,7 @@ function contentSlide(
   }
   const area: Box = hasText ? { ...BODY_BOX, x: BODY_BOX.x + half + GAP, cx: half } : BODY_BOX;
   if (image) shapes.push(pictureShape(image, area));
-  else if (slide.table !== undefined) shapes.push(tableShape(slide.table, area));
+  else if (slide.table !== undefined && tableFit !== undefined) shapes.push(tableShape(slide.table, tableFit));
   else if (slide.chart !== undefined && chartRelId !== undefined) {
     shapes.push(graphicFrame(7, "Chart 6", area, chartReference(chartRelId)));
   }
@@ -137,14 +100,12 @@ function contentSlide(
 }
 
 function slideBody(
-  slide: PptxSlideSpec,
+  { slide, layout, tableFit }: LaidOutSlide,
   palette: PptxPalette,
   image?: PlacedImage,
   chartRelId?: string,
 ): string {
-  // The builder stamps the layout it picked; a hand-built spec without
-  // one, or with one that cannot show its content, gets the automatic one.
-  switch (resolveLayout(slide)) {
+  switch (layout) {
     case "title":
       return titleSlide(slide, palette);
     case "quote":
@@ -157,14 +118,22 @@ function slideBody(
       return imageFullSlide(slide, palette, image);
     case "chart":
       return chartSlide(slide, palette, chartRelId);
+    case "section":
+      return sectionSlide(slide, palette);
+    case "comparison":
+      return comparisonSlide(slide, palette);
+    case "timeline":
+      return timelineSlide(slide, palette);
+    case "table":
+      return tableSlide(slide, palette, tableFit);
     case "bullets":
-      return contentSlide(slide, palette, image, chartRelId);
+      return contentSlide(slide, palette, tableFit, image, chartRelId);
   }
 }
 
 /** `chartRelId`: the slide's relationship to its chart part, when the slide has a chart. */
 export function slideXml(
-  slide: PptxSlideSpec,
+  laid: LaidOutSlide,
   palette: PptxPalette,
   image?: PlacedImage,
   chartRelId?: string,
@@ -172,7 +141,7 @@ export function slideXml(
   return (
     XML_HEAD +
     `<p:sld ${PML_NS}>` +
-    `<p:cSld><p:spTree>${GROUP_HEADER}${slideBody(slide, palette, image, chartRelId)}</p:spTree></p:cSld>` +
+    `<p:cSld><p:spTree>${GROUP_HEADER}${slideBody(laid, palette, image, chartRelId)}</p:spTree></p:cSld>` +
     "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>" +
     "</p:sld>"
   );

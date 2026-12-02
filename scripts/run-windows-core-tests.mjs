@@ -127,6 +127,13 @@ export const externalCriticalFiles = [
   'src/tools/os/office/office-publication.test.ts',
   'src/tools/os/pptx/pptx-slide-progress.test.ts',
   'src/tools/os/pptx/pptx-progress-security.test.ts',
+  // W18.1c: measured fit and all four new layouts, whole-file checks.
+  'src/tools/os/pptx/pptx-text-measure.test.ts',
+  'src/tools/os/pptx/pptx-layout-render-extra.test.ts',
+  'src/tools/os/pptx/pptx-text-fit-port.test.ts',
+  'src/tools/os/pptx/pptx-layout-bounds.test.ts',
+  'src/tools/os/pptx/pptx-review-regressions.test.ts',
+  'src/prompt/pptx-catalog-stability.test.ts',
   'src/session/session-search-trashed.test.ts',
   'src/session/session-summary-trash.test.ts',
   'src/session/session-trash-list.test.ts',
