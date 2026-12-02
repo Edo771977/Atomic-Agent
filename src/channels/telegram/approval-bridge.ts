@@ -9,6 +9,14 @@ import {
 import { formatRiskLine } from "../../approval/risk-review.js";
 import type { StructuredLogger } from "../../tracing/structured-logger.js";
 
+import {
+  sessionGrantFinalText,
+  sessionGrantOffer,
+  sessionGrantRows,
+  sessionGrantScope,
+  type SessionGrantOffer,
+} from "./approval-grant-buttons.js";
+import { fitButtonText } from "./button-text.js";
 import { withThread, type TelegramApi } from "./outbound-sender.js";
 
 /**
@@ -54,7 +62,9 @@ export interface ApprovalBridgeDeps {
    * gate without it never offers one.
    */
   approvals: Pick<ApprovalGate, "resolve"> &
-    Partial<Pick<ApprovalGate, "canGrantAlways">>;
+    Partial<Pick<ApprovalGate, "canGrantAlways" | "pendingRequest">>;
+  /** Runtime-owned chat/birth/turn/route guard. Without it no session grant is offered. */
+  captureGrantContext?: (request: ApprovalRequest) => (() => boolean) | null;
   /**
    * Owner check applied to every callback_query. `null` is a fail-
    * closed configuration: every callback is dropped silently. This
@@ -74,6 +84,10 @@ interface PendingState {
   cancelTimer: () => void;
   /** The "Allow always" label, when that button was sent; else absent. */
   alwaysLabel?: string;
+  /** The session grant buttons sent (GitHub #230); absent when none were. */
+  sessionGrants?: SessionGrantOffer;
+  grantContext?: () => boolean;
+  gateRequest?: ApprovalRequest;
   /** Read by `/status` and status snapshots (ATO-965). */
   sessionId: string;
   tool: string;
@@ -82,13 +96,14 @@ interface PendingState {
 }
 
 /**
- * Per-channel bridge that turns an `ApprovalRequest` into a 2-button
+ * Per-channel bridge that turns an `ApprovalRequest` into an
  * inline-keyboard message and routes the operator's reply back to
  * `ApprovalGate.resolve`. The bridge owns:
  *
  *  - one outbound message per pending approval (sent via `dispatch`);
  *  - one auto-deny timer per pending approval (default 8 min);
- *  - the `callback_query` parser that decodes `appr:<id>:y|n`.
+ *  - the `callback_query` parser that decodes `appr:<id>:y|n|s|a|w`
+ *    (and `o<n>` for a question).
  *
  * Locked invariants — pinned by the colocated test file:
  *
@@ -123,6 +138,12 @@ interface PendingState {
  *    the same control and bidi escaping as the prompt, and the prompt
  *    says so. If that upload fails the prompt says the full
  *    command could not be attached instead of dropping it silently.
+ * 7. **Session grants only where offered (GitHub #230).** `s` (this
+ *    kind for the session) and `a` (this command shape) get a button
+ *    exactly when the TUI would offer them (`canGrantCategory`,
+ *    `canGrantShape`). A callback for a grant whose button was not sent
+ *    is dropped and the prompt stays pending, like a forged `w`; the
+ *    gate's `recordGrant` re-checks the request on top of that.
  *
  * Known UX gap (non-functional, deferred to slice 3):
  *
@@ -157,6 +178,7 @@ export const EXPIRED_APPROVAL_NOTICE =
   "This request expired. Send your request again if you still need it.";
 
 export class ApprovalBridge {
+  private promptGeneration: object = {};
   /** Not readonly: `rebind()` swaps the bot and owner after a reconnect. */
   private deps: ApprovalBridgeDeps;
   private readonly pending = new Map<string, PendingState>();
@@ -184,6 +206,10 @@ export class ApprovalBridge {
     chatId: number,
     threadId?: number,
   ): Promise<void> {
+    const generation = this.promptGeneration;
+    const gateRequest = this.deps.approvals.pendingRequest?.(request.approvalId) ?? undefined;
+    let grantContext: (() => boolean) | null = null;
+    try { grantContext = this.deps.captureGrantContext?.(request) ?? null; } catch { /* Grants fail closed. */ }
     if (this.pending.has(request.approvalId)) {
       // Defensive: the gate enforces single-pending-per-session, so a
       // duplicate approvalId would be a runtime bug. Log and ignore.
@@ -202,6 +228,7 @@ export class ApprovalBridge {
       this.deps.approvals.canGrantAlways?.(request) === true
         ? describeAlwaysRule(request)
         : undefined;
+    const sessionGrants = request.question || !this.contextCurrent(grantContext) ? null : sessionGrantOffer(request);
     let messageId: number | null = null;
     try {
       const sent = await this.deps.api.sendMessage(
@@ -218,7 +245,7 @@ export class ApprovalBridge {
           {
             reply_markup: request.question
               ? buildQuestionKeyboard(request.approvalId, request.question)
-              : buildKeyboard(request.approvalId, alwaysLabel),
+              : buildKeyboard(request.approvalId, alwaysLabel, sessionGrants),
           },
           threadId,
         ),
@@ -250,6 +277,13 @@ export class ApprovalBridge {
       });
       return;
     }
+    if (generation !== this.promptGeneration) {
+      if (gateRequest !== undefined && this.deps.approvals.pendingRequest?.(request.approvalId) === gateRequest) {
+        this.deps.approvals.resolve({ approvalId: request.approvalId, approved: false, automatic: true, reason: "telegram prompt expired during delivery" });
+      }
+      void this.editFinal(chatId, messageId, "⏹ expired. Send your request again if you still need it.");
+      return;
+    }
     const cancelTimer = this.scheduleTimeout(
       request.approvalId,
       chatId,
@@ -261,6 +295,9 @@ export class ApprovalBridge {
       messageId,
       cancelTimer,
       ...(alwaysLabel !== undefined ? { alwaysLabel } : {}),
+      ...(sessionGrants !== null ? { sessionGrants } : {}),
+      ...(grantContext === null ? {} : { grantContext }),
+      ...(gateRequest === undefined ? {} : { gateRequest }),
       sessionId: request.sessionId,
       tool: request.tool,
       ...(request.question ? { question: request.question } : {}),
@@ -288,7 +325,8 @@ export class ApprovalBridge {
     if (parts.length !== 2) return;
     const [approvalId, kind] = parts;
     const option = kind !== undefined && /^o\d{1,2}$/.test(kind) ? Number(kind.slice(1)) : null;
-    if (!approvalId || (kind !== "y" && kind !== "n" && kind !== "w" && option === null)) return;
+    const grantKind = kind === "s" || kind === "a" ? kind : null;
+    if (!approvalId || (kind !== "y" && kind !== "n" && kind !== "w" && grantKind === null && option === null)) return;
     const approved = kind !== "n";
 
     const pending = this.pending.get(approvalId);
@@ -319,7 +357,7 @@ export class ApprovalBridge {
     // A question is answered by an option or skipped; an option button
     // answers nothing else. A forged callback cannot do either across.
     if (pending.question !== undefined || option !== null) {
-      if (kind === "y" || kind === "w") return;
+      if (option === null && kind !== "n") return;
       await this.handleQuestionCallback(update.id, approvalId, pending, option);
       return;
     }
@@ -328,6 +366,21 @@ export class ApprovalBridge {
     // cannot save a rule the prompt never offered.
     if (kind === "w" && pending.alwaysLabel === undefined) return;
     const always = kind === "w";
+    // `s` / `a` likewise: only a grant whose button was sent (invariant 7).
+    const sessionGrant =
+      grantKind === null ? null : sessionGrantScope(grantKind, pending.sessionGrants);
+    if (grantKind !== null && sessionGrant === null) return;
+    if (sessionGrant !== null && !this.contextCurrent(pending.grantContext)) {
+      pending.cancelTimer();
+      this.pending.delete(approvalId);
+      // Never resolve a newer request reusing an id in another session/turn.
+      if (pending.gateRequest !== undefined && this.deps.approvals.pendingRequest?.(approvalId) === pending.gateRequest) {
+        this.deps.approvals.resolve({ approvalId, approved: false, automatic: true, reason: "telegram session grant context expired" });
+      }
+      await this.acknowledge(update.id, EXPIRED_APPROVAL_NOTICE);
+      await this.editFinal(pending.chatId, pending.messageId, "⏹ expired. Send your request again if you still need it.");
+      return;
+    }
 
     pending.cancelTimer();
     this.pending.delete(approvalId);
@@ -338,11 +391,18 @@ export class ApprovalBridge {
       // A button carries no words of the user's, so a deny has no reason.
       ...(approved ? { reason: "telegram" } : {}),
       ...(always ? { grant: "always" as const } : {}),
+      ...(sessionGrant !== null ? { grant: sessionGrant } : {}),
     });
 
     await this.acknowledge(
       update.id,
-      always ? "Approved, rule saved" : approved ? "Approved" : "Denied",
+      always
+        ? "Approved, rule saved"
+        : sessionGrant !== null
+          ? "Approved for this session"
+          : approved
+            ? "Approved"
+            : "Denied",
     );
     if (resolved) {
       await this.editFinal(
@@ -350,9 +410,11 @@ export class ApprovalBridge {
         pending.messageId,
         always
           ? `✅ approved · saved: ${pending.alwaysLabel}`
-          : approved
-            ? "✅ approved"
-            : "❌ denied",
+          : sessionGrant !== null && pending.sessionGrants
+            ? sessionGrantFinalText(sessionGrant, pending.sessionGrants)
+            : approved
+              ? "✅ approved"
+              : "❌ denied",
       );
     }
   }
@@ -396,6 +458,7 @@ export class ApprovalBridge {
    * still-pending approval comes from the caller's own abort signal.
    */
   cancelAll(): void {
+    this.promptGeneration = {};
     for (const state of this.pending.values()) {
       state.cancelTimer();
     }
@@ -410,6 +473,12 @@ export class ApprovalBridge {
    * while the channel was down.
    */
   rebind(api: TelegramApi, ownerUserId: number | null): void {
+    if (ownerUserId !== this.deps.ownerUserId) {
+      this.promptGeneration = {};
+      // Existing one-off decisions retain their owner-check contract. A new
+      // owner cannot inherit the old prompt's standing-grant offer.
+      for (const pending of this.pending.values()) pending.grantContext = () => false;
+    }
     this.deps = { ...this.deps, api, ownerUserId };
   }
 
@@ -421,6 +490,7 @@ export class ApprovalBridge {
    * could edit them is the one Telegram just refused.
    */
   expireAll(reason: string): void {
+    this.promptGeneration = {};
     const ids = [...this.pending.keys()];
     for (const state of this.pending.values()) state.cancelTimer();
     this.pending.clear();
@@ -444,6 +514,10 @@ export class ApprovalBridge {
 
   pendingCount(): number {
     return this.pending.size;
+  }
+
+  private contextCurrent(context: (() => boolean) | null | undefined): boolean {
+    try { return context?.() === true; } catch { return false; }
   }
 
   /**
@@ -559,12 +633,10 @@ export class ApprovalBridge {
   }
 }
 
-/** Longest "Allow always" button text; Telegram cuts long buttons badly. */
-const ALWAYS_BUTTON_MAX_CHARS = 60;
-
 function buildKeyboard(
   approvalId: string,
   alwaysLabel?: string,
+  sessionGrants: SessionGrantOffer | null = null,
 ): {
   inline_keyboard: Array<Array<{ text: string; callback_data: string }>>;
 } {
@@ -579,13 +651,13 @@ function buildKeyboard(
         callback_data: `${CALLBACK_PREFIX}${approvalId}:n`,
       },
     ],
+    // The session grants the TUI offers too (GitHub #230).
+    ...sessionGrantRows(CALLBACK_PREFIX, approvalId, sessionGrants),
   ];
   if (alwaysLabel !== undefined) {
     // Its own row: the saved answer is never next to the one-off pair.
-    const text =
-      alwaysLabel.length <= ALWAYS_BUTTON_MAX_CHARS
-        ? alwaysLabel
-        : `${alwaysLabel.slice(0, ALWAYS_BUTTON_MAX_CHARS - 1)}…`;
+    // Shortened in the middle: "in this project" stays (ATO-2757).
+    const text = fitButtonText(alwaysLabel);
     rows.push([
       { text, callback_data: `${CALLBACK_PREFIX}${approvalId}:w` },
     ]);
