@@ -3,7 +3,7 @@
 Status: current
 Owner: src/channels/
 
-Candidate port of upstream #1859 for issue #233, frozen locally for independent C2 review before any push or PR. No real Telegram sends, provider calls or model runs were performed. Tests use synthetic requests, fake bot APIs and disposable state. Follow-ups #1922 and #1938 are not imported. This work does not close the broader consent/runtime deferrals #235 and #266, change existing REST approval authority, or add permanent grants.
+This receipt records the original #1859 review for issue #233 and the subsequent owner-binding and label changes. No real Telegram sends, provider calls or model runs were performed. Tests use synthetic requests, fake bot APIs and disposable state. The candidate includes the label changes from #1922. Its forum hint is inapplicable to the paired-owner DM fork. #1938 remains separate. This work does not close the broader consent/runtime deferrals #235 and #266, change existing REST approval authority, or add permanent grants.
 
 ## Source and fork map
 
@@ -19,7 +19,7 @@ Both fork commits retain their individual `cherry picked from commit` trailers. 
 | Source file (5/5 accounted for) | Fork treatment |
 | --- | --- |
 | `src/channels/docs/adapters.md` | Imported paragraph, preserving the existing fork guide |
-| `src/channels/telegram/approval-grant-buttons.ts` | Imported unchanged; no #1922 label/layout follow-up |
+| `src/channels/telegram/approval-grant-buttons.ts` | Initially imported from #1859, then updated with the #1922 label formatter |
 | `src/channels/telegram/approval-bridge.ts` | Imported, then guarded by live host context |
 | `src/channels/telegram/approval-bridge.test.ts` | Imported; trusted host capture added to the existing unit harness, without weakening assertions |
 | `src/channels/telegram/approval-bridge-grants.test.ts` | Imported including the separate source typing fix; same explicit host harness dependency |
@@ -46,7 +46,7 @@ The offered `s` and `a` choices use the existing TUI predicates and `ApprovalGat
 
 Category grants keep the gate's grantKey restriction; command-shape grants do not cover dangerous commands. Existing protected-input, credential, configuration, organization-policy and worker refusal paths remain dispatch guards. A new chat/fork has a different identity and no inherited grant. Grants retain the existing TUI session lifetime; the new pending offer is bound to the exact live request and expires with the existing bridge timer. There is no new persisted grant store or TTL design.
 
-Existing one-off answers and saved-rule choices are preserved, including a one-off prompt answered by a newly paired owner after reconnect. The added validity check governs the new session-grant buttons; it is not a redesign of existing owner/REST/launch consent. Real owner-bearer and launch consent work remains separately owned.
+One-off answers and saved-rule choices remain available on a current route. Changing the paired owner calls `expireAll` on the previous bridge and invalidates every pending offer, including one-off prompts. Same-owner reconnects retain pending offers. Session-grant buttons additionally require a current grant context. Real owner-bearer and launch consent work remains separately owned.
 
 ## Verification
 
