@@ -1,0 +1,99 @@
+{
+  "reviewedHead": "254607657cb8f1abd0328aeb5e8a234e36e0fa28",
+  "scope": "inert admission only; artificial offline fixtures; no service or activation",
+  "reports": {
+    "red": {
+      "passed": 64,
+      "failed": 4,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "refuses an oversized comment instead of admitting a different truncated request",
+          "status": "failed",
+          "durationMs": 4.83540000000005
+        },
+        {
+          "name": "refuses an oversized comment instead of admitting a different truncated request",
+          "status": "failed",
+          "durationMs": 1.5203000000000202
+        },
+        {
+          "name": "admits the entire comment at the exact text limit",
+          "status": "passed",
+          "durationMs": 0.51400000000001
+        },
+        {
+          "name": "stripAgentMention preserves unrelated opening brackets before a profile link on another line",
+          "status": "failed",
+          "durationMs": 2.5367999999999995
+        },
+        {
+          "name": "stripAgentMention bounds markdown label removal while still recognizing the profile URL",
+          "status": "failed",
+          "durationMs": 0.752600000000001
+        },
+        {
+          "name": "stripAgentMention handles synthetic documents with many unmatched opening brackets and no profile URL",
+          "status": "passed",
+          "durationMs": 359.55280000000005
+        }
+      ]
+    },
+    "green": {
+      "passed": 68,
+      "failed": 0,
+      "skipped": 0,
+      "cases": [
+        {
+          "name": "refuses an oversized comment instead of admitting a different truncated request",
+          "status": "passed",
+          "durationMs": 0.15169999999994843
+        },
+        {
+          "name": "refuses an oversized comment instead of admitting a different truncated request",
+          "status": "passed",
+          "durationMs": 0.14589999999998327
+        },
+        {
+          "name": "admits the entire comment at the exact text limit",
+          "status": "passed",
+          "durationMs": 0.1967000000000212
+        },
+        {
+          "name": "stripAgentMention preserves unrelated opening brackets before a profile link on another line",
+          "status": "passed",
+          "durationMs": 0.15379999999998972
+        },
+        {
+          "name": "stripAgentMention bounds markdown label removal while still recognizing the profile URL",
+          "status": "passed",
+          "durationMs": 0.11349999999998772
+        },
+        {
+          "name": "stripAgentMention handles synthetic documents with many unmatched opening brackets and no profile URL",
+          "status": "passed",
+          "durationMs": 0.1419999999999959
+        }
+      ]
+    },
+    "focused": {
+      "passed": 125,
+      "failed": 1,
+      "skipped": 0,
+      "failures": [
+        "buildExtraChannels builds every definition with its own config and inbox, and returns the enabled ids"
+      ],
+      "baselineSameNamedFailure": true
+    }
+  },
+  "redTestCommit": "20dda039a3adfd0542833a27b1902ba4ee602174",
+  "reproduce": "At the red test commit or subsequent correction commit: npx vitest run src/channels/linear",
+  "gates": {
+    "lint": "passed",
+    "importsCheck": "passed; 2911 modules, 12174 local edges, zero cycles or exceptions",
+    "typecheckTests": "passed; no new errors or allowances",
+    "docsCheck": "passed",
+    "npmCi": "not repeated: package manifests and lockfile unchanged; initial npm ci result remains recorded",
+    "fullSuite": "not run; no complete-suite success claimed"
+  }
+}
