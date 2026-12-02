@@ -32,7 +32,19 @@ import {
   serializeScheduleValue,
 } from "./task-schedule.js";
 import { TaskRunLog, type TaskRunRecord } from "./task-run-log.js";
+import { currentTaskBoardAttempt, issueTaskBoardAttempt, type TaskBoardAttempt } from "./task-board-attempt.js";
+import { TaskBoardClaims } from "./task-board-claims.js";
+import { BOARD_FAILURE_FUSE_RUNS, TaskBoardLifecycle } from "./task-board-lifecycle.js";
+import {
+  BLOCKED_BOARD_TASK, BoardDependencyError, TaskBoardDeps, checkDependencies, type BoardDependency,
+} from "./task-board-deps.js";
 import { BOARD_CARD_LIMIT, TaskBoard, type BoardTarget } from "./task-board.js";
+import {
+  TaskBoardComments,
+  type BoardComment,
+  validateBoardComment,
+  type BoardCommentInput,
+} from "./task-board-comments.js";
 import {
   buildBoardCards,
   validateBoardPatch,
@@ -57,8 +69,16 @@ import {
 /** Delivered file events are deduplicated for one day, not forever. */
 export const FILE_TRIGGER_RECEIPT_TTL_MS = 24 * 60 * 60 * 1000;
 
+function sameBoardTarget(expected: BoardTarget, current: BoardTarget | null): boolean {
+  return current !== null && current.taskId === expected.taskId &&
+    current.taskCreatedAt === expected.taskCreatedAt && current.sessionId === expected.sessionId &&
+    current.birthId === expected.birthId;
+}
+
 export interface TaskStoreOptions {
   dbFile: string;
+  boardAttemptsEnabled?: boolean;
+  boardCommentsEnabled?: boolean;
   /** Refuse due selection, claims and recovery for these sessions. */
   skipSession?: (sessionId: string) => boolean;
   /** Read the bound session’s privacy flag when creating a task. */
@@ -228,6 +248,16 @@ export class TaskStore {
   private readonly runLog: TaskRunLog;
   /** Lane, note and assignee of each card on the task board (ATO-2257). */
   private readonly board: TaskBoard;
+  private readonly boardDeps: TaskBoardDeps;
+  private readonly boardLifecycle: TaskBoardLifecycle;
+  /** Each card's comment history (ATO-2497). */
+  private readonly boardComments: TaskBoardComments;
+  private readonly boardClaims: TaskBoardClaims;
+  private readonly guardedBoardClaims = new WeakSet<TaskRecord>();
+  private readonly issuedBoardAttempts = new WeakSet<TaskRecord>();
+  private readonly boardTurnSignals = new WeakMap<TaskRecord, AbortSignal>();
+  private readonly boardClaimRecords = new WeakMap<TaskRecord, { target: BoardTarget; runId: string }>();
+  private readonly boardAttempts = new WeakMap<TaskBoardAttempt, { target: BoardTarget; runId: string }>();
   /**
    * Why this database has no budget columns (see `ensureBudgetColumns`),
    * or `null`. Without them a task asking for a budget is refused.
@@ -271,6 +301,11 @@ export class TaskStore {
       this.dbIdentity = databaseIdentity(options.dbFile);
       this.runLog = new TaskRunLog(this.db);
       this.board = new TaskBoard(this.db);
+      this.db.function("board_session_birth", (id: string) => this.ordinaryBoardBirth(id));
+      this.boardDeps = new TaskBoardDeps(this.db);
+      this.boardLifecycle = new TaskBoardLifecycle(this.db);
+      this.boardClaims = new TaskBoardClaims(this.db);
+      this.boardComments = new TaskBoardComments(this.db, options.boardAttemptsEnabled === true || options.boardCommentsEnabled === true);
       ensureFileTriggerSchema(this.db);
       this.pruneFileTriggerClaims();
 
@@ -313,11 +348,11 @@ export class TaskStore {
         `SELECT * FROM tasks WHERE session_id = ? ORDER BY created_at DESC LIMIT ?`,
       );
       this.listPendingStmt = this.db.prepare(
-        `SELECT * FROM tasks WHERE status = 'pending' ORDER BY created_at ASC LIMIT ?`,
+        `SELECT * FROM tasks WHERE status = 'pending' AND NOT (${BLOCKED_BOARD_TASK}) ORDER BY created_at ASC LIMIT ?`,
       );
       this.listPendingBySessionStmt = this.db.prepare(
         `SELECT * FROM tasks
-           WHERE status = 'pending' AND session_id = ?
+           WHERE status = 'pending' AND session_id = ? AND NOT (${BLOCKED_BOARD_TASK})
            ORDER BY created_at ASC LIMIT ?`,
       );
       if (options.skipSession !== undefined) {
@@ -329,6 +364,7 @@ export class TaskStore {
         `SELECT * FROM tasks
            WHERE status = 'pending'
              AND (scheduled_for IS NULL OR scheduled_for <= ?)${eligibleSession}
+             AND NOT (${BLOCKED_BOARD_TASK})
            ORDER BY scheduled_for ASC, created_at ASC
            LIMIT ?`,
       );
@@ -369,7 +405,7 @@ export class TaskStore {
       );
       this.markRetryStmt = this.db.prepare(
         `UPDATE tasks
-            SET status = 'pending',
+            SET status = @next_status,
                 updated_at = @now,
                 started_at = NULL,
                 scheduled_for = @scheduled_for,
@@ -425,7 +461,7 @@ export class TaskStore {
       );
       this.requeueRecurringStmt = this.db.prepare(
         `UPDATE tasks
-            SET status = 'pending',
+            SET status = @next_status,
                 attempts = 0,
                 last_error = NULL,
                 last_error_cat = NULL,
@@ -434,7 +470,7 @@ export class TaskStore {
                 scheduled_for = @scheduled_for,
                 last_scheduled_at = @now,
                 updated_at = @now
-          WHERE id = @id AND recurring = 1`,
+          WHERE id = @id AND recurring = 1 AND status = 'completed'`,
       );
       this.pauseStmt = this.db.prepare(
         `UPDATE tasks
@@ -707,24 +743,70 @@ export class TaskStore {
     const stmt = options.fromPaused
       ? this.markRunningPausedStmt
       : this.markRunningStmt;
-    const result = stmt.run(
-      owner === null ? { id, now } : { id, now, owner },
-    ) as { changes: number };
-    if (result.changes === 0) return null;
-    const claimed = this.get(id);
+    const claim = () => {
+      const plan = this.boardDeps.target(id);
+      const guarded = plan !== null;
+      const fenced = guarded || this.boardLifecycle.fenced(id);
+      const transition = () => stmt.run(owner === null ? { id, now } : { id, now, owner });
+      let result: Database.RunResult;
+      if (fenced) {
+        const before = this.get(id);
+        if (!before || owner === null) return { claimed: null };
+        if (plan !== null && (!this.boardClaims.available || !sameBoardTarget(plan, this.boardIdentity(before)) ||
+            !this.boardDeps.ready(id))) return { claimed: null };
+        result = this.boardDeps.claim(id, now, before.attempts + 1, transition);
+      } else {
+        result = transition();
+      }
+      if (result.changes === 0) return { claimed: null };
+      const claimed = this.get(id);
+      const target = owner !== null && (guarded || this.options.boardAttemptsEnabled === true)
+        && this.boardClaims.available ? this.boardIdentity(claimed) : null;
+      const runId = target === null ? undefined : this.boardClaims.record(id);
+      if (guarded && (!target || !runId || (plan !== null && !sameBoardTarget(plan, target)))) {
+        throw new Error("task board claim attestation unavailable");
+      }
+      return { claimed, target, runId, guarded };
+    };
+    const { claimed, target, runId, guarded } = this.db.transaction(claim).immediate();
+    if (claimed && guarded) this.guardedBoardClaims.add(claimed);
+    if (claimed && target && runId) this.boardClaimRecords.set(claimed, { target, runId });
     if (claimed) this.runLog.open(id, claimed.attempts, claimed.sessionId, now);
     return claimed;
   }
 
-  markCompleted(id: string, now: number = Date.now()): TaskRecord {
-    const result = this.markCompletedStmt.run({ id, now }) as {
-      changes: number;
-    };
-    if (result.changes === 0) {
-      throw this.transitionError(id, "completed");
-    }
-    this.runLog.close(id, "completed", null, now);
-    return this.requireRecord(id);
+  /** Exact nonce when this process minted one; keep legacy runner handling otherwise. */
+  isCurrentRun(claimed: TaskRecord): boolean {
+    const row = this.get(claimed.id);
+    if (row?.status !== "running" || row.startedAt !== claimed.startedAt) return false;
+    const claim = this.boardClaimRecords.get(claimed);
+    return !claim || this.boardClaims.isCurrent(claimed.id, claim.runId);
+  }
+
+  markCompleted(id: string, now: number = Date.now(), claimed?: TaskRecord): TaskRecord {
+    return this.db.transaction(() => {
+      if (claimed && (claimed.id !== id || !this.isCurrentRun(claimed))) throw this.transitionError(id, "completed");
+      const result = this.markCompletedStmt.run({ id, now });
+      if (result.changes === 0) throw this.transitionError(id, "completed");
+      this.runLog.close(id, "completed", null, now);
+      return this.requireRecord(id);
+    }).immediate();
+  }
+
+  /** Complete and pause the next recurring firing in one host-attested settlement. */
+  completeHeldRecurring(claimed: TaskRecord, now: number): {
+    completed: TaskRecord; paused: TaskRecord;
+  } | null {
+    const schedule = claimed.schedule;
+    if (!claimed.recurring || !schedule) return null;
+    return this.db.transaction(() => {
+      const claim = this.boardOutcomeClaim(claimed);
+      if (!claim || !this.boardLifecycle.hasIntent(claimed.id, claim.runId)) return null;
+      const completed = this.markCompleted(claimed.id, now, claimed);
+      const paused = this.scheduleRecurring(claimed.id, resolveScheduledFor(schedule, now), now, "paused");
+      this.boardLifecycle.saveOutcome(claim.target, 0);
+      return { completed, paused };
+    }).immediate();
   }
 
   markFailed(
@@ -758,19 +840,39 @@ export class TaskStore {
     failure: TaskFailureInput,
     now: number = Date.now(),
     retryAt: number = now,
+    claimed?: TaskRecord,
   ): TaskRecord {
-    const result = this.markRetryStmt.run({
-      id,
-      now,
-      scheduled_for: retryAt,
-      last_error: truncateError(failure.message),
-      last_error_cat: failure.category,
-    }) as { changes: number };
-    if (result.changes === 0) {
-      throw this.transitionError(id, "pending");
-    }
-    this.runLog.close(id, "retry", runFailure(failure), now);
-    return this.requireRecord(id);
+    return this.db.transaction(() => {
+      if (claimed && (claimed.id !== id || !this.isCurrentRun(claimed))) throw this.transitionError(id, "pending");
+      const claim = claimed === undefined ? undefined : this.boardOutcomeClaim(claimed);
+      const streak = claim ? Math.min(BOARD_FAILURE_FUSE_RUNS, this.boardLifecycle.failedRuns(claim.target) + 1) : 0;
+      const held = claim !== undefined && this.boardLifecycle.hasIntent(id, claim.runId);
+      const fused = !held && claim !== undefined && streak === BOARD_FAILURE_FUSE_RUNS && this.recordBoardFuse(claim.target, now);
+      const nextStatus: TaskStatus = held || fused ? "paused" : "pending";
+      const result = this.markRetryStmt.run({
+        id,
+        now,
+        next_status: nextStatus,
+        scheduled_for: retryAt,
+        last_error: truncateError(failure.message),
+        last_error_cat: failure.category,
+      });
+      if (result.changes === 0) throw this.transitionError(id, nextStatus);
+      if (claim) this.boardLifecycle.saveOutcome(claim.target, streak);
+      this.runLog.close(id, "retry", runFailure(failure), now);
+      return this.requireRecord(id);
+    }).immediate();
+  }
+
+  /** Fuse display and safe diagnostic must both be durable, or the task keeps its retry. */
+  private recordBoardFuse(target: BoardTarget, now: number): boolean {
+    try {
+      return this.db.transaction(() => {
+        if (!this.board.set(target, { lane: "blocked" }, now)) throw new Error("task board lane unavailable");
+        this.boardComments.addFuse(target, `Stopped after ${BOARD_FAILURE_FUSE_RUNS} failed runs in a row.`, now);
+        return true;
+      })();
+    } catch { return false; }
   }
 
   markBlocked(
@@ -796,13 +898,15 @@ export class TaskStore {
    * existing record unchanged (no `TaskStateError`) so the HTTP DELETE
    * surface can be retried by clients without surprises.
    */
-  cancel(id: string, now: number = Date.now()): TaskRecord | null {
-    const existing = this.get(id);
-    if (!existing) return null;
-    if (TERMINAL_STATUSES.has(existing.status)) return existing;
-    this.markCancelledStmt.run({ id, now });
-    this.runLog.close(id, "cancelled", null, now);
-    return this.requireRecord(id);
+  cancel(id: string, now: number = Date.now(), claimed?: TaskRecord): TaskRecord | null {
+    return this.db.transaction(() => {
+      const existing = this.get(id);
+      if (!existing || TERMINAL_STATUSES.has(existing.status) ||
+          (claimed && (claimed.id !== id || !this.isCurrentRun(claimed)))) return existing;
+      this.markCancelledStmt.run({ id, now });
+      this.runLog.close(id, "cancelled", null, now);
+      return this.requireRecord(id);
+    }).immediate();
   }
 
   /**
@@ -895,35 +999,180 @@ export class TaskStore {
     id: string,
     patch: BoardPatch,
     now: number = Date.now(),
-    scope?: { expected: BoardTarget; allows: (task: TaskRecord) => boolean },
+    scope?: { expected: BoardTarget; allows: (task: TaskRecord) => boolean; dependencies?: { value: unknown } },
   ): BoardCard | null {
     return this.db.transaction(() => {
       const task = this.get(id);
       const target = this.boardIdentity(task, scope?.allows);
       if (task === null || target === null) return null;
       const expected = scope?.expected;
-      if (expected !== undefined && (expected.taskId !== target.taskId ||
-          expected.taskCreatedAt !== target.taskCreatedAt || expected.sessionId !== target.sessionId ||
-          expected.birthId !== target.birthId)) return null;
+      if (expected !== undefined && !sameBoardTarget(expected, target)) return null;
+      if (scope?.dependencies) this.replaceDependencies(task, target, scope.dependencies.value, scope.allows);
       const entry = this.board.set(target, validateBoardPatch(patch), now);
       return buildBoardCards([task], new Map(entry ? [[id, entry]] : []))[0] ?? null;
     }).immediate();
+  }
+
+  /** A closed plan stays closed when a dependency is no longer visible. */
+  boardDependencies(id: string, allows: (task: TaskRecord) => boolean): {
+    dependsOn: string[]; waiting: boolean;
+  } | null {
+    return this.db.transaction(() => {
+      const task = this.get(id);
+      const current = this.boardIdentity(task, allows);
+      if (current === null) return null;
+      const plan = this.boardDeps.target(id);
+      if (plan === null) return { dependsOn: [], waiting: false };
+      if (!sameBoardTarget(plan, current)) return { dependsOn: [], waiting: true };
+      const edges = this.boardDeps.edges(id);
+      const dependsOn = edges.flatMap(({ id, createdAt, valid }) => {
+        if (valid !== 1) return [];
+        const dependency = this.get(id);
+        return dependency?.createdAt === createdAt &&
+          this.scopedDependency(dependency, current, allows) ? [id] : [];
+      });
+      if (!sameBoardTarget(current, this.boardIdentity(task, allows))) return null;
+      return { dependsOn, waiting: dependsOn.length !== edges.length || !this.boardDeps.ready(id) };
+    })();
+  }
+
+  private replaceDependencies(
+    task: TaskRecord, target: BoardTarget, raw: unknown, allows: (task: TaskRecord) => boolean,
+  ): void {
+    if (task.status === "running") throw new BoardDependencyError("cannot change dependencies during a claim");
+    const dependencies = new Map<string, BoardDependency>();
+    const checked = checkDependencies(task.id, raw, id => {
+      const dependency = this.get(id);
+      if (!dependency || !this.scopedDependency(dependency, target, allows)) return false;
+      dependencies.set(id, { id, createdAt: dependency.createdAt });
+      return true;
+    }, this.boardDeps.graph());
+    if ("error" in checked) throw new BoardDependencyError(checked.error);
+    if (!sameBoardTarget(target, this.boardIdentity(task, allows))) {
+      throw new BoardDependencyError("card unavailable");
+    }
+    this.boardDeps.replace(target, checked.dependsOn.map(id => dependencies.get(id)!));
+  }
+
+  private scopedDependency(
+    task: TaskRecord, target: BoardTarget, allows: (task: TaskRecord) => boolean,
+  ): boolean {
+    if (task.recurring || task.sessionId !== target.sessionId) return false;
+    return this.boardIdentity(task, allows)?.birthId === target.birthId;
   }
 
   private boardIdentity(task: TaskRecord | null, allows?: (task: TaskRecord) => boolean): BoardTarget | null {
     if (task === null || task.incognito === true || task.sessionId === null) return null;
     try {
       if (allows !== undefined && !allows(task)) return null;
-      const identity = this.options.boardSessionIdentity?.(task.sessionId);
+      const birthId = this.ordinaryBoardBirth(task.sessionId);
+      if (birthId === null) return null;
+      return { taskId: task.id, taskCreatedAt: task.createdAt, sessionId: task.sessionId, birthId };
+    } catch { return null; }
+  }
+
+  private ordinaryBoardBirth(sessionId: string): string | null {
+    try {
+      const identity = this.options.boardSessionIdentity?.(sessionId);
       if (identity?.incognito !== false || !identity.birthId || identity.birthId === "legacy" ||
           identity.birthId.length > 128) return null;
-      return {taskId: task.id, taskCreatedAt: task.createdAt, sessionId: task.sessionId, birthId: identity.birthId};
+      return identity.birthId;
     } catch { return null; }
   }
 
   /** Why this open keeps no task board, or `null` (see `TaskBoard`). */
   get boardUnavailable(): string | null {
     return this.board.unavailable;
+  }
+
+  requiresBoardAttempt(claimed: TaskRecord): boolean {
+    return this.guardedBoardClaims.has(claimed);
+  }
+
+  createBoardAttempt(
+    claimed: TaskRecord, sessionId: string, birthId: string, signal: AbortSignal,
+  ): TaskBoardAttempt | undefined {
+    const claim = this.boardClaimRecords.get(claimed);
+    if (!claim || this.issuedBoardAttempts.has(claimed) || signal.aborted || claim.target.sessionId !== sessionId ||
+        claim.target.birthId !== birthId || !this.isBoardClaimCurrent(claim)) return undefined;
+    this.issuedBoardAttempts.add(claimed);
+    const attempt = issueTaskBoardAttempt({
+      sessionId, birthId, signal, attest: () => this.isBoardClaimCurrent(claim),
+      onEnter: () => this.boardTurnSignals.set(claimed, signal),
+    });
+    this.boardAttempts.set(attempt, claim);
+    return attempt;
+  }
+
+  private isBoardClaimCurrent(claim: { target: BoardTarget; runId: string }): boolean {
+    const { target, runId } = claim;
+    try {
+      if (!this.boardClaims.isCurrent(target.taskId, runId)) return false;
+      const task = this.get(target.taskId);
+      const current = this.boardIdentity(task);
+      return task?.status === "running" && sameBoardTarget(target, current) && this.boardDeps.ready(target.taskId);
+    } catch { return false; }
+  }
+
+  private boardOutcomeClaim(claimed: TaskRecord): { target: BoardTarget; runId: string } | undefined {
+    const signal = this.boardTurnSignals.get(claimed);
+    const claim = this.boardClaimRecords.get(claimed);
+    return this.options.boardAttemptsEnabled === true && signal?.aborted === false &&
+      claim && this.isBoardClaimCurrent(claim) ? claim : undefined;
+  }
+
+  /** Verify the claim, change its presentation lane and append a note in one write. */
+  applyBoardAction(attempt: TaskBoardAttempt, input: BoardCommentInput, now = Date.now()): BoardComment | null {
+    const claim = this.boardAttempts.get(attempt);
+    const comments = this.boardComments;
+    if (!claim || comments.unavailable !== null || this.board.unavailable !== null) return null;
+    const { target } = claim;
+    const { kind } = input;
+    if (kind !== "review" && kind !== "block" && kind !== "comment") return null;
+    const checked = validateBoardComment(input.text);
+    if ("error" in checked) return null;
+    try {
+      return this.db.transaction(() => {
+        if (currentTaskBoardAttempt(target.sessionId, target.birthId) !== attempt ||
+            !this.isBoardClaimCurrent(claim)) return null;
+        if (kind !== "comment") {
+          const lane = kind === "review" ? "review" : "blocked";
+          if (!this.board.set(target, { lane }, now)) throw new Error("task board lane unavailable");
+        }
+        const comment = comments.add(target, { kind, text: checked.text }, now);
+        if (this.options.boardAttemptsEnabled === true && (kind === "block" || kind === "review")) {
+          this.boardLifecycle.changeIntent(target.taskId, claim.runId, kind);
+        }
+        return comment;
+      }).immediate();
+    } catch { return null; }
+  }
+
+  /** Append an operator comment under the rechecked card authority. */
+  appendBoardComment(
+    expected: BoardTarget, text: string, allows: (task: TaskRecord) => boolean, now = Date.now(),
+  ): BoardComment | null {
+    const checked = validateBoardComment(text);
+    if ("error" in checked) return null;
+    return this.db.transaction(() => {
+      const current = this.boardIdentity(this.get(expected.taskId), allows);
+      if (!sameBoardTarget(expected, current)) return null;
+      return this.boardComments.addOperator(expected, checked.text, now);
+    }).immediate();
+  }
+
+  /** Read an authorized card's thread from one task snapshot and recheck its live session. */
+  listBoardComments(id: string, allows: (task: TaskRecord) => boolean, limit = 50): BoardComment[] | null {
+    try {
+      return this.db.transaction(() => {
+        const task = this.get(id);
+        const target = this.boardIdentity(task, allows);
+        if (!target || this.boardComments.unavailable !== null) return null;
+        const comments = this.boardComments.list(target, limit);
+        const current = this.boardIdentity(task, allows);
+        return sameBoardTarget(target, current) ? comments : null;
+      })();
+    } catch { return null; }
   }
 
   /** Remove a claimed incognito task whose session is missing, including its run log. */
@@ -1045,7 +1294,8 @@ export class TaskStore {
         "DELETE FROM task_runs WHERE session_id = ? OR task_id IN (SELECT id FROM tasks WHERE session_id = ?)",
       ).run(sessionId, sessionId);
     }
-    return this.db.prepare("DELETE FROM tasks WHERE session_id = ?").run(sessionId).changes;
+    const count = this.db.prepare("DELETE FROM tasks WHERE session_id = ?").run(sessionId).changes;
+    return count;
   }
 
   /**
@@ -1078,25 +1328,29 @@ export class TaskStore {
       lastError?: string;
     },
     now: number = Date.now(),
+    claimed?: TaskRecord,
   ): TaskRecord | null {
-    const result = this.markInterruptedStmt.run({
-      id,
-      now,
-      scheduled_for: options.nextScheduledFor,
-      last_error: options.lastError ?? TASK_INTERRUPTED_ERROR,
-    }) as { changes: number };
-    if (result.changes === 0) return null;
-    this.runLog.close(
-      id,
-      "interrupted",
-      {
-        message: options.lastError ?? TASK_INTERRUPTED_ERROR,
-        category: "cancelled",
-      },
-      now,
-    );
-    if (options.nextScheduledFor !== null) this.resetSpendStmt?.run({ id });
-    return this.get(id);
+    return this.db.transaction(() => {
+      if (claimed && (claimed.id !== id || !this.isCurrentRun(claimed))) return null;
+      const result = this.markInterruptedStmt.run({
+        id,
+        now,
+        scheduled_for: options.nextScheduledFor,
+        last_error: options.lastError ?? TASK_INTERRUPTED_ERROR,
+      }) as { changes: number };
+      if (result.changes === 0) return null;
+      this.runLog.close(
+        id,
+        "interrupted",
+        {
+          message: options.lastError ?? TASK_INTERRUPTED_ERROR,
+          category: "cancelled",
+        },
+        now,
+      );
+      if (options.nextScheduledFor !== null) this.resetSpendStmt?.run({ id });
+      return this.get(id);
+    }).immediate();
   }
 
   /**
@@ -1192,15 +1446,17 @@ export class TaskStore {
     nextScheduledFor: number,
     now: number = Date.now(),
   ): TaskRecord {
+    return this.scheduleRecurring(id, nextScheduledFor, now, "pending");
+  }
+
+  private scheduleRecurring(
+    id: string, nextScheduledFor: number, now: number, nextStatus: "pending" | "paused",
+  ): TaskRecord {
     const result = this.requeueRecurringStmt.run({
-      id,
-      scheduled_for: nextScheduledFor,
-      now,
-    }) as { changes: number };
+      id, scheduled_for: nextScheduledFor, now, next_status: nextStatus,
+    });
     if (result.changes === 0) {
-      throw new Error(
-        `task ${id}: cannot requeueRecurring — row missing or not recurring`,
-      );
+      throw new Error(`task ${id}: cannot requeueRecurring: row missing, not completed, or not recurring`);
     }
     // A budget is per firing: the next one starts with nothing spent.
     this.resetSpendStmt?.run({ id });

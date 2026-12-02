@@ -28,6 +28,12 @@ import { currentProviderPolicy, currentProviderPolicyFrame, makeProviderPolicy }
 import { createSessionReadTaint, READ_TAINT_METADATA_KEY } from "../session-read-taint.js";
 import { INTERRUPTED_TURN_ENDING } from "../../session/session-store.js";
 import { currentBrowserScope, onBrowserWorkerEnd, runInBrowserScope, type BrowserRunScope } from "../../tools/browser/browser-run-scope.js";
+import { TaskRunner, TaskStore } from "../../tasks/index.js";
+import { sessionBirthId } from "../../session/session-state.js";
+import { buildBoardCardTools } from "../../tools/tasks/tasks-board-card.js";
+import { resolveStepGrammar } from "../../agent/step/step-inference.js";
+import { buildGrammar, grammarToolNames } from "../../llm/grammar/build-grammar.js";
+import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
 
 function deferred<T>() {
   let resolve: (value: T) => void = () => { throw new Error("promise not initialized"); };
@@ -152,10 +158,14 @@ describe("runtime turn ownership recipes", () => {
   it("loop budgets retain ceiling/leg distinction, option order and the supplied signal", async () => {
     fixture.config.agent.maxSteps = 10;
     const abort = new AbortController();
-    const filter = () => true;
+    const filter = (name: string) => name !== "os.shell.run";
     await fixture.service.executeTurn(session(), "request", { maxSteps: 17, taskMaxDurationMs: 200, reasoningEffort: "high", maxOutputTokens: 99, reasoningBudgetTokens: 512, toolFilter: filter, signal: abort.signal });
     const options = fixture.loop.runTurn.mock.calls[0]?.[1];
-    expect(options).toMatchObject({ maxSteps: 10, taskMaxSteps: 17, taskMaxDurationMs: 200, reasoningEffort: "high", maxOutputTokens: 99, reasoningBudgetTokens: 512, toolFilter: filter, signal: abort.signal });
+    expect(options).toMatchObject({ maxSteps: 10, taskMaxSteps: 17, taskMaxDurationMs: 200, reasoningEffort: "high", maxOutputTokens: 99, reasoningBudgetTokens: 512, toolFilter: expect.any(Function), signal: abort.signal });
+    // The caller's filter still decides; a turn that runs no task also hides the board card tools (ATO-2497).
+    expect(options?.toolFilter?.("os.fs.read")).toBe(true);
+    expect(options?.toolFilter?.("os.shell.run")).toBe(false);
+    expect(options?.toolFilter?.("tasks.comment")).toBe(false);
     expect(Object.keys(options ?? {})).toEqual(["userMessage", "modelModePolicy", "originalRequest", "reasoningEffort", "maxOutputTokens", "reasoningBudgetTokens", "maxSteps", "taskMaxSteps", "taskMaxDurationMs", "toolFilter", "signal", "onStepCheckpoint"]);
     await fixture.service.executeTurn(session("other"), "request");
     expect(fixture.loop.runTurn.mock.calls[1]?.[1]).not.toHaveProperty("taskMaxSteps");
@@ -190,14 +200,18 @@ describe("runtime turn ownership recipes", () => {
       expect(filter!("ask_user"), id).toBe(false);
       expect(filter!("fs.read"), id).toBe(true);
     }
-    // Surfaces that draw the question card get no filter at all.
+    // Surfaces that draw the question card keep it (their filter only
+    // hides the board card tools a chat turn never gets, ATO-2497).
     for (const [id, extra] of [
       ["tui", { origin: "tui" as const }],
       ["telegram", { origin: "telegram" as const }],
       ["cli", {}],
       ["declared", { origin: "http" as const, answerChannel: "desktop" as const, questions: true, projectGates: true }],
     ] as const) {
-      expect(await optionsFor(id, extra), id).not.toHaveProperty("toolFilter");
+      const filter = (await optionsFor(id, extra))?.toolFilter;
+      expect(filter, id).toBeDefined();
+      expect(filter!("ask_user"), id).toBe(true);
+      expect(filter!("fs.read"), id).toBe(true);
     }
     // A client declaring questions only keeps ask_user; the project tools are its own opt-in.
     const questionsOnly = (await optionsFor("questions-only", { origin: "http", answerChannel: "desktop", questions: true }))?.toolFilter;
@@ -228,10 +242,10 @@ describe("runtime turn ownership recipes", () => {
     }
     // The TUI and a declaring client keep them.
     const tui = await turn(session("tui"), { origin: "tui" });
-    expect(tui.options).not.toHaveProperty("toolFilter");
+    expect(tui.options?.toolFilter?.("project.plan")).toBe(true);
     expect(tui.session.metadata?.projectGates).toBe(true);
     const declared = await turn(session("declared"), { origin: "http", answerChannel: "desktop", questions: true, projectGates: true });
-    expect(declared.options).not.toHaveProperty("toolFilter");
+    expect(declared.options?.toolFilter?.("project.plan")).toBe(true);
     // Fixed for the session, so the stable prefix stays: a later turn from
     // another surface keeps the first decision either way.
     const later = await turn(tui.session, { origin: "discord" });
@@ -239,6 +253,203 @@ describe("runtime turn ownership recipes", () => {
     expect(later.session.metadata?.projectGates).toBe(true);
     const plain = await turn((await turn(session("p2"), { origin: "http" })).session, { origin: "tui" });
     expect(plain.options?.toolFilter?.("project.plan")).toBe(false);
+  });
+
+  it("does not grant a card from an unverified checkpoint", async () => {
+    await fixture.service.executeTurn(session("checkpoint"), "request", {
+      origin: "scheduler", checkpoint: { taskId: "card" },
+    });
+    const filter = fixture.loop.runTurn.mock.calls.at(-1)?.[1].toolFilter;
+    expect(filter?.("tasks.block")).toBe(false);
+  });
+
+  it("only exposes card actions in the actual FIFO-held attempt", async () => {
+    const chat = session("board-chat");
+    fixture.rows.set(chat.id, chat);
+    const birthId = sessionBirthId(chat);
+    const store = new TaskStore({
+      dbFile: join(dir, "board.sqlite"), boardAttemptsEnabled: true,
+      boardSessionIdentity: () => ({ birthId, incognito: false }),
+    });
+    try {
+      const card = store.create({ sessionId: chat.id, origin: "cli", userMessage: "task", maxAttempts: 1 });
+      const claimed = store.markRunning(card.id)!;
+      const signal = new AbortController().signal;
+      const attempt = store.createBoardAttempt(claimed, chat.id, birthId, signal);
+      expect(attempt).toBeDefined();
+      const checkpoint = { taskId: card.id, resumes: 0, request: "request" };
+      const entered = deferred<void>();
+      const leave = deferred<void>();
+      fixture.loop.runTurn.mockImplementationOnce(async (value, options) => {
+        entered.resolve();
+        await leave.promise;
+        return result(value, options);
+      });
+      const direct = fixture.service.runTurn(chat, "ordinary", { origin: "tui" });
+      await entered.promise;
+      const task = fixture.service.runTurn(chat, "attested", {
+        origin: "scheduler", checkpoint, signal, boardAttempt: attempt!,
+        toolFilter: (name) => name !== "tasks.comment",
+      });
+      const scheduler = fixture.service.runTurn(chat, "checkpoint only", { origin: "scheduler", checkpoint });
+      leave.resolve();
+      await Promise.all([direct, task, scheduler]);
+
+      const [ordinary, attested, checkpointOnly] = fixture.loop.runTurn.mock.calls.map(([, options]) => options);
+      for (const options of [ordinary, checkpointOnly]) {
+        for (const name of ["tasks.request_review", "tasks.block", "tasks.comment"]) {
+          expect(options?.toolFilter?.(name), name).toBe(false);
+        }
+        expect(options?.toolFilter?.("tasks.list")).toBe(true);
+      }
+      expect(attested?.toolFilter?.("tasks.comment")).toBe(false);
+      expect(attested?.toolFilter?.("tasks.block")).toBe(true);
+
+      await fixture.service.runTurn(chat, "already spent", { origin: "scheduler", checkpoint, boardAttempt: attempt! });
+      expect(fixture.loop.runTurn.mock.calls.at(-1)?.[1].toolFilter?.("tasks.block")).toBe(false);
+    } finally { store.close(); }
+  });
+
+  it("keeps a display assignee from changing the provider, tool ceiling or task budget", async () => {
+    const chat = session("display-assignee");
+    fixture.rows.set(chat.id, chat);
+    const birthId = sessionBirthId(chat);
+    const store = new TaskStore({
+      dbFile: join(dir, "assignee.sqlite"),
+      boardSessionIdentity: () => ({ birthId, incognito: false }),
+    });
+    try {
+      const runner = new TaskRunner({
+        store, runtime: fixture.service, sessionLoader: fixture.sessionStore,
+        defaultMaxSteps: 3, enabled: true, runOnCreate: false,
+        backoff: { initialMs: 1, maxMs: 5 },
+      });
+      const card = store.create({
+        sessionId: chat.id, origin: "cli", userMessage: "summarize the fixture",
+        maxAttempts: 1, maxCostUsd: 0.1, maxDurationMs: 60_000,
+      });
+      store.updateBoardCard(card.id, { assignee: "review" });
+      expect((await runner.runOne(card.id))?.status).toBe("completed");
+      const options = fixture.loop.runTurn.mock.calls.at(-1)?.[1];
+      expect(options?.providerId).toBeUndefined();
+      expect(options?.userMessage).toBe("summarize the fixture");
+      expect(options?.taskMaxCostUsd).toBe(0.1);
+      expect(options?.taskMaxDurationMs).toBe(60_000);
+      expect(options?.toolFilter?.("tasks.request_review")).toBe(false);
+    } finally { store.close(); }
+  });
+
+  it("refuses a guarded queued turn if its session birth changes before FIFO hand-over", async () => {
+    const chat = session("guarded-queued-birth");
+    fixture.rows.set(chat.id, chat);
+    const birthId = sessionBirthId(chat);
+    const store = new TaskStore({
+      dbFile: join(dir, "guarded-birth.sqlite"),
+      boardSessionIdentity: () => ({ birthId, incognito: false }),
+    });
+    try {
+      const dependency = store.create({ sessionId: chat.id, origin: "cli", userMessage: "first", maxAttempts: 1 });
+      const card = store.create({ sessionId: chat.id, origin: "cli", userMessage: "dependent", maxAttempts: 1 });
+      const expected = store.boardTarget(card.id, () => true)!;
+      store.updateBoardCard(card.id, {}, Date.now(), { expected, allows: () => true, dependencies: { value: [dependency.id] } });
+      store.markRunning(dependency.id);
+      store.markCompleted(dependency.id);
+      const claim = store.markRunning(card.id)!;
+      const signal = new AbortController().signal;
+      const attempt = store.createBoardAttempt(claim, chat.id, birthId, signal)!;
+      const entered = deferred<void>();
+      const leave = deferred<void>();
+      fixture.loop.runTurn.mockImplementationOnce(async (value, options) => {
+        entered.resolve();
+        await leave.promise;
+        return result({ ...value, birthId: "replacement" }, options);
+      });
+      const human = fixture.service.runTurn(chat, "ordinary", { origin: "tui" });
+      await entered.promise;
+      const guarded = fixture.service.runTurn(chat, "dependent", {
+        origin: "scheduler", signal, boardAttempt: attempt, requireBoardAttempt: true,
+      });
+      const refused = expect(guarded).rejects.toThrow("task board claim is no longer current");
+      leave.resolve();
+      await human;
+      await refused;
+      expect(fixture.loop.runTurn).toHaveBeenCalledTimes(1);
+    } finally { store.close(); }
+  });
+
+  it("writes the running card through the real runner and FIFO tool handler", async () => {
+    const chat = session("runner-board");
+    fixture.rows.set(chat.id, chat);
+    const birthId = sessionBirthId(chat);
+    const store = new TaskStore({
+      dbFile: join(dir, "runner-board.sqlite"), boardAttemptsEnabled: true,
+      boardSessionIdentity: () => ({ birthId, incognito: false }),
+    });
+    try {
+      const runner = new TaskRunner({
+        store, runtime: fixture.service, sessionLoader: fixture.sessionStore,
+        defaultMaxSteps: 3, enabled: true, runOnCreate: false,
+        backoff: { initialMs: 1, maxMs: 5 },
+      });
+      const card = store.create({ sessionId: chat.id, origin: "cli", userMessage: "task", maxAttempts: 1 });
+      const cardTools = buildBoardCardTools({ taskStore: store });
+      const block = cardTools.find(tool => tool.name === "tasks.block")!;
+      const boardNames = ["tasks.block", "tasks.comment", "tasks.request_review"];
+      expect(cardTools.map(tool => tool.name).sort()).toEqual(boardNames);
+      const baseGrammar = await buildGrammar(PLAIN_INSTRUCT_PROFILE);
+      let admittedBoardNames: string[] = [];
+      let turnGrammar = baseGrammar;
+      fixture.loop.runTurn.mockImplementationOnce(async (value, options) => {
+        admittedBoardNames = boardNames.filter(name => options.toolFilter?.(name));
+        turnGrammar = resolveStepGrammar(
+          options.toolFilter === undefined ? {} : { toolFilter: options.toolFilter },
+          { grammar: baseGrammar, registry: {} as never },
+          DEFAULT_TOOL_DESCRIPTORS,
+          false,
+          false,
+        );
+        const written = await block.run({ reason: "Pending a review" }, {
+          workingDir: value.workingDir, sessionId: value.id, sessionBirthId: sessionBirthId(value),
+          stepIndex: 0, signal: options.signal!,
+        });
+        expect(written.status).toBe("ok");
+        return result(value, options);
+      });
+      expect((await runner.runOne(card.id))?.status).toBe("completed");
+      expect(admittedBoardNames).toEqual(boardNames);
+      const unavailableToScheduler = new Set([
+        "ask_user", "project.backlog.add", "project.brief", "project.lesson.propose", "project.milestone", "project.plan",
+      ]);
+      const expectedGrammarNames = DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)
+        .filter(name => !unavailableToScheduler.has(name)).sort();
+      expect(grammarToolNames(turnGrammar)).toEqual(expectedGrammarNames);
+      expect(store.boardCards().find(row => row.task.id === card.id)?.lane).toBe("blocked");
+      expect(store.listBoardComments(card.id, () => true)?.[0]?.text).toBe("Pending a review");
+    } finally { store.close(); }
+  });
+
+  it("keeps a chat turn's grammar byte-identical while hiding the board card tools (ATO-2497)", async () => {
+    const optionsFor = async (id: string, extra: Parameters<typeof fixture.service.executeTurn>[2]) => {
+      await fixture.service.executeTurn(session(id), "request", extra);
+      return fixture.loop.runTurn.mock.calls.at(-1)?.[1];
+    };
+    const grammar = "tool-name ::= old\n";
+    const descriptors = ["reply", "finish", "tasks.list", "tasks.comment", "tasks.block", "tasks.request_review"]
+      .map((name) => ({ name, summary: name, argsSchema: "{}" }));
+    const grammarFor = (toolFilter: ((name: string) => boolean) | undefined) => resolveStepGrammar(
+      toolFilter !== undefined ? { toolFilter } : {},
+      { grammar, registry: {} as never },
+      descriptors,
+      false,
+      false,
+    );
+    // A TUI turn had no filter: the base grammar goes out untouched.
+    const tui = (await optionsFor("tui-grammar", { origin: "tui" }))?.toolFilter;
+    expect(descriptors.filter(tool => tui?.(tool.name)).map(tool => tool.name)).toEqual(["reply", "finish", "tasks.list"]);
+    expect(grammarFor(tui)).toBe(grammar);
+    // A desktop turn already narrowed for ask_user still narrows.
+    const desktop = (await optionsFor("desktop-grammar", { origin: "sidecar" }))?.toolFilter;
+    expect(grammarFor(desktop)).not.toBe(grammar);
   });
 
   it("records a desktop turn as unable to ask for the length of the turn only (ATO-489)", async () => {
@@ -1028,7 +1239,8 @@ describe("runtime turn ownership recipes", () => {
       });
       await serviceWith(["local-llama", "cloudy"], fusionMode("cloudy", "local-llama")).executeTurn(session(), "request");
       expect(options?.providerId).toBeUndefined();
-      expect(options?.toolFilter).toBeUndefined();
+      expect(options?.toolFilter?.("fusion.delegate")).toBe(true);
+      expect(options?.toolFilter?.("tasks.block")).toBe(false);
     });
 
     it("saves the read taint a fusion worker handed to the orchestrator, at the checkpoint and at the end (issue #74)", async () => {
