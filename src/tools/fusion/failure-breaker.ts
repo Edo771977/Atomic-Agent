@@ -195,7 +195,9 @@ export class FanoutFailureBreaker {
   observe(
     result: Pick<WorkerTaskResult, "status" | "error" | "finishedWithoutReply">,
   ): void {
-    if (this.trip !== undefined) return;
+    // Already-running workers can reveal a provider-wide refusal after a
+    // narrower trip. Keep one trip per breaker, preferring the wider scope.
+    if (this.trip?.blocker && this.trip.model === undefined) return;
     // A worker that stopped to ask a question (ATO-945) is a working
     // worker on a healthy leg, not a failure.
     if (
@@ -216,6 +218,7 @@ export class FanoutFailureBreaker {
         : result,
     );
     if (failure === undefined) return;
+    if (this.trip !== undefined && (!failure.blocker || failure.signature === TOOL_PROTOCOL_SIGNATURE)) return;
     if (failure.signature === this.streakSignature) {
       this.streakCount += 1;
     } else {

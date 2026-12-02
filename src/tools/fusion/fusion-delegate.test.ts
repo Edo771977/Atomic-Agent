@@ -2744,6 +2744,44 @@ describe("fusion.delegate models by role (ATO-943)", () => {
     expect(refused.details.reason).toBe("failure-breaker");
   });
 
+  it.each([
+    ["invalid tool-call JSON: fixture", "401 Unauthorized"],
+    ["401 Unauthorized", "invalid tool-call JSON: fixture"],
+  ])("remembers a provider refusal from concurrent workers in either order (%s first)", async (first, second) => {
+    const budget = new FusionTurnBudget();
+    budget.begin("s-parent");
+    const started: string[] = [];
+    let startBoth!: () => void;
+    const both = new Promise<void>(resolve => { startBoth = resolve; });
+    const tool = buildFusionDelegateTool(deps({
+      turnBudget: budget,
+      workerSupportsSlotAffinity: () => false,
+      resolveRunMode: () => fusionMode({
+        workerProviderId: "shared", workerModel: "a", workerPinModel: "a", cloudWorkers: 2,
+        roles: { byRole: { plan: { providerId: "shared", model: "b", pinModel: "b", local: false } },
+          mixLocalModels: false, localLegProviderIds: [] },
+      }),
+      runTurn: async (session) => {
+        const { taskId } = session.metadata!.fusionWorker as { taskId: string };
+        started.push(taskId);
+        if (taskId === "different") return turnResult();
+        if (started.length === 2) startBoth();
+        await both;
+        if (taskId === "first") throw new Error(first);
+        await new Promise<void>(resolve => setImmediate(resolve));
+        throw new Error(second);
+      },
+    }));
+    await tool.run({ maxWorkers: 2, tasks: [
+      { id: "first", instructions: "first fixture" }, { id: "second", instructions: "second fixture" },
+    ] }, ctx());
+    expect(started.sort()).toEqual(["first", "second"]);
+    expect(budget.trips("s-parent")).toMatchObject([{ signature: "blocker:not-signed-in", count: 1 }]);
+    const next = await tool.run({ tasks: [{ id: "different", instructions: "other model", role: "plan" }] }, ctx());
+    expect(next.details.reason).toBe("failure-breaker");
+    expect(started).not.toContain("different");
+  });
+
   it("refuses a model that is not on the allowed list before any worker starts", async () => {
     const runTurn = vi.fn(async () => turnResult());
     const result = await buildFusionDelegateTool(
