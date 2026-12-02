@@ -131,12 +131,17 @@ export function stripMention(text: string, botUserId: string): string {
 }
 
 /** Returns false for an unknown verb, so it goes to the agent as text. */
+export function stripBotMentions(args: string, botUserId: string): string {
+  return args.replace(/<@([^|>]+)(?:\|[^>]*)?>/g, (mention, id: string) => id === botUserId ? "" : mention).trim();
+}
+
 export async function handleCommand(
   verb: string,
-  args: string,
+  rawArgs: string,
   ref: SlackRef,
   ctx: SlackInboundContext,
 ): Promise<boolean> {
+  const args = stripBotMentions(rawArgs, ctx.botUserId);
   switch (verb) {
     case "help":
     case "start":

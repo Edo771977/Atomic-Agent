@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CHANNEL_RESTRICTED_NOTICE } from "../channel-egress.js";
 
-import { handleSlackEvent, refOf, stripMention, type SlackInboundContext } from "./slack-inbound-handler.js";
+import { handleSlackEvent, refOf, stripMention, stripBotMentions, type SlackInboundContext } from "./slack-inbound-handler.js";
 import type { SlackMessageEvent, SlackTarget } from "./slack-types.js";
 
 const BOT = "UBOT";
@@ -213,4 +213,8 @@ describe("per-folder egress (issue #33) on Slack", () => {
     await handleSlackEvent(dm("hello"), ctx);
     expect(posted.map((p) => p.text)).toEqual([CHANNEL_RESTRICTED_NOTICE]);
   });
+});
+
+it("strips only the addressed bot from command arguments", () => {
+  expect(stripBotMentions("2 <@BOT|helper> <@OTHER>", "BOT")).toBe("2  <@OTHER>");
 });
