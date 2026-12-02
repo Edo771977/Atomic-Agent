@@ -308,7 +308,7 @@ function helpText(ctx: InboundContext): string {
     "  /sessions — every chat this bot has a session for\n" +
     "  /switch <session-id> — point this chat at an existing session\n" +
     "  /new — rotate this chat to a fresh session (current one is archived)\n" +
-    "  /fork — continue a copy in your private DM\n" +
+    "  /fork [n] — copy through question n (default: latest) in your private DM\n" +
     "  /model — show the provider and model in use; /model <provider> [model-id] switches\n" +
     "  /plan — the fusion project gate waiting on you; /plan approve <version> or /plan cancel decides it\n" +
     "  /defer <id> or /reactivate <id> — review a status change for a decision at the project plan gate\n" +
@@ -384,7 +384,7 @@ export async function handleInboundText(
   const ref = chatRefOf(update, isPrivate);
   if (/^\/fork(?:\s|$)/.test(text)) {
     if (update.indirectSender) return;
-    const reply = runTelegramFork(ref, ctx, fromId);
+    const reply = runTelegramFork(ref, ctx, fromId, text.slice(5));
     if (reply !== null) await sendText(ctx, ref.target, reply);
     return;
   }

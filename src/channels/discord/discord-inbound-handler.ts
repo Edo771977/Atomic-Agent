@@ -261,12 +261,16 @@ export function stripMention(content: string, botUserId: string): string {
   return content.replace(new RegExp(`^\\s*<@!?${botUserId}>`), "");
 }
 
+export function discordCommandWords(text: string, botId: string): string[] {
+  return text.split(/\s+/).filter(word => word !== `<@${botId}>` && word !== `<@!${botId}>`);
+}
+
 async function handleSlashCommand(
   text: string,
   ref: ChannelRef,
   ctx: DiscordInboundContext,
 ): Promise<void> {
-  const [verb, ...rest] = text.split(/\s+/);
+  const [verb, ...rest] = discordCommandWords(text, ctx.botUserId);
   switch (verb) {
     case "/start":
     case "/help":
