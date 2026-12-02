@@ -40,6 +40,11 @@ Task creation records whether its bound chat is incognito. If a marked task reac
 
 A recurring task can be paused and resumed ([task-pause.ts](task-pause.ts), ATO-21; Telegram's `/cron pause|resume` uses it). It is a thin layer over the queue's own `paused` state (`TaskStore.pause` / `resume`, ATO-590) that returns a refusal reason instead of throwing and only takes recurring tasks; a run in progress is refused. Resume arms the next firing after now, so firings that fell inside the pause are skipped. Delete is the plain cancel.
 
+## Task board
+
+The board (ATO-2257) projects eligible ordinary tasks into the `todo`, `doing`, `review`, `blocked` and `done` lanes. The [lane rules](task-board-lanes.ts) follow queue status until someone sets a visual lane. A newer task run returns the card to its status lane. Notes are bounded plain text and assignees are display labels. Editing any of these fields leaves the queue status, execution policy, approval and dispatch alone. The HTTP routes use the existing Run now operation separately.
+
+[Passive metadata](task-board.ts) is bound to the task and stored session birth. Incognito, unbound, missing and legacy births without a verifiable identifier have no board projection. The board reads at most 100 candidate task rows and joins metadata only for allowed tasks. The optional table admits at most 4,000 metadata rows, with notes limited to 2,000 characters and 8,000 UTF-8 bytes. Patch, quota and mutation use one immediate transaction. SQL triggers remove rows on task deletion or reassignment, including from an older writer. An unavailable board still presents eligible tasks in their status lanes. Read notes as plain text, outside model prompts.
 
 ## Suggestions (ideas)
 
