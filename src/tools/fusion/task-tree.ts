@@ -1,5 +1,6 @@
 import type { CompletionUsage } from "../../llm/provider/completion-types.js";
 import type { DelegateContract } from "./contract.js";
+import { sumDiffStats } from "./worker-diffstats.js";
 import {
   completedWaveNotes,
   contractForWave,
@@ -692,6 +693,7 @@ async function closeParent(
   const usage = sumUsage([row, ...children]);
   const billing = sumWorkerBilling([row, ...children]);
   const { error: _parentError, billing: _parentBilling, ...parentRow } = row;
+  const diffstats = sumDiffStats([row, ...children]);
   let closed: WorkerTaskResult = {
     ...parentRow,
     status,
@@ -706,6 +708,7 @@ async function closeParent(
     ...([row, ...children].some((r) => r.shellRan === true) ? { shellRan: true as const } : {}),
     ...(usage === undefined ? {} : { usage }),
     ...(billing === undefined ? {} : { billing }),
+    ...(diffstats.length === 0 ? {} : { diffstats }),
     notes: [
       ...(row.notes ?? []).filter((n) => !FILE_CHECK_NOTE.test(n)),
       `split into ${children.length} subtasks: ${children.map((c) => `${c.id} ${c.status}`).join(", ")}`,
