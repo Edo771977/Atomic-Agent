@@ -176,3 +176,48 @@ it("checks the final notes when a timeline falls back to bullets", async () => {
   for (const bullet of bullets) expect(xml).toContain(bullet);
   expect(await zip.file("ppt/notesSlides/notesSlide1.xml")!.async("text")).toContain(`<a:t>${notes}</a:t>`);
 });
+
+it("keeps all cells and the caption when a 30-row table needs a smaller font", async () => {
+  const table = Array.from({ length: 30 }, (_, i) => [`Row ${i} Hg`, `Value ${i}`]);
+  const { built, xml } = await build({ title: "Budget", subtitle: "Caption", layout: "table", table });
+  expect(built.layouts[0]).toEqual({ layout: "table", moved: 0 });
+  expect(XMLValidator.validate(xml)).toBe(true);
+  const frame = /<p:graphicFrame>[\s\S]*?<\/p:graphicFrame>/.exec(xml)![0];
+  const rows = [...frame.matchAll(/<a:tr h="(\d+)">([\s\S]*?)<\/a:tr>/g)];
+  expect(rows).toHaveLength(table.length);
+  expect(frame).not.toContain("a:normAutofit");
+  for (const [index, row] of rows.entries()) {
+    const height = Number(row[1]);
+    const font = Number(/sz="(\d+)"/.exec(row[2]!)![1]) * 127;
+    expect(height).toBeGreaterThanOrEqual(font * 1.2);
+    expect([...row[2]!.matchAll(/<a:t>(.*?)<\/a:t>/g)].map(match => match[1])).toEqual(table[index]);
+  }
+  const [, top, extent] = /<p:xfrm><a:off x="\d+" y="(\d+)"\/><a:ext cx="\d+" cy="(\d+)"\/>/.exec(frame)!;
+  const caption = /<p:cNvPr id="3"[^>]*\/>[\s\S]*?<a:off x="\d+" y="(\d+)"\/>/.exec(xml)!;
+  expect(rows.reduce((total, row) => total + Number(row[1]), 0)).toBe(Number(extent));
+  expect(Number(top) + Number(extent)).toBeLessThan(Number(caption[1]));
+  expect(xml).toContain("<a:t>Caption</a:t>");
+});
+
+it("preserves every table row in bounded notes if the complete grid cannot fit", async () => {
+  const table = Array.from({ length: 30 }, (_, index) => [
+    `Row ${index}\n${"W".repeat(240)}`,
+    index === 0 ? "" : `"<cell ${index}>"&${"W".repeat(240)}`,
+  ]);
+  const slide = { title: "Budget", subtitle: "Caption", table, notes: "Existing note" };
+  const { built, zip, xml } = await build(slide);
+  expect(built.layouts[0]).toEqual({ layout: "bullets", moved: 0 });
+  expect(built.tableCount).toBe(0);
+  expect(xml).not.toContain("<a:tbl>");
+  expect(xml).toContain("<a:t>Caption</a:t>");
+  const notesXml = await zip.file("ppt/notesSlides/notesSlide1.xml")!.async("text");
+  expect(XMLValidator.validate(notesXml)).toBe(true);
+  const notes = new XMLParser({ trimValues: false }).parse(notesXml);
+  const paragraphs = notes["p:notes"]["p:cSld"]["p:spTree"]["p:sp"][1]["p:txBody"]["a:p"] as {
+    "a:r"?: { "a:t": string };
+  }[];
+  const lines = paragraphs.map(paragraph => paragraph["a:r"]?.["a:t"]);
+  expect(lines.slice(0, 3)).toEqual(["Existing note", undefined, "Table rows (JSON):"]);
+  expect(lines.slice(3).map(line => JSON.parse(line!))).toEqual(table);
+  await expect(build({ ...slide, notes: "n".repeat(19_990) })).rejects.toThrow(/notes.*20000/);
+});

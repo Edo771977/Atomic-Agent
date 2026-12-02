@@ -1,4 +1,5 @@
 import { BODY_BOX } from "./pptx-parts.js";
+import { TABLE_CAPTION_HEIGHT } from "./pptx-table.js";
 import type { PptxBullet, PptxSlideSpec } from "./pptx-spec.js";
 import { wrappedLines } from "./pptx-text-measure.js";
 import { timelineGeometry, timelineStep, TIMELINE_LEAD_HEIGHT, TIMELINE_MAX_STEPS } from "./pptx-timeline.js";
@@ -56,7 +57,7 @@ export function textAreaOf(layout: string, hasVisual: boolean): TextArea | null 
     case "table":
       // tableSlide uses the body placeholder, inheriting the master's 24 pt
       // first level. Do not measure a smaller font than the one it draws.
-      return { widthEmu: BODY_BOX.cx, heightEmu: 1_188_720, maxBullets: 2 };
+      return { widthEmu: BODY_BOX.cx, heightEmu: TABLE_CAPTION_HEIGHT, maxBullets: 2 };
     default:
       return null;
   }

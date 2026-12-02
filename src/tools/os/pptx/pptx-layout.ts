@@ -1,5 +1,6 @@
 import type { PptxBullet, PptxSlideSpec } from "./pptx-spec.js";
 import { checkNotesBudget } from "./pptx-budget.js";
+import { fitTable, tableArea, type TableFit } from "./pptx-table.js";
 import { bulletsThatFit, comparisonBulletsThatFit, comparisonSides, textAreaOf, timelineBulletsThatFit, twoColumnBulletsThatFit } from "./pptx-text-fit.js";
 import { timelineStep } from "./pptx-timeline.js";
 export { splitColumns } from "./pptx-text-fit.js";
@@ -184,6 +185,7 @@ function fitComparison(slide: PptxSlideSpec): [PptxBullet[], PptxBullet[], PptxB
 
 export interface LaidOutSlide extends FittedSlide {
   layout: PptxLayout;
+  tableFit?: TableFit;
 }
 
 /** Layout chosen, text fitted, and the slide stamped with the layout it renders with. */
@@ -197,6 +199,21 @@ export function layoutSlide(slide: PptxSlideSpec, index = 0): LaidOutSlide {
   if (!layoutFits(layout, { ...slide, bullets: fit[0] })) {
     const plain = fitSlideText(slide, "bullets");
     return { layout: "bullets", moved: plain.moved, slide: { ...plain.slide, layout: "bullets" } };
+  }
+  if (slide.table !== undefined) {
+    const area = tableArea(layout === "table", fit[0].length > 0 || slide.subtitle !== undefined);
+    const tableFit = fitTable(slide.table, area);
+    if (tableFit !== undefined) {
+      const fitted = applyTextFit(slide, fit);
+      return { ...fitted, layout, slide: { ...fitted.slide, layout }, tableFit };
+    }
+
+    // Keep an oversized grid in notes as one JSON array per row, retaining
+    // column order, empty cells, and cell contents (including line breaks).
+    const { table, notes, ...text } = slide;
+    const grid = `Table rows (JSON):\n${table.map(row => JSON.stringify(row)).join("\n")}`;
+    const plain = fitSlideText({ ...text, notes: notes === undefined ? grid : `${notes}\n\n${grid}` }, "bullets");
+    return { ...plain, layout: "bullets", slide: { ...plain.slide, layout: "bullets" } };
   }
   const fitted = applyTextFit(slide, fit);
   return { layout, moved: fitted.moved, slide: { ...fitted.slide, layout } };

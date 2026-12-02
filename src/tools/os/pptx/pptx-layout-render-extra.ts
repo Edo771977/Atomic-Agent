@@ -15,7 +15,7 @@ import {
   textBoxShape,
 } from "./pptx-shapes.js";
 import type { PptxBullet, PptxSlideSpec } from "./pptx-spec.js";
-import { tableShape } from "./pptx-table.js";
+import { TABLE_CAPTION_HEIGHT, tableShape, type TableFit } from "./pptx-table.js";
 import { comparisonSides } from "./pptx-text-fit.js";
 import type { PptxPalette } from "./pptx-theme.js";
 import { xfrm, type Box } from "./pptx-xml.js";
@@ -107,13 +107,12 @@ export function timelineSlide(slide: PptxSlideSpec, palette: PptxPalette): strin
 }
 
 /** The table across the body; the subtitle and up to two bullets go under it as a short caption. */
-export function tableSlide(slide: PptxSlideSpec, palette: PptxPalette): string {
+export function tableSlide(slide: PptxSlideSpec, palette: PptxPalette, tableFit: TableFit | undefined): string {
   const hasText = slide.bullets.length > 0 || slide.subtitle !== undefined;
-  const caption = hasText ? 1_188_720 : 0;
   const shapes = [headerShapes(slide.title, palette)];
-  if (slide.table !== undefined) shapes.push(tableShape(slide.table, { ...BODY_BOX, cy: BODY_BOX.cy - caption - (hasText ? 91_440 : 0) }));
+  if (slide.table !== undefined && tableFit !== undefined) shapes.push(tableShape(slide.table, tableFit));
   if (hasText) {
-    const box: Box = { ...BODY_BOX, y: BODY_BOX.y + BODY_BOX.cy - caption, cy: caption };
+    const box: Box = { ...BODY_BOX, y: BODY_BOX.y + BODY_BOX.cy - TABLE_CAPTION_HEIGHT, cy: TABLE_CAPTION_HEIGHT };
     shapes.push(placeholderShape(3, "Content 2", BODY_PH, box, `<a:bodyPr anchor="t">${AUTOFIT}</a:bodyPr>`, bodyParagraphs(slide.subtitle, slide.bullets, palette)));
   }
   return shapes.join("");

@@ -176,7 +176,7 @@ export async function buildPptx(input: BuildPptxInput): Promise<BuildPptxResult>
       chartRelId = "rId4";
       rels.push({ id: chartRelId, type: "chart", target: `../charts/chart${chartCount}.xml` });
     }
-    addPart(`ppt/slides/slide${n}.xml`, slideXml(slide, palette, placed, chartRelId));
+    addPart(`ppt/slides/slide${n}.xml`, slideXml(laid, palette, placed, chartRelId));
     addPart(`ppt/slides/_rels/slide${n}.xml.rels`, relationships(rels));
   }
 
