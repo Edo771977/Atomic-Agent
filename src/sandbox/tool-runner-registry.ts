@@ -112,7 +112,12 @@ export function findToolRunner(options: {
   const ancestors = new Map<number, number>();
   let current = own;
   for (let depth = 0; current && depth < 128 && !ancestors.has(current.pid); depth++) {
-    ancestors.set(current.pid, depth); current = table.get(current.ppid);
+    ancestors.set(current.pid, depth);
+    const parent = table.get(current.ppid);
+    // Windows can enumerate the Idle sentinel as PID 0 with parent PID 0.
+    current = platform === "win32" && current.ppid === 0 && parent?.pid === 0 && parent.ppid === 0
+      ? undefined
+      : parent;
   }
   let indeterminate = current !== undefined || !own;
   let attestationError: unknown;

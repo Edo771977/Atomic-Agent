@@ -46,6 +46,8 @@ import {
 } from "./task-types.js";
 import type { TaskCreateInput, TaskStore } from "./task-store.js";
 import { TASK_OWNER_GONE_ERROR } from "./task-store.js";
+import type { TaskBoardAttempt } from "./task-board-attempt.js";
+import { sessionBirthId } from "../session/session-state.js";
 
 /**
  * Subset of `AgentRuntime` consumed by the task runner. Declared
@@ -68,6 +70,8 @@ export interface TaskRunnerRuntime {
       taskMaxDurationMs?: number;
       /** What the task may still spend, USD (`TaskRecord.maxCostUsd`). */
       taskMaxCostUsd?: number;
+      boardAttempt?: TaskBoardAttempt;
+      requireBoardAttempt?: boolean;
     },
   ): Promise<RunTurnResult>;
 }
@@ -745,6 +749,11 @@ export class TaskRunner {
         if (run.signal.aborted) throw new Error("stopped before resuming");
         turnStarted = true;
         runStartedAt = Date.now();
+        const requireBoardAttempt = this.options.store.requiresBoardAttempt(claimed);
+        const boardAttempt = this.options.store.createBoardAttempt(
+          claimed, session.id, sessionBirthId(session), run.signal,
+        );
+        if (requireBoardAttempt && !boardAttempt) throw new Error("task board claim is no longer current");
         result = await this.options.runtime.runTurn(
           session,
           plan.kind === "resume"
@@ -756,6 +765,8 @@ export class TaskRunner {
             maxSteps,
             origin: "scheduler",
             signal: run.signal,
+            ...(boardAttempt ? { boardAttempt } : {}),
+            ...(requireBoardAttempt ? { requireBoardAttempt: true } : {}),
             ...(eventHook ? { eventHook } : {}),
             ...(timeLeft !== undefined ? { taskMaxDurationMs: timeLeft } : {}),
             ...(costLeft !== undefined ? { taskMaxCostUsd: costLeft } : {}),
@@ -841,7 +852,9 @@ export class TaskRunner {
       if (stopCause !== undefined) {
         this.options.store.recordStopCause(claimed.id, stopCause);
       }
-      const completed = this.options.store.markCompleted(claimed.id);
+      const completedAt = Date.now();
+      const scheduledHold = this.options.store.completeHeldRecurring(claimed, completedAt);
+      const completed = scheduledHold?.completed ?? this.options.store.markCompleted(claimed.id, completedAt, claimed);
       this.recordTerminal(completed);
       // Report off the completed row BEFORE the recurring requeue —
       // the requeued row is `pending` again and would fail the
@@ -862,7 +875,7 @@ export class TaskRunner {
       } else {
         this.maybeReport(completed, replyText, facts);
       }
-      return this.maybeRequeueRecurring(completed);
+      return scheduledHold?.paused ?? this.maybeRequeueRecurring(completed);
     } finally {
       snapshots?.stop();
       this.live.delete(claimed.id);
@@ -1071,12 +1084,7 @@ export class TaskRunner {
    * after this one gave up on it). The run then writes nothing.
    */
   private endedElsewhere(claimed: TaskRecord): boolean {
-    const row = this.options.store.get(claimed.id);
-    return (
-      row === null ||
-      row.status !== "running" ||
-      row.startedAt !== claimed.startedAt
-    );
+    return !this.options.store.isCurrentRun(claimed);
   }
 
   /**
@@ -1244,7 +1252,8 @@ export class TaskRunner {
     // holds the scheduler's tick while it waits.
     const now = Date.now();
     const retryAt = now + nextDelayMs(task.attempts, this.options.backoff);
-    const retried = this.options.store.markRetry(task.id, failure, now, retryAt);
+    const retried = this.options.store.markRetry(task.id, failure, now, retryAt, task);
+    if (retried.status === "paused") return retried;
     this.options.metrics?.recordTaskRetry({
       taskId: retried.id,
       sessionId: retried.sessionId ?? "<unassigned>",
@@ -1287,7 +1296,7 @@ export class TaskRunner {
       const next = resolveScheduledFor(task.schedule, Date.now());
       const requeued = this.options.store.markInterrupted(task.id, {
         nextScheduledFor: next,
-      });
+      }, undefined, task);
       if (!requeued) return this.options.store.get(task.id);
       this.options.metrics?.recordTaskRecurringRequeued({
         taskId: requeued.id,
@@ -1309,7 +1318,7 @@ export class TaskRunner {
       const pending = this.options.store.markInterrupted(task.id, {
         nextScheduledFor: null,
         ...(lastError !== undefined ? { lastError } : {}),
-      });
+      }, undefined, task);
       if (!pending) return this.options.store.get(task.id);
       this.options.logger?.info("task run interrupted; left pending", {
         taskId: pending.id,
@@ -1319,7 +1328,7 @@ export class TaskRunner {
       });
       return pending;
     }
-    const cancelled = this.options.store.cancel(task.id);
+    const cancelled = this.options.store.cancel(task.id, undefined, task);
     if (!cancelled) {
       return { ...task, status: "cancelled" as TaskStatus, lastError: message };
     }
@@ -1498,7 +1507,7 @@ export class TaskRunner {
     claimed: TaskRecord,
     plan: Extract<HeartbeatPlan, { kind: "skip" }>,
   ): TaskRecord {
-    const completed = this.options.store.markCompleted(claimed.id);
+    const completed = this.options.store.markCompleted(claimed.id, undefined, claimed);
     this.recordTerminal(completed);
     if (this.options.heartbeat) {
       recordHeartbeatOutcome(

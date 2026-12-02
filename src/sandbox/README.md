@@ -11,7 +11,7 @@ Linux runner cleanup also checks [kernel child lists](tool-runner-lifetime.ts) a
 
 A failed Linux process census during completion checks also retains attestation and retries at the next poll. Cleanup requires a subsequent verifiable negative view; a transient read failure does not replace the command's exit status. macOS retains its existing rejection on a failed process census.
 
-Windows process snapshots query the local Win32_Process provider through System.Management, retain parent PID and DMTF creation identity, and serialize through the shared [CLR JSON setup](tool-windows-json.ts). The reader requires no CIM/Utility cmdlet autoload. The existing 15-second probe bound and refusal on unavailable or empty snapshots remain.
+Windows process snapshots query the local Win32_Process provider through System.Management, retain parent PID and DMTF creation identity, and serialize through the shared [CLR JSON setup](tool-windows-json.ts). The reader requires no CIM/Utility cmdlet autoload. The existing 15-second probe bound and refusal on unavailable or empty snapshots remain. Runner ancestry ends at the Windows Idle row (PID 0, parent 0). Directory, record and live Job checks still apply.
 
 The 64-bit Windows [Job Object ABI](tool-windows-job-api.ts) is defined with Reflection.Emit inside the trusted helper. It uses no external CSharp compiler, DLL cache or shared broker. Pipe, JSON and ACL setup uses direct CLR constructors and the system System.Web.Extensions serializer without Utility cmdlet autoload. Each launch keeps its own job and authenticated payload channel; creation-time assignment, owner ACLs, failure refusal and cleanup remain enforced. The native startup fixture reports cold and contiguous launch phases without exposing command data.
 

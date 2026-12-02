@@ -193,6 +193,53 @@ it.each(["missing-job", "invalid-job", "mismatched-job", "missing-private-group"
   expect(() => findToolRunner({ ...options, strictDiscovery: true })).toThrow(/indeterminate/i);
 });
 
+function windowsRootFixture() {
+  const f = fixture();
+  f.record.job = `Local\\atag-${f.record.executionId}`;
+  writeFileSync(join(f.registry, `${f.record.executionId}.json`), JSON.stringify(f.record), { mode: 0o600 });
+  f.table.get(43)!.ppid = 4;
+  f.table.set(4, { pid: 4, ppid: 0, startTime: "system" });
+  f.table.set(0, { pid: 0, ppid: 0, startTime: "idle" });
+  return { ...f, options: {
+    registryDirs: [f.registry],
+    table: f.table,
+    pid: 43,
+    platform: "win32" as const,
+    strictDiscovery: true,
+    ownerOnly: vi.fn((_path: string, _directory: boolean) => true),
+    isInJob: vi.fn((_pid: number, _job: string) => false),
+  } };
+}
+
+it.each(["live", "stale"])("treats the Windows Idle root as the end of ancestry with a verified %s record", status => {
+  const f = windowsRootFixture();
+  if (status === "stale") f.table.get(41)!.startTime = "reused";
+  expect(findToolRunner(f.options)).toBeUndefined();
+  expect(f.options.ownerOnly.mock.calls).toEqual([
+    [f.registry, true], [join(f.registry, `${f.record.executionId}.json`), false],
+  ]);
+  expect(f.options.isInJob.mock.calls).toEqual(status === "live" ? [[43, f.record.job]] : []);
+});
+
+it("still requires a determinate Windows record and Job check with an Idle root", () => {
+  const f = windowsRootFixture();
+  f.options.isInJob.mockReturnValueOnce(true);
+  expect(findToolRunner(f.options)).toEqual(f.record);
+  f.options.isInJob.mockImplementationOnce(() => { throw new Error("synthetic Job probe failure"); });
+  expect(() => findToolRunner(f.options)).toThrow(/indeterminate/i);
+  f.options.ownerOnly.mockReturnValueOnce(true).mockReturnValueOnce(false);
+  expect(() => findToolRunner(f.options)).toThrow(/indeterminate/i);
+  expect(f.options.isInJob).toHaveBeenCalledTimes(2);
+});
+
+it("still refuses a Windows cycle between nonzero PIDs with an Idle row elsewhere", () => {
+  const f = windowsRootFixture();
+  f.table.get(43)!.ppid = 44;
+  f.table.set(44, { pid: 44, ppid: 43, startTime: "other" });
+  expect(() => findToolRunner(f.options)).toThrow(/indeterminate/i);
+  expect(f.options.isInJob).toHaveBeenCalledWith(43, f.record.job);
+});
+
 it("strict record proof permits verified negative Windows Job membership", () => {
   const f = fixture(); f.record.job = `Local\\atag-${f.record.executionId}`; writeToolRunnerRecord(f.registry, f.record);
   f.table.get(43)!.ppid = 1;
