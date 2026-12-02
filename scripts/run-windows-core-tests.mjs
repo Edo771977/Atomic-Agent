@@ -124,6 +124,8 @@ export const externalCriticalFiles = [
   'src/channels/telegram/approval-bridge-session-security.test.ts',
   'src/channels/telegram/approval-bridge-grant-policy.test.ts',
   'src/channels/telegram/approval-grant-context.test.ts',
+  'src/channels/telegram/approval-owner.test.ts',
+  'src/channels/telegram/button-text.test.ts',
   'src/channels/telegram/telegram-channel.test.ts',
   // W15.3b: fixed subscription CLI notices across provider, agent and stream.
   'src/agent/agent-loop-cli-outdated.test.ts',

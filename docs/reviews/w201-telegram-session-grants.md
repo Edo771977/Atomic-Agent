@@ -71,3 +71,24 @@ The combined map, inbound handler, channel, bridge-security and session-fork fil
 Reproduce the combined checks in the prospective tree with `node node_modules/vitest/vitest.mjs run src/channels/chat-session-map.test.ts src/channels/telegram/inbound-handler.test.ts src/channels/telegram/telegram-channel.test.ts src/channels/telegram/approval-bridge-session-security.test.ts src/session/session-fork.test.ts --configLoader native --maxWorkers=1`. Apply the local evidence patch `w21-real-fork-integration.patch` there to include the four extra cases. Their production tree remains the exact merge-tree result; only the test file is augmented in that disposable copy. The recorded first combined command also named nonexistent `src/channels/channel-fork.test.ts`, which Vitest did not select; the actual `src/session/session-fork.test.ts` was then run explicitly (8 passes). Counts include only files actually collected.
 
 This establishes compatibility for these frozen heads, not a future merge approval. Later main or W21.1 changes require the corresponding seam check again. No Slack/topic-creation follow-up, global suite, paid inference, real Telegram transport or CI result is claimed here.
+
+## Owner binding and label follow-up
+
+The candidate incorporates main `d7c0896ff`, including the paired-owner DM fork
+from #405. Each approval bridge captures the owner binding before a route can
+offer a decision. A change of owner replaces that binding and expires pending
+offers even while polling is down. A later pairing with the same numeric user
+ID creates a fresh binding. Same-owner reconnects keep the original binding.
+
+Upstream #1922 `27391a9cb0638204dceab3793925587516db4aa5` was picked as
+`06ee0d86464cef04cdec38cdedbb5bfec082174b`. Five of its eight files supply
+the label formatter, bridge/buttons and their tests. The fork uses its own
+adapter documentation and two remaining upstream files concern forum forks.
+The paired-owner DM command from #405 has no topic creation or administrator
+permission request. #1938 covers other adapters and remains separate.
+
+The eight owner-binding assertions failed before the predicate existed and
+passed with the change. A ninth static test checks that a route needs both its
+original owner and its current bridge, turning green after route binding was added. Six formatter tests and eight Windows test-manifest
+checks also passed. These checks use static inputs. The earlier base review
+above records its own test runs.

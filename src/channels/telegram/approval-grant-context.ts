@@ -1,6 +1,21 @@
 import type { ApprovalGate, ApprovalRequest } from "../../approval/index.js";
 import { sessionBirthId, type SessionState } from "../../session/session-state.js";
 
+/** Each pairing change creates a fresh binding, even when a previous numeric id returns. */
+export interface TelegramApprovalOwner { readonly userId: number | null }
+
+export function sameTelegramApprovalOwner(bound: TelegramApprovalOwner, live: TelegramApprovalOwner): boolean {
+  return bound === live && bound.userId !== null && Number.isSafeInteger(bound.userId) && bound.userId > 0;
+}
+
+export function bindTelegramApprovalRoute(
+  owner: TelegramApprovalOwner,
+  liveOwner: () => TelegramApprovalOwner,
+  bridgeIsCurrent: () => boolean,
+): () => boolean {
+  return () => sameTelegramApprovalOwner(owner, liveOwner()) && bridgeIsCurrent();
+}
+
 export interface TelegramGrantContextDeps {
   approvals: Pick<ApprovalGate, "pendingRequest" | "capturePendingGrantContext">;
   loadSession(id: string): SessionState | null;
