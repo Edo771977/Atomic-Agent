@@ -8,8 +8,8 @@ import type { CpuMoePreference, MoeShape } from "./cpu-moe.js";
  * even though the experts it moves free GPU memory for a bigger one.
  *
  * When `"auto"` moved experts for an auto-sized window below
- * {@link CPU_MOE_AUTO_CONTEXT}, the window is fitted again as if every
- * MoE layer's experts sat in RAM (the most the GPU could give the
+ * {@link CPU_MOE_AUTO_CONTEXT}, the window is fitted again using the expert
+ * layers that free host RAM can hold (the most the GPU could give the
  * cache), held to {@link CPU_MOE_AUTO_CONTEXT}; the experts are then
  * decided for that window, so `--n-cpu-moe` moves only the layers its
  * cache needs. A growing window (`growContext`) still starts small and
@@ -27,6 +27,8 @@ export interface CpuMoeContextRefitInput {
   shape: MoeShape | null;
   /** `--n-cpu-moe` the first decision chose for the first window. */
   firstPassLayers: number;
+  /** Current host RAM available for expert weights. */
+  freeRamBytes: number;
   /** `localModels.managed.contextSize`; 0 or less is auto. */
   configuredContext: number;
   /** The first window. */
@@ -47,7 +49,11 @@ export function cpuMoeContextRefit(input: CpuMoeContextRefitInput): CpuMoeContex
   if (input.shape === null || input.firstPassLayers <= 0) return null;
   if (input.contextSize >= CPU_MOE_AUTO_CONTEXT) return null;
   const moeLayers = input.shape.blockCount - input.shape.leadingDenseLayers;
-  const offDeviceGb = (input.shape.expertBytesPerLayer * moeLayers) / 1e9;
-  if (!(offDeviceGb > 0)) return null;
+  const layerBytes = input.shape.expertBytesPerLayer;
+  if (!Number.isFinite(input.freeRamBytes) || !Number.isFinite(layerBytes) || layerBytes <= 0) return null;
+  const affordableLayers = Math.min(moeLayers, Math.floor(input.freeRamBytes / layerBytes));
+  if (affordableLayers < input.firstPassLayers - input.shape.leadingDenseLayers) return null;
+  const offDeviceGb = affordableLayers * layerBytes / 1e9;
+  if (!Number.isFinite(offDeviceGb) || offDeviceGb <= 0) return null;
   return { offDeviceGb, atMost: CPU_MOE_AUTO_CONTEXT };
 }

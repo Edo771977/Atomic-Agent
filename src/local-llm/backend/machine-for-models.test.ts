@@ -1,3 +1,7 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { stagePlacementBackend } from "../core/core-moe-backend.fixtures.js";
 import { describe, expect, it } from "vitest";
 
 import { probeMachineForModels } from "./machine-for-models.js";
@@ -107,4 +111,27 @@ describe("probeMachineForModels", () => {
     });
     expect(m.freeDiskGb).toBeNull();
   });
+});
+
+it("ties live memory to the selected device and the same attested backend across the probe", async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), "moe-memory-"));
+  const devices = [
+    { id: "CUDA0", description: "NVIDIA RTX 4080", freeMemMiB: 14000, totalMemMiB: 16000 },
+    { id: "CUDA1", description: "NVIDIA RTX 4060", freeMemMiB: 3000, totalMemMiB: 8000 },
+  ];
+  const options = { ...seams, dataDir, engine: "atomic-core" as const, measureExpertMemory: true,
+    platform: "linux" as const, configuredDevice: "CUDA1", freeRamBytes: 9 * GB,
+    listDevices: async () => ({ devices, error: null }),
+  };
+  try {
+    expect((await probeMachineForModels(options)).expertMemory).toBeUndefined();
+    stagePlacementBackend(dataDir);
+    expect((await probeMachineForModels(options)).expertMemory).toEqual({ ramGb: 9, gpuGb: 3000 * 1024 ** 2 / GB });
+    expect((await probeMachineForModels({ ...options, measureExpertMemory: false })).expertMemory).toBeUndefined();
+    const changed = await probeMachineForModels({ ...options, listDevices: async () => {
+      stagePlacementBackend(dataDir, undefined, "another-cuda");
+      return { devices, error: null };
+    } });
+    expect(changed.expertMemory).toBeUndefined();
+  } finally { rmSync(dataDir, { recursive: true, force: true }); }
 });

@@ -26,6 +26,8 @@ const MAC: MachineForModels = {
 const PC: MachineForModels = {
   ramGb: 32,
   gpuBudgetGb: 8,
+  cpuMoe: "auto" as const,
+  expertMemory: { ramGb: 32, gpuGb: 8 },
   freeDiskGb: 200,
   cpuOnly: false,
   bandwidth: { gpuGbPerSec: 272, ramGbPerSec: 50, unified: false },
@@ -226,6 +228,8 @@ describe("experts in RAM (ATO-2455)", () => {
       const card24: MachineForModels = {
         ramGb: 64,
         gpuBudgetGb: 24,
+        cpuMoe: "auto" as const,
+        expertMemory: { ramGb: 64, gpuGb: 24 },
         freeDiskGb: 500,
         cpuOnly: false,
         bandwidth: { gpuGbPerSec: 1000, ramGbPerSec: 60, unified: false },

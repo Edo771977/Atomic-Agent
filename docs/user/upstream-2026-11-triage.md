@@ -1330,3 +1330,7 @@ Risultato atteso: `righe_pr=344`, `s_distinti=774`, `s_con_trailer_su_main=227`,
 ```powershell
 git log --reverse --format='%H %P %aI %cI %s' d2905606b39d3a3402a64090a11cc131c52340de..upstream/main
 ```
+
+### W26.1a — #2016
+
+Sei commit sorgente riportati sulla base del merge #393. Il catalogo, il fit delle quantizzazioni e il refit del contesto usano la memoria disponibile con backend verificato. Il default del fork resta disattivato. La raccomandazione è consultiva e la selezione automatica per i download conserva il criterio preesistente. [Dettagli del fork](fork-differences.md).

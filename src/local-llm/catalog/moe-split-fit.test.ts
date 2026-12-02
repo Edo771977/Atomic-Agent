@@ -5,6 +5,7 @@ import { hasDedicatedGpuMemory, moeSplitFor, type MoeSplitInput } from "./moe-sp
 /** Qwen 3.6 35B-A3B (22.4 GB) on 32 GB of RAM and an 8 GB RTX 4060. */
 const BASE: MoeSplitInput = {
   weightsGb: 22.4,
+  cpuMoe: "auto",
   activeShare: 3 / 35,
   ramGb: 32,
   gpuWeightsGb: 8 * 0.85,
@@ -47,8 +48,8 @@ describe("moeSplitFor", () => {
     expect(moeSplitFor({ ...BASE, cpuMoe: "off" })).toBeNull();
   });
 
-  it("keeps a pinned count and auto alike", () => {
-    expect(moeSplitFor({ ...BASE, cpuMoe: 24 })?.comfortable).toBe(true);
+  it("requires auto because the catalog cannot verify the expert bytes in pinned layers", () => {
+    expect(moeSplitFor({ ...BASE, cpuMoe: 24 })).toBeNull();
     expect(moeSplitFor({ ...BASE, cpuMoe: "auto" })?.comfortable).toBe(true);
   });
 

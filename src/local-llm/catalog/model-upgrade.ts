@@ -58,10 +58,12 @@ export interface MachineForModels {
    */
   bandwidth?: MemoryBandwidth;
   /**
-   * ATO-2455: `localModels.managed.cpuMoe` (absent: `"auto"`). `"off"`
+   * ATO-2455: `localModels.managed.cpuMoe` (absent: `"off"`). `"off"`
    * keeps a mixture-of-experts model that overflows the GPU "too big".
    */
   cpuMoe?: CpuMoeSetting;
+  /** Current memory from the selected, attested Core backend and the host. */
+  expertMemory?: { ramGb: number; gpuGb: number };
 }
 
 /**
@@ -119,11 +121,22 @@ export interface ModelTierOptions {
  * (`moe-split-fit.ts`), or `null` when it fits whole or not at all.
  */
 export function moeSplitOf(def: LocalModelDef, machine: MachineForModels): MoeSplit | null {
+  return splitForWeights(def.fileSizeGb, activeShareFromName(`${def.name} ${def.filename}`), machine);
+}
+
+/** Opted-in MoE recommendations can use measured headroom; ordinary tiers keep their capacity policy. */
+export function recommendationGpuGb(machine: MachineForModels, activeShare: number): number | null {
+  if (machine.gpuBudgetGb === null || activeShare >= 1 || machine.cpuMoe !== "auto" || !machine.expertMemory) return machine.gpuBudgetGb;
+  return Math.min(machine.gpuBudgetGb, machine.expertMemory.gpuGb);
+}
+
+export function splitForWeights(weightsGb: number, activeShare: number, machine: MachineForModels): MoeSplit | null {
+  if (!machine.expertMemory || machine.gpuBudgetGb === null) return null;
   return moeSplitFor({
-    weightsGb: def.fileSizeGb,
-    activeShare: activeShareFromName(`${def.name} ${def.filename}`),
-    ramGb: machine.ramGb,
-    gpuWeightsGb: machine.gpuBudgetGb === null ? null : machine.gpuBudgetGb * GPU_WEIGHTS_SHARE,
+    weightsGb,
+    activeShare,
+    ramGb: Math.min(machine.ramGb, machine.expertMemory.ramGb),
+    gpuWeightsGb: Math.min(machine.gpuBudgetGb, machine.expertMemory.gpuGb) * GPU_WEIGHTS_SHARE,
     cpuOnly: machine.cpuOnly,
     ...(machine.bandwidth ? { bandwidth: machine.bandwidth } : {}),
     ...(machine.cpuMoe === undefined ? {} : { cpuMoe: machine.cpuMoe }),
@@ -147,10 +160,12 @@ export function modelsThisMachineCarries(
     const splits = split !== null && split.comfortable && def.minRamGb <= machine.ramGb;
     if (def.recommendedRamGb > machine.ramGb && !splits) return false;
     const weights = def.fileSizeGb;
+    const gpuGb = options.expertsInRam
+      ? recommendationGpuGb(machine, activeShareFromName(`${def.name} ${def.filename}`)) : machine.gpuBudgetGb;
     if (machine.cpuOnly && weights > CPU_ONLY_MAX_MODEL_GB) return false;
     if (
-      machine.gpuBudgetGb !== null &&
-      weights > machine.gpuBudgetGb * GPU_WEIGHTS_SHARE &&
+      gpuGb !== null &&
+      weights > gpuGb * GPU_WEIGHTS_SHARE &&
       !splits
     ) {
       return false;

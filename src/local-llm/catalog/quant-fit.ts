@@ -22,8 +22,8 @@
  */
 
 import type { MemoryBandwidth } from "../backend/memory-bandwidth.js";
-import { GPU_WEIGHTS_SHARE, type MachineForModels } from "./model-upgrade.js";
-import { activeShareFromName, moeSplitFor } from "./moe-split-fit.js";
+import { GPU_WEIGHTS_SHARE, recommendationGpuGb, splitForWeights, type MachineForModels } from "./model-upgrade.js";
+import { activeShareFromName } from "./moe-split-fit.js";
 
 export type QuantFitTier = "fits" | "tight" | "too-big";
 
@@ -112,10 +112,11 @@ export function quantFitFor(
   machine: MachineForModels,
   activeShare = 1,
 ): QuantFit {
+  const gpuGb = recommendationGpuGb(machine, activeShare);
   if (
     !machine.cpuOnly &&
-    machine.gpuBudgetGb !== null &&
-    weightsGb <= machine.gpuBudgetGb * GPU_WEIGHTS_SHARE
+    gpuGb !== null &&
+    weightsGb <= gpuGb * GPU_WEIGHTS_SHARE
   ) {
     return { tier: "fits", label: "Fits well", placement: "gpu" };
   }
@@ -124,15 +125,7 @@ export function quantFitFor(
     // Nothing to offload to (or nothing known): RAM is the whole story.
     return { tier: "fits", label: "Fits well", placement: "ram" };
   }
-  const split = moeSplitFor({
-    weightsGb,
-    activeShare,
-    ramGb: machine.ramGb,
-    gpuWeightsGb: machine.gpuBudgetGb === null ? null : machine.gpuBudgetGb * GPU_WEIGHTS_SHARE,
-    cpuOnly: machine.cpuOnly,
-    ...(machine.bandwidth ? { bandwidth: machine.bandwidth } : {}),
-    ...(machine.cpuMoe === undefined ? {} : { cpuMoe: machine.cpuMoe }),
-  });
+  const split = splitForWeights(weightsGb, activeShare, machine);
   if (split) {
     return split.comfortable
       ? { tier: "fits", label: "Fits, experts in RAM", placement: "split" }
@@ -193,7 +186,8 @@ export function forecastDecodeSpeed(input: {
     // Discrete GPU: what fits in its share is read from VRAM, the rest
     // from system RAM by the CPU, and the slow part dominates. The same
     // split holds for experts kept in RAM (`placement: "split"`).
-    const inGpuGb = Math.min(weightsGb, machine.gpuBudgetGb * GPU_WEIGHTS_SHARE);
+    const gpuGb = fit.placement === "split" ? Math.min(machine.gpuBudgetGb, machine.expertMemory?.gpuGb ?? 0) : machine.gpuBudgetGb;
+    const inGpuGb = Math.min(weightsGb, gpuGb * GPU_WEIGHTS_SHARE);
     const gpuFraction = weightsGb > 0 ? inGpuGb / weightsGb : 0;
     const gpuRate = bandwidth.gpuGbPerSec * GPU_DECODE_EFFICIENCY;
     secondsPerToken =

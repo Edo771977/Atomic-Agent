@@ -63,16 +63,16 @@ interface ModelJson {
   minRamGb: number;
   recommendedRamGb: number;
   /** ATO-2455: "Fits well", "Fits, experts in RAM", "Tight fit" or "Too big". */
-  fitLabel: string;
+  fitLabel?: string;
   /** ATO-2455: runs with some experts in system RAM (`--n-cpu-moe`). */
-  expertsInRam: boolean;
+  expertsInRam?: boolean;
   /** `~25 tok/s, estimate`; `null` when nothing honest can be said. */
-  speed: string | null;
+  speed?: string | null;
 }
 
-function modelJson(def: LocalModelDef | null, machine: MachineForModels): ModelJson | null {
+function modelJson(def: LocalModelDef | null, machine?: MachineForModels): ModelJson | null {
   if (!def) return null;
-  const compat = catalogCompatibility(def, machine);
+  const compat = machine ? catalogCompatibility(def, machine) : null;
   return {
     id: def.id,
     name: def.name,
@@ -83,9 +83,11 @@ function modelJson(def: LocalModelDef | null, machine: MachineForModels): ModelJ
     supportsVision: def.supportsVision === true,
     minRamGb: def.minRamGb,
     recommendedRamGb: def.recommendedRamGb,
-    fitLabel: compat.fit.label,
-    expertsInRam: compat.fit.placement === "split",
-    speed: compat.speed?.label ?? null,
+    ...(compat ? {
+      fitLabel: compat.fit.label,
+      expertsInRam: compat.fit.placement === "split",
+      speed: compat.speed?.label ?? null,
+    } : {}),
   };
 }
 
@@ -129,7 +131,7 @@ export function recommendJson(
       cpuOnly: snap.machine.cpuOnly,
       // ATO-2455: the GPU has memory of its own (experts can go to RAM).
       dedicatedGpu: !snap.machine.cpuOnly && hasDedicatedGpuMemory(snap.machine.bandwidth),
-      cpuMoe: snap.machine.cpuMoe ?? "auto",
+      cpuMoe: snap.machine.cpuMoe ?? "off",
     },
     expertsInRam: expertsInRamModels(snap.machine, catalog),
     tiers: {
@@ -255,7 +257,7 @@ function machineLine(m: MachineForModels): string {
 export function describeRecommendation(snap: RecommendSnapshot): string {
   const lines = [machineLine(snap.machine), ""];
   const row = (label: string, def: LocalModelDef | null) =>
-    `  ${label.padEnd(9)} ${def ? `${modelDisplayName(def).padEnd(24)} ${def.sizeLabel.padEnd(8)} ${modelMemoryNeedWords(def).padEnd(13)} ${def.description} (${def.id})${expertsInRamNote(def, m)}` : "none fits this machine"}`;
+    `  ${label.padEnd(9)} ${def ? `${modelDisplayName(def).padEnd(24)} ${def.sizeLabel.padEnd(8)} ${modelMemoryNeedWords(def).padEnd(13)} ${def.description} (${def.id})${expertsInRamNote(def, snap.machine)}` : "none fits this machine"}`;
   lines.push(
     row("fast", snap.tiers.fast),
     row("balanced", snap.tiers.balanced),

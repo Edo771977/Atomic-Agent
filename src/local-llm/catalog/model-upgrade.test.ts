@@ -137,6 +137,8 @@ describe("experts in RAM (ATO-2455)", () => {
   const pc: MachineForModels = {
     ramGb: 32,
     gpuBudgetGb: 8,
+    cpuMoe: "auto" as const,
+    expertMemory: { ramGb: 32, gpuGb: 8 },
     freeDiskGb: 500,
     cpuOnly: false,
     bandwidth: { gpuGbPerSec: 272, ramGbPerSec: 50, unified: false },

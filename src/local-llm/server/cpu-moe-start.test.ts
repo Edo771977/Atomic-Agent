@@ -1,24 +1,15 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname } from "node:path";
-import { EventEmitter } from "node:events";
-
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { resolveLogFilePath, resolveModelFilePath } from "../backend-paths.js";
+import { stagePlacementBackend } from "../core/core-moe-backend.fixtures.js";
+import type { loadCoreSession } from "../core/core-sessions.js";
 
-const spawnMock = vi.hoisted(() => vi.fn());
-const execFileMock = vi.hoisted(() => vi.fn());
-vi.mock("node:child_process", () => ({
-  spawn: spawnMock,
-  execSync: vi.fn(),
-  execFile: execFileMock,
+const load = vi.hoisted(() => vi.fn<typeof loadCoreSession>());
+vi.mock("../core/core-sessions.js", async original => ({
+  ...await original<typeof import("../core/core-sessions.js")>(), loadCoreSession: load,
 }));
-vi.mock("node:os", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:os")>();
-  return { ...actual, totalmem: () => 32 * 1024 ** 3 };
-});
-
-import { resolveLogFilePath, resolveModelFilePath, resolveServerBinPath } from "../backend-paths.js";
-import { writeBackendVersion } from "../backend/backend-version.js";
 import { encodeSyntheticGguf, qwen36_35bA3bPairs } from "../catalog/gguf-metadata.fixtures.js";
 import { getLocalModelDef } from "../catalog/models-catalog.js";
 import { CPU_MOE_AUTO_CONTEXT } from "./cpu-moe-context.js";
@@ -26,8 +17,8 @@ import { startDaemon, type DaemonStartOptions } from "./daemon-lifecycle.js";
 
 /**
  * ATO-2455 seam: the MoE window refit on the default start path
- * (`startDaemon`, `cpuMoe: "auto"`), with the device table, the spawn
- * and the server mocked. Qwen 3.6 35B-A3B (22.4 GB) on an 8 GB card.
+ * (`startDaemon`, `cpuMoe: "auto"`), with a staged Core receipt and injected device table
+ * and load response. Qwen 3.6 35B-A3B (22.4 GB) on an 8 GB card.
  */
 
 const MODEL_ID = "qwen-3.6-35b-a3b";
@@ -44,63 +35,15 @@ function moePairs() {
 }
 
 function stage(dataDir: string): void {
-  const binPath = resolveServerBinPath(dataDir, "llama-server");
-  mkdirSync(dirname(binPath), { recursive: true });
-  writeFileSync(binPath, "#!/bin/sh\n", "utf-8");
-  writeBackendVersion(dataDir, {
-    tag: "turboquant-6df272c",
-    downloadedAt: "2026-10-01T21:39:24.093Z",
-    asset: "llama-turboquant-macos-arm64.zip",
-  });
+  stagePlacementBackend(dataDir);
   const model = getLocalModelDef(MODEL_ID);
   const modelPath = resolveModelFilePath(dataDir, model.id, model.filename);
   mkdirSync(dirname(modelPath), { recursive: true });
   writeFileSync(modelPath, encodeSyntheticGguf(moePairs()));
 }
 
-function card8gb(): void {
-  execFileMock.mockImplementation(
-    (
-      _file: string,
-      _args: string[],
-      _opts: unknown,
-      done: (err: Error | null, out: { stdout: string; stderr: string }) => void,
-    ) => {
-      done(null, {
-        stdout: ["Available devices:", "  CUDA0: NVIDIA GeForce RTX 4060 (8188 MiB, 7800 MiB free)"].join("\n"),
-        stderr: "",
-      });
-    },
-  );
-}
-
-function fakeChild(pid: number) {
-  return Object.assign(new EventEmitter(), {
-    pid,
-    unref: () => {},
-    exitCode: null as number | null,
-    signalCode: null as string | null,
-  });
-}
-
-/** Nothing answers on the port until the daemon is spawned. */
-function healthyServer(): void {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string) => {
-      if (spawnMock.mock.calls.length === 0) throw new Error("ECONNREFUSED");
-      const at = String(url);
-      const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
-      if (at.endsWith("/health")) return json({ status: "ok" });
-      if (at.endsWith("/v1/models")) return json({ data: [{ id: MODEL_ID }] });
-      if (at.endsWith("/slots")) return json([{ id: 0, is_processing: false }]);
-      return json({ timings: { predicted_n: 64, predicted_per_second: 20 } });
-    }),
-  );
-}
-
-function arg(flag: string): string | undefined {
-  const args = spawnMock.mock.calls[0]![1] as string[];
+function arg(flag: string, attempt = 0): string | undefined {
+  const args = load.mock.calls[attempt]![1].args;
   const at = args.indexOf(flag);
   return at < 0 ? undefined : args[at + 1];
 }
@@ -109,11 +52,11 @@ async function startOn8gbCard(extra: Partial<DaemonStartOptions>): Promise<{ log
   const dataDir = mkdtempSync(`${tmpdir()}/atomic-daemon-cpu-moe-`);
   try {
     stage(dataDir);
-    card8gb();
-    healthyServer();
-    spawnMock.mockReturnValue(fakeChild(7001));
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline fixture, no listener"); }));
+    load.mockResolvedValue({ pid: 7001, api_key: "fixture" } as Awaited<ReturnType<typeof loadCoreSession>>);
     await startDaemon({
-      dataDir,
+      dataDir, engine: "atomic-core", freeRamBytes: () => 32e9,
+      listDevices: async () => [{ id: "CUDA0", description: "NVIDIA RTX 4060", totalMemMiB: 8188, freeMemMiB: 7800 }],
       modelId: MODEL_ID,
       port: 19071,
       parallel: 1,
@@ -129,8 +72,7 @@ async function startOn8gbCard(extra: Partial<DaemonStartOptions>): Promise<{ log
 describe("startDaemon: the MoE window refit (ATO-2455)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    spawnMock.mockReset();
-    execFileMock.mockReset();
+    load.mockReset();
   });
 
   it("fits the auto window again with experts in RAM: 65,536 tokens and --n-cpu-moe", async () => {
@@ -152,4 +94,19 @@ describe("startDaemon: the MoE window refit (ATO-2455)", () => {
     expect(arg("--ctx-size")).toBe("32768");
     expect(log).not.toContain(REFIT_NOTE);
   });
+  it("uses the original window and original placement deadline on an unflagged fallback", async () => {
+    load.mockRejectedValueOnce(new Error("GPU allocation failed"));
+    await startOn8gbCard({ cpuMoe: "auto" });
+    expect(arg("--ctx-size")).toBe("65536");
+    expect(arg("--ctx-size", 1)).toBe("32768");
+    expect(arg("--n-cpu-moe", 1)).toBeUndefined();
+    expect(load.mock.calls[1]![1].placement).toBe(load.mock.calls[0]![1].placement);
+  });
+
+  it("keeps the original window and omits the flag when host RAM is busy", async () => {
+    await startOn8gbCard({ cpuMoe: "auto", freeRamBytes: () => 2e9 });
+    expect(arg("--ctx-size")).toBe("32768");
+    expect(arg("--n-cpu-moe")).toBeUndefined();
+  });
+
 });

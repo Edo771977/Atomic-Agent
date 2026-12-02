@@ -32,7 +32,7 @@ export interface MoeSplitInput {
   gpuWeightsGb: number | null;
   cpuOnly: boolean;
   bandwidth?: MemoryBandwidth;
-  /** Absent reads as the default, `"auto"`. */
+  /** Absent reads as the default, `"off"`. */
   cpuMoe?: CpuMoeSetting;
 }
 
@@ -78,7 +78,8 @@ export function hasDedicatedGpuMemory(bandwidth: MemoryBandwidth | undefined): b
  * hold the rest.
  */
 export function moeSplitFor(input: MoeSplitInput): MoeSplit | null {
-  if ((input.cpuMoe ?? "auto") === "off") return null;
+  if (input.cpuMoe !== "auto") return null; // A catalog entry cannot attest how many expert bytes a pinned layer count moves.
+  if (![input.weightsGb, input.activeShare, input.ramGb, input.gpuWeightsGb].every(Number.isFinite)) return null;
   if (!(input.activeShare > 0 && input.activeShare < 1)) return null;
   if (input.cpuOnly || !hasDedicatedGpuMemory(input.bandwidth)) return null;
   const gpu = input.gpuWeightsGb;

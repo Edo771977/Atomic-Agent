@@ -46,7 +46,7 @@ import {
   writeFileSync,
   writeSync,
 } from "node:fs";
-import { totalmem } from "node:os";
+import { freemem, totalmem } from "node:os";
 
 import { readBackendVersion } from "../backend/backend-version.js";
 import {
@@ -177,6 +177,8 @@ export interface DaemonStartOptions {
    * second time. Absent: `startDaemon` enumerates, at most once.
    */
   listDevices?: ListDevices;
+  /** Current host headroom for automatic expert placement. */
+  freeRamBytes?: () => number;
   /**
    * Operator override for the llama-server context window
    * (`localModels.managed.contextSize`). `0` / `undefined` means
@@ -855,8 +857,10 @@ export async function resolveEffectiveContextSize(
   let systemMemoryMiB: number | null = null;
   if ((opts.configured <= 0 || opts.measurePlacementMemory) && device && device !== "cpu") {
     const devices = await opts.listDevices();
-    freeVramMiB = resolveDeviceFreeVramMiB(devices, device);
     const target = devices.find((d) => d.id === device);
+    freeVramMiB = opts.measurePlacementMemory
+      ? target && Number.isFinite(target.freeMemMiB) && target.freeMemMiB > 0 && target.freeMemMiB <= target.totalMemMiB ? target.freeMemMiB : null
+      : resolveDeviceFreeVramMiB(devices, device);
     if (freeVramMiB !== null && target && sharesSystemMemory(target)) {
       systemMemoryMiB = totalmem() / (1024 * 1024);
     }
@@ -1441,11 +1445,14 @@ async function startDaemonNow(
   // window, so it is fitted again with them off the GPU
   // (`cpu-moe-context.ts`). The free figures, the swa-full budget and the
   // experts decision below keep the first fit's whole-model view.
+  const preference = placementIdentity ? opts.cpuMoe ?? "off" : "off";
+  const freeRamBytes = preference === "auto" && expertShape ? (opts.freeRamBytes ?? freemem)() : 0;
   const cpuMoeRefit = cpuMoeContextRefit({
-    preference: placementIdentity ? opts.cpuMoe ?? "off" : "off",
+    freeRamBytes,
+    preference,
     shape: expertShape,
     firstPassLayers: decideCpuMoeLayers({
-      preference: placementIdentity ? opts.cpuMoe ?? "off" : "off",
+      preference,
       shape: expertShape,
       device,
       sharesSystemMemory: firstFit.sharesSystemMemory,
@@ -1471,62 +1478,75 @@ async function startDaemonNow(
       )
     : null;
   const { kvBudgetBytes, deviceBudgetBytes, sharesSystemMemory } = firstFit;
-  const { contextSize, autoContextCeiling, autoSlotsCap, reserveNote } = refit ?? firstFit;
-  const contextNote =
-    refit && cpuMoeRefit
-      ? `fitted with experts in RAM (cpu-moe), at most ${cpuMoeRefit.atMost}` + (refit.note ? `, ${refit.note}` : "")
-      : firstFit.note;
-  const swaFull =
-    opts.swaFullFlag !== undefined
-      ? {
-          enabled: opts.swaFullFlag,
-          reason: `swa-full: ${opts.swaFullFlag ? "on" : "off"} (forced by caller)`,
-          estimate: null,
-          slidingLayers: prefixReuse?.slidingWindowLayers ?? 0,
-        }
-      : resolveSwaFullDecision({
-          preference: opts.swaFull ?? "auto",
-          layout: kvLayout,
-          contextSize,
-          kvBudgetBytes,
-          cacheType: MANAGED_KV_CACHE_TYPE,
-        });
-  // `--swa-full` makes the sliding layers' cache whole-context, so the
-  // prefix becomes partially reusable again; a hybrid stays reusable
-  // only whole either way.
-  const effectivePrefixReuse: "partial" | "none" | null =
-    prefixReuse === null
-      ? null
-      : swaFull.enabled && !prefixReuse.hybrid
-        ? "partial"
-        : prefixReuse.prefixReuse;
-  // Whether the weights and this context's cache fit the device whole, or
-  // llama.cpp's `-fit` will leave layers on the CPU — another speed.
-  // Unknown (`null`) with no free figure to weigh them against.
-  const fitsDevice =
-    deviceBudgetBytes === null
-      ? null
-      : estimateLaunchKvBytes({
-          kvLayout: kvLayout ? buildKvLayout(kvLayout) : null,
-          modelSizeGb: model.fileSizeGb,
-          contextSize,
-          swaFull: swaFull.enabled,
-        }) <= deviceBudgetBytes;
-  // ATO-2380: a mixture-of-experts model that overflows the GPU keeps
-  // some layers' experts in system RAM instead of whole layers.
-  const cpuMoe = decideCpuMoeLayers({
-    preference: placementIdentity ? opts.cpuMoe ?? "off" : "off",
-    shape: expertShape,
-    device,
-    sharesSystemMemory,
-    deviceBudgetBytes,
-    kvBytes: estimateLaunchKvBytes({
-      kvLayout: kvLayout ? buildKvLayout(kvLayout) : null,
-      modelSizeGb: model.fileSizeGb,
-      contextSize,
-      swaFull: swaFull.enabled,
-    }),
-  });
+  const launchProfile = (fit: typeof firstFit) => {
+    const { contextSize, autoContextCeiling, autoSlotsCap, reserveNote } = fit;
+    const swaFull =
+      opts.swaFullFlag !== undefined
+        ? {
+            enabled: opts.swaFullFlag,
+            reason: `swa-full: ${opts.swaFullFlag ? "on" : "off"} (forced by caller)`,
+            estimate: null,
+            slidingLayers: prefixReuse?.slidingWindowLayers ?? 0,
+          }
+        : resolveSwaFullDecision({
+            preference: opts.swaFull ?? "auto",
+            layout: kvLayout,
+            contextSize,
+            kvBudgetBytes,
+            cacheType: MANAGED_KV_CACHE_TYPE,
+          });
+    // `--swa-full` makes the sliding layers' cache whole-context, so the
+    // prefix becomes partially reusable again; a hybrid stays reusable
+    // only whole either way.
+    const effectivePrefixReuse: "partial" | "none" | null =
+      prefixReuse === null
+        ? null
+        : swaFull.enabled && !prefixReuse.hybrid
+          ? "partial"
+          : prefixReuse.prefixReuse;
+    // Whether the weights and this context's cache fit the device whole, or
+    // llama.cpp's `-fit` will leave layers on the CPU — another speed.
+    // Unknown (`null`) with no free figure to weigh them against.
+    const fitsDevice =
+      deviceBudgetBytes === null
+        ? null
+        : estimateLaunchKvBytes({
+            kvLayout: kvLayout ? buildKvLayout(kvLayout) : null,
+            modelSizeGb: model.fileSizeGb,
+            contextSize,
+            swaFull: swaFull.enabled,
+          }) <= deviceBudgetBytes;
+    // ATO-2380: a mixture-of-experts model that overflows the GPU keeps
+    // some layers' experts in system RAM instead of whole layers.
+    let cpuMoe = decideCpuMoeLayers({
+      preference,
+      shape: expertShape,
+      device,
+      sharesSystemMemory,
+      deviceBudgetBytes,
+      kvBytes: estimateLaunchKvBytes({
+        kvLayout: kvLayout ? buildKvLayout(kvLayout) : null,
+        modelSizeGb: model.fileSizeGb,
+        contextSize,
+        swaFull: swaFull.enabled,
+      }),
+    });
+    if (preference === "auto" && expertShape && cpuMoe.layers > 0) {
+      const required = (cpuMoe.layers - expertShape.leadingDenseLayers) * expertShape.expertBytesPerLayer;
+      if (!Number.isFinite(freeRamBytes) || !Number.isFinite(required) || required > freeRamBytes) {
+        cpuMoe = { layers: 0, reason: "cpu-moe: insufficient free system RAM for estimated expert weights" };
+      }
+    }
+    return { contextSize, autoContextCeiling, autoSlotsCap, reserveNote, swaFull, effectivePrefixReuse, fitsDevice, cpuMoe };
+  };
+  const ordinaryProfile = launchProfile(firstFit);
+  const expanded = refit ? launchProfile(refit) : null;
+  const useRefit = expanded !== null && expanded.cpuMoe.layers > 0;
+  let { contextSize, autoContextCeiling, autoSlotsCap, swaFull, effectivePrefixReuse, fitsDevice } = useRefit ? expanded : ordinaryProfile;
+  const { reserveNote, cpuMoe } = useRefit ? expanded : ordinaryProfile;
+  const contextNote = useRefit && cpuMoeRefit
+    ? `fitted with experts in RAM (cpu-moe), at most ${cpuMoeRefit.atMost}`
+    : firstFit.note;
   // The speed an earlier start measured on this same launch, read before
   // this one clears the record: carried over, it spares the probe
   // (`readReusableThroughput`).
@@ -1642,6 +1662,8 @@ async function startDaemonNow(
           performance.now() >= placement.deadline || cpuMoeBackendIdentity(opts.dataDir) !== placement.identity) throw err;
       appendCpuMoeRetryNote(opts.dataDir, model.id);
       activeLayers = 0;
+      // The unflagged attempt cannot rely on memory freed by expert placement.
+      ({ contextSize, autoContextCeiling, autoSlotsCap, swaFull, effectivePrefixReuse, fitsDevice } = ordinaryProfile);
       ({ speedBasis, knownSpeed, args, promptCacheFp } = prepareArgs(activeLayers));
       session = await load();
     }

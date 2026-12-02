@@ -152,6 +152,8 @@ describe("models recommend with experts in RAM (ATO-2455)", () => {
   const machine = {
     ramGb: 32,
     gpuBudgetGb: 8,
+    cpuMoe: "auto" as const,
+    expertMemory: { ramGb: 32, gpuGb: 8 },
     freeDiskGb: 500,
     cpuOnly: false,
     bandwidth: { gpuGbPerSec: 272, ramGbPerSec: 50, unified: false },
@@ -194,11 +196,13 @@ describe("models recommend --json lists the models that fit with experts in RAM 
   const pc = {
     ramGb: 32,
     gpuBudgetGb: 8,
+    cpuMoe: "auto" as const,
+    expertMemory: { ramGb: 32, gpuGb: 8 },
     freeDiskGb: 500,
     cpuOnly: false,
     bandwidth: { gpuGbPerSec: 272, ramGbPerSec: 50, unified: false },
   };
-  const snapFor = (machine: typeof pc & { cpuMoe?: "off" }): RecommendSnapshot => ({
+  const snapFor = (machine: RecommendSnapshot["machine"]): RecommendSnapshot => ({
     machine,
     tiers: recommendModelTiers(machine, { expertsInRam: true }),
     decision: decideModelUpgrade({ machine, activeModelId: null, downloadedIds: [], managed: true, cloudActive: false }),

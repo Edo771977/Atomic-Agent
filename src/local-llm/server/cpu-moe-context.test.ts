@@ -14,6 +14,7 @@ const BASE = {
   preference: "auto" as const,
   shape: SHAPE,
   firstPassLayers: 12,
+  freeRamBytes: 32e9,
   configuredContext: 0,
   contextSize: MIN_AUTO_CONTEXT,
 };
