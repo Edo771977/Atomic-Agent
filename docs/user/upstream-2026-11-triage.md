@@ -1351,3 +1351,9 @@ git log --first-parent --reverse --format="%H %P %s" d2905606b..6432ac39e
 git log --no-merges --reverse --stat d2905606b..6432ac39e
 git ls-tree -r --name-only 595bfbb61 -- src/logbook src/cli/logbook-command.ts
 ```
+
+## Risultati live di models search dopo il lotto w11
+
+La sorgente `3483f04a366470b7eb7b0c7191a242c11f9545be` è portata con `-x` in `50ddf4197491d754497adc9a8ae9304ccad50a0a`. Conta come una sorgente successiva al lotto w11 e resta fuori dalle 774 storiche. #1985 resta una sorgente storica distinta. [Upstream #2149](https://github.com/AtomicBot-ai/atomic-agent/pull/2149)
+
+Il filtro si applica ai soli ID restituiti dal provider durante `models search --refresh`. Usa le convenzioni dei nomi per escludere modelli come embedding, reranker, audio e classificatori. Il catalogo selezionato e `userModels` conservano le voci configurate. Il refresh resta esplicito, con le richieste, i controlli di egress e la gestione dei fallimenti già esistenti. La prova inerte usa un endpoint riservato e una lista sintetica e verifica che la ricerca senza refresh non chiami il transport.
