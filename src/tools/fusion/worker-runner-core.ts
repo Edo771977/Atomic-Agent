@@ -111,6 +111,8 @@ export interface WorkerRunnerCoreDeps {
 }
 
 export interface FusionWorkerRunnerDepsExtras {
+  /** Private fan-outs omit optional file observation metadata at its source. */
+  omitFileObservations?: boolean;
   /**
    * The local server's slot table at this moment (`GET /slots`, read by
    * `readSlotOccupancy`), `null` when it gave no readable answer. Asked

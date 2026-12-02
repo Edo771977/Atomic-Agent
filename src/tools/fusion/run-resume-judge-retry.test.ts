@@ -127,16 +127,16 @@ describe("a judge retry keeps the first attempt's files in the checkpoint (ATO-2
 
     const result = await buildFusionDelegateTool(deps).run(
       { tasks: TASK },
-      { workingDir: dir, sessionId: "s-p", stepIndex: 0, signal: new AbortController().signal },
+      { workingDir: dir, sessionId: "s-p", sessionBirthId: "test-birth", stepIndex: 0, signal: new AbortController().signal },
     );
     const both = [
-      { path: join(dir, "a.txt"), added: 1, removed: 0 },
-      { path: join(dir, "b.txt"), added: 2, removed: 0 },
+      { path: "a.txt", added: 1, removed: 0 },
+      { path: "b.txt", added: 2, removed: 0 },
     ];
     expect(attempt).toBe(2);
     expect(result.details.diffstats).toEqual(both);
     // The row as a restart would read it, and what the resume reports.
     expect(last?.tasks.find((t) => t.id === "t")?.result?.diffstats).toEqual(both);
-    expect(planResume(last!).carried[0]?.diffstats).toEqual(both);
+    expect(planResume(last!, [], { sessionId: "s-p", birthId: "test-birth", workingDir: dir }).carried[0]?.diffstats).toEqual(both);
   });
 });

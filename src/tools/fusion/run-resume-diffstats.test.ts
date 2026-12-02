@@ -48,6 +48,8 @@ describe("changed files survive a resume (ATO-1756)", () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "fusion-runs-diffstats-"));
+    writeFileSync(join(dir, "a.ts"), "one");
+    writeFileSync(join(dir, "b.md"), "two");
   });
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -56,7 +58,8 @@ describe("changed files survive a resume (ATO-1756)", () => {
   const start = (store: FusionRunStore) =>
     store.start({
       sessionId: "s-1",
-      workingDir: "/repo",
+      observationBirthId: "test-birth",
+      workingDir: dir,
       args: { tasks: TASKS.map((t) => ({ ...t, instructions: "x" })) },
       tasks: TASKS,
       waveCount: 1,
@@ -64,8 +67,8 @@ describe("changed files survive a resume (ATO-1756)", () => {
 
   it("keeps a finished task's files in the checkpoint and returns them on the carried row", () => {
     const files = [
-      { path: "/repo/a.ts", added: 12, removed: 3 },
-      { path: "/repo/b.md", added: 4, removed: 0 },
+      { path: "a.ts", added: 12, removed: 3 },
+      { path: "b.md", added: 4, removed: 0 },
     ];
     const run = start(new FusionRunStore({ dir, probe: deadProbe }));
     run.recordTask(row("t1", { diffstats: files }));
@@ -76,12 +79,35 @@ describe("changed files survive a resume (ATO-1756)", () => {
     const saved = after.load(run.runId)!;
     expect(saved.tasks.find((t) => t.id === "t1")?.result?.diffstats).toEqual(files);
 
-    const plan = planResume(saved);
+    const plan = planResume(saved, [], { sessionId: "s-1", birthId: "test-birth", workingDir: dir });
     expect(plan.carried.map((r) => r.id)).toEqual(["t1"]);
     expect(plan.carried[0]!.diffstats).toEqual(files);
+    for (const scope of [undefined, { sessionId: "s-2", birthId: "test-birth", workingDir: dir }, { sessionId: "s-1", birthId: "other", workingDir: dir }, { sessionId: "s-1", birthId: "test-birth", workingDir: join(dir, "other") }]) {
+      expect(planResume(saved, [], scope).carried[0]?.diffstats).toBeUndefined();
+    }
+    const next = after.start({
+      sessionId: "s-1", observationBirthId: "other", workingDir: dir, resumedFrom: saved,
+      args: saved.args, tasks: TASKS, waveCount: 1,
+    });
+    const copied = after.load(next.runId)!;
+    expect(copied.tasks[0]?.result?.diffstats).toBeUndefined();
+    expect(copied.tasks[0]?.result?.status).toBe(saved.tasks[0]?.result?.status);
     expect(plan.rerun).toEqual(["t2"]);
     // What fusion.delegate sums into details.diffstats for the card.
     expect(sumDiffStats(plan.carried)).toEqual(files);
+  });
+
+  it("updates only observations on a settled row, without a second charge or settling another task", () => {
+    const store = new FusionRunStore({ dir, probe: deadProbe });
+    const recorder = start(store);
+    const observed = [{ path: "b.md", added: 3, removed: 1 }];
+    recorder.recordTask(row("t1", { status: "failed" }), 0.25);
+    recorder.recordFiles("t1", observed);
+    recorder.recordFiles("t2", observed);
+    const saved = store.load(recorder.runId)!;
+    expect(saved.spentUsd).toBe(0.25);
+    expect(saved.tasks[0]?.result).toMatchObject({ status: "failed", costUsd: 0.25, diffstats: observed });
+    expect(saved.tasks[1]?.result).toBeUndefined();
   });
 
   it("writes no field for a task that changed no file", () => {
@@ -91,7 +117,7 @@ describe("changed files survive a resume (ATO-1756)", () => {
     run.finish("interrupted");
     const saved = new FusionRunStore({ dir, probe: deadProbe }).load(run.runId)!;
     for (const task of saved.tasks) expect(task.result).not.toHaveProperty("diffstats");
-    for (const r of planResume(saved).carried) expect(r).not.toHaveProperty("diffstats");
+    for (const r of planResume(saved, [], { sessionId: "s-1", birthId: "test-birth", workingDir: dir }).carried) expect(r).not.toHaveProperty("diffstats");
   });
 
   it("loads a checkpoint written before the field existed: no files, no crash", () => {
@@ -108,7 +134,7 @@ describe("changed files survive a resume (ATO-1756)", () => {
 
     const saved = new FusionRunStore({ dir, probe: deadProbe }).load(run.runId);
     expect(saved).not.toBeNull();
-    const plan = planResume(saved!);
+    const plan = planResume(saved!, [], { sessionId: "s-1", birthId: "test-birth", workingDir: dir });
     expect(plan.carried.map((r) => r.id)).toEqual(["t1"]);
     expect(plan.carried[0]).not.toHaveProperty("diffstats");
     expect(sumDiffStats(plan.carried)).toEqual([]);
@@ -116,21 +142,21 @@ describe("changed files survive a resume (ATO-1756)", () => {
 
   it("drops damaged entries of a hand-edited checkpoint instead of failing the resume", () => {
     const run = start(new FusionRunStore({ dir, probe: deadProbe }));
-    run.recordTask(row("t1", { diffstats: [{ path: "/repo/a.ts", added: 1, removed: 1 }] }));
+    run.recordTask(row("t1", { diffstats: [{ path: "a.ts", added: 1, removed: 1 }] }));
     run.finish("interrupted");
     const file = join(dir, `${run.runId}.json`);
     const raw = JSON.parse(readFileSync(file, "utf8")) as {
       tasks: Array<{ id: string; result?: Record<string, unknown> }>;
     };
     raw.tasks[0]!.result!.diffstats = [
-      { path: "/repo/a.ts", added: 1, removed: 1 },
+      { path: "a.ts", added: 1, removed: 1 },
       { path: "", added: 1, removed: 0 },
       { path: "/repo/c.ts", added: -2, removed: 0 },
       "nonsense",
       null,
     ];
     writeFileSync(file, JSON.stringify(raw), "utf8");
-    const plan = planResume(new FusionRunStore({ dir, probe: deadProbe }).load(run.runId)!);
-    expect(plan.carried[0]!.diffstats).toEqual([{ path: "/repo/a.ts", added: 1, removed: 1 }]);
+    const plan = planResume(new FusionRunStore({ dir, probe: deadProbe }).load(run.runId)!, [], { sessionId: "s-1", birthId: "test-birth", workingDir: dir });
+    expect(plan.carried[0]!.diffstats).toEqual([{ path: "a.ts", added: 1, removed: 1 }]);
   });
 });

@@ -1,18 +1,19 @@
-import { isAbsolute, join, relative } from "node:path";
+import { realpathSync } from "node:fs";
+import { isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
+
+import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
 
 /**
- * The files Fusion workers changed, with lines added and removed, for a
- * host's "Changed files" card (ATO-1700).
+ * Counts observed on successful worker file-tool results (ATO-1700).
  *
  * A worker's own `os.fs.write` / `os.fs.edit` results carry
  * `details.diffstat` like the chat's do (ATO-1187), but they run in the
  * worker's session and never reach the chat's stream. Each worker keeps
  * its list on its result row (`WorkerTaskResult.diffstats`), and
- * `fusion.delegate` sums the rows into `details.diffstats`, which the
- * chat's `tool_result` frame carries (ATO-1701).
+ * the scoped report sums these observations across tasks. They carry no delivery authority.
  */
 export interface FileDiffStat {
-  /** Absolute, as the write tool reported it (or rebased to the folder). */
+  /** Project-relative in checkpoints and reports. The write and merge seams also accept absolute paths. */
   path: string;
   added: number;
   removed: number;
@@ -21,8 +22,12 @@ export interface FileDiffStat {
 /** Tools whose ok result carries `details.diffstat` (ATO-1187). */
 const DIFFSTAT_TOOLS: ReadonlySet<string> = new Set(["os.fs.write", "os.fs.edit"]);
 
+const MAX_FILES = 256;
+const validPath = (path: unknown): path is string => typeof path === "string" && path.length > 0 &&
+  Buffer.byteLength(path) <= 4096 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(path);
+
 const count = (n: unknown): n is number =>
-  typeof n === "number" && Number.isInteger(n) && n >= 0;
+  typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
 
 /** The file an ok write/edit changed and its counts, or null. */
 export function diffStatOfResult(result: {
@@ -34,7 +39,7 @@ export function diffStatOfResult(result: {
   const details = result.details ?? {};
   const path = details.path;
   const raw = details.diffstat;
-  if (typeof path !== "string" || path.length === 0) return null;
+  if (!validPath(path)) return null;
   if (typeof raw !== "object" || raw === null) return null;
   const { added, removed } = raw as { added?: unknown; removed?: unknown };
   if (!count(added) || !count(removed)) return null;
@@ -50,12 +55,13 @@ export function addDiffStat(
   const i = out.findIndex((f) => f.path === entry.path);
   if (i >= 0) {
     const f = out[i]!;
+    if (!count(f.added + entry.added) || !count(f.removed + entry.removed)) return out;
     out[i] = {
       path: f.path,
       added: f.added + entry.added,
       removed: f.removed + entry.removed,
     };
-  } else {
+  } else if (out.length < MAX_FILES) {
     out.push({ path: entry.path, added: entry.added, removed: entry.removed });
   }
   return out;
@@ -69,14 +75,20 @@ export function addDiffStat(
 export function readDiffStats(raw: unknown): FileDiffStat[] {
   if (!Array.isArray(raw)) return [];
   let out: FileDiffStat[] = [];
-  for (const item of raw) {
+  for (const item of raw.slice(0, MAX_FILES)) {
     if (typeof item !== "object" || item === null) continue;
     const { path, added, removed } = item as Record<string, unknown>;
-    if (typeof path !== "string" || path.length === 0) continue;
+    if (!validPath(path)) continue;
     if (!count(added) || !count(removed)) continue;
     out = addDiffStat(out, { path, added, removed });
   }
   return out;
+}
+
+/** Saved observations are plain project-relative names, including on POSIX. */
+export function readStoredDiffStats(raw: unknown): FileDiffStat[] {
+  return readDiffStats(raw).filter(({ path }) => !/[\\:]/.test(path) &&
+    path.split("/").every(part => part.length > 0 && part !== "." && part !== ".."));
 }
 
 /** Every worker's files on one list: one row per path, counts summed. */
@@ -106,10 +118,33 @@ export function rebaseDiffStats(
   const merged = new Set(applied);
   const out: FileDiffStat[] = [];
   for (const entry of stats) {
-    const rel = relative(workspaceDir, entry.path);
+    const rel = relative(workspaceDir, resolve(workspaceDir, entry.path));
     if (rel.length === 0 || rel.startsWith("..") || isAbsolute(rel)) continue;
     if (!merged.has(rel)) continue;
     out.push({ ...entry, path: join(realDir, rel) });
   }
   return out;
+}
+
+/** A display path may only identify an existing file in this project. Never read its content. */
+export function projectDiffStats(
+  stats: readonly FileDiffStat[], root: string, known?: readonly KnownSecret[],
+): FileDiffStat[] {
+  if (!stats.length) return [];
+  const secrets = known ?? knownSecretsFromEnv();
+  let physicalRoot: string;
+  try { physicalRoot = realpathSync.native(root); } catch { return []; }
+  const inside = (path: string) => path !== "" && path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+  const out: FileDiffStat[] = [];
+  for (const entry of readDiffStats(stats)) {
+    const absolute = resolve(root, entry.path);
+    if (!inside(relative(root, absolute)) || maskSecrets(entry.path, secrets) !== entry.path) continue;
+    try {
+      const path = relative(physicalRoot, realpathSync.native(absolute)).split(sep).join("/");
+      if (!inside(path.split("/").join(sep)) || win32.isAbsolute(path) || !validPath(path) ||
+          /[\\:]/.test(path) || maskSecrets(path, secrets) !== path) continue;
+      out.push({ path, added: entry.added, removed: entry.removed });
+    } catch { /* Missing or unresolvable paths have no scoped display name. */ }
+  }
+  return sumDiffStats([{ diffstats: out }]);
 }

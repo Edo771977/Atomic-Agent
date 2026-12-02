@@ -1,6 +1,7 @@
-import { readDiffStats } from "./worker-diffstats.js";
+import { readStoredDiffStats } from "./worker-diffstats.js";
 import {
   checkpointHasFileMutations,
+  sameObservationScope,
   type CheckpointTask,
   type FusionRunCheckpoint,
 } from "./run-checkpoint.js";
@@ -103,6 +104,7 @@ export const CARRIED_NOTE =
 export function planResume(
   checkpoint: FusionRunCheckpoint,
   confirm: readonly string[] = [],
+  observationScope?: { sessionId: string; birthId?: string; workingDir: string },
 ): ResumePlan {
   const confirmed = new Set(confirm);
   const carried: WorkerTaskResult[] = [];
@@ -110,7 +112,7 @@ export function planResume(
   const rerun: string[] = [];
   for (const task of checkpoint.tasks) {
     if (isSettledForResume(task)) {
-      carried.push(carriedResult(task));
+      carried.push(carriedResult(task, sameObservationScope(checkpoint, observationScope)));
     } else if (task.sideEffects && !confirmed.has(task.id)) {
       needsConfirmation.push(
         confirmationResult(task, checkpoint.runId),
@@ -128,9 +130,9 @@ export function planResume(
   };
 }
 
-function carriedResult(task: CheckpointTask): WorkerTaskResult {
+function carriedResult(task: CheckpointTask, includeFiles: boolean): WorkerTaskResult {
   const r = task.result!;
-  const diffstats = readDiffStats(r.diffstats);
+  const diffstats = includeFiles ? readStoredDiffStats(r.diffstats) : [];
   // Older rows kept tool names but not the shell-coverage flag. An old
   // verify.run also cannot prove that its execution was isolated.
   const legacyWrites = checkpointHasFileMutations(r.tools) || r.shellRan === true ||

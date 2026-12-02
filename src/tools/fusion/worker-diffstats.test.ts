@@ -1,3 +1,5 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -6,6 +8,8 @@ import {
   diffStatOfResult,
   rebaseDiffStats,
   sumDiffStats,
+  readDiffStats,
+  projectDiffStats,
 } from "./worker-diffstats.js";
 
 describe("worker diffstats (ATO-1700)", () => {
@@ -66,4 +70,37 @@ describe("worker diffstats (ATO-1700)", () => {
     );
     expect(out).toEqual([{ path: join(real, "src", "a.ts"), added: 2, removed: 1 }]);
   });
+});
+
+describe("observation metadata bounds", () => {
+  it("drops malformed counters and multi-line path labels", () => {
+    expect(readDiffStats([
+      { path: "notes.txt", added: Number.MAX_SAFE_INTEGER + 1, removed: 0 },
+      { path: "a\nb", added: 1, removed: 0 },
+      { path: "x".repeat(4097), added: 2, removed: 0 },
+    ])).toEqual([]);
+  });
+
+  it("caps the number of retained paths and preserves only count fields", () => {
+    const rows = Array.from({ length: 300 }, (_, i) => ({ path: `f${i}`, added: 1, removed: 0, text: "private fixture" }));
+    expect(readDiffStats(rows)).toHaveLength(256);
+    expect(readDiffStats(rows)[0]).toEqual({ path: "f0", added: 1, removed: 0 });
+  });
+});
+
+
+it("projects only existing project-relative files whose labels survive masking", () => {
+  const root = mkdtempSync(join(tmpdir(), "fusion-stats-scope-"));
+  const outside = mkdtempSync(join(tmpdir(), "fusion-stats-other-"));
+  const secret = "sample-value-for-file-masking";
+  try {
+    for (const path of [join(root, "safe.md"), join(root, secret), join(outside, "other.md")]) writeFileSync(path, "fixture");
+    const paths = [join(root, "safe.md"), join(root, secret), join(outside, "other.md"), join(root, "missing.md")];
+    const stats = paths.map(path => ({ path, added: 2, removed: 1 }));
+    expect(projectDiffStats(stats, root, [{ label: "fixture", value: secret, exact: true }]))
+      .toEqual([{ path: "safe.md", added: 2, removed: 1 }]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(outside, { recursive: true, force: true });
+  }
 });

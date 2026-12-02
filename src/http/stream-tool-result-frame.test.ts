@@ -59,6 +59,20 @@ describe("tool_result over SSE", () => {
   const frames = (sse: ReturnType<typeof makeSse>, name: string) =>
     sse.written.filter((w) => w.name === name).map((w) => w.payload as Record<string, unknown>);
 
+  it.each(["ok", "error"] as const)("keeps Fusion observation paths private on a %s frame", status => {
+    const sse = makeSse();
+    const hook = buildStreamEventHook(sse.writer as never, env(true));
+    hook({ type: "step_started", stepIndex: 1 });
+    hook(parsed("fusion.delegate", 0));
+    hook(executed(result({ tool: "fusion.delegate", status, summary: "worker finished",
+      details: { diffstats: [{ path: "private-fixture.md", added: 2, removed: 1 }] },
+    }), 0));
+    const emitted = frames(sse, "tool_result");
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]).not.toHaveProperty("diffstats");
+    expect(JSON.stringify(emitted)).not.toContain("private-fixture.md");
+  });
+
   it("answers a call's tool_progress with its outcome, under the same call_id", () => {
     const sse = makeSse();
     const hook = buildStreamEventHook(sse.writer as never, env(true));

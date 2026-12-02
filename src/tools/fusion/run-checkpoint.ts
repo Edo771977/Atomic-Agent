@@ -1,4 +1,4 @@
-import { readDiffStats, type FileDiffStat } from "./worker-diffstats.js";
+import { projectDiffStats, readStoredDiffStats, type FileDiffStat } from "./worker-diffstats.js";
 import {
   chmodSync,
   existsSync,
@@ -178,6 +178,8 @@ export interface CheckpointTask {
 export type FusionRunState = "running" | "interrupted";
 
 export interface FusionRunCheckpoint {
+  /** Session incarnation that owns optional file observations. */
+  observationBirthId?: string;
   version: typeof CHECKPOINT_VERSION;
   runId: string;
   /** The orchestrator's session the fan-out ran on. */
@@ -224,7 +226,17 @@ export interface FusionRunCheckpoint {
   criteria?: Array<{ id: string; text: string }>;
 }
 
+export function sameObservationScope(
+  checkpoint: FusionRunCheckpoint,
+  scope: { sessionId: string; birthId?: string; workingDir: string } | undefined,
+): boolean {
+  return scope !== undefined && !!scope.birthId && scope.birthId !== "legacy" &&
+    checkpoint.sessionId === scope.sessionId && checkpoint.observationBirthId === scope.birthId && checkpoint.workingDir === scope.workingDir;
+}
+
 export interface FusionRunStartInput {
+  /** Session incarnation that owns optional file observations. */
+  observationBirthId?: string;
   /** Continue this run's file (a resume); absent mints a new id. */
   runId?: string;
   sessionId: string;
@@ -330,6 +342,7 @@ export class FusionRunStore {
     );
     const checkpoint: FusionRunCheckpoint = {
       version: CHECKPOINT_VERSION,
+      ...(input.observationBirthId && input.observationBirthId !== "legacy" ? { observationBirthId: input.observationBirthId } : {}),
       runId,
       sessionId: input.sessionId,
       workingDir: input.workingDir,
@@ -350,6 +363,11 @@ export class FusionRunStore {
       wavesDone: 0,
       tasks: input.tasks.map((t) => {
         const prior = before.get(t.id);
+        if (prior?.result?.diffstats && input.resumedFrom &&
+            !sameObservationScope(input.resumedFrom, { sessionId: input.sessionId, birthId: input.observationBirthId, workingDir: input.workingDir })) {
+          const { diffstats: _files, ...result } = prior.result;
+          return { ...prior, title: t.title, result };
+        }
         // A finished task stands; an unfinished one keeps what is known
         // about its side effects, so a second resume still asks.
         return prior === undefined
@@ -663,7 +681,7 @@ export class FusionRunRecorder {
       return;
     }
     const changes = result.changes ?? [];
-    const diffstats = readDiffStats(result.diffstats);
+    const diffstats = this.checkpoint.observationBirthId ? projectDiffStats(result.diffstats ?? [], this.checkpoint.workingDir) : [];
     const artifactManifest = result.artifactManifest === undefined ? undefined : storedArtifactManifest(result.artifactManifest);
     const shellRan = result.shellRan === true ||
       Object.keys(result.tools.byTool).some((tool) => UNTRACKED_WRITE_TOOLS.has(tool));
@@ -696,7 +714,7 @@ export class FusionRunRecorder {
     if (this.ended) return;
     const result = this.checkpoint.tasks.find(task => task.id === taskId)?.result;
     if (result === undefined) return;
-    const diffstats = readDiffStats(observations);
+    const diffstats = this.checkpoint.observationBirthId ? projectDiffStats(observations, this.checkpoint.workingDir) : [];
     if (diffstats.length) result.diffstats = diffstats;
     else delete result.diffstats;
     this.flush();
@@ -797,6 +815,11 @@ function readCheckpoint(file: string, strict = false): FusionRunCheckpoint | nul
     delete c.criteria;
   }
   for (const task of c.tasks) {
+    if (task.result?.diffstats !== undefined) {
+      const files = readStoredDiffStats(task.result.diffstats);
+      if (files.length) task.result.diffstats = files;
+      else delete task.result.diffstats;
+    }
     if (task.result?.artifactManifest !== undefined) {
       task.result.artifactManifest = storedArtifactManifest(task.result.artifactManifest);
       if (task.result.artifactManifest.coverage.reasons.includes("metadata_truncated")) task.result.artifactMetadata = "incomplete";

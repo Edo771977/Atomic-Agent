@@ -125,7 +125,7 @@ import {
   type OutcomeLeg,
 } from "./outcome-log.js";
 import type { FusionTurnLedger } from "./turn-receipt.js";
-import { sumDiffStats } from "./worker-diffstats.js";
+import { projectDiffStats, sumDiffStats } from "./worker-diffstats.js";
 import { workerInheritsWorkspace } from "./worker-workspace.js";
 import {
   planResume,
@@ -590,7 +590,7 @@ export function buildFusionDelegateTool(
             { reason: "resume-live", runId: resumeRequest.runId },
           );
         }
-        resume = planResume(resumedFrom, resumeRequest.confirm);
+        resume = planResume(resumedFrom, resumeRequest.confirm, { sessionId: ctx.sessionId, birthId: ctx.sessionBirthId, workingDir: ctx.workingDir });
       }
       // The session's director now (issue #37): recorded in the run's
       // checkpoint, and compared with the one a resumed run started under.
@@ -1712,6 +1712,7 @@ export function buildFusionDelegateTool(
       const executionIdentities = new Map<string, string | undefined>();
       const workerDeps: FusionDelegateDeps = {
         ...deps,
+        omitFileObservations: !!ctx.incognito || shieldEnabled || candidate !== undefined,
         ...(heldRunChecks === undefined ? {} : { runChecks: heldRunChecks }),
         recordCheckRun,
         ...(deps.knownSecrets === undefined ? {} : { knownSecrets: () => collectKnownSecrets() ?? [] }),
@@ -1827,6 +1828,7 @@ export function buildFusionDelegateTool(
         workingDir: ctx.workingDir,
         ...(originalRequest === undefined ? {} : { originalRequest }),
         args: checkpointArgs(delegateArgs),
+        ...(shieldEnabled ? {} : { observationBirthId: ctx.sessionBirthId }),
         protect: (checkpoint) => {
           const visible = protectEvidence(checkpoint);
           return visible.args === checkpoint.args ? visible : { ...visible, redactedArgs: true };
@@ -3930,7 +3932,6 @@ export function buildFusionDelegateTool(
         }
         terminalTaskCount = results.length;
         const outcome = delegateOutcome(results);
-        const changedFiles = sumDiffStats(results);
         // The outcome log and the turn receipt (counts only, never the
         // brief, the reply or an error's words). A task kept from
         // starting never ran on its model and is left out.
@@ -3994,6 +3995,19 @@ export function buildFusionDelegateTool(
           trips.length === 0
             ? ""
             : `\n\nStopped: ${trips.map(describeTrip).join("; ")}. ${FAILURE_BREAKER_INSTRUCTION}`;
+        let outputKnownSecrets: readonly KnownSecret[] | undefined;
+        try { outputKnownSecrets = collectKnownSecrets(); }
+        catch { return terminalMetadataUnavailable(candidateReport, terminalTaskCount, deps.outputCharCap, outcome === "all_failed" ? "error" : "ok"); }
+        // Candidate observations live in a private workspace. Its separate
+        // acceptance receipt records the verified disposition.
+        const reportRows = results.map((row): WorkerTaskResult => {
+          if (!row.diffstats?.length) return row;
+          const { diffstats, ...rest } = row;
+          if (candidate !== undefined || ctx.incognito || shieldEnabled) return rest;
+          const files = projectDiffStats(diffstats, ctx.workingDir, outputKnownSecrets);
+          return files.length ? { ...rest, diffstats: files } : rest;
+        });
+        const changedFiles = sumDiffStats(reportRows);
         const result = compressToolResult(
           {
             tool: FUSION_DELEGATE_TOOL,
@@ -4030,7 +4044,7 @@ export function buildFusionDelegateTool(
                 : `\n\nWarning: ${sizeWarnings.join("; ")}.`
             }`,
             details: {
-              tasks: results,
+              tasks: reportRows,
               ...(noReviewVerdict.length === 0 ? {} : { noReviewVerdict }),
               ...(routing === undefined ? {} : { routing: routing.decisions }),
               outcome,
@@ -4120,7 +4134,6 @@ export function buildFusionDelegateTool(
           { maxSummaryLength: deps.outputCharCap + 400, maxTailLines: 2000 },
         );
         try {
-          const outputKnownSecrets = collectKnownSecrets();
           return candidateReport === undefined ? projectFusionArtifactEvidence(result, deps.outputCharCap, { knownSecrets: outputKnownSecrets }) : candidateToolResult(result, candidateReport, candidate!.dir, candidateOriginalDir, deps.outputCharCap, outputKnownSecrets);
         } catch {
           return terminalMetadataUnavailable(candidateReport, terminalTaskCount, deps.outputCharCap, outcome === "all_failed" ? "error" : "ok");

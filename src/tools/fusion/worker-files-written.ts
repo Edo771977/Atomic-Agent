@@ -23,8 +23,7 @@ import { FILE_WRITING_TOOLS } from "./worker-result.js";
  * see inside it.
  *
  * It also keeps the `details.diffstat` of every ok write/edit (ATO-1700),
- * one row per path with counts summed, for the chat's "Changed files"
- * card: the worker's results never reach the chat's stream themselves.
+ * grouped by path. The parent projects the counts into its scoped report.
  */
 export class WrittenFilesTracker {
   private readonly pending = new Map<number, readonly string[] | null>();

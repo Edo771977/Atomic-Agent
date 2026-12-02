@@ -1,3 +1,4 @@
+import { projectDiffStats } from "./worker-diffstats.js";
 import { DEFAULT_WORKER_TURN_ORIGIN, type WorkerRunnerCoreDeps, type WorkerRunnerCoreOptions, type FusionWorkerRunnerDepsExtras, type FusionWorkerRunnerOptionsExtras } from "./worker-runner-core.js";
 export { DEFAULT_WORKER_TURN_ORIGIN, type WorkerRunnerCoreDeps, type WorkerRunnerCoreOptions, type WorkerWatchPlan } from "./worker-runner-core.js";
 import { recordRestrictedProjectLessonExposure } from "../../session/project-lesson-exposure.js";
@@ -2575,10 +2576,14 @@ async function runOneTask(
     );
   }
 
-  // The files this worker changed, for the chat's "Changed files" card
-  // (ATO-1700): its own write results never reach the chat's stream.
-  const diffstats = filesWritten.diffstats;
-  if (diffstats.length > 0) result = { ...result, diffstats };
+  // Keep write/edit observations separate from accepted artifacts and delivery receipts.
+  const observed = filesWritten.diffstats;
+  if (observed.length && !deps.omitFileObservations) {
+    try {
+      const stats = projectDiffStats(observed, workingDir, deps.knownSecrets?.() ?? knownSecretsFromEnv());
+      if (stats.length) result = { ...result, diffstats: stats };
+    } catch { /* Unavailable masking omits display metadata. */ }
+  }
 
   // Keep the feed paired: a turn that died before it ever stepped never
   // reached the hook, and a bare `failed` line about a worker the

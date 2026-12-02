@@ -510,6 +510,7 @@ describe("a node closes only on a green list (ATO-944)", () => {
     d.runTurn = (async (session: never, message: string, options: { eventHook?: (e: unknown) => void }) => {
       attempt += 1;
       const path = join(dir, attempt === 1 ? "a.txt" : "b.txt");
+      writeFileSync(path, "fixture");
       options.eventHook?.({
         type: "llm_event",
         event: {
@@ -527,8 +528,8 @@ describe("a node closes only on a green list (ATO-944)", () => {
     );
     expect(attempt).toBe(2);
     expect(result.details.diffstats).toEqual([
-      { path: join(dir, "a.txt"), added: 1, removed: 0 },
-      { path: join(dir, "b.txt"), added: 2, removed: 0 },
+      { path: "a.txt", added: 1, removed: 0 },
+      { path: "b.txt", added: 2, removed: 0 },
     ]);
     rmSync(dir, { recursive: true, force: true });
   });

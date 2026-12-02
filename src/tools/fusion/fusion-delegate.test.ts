@@ -1419,10 +1419,14 @@ describe("fusion.delegate", () => {
     expect(result.details.outcome).toBe("all_ok");
   });
 
-  it("sums the files every worker changed into details.diffstats, one row per path (ATO-1700)", async () => {
-    // Discord, 21.11: after a fan-out the desktop showed no "Changed
-    // files" card, because the workers' write results never reach the
-    // chat's stream.
+  it.each([
+    { incognito: false, failed: false },
+    { incognito: true, failed: false },
+    { incognito: false, failed: true },
+  ])("scopes observations with incognito=$incognito, failed=$failed (ATO-1700)", async ({ incognito, failed }) => {
+    const dir = mkdtempSync(join(tmpdir(), "fusion-file-observations-"));
+    writeFileSync(join(dir, "shared.ts"), "fixture");
+    writeFileSync(join(dir, "one.md"), "fixture");
     const edit = (path: string, added: number, removed: number, tool = "os.fs.edit", status: "ok" | "error" = "ok") => ({
       type: "llm_event" as const,
       event: {
@@ -1439,16 +1443,17 @@ describe("fusion.delegate", () => {
       },
     });
     const tool = buildFusionDelegateTool(
-      deps({
+      deps({ workingDir: dir,
         runTurn: async (session, _message, options) => {
           if (session.id.endsWith("1")) {
-            options.eventHook?.(edit("/repo/shared.ts", 3, 1));
-            options.eventHook?.(edit("/repo/one.md", 10, 0, "os.fs.write"));
+            options.eventHook?.(edit(join(dir, "shared.ts"), 3, 1));
+            options.eventHook?.(edit(join(dir, "one.md"), 10, 0, "os.fs.write"));
           } else {
-            options.eventHook?.(edit("/repo/shared.ts", 2, 2));
-            options.eventHook?.(edit("/repo/failed.ts", 7, 0, "os.fs.edit", "error"));
-            options.eventHook?.(edit("/repo/ran.txt", 1, 0, "os.shell.run"));
+            options.eventHook?.(edit(join(dir, "shared.ts"), 2, 2));
+            options.eventHook?.(edit(join(dir, "failed.ts"), 7, 0, "os.fs.edit", "error"));
+            options.eventHook?.(edit(join(dir, "ran.txt"), 1, 0, "os.shell.run"));
           }
+          if (failed) return turnResult({ reason: "cancelled" });
           options.eventHook?.({
             type: "llm_event",
             event: { type: "assistant_reply", text: "done" },
@@ -1457,16 +1462,24 @@ describe("fusion.delegate", () => {
         },
       }),
     );
-    const result = await tool.run({ tasks: TASKS }, ctx());
-    expect(result.status).toBe("ok");
+    const result = await tool.run({ tasks: TASKS }, ctx({ workingDir: dir, incognito }));
+    rmSync(dir, { recursive: true, force: true });
+    if (incognito) {
+      expect(result.status).toBe("ok");
+      expect(result.details).not.toHaveProperty("diffstats");
+      for (const row of result.details.tasks as WorkerTaskResult[]) expect(row).not.toHaveProperty("diffstats");
+      return;
+    }
+    expect(result.status).toBe(failed ? "error" : "ok");
+    if (failed) expect(result.details.outcome).toBe("all_failed");
     expect(result.details.diffstats).toEqual([
-      { path: "/repo/shared.ts", added: 5, removed: 3 },
-      { path: "/repo/one.md", added: 10, removed: 0 },
+      { path: "shared.ts", added: 5, removed: 3 },
+      { path: "one.md", added: 10, removed: 0 },
     ]);
     const rows = result.details.tasks as WorkerTaskResult[];
     expect(rows[0]?.diffstats).toEqual([
-      { path: "/repo/shared.ts", added: 3, removed: 1 },
-      { path: "/repo/one.md", added: 10, removed: 0 },
+      { path: "shared.ts", added: 3, removed: 1 },
+      { path: "one.md", added: 10, removed: 0 },
     ]);
     // The model reads the summary, never the list.
     expect(result.summary).not.toContain("diffstats");

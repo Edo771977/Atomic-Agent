@@ -265,4 +265,4 @@ The fork's shared core also carries original-project approval rules, request-bud
 
 B7b3 defers the external llama.cpp served-label import (#1562/#1563 and 81cd5a040). No new authenticated `/props` callback is wired. The candidate changes fusion-delegate and runtime catalog assembly, which overlap Fusion/C1 integration seams; the deferral changes no runner or subagent source. [Evidence](../../../docs/reviews/b7b3-external-llama.md).
 
-Worker write/edit counts describe observations, including changes made in place before a failed attempt. They do not prove delivery, review acceptance or candidate promotion. The HTTP stream does not expose a path list from tool-result JSON.
+Worker write/edit counts describe observations, including changes made in place before a failed attempt. They do not prove delivery, review acceptance or candidate promotion. Reports use bounded project-relative paths. Continuation requires the same session birth and working directory to recover these observations. The HTTP stream omits the path list. [Port scope and verification](../../../docs/reviews/w341-fusion-file-observations.md).

@@ -677,7 +677,8 @@ export async function runIsolatedWave(
     for (const raw of results) {
       const branch = lookup(raw.id);
       if (branch === undefined) {
-        out.push(raw);
+        const { diffstats: _unmapped, ...row } = raw;
+        out.push(row);
         continue;
       }
       const ws = branch.workspace;
@@ -685,7 +686,7 @@ export async function runIsolatedWave(
       // about to be removed. The changed-files list (ATO-1700) is set
       // again below from what the merge actually wrote.
       const { diffstats: workspaceStats, ...rest } = raw;
-      const row: WorkerTaskResult = {
+      let row: WorkerTaskResult = {
         ...rest,
         reply: rebaseText(raw.reply, [ws.dir], input.realDir),
         ...(raw.error === undefined
