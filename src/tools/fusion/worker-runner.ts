@@ -36,6 +36,7 @@ import {
 } from "./worker-prompt.js";
 import {
   WorkerRunCollector,
+  rerunWorkMs,
   WORKER_QUEUED_NOTE,
   TIMED_OUT_AFTER_RUN_NOTE,
   OUT_OF_STEPS_AFTER_RUN_NOTE,
@@ -323,6 +324,10 @@ const SERVED_EVENTS: ReadonlySet<string> = new Set([
   "tool_call_executed",
   "assistant_reply",
 ]);
+
+function showsService(event: AgentLoopEvent): boolean {
+  return event.type === "step_finished" || (event.type === "llm_event" && SERVED_EVENTS.has(event.event.type));
+}
 
 /**
  * How far above the configured default a single task may be sized by
@@ -1717,18 +1722,13 @@ async function runOneTask(
       eventHook: (event) => {
         // The first token — not `turn_started`, which fires before the
         // request is even sent — is what ends the queue wait.
-        if (event.type === "llm_event" && SERVED_EVENTS.has(event.event.type)) {
-          markServed();
-        }
+        if (showsService(event)) markServed();
         try {
           watchProbe.observe(event);
         } catch {
           // The watch's probe never takes the event hook (and with it
           // the worker) down.
         }
-        // Backstop for a provider that emits none of the above: by the
-        // time a step has finished, tokens demonstrably arrived.
-        if (event.type === "step_finished") markServed();
         if (event.type === "turn_started") announceStart();
         if (event.type === "step_finished") {
           // `step_finished`, not `step_started`: a started step is a
@@ -1987,6 +1987,10 @@ async function runOneTask(
     }
   }
   if (replaceAllowed && target !== undefined && pricing !== undefined) {
+    // The local result ended before permit reacquisition. Count each turn
+    // from first service to settlement, excluding any held local checks.
+    const localWork = servedAt === null ? 0 : Math.max(0, result.durationMs - (servedAt - startedAt) - heldMs);
+    let replacementServedAt: number | undefined;
     replacedByRerun = true;
     const replaceSession = deps.createEphemeralSession(
       {
@@ -2075,6 +2079,7 @@ async function runOneTask(
             capAbort.signal,
           ]),
           eventHook: (event) => {
+            if (replacementServedAt === undefined && showsService(event)) replacementServedAt = Date.now();
             markNoteRead(replaceSession.id, event);
             replaceCollector.observe(event);
             try {
@@ -2193,6 +2198,8 @@ async function runOneTask(
       const { usage: _replaceUsage, localTokens: _replaceTokens, ...row } = result;
       result = {
         ...row,
+        [rerunWorkMs]: localWork + (replacementServedAt === undefined ? 0 :
+          Math.max(0, row.durationMs - (replacementServedAt - startedAt))),
         escalationRerun: {
           providerId: target.providerId,
           model: reportedModel ?? target.pinModel ?? target.model,

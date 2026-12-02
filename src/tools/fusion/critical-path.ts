@@ -1,12 +1,13 @@
 /** Dependency-chain work, total worker work and estimated unused local slot
  * time over the observed dispatch window (ATO-1586). */
 import { formatEstimateMs } from "./worker-fit.js";
-import type { WorkerTaskResult } from "./worker-result.js";
+import { rerunWorkMs, type WorkerTaskResult } from "./worker-result.js";
 
-export type PathTask = Pick<WorkerTaskResult, "id" | "durationMs" | "queueWaitMs" | "queuedMs" | "heldMs">;
+export type PathTask = Pick<WorkerTaskResult, "id" | "durationMs" | "queueWaitMs" | "queuedMs" | "heldMs" | typeof rerunWorkMs>;
 
 /** The time a task spent working: its duration less provider queue and held checks. */
 export function workMs(task: PathTask): number {
+  if (task[rerunWorkMs] !== undefined) return task[rerunWorkMs];
   // Scheduler admission precedes durationMs. A never-served worker records the
   // whole duration as queuedMs; older rows only have the first-token wait.
   const queued = task.queuedMs ?? (task.queueWaitMs === null ? task.durationMs : task.queueWaitMs ?? 0);
