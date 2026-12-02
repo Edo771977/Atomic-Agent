@@ -395,7 +395,9 @@ W41.1 (upstream #1640, candidate awaiting independent review) imports both sourc
 
 ## Security and reliability
 
-The #1673 recipe base adds only local `recipe check|link` inspection utilities. It neither opens a handler/chat nor executes text, changes settings or grants trust. Agent tool children use supplied stdin/text links; arbitrary file inputs remain operator-only because this CLI has no inherited read-scope/input capability. #351 attestation remains before dispatch. Real file reads are descriptor-checked and capped at 32 KiB plus one overflow byte; stdin also has a ten-second completion bound. `scanId` is a content identifier, never approval. #1810/#1919 remain separate follow-ups. [Review](../reviews/recipes-1673-base.md).
+The #1673 recipe base adds only local `recipe check|link` inspection utilities. It neither opens a handler/chat nor executes text, changes settings or grants trust. Agent tool children use supplied stdin/text links; arbitrary file inputs remain operator-only because this CLI has no inherited read-scope/input capability. #351 attestation remains before dispatch. Real file reads are descriptor-checked and capped at 32 KiB plus one overflow byte; stdin also has a ten-second completion bound. `scanId` is a content identifier, never approval. [Review](../reviews/recipes-1673-base.md).
+
+W8.2 and W8.3 extend local recipe inspection to recognize additional host, installer and pipe patterns. The same rules also inspect defaults in the rendered prompt. Runtime permission checks and the bounded CLI reader retain their existing behavior. [Sources and verification](../reviews/w82-w83-recipe-check.md).
 
 W33.2 ports the four credential-inventory changes in upstream #1925. The shared read guard covers the serve owner key in the state directory, named and launch token digests, and MCP OAuth entries. Code search, rewrite previews, code maps and grep check their effective root, including the working directory when omitted. Padded path operands are checked under both spellings in the fork's worker and session read scopes. [State credential inventory](../../src/http/README.md#named-http-tokens).
 
