@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { stagePlacementBackend } from "../core/core-moe-backend.fixtures.js";
 import * as config from "../../config/index.js";
 import { probeConfiguredMachine } from "../model-upgrade-runner.js";
+import { decideModelUpgrade, recommendModelTiers } from "../catalog/model-upgrade.js";
 import { quantFitFor } from "../catalog/quant-fit.js";
 import { describe, expect, it, vi } from "vitest";
 
@@ -169,5 +170,31 @@ it("recommends expert placement only on the device the configured launch selects
     expect((await measure("CUDA1", [1, 1])).expertMemory?.gpuGb).toBe(7500 * 1024 ** 2 / GB);
     expect((await measure("CUDA0,CUDA1", [1, 1])).expertMemory).toBeUndefined();
     expect(listDevices).toHaveBeenCalledTimes(4);
+  } finally { configured.mockRestore(); rmSync(dataDir, { recursive: true, force: true }); }
+});
+
+it.each([undefined, "off", "auto"] as const)("retains the ordinary recommendation and upgrade under tensor split (cpuMoe=%s)", async cpuMoe => {
+  const devices = [
+    { id: "CUDA0", description: "NVIDIA RTX 4080", totalMemMiB: 16000, freeMemMiB: 8000 },
+    { id: "CUDA1", description: "NVIDIA RTX 4060", totalMemMiB: 8000, freeMemMiB: 7500 },
+  ];
+  const base = config.getConfig();
+  const configured = vi.spyOn(config, "getConfig");
+  const dataDir = mkdtempSync(join(tmpdir(), "moe-upgrade-"));
+  try {
+    stagePlacementBackend(dataDir);
+    configured.mockReturnValue({ ...base, paths: { ...base.paths, localModelsDataDir: dataDir },
+      localModels: { ...base.localModels, mode: "managed", managed: { ...base.localModels.managed,
+        engine: "atomic-core", cpuMoe, device: "auto", tensorSplit: [1, 1] } },
+    });
+    const machine = await probeConfiguredMachine(input => probeMachineForModels({
+      ...input, platform: "linux", freeRamBytes: 32 * GB, totalRamBytes: 64 * 1024 ** 3,
+      freeDiskBytes: async () => 200 * GB, listDevices: async () => ({ devices, error: null }),
+    }));
+    expect(machine.expertMemory).toBeUndefined();
+    expect(recommendModelTiers(machine, { expertsInRam: true }).quality?.id).toBe("gemma-4-26b-a4b");
+    expect(decideModelUpgrade({ machine, activeModelId: null, downloadedIds: [], managed: true, cloudActive: false }))
+      .toMatchObject({ action: "download", model: { id: "gemma-4-26b-a4b", fileSizeGb: 14.25 } });
+    expect(machine.gpuBudgetGb).toBe(16.777216);
   } finally { configured.mockRestore(); rmSync(dataDir, { recursive: true, force: true }); }
 });

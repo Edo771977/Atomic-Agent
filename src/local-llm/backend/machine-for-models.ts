@@ -105,16 +105,18 @@ export async function probeMachineForModels(
     }),
   );
   if (probe.error === null) {
-    // Reuse the launch resolver on this exact device table. An automatic tensor
-    // split has no single device whose headroom can support a placement claim.
-    const target = await resolveManagedDevice(backend?.binary ?? "", input.configuredDevice, {
-      multiGpu: input.multiGpu, listDevices: async () => probe.devices,
+    const budget = resolveGpuBudgetGb({
+      platform, totalRamBytes, devices: probe.devices, configuredDevice: input.configuredDevice,
     });
-    const budget = target ? resolveGpuBudgetGb({
-      platform, totalRamBytes, devices: probe.devices, configuredDevice: target,
-    }) : null;
-    const cpuOnly = pickBestDevice(probe.devices) === null;
-    const gpu = probe.devices.find(d => d.id === target);
+    const bestId = pickBestDevice(probe.devices);
+    const cpuOnly = bestId === null;
+    const capacityDevice = input.configuredDevice && input.configuredDevice !== "auto" ? input.configuredDevice : bestId;
+    // The catalog uses installed capacity for its ordinary picks. Only expert
+    // placement requires current headroom on one device actually pinned by the launch.
+    const placementDevice = identity && backend ? await resolveManagedDevice(backend.binary, input.configuredDevice, {
+      multiGpu: input.multiGpu, listDevices: async () => probe.devices,
+    }) : undefined;
+    const gpu = probe.devices.find(d => d.id === placementDevice);
     const freeRam = input.freeRamBytes ?? freemem();
     const expertMemory = identity && gpu && !sharesSystemMemory(gpu) && gpu.freeMemMiB > 0 && gpu.totalMemMiB >= gpu.freeMemMiB &&
       Number.isFinite(freeRam) && freeRam > 0 && cpuMoeBackendIdentity(input.dataDir) === identity
@@ -127,7 +129,7 @@ export async function probeMachineForModels(
       cpuOnly,
       bandwidth: estimateMemoryBandwidth({
         platform,
-        gpuDescription: probe.devices.find((d) => d.id === target)?.description,
+        gpuDescription: probe.devices.find((d) => d.id === capacityDevice)?.description,
         hasGpu: !cpuOnly && budget !== null,
       }),
     };
