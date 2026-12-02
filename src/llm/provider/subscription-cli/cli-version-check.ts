@@ -55,6 +55,26 @@ export function parseCliVersion(text: string): string | null {
   return match ? `${match[1]}.${match[2]}.${match[3]}` : null;
 }
 
+const CLAUDE_VERSION_LINE = /^(\d+\.\d+\.\d+)(?:[-+][0-9A-Za-z.+-]+)?[ \t]+\(Claude Code\)$/;
+const CODEX_VERSION_LINE = /^codex-cli[ \t]+(\d+\.\d+\.\d+)(?:[-+][0-9A-Za-z.+-]+)?$/;
+
+function isNoticeVersion(value: unknown): value is string {
+  return typeof value === "string" && value === value.trim() && /^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(value);
+}
+
+/** Ignore launcher prose and abstain if the adapter identifies conflicting versions. */
+function parseAdapterVersion(cli: SubscriptionCliName, output: string): string | undefined {
+  const pattern = cli === "claude" ? CLAUDE_VERSION_LINE : CODEX_VERSION_LINE;
+  let version: string | undefined;
+  for (const line of output.split(/\r?\n/)) {
+    const matched = pattern.exec(line.trim())?.[1];
+    if (matched === undefined) continue;
+    if (!isNoticeVersion(matched) || (version !== undefined && version !== matched)) return undefined;
+    version = matched;
+  }
+  return version;
+}
+
 /** Negative when `a` is older than `b`, 0 when equal, positive when newer. */
 export function compareCliVersions(a: string, b: string): number {
   const pa = a.split(".").map(Number);
@@ -100,6 +120,8 @@ export interface CliVersionVerdict {
   outdated: boolean;
   /** The outdated sentence, or null when there is nothing to say. */
   message: string | null;
+  /** Bounded older version from a recognizable adapter line, only for the chat notice. */
+  outdatedNoticeVersion?: string;
 }
 
 export interface CliVersionCheckInput {
@@ -175,14 +197,18 @@ async function readVerdict(input: CliVersionCheckInput): Promise<CliVersionVerdi
       capped,
     ]);
     if (outcome === null) return unknown;
-    const version = parseCliVersion(`${outcome.stdout}\n${outcome.stderr}`);
+    const output = `${outcome.stdout}\n${outcome.stderr}`;
+    const version = parseCliVersion(output);
     if (version === null) return unknown;
     const outdated = compareCliVersions(version, minimum) < 0;
+    const adapterVersion = parseAdapterVersion(input.cli, output);
     return {
       version,
       minimum,
       outdated,
       message: outdated ? outdatedCliMessage(input.cli, input.productName, version, minimum) : null,
+      ...(adapterVersion === undefined || compareCliVersions(adapterVersion, minimum) >= 0
+        ? {} : { outdatedNoticeVersion: adapterVersion }),
     };
   } catch {
     return unknown;
@@ -192,16 +218,15 @@ async function readVerdict(input: CliVersionCheckInput): Promise<CliVersionVerdi
 }
 
 /**
- * ATO-2523: the `cliOutdated` mark a completion carries when the verdict
- * says the CLI is too old, or null. The agent loop says it once per
- * session; a CLI new enough, or one whose version was not read, says nothing.
+ * ATO-2523: the chat mark requires an identified older adapter version.
+ * The legacy verdict still controls the existing notice and failure hint.
  */
 export function cliOutdatedMark(
   verdict: CliVersionVerdict | null,
   cli: SubscriptionCliName,
   platform: NodeJS.Platform = process.platform,
 ): CliOutdated | null {
-  return verdict?.outdated ? cliOutdatedForVersion(cli, verdict.version, platform) : null;
+  return cliOutdatedForVersion(cli, verdict?.outdatedNoticeVersion, platform);
 }
 
 /** Project only bounded version evidence and fixed, platform-specific advice. */
@@ -211,8 +236,7 @@ export function cliOutdatedForVersion(
   platform: NodeJS.Platform = process.platform,
 ): CliOutdated | null {
   if (cli !== "claude" && cli !== "codex") return null;
-  if (typeof version !== "string" || version !== version.trim() ||
-      !/^\d{1,6}\.\d{1,6}\.\d{1,6}$/.test(version)) return null;
+  if (!isNoticeVersion(version)) return null;
   const minimum = minimumCliVersion(cli, platform);
   if (compareCliVersions(version, minimum) >= 0) return null;
   return {

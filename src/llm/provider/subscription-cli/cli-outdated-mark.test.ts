@@ -22,6 +22,7 @@ const outdated: CliVersionVerdict = {
   version: "2.1.0",
   minimum: "2.1.22",
   outdated: true,
+  outdatedNoticeVersion: "2.1.0",
   message: "Claude Code 2.1.0 is older than 2.1.22, the oldest version Atomic Agent works with. Update it with `claude update`, then retry.",
 };
 const current: CliVersionVerdict = { version: "2.1.300", minimum: "2.1.22", outdated: false, message: null };
@@ -143,5 +144,39 @@ describe("the outdated notice uses the executed CLI selection", () => {
     expect(inference).toMatchObject(launch);
     expect(done.cliOutdated).toEqual({cli:"claude",productName:"Claude Code",version:"2.1.0",
       minimum:"2.1.22",updateCommands:["claude update"]});
+  });
+});
+
+describe("adapter evidence for the outdated notice", () => {
+  it.each([
+    { name:"old launcher and current Claude", cli:"claude", stdout:"launcher 0.1.0\n2.1.300 (Claude Code)", stderr:"", legacy:"0.1.0", notice:null },
+    { name:"current launcher and old Claude", cli:"claude", stdout:"launcher 89.2.0", stderr:"2.1.0 (Claude Code)\r\n", legacy:"89.2.0", notice:"2.1.0" },
+    { name:"old canonical Claude", cli:"claude", stdout:"2.1.0 (Claude Code)", stderr:"", legacy:"2.1.0", notice:"2.1.0" },
+    { name:"old canonical Codex", cli:"codex", stdout:"codex-cli 0.121.0", stderr:"", legacy:"0.121.0", notice:"0.121.0" },
+    { name:"old canonical Codex prerelease", cli:"codex", stdout:"codex-cli 0.121.0-beta.1", stderr:"", legacy:"0.121.0", notice:"0.121.0" },
+    { name:"conflicting canonical Claude", cli:"claude", stdout:"2.1.0 (Claude Code)", stderr:"2.1.300 (Claude Code)", legacy:"2.1.0", notice:null },
+    { name:"same canonical Codex in both streams", cli:"codex", stdout:"codex-cli 0.121.0", stderr:"codex-cli 0.121.0", legacy:"0.121.0", notice:"0.121.0" },
+    { name:"launcher only", cli:"claude", stdout:"launcher 0.1.0", stderr:"", legacy:"0.1.0", notice:null },
+    { name:"foreign adapter only", cli:"codex", stdout:"2.1.0 (Claude Code)", stderr:"launcher 0.1.0", legacy:"2.1.0", notice:null },
+    { name:"version on a decorated log line", cli:"codex", stdout:"[launcher] codex-cli 0.121.0", stderr:"", legacy:"0.121.0", notice:null },
+  ] as const)("projects $name without changing the legacy verdict", async ({name,cli,stdout,stderr,legacy,notice}) => {
+    const verdict = await checkCliVersionOnce({
+      cli,
+      productName: cli === "claude" ? "Claude Code" : "Codex",
+      binary: name,
+      cwd: "/synthetic-project",
+      run: async () => ({...answer(stdout), stderr}),
+      installHint:"fixture", authHint:"fixture", stripEnv:[], platform:"win32",
+    });
+    expect(verdict.version).toBe(legacy);
+    const mark = cliOutdatedMark(verdict,cli,"win32");
+    expect(mark?.version ?? null).toBe(notice);
+    if (mark !== null) {
+      expect(mark).toEqual({cli,version:notice,
+        productName: cli === "claude" ? "Claude Code" : "Codex",
+        minimum: cli === "claude" ? "2.1.22" : "0.122.0",
+        updateCommands: cli === "claude" ? ["claude update"] : ["npm install -g @openai/codex@latest"],
+      });
+    }
   });
 });
