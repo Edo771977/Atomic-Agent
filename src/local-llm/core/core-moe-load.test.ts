@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { stagePlacementBackend } from "./core-moe-backend.fixtures.js";
 import { mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -7,9 +7,9 @@ import { getLocalModelDef } from "../catalog/models-catalog.js";
 import { encodeSyntheticGguf } from "../catalog/gguf-metadata.fixtures.js";
 import { resolveModelFilePath } from "../backend-paths.js";
 import { startDaemon } from "../server/daemon-lifecycle.js";
-import { cpuMoeBackendIdentity, installedPlacementBuild } from "./core-moe-backend.js";
+import { cpuMoeBackendIdentity } from "./core-moe-backend.js";
 import { loadCoreSession } from "./core-sessions.js";
-import { CORE_VERSION, coreBinary, coreVersionDir, coreRoot } from "./core-state.js";
+import { CORE_VERSION, coreVersionDir, coreRoot } from "./core-state.js";
 
 const stubs = vi.hoisted(() => ({ withCoreClient: vi.fn(), pending: vi.fn(), connect: vi.fn() }));
 vi.mock("./core-client.js", async (original) => ({
@@ -32,19 +32,7 @@ let dataDir: string;
 let modelPath: string;
 const binaryName = process.platform === "win32" ? "llama-server.exe" : "llama-server";
 function stage(version: string = CORE_VERSION, variant = "local-cuda", verified = true) {
-  const versionDir = coreVersionDir(dataDir, version);
-  const binary = join(versionDir, "data", "llamacpp", "backends", "b9001", variant, "build", "bin", binaryName);
-  mkdirSync(dirname(binary), { recursive: true });
-  writeFileSync(binary, "inert synthetic bytes, not a backend build");
-  const coreData = "synthetic controller fixture";
-  writeFileSync(coreBinary(dataDir, version), coreData);
-  writeFileSync(join(versionDir, "verified.json"), JSON.stringify({
-    version, sha256: createHash("sha256").update(coreData).digest("hex"),
-  }));
-  writeFileSync(join(versionDir, "backend.json"), JSON.stringify({
-    coreVersion: version, provider: "llamacpp", binary,
-    version: "b9001", backend: variant, ...(verified ? { placementBuild: installedPlacementBuild(binary) } : {}), installedAt: "2026-11-01T00:00:00Z",
-  }));
+  stagePlacementBackend(dataDir, version, variant, verified);
 }
 
 beforeEach(() => {
