@@ -520,6 +520,8 @@ export const deferredFiles = [
   // Windows gate, so deferred until a Windows run promotes them.
   'src/tools/fusion/contract-example.test.ts',
   'src/tools/fusion/contract-waves-provided.test.ts',
+  'src/tools/fusion/critical-path-fork.test.ts',
+  'src/tools/fusion/critical-path.test.ts',
   'src/tools/fusion/outcome-journal.test.ts',
   'src/tools/fusion/outcome-summary.test.ts',
   'src/tools/fusion/worker-files-written.test.ts',

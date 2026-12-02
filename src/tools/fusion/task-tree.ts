@@ -463,6 +463,8 @@ const PROPOSING_STATUSES: ReadonlySet<WorkerTaskStatus> = new Set([
 ]);
 
 export interface ExpandSplitsDeps {
+  /** Optional timing observer for the child dependency graph and its join. */
+  observeSplit?: (parent: string, children: readonly string[], dependencies: ReadonlyMap<string, readonly string[]>) => () => void;
   tree: TaskTreeState;
   workingDir: string;
   /** The fan-out's own contract; its `inputs` stay protected for every child. */
@@ -619,6 +621,7 @@ async function runChildTasks(
     children.map((t) => t.id),
     contract,
   );
+  const finishTiming = deps.observeSplit?.(parent.id, children.map(child => child.id), plan.dependencies);
   const finished = new Map<string, WorkerTaskResult>();
   const warnings: string[] = plan.cycle === undefined ? [] : [plan.cycle];
   for (const wave of plan.waves) {
@@ -634,6 +637,7 @@ async function runChildTasks(
     const expanded = await expandSplits(waveTasks, ran, deps);
     for (const r of expanded) finished.set(r.id, r);
   }
+  finishTiming?.();
   let rows = children.flatMap((t) => {
     const r = finished.get(t.id);
     return r === undefined ? [] : [r];
