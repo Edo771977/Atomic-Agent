@@ -112,6 +112,9 @@ export function applyMigrations(db: TaskDatabaseLike): void {
   }
   if (current < 5) {
     db.exec(TASK_BOARD_EXECUTION_SCHEMA);
+    db.prepare("SELECT task_id, task_created_at, session_id, birth_id, valid FROM task_board_execution");
+    db.prepare("SELECT task_id, depends_on, depends_on_created_at, valid FROM task_board_deps");
+    db.prepare("SELECT task_id, started_at, attempts FROM task_board_claim_tickets");
   }
   if (current === TASK_SCHEMA_VERSION) return;
   db.prepare(

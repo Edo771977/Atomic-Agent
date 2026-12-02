@@ -209,3 +209,39 @@ it("keeps an unbound card outside dependency scope without consulting any defaul
     expect(boardSessionIdentity).not.toHaveBeenCalled();
   } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+it("lets scoped administrators edit and read dependencies without changing the queue status", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "board-http-dependencies-"));
+  const store = new TaskStore({ dbFile: join(dir, "tasks.sqlite"),
+    boardSessionIdentity: () => ({ birthId: "birth", incognito: false }) });
+  try {
+    const create = (sessionId: string) => store.create({
+      sessionId, userMessage: "fixture", origin: "http", maxAttempts: 1,
+    });
+    const first = create("chat");
+    const next = create("chat");
+    const foreign = create("foreign");
+    const context = {
+      apiKey: "fixture", caller: { role: "admin" }, stillAuthorized: () => true,
+      params: { id: next.id },
+      runtime: { config: { tasks: { enabled: true } }, taskStore: store, sessionStore: { load: () => ({}) } },
+    };
+    const edit = async (value: string[]) => {
+      const out = response();
+      await createUpdateTaskBoardCardHandler()(bodyRequest({ dependsOn: value }) as never, out.asResponse, context as never);
+      return out;
+    };
+    const read = async (ctx = context) => {
+      const out = response();
+      await createTaskBoardDependenciesHandler()({} as never, out.asResponse, ctx as never);
+      return out;
+    };
+    expect((await edit([first.id])).writeHead).toHaveBeenCalledWith(200, expect.any(Object));
+    expect((await edit([foreign.id])).writeHead).toHaveBeenCalledWith(400, expect.any(Object));
+    expect((await read({ ...context, stillAuthorized: () => false })).writeHead)
+      .toHaveBeenCalledWith(403, expect.any(Object));
+    expect(JSON.parse((await read()).end.mock.calls[0]![0])).toEqual({ dependsOn: [first.id], waiting: true });
+    expect(store.get(next.id)?.status).toBe("pending");
+    expect(store.markRunning(next.id)).toBeNull();
+  } finally { store.close(); rmSync(dir, { recursive: true, force: true }); }
+});

@@ -973,7 +973,8 @@ export class TaskStore {
       if (plan === null) return { dependsOn: [], waiting: false };
       if (!sameBoardTarget(plan, current)) return { dependsOn: [], waiting: true };
       const edges = this.boardDeps.edges(id);
-      const dependsOn = edges.flatMap(({ id, createdAt }) => {
+      const dependsOn = edges.flatMap(({ id, createdAt, valid }) => {
+        if (valid !== 1) return [];
         const dependency = this.get(id);
         return dependency?.createdAt === createdAt &&
           this.scopedDependency(dependency, current, allows) ? [id] : [];

@@ -105,6 +105,10 @@ describe("TaskStore card dependencies", () => {
     finally { other.close(); }
     expect(store.boardDependencies(next.id, allow)).toEqual({ dependsOn: [], waiting: true });
     expect(store.markRunning(next.id)).toBeNull();
+    store.create({ id: first.id, sessionId: "chat", userMessage: "replacement", origin: "cli", maxAttempts: 1 }, first.createdAt);
+    store.markRunning(first.id);
+    store.markCompleted(first.id);
+    expect(store.markRunning(next.id)).toBeNull();
   });
 
   it("rejects a guard from a replaced birth", () => {
@@ -116,6 +120,23 @@ describe("TaskStore card dependencies", () => {
     birthId = "birth-new";
     expect(store.markRunning(next.id)).toBeNull();
     expect(store.boardDependencies(next.id, allow)).toEqual({ dependsOn: [], waiting: true });
+  });
+
+  it("requires a fresh human edit after rebinding a dependent away and back", () => {
+    const first = create();
+    const next = create();
+    depends(next.id, [first.id]);
+    store.markRunning(first.id);
+    store.markCompleted(first.id);
+    const connection = new Database(dbFile);
+    try {
+      const rebind = connection.prepare("UPDATE tasks SET session_id = ? WHERE id = ?");
+      rebind.run("other", next.id);
+      rebind.run("chat", next.id);
+    } finally { connection.close(); }
+    expect(store.markRunning(next.id)).toBeNull();
+    depends(next.id, [first.id]);
+    expect(store.markRunning(next.id)?.status).toBe("running");
   });
 
   it("gives eligible cards the scheduler and drain slots ahead of waiting and stale-birth cards", () => {
