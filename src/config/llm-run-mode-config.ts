@@ -217,15 +217,14 @@ export type UserLlmFusionConfig = {
    */
   autoReplan?: number;
   /**
-   * Models by role (ATO-943): each names a configured provider, the same
-   * shape as `escalationProvider`. A provider entry serves one model, so
-   * a role's model IS its provider entry (two cloud models = two
-   * entries). The planner tags a task with `role` (or names one of these
-   * models in `model`) and that task runs there; a task with neither runs
-   * on the worker leg, as before. `review` is also the judge's model when
-   * `judgeProvider` is unset. `plan` is listed to the planner and usable
-   * by a task, but does not switch the orchestrator itself (that stays
-   * `orchestratorProvider`). Unset: every task runs on the worker leg.
+   * Maps each Fusion role to a configured provider. Roles can share a
+   * provider and select different models with `roleModels`. A llama-server
+   * provider uses its loaded model.
+   *
+   * The planner can specify a role or an allowed model on a task. Tasks
+   * with neither use the worker leg. The review role supplies the judge
+   * model when `judgeProvider` is unset. The plan role is available to
+   * tasks. The orchestrator uses `orchestratorProvider`.
    */
   roles?: FusionRoleProviders;
   /**
