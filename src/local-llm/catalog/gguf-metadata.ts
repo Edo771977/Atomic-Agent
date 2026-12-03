@@ -433,26 +433,31 @@ export function readGgufMetadataSync(
   path: string,
   options: ReadGgufMetadataOptions = {},
 ): GgufMetadata {
-  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const fd = openSync(path, "r");
   try {
-    const chunks: Buffer[] = [];
-    let total = 0;
-    const chunkSize = 1024 * 1024;
-    while (total < maxBytes) {
-      const want = Math.min(chunkSize, maxBytes - total);
-      const chunk = Buffer.alloc(want);
-      const bytesRead = readSync(fd, chunk, 0, want, total);
-      if (bytesRead === 0) break;
-      chunks.push(chunk.subarray(0, bytesRead));
-      total += bytesRead;
-      const parsed = parseGgufHeader(Buffer.concat(chunks), options);
-      if (!parsed.truncated || bytesRead < want) return parsed;
-    }
-    return parseGgufHeader(Buffer.concat(chunks), options);
+    return readGgufMetadataFromFd(fd, options);
   } finally {
     closeSync(fd);
   }
+}
+
+/** Read a bounded header from a descriptor already opened and verified by the caller. */
+export function readGgufMetadataFromFd(fd: number, options: ReadGgufMetadataOptions = {}): GgufMetadata {
+  const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const chunks: Buffer[] = [];
+  let total = 0;
+  const chunkSize = 1024 * 1024;
+  while (total < maxBytes) {
+    const want = Math.min(chunkSize, maxBytes - total);
+    const chunk = Buffer.alloc(want);
+    const bytesRead = readSync(fd, chunk, 0, want, total);
+    if (bytesRead === 0) break;
+    chunks.push(chunk.subarray(0, bytesRead));
+    total += bytesRead;
+    const parsed = parseGgufHeader(Buffer.concat(chunks), options);
+    if (!parsed.truncated || bytesRead < want) return parsed;
+  }
+  return parseGgufHeader(Buffer.concat(chunks), options);
 }
 
 /**

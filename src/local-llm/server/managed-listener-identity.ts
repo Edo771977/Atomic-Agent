@@ -2,6 +2,7 @@ import { readFileSync, realpathSync } from "node:fs";
 import { resolveEmbeddingPidFilePath, resolvePidFilePath } from "../backend-paths.js";
 import { coreSessionPath, readCoreJson, type CoreSessionRecord } from "../core/core-state.js";
 import { findRegisteredEnginePortHolder, judgeEnginePid, ownedEngineChild, readEngineIdentity, readRecordedEnginePid } from "./engine-pid-identity.js";
+import type { ManagedSamplingBinding } from "../catalog/gguf-sampling.js";
 import { withinStopDeadline, remainingStopMs } from "./engine-stop-budget.js";
 
 function samePath(a: string, b: string): boolean {
@@ -18,6 +19,7 @@ export async function managedListenerAllowsCredentials(
   port: number,
   signal?: AbortSignal,
   expectedCore?: CoreSessionRecord,
+  onVerifiedCoreChat?: (binding: ManagedSamplingBinding) => void,
 ): Promise<boolean> {
   signal?.throwIfAborted();
   const deadline = Date.now() + 3000;
@@ -51,6 +53,12 @@ export async function managedListenerAllowsCredentials(
       }
       if (child && ownedEngineChild(pidPath, holder.pid) !== child) return false;
       signal?.throwIfAborted();
+      if (onVerifiedCoreChat && holder.coreManaged && role === "chat") {
+        const core = fresh as CoreSessionRecord;
+        if (core.is_embedding === false && typeof core.model_id === "string" && typeof core.model_path === "string") {
+          onVerifiedCoreChat({ modelId: core.model_id, modelPath: core.model_path });
+        }
+      }
       return true;
     }
     return false;
