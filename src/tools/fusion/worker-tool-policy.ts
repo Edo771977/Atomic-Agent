@@ -32,6 +32,7 @@ import { PROFILE_ALWAYS_ALLOWED } from "../../agent-profiles/profile-tools.js";
  */
 export const WORKER_EXCLUDED_TOOLS: ReadonlySet<string> = new Set([
   "fusion.delegate",
+  "research.deep",
   "finish",
   "tasks.schedule",
   "tasks.cron",

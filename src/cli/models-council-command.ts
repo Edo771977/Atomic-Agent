@@ -31,7 +31,7 @@ import {
   CouncilAdmissionError,
   councilLeg,
   councilLegPrice,
-} from "./models-council-admission.js";
+} from "../runtime/auxiliary-model-admission.js";
 import type { ModelsBenchDeps } from "./models-toolcall-bench.js";
 
 const MAX_QUESTION_CHARS = 8_000;

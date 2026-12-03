@@ -1,3 +1,5 @@
+import { buildResearchDeepTool } from "../../tools/research/research-deep-tool.js";
+import { prepareResearchModel } from "../research-model-admission.js";
 import { join } from "node:path";
 import { isWorkerVisibleTool } from "../../tools/fusion/worker-tool-policy.js";
 import type { AtomicAgentConfig } from "../../config/index.js";
@@ -895,6 +897,7 @@ export async function connectRuntimeMcpCatalog(input: {
 
 export function registerRuntimeFusionAndReadScope(input: {
   config: AtomicAgentConfig;
+  verifyResearchOwner?: Parameters<typeof buildResearchDeepTool>[0]["verifyOwner"];
   toolRegistry: ToolRegistry;
   runTurn: FusionDelegateDeps["runTurn"];
   createEphemeralSession: FusionDelegateDeps["createEphemeralSession"];
@@ -1382,6 +1385,14 @@ export function registerRuntimeFusionAndReadScope(input: {
   })) {
     toolRegistry.register(tool);
   }
+  const verifyResearchOwner = input.verifyResearchOwner ?? (() => { throw new Error("Research session verification is unavailable."); });
+  toolRegistry.register(buildResearchDeepTool({
+    ...dangerous,
+    sources: toolRegistry,
+    trustConfigPaths: getTrustConfigPaths(config.paths),
+    verifyOwner: verifyResearchOwner,
+    prepareModel: prepareResearchModel(providerRegistry, verifyResearchOwner, dailySpendLimit?.budget),
+  }));
   // Issue #111: the director's backlog proposals, mounted with the project tools.
   toolRegistry.register(buildProjectBacklogTool());
   toolRegistry.register(buildProjectLessonTool({ ...dangerous, trustConfigPaths: getTrustConfigPaths(config.paths) }));

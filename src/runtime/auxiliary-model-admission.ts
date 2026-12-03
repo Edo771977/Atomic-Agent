@@ -10,14 +10,14 @@ import type { LlmProviderConfigEntry, ResolvedLlmConfig } from "../llm/provider/
 import { isLoopbackHost, isOfflineNetwork } from "../llm/offline-network.js";
 import { assertProviderAllowed, hasProjectConstraints, providerEndpointOf } from "../llm/provider-policy.js";
 import { isPrivacyShieldEnabledForRequest, withFreshPrivacyVault } from "../privacy/index.js";
-import { verifiablePricing, verifiedAdmissionPricing } from "../runtime/link-spend-billing.js";
+import { verifiablePricing, verifiedAdmissionPricing } from "./link-spend-billing.js";
 import { COUNCIL_MAX_PROMPT_CHARS, councilMaximumInputTokens, type CouncilCall, type CouncilPrice } from "../llm/toolcall-bench/index.js";
-import { createRequestBudgetScope } from "../runtime/request-budget.js";
-import { resolveModelPricingFor } from "../runtime/resolve-model-pricing.js";
-import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
+import { createRequestBudgetScope } from "./request-budget.js";
+import { resolveModelPricingFor } from "./resolve-model-pricing.js";
+import { runtimeKnownSecrets } from "./runtime-known-secrets.js";
 import type { FusionTurnBudget } from "../tools/fusion/turn-budget.js";
 import { TurnBudgetExhaustedError } from "../llm/reliability/turn-budget-error.js";
-import type { ModelSpec } from "./models-bench-providers.js";
+import type { DailySpendBudget } from "./daily-spend-budget.js";
 
 const MAX_CALL_MS = 30_000;
 export const COUNCIL_BUDGET_OWNER = "models-council";
@@ -30,7 +30,7 @@ interface CouncilLeg {
   url: string;
 }
 
-export function councilLeg(config: AtomicAgentConfig, llm: ResolvedLlmConfig, spec: ModelSpec): CouncilLeg {
+export function councilLeg(config: AtomicAgentConfig, llm: ResolvedLlmConfig, spec: { providerId: string; model?: string }): CouncilLeg {
   const entry = llm.providers.find(item => item.id === spec.providerId);
   if (!entry || !spec.model || (entry.kind !== "openai-compatible" && entry.kind !== "anthropic")) {
     throw new CouncilAdmissionError("Council needs an explicit OpenAI-compatible or Anthropic HTTP model.");
@@ -106,10 +106,12 @@ export async function completeCouncil(
   provider: LlmProvider,
   call: CouncilCall,
   signal: AbortSignal,
+  options: { dailyBudget?: DailySpendBudget; verifyOwner?: () => void } = {},
 ): Promise<string> {
   const callSignal = AbortSignal.any([signal, AbortSignal.timeout(MAX_CALL_MS)]);
   const beforeSend = () => {
     callSignal.throwIfAborted();
+    options.verifyOwner?.();
     attestCouncilHandle(leg, provider);
     assertCouncilEndpoint(config, leg.entry, leg.url);
   };
@@ -120,7 +122,7 @@ export async function completeCouncil(
     ...(call.temperature === undefined ? {} : { temperature: call.temperature }),
   };
   let attempted = false;
-  const scope = createRequestBudgetScope(budget, request, provider, leg.entry, leg.model, undefined, {
+  const scope = createRequestBudgetScope(budget, request, provider, leg.entry, leg.model, options.dailyBudget, {
     minimumInputTokens: leg.model.contextWindow,
     maximumInputTokens: councilMaximumInputTokens(call.stage, call.prompt.length, leg.model.contextWindow),
   });

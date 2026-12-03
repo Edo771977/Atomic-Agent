@@ -127,6 +127,26 @@ function docsSite(): Record<string, FakeResponse> {
 }
 
 describe("os.web.crawl", () => {
+  it("passes structured evidence to a host consumer without adding body text to public details", async () => {
+    const site = fakeSite({
+      [`${O}/robots.txt`]: { status: 200, contentType: "text/plain", body: "User-agent: *\nAllow: /" },
+      [`${O}/guide/`]: { status: 200, body: html("Guide", []) },
+    });
+    const pages: unknown[] = [];
+    const context = {
+      ...ctx(),
+      maskToolOutput: (text: string) => text.replace(/Guide/g, "Public guide"),
+      collectCrawlEvidence: (page: unknown) => pages.push(page),
+    };
+    const result = await tool(site).run({ url: `${O}/guide/`, maxPages: 1, maxDepth: 0, useSitemap: false }, context);
+    expect(result.status).toBe("ok");
+    expect(pages).toEqual([expect.objectContaining({
+      url: `${O}/guide/`, title: "Public guide", text: expect.stringContaining("Readable text about Public guide"),
+    })]);
+    expect(result.details.pages).toEqual([expect.not.objectContaining({ text: expect.anything() })]);
+    expect(site.requests).toEqual([`${O}/robots.txt`, `${O}/guide/`]);
+  });
+
   it("reads same-site links breadth first, adds sitemap pages, skips robots-blocked and off-site URLs", async () => {
     const site = fakeSite(docsSite());
     const result = await tool(site).run({ url: `${O}/guide/` }, ctx());

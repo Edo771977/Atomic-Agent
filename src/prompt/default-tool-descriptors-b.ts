@@ -1,3 +1,4 @@
+import { RESEARCH_DEEP_DESCRIPTOR } from "../tools/research/research-contract.js";
 import type { ToolDescriptor } from "./stable-prefix.js";
 import { SCREEN_TOOL_DESCRIPTORS } from "./screen-tool-descriptors.js";
 import { OS_FS_CODE_MAP_CONTRACT } from "../tools/os/code-map/code-map-contract.js";
@@ -410,6 +411,7 @@ export const DEFAULT_TOOL_DESCRIPTORS_B: readonly ToolDescriptor[] = [
       "Syntax-check files, one checker per file by extension (.js/.json in-process then node --check, .ts via the project's tsc, .py, .sh, .html inline scripts + a warning for content after </html>, .css braces, .go/.rb/.php/.lua/.zsh via their own parse-only tool when installed). Read-only. Reports a file with no checker as unchecked, never as passing.",
     argsSchema: "{ files: string[] }",
   },
+  RESEARCH_DEEP_DESCRIPTOR,
   {
     // Frequent tier for the same reason, and with an example: the
     // runtime failures no syntax check sees (a throw on load, a dead

@@ -34,16 +34,17 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
   if (fullCatalog) {
     registry.unregister(toolName);
     for (const descriptor of DEFAULT_TOOL_DESCRIPTORS) registry.register({ name: descriptor.name, description: "inert catalog fixture", readonly: true, run: noop });
-    // Check the current catalog against the frozen inventory plus the four shipped additions.
+    // Check the current catalog against the frozen inventory plus its shipped additions.
     const expectedNames = [
       ...PRE_W16_W18_TOOL_DESCRIPTORS.map(tool => tool.name),
       "conversation.history",
       "tasks.block",
       "tasks.comment",
       "tasks.request_review",
+      "research.deep",
     ].sort();
-    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(127);
-    expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(127);
+    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(128);
+    expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(128);
     expect(registry.list().map(tool => tool.name).sort()).toEqual(expectedNames);
     expect(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name).sort()).toEqual(expectedNames);
   }

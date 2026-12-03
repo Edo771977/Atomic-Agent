@@ -10,7 +10,7 @@ const a: VerifiedFinding = {
   title: "Annual [2025] report",
   derived: ["37.5% = 30 / 80 x 100"],
 };
-const b: VerifiedFinding = { ...a, claim: "60% of staff work part time.", url: "https://b.example/", title: undefined, derived: [] };
+const b: VerifiedFinding = { subQuestion: 0, quote: a.quote, claim: "60% of staff work part time.", url: "https://b.example/", derived: [] };
 
 const result = (over: Partial<ResearchResult> = {}): ResearchResult => ({
   question: "How many library staff work part time?",

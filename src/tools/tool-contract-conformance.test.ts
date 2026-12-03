@@ -357,7 +357,7 @@ describe("whole built-in tool catalog conformance", () => {
       expect(resourceClassFor(name)).toBe("terminal");
     }
     // 119 upstream + five project tools.
-    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(127);
+    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(128);
     expect(new Set(names(DEFAULT_TOOL_DESCRIPTORS)).size).toBe(DEFAULT_TOOL_DESCRIPTORS.length);
     expect(registry.list()).toHaveLength(registry.registrations.length);
     for (const definition of registry.registrations) {
