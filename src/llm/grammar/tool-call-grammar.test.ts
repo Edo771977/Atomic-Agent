@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   extractReasoning,
   parseToolCall,
@@ -7,6 +7,20 @@ import {
 } from "./tool-call-grammar.js";
 
 describe("parseToolCall", () => {
+  it("skips trailing-comma candidates without throwing once per span", () => {
+    const invalid = "[1 , \t\r\n]";
+    const valid = '{"tool":"reply","args":{"text":",]"}}';
+    const parse = vi.spyOn(JSON, "parse");
+    try {
+      expect(parseToolCall(invalid.repeat(64) + valid).args.text).toBe(",]");
+      expect(parse.mock.calls.filter(([text]) => text === invalid)).toHaveLength(0);
+    } finally { parse.mockRestore(); }
+    expect(() => parseToolCalls(invalid)).toThrow(/invalid tool-call JSON/);
+    const repaired = parseToolCalls('{"tool":"reply","args":{"text":"ok"}, }', {}, { repairJson: true });
+    expect(repaired.calls[0]?.args.text).toBe("ok");
+    expect(repaired.jsonRepair?.fixes).toContain("trailing comma");
+  });
+
   it("parses a minimal valid tool call", () => {
     const out = parseToolCall(
       '{"tool":"browser.navigate","args":{"url":"https://example.com"}}',

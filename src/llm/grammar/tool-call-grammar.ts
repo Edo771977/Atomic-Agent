@@ -498,10 +498,19 @@ interface RootSpan extends ExtractedRoot {
  */
 function spanValue(span: RootSpan): { ok: boolean; value: unknown } {
   if (span.parsed === undefined) {
-    try {
-      span.parsed = { ok: true, value: JSON.parse(span.jsonText) };
-    } catch {
+    // A comma immediately before the closer cannot end a valid JSON value.
+    // Skip the exception during selection; parseRoot still reports or repairs the chosen root.
+    const text = span.jsonText;
+    let last = text.length - 2;
+    while (last > 0 && (text[last] === " " || text[last] === "\t" || text[last] === "\n" || text[last] === "\r")) last--;
+    if (text[last] === ",") {
       span.parsed = { ok: false, value: undefined };
+    } else {
+      try {
+        span.parsed = { ok: true, value: JSON.parse(text) };
+      } catch {
+        span.parsed = { ok: false, value: undefined };
+      }
     }
   }
   return span.parsed;
