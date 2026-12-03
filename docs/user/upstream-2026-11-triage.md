@@ -11,6 +11,10 @@ I commit e i file sono relativi a `upstream/main`, quindi includono eventuali pr
 
 Aggiornamento osservato il 1 dicembre 2026: dopo la release v0.11.0 e le due correzioni Logbook, upstream `main` è a [`6432ac39e1840f0ad4a172285e57854f2b566250`](https://github.com/AtomicBot-ai/atomic-agent/commit/6432ac39e1840f0ad4a172285e57854f2b566250). Il [seguito dopo w11](#avanzamento-upstream-successivo-a-w11) registra la release e la [coda Logbook](#correzioni-logbook-dopo-v0110) assegna i due commit funzionali a W30.2c. Il [lotto w11](#lotto-di-integrazione-upstream-w11-28-29-novembre) resta ancorato al merge [#2132](https://github.com/AtomicBot-ai/atomic-agent/pull/2132), `int/w11-main`, e riconcilia i 527 commit dopo la release v0.10.0: 122 PR funzionali, più un port parziale Desktop e il contenitore. Le sezioni [#1740](#lotto-di-integrazione-upstream-1740-23-novembre) e [w8-w10](#lotti-di-integrazione-upstream-w8-w9-e-w10-25-27-novembre) restano la base storica; w11 prevale soltanto sugli stati e sui requisiti qui riesaminati. Gli stati importato, parziale e rinviato restano distinti; nessun codice importato in questo aggiornamento.
 
+## Segnalazioni e contributi upstream #1926
+
+Port parziale di `a8d5c604118722b50277bb8dc24c5fdc99eb6a61`. Moduli GitHub per bug e PR, con issue libere per il desktop. Tempi di correzione e gate di release del desktop originale restano da decidere per il fork. [Upstream #1926](https://github.com/AtomicBot-ai/atomic-agent/pull/1926)
+
 ## Core
 
 | Ramo | Commit upstream | File | Area | Modifica | Conflitto | Sovrapposizione | Valore | Raccomandazione |

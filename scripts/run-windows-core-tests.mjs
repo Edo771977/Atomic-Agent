@@ -484,6 +484,7 @@ export const supplementalFiles = [
   'scripts/e2e-artifacts.test.ts',
   'scripts/self-host-template.test.ts',
   'scripts/self-host-fork.test.ts',
+  'scripts/contributor-forms.test.ts',
   'src/tasks/task-store-open-failure.test.ts',
   'src/tasks/task-store.test.ts',
   'src/tasks/task-board.test.ts',

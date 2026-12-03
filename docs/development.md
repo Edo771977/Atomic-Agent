@@ -20,6 +20,8 @@ Use Node >=25.7 (the package/Volta floor supports ESM Node SEA) and `npm ci` wit
 - `npm run typecheck:tests` checks all src TS/TSX against concrete existing debt and rejects new errors or reduced coverage. `npm run typecheck:tests:raw` intentionally exits nonzero until that debt is eliminated; `npm run typecheck:tests:reduce` only removes resolved entries. `npx tsc -p tsconfig.scripts.json --noEmit` checks TS build scripts. These are separate from production lint.
 - Runtime evals (`eval`, `eval-memory`, `eval-agents`) have their own configs, datasets and provider/server requirements. Check each harness README first; do not equate a stub run with a real model benchmark. The [CSV sales end-to-end fixture](testing/csv-sales-e2e.md) is a live three-role run by hand, recorded by its runner; its own parts are unit-tested.
 
+Bug reports can use the [structured issue form](../.github/ISSUE_TEMPLATE/bug.yml). UI pull requests can attach before and after evidence in the [PR template](../.github/pull_request_template.md).
+
 ## Task routes
 
 - Prompt change: [prompt instructions](../src/prompt/AGENTS.md), [assembly](../src/prompt/docs/assembly.md), [profiles](../src/llm/docs/profiles.md); run prompt and profile/grammar tests.
