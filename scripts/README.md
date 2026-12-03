@@ -3,6 +3,8 @@
 Status: current
 Owner: scripts/
 
+`npm run --silent upstream:status` prints a JSON inventory relative to `origin/main`. Use `-- --format markdown` for the summary, or `-- --fork-ref <ref> --upstream-ref <ref>` for another pair of commits. When configured, the upstream remote is fetched into its remote-tracking ref. Each simulation compares one source commit against the same fork tree. A clean merge is evidence of textual compatibility only. Review the triage decision and path restrictions before picking. Counts by area include every area touched.
+
 The native Windows core gate includes the registered-runner, process-probe, local consent and real CLI boundary regressions as whole-file critical checks. Linux's real subreaper/double-fork test runs in the Linux suite. [Runtime boundary contract](../src/cli/docs/tool-runtime-boundary.md).
 
 [Real CLI runtime smoke](smoke-cli-runtime.mjs): `node --import tsx scripts/smoke-cli-runtime.mjs --disposable-account` exercises the actual CLI entry with inert `import --help` and a hard-refused `policy show`: empty/indirect environments, one real ApprovalGate request, unavailable consent and an unrelated terminal while another runner is alive. Run in a disposable OS account/container because production discovery deliberately ignores environment home overrides. It never performs an import.
