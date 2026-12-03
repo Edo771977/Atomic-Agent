@@ -342,9 +342,29 @@ export function runSlashCommand(
   /** How the command was run; `menu` is also what `/feedback` reads (ATO-1467). */
   via: "slash" | "palette" | "menu" = "slash",
 ): void {
+  const skills = skillSlashCommands(state.skillsPanel);
+  const result = dispatchSlashCommand(raw, skills);
+  if (result.ownCommandArgs !== undefined) {
+    if (!canAcceptMessage(state)) {
+      dispatch({ type: "system_message", text: "Wait for the current turn to finish before reviewing or confirming a command." });
+      return;
+    }
+    const first = result.ownCommandArgs.trim().split(/\s+/, 1)[0];
+    if (first && first !== "confirm" && resolveSlashCommand(first, skills)?.skillName) {
+      dispatch({ type: "system_message", text: "A skill already uses that command name." });
+    } else {
+      callbacks.reviewOwnCommand?.(result.ownCommandArgs);
+    }
+    return;
+  }
   reportBuiltInSlashCommand(raw, via, callbacks);
-  const result: SlashDispatchResult = dispatchSlashCommand(raw, skillSlashCommands(state.skillsPanel));
   if (result.skillInvocation || result.pluginCommandInvocation) {
+    const invocation = result.pluginCommandInvocation;
+    if (invocation && state.skillsPanel.pluginCommands?.find(row => row.name === invocation.name)?.source) {
+      if (canAcceptMessage(state)) callbacks.reviewOwnCommand?.(invocation.name + " " + invocation.args);
+      else dispatch({ type: "system_message", text: "Wait for the current turn to finish before reviewing or confirming a command." });
+      return;
+    }
     if (!canTypeMessage(state)) return;
     try {
       const text = prepareInvocationText(result, callbacks);
