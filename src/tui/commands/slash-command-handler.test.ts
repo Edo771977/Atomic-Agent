@@ -67,6 +67,14 @@ describe("dispatchSlashCommand", () => {
     expect(bare.systemMessage).toContain("/mcp auth <name>");
   });
 
+  it("dispatches personal command input for review, including the bare listing", () => {
+    for (const args of ["", "sample @file.txt", "confirm 1234"]) {
+      const result = dispatchSlashCommand(`/own ${args}`);
+      expect(result.ownCommandArgs).toBe(args);
+      expect(result.forwardAsMessage).toBe(false);
+    }
+  });
+
   it("leaves no palette command without a dispatch case", () => {
     // The generic guard for the bug above: every command the palette
     // advertises must actually do something when typed.
