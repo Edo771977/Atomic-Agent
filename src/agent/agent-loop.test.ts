@@ -4897,7 +4897,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
     // result and the turn goes on (`unknown-tool.ts`); a model that
     // keeps doing only that is still stopped on the third such step.
     const registry = buildDefaultToolRegistry();
-    const stepErrors: Array<{ category: string; message: string }> = [];
+    const stepErrors: Array<{ category: string; error: Error }> = [];
     let llmCalls = 0;
     const loop = new AgentLoop({
       registry,
@@ -4914,7 +4914,7 @@ describe("AgentLoop end-to-end with mock LLM", () => {
         if (event.type === "llm_event" && event.event.type === "step_error") {
           stepErrors.push({
             category: event.event.category,
-            message: event.event.error.message,
+            error: event.event.error,
           });
         }
       },
@@ -4929,9 +4929,13 @@ describe("AgentLoop end-to-end with mock LLM", () => {
     expect(stepErrors).toHaveLength(1);
     expect(result.reason).toBe("failed");
     expect(result.session.status).toBe("failed");
-    expect(result.session.lastError).toMatch(/does_not_exist/);
+    expect(result.session.lastError).toBe("Tool not registered in this agent.");
     expect(stepErrors[0]?.category).toBe("tool");
-    expect(stepErrors[0]?.message).toMatch(/does_not_exist/);
+    expect(stepErrors[0]?.error).toMatchObject({
+      message: "Tool not registered in this agent.",
+      knownElsewhere: "not_in_catalog",
+      unregisteredStreak: true,
+    });
   });
 
   it("refreshes profile at turn start when the operator hot-swaps the llama-server model", async () => {
