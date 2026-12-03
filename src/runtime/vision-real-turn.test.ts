@@ -196,6 +196,7 @@ describe("vision through a real runTurn and HTTP transport", () => {
     expect(expectedTools.filter(tool => (tool.function as { name?: string }).name === "research__deep"))
       .toMatchObject([{ function: { parameters: {
         required: ["question", "sourceUrls", "model", "budgetUsd"],
+        properties: { maxMinutes: { type: "integer", minimum: 1, maximum: 2 }, judgeContradictions: { type: "boolean" } },
         additionalProperties: false,
       } } }]);
     const pptx = DEFAULT_TOOL_DESCRIPTORS.find(tool => tool.name === "os.fs.write_pptx")!;

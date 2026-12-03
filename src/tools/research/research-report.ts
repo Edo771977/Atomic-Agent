@@ -1,9 +1,15 @@
-import type { ResearchResult, UnverifiedReason } from "./research-types.js";
+import type { JudgeVerdict, ResearchResult, UnverifiedReason } from "./research-types.js";
 
 const REASON_TEXT: Record<UnverifiedReason, string> = {
   quote_not_on_page: "the quote is not on the page",
   quote_too_short: "the quote is too short to check",
   number_not_in_quote: "a number in the claim is not in the quote",
+};
+
+const JUDGE_LABEL: Record<JudgeVerdict, string> = {
+  conflict: "same measure, different figures",
+  different_measures: "different measures",
+  unclear: "unclear from the quotes",
 };
 
 function literal(text: string): string {
@@ -72,6 +78,10 @@ export function renderResearchReport(result: ResearchResult, generatedAt: Date, 
       `- ${literal(where)}: ${literal(c.values[0])} (${link(c.a.url, c.a.title)}) vs ${literal(c.values[1])} (${link(c.b.url, c.b.title)}). ` +
         "The figures may measure different things; check both quotes.",
     );
+    if (c.judgement) {
+      const note = c.judgement.note ? ` (${literal(c.judgement.note)})` : "";
+      lines.push(`  Model review: ${JUDGE_LABEL[c.judgement.verdict]}${note}. The flag and citations are retained.`);
+    }
   }
   if (result.contradictions.length > 0) lines.push("");
 

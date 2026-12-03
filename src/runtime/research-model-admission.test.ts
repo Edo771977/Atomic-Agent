@@ -17,7 +17,7 @@ const endpoint = "https://research-model.invalid";
 const model = "pinned";
 const spec = `fixture:${model}`;
 
-function setup() {
+function setup(contentFor = (_prompt: string) => "quoted result") {
   const settings = structuredClone(config.getConfig());
   settings.llm = {
     activeTextProvider: "fixture", activeEmbeddingProvider: "fixture", toolTransport: "auto",
@@ -35,7 +35,7 @@ function setup() {
       request.requestBudget?.beforeSend(body);
       sends(body);
       return {
-        ...fakeAnswer(model, "quoted result"),
+        ...fakeAnswer(model, contentFor(String(request.prompt))),
         modelId: model,
         usage: { promptTokens: 15_000, completionTokens: 400, totalTokens: 15_400 },
       };
@@ -115,6 +115,7 @@ function runResearch(
   turn: FusionTurnBudget,
   invoke: ToolRegistry["invoke"],
   signal = f.ctx.signal,
+  overrides: Record<string, unknown> = {},
 ) {
   const approvals = new ApprovalGate({ level: 5, emit: request => {
     approvals.resolve({ approvalId: request.approvalId, approved: true });
@@ -125,7 +126,7 @@ function runResearch(
     prepareModel: prepareResearchModel({ getProvider: () => f.provider }, f.owner, undefined, turn),
   });
   return research.run({
-    question: "fixture question", sourceUrls: ["https://fixture.invalid/start"], model: spec, budgetUsd: 0.30,
+    question: "fixture question", sourceUrls: ["https://fixture.invalid/start"], model: spec, budgetUsd: 0.30, ...overrides,
   }, { ...f.ctx, signal, toolFilter: name => name !== "os.fs.write" });
 }
 
@@ -189,4 +190,29 @@ it("does not start a crawl after the calling turn's time cap expires", async () 
   expect((await runResearch(f, turn, invoke)).status).toBe("error");
   expect(invoke).not.toHaveBeenCalled();
   expect(f.sends).not.toHaveBeenCalled();
+});
+
+it("keeps checked flags when the opted-in judge cannot reserve a third send", async () => {
+  const firstUrl = "https://fixture.invalid/first";
+  const secondUrl = "https://fixture.invalid/second";
+  const first = "The open guide includes 24 entries for approved readers.";
+  const second = "The open guide includes 40 entries for approved readers.";
+  const f = setup(prompt => {
+    const isFirst = prompt.includes(first);
+    return JSON.stringify({ findings: [{ claim: `There are ${isFirst ? 24 : 40} entries.`, quote: isFirst ? first : second }] });
+  });
+  const turn = new FusionTurnBudget();
+  turn.begin(f.ctx.sessionId, 0, { usd: 0.50 });
+  const invoke: ToolRegistry["invoke"] = async (_name, args, ctx) => {
+    ctx.collectCrawlEvidence?.({ url: String(args.url), text: args.url === firstUrl ? first : second, truncated: false });
+    return crawlResult();
+  };
+  const result = await runResearch(f, turn, invoke, f.ctx.signal, {
+    sourceUrls: [firstUrl, secondUrl], budgetUsd: 0.50, judgeContradictions: true,
+  });
+  expect(result.details).toMatchObject({ verified: 2, pagesRead: 2, reportPath: null });
+  expect(result.summary).toContain("The figures may measure different things");
+  expect(result.summary).not.toContain("Model review:");
+  expect(f.sends).toHaveBeenCalledTimes(2);
+  expect(turn.settledRequestUsd(f.ctx.sessionId)).toBeCloseTo(0.38);
 });

@@ -29,6 +29,20 @@ export interface UnverifiedFinding extends Finding {
   unsupportedNumbers?: string[];
 }
 
+/**
+ * The model judge's reading of one flagged pair (ATO-2507): `conflict`
+ * when both quotes give the same measure different values,
+ * `different_measures` when they count different things (another year,
+ * place, group or definition), `unclear` when the quotes do not say.
+ */
+export type JudgeVerdict = "conflict" | "different_measures" | "unclear";
+
+export interface ContradictionJudgement {
+  verdict: JudgeVerdict;
+  /** One plain sentence on why, from the two quotes. */
+  note: string;
+}
+
 export interface Contradiction {
   subQuestion: number;
   /** The quantity's unit as read ("%", "users", "million"). */
@@ -37,6 +51,7 @@ export interface Contradiction {
   b: VerifiedFinding;
   /** The two values as written in the claims. */
   values: [string, string];
+  judgement?: ContradictionJudgement;
 }
 
 /** A page that could not be used, and why, for the report's notes. */

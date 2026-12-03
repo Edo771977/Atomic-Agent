@@ -24,10 +24,12 @@ function fixture(options: { approve?: boolean; approvalRequired?: boolean; evide
     signal: new AbortController().signal, ...options.ctx,
   };
   const prompts: string[] = [];
+  const reasons: string[] = [];
   const approvals = new ApprovalGate({
     level: 5,
     emit(request) {
       prompts.push(request.tool);
+      reasons.push(request.reason);
       approvals.resolve({ approvalId: request.approvalId, approved: options.approve !== false });
     },
   });
@@ -44,7 +46,7 @@ function fixture(options: { approve?: boolean; approvalRequired?: boolean; evide
     approvals, approvalRequired: options.approvalRequired ?? true, sources: { has: () => true, invoke },
     verifyOwner: vi.fn(), prepareModel,
   });
-  return { tool, ctx, invoke, prepareModel, complete, close, prompts };
+  return { tool, ctx, invoke, prepareModel, complete, close, prompts, reasons };
 }
 
 it("uses the guarded crawl dispatch and attributes a checked quote to the final collected source", async () => {
@@ -95,4 +97,71 @@ it.each<{ ctx: Partial<ToolContext> }>([
   expect(f.prepareModel).not.toHaveBeenCalled();
   expect(f.invoke).not.toHaveBeenCalled();
   expect(readdirSync(f.ctx.workingDir)).toEqual([]);
+});
+
+const secondUrl = "https://docs.example.invalid/second";
+const secondQuote = "The open guide includes 40 indexed entries for readers.";
+
+function contrastingPages(approve = true) {
+  const f = fixture({ approve });
+  f.invoke.mockImplementation(async (_name, source, ctx) => {
+    const second = source.url === secondUrl;
+    ctx.collectCrawlEvidence?.({ url: String(source.url), text: second ? secondQuote : quote, truncated: false });
+    return compressToolResult({ tool: "os.web.crawl", status: "ok", output: "inert" });
+  });
+  f.complete
+    .mockResolvedValueOnce(JSON.stringify({ findings: [{ claim: "There are 24 entries.", quote }] }))
+    .mockResolvedValueOnce(JSON.stringify({ findings: [{ claim: "There are 40 entries.", quote: secondQuote }] }));
+  return f;
+}
+
+it("labels an opted-in contradiction and preserves both checked citations with the existing approved model", async () => {
+  const f = contrastingPages();
+  f.complete.mockResolvedValueOnce(JSON.stringify({ verdict: "different_measures", note: "The samples use different scopes." }));
+  const result = await f.tool.run({ ...args, sourceUrls: [initialUrl, secondUrl], judgeContradictions: true }, f.ctx);
+  expect(f.prepareModel).toHaveBeenCalledOnce();
+  expect(f.complete).toHaveBeenCalledTimes(3);
+  expect(f.reasons[0]).toContain("send checked quotes");
+  expect(f.reasons[0]).toContain("shared USD cap of 1");
+  const report = readFileSync(String(result.details.reportPath), "utf8");
+  expect(report).toContain("Model review: different measures");
+  expect(report).toContain(initialUrl);
+  expect(report).toContain(secondUrl);
+  expect(report).toContain(quote);
+  expect(report).toContain(secondQuote);
+});
+
+it("rejects a caller-selected duration larger than the existing Research maximum before consent", async () => {
+  const f = fixture();
+  expect((await f.tool.run({ ...args, maxMinutes: 3 }, f.ctx)).status).toBe("error");
+  expect(f.prompts).toEqual([]);
+  expect(f.invoke).not.toHaveBeenCalled();
+});
+
+it("leaves numerical flags plain by default", async () => {
+  const f = contrastingPages();
+  const result = await f.tool.run({ ...args, sourceUrls: [initialUrl, secondUrl] }, f.ctx);
+  expect(f.complete).toHaveBeenCalledTimes(2);
+  expect(f.reasons[0]).not.toContain("send checked quotes");
+  expect(result.summary).toContain("The figures may measure different things");
+  expect(result.summary).not.toContain("Model review:");
+});
+
+it("applies the selected shorter timeout to an in-flight judge before publication", async () => {
+  const f = contrastingPages();
+  const timeout = new AbortController();
+  const reason = new DOMException("fixture time elapsed", "TimeoutError");
+  const spy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timeout.signal);
+  try {
+    f.complete.mockImplementationOnce(async () => { timeout.abort(reason); throw new Error("transport cancelled"); });
+    await expect(f.tool.run({
+      ...args, sourceUrls: [initialUrl, secondUrl], judgeContradictions: true, maxMinutes: 1,
+    }, f.ctx)).rejects.toBe(reason);
+    expect(spy).toHaveBeenCalledExactlyOnceWith(60_000);
+    expect(f.complete).toHaveBeenCalledTimes(3);
+    expect(f.close).toHaveBeenCalledOnce();
+    expect(readdirSync(f.ctx.workingDir)).toEqual([]);
+  } finally {
+    spy.mockRestore();
+  }
 });

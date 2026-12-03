@@ -5,17 +5,18 @@ import type { CrawlEvidence } from "../os/web/web-crawl-args.js";
 import type { ToolContext, ToolDefinition } from "../tool-registry.js";
 import { stableUntrustedNonce, wrapUntrusted } from "../untrusted-text.js";
 import { findContradictions } from "./contradictions.js";
+import { judgeContradictions } from "./research-judge.js";
 import { renderResearchReport } from "./research-report.js";
 import { MAX_RESEARCH_SOURCES, readResearchSource, type ResearchSources } from "./research-source.js";
 import type { Finding, SkippedSource } from "./research-types.js";
 import { saveResearchReport } from "./research-writer.js";
 import { dedupeFindings, verifyFindings } from "./verify-findings.js";
 
-import { RESEARCH_DEEP_TOOL } from "./research-contract.js";
+import { RESEARCH_DEEP_TOOL, RESEARCH_MAX_MINUTES } from "./research-contract.js";
 const MAX_QUESTION = 2000;
 const MAX_FINDINGS_PER_SOURCE = 4;
 const MAX_FINDING_TEXT = 500;
-const MAX_TIME_MS = 120_000;
+
 
 export interface ResearchModelRun {
   signal?: AbortSignal;
@@ -77,6 +78,12 @@ export function buildResearchDeepTool(options: ResearchDeepOptions): ToolDefinit
       const question = typeof args.question === "string" ? args.question.trim() : "";
       const spec = typeof args.model === "string" ? args.model.trim() : "";
       const budget = args.budgetUsd;
+      const minutes = args.maxMinutes === undefined ? RESEARCH_MAX_MINUTES : args.maxMinutes;
+      const judge = args.judgeContradictions;
+      if (typeof minutes !== "number" || !Number.isInteger(minutes) || minutes < 1 || minutes > RESEARCH_MAX_MINUTES) {
+        return error(`maxMinutes must be an integer from 1 to ${RESEARCH_MAX_MINUTES}.`);
+      }
+      if (judge !== undefined && typeof judge !== "boolean") return error("judgeContradictions must be a boolean.");
       if (!question || question.length > MAX_QUESTION || !/^[^:,\s]+:[^,\s]+$/.test(spec)
         || typeof budget !== "number" || !Number.isFinite(budget) || budget <= 0
         || !Array.isArray(args.sourceUrls) || args.sourceUrls.length === 0 || args.sourceUrls.length > MAX_RESEARCH_SOURCES) {
@@ -97,7 +104,8 @@ export function buildResearchDeepTool(options: ResearchDeepOptions): ToolDefinit
         options.verifyOwner(ctx);
         await requireApproval({ ...options, approvalRequired: true }, {
           sessionId: ctx.sessionId, tool: RESEARCH_DEEP_TOOL, category: "http_write",
-          reason: `Send the question and admitted source text to ${spec} with a shared USD cap of ${budget}`,
+          reason: `Send the question and admitted source text to ${spec} with a shared USD cap of ${budget} and up to ${minutes} minute(s)`
+            + (judge === true ? ". Also send checked quotes to this model to label flagged numerical differences." : "."),
           affectedResources: [spec, ...urls], workdir: ctx.workingDir, askEveryLevel: true,
         }, ctx.signal, true);
         ctx.signal.throwIfAborted();
@@ -109,7 +117,7 @@ export function buildResearchDeepTool(options: ResearchDeepOptions): ToolDefinit
 
       try {
         const signal = AbortSignal.any([
-          ctx.signal, AbortSignal.timeout(MAX_TIME_MS), ...(modelRun.signal === undefined ? [] : [modelRun.signal]),
+          ctx.signal, AbortSignal.timeout(minutes * 60_000), ...(modelRun.signal === undefined ? [] : [modelRun.signal]),
         ]);
         const runCtx = { ...ctx, signal };
         const pages = new Map<string, string>();
@@ -141,7 +149,15 @@ export function buildResearchDeepTool(options: ResearchDeepOptions): ToolDefinit
         }
         signal.throwIfAborted();
         const { verified, unverified } = verifyFindings(dedupeFindings(findings), url => pages.get(url));
-        const contradictions = findContradictions(verified);
+        const flags = findContradictions(verified);
+        const contradictions = judge === true
+          ? await judgeContradictions({
+            question, contradictions: flags, signal,
+            complete: (prompt, callSignal) => modelRun.complete(prompt, callSignal),
+            ...(ctx.maskToolOutput === undefined ? {} : { maskNote: ctx.maskToolOutput }),
+          })
+          : flags;
+        signal.throwIfAborted();
         const markdown = renderResearchReport({
           question, subQuestions: [], summary: verified.length ? "See the checked quotations below." : "",
           pagesRead: pages.size, verified, unverified, contradictions, skipped,
