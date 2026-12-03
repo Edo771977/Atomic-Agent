@@ -1056,7 +1056,7 @@ describe("runtime turn ownership recipes", () => {
     expect(fixture.loop.runTurn).not.toHaveBeenCalled();
     const { reviewedRuleTail } = await import("../../session/reviewed-path-rule.js");
     fixture.loop.runTurn.mockImplementationOnce(async (state, options) => {
-      expect(options).toMatchObject({providerId:"cloud",model:"approved-model"});
+      expect(options).toMatchObject({providerId:"cloud",model:"approved-model",extractiveCompactionOnly:true});
       expect(reviewedRuleTail(state,8192)).toContain("Fixture rule.");
       return result(state, options);
     });

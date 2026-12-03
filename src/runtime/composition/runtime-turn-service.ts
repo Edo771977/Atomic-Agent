@@ -214,6 +214,7 @@ export function createRuntimeTurnService(
    * ceiling ride along unchanged.
    */
   const buildLoopTurnBudget = (runOptions: {
+    skipAuxiliaryModelCalls?: true;
     maxSteps?: number;
     signal?: AbortSignal;
     providerId?: string;
@@ -230,6 +231,7 @@ export function createRuntimeTurnService(
     reasoningBudgetTokens?: number;
     interactive?: boolean;
   }) => ({
+    ...(runOptions.skipAuxiliaryModelCalls ? { extractiveCompactionOnly: true as const } : {}),
     ...(runOptions.officePublicationScope ? { officePublicationScope: runOptions.officePublicationScope } : {}),
     // A person is watching this chat: a model that runs out of memory
     // is restarted only after they say so (ATO-334).

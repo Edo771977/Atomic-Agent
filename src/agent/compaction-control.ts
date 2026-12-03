@@ -25,7 +25,7 @@ export interface CompactionStepOptions {
 
 /** Runtime owns subcalls and durability; the loop supplies an exact, pure prompt input. */
 export interface ContextCompactionControl {
-  open(sessionId: string, signal: AbortSignal): void;
+  open(sessionId: string, signal: AbortSignal, extractiveOnly?: boolean): void;
   close(sessionId: string): void;
   beforeStep(input: BuildPromptInput, options: CompactionStepOptions): Promise<SessionState> | undefined;
 }

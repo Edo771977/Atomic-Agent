@@ -37,3 +37,6 @@ selected model and endpoint. Selecting or consuming a different reservation
 invalidates the preview. Confirmation checks the destination again under the
 session FIFO. Optional naming, next-step and experience-review calls use their
 own model configuration and are skipped for a reviewed favorite turn.
+Context compaction uses a bounded extractive checkpoint for this turn, including
+on overflow. It skips model summaries, model token counting, memory flush and
+scheduling the background summary at turn close.
