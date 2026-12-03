@@ -150,3 +150,22 @@ it("records canonical advertised provenance across the whole unknown-only streak
   expect(classifyFailureCause(err, "tool").action).toBe("retry");
   expect(ran).toEqual([]);
 });
+
+
+it.each([
+  ["mcp__fixture__missing", "mcp_unresolved", "tool_crashed"],
+  ["functions.mcp.fixture.missing", "mcp_unresolved", "tool_crashed"],
+  ["functions__mcp__fixture__missing", "mcp_unresolved", "tool_crashed"],
+  ["`FUNCTIONS__MCP__fixture__missing`()", "mcp_unresolved", "tool_crashed"],
+  ["genuinely_invented_fixture", "not_in_catalog", "unknown_tools_repeated"],
+] as const)("classifies %s only after the actual unknown-only streak", async (tool, source, cause) => {
+  const { ctx, deps, ran } = fixture([{ tool, args: {} }]);
+  for (let stepIndex = 1; stepIndex < UNKNOWN_TOOL_STREAK_LIMIT; stepIndex++) {
+    await executeStep({ ...ctx, stepIndex }, deps);
+  }
+  const err = await executeStep({ ...ctx, stepIndex: UNKNOWN_TOOL_STREAK_LIMIT }, deps)
+    .then(() => null, (failure: unknown) => failure);
+  expect(err).toMatchObject({ knownElsewhere: source, unregisteredStreak: true });
+  expect(classifyFailureCause(err, "tool").cause).toBe(cause);
+  expect(ran).toEqual([]);
+});

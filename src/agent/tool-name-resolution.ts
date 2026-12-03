@@ -124,18 +124,29 @@ function mcpToolKey(raw: string): string {
   return raw.toLowerCase().replace(/[_-]+/g, "_");
 }
 
+const MCP_SEPARATORS = [".", "__"] as const;
+
+function mcpNameForms(name: string): string[] {
+  const wrapper = /^functions(?:\.|__)/i.exec(name);
+  return wrapper ? [name, name.slice(wrapper[0].length)] : [name];
+}
+
+/** Diagnostic namespace evidence only. A server/tool match still needs the registry. */
+export function hasMcpToolSpelling(name: string): boolean {
+  return mcpNameForms(stripWrapping(name)).some(form =>
+    MCP_SEPARATORS.some(separator => form.toLowerCase().startsWith(`mcp${separator}`)));
+}
+
 function mcpMatches(name: string, registered: readonly string[]): Set<string> {
   const catalog = registered.flatMap(qualified => {
     const parts = /^mcp\.([^.]+)\.(.+)$/i.exec(qualified);
     return parts ? [{ qualified, server: parts[1]!, raw: parts[2]! }] : [];
   });
-  const forms = [name];
-  const wrapper = /^functions(?:\.|__)/i.exec(name);
-  if (wrapper) forms.push(name.slice(wrapper[0].length));
+  const forms = mcpNameForms(name);
   const routes: { server: string; raw: string; escaped: boolean }[] = [];
   for (const server of new Set(catalog.map(tool => tool.server))) {
     for (const form of forms) {
-      for (const separator of [".", "__"]) {
+      for (const separator of MCP_SEPARATORS) {
         const prefix = `mcp${separator}${server}${separator}`;
         if (form.toLowerCase().startsWith(prefix.toLowerCase()) && form.length > prefix.length) {
           routes.push({ server, raw: form.slice(prefix.length), escaped: separator === "__" });
