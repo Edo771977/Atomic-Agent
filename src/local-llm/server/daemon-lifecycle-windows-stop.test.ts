@@ -193,12 +193,18 @@ describe("stopDaemon on Windows", () => {
     onPlatform("win32"); const dir = dataDir(); const path = stop === stopDaemon ? resolvePidFilePath(dir) : resolveEmbeddingPidFilePath(dir);
     const pid = stop === stopDaemon ? 4242 : 5151; writeFileSync(path, String(pid)); fakeProcess(Infinity);
     execSyncMock.mockImplementation(() => { throw new Error("taskkill refused"); });
-    const result = await stop(dir, { port: await freePort(), timeoutMs: 10, savePromptCache: false });
-    expect(result).toMatchObject({ kind: "not-stopped", pid });
-    expect(result && result.message).toContain("did not exit after taskkill");
-    expect(result && result.message).not.toContain("no verified managed process identity");
-    expect(execSyncMock).toHaveBeenCalledTimes(1);
-    expect(existsSync(path)).toBe(true); expect(existsSync(`${path}.identity.json`)).toBe(true);
+    const port = await freePort();
+    vi.useFakeTimers();
+    try {
+      const stopping = stop(dir, { port, timeoutMs: 10, savePromptCache: false });
+      await vi.runAllTimersAsync();
+      const result = await stopping;
+      expect(result).toMatchObject({ kind: "not-stopped", pid });
+      expect(result && result.message).toContain("did not exit after taskkill");
+      expect(result && result.message).not.toContain("no verified managed process identity");
+      expect(execSyncMock).toHaveBeenCalledTimes(1);
+      expect(existsSync(path)).toBe(true); expect(existsSync(`${path}.identity.json`)).toBe(true);
+    } finally { vi.useRealTimers(); }
   });
   it.each([stopDaemon, stopEmbeddingDaemon])("cleans records after a taskkill error only when the process has actually gone: %s", async stop => {
     onPlatform("win32"); const dir = dataDir(); const path = stop === stopDaemon ? resolvePidFilePath(dir) : resolveEmbeddingPidFilePath(dir);
