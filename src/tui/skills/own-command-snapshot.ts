@@ -1,3 +1,4 @@
+import { assertVisibleCommandText } from "./command-review.js";
 import { resolve, relative, isAbsolute, sep } from "node:path";
 import { readAdmittedFile } from "../../tools/read-scope/read-admitted-file.js";
 import { mentionTokens } from "../file-mentions/expand-mentions.js";
@@ -10,6 +11,7 @@ export async function snapshotOwnCommand(command: UserCommand, args: string, fol
   const rendered = await renderUserCommand(command, args);
   let remaining = 8192 - Buffer.byteLength(rendered.text);
   if (remaining <= 0) throw new Error("Command preview exceeds its byte limit.");
+  assertVisibleCommandText(rendered.text);
   checkText(rendered.text);
   const files: Array<{ path: string; text: string }> = [];
   const paths = [command.file];
@@ -26,6 +28,7 @@ export async function snapshotOwnCommand(command: UserCommand, args: string, fol
     const bytes = await readAdmittedFile(path, Math.min(4096, remaining), undefined, true);
     remaining -= bytes.length;
     const text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    assertVisibleCommandText(text);
     checkText(text);
     files.push({ path: token, text });
     paths.push(path);

@@ -58,3 +58,15 @@ it("checks each named file before reading and admits the read again at confirmat
     expect(snap.recheck).toThrow("separate consent");
   } finally { rmSync(folder,{recursive:true,force:true}); }
 });
+it("preserves ordinary Unicode including decomposed text at the UTF-8 byte limit", () => {
+  const scope = {session:"s",birth:"b",folder:"w"};
+  const review = new CommandReview();
+  const head = "caffè e\u0301 漢字。";
+  const exact = head + "a".repeat(8192 - Buffer.byteLength(head));
+  const preview = review.stage(scope, exact);
+  expect(review.consume(scope,preview.code)).toBe(exact);
+  expect(() => review.stage(scope,exact+"è")).toThrow();
+  for (const bad of ["\u001b[0m","ab\u202ecd","a\ud800","\u0085", "\u2067hidden"]) {
+    expect(() => review.stage(scope,bad)).toThrow();
+  }
+});

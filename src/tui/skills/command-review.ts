@@ -3,6 +3,13 @@ import { randomBytes } from "node:crypto";
 export interface ReviewScope { session: string; birth: string; folder: string }
 export interface ReviewedTurn extends ReviewScope { recheck?: () => void }
 
+/** Reject terminal control, invisible formatting and malformed UTF-16 without normalising visible text. */
+export function assertVisibleCommandText(text: string): void {
+  if (/[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u2028\u2029\uFFF9-\uFFFB]/u.test(text.replaceAll("\n", ""))) {
+    throw new Error("Command preview contains an invisible or ambiguous control character.");
+  }
+}
+
 /** One pending editor decision per TUI, never persisted or shared with the runtime. */
 export class CommandReview {
   private pending?: { scope: ReviewScope; text: string; code: string; until: number; recheck?: () => void };
@@ -11,9 +18,10 @@ export class CommandReview {
 
   stage(scope: ReviewScope, text: string, recheck?: () => void): { text: string; code: string } {
     this.clear();
-    if (!scope.session || !scope.birth || !scope.folder || !text.trim()
-      || Buffer.byteLength(text) > 8192
-      || /[^\x20-\x7e\n]/u.test(text)) throw new Error("Command preview requires printable ASCII text within 8192 bytes.");
+    if (!scope.session || !scope.birth || !scope.folder || !text.trim() || Buffer.byteLength(text) > 8192) {
+      throw new Error("Command preview needs visible text within 8192 UTF-8 bytes.");
+    }
+    assertVisibleCommandText(text);
     const code = randomBytes(16).toString("hex");
     this.pending = { text, code, scope: { ...scope }, ...(recheck && { recheck }), until: Date.now() + 120_000 };
     return { text, code };
