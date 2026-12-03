@@ -38,12 +38,13 @@ function fixture(options: { approve?: boolean; approvalRequired?: boolean; evide
   const complete = vi.fn(async () => JSON.stringify({
     findings: [{ claim: "There are 24 indexed entries.", quote, url: "https://wrong.example.invalid/" }],
   }));
-  const prepareModel = vi.fn(async () => complete);
+  const close = vi.fn();
+  const prepareModel = vi.fn(async () => ({ complete, close }));
   const tool = buildResearchDeepTool({
     approvals, approvalRequired: options.approvalRequired ?? true, sources: { has: () => true, invoke },
     verifyOwner: vi.fn(), prepareModel,
   });
-  return { tool, ctx, invoke, prepareModel, complete, prompts };
+  return { tool, ctx, invoke, prepareModel, complete, close, prompts };
 }
 
 it("uses the guarded crawl dispatch and attributes a checked quote to the final collected source", async () => {
@@ -60,6 +61,7 @@ it("uses the guarded crawl dispatch and attributes a checked quote to the final 
   expect(report).toContain(quote);
   expect(report).not.toContain("wrong.example.invalid");
   expect(readdirSync(f.ctx.workingDir)).toHaveLength(1);
+  expect(f.close).toHaveBeenCalledOnce();
 });
 
 it.each([true, false])("does not fetch or call a model after explicit consent is declined (default prompting %s)", async approvalRequired => {

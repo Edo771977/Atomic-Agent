@@ -17,11 +17,17 @@ const MAX_FINDINGS_PER_SOURCE = 4;
 const MAX_FINDING_TEXT = 500;
 const MAX_TIME_MS = 120_000;
 
+export interface ResearchModelRun {
+  signal?: AbortSignal;
+  complete(prompt: string, signal: AbortSignal): Promise<string>;
+  close(): void;
+}
+
 export interface ResearchDeepOptions extends FsDangerousToolOptions {
   sources: ResearchSources;
   verifyOwner(ctx: ToolContext): void;
   /** Builds a one-run, pinned and budgeted model capability without sending. */
-  prepareModel(spec: string, budgetUsd: number, ctx: ToolContext): Promise<(prompt: string, signal: AbortSignal) => Promise<string>>;
+  prepareModel(spec: string, budgetUsd: number, ctx: ToolContext): Promise<ResearchModelRun>;
 }
 
 function sourceUrl(value: unknown): string | undefined {
@@ -86,7 +92,7 @@ export function buildResearchDeepTool(options: ResearchDeepOptions): ToolDefinit
         urls.add(url);
       }
       ctx.signal.throwIfAborted();
-      let complete: Awaited<ReturnType<ResearchDeepOptions["prepareModel"]>>;
+      let modelRun: ResearchModelRun;
       try {
         options.verifyOwner(ctx);
         await requireApproval({ ...options, approvalRequired: true }, {
@@ -95,56 +101,62 @@ export function buildResearchDeepTool(options: ResearchDeepOptions): ToolDefinit
           affectedResources: [spec, ...urls], workdir: ctx.workingDir, askEveryLevel: true,
         }, ctx.signal, true);
         ctx.signal.throwIfAborted();
-        complete = await options.prepareModel(spec, budget, ctx);
+        modelRun = await options.prepareModel(spec, budget, ctx);
       } catch (failure) {
         if (ctx.signal.aborted) throw failure;
-        return error("Research model selection or consent was refused.");
+        return error("Research model selection, budget, or consent was refused.");
       }
 
-      const signal = AbortSignal.any([ctx.signal, AbortSignal.timeout(MAX_TIME_MS)]);
-      const runCtx = { ...ctx, signal };
-      const pages = new Map<string, string>();
-      const findings: Finding[] = [];
-      const skipped: SkippedSource[] = [];
-      for (const url of urls) {
-        signal.throwIfAborted();
-        options.verifyOwner(runCtx);
-        let page: CrawlEvidence | undefined;
-        try {
-          page = await readResearchSource(options.sources, url, runCtx);
-        } catch (failure) {
-          if (signal.aborted) throw failure;
-        }
-        if (page === undefined) {
-          skipped.push({ subQuestion: 0, target: url, reason: "no admitted static page text" });
-          continue;
-        }
-        if (pages.has(page.url)) continue;
-        pages.set(page.url, page.text);
-        try {
-          const extracted = await complete(researchPrompt(question, page), signal);
+      try {
+        const signal = AbortSignal.any([
+          ctx.signal, AbortSignal.timeout(MAX_TIME_MS), ...(modelRun.signal === undefined ? [] : [modelRun.signal]),
+        ]);
+        const runCtx = { ...ctx, signal };
+        const pages = new Map<string, string>();
+        const findings: Finding[] = [];
+        const skipped: SkippedSource[] = [];
+        for (const url of urls) {
           signal.throwIfAborted();
-          findings.push(...pageFindings(extracted, page));
-        } catch (failure) {
-          if (signal.aborted) throw failure;
-          skipped.push({ subQuestion: 0, target: page.url, reason: "the pinned model did not provide findings" });
+          options.verifyOwner(runCtx);
+          let page: CrawlEvidence | undefined;
+          try {
+            page = await readResearchSource(options.sources, url, runCtx);
+          } catch (failure) {
+            if (signal.aborted) throw failure;
+          }
+          if (page === undefined) {
+            skipped.push({ subQuestion: 0, target: url, reason: "no admitted static page text" });
+            continue;
+          }
+          if (pages.has(page.url)) continue;
+          pages.set(page.url, page.text);
+          try {
+            const extracted = await modelRun.complete(researchPrompt(question, page), signal);
+            signal.throwIfAborted();
+            findings.push(...pageFindings(extracted, page));
+          } catch (failure) {
+            if (signal.aborted) throw failure;
+            skipped.push({ subQuestion: 0, target: page.url, reason: "the pinned model did not provide findings" });
+          }
         }
+        signal.throwIfAborted();
+        const { verified, unverified } = verifyFindings(dedupeFindings(findings), url => pages.get(url));
+        const contradictions = findContradictions(verified);
+        const markdown = renderResearchReport({
+          question, subQuestions: [], summary: verified.length ? "See the checked quotations below." : "",
+          pagesRead: pages.size, verified, unverified, contradictions, skipped,
+        }, new Date(), { generatedSummary: false });
+        const report = ctx.maskToolOutput?.(markdown) ?? markdown;
+        options.verifyOwner(runCtx);
+        const saved = await saveResearchReport(options, runCtx, report, options.verifyOwner);
+        return compressToolResult({
+          tool: RESEARCH_DEEP_TOOL, status: "ok",
+          output: `${"path" in saved ? `Saved the research report to ${saved.path}.` : `Research report not saved: ${saved.notSaved}.`}\n\n${report}`,
+          details: { reportPath: "path" in saved ? saved.path : null, ...("notSaved" in saved ? { notSaved: saved.notSaved } : {}), pagesRead: pages.size, verified: verified.length, unverified: unverified.length },
+        }, { maxSummaryLength: 12_000, maxTailLines: Number.MAX_SAFE_INTEGER });
+      } finally {
+        modelRun.close();
       }
-      signal.throwIfAborted();
-      const { verified, unverified } = verifyFindings(dedupeFindings(findings), url => pages.get(url));
-      const contradictions = findContradictions(verified);
-      const markdown = renderResearchReport({
-        question, subQuestions: [], summary: verified.length ? "See the checked quotations below." : "",
-        pagesRead: pages.size, verified, unverified, contradictions, skipped,
-      }, new Date(), { generatedSummary: false });
-      const report = ctx.maskToolOutput?.(markdown) ?? markdown;
-      options.verifyOwner(runCtx);
-      const saved = await saveResearchReport(options, runCtx, report, options.verifyOwner);
-      return compressToolResult({
-        tool: RESEARCH_DEEP_TOOL, status: "ok",
-        output: `${"path" in saved ? `Saved the research report to ${saved.path}.` : `Research report not saved: ${saved.notSaved}.`}\n\n${report}`,
-        details: { reportPath: "path" in saved ? saved.path : null, ...("notSaved" in saved ? { notSaved: saved.notSaved } : {}), pagesRead: pages.size, verified: verified.length, unverified: unverified.length },
-      }, { maxSummaryLength: 12_000, maxTailLines: Number.MAX_SAFE_INTEGER });
     },
   };
 }

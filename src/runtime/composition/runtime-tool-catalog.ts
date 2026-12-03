@@ -1391,7 +1391,7 @@ export function registerRuntimeFusionAndReadScope(input: {
     sources: toolRegistry,
     trustConfigPaths: getTrustConfigPaths(config.paths),
     verifyOwner: verifyResearchOwner,
-    prepareModel: prepareResearchModel(providerRegistry, verifyResearchOwner, dailySpendLimit?.budget),
+    prepareModel: prepareResearchModel(providerRegistry, verifyResearchOwner, dailySpendLimit?.budget, turnBudget),
   }));
   // Issue #111: the director's backlog proposals, mounted with the project tools.
   toolRegistry.register(buildProjectBacklogTool());

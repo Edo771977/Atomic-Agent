@@ -283,6 +283,11 @@ export class FusionTurnBudget {
     return state?.requestLimits?.timeMs === undefined ? undefined : state.requestLimits.timeMs - (this.now() - state.startedAt);
   }
 
+  /** Settled sends, including conservative charges for ambiguous physical dispatches. */
+  settledRequestUsd(sessionId: string): number {
+    return this.requestState(sessionId)?.requestUsd ?? 0;
+  }
+
   /** Synchronous admission prevents concurrent requests from sharing the same dollars. */
   reserveRequest(sessionId: string, upperUsd: number): { settle(actualUsd?: number): void; release(): void } {
     const state = this.requestState(sessionId);
