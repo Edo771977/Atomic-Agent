@@ -619,7 +619,7 @@ Procedere una sottoserie alla volta; ogni riga numerata è un port separato, con
 | W27.2, board | #1884 | Port passivo dopo #423. Scope owner/admin per vista e scrittura, limiti e nascita verificata. Avvio separato. [Prove](../reviews/w272-passive-task-board.md). |
 | W28.1, detection | #1872 | Detector di sola lettura da richiesta operatore, con ammissione B1/egress e tre indirizzi loopback fissi. Scoperta separata dalla configurazione e dall'uso del provider. |
 | W28.2, sposta modelli | #1889 | Dopo W28.1; operatore, path protetti e rollback. |
-| W28.3, sampling | #1858 | Parte indipendente su W28.1. Usa il percorso dei pesi scelto dal daemon e prova la sessione prima di ogni tentativo. Campi ammessi dal solo header, senza generation_config o riferimenti remote. #2097 e #2121 sono distinti; serve una selezione sicura per i seguiti senza cambiare default o scaricare metadati di nascosto. |
+| W28.3, sampling | #1858 | Parte indipendente su W28.1. Usa il percorso dei pesi scelto dal daemon e prova la sessione prima di ogni tentativo. L'identità locale del file deve coincidere prima e dopo un nuovo load e ad ogni invio; record precedenti o pesi cambiati conservano i valori ordinari. Campi ammessi dal solo header, senza generation_config o riferimenti remote. #2097 e #2121 sono distinti; serve una selezione sicura per i seguiti senza cambiare default o scaricare metadati di nascosto. |
 | W29.1, council | #1779 | Consenso multi-provider, budget e privacy per chiamata. |
 | W29.2, research | #1895 | Dopo W29.1, B7b crawl e #281; una PR ampia autonoma. |
 | W30.1, preferiti | #1876 | Dopo W28; non cambiare il modello del turno già in corso. |

@@ -45,6 +45,8 @@ export interface CoreSession {
 export interface CoreSessionRecord extends CoreSession {
   coreVersion: string;
   instanceId: string;
+  /** File identity observed around a new catalog chat load. Legacy records omit it. */
+  samplingLoadIdentity?: string;
   /** OS identity captured while the process is still an owned Core session. */
   pidStartTimeMs?: number;
   pidExecutable?: string;

@@ -55,25 +55,26 @@ export function samplingFromGgufKeys(keys: Readonly<Record<string, GgufValue>>):
 
 const cache = new Map<string, { stamp: string; settings: ModelSamplingDefaults | null }>();
 
-function sameFile(a: BigIntStats, b: BigIntStats): boolean {
-  return a.ino !== 0n && a.dev === b.dev && a.ino === b.ino && b.isFile() && b.nlink === 1n
-    && a.size === b.size && a.mtimeNs === b.mtimeNs && a.ctimeNs === b.ctimeNs;
+function fileIdentity(stat: BigIntStats): string | undefined {
+  if (!stat.isFile() || stat.nlink !== 1n || stat.ino === 0n) return undefined;
+  return [stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(":");
 }
 
 /** Never look beside the selected file. Replacements invalidate the bounded cache. */
-export function loadModelSamplingDefaults(modelPath: string): ModelSamplingDefaults | null {
+export function loadModelSamplingDefaults(modelPath: string, loadIdentity?: string): ModelSamplingDefaults | null {
   let fd: number | undefined;
   try {
-    const candidate = lstatSync(modelPath, { bigint: true });
-    if (!candidate.isFile() || candidate.nlink !== 1n) return null;
-    fd = openSync(modelPath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-    const opened = fstatSync(fd, { bigint: true });
-    if (!sameFile(candidate, opened)) return null;
-    const stamp = [opened.dev, opened.ino, opened.size, opened.mtimeNs, opened.ctimeNs].join(":");
+    const stamp = fileIdentity(lstatSync(modelPath, { bigint: true }));
+    if (!stamp || (loadIdentity !== undefined && stamp !== loadIdentity)) return null;
+    const opened = openSync(modelPath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    fd = opened;
+    if (fileIdentity(fstatSync(opened, { bigint: true })) !== stamp) return null;
     const previous = cache.get(modelPath);
-    if (previous?.stamp === stamp) return previous.settings;
-    const defaults = samplingFromGgufKeys(readGgufMetadataFromFd(fd, { maxBytes: MAX_HEADER_BYTES, maxArrayElements: 0 }).keys);
-    if (!sameFile(opened, fstatSync(fd, { bigint: true })) || !sameFile(opened, lstatSync(modelPath, { bigint: true }))) return null;
+    const unchanged = () => fileIdentity(fstatSync(opened, { bigint: true })) === stamp
+      && fileIdentity(lstatSync(modelPath, { bigint: true })) === stamp;
+    if (previous?.stamp === stamp) return unchanged() ? previous.settings : null;
+    const defaults = samplingFromGgufKeys(readGgufMetadataFromFd(opened, { maxBytes: MAX_HEADER_BYTES, maxArrayElements: 0 }).keys);
+    if (!unchanged()) return null;
     const settings = Object.keys(defaults).length === 0 ? null : Object.freeze(defaults);
     if (cache.size >= MAX_CACHED_HEADERS && !cache.has(modelPath)) cache.delete(cache.keys().next().value!);
     cache.set(modelPath, { stamp, settings });
@@ -88,22 +89,37 @@ export function loadModelSamplingDefaults(modelPath: string): ModelSamplingDefau
 export interface ManagedSamplingBinding {
   modelId: string;
   modelPath: string;
+  loadIdentity?: string;
 }
 
 const pathKey = (path: string): string => process.platform === "win32" ? path.toLowerCase() : path;
 
 /** Core's record can confirm a catalog path. It can never choose a path to open. */
-export function readManagedModelSampling(dataDir: string, binding: ManagedSamplingBinding, requestedModelId?: string): ModelSamplingDefaults | null {
-  if (requestedModelId !== undefined && requestedModelId !== binding.modelId) return null;
+function catalogSamplingPath(dataDir: string, binding: ManagedSamplingBinding): string | undefined {
   const model = LOCAL_MODELS_CATALOG.find(def => def.id === binding.modelId);
-  if (!model || model.localPath || !isAbsolute(binding.modelPath)) return null;
+  if (!model || model.localPath || !isAbsolute(binding.modelPath)) return undefined;
   const expected = resolve(resolveChatModelWeightsPath(dataDir, model));
-  if (pathKey(resolve(binding.modelPath)) !== pathKey(expected)) return null;
+  if (pathKey(resolve(binding.modelPath)) !== pathKey(expected)) return undefined;
+  const root = realpathSync.native(resolveModelsDir(dataDir));
+  const actual = realpathSync.native(expected);
+  return pathKey(actual) === pathKey(resolve(root, model.id, model.filename)) ? actual : undefined;
+}
+
+/** File identity only. The Core protocol supplies a path, not an open file handle. */
+export function catalogSamplingFileIdentity(dataDir: string, binding: ManagedSamplingBinding): string | undefined {
   try {
-    const root = realpathSync.native(resolveModelsDir(dataDir));
-    const actual = realpathSync.native(expected);
-    if (pathKey(actual) !== pathKey(resolve(root, model.id, model.filename))) return null;
-    return loadModelSamplingDefaults(actual);
+    const actual = catalogSamplingPath(dataDir, binding);
+    return actual ? fileIdentity(lstatSync(actual, { bigint: true })) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function readManagedModelSampling(dataDir: string, binding: ManagedSamplingBinding, requestedModelId?: string): ModelSamplingDefaults | null {
+  if (typeof binding.loadIdentity !== "string" || (requestedModelId !== undefined && requestedModelId !== binding.modelId)) return null;
+  try {
+    const actual = catalogSamplingPath(dataDir, binding);
+    return actual ? loadModelSamplingDefaults(actual, binding.loadIdentity) : null;
   } catch {
     return null;
   }

@@ -1,12 +1,14 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import * as config from "../config/index.js";
 import { resolveChatModelWeightsPath } from "../local-llm/backend-paths.js";
+import { catalogSamplingFileIdentity } from "../local-llm/catalog/gguf-sampling.js";
 import { LOCAL_MODELS_CATALOG } from "../local-llm/catalog/models-catalog.js";
 import { encodeSyntheticGguf } from "../local-llm/catalog/gguf-metadata.fixtures.js";
-import { coreSessionPath } from "../local-llm/core/core-state.js";
+import { CORE_VERSION, coreSessionPath, coreVersionDir, writeCoreJson } from "../local-llm/core/core-state.js";
+import { loadCoreSession } from "../local-llm/core/core-sessions.js";
 import * as listenerProbes from "../local-llm/server/engine-pid-identity.js";
 import type { PortHolder } from "../local-llm/server/port-holder.js";
 import { LlamaServerClient } from "./llama-server-client.js";
@@ -16,6 +18,16 @@ vi.mock("../local-llm/core/core-state.js", async original => ({
   ...await original<typeof import("../local-llm/core/core-state.js")>(),
   coreKeyForUrl: () => null,
 }));
+
+// Keep the Core protocol and completion transports entirely in memory.
+const fakeCore = vi.hoisted(() => ({ call: vi.fn(), snapshot: vi.fn(), instanceId: "fixture" }));
+vi.mock("../local-llm/core/core-client.js", () => ({
+  withCoreClient: async (_root: string, _version: string, use: (client: typeof fakeCore) => Promise<unknown>) => use(fakeCore),
+}));
+vi.mock("../local-llm/core/core-process-identity.js", () => ({
+  withCoreProcessIdentity: async (record: object) => ({ ...record, pidStartTimeMs: 42 }),
+}));
+vi.mock("../config/windows-acl.js", () => ({ restrictWindowsAcl: () => {} }));
 
 const port = 9911;
 const base = `http://127.0.0.1:${port}`;
@@ -55,7 +67,8 @@ function fixture(options: { sampling?: boolean; external?: boolean } = {}) {
   mkdirSync(dirname(record), { recursive: true });
   const putRecord = (modelId: string, modelPath: string, extra: Record<string, unknown> = {}) => writeFileSync(record, JSON.stringify({
     pid: 4321, port, model_id: modelId, model_path: modelPath, is_embedding: false,
-    api_key: "fixture-test-key", coreVersion: "0.18.6", instanceId: "fixture", ...extra,
+    api_key: "fixture-test-key", coreVersion: CORE_VERSION, instanceId: "fixture",
+    samplingLoadIdentity: catalogSamplingFileIdentity(root, { modelId, modelPath }), ...extra,
   }));
   putRecord(first.id, firstPath);
   const holder = vi.spyOn(listenerProbes, "findRegisteredEnginePortHolder").mockResolvedValue({
@@ -72,7 +85,7 @@ function fixture(options: { sampling?: boolean; external?: boolean } = {}) {
   const client = new LlamaServerClient({
     fetchImpl, progressWatch: false, ownEngineState: () => "running", completionRetries: 2, sleep: async () => {},
   });
-  return { client, firstPath, secondPath, putRecord, holder, fetchImpl, bodies };
+  return { root, client, firstPath, secondPath, putRecord, holder, fetchImpl, bodies };
 }
 
 function response(stream: boolean): Response {
@@ -138,4 +151,65 @@ it.each([false, true])("drops previously applied values on retry after the pinne
   expect(f.bodies[0]).toMatchObject({ temperature: 0.8, min_p: 0.125 });
   expect(f.bodies[1]).toMatchObject({ temperature: 0.2 });
   expect(f.bodies[1]).not.toHaveProperty("min_p");
+});
+
+
+it.each([false, true])("uses only the file identity recorded at a fresh Core load (streaming=%s)", async stream => {
+  const f = fixture();
+  const binary = join(f.root, "fake-core");
+  writeFileSync(binary, "fixture only");
+  writeCoreJson(join(coreVersionDir(f.root, CORE_VERSION), "backend.json"), {
+    coreVersion: CORE_VERSION, provider: "llamacpp", binary,
+  });
+  const session = {
+    pid: 4321, port, model_id: first.id, model_path: f.firstPath, is_embedding: false,
+    api_key: "fixture-test-key", provider: "llamacpp", generation: "initial",
+  };
+  const load = () => loadCoreSession(f.root, { role: "chat", modelId: first.id, modelPath: f.firstPath, port, args: [] });
+  const send = async () => {
+    const request = { prompt: "same prompt", topK: 11, localSamplingModelId: first.id };
+    if (stream) {
+      for await (const _ of f.client.completeStream(request)) { /* Drain the synthetic response. */ }
+    } else await f.client.complete(request);
+    return f.bodies.at(-1)!;
+  };
+  const expectBaseline = async () => {
+    const body = await send();
+    expect(body).toMatchObject({ temperature: 0.2, top_k: 11 });
+    expect(body).not.toHaveProperty("min_p");
+  };
+  f.putRecord(first.id, f.firstPath, { samplingLoadIdentity: undefined });
+  await expectBaseline(); // An older host record has no load-time witness.
+  fakeCore.snapshot.mockResolvedValue({ sessions: [] });
+  fakeCore.call.mockResolvedValue({ session, created: true });
+  await load();
+  expect(await send()).toMatchObject({ temperature: 0.8, min_p: 0.125, top_k: 11 });
+
+  fakeCore.snapshot.mockResolvedValue({ sessions: [session] });
+  fakeCore.call.mockResolvedValue({ session, created: false });
+  await load();
+  expect(await send()).toMatchObject({ temperature: 0.8, min_p: 0.125 });
+  const replaceWeights = (temperature: number) => {
+    const replacement = join(f.root, "replacement.gguf");
+    writeFileSync(replacement, encodeSyntheticGguf({ "general.sampling.temp": temperature, "general.sampling.min_p": 0.25 }));
+    renameSync(replacement, f.firstPath);
+  };
+  replaceWeights(1.5);
+  await expectBaseline(); // Same path, different weights while the original engine stays live.
+  fakeCore.snapshot.mockResolvedValue({ sessions: [session] });
+  fakeCore.call.mockResolvedValue({ session, created: false });
+  await load();
+  await expectBaseline(); // Core reused the resident engine, so no new file can be attested.
+
+  fakeCore.snapshot.mockResolvedValue({ sessions: [] });
+  fakeCore.call.mockImplementationOnce(async () => {
+    replaceWeights(1.5);
+    return { session: { ...session, generation: "changed-during-load" }, created: true };
+  });
+  await load();
+  await expectBaseline();
+
+  fakeCore.call.mockResolvedValue({ session: { ...session, generation: "reloaded" }, created: true });
+  await load();
+  expect(await send()).toMatchObject({ temperature: 1.5, min_p: 0.25, top_k: 11 });
 });

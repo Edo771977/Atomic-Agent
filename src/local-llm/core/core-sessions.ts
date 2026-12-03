@@ -1,3 +1,4 @@
+import { catalogSamplingFileIdentity } from "../catalog/gguf-sampling.js";
 import { classifyEngineExitReason } from "../server/engine-exit-reason.js";
 import { readLogTail } from "../server/log-tail.js";
 import { cpuMoeBackendIdentity } from "./core-moe-backend.js";
@@ -112,7 +113,6 @@ export async function loadCoreSession(dataDir: string, options: {
     remaining();
     const before = (await client.snapshot(undefined, preparationSignal)).sessions.find(s => s.provider === backend.provider && s.model_id === options.modelId);
     verifyBackend();
-    const loadRemaining = remaining();
     const cancel = () => { void client.call(`${path}/load/cancel`, {}).catch(() => {}); };
     options.signal?.addEventListener("abort", cancel, { once: true });
     try {
@@ -122,6 +122,10 @@ export async function loadCoreSession(dataDir: string, options: {
         try { return statSync(logPath); } catch { return undefined; }
       })() : undefined;
       if (options.placement) options.placement.loadOutOfMemory = false;
+      const samplingBinding = { modelId: options.modelId, modelPath: options.modelPath };
+      const samplingBefore = options.role === "chat" && !before
+        ? catalogSamplingFileIdentity(dataDir, samplingBinding) : undefined;
+      const loadRemaining = remaining();
       const result = await client.call<{ session: CoreSession; created: boolean }>(`${path}/load`, {
         modelPath: options.modelPath,
         ...(options.mmprojPath ? { mmprojPath: options.mmprojPath } : {}),
@@ -149,6 +153,18 @@ export async function loadCoreSession(dataDir: string, options: {
         throw new Error("Atomic Core returned a model session that does not match the requested engine.");
       }
       const record: CoreSessionRecord = await withCoreProcessIdentity({ ...s, provider: backend.provider, coreVersion: backend.coreVersion, instanceId: client.instanceId });
+      // Only a new load can learn a file identity. Reuse can preserve an
+      // existing witness when the recorded engine and live generation agree.
+      const freshSamplingIdentity = result.created === true && samplingBefore &&
+        catalogSamplingFileIdentity(dataDir, samplingBinding) === samplingBefore ? samplingBefore : undefined;
+      const reusedSamplingIdentity = options.role === "chat" && result.created === false && previous && !previous.awaitingExit &&
+        typeof s.generation === "string" && s.generation && s.generation === before?.generation &&
+        s.generation === previous.generation && s.pid === before.pid && s.pid === previous.pid &&
+        previous.instanceId === record.instanceId && previous.coreVersion === record.coreVersion &&
+        previous.provider === record.provider && previous.port === s.port &&
+        typeof record.pidStartTimeMs === "number" && previous.pidStartTimeMs === record.pidStartTimeMs &&
+        previous.model_id === s.model_id && previous.model_path === s.model_path ? previous.samplingLoadIdentity : undefined;
+      record.samplingLoadIdentity = freshSamplingIdentity ?? reusedSamplingIdentity;
       writeCoreJson(coreSessionPath(dataDir, options.role), record);
       return s;
     } catch (err) {
@@ -160,7 +176,7 @@ export async function loadCoreSession(dataDir: string, options: {
         const live = (await client.snapshot()).sessions.find(s => s.provider === backend.provider && s.model_id === options.modelId && s.model_path === options.modelPath && s.port === options.port);
         if (live) {
           // Persist before cleanup so an unsuccessful unload remains recoverable.
-          const record = await withCoreProcessIdentity({ ...live, coreVersion: backend.coreVersion, instanceId: client.instanceId });
+          const record = await withCoreProcessIdentity({ ...live, coreVersion: backend.coreVersion, instanceId: client.instanceId, samplingLoadIdentity: undefined });
           writeCoreJson(coreSessionPath(dataDir, options.role), record);
           const stopped = await client.call<{ success: boolean }>(`${path}/unload`, {}, { timeoutMs: 30_000 });
           if (stopped.success) {
@@ -357,7 +373,7 @@ export async function coreSessionStatus(dataDir: string, role: "chat" | "embeddi
     await withCoreOperation(dataDir, async () => {
       const current = readCoreJson<CoreSessionRecord>(coreSessionPath(dataDir, role));
       if (current?.instanceId !== record.instanceId || current?.generation !== record.generation) return;
-      const identified = await withCoreProcessIdentity({ ...session, coreVersion: client.version, instanceId: client.instanceId });
+      const identified = await withCoreProcessIdentity({ ...session, coreVersion: client.version, instanceId: client.instanceId, samplingLoadIdentity: undefined });
       signal?.throwIfAborted();
       writeCoreJson(coreSessionPath(dataDir, role), identified);
       writeFileSync(join(dataDir, role === "chat" ? "llama-server.pid" : "llama-embed.pid"), String(session.pid), { mode: 0o600 });

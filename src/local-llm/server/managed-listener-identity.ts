@@ -56,7 +56,7 @@ export async function managedListenerAllowsCredentials(
       if (onVerifiedCoreChat && holder.coreManaged && role === "chat") {
         const core = fresh as CoreSessionRecord;
         if (core.is_embedding === false && typeof core.model_id === "string" && typeof core.model_path === "string") {
-          onVerifiedCoreChat({ modelId: core.model_id, modelPath: core.model_path });
+          onVerifiedCoreChat({ modelId: core.model_id, modelPath: core.model_path, loadIdentity: core.samplingLoadIdentity });
         }
       }
       return true;
