@@ -79,6 +79,8 @@ export interface CrawledPage {
   truncated: boolean;
 }
 
+export type CrawlEvidence = Readonly<Pick<CrawledPage, "url" | "title" | "text" | "truncated">>;
+
 export type StopReason =
   | "done"
   | "page-limit"

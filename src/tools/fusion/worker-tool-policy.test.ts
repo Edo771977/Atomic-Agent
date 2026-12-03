@@ -24,7 +24,7 @@ describe("worker tool policy", () => {
     expect(isWorkerVisibleTool("fusion.delegate")).toBe(false);
   });
 
-  it("hides exactly the delegation, session-ending, scheduling, memory-writing and screen tools", () => {
+  it("hides exactly the delegation, session-ending, scheduling, memory-writing, research and screen tools", () => {
     expect([...WORKER_EXCLUDED_TOOLS].sort()).toEqual(
       [
         "canvas.render",
@@ -46,6 +46,7 @@ describe("worker tool policy", () => {
         "project.lesson.propose",
         "project.milestone",
         "project.plan",
+        "research.deep",
         "tasks.cancel",
         "tasks.cron",
         "tasks.schedule",

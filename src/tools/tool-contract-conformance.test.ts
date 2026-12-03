@@ -51,6 +51,7 @@ import { registerAudioListenTools } from "./audio/index.js";
 import { registerImageTools } from "./image/index.js";
 import { registerVideoTools } from "./video/index.js";
 import { registerAudioTools } from "./audio/index.js";
+import { buildResearchDeepTool } from "./research/research-deep-tool.js";
 import { buildFusionDelegateTool } from "./fusion/fusion-delegate.js";
 import { buildProjectLessonTool } from "./fusion/project-lesson-propose.js";
 import { buildProjectTools } from "./fusion/project-tools.js";
@@ -323,6 +324,7 @@ beforeAll(() => {
   for (const tool of buildProjectTools({ planContext: unexpected, outsideContent: unexpected })) registry.register(tool);
   registry.register(buildProjectBacklogTool());
   registry.register(buildProjectLessonTool(dangerous));
+  registry.register(buildResearchDeepTool({ ...dangerous, sources: registry, verifyOwner: unexpected, prepareModel: async () => unexpected() }));
   manager = new McpManager([], { toolRegistry: registry });
   for (const definition of [buildMcpResourceListTool(manager), buildMcpResourceReadTool(manager), buildMcpPromptListTool(manager), buildMcpPromptGetTool(manager)]) registry.register(definition);
 });
@@ -357,7 +359,7 @@ describe("whole built-in tool catalog conformance", () => {
       expect(resourceClassFor(name)).toBe("terminal");
     }
     // 119 upstream + five project tools.
-    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(127);
+    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(128);
     expect(new Set(names(DEFAULT_TOOL_DESCRIPTORS)).size).toBe(DEFAULT_TOOL_DESCRIPTORS.length);
     expect(registry.list()).toHaveLength(registry.registrations.length);
     for (const definition of registry.registrations) {

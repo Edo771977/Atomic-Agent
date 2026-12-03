@@ -65,7 +65,8 @@ import { createConstraintScopeBackfill } from "../memory/memory-constraint-scope
 import { fusionPolicyDegradation } from "./fusion-policy-degradation.js";
 import { currentProviderPolicy } from "../llm/provider-policy.js";
 import { describeLocalModelsValueSources } from "../config/load-config.js";
-import type { SessionState } from "../session/session-state.js";
+import { sessionBirthId, type SessionState } from "../session/session-state.js";
+
 import type { CompletionResult } from "../llm/provider/completion-types.js";
 import { NO_TOOL_SCHEMA, measureToolSchema } from "../prompt/tool-schema-parts.js";
 
@@ -1246,6 +1247,13 @@ export async function createAgentRuntime(
     sessionUsage,
     costAccumulator,
     dailySpendLimit,
+    verifyResearchOwner: ctx => {
+      ctx.signal.throwIfAborted();
+      const session = sessionStore.load(ctx.sessionId);
+      if (!session || ctx.sessionBirthId === undefined || sessionBirthId(session) !== ctx.sessionBirthId || session.incognito !== undefined || turnContext.getStore()?.sessionId !== ctx.sessionId) {
+        throw new Error("Research requires the same ordinary session throughout the run.");
+      }
+    },
     beginUsageHistory,
     liveWorkers: fusionLiveWorkers,
     runCheckpoints: fusionRuns,

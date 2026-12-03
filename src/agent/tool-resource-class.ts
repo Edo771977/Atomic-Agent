@@ -277,6 +277,7 @@ const TOOL_RESOURCE_CLASS: Record<string, ResourceClass> = {
   // throwaway copy, so the workspace is untouched, but it still asks
   // under the shell category below level 4, and it must be solo.
   "verify.run": "approval_gated",
+  "research.deep": "approval_gated",
 
   // mcp.* discovery / read tools — pure_read regardless of per-server
   // trust because they only inspect the local catalog or fetch
@@ -424,6 +425,7 @@ const APPROVAL_CATEGORIES_BY_TOOL: Record<string, readonly ApprovalCategory[]> =
     // Same rung as a shell command: it runs one, in a copy, and a
     // dangerous one asks as `shell_dangerous` too (ATO-1266).
     "verify.run": ["shell", "shell_dangerous", "verify_page_local", "verify_ui_detector"],
+    "research.deep": ["http_write", "fs_write_workspace"],
     "os.fs.write": FS_WRITE_CATEGORIES,
     // ATO-1137: the same funnel (`requireFsApproval`, kind `write`).
     "canvas.render": FS_WRITE_CATEGORIES,
@@ -489,6 +491,7 @@ const APPROVAL_CATEGORIES_BY_TOOL: Record<string, readonly ApprovalCategory[]> =
  * unattended either.
  */
 const SOLO_REGARDLESS_OF_APPROVAL: ReadonlySet<string> = new Set([
+  "research.deep",
   "fusion.delegate",
   // Waits for a person's answer at every approval level; it has no
   // category on purpose, so no level runs it unattended.

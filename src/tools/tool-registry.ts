@@ -60,6 +60,8 @@ export interface ToolContext {
   signal: AbortSignal;
   /** Host-only receipt capability for this builtin invocation; never tool args. */
   officePublication?: import("./os/office/office-publication.js").OfficePublicationCall;
+  /** Host-only recipient of admitted, credential-masked crawl text. Never tool arguments. */
+  collectCrawlEvidence?: (page: import("./os/web/web-crawl-args.js").CrawlEvidence) => void;
   /**
    * The turn's tool role (`tool-roles.ts`), when the step knows it.
    * `tool.view` reads it to tell a tool that is already described in
