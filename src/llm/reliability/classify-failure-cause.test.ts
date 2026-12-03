@@ -350,3 +350,14 @@ it("offers a model choice for a recorded unknown-tool streak, never a one-off er
   expect(classifyFailureCause(err, "cancelled").cause).toBe("cancelled");
   expect(classifyFailureCause(new ToolExecutionError("fixture", "Private fixture detail", { kind: "unregistered" })).cause).toBe("tool_crashed");
 });
+
+
+it.each(["prompt_advertised", "gated_off", "mcp_unresolved", "ambiguous_name", undefined] as const)(
+  "keeps ordinary failure advice when tool provenance is %s",
+  knownElsewhere => {
+    const err = new ToolExecutionError("fixture", "Private fixture detail", {
+      kind: "unregistered", unregisteredStreak: true, knownElsewhere,
+    });
+    expect(classifyFailureCause(err, "tool")).toMatchObject({ cause: "tool_crashed", action: "retry" });
+  },
+);
