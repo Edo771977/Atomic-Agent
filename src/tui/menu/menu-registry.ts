@@ -560,7 +560,7 @@ export const MENU: readonly MenuNode[] = [
     slash: {
       name: "model",
       description:
-        "open chat model picker · subcommands: pull <id> | use <id> | status | <base-url> · ctrl+r opens model and run-mode controls",
+        "open chat model picker · subcommands: pull <id> | use <id> | favorite [add|remove] | status | <base-url> · ctrl+r opens model and run-mode controls",
       aliases: ["models", "local"],
       rank: 27,
     },

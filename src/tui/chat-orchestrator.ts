@@ -1,3 +1,7 @@
+import { captureModelModePolicy, resolveModelMode } from "../llm/model-mode.js";
+import { readSessionProject } from "../session/session-project.js";
+import { perTurnModelRefusal } from "../runtime/per-turn-model.js";
+import type { ModelRingEntry } from "./model-ring/model-ring.js";
 import type { ReviewedTurn } from "./skills/command-review.js";
 import type { RewindChoiceConfirmation } from "./tui-state.js";
 import { releasePrivacyVault } from "../privacy/index.js";
@@ -396,7 +400,7 @@ export class ChatOrchestrator {
       switchSession: (id) => this.switchSession(id),
       isCurrentSessionIncognito: () => isIncognitoSession(this.session),
     });
-    this.skills = new SkillsOrchestrator(runtime, bus, { currentSession: () => this.session });
+    this.skills = new SkillsOrchestrator(runtime, bus, { currentSession: () => this.session, reviewRoute: id => this.captureReviewedRoute(id) });
     this.projectTrust = new ProjectTrustOrchestrator({
       config: () => runtime.config, workingDir: () => runtime.capabilities.workingDir,
       emit: (action) => bus.emit(action),
@@ -567,7 +571,9 @@ export class ChatOrchestrator {
       }
     });
     bus.subscribe((action) => {
-      if (action.type === "session_switched") {
+      if (action.type === "session_switched" || action.type === "session_created") {
+        this.favoriteRevision++;
+        delete this.favorite;
         this.rewindSelection += 1;
         this.closeRewindPicker();
       } else if (action.type === "rewind_picker_closed") {
@@ -642,7 +648,7 @@ export class ChatOrchestrator {
   private ensureSession(): SessionState {
     if (this.session) return this.session;
     this.session = this.runtime.createSession({ persist: false });
-    this.bus.emit({ type: "session_created", sessionId: this.session.id });
+    this.bus.emit({ type: "session_created", birthId:this.session.birthId, sessionId: this.session.id });
     this.skills.refresh();
     this.refreshRecentSessions();
     return this.session;
@@ -692,6 +698,61 @@ export class ChatOrchestrator {
    * the user to relaunch.
    */
   private composerRoutePending = false;
+  private favoriteRevision = 0;
+
+  private captureReviewedRoute(id: string) {
+    const session = this.session;
+    if (!session || session.id !== id) throw new Error("Chat changed. Preview the command again.");
+    const favorite = this.favorite;
+    const revision = this.favoriteRevision;
+    const checkFavorite = () => {
+      if (revision !== this.favoriteRevision) throw new Error("Favorite selection changed. Preview the command again.");
+      if (favorite && (favorite.id !== id || favorite.birth !== session.birthId || favorite.folder !== session.workingDir ||
+          this.favoriteRefusal(session, favorite.entry))) throw new Error("Favorite route unavailable. Preview the command again.");
+    };
+    checkFavorite();
+    const route = this.runtime.reviewOwnCommandRoute?.(id, favorite?.entry);
+    return route && {label: route.label, recheck() { checkFavorite(); route.recheck(); }};
+  }
+
+  private favorite?: { id: string; birth: string; folder: string; entry: ModelRingEntry };
+
+  private favoriteRefusal(session: SessionState, entry: ModelRingEntry): string | null {
+    if (isIncognitoSession(session) || this.runMode.current().effective !== "cloud") return "choose cloud mode in a public chat";
+    const previous = readSessionLlmStamp(session.metadata);
+    if (readSessionProject(session) && previous?.perTurn &&
+        (previous.providerId !== entry.provider || previous.chatModel !== entry.model)) {
+      return "the project's existing model selection takes precedence";
+    }
+    const resolved = resolveLlmConfig(getConfig());
+    const provider = resolved.providers.find(row => row.id === entry.provider);
+    if (!provider || provider.kind === "llama-server" || provider.kind === "subscription-cli" ||
+        !this.runtime.providerRegistry.getProvider(entry.provider)) return "choose a configured cloud API provider";
+    const modelMode = resolveModelMode(captureModelModePolicy(resolved), entry.provider, entry.model);
+    if (modelMode.source !== "legacy" && modelMode.mode !== "cloud") return "choose a cloud-mode model";
+    if (provider.defaultChatModel !== entry.model && provider.model !== entry.model &&
+        !provider.userModels?.some(row => row.id === entry.model)) return "choose a model already configured on this provider";
+    if (!this.runtime.providerRestrictionFor) return "the project provider policy is unavailable";
+    const restriction = this.runtime.providerRestrictionFor(session);
+    if (restriction && !restriction.allowedProviders.includes(entry.provider)) return "the project does not allow this provider";
+    return perTurnModelRefusal(resolved, entry.provider, entry.model);
+  }
+
+  selectCloudFavorite(id: string, birth: string, entry: ModelRingEntry): string | null {
+    const session = this.session;
+    if (!session || session.id !== id || !birth || session.birthId !== birth) return "the chat changed";
+    if (this.currentController || this.queue.length || this.composerRoutePending || this.runtime.turnController.isBusy(id)) {
+      return "wait for this chat's turn and queue to finish";
+    }
+    const stored = this.runtime.sessionStore.loadHeadlessResume?.(id);
+    if (!stored || stored.birthId !== birth || stored.workingDir !== session.workingDir) return "choose a saved public chat";
+    const refusal = this.favoriteRefusal(stored,entry);
+    if (refusal) return refusal;
+    this.favoriteRevision++;
+    this.favorite = {id,birth,folder:session.workingDir,entry:{...entry}};
+    this.bus.emit({type:"next_cloud_favorite",entry});
+    return null;
+  }
 
   async chooseComposerEngine(engine: "atomic-core" | "llama-server", leg?: "orchestrator" | "worker"): Promise<void> {
     if (this.currentController || this.detachedTurns.size > 0 || this.runtime.turnController?.busySessionIds?.().length || this.composerRoutePending) {
@@ -1324,6 +1385,7 @@ export class ChatOrchestrator {
     this.bus.emit({
       type: "session_switched",
       sessionId: loaded.id,
+        birthId:loaded.birthId,
       workingDir: loaded.workingDir,
       messages: turnsToMessages(loaded.turns),
       running,
@@ -1742,6 +1804,7 @@ export class ChatOrchestrator {
     this.bus.emit({
       type: "session_switched",
       sessionId: this.session.id,
+        birthId:this.session.birthId,
       workingDir: this.session.workingDir,
       messages: [],
     });
@@ -1793,11 +1856,12 @@ export class ChatOrchestrator {
     const session = this.session;
     if (this.quitting || !session || session.id !== scope.session || session.birthId !== scope.birth
       || session.workingDir !== scope.folder || this.currentController || this.composerRoutePending
-      || this.rewindApplying || this.localModels.isSwitching || this.pendingCompactions.has(session.id)
+      || this.queue.length > 0 || this.rewindApplying || this.localModels.isSwitching || this.pendingCompactions.has(session.id)
       || this.waitingModelMessages.has(session.id) || this.runtime.turnController.isBusy(session.id)
       || needsDirectorPick(resolveLlmConfig(getConfig()).runMode, session.metadata, this.teamUsable(session))) {
       throw new Error("The current chat is unavailable. Preview the command again when it is ready.");
     }
+    scope.recheck?.();
     void this.runOneTurn(text, false, scope);
   }
 
@@ -2161,6 +2225,7 @@ export class ChatOrchestrator {
       this.bus.emit({
         type: "session_switched",
         sessionId: cut.id,
+        birthId:cut.birthId,
         workingDir: cut.workingDir,
         messages: turnsToMessages(cut.turns),
         ...(cut.plan ? { plan: cut.plan } : {}),
@@ -2291,6 +2356,16 @@ export class ChatOrchestrator {
       this.bus.emit({ type: "input_changed", value: text });
       return;
     }
+    const favorite = this.favorite;
+    if (favorite && (this.session.id !== favorite.id || this.session.birthId !== favorite.birth ||
+        this.session.workingDir !== favorite.folder || this.favoriteRefusal(this.session,favorite.entry))) {
+      this.favoriteRevision++;
+      delete this.favorite;
+      this.bus.emit({type:"next_cloud_favorite",entry:null});
+      this.notify("Favorite selection changed or is unavailable. Review the destination before sending.");
+      this.bus.emit({type:"input_changed",value:text});
+      return;
+    }
     this.announceHeapPressure();
     // Pre-turn gate: a managed local model that is not on disk cannot
     // serve this turn, so fail fast with the real fix instead of
@@ -2299,7 +2374,9 @@ export class ChatOrchestrator {
     // behind a running pull is re-checked when it actually runs. With a
     // fallback chain of >1 link the turn still runs — failing over is
     // exactly what the chain is for — and the gate only leaves a notice.
-    const gateFacts = (this.options.readGateFacts ?? readLocalTurnGateFacts)();
+    const gateFacts: LocalTurnGateFacts = favorite
+      ? { activeProviderIsLocal:false, managedMode:false, modelId:null, modelDownloaded:true, fallbackChainLength:1 }
+      : (this.options.readGateFacts ?? readLocalTurnGateFacts)();
     const waitingForModel = this.localModels.isSwitching;
     const gate = waitingForModel
       ? { kind: "run" as const }
@@ -2337,6 +2414,13 @@ export class ChatOrchestrator {
     // started on rather than trusting the live pointer.
     const turnSession = this.session;
     const turnSessionId = turnSession.id;
+    if (favorite) {
+      // A reviewed submission owns the reservation it just confirmed. Its rechecks
+      // still run under the FIFO and when an attached rule is rendered.
+      if (!reviewed) this.favoriteRevision++;
+      delete this.favorite;
+      this.bus.emit({type:"next_cloud_favorite",entry:null});
+    }
     this.noteFirstPrompt(text);
     const controller = new AbortController();
     this.currentController = controller;
@@ -2388,9 +2472,14 @@ export class ChatOrchestrator {
       // An active goal (ATO-451) turns this message into goal rounds.
       const goal = activeGoalSpec(turnSession);
       const result = await this.runtime.runTurn(turnSession, text, {
-        ...(reviewed && { admitPublicSession: (fresh: SessionState) => {
-          if (fresh.id !== reviewed.session || fresh.birthId !== reviewed.birth || fresh.workingDir !== reviewed.folder) return false;
-          reviewed.recheck?.();
+        ...(favorite && reviewed && {skipAuxiliaryModelCalls:true as const}),
+        ...(reviewed?.rule && {reviewedPathRule:reviewed.rule}),
+        ...(favorite && {providerId:favorite.entry.provider, model:favorite.entry.model}),
+        ...((reviewed || favorite) && { admitPublicSession: (fresh: SessionState) => {
+          if (favorite && (fresh.id !== favorite.id || fresh.birthId !== favorite.birth ||
+              fresh.workingDir !== favorite.folder || this.favoriteRefusal(fresh, favorite.entry))) return false;
+          if (reviewed && (fresh.id !== reviewed.session || fresh.birthId !== reviewed.birth || fresh.workingDir !== reviewed.folder)) return false;
+          reviewed?.recheck?.();
           return true;
         } }),
         ...(goal === undefined
@@ -2527,6 +2616,7 @@ export class ChatOrchestrator {
       this.bus.emit({
         type: "session_switched",
         sessionId: turnSessionId,
+        birthId:this.session.birthId,
         workingDir: this.session.workingDir,
         messages: turnsToMessages(this.session.turns),
         ...(this.session.contextUsage

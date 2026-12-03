@@ -292,6 +292,7 @@ export interface BuiltPrompt {
      * Absent when the chat is in no project.
      */
     project?: number;
+    projectRules?: number;
     /**
      * The native `tools` array sent beside the text (`toolSchemaTokens`);
      * included in `total`. Absent when the request carries none.

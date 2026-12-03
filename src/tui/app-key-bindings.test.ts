@@ -894,11 +894,7 @@ describe("handleAppKey", () => {
 });
 
 describe("handleAppKey while a turn is running", () => {
-  it("the retired Ctrl+P no longer opens the menu — it falls through unclaimed", () => {
-    // The chord is gone, not remapped: nothing on this rung answers to
-    // it, so the press reaches the editor as an ordinary control chord
-    // the editor ignores. Esc-from-idle and the `ctrl+g` leader are the
-    // keyboard's surviving routes to the menu.
+  it("Ctrl+P without a favorites callback leaves the menu and the running turn alone", () => {
     const state = createInitialTuiState(stubSession());
     state.status = "running";
     const dispatch = vi.fn();

@@ -11,6 +11,7 @@ export const KEYS_HELP: readonly (readonly [key: string, what: string])[] = [
   ["ctrl+r", "where the chat runs and on which model"],
   ["ctrl+t", "Enter steers or queues while a turn runs"],
   ["ctrl+n", "open a new terminal window here"],
+  ["ctrl+p", "next cloud favorite for the next turn; alt+p goes back (Option as Meta on Mac)"],
   ["ctrl+c", "copy a selection or abort a turn; press twice to quit"],
 ];
 

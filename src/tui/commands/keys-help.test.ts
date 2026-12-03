@@ -5,9 +5,9 @@ import { KEYS_HELP, formatKeysHelp } from "./keys-help.js";
 import { dispatchSlashCommand } from "./slash-command-handler.js";
 
 describe("keys block in /help (ATO-2772)", () => {
-  it("shows the supported model switch and omits the retired shortcut", () => {
+  it("shows the supported model switch and the favorite shortcut", () => {
     expect(formatKeysHelp()).toContain(COMPOSER_SWITCH_KEY_LABEL);
-    expect(formatKeysHelp()).not.toContain("ctrl+p");
+    expect(formatKeysHelp()).toContain("ctrl+p");
   });
 
   it("explains context-dependent chat actions", () => {

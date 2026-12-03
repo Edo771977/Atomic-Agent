@@ -41,6 +41,7 @@ import type {
 import type { ContextUsageState } from "../session/context-usage.js";
 import type { SessionUsageState } from "../session/usage-meter.js";
 import type { RewindPoint } from "../session/session-rewind.js";
+import type { ModelRingState } from "./model-ring/model-ring.js";
 
 /**
  * Every action the reducer knows how to fold into `TuiState`. All side
@@ -120,7 +121,7 @@ export type TuiAction =
    * diagnostics line ("approval on/off") tracks the live gate level.
    */
   | { type: "approval_level_changed"; approvalLevel: number }
-  | { type: "session_created"; sessionId: string }
+  | { type: "session_created"; birthId?: string | undefined; sessionId: string }
   | { type: "tab_changed"; tab: TuiTab }
   | { type: "ui_mode_toggled" }
   | { type: "ui_mode_set"; mode: TuiUiMode }
@@ -185,6 +186,9 @@ export type TuiAction =
   | { type: "plan_handoff_dismissed" }
   /** `/think` (ATO-490): the reasoning level the next turns ask for. */
   | { type: "reasoning_level_set"; level: ReasoningLevel }
+  /** ATO-2500: the favorite models as last read (the file, or `--models` for the session). */
+  | { type: "next_cloud_favorite"; entry: import("./model-ring/model-ring.js").ModelRingEntry | null }
+  | { type: "model_ring_loaded"; ring: ModelRingState }
   /** `/rewind` (ATO-1057): show the chat's earlier questions, newest first. */
   | { type: "rewind_picker_opened"; points: readonly RewindPoint[] }
   | { type: "rewind_picker_closed" }
@@ -329,6 +333,7 @@ export type TuiAction =
    */
   | {
       type: "session_switched";
+      birthId?: string | undefined;
       sessionId: string;
       workingDir: string;
       messages: readonly ChatMessage[];

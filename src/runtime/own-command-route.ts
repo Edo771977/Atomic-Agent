@@ -9,11 +9,12 @@ interface RouteInputs {
   config: AtomicAgentConfig;
   registry: Pick<ProviderRegistry, "activeTextProviderId" | "getProvider" | "getLoadedEntrySnapshot">;
   candidates: readonly string[];
+  favorite?: { readonly provider: string; readonly model: string };
   standing: string | null;
   policy?: unknown;
 }
 
-function readRoute({ config, registry, candidates, standing, policy }: RouteInputs) {
+function readRoute({ config, registry, candidates, standing, policy, favorite }: RouteInputs) {
   const resolved = resolveLlmConfig(config);
   const managedModelId = config.localModels.managed.modelId;
   const mode = resolveRunMode(resolved, { managedModelId });
@@ -23,8 +24,9 @@ function readRoute({ config, registry, candidates, standing, policy }: RouteInpu
   }
   if (registry.activeTextProviderId !== resolved.activeTextProvider) throw new Error("Model routing is changing. Preview the command again.");
   const route = resolveTurnRoute({ resolved, runMode: mode, managedModelId, fallbackOverrideId: standing });
-  if (!candidates.length) throw new Error("No eligible recipient for this command.");
-  const ids = [...new Set([route.main.providerId, ...candidates])];
+  if (!favorite && !candidates.length) throw new Error("No eligible recipient for this command.");
+  // The text completion seam sends a per-turn pin directly to one link (unary and stream).
+  const ids = favorite ? [favorite.provider] : [...new Set([route.main.providerId, ...candidates])];
   const handles = ids.map(id => registry.getProvider(id));
   const links = ids.map((id, i) => {
     const handle = handles[i];
@@ -32,7 +34,7 @@ function readRoute({ config, registry, candidates, standing, policy }: RouteInpu
     const entry = resolved.providers.find(provider => provider.id === id);
     if (!entry || !handle || !loaded) throw new Error("A configured command recipient is unavailable.");
     const routeModel = resolveTurnRoute({ resolved, runMode: mode, managedModelId, pinnedProviderId: id }).main.model;
-    const model = handle.chatModelId ?? routeModel;
+    const model = favorite?.model ?? handle.chatModelId ?? routeModel;
     return { id, model, routeModel, loaded, textUrl: handle.textRequestBaseUrl,
       configuredBase: entry.baseUrl, configuredUrl: entry.url };
   });

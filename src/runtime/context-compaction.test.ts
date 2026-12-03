@@ -627,6 +627,30 @@ describe("compaction control inbox", () => {
     expect(await requested).toMatchObject({ status: "compacted" });
     f.control.close(state.id);
   });
+  it("cancels a deferred ordinary checkpoint overtaken by a reviewed turn", async () => {
+    const f = fixture();
+    const id = "chat";
+    const signal = new AbortController().signal;
+    let pending!: ReturnType<typeof f.compactSession>;
+    let reviewed!: Promise<unknown>;
+    await f.turnController.enqueue({ sessionId: id, origin: "tui", run: async () => {
+      f.control.open(id, signal);
+      pending = f.compactSession(id);
+      reviewed = f.turnController.enqueue({ sessionId: id, origin: "tui", run: async () => {
+        f.control.open(id, signal, true);
+        f.persist(recordTurn(f.stored(), userTurn("Reviewed fixture request")));
+        f.control.close(id);
+      } });
+      f.control.close(id);
+    } });
+    await reviewed;
+    expect(await pending).toMatchObject({ status: "cancelled" });
+    expect(f.complete).not.toHaveBeenCalled();
+    expect(f.stored().turns.at(-1)).toMatchObject({ text: "Reviewed fixture request" });
+    expect(await f.compactSession(id)).toMatchObject({ status: "compacted" });
+    expect(f.complete).toHaveBeenCalled();
+  });
+
   it("transfers an unconsumed request after turn unlock and reloads the latest saved state", async () => {
     const f = fixture(); let pending!: ReturnType<typeof f.compactSession>;
     await f.turnController.enqueue({ sessionId: "chat", origin: "tui", run: async () => {
