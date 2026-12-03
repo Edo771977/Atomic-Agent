@@ -214,6 +214,11 @@ const COMMANDS: CommandDescriptor[] = [
     run: modelsCommand,
   },
   {
+    name: "local-servers",
+    summary: "Inspect fixed loopback model-list endpoints on request [--json]",
+    run: async args => (await import("./local-servers-command.js")).localServersCommand(args),
+  },
+  {
     name: "import",
     summary:
       "Import skills, sessions + more from another agent (import --help lists sources)",
