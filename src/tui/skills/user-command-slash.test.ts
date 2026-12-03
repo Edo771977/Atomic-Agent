@@ -71,6 +71,7 @@ describe("SkillsOrchestrator.preparePluginCommand for own commands", () => {
     const send = vi.fn();
     const scoped = new SkillsOrchestrator({
       config: {paths:{stateDir}}, capabilities:{workingDir}, turnController:{isBusy:()=>false}, sessionStore:{loadHeadlessResume:()=>session},
+      reviewOwnCommandRoute:()=>({label:"local-fixture",recheck:()=>{}}),
     } as unknown as AgentRuntime, {subscribe:()=>()=>{},emit: value => events.push((value as {text:string}).text)}, { currentSession:()=>session });
     put(join(workingDir, ".claude","commands","review.md"), "Check $1 with @{rule.txt}");
     put(join(workingDir, "rule.txt"), "first file");
@@ -88,6 +89,28 @@ describe("SkillsOrchestrator.preparePluginCommand for own commands", () => {
     expect(typedArgsOfRendered(text)).toBe("");
     await scoped.reviewOwnCommand("confirm " + code, send);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires a fresh decision when the reviewed provider changes", async () => {
+    const session = createEmptySessionState({id:"test",workingDir});
+    const events: string[] = [];
+    const send = vi.fn();
+    let destination = "alpha";
+    const scoped = new SkillsOrchestrator({
+      config: {paths:{stateDir}}, capabilities:{workingDir}, turnController:{isBusy:()=>false},
+      sessionStore:{loadHeadlessResume:()=>session},
+      reviewOwnCommandRoute: () => {
+        const captured = destination;
+        return { label: captured, recheck() { if (captured !== destination) throw new Error("Model route changed. Preview the command again."); } };
+      },
+    } as unknown as AgentRuntime, {subscribe:()=>()=>{},emit:value=>events.push((value as {text:string}).text)}, {currentSession:()=>session});
+    put(join(workingDir, ".claude","commands","review.md"), "fixture");
+    await scoped.reviewOwnCommand("review",send);
+    const code = events.at(-1)!.split(" ").at(-1)!;
+    destination = "beta";
+    await scoped.reviewOwnCommand("confirm " + code,send);
+    expect(send).not.toHaveBeenCalled();
+    expect(events.at(-1)).toMatch(/route changed/i);
   });
 
   it("says once in the chat which command file it skipped and why", () => {

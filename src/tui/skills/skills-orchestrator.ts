@@ -36,7 +36,7 @@ import { listPluginCommands, renderPluginCommand } from "../../plugins/plugin-co
 import { listUserCommands, type UserCommandOptions } from "../../plugins/user-commands.js";
 import { userCommandWarnings, type UserCommandWarning } from "./user-command-warnings.js";
 import { realpathSync } from "node:fs";
-import { CommandReview, type ReviewedTurn } from "./command-review.js";
+import { assertVisibleCommandText, CommandReview, type ReviewedTurn } from "./command-review.js";
 import { snapshotOwnCommand } from "./own-command-snapshot.js";
 import { resolveSlashCommand } from "../commands/slash-commands.js";
 import { isVerifiedOperatorProcess } from "../../sandbox/usage-operator-context.js";
@@ -207,14 +207,20 @@ export class SkillsOrchestrator {
       const checkText = (text: string) => {
         if (maskSecrets(text, runtimeKnownSecrets(getConfig())) !== text) throw new Error("The command contains protected text.");
       };
+      const route = this.runtime.reviewOwnCommandRoute?.(scope.session);
+      if (!route) throw new Error("The current model route cannot be reviewed.");
+      assertVisibleCommandText(route.label);
+      if (route.label.includes("\n") || Buffer.byteLength(route.label) > 1024) throw new Error("The current model route cannot be displayed.");
+      checkText(route.label);
       const args = input.trim().slice(verb.length).trimStart();
       const snapshot = await snapshotOwnCommand(command, args, scope.folder, admit, checkText);
       const current = this.commandScope();
       if (generation !== this.reviewGeneration || current.session !== scope.session || current.birth !== scope.birth
         || current.folder !== scope.folder) return;
-      snapshot.recheck();
-      const preview = this.commandReview.stage(scope, snapshot.text, snapshot.recheck);
-      message(`Review ${snapshot.key}
+      const recheck = () => { route.recheck(); snapshot.recheck(); };
+      recheck();
+      const preview = this.commandReview.stage(scope, snapshot.text, recheck);
+      message(`Review ${snapshot.key} · Turn route ${route.label}
 
 ${preview.text}
 

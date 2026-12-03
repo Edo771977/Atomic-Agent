@@ -520,6 +520,7 @@ export const supplementalFiles = [
   'src/plugins/user-command-ownership.test.ts',
   'src/plugins/user-commands.test.ts',
   'src/tui/skills/command-review.test.ts',
+  'src/runtime/own-command-route.test.ts',
   'src/tui/skills/user-command-slash.test.ts',
   'src/tui/skills/user-command-warnings.test.ts',
   'src/tui/skills/w91-user-commands-deferred.test.ts',
