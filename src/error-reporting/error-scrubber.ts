@@ -7,6 +7,7 @@
  * or JSON snippets of user content).
  */
 
+import { isUnregisteredToolSource, type UnregisteredToolSource } from "../llm/reliability/unregistered-tool-source.js";
 import { classifyTransportHost } from "./classify-transport-host.js";
 import { sanitizeLlmFailureTags, type LlmFailureContext } from "./llm-failure-tags.js";
 import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
@@ -106,6 +107,7 @@ export interface ScrubbedErrorEvent {
    * to the fixed 3-value enum (`near_miss | mcp_like | other`).
    */
   toolNameClass?: string;
+  toolKnownElsewhere?: UnregisteredToolSource;
   /**
    * Class of the host in `TransportError.url`, when present
    * (`localhost` / `private` / `known_cloud` / `other`). Neither the URL
@@ -378,13 +380,16 @@ export function extractSafeTool(err: unknown): string | undefined {
 export function extractSafeToolErrorKind(err: unknown): {
   kind?: string;
   nameClass?: string;
+  knownElsewhere?: UnregisteredToolSource;
 } {
   if (typeof err !== "object" || err === null) return {};
-  const { kind, nameClass } = err as { kind?: unknown; nameClass?: unknown };
+  const { kind, nameClass, knownElsewhere } = err as { kind?: unknown; nameClass?: unknown; knownElsewhere?: unknown };
   if (typeof kind !== "string" || !KNOWN_TOOL_ERROR_KINDS.has(kind)) return {};
-  return typeof nameClass === "string" && KNOWN_TOOL_NAME_CLASSES.has(nameClass)
-    ? { kind, nameClass }
-    : { kind };
+  return {
+    kind,
+    ...(typeof nameClass === "string" && KNOWN_TOOL_NAME_CLASSES.has(nameClass) ? { nameClass } : {}),
+    ...(isUnregisteredToolSource(knownElsewhere) ? { knownElsewhere } : {}),
+  };
 }
 
 /**
@@ -540,6 +545,7 @@ export function scrubError(
   if (toolErrorKind.nameClass !== undefined) {
     event.toolNameClass = toolErrorKind.nameClass;
   }
+  if (toolErrorKind.knownElsewhere !== undefined) event.toolKnownElsewhere = toolErrorKind.knownElsewhere;
   if (transportHost !== undefined) event.transportHost = transportHost;
   if (upstreamErrorType !== undefined) {
     event.upstreamErrorType = upstreamErrorType;

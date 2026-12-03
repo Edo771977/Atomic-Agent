@@ -1,4 +1,9 @@
-import type { ToolRegistry } from "../tools/tool-registry.js";
+interface ToolNameCatalog {
+  has(name: string): boolean;
+  list(): readonly { name: string }[];
+}
+
+export const AMBIGUOUS_TOOL_NAME = Symbol("ambiguous tool name");
 
 /**
  * Resolve a tool name the model emitted to one the registry holds.
@@ -26,8 +31,14 @@ import type { ToolRegistry } from "../tools/tool-registry.js";
  */
 export function resolveToolName(
   name: string,
-  registry: Pick<ToolRegistry, "has" | "list">,
+  registry: ToolNameCatalog,
 ): string | null {
+  const match = inspectToolName(name, registry);
+  return match === AMBIGUOUS_TOOL_NAME ? null : match;
+}
+
+/** Use the dispatch spelling rules for diagnostics without granting a call. */
+export function inspectToolName(name: string, registry: ToolNameCatalog): string | null | typeof AMBIGUOUS_TOOL_NAME {
   // Refuse Unicode aliases, including Kelvin folding and a BOM that trim
   // would silently remove. Do this before the exact-name shortcut too.
   if (/[^\x00-\x7f]/.test(name)) return null;
@@ -68,11 +79,6 @@ function shapeKey(name: string): string {
     .replace(/^\.+|\.+$/g, "");
 }
 
-/** The one element of `matches`, or `null` when there are none or several. */
-function only(matches: ReadonlySet<string>): string | null {
-  return matches.size === 1 ? [...matches][0]! : null;
-}
-
 /**
  * The forms an emitted name is compared under: as written, and without
  * the `functions.` namespace OpenAI-style templates put in front of
@@ -100,7 +106,7 @@ function emittedKeys(name: string): string[] {
  * built-in GitHub tool or an MCP server's. Those get the error result
  * naming the candidates, and the model picks (ATO-1674).
  */
-function resolveByShape(name: string, registered: readonly string[]): string | null {
+function resolveByShape(name: string, registered: readonly string[]): string | null | typeof AMBIGUOUS_TOOL_NAME {
   const keys = emittedKeys(name);
   if (keys.length === 0) return null;
   const asciiRegistered = registered.filter(candidate => !/[^\x00-\x7f]/.test(candidate));
@@ -109,7 +115,8 @@ function resolveByShape(name: string, registered: readonly string[]): string | n
     if (/^mcp\./i.test(candidate)) continue;
     if (keys.includes(shapeKey(candidate))) matches.add(candidate);
   }
-  return only(matches);
+  if (matches.size > 1) return AMBIGUOUS_TOOL_NAME;
+  return matches.values().next().value ?? null;
 }
 
 /** MCP dots remain structural; only underscores/hyphens within a tool segment vary. */

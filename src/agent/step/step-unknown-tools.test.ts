@@ -10,6 +10,7 @@ import type { CompletionResult } from "../../llm/provider/completion-types.js";
 import type { ToolCallPayload } from "../../llm/grammar/tool-call-grammar.js";
 import type { StepContext, StepDependencies } from "./step-contract.js";
 import type { StepEvent } from "../step-events.js";
+import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
 import { executeStep } from "../step-executor.js";
 import { createUnknownToolStreak, UNKNOWN_TOOL_STREAK_LIMIT } from "../policies/unknown-tool.js";
 
@@ -134,4 +135,17 @@ describe("a call to a tool the registry does not hold", () => {
       name: "ToolExecutionError", kind: "unregistered", nameClass: "near_miss",
     });
   });
+});
+
+
+it("records canonical advertised provenance across the whole unknown-only streak", async () => {
+  const { ctx, deps, ran } = fixture([{ tool: "functions__os__fs__write", args: {} }]);
+  const write = DEFAULT_TOOL_DESCRIPTORS.find(d => d.name === "os.fs.write")!;
+  await executeStep({ ...ctx, toolDescriptors: [write] }, deps);
+  deps.llmComplete = async () => completion([{ tool: "invented_fixture_name", args: {} }]);
+  await executeStep({ ...ctx, stepIndex: 2 }, deps);
+  await expect(executeStep({ ...ctx, stepIndex: 3 }, deps)).rejects.toMatchObject({
+    knownElsewhere: "prompt_advertised", unregisteredStreak: true,
+  });
+  expect(ran).toEqual([]);
 });

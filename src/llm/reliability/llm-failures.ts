@@ -1,3 +1,4 @@
+import type { UnregisteredToolSource } from "./unregistered-tool-source.js";
 import type { ToolCallTransport } from "../provider/completion-types.js";
 import type {
   GrammarFailurePath,
@@ -242,6 +243,8 @@ export type UnregisteredToolNameClass = "near_miss" | "mcp_like" | "other";
 export interface ToolExecutionErrorOptions extends LlmFailureOptions {
   kind?: ToolExecutionErrorKind;
   nameClass?: UnregisteredToolNameClass;
+  knownElsewhere?: UnregisteredToolSource;
+  unregisteredStreak?: boolean;
 }
 
 /**
@@ -256,6 +259,8 @@ export class ToolExecutionError extends LlmFailure {
   readonly category = "tool" as const;
   readonly kind?: ToolExecutionErrorKind;
   readonly nameClass?: UnregisteredToolNameClass;
+  readonly knownElsewhere?: UnregisteredToolSource;
+  readonly unregisteredStreak?: boolean;
 
   constructor(
     readonly tool: string,
@@ -266,6 +271,8 @@ export class ToolExecutionError extends LlmFailure {
     this.name = "ToolExecutionError";
     if (options?.kind !== undefined) this.kind = options.kind;
     if (options?.nameClass !== undefined) this.nameClass = options.nameClass;
+    if (options?.knownElsewhere !== undefined) this.knownElsewhere = options.knownElsewhere;
+    if (options?.unregisteredStreak === true) this.unregisteredStreak = true;
   }
 }
 
