@@ -36,9 +36,10 @@ import { readJsonBody, sendError, sendJson, type HandlerContext, type HttpHandle
  * holds open) is not told apart from a transient one: `acceptFailed: true`
  * rolls back anyway, leaving the files that failed as they are.
  */
-type Refusal = RewindRefusal | ForkRefusal | "restore_failed" | "plan_changed";
+type Refusal = RewindRefusal | ForkRefusal | "restore_failed" | "plan_changed" | "version_not_keepable";
 
 const REFUSAL_MESSAGES: Record<Refusal, string> = {
+  version_not_keepable: "only a bounded, plain last question and answer can be retained during a conversation-only edit",
   nothing_to_rewind: "this chat has no question to go back to",
   turn_in_progress: "this chat has a turn in progress; try again when it finishes",
   point_compacted: "that message is inside the part of the chat already compacted into a summary",
@@ -57,7 +58,7 @@ interface Point {
   priorQuestions: number;
   text: string;
   at: number;
-  body: { conversation?: unknown; files?: unknown; acceptFailed?: unknown; skip?: unknown; expectPlanHash?: unknown; expectTranscriptRev?: unknown };
+  body: { conversation?: unknown; files?: unknown; keepBranch?: unknown; acceptFailed?: unknown; skip?: unknown; expectPlanHash?: unknown; expectTranscriptRev?: unknown };
 }
 
 export function createListRewindPointsHandler(): HttpHandler {
@@ -89,6 +90,15 @@ export function createRewindHandler(preview: boolean): HttpHandler {
       sendError(res, 400, openaiError("files and conversation cannot both be false", "invalid_request_error", "conversation"));
       return;
     }
+    const keepBranch = point.body.keepBranch;
+    if (keepBranch !== undefined && typeof keepBranch !== "boolean") {
+      sendError(res, 400, openaiError("keepBranch must be a boolean", "invalid_request_error", "keepBranch"));
+      return;
+    }
+    if (keepBranch === true && (restoreFiles || !restoreConversation ||
+      ctx.runtime.sessionStore.listReplyVersions(session.id, chat => canReadSession(ctx, chat) && !serveWithheld(ctx, chat)() && ctx.stillAuthorized?.() !== false) === null)) {
+      return refuse(res, "version_not_keepable");
+    }
     const acceptFailed = point.body.acceptFailed;
     if (!preview && acceptFailed !== undefined && typeof acceptFailed !== "boolean") {
       sendError(res, 400, openaiError("acceptFailed must be a boolean", "invalid_request_error", "acceptFailed"));
@@ -119,7 +129,7 @@ export function createRewindHandler(preview: boolean): HttpHandler {
     // Ingress keeps its existing scope and private/unknown ordering. Recheck
     // visibility and revocation when the service reloads under the turn lock.
     deps.canAccess = (chat) => canReadSession(ctx, chat) && !serveWithheld(ctx, chat)() && ctx.stillAuthorized?.() !== false;
-    const options = { skip, acceptFailed: acceptFailed === true,
+    const options = { skip, keepBranch: keepBranch === true, acceptFailed: acceptFailed === true,
       ...(typeof expectPlanHash === "string" ? { expectPlanHash } : {}),
       ...(typeof expectTranscriptRev === "string" ? { expectTranscriptRev } : {}),
     };
@@ -178,7 +188,7 @@ async function readPoint(
   ctx: HandlerContext,
 ): Promise<Point | null> {
   const id = ctx.params.id ?? "";
-  let body: { priorQuestions?: unknown; expectText?: unknown; conversation?: unknown; files?: unknown; acceptFailed?: unknown; skip?: unknown; expectPlanHash?: unknown; expectTranscriptRev?: unknown } | null;
+  let body: { priorQuestions?: unknown; expectText?: unknown; conversation?: unknown; files?: unknown; keepBranch?: unknown; acceptFailed?: unknown; skip?: unknown; expectPlanHash?: unknown; expectTranscriptRev?: unknown } | null;
   try {
     body = (await readJsonBody<unknown>(req)) as typeof body;
   } catch (err) {

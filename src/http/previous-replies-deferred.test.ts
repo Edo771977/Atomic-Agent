@@ -9,23 +9,25 @@ import { buildRouteTable } from "./route-table.js";
 
 afterEach(() => vi.unstubAllEnvs());
 
-it("keeps both previous-reply routes and their scopes absent", () => {
-  const surface = /previous-repl/;
-  expect(buildRouteTable().filter(route => surface.test(route.path))).toEqual([]);
-  expect(Object.keys(ROUTE_SCOPES).filter(route => surface.test(route))).toEqual([]);
+it("registers both previous-reply routes with the fork's read and admin scopes", () => {
+  for (const [method, suffix, scope] of [["GET", "previous-replies", "read"], ["POST", "restore-previous-reply", "admin"]] as const) {
+    const path = `/api/sessions/{id}/${suffix}`;
+    expect(buildRouteTable().some(route => route.method === method && route.path === path)).toBe(true);
+    expect(ROUTE_SCOPES[`${method} ${path}`]).toBe(scope);
+  }
 });
 
 it.each(["owner", "admin", "operator", "member", "viewer", "anonymous"] as const)(
-  "keeps archived replies unavailable to %s without reading or writing sessions", async role => {
+  "keeps archived replies unavailable to %s before any archive mutation or body parsing", async role => {
     const dir = mkdtempSync(join(tmpdir(), "c2a-absent-"));
     const file = join(dir, "session-fixture.json");
     const original = '{"turns":[{"kind":"assistant_reply","text":"current answer"}]}\n';
     writeFileSync(file, original);
     vi.stubEnv("ATOMIC_AGENT_STATE_DIR", dir);
-    const load = vi.fn(() => { throw new Error("deferred route read a session"); });
+    const load = vi.fn(() => null);
     const save = vi.fn();
     const server = await createHttpServer({
-      runtime: { sessionStore: { load, save } } as never,
+      runtime: { sessionStore: { load, save, listReplyVersions: () => null } } as never,
       host: "127.0.0.1", port: 0, apiKey: "c2a-owner", routes: buildRouteTable(),
       namedTokens: () => role === "owner" || role === "anonymous" ? [] : [{
         name: "c2a", role, sha256: hashHttpToken("c2a-named"), createdAt: "",
@@ -34,7 +36,7 @@ it.each(["owner", "admin", "operator", "member", "viewer", "anonymous"] as const
     try {
       for (const offline of ["0", "1"]) {
         vi.stubEnv("ATOMIC_AGENT_OFFLINE", offline);
-        // These labels must never reach the session store: the routes do not exist.
+        // None of these synthetic names resolves to a visible stored session.
         for (const id of ["ordinary", "incognito", "hidden", "unknown"]) {
           for (const [method, suffix, body] of [
             ["GET", "previous-replies", undefined],
@@ -48,12 +50,12 @@ it.each(["owner", "admin", "operator", "member", "viewer", "anonymous"] as const
                 ...(role === "anonymous" ? {} : { authorization: `Bearer ${role === "owner" ? "c2a-owner" : "c2a-named"}` }),
               }, ...(body === undefined ? {} : { body }),
             });
-            expect(response.status).toBe(404);
+            const expected = role === "anonymous" ? 401 : method === "POST" && role !== "owner" && role !== "admin" ? 403 : 404;
+            expect(response.status).toBe(expected);
             expect(await response.text()).not.toContain("current answer");
           }
         }
       }
-      expect(load).not.toHaveBeenCalled();
       expect(save).not.toHaveBeenCalled();
       expect(readFileSync(file, "utf8")).toBe(original);
       expect(readdirSync(dir)).toEqual(["session-fixture.json"]);
