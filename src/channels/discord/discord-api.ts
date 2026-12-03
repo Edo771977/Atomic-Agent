@@ -285,18 +285,18 @@ export class DiscordApi {
     if (bodyLimit !== undefined) {
       const reader = res.body?.getReader();
       if (!reader) return undefined;
-      const chunks: Buffer[] = [];
+      const buffer = Buffer.allocUnsafe(bodyLimit);
       let bytes = 0;
       try {
         for (;;) {
-          if (isOfflineNetwork() || withheld?.()) throw new AttachmentWithheld();
+          if (isOfflineNetwork()) throw new AttachmentWithheld();
           const item = await reader.read();
           if (item.done) break;
+          if (bytes + item.value.byteLength > bodyLimit) throw new DiscordApiError("Discord history response is too large.", 0);
+          buffer.set(item.value, bytes);
           bytes += item.value.byteLength;
-          if (bytes > bodyLimit) throw new DiscordApiError("Discord history response is too large.", 0);
-          chunks.push(Buffer.from(item.value));
         }
-        return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        return JSON.parse(buffer.toString("utf8", 0, bytes));
       } finally { await reader.cancel(); reader.releaseLock(); }
     }
     try {

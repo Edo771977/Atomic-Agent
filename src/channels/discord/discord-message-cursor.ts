@@ -23,11 +23,14 @@
  * required), not the DM ones.
  */
 
+import { randomUUID } from "node:crypto";
 import {
-  existsSync,
-  statSync,
+  closeSync,
+  fsyncSync,
+  unlinkSync,
+  openSync,
+  readSync,
   mkdirSync,
-  readFileSync,
   renameSync,
   writeFileSync,
 } from "node:fs";
@@ -149,8 +152,9 @@ export class DiscordMessageCursor {
   forget(channelId: string): void {
     const chats = this.load();
     if (!(channelId in chats)) return;
-    delete chats[channelId];
-    this.write(chats);
+    const next = { ...chats };
+    delete next[channelId];
+    this.write(next);
   }
 
   private load(): Record<string, DiscordCursorEntry> {
@@ -167,36 +171,50 @@ export class DiscordMessageCursor {
         .slice(0, keys.length - MAX_CHANNELS)
         .forEach((key) => delete chats[key]);
     }
+    const tmp = `${this.path}.tmp-${randomUUID()}`;
+    let created = false;
     try {
       mkdirSync(dirname(this.path), { recursive: true });
-      const tmp = `${this.path}.tmp-${process.pid}`;
-      const payload = { version: FILE_VERSION, channels: chats };
-      writeFileSync(tmp, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
+      const fd = openSync(tmp, "wx", 0o600);
+      created = true;
+      try {
+        writeFileSync(fd, JSON.stringify({ version: FILE_VERSION, channels: chats }));
+        fsyncSync(fd);
+      } finally { closeSync(fd); }
       renameSync(tmp, this.path);
+      created = false;
       this.cache = chats;
       return true;
-    } catch {
-      // A failed write only costs a catch-up after the next restart;
-      // Replay requires a durable reservation.
-      return false;
-    }
+    } catch { return false; }
+    finally { if (created) { try { unlinkSync(tmp); } catch { /* The write already failed. */ } } }
+
   }
 }
 
 function readCursorFile(path: string): Record<string, DiscordCursorEntry> {
-  if (!existsSync(path)) return {};
   let parsed: unknown;
+  let fd: number | undefined;
   try {
-    if (statSync(path).size > 512 * 1024) return {};
-    parsed = JSON.parse(readFileSync(path, "utf8"));
+    fd = openSync(path, "r");
+    const buffer = Buffer.allocUnsafe(512 * 1024 + 1);
+    let used = 0;
+    while (used < buffer.length) {
+      const n = readSync(fd, buffer, used, buffer.length - used, null);
+      if (n === 0) break;
+      used += n;
+    }
+    if (used === buffer.length) return {};
+    parsed = JSON.parse(buffer.toString("utf8", 0, used));
   } catch {
     return {};
-  }
-  const channels = (parsed as { channels?: unknown } | null)?.channels;
+  } finally { if (fd !== undefined) closeSync(fd); }
+  const payload = parsed as { version?: unknown; channels?: unknown } | null;
+  if (payload?.version !== FILE_VERSION) return {};
+  const channels = payload.channels;
   if (!channels || typeof channels !== "object" || Array.isArray(channels)) {
     return {};
   }
-  const out: Record<string, DiscordCursorEntry> = {};
+  const out: Record<string, DiscordCursorEntry> = Object.create(null);
   for (const [channelId, raw] of Object.entries(channels).slice(0, MAX_CHANNELS)) {
     const entry = raw as Record<string, unknown> | null;
     if (!entry || !isSnowflake(entry.lastMessageId)) continue;

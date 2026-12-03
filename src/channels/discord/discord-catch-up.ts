@@ -19,7 +19,6 @@
 import { isOfflineNetwork } from "../../llm/offline-network.js";
 import type { StructuredLogger } from "../../tracing/structured-logger.js";
 import { DiscordApiError, type DiscordApi } from "./discord-api.js";
-import { scrubDiscordError } from "./discord-channel-types.js";
 import type { DiscordMessageEvent } from "./discord-inbound-handler.js";
 import {
   type DiscordCursorEntry,
@@ -63,7 +62,7 @@ export interface DiscordCatchUpResult {
   delivered: number;
 }
 
-/** Catch up every known channel in parallel; never throws. */
+/** Visit at most eight recently active channels sequentially per READY. */
 export async function catchUpDiscordChannels(
   deps: DiscordCatchUpDeps,
 ): Promise<DiscordCatchUpResult> {
@@ -96,7 +95,7 @@ async function catchUpChannel(
   const { lastMessageId: cursorId, guildId } = entry;
   const allowed = () => !isOfflineNetwork() && deps.allowed?.(channelId, entry) !== false;
   const now = (deps.now ?? Date.now)();
-  const oldest = now - (deps.maxAgeMs ?? CATCH_UP_MAX_AGE_MS);
+  const oldest = now - Math.min(deps.maxAgeMs ?? CATCH_UP_MAX_AGE_MS, CATCH_UP_MAX_AGE_MS);
   const ageFloor = snowflakeAtMs(oldest);
   // Start at whichever is newer: the cursor, or the age limit. A cursor
   // from last month would otherwise page through a month of history.
@@ -105,27 +104,35 @@ async function catchUpChannel(
   const pending: DiscordMessageEvent[] = [];
   let newest: string | null = null;
   try {
-    for (let page = 0; page < (deps.maxPages ?? CATCH_UP_MAX_PAGES); page++) {
+    for (let page = 0; page < Math.min(deps.maxPages ?? CATCH_UP_MAX_PAGES, CATCH_UP_MAX_PAGES); page++) {
       if (!allowed()) return 0;
-      const batch = (await deps.api.listMessagesAfter(channelId, after, 100))
-        .slice(0, 100).map((raw) => toEvent(raw, channelId, guildId))
-        .filter((e): e is DiscordMessageEvent => e !== null)
-        .sort((a, b) => compareSnowflakes(a.id, b.id));
-      if (batch.length === 0) break;
-      for (const event of batch) {
-        if (compareSnowflakes(event.id, cursorId) <= 0) continue;
-        if (snowflakeTimeMs(event.id) < oldest) continue;
+      const pageRows = (await deps.api.listMessagesAfter(channelId, after, 100)).slice(0, 100);
+      if (!allowed()) return 0;
+      const ids = pageRows.filter(row => row && (row.channel_id === undefined || row.channel_id === channelId)
+        && (row.guild_id === undefined || row.guild_id === guildId)).map(row => row.id).filter(isSnowflake).filter(id =>
+        compareSnowflakes(id, after) > 0 && snowflakeTimeMs(id) <= now).sort(compareSnowflakes);
+      const next = ids.at(-1);
+      if (!next) break;
+      const seen = new Set(pending.map(item => item.id));
+      for (const raw of pageRows) {
+        if (!raw || typeof raw !== "object") continue;
+        const event = toEvent(raw, channelId, guildId);
+        if (!event || compareSnowflakes(event.id, after) <= 0 || seen.has(event.id)
+          || snowflakeTimeMs(event.id) < oldest || snowflakeTimeMs(event.id) > now) continue;
+        if (entry.binding && (event.author?.id !== entry.binding.ownerId || event.author?.bot
+          || event.mentions?.length || /^\s*[!/]/.test(event.content) || !event.content.trim())) continue;
         pending.push(event);
+        seen.add(event.id);
       }
-      newest = batch[batch.length - 1]!.id;
-      after = newest;
-      if (batch.length < 100) break;
+      pending.sort((a, b) => compareSnowflakes(a.id, b.id));
+      const cap = Math.max(0, Math.min(deps.maxDelivered ?? CATCH_UP_MAX_DELIVERED, CATCH_UP_MAX_DELIVERED));
+      if (pending.length > cap) pending.splice(0, pending.length - cap);
+      newest = next;
+      after = next;
+      if (pageRows.length < 100) break;
     }
   } catch (err) {
-    deps.logger.warn("discord: catch-up history read failed", {
-      channelId,
-      error: scrubDiscordError(err),
-    });
+    deps.logger.warn("discord: catch-up history read failed");
     // The channel is gone or the bot lost access: stop asking.
     if (
       err instanceof DiscordApiError &&
@@ -136,32 +143,20 @@ async function catchUpChannel(
     }
   }
 
-  const limit = deps.maxDelivered ?? CATCH_UP_MAX_DELIVERED;
-  // Keep the newest when over the cap: what was asked last matters most.
-  const toDeliver = pending.slice(Math.max(0, pending.length - limit));
-  if (pending.length > toDeliver.length) {
-    deps.logger.warn("discord: catch-up skipped older missed messages", {
-      channelId,
-      skipped: pending.length - toDeliver.length,
-    });
-  }
-  for (const event of toDeliver) {
+  let delivered = 0;
+  for (const event of pending) {
     // Advance first: a crash in the middle of a turn must not run that
     // turn a second time on the next start.
     if (!allowed() || !deps.cursor.advance(channelId, event.id, guildId)) return 0;
     try {
       await deps.deliver(event);
-    } catch (err) {
-      deps.logger.warn("discord: catch-up delivery failed", {
-        channelId,
-        error: scrubDiscordError(err),
-      });
-    }
+      delivered++;
+    } catch { deps.logger.warn("discord: catch-up delivery failed"); }
   }
   // Past everything read, not just what was delivered, so the next
   // catch-up does not page through the same bot replies again.
   if (newest !== null && allowed()) deps.cursor.advance(channelId, newest, guildId);
-  return toDeliver.length;
+  return delivered;
 }
 
 /**

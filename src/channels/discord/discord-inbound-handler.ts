@@ -180,7 +180,7 @@ async function route(
 
   // Pairing wins over the owner check — that is the whole point of a
   // pairing window: claim the first eligible message as the new owner.
-  if (ctx.tryClaimForPairing?.(event)) {
+  if (!ctx.replayAllowed && ctx.tryClaimForPairing?.(event)) {
     ctx.logger.info("discord: pairing claimed by inbound message", {
       authorId,
       channelId: event.channel_id,
@@ -565,7 +565,15 @@ async function dispatchToRuntime(
   sender: SenderIdentity | null = null,
 ): Promise<void> {
   const prompt = withSenderIdentity(text, sender);
-  const session = acquireOrCreateSession(ref, ctx);
+  let session: SessionState;
+  if (ctx.replayAllowed) {
+    const pointer = ctx.sessionPointer.get(ref.channelId);
+    const existing = pointer.current && ctx.runtime.sessionStore.loadHeadlessResume(pointer.current);
+    if (!existing || !pointer.dmBirthId || existing.birthId !== pointer.dmBirthId || !ctx.replayAllowed()) return;
+    session = existing;
+  } else {
+    session = acquireOrCreateSession(ref, ctx);
+  }
   // Bind approvals before any step can request one, so a destructive
   // tool prompts in the Discord channel that asked for it rather than
   // on a TUI the requester cannot see.
@@ -602,6 +610,8 @@ async function dispatchToRuntime(
   try {
     await ctx.runtime.runTurn(session, prompt, {
       origin: "discord",
+      ...(ctx.replayAllowed && { admitPublicSession: (fresh: SessionState) =>
+        fresh.id === session.id && fresh.birthId === session.birthId && ctx.replayAllowed!() }),
       signal: controller.signal,
       eventHook,
     });
@@ -630,7 +640,7 @@ async function dispatchToRuntime(
     // Files follow the text, one message each. A file that could not
     // be delivered is announced in the channel — the operator asked
     // for the file, not for the sentence saying it was sent.
-    if (replyAttachments.length > 0) {
+    if (!ctx.replayAllowed && replyAttachments.length > 0) {
       const delivery = await sendDiscordAttachments({
         api: ctx.api,
         channelId: ref.channelId,

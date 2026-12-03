@@ -46,7 +46,7 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function setup(history: unknown[], holdFirstRead?: Promise<void>) {
+function setup(history: unknown[], holdFirstRead?: Promise<void>, recipient = OWNER) {
   const dir = mkdtempSync(join(tmpdir(), "atomic-discord-catchup-ch-"));
   dirs.push(dir);
   const historyReads: string[] = [];
@@ -57,7 +57,7 @@ function setup(history: unknown[], holdFirstRead?: Promise<void>) {
         return new Response(JSON.stringify({ id: BOT, username: "b" }));
       }
       if (url.endsWith("/channels/11") || url.endsWith("/channels/22")) {
-        return new Response(JSON.stringify({ id: url.split("/").at(-1), type: 1, recipients: [OWNER] }));
+        return new Response(JSON.stringify({ id: url.split("/").at(-1), type: 1, recipients: [recipient] }));
       }
       if (url.endsWith("/gateway/bot")) {
         return new Response(JSON.stringify({ url: "wss://gw.test" }));
@@ -85,6 +85,7 @@ function setup(history: unknown[], holdFirstRead?: Promise<void>) {
     },
   );
   const runtime = {
+    channelSendRefusal: () => null,
     createSession: (input?: { metadata?: unknown }) => {
       const s = { id: `s${++n}`, birthId: `birth-${n}`, metadata: input?.metadata ?? {} };
       sessions.set(s.id, s);
@@ -290,5 +291,19 @@ it("leaves a historical cursor without a proven session birth untouched", async 
     t.socket().frame(OP.DISPATCH, { session_id: "fixture-ready" }, "READY");
     for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, 0));
     expect(t.historyReads).toEqual([]);
+  } finally { await t.channel.stop(); }
+});
+
+
+it("requests no history for a DM whose current recipient differs from its stored owner", async () => {
+  const t = setup([], undefined, { id: "222" });
+  t.seedCursor(sf(5));
+  await t.channel.start();
+  try {
+    await vi.waitFor(() => expect(t.socket()).not.toBeNull());
+    t.socket().frame(OP.DISPATCH, { session_id: "fixture-ready" }, "READY");
+    await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/channels/11"))).toBe(true));
+    expect(t.historyReads).toEqual([]);
+    expect(t.runTurn).not.toHaveBeenCalled();
   } finally { await t.channel.stop(); }
 });

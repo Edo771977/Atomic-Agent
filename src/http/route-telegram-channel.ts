@@ -31,7 +31,7 @@ export function createTelegramChannelHandler(): HttpHandler {
       return;
     }
     const state = channel.state();
-    const username = state === "up" && ctx.caller?.role === "owner" && !ctx.caller.launch
+    const username = state === "up" && ctx.caller?.role === "owner" && !ctx.caller.launch && ctx.stillAuthorized?.() !== false
       ? channel.getBotIdentity()?.username : null;
     const lastError = channel.lastError();
     const otherPoller = otherPollerOf(lastError);
