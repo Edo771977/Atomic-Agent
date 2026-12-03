@@ -29,6 +29,11 @@ it("classifies independent picks against one fork tree without changing the chec
     commit("already", "same", "present (#11)");
     commit("shared", "different", "conflict (#12)");
     commit("identical", "same", "identical upstream");
+    commit("release", "direct", "direct upstream commit");
+    git("switch", "-qc", "upstream-topic");
+    commit("topic", "change", "topic without PR in title");
+    git("switch", "-q", "upstream-fixture");
+    git("merge", "--no-ff", "-qm", "Merge pull request #13 from fixture/topic", "upstream-topic");
     git("switch", "-q", "main");
     writeFileSync(join(cwd, "dirty"), "keep");
     const snapshot = () => [git("status", "--porcelain"), git("show-ref", "--heads"), git("symbolic-ref", "HEAD")];
@@ -36,8 +41,8 @@ it("classifies independent picks against one fork tree without changing the chec
     const cli = fileURLToPath(new URL("./upstream-import-status.mjs", import.meta.url));
     const output = execFileSync(process.execPath, [cli, "--fork-ref", "main", "--upstream-ref", "upstream-fixture"], { cwd, encoding: "utf8" });
     const report = JSON.parse(output);
-    expect(report.counts).toEqual({ identical: 1, presente: 1, pulito: 1, conflitto: 1 });
-    expect(report.commits.map((c: { pr: number }) => c.pr)).toEqual([10, 11, 12]);
+    expect(report.counts).toEqual({ identical: 1, presente: 1, pulito: 3, conflitto: 1 });
+    expect(report.commits.map((c: { pr: number }) => c.pr)).toEqual([10, 11, 12, null, 13]);
     expect(report.commits[2].conflicts).toEqual(["shared"]);
     expect(snapshot()).toEqual(before);
   } finally { rmSync(cwd, { recursive: true, force: true }); }

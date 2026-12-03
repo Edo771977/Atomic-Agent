@@ -28,6 +28,7 @@ const forkTree = git("rev-parse", fork + "^{tree}");
 const cherry = new Map(git("cherry", fork, upstream, base).split(/\r?\n/).filter(Boolean).map(line => [line.slice(2), line[0]]));
 const range = base + ".." + upstream;
 const history = git("log", "--topo-order", "--format=%H%x09%P%x09%s", range).split(/\r?\n/).filter(Boolean);
+const mainline = new Set(git("rev-list", "--first-parent", range).split(/\r?\n/));
 const merges = new Map();
 const commits = [];
 for (const line of history) {
@@ -37,7 +38,7 @@ for (const line of history) {
   const match = title.match(/^Merge pull request #(\d+)\b/i) ?? title.match(/\(#(\d+)\)\s*$/);
   const pr = match ? Number(match[1]) : merges.get(sha);
   // A merge's PR describes its side history, never its first-parent mainline.
-  if (merges.has(sha) && !merges.has(first)) merges.set(first, merges.get(sha));
+  if (merges.has(sha) && !mainline.has(first) && !merges.has(first)) merges.set(first, merges.get(sha));
   if (sides.length) {
     for (const side of sides) if (pr) merges.set(side, pr);
   } else if (cherry.get(sha) === "+") commits.push({ sha, title, pr: pr ?? null });
