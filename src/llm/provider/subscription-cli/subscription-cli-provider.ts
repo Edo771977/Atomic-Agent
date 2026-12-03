@@ -20,6 +20,7 @@ import type { CliAdapterDescriptor } from "./cli-adapter-descriptor.js";
 import { resolveCliBinary } from "./resolve-cli-binary.js";
 import { offlineRefusalFor } from "../../offline-network.js";
 import { runCliCommand, type CliRunner } from "./run-cli-completion.js";
+import { noResultEnvelopeError } from "./cli-no-result-error.js";
 import {
   checkCliVersionOnce,
   cliOutdatedMark,
@@ -245,7 +246,8 @@ export class SubscriptionCliProvider implements LlmProvider {
     }
 
     if (final === null) {
-      throw new Error(`${this.binary} stream ended without a result envelope`);
+      request.signal?.throwIfAborted();
+      throw noResultEnvelopeError(this.descriptor.cli, verdict);
     }
     let parsed: CompletionResult;
     try {

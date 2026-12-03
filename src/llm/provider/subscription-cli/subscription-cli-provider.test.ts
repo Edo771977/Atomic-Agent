@@ -16,7 +16,7 @@ import {
   type CliRunOutcome,
 } from "./run-cli-completion.js";
 import { SubscriptionCliProvider } from "./subscription-cli-provider.js";
-import { SubscriptionCliNotInstalledError } from "./subscription-cli-errors.js";
+import { SubscriptionCliInvocationError, SubscriptionCliNotInstalledError } from "./subscription-cli-errors.js";
 
 const SUCCESS = JSON.stringify({
   subtype: "success",
@@ -210,19 +210,69 @@ describe("SubscriptionCliProvider.completeStream", () => {
     expect(deltas).toEqual(["hello"]);
   });
 
-  it("fails loudly when the stream ends with no result envelope", async () => {
+  it.each([false, true])("types a successful exit without a final result (delta=%s)", async sawDelta => {
+    const provider = makeProvider({
+      binPath: "C:/fixture/private-launcher.exe",
+      streamCliImpl: async function* () {
+        yield JSON.stringify({ type: "system" });
+        if (sawDelta) yield JSON.stringify({ type: "stream_event", event: {
+          type: "content_block_delta", delta: { type: "text_delta", text: "private stream fixture" },
+        } });
+      },
+    });
+    const chunks: string[] = [];
+    const error = await (async () => {
+      for await (const chunk of provider.completeStream({ prompt: "private prompt fixture" })) {
+        if (chunk.done) throw new Error("unexpected done on incomplete stream");
+        if (chunk.delta) chunks.push(chunk.delta);
+      }
+    })().catch((err: unknown) => err);
+    expect(error).toBeInstanceOf(SubscriptionCliInvocationError);
+    expect(error).toMatchObject({
+      exitCode: 0, failureKind: "no_result_envelope", accountStateConfirmed: false,
+      message: expect.stringMatching(/Claude Code.*final result.*claude update/),
+    });
+    expect((error as Error).message).not.toMatch(/private|fixture|envelope/);
+    expect(chunks).toEqual(sawDelta ? ["private stream fixture"] : []);
+  });
+
+  it("propagates a late cancellation when an otherwise successful stream has no final result", async () => {
+    const abort = new AbortController();
+    const reason = new DOMException("fixture cancellation", "AbortError");
     const provider = makeProvider({
       streamCliImpl: async function* () {
         yield JSON.stringify({ type: "system" });
+        abort.abort(reason);
       },
     });
-    const iterator = provider.completeStream({ prompt: "x" });
-    await expect(
-      (async () => {
-        let next = await iterator.next();
-        while (!next.done) next = await iterator.next();
-      })(),
-    ).rejects.toThrow(/without a result envelope/);
+    await expect(provider.completeStream({ prompt: "x", signal: abort.signal }).next()).rejects.toBe(reason);
+  });
+
+  it("keeps a pre-existing nonzero or timeout stream rejection", async () => {
+    for (const original of [
+      new SubscriptionCliInvocationError("inert CLI process error", 17, "exited"),
+      new SubscriptionCliInvocationError("inert CLI timeout", null, "timeout"),
+    ]) {
+      const provider = makeProvider({
+        streamCliImpl: async function* () {
+          yield JSON.stringify({ type: "system" });
+          throw original;
+        },
+      });
+      await expect(provider.completeStream({ prompt: "x" }).next()).rejects.toBe(original);
+    }
+  });
+
+  it("retains an explicit error result from the adapter", async () => {
+    const provider = makeProvider({
+      streamCliImpl: async function* () {
+        yield JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true,
+          errors: ["inert adapter error"], result: "inert adapter error" });
+      },
+    });
+    await expect(provider.completeStream({ prompt: "x" }).next()).rejects.toMatchObject({
+      name: "SubscriptionCliInvocationError", failureKind: "reported_error",
+    });
   });
 
   it("routes rate-limit notices to onNotice instead of failing", async () => {
