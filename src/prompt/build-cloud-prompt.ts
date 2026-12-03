@@ -1,3 +1,4 @@
+import { reviewedRuleTail } from "../session/reviewed-path-rule.js";
 import { DIRECTOR_LESSONS_GUIDANCE } from "./project-lessons-data.js";
 import { getConfig } from "../config/index.js";
 import { getReasoningTurnFraming } from "../llm/model-profile.js";
@@ -20,11 +21,14 @@ export function buildCloudPrompt(input: BuildPromptInput, stablePrefix: string, 
   const entries = cloudContextEntries(cloudContext, projection.offset);
   const conversation = entries.map((entry) => renderCloudTurn(entry.turn)).join("\n");
   // The current lessons are project data, never part of the append-only conversation journal.
-  const projectTail = projectLessons === null ? "" : [
+  const lessonTail = projectLessons === null ? "" : [
     "### fusion project lessons",
     DIRECTOR_LESSONS_GUIDANCE,
     projectLessons,
   ].join("\n");
+  const window = (input.profileWindowApplies ?? true) ? input.profile?.contextWindow ?? input.contextWindow ?? null : input.contextWindow ?? null;
+  const pathRule = reviewedRuleTail(input.session, window);
+  const projectTail = [lessonTail,pathRule].filter(Boolean).join("\n\n");
   const parts = [
     ...(projection.summary ? ["### context-summary", projection.summary, ""] : []),
     "### conversation", conversation, "",
@@ -40,7 +44,6 @@ export function buildCloudPrompt(input: BuildPromptInput, stablePrefix: string, 
   }
   const tail = parts.join("\n");
   const text = `${stablePrefix}\n${tail}`;
-  const window = (input.profileWindowApplies ?? true) ? input.profile?.contextWindow ?? input.contextWindow ?? null : input.contextWindow ?? null;
   const replyReserve = input.completionMaxTokens ?? config.localModels.completionMaxTokens;
   const schemaTokens = input.toolSchemaTokens ?? 0;
   const historyTokens = estimateTokens(conversation) + entries.length * 12;
@@ -69,6 +72,7 @@ export function buildCloudPrompt(input: BuildPromptInput, stablePrefix: string, 
       // The project has its own diagnostic row; its bytes already live in the journal.
       // Keep the complete history in the actual total, budgets and compaction accounting.
       conversation: Math.max(0, historyTokens - sectionTokens("project")), compaction: summaryTokens,
+      ...(pathRule ? { projectRules: estimateTokens(pathRule) } : {}),
       ...(sectionTokens("project") > 0 ? { project: sectionTokens("project") } : {}),
       ...(schemaTokens > 0 ? { toolSchema: schemaTokens } : {}), total },
     limits: defaultBudget(window ?? Number.MAX_SAFE_INTEGER, { conversation: cap, session: cap, worldSnapshot: cap }),

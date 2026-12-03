@@ -1,3 +1,4 @@
+import { readSelectedRule } from "./selected-path-rule.js";
 import { assertVisibleCommandText } from "./command-review.js";
 import { resolve, relative, isAbsolute, sep } from "node:path";
 import { readAdmittedFile } from "../../tools/read-scope/read-admitted-file.js";
@@ -5,16 +6,17 @@ import { mentionTokens } from "../file-mentions/expand-mentions.js";
 import { renderUserCommand, type UserCommand } from "../../plugins/user-commands.js";
 import { REVIEWED_COMMAND_PREFIX } from "../../session/rendered-command-texts.js";
 
-export async function snapshotOwnCommand(command: UserCommand, args: string, folder: string,
-  admit: (path: string, source: boolean) => void, checkText: (text: string) => void) {
-  admit(command.file, true);
-  const rendered = await renderUserCommand(command, args);
+export async function snapshotOwnCommand(command: UserCommand | null, args: string, folder: string,
+  admit: (path: string, source: boolean) => void, checkText: (text: string) => void, ruleKey?: string) {
+  if (command) admit(command.file, true);
+  else if (!ruleKey || !args.trim()) throw new Error("Provide an ordinary request for the selected rule.");
+  const rendered = command ? await renderUserCommand(command, args) : {text:args, key:"ordinary request"};
   let remaining = 8192 - Buffer.byteLength(rendered.text);
   if (remaining <= 0) throw new Error("Command preview exceeds its byte limit.");
   assertVisibleCommandText(rendered.text);
   checkText(rendered.text);
   const files: Array<{ path: string; text: string }> = [];
-  const paths = [command.file];
+  const paths = command ? [command.file] : [];
   const refs = mentionTokens(rendered.text);
   if (refs.length > 4) throw new Error("Command preview allows up to four file references.");
   for (const token of refs) {
@@ -33,7 +35,17 @@ export async function snapshotOwnCommand(command: UserCommand, args: string, fol
     files.push({ path: token, text });
     paths.push(path);
   }
-  const text = REVIEWED_COMMAND_PREFIX + JSON.stringify({ source: command.source, command: command.name, content: rendered.text, files });
+  const rule = ruleKey === undefined ? undefined : await readSelectedRule(folder, ruleKey, remaining, admit, checkText);
+  const attached = rule && files.some(file => rule.matches(file.path));
+  if (rule) paths.push(rule.file);
+  const text = REVIEWED_COMMAND_PREFIX + JSON.stringify({ ...(command ? {source: command.source, command: command.name} : {source:"operator"}), content: rendered.text, files });
   checkText(text);
-  return { text, key: rendered.key, recheck() { for (const [i, path] of paths.entries()) admit(path, i === 0); checkText(text); } };
+  return {
+    text, rule, attached: !!attached, key: rendered.key,
+    recheck() {
+      for (const [i, path] of paths.entries()) admit(path, command !== null && i === 0);
+      checkText(text);
+      if (rule) checkText(JSON.stringify(rule.data));
+    },
+  };
 }

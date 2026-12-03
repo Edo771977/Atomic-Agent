@@ -37,6 +37,7 @@ import { listUserCommands, type UserCommandOptions } from "../../plugins/user-co
 import { userCommandWarnings, type UserCommandWarning } from "./user-command-warnings.js";
 import { realpathSync } from "node:fs";
 import { assertVisibleCommandText, CommandReview, type ReviewedTurn } from "./command-review.js";
+import { renderReviewedRule } from "../../session/reviewed-path-rule.js";
 import { snapshotOwnCommand } from "./own-command-snapshot.js";
 import { resolveSlashCommand } from "../commands/slash-commands.js";
 import { isVerifiedOperatorProcess } from "../../sandbox/usage-operator-context.js";
@@ -184,21 +185,24 @@ export class SkillsOrchestrator {
     const generation = ++this.reviewGeneration;
     const message = (text: string) => this.bus.emit({type:"system_message", text});
     try {
-      const [verb, ...rest] = input.trim().split(/\s+/);
+      const selected = /^--rule\s+(\S+)\s+([\s\S]+)$/.exec(input.trim());
+      const invocation = selected?.[2] ?? input;
+      const [verb, ...rest] = invocation.trim().split(/\s+/);
       const scope = this.commandScope();
-      if (verb === "confirm") {
+      if (!selected && verb === "confirm") {
         this.commandReview.consume(scope, rest.join(" "), send);
         return;
       }
       this.commandReview.clear();
       const options = this.userCommandOptions(true);
-      const listed = listUserCommands(options);
-      if (!verb) { message("Review with /own NAME [args]. Commands: " + listed.commands.map(c => c.name).join(", ")); return; }
+      const direct = selected !== null && verb === "--";
+      const listed = direct ? {commands:[]} : listUserCommands(options);
+      if (!verb) { message("Review with /own [--rule RULE_FILE] NAME [args]. Commands: " + listed.commands.map(c => c.name).join(", ")); return; }
       const command = listed.commands.find(c => c.name === verb.toLowerCase());
-      if (!command || resolveSlashCommand(command.name)) throw new Error("Own command is unavailable or uses a reserved name.");
+      if (!direct && (!command || resolveSlashCommand(command.name))) throw new Error("Own command is unavailable or uses a reserved name.");
       const admit = (path: string, source: boolean) => {
         const config = getConfig();
-        if (resolveProjectConstraint(config, path) || (!source || command.source === "project") && isWithinWorkspace(config.paths.stateDir, path)
+        if (resolveProjectConstraint(config, path) || (!source || command?.source === "project") && isWithinWorkspace(config.paths.stateDir, path)
           || findStateSecretReads("os.fs.read", {path}, {workingDir:scope.folder}, {stateDir:config.paths.stateDir,
             files:getStateSecretPaths(config.paths), secretDirectories:getStateSecretDirectories(config.paths.stateDir)}).length) {
           throw new Error("The referenced file requires separate read admission.");
@@ -212,17 +216,25 @@ export class SkillsOrchestrator {
       assertVisibleCommandText(route.label);
       if (route.label.includes("\n") || Buffer.byteLength(route.label) > 1024) throw new Error("The current model route cannot be displayed.");
       checkText(route.label);
-      const args = input.trim().slice(verb.length).trimStart();
-      const snapshot = await snapshotOwnCommand(command, args, scope.folder, admit, checkText);
+      const args = invocation.trim().slice(verb.length).trimStart();
+      const snapshot = await snapshotOwnCommand(command ?? null, args, scope.folder, admit, checkText, selected?.[1]);
       const current = this.commandScope();
       if (generation !== this.reviewGeneration || current.session !== scope.session || current.birth !== scope.birth
         || current.folder !== scope.folder) return;
       const recheck = () => { route.recheck(); snapshot.recheck(); };
       recheck();
-      const preview = this.commandReview.stage(scope, snapshot.text, recheck);
+      const notifyMatch = () => {
+        const selected = this.currentSession();
+        if (selected?.id === scope.session && selected.birthId === scope.birth && selected.workingDir === scope.folder &&
+            !isIncognitoSession(selected)) message("A matching file was observed for the reviewed rule in this turn.");
+      };
+      const rule = snapshot.rule && {selection:snapshot.rule, attached:snapshot.attached, recheck, notifyMatch};
+      const preview = this.commandReview.stage(scope, snapshot.text, recheck, rule);
+      const condition = rule ? "\n\nFor this turn, allow this rule as user data only after a matching file is read or written:\n" +
+        `Source SHA-256 ${rule.selection.revision}\n` + renderReviewedRule(rule.selection.data) : "";
       message(`Review ${snapshot.key} · Turn route ${route.label}
 
-${preview.text}
+${preview.text}${condition}
 
 Submit this exact text with /own confirm ${preview.code}`);
     } catch (error) {

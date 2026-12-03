@@ -2448,6 +2448,7 @@ export class ChatOrchestrator {
       // An active goal (ATO-451) turns this message into goal rounds.
       const goal = activeGoalSpec(turnSession);
       const result = await this.runtime.runTurn(turnSession, text, {
+        ...(reviewed?.rule && {reviewedPathRule:reviewed.rule}),
         ...(favorite && {providerId:favorite.entry.provider, model:favorite.entry.model}),
         ...((reviewed || favorite) && { admitPublicSession: (fresh: SessionState) => {
           if (favorite && (fresh.id !== favorite.id || fresh.birthId !== favorite.birth ||

@@ -635,6 +635,7 @@ export interface AgentRuntime {
       /** Fail closed if a resumed public chat is missing or private when the turn lock is acquired. */
       requirePublicSession?: boolean;
       /** Host-owned, narrowing check against the fresh public session after the FIFO grants ownership. */
+      reviewedPathRule?: import("../session/reviewed-path-rule.js").ReviewedPathRule;
       admitPublicSession?: (fresh: SessionState) => boolean;
       providerId?: string;
       /**
