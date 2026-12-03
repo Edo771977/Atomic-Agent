@@ -407,7 +407,7 @@ async function main(): Promise<number> {
     return runTui([]);
   }
   // ATO-2500: `atomic-agent --models a/b` is the TUI with that flag.
-  if (isBareTuiLaunchFlag(command)) return tuiCommand([command, ...rest]);
+  if (isBareTuiLaunchFlag(command)) return runTui([command, ...rest]);
   const descriptor = COMMANDS.find((c) => c.name === command);
   if (!descriptor) {
     process.stderr.write(`unknown command: ${command}\n`);

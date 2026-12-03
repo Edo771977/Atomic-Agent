@@ -1,9 +1,9 @@
-import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-
+import { withFileLock } from "../../session/project-lock.js";
+import { constants, closeSync, fstatSync, lstatSync, mkdirSync, openSync, readSync, realpathSync } from "node:fs";
+import { join, relative } from "node:path";
+import { writeOwnerOnlyFileAtomicSync } from "../../config/owner-only-file.js";
 import {
-  cleanModelRing,
+  cleanModelRing, MODEL_RING_MAX, parseModelRingEntry,
   formatModelRingEntry,
   type ModelRingEntry,
   type ModelRingState,
@@ -25,29 +25,54 @@ import {
  */
 export const MODEL_RING_FILE = "model-favorites.json";
 
-export function readModelRing(stateDir: string): ModelRingEntry[] {
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(join(stateDir, MODEL_RING_FILE), "utf8"));
-    return cleanModelRing((parsed as { models?: unknown } | null)?.models);
-  } catch {
-    // Missing until the first favourite; a corrupt file reads as none.
-    return [];
-  }
+const MAX_BYTES = 16 * 1024;
+
+function checkedPath(stateDir: string): string {
+  if (relative(stateDir, realpathSync.native(stateDir))) throw new Error("Unverified state folder");
+  return join(stateDir, MODEL_RING_FILE);
 }
 
-/** Writes the whole ring (temp file, then rename). False when it could not be saved. */
-export function writeModelRing(stateDir: string, ring: readonly ModelRingEntry[]): boolean {
-  const path = join(stateDir, MODEL_RING_FILE);
-  const tmp = `${path}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+export function readModelRing(stateDir: string): ModelRingEntry[] {
   try {
-    mkdirSync(stateDir, { recursive: true });
-    writeFileSync(tmp, `${JSON.stringify({ models: ring.map(formatModelRingEntry) }, null, 2)}\n`);
-    renameSync(tmp, path);
-    return true;
-  } catch {
-    rmSync(tmp, { force: true });
-    return false;
-  }
+    const path = checkedPath(stateDir);
+    const before = lstatSync(path,{bigint:true});
+    if (!before.isFile() || before.nlink !== 1n || before.size > BigInt(MAX_BYTES)) return [];
+    const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    try {
+      const file = fstatSync(fd,{bigint:true});
+      if (!file.isFile() || file.nlink !== 1n || file.ino !== before.ino || file.dev !== before.dev || file.size !== before.size) return [];
+      const data = Buffer.alloc(Number(file.size));
+      let offset = 0;
+      while (offset < data.length) {
+        const n = readSync(fd,data,offset,data.length-offset,offset);
+        if (!n) return [];
+        offset += n;
+      }
+      const after = fstatSync(fd,{bigint:true});
+      const named = lstatSync(path,{bigint:true});
+      if (after.ctimeNs !== file.ctimeNs || named.ino !== file.ino || named.dev !== file.dev || relative(path,realpathSync.native(path))) return [];
+      return cleanModelRing(JSON.parse(data.toString("utf8"))?.models);
+    } finally { closeSync(fd); }
+  } catch { return []; }
+}
+
+export function writeModelRing(stateDir: string, ring: readonly ModelRingEntry[], expected?: readonly ModelRingEntry[]): boolean {
+  if (ring.length > MODEL_RING_MAX || ring.some(e => !parseModelRingEntry(formatModelRingEntry(e)))) return false;
+  try {
+    mkdirSync(stateDir,{recursive:true});
+    const path = checkedPath(stateDir);
+    const lock = path + ".lock";
+    const lockInfo = lstatSync(lock,{throwIfNoEntry:false});
+    if (lockInfo && (!lockInfo.isFile() || lockInfo.nlink !== 1 || lockInfo.size > 4096)) return false;
+    const updated = withFileLock(lock, () => {
+      const existing = lstatSync(path,{throwIfNoEntry:false});
+      if (existing && (!existing.isFile() || existing.nlink !== 1 || existing.size > MAX_BYTES)) return false;
+      if (expected && JSON.stringify(readModelRing(stateDir)) !== JSON.stringify(expected)) return false;
+      writeOwnerOnlyFileAtomicSync(path, JSON.stringify({models:ring.map(formatModelRingEntry)}) + "\n");
+      return true;
+    }, {waitMs:0});
+    return updated.ok && updated.value;
+  } catch { return false; }
 }
 
 /**

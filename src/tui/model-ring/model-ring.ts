@@ -49,6 +49,7 @@ export const MODEL_RING_MAX = 20;
  * one, model ids often do (`openrouter/anthropic/claude-sonnet`).
  */
 export function parseModelRingEntry(raw: string): ModelRingEntry | null {
+  if (raw.length > 200 || !/^[a-zA-Z0-9][a-zA-Z0-9._:-]*\/[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(raw.trim())) return null;
   const text = raw.trim();
   const at = text.indexOf("/");
   if (at <= 0 || at === text.length - 1 || /\s/.test(text)) return null;
@@ -102,6 +103,7 @@ export function toggleModelRingEntry(
  */
 export function currentModelRingEntry(state: TuiState): ModelRingEntry | null {
   if (state.providersPanel.runMode?.effective === "fusion") return null;
+  if (state.nextCloudFavorite) return state.nextCloudFavorite;
   const active = state.providersPanel.rows.find((row) => row.isActiveText) ?? null;
   if (!active) return null;
   if (active.kind !== "llama-server") {
@@ -163,11 +165,15 @@ export function selectModelRingReadout(state: TuiState): string | null {
  * MODEL_RING_MAX.
  */
 export function parseModelRingList(raw: string): { ring: ModelRingEntry[] } | { error: string } {
+  if (raw.length > MODEL_RING_MAX * 201) return { error:"Favorite model list exceeds its size limit" };
   const ring: ModelRingEntry[] = [];
   for (const part of raw.split(",")) {
     if (part.trim().length === 0) continue;
     const entry = parseModelRingEntry(part);
-    if (!entry) return { error: `--models: "${part.trim()}" is not provider/model (for example openai/gpt-5)` };
+    if (!entry) {
+      const shown = /^[a-zA-Z0-9._:/-]{1,128}$/.test(part.trim()) ? JSON.stringify(part.trim()) : "entry";
+      return {error: `--models: ${shown} is not provider/model (for example openai/gpt-5)`};
+    }
     if (!ring.some((e) => sameModelRingEntry(e, entry))) ring.push(entry);
   }
   if (ring.length === 0) return { error: "--models needs at least one provider/model" };

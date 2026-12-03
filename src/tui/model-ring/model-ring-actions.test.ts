@@ -22,6 +22,7 @@ const e = (provider: string, model: string) => ({ provider, model });
 
 function callbacks() {
   return {
+    onSelectCloudFavorite: vi.fn(() => null),
     onProvidersSelectChatModel: vi.fn(),
     onProvidersSetActiveText: vi.fn(),
     onLocalModelsSetActiveRequested: vi.fn(),
@@ -37,6 +38,7 @@ function mixedState(): TuiState {
   const local = localState("managed");
   return {
     ...cloud,
+    session:{...cloud.session,sessionId:"s",birthId:"born"},
     providersPanel: {
       ...cloud.providersPanel,
       rows: [...cloud.providersPanel.rows, providerRow({ id: "openai", kind: "openai", chatModel: "gpt-5" })],
@@ -95,29 +97,18 @@ describe("/model favorite", () => {
 });
 
 describe("ctrl+p", () => {
-  it("walks the ring: cloud to cloud, to local, and back to the first", () => {
+  it("walks cloud favorites in order and leaves the local daemon and global defaults alone", () => {
     writeModelRing(stateDir, [e("openrouter", "qwen/qwen3.7-max"), e("openai", "gpt-5"), e("local-llama", "qwen-3.5-4b")]);
     const cb = callbacks();
     const dispatch = vi.fn();
-    // On openrouter now (the first favorite): the next is openai.
-    cycleModelRing(mixedState(), dispatch, asCallbacks(cb), stateDir);
-    expect(cb.onProvidersSelectChatModel).toHaveBeenLastCalledWith("openai", "gpt-5");
-    expect(notices(dispatch).at(-1)).toBe("Model: openai/gpt-5 (2/3)");
-    // On openai: the next is the local model, routed through its Local row.
-    const onOpenAi = mixedState();
-    const rows = onOpenAi.providersPanel.rows.map((r) => ({ ...r, isActiveText: r.id === "openai" }));
-    cycleModelRing({ ...onOpenAi, providersPanel: { ...onOpenAi.providersPanel, rows } }, dispatch, asCallbacks(cb), stateDir);
-    expect(cb.onProvidersSetActiveText).toHaveBeenCalledWith("local-llama");
-    expect(notices(dispatch).at(-1)).toBe("Model: local-llama/qwen-3.5-4b (3/3)");
-    // On the local model: back to the first.
-    const local = localState("managed");
-    const onLocal = { ...local, localModelsPanel: { ...local.localModelsPanel, activeModelId: "qwen-3.5-4b" as never } };
-    const withCloud = { ...onLocal, providersPanel: { ...onLocal.providersPanel, rows: [...onLocal.providersPanel.rows, providerRow()] } };
-    cycleModelRing(withCloud, dispatch, asCallbacks(cb), stateDir);
-    expect(cb.onProvidersSelectChatModel).toHaveBeenLastCalledWith("openrouter", "qwen/qwen3.7-max");
-    expect(notices(dispatch).at(-1)).toBe("Model: openrouter/qwen/qwen3.7-max (1/3)");
-    // Leaving the running local daemon for a cloud model stops its chat side, as the Cloud pane does.
-    expect(cb.onLocalModelsChatStopForCloudRequested).toHaveBeenCalledTimes(1);
+    cycleModelRing(mixedState(),dispatch,asCallbacks(cb),stateDir);
+    expect(cb.onSelectCloudFavorite).toHaveBeenLastCalledWith("s","born",e("openai","gpt-5"));
+    const pending = {...mixedState(),nextCloudFavorite:e("openai","gpt-5")};
+    cycleModelRing(pending,dispatch,asCallbacks(cb),stateDir);
+    expect(cb.onSelectCloudFavorite).toHaveBeenLastCalledWith("s","born",e("openrouter","qwen/qwen3.7-max"));
+    expect(cb.onProvidersSelectChatModel).not.toHaveBeenCalled();
+    expect(cb.onLocalModelsChatStopForCloudRequested).not.toHaveBeenCalled();
+    expect(cb.onLocalModelsSetActiveRequested).not.toHaveBeenCalled();
   });
 
   it("says why instead of switching: no ring, Fusion, a running turn, no key, not downloaded", () => {
@@ -135,7 +126,7 @@ describe("ctrl+p", () => {
     const onAimlapi = cloudState();
     const rows = onAimlapi.providersPanel.rows.map((r) => (r.id === "aimlapi" ? { ...r, isActiveText: true, chatModel: "m" } : { ...r, isActiveText: false }));
     cycleModelRing({ ...onAimlapi, providersPanel: { ...onAimlapi.providersPanel, rows } }, dispatch, asCallbacks(cb), stateDir);
-    expect(notices(dispatch).at(-1)).toBe("local-llama/not-here (2/2): not downloaded on this computer");
+    expect(notices(dispatch).at(-1)).toBe("aimlapi/m (1/2): that provider has no API key");
     expect(cb.onProvidersSelectChatModel).not.toHaveBeenCalled();
     expect(cb.onProvidersSetActiveText).not.toHaveBeenCalled();
   });
@@ -206,7 +197,7 @@ describe("ATO-2500: back key, --models, the bar readout", () => {
     cycleModelRing(mixedState(), dispatch, asCallbacks(cb), stateDir, -1);
     expect(notices(dispatch).at(-1)).toBe("aimlapi/m (3/3): that provider has no API key");
     cycleModelRing(mixedState(), dispatch, asCallbacks(cb), stateDir, 1);
-    expect(cb.onProvidersSelectChatModel).toHaveBeenLastCalledWith("openai", "gpt-5");
+    expect(cb.onSelectCloudFavorite).toHaveBeenLastCalledWith("s","born",e("openai","gpt-5"));
   });
 
   it("re-reads the shared file on every press, so a star set in the desktop is on the ring", () => {
@@ -217,7 +208,7 @@ describe("ATO-2500: back key, --models, the bar readout", () => {
     // The desktop adds openai/gpt-5 to the same file.
     writeModelRing(stateDir, [e("openrouter", "qwen/qwen3.7-max"), e("openai", "gpt-5")]);
     cycleModelRing(mixedState(), dispatch, asCallbacks(cb), stateDir);
-    expect(cb.onProvidersSelectChatModel).toHaveBeenLastCalledWith("openai", "gpt-5");
+    expect(cb.onSelectCloudFavorite).toHaveBeenLastCalledWith("s","born",e("openai","gpt-5"));
     const loaded = dispatch.mock.calls.map(([a]) => a as TuiAction).filter((a) => a.type === "model_ring_loaded");
     expect(loaded.at(-1)).toEqual({ type: "model_ring_loaded", ring: { entries: [e("openrouter", "qwen/qwen3.7-max"), e("openai", "gpt-5")], sessionOnly: false } });
   });
@@ -229,7 +220,7 @@ describe("ATO-2500: back key, --models, the bar readout", () => {
     const cb = callbacks();
     const dispatch = vi.fn();
     cycleModelRing(session, dispatch, asCallbacks(cb), stateDir);
-    expect(cb.onProvidersSelectChatModel).toHaveBeenLastCalledWith("openai", "gpt-5");
+    expect(cb.onSelectCloudFavorite).toHaveBeenLastCalledWith("s","born",e("openai","gpt-5"));
     runModelRingCommand({ kind: "remove", entry: e("openai", "gpt-5") }, session, dispatch, stateDir);
     expect(messages(dispatch).at(-1)).toContain("not saved");
     // The saved list is untouched.

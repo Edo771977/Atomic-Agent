@@ -789,3 +789,53 @@ describe("growing the local window before a turn (ATO-848)", () => {
     expect(grow).not.toHaveBeenCalled();
   });
 });
+import * as registryConfig from "../llm/provider/registry/index.js";
+import { getConfig } from "../config/index.js";
+
+it("keeps the favorite on one submitted public turn and rechecks birth and project under FIFO", async () => {
+  const stored = session("favorite");
+  const ready = deferred(stored.id);
+  const seen: Array<{providerId?:string;model?:string;admitPublicSession?(s:typeof stored):boolean}> = [];
+  const runtime = stubRuntime((_text,options) => {
+    seen.push(options as typeof seen[number]);
+    return ready.promise;
+  });
+  let allowed = true;
+  Object.assign(runtime,{providerRegistry:{getProvider:() => ({})},providerRestrictionFor:() =>
+    allowed ? null : {allowedProviders:["other"]}});
+  Object.assign(runtime.sessionStore,{loadHeadlessResume:() => stored});
+  const localGate = vi.fn(cloudGateFacts);
+  const app = new ChatOrchestrator(runtime,makeTuiEventBus(),{maxSteps:1,llamaUrl:"http://127.0.0.1:8080",readGateFacts:localGate});
+  Object.assign(app,{session:stored, runMode:{current:() => ({effective:"cloud"})}});
+  const base = registryConfig.resolveLlmConfig(getConfig());
+  const provider = {...base.providers[0]!,id:"fixture",kind:"openai" as const,model:"m",defaultChatModel:"m",baseUrl:"https://fixture.invalid"};
+  const cfg = vi.spyOn(registryConfig,"resolveLlmConfig").mockReturnValue({...base,providers:[provider]});
+  try {
+    const entry = {provider:"fixture",model:"m"};
+    expect(app.selectCloudFavorite(stored.id,"previous",entry)).toContain("changed");
+    expect(app.selectCloudFavorite(stored.id,stored.birthId!,{...entry,model:"unconfigured"})).toContain("configured");
+    allowed = false;
+    expect(app.selectCloudFavorite(stored.id,stored.birthId!,entry)).toContain("project");
+    allowed = true;
+    expect(app.selectCloudFavorite(stored.id,stored.birthId!,entry)).toBeNull();
+    app.sendMessage("first");
+    app.sendMessage("queued");
+    expect(app.selectCloudFavorite(stored.id,stored.birthId!,entry)).toContain("queue");
+    expect(localGate).not.toHaveBeenCalled();
+    const pin = seen[0]!;
+    expect(pin).toMatchObject({providerId:"fixture",model:"m"});
+    expect(pin.admitPublicSession?.(stored)).toBe(true);
+    expect(pin.admitPublicSession?.({...stored,birthId:"new"})).toBe(false);
+    expect(pin.admitPublicSession?.({...stored,id:"other"})).toBe(false);
+    allowed = false;
+    expect(pin.admitPublicSession?.(stored)).toBe(false);
+    allowed = true;
+    expect(pin.admitPublicSession?.({...stored,metadata:{project:{name:"p",instructions:"Review"},llm:{providerId:"other",chatModel:"p",perTurn:true}}})).toBe(false);
+    ready.resolve();
+    await ready.promise;
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(seen).toHaveLength(2);
+    expect(seen[1]?.providerId).toBeUndefined();
+  } finally { ready.resolve(); cfg.mockRestore(); }
+});

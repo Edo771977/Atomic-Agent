@@ -870,6 +870,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
           const offer = runtime.interruptedTurns?.resume(sessionId) ?? null;
           return offer === null || "alreadyQueued" in offer ? offer : offer.text;
         },
+        onSelectCloudFavorite: (id, birth, entry) => orchestrator.selectCloudFavorite(id,birth,entry),
         onProvidersSelectChatModel: (providerId, modelId) =>
           void orchestrator.providers.selectChatModel(providerId, modelId),
         onProvidersChatModelPickerRequested: (providerId) =>

@@ -1,9 +1,4 @@
 import { resolveStateDir } from "../../config/index.js";
-import { selectLocalRows } from "../llm-panel/llm-panel-row-builders.js";
-import {
-  stopLocalDaemonsForCloudSelection,
-  triggerLlmPrimary,
-} from "../llm-panel/llm-panel-primary-actions.js";
 import type { TuiAction } from "../tui-action.js";
 import type { TuiAppCallbacks } from "../tui-app.js";
 import type { TuiState } from "../tui-state.js";
@@ -23,14 +18,7 @@ import {
 import type { ModelRingCommand } from "./model-ring-command.js";
 import { readModelRing, writeModelRing } from "./model-ring-store.js";
 
-/**
- * `/model favorite …` and the ctrl+p / alt+p switch (ATO-2169, ATO-2500). Both end in the
- * paths the model pickers already use: a cloud entry goes through
- * `onProvidersSelectChatModel` (the Cloud pane's Enter), a local one
- * through `triggerLlmPrimary` on its Local pane row. Nothing here writes
- * config; the ring file is the only thing this feature owns.
- */
-
+/** The list is persistent; a chosen cloud model is a one-submission pin for the current TUI chat. */
 /** The agent state dir, where the ring file lives; resolved without reading config.json. */
 function defaultStateDir(): string {
   return resolveStateDir();
@@ -48,7 +36,7 @@ export function loadModelRing(state: TuiState, stateDir = defaultStateDir()): Mo
 
 /** A `--models` ring changes for this session only; the shared file is left alone. */
 function saveModelRing(ring: ModelRingState, next: readonly ModelRingEntry[], stateDir: string): boolean {
-  return ring.sessionOnly || writeModelRing(stateDir, next);
+  return ring.sessionOnly || writeModelRing(stateDir, next, ring.entries);
 }
 
 const SESSION_ONLY_NOTE = "\nThis session uses the --models list: changes last until you quit and are not saved.";
@@ -128,10 +116,11 @@ export function cycleModelRing(
     notice("Switch models after this turn.");
     return;
   }
-  const next = nextModelRingEntry(ring.entries, currentModelRingEntry(state), direction);
-  if (!next) return;
-  const refused = switchToModelRingEntry(next.entry, state, dispatch, callbacks);
-  const where = `${next.index + 1}/${ring.entries.length}`;
+  const cloudEntries = ring.entries.filter(entry => entry.provider !== LOCAL_RING_PROVIDER);
+  const next = nextModelRingEntry(cloudEntries, currentModelRingEntry(state), direction);
+  if (!next) { notice("Choose managed local models in the Local pane."); return; }
+  const refused = switchToModelRingEntry(next.entry, state, callbacks);
+  const where = `${ring.entries.indexOf(next.entry) + 1}/${ring.entries.length}`;
   notice(refused ? `${formatModelRingEntry(next.entry)} (${where}): ${refused}` : `Model: ${formatModelRingEntry(next.entry)} (${where})`);
 }
 
@@ -139,23 +128,13 @@ export function cycleModelRing(
 export function switchToModelRingEntry(
   entry: ModelRingEntry,
   state: TuiState,
-  dispatch: (action: TuiAction) => void,
   callbacks: TuiAppCallbacks,
 ): string | null {
-  if (entry.provider === LOCAL_RING_PROVIDER) {
-    const row = selectLocalRows(state).find(
-      (r) => r.kind === "localTextModel" && r.model.id === entry.model,
-    );
-    if (!row || row.kind !== "localTextModel" || !row.model.downloaded) {
-      return "not downloaded on this computer";
-    }
-    triggerLlmPrimary(row, state, dispatch, callbacks);
-    return null;
-  }
-  const provider = state.providersPanel.rows.find((p) => p.id === entry.provider);
-  if (!provider || provider.kind === "llama-server") return "that provider is not set up";
+  if (entry.provider === LOCAL_RING_PROVIDER) return "choose a managed local model in the Local pane";
+  const provider = state.providersPanel.rows.find(row => row.id === entry.provider);
+  if (!provider || provider.kind === "llama-server" || provider.kind === "subscription-cli") return "choose a configured cloud API provider";
   if (!provider.hasApiKey) return "that provider has no API key";
-  callbacks.onProvidersSelectChatModel?.(entry.provider, entry.model);
-  stopLocalDaemonsForCloudSelection(state, callbacks);
-  return null;
+  const { sessionId, birthId } = state.session;
+  if (!sessionId || !birthId || !callbacks.onSelectCloudFavorite) return "open an identified chat first";
+  return callbacks.onSelectCloudFavorite(sessionId, birthId, entry);
 }

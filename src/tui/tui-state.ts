@@ -341,6 +341,7 @@ export type {
 } from "../session/context-usage.js";
 
 export interface TuiSessionInfo {
+  birthId?: string | undefined;
   sessionId: string | null;
   workingDir: string;
   llamaUrl: string;
@@ -1021,6 +1022,7 @@ export interface TuiState {
    * tests need not carry it; absent reads as no favorites.
    */
   modelRing?: ModelRingState;
+  nextCloudFavorite?: import("./model-ring/model-ring.js").ModelRingEntry | null;
   /**
    * `/rewind` (ATO-1057): the chat's earlier questions, newest first,
    * or `null`/absent when the picker is closed. Enter takes the chat

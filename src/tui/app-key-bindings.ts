@@ -1085,10 +1085,8 @@ export type ApprovalHotkey =
  *     open it in the other — an operator mid-message would lose
  *     delete-word to a *deny*.
  *   - `ctrl+c` / `ctrl+g` / `ctrl+l` / `ctrl+n` / `ctrl+o` /
- *     `ctrl+q` / `ctrl+r` / `ctrl+t` / `ctrl+x` are global. (`ctrl+p`
- *     left this set when the menu moved to Esc, but stays off the
- *     table: a chord that meant "menu" for years must not start
- *     approving commands.)
+ *     `ctrl+q` / `ctrl+r` / `ctrl+t` / `ctrl+x` are global. (`ctrl+p` rotates favorites and is
+ *     also reserved from approval decisions.)
  *   - `ctrl+s` is XOFF, which a terminal outside our raw mode (screen,
  *     an ssh hop with flow control on) can still eat.
  *

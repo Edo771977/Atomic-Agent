@@ -767,6 +767,7 @@ export interface TuiAppCallbacks {
    */
   prepareInterruptedTurnResume?(sessionId: string): string | { alreadyQueued: string } | null;
   /** Providers tab / LLM panel: select an exact chat model for a provider. */
+  onSelectCloudFavorite?(id: string, birth: string, entry: import("./model-ring/model-ring.js").ModelRingEntry): string | null;
   onProvidersSelectChatModel?(providerId: string, modelId: string): void;
   /**
    * LLM panel / bare `/model`: open the reopenable chat-model picker.
