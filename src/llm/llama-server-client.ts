@@ -1,5 +1,7 @@
 import { coreKeyForUrl } from "../local-llm/core/core-state.js";
 import { refreshCoreKeyForUrl } from "../local-llm/core/core-sessions.js";
+import { readManagedModelSampling, type ManagedSamplingBinding } from "../local-llm/catalog/gguf-sampling.js";
+import { resolveSamplingFields, type SamplingRequest } from "./model-sampling-fields.js";
 import { managedListenerAllowsCredentials } from "../local-llm/server/managed-listener-identity.js";
 import { ENV_DEFAULTS } from "../config/config-schema.js";
 import { getConfig } from "../config/index.js";
@@ -726,6 +728,9 @@ type ManagedKeyOrigin = { dataDir: string; port: number };
 export class LlamaServerClient {
   /** Request-local provenance survives record rotation; no metadata goes on the wire. */
   private readonly managedKeyOrigins = new WeakMap<object, ManagedKeyOrigin>();
+  private readonly samplingRequests = new WeakMap<object, {
+    payload: Record<string, unknown>; request: SamplingRequest; requestedModel: string | undefined;
+  }>();
   private readonly refreshUsesCore: boolean;
   /** When set, this fixed base wins; otherwise each request reads `getConfig().llama.url`. */
   private readonly baseUrlOverride: string | undefined;
@@ -827,8 +832,15 @@ export class LlamaServerClient {
       const url = input instanceof Request ? input.url : String(input);
       const signal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
       const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
-      const origin = init?.headers && typeof init.headers === "object" ? this.managedKeyOrigins.get(init.headers) : undefined;
-      if (!(await this.credentialsAllowed(url, signal ?? undefined, origin))) {
+      const headerRecord = init?.headers && typeof init.headers === "object" ? init.headers : undefined;
+      const origin = headerRecord && this.managedKeyOrigins.get(headerRecord);
+      const sampling = headerRecord && this.samplingRequests.get(headerRecord);
+      let verifiedChat: ManagedSamplingBinding | undefined;
+      const observe = origin && sampling && getConfig().localModels.modelSampling === true
+        ? (binding: ManagedSamplingBinding) => { verifiedChat = binding; }
+        : undefined;
+      const admitted = await this.credentialsAllowed(url, signal ?? undefined, origin, observe);
+      if (!admitted) {
         headers.delete("authorization");
         // The retry/error path owns this record too: withheld is not "sent".
         if (init?.headers && !(init.headers instanceof Headers) && !Array.isArray(init.headers)) {
@@ -838,6 +850,21 @@ export class LlamaServerClient {
         }
       }
       init = { ...init, headers: Object.fromEntries(headers) };
+      signal?.throwIfAborted();
+      if (admitted && sampling && origin && verifiedChat) {
+        const config = getConfig();
+        if (config.localModels.mode === "managed" && config.localModels.modelSampling === true
+          && config.paths.localModelsDataDir === origin.dataDir) {
+          const defaults = readManagedModelSampling(origin.dataDir, verifiedChat, sampling.requestedModel);
+          if (defaults) {
+            // Derive this body again for every physical attempt. A stale
+            // model's values never persist in the prepared body on retry.
+            init.body = JSON.stringify({ ...sampling.payload, ...resolveSamplingFields(
+              sampling.request, { temperature: ENV_TEMPERATURE, topP: ENV_TOP_P, topK: ENV_TOP_K }, defaults,
+            ) });
+          }
+        }
+      }
       signal?.throwIfAborted();
       return fetchImpl(input, init);
     };
@@ -2199,6 +2226,16 @@ export class LlamaServerClient {
         data: img.data,
       }));
     }
+    if (config.localModels.modelSampling === true && config.localModels.mode === "managed" && this.managedKeyOrigins.has(headers)) {
+      this.samplingRequests.set(headers, {
+        payload,
+        request: {
+          temperature: request.temperature, topP: request.topP, topK: request.topK,
+          repeatPenalty: request.repeatPenalty, repeatLastN: request.repeatLastN,
+        },
+        requestedModel: request.localSamplingModelId,
+      });
+    }
     const body = JSON.stringify(payload);
     return { url, headers, body };
   }
@@ -2240,10 +2277,14 @@ export class LlamaServerClient {
     return true;
   }
 
-  private async credentialsAllowed(url: string, signal?: AbortSignal, origin?: ManagedKeyOrigin): Promise<boolean> {
+  private async credentialsAllowed(
+    url: string, signal?: AbortSignal, origin?: ManagedKeyOrigin, observe?: (binding: ManagedSamplingBinding) => void,
+  ): Promise<boolean> {
     if (origin) {
       if (new URL(url).protocol !== "http:" || !isLoopbackUrlOnPort(url, [origin.port])) return false;
-      return managedListenerAllowsCredentials(origin.dataDir, origin.port, signal);
+      return observe === undefined
+        ? managedListenerAllowsCredentials(origin.dataDir, origin.port, signal)
+        : managedListenerAllowsCredentials(origin.dataDir, origin.port, signal, undefined, observe);
     }
     const config = getConfig();
     if (config.localModels.mode !== "managed" ||
