@@ -4,6 +4,7 @@ import { readProjectRef } from "../session/session-project-store.js";
 import { lessonsForCurrentPlan, projectLessonPlanningSelection } from "../session/project-lesson-projection.js";
 import { projectLessonDataBlock, projectLessonsForProvider } from "./project-lessons-data.js";
 import { projectSessionConversation } from "../session/session-compaction.js";
+import { reviewedRuleTail } from "../session/reviewed-path-rule.js";
 import { buildCloudPrompt } from "./build-cloud-prompt.js";
 import {
   buildSkillCatalogSection,
@@ -427,8 +428,10 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
 
   // `contextWindow` was resolved above, before the stable prefix.
   const projectDigest = renderProjectDigest(input.session.project, projectLessons.data, projectLessons.omitted);
+  const pathRule = reviewedRuleTail(input.session, contextWindow);
+  const ruleTokens = estimateTokens(pathRule);
   const sessionTokenEstimate =
-    estimateTokens(sessionPartsForBudget) + loadedToolsTokens + projectTokens +
+    ruleTokens + estimateTokens(sessionPartsForBudget) + loadedToolsTokens + projectTokens +
     (projectLessons.data.length === 0 ? 0 : estimateTokens(projectLessonDataBlock(projectLessons.data, projectLessons.omitted) ?? ""));
   // A `native_tools` link sends the tool schemas beside the text; the
   // window holds them too (ATO-1678). The cloud prompt always counted
@@ -551,6 +554,7 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
     `### conversation`, conversation, ``,
   ];
   const tailAfter: string[] = [];
+  if (pathRule) tailAfter.push(pathRule, "");
   if (input.routeNote && input.routeNote.length > 0) {
     tailAfter.push(`### route`, input.routeNote, ``);
   }
@@ -693,6 +697,7 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
       taskPolicy: taskPolicyTokens,
       ...(projectTokens > 0 ? { project: projectTokens } : {}),
       ...(compactionTokens ? { compaction: compactionTokens } : {}),
+      ...(ruleTokens > 0 ? { projectRules:ruleTokens } : {}),
       ...(toolSchemaTokens > 0 ? { toolSchema: toolSchemaTokens } : {}),
       total:
         budgetResult.perSection.total +
@@ -701,7 +706,7 @@ export function buildPrompt(input: BuildPromptInput): BuiltPrompt {
         recalledTokens +
         memoryIndexTokens +
         projectTokens +
-        taskPolicyTokens + compactionTokens + toolSchemaTokens,
+        ruleTokens + taskPolicyTokens + compactionTokens + toolSchemaTokens,
     },
     replyReserve,
     limits,

@@ -1,6 +1,7 @@
 import { sessionReadRoots } from "../../read-scope/index.js";
 import { OS_FS_PATCH_CONTRACT } from "./fs-patch-contract.js";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { writeForReviewedRule } from "./fs-reviewed-rule-write.js";
+import { mkdir, readFile, unlink } from "node:fs/promises";
 import { refuseMaskedSecretWrite } from "./fs-masked-secret-guard.js";
 import { dirname, basename } from "node:path";
 import { parsePatch } from "diff";
@@ -132,6 +133,7 @@ export function buildOsFsPatchTool(
         return noteChanged(buildResult(previews, "apply-refused"));
       }
 
+      let markRule: (() => void) | undefined;
       const parseWarnings: string[] = [];
       const guards: ReplaceGuardOutcome[] = [];
       for (const { outcome, after } of planned) {
@@ -146,7 +148,8 @@ export function buildOsFsPatchTool(
         if (!outcome.existed) {
           await mkdir(dirname(outcome.absolute), { recursive: true });
         }
-        await writeFile(outcome.absolute, after, "utf8");
+        const observed = await writeForReviewedRule(ctx, outcome.absolute, after);
+        markRule ??= observed;
         await recordOwnWrite(ctx.fileVersions, outcome.absolute);
         guards.push(await guardAfterPatch(options, ctx, outcome, after));
         const original = outcome.originalContent ?? "";
@@ -170,13 +173,15 @@ export function buildOsFsPatchTool(
         if (warning !== null) parseWarnings.push(warning);
       }
 
-      return noteChanged(withReplaceNotes(
+      const result = noteChanged(withReplaceNotes(
         withParseWarning(
           buildResult(previews, "applied"),
           parseWarnings.length > 0 ? parseWarnings.join("\n") : null,
         ),
         guards,
       ));
+      markRule?.();
+      return result;
     },
   };
 }

@@ -1,3 +1,4 @@
+import { withReviewedPathRule } from "../../session/reviewed-path-rule.js";
 import { approvalActors, type ApprovalActors } from "../../approval/approval-actors.js";
 import { releasePrivacyVault, linkPrivacyVault, pinPrivacyVault, unlinkPrivacyVault, withPrivacyShieldTurn } from "../../privacy/index.js";
 import { SHARED_URL_SEND_SITES } from "../../tools/os/web/url-data-guard.js";
@@ -1310,6 +1311,7 @@ export function createRuntimeTurnService(
       requestedByToken?: string;
       requirePublicSession?: boolean;
       /** Host-owned, narrowing check against the fresh public session after the FIFO grants ownership. */
+      reviewedPathRule?: import("../../session/reviewed-path-rule.js").ReviewedPathRule;
       admitPublicSession?: (fresh: SessionState) => boolean;
       providerId?: string;
       /** See `executeTurn`'s `model`. */
@@ -1404,8 +1406,11 @@ export function createRuntimeTurnService(
           if (fresh === null || fresh === undefined || runOptions.admitPublicSession?.(fresh) === false) throw new Error("chat unavailable");
           // ATO-42: on the copy the turn runs and saves, never before the lock.
           applySessionProject(fresh, runOptions.project);
-          const { boardAttempt, requireBoardAttempt, admitPublicSession: _admitPublicSession, ...turnOptions } = runOptions;
-          return executeTurnWithBoardAttempt(fresh, userMessage, turnOptions, boardAttempt, requireBoardAttempt);
+          const { boardAttempt, requireBoardAttempt, reviewedPathRule, admitPublicSession: _admitPublicSession, ...turnOptions } = runOptions;
+          const execute = () => executeTurnWithBoardAttempt(fresh, userMessage, turnOptions, boardAttempt, requireBoardAttempt);
+          return reviewedPathRule && _admitPublicSession && origin === "tui"
+            ? withReviewedPathRule(fresh, reviewedPathRule.selection, reviewedPathRule.recheck, execute, reviewedPathRule.attached, reviewedPathRule.notifyMatch)
+            : execute();
         }),
       ...(runOptions.eventHook ? { eventHook: runOptions.eventHook } : {}),
       ...(runOptions.signal ? { signal: runOptions.signal } : {}),

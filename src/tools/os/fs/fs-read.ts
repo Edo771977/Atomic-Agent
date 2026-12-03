@@ -1,3 +1,5 @@
+import { pathRuleObservation } from "../../../session/reviewed-path-rule.js";
+import type { FileHandle } from "node:fs/promises";
 import { OS_FS_READ_CONTRACT, parseReadArgs as parseArgs, type ReadArgs } from "./fs-read-contract.js";
 import { open, realpath, stat } from "node:fs/promises";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
@@ -30,11 +32,15 @@ export const osFsReadTool: ToolDefinition = {
     }
     const canonical = await canonicalize(absolute);
 
+    const observe = pathRuleObservation(ctx, absolute);
+    let mark: (() => void) | undefined;
+    const capture = observe && (async (handle: FileHandle) => { mark = await observe(handle); });
     const result =
       args.offset !== undefined || args.limit !== undefined
-        ? await readByLines(absolute, canonical, info.size, args)
-        : await readByBytes(absolute, canonical, info.size, args);
+        ? await readByLines(absolute, canonical, info.size, args, capture)
+        : await readByBytes(absolute, canonical, info.size, args, capture);
     rememberReadVersion(ctx.fileVersions, canonical, info.size, result.details);
+    mark?.();
     return result;
   },
 };
@@ -85,6 +91,7 @@ async function readByBytes(
   canonical: string,
   size: number,
   args: ReadArgs,
+  capture?: (handle: FileHandle) => Promise<void>,
 ): Promise<ReturnType<typeof compressToolResult>> {
   const handle = await open(absolute, "r");
   try {
@@ -93,6 +100,7 @@ async function readByBytes(
     if (toRead > 0) {
       await handle.read(buffer, 0, toRead, 0);
     }
+    if (capture) await capture(handle);
     const truncated = size > args.maxBytes;
     const body = buffer.toString("utf8");
     const text = args.lineNumbers ? prefixLineNumbers(body, 1) : body;
@@ -133,6 +141,7 @@ async function readByLines(
   canonical: string,
   size: number,
   args: ReadArgs,
+  capture?: (handle: FileHandle) => Promise<void>,
 ): Promise<ReturnType<typeof compressToolResult>> {
   const handle = await open(absolute, "r");
   let allLines: string[];
@@ -144,6 +153,7 @@ async function readByLines(
       await handle.read(buffer, 0, toRead, 0);
     }
     allLines = splitReadLines(buffer.toString("utf8"));
+    if (capture) await capture(handle);
   } finally {
     await handle.close();
   }

@@ -623,6 +623,24 @@ describe("runtime turn ownership recipes", () => {
     expect(fixture.loop.runTurn).not.toHaveBeenCalled();
   });
 
+  it("binds reviewed rule material to the admitted TUI turn and drops it before the next turn", async () => {
+    const { reviewedRuleTail } = await import("../../session/reviewed-path-rule.js");
+    const state = session("rule-fixture");
+    Object.assign(fixture.sessionStore, {loadHeadlessResume: () => state});
+    const tails: string[] = [];
+    fixture.loop.runTurn.mockImplementation(async (fresh, options) => {
+      tails.push(reviewedRuleTail(fresh,8192));
+      return result(fresh,options);
+    });
+    const selection = {data:{source:"sample.md",patterns:["*.txt"],body:"Fixture guidance."},matches: () => true};
+    await fixture.service.runTurn(state, "fixture", {
+      origin:"tui",admitPublicSession: () => true,reviewedPathRule:{selection,recheck:() => {},attached:true},
+    });
+    await fixture.service.runTurn(state, "ordinary", {origin:"tui"});
+    expect(tails[0]).toContain("Fixture guidance.");
+    expect(tails[1]).toBe("");
+  });
+
   it("same-session queued callbacks load state when they acquire the lock", async () => {
     const gate = deferred<void>();
     fixture.loop.runTurn.mockImplementationOnce(async (value, options) => { await gate.promise; return result(value, options); });

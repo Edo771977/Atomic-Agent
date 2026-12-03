@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
 import { readAdmittedFile } from "../../tools/read-scope/read-admitted-file.js";
 import { compileGlob } from "../../tools/os/fs/fs-glob-pattern.js";
@@ -26,7 +27,9 @@ export async function readSelectedRule(folder: string, key: string, limit: numbe
   const body = ruleBody(source);
   if (!body) throw new Error("The selected rule has no text.");
   return {
-    file, data: {source:key, patterns, body},
+    admitObservation: (path: string) => admit(path, false),
+    file, revision: createHash("sha256").update(bytes).digest("hex"),
+    data: Object.freeze({source: key, patterns: Object.freeze(patterns), body}),
     matches(path: string) { return matchers.some(({glob,anywhere}) => glob.test(anywhere ? basename(path) : path)); },
   };
 }
