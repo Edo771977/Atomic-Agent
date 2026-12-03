@@ -169,6 +169,9 @@ function pickCause(err: unknown, category: LlmFailureCategory): FailureCauseId {
   if (category === "transport") {
     return waitCauseToId(classifyProviderWaitCause(err));
   }
+  if (chain.some(l => l instanceof ToolExecutionError && l.kind === "unregistered" && l.unregisteredStreak === true)) {
+    return "unknown_tools_repeated";
+  }
   if (chain.some((l) => l instanceof ToolExecutionError)) return "tool_crashed";
   if (category === "grammar") return "unreadable_reply";
   if (category === "model") return "unfinished_reply";

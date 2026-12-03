@@ -340,3 +340,13 @@ describe("classifyFailureCause: Atomic Chat's key and a taken managed port (ATO-
     expect(verdict.action).toBe("none");
   });
 });
+
+
+it("offers a model choice for a recorded unknown-tool streak, never a one-off error", () => {
+  const err = new ToolExecutionError("fixture", "Private fixture detail", {
+    kind: "unregistered", unregisteredStreak: true, knownElsewhere: "not_in_catalog",
+  });
+  expect(classifyFailureCause(err, "tool")).toMatchObject({ cause: "unknown_tools_repeated", action: "switch-model" });
+  expect(classifyFailureCause(err, "cancelled").cause).toBe("cancelled");
+  expect(classifyFailureCause(new ToolExecutionError("fixture", "Private fixture detail", { kind: "unregistered" })).cause).toBe("tool_crashed");
+});

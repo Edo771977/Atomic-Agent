@@ -1,4 +1,5 @@
 import { formatProviderRefusalForChat, isAccountStateFailure } from "./chat/format-provider-refusal-for-chat.js";
+import { failureVerdict } from "../llm/reliability/failure-catalog.js";
 import { contextWindowGuidance } from "../llm/reliability/classify-failure-cause.js";
 import type { AgentLoopEvent } from "../agent/agent-contract.js";
 import { HISTORY_TRIMMED_NOTICE } from "../agent/history-trim-warning.js";
@@ -840,7 +841,10 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
         );
       }
       const windowRefusal = event.failure?.cause === "context_window_too_small";
-      const failureReason = windowRefusal ? contextWindowGuidance(event.error) : event.error.message;
+      const modelAdvice = event.failure?.cause === "unknown_tools_repeated"
+        ? failureVerdict("unknown_tools_repeated").phrase
+        : null;
+      const failureReason = windowRefusal ? contextWindowGuidance(event.error) : modelAdvice ?? event.error.message;
       const lastRunStatus = `failed [${event.category}]: ${failureReason}`;
       // ATO-772: the managed local model's process is gone and the turn
       // ended without the outage wait: say so, and the command that fixes it.
@@ -873,6 +877,8 @@ function reduceAgentEvent(state: TuiState, event: AgentLoopEvent): TuiState {
         ? failureReason
         : spendLimit !== null
         ? spendLimit.message
+        : modelAdvice !== null
+        ? `${modelAdvice} Pick a model with /model.`
         : isLocalOutOfMemory(event.error)
         ? event.error.message
         : engineDown

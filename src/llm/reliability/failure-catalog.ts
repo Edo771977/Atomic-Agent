@@ -221,6 +221,11 @@ export const FAILURE_CATALOG = {
     action: "retry",
   },
 
+  unknown_tools_repeated: {
+    phrase: "This model keeps calling tools that do not exist.",
+    action: "switch-model",
+  },
+
   // Not a failure, and the catch-all.
   cancelled: {
     phrase: "You stopped this turn.",
