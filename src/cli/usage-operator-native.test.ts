@@ -21,6 +21,7 @@ function fixture(consent = false, indeterminateRefresh = false, discoveryFault?:
   const boundary = new URL("./runtime-tool-boundary.ts", import.meta.url).href;
   const identity = new URL("../sandbox/tool-process-identity.ts", import.meta.url).href;
   const job = new URL("../sandbox/tool-windows-job.ts", import.meta.url).href;
+  const diagnosticsHelper = new URL("./usage-fixture-diagnostics.ts", import.meta.url).href;
   const proveContainment = discoveryFault === "admission" || recordFault === "admission";
   // Only discovery location is isolated. The records, process table, ACL,
   // ancestry/group and Windows Job checks remain the actual #351 machinery.
@@ -28,6 +29,7 @@ function fixture(consent = false, indeterminateRefresh = false, discoveryFault?:
   // checks, never probe errors, process identifiers, paths or record values.
   const wrapper = `import {findToolRunner as real,ownerOnlyPath} from ${JSON.stringify(registry)};
     import {isProcessInToolJob} from ${JSON.stringify(job)};
+    import {registryFailureLabels} from ${JSON.stringify(diagnosticsHelper)};
     export const findToolRunner=options=>{
       const diagnostics=globalThis.usageFixtureDiagnostics;
       const note=label=>diagnostics?.add(label);
@@ -46,7 +48,13 @@ function fixture(consent = false, indeterminateRefresh = false, discoveryFault?:
         const runner=real({...options,...traced,registryDirs:[${JSON.stringify(discoveryDir)}]});
         if(runner)note('registered-runner');
         return runner;
-      } catch(error) { note('registry-indeterminate'); throw error; }
+      } catch(error) {
+        if(diagnostics) {
+          try { for(const label of registryFailureLabels(error,options.table,process.pid,process.platform)) note(label); }
+          catch { note('registry-indeterminate'); note('diagnostics-unavailable'); }
+        }
+        throw error;
+      }
     };`;
   const tracedProbe = `import {readProcessTable as real} from ${JSON.stringify(identity)};
     export const readProcessTable=()=>{
