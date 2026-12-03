@@ -106,6 +106,7 @@ export function egressTargetOf(
   deps: EgressClassifierDeps = {},
 ): EgressTarget | null {
   if (tool === "os.web.search") return { cls: "web" };
+  if (tool === "research.deep") return { cls: "web" };
   if (tool === "os.web.fetch" || tool === "os.web.crawl") return isLocalUrl(args.url) ? null : { cls: "web" };
   if (isNetworkedResearch(tool, args)) return { cls: "http" };
   if (tool === "os.http.request") return isLocalUrl(args.url) ? null : { cls: "http" };

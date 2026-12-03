@@ -193,6 +193,12 @@ describe("vision through a real runTurn and HTTP transport", () => {
     expect(textCalls.length).toBeGreaterThan(0);
     const expectedTools = descriptorsToOpenAiTools(runtime.toolDescriptors.filter(tool => !boardTools.has(tool.name)));
     for (const body of textCalls) expect(JSON.stringify(body.tools)).toBe(JSON.stringify(expectedTools));
+    expect(expectedTools.filter(tool => (tool.function as { name?: string }).name === "research__deep"))
+      .toMatchObject([{ function: { parameters: {
+        required: ["question", "sourceUrls", "model", "budgetUsd"],
+        properties: { maxMinutes: { type: "integer", minimum: 1, maximum: 2 }, judgeContradictions: { type: "boolean" } },
+        additionalProperties: false,
+      } } }]);
     const pptx = DEFAULT_TOOL_DESCRIPTORS.find(tool => tool.name === "os.fs.write_pptx")!;
     const wirePptx = expectedTools.find(tool => (tool.function as { name?: string }).name === "os__fs__write_pptx")!;
     expect(wirePptx.function).toMatchObject({ description: `${pptx.summary}\nArgs: ${pptx.argsSchema}`, parameters: {

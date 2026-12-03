@@ -25,6 +25,7 @@ The provider registry keeps defensive construction-entry snapshots and exposes c
 - [server-template-policy.ts](server-template-policy.ts)
 - [llama-server-client.ts](llama-server-client.ts)
 - [dry-sampler.ts](dry-sampler.ts): the opt-in DRY anti-repeat fields for `/completion` (`localModels.drySampler`)
+- `localModels.modelSampling` defaults to off. Each physical text request may use bounded GGUF sampling values when the verified managed Atomic Core listener records the same catalog file identity observed before and after a fresh load. Prior records or changed weights use the ordinary settings until a fresh load records that file. Core exposes a pathname here, so the surrounding checks cannot inspect the process mapping itself. An explicit request setting wins, then a configured environment value, then the model value, then the existing default. The sampler reads no sibling file and leaves external servers, legacy listeners, embedding, prompt framing and routing outside this feature.
 - [slot-manager.ts](slot-manager.ts)
 - [toolcall-bench/](toolcall-bench/index.ts): the fixed tool-call reliability prompts, their scoring, and asking one question to several models, and the model council stages for answering, peer ranking, Agree / Disagree / Unique and chairman synthesis (`models toolcall-bench`, `models ask`, `models council`)
 - [transport-deadlines.ts](transport-deadlines.ts) and [offline-network.ts](offline-network.ts): the process-wide HTTP pool and the offline-mode kill switch composed into it ([offline mode](docs/offline-network.md), ATO-1084)

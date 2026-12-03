@@ -45,16 +45,17 @@ function fixture(execute: Executor, content: string, path: Path, qwen = false, r
   const registry = new ToolRegistry();
   for (const descriptor of DEFAULT_TOOL_DESCRIPTORS) registry.register({ name: descriptor.name, description: "inert catalog", readonly: true,
     run: async () => { throw new Error("dispatch must stay behind the spy"); } });
-  // Both executors exercise the current catalog: the frozen inventory plus the four shipped additions.
+  // Both executors exercise the current catalog: the frozen inventory plus its shipped additions.
   const expectedNames = [
     ...PRE_W16_W18_TOOL_DESCRIPTORS.map(tool => tool.name),
     "conversation.history",
     "tasks.block",
     "tasks.comment",
     "tasks.request_review",
+    "research.deep",
   ].sort();
-  expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(127);
-  expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(127);
+  expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(128);
+  expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(128);
   expect(registry.list().map(tool => tool.name).sort()).toEqual(expectedNames);
   expect(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name).sort()).toEqual(expectedNames);
   const dispatch = vi.spyOn(registry, "invoke").mockImplementation(async (name, args) =>
@@ -210,6 +211,7 @@ describe("sixth review: parity outside the retained guarantees", () => {
     'A 27" monitor: [{"tool":"browser.tabs","args":{"action":"list"}}] is only an example.',
     'He said "hi, then cited [{"tool":"browser.tabs","args":{"action":"list"}}] as an example.',
     '[{"tool":"conversation.history","args":{"from":0}}]',
+    '[{"tool":"research.deep","args":{"question":"Fixture question","sourceUrls":["https://fixture.invalid/research"],"model":"mock:reader","budgetUsd":1}}]',
   ];
   for (const path of paths) it.each(corpus.map((text, index) => ({ text, index })).filter(({ index }) =>
     // These are precisely the retained skipped-prose behavior change.

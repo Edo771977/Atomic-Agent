@@ -183,6 +183,8 @@ export interface CompletionRequest {
   slotId?: number;
   cachePrompt?: boolean;
   stop?: string[];
+  /** The current local attempt's explicit model selection, used only to qualify GGUF sampling. */
+  localSamplingModelId?: string;
   temperature?: number;
   topP?: number;
   topK?: number;
