@@ -309,3 +309,14 @@ it.each(["grammar", "skipped", "native_tools"] as const)("admits the history too
   expect(f.provider).toHaveBeenCalledTimes(1);
   expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["conversation.history"]);
 });
+
+it.each(["grammar", "skipped", "native_tools"] as const)("admits an ordinary research tool call with the current catalog on %s", async path => {
+  const args = { question: "Fixture question", sourceUrls: ["https://fixture.invalid/research"], model: "mock:reader", budgetUsd: 1 };
+  const expected = [{ tool: "research.deep", args }];
+  const f = fixture([completion(JSON.stringify(expected), path === "skipped" ? { grammarSkipped: true } : {})],
+    PLAIN_INSTRUCT_PROFILE, path === "native_tools" ? "native_tools" : "grammar", "research.deep", true);
+  const result = await f.run();
+  expect(result.toolCalls).toEqual(expected);
+  expect(f.provider).toHaveBeenCalledTimes(1);
+  expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["research.deep"]);
+});

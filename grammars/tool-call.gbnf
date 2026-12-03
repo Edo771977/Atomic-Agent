@@ -135,7 +135,7 @@ project-tool ::= "\"project." ( "brief" | "plan" | "milestone" | "backlog.add" |
 # Read-only verification (syntax per file; a command, service or page
 # run against a throwaway copy). A local orchestrator reviewing a fan-out
 # needs these in its vocabulary for the same reason it needs the fan-out.
-research-tool ::= "\\"research.deep\\""
+research-tool ::= "\"research.deep\""
 verify-tool ::= "\"verify." ( "syntax" | "run" ) "\""
 # The live task plan. The prompt tells the model to keep it for any work of
 # three steps or more, so a local model has to be able to spell the name.

@@ -33,6 +33,7 @@ export function prepareResearchModel(
     };
     return (prompt: string, signal: AbortSignal) =>
       completeCouncil(config, budget, leg, provider, {
+        // The shared content-bearing input bound covers serialized page text and framing.
         stage: "rank", spec, prompt, maxTokens: 1024,
       }, signal, { verifyOwner, ...(dailyBudget === undefined ? {} : { dailyBudget }) });
   };

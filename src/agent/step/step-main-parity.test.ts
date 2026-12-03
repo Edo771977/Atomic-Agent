@@ -211,6 +211,7 @@ describe("sixth review: parity outside the retained guarantees", () => {
     'A 27" monitor: [{"tool":"browser.tabs","args":{"action":"list"}}] is only an example.',
     'He said "hi, then cited [{"tool":"browser.tabs","args":{"action":"list"}}] as an example.',
     '[{"tool":"conversation.history","args":{"from":0}}]',
+    '[{"tool":"research.deep","args":{"question":"Fixture question","sourceUrls":["https://fixture.invalid/research"],"model":"mock:reader","budgetUsd":1}}]',
   ];
   for (const path of paths) it.each(corpus.map((text, index) => ({ text, index })).filter(({ index }) =>
     // These are precisely the retained skipped-prose behavior change.

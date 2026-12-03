@@ -17,7 +17,7 @@ const finalUrl = "https://docs.example.invalid/canonical";
 const quote = "The open guide includes 24 indexed entries for readers.";
 const args = { question: "How many indexed entries are there?", model: "fixture:reader", budgetUsd: 1, sourceUrls: [initialUrl] };
 
-function fixture(options: { approve?: boolean; evidence?: boolean; ctx?: Partial<ToolContext> } = {}) {
+function fixture(options: { approve?: boolean; approvalRequired?: boolean; evidence?: boolean; ctx?: Partial<ToolContext> } = {}) {
   const workingDir = mkdtempSync(join(tmpdir(), "research-fixture-")); roots.push(workingDir);
   const ctx: ToolContext = {
     sessionId: "fixture", sessionBirthId: "birth", workingDir, stepIndex: 1,
@@ -38,11 +38,12 @@ function fixture(options: { approve?: boolean; evidence?: boolean; ctx?: Partial
   const complete = vi.fn(async () => JSON.stringify({
     findings: [{ claim: "There are 24 indexed entries.", quote, url: "https://wrong.example.invalid/" }],
   }));
+  const prepareModel = vi.fn(async () => complete);
   const tool = buildResearchDeepTool({
-    approvals, approvalRequired: true, sources: { has: () => true, invoke },
-    verifyOwner: vi.fn(), prepareModel: async () => complete,
+    approvals, approvalRequired: options.approvalRequired ?? true, sources: { has: () => true, invoke },
+    verifyOwner: vi.fn(), prepareModel,
   });
-  return { tool, ctx, invoke, complete, prompts };
+  return { tool, ctx, invoke, prepareModel, complete, prompts };
 }
 
 it("uses the guarded crawl dispatch and attributes a checked quote to the final collected source", async () => {
@@ -61,10 +62,11 @@ it("uses the guarded crawl dispatch and attributes a checked quote to the final 
   expect(readdirSync(f.ctx.workingDir)).toHaveLength(1);
 });
 
-it("does not fetch or call a model when the operator declines the explicit model consent", async () => {
-  const f = fixture({ approve: false });
+it.each([true, false])("does not fetch or call a model after explicit consent is declined (default prompting %s)", async approvalRequired => {
+  const f = fixture({ approve: false, approvalRequired });
   expect((await f.tool.run(args, f.ctx)).status).toBe("error");
   expect(f.prompts).toEqual(["research.deep"]);
+  expect(f.prepareModel).not.toHaveBeenCalled();
   expect(f.invoke).not.toHaveBeenCalled();
   expect(f.complete).not.toHaveBeenCalled();
   expect(readdirSync(f.ctx.workingDir)).toEqual([]);
@@ -77,5 +79,18 @@ it("does not use crawl summaries as evidence and returns the report without an a
   expect(result.details).toMatchObject({ reportPath: null, pagesRead: 0, verified: 0 });
   expect(result.summary).toContain("Research report not saved");
   expect(result.summary).toContain("no admitted static page text");
+  expect(readdirSync(f.ctx.workingDir)).toEqual([]);
+});
+
+it.each<{ ctx: Partial<ToolContext> }>([
+  { ctx: { guest: true } },
+  { ctx: { incognito: true } },
+  { ctx: { toolRole: "builder" } },
+])("rejects a restricted caller before touching approval, either transport or files", async ({ ctx }) => {
+  const f = fixture({ ctx });
+  expect((await f.tool.run(args, f.ctx)).status).toBe("error");
+  expect(f.prompts).toEqual([]);
+  expect(f.prepareModel).not.toHaveBeenCalled();
+  expect(f.invoke).not.toHaveBeenCalled();
   expect(readdirSync(f.ctx.workingDir)).toEqual([]);
 });

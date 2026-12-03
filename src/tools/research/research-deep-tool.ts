@@ -79,18 +79,23 @@ export function buildResearchDeepTool(options: ResearchDeepOptions): ToolDefinit
       if (ctx.guest || ctx.incognito || (ctx.toolRole !== undefined && ctx.toolRole !== "full")) {
         return error("Research requires an ordinary operator session.");
       }
-      const urls = args.sourceUrls.map(sourceUrl);
-      if (urls.some(url => url === undefined)) return error("Provide HTTP or HTTPS source URLs without credentials.");
+      const urls = new Set<string>();
+      for (const rawUrl of args.sourceUrls) {
+        const url = sourceUrl(rawUrl);
+        if (url === undefined) return error("Provide HTTP or HTTPS source URLs without credentials.");
+        urls.add(url);
+      }
       ctx.signal.throwIfAborted();
       let complete: Awaited<ReturnType<ResearchDeepOptions["prepareModel"]>>;
       try {
         options.verifyOwner(ctx);
-        complete = await options.prepareModel(spec, budget, ctx);
-        await requireApproval(options, {
+        await requireApproval({ ...options, approvalRequired: true }, {
           sessionId: ctx.sessionId, tool: RESEARCH_DEEP_TOOL, category: "http_write",
           reason: `Send the question and admitted source text to ${spec} with a shared USD cap of ${budget}`,
-          affectedResources: [spec, ...new Set(urls as string[])], workdir: ctx.workingDir, askEveryLevel: true,
+          affectedResources: [spec, ...urls], workdir: ctx.workingDir, askEveryLevel: true,
         }, ctx.signal, true);
+        ctx.signal.throwIfAborted();
+        complete = await options.prepareModel(spec, budget, ctx);
       } catch (failure) {
         if (ctx.signal.aborted) throw failure;
         return error("Research model selection or consent was refused.");
@@ -101,7 +106,7 @@ export function buildResearchDeepTool(options: ResearchDeepOptions): ToolDefinit
       const pages = new Map<string, string>();
       const findings: Finding[] = [];
       const skipped: SkippedSource[] = [];
-      for (const url of new Set(urls as string[])) {
+      for (const url of urls) {
         signal.throwIfAborted();
         options.verifyOwner(runCtx);
         let page: CrawlEvidence | undefined;

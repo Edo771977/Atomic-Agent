@@ -1,4 +1,4 @@
-import { RESEARCH_DEEP_TOOL, RESEARCH_DEEP_SCHEMA } from "../tools/research/research-contract.js";
+import { RESEARCH_DEEP_DESCRIPTOR, RESEARCH_DEEP_SCHEMA } from "../tools/research/research-contract.js";
 import { readOsSandboxSettings } from "../sandbox/os-sandbox.js";
 import { PROJECT_LIMITS } from "../session/project-limits.js";
 import { MILESTONE_KINDS } from "../session/session-project.js";
@@ -1099,7 +1099,7 @@ const DEFAULT_TOOL_ARGS_SCHEMAS: ReadonlyMap<string, Schema> = new Map<
     ),
   ],
   ["verify.syntax", obj({ files: stringArraySchema }, ["files"])],
-  [RESEARCH_DEEP_TOOL, RESEARCH_DEEP_SCHEMA],
+  [RESEARCH_DEEP_DESCRIPTOR.name, RESEARCH_DEEP_SCHEMA],
   [
     "verify.run",
     obj(
