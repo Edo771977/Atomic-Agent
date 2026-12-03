@@ -344,13 +344,15 @@ export function runSlashCommand(
 ): void {
   const parsedOwn = parseSlashCommand(raw);
   if (parsedOwn?.name === "own") {
-    if (canAcceptMessage(state)) {
-      const first = parsedOwn.args.trim().split(/\s+/, 1)[0];
-      if (first && first !== "confirm" && resolveSlashCommand(first, skillSlashCommands(state.skillsPanel))?.skillName) {
-        dispatch({ type: "system_message", text: "A skill already uses that command name." });
-      } else {
-        callbacks.reviewOwnCommand?.(parsedOwn.args);
-      }
+    if (!canAcceptMessage(state)) {
+      dispatch({ type: "system_message", text: "Wait for the current turn to finish before reviewing or confirming a command." });
+      return;
+    }
+    const first = parsedOwn.args.trim().split(/\s+/, 1)[0];
+    if (first && first !== "confirm" && resolveSlashCommand(first, skillSlashCommands(state.skillsPanel))?.skillName) {
+      dispatch({ type: "system_message", text: "A skill already uses that command name." });
+    } else {
+      callbacks.reviewOwnCommand?.(parsedOwn.args);
     }
     return;
   }
@@ -360,6 +362,7 @@ export function runSlashCommand(
     const invocation = result.pluginCommandInvocation;
     if (invocation && state.skillsPanel.pluginCommands?.find(row => row.name === invocation.name)?.source) {
       if (canAcceptMessage(state)) callbacks.reviewOwnCommand?.(invocation.name + " " + invocation.args);
+      else dispatch({ type: "system_message", text: "Wait for the current turn to finish before reviewing or confirming a command." });
       return;
     }
     if (!canTypeMessage(state)) return;
