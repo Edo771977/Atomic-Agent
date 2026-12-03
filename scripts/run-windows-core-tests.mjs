@@ -575,6 +575,7 @@ export const supplementalFiles = [
   // append per line, and still sampled by its worker while the main loop spins.
   'src/cli/run-memory-trace.test.ts',
   // Issue #106: the memory sampler's Windows path (one PowerShell loop, taskkill /T).
+  'scripts/bump-version.test.ts',
   'scripts/sample-run-memory.test.ts',
   'src/local-llm/core/core-detached-handles.test.ts',
 ];

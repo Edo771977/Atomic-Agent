@@ -272,7 +272,7 @@ Ondate:
 | [#1678](https://github.com/AtomicBot-ai/atomic-agent/pull/1678) | 1 | TUI: /think sets the reasoning level of the next turns (ATO-490) | Importato con cherry-pick -x in [#225](https://github.com/Edo771977/Atomic-Agent/pull/225). Conferme /learn del fork conservate; test aggiunto. |
 | [#1681](https://github.com/AtomicBot-ai/atomic-agent/pull/1681) | 1 | Core: remember a failed update check instead of asking GitHub on every refr | Importato con cherry-pick -x in [#227](https://github.com/Edo771977/Atomic-Agent/pull/227). Offline prevale anche su force; test di regressione aggiunto. |
 | [#1692](https://github.com/AtomicBot-ai/atomic-agent/pull/1692) | 1 | Local engine: detect a model's MTP head and gate MTP on Core support (ATO-4 | Importato con cherry-pick -x in [#227](https://github.com/Edo771977/Atomic-Agent/pull/227). Test aggiunto sul seam Core load overrides esistente. |
-| [#1709](https://github.com/AtomicBot-ai/atomic-agent/pull/1709) | 1 | TUI: step cost in /why and saved /verbose choice (ATO-34) | Importato con cherry-pick -x in [#225](https://github.com/Edo771977/Atomic-Agent/pull/225). Conservati project_gate e campi di progresso del fork. |
+| [#1709](https://github.com/AtomicBot-ai/atomic-agent/pull/1709) | 1 | TUI: step cost in /why and saved /verbose choice (ATO-34) | Importato con cherry-pick -x in [#225](https://github.com/Edo771977/Atomic-Agent/pull/225). Conservati project_gate e campi di progresso del fork. Lotto codex/upstream-clean-dec04, b1b2b9e73 registra la patch di test già presente. |
 | [#1711](https://github.com/AtomicBot-ai/atomic-agent/pull/1711) | 1 | Read Outlook .msg files with read_document, no new dependency (ATO-686) | Importato con cherry-pick -x in [#226](https://github.com/Edo771977/Atomic-Agent/pull/226). |
 | [#1713](https://github.com/AtomicBot-ai/atomic-agent/pull/1713) | 1 | Tables and charts in os.fs.write_pptx, shared OOXML zip helper (ATO-537) | Importato con cherry-pick -x in [#231](https://github.com/Edo771977/Atomic-Agent/pull/231). Guard del fork conservati. |
 | [#1720](https://github.com/AtomicBot-ai/atomic-agent/pull/1720) | 2 | Word lists, tables, pictures and tracked changes; Excel charts (ATO-541) | Importato con cherry-pick -x in [#231](https://github.com/Edo771977/Atomic-Agent/pull/231). Guard del fork conservati; test aggiunto sul read taint delle immagini Word. |
@@ -350,7 +350,7 @@ Ondate:
 
 | PR | Commit | Modifica | Raccomandazione |
 | --- | --- | --- | --- |
-| [#1598](https://github.com/AtomicBot-ai/atomic-agent/pull/1598) | 1 | release.sh: bump only the version fields, keep the lock's Linux libc fields | Valutare |
+| [#1598](https://github.com/AtomicBot-ai/atomic-agent/pull/1598) | 1 | release.sh: bump only the version fields, keep the lock's Linux libc fields | Lotto codex/upstream-clean-dec04, eddff23e7. Il bump conserva i metadati del lockfile. |
 | [#1600](https://github.com/AtomicBot-ai/atomic-agent/pull/1600) | 1 | ATO-1007: update_checked event for the share of installs on the latest vers | Valutare |
 | [#1622](https://github.com/AtomicBot-ai/atomic-agent/pull/1622) | 1 | ATO-1603: stamp surface on every analytics event | Valutare |
 | [#1703](https://github.com/AtomicBot-ai/atomic-agent/pull/1703) | 1 | Release: ship the update policy with every release, 0.3.x and 0.5.x broken; | Valutare |
