@@ -645,6 +645,7 @@ export interface TuiAppCallbacks {
   /** Revalidate a cloud skill and format its explicit request before normal submission. */
   prepareSkillInvocation?(name: string, input: string): string;
   /** Render a plugin command (`plugin:command`) with its arguments into the message to send. */
+  reviewOwnCommand?(input: string): void;
   preparePluginCommand?(name: string, args: string): string;
   /** Refresh the skills panel, count and slash catalog for the selected workspace. */
   onSkillsRefreshRequested?(): void;

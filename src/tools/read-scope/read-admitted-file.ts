@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { lstat, open, realpath } from "node:fs/promises";
 
 /** Read only the admitted canonical regular file, through one descriptor and within the caller’s byte limit. */
-export async function readAdmittedFile(path: string, limit: number, signal?: AbortSignal): Promise<Buffer<ArrayBuffer>> {
+export async function readAdmittedFile(path: string, limit: number, signal?: AbortSignal, requireSingleLink = false): Promise<Buffer<ArrayBuffer>> {
   signal?.throwIfAborted();
   const changed = () => new Error("File changed after read admission");
   // Check before opening special files and again on the opened descriptor (including its parents).
@@ -13,7 +13,7 @@ export async function readAdmittedFile(path: string, limit: number, signal?: Abo
   const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   try {
     const info = await handle.stat({ bigint: true });
-    if (!info.isFile() || info.dev !== before.dev || info.ino !== before.ino || relative(path, await realpath(path)) !== "") throw changed();
+    if (!info.isFile() || (requireSingleLink && info.nlink !== 1n) || info.dev !== before.dev || info.ino !== before.ino || relative(path, await realpath(path)) !== "") throw changed();
     if (info.size > BigInt(limit)) throw new Error("File exceeds the read limit");
     const bytes = Buffer.alloc(Number(info.size));
     let offset = 0;
@@ -25,7 +25,7 @@ export async function readAdmittedFile(path: string, limit: number, signal?: Abo
     }
     const after = await handle.stat({ bigint: true });
     const named = await lstat(path, { bigint: true });
-    if (after.size !== info.size || after.mtimeNs !== info.mtimeNs || after.ctimeNs !== info.ctimeNs ||
+    if ((requireSingleLink && after.nlink !== 1n) || after.size !== info.size || after.mtimeNs !== info.mtimeNs || after.ctimeNs !== info.ctimeNs ||
         named.dev !== info.dev || named.ino !== info.ino || relative(path, await realpath(path)) !== "") throw changed();
     signal?.throwIfAborted();
     return bytes;

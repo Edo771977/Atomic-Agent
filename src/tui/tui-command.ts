@@ -711,6 +711,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
         onTaskCreateSubmitted: (input) => orchestrator.tasks.createTask(input),
         onSkillsAutoRefreshStart: () => orchestrator.skills.startAutoRefresh(),
         prepareSkillInvocation: (name, input) => orchestrator.skills.prepareInvocation(name, input),
+        reviewOwnCommand: input => { void orchestrator.skills.reviewOwnCommand(input, (text, scope) => orchestrator.submitReviewedCommand(text, scope)); },
         preparePluginCommand: (name, args) => orchestrator.skills.preparePluginCommand(name, args),
         onSkillsRefreshRequested: () => orchestrator.skills.refresh(),
         onLearnCommand: (command) => void orchestrator.skills.runLearnCommand(command),

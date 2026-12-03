@@ -50,7 +50,7 @@ Typing `/tools:review src/a.ts "only tests"` renders the body and sends the resu
 
 Frontmatter: `description` (otherwise the first body line) and `argument-hint` are shown in the palette. `allowed-tools` is a hint only and grants nothing; every tool call still goes through the normal approvals. `model` is ignored: the command runs on the current model.
 
-Nothing in a template is executed. Claude Code runs `` !`command` `` lines and inlines `@file` references; Atomic Agent leaves both as plain text, so the model sees them and can decide to run the command or read the file through its usual, approval-gated tools. User commands from `~/.claude/commands` are not loaded; only installed plugins provide commands.
+Nothing in a template is executed. Claude Code runs `` !`command` `` lines and inlines `@file` references; Atomic Agent leaves both as plain text, so the model sees them and can decide to run the command or read the file through its usual, approval-gated tools. Own commands use an individual preview for workspace file references. See [user-commands.md](user-commands.md).
 
 The desktop app does not list plugin commands yet.
 

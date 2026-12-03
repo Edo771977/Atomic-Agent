@@ -933,6 +933,8 @@ export const MENU: readonly MenuNode[] = [
       rank: 22,
     },
   },
+  { kind: "action", id: "setup.own", label: "Review own command…", group: "setup",
+    slash: { name: "own", description: "preview or confirm a project or profile command", rank: 22.4 } },
   {
     kind: "action",
     id: "setup.learn",

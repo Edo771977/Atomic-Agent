@@ -7,6 +7,8 @@ Wave B follow-up of [fork issue #233](https://github.com/Edo771977/Atomic-Agent/
 
 No production code or dependency is changed. The candidate is unsafe under the requested content-specific trust rule. Existing project trust is intentionally by item name, with documented edit trade-offs in [project trust](../../src/skills/docs/project-trust.md); it cannot stand in for this new command-content decision. The originally requested `docs/project-trust.md` lives at that canonical source-owned location in this fork.
 
+The results below describe the historical #312 candidate. The W9.1 follow-up uses an individual TUI snapshot. [Current behavior and limits](../../src/plugins/docs/user-commands.md).
+
 ## Audited chain and reproduced failures
 
 Tests were written before the import. The [candidate test patch](w91-candidate-tests.patch) first fails to load the absent module on main; that is an absence result, not a successful behavioral security assertion. In the dedicated audit branch, all three upstream commits were imported individually with `git cherry-pick -x`:

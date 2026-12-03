@@ -154,6 +154,7 @@ const V0_2_2_SLASH_COMMANDS = [
     description:
       "skill subcommand: `/skill enable <name>` | `/skill disable <name>`",
   },
+  { name: "own", description: "preview or confirm a project or profile command" },
   // Added with self-learning (ATO-67).
   {
     name: "learn",

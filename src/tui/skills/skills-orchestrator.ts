@@ -33,6 +33,19 @@ import {
   type StagedSkillInstall,
 } from "../../skills/index.js";
 import { listPluginCommands, renderPluginCommand } from "../../plugins/plugin-commands.js";
+import { listUserCommands, type UserCommandOptions } from "../../plugins/user-commands.js";
+import { userCommandWarnings, type UserCommandWarning } from "./user-command-warnings.js";
+import { realpathSync } from "node:fs";
+import { assertVisibleCommandText, CommandReview, type ReviewedTurn } from "./command-review.js";
+import { snapshotOwnCommand } from "./own-command-snapshot.js";
+import { resolveSlashCommand } from "../commands/slash-commands.js";
+import { isVerifiedOperatorProcess } from "../../sandbox/usage-operator-context.js";
+import { resolveProjectConstraint } from "../../config/project-constraint-match.js";
+import { getStateSecretPaths, getStateSecretDirectories } from "../../config/config-file.js";
+import { findStateSecretReads } from "../../tools/read-scope/state-secrets.js";
+import { isWithinWorkspace } from "../../skills/workspace-files.js";
+import { maskSecrets } from "../../error-reporting/secret-detector.js";
+
 import type { AgentRuntime } from "../../runtime/bootstrap.js";
 import type { TuiEventBus } from "../tui-app.js";
 import type { HubSkillRow } from "./skills-panel-state.js";
@@ -101,6 +114,8 @@ export class SkillsOrchestrator {
   } | null = null;
   /** Last plugin-command listing error, so a repeating failure is reported once. */
   private pluginCommandsError: string | null = null;
+  /** Keys of the command-file warnings already shown (ATO-2773). */
+  private readonly reportedCommandWarnings = new Set<string>();
   /** Memoised ClawHub client, rebuilt when the configured apiBase changes. */
   private clawHub: { client: ClawHubClient; apiBase: string } | null = null;
   private readonly skillsSh = new SkillsShClient();
@@ -137,11 +152,84 @@ export class SkillsOrchestrator {
       + (input ? `\n\n${input}` : "");
   }
 
-  /** Render a plugin command template; the result is sent as the user's message. */
+  /** The installed-plugin renderer is separate from individual file review. */
   preparePluginCommand(name: string, args: string): string {
     const text = renderPluginCommand(this.runtime.config.paths.stateDir, name, args);
     rememberRenderedCommand(text, args);
     return text;
+  }
+
+  private readonly commandReview = new CommandReview();
+  private reviewGeneration = 0;
+
+  private userCommandOptions(includeProject = false): UserCommandOptions {
+    const workingDir = this.currentSession()?.workingDir ?? this.runtime.capabilities.workingDir;
+    return {stateDir: this.runtime.config.paths.stateDir, workingDir, includeProject};
+  }
+
+  private commandScope() {
+    const session = this.currentSession();
+    if (!session?.birthId || isIncognitoSession(session) || this.runtime.turnController.isBusy(session.id)
+      || !isVerifiedOperatorProcess()) throw new Error("Own commands require an idle, identified chat in the operator terminal.");
+    const stored = this.runtime.sessionStore.loadHeadlessResume(session.id);
+    if (!stored || stored.birthId !== session.birthId || stored.workingDir !== session.workingDir) {
+      throw new Error("The current public chat could not be verified.");
+    }
+    const folder = realpathSync.native(session.workingDir);
+    if (folder !== session.workingDir) throw new Error("Open the canonical session folder to review a command.");
+    return { session: session.id, birth: session.birthId, folder };
+  }
+
+  async reviewOwnCommand(input: string, send: (text: string, scope: ReviewedTurn) => void): Promise<void> {
+    const generation = ++this.reviewGeneration;
+    const message = (text: string) => this.bus.emit({type:"system_message", text});
+    try {
+      const [verb, ...rest] = input.trim().split(/\s+/);
+      const scope = this.commandScope();
+      if (verb === "confirm") {
+        this.commandReview.consume(scope, rest.join(" "), send);
+        return;
+      }
+      this.commandReview.clear();
+      const options = this.userCommandOptions(true);
+      const listed = listUserCommands(options);
+      if (!verb) { message("Review with /own NAME [args]. Commands: " + listed.commands.map(c => c.name).join(", ")); return; }
+      const command = listed.commands.find(c => c.name === verb.toLowerCase());
+      if (!command || resolveSlashCommand(command.name)) throw new Error("Own command is unavailable or uses a reserved name.");
+      const admit = (path: string, source: boolean) => {
+        const config = getConfig();
+        if (resolveProjectConstraint(config, path) || (!source || command.source === "project") && isWithinWorkspace(config.paths.stateDir, path)
+          || findStateSecretReads("os.fs.read", {path}, {workingDir:scope.folder}, {stateDir:config.paths.stateDir,
+            files:getStateSecretPaths(config.paths), secretDirectories:getStateSecretDirectories(config.paths.stateDir)}).length) {
+          throw new Error("The referenced file requires separate read admission.");
+        }
+      };
+      const checkText = (text: string) => {
+        if (maskSecrets(text, runtimeKnownSecrets(getConfig())) !== text) throw new Error("The command contains protected text.");
+      };
+      const route = this.runtime.reviewOwnCommandRoute?.(scope.session);
+      if (!route) throw new Error("The current model route cannot be reviewed.");
+      assertVisibleCommandText(route.label);
+      if (route.label.includes("\n") || Buffer.byteLength(route.label) > 1024) throw new Error("The current model route cannot be displayed.");
+      checkText(route.label);
+      const args = input.trim().slice(verb.length).trimStart();
+      const snapshot = await snapshotOwnCommand(command, args, scope.folder, admit, checkText);
+      const current = this.commandScope();
+      if (generation !== this.reviewGeneration || current.session !== scope.session || current.birth !== scope.birth
+        || current.folder !== scope.folder) return;
+      const recheck = () => { route.recheck(); snapshot.recheck(); };
+      recheck();
+      const preview = this.commandReview.stage(scope, snapshot.text, recheck);
+      message(`Review ${snapshot.key} · Turn route ${route.label}
+
+${preview.text}
+
+Submit this exact text with /own confirm ${preview.code}`);
+    } catch (error) {
+      if (generation !== this.reviewGeneration) return;
+      this.commandReview.clear();
+      message(error instanceof Error && !("code" in error) ? error.message : "The command file cannot be reviewed.");
+    }
   }
 
   /**
@@ -151,11 +239,20 @@ export class SkillsOrchestrator {
    */
   private refreshPluginCommands(): void {
     try {
+      const options = this.userCommandOptions();
+      let listed: ReturnType<typeof listUserCommands>;
+      try { listed = listUserCommands(options); }
+      catch {
+        listed = {commands:[], problems:[{file: options.stateDir, skipped:true, reason:"the command inventory is unavailable or exceeds its entry limit"}], diagnostics:[]};
+      }
+      this.reportUserCommandWarnings(userCommandWarnings(listed, options.workingDir));
+      const own = listed.commands.map(c => ({ name: c.name, command: c.name,
+        description: c.description, source: c.source, ...(c.argumentHint ? { argumentHint: c.argumentHint } : {}) }));
       const { commands } = listPluginCommands(this.runtime.config.paths.stateDir);
       this.bus.emit({
         type: "skills_plugin_commands_set",
-        commands: commands.map(c => ({ name: c.name, command: c.command, description: c.description,
-          ...(c.argumentHint ? { argumentHint: c.argumentHint } : {}) })),
+        commands: [...own, ...commands.map(c => ({ name: c.name, command: c.command, description: c.description,
+          ...(c.argumentHint ? { argumentHint: c.argumentHint } : {}) }))],
       });
       this.pluginCommandsError = null;
     } catch (err) {
@@ -163,6 +260,16 @@ export class SkillsOrchestrator {
       // Refresh runs on every palette open and every 5 s: report a failure once.
       if (msg !== this.pluginCommandsError) this.bus.emit({ type: "runtime_info", line: `plugin commands refresh failed: ${msg}` });
       this.pluginCommandsError = msg;
+    }
+  }
+
+  /** ATO-2773: each skipped or half-read command file once, in the chat. */
+  private reportUserCommandWarnings(warnings: readonly UserCommandWarning[]): void {
+    for (const warning of warnings) {
+      if (this.reportedCommandWarnings.has(warning.key)) continue;
+      if (this.reportedCommandWarnings.size >= 256) return;
+      this.reportedCommandWarnings.add(warning.key);
+      this.bus.emit({ type: "system_message", text: warning.text, variant: "warn" });
     }
   }
 
@@ -196,6 +303,8 @@ export class SkillsOrchestrator {
   }
 
   shutdown(): void {
+    this.reviewGeneration++;
+    this.commandReview.clear();
     if (this.refreshTimer) {
       clearInterval(this.refreshTimer);
       this.refreshTimer = null;
