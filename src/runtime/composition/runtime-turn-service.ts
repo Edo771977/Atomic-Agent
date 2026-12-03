@@ -1309,6 +1309,8 @@ export function createRuntimeTurnService(
       origin?: TurnOrigin;
       requestedByToken?: string;
       requirePublicSession?: boolean;
+      /** Host-owned, narrowing check against the fresh public session after the FIFO grants ownership. */
+      admitPublicSession?: (fresh: SessionState) => boolean;
       providerId?: string;
       /** See `executeTurn`'s `model`. */
       model?: string;
@@ -1396,13 +1398,13 @@ export function createRuntimeTurnService(
       // behaviour.
       run: () =>
         timeTurn(session.id, origin, () => {
-          const fresh = runOptions.requirePublicSession === true
+          const fresh = runOptions.requirePublicSession === true || runOptions.admitPublicSession !== undefined
             ? sessionStore.loadHeadlessResume?.(session.id)
             : sessionStore.load(session.id) ?? session;
-          if (fresh === null || fresh === undefined) throw new Error("chat unavailable");
+          if (fresh === null || fresh === undefined || runOptions.admitPublicSession?.(fresh) === false) throw new Error("chat unavailable");
           // ATO-42: on the copy the turn runs and saves, never before the lock.
           applySessionProject(fresh, runOptions.project);
-          const { boardAttempt, requireBoardAttempt, ...turnOptions } = runOptions;
+          const { boardAttempt, requireBoardAttempt, admitPublicSession: _admitPublicSession, ...turnOptions } = runOptions;
           return executeTurnWithBoardAttempt(fresh, userMessage, turnOptions, boardAttempt, requireBoardAttempt);
         }),
       ...(runOptions.eventHook ? { eventHook: runOptions.eventHook } : {}),

@@ -632,6 +632,8 @@ export interface AgentRuntime {
       requestedByToken?: string;
       /** Fail closed if a resumed public chat is missing or private when the turn lock is acquired. */
       requirePublicSession?: boolean;
+      /** Host-owned, narrowing check against the fresh public session after the FIFO grants ownership. */
+      admitPublicSession?: (fresh: SessionState) => boolean;
       providerId?: string;
       /**
        * With `providerId`: the cloud chat model for this turn only
