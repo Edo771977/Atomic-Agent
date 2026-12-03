@@ -302,9 +302,9 @@ describe("rail session list — manual order", () => {
 
   it("puts threads the order has never seen on top", () => {
     const stored = [
-      spokenTo("s-new", "started after the arranging"),
-      spokenTo("s-2", "second"),
-      spokenTo("s-1", "first"),
+      { ...spokenTo("s-new", "started after the arranging"), updatedAt: 3_000 },
+      { ...spokenTo("s-2", "second"), updatedAt: 2_000 },
+      { ...spokenTo("s-1", "first"), updatedAt: 1_000 },
     ];
     const { orchestrator, rail } = harness(stored, { order: ["s-1", "s-2"] });
     orchestrator.refreshRecentSessions();
@@ -312,7 +312,10 @@ describe("rail session list — manual order", () => {
   });
 
   it("keeps the first-prompt stand-in on top of an arranged list", () => {
-    const stored = [spokenTo("s-2", "second"), spokenTo("s-1", "first")];
+    const stored = [
+      { ...spokenTo("s-2", "second"), updatedAt: 2_000 },
+      { ...spokenTo("s-1", "first"), updatedAt: 1_000 },
+    ];
     const { orchestrator, rail } = harness(stored, { order: ["s-1", "s-2"] });
     orchestrator.newSession();
     orchestrator.sendMessage("brand new thread");
@@ -413,7 +416,10 @@ describe("rail session list — pinned block", () => {
   });
 
   it("shows nothing for a pinned id that no longer exists, and prunes it on the next write", () => {
-    const stored = [spokenTo("s-2", "second"), spokenTo("s-1", "first")];
+    const stored = [
+      { ...spokenTo("s-2", "second"), updatedAt: 2_000 },
+      { ...spokenTo("s-1", "first"), updatedAt: 1_000 },
+    ];
     const { orchestrator, rail, pins } = harness(stored, {
       order: [],
       pinned: ["s-gone"],
