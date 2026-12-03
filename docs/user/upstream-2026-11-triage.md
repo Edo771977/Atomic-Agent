@@ -1363,3 +1363,5 @@ Il filtro si applica ai soli ID restituiti dal provider durante `models search -
 ### Cataloghi della TUI (upstream #2154)
 
 La patch `958306fa602effa2d327886bb5c84e2ce391ef09` estende il filtro di #2149 alle liste compatibili scoperte dalla TUI. Il port mantiene il percorso nativo dei provider del fork. [Upstream #2154](https://github.com/AtomicBot-ai/atomic-agent/pull/2154)
+
+La PR upstream #2153 trova una correzione equivalente sul fork in #438. Le fixture di ordinamento della rail hanno date e orologio espliciti in `f9989690e` ed `e240f87e4`. [Upstream #2153](https://github.com/AtomicBot-ai/atomic-agent/pull/2153)
