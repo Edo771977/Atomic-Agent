@@ -29,6 +29,7 @@ C4b also leaves automatic sqlite-vec loading and the optional HTTP reranker unav
 - [verify/](verify/README.md): `verify.run` / `verify.syntax`, the check language, the page game harness and screenshots
 - [describe-tool-call.ts](describe-tool-call.ts): a tool call as one readable line ("Read config.ts", "Ran npm test · failed") for the TUI, Telegram and desktop frames
 - [canvas/](canvas/README.md): canvas files, bounded compile-only script diagnostics and owned new-file publication; no renderer or widget bridge
+- [research/](research/README.md) for cited quotations from operator-approved static pages and scoped Markdown publication.
 
 ## Ownership and dependencies
 

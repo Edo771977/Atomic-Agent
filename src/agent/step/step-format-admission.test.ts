@@ -34,16 +34,17 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
   if (fullCatalog) {
     registry.unregister(toolName);
     for (const descriptor of DEFAULT_TOOL_DESCRIPTORS) registry.register({ name: descriptor.name, description: "inert catalog fixture", readonly: true, run: noop });
-    // Check the current catalog against the frozen inventory plus the four shipped additions.
+    // Check the current catalog against the frozen inventory plus its shipped additions.
     const expectedNames = [
       ...PRE_W16_W18_TOOL_DESCRIPTORS.map(tool => tool.name),
       "conversation.history",
       "tasks.block",
       "tasks.comment",
       "tasks.request_review",
+      "research.deep",
     ].sort();
-    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(127);
-    expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(127);
+    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(128);
+    expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(128);
     expect(registry.list().map(tool => tool.name).sort()).toEqual(expectedNames);
     expect(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name).sort()).toEqual(expectedNames);
   }
@@ -307,4 +308,15 @@ it.each(["grammar", "skipped", "native_tools"] as const)("admits the history too
   expect(result.toolCalls).toEqual([{ tool: "conversation.history", args: { from: 0 } }]);
   expect(f.provider).toHaveBeenCalledTimes(1);
   expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["conversation.history"]);
+});
+
+it.each(["grammar", "skipped", "native_tools"] as const)("admits an ordinary research tool call with the current catalog on %s", async path => {
+  const args = { question: "Fixture question", sourceUrls: ["https://fixture.invalid/research"], model: "mock:reader", budgetUsd: 1 };
+  const expected = [{ tool: "research.deep", args }];
+  const f = fixture([completion(JSON.stringify(expected), path === "skipped" ? { grammarSkipped: true } : {})],
+    PLAIN_INSTRUCT_PROFILE, path === "native_tools" ? "native_tools" : "grammar", "research.deep", true);
+  const result = await f.run();
+  expect(result.toolCalls).toEqual(expected);
+  expect(f.provider).toHaveBeenCalledTimes(1);
+  expect(f.dispatch.mock.calls.map(([name]) => name)).toEqual(["research.deep"]);
 });

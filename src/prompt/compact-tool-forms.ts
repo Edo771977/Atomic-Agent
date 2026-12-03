@@ -167,6 +167,7 @@ const FORMS: Record<string, CompactToolForm> = {
   },
   "os.web.fetch": { summary: "Read a web page as markdown/text (GET, no JS)." },
   "os.web.crawl": { summary: "Read several pages of one site, politely (links + sitemap).", tier: RARE },
+  "research.deep": { summary: "Check quotations from selected pages and write a cited report.", tier: RARE },
   "os.clipboard.read": { summary: "Read the clipboard.", tier: RARE },
   "os.clipboard.write": { summary: "Write the clipboard.", tier: RARE },
   "os.window.list": { summary: "List windows.", tier: RARE },

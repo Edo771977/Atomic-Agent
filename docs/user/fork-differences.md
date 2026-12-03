@@ -138,6 +138,8 @@ The B5a IMAP ingress (#1702 and #1719) is deferred: ambiguous sender headers, do
 
 ## Regeneration history
 
+W21.2 limits Discord history replay to text in a verified owner DM bound to its current session birth. W21.3 allows the authenticated owner to see the running Telegram bot's username. [Sources, bounds and tests](../reviews/w212-discord-replay.md).
+
 W16.1 ports all five upstream #1771 commits with `-x`: `conversation.history` reads only the authenticated current birth’s valid compacted records through ordinary dispatch, with identity checked before transcript load and at completion. It retains scope/visibility, secret masking, untrusted framing/taint, runTurn ownership and array grammar, with character/UTF-8 byte and work limits. No new incognito archive, persistence or export is added. The W16.2 text-version contract is documented below. [Provenance, limits and tests](../reviews/w161-conversation-history.md).
 
 W16.2 retains bounded alternate text replies in SQLite for an ordinary chat. Read and restore use separate scopes and a birth-bound transcript revision. A conversation-only edit can retain its final plain question and answer. [Contract, limits and provenance](../reviews/w162-reply-versions.md).

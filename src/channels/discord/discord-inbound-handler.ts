@@ -33,6 +33,7 @@ import {
   formatDiscordAttachmentFailure,
   sendDiscordAttachments,
 } from "./discord-outbound-attachments.js";
+import { mentionWordCommand } from "./discord-mention-commands.js";
 import type { DiscordSessionPointer } from "./discord-session-pointer.js";
 
 /**
@@ -92,6 +93,12 @@ export interface DiscordInboundContext {
   tryClaimForPairing?: (event: DiscordMessageEvent) => boolean;
   onMessageReceived?: () => void;
   /**
+   * A message passed the owner gate and is about to be handled; the
+   * channel moves its catch-up cursor here (ATO-2248).
+   */
+  onAccepted?: (event: DiscordMessageEvent) => void;
+  replayAllowed?: () => boolean;
+  /**
    * Where inbound files land — `<stateDir>/inbox/discord` in
    * production, a tmp dir in tests. The agent is told the saved path
    * and reads it with the ordinary fs / vision tools.
@@ -125,10 +132,13 @@ const HELP_TEXT = [
   "  `/new` — rotate this channel to a fresh session (current one is archived)",
   "  `/model` — show the provider and model in use; `/model <provider> [model-id]` switches",
   "  `/cancel` — abort this channel's current turn if one is running",
+  "",
+  "In a channel, `@bot stop` and `@bot status` work like `/cancel` and `/status`.",
 ].join("\n");
 
 /** Where a message came from, resolved once per event. */
 interface ChannelRef {
+  ownerId?: string;
   channelId: string;
   guildId: string | undefined;
   isDm: boolean;
@@ -170,7 +180,7 @@ async function route(
 
   // Pairing wins over the owner check — that is the whole point of a
   // pairing window: claim the first eligible message as the new owner.
-  if (ctx.tryClaimForPairing?.(event)) {
+  if (!ctx.replayAllowed && ctx.tryClaimForPairing?.(event)) {
     ctx.logger.info("discord: pairing claimed by inbound message", {
       authorId,
       channelId: event.channel_id,
@@ -186,6 +196,7 @@ async function route(
   }
 
   ctx.onMessageReceived?.();
+  ctx.onAccepted?.(event);
   const text = stripMention(
     typeof event.content === "string" ? event.content : "",
     ctx.botUserId,
@@ -196,6 +207,7 @@ async function route(
   const attachments = event.attachments ?? [];
   if (text.length === 0 && attachments.length === 0) return;
   const ref: ChannelRef = {
+    ownerId: authorId,
     channelId: event.channel_id,
     guildId: event.guild_id,
     isDm,
@@ -205,7 +217,9 @@ async function route(
   // channel's entry, so `/status`, `/new` and `/switch` act on the real
   // session rather than on an empty entry the next text message would
   // then silently fill from `legacy`.
-  adoptLegacyForDm(ref, ctx);
+  if (ctx.replayAllowed) {
+    if (!ctx.replayAllowed() || !isDm || mentionsBot || attachments.length || text.startsWith("/") || text.startsWith("!")) return;
+  } else adoptLegacyForDm(ref, ctx);
   // A message with files is a request about those files, even when
   // the text is empty or looks like a command — download first, then
   // run one turn that names every saved path. It belongs to this
@@ -220,8 +234,15 @@ async function route(
     await dispatchWithAttachments(text, attachments, ref, sender, ctx);
     return;
   }
-  if (text.startsWith("/")) {
-    await handleSlashCommand(text, ref, ctx);
+  // "@bot stop" / "@bot status" are the slash commands, so a turn can
+  // be stopped without remembering the slash form (ATO-2248).
+  const command = text.startsWith("/")
+    ? text
+    : mentionsBot
+      ? mentionWordCommand(text)
+      : null;
+  if (command !== null) {
+    await handleSlashCommand(command, ref, ctx);
     return;
   }
   await dispatchToRuntime(text, ref, ctx, sender);
@@ -544,7 +565,15 @@ async function dispatchToRuntime(
   sender: SenderIdentity | null = null,
 ): Promise<void> {
   const prompt = withSenderIdentity(text, sender);
-  const session = acquireOrCreateSession(ref, ctx);
+  let session: SessionState;
+  if (ctx.replayAllowed) {
+    const pointer = ctx.sessionPointer.get(ref.channelId);
+    const existing = pointer.current && ctx.runtime.sessionStore.loadHeadlessResume(pointer.current);
+    if (!existing || !pointer.dmBirthId || existing.birthId !== pointer.dmBirthId || !ctx.replayAllowed()) return;
+    session = existing;
+  } else {
+    session = acquireOrCreateSession(ref, ctx);
+  }
   // Bind approvals before any step can request one, so a destructive
   // tool prompts in the Discord channel that asked for it rather than
   // on a TUI the requester cannot see.
@@ -554,7 +583,8 @@ async function dispatchToRuntime(
   ctx.inflight.set(ref.channelId, controller);
   // Asked before the sends below (issue #33): a read inside a constrained
   // folder can taint the session mid-turn, after the runtime let it in.
-  const withheld = channelSendWithheld(ctx.runtime, session.id);
+  const restricted = channelSendWithheld(ctx.runtime, session.id);
+  const withheld = () => ctx.replayAllowed?.() === false || restricted();
 
   let reply: string | null = null;
   let replyAttachments: ReadonlyArray<string> = [];
@@ -580,6 +610,8 @@ async function dispatchToRuntime(
   try {
     await ctx.runtime.runTurn(session, prompt, {
       origin: "discord",
+      ...(ctx.replayAllowed && { admitPublicSession: (fresh: SessionState) =>
+        fresh.id === session.id && fresh.birthId === session.birthId && ctx.replayAllowed!() }),
       signal: controller.signal,
       eventHook,
     });
@@ -608,7 +640,7 @@ async function dispatchToRuntime(
     // Files follow the text, one message each. A file that could not
     // be delivered is announced in the channel — the operator asked
     // for the file, not for the sentence saying it was sent.
-    if (replyAttachments.length > 0) {
+    if (!ctx.replayAllowed && replyAttachments.length > 0) {
       const delivery = await sendDiscordAttachments({
         api: ctx.api,
         channelId: ref.channelId,
@@ -656,12 +688,14 @@ function acquireOrCreateSession(
       discordChannel: true,
       discordChat: {
         channelId: ref.channelId,
+        ...(ref.isDm && ref.ownerId && { ownerId: ref.ownerId, botId: ctx.botUserId }),
         ...(ref.guildId === undefined ? {} : { guildId: ref.guildId }),
         label: ref.label,
       },
     },
   });
-  ctx.sessionPointer.setCurrent(ref.channelId, fresh.id, ref.label);
+  if (ref.isDm && fresh.birthId) ctx.sessionPointer.setCurrent(ref.channelId, fresh.id, ref.label, fresh.birthId);
+  else ctx.sessionPointer.setCurrent(ref.channelId, fresh.id, ref.label);
   return fresh;
 }
 
@@ -719,7 +753,10 @@ async function send(
   text: string,
 ): Promise<void> {
   try {
-    await ctx.api.sendMessage(channelId, text);
+    if (ctx.replayAllowed) {
+      if (!ctx.replayAllowed()) return;
+      await ctx.api.sendMessage(channelId, text, undefined, () => !ctx.replayAllowed!());
+    } else await ctx.api.sendMessage(channelId, text);
   } catch (err) {
     ctx.logger.warn("discord: outbound send failed", {
       error: scrubDiscordError(err),

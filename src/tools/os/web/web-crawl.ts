@@ -266,6 +266,20 @@ export function buildOsWebCrawlTool(options: OsWebCrawlOptions = {}): ToolDefini
         },
         authorizeMove: authorizeDestination,
       });
+      if (ctx.collectCrawlEvidence !== undefined && ctx.maskToolOutput !== undefined) {
+        ctx.signal.throwIfAborted();
+        const mask = ctx.maskToolOutput;
+        for (const page of report.pages) {
+          // A redacted URL must not become a different citation.
+          if (mask(page.url) !== page.url) continue;
+          ctx.collectCrawlEvidence({
+            url: page.url,
+            ...(page.title === undefined ? {} : { title: mask(page.title) }),
+            text: mask(page.text),
+            truncated: page.truncated,
+          });
+        }
+      }
       return resultFor(args, report, ctx.modelMode);
     },
   };

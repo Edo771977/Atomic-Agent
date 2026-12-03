@@ -1,3 +1,5 @@
+import { isOfflineNetwork } from "../../llm/offline-network.js";
+import { channelSendWithheld } from "../channel-egress.js";
 /**
  * Lifecycle orchestrator for the Discord remote-control channel.
  *
@@ -40,7 +42,23 @@ import {
   type DiscordMessageEvent,
 } from "./discord-inbound-handler.js";
 import type { DiscordLockfile } from "./discord-lockfile.js";
+import {
+  catchUpDiscordChannels,
+  type DiscordCatchUpDeps,
+} from "./discord-catch-up.js";
+import {
+  DiscordMessageCursor,
+  type DiscordCursorEntry,
+  type DiscordReplayBinding,
+  compareSnowflakes,
+  isSnowflake,
+  RecentMessageIds,
+  cursorPathFor,
+} from "./discord-message-cursor.js";
 import { DiscordSessionPointer } from "./discord-session-pointer.js";
+
+/** Per-channel start points for a catch-up rerun. */
+type CatchUpStart = NonNullable<DiscordCatchUpDeps["from"]>;
 
 export interface DiscordChannelDeps {
   runtime: AgentRuntime;
@@ -83,6 +101,16 @@ export class DiscordChannel implements Channel {
   private lockHeld = false;
   private readonly inflight = new Map<string, AbortController>();
   private readonly pointer: DiscordSessionPointer;
+  /** Last processed message per channel, for catch-up (ATO-2248). */
+  private readonly cursor: DiscordMessageCursor;
+  private readonly handled = new RecentMessageIds();
+  private catchingUp: Promise<unknown> | null = null;
+  /**
+   * A READY arrived during a run: the cursor as it was at that READY,
+   * read from once more after the run. Live messages meanwhile move the
+   * cursor past the gap, so the rerun must not start from the cursor.
+   */
+  private catchUpFrom: { api: DiscordApi; entries: CatchUpStart } | null = null;
   private readonly inbox: AttachmentInbox;
   /**
    * `sessionId -> approval binding`. One per channel that is (or recently
@@ -102,6 +130,9 @@ export class DiscordChannel implements Channel {
     this.ownerIds = [...deps.ownerUserIds];
     this.enabled = deps.enabled;
     this.pointer = new DiscordSessionPointer(deps.sessionPointerPath);
+    this.cursor = new DiscordMessageCursor(
+      cursorPathFor(deps.sessionPointerPath),
+    );
     this.inbox = createAttachmentInbox({ dir: deps.inboxDir });
   }
 
@@ -138,7 +169,7 @@ export class DiscordChannel implements Channel {
    */
   async start(): Promise<void> {
     const token = resolveDiscordToken(this.deps.token);
-    if (!this.enabled || token === null) {
+    if (isOfflineNetwork() || !this.enabled || token === null) {
       this.setState("disabled");
       return;
     }
@@ -194,6 +225,7 @@ export class DiscordChannel implements Channel {
         ? {}
         : { createSocket: this.deps.createSocket }),
     });
+    if (isOfflineNetwork()) { await this.stop(); return; }
     this.gateway.start();
   }
 
@@ -202,9 +234,13 @@ export class DiscordChannel implements Channel {
     data: unknown,
     api: DiscordApi,
   ): Promise<void> {
-    if (this.api !== api) return;
+    if (isOfflineNetwork() || this.api !== api) return;
     if (type === "INTERACTION_CREATE") {
       await this.bridge?.handleInteraction(data as DiscordInteractionEvent);
+      return;
+    }
+    if (type === "READY") {
+      this.startCatchUp(api);
       return;
     }
     if (type !== "MESSAGE_CREATE" || this.botUserId === null) return;
@@ -220,9 +256,116 @@ export class DiscordChannel implements Channel {
       mentionsBot: msg.mentions?.some((m) => m.id === this.botUserId) === true,
       attachments: msg.attachments?.length ?? 0,
     });
+    await this.deliver(msg, api);
+  }
+
+  /**
+   * A fresh gateway session (restart, or a drop that could not be
+   * resumed) missed whatever was sent meanwhile: read it back. One run
+   * at a time; a READY during a run snapshots the cursor and starts one
+   * more run from that snapshot when this one ends, so the gap before
+   * that READY is read even after live messages moved the cursor.
+   */
+  private startCatchUp(api: DiscordApi): void {
+    if (this.botUserId === null) return;
+    if (this.catchingUp) {
+      // The first READY of a run wins: its cursor is the oldest.
+      if (this.catchUpFrom?.api !== api) this.catchUpFrom = { api, entries: this.cursor.entries() };
+      return;
+    }
+    this.startCatchUpFrom(api, undefined);
+  }
+
+  private startCatchUpFrom(
+    api: DiscordApi,
+    from: CatchUpStart | undefined,
+  ): void {
+    if (isOfflineNetwork() || this.api !== api) return;
+    const owners = this.ownerIds;
+    const starts = from ?? this.cursor.entries();
+    const candidates = new Map(starts.map(item => [item.channelId, item.entry]));
+    const allowed = (id: string, entry: DiscordCursorEntry) => {
+      const expected = entry.binding;
+      if (!expected || entry.guildId || !isSnowflake(id) || isOfflineNetwork()
+        || this.api !== api || this.ownerIds !== owners || this.currentState !== "up") return false;
+      const current = this.cursor.get(id)?.binding;
+      if (!current || current.ownerId !== expected.ownerId || current.botId !== expected.botId
+        || current.birthId !== expected.birthId || current.sessionId !== expected.sessionId) return false;
+      const active = this.dmBinding(id, expected.ownerId);
+      return active !== null && active.birthId === expected.birthId && active.sessionId === expected.sessionId && active.botId === expected.botId;
+    };
+    this.catchingUp = catchUpDiscordChannels({
+      api: { listMessagesAfter: (id, after, limit) => api.listMessagesAfter(id, after, limit, () => allowed(id, candidates.get(id)!)) },
+      cursor: this.cursor, from: starts, allowed,
+      verifyRecipient: (id, entry) => api.isOwnerDm(id, entry.binding!.ownerId, () => allowed(id, entry)),
+      logger: this.deps.logger,
+      deliver: async event => {
+        const entry = candidates.get(event.channel_id);
+        if (!entry || event.author?.id !== entry.binding?.ownerId) return;
+        await this.deliver(event, api, () => allowed(event.channel_id, entry));
+      },
+    })
+      .catch((err) => {
+        this.deps.logger.warn("discord: catch-up failed", {
+          error: scrubDiscordError(err),
+        });
+      })
+      .finally(() => {
+        this.catchingUp = null;
+        const from = this.catchUpFrom;
+        this.catchUpFrom = null;
+        if (
+          from !== null && this.api === from.api && !isOfflineNetwork() &&
+          this.botUserId !== null &&
+          this.currentState !== "stopping" &&
+          this.currentState !== "disabled"
+        ) {
+          this.startCatchUpFrom(from.api, from.entries);
+        }
+      });
+  }
+
+  private dmBinding(channelId: string, ownerId: string): DiscordReplayBinding | null {
+    if (!isSnowflake(channelId) || !isSnowflake(ownerId) || !this.ownerIds.includes(ownerId) || !this.botUserId) return null;
+    const pointer = this.pointer.get(channelId);
+    if (!pointer.current || !pointer.dmBirthId) return null;
+    const store = this.deps.runtime.sessionStore;
+    if (typeof store.loadHeadlessResume !== "function" || typeof this.deps.runtime.channelSendRefusal !== "function") return null;
+    const session = store.loadHeadlessResume(pointer.current);
+    const origin = session?.metadata.discordChat as { ownerId?: string; botId?: string; channelId?: string; guildId?: string } | undefined;
+    if (!session || session.incognito || session.birthId !== pointer.dmBirthId || origin?.ownerId !== ownerId
+      || origin.botId !== this.botUserId || origin.channelId !== channelId || origin.guildId !== undefined
+      || channelSendWithheld(this.deps.runtime, session.id)()) return null;
+    return { ownerId, botId: this.botUserId, sessionId: session.id, birthId: session.birthId };
+  }
+
+  /** The one inbound path, shared by live events and the catch-up. */
+  private async deliver(
+    msg: DiscordMessageEvent,
+    api: DiscordApi,
+    replayAllowed?: () => boolean,
+  ): Promise<void> {
+    if (isOfflineNetwork() || this.api !== api || this.botUserId === null || replayAllowed?.() === false) return;
+    const trackedAuthor = !msg.guild_id && !msg.author?.bot && msg.author?.id && this.ownerIds.includes(msg.author.id);
+    const stored = trackedAuthor ? this.cursor.get(msg.channel_id) : undefined;
+    if (!replayAllowed && stored?.binding && isSnowflake(msg.id) && compareSnowflakes(msg.id, stored.lastMessageId) <= 0) return;
+    // A catch-up still walking its list must not start turns after stop().
+    if (this.currentState === "stopping" || this.currentState === "disabled") {
+      return;
+    }
+    // Seen live and in a backfill, or replayed by the gateway: once.
+    if (typeof msg.id === "string" && !this.handled.claim(msg.id)) return;
+    if (replayAllowed) {
+      if (!stored?.binding || !this.cursor.claimDelivery(msg.channel_id, msg.id, stored.binding)) return;
+    } else if (stored?.binding && !msg.guild_id && msg.author?.id === stored.binding.ownerId
+      && this.dmBinding(msg.channel_id, msg.author.id)?.birthId === stored.binding.birthId) {
+      // A tracked live turn and its later replay share one durable reservation.
+      if (!this.cursor.claimDelivery(msg.channel_id, msg.id, stored.binding)) return;
+    }
     const owners = this.ownerIds;
     const bridge = this.bridge;
-    await handleDiscordMessage(data as DiscordMessageEvent, {
+    let accepted = false;
+    await handleDiscordMessage(msg, {
       runtime: this.deps.runtime,
       api,
       sessionPointer: this.pointer,
@@ -231,6 +374,8 @@ export class DiscordChannel implements Channel {
       botUserId: this.botUserId,
       inflight: this.inflight,
       inbox: this.inbox,
+      replayAllowed,
+      onAccepted: () => { accepted = true; },
       ensureApprovalSession: (sessionId, channelId) => {
         if (this.bridge === bridge && this.ownerIds === owners) this.bindApprovals(sessionId, channelId);
       },
@@ -238,6 +383,11 @@ export class DiscordChannel implements Channel {
         this.releaseApprovals(sessionId);
       },
     });
+    if (accepted && !replayAllowed && !isOfflineNetwork() && this.api === api && this.ownerIds === owners
+        && !msg.guild_id && msg.author?.id) {
+      const binding = this.dmBinding(msg.channel_id, msg.author.id);
+      if (binding) this.cursor.advance(msg.channel_id, msg.id, undefined, binding);
+    }
   }
 
   /**
@@ -286,6 +436,7 @@ export class DiscordChannel implements Channel {
   async stop(): Promise<void> {
     if (this.currentState === "disabled") return;
     this.setState("stopping");
+    this.catchUpFrom = null;
     // Abort in-flight turns first: a turn that finishes after the
     // socket is gone would post into a channel we can no longer reach.
     for (const controller of this.inflight.values()) controller.abort();
