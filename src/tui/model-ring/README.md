@@ -39,4 +39,6 @@ session FIFO. Optional naming, next-step and experience-review calls use their
 own model configuration and are skipped for a reviewed favorite turn.
 Context compaction uses a bounded extractive checkpoint for this turn, including
 on overflow. It skips model summaries, model token counting, memory flush and
-scheduling the background summary at turn close.
+scheduling the background summary at turn close. A manual checkpoint waiting
+behind the reviewed turn is cancelled when that turn starts. An operator can
+request a fresh checkpoint afterward.

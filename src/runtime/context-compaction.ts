@@ -246,6 +246,10 @@ export function createContextCompaction(deps: ContextCompactionDependencies) {
   const control: ContextCompactionControl = {
     open(id, signal, extractiveOnly = false) {
       deps.background?.cancel(id);
+      // A manual checkpoint queued by an earlier turn would reload this
+      // turn's transcript under its earlier routing policy.
+      const pending = requests.get(id);
+      if (extractiveOnly && pending?.queued) pending.controller.abort();
       accepting.set(id, { signal, extractiveOnly });
       autoFailed.delete(id);
     },
