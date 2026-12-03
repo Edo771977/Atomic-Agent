@@ -1,23 +1,14 @@
-# Your own slash commands
+# Review an own command in the terminal
 
 Status: current
 Owner: src/plugins/user-commands.ts
 
-Drop a Markdown file into a commands folder and it becomes a slash command, with no plugin to package. `commit.md` gives `/commit`; `team/review.md` gives `/team:review`. Names are lower-cased; a file name with spaces or other characters outside `a-z 0-9 . _ -` is reported and skipped.
+In an idle public chat, type `/own` to see the available command names. Type `/own NAME [args]` to preview one. Profile names also have an editor shortcut such as `/review`. Project names appear only when you explicitly ask for the inventory. Built-in commands and skills retain their names.
 
-## Folders
+The terminal searches `<stateDir>/commands` first, then `.atomic-agent/commands` and `.claude/commands` in the session folder. A nested file such as `team/review.md` is named `team:review`. Linked command roots and linked entries are skipped. The inventory reads names only and considers at most 600 entries and 200 commands.
 
-First match wins on a name:
+The preview shows the source key, the exact message and a confirmation code. The message includes the template with the typed arguments substituted and the selected local file excerpts as JSON strings. Supported references are plain workspace-relative `@path` and `@{path}`. Preview reads each complete regular file through one checked descriptor. Up to four referenced files of at most 4096 bytes each and 8192 bytes for the final message are supported. Restricted or credential-bearing inputs, unsupported paths and non-printable or non-ASCII final messages are refused. Shell syntax stays text. Tool approvals and read grants remain separate.
 
-1. `<project>/.atomic-agent/commands/`, then `<project>/.claude/commands/` (so a repository's Claude Code commands work as they are). Project commands load once you have trusted anything in that folder (any skill or instruction file, see [project folder trust](../../skills/docs/project-trust.md)); there is no separate answer per command yet. In a folder you have not trusted they do not appear and do not run.
-2. `<stateDir>/commands/`, the profile folder (`~/.atomic-agent/commands/` by default), for commands you want everywhere.
+Type `/own confirm CODE` within two minutes to submit the displayed message. A new review replaces the pending one. The confirmation belongs to the current session, birth and canonical folder. It consumes the in-memory snapshot once. Editing a file after preview leaves that snapshot intact. A new preview reads the changed file. Confirmation rechecks current policy and the turn queue checks the session again. Busy, incognito and unidentified sessions cannot start a reviewed command.
 
-Plugin commands come after both, so your `/review` keeps the bare name even when a plugin ships `review`; the plugin's stays reachable as `/plugin:review`. Built-in commands and skills always win. The palette marks your commands `(project)` or `(profile)`. When a file does not load as written, the terminal says so once in the chat, naming the file and the reason (ATO-2773): a file named like a built-in (`help.md`) is skipped with "rename the file", as are a bad file name and a file over 128 KiB; a front matter block that does not parse (with its line), never closes or is not `key: value` lines keeps the command but drops its description and argument hint. The folders are read again every time the palette refreshes and when a command runs, so a new or edited file needs no restart.
-
-## What a file can do
-
-The format is the plugin command format ([plugin-format.md](plugin-format.md)): frontmatter `description` and `argument-hint`, `$ARGUMENTS`, `$1`..`$9`, the `ARGUMENTS: ...` fallback. `allowed-tools` grants nothing and `model` is ignored.
-
-On top of that, `@path` (Claude Code) and `@{path}` (Gemini CLI) inline a file, exactly as an `@file` you type in the terminal composer: only files inside the session's working folder, with the same size caps, listed in a block after your message. A word after `@` that names no file stays plain text.
-
-Nothing in a template is executed: `` !`command` `` and `!{command}` stay plain text. The terminal is the only frontend that lists these commands for now.
+A folder-level skill trust decision, including one made through the CLI or HTTP API, cannot confirm an own command. The source fingerprint identifies command text. Confirmation covers the complete rendered snapshot including referenced data. The command contributes no named paths to the read scope.

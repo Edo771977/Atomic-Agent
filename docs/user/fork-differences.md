@@ -514,3 +514,5 @@ W40.2a imports upstream #1602 (`4d2d61d98b`, `67d7320ae`) with one `cherry-pick 
 W34.2 adds per-role model pins and the `/runmode roles` and `/runmode role` commands after W40.2c. A tool-protocol trip belongs to the provider and model that produced it. Authentication, missing CLI and credit refusals still apply to the provider. Configured team membership and the parent's permitted models continue to govern dispatch. [W34.2 sources and tests](../reviews/w342-fusion-role-models.md).
 
 Fusion W34.1 records bounded write/edit observations across workers, split children and judge retries. The local report uses project-relative paths and omits the list for private runs. A resumed row can recover counts for the same session birth and project. Only files actually applied by a workspace merge contribute to that workspace’s report. Candidate acceptance and publication have separate receipts. [Port coverage and verification](../reviews/w341-fusion-file-observations.md).
+
+I comandi personali W9.1 richiedono la conferma individuale di un messaggio già composto nella TUI. Il profilo ha priorità sul progetto. [Uso e limiti](../../src/plugins/docs/user-commands.md).

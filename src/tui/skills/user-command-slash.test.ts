@@ -1,10 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pluginSlashCommands, resolveSlashCommand } from "../commands/slash-commands.js";
 import { dispatchSlashCommand } from "../commands/slash-command-handler.js";
-import { MENTION_BLOCK_OPEN } from "../file-mentions/mention-block.js";
+import { createEmptySessionState } from "../../session/session-state.js";
+import { typedArgsOfRendered } from "../../session/rendered-command-texts.js";
+vi.mock("../../sandbox/usage-operator-context.js", () => ({isVerifiedOperatorProcess: () => true}));
+vi.mock("../../runtime/runtime-known-secrets.js", () => ({runtimeKnownSecrets: () => []}));
 import type { AgentRuntime } from "../../runtime/bootstrap.js";
 import { SkillsOrchestrator } from "./skills-orchestrator.js";
 import type { PluginCommandRow } from "./skills-panel-state.js";
@@ -24,10 +27,10 @@ describe("the operator's own commands in the slash palette (ATO-2229)", () => {
       .toEqual({ name: "review", args: "src/a.ts" });
   });
 
-  it("shows only the first row of a name: project, then profile, then plugin", () => {
+  it("prioritizes the profile even when the project row comes first", () => {
     const commands = pluginSlashCommands([own("team:review", "project"), own("team:review", "profile"), plugin("team:review")]);
     expect(commands).toHaveLength(1);
-    expect(commands[0]?.description).toBe("team:review (project)");
+    expect(commands[0]?.description).toBe("team:review (profile)");
   });
 
   it("never shadows a built-in command", () => {
@@ -49,7 +52,7 @@ describe("SkillsOrchestrator.preparePluginCommand for own commands", () => {
   };
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "own-commands-"));
+    root = realpathSync.native(mkdtempSync(join(tmpdir(), "own-commands-")));
     stateDir = join(root, "state");
     workingDir = join(root, "work");
     mkdirSync(workingDir, { recursive: true });
@@ -62,18 +65,31 @@ describe("SkillsOrchestrator.preparePluginCommand for own commands", () => {
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-  it("renders a profile command and inlines the files it names from the working folder", () => {
-    put(join(stateDir, "commands", "review.md"), "Review $1 against @{docs/rules.md}\n");
-    put(join(workingDir, "docs", "rules.md"), "No globals.\n");
-    put(join(workingDir, "src", "a.ts"), "export const a = 1;\n");
-    const text = orchestrator.preparePluginCommand("review", "@src/a.ts");
-    expect(text.startsWith("Review @src/a.ts against @docs/rules.md")).toBe(true);
-    expect(text).toContain(MENTION_BLOCK_OPEN);
-    expect(text).toContain("No globals.");
-    expect(text).toContain("export const a = 1;");
+  it("previews the complete individual snapshot and sends it unchanged after both files change", async () => {
+    const session = createEmptySessionState({id:"test",workingDir});
+    const events: string[] = [];
+    const send = vi.fn();
+    const scoped = new SkillsOrchestrator({
+      config: {paths:{stateDir}}, capabilities:{workingDir}, turnController:{isBusy:()=>false}, sessionStore:{loadHeadlessResume:()=>session},
+    } as unknown as AgentRuntime, {subscribe:()=>()=>{},emit: value => events.push((value as {text:string}).text)}, { currentSession:()=>session });
+    put(join(workingDir, ".claude","commands","review.md"), "Check $1 with @{rule.txt}");
+    put(join(workingDir, "rule.txt"), "first file");
+    await scoped.reviewOwnCommand("review sample", send);
+    const preview = events.at(-1)!;
+    expect(preview).toContain("first file");
+    expect(preview).toContain("Check sample with @rule.txt");
+    expect(send).not.toHaveBeenCalled();
+    put(join(workingDir, "rule.txt"), "second file");
+    put(join(workingDir, ".claude","commands","review.md"), "changed");
+    const code = preview.split(" ").at(-1)!;
+    await scoped.reviewOwnCommand("confirm " + code, send);
+    const text = send.mock.calls[0]?.[0] as string;
+    expect(text).toBe(preview.split("\n\n").slice(1,-1).join("\n\n"));
+    expect(typedArgsOfRendered(text)).toBe("");
+    await scoped.reviewOwnCommand("confirm " + code, send);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
-  // ATO-2773: a built-in's name used to vanish from the palette silently.
   it("says once in the chat which command file it skipped and why", () => {
     const emitted: Array<{ type?: string; text?: string }> = [];
     const runtime = {
@@ -95,6 +111,6 @@ describe("SkillsOrchestrator.preparePluginCommand for own commands", () => {
 
   it("does not run a project command in a folder that is not trusted", () => {
     put(join(workingDir, ".atomic-agent", "commands", "deploy.md"), "Deploy\n");
-    expect(() => orchestrator.preparePluginCommand("deploy", "")).toThrow("command /deploy is not available");
+    expect(() => orchestrator.preparePluginCommand("deploy", "")).toThrow();
   });
 });

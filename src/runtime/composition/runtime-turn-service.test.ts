@@ -607,6 +607,22 @@ describe("runtime turn ownership recipes", () => {
     expect(fixture.loop.runTurn.mock.calls[1]?.[1]).toMatchObject({ providerId: "lmstudio", model: "role-model" });
   });
 
+  it("declines the reviewed TUI snapshot if its chat birth changed before FIFO admission", async () => {
+    const gate = deferred<void>();
+    const original = session("command-fixture");
+    let stored = original;
+    Object.assign(fixture.sessionStore, { loadHeadlessResume: () => stored });
+    const ahead = fixture.turnController.enqueue({ sessionId: original.id, origin: "http", run: () => gate.promise });
+    const pending = fixture.service.runTurn(original, "fixture", {
+      origin: "tui", admitPublicSession: fresh => fresh.birthId === original.birthId && fresh.workingDir === original.workingDir,
+    });
+    stored = session(original.id);
+    gate.resolve();
+    await ahead;
+    await expect(pending).rejects.toThrow("chat unavailable");
+    expect(fixture.loop.runTurn).not.toHaveBeenCalled();
+  });
+
   it("same-session queued callbacks load state when they acquire the lock", async () => {
     const gate = deferred<void>();
     fixture.loop.runTurn.mockImplementationOnce(async (value, options) => { await gate.promise; return result(value, options); });

@@ -1,30 +1,33 @@
 import { randomBytes } from "node:crypto";
 
-interface ReviewScope { session: string; birth: string; folder: string }
+export interface ReviewScope { session: string; birth: string; folder: string }
+export interface ReviewedTurn extends ReviewScope { recheck?: () => void }
 
 /** One pending editor decision per TUI, never persisted or shared with the runtime. */
 export class CommandReview {
-  private pending?: { scope: ReviewScope; text: string; code: string; until: number };
+  private pending?: { scope: ReviewScope; text: string; code: string; until: number; recheck?: () => void };
 
   clear(): void { delete this.pending; }
 
-  stage(scope: ReviewScope, text: string): { text: string; code: string } {
+  stage(scope: ReviewScope, text: string, recheck?: () => void): { text: string; code: string } {
     this.clear();
     if (!scope.session || !scope.birth || !scope.folder || !text.trim()
       || Buffer.byteLength(text) > 8192
       || /[^\x20-\x7e\n]/u.test(text)) throw new Error("Command preview requires printable ASCII text within 8192 bytes.");
     const code = randomBytes(16).toString("hex");
-    this.pending = { text, code, scope: { ...scope }, until: Date.now() + 120_000 };
+    this.pending = { text, code, scope: { ...scope }, ...(recheck && { recheck }), until: Date.now() + 120_000 };
     return { text, code };
   }
 
-  consume(scope: ReviewScope, code: string): string {
+  consume(scope: ReviewScope, code: string, send?: (text: string, turn: ReviewedTurn) => void): string {
     const pending = this.pending;
     this.clear();
     if (!pending || pending.code !== code || pending.until <= Date.now() || scope.session !== pending.scope.session
       || scope.birth !== pending.scope.birth || scope.folder !== pending.scope.folder) {
       throw new Error("Command confirmation expired or the current chat changed. Preview the command again.");
     }
+    pending.recheck?.();
+    send?.(pending.text, { ...scope, ...(pending.recheck && { recheck: pending.recheck }) });
     return pending.text;
   }
 }

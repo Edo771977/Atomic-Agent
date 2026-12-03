@@ -1,3 +1,4 @@
+import type { ReviewedTurn } from "./skills/command-review.js";
 import type { RewindChoiceConfirmation } from "./tui-state.js";
 import { releasePrivacyVault } from "../privacy/index.js";
 import { projectDecisionOriginRefusal } from "../sandbox/project-decision-origin.js";
@@ -1788,6 +1789,18 @@ export class ChatOrchestrator {
     return true;
   }
 
+  submitReviewedCommand(text: string, scope: ReviewedTurn): void {
+    const session = this.session;
+    if (this.quitting || !session || session.id !== scope.session || session.birthId !== scope.birth
+      || session.workingDir !== scope.folder || this.currentController || this.composerRoutePending
+      || this.rewindApplying || this.localModels.isSwitching || this.pendingCompactions.has(session.id)
+      || this.waitingModelMessages.has(session.id) || this.runtime.turnController.isBusy(session.id)
+      || needsDirectorPick(resolveLlmConfig(getConfig()).runMode, session.metadata, this.teamUsable(session))) {
+      throw new Error("The current chat is unavailable. Preview the command again when it is ready.");
+    }
+    void this.runOneTurn(text, false, scope);
+  }
+
   sendMessage(text: string): void {
     // Sending is the person's answer to the draft; a rewrite landing in
     // the composer after it would be noise.
@@ -2258,7 +2271,7 @@ export class ChatOrchestrator {
 
   private readonly waitingModelMessages = new Map<string, string>();
 
-  private async runOneTurn(text: string, fromQueue = false): Promise<void> {
+  private async runOneTurn(text: string, fromQueue = false, reviewed?: ReviewedTurn): Promise<void> {
     // A queued message drained mid route change (a model start resumes the
     // queue) goes back to the head of the queue; the editor may hold a draft.
     if (fromQueue && this.composerRoutePending) {
@@ -2273,6 +2286,7 @@ export class ChatOrchestrator {
     // belongs to a chat that already runs, and runOneTurn is never
     // reached while a turn is in flight here (sendMessage queues).
     if (!fromQueue && blocksNewChat(this.requiredUpdate, this.session.turns.length)) {
+      if (reviewed) { this.notify(REQUIRED_UPDATE_REFUSAL); return; }
       this.bus.emit({ type: "turn_gate_blocked", text: REQUIRED_UPDATE_REFUSAL });
       this.bus.emit({ type: "input_changed", value: text });
       return;
@@ -2291,6 +2305,7 @@ export class ChatOrchestrator {
       ? { kind: "run" as const }
       : evaluateLocalTurnGate(gateFacts, this.chatPull.current);
     if (gate.kind === "block") {
+      if (reviewed) { this.notify(gate.text); return; }
       if (fromQueue) {
         // A drained queue message has no editor to go back to (the
         // operator may be mid-draft), so it is dropped — announced with
@@ -2316,7 +2331,7 @@ export class ChatOrchestrator {
     // before the turn starts (ATO-486). A model that calls `plan.update`
     // replaces it; one that never does still leaves the operator a
     // checklist of exactly the steps it proposed.
-    this.seedPlanForExecution(text);
+    if (!reviewed) this.seedPlanForExecution(text);
     // The operator can switch threads while this runs; every
     // this-session decision below re-checks against the id the turn
     // started on rather than trusting the live pointer.
@@ -2373,6 +2388,11 @@ export class ChatOrchestrator {
       // An active goal (ATO-451) turns this message into goal rounds.
       const goal = activeGoalSpec(turnSession);
       const result = await this.runtime.runTurn(turnSession, text, {
+        ...(reviewed && { admitPublicSession: (fresh: SessionState) => {
+          if (fresh.id !== reviewed.session || fresh.birthId !== reviewed.birth || fresh.workingDir !== reviewed.folder) return false;
+          reviewed.recheck?.();
+          return true;
+        } }),
         ...(goal === undefined
           ? {}
           : {

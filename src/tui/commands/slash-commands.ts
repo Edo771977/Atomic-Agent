@@ -64,10 +64,10 @@ export function skillSlashCommands(panel: SkillsPanelState): readonly SlashComma
 export function pluginSlashCommands(rows: readonly PluginCommandRow[], taken: readonly SlashCommandDef[] = []): readonly SlashCommandDef[] {
   if (rows.length === 0) return [];
   const takenNames = new Set(taken.map(cmd => cmd.name));
-  // Rows arrive project, profile, then plugin commands: the first row with a name wins.
+  const priority = (row: PluginCommandRow) => row.source === "profile" ? 0 : row.source === "project" ? 1 : 2;
   const usable: PluginCommandRow[] = [];
   const usableNames = new Set<string>();
-  for (const row of rows) {
+  for (const row of [...rows].sort((a, b) => priority(a) - priority(b))) {
     if (resolveSlashCommand(row.name) !== null || takenNames.has(row.name) || usableNames.has(row.name)) continue;
     usable.push(row);
     usableNames.add(row.name);
