@@ -82,18 +82,21 @@ const aliases = new Map<string, string>();
 const vaultKey = (id: string): string => aliases.get(id) ?? id;
 const turnShield = new AsyncLocalStorage<{ id: string; enabled: boolean; shared: boolean }>();
 const workerReferences = new AsyncLocalStorage<Map<PrivacyVault, Set<string>> | null>();
-const requestVault = new AsyncLocalStorage<{ vault?: PrivacyVault; enabled: boolean }>();
+const requestVault = new AsyncLocalStorage<{ vault?: PrivacyVault; enabled: boolean; knownSecrets?: () => readonly KnownSecret[] }>();
 
 /** A single auxiliary completion owns this archive, independently of its routing partition. */
-export function withFreshPrivacyVault<T>(run: () => T): T {
-  const enabled = isPrivacyShieldEnabledForRequest();
-  return workerReferences.run(null, () => requestVault.run({ enabled }, run));
+export function withFreshPrivacyVault<T>(run: () => T, options: {
+  enabled?: boolean;
+  knownSecrets?: () => readonly KnownSecret[];
+} = {}): T {
+  const enabled = options.enabled ?? isPrivacyShieldEnabledForRequest();
+  return workerReferences.run(null, () => requestVault.run({ ...options, enabled }, run));
 }
 
 /** Acquire once at the provider boundary; keep that same object through restoration. */
 export function privacyVaultForRequest(sessionId: string | undefined): PrivacyVault {
   const request = requestVault.getStore();
-  if (request) return request.vault ??= newVault();
+  if (request) return request.vault ??= newVault(request.knownSecrets);
   const colon = sessionId?.indexOf(":") ?? -1;
   if (sessionId && colon > 0 && isAuxiliaryPartition(sessionId.slice(0, colon))
     && turnShield.getStore()?.id !== vaultKey(sessionId)) {
@@ -104,8 +107,8 @@ export function privacyVaultForRequest(sessionId: string | undefined): PrivacyVa
   return privacyVaultFor(sessionId);
 }
 
-function newVault(): PrivacyVault {
-  return new PrivacyVault(() => knownSecrets(), {
+function newVault(secrets = () => knownSecrets()): PrivacyVault {
+  return new PrivacyVault(secrets, {
     record(vault, references) {
       const scope = workerReferences.getStore();
       if (!scope) return;

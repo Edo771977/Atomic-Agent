@@ -2923,6 +2923,7 @@ export function rewindRefusalText(code: SessionRewindRefusal): string {
     case "session_not_found": return "This chat is no longer available. Run /rewind again.";
     case "plan_changed": return "The files or chat changed since the preview. Nothing was cut; run /rewind again.";
     case "restore_failed": return "Some files could not be put back. The chat and saved copies were kept; try /rewind again.";
+    case "version_not_keepable": return "This edit cannot keep the selected reply.";
     case "skip_unknown": return "The files selected to skip changed. Run /rewind again.";
     case "turn_in_progress":
       return "Can't rewind while the agent is working or messages are waiting. Stop it or let it finish, then try /rewind again.";

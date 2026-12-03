@@ -262,6 +262,11 @@ export class TurnController {
     }
   }
 
+  /** Includes a submission admitted before its async run callback starts. */
+  hasPendingTurn(sessionId: string): boolean {
+    return this.queues.has(sessionId);
+  }
+
   /** True when a submission is currently `run()`ing for `sessionId`. */
   isBusy(sessionId: string): boolean {
     return this.busy.has(sessionId);

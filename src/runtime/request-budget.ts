@@ -3,6 +3,7 @@ import type { LlmProvider } from "../llm/provider/llm-provider.js";
 import type { LlmProviderConfigEntry } from "../llm/provider/registry/provider-types.js";
 import type { ResolvedModel } from "../llm/provider/model-resolver.js";
 import { completionCostUsd, longContextRates, reportedCostUsd } from "../llm/provider/usage-cost.js";
+import { REQUEST_BODY_BYTES_PER_TOKEN, requestBodyInputTokens } from "../llm/provider/request-body-tokens.js";
 import { readErrnoCode } from "../llm/errno-code.js";
 import { MODELS_DEV_SNAPSHOT_DATE } from "../llm/provider/models-dev/models-dev-snapshot.js";
 import { modelParamProfile } from "../llm/provider/openai/model-params.js";
@@ -115,9 +116,6 @@ export const SOFT_OUTPUT_RESERVE_TOKENS = 8192;
  */
 export type RequestBudgetMode = "hard" | "soft" | "meter" | "unbilled";
 
-/** Input estimate: serialized body bytes per token, plus a fixed framing allowance. */
-const BODY_BYTES_PER_TOKEN = 3;
-const FRAMING_TOKENS = 1024;
 /** Smallest output a clamped ceiling or shrunk soft bound may leave. */
 const MIN_OUTPUT_TOKENS = 1024;
 
@@ -208,6 +206,7 @@ export function createRequestBudgetScope(
   entry: LlmProviderConfigEntry | undefined,
   model: ResolvedModel | undefined,
   daily?: DailySpendBudget,
+  options: { minimumInputTokens?: number; maximumInputTokens?: number } = {},
 ): RequestBudgetScope | undefined {
   const sessionId = request.budgetOwnerSessionId ?? request.sessionId;
   const limits = budget === undefined || sessionId === undefined ? undefined : budget.requestLimits(sessionId);
@@ -376,13 +375,17 @@ export function createRequestBudgetScope(
       // workers. It is the floor when the provider adds input of its own
       // (web search results, server tools) that the body cannot bound.
       const serialized = JSON.stringify(body);
-      const bodyTokens = Math.ceil(Buffer.byteLength(serialized, "utf8") / BODY_BYTES_PER_TOKEN) + FRAMING_TOKENS;
-      let inputTokens = bodyTokens;
+      const bodyTokens = requestBodyInputTokens(Buffer.byteLength(serialized, "utf8"));
+      // A caller with a verified hard input bound can reserve the full context.
+      let inputTokens = Math.max(bodyTokens, options.minimumInputTokens ?? 0);
       if (addsProviderSideInput(body)) {
         if (model?.source === "default" || !Number.isFinite(model?.contextWindow) || model!.contextWindow <= 0) {
           throw new Error(`${label} cannot bound provider-side input (web search plugins or server tools) without a verified model context window`);
         }
-        inputTokens = Math.max(bodyTokens, model!.contextWindow);
+        inputTokens = Math.max(inputTokens, model!.contextWindow);
+      }
+      if (options.maximumInputTokens !== undefined && inputTokens > options.maximumInputTokens) {
+        throw new Error(`${label} cannot admit a request larger than its declared input ceiling`);
       }
       const multiplier = serviceTierMultiplier(body, pricing!, label);
       // The bound can cross a long-context threshold the real prompt does
@@ -470,7 +473,7 @@ export function createRequestBudgetScope(
       // text, at the bound's bytes-per-token), never more than the hold.
       // The turn ledger keeps its conservative whole-hold charge.
       const abandonedUsd = (outputBytes: number): number =>
-        Math.min(sendHoldUsd, sendInputUsd + Math.ceil(outputBytes / BODY_BYTES_PER_TOKEN) * sendOutputUsdPerToken);
+        Math.min(sendHoldUsd, sendInputUsd + Math.ceil(outputBytes / REQUEST_BODY_BYTES_PER_TOKEN) * sendOutputUsdPerToken);
       const returnedBytes = (reply: CompletionResult): number =>
         Buffer.byteLength(reply.content ?? "", "utf8") + Buffer.byteLength(reply.reasoningContent ?? "", "utf8") +
         (reply.toolCalls === undefined ? 0 : Buffer.byteLength(JSON.stringify(reply.toolCalls), "utf8"));
