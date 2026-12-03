@@ -294,3 +294,21 @@ describe("llm-link-attempt — a session director's model (issue #37)", () => {
     ]);
   });
 });
+
+it("preserves the sampling pin on its local attempt only, for both unary and streaming", async () => {
+  const local = recording("grammar");
+  const remote = recording("native_tools");
+  const deps = {
+    resolveSlice: (providerId: string) => providerId === "grammar"
+      ? { provider: local.provider, transport: "grammar" as const, serverKind: "llama_server" as const }
+      : { provider: remote.provider, transport: "native_tools" as const },
+  };
+  const pinned = { ...params, providerId: "grammar", model: "fixture-local", temperature: 0 };
+  await completeOnLink(deps, pinned, "grammar");
+  const { primed } = await openStreamOnLink(deps, pinned, "grammar");
+  for (;;) if ((await primed.rest.next()).done) break;
+  await completeOnLink(deps, pinned, "native_tools");
+  expect(local.requests.map(req => [req.localSamplingModelId, req.temperature])).toEqual([["fixture-local", 0], ["fixture-local", 0]]);
+  expect(remote.requests[0]).not.toHaveProperty("localSamplingModelId");
+  expect(remote.requests[0]?.temperature).toBe(0);
+});

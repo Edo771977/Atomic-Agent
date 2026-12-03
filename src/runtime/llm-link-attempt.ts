@@ -183,7 +183,8 @@ export async function completeOnLink(
 ): Promise<{ result: CompletionResult; transport: ToolCallTransport; visionModelMode?: ResolvedModelMode; serverKind?: CompletionServerKind }> {
   checkLink(deps, providerId);
   await deps.prepareLink?.(providerId);
-  const { provider, transport, contextWindow, serverKind } = await deps.resolveSlice(providerId, linkModel(deps, params, providerId));
+  const requestedModel = linkModel(deps, params, providerId);
+  const { provider, transport, contextWindow, serverKind } = await deps.resolveSlice(providerId, requestedModel);
   checkLink(deps, provider.id);
   const visionModelMode = resolveVisionModelMode(deps, params, providerId, provider);
   params = prepareParams(params, providerId, transport, contextWindow);
@@ -195,6 +196,7 @@ export async function completeOnLink(
       ? { maxTokens: params.maxTokens }
       : {}),
     ...turnRequestFields(params),
+    ...(serverKind === "llama_server" && requestedModel !== undefined ? { localSamplingModelId: requestedModel } : {}),
     ...(params.signal ? { signal: params.signal } : {}),
   };
   const request: CompletionRequest =
@@ -239,7 +241,8 @@ export async function openStreamOnLink(
 }> {
   checkLink(deps, providerId);
   await deps.prepareLink?.(providerId);
-  const { provider, transport, contextWindow, serverKind } = await deps.resolveSlice(providerId, linkModel(deps, params, providerId));
+  const requestedModel = linkModel(deps, params, providerId);
+  const { provider, transport, contextWindow, serverKind } = await deps.resolveSlice(providerId, requestedModel);
   checkLink(deps, provider.id);
   const visionModelMode = resolveVisionModelMode(deps, params, providerId, provider);
   params = prepareParams(params, providerId, transport, contextWindow);
@@ -254,6 +257,7 @@ export async function openStreamOnLink(
       ? { maxTokens: params.maxTokens }
       : {}),
     ...turnRequestFields(params),
+    ...(serverKind === "llama_server" && requestedModel !== undefined ? { localSamplingModelId: requestedModel } : {}),
     ...(params.signal ? { signal: params.signal } : {}),
   };
   const request: CompletionRequest =

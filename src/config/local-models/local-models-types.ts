@@ -320,6 +320,8 @@ export interface RuntimeLocalModelsConfig {
    * hand-built runtime config that predates the field reads as off.
    */
   drySampler?: boolean;
+  /** Opt into bounded defaults from the attested managed chat model's GGUF. */
+  modelSampling?: boolean;
   /**
    * Mirrors `UserConfigFile.localModels.strictToolArgs`. Optional so a
    * hand-built runtime config that predates the field reads as off.
@@ -418,6 +420,8 @@ export interface UserLocalModelsConfig {
    * an older file has no field and reads as off.
    */
   drySampler: boolean;
+  /** Opt into bounded GGUF defaults for the attested managed Atomic Core chat model. Request and environment overrides take precedence. */
+  modelSampling: boolean;
   /**
    * Hold a local model's tool ARGUMENTS to each tool's JSON Schema on
    * the grammar path, not only its tool names (ATO-633): a key the
