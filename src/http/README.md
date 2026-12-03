@@ -443,7 +443,7 @@ HTTP chat export returns `413 export_too_large` above 2,000 included transcript 
 
 An independent ceiling of 20,000 total stored turns applies even with `tools=0`, including omitted tool results. This bounds transcript scanning and positional tool-result matching before synchronous rendering. Ordinary tool sessions below this ceiling still use the requested-transcript budget above.
 
-C2a keeps upstream #1570 deferred: previous-replies and restore-previous-reply routes are unavailable until archive bounds, strict normalization, incognito storage and shared turn ownership are established. [Candidate evidence and reopening tests](../../docs/reviews/c2a-previous-replies.md).
+W16.2 adds read-scoped `previous-replies` and `message-versions` lists and admin-scoped `restore-previous-reply` and `switch-version` for an ordinary visible chat. A list returns `{id,revision,versions}`; POST sends `{ref,revision}` and returns `{id,restored:true}`. An edit of the last plain question can request `keepBranch:true` with `files:false` on rewind. [Scope and storage limits](../../docs/reviews/w162-reply-versions.md).
 
 The Trash mutation (`POST /api/sessions/{id}/trashed`) requires admin scope. Unknown, private, hidden, withheld, internal, subagent, worker and incognito chats return the same 404 before transcript loading, including for the owner. A live turn returns 409. The change runs under the turn controller and one immediate store transaction; it sends only that session's existing search invalidation, without a global picker reset. Trash retention/purge remains a separate desktop responsibility.
 

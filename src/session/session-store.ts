@@ -1,3 +1,7 @@
+import {
+  collectExpiredReplies, editStoredReplies, listStoredReplies, openReplyRetention, writeWithReplyRetention,
+  type ReplyEdit, type ReplyEditResult, type ReplyListing,
+} from "./reply-version-store.js";
 import type Database from "better-sqlite3";
 import { Database as DatabaseCtor } from "../native/load-better-sqlite3.js";
 import { mkdirSync } from "node:fs";
@@ -505,6 +509,7 @@ export class SessionStore {
     this.db.pragma("journal_mode = WAL");
     this.db.pragma("foreign_keys = ON");
     this.db.exec(SCHEMA);
+    openReplyRetention(this.db);
     this.marksUnavailable = ensureTurnOwnerColumn(this.db);
     const withMarks = this.marksUnavailable === null;
     // Checkpoints are guarded on the turn's mark, so they need both.
@@ -743,6 +748,31 @@ export class SessionStore {
     return this.db.transaction(() => this.isSessionSearchable(id) && !this.isArchived(id) ? this.load(id) : null)();
   }
 
+  listReplyVersions(id: string, allowed: (state: SessionState) => boolean): ReplyListing | null {
+    collectExpiredReplies(this.db);
+    return this.db.transaction(() => {
+      if (!this.isSessionSearchable(id) || this.isArchived(id)) return null;
+      const state = this.load(id);
+      if (!state || isIncognitoSession(state) || sessionBirthId(state) === "legacy" || !allowed(state)) return null;
+      return listStoredReplies(this.db, state);
+    })();
+  }
+
+  editReplyVersions(id: string, allowed: (state: SessionState) => boolean, edit: ReplyEdit): ReplyEditResult {
+    return this.inWriteTransaction<ReplyEditResult>(() => {
+      const current = this.load(id);
+      if (!current || !allowed(current)) return { ok: false, code: "unavailable" };
+      if (LIVE_STATUSES.has(current.status) || this.liveTurnElsewhere(id)) return { ok: false, code: "turn_in_progress" };
+      const retain = !isIncognitoSession(current) && sessionBirthId(current) !== "legacy"
+        && this.isSessionSearchable(id) && !this.isArchived(id);
+      const result = editStoredReplies(this.db, current, edit, retain);
+      if (!result.ok) return result;
+      if (!this.write(result.state, false, true)) throw ROLLBACK;
+      this.clearTurnProgress(id);
+      return { ok: true, text: result.text };
+    }, { ok: false, code: "version_changed" });
+  }
+
   /** Never commit a copy after another connection hides, deletes or takes its source. */
   forkVisibleSession(id: string, prepare: (source: SessionState) => SessionState | null): SessionState | null {
     return this.inWriteTransaction(() => {
@@ -782,14 +812,15 @@ export class SessionStore {
         warnArchivedWriteSkipped(state.id);
         throw ROLLBACK;
       }
-      const row = this.serialize(withStoredReadTaint(withStoredTrashed(withStoredArchive(withStoredTitle(state, stored), stored), stored), stored), archive);
-      const result = progressStatements.checkpoint.run({
+      const next = withStoredReadTaint(withStoredTrashed(withStoredArchive(withStoredTitle(state, stored), stored), stored), stored);
+      const row = this.serialize(next, archive);
+      const result = writeWithReplyRetention(this.db, next, () => progressStatements.checkpoint.run({
         id: state.id,
         owner,
         payload: row.payload,
         updated_at: row.updated_at,
         progress: serializeTurnProgress(progress),
-      }) as { changes: number };
+      })) as { changes: number };
       if (result.changes === 0) throw ROLLBACK;
       this.invalidateSessionSearch(state.id);
       return true;
@@ -1012,13 +1043,13 @@ export class SessionStore {
       let next: SessionState =
         status === state.status ? state : { ...state, status };
       if (stored === undefined) {
-        this.insertStmt.run(this.serialize(next, archive));
+        writeWithReplyRetention(this.db, next, () => this.insertStmt.run(this.serialize(next, archive)));
         this.invalidateSessionSearch(next.id);
         return true;
       }
       next = withStoredReadTaint(withStoredTrashed(withStoredArchive(withStoredTitle(next, stored), stored), stored), stored);
       const update = endsTurn ? this.finishTurnStmt : this.updateStmt;
-      update.run(this.serialize(next, archive));
+      writeWithReplyRetention(this.db, next, () => update.run(this.serialize(next, archive)));
       this.invalidateSessionSearch(next.id);
       return true;
     }, false);

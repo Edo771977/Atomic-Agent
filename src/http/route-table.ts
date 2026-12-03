@@ -1,3 +1,4 @@
+import { createReplyVersionsHandler } from "./route-reply-versions.js";
 import { createProjectLessonsHandler } from "./route-project-lessons.js";
 import { createGetProjectHandler, createProjectBacklogHandler, createProjectDecisionHandler } from "./route-project.js";
 import { createForgetProjectHandler, createListProjectsHandler, createResumeProjectHandler } from "./route-projects.js";
@@ -305,6 +306,10 @@ export function buildRouteTable(options: RouteTableOptions = {}): RouteDefinitio
     { method: "POST", path: "/api/sessions/{id}/trashed", handler: createSetSessionTrashedHandler() },
     // ATO-1298: take the last plain question and answer back, for a real retry.
     { method: "POST", path: "/api/sessions/{id}/rollback-last-turn", handler: createRollbackLastTurnHandler() },
+    { method: "GET", path: "/api/sessions/{id}/message-versions", handler: createReplyVersionsHandler("list") },
+    { method: "POST", path: "/api/sessions/{id}/switch-version", handler: createReplyVersionsHandler("restore") },
+    { method: "GET", path: "/api/sessions/{id}/previous-replies", handler: createReplyVersionsHandler("list") },
+    { method: "POST", path: "/api/sessions/{id}/restore-previous-reply", handler: createReplyVersionsHandler("restore") },
     // ATO-1056 / ATO-1058: roll a chat back to a question with its files, or fork it there.
     { method: "GET", path: "/api/sessions/{id}/rewind-points", handler: createListRewindPointsHandler() },
     { method: "POST", path: "/api/sessions/{id}/rewind/preview", handler: createRewindHandler(true) },
