@@ -184,7 +184,9 @@ export class SkillsOrchestrator {
     const generation = ++this.reviewGeneration;
     const message = (text: string) => this.bus.emit({type:"system_message", text});
     try {
-      const [verb, ...rest] = input.trim().split(/\s+/);
+      const selected = /^--rule\s+(\S+)\s+([\s\S]+)$/.exec(input.trim());
+      const invocation = selected?.[2] ?? input;
+      const [verb, ...rest] = invocation.trim().split(/\s+/);
       const scope = this.commandScope();
       if (verb === "confirm") {
         this.commandReview.consume(scope, rest.join(" "), send);
@@ -212,8 +214,9 @@ export class SkillsOrchestrator {
       assertVisibleCommandText(route.label);
       if (route.label.includes("\n") || Buffer.byteLength(route.label) > 1024) throw new Error("The current model route cannot be displayed.");
       checkText(route.label);
-      const args = input.trim().slice(verb.length).trimStart();
-      const snapshot = await snapshotOwnCommand(command, args, scope.folder, admit, checkText);
+      const args = invocation.trim().slice(verb.length).trimStart();
+      const snapshot = await snapshotOwnCommand(command, args, scope.folder, admit, checkText, selected?.[1]);
+      if (snapshot.rule && !snapshot.attached) throw new Error("No matching file was read in this preview.");
       const current = this.commandScope();
       if (generation !== this.reviewGeneration || current.session !== scope.session || current.birth !== scope.birth
         || current.folder !== scope.folder) return;

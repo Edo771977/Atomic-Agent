@@ -1,3 +1,4 @@
+import { readSelectedRule } from "./selected-path-rule.js";
 import { assertVisibleCommandText } from "./command-review.js";
 import { resolve, relative, isAbsolute, sep } from "node:path";
 import { readAdmittedFile } from "../../tools/read-scope/read-admitted-file.js";
@@ -6,7 +7,7 @@ import { renderUserCommand, type UserCommand } from "../../plugins/user-commands
 import { REVIEWED_COMMAND_PREFIX } from "../../session/rendered-command-texts.js";
 
 export async function snapshotOwnCommand(command: UserCommand, args: string, folder: string,
-  admit: (path: string, source: boolean) => void, checkText: (text: string) => void) {
+  admit: (path: string, source: boolean) => void, checkText: (text: string) => void, ruleKey?: string) {
   admit(command.file, true);
   const rendered = await renderUserCommand(command, args);
   let remaining = 8192 - Buffer.byteLength(rendered.text);
@@ -33,7 +34,10 @@ export async function snapshotOwnCommand(command: UserCommand, args: string, fol
     files.push({ path: token, text });
     paths.push(path);
   }
-  const text = REVIEWED_COMMAND_PREFIX + JSON.stringify({ source: command.source, command: command.name, content: rendered.text, files });
+  const rule = ruleKey === undefined ? undefined : await readSelectedRule(folder, ruleKey, remaining, admit, checkText);
+  const attached = rule && files.some(file => rule.matches(file.path));
+  if (rule) paths.push(rule.file);
+  const text = REVIEWED_COMMAND_PREFIX + JSON.stringify({ source: command.source, command: command.name, content: rendered.text, files, ...(attached && {ruleData:rule.data}) });
   checkText(text);
-  return { text, key: rendered.key, recheck() { for (const [i, path] of paths.entries()) admit(path, i === 0); checkText(text); } };
+  return { text, rule, attached: !!attached, key: rendered.key, recheck() { for (const [i, path] of paths.entries()) admit(path, i === 0); checkText(text); } };
 }
