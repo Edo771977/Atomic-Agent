@@ -34,6 +34,7 @@ export interface SlashDispatchResult {
   readonly skillInvocation?: { name: string; input: string };
   /** A plugin command: the caller renders its template and sends it as the message. */
   readonly pluginCommandInvocation?: { name: string; args: string };
+  readonly ownCommandArgs?: string;
   readonly modelModeCommand?: ModelModeCommand;
   /**
    * Reducer actions the caller should dispatch in order. Empty when the
@@ -368,6 +369,8 @@ export function dispatchSlashCommand(buffer: string, skills: readonly SlashComma
     return pureActions([], { pluginCommandInvocation: { name: resolved.pluginCommand, args: parsed.args } });
   }
   switch (resolved.name) {
+    case "own":
+      return pureActions([], { ownCommandArgs: parsed.args });
     case "report":
       // The popup is the feedback; a system line here would be noise
       // behind a modal.

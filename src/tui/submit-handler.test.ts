@@ -1236,3 +1236,32 @@ describe("/vim (ATO-662)", () => {
     expect(onVimModePersistRequested).toHaveBeenLastCalledWith(true);
   });
 });
+describe("submit an own command for individual review", () => {
+  it("only requests a host preview, with no model or file expansion callback", () => {
+    const reviewOwnCommand = vi.fn(), onMessageSubmitted = vi.fn(), expandFileMentions = vi.fn();
+    const state = createInitialTuiState(fakeSession());
+    const callbacks = stubCallbacks({reviewOwnCommand,onMessageSubmitted,expandFileMentions});
+    handleEditorSubmit("/own sample @file.txt", state, () => {}, callbacks);
+    expect(reviewOwnCommand).toHaveBeenCalledWith("sample @file.txt");
+    expect(onMessageSubmitted).not.toHaveBeenCalled();
+    expect(expandFileMentions).not.toHaveBeenCalled();
+  });
+});
+it("takes the profile shortcut through review instead of the installed-plugin renderer", () => {
+  const state = createInitialTuiState(fakeSession());
+  state.skillsPanel = { ...state.skillsPanel, pluginCommands: [{ name: "sample", command: "sample", description: "sample", source: "profile" }] };
+  const reviewOwnCommand=vi.fn(), preparePluginCommand=vi.fn(), onMessageSubmitted=vi.fn();
+  handleEditorSubmit("/sample note",state,()=>{},stubCallbacks({reviewOwnCommand,preparePluginCommand,onMessageSubmitted}));
+  expect(reviewOwnCommand).toHaveBeenCalledWith("sample note");
+  expect(preparePluginCommand).not.toHaveBeenCalled();
+  expect(onMessageSubmitted).not.toHaveBeenCalled();
+});
+it.each(["/own sample", "/sample"])("explains why %s is unavailable during a turn", raw => {
+  const state = createInitialTuiState(fakeSession());
+  state.status = "running";
+  state.skillsPanel = { ...state.skillsPanel, pluginCommands: [{ name:"sample",command:"sample",description:"sample",source:"profile" }] };
+  const dispatch = vi.fn(), reviewOwnCommand = vi.fn();
+  runSlashCommand(raw, state, dispatch, stubCallbacks({reviewOwnCommand}));
+  expect(reviewOwnCommand).not.toHaveBeenCalled();
+  expect(dispatch).toHaveBeenCalledWith({type:"system_message",text:expect.stringMatching(/wait.*turn/i)});
+});

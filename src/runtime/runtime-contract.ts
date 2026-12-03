@@ -544,6 +544,8 @@ export interface AgentRuntime {
    * `activeText` is the provider wired into `llmComplete` / sub-calls.
    */
   readonly providerRegistry: ProviderRegistry;
+  /** In-memory TUI review of the logical text route. Never authorizes a provider or a network send. */
+  readonly reviewOwnCommandRoute?: (sessionId: string) => { label: string; recheck(): void };
   readonly capabilities: CapabilitiesSummary;
   readonly skillCatalog: readonly SkillCatalogEntry[];
   /**

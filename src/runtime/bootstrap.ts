@@ -22,6 +22,7 @@ import { createExperienceReviewer } from "./composition/runtime-experience-revie
 import { createRuntimeToolRegistry, registerRuntimeCoreTools, registerRuntimeVisionTools, registerRuntimeImageTools, registerRuntimeVideoTools, registerRuntimeAudioTools, connectRuntimeMcpCatalog, mcpGrammarHookFor, registerRuntimeFusionAndReadScope } from "./composition/runtime-tool-catalog.js";
 import { prepareRuntimeSessionStore, installRuntimeSessionDelete, createRuntimeSessionFactories, runtimeProjectStore } from "./composition/runtime-session-services.js";
 import { createInterruptedTurns } from "./interrupted-turns.js";
+import { captureOwnCommandRoute } from "./own-command-route.js";
 import { prepareRuntimeTurnState, createRuntimeTurnService } from "./composition/runtime-turn-service.js";
 import { createIncognitoSessions } from "./incognito-sessions.js";
 import { createUsageHistoryPrivacy } from "./usage-history-privacy.js";
@@ -232,13 +233,14 @@ export async function createAgentRuntime(
   // Set once the provider registry exists (below). Until then the chain
   // is taken from config as before; nothing picks a provider that early.
   let builtProviderIds: (() => readonly string[]) | null = null;
+  const currentFallbackChain = createFallbackChainResolver({
+    readLlmConfig: () => resolveLlmConfig(getConfig()),
+    builtProviderIds: () => builtProviderIds?.() ?? null,
+    linkUnavailable: (llm, id) => isLocalLinkWithoutModel(llm, id, getConfig()),
+    logger,
+  });
   const fallbackChain = new ProviderFallbackChain({
-    resolve: createFallbackChainResolver({
-      readLlmConfig: () => resolveLlmConfig(getConfig()),
-      builtProviderIds: () => builtProviderIds?.() ?? null,
-      linkUnavailable: (llm, id) => isLocalLinkWithoutModel(llm, id, getConfig()),
-      logger,
-    }),
+    resolve: currentFallbackChain,
     noticeSink: (notice) => {
       // The fallback's model, so the turn can say "switched to
       // Gemini (gemini-2.5-flash)" (ATO-483).
@@ -1388,6 +1390,11 @@ export async function createAgentRuntime(
     // ATO-1082: Privacy Shield's live switch and "masked N" counter.
     privacyShield: createPrivacyShieldControl(),
     mcpManager,
+    reviewOwnCommandRoute: sessionId => captureOwnCommandRoute(() => ({
+      config: getConfig(), registry: providerRegistry, candidates: currentFallbackChain().chain,
+      standing: fallbackChain.standingOverrideFor(sessionId),
+      policy: sessionPolicyStamp(sessionProviderPolicy, loadSessionPolicySubject, sessionId),
+    })),
     providerRegistry,
     capabilities,
     toolDescriptors: effectiveToolDescriptors(),
