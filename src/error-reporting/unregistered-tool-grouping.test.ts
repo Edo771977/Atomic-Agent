@@ -54,7 +54,7 @@ describe("unregistered-tool error reports", () => {
     expect(admitted.tags.tool).toBeUndefined();
     expect(admitted.fingerprint).toEqual(payloadOf(unregistered("other", "other")).fingerprint);
     expect(JSON.stringify(admitted)).not.toContain("private.fixture.name");
-    err.knownElsewhere = "PRIVATE_SOURCE";
+    Object.defineProperty(err, "knownElsewhere", { value: "PRIVATE_SOURCE" });
     expect(payloadOf(err).tags.tool_known_elsewhere).toBeUndefined();
   });
 
