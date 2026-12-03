@@ -864,7 +864,7 @@ it("reconfirms a changed favorite and binds an approved rule and pin to the same
   Object.assign(runtime.sessionStore,{loadHeadlessResume:() => stored});
   const base = registryConfig.resolveLlmConfig(getConfig());
   const provider = {...base.providers[0]!,id:"fixture",kind:"openai" as const,defaultChatModel:"first",baseUrl:"https://fixture.invalid",
-    userModels:[{id:"second"}]};
+    userModels:[{id:"second",kind:"chat" as const}]};
   const cfg = vi.spyOn(registryConfig,"resolveLlmConfig").mockReturnValue({...base,providers:[provider]});
   const origin = vi.spyOn(operator,"isVerifiedOperatorProcess").mockReturnValue(true);
   try {
