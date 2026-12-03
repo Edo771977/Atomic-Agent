@@ -1,3 +1,4 @@
+import { isUnregisteredToolSource } from "../llm/reliability/unregistered-tool-source.js";
 import { isFailureOwner } from "./failure-owner.js";
 import { randomUUID } from "node:crypto";
 
@@ -87,6 +88,8 @@ export function buildEnvelope(
   if (ev.tool) tags.tool = ev.tool;
   if (ev.toolErrorKind) tags.tool_error_kind = ev.toolErrorKind;
   if (ev.toolNameClass) tags.tool_name_class = ev.toolNameClass;
+  const knownElsewhere = ev.toolKnownElsewhere;
+  if (ev.toolErrorKind === "unregistered" && isUnregisteredToolSource(knownElsewhere)) tags.tool_known_elsewhere = knownElsewhere;
   if (ev.transportHost) tags.transport_host = ev.transportHost;
   if (ev.upstreamErrorType) {
     tags.upstream_error_type = ev.upstreamErrorType;

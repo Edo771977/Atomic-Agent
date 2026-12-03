@@ -47,6 +47,17 @@ describe("unregistered-tool error reports", () => {
     expect(JSON.stringify(tags)).not.toContain("os.shel.run");
   });
 
+  it("reports closed provenance without changing grouping or carrying the emitted name", () => {
+    const err = Object.assign(unregistered("private.fixture.name", "near_miss"), { knownElsewhere: "prompt_advertised" });
+    const admitted = payloadOf(err);
+    expect(admitted.tags.tool_known_elsewhere).toBe("prompt_advertised");
+    expect(admitted.tags.tool).toBeUndefined();
+    expect(admitted.fingerprint).toEqual(payloadOf(unregistered("other", "other")).fingerprint);
+    expect(JSON.stringify(admitted)).not.toContain("private.fixture.name");
+    Object.defineProperty(err, "knownElsewhere", { value: "PRIVATE_SOURCE" });
+    expect(payloadOf(err).tags.tool_known_elsewhere).toBeUndefined();
+  });
+
   it("drop a name class outside the enum", () => {
     const err = new ToolExecutionError("x", "m", { kind: "unregistered" });
     (err as { nameClass?: string }).nameClass = "secret words";

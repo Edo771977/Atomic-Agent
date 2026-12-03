@@ -19,6 +19,7 @@
 import { compressToolResult, type CompressedToolResult } from "../../compressor/result-compressor.js";
 import type { ToolRegistry } from "../../tools/tool-registry.js";
 import type { UnregisteredToolNameClass } from "../../llm/index.js";
+import { strongerUnknownToolSource, type UnregisteredToolSource } from "../../llm/reliability/unregistered-tool-source.js";
 import { toolSetAdmits, type StepToolSet } from "./step-tool-set.js";
 
 /** Unknown-tool-only steps in a row after which the step throws. */
@@ -41,14 +42,18 @@ const NAMESPACE_SEGMENTS = new Set(["os", "fs", "mcp", "tool", "tools"]);
  */
 export interface UnknownToolStreak {
   /** Record one step; returns the streak length after it. */
-  record(unknownOnly: boolean): number;
+  record(unknownOnly: boolean, source?: UnregisteredToolSource): number;
+  readonly knownElsewhere: UnregisteredToolSource;
 }
 
 export function createUnknownToolStreak(): UnknownToolStreak {
   let streak = 0;
+  let knownElsewhere: UnregisteredToolSource = "not_in_catalog";
   return {
-    record(unknownOnly) {
+    get knownElsewhere() { return knownElsewhere; },
+    record(unknownOnly, source = "not_in_catalog") {
       streak = unknownOnly ? streak + 1 : 0;
+      knownElsewhere = unknownOnly ? strongerUnknownToolSource(knownElsewhere, source) : "not_in_catalog";
       return streak;
     },
   };

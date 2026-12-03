@@ -169,6 +169,11 @@ function pickCause(err: unknown, category: LlmFailureCategory): FailureCauseId {
   if (category === "transport") {
     return waitCauseToId(classifyProviderWaitCause(err));
   }
+  // Only a recorded streak with model-side provenance warrants model advice.
+  // An absent diagnostic or a known local/setup ambiguity keeps the normal tool failure.
+  const unregistered = chain.find((l): l is ToolExecutionError =>
+    l instanceof ToolExecutionError && l.kind === "unregistered" && l.unregisteredStreak === true);
+  if (unregistered?.knownElsewhere === "not_in_catalog") return "unknown_tools_repeated";
   if (chain.some((l) => l instanceof ToolExecutionError)) return "tool_crashed";
   if (category === "grammar") return "unreadable_reply";
   if (category === "model") return "unfinished_reply";

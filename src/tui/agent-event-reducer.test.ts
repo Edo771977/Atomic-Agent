@@ -3300,3 +3300,21 @@ describe("a cloud provider's refusal reads as the refusal it is", () => {
     expect(said.startsWith("Turn failed: couldn't get a reply from the provider.")).toBe(true);
   });
 });
+
+
+it("points to a manual model choice without echoing model-authored details", () => {
+  const base = createInitialTuiState(fakeSession());
+  const state = apply(base, [
+    { type: "message_submitted" },
+    { type: "agent_event", event: {
+      type: "loop_failed", error: new Error("PRIVATE_MODEL_FIXTURE"),
+      category: "tool",
+      failure: { cause: "unknown_tools_repeated", phrase: "PRIVATE_PHRASE_FIXTURE", action: "switch-model" },
+    } },
+  ]);
+  const warning = state.messages.find(m => m.role === "system" && m.variant === "warn")?.text;
+  expect(warning).toContain("Pick a model with /model.");
+  expect(warning).not.toContain("PRIVATE_");
+  expect(state.lastRunStatus).not.toContain("PRIVATE_");
+  expect(state.providersPanel.rows).toEqual(base.providersPanel.rows);
+});

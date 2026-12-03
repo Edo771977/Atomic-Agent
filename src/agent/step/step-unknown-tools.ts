@@ -1,6 +1,7 @@
 import type { StepContext, StepDependencies } from "./step-contract.js";
 import type { ToolCallBatch } from "../../llm/grammar/tool-call-grammar.js";
 import { ToolExecutionError } from "../../llm/index.js";
+import { classifyUnregisteredToolNames } from "../policies/unregistered-tool-source.js";
 import { resolveToolName } from "../tool-name-resolution.js";
 import { logTextPreview } from "./step-parsing.js";
 import {
@@ -69,8 +70,12 @@ export function admitUnregisteredCalls(
   unregistered: readonly string[],
 ): void {
   const unknownOnly = callCount > 0 && unregistered.length === callCount;
+  const registered = unknownOnly ? deps.registry.list() : [];
+  const stepSource = unknownOnly
+    ? classifyUnregisteredToolNames(unregistered, ctx.toolDescriptors, registered)
+    : undefined;
   const streak =
-    deps.unknownTools?.record(unknownOnly) ??
+    deps.unknownTools?.record(unknownOnly, stepSource) ??
     (unknownOnly ? UNKNOWN_TOOL_STREAK_LIMIT : 0);
   if (unregistered.length === 0) return;
   deps.logger?.warn("call names a tool this agent does not have", {
@@ -84,11 +89,15 @@ export function admitUnregisteredCalls(
   const tool = unregistered[0]!;
   const suggestions = closestToolNames(
     tool,
-    deps.registry.list().map((definition) => definition.name),
+    registered.map((definition) => definition.name),
   );
   throw new ToolExecutionError(
     tool,
-    `tool not registered in this agent: ${tool}`,
-    { kind: "unregistered", nameClass: unregisteredToolNameClass(tool, suggestions) },
+    "Tool not registered in this agent.",
+    {
+      kind: "unregistered", nameClass: unregisteredToolNameClass(tool, suggestions),
+      knownElsewhere: deps.unknownTools?.knownElsewhere ?? stepSource,
+      unregisteredStreak: deps.unknownTools !== undefined,
+    },
   );
 }

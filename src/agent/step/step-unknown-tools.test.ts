@@ -10,6 +10,8 @@ import type { CompletionResult } from "../../llm/provider/completion-types.js";
 import type { ToolCallPayload } from "../../llm/grammar/tool-call-grammar.js";
 import type { StepContext, StepDependencies } from "./step-contract.js";
 import type { StepEvent } from "../step-events.js";
+import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
+import { classifyFailureCause } from "../../llm/reliability/classify-failure-cause.js";
 import { executeStep } from "../step-executor.js";
 import { createUnknownToolStreak, UNKNOWN_TOOL_STREAK_LIMIT } from "../policies/unknown-tool.js";
 
@@ -134,4 +136,36 @@ describe("a call to a tool the registry does not hold", () => {
       name: "ToolExecutionError", kind: "unregistered", nameClass: "near_miss",
     });
   });
+});
+
+
+it("records canonical advertised provenance across the whole unknown-only streak", async () => {
+  const { ctx, deps, ran } = fixture([{ tool: "functions__os__fs__write", args: {} }]);
+  const write = DEFAULT_TOOL_DESCRIPTORS.find(d => d.name === "os.fs.write")!;
+  await executeStep({ ...ctx, toolDescriptors: [write] }, deps);
+  deps.llmComplete = async () => completion([{ tool: "invented_fixture_name", args: {} }]);
+  await executeStep({ ...ctx, stepIndex: 2 }, deps);
+  const err = await executeStep({ ...ctx, stepIndex: 3 }, deps).then(() => null, (failure: unknown) => failure);
+  expect(err).toMatchObject({ knownElsewhere: "prompt_advertised", unregisteredStreak: true });
+  expect(classifyFailureCause(err, "tool").action).toBe("retry");
+  expect(ran).toEqual([]);
+});
+
+
+it.each([
+  ["mcp__fixture__missing", "mcp_unresolved", "tool_crashed"],
+  ["functions.mcp.fixture.missing", "mcp_unresolved", "tool_crashed"],
+  ["functions__mcp__fixture__missing", "mcp_unresolved", "tool_crashed"],
+  ["`FUNCTIONS__MCP__fixture__missing`()", "mcp_unresolved", "tool_crashed"],
+  ["genuinely_invented_fixture", "not_in_catalog", "unknown_tools_repeated"],
+] as const)("classifies %s only after the actual unknown-only streak", async (tool, source, cause) => {
+  const { ctx, deps, ran } = fixture([{ tool, args: {} }]);
+  for (let stepIndex = 1; stepIndex < UNKNOWN_TOOL_STREAK_LIMIT; stepIndex++) {
+    await executeStep({ ...ctx, stepIndex }, deps);
+  }
+  const err = await executeStep({ ...ctx, stepIndex: UNKNOWN_TOOL_STREAK_LIMIT }, deps)
+    .then(() => null, (failure: unknown) => failure);
+  expect(err).toMatchObject({ knownElsewhere: source, unregisteredStreak: true });
+  expect(classifyFailureCause(err, "tool").cause).toBe(cause);
+  expect(ran).toEqual([]);
 });
