@@ -5,7 +5,7 @@ export interface ReviewedTurn extends ReviewScope { recheck?: () => void }
 
 /** Reject terminal control, invisible formatting and malformed UTF-16 without normalising visible text. */
 export function assertVisibleCommandText(text: string): void {
-  if (/[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u2028\u2029\uFFF9-\uFFFB]/u.test(text.replaceAll("\n", ""))) {
+  if (/[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\u2028\u2029\uFFF9-\uFFFB]/u.test(text.replace(/\r\n|\n/g, ""))) {
     throw new Error("Command preview contains an invisible or ambiguous control character.");
   }
 }

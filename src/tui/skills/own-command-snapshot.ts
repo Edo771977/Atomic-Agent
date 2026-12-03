@@ -18,7 +18,7 @@ export async function snapshotOwnCommand(command: UserCommand, args: string, fol
   const refs = mentionTokens(rendered.text);
   if (refs.length > 4) throw new Error("Command preview allows up to four file references.");
   for (const token of refs) {
-    if (!/^[a-zA-Z0-9_-][a-zA-Z0-9_./-]*$/.test(token) || token.split("/").some(part => !part || part.startsWith("."))) {
+    if (!/^[\p{L}\p{N}_-][\p{L}\p{M}\p{N}_./-]*$/u.test(token) || token.split("/").some(part => !part || part.startsWith("."))) {
       throw new Error("Command references require plain relative file paths.");
     }
     const path = resolve(folder, token);

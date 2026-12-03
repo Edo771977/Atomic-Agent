@@ -70,3 +70,19 @@ it("preserves ordinary Unicode including decomposed text at the UTF-8 byte limit
     expect(() => review.stage(scope,bad)).toThrow();
   }
 });
+
+it("preserves Unicode file text and rejects terminal controls before JSON escaping", async () => {
+  const folder = realpathSync.native(mkdtempSync(join(tmpdir(),"own-unicode-")));
+  try {
+    const file = join(folder,"example.md");
+    const included = join(folder,"資料.txt");
+    writeFileSync(file, "Rileggi caffè e\u0301 @{資料.txt}");
+    const command = {name:"example", description:"example", source:"profile" as const, dir:folder, file};
+    writeFileSync(included, "你好\r\nperché");
+    const snap = await snapshotOwnCommand(command, "", folder, () => {}, () => {});
+    expect(snap.text).toContain("caffè e\u0301");
+    expect(snap.text).toContain(JSON.stringify("你好\r\nperché"));
+    writeFileSync(included,"test\u001b[0m");
+    await expect(snapshotOwnCommand(command,"",folder,()=>{},()=>{})).rejects.toThrow(/control/);
+  } finally { rmSync(folder,{recursive:true,force:true}); }
+});
