@@ -839,3 +839,81 @@ it("keeps the favorite on one submitted public turn and rechecks birth and proje
     expect(seen[1]?.providerId).toBeUndefined();
   } finally { ready.resolve(); cfg.mockRestore(); }
 });
+import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import * as operator from "../sandbox/usage-operator-context.js";
+import type { ReviewedPathRule } from "../session/reviewed-path-rule.js";
+
+it("reconfirms a changed favorite and binds an approved rule and pin to the same FIFO admission", async () => {
+  const workingDir = realpathSync.native(mkdtempSync(join(tmpdir(),"review-favorite-")));
+  const stored = {...session("review-fixture"),workingDir};
+  const ready = deferred(stored.id);
+  const seen: Array<{providerId?:string;model?:string;reviewedPathRule?:ReviewedPathRule;admitPublicSession?(s:typeof stored):boolean}> = [];
+  const runtime = stubRuntime((_text, options) => { seen.push(options as typeof seen[number]); return ready.promise; });
+  let endpointRevision = 0;
+  Object.assign(runtime,{
+    config: getConfig(), providerRegistry:{getProvider:() => ({})}, providerRestrictionFor:() => null,
+    reviewOwnCommandRoute: (_id:string, pin?:{provider:string;model:string}) => {
+      const expected = endpointRevision;
+      return { label: pin ? pin.provider + " / " + pin.model : "ordinary route", recheck() {
+        if (expected !== endpointRevision) throw new Error("Model route changed. Preview the command again.");
+      } };
+    },
+  });
+  Object.assign(runtime.sessionStore,{loadHeadlessResume:() => stored});
+  const base = registryConfig.resolveLlmConfig(getConfig());
+  const provider = {...base.providers[0]!,id:"fixture",kind:"openai" as const,defaultChatModel:"first",baseUrl:"https://fixture.invalid",
+    userModels:[{id:"second"}]};
+  const cfg = vi.spyOn(registryConfig,"resolveLlmConfig").mockReturnValue({...base,providers:[provider]});
+  const origin = vi.spyOn(operator,"isVerifiedOperatorProcess").mockReturnValue(true);
+  try {
+    mkdirSync(join(workingDir,".atomic-agent/rules"),{recursive:true});
+    writeFileSync(join(workingDir,".atomic-agent/rules/prose.md"),"---\npaths: '*.txt'\n---\nReviewed fixture rule.");
+    writeFileSync(join(workingDir,"note.txt"),"fixture");
+    const bus = makeTuiEventBus();
+    const messages:string[] = [];
+    bus.subscribe(action => { if (action.type === "system_message") messages.push(action.text); });
+    const app = new ChatOrchestrator(runtime,bus,{maxSteps:1,llamaUrl:"http://127.0.0.1:8080",readGateFacts:cloudGateFacts});
+    Object.assign(app,{session:stored,runMode:{current:() => ({effective:"cloud"})}});
+    const submit = (text:string, scope: Parameters<ChatOrchestrator["submitReviewedCommand"]>[1]) => app.submitReviewedCommand(text,scope);
+    const preview = async (label:string) => {
+      await app.skills.reviewOwnCommand("--rule .atomic-agent/rules/prose.md -- Review @note.txt",submit);
+      const message = messages.at(-1)!;
+      expect(message).toContain(label);
+      expect(message).toContain("Reviewed fixture rule.");
+      return message.match(/confirm ([a-f0-9]{32})/)![1]!;
+    };
+    const choose = (model:string) => app.selectCloudFavorite(stored.id,stored.birthId!,{provider:"fixture",model});
+    const first = await preview("ordinary route");
+    expect(choose("first")).toBeNull();
+    await app.skills.reviewOwnCommand("confirm " + first,submit);
+    expect(seen).toHaveLength(0);
+    expect(messages.at(-1)).toContain("Favorite selection changed");
+    const second = await preview("fixture / first");
+    expect(choose("second")).toBeNull();
+    await app.skills.reviewOwnCommand("confirm " + second,submit);
+    expect(seen).toHaveLength(0);
+    const busy = await preview("fixture / second");
+    const backlog = ["earlier queued fixture"];
+    Object.assign(app,{queue:backlog});
+    await app.skills.reviewOwnCommand("confirm " + busy,submit);
+    expect(seen).toHaveLength(0);
+    expect(backlog).toEqual(["earlier queued fixture"]);
+    backlog.length = 0;
+    const third = await preview("fixture / second");
+    await app.skills.reviewOwnCommand("confirm " + third,submit);
+    expect(seen).toHaveLength(1);
+    const queued = seen[0]!;
+    expect(queued).toMatchObject({providerId:"fixture",model:"second",skipAuxiliaryModelCalls:true,reviewedPathRule:{attached:true}});
+    expect(queued.admitPublicSession?.(stored)).toBe(true);
+    expect(queued.admitPublicSession?.({...stored,birthId:"different"})).toBe(false);
+    expect(queued.admitPublicSession?.({...stored,id:"different"})).toBe(false);
+    expect(queued.reviewedPathRule?.recheck).not.toThrow();
+    endpointRevision++;
+    expect(() => queued.admitPublicSession?.(stored)).toThrow(/route changed/i);
+    expect(queued.reviewedPathRule?.recheck).toThrow(/route changed/i);
+    ready.resolve();
+    await ready.promise;
+  } finally { ready.resolve(); origin.mockRestore(); cfg.mockRestore(); rmSync(workingDir,{recursive:true,force:true}); }
+});

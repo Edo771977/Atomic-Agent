@@ -1382,7 +1382,8 @@ export async function createAgentRuntime(
     // ATO-1082: Privacy Shield's live switch and "masked N" counter.
     privacyShield: createPrivacyShieldControl(),
     mcpManager,
-    reviewOwnCommandRoute: sessionId => captureOwnCommandRoute(() => ({
+    reviewOwnCommandRoute: (sessionId, favorite) => captureOwnCommandRoute(() => ({
+      ...(favorite && {favorite}),
       config: getConfig(), registry: providerRegistry, candidates: currentFallbackChain().chain,
       standing: fallbackChain.standingOverrideFor(sessionId),
       policy: sessionPolicyStamp(sessionProviderPolicy, loadSessionPolicySubject, sessionId),

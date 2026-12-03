@@ -545,7 +545,7 @@ export interface AgentRuntime {
    */
   readonly providerRegistry: ProviderRegistry;
   /** In-memory TUI review of the logical text route. Never authorizes a provider or a network send. */
-  readonly reviewOwnCommandRoute?: (sessionId: string) => { label: string; recheck(): void };
+  readonly reviewOwnCommandRoute?: (sessionId: string, favorite?: {provider: string; model: string}) => { label: string; recheck(): void };
   readonly capabilities: CapabilitiesSummary;
   readonly skillCatalog: readonly SkillCatalogEntry[];
   /**
@@ -635,6 +635,8 @@ export interface AgentRuntime {
       /** Fail closed if a resumed public chat is missing or private when the turn lock is acquired. */
       requirePublicSession?: boolean;
       /** Host-owned, narrowing check against the fresh public session after the FIFO grants ownership. */
+      /** The confirmed text destination covers the main turn only. */
+      skipAuxiliaryModelCalls?: true;
       reviewedPathRule?: import("../session/reviewed-path-rule.js").ReviewedPathRule;
       admitPublicSession?: (fresh: SessionState) => boolean;
       providerId?: string;

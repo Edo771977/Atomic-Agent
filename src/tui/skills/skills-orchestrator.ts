@@ -62,6 +62,7 @@ import { readUserConfigFileSync } from "../../config/config-file.js";
 
 export interface SkillsOrchestratorOptions {
   currentSession?: () => SessionState | null;
+  reviewRoute?: (id: string) => ReturnType<NonNullable<AgentRuntime["reviewOwnCommandRoute"]>> | undefined;
   /** Refresh cadence for the skills list. Defaults to 5_000 ms. */
   refreshIntervalMs?: number;
 }
@@ -96,6 +97,7 @@ export class SkillsOrchestrator {
     expiresAt: number;
     command: Extract<LearnCommand, { kind: "approve" }>;
   };
+  private readonly reviewRoute: NonNullable<SkillsOrchestratorOptions["reviewRoute"]>;
   private readonly currentSession: () => SessionState | null;
   private refreshTimer: NodeJS.Timeout | null = null;
   private readonly refreshIntervalMs: number;
@@ -128,6 +130,7 @@ export class SkillsOrchestrator {
   ) {
     this.refreshIntervalMs =
       options.refreshIntervalMs ?? DEFAULT_REFRESH_INTERVAL_MS;
+    this.reviewRoute = options.reviewRoute ?? (id => runtime.reviewOwnCommandRoute?.(id));
     this.currentSession = options.currentSession ?? (() => null);
   }
 
@@ -211,7 +214,7 @@ export class SkillsOrchestrator {
       const checkText = (text: string) => {
         if (maskSecrets(text, runtimeKnownSecrets(getConfig())) !== text) throw new Error("The command contains protected text.");
       };
-      const route = this.runtime.reviewOwnCommandRoute?.(scope.session);
+      const route = this.reviewRoute(scope.session);
       if (!route) throw new Error("The current model route cannot be reviewed.");
       assertVisibleCommandText(route.label);
       if (route.label.includes("\n") || Buffer.byteLength(route.label) > 1024) throw new Error("The current model route cannot be displayed.");

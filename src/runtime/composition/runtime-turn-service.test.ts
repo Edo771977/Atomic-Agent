@@ -1022,6 +1022,49 @@ describe("runtime turn ownership recipes", () => {
     expect(capture.mock.calls[0]![2]).not.toHaveProperty("fallbackCalls");
   });
 
+  it("keeps auxiliary model calls outside a favorite's reviewed submission", async () => {
+    fixture.config.agent.nameSessions = true;
+    const local = resolveLlmConfig(fixture.config).providers[0]!;
+    fixture.config.llm = {
+      activeTextProvider:"cloud",activeEmbeddingProvider:"local-llama-embed",toolTransport:"auto",
+      providers:[local,{id:"cloud",kind:"openai-compatible",baseUrl:"https://fixture.invalid",apiKey:"k",
+        defaultChatModel:"default-model",userModels:[{id:"approved-model"}]}],
+    } as never;
+    const registry = fixture.providers.providerRegistry;
+    await registry.mergeProvidersFromConfig(fixture.config,{config:fixture.config,logger:fixture.deps.logger} as never);
+    await registry.swapActive("cloud");
+    const complete = vi.fn(async () => completion("Generated title"));
+    fixture.deps.execution.llmComplete = complete;
+    const service = createRuntimeTurnService(fixture.config, fixture.deps);
+    const fresh = session("approved-favorite");
+    Object.assign(fixture.sessionStore,{loadHeadlessResume: () => fresh});
+    let revision = 1;
+    const reviewed = (expected:number) => {
+      const recheck = () => { if (expected !== revision) throw new Error("reviewed route changed"); };
+      return {origin:"tui" as const,providerId:"cloud",model:"approved-model",skipAuxiliaryModelCalls:true as const,
+        admitPublicSession:(state:SessionState) => { recheck(); return state.birthId === fresh.birthId; },
+        reviewedPathRule:{selection:{data:{source:"sample.md",patterns:["*.txt"],body:"Fixture rule."},matches:() => true},
+          attached:true,recheck}};
+    };
+    const gate = deferred<void>();
+    const ahead = fixture.turnController.enqueue({ sessionId:fresh.id,origin:"http",run:() => gate.promise });
+    const pending = service.runTurn(fresh,"reviewed fixture",reviewed(1));
+    revision = 2;
+    gate.resolve();
+    await ahead;
+    await expect(pending).rejects.toThrow("reviewed route changed");
+    expect(fixture.loop.runTurn).not.toHaveBeenCalled();
+    const { reviewedRuleTail } = await import("../../session/reviewed-path-rule.js");
+    fixture.loop.runTurn.mockImplementationOnce(async (state, options) => {
+      expect(options).toMatchObject({providerId:"cloud",model:"approved-model"});
+      expect(reviewedRuleTail(state,8192)).toContain("Fixture rule.");
+      return result(state, options);
+    });
+    await service.runTurn(fresh,"reviewed fixture",reviewed(2));
+    expect(fixture.loop.runTurn).toHaveBeenCalledTimes(1);
+    expect(complete).not.toHaveBeenCalled();
+  });
+
   it("late naming rereads stored state and respects an operator's first title", async () => {
     vi.useFakeTimers(); fixture.config.agent.nameSessions = true;
     const gate = deferred<CompletionResult>();

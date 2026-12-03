@@ -742,6 +742,7 @@ export function createRuntimeTurnService(
       /** What the turn's progress marker records beyond the message (ATO-1109). */
       checkpoint?: TurnCheckpointOptions;
       /** Where the turn came in; picks the reply's `### answer-style`. */
+      skipAuxiliaryModelCalls?: true;
       origin?: TurnOrigin;
       requestedByToken?: string;
       /**
@@ -1123,7 +1124,7 @@ export function createRuntimeTurnService(
         // turn answers within its budget.
         const turnProvider = resolveModelMode(modelModePolicy, runOptions.providerId ?? turnPrimary ?? turnRoute.main.providerId, runOptions.model);
         const activeProvider = resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig()), resolveActiveModelName));
-        const sameProvider = sameSideCallProvider(turnProvider, activeProvider);
+        const sameProvider = !runOptions.skipAuxiliaryModelCalls && sameSideCallProvider(turnProvider, activeProvider);
         // Never for an incognito chat (ATO-586): no list shows its name,
         // and the late title save would write back a row its close deleted.
         if (
@@ -1140,7 +1141,7 @@ export function createRuntimeTurnService(
         }
         // Self-learning (ATO-67): same contract, gated on the turn's
         // length, origin and ending inside the reviewer.
-        if (deps.experienceReview?.maybeReview(finished, {
+        if (!runOptions.skipAuxiliaryModelCalls && deps.experienceReview?.maybeReview(finished, {
           result,
           turnProvider,
           origin: runOptions.origin,
@@ -1307,6 +1308,7 @@ export function createRuntimeTurnService(
       maxSteps?: number;
       signal?: AbortSignal;
       eventHook?: TurnEventHook;
+      skipAuxiliaryModelCalls?: true;
       origin?: TurnOrigin;
       requestedByToken?: string;
       requirePublicSession?: boolean;

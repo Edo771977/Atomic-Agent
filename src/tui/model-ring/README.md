@@ -31,3 +31,9 @@ the model of a shared daemon. The favorites path starts no backend, changes
 no global provider settings and initiates no OAuth or CLI sign-in. Local
 entries in a shared list remain readable for compatibility and are skipped
 by the shortcut. Ctrl+R, Esc and the Ctrl+G menu leader retain their uses.
+
+An individual command or path-rule preview names a staged favorite at its
+selected model and endpoint. Selecting or consuming a different reservation
+invalidates the preview. Confirmation checks the destination again under the
+session FIFO. Optional naming, next-step and experience-review calls use their
+own model configuration and are skipped for a reviewed favorite turn.
