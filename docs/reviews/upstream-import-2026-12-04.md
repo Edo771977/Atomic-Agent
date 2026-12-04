@@ -699,7 +699,7 @@ La nuova esecuzione combinata di scheduler, runtime, tasks, LLM, memory e manife
 | [#450](https://github.com/Edo771977/Atomic-Agent/pull/450) | Normale | W28.3a/#2097. Consigli locali nel catalogo e nel pannello dopo W28.3/#1858. Il port completo richiede anche impostazioni, routing e provenienza dei metadati remoti. |
 | [#451](https://github.com/Edo771977/Atomic-Agent/pull/451) | Sensibile | W20.2/#1938. Offerte, nascita della sessione e richiesta nei bridge Discord, Slack e Teams già presenti in #426. |
 
-Le proposte sono revisionabili direttamente contro la base comune. Le suite mirate e i quattro controlli statici sono riportati nelle rispettive descrizioni.
+Su 21 coppie di branch, git merge-tree trova tre conflitti esclusivamente documentali. Nella #446 conservare le decisioni adiacenti del triage per #1600 (#445), #1622 e #1703 (#448). Fra #446 e #450 conservare entrambi i paragrafi aggiunti a fork-differences.md. I file di codice e il manifest Windows si combinano automaticamente. Le suite mirate e i quattro controlli statici sono riportati nelle rispettive descrizioni.
 
 ### Prerequisiti e scelte per la ripresa
 
