@@ -33,8 +33,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: In the terminal run `atag --version`. In the desktop app, the Report an Issue button adds it for you.
-      placeholder: "Desktop 0.0.11 or v0.10.0"
+      description: Paste the output of `atag --version`, or the Git commit if running from source.
     validations:
       required: true
   - type: input
