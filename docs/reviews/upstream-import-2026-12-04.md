@@ -515,7 +515,7 @@ Una riga riunisce i commit non identici di ogni PR. Le triplette indicano presen
 | 2123 | 0/0/1 | 0/0/1 | riservati: #307/#320. Nessun -x/patch equivalente w11. **W7.4a**. Dopo #1910 e W7.3a: B1 deterministica superiore, reviewer sotto policy/offline/Privacy Shield, nessun allow su errore o da child. L…. `docs/user/security-rules.md` |
 | 2124 | 0/0/1 | 0/0/1 | decisione: logbook. Solo provenienza della review cap 50 app. W30.2c tratta rifiuto anziché troncamento; nessuna seconda assegnazione, UI Desktop o nuovo consenso implicito. `src/http/README.md` |
 | 2125 | 0/0/1 | 0/0/1 | Nessun -x/patch equivalente w11. **W22.1e**. Dopo W22.1d: mostrare solo canale effettivamente abilitato, identità/config protette e nessun collegamento child o promessa di API…. `src/channels/linear/README.md` |
-| 2127 | 0/0/1 | 0/0/1 | Nessun -x/patch equivalente w11. **W37.3**. Prerequisito di attivazione W37.1: stesso inventario path reali/protetti e budget su entrambe le strade, no fallback che aggira rea…. `src/tui/file-mentions/README.md` |
+| 2127 | 0/0/1 | 0/0/1 | decisione: mentions. Nessun -x/patch equivalente w11. **W37.3**. Prerequisito di attivazione W37.1: stesso inventario path reali/protetti e budget su entrambe le strade, no fallback che aggira rea…. `src/tui/file-mentions/README.md` |
 | 2129 | 0/0/2 | 0/0/2 | decisione: mentions. Nessun -x/patch equivalente w11. **W37.4**. Dopo W33.2, prerequisito di W37.1: non fotografare una sola volta le radici, filtrare alias/junction/cwd omessa e inventari del for…. `src/mentions/README.md` |
 | 2130 | 0/0/4 | 0/0/4 | riservati: #334. Nessun -x/patch equivalente w11. **W22.2e**. Dopo W22.2d e W33.4: formato da magic completo, byte/entry/depth/cancel bounded e path reali prima dei reader, blocco prudente sug…. `src/tools/README.md` |
 | 2131 | 0/0/1 | 0/0/1 | riservati: #334. 1/1 con provenienza o albero invariato. **W33.4 portata** con provenienza -x dopo W33.2 e W33.3. Verificati stringa/array/trim e percorso effettivamente aperto, input protetti, outside-folder, stato e guest prima de…. `src/tools/read-scope/reply-attachments.test.ts` |
@@ -543,6 +543,7 @@ Una riga riunisce i commit non identici di ogni PR. Le triplette indicano presen
 | `44b9ddd2e3` | 1675 | Screen capture introduce processi host e una nuova superficie di acquisizione. Richiede il gruppo sicurezza e verifiche su piattaforme reali. |
 | `ad4080f058` | 1688 | La separazione delle credenziali tra account Composio è rinviata in #262. |
 | `046e038228` | 1703 | Imporrebbe la politica di aggiornamento dell’originale e sospenderebbe la distribuzione Windows del fork. |
+| `58ced8698d` | 1704 | Area esclusiva telephony. Vedi [Da decidere](#da-decidere). |
 | `262c5d6522` | 1733 | Cambia delega e filtri degli strumenti dei worker. Confrontare con C1 e l’ammissione dei processi del fork. |
 | `43ed53606c` | 1733 | Cambia delega e filtri degli strumenti dei worker. Confrontare con C1 e l’ammissione dei processi del fork. |
 | `eb55ac178e` | 1569 | La rotta approvazioni del fork chiama già flushHeaders. Nel port parziale verificare separatamente il momento di apertura degli altri flussi. |
