@@ -1,0 +1,3 @@
+# Keep blank issues on: the desktop "Report an Issue" button opens
+# issues/new?title=...&body=... and that link must keep working.
+blank_issues_enabled: true
