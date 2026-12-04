@@ -480,6 +480,7 @@ export const supplementalFiles = [
   'src/agent/progress/test-command-key.test.ts',
   'src/import/handoff/handoff-source.test.ts',
   'scripts/run-windows-core-tests.test.ts',
+  'scripts/upstream-import-status.test.ts',
   'scripts/w51b-review-parity-doc.test.ts',
   'scripts/e2e-artifacts.test.ts',
   'scripts/self-host-template.test.ts',

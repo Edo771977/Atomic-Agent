@@ -24,6 +24,7 @@
     "node": ">=25.7.0"
   },
   "scripts": {
+    "upstream:status": "node scripts/upstream-import-status.mjs",
     "build": "tsc -p tsconfig.json && node scripts/copy-starter-skills.mjs",
     "build:watch": "tsc -p tsconfig.json --watch",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
