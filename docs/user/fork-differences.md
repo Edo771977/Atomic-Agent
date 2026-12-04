@@ -518,3 +518,5 @@ W34.2 adds per-role model pins and the `/runmode roles` and `/runmode role` comm
 Fusion W34.1 records bounded write/edit observations across workers, split children and judge retries. The local report uses project-relative paths and omits the list for private runs. A resumed row can recover counts for the same session birth and project. Only files actually applied by a workspace merge contribute to that workspace’s report. Candidate acceptance and publication have separate receipts. [Port coverage and verification](../reviews/w341-fusion-file-observations.md).
 
 I comandi personali W9.1 richiedono la conferma individuale di un messaggio già composto nella TUI. Il profilo ha priorità sul progetto. [Uso e limiti](../../src/plugins/docs/user-commands.md).
+
+The provider wizard and both live chat pickers hide speech, transcription and guard entries returned by compatible discovery endpoints. Manually entered and configured choices remain available. [Provider UI](../../src/tui/providers/README.md)

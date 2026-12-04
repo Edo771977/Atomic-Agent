@@ -266,7 +266,7 @@ Ondate:
 | [#1621](https://github.com/AtomicBot-ai/atomic-agent/pull/1621) | 1 | Windows on ARM: point at Foundry Local and LM Studio when local models are  | Importato con cherry-pick -x in [#227](https://github.com/Edo771977/Atomic-Agent/pull/227). |
 | [#1643](https://github.com/AtomicBot-ai/atomic-agent/pull/1643) | 1 | Fusion: real task cap in the delegate description, no dash in the two-provi | Gia equivalente su main: cap 16 e frase senza em dash; conservata la descrizione estesa del fork. |
 | [#1652](https://github.com/AtomicBot-ai/atomic-agent/pull/1652) | 3 | Fusion: a local worker sees the skills of the folder the session moved to ( | Importato con cherry-pick -x in [#224](https://github.com/Edo771977/Atomic-Agent/pull/224). Preservati gate di fiducia, vincoli, lesson gate e richiesta completa del worker. |
-| [#1660](https://github.com/AtomicBot-ai/atomic-agent/pull/1660) | 2 | TUI: offer /runmode on the start page (ATO-1640) | Importato con cherry-pick -x in [#225](https://github.com/Edo771977/Atomic-Agent/pull/225). |
+| [#1660](https://github.com/AtomicBot-ai/atomic-agent/pull/1660) | 2 | TUI: offer /runmode on the start page (ATO-1640) | Importato con cherry-pick -x in [#225](https://github.com/Edo771977/Atomic-Agent/pull/225). Verificato il comando /runmode nella tabella della pagina iniziale di splash-fit.ts. |
 | [#1662](https://github.com/AtomicBot-ai/atomic-agent/pull/1662) | 1 | Describe the 71 settings keys that had no description (ATO-1505) | Gia equivalente su main: tutte le 71 chiavi completate da upstream hanno gia una descrizione non vuota nella tabella generata del fork; preservate le formulazioni del fork. |
 | [#1667](https://github.com/AtomicBot-ai/atomic-agent/pull/1667) | 1 | TUI: show how far a local model has read the prompt (ATO-1001) | Importato con cherry-pick -x in [#225](https://github.com/Edo771977/Atomic-Agent/pull/225). Eventi del fork conservati; fixture completata con batchIndex e batchSize. |
 | [#1678](https://github.com/AtomicBot-ai/atomic-agent/pull/1678) | 1 | TUI: /think sets the reasoning level of the next turns (ATO-490) | Importato con cherry-pick -x in [#225](https://github.com/Edo771977/Atomic-Agent/pull/225). Conferme /learn del fork conservate; test aggiunto. |
@@ -1359,3 +1359,9 @@ git ls-tree -r --name-only 595bfbb61 -- src/logbook src/cli/logbook-command.ts
 La sorgente `3483f04a366470b7eb7b0c7191a242c11f9545be` è portata con `-x` in `50ddf4197491d754497adc9a8ae9304ccad50a0a`. Conta come una sorgente successiva al lotto w11 e resta fuori dalle 774 storiche. #1985 resta una sorgente storica distinta. [Upstream #2149](https://github.com/AtomicBot-ai/atomic-agent/pull/2149)
 
 Il filtro si applica ai soli ID restituiti dal provider durante `models search --refresh`. Usa le convenzioni dei nomi per escludere modelli come embedding, reranker, audio e classificatori. Il catalogo selezionato e `userModels` conservano le voci configurate. Il refresh resta esplicito, con le richieste, i controlli di egress e la gestione dei fallimenti già esistenti. La prova inerte usa un endpoint riservato e una lista sintetica e verifica che la ricerca senza refresh non chiami il transport.
+
+### Cataloghi della TUI (upstream #2154)
+
+La patch `958306fa602effa2d327886bb5c84e2ce391ef09` estende il filtro di #2149 alle liste compatibili scoperte dalla TUI. Il port mantiene il percorso nativo dei provider del fork. [Upstream #2154](https://github.com/AtomicBot-ai/atomic-agent/pull/2154)
+
+La PR upstream #2153 trova una correzione equivalente sul fork in #438. Le fixture di ordinamento della rail hanno date e orologio espliciti in `f9989690e` ed `e240f87e4`. [Upstream #2153](https://github.com/AtomicBot-ai/atomic-agent/pull/2153)

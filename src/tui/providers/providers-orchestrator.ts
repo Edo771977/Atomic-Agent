@@ -35,6 +35,7 @@ import {
   fetchAnthropicModels,
   isNativeAnthropicEntry,
 } from "../../llm/provider/anthropic/anthropic-models.js";
+import { isNonChatModelId } from "../../cli/models-search-command.js";
 import { OPENAI_COMPAT_DEFAULT_BASE_URL } from "./providers-model-options.js";
 import { presetForNativeKind } from "./provider-presets.js";
 import { isProvidersAction } from "./providers-actions.js";
@@ -167,7 +168,7 @@ export class ProvidersOrchestrator {
       // discovery authenticates exactly the way chat turns will.
       const models = listsNatively(provider, fileEntry)
         ? await fetchAnthropicModels(apiKey, fileEntry ?? provider)
-        : await fetchOpenAiCompatModels(baseUrl, apiKey, fileEntry);
+        : chatModelIds(await fetchOpenAiCompatModels(baseUrl, apiKey, fileEntry));
       this.bus.emit({
         type: "providers_chat_model_picker_loaded",
         generation,
@@ -225,7 +226,7 @@ export class ProvidersOrchestrator {
           ? await fetchGeminiModels(apiKey)
           : listsNatively(provider, fileEntry)
             ? await fetchAnthropicModels(apiKey, fileEntry ?? provider)
-            : await fetchOpenAiCompatModels(baseUrl, apiKey, fileEntry);
+            : chatModelIds(await fetchOpenAiCompatModels(baseUrl, apiKey, fileEntry));
       this.bus.emit({
         type: "providers_inline_models_loaded",
         providerId: id,
@@ -744,4 +745,13 @@ function listChatModelOptionsForEntry(
   if (entry.defaultChatModel) out.add(entry.defaultChatModel);
   if (entry.model) out.add(entry.model);
   return [...out];
+}
+
+/**
+ * A fetched `/v1/models` list without the ids the chat route cannot use
+ * (speech, transcription, guard models). Live lists only: a model the
+ * operator configured stays on its own row.
+ */
+function chatModelIds(ids: readonly string[]): readonly string[] {
+  return ids.filter((id) => !isNonChatModelId(id));
 }
