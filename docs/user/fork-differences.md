@@ -522,3 +522,4 @@ I comandi personali W9.1 richiedono la conferma individuale di un messaggio già
 The provider wizard and both live chat pickers hide speech, transcription and guard entries returned by compatible discovery endpoints. Manually entered and configured choices remain available. [Provider UI](../../src/tui/providers/README.md)
 
 W28.3a adds read-only temperature guidance to the local model detail screen. [Catalog recommendations](../../src/local-llm/catalog/README.md)
+Product analytics events carry the normalized desktop, terminal UI or CLI surface even when install dimensions are unavailable. [Analytics and opt-out](../../src/analytics/README.md)

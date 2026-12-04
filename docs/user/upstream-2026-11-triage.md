@@ -356,7 +356,7 @@ Ondate:
 | --- | --- | --- | --- |
 | [#1598](https://github.com/AtomicBot-ai/atomic-agent/pull/1598) | 1 | release.sh: bump only the version fields, keep the lock's Linux libc fields | Lotto codex/upstream-clean-dec04, eddff23e7. Il bump conserva i metadati del lockfile. |
 | [#1600](https://github.com/AtomicBot-ai/atomic-agent/pull/1600) | 1 | ATO-1007: update_checked event for the share of installs on the latest vers | Rinviata. check-app-update.ts confronta per default AtomicBot-ai/atomic-agent. Prima distinguere il canale/versione del fork nel risultato verificato; solo allora proiettare update_checked dopo un controllo riuscito e con telemetria abilitata. |
-| [#1622](https://github.com/AtomicBot-ai/atomic-agent/pull/1622) | 1 | ATO-1603: stamp surface on every analytics event | Valutare |
+| [#1622](https://github.com/AtomicBot-ai/atomic-agent/pull/1622) | 1 | ATO-1603: stamp surface on every analytics event | Port proposto: surface normalizzata su ogni evento, inclusi i client senza dimensioni. Restano i controlli offline e opt-out. |
 | [#1703](https://github.com/AtomicBot-ai/atomic-agent/pull/1703) | 1 | Release: ship the update policy with every release, 0.3.x and 0.5.x broken; | Rinviata alla decisione del proprietario. La patch pubblica update-policy.json nelle release e modifica la distribuzione Scoop/winget. Definire prima versioni supportate e canali del fork. Nessuna modifica ai workflow di pubblicazione. |
 
 ### Ondata A2: rami recenti non ancora in `main` upstream
