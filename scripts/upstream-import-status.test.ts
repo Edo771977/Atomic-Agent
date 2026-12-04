@@ -47,3 +47,27 @@ it("classifies independent picks against one fork tree without changing the chec
     expect(snapshot()).toEqual(before);
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 }, 60_000);
+
+it("fetches a local upstream without rewriting locally configured branch destinations", () => {
+  const cwd = mkdtempSync(join(tmpdir(), "upstream-fetch-"));
+  const upstream = join(cwd, "remote.git");
+  const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  try {
+    git("init", "-qb", "main");
+    git("config", "user.email", "fixture@example.invalid");
+    git("config", "user.name", "Fixture");
+    git("commit", "--allow-empty", "-qm", "base");
+    git("clone", "--bare", ".", upstream);
+    const expected = git("rev-parse", "main");
+    git("commit", "--allow-empty", "-qm", "local only");
+    git("switch", "-qc", "work");
+    git("remote", "add", "upstream", upstream);
+    git("config", "--add", "remote.upstream.fetch", "+refs/heads/main:refs/heads/main");
+    const heads = git("show-ref", "--heads");
+    const cli = fileURLToPath(new URL("./upstream-import-status.mjs", import.meta.url));
+    const report = JSON.parse(execFileSync(process.execPath, [cli, "--fork-ref", "work"], { cwd, encoding: "utf8" }));
+    expect(report.upstream).toBe(expected);
+    expect(git("rev-parse", "refs/remotes/upstream/main")).toBe(expected);
+    expect(git("show-ref", "--heads")).toBe(heads);
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
+}, 60_000);

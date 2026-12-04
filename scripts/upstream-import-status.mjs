@@ -19,7 +19,7 @@ const resolve = ref => git("rev-parse", "--verify", "--end-of-options", ref + "^
 const remotes = git("remote").split(/\r?\n/);
 if (remotes.includes("upstream")) {
   // An explicit destination updates only the remote-tracking ref, even with custom fetch refspecs.
-  git("fetch", "--no-tags", "--no-write-fetch-head", "upstream", "+refs/heads/main:refs/remotes/upstream/main");
+  git("fetch", "--refmap=", "--no-tags", "--no-write-fetch-head", "upstream", "+refs/heads/main:refs/remotes/upstream/main");
 } else if (!values["upstream-ref"]) throw new Error("Provide --upstream-ref when the upstream remote is absent");
 const upstream = resolve(values["upstream-ref"] ?? "refs/remotes/upstream/main");
 const fork = resolve(values["fork-ref"]);
