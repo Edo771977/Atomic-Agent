@@ -487,6 +487,7 @@ export const supplementalFiles = [
   'scripts/self-host-template.test.ts',
   'scripts/self-host-fork.test.ts',
   'scripts/contributor-forms.test.ts',
+  'src/analytics/analytics-surface.test.ts',
   'src/tasks/task-store-open-failure.test.ts',
   'src/tasks/task-store.test.ts',
   'src/tasks/task-board.test.ts',
@@ -580,6 +581,7 @@ export const supplementalFiles = [
   'scripts/bump-version.test.ts',
   // Issue #106: the memory sampler's Windows path (one PowerShell loop, taskkill /T).
   'scripts/sample-run-memory.test.ts',
+  'src/local-llm/catalog/catalog-sampling.test.ts',
   'src/local-llm/core/core-detached-handles.test.ts',
 ];
 /**

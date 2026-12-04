@@ -4,6 +4,15 @@
  * icon fields.
  */
 
+import {
+  GEMMA_4_SAMPLING,
+  MUSE_GLIMMER_SAMPLING,
+  NEMOTRON_35_SAMPLING,
+  QWEN_35_SMALL_SAMPLING,
+  QWEN_SAMPLING,
+} from "./catalog-sampling.js";
+import type { LocalModelSampling } from "./catalog-sampling.js";
+
 export type CuratedLocalModelId =
   | "qwen-3.5-2b"
   | "qwen-3.5-4b"
@@ -193,6 +202,8 @@ export interface LocalModelDef {
    * `vision.describe` tool registration. Required when `mmprojUrl` is set.
    */
   supportsVision: boolean;
+  /** Published recommendation; displaying it does not change request settings. */
+  sampling?: LocalModelSampling;
   /** HTTP URL of the mmproj GGUF projector file. Set iff `supportsVision`. */
   mmprojUrl?: string;
   /** On-disk filename for the projector. Set iff `supportsVision`. */
@@ -204,6 +215,7 @@ export interface LocalModelDef {
 export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
   {
     id: "gemma-4-e4b",
+    sampling: GEMMA_4_SAMPLING,
     name: "Gemma 4 E4B QAT GGUF",
     filename: "gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf",
     huggingFaceUrl:
@@ -225,6 +237,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
   },
   {
     id: "gemma-4-12b",
+    sampling: GEMMA_4_SAMPLING,
     name: "Gemma 4 12B QAT GGUF",
     filename: "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf",
     huggingFaceUrl:
@@ -250,6 +263,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
   },
   {
     id: "gemma-4-26b-a4b",
+    sampling: GEMMA_4_SAMPLING,
     name: "Gemma 4 26B-A4B QAT GGUF",
     filename: "gemma-4-26B-A4B-it-qat-UD-Q4_K_XL.gguf",
     huggingFaceUrl:
@@ -272,6 +286,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
   },
   {
     id: "gemma-4-31b",
+    sampling: GEMMA_4_SAMPLING,
     name: "Gemma 4 31B QAT GGUF",
     filename: "gemma-4-31B-it-qat-UD-Q4_K_XL.gguf",
     huggingFaceUrl:
@@ -298,6 +313,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
   },
   {
     id: "qwen-3.8-27b",
+    sampling: QWEN_SAMPLING,
     name: "Qwen 3.8 27B GGUF",
     filename: "Qwen3.8-27B-UD-Q4_K_XL.gguf",
     huggingFaceUrl:
@@ -320,6 +336,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
   },
   {
     id: "qwen-3.6-27b",
+    sampling: QWEN_SAMPLING,
     name: "Qwen 3.6 27B GGUF",
     filename: "Qwen3.6-27B-UD-Q4_K_XL.gguf",
     huggingFaceUrl:
@@ -341,6 +358,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
   },
   {
     id: "qwen-3.6-35b-a3b",
+    sampling: QWEN_SAMPLING,
     name: "Qwen 3.6 35B-A3B GGUF",
     filename: "Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
     huggingFaceUrl:
@@ -370,6 +388,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
      recommendRank, the picker's recommendation is unchanged. */
   {
     id: "qwen-3.5-2b",
+    sampling: QWEN_35_SMALL_SAMPLING,
     name: "Qwen 3.5 2B GGUF",
     filename: "Qwen3.5-2B-UD-Q4_K_XL.gguf",
     huggingFaceUrl:
@@ -386,6 +405,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
   },
   {
     id: "qwen-3.5-4b",
+    sampling: QWEN_SAMPLING,
     name: "Qwen 3.5 4B GGUF",
     filename: "Qwen3.5-4B-Q4_K_M.gguf",
     huggingFaceUrl:
@@ -407,6 +427,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
   },
   {
     id: "qwen-3.5-9b",
+    sampling: QWEN_SAMPLING,
     name: "Qwen 3.5 9B GGUF",
     filename: "Qwen3.5-9B-Q4_K_M.gguf",
     huggingFaceUrl:
@@ -432,6 +453,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
   },
   {
     id: "qwen-3.5-35b",
+    sampling: QWEN_SAMPLING,
     name: "Qwen 3.5 35B-A3B GGUF",
     filename: "Qwen3.5-35B-A3B-Q4_K_M.gguf",
     huggingFaceUrl:
@@ -476,6 +498,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
   },
   {
     id: "nemotron-3.5-30b-a3b",
+    sampling: NEMOTRON_35_SAMPLING,
     name: "NVIDIA Nemotron 3.5 Lightning 30B-A3B GGUF",
     filename: "NVIDIA-Nemotron-3.5-Lightning-30B-A3B-AD-IQ4_NL.gguf",
     huggingFaceUrl:
@@ -493,6 +516,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
   },
   {
     id: "muse-glimmer-30b",
+    sampling: MUSE_GLIMMER_SAMPLING,
     name: "Meta Muse Glimmer 30B GGUF",
     filename: "Muse-Glimmer-30B-UD-Q4_K_XL.gguf",
     huggingFaceUrl:
@@ -530,6 +554,7 @@ export const LOCAL_MODELS_CATALOG: readonly LocalModelDef[] = [
     // GGUF that any llama-server loads — and the daemon has no
     // `--model-draft` wiring to use an MTP head anyway.
     id: "qwen-3.8-27b-uncensored",
+    sampling: QWEN_SAMPLING,
     // Spelt like the other Qwen entries ("Qwen 3.8 27B GGUF"); the
     // desktop picker uses the same name, description and note.
     name: "Qwen 3.8 27B Uncensored GGUF",
