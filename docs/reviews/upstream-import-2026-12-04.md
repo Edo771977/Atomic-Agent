@@ -719,7 +719,7 @@ Su 21 coppie di branch, git merge-tree trova tre conflitti esclusivamente docume
 
 ### Conteggio operativo delle PR upstream
 
-La tabella assegna ogni PR con almeno un commit sorgente nella storia confrontata a una sola coda. I commit diretti restano nel conteggio Git sopra. Sono incluse le PR di cui tutte le patch sono identiche. Per i casi non rivisti manualmente si tratta di una classificazione di lavoro. Si considerano prima equivalenza/provenienza integrale senza riserva documentata, poi percorsi riservati nelle patch residue, rinvii espliciti o aree esclusive, infine il piano. I port indicati come parziali rimangono in coda. La colonna proposta presuppone l’accettazione delle decisioni B, con W28.3a ancora parziale.
+La tabella assegna ogni PR con almeno un commit sorgente nella storia confrontata a una sola coda. I commit diretti restano nel conteggio Git sopra. Sono incluse le PR di cui tutte le patch sono identiche. Per i casi non rivisti manualmente si tratta di una classificazione di lavoro. Si considerano prima equivalenza/provenienza integrale senza riserva documentata, poi percorsi riservati nelle patch residue, rinvii espliciti o aree esclusive, infine il piano. Il conteggio grezzo delle PR con almeno una patch non identica su percorsi riservati è 115. La coda esclusiva ne contiene 59 dopo aver tenuto conto dei commit con provenienza e delle equivalenze documentate. I port indicati come parziali rimangono in coda. La colonna proposta presuppone l’accettazione delle decisioni B, con W28.3a ancora parziale.
 
 | Stato | Main | Dopo accettazione delle proposte |
 |---|---:|---:|
