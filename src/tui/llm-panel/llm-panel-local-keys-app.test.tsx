@@ -57,7 +57,7 @@ const ROWS: LocalModelRow[] = [
   },
 ];
 
-async function openLocalPane(overrides: Partial<TuiAppCallbacks>) {
+async function openLocalPane(overrides: Partial<TuiAppCallbacks>, rows = ROWS) {
   const callbacks: TuiAppCallbacks = {
     onApprovalDecision: () => {},
     onAbort: () => {},
@@ -75,7 +75,7 @@ async function openLocalPane(overrides: Partial<TuiAppCallbacks>) {
   bus.emit({ type: "tab_changed", tab: "models" });
   bus.emit({
     type: "local_models_snapshot_loaded",
-    rows: ROWS,
+    rows,
     backend: { currentTag: "v1", latestTag: "v1", updateAvailable: false },
     daemon: {
       running: false,
@@ -160,6 +160,18 @@ describe("LLM tab Local pane: model keys (#546)", () => {
     expect(onDevice).toHaveBeenCalledTimes(1);
     expect(onAutoUpdate).toHaveBeenCalledTimes(1);
     unmount();
+  });
+
+  it("shows catalog temperature recommendations in the model detail", async () => {
+    const row = ROWS[0]!;
+    const { lastFrame, stdin, unmount } = await openLocalPane({}, [{
+      ...row, def: { ...row.def, sampling: { thinking: { temperature: 1 }, noThinking: { temperature: 0.7 } } },
+    }]);
+    try {
+      stdin.write("i");
+      await settle();
+      expect(frameOf(lastFrame)).toContain("Card temperature: thinking 1 / off 0.7");
+    } finally { unmount(); }
   });
 
   it("i opens the model detail and Esc returns to the list, not to chat", async () => {

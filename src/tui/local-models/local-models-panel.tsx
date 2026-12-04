@@ -283,6 +283,8 @@ export function LocalModelDetail({
     panel.pull.modelId === row.id
       ? panel.pull
       : null;
+  const thinkingTemperature = m.sampling?.thinking?.temperature ?? m.sampling?.temperature;
+  const offTemperature = m.sampling?.noThinking?.temperature ?? m.sampling?.temperature;
   const enterHint = rowPull
     ? rowPull.totalBytes > 0
       ? `downloading… ${rowPull.percent}% · p pause · x cancel`
@@ -343,6 +345,11 @@ export function LocalModelDetail({
         <Text color={theme.colors.warnStrong}>
           Not enough VRAM — needs ~{estimateModelVramNeedGb(m).toFixed(1)} GB,
           GPU ~{panel.gpuBudgetGb.toFixed(1)} GB — may fail to load / crash
+        </Text>
+      ) : null}
+      {thinkingTemperature !== undefined && offTemperature !== undefined ? (
+        <Text color={theme.colors.muted}>
+          Card temperature: {thinkingTemperature === offTemperature ? thinkingTemperature : `thinking ${thinkingTemperature} / off ${offTemperature}`}
         </Text>
       ) : null}
       <Text color={theme.colors.muted}>{enterHint} · Esc back</Text>
