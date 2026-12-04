@@ -3,7 +3,7 @@
 Status: current
 Owner: scripts/
 
-`npm run --silent upstream:status` prints a JSON inventory relative to `origin/main`. Use `-- --format markdown` for the summary, or `-- --fork-ref <ref> --upstream-ref <ref>` for another pair of commits. When configured, the upstream remote is fetched into its remote-tracking ref. Each simulation compares one source commit against the same fork tree. A clean merge is evidence of textual compatibility only. Review the triage decision and path restrictions before picking. Counts by area include every area touched.
+`npm run --silent upstream:status` prints a JSON inventory relative to `origin/main`. Use `-- --format markdown` for the summary, or `-- --fork-ref <ref> --upstream-ref <ref>` for another pair of commits. An explicit upstream ref is resolved locally, including offline. Without that option the script fetches the configured upstream into its remote-tracking ref. Each simulation compares one source commit against the same fork tree. A clean merge is evidence of textual compatibility only. Review the triage decision and path restrictions before picking. Counts by area include every area touched.
 
 The native Windows core gate includes the registered-runner, process-probe, local consent and real CLI boundary regressions as whole-file critical checks. Linux's real subreaper/double-fork test runs in the Linux suite. [Runtime boundary contract](../src/cli/docs/tool-runtime-boundary.md).
 

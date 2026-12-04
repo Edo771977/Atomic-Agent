@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
-it("classifies independent picks against one fork tree without changing the checkout or branches", () => {
+it("classifies independent picks against an explicit offline ref without changing the checkout or branches", () => {
   const cwd = mkdtempSync(join(tmpdir(), "upstream-status-"));
   const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
   function commit(file: string, value: string, title: string) {
@@ -37,6 +37,7 @@ it("classifies independent picks against one fork tree without changing the chec
     git("switch", "-q", "main");
     writeFileSync(join(cwd, "dirty"), "keep");
     const snapshot = () => [git("status", "--porcelain"), git("show-ref", "--heads"), git("symbolic-ref", "HEAD")];
+    git("remote", "add", "upstream", join(cwd, "unavailable.git"));
     const before = snapshot();
     const cli = fileURLToPath(new URL("./upstream-import-status.mjs", import.meta.url));
     const output = execFileSync(process.execPath, [cli, "--fork-ref", "main", "--upstream-ref", "upstream-fixture"], { cwd, encoding: "utf8" });
