@@ -41,6 +41,7 @@ export const externalCriticalFiles = [
   'src/agent/step/step-batch-repair.test.ts',
   'src/error-reporting/grammar-failure-tag.test.ts',
   'src/error-reporting/upstream-reason-fingerprint.test.ts',
+  'src/error-reporting/upstream-error-param.test.ts',
   'src/error-reporting/subscription-cli-expected.test.ts',
   // W15.3a: launcher advice and both filtered runner environments.
   'src/llm/provider/subscription-cli/cli-launcher-failures.test.ts',
@@ -576,6 +577,7 @@ export const supplementalFiles = [
   // Issue #106: the run memory trace, written from both threads with one
   // append per line, and still sampled by its worker while the main loop spins.
   'src/cli/run-memory-trace.test.ts',
+  'scripts/bump-version.test.ts',
   // Issue #106: the memory sampler's Windows path (one PowerShell loop, taskkill /T).
   'scripts/sample-run-memory.test.ts',
   'src/local-llm/core/core-detached-handles.test.ts',
