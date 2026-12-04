@@ -580,6 +580,7 @@ export const supplementalFiles = [
   'scripts/bump-version.test.ts',
   // Issue #106: the memory sampler's Windows path (one PowerShell loop, taskkill /T).
   'scripts/sample-run-memory.test.ts',
+  'src/local-llm/catalog/catalog-sampling.test.ts',
   'src/local-llm/core/core-detached-handles.test.ts',
 ];
 /**

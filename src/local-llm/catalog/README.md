@@ -26,3 +26,5 @@ The root [chat-templates.ts](../chat-templates.ts) intentionally remains separat
 ## Validation
 
 Run `npx vitest run src/local-llm/catalog` and affected config custom-model/endpoint, LLM profile-manager/invariants, CLI model handlers and TUI onboarding/local-model selection seams. Adjacent suites cover curated definitions, references, endpoint rewrite, file-fit/choices and synthetic GGUF bounds/metadata; API/model-definition helpers have no separate individual suites. Use synthetic files and mocked network responses. No actual HF request, model download or hardware capacity validation is implied. Run `npm run lint`, `npm run typecheck:tests`, `npm run imports:check` and `npm run docs:check` after shared integration.
+
+Local model details show the temperature published on curated model cards, including separate thinking-on and thinking-off values where available. These catalog recommendations are informational and leave the effective sampling settings unchanged.
