@@ -70,7 +70,7 @@ describe("atag launch (ATO-2172)", () => {
     const parsed = parseLaunchArgs(["codex", "--model", "qwen", "--", "exec", "--json"]);
     expect(parsed).toMatchObject({ model: "qwen", printEnv: false, extraArgs: ["exec", "--json"] });
     expect(parseLaunchArgs(["nope"])).toEqual({ error: expect.stringContaining("unknown agent nope") });
-    expect(parseLaunchArgs([])).toEqual({ error: "missing agent name" });
+    expect(parseLaunchArgs([])).toMatchObject({ integration: null, printEnv: false, extraArgs: [] });
     expect(parseLaunchArgs(["claude", "--help"])).toBe("help");
   });
 

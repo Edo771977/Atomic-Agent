@@ -370,6 +370,8 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  // W15.4b: operator selection precedes all credential/server activity.
+  'src/cli/launch-bare.test.ts',
   // W15.4a: Windows preview and embedded credential boundaries.
   'src/cli/launch-print-env.test.ts',
   'src/approval/approval-gate-ask-every-level.test.ts',

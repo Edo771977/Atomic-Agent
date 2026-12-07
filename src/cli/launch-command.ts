@@ -25,6 +25,7 @@ import {
   type LaunchIntegration,
   type LaunchPlan,
 } from "./launch-integrations.js";
+import { launchChoices, pickLaunchIntegration } from "./launch-picker.js";
 import {
   findReusableServe,
   loopbackBaseUrl,
@@ -45,13 +46,15 @@ import { defaultPrintEnvShell, formatCommandLine, formatEnvLine, parsePrintEnvSh
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../error-reporting/secret-detector.js";
 
 export const LAUNCH_HELP = [
-  "Usage: atomic-agent launch <agent> [--model <id>] [--print-env] [-- <agent args>]",
+  "Usage: atomic-agent launch [<agent>] [--model <id>] [--print-env] [-- <agent args>]",
   "",
   "Start another coding CLI on Atomic Agent: it talks to `atag serve` on this machine",
   "(reused when one already runs in this folder, else started for this run and stopped after).",
   "",
   "Agents:",
   ...LAUNCH_INTEGRATIONS.map((i) => `  ${i.id.padEnd(9)} ${i.displayName} (${i.installHint})`),
+  "",
+  "Without a name, lists available CLIs; an interactive terminal asks which to start.",
   "",
   "Options:",
   "  --model <id>   Model name the CLI sends (default atomic-agent). The model active in",
@@ -85,7 +88,7 @@ export function launchApprovalNote(serve: { baseUrl: string; started: boolean })
 }
 
 export interface LaunchArgs {
-  readonly integration: LaunchIntegration;
+  readonly integration: LaunchIntegration | null;
   readonly model: string | null;
   readonly printEnv: boolean;
   readonly shell: PrintEnvShell | null;
@@ -120,7 +123,7 @@ export function parseLaunchArgs(args: readonly string[]): LaunchArgs | { error: 
     else if (name === undefined) name = arg;
     else return { error: `unexpected argument ${arg} (put the agent's own arguments after --)` };
   }
-  if (!name) return { error: "missing agent name" };
+  if (!name) return { integration: null, model, printEnv, shell, extraArgs };
   const integration = findLaunchIntegration(name);
   if (!integration) {
     return { error: `unknown agent ${name} (one of: ${LAUNCH_INTEGRATIONS.map((i) => i.id).join(", ")})` };
@@ -148,6 +151,8 @@ export function formatPrintEnv(
 }
 
 export interface LaunchCommandDeps {
+  readonly isTTY?: () => boolean;
+  readonly ask?: (prompt: string) => Promise<string>;
   readonly platform?: NodeJS.Platform;
   readonly write?: (text: string) => void;
   readonly writeErr?: (text: string) => void;
@@ -182,8 +187,14 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     writeErr(`launch: ${parsed.error}\n\n${LAUNCH_HELP}\n`);
     return 2;
   }
-  const { integration } = parsed;
-  const binaryPath = (deps.findBinary ?? ((b: string) => findOnPath(b, env)))(integration.binary);
+  const findBinary = deps.findBinary ?? ((b: string) => findOnPath(b, env));
+  let integration = parsed.integration;
+  if (integration === null) {
+    const picked = await pickLaunchIntegration(launchChoices(findBinary), { write, writeErr, isTTY: deps.isTTY, ask: deps.ask });
+    if (picked.kind === "done") return picked.code;
+    integration = picked.integration;
+  }
+  const binaryPath = findBinary(integration.binary);
   if (!binaryPath && !parsed.printEnv) {
     writeErr(
       `launch: ${integration.displayName} is not installed (no \`${integration.binary}\` on PATH).\n` +
@@ -202,7 +213,7 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     // this process exits.
     const baseUrl = serve?.baseUrl ?? loopbackBaseUrl(8787);
     if (!serve) writeErr(`launch: no atag serve runs in ${cwd}; start one with: atag serve --cwd .\n`);
-    write(formatPrintEnv(binaryPath ?? integration.binary, buildPlan(parsed, baseUrl, MASKED),
+    write(formatPrintEnv(binaryPath ?? integration.binary, buildPlan(integration, parsed, baseUrl, MASKED),
       parsed.shell ?? defaultPrintEnvShell(deps.platform ?? process.platform), knownSecretsFromEnv(env)));
     return 0;
   }
@@ -246,7 +257,7 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   process.once("SIGTERM", revokeOnSignal);
   process.once("SIGHUP", revokeOnSignal);
   try {
-    const plan = buildPlan(parsed, serve.baseUrl, credential.token);
+    const plan = buildPlan(integration, parsed, serve.baseUrl, credential.token);
     writeErr(`launch: ${integration.displayName} on Atomic Agent at ${serve.baseUrl}\n`);
     writeErr(launchApprovalNote(serve));
     return await runChild(binaryPath as string, plan, launchChildEnv(env, key.key), deps.spawn ?? nodeSpawn, writeErr);
@@ -261,8 +272,8 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   }
 }
 
-function buildPlan(parsed: LaunchArgs, baseUrl: string, token: string): LaunchPlan {
-  return parsed.integration.build({
+function buildPlan(integration: LaunchIntegration, parsed: LaunchArgs, baseUrl: string, token: string): LaunchPlan {
+  return integration.build({
     baseUrl,
     token,
     model: parsed.model ?? DEFAULT_LAUNCH_MODEL,
