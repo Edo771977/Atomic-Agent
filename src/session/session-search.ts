@@ -129,7 +129,7 @@ export interface SessionSearchHit {
   /** Position of the line among the session's chat lines (`listChatLines`). */
   line: number;
   kind: "user" | "assistant_reply";
-  /** The matching part of the line, terms wrapped in `Â«` and `Â»`. */
+  /** The matching part of the line, terms wrapped in `«` and `»`. */
   snippet: string;
   /** Where the session came from. */
   source: SessionSearchSource;
@@ -373,7 +373,7 @@ export class SessionSearchIndex {
       `SELECT l.session_id AS sessionId,
               l.ord AS ord,
               l.kind AS kind,
-              snippet(session_search_fts, 0, 'Â«', 'Â»', 'â€¦', 24) AS snippet,
+              snippet(session_search_fts, 0, '«', '»', '…', 24) AS snippet,
               s.updated_at AS updatedAt,
               s.working_dir AS workingDir,
               st.source AS source, ${CLASSIFY_COLUMNS},
