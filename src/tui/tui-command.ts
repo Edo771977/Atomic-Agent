@@ -100,6 +100,7 @@ import {
 } from "./startup-working-dir.js";
 import { readRecentWorkingDirs } from "../session/index.js";
 import type { InitialTuiLayoutOptions, TuiSessionInfo } from "./tui-state.js";
+import { composeTuiPersonaConsent } from "./persona-consent-host.js";
 import { FUSION_RUNS_EMPTY } from "./run-mode/fusion-intro.js";
 import {
   loadUninstallPreview,
@@ -550,6 +551,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
     },
     source: (id) => runtime.sessionStore.listSearchableChatLines(id),
   });
+  const personaConsent = composeTuiPersonaConsent();
   const ink = render(
     React.createElement(TuiApp, {
       translate,
@@ -1218,6 +1220,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
   try {
     await ink.waitUntilExit();
   } finally {
+    personaConsent.close();
     pickerSearch.dispose();
     // Tell herdr the pane label is free again before anything else in
     // the teardown can throw; idempotent with the unmount-time call.
