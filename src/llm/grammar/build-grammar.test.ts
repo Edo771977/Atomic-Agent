@@ -4,6 +4,11 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { getDefaultArgsJsonSchema } from "../../prompt/default-tool-args-schemas.js";
+import { classifyShellCall } from "../../tools/os/shell/shell-job-calls.js";
+import { openAiToolCallsToBatch } from "../provider/openai/openai-tool-call-adapter.js";
+import { parseToolCalls } from "./tool-call-grammar.js";
+
 import { DEFAULT_TOOL_DESCRIPTORS } from "../../prompt/tool-descriptors.js";
 import {
   GEMMA4_THINK_PROFILE,
@@ -998,6 +1003,47 @@ describe("os.shell.run cannot be called with empty args", () => {
       expect(gbnfAccepts(g, "shell-args", '{"cmd":"python3","args":["extract.py"]}'), profile.id).toBe(true);
       expect(gbnfAccepts(g, "shell-args", '{"cmd":"<|channel>"}'), profile.id).toBe(false);
     }
+  });
+
+  // ATO-2425: the job forms carry no `cmd` (the tool refuses one that
+  // does), so before the fix a local model could not wait for, kill or
+  // list a job at all.
+  it("accepts the job forms {wait}, {kill}, {jobs} without a cmd", async () => {
+    const plain = buildGrammarForTools(await buildGrammar(PLAIN_INSTRUCT_PROFILE), ["os.shell.run", "os.fs.read"]);
+    expect(gbnfAccepts(plain, "root", '[{"tool":"os.shell.run","args":{"wait":3}}]')).toBe(true);
+    expect(gbnfAccepts(plain, "root", '[{"tool":"os.shell.run","args":{"wait":12,"timeoutMs":60000,"keep":true}}]')).toBe(true);
+    expect(gbnfAccepts(plain, "root", '[{"tool":"os.shell.run","args":{"kill":2}}]')).toBe(true);
+    expect(gbnfAccepts(plain, "root", '[{"tool":"os.shell.run","args":{"jobs":true}}]')).toBe(true);
+    for (const profile of [PLAIN_INSTRUCT_PROFILE, QWEN_THINK_PROFILE, GEMMA4_THINK_PROFILE]) {
+      const g = await buildGrammar(profile);
+      expect(gbnfAccepts(g, "shell-args", '{"wait":1}'), profile.id).toBe(true);
+      expect(gbnfAccepts(g, "shell-args", '{"kill":40}'), profile.id).toBe(true);
+      expect(gbnfAccepts(g, "shell-args", '{"jobs":true}'), profile.id).toBe(true);
+      // still refused: no id, a zero or negative id, `jobs: false`, an empty cmd
+      expect(gbnfAccepts(g, "shell-args", '{"wait":0}'), profile.id).toBe(false);
+      expect(gbnfAccepts(g, "shell-args", '{"kill":-1}'), profile.id).toBe(false);
+      expect(gbnfAccepts(g, "shell-args", '{"jobs":false}'), profile.id).toBe(false);
+      expect(gbnfAccepts(g, "shell-args", '{"timeoutMs":5}'), profile.id).toBe(false);
+      expect(gbnfAccepts(g, "shell-args", '{"cmd":""}'), profile.id).toBe(false);
+    }
+  });
+
+  it("keeps job forms aligned with root arrays, native schemas and the runtime classifier", async () => {
+    const grammar = buildGrammarForTools(await buildGrammar(PLAIN_INSTRUCT_PROFILE), ["os.shell.run"]);
+    const schema = getDefaultArgsJsonSchema("os.shell.run");
+    expect(schema?.required ?? []).not.toContain("cmd");
+    for (const [args, kind] of [[{ wait: 3 }, "wait"], [{ kill: 2 }, "kill"], [{ jobs: true }, "jobs"]] as const) {
+      const call = { tool: "os.shell.run", args };
+      const wire = JSON.stringify([call]);
+      expect(gbnfAccepts(grammar, "root", wire)).toBe(true);
+      expect(gbnfAccepts(grammar, "root", JSON.stringify(call))).toBe(false);
+      expect(parseToolCalls(wire).calls).toEqual([call]);
+      expect(openAiToolCallsToBatch([{ function: { name: "os__shell__run", arguments: JSON.stringify(args) } }]).calls).toEqual([call]);
+      expect(schema?.properties).toHaveProperty(kind);
+      expect(classifyShellCall(args).kind).toBe(kind);
+    }
+    // Free-form trailing pairs are not authority: dispatch still rejects mixed forms.
+    expect(classifyShellCall({ wait: 3, cmd: "echo unexpected" }).kind).toBe("invalid");
   });
 
   it("the static grammar file has no generic way to name os.shell.run", () => {
