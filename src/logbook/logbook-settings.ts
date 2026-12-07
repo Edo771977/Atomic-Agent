@@ -13,6 +13,10 @@ export const MAX_EXCLUDED_APPS = 50;
 /** Longest app name or bundle id kept in either list; longer ones are dropped on read. */
 export const MAX_APP_NAME_LENGTH = 200;
 
+export function exceedsAppLimit(list: readonly unknown[]): boolean {
+  return list.length > MAX_EXCLUDED_APPS;
+}
+
 export interface LogbookSettings {
   enabled: boolean;
   /** Minutes between two screenshots. */
@@ -59,7 +63,6 @@ function appList(value: unknown): string[] {
     : [];
 }
 
-
 export function clampInterval(value: unknown): number {
   return clampInt(value, MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES, DEFAULT_INTERVAL_MINUTES);
 }
@@ -75,7 +78,7 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
 
 /** Any JSON value into settings: unknown keys dropped, bad values defaulted. Never throws. */
 function validAppList(value: unknown): boolean {
-  return value === undefined || Array.isArray(value) && value.length <= MAX_EXCLUDED_APPS && value.every(v => typeof v === "string" && v.trim().length <= MAX_APP_NAME_LENGTH);
+  return value === undefined || Array.isArray(value) && !exceedsAppLimit(value) && value.every(v => typeof v === "string" && v.trim().length <= MAX_APP_NAME_LENGTH);
 }
 
 export function parseLogbookSettings(raw: unknown): LogbookSettings {

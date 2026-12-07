@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { applyLogbookPreferences, hasPreferences, parseLogbookPreferences } from "./logbook-preferences.js";
-import { DEFAULT_LOGBOOK_SETTINGS } from "./logbook-settings.js";
+import { DEFAULT_LOGBOOK_SETTINGS, MAX_EXCLUDED_APPS, parseLogbookSettings } from "./logbook-settings.js";
 
 /** ATO-2526: what the desktop's Settings, Logbook sends. */
 describe("logbook preferences", () => {
@@ -43,4 +43,12 @@ describe("logbook preferences", () => {
     expect(hasPreferences({ action: "stop" })).toBe(false);
     expect(hasPreferences({ standupAt: null })).toBe(true);
   });
+});
+
+it.each(["excludeApps", "titleOnlyApps"])("counts blank entries toward the shared %s input limit", key => {
+  for (const extra of [0, 1]) {
+    const list = [...Array<string>(MAX_EXCLUDED_APPS - 1).fill("Editor"), ...Array<string>(1 + extra).fill(" ")];
+    expect(parseLogbookPreferences({ [key]: list }).ok).toBe(extra === 0);
+    expect(parseLogbookSettings({ enabled: true, [key]: list }).enabled).toBe(extra === 0);
+  }
 });
