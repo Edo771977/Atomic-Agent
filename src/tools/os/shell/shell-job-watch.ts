@@ -132,12 +132,8 @@ export class JobLineWatch {
       pattern.lastIndex = 0;
       return pattern.test(line.text);
     });
-    if (index < 0) {
-      // Nothing matched: what was read will not match later either.
-      this.recent = [...this.recent, ...this.lines].slice(-WATCH_CONTEXT_LINES);
-      this.lines.length = 0;
-      return null;
-    }
+    // A later wait can use a different pattern; only a match consumes lines.
+    if (index < 0) return null;
     const line = this.lines[index]!;
     const before = [...this.recent, ...this.lines.slice(0, index)].slice(-WATCH_CONTEXT_LINES);
     this.recent = [...before, line].slice(-WATCH_CONTEXT_LINES);

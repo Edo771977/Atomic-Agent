@@ -77,3 +77,15 @@ describe("JobLineWatch portable event sequences", () => {
     expect(JSON.stringify(result).length).toBeLessThan(1024);
   });
 });
+
+it("retains unread error lines after a ready wait elapses and consumes only through the match", async () => {
+  vi.useFakeTimers(); const f = fake("npm ERR! failed\nnext ready\n"); const watch = new JobLineWatch(f.job);
+  const pending = watch.waitForLine(pattern("^ready$"), 20);
+  await vi.advanceTimersByTimeAsync(20);
+  expect(await pending).toMatchObject({kind:"elapsed"});
+  const next = watch.waitForLine(pattern("err"), 20);
+  await vi.advanceTimersByTimeAsync(20);
+  expect(await next).toMatchObject({kind:"matched",line:{text:"npm ERR! failed"}});
+  expect(await watch.waitForLine(pattern("next ready"),20)).toMatchObject({kind:"matched"});
+  f.finish();
+});
