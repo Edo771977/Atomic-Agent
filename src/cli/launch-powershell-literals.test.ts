@@ -36,6 +36,16 @@ describe.runIf(process.platform === "win32")("PowerShell literal round trips on 
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(readFileSync(receivedFile, "utf8"))).toEqual({ value, environment: value, model: value, path: script });
   });
+  it("masks a secret before cmd-shim escaping changes its spelling", async () => {
+    const root = mkdtempSync(join(tmpdir(), "preview-secret-order-")); roots.push(root);
+    const shim = join(root, "codex.cmd"); writeFileSync(shim, "@echo inert fixture");
+    const secret = 'preview-secret-fragment"and&literal'; let output = "";
+    expect(await launchCommand(["codex", "--print-env", "--", secret], {
+      platform: "win32", env: { EXAMPLE_API_KEY: secret }, findBinary: () => shim, findServe: async () => null,
+      stateDir: () => root, cwd: () => root, write: text => { output += text; }, writeErr: () => {},
+    })).toBe(0);
+    expect(output).not.toContain("preview-secret-fragment");
+  });
   it.each(["windows-powershell", "pwsh"])("keeps embedded native quotes through an npm shim under %s", async shell => {
     const root = mkdtempSync(join(tmpdir(), "preview-npm-shim-")); roots.push(root);
     const script = join(root, "reader.cjs"), shim = join(root, "codex.cmd");
@@ -65,7 +75,7 @@ describe.runIf(process.platform === "win32")("PowerShell literal round trips on 
     const values = ['model_provider="atomic"', 'two words', '"quoted"', '', 'trailing\\'];
     const args = [script, ...values];
     const preview = formatPrintEnv(process.execPath, { env: {}, args, secretEnv: [] }, "powershell", [],
-      { command: process.execPath, args, windowsVerbatimArguments: false });
+      (binary, safeArgs) => ({ command: binary, args: [...safeArgs], windowsVerbatimArguments: false }));
     const executable = shell === "pwsh" ? findOnPath("pwsh") : win32.join(win32.dirname(windowsSystemExecutable("cmd.exe")), "WindowsPowerShell", "v1.0", "powershell.exe");
     expect(executable).not.toBeNull();
     const result = spawnSync(executable!, ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(preview, "utf16le").toString("base64")], { encoding: "utf8", windowsHide: true });

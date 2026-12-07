@@ -136,7 +136,7 @@ export function formatPrintEnv(
   plan: LaunchPlan,
   shell: PrintEnvShell = "posix",
   known: readonly KnownSecret[] = knownSecretsFromEnv(),
-  invocation?: CliInvocation,
+  resolveInvocation?: (binary: string, args: readonly string[]) => CliInvocation,
 ): string {
   const secrets = [...known, ...knownSecretsFromEnv(plan.env), ...plan.secretEnv.flatMap(name => {
     const value = plan.env[name];
@@ -146,8 +146,9 @@ export function formatPrintEnv(
   const lines = Object.entries(plan.env).map(([name, value]) => formatEnvLine(
     shell, name, value !== "" && (isSecretEnvName(name) || plan.secretEnv.includes(name)) ? MASKED : mask(value),
   ));
-  lines.push(shell === "powershell" && invocation !== undefined
-    ? formatPowerShellInvocation({ ...invocation, command: mask(invocation.command), args: invocation.args.map(mask) })
+  const invocation = shell === "powershell" ? resolveInvocation?.(mask(binary), plan.args.map(mask)) : undefined;
+  lines.push(invocation !== undefined
+    ? formatPowerShellInvocation({ ...invocation, command: mask(invocation.command) })
     : formatCommandLine(shell, mask(binary), plan.args.map(mask)));
   return `${lines.join("\n")}\n`;
 }
@@ -210,10 +211,10 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     const plan = buildPlan(parsed, baseUrl, MASKED);
     const platform = deps.platform ?? process.platform;
     try {
-      const invocation = platform === "win32"
-        ? launchInvocation(binaryPath ?? integration.binary, plan.args, env, platform) : undefined;
+      const resolveInvocation = platform === "win32"
+        ? (binary: string, args: readonly string[]) => launchInvocation(binary, args, env, platform) : undefined;
       write(formatPrintEnv(binaryPath ?? integration.binary, plan,
-        parsed.shell ?? defaultPrintEnvShell(platform), knownSecretsFromEnv(env), invocation));
+        parsed.shell ?? defaultPrintEnvShell(platform), knownSecretsFromEnv(env), resolveInvocation));
       return 0;
     } catch {
       writeErr("launch: cannot represent the client invocation safely in this preview\n");
