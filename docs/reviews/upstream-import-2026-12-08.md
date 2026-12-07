@@ -7,7 +7,7 @@ Owner: docs/reviews/
 
 Verifiche eseguite il 7 dicembre 2026 (Europe/Rome); il nome del rapporto dell'8 dicembre segue la destinazione richiesta per notte 4. Sei PR di codice aperte, nessuna unita da questa attività. Le due sotto-wave richieste sono #1694 redazione/formato e #1623 visibilità MCP: entrambe 1/3 e senza dipendenze fra loro. #1792/until è proposta completa nel perimetro senza TTY. #1569, #1766 e #1947 portano soltanto residui verificati, conservando i precedenti adattamenti.
 
-La partenza da `3ce9e8424` è stata autorizzata esplicitamente mentre #465 era ancora aperta. #465 è poi arrivata su main `b41d2bb24`: i branch successivi partono da lì e ogni PR ha eseguito fetch/merge di origin/main prima dell'apertura. I file riservati non hanno modifiche proprie della notte 4; le variazioni di #465 entrano soltanto dal merge main. #458, #437 e le aree imap-mail/telephony/mentions/logbook restano escluse dai port.
+La partenza da `3ce9e8424` è stata autorizzata esplicitamente mentre #465 era ancora aperta. #465 è poi arrivata su main b41d2bb24; #458 è stata integrata tramite #468 su main `579becf2d`. Ogni PR ha eseguito fetch/merge di origin/main prima dell'apertura e tutti i branch sono stati poi aggiornati all'ultimo main. I file riservati non hanno modifiche proprie della notte 4; le variazioni di #465/#468 entrano soltanto dal merge main. #437 e le aree imap-mail/telephony/mentions/logbook restano escluse dai port.
 
 Il [ledger aggiornato](upstream-import-2026-12-08-ledger.json) è uno snapshot di 354 PR; il ledger del 7 dicembre resta il riferimento iniziale. Si riesaminano tutte le 70 pianificate, 14 ordinarie e 35 storiche, più tutte le 42 sorgenti A attualmente pulite. Gli altri stati storici non diventano una nuova certificazione di equivalenza.
 
@@ -18,17 +18,17 @@ I confronti prima/dopo fissano lo stesso riferimento upstream per ciascuna coppi
 | Upstream | Fase/fork | Totale | Identiche | Presenti | Pulite | Conflitti |
 |---|---|---:|---:|---:|---:|---:|
 | `6a041d188` | prima, `3ce9e8424` | 811 | 119 | 17 | 42 | 633 |
-| `6a041d188` | dopo, `b41d2bb24` | 811 | 119 | 17 | 42 | 633 |
+| `6a041d188` | dopo, `579becf2d` | 811 | 119 | 17 | 42 | 633 |
 | `4557b66eb` | prima, `3ce9e8424` | 1005 | 119 | 18 | 66 | 802 |
-| `4557b66eb` | dopo, `b41d2bb24` | 1005 | 119 | 18 | 66 | 802 |
+| `4557b66eb` | dopo, `579becf2d` | 1005 | 119 | 18 | 66 | 802 |
 
 Risultati con dettaglio per area: [status JSON](upstream-import-2026-12-08-status.json). Riproduzione, con gli SHA completi del JSON:
 
 ```powershell
 npm run --silent upstream:status -- --fork-ref 3ce9e8424 --upstream-ref 6a041d188
-npm run --silent upstream:status -- --fork-ref b41d2bb24 --upstream-ref 6a041d188
+npm run --silent upstream:status -- --fork-ref 579becf2d --upstream-ref 6a041d188
 npm run --silent upstream:status -- --fork-ref 3ce9e8424 --upstream-ref 4557b66eb
-npm run --silent upstream:status -- --fork-ref b41d2bb24 --upstream-ref 4557b66eb
+npm run --silent upstream:status -- --fork-ref 579becf2d --upstream-ref 4557b66eb
 ```
 
 ## PR aperte e ordine consigliato
@@ -47,6 +47,8 @@ Tutte indipendenti; l'ordine è pratico per la revisione, non una catena tecnica
 
 Le note triage delle proposte e delle righe immediatamente adiacenti restano ai rispettivi branch; lo stato completo di ogni voce è nel ledger e nelle tabelle qui sotto. Questo evita conflitti documentali fra PR indipendenti.
 
+Verificati con `git merge-tree --write-tree` tutti i sette branch contro main e tutte le 21 coppie fra proposte e rapporto: **28 controlli senza conflitti**. Ogni branch contiene main 579becf2d. Nessuna PR è stata unita per eseguire questa verifica.
+
 Ogni proposta contiene un solo commit di import per PR upstream; i merge di main sono separati. Le selezioni parziali nominano le parti omesse. Il cherry-pick completo until conserva tutti e cinque i trailer sorgente; il piccolo fix SSE conserva il suo trailer. Autore/committer delle modifiche pubblicate usano noreply. Non sono stati pubblicati release, binari, dipendenze, install hook o nuovi servizi.
 
 ## Passo 0: correzioni del ledger
@@ -55,7 +57,7 @@ Ogni proposta contiene un solo commit di import per PR upstream; i merge di main
 - #1746 è già nel fork tramite trailer #222 e adattamenti `storedProviderFileEntry`/`storedEntryAtBaseUrl`; non basta il risultato negativo di git cherry per dichiararla assente.
 - #1886 è già su main tramite #409: le famiglie testuali residue di #266 non cancellano il port W7.2a presente.
 - #1660 e la documentazione env sandbox sono già presenti pur risultando ancora applicabili come patch. Sono prove che «pulito» non significa «mancante».
-- #1769/#1939/#1972 sono già unite; #1930 e il rifiuto Fusion di #1819 arrivano da #465. I residui share/pair e subagent rimangono separati.
+- #1769/#1939/#1972 sono già unite; #1930 e il rifiuto Fusion di #1819 arrivano da #465. #1962 contiene un port parziale launch/picker ora integrato tramite #458/#468. I residui share/pair e subagent rimangono separati.
 - #1570 è la rigenerazione/versioni W16.2, distinta dal seguito conversation.history W16.1; #1630 è MCP sandbox B6b, distinta dai richiami alle difese socket/PID W6. Si usano le righe primarie, non le PR citate nella motivazione di un'altra riga.
 - La coda A passa dai 43 puliti della notte 3 ai 42 sulla base richiesta; sul medesimo upstream i conflitti sono ora 633. Il rapporto usa la misurazione corrente, non ricicla il vecchio conteggio.
 
@@ -171,8 +173,8 @@ Ogni proposta contiene un solo commit di import per PR upstream; i merge di main
 | [#2065](https://github.com/AtomicBot-ai/atomic-agent/pull/2065) | Bloccata | Slot shell e nuove root comandi richiedono W9.1b completa: fiducia bytes, argomenti separati ed ogni esecuzione sotto B1/egress. Il listing non deve eseguire script. Prova: `src/plugins/docs/user-commands.md`<br>`src/tui/skills/w91-user-commands-deferred.test.ts`. |
 | [#2066](https://github.com/AtomicBot-ai/atomic-agent/pull/2066) | Bloccata | Gestione/adozione server locali dipende da B7b3 oltre al detector già presente: identità binario/listener, consenso, ambiente filtrato e policy prima di probe/download. Prova: `src/cli/local-servers-command.ts`<br>`src/runtime/composition/external-llama-deferred.test.ts`. |
 | [#2067](https://github.com/AtomicBot-ai/atomic-agent/pull/2067) | Bloccata | Solo fixture callback e riduzione debito da #440 già presenti. La UI cascade dipende dall'intera W12.2c e dal consenso fallback B7a4 ancora assente. Prova: `src/http/fallback-local-question-deferred.test.ts`<br>`docs/user/upstream-2026-11-triage.md`. |
-| [#2068](https://github.com/AtomicBot-ai/atomic-agent/pull/2068) | Rinviata | Client launch aggiuntivi attraversano l'area riservata alla correzione #458 e dipendono da W15.5a/b sicure; nessuna modifica a launch o config persistente. Prova: `src/cli/README.md`. |
-| [#2077](https://github.com/AtomicBot-ai/atomic-agent/pull/2077) | Rinviata | Installazione CLI dipende da #2068 e dalla correzione #458; servono consenso sul comando esatto e audit pin/hook/ambiente. Nessun install automatico. Prova: `src/cli/README.md`. |
+| [#2068](https://github.com/AtomicBot-ai/atomic-agent/pull/2068) | Rinviata | Nuovi client launch richiedono W15.5a/b sicure, raw-model e configurazione durevole ancora assenti; #458/#468 porta il picker esistente, non questa autorità. Audit argv/env per CLI e piattaforma, nessun login o config implicita. Prova: `src/cli/README.md`. |
+| [#2077](https://github.com/AtomicBot-ai/atomic-agent/pull/2077) | Rinviata | Installazione CLI dipende da #2068 ancora assente e dal consenso sul comando esatto con audit origine/pin/hook/ambiente. Il merge #468 non autorizza installazione automatica. Prova: `src/cli/README.md`. |
 | [#2080](https://github.com/AtomicBot-ai/atomic-agent/pull/2080) | Bloccata | Giudice contraddizioni e limite più stretto su URL statici già presenti W29.2a; documenti/indice e test del gate combinato attendono C4a/C4b e proiezioni autorizzate. Prova: `src/tools/research/README.md`<br>`src/http/files-index-deferred.test.ts`. |
 | [#2082](https://github.com/AtomicBot-ai/atomic-agent/pull/2082) | Bloccata | UI cartella modelli dipende da move canonico #1889/#2036 e lock/rollback per il daemon effettivo. Non importare lo schermo con backend assente. Prova: `src/tui/local-models/README.md`<br>`src/local-llm/README.md`. |
 | [#2083](https://github.com/AtomicBot-ai/atomic-agent/pull/2083) | Bloccata | Comandi/coda/allegati Linear richiedono canale #1840 attivo sicuro, identità verificata e consenso pubblicazione; sola ammissione pura non basta. Prova: `src/channels/linear/linear-activation-held.test.ts`. |
@@ -249,10 +251,10 @@ Il riesame controlla se i merge recenti hanno introdotto il prerequisito effetti
 | [#1944](https://github.com/AtomicBot-ai/atomic-agent/pull/1944) | Rinviata | CORS esatto /mcp dipende dal trasporto #1705 ancora assente; non risolve binding token/sessione, scope/quote o scadenza stream e non giustifica esporre la rotta. Prova: `src/http/mcp-http-deferred.test.ts`<br>`src/http/route-table.ts`. |
 | [#2031](https://github.com/AtomicBot-ai/atomic-agent/pull/2031) | Rinviata | Area mentions esclusa dal proprietario; nessuna espansione file/git/URL introdotta. Servirebbero comunque scope/input protection, inventari e framing prima del testo. Prova: `src/tui/file-mentions/README.md`<br>`docs/user/upstream-2026-11-triage.md`. |
 | [#2044](https://github.com/AtomicBot-ai/atomic-agent/pull/2044) | Rinviata | Logbook escluso dal proprietario; indicatore visibile non è consenso, e TTL/incognito/retention devono precedere la cattura. Prova: `src/cli/README.md`. |
-| [#2055](https://github.com/AtomicBot-ai/atomic-agent/pull/2055) | Rinviata | Config launch durevole attraversa l'area riservata #458 ed è incompatibile con la sola capability effimera del fork senza nuovo consenso per file/backup/revoca. Prova: `src/cli/README.md`. |
+| [#2055](https://github.com/AtomicBot-ai/atomic-agent/pull/2055) | Rinviata | Config launch durevole resta distinta dal token effimero: mancano consenso persona per file/byte esatti, backup/helper protetti e revoca senza leak. #458/#468 abilita il picker, non la scrittura persistente. Prova: `src/cli/README.md`. |
 | [#2078](https://github.com/AtomicBot-ai/atomic-agent/pull/2078) | Rinviata | Area mentions esclusa; fix redirect @URL ha senso solo con W37.1 sicura e policy DNS/IP/egress per hop. Il crawl del fork conserva già i propri gate. Prova: `src/tools/os/web/README.md`<br>`docs/user/upstream-2026-11-triage.md`. |
 | [#2098](https://github.com/AtomicBot-ai/atomic-agent/pull/2098) | Rinviata | Logbook escluso dal proprietario; cattura/timeline/standup richiedono consenso separato, no worker/incognito e retention/quote prima dei pixel. Prova: `src/cli/README.md`. |
-| [#2106](https://github.com/AtomicBot-ai/atomic-agent/pull/2106) | Rinviata | Capability launch effimera già più stretta nelle #321/#327; member token e lastingToken upstream allargherebbero rotte/lifetime. Nuova config durevole e launch sono rinviati con #458. Prova: `src/cli/README.md`. |
+| [#2106](https://github.com/AtomicBot-ai/atomic-agent/pull/2106) | Rinviata | Capability launch effimera già più stretta nelle #321/#327; member token e lastingToken upstream allargherebbero rotte/lifetime. Nuova config e token durevoli restano rinviati anche dopo #458/#468. Prova: `src/cli/README.md`. |
 | [#2124](https://github.com/AtomicBot-ai/atomic-agent/pull/2124) | Rinviata | Richiamo Desktop Logbook, non un feature port core. Area esclusa; nessuna UI o consenso implicito derivato dalla review del cap 50 app. Prova: `docs/user/upstream-2026-11-triage.md`. |
 | [#2127](https://github.com/AtomicBot-ai/atomic-agent/pull/2127) | Rinviata | Area mentions esclusa; fallback TUI deve usare gli stessi inventari e read scope del runtime, non aggirare un'espansione rifiutata. Prova: `src/tui/file-mentions/README.md`. |
 | [#2129](https://github.com/AtomicBot-ai/atomic-agent/pull/2129) | Rinviata | Area mentions esclusa; radici dinamiche, alias/junction e directory sign-in richiedono inventari real-time del fork prima di W37.1. Prova: `src/tui/file-mentions/README.md`<br>`src/tools/read-scope/read-scope-targets.ts`. |
@@ -313,7 +315,7 @@ Per il successivo triage: analytics/installer richiedono consenso e opt-out; run
 | Stato | PR |
 |---|---:|
 | Avviabile, rinviata per dimensione/adattamento | 8 |
-| Bloccata | 67 |
+| Bloccata | 68 |
 | Bloccata da prerequisito preciso | 21 |
 | Esclusa: decisione del proprietario | 1 |
 | Già nel fork | 9 |
@@ -321,7 +323,6 @@ Per il successivo triage: analytics/installer richiedono consenso e opt-out; run
 | Già nel fork su main | 9 |
 | Port parziale proposto | 5 |
 | Port proposto | 1 |
-| Port proposto, non unito | 1 |
 | Proposta preesistente, non su main | 2 |
 | Rinviata | 59 |
 | Rinviata per sicurezza | 5 |
@@ -336,7 +337,7 @@ I [risultati strutturati](upstream-import-2026-12-08-verification.json) riportan
 |---|---|---|
 | #466 SSE | 1 fallito / 2 passati | Area HTTP intera: 1.306 passati, 14 falliti identici a main (1.303 passati), 2 skip preesistenti. I tre test nuovi passano. |
 | #467 until | 8 falliti / 3 passati sul main esatto | 2.115 passati e 147 guard di piattaforma preesistenti; ultimo gruppo cambiato 99 passati, compresi tutti i 28 test nuovi. |
-| #469 setup | Moduli assenti su main: errore di caricamento, non rosso comportamentale; 10/12 fail sul candidato upstream non adattato | 81 passati, nessuno saltato, ripetuti dopo merge #465 e hardening dei getter non enumerabili. |
+| #469 setup | Moduli assenti su main: errore di caricamento, non rosso comportamentale; 10/12 fail sul candidato upstream non adattato | 81 passati, nessuno saltato, ripetuti dopo merge dell'ultimo main e hardening dei getter non enumerabili. |
 | #470 MCP | 7 falliti su main b41d2bb24 | 323 passati, 1 skip preesistente; file nuovo intero nel gate. |
 | #471 plugin | 1 fallito / 5 passati | 692 passati, stessi 13 fallimenti su main e candidato, 8 skip preesistenti. |
 | #472 report vuoti | 2 falliti / 6 passati | 651 passati, nessuno saltato; trace, host/chat e nuove categorie conservati. |
