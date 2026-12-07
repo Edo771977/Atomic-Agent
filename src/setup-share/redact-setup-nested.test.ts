@@ -47,3 +47,11 @@ it("blanks pat bearer password operands and short authorization tokens", () => {
  const clean=(r.config.mcp as {servers:{transport:{args:string[]}}[]}).servers[0]!.transport.args;
  expect(clean).toEqual(["--pat","","--bearer=","--password","","-p","","-H","","Authorization:","Bearer",""]);
 });
+
+
+it("blanks numeric boolean and null credentials including nested maps", () => {
+ const r=buildShareableConfig({mcp:{servers:[{name:"a",env:{PIN:123456,FLAG:true,EMPTY:null},transport:{kind:"stdio",command:"test"}}]},llm:{providers:[{id:"p",kind:"openai-compatible",apiKey:123456,apiKeyHeader:123456,extraBody:{token:{pin:123456},password:false,pat:13579,bearer:false,cookie:24680,privateKey:789}}]}});
+ const p=(r.config.llm as {providers:Record<string,unknown>[]}).providers[0]!;
+ expect(p.apiKey).toBe("");expect(p.apiKeyHeader).toBe("");expect(p.extraBody).toEqual({token:{pin:""},password:"",pat:"",bearer:"",cookie:"",privateKey:""});
+ expect((r.config.mcp as {servers:{env:unknown}[]}).servers[0]!.env).toEqual({PIN:"",FLAG:"",EMPTY:""});
+});

@@ -36,7 +36,7 @@ export interface ShareableConfig {
   personas: string[];
 }
 
-const secretName = (key: string): boolean => isSecretConfigKey(key) || /api.?key|authorization|access.?token|password|passwd|secret|credential/i.test(key);
+const secretName = (key: string): boolean => isSecretConfigKey(key) || /api.?key|private.?key|authorization|access.?token|password|passwd|secret|credential|^(?:pat|bearer|cookie)$/i.test(key);
 const ALL_VALUES_MAPS = new Set(["env", "headers"]);
 /**
  * Key names that hold the name of where a key lives, not the key
@@ -88,7 +88,7 @@ class Redactor {
 
   value(value: unknown, path: string, key: string, blankAll: boolean): unknown {
     if (Array.isArray(value)) {
-      if (key === "args") return this.args(value, path);
+      if (key === "args" && !blankAll) return this.args(value, path);
       return value.map((item, i) => this.value(item, `${path}[${i}]`, key, blankAll));
     }
     const obj = asObject(value);
@@ -100,6 +100,7 @@ class Redactor {
       }
       return out;
     }
+    if ((blankAll || (secretName(key) && (!NAME_KEY.test(key) || typeof value !== "string"))) && value !== "") return this.blank(path);
     if (typeof value !== "string" || value === "") return value;
     const secretKey = secretName(key) && !(NAME_KEY.test(key) && PLAIN_NAME.test(value));
     if (blankAll || secretKey || looksLikeKey(value)) return this.blank(path);
