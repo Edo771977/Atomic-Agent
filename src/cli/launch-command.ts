@@ -17,7 +17,7 @@ import { spawn as nodeSpawn, type SpawnOptions } from "node:child_process";
 import { constants as osConstants } from "node:os";
 
 import { resolveStateDir } from "../config/index.js";
-import { findOnPath } from "./cloudflared.js";
+import { findLaunchBinary } from "./launch-binary.js";
 import {
   DEFAULT_LAUNCH_MODEL,
   findLaunchIntegration,
@@ -164,6 +164,7 @@ export interface LaunchCommandDeps {
   readonly stateDir?: () => string;
   readonly cwd?: () => string;
   readonly env?: NodeJS.ProcessEnv;
+  /** Override the trusted executable resolver (test seam). */
   readonly findBinary?: (binary: string) => string | null;
   readonly findServe?: (stateDir: string, cwd: string) => Promise<LaunchServe | null>;
   readonly startServe?: (stateDir: string, cwd: string) => Promise<LaunchServe | { readonly error: string }>;
@@ -192,7 +193,12 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     writeErr(`launch: ${parsed.error}\n\n${LAUNCH_HELP}\n`);
     return 2;
   }
-  const findBinary = deps.findBinary ?? ((b: string) => findOnPath(b, env));
+  const cwd = (deps.cwd ?? (() => process.cwd()))();
+  const found = new Map<string, string | null>();
+  const findBinary = (b: string): string | null => {
+    if (!found.has(b)) found.set(b, (deps.findBinary ?? ((name: string) => findLaunchBinary(name, env, cwd)))(b));
+    return found.get(b) ?? null;
+  };
   let integration = parsed.integration;
   if (integration === null) {
     const picked = await pickLaunchIntegration(launchChoices(findBinary), { write, writeErr, isTTY: deps.isTTY, ask: deps.ask });
@@ -202,7 +208,7 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   const binaryPath = findBinary(integration.binary);
   if (!binaryPath && !parsed.printEnv) {
     writeErr(
-      `launch: ${integration.displayName} is not installed (no \`${integration.binary}\` on PATH).\n` +
+      `launch: ${integration.displayName} is not installed (no trusted \`${integration.binary}\` on absolute PATH).\n` +
         `Install it with: ${integration.installHint}\n`,
     );
     return 1;
@@ -210,7 +216,6 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
 
   const stateDir = (deps.stateDir ?? resolveStateDir)();
   if (!pruneDeadHttpLaunchTokens(stateDir).ok) writeErr("launch: could not clean stale launch token entries\n");
-  const cwd = (deps.cwd ?? (() => process.cwd()))();
   const findServe = deps.findServe ?? ((s: string, c: string) => findReusableServe(s, c, deps.serveDeps));
   let serve = await findServe(stateDir, cwd);
   if (parsed.printEnv) {
