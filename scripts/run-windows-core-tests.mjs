@@ -389,6 +389,8 @@ export const supplementalFiles = [
   // W15.4a: Windows preview and embedded credential boundaries.
   'src/cli/launch-print-env.test.ts',
   // W19.1: job grammar, transport agreement and session ownership.
+  // Quiet SSE commitment and authorization after headers.
+  'src/http/request-context-sse.test.ts',
   'src/llm/grammar/build-grammar.test.ts',
   'src/tools/os/shell/shell-job-calls.test.ts',
   'src/tools/os/shell/shell-jobs.test.ts',

@@ -403,6 +403,8 @@ W41.1 (upstream #1640, candidate awaiting independent review) imports both sourc
 
 ## Security and reliability
 
+HTTP SSE streams send response headers immediately, including when no event is pending. Authorization is still checked before every data write; this does not enable MCP elicitation. [HTTP contract](../../src/http/README.md)
+
 The #1673 recipe base adds only local `recipe check|link` inspection utilities. It neither opens a handler/chat nor executes text, changes settings or grants trust. Agent tool children use supplied stdin/text links; arbitrary file inputs remain operator-only because this CLI has no inherited read-scope/input capability. #351 attestation remains before dispatch. Real file reads are descriptor-checked and capped at 32 KiB plus one overflow byte; stdin also has a ten-second completion bound. `scanId` is a content identifier, never approval. [Review](../reviews/recipes-1673-base.md).
 
 W8.2 and W8.3 extend local recipe inspection to recognize additional host, installer and pipe patterns. The same rules also inspect defaults in the rendered prompt. Runtime permission checks and the bounded CLI reader retain their existing behavior. [Sources and verification](../reviews/w82-w83-recipe-check.md).

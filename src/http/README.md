@@ -11,6 +11,8 @@ This area owns http and openai-compatible ingress. Read [AGENTS.md](AGENTS.md) b
 
 C3b keeps /api/import/facts/* (#1642) unavailable. No scope or capability is added while C3a is deferred. Reopening requires the seven read/admin scope entries from dc5a4b980 plus per-token job ownership, approved input admission and an operator boundary that an inherited owner key cannot forge. [Candidate review](../../docs/reviews/c3b-import-jobs.md).
 
+Quiet SSE responses flush headers immediately, before the first event or heartbeat. This keeps clients from waiting for data just to observe an open stream. The existing per-write authorization and close behavior remain.
+
 ## Entry points
 
 C4a defers the four /api/files folder/status routes from upstream #1697. No scope or capability is added. Reopening requires read/admin classification, per-token visibility and person-mediated folder admission that an inherited owner key cannot forge. [Candidate review](../../docs/reviews/c4a-files-index.md).
