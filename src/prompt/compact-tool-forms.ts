@@ -7,7 +7,7 @@ import type { ToolTier } from "./stable-prefix.js";
  * Authored, not derived: a truncated summary cuts the sentence that
  * mattered as often as the one that did not. Each entry keeps the
  * one-line purpose plus the rule that prevents a real small-model
- * failure (exact-match `oldString`, non-empty `cmd`, `prompt` required,
+ * failure (exact-match `oldString`, non-empty `cmd` or a job form, `prompt` required,
  * ...). `argsSchema` is never shortened, so the args the model sees
  * cannot drift from the grammar and the parser.
  *
