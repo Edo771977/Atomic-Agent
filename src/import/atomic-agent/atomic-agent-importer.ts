@@ -12,6 +12,7 @@ import { KNOWN_SECRET_ENV_VARS } from "../../sandbox/command-env.js";
 import { readLlmBlockOrDefault } from "../../config/llm-provider-commands.js";
 import { withoutDefaultLocalProviderModelMode } from "../../config/model-mode.js";
 import type { UserLlmProviderEntry } from "../../config/llm-config.js";
+import { disarmImportedMcpServer, IMPORTED_MCP_OFF_REASON } from "./disarm-mcp-server.js";
 import type { McpServerConfig } from "../../mcp/mcp-types.js";
 import {
   checkAtomicDesktopSource,
@@ -279,8 +280,8 @@ export class AtomicAgentImporter {
         }
         have.add(name);
         const server = entry as McpServerConfig;
-        servers.push({ ...server, ...(server.transport?.kind === "stdio" ? { enabled: false } : {}) });
-        mine.push({ kind: "mcp", source: name, destination: name, status: "migrated", ...(server.transport?.kind === "stdio" ? { reason: "imported stdio server is disabled; enable it after operator review" } : {}) });
+        servers.push(disarmImportedMcpServer(server as unknown as Record<string, unknown>));
+        mine.push({ kind: "mcp", source: name, destination: name, status: "migrated", reason: IMPORTED_MCP_OFF_REASON });
       }
     }
     if (selected.has("providers")) {
