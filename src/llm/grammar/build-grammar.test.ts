@@ -1036,7 +1036,7 @@ describe("os.shell.run cannot be called with empty args", () => {
     const grammar = buildGrammarForTools(await buildGrammar(PLAIN_INSTRUCT_PROFILE), ["os.shell.run"]);
     const schema = getDefaultArgsJsonSchema("os.shell.run");
     expect(schema?.required ?? []).not.toContain("cmd");
-    for (const [args, kind] of [[{ wait: 3 }, "wait"], [{ kill: 2 }, "kill"], [{ jobs: true }, "jobs"]] as const) {
+    for (const [args, kind] of [[{ wait: 3 }, "wait"], [{ wait: 3, until: "ready|error" }, "wait"], [{ cmd: "echo ready", until: "ready" }, "cmd"], [{ kill: 2 }, "kill"], [{ jobs: true }, "jobs"]] as const) {
       const call = { tool: "os.shell.run", args };
       const wire = JSON.stringify([call]);
       expect(gbnfAccepts(grammar, "root", wire)).toBe(true);
