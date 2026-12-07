@@ -1,64 +1,69 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { dirname, join, parse } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { windowsSystemExecutable } from "../sandbox/windows-system-executable.js";
-import { findLaunchBinary, launchBinaryIsPrivate } from "./launch-binary.js";
 import { launchCommand } from "./launch-command.js";
 
+vi.mock("node:child_process", async importOriginal => ({
+  ...await importOriginal<typeof import("node:child_process")>(),
+  execFileSync: vi.fn(() => { throw new Error("launch lookup must not probe ACLs"); }),
+}));
 const dirs: string[] = [];
-afterEach(() => { vi.unstubAllEnvs(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
-it.each(["node_modules/.bin", "", ".", "absolute-cwd"])("refuses %s PATH for both named launch and the picker before credentials", async (entry) => {
-  const dir = mkdtempSync(join(tmpdir(), "launch-path-")); dirs.push(dir);
-  mkdirSync(join(dir, "node_modules", ".bin"), { recursive: true });
-  const name = process.platform === "win32" ? "codex.cmd" : "codex";
-  writeFileSync(join(dir, name), "inert fixture", { mode: 0o700 });
-  writeFileSync(join(dir, "node_modules", ".bin", name), "inert fixture", { mode: 0o700 });
-  const previous = process.cwd();
-  process.chdir(dir);
-  try {
-    for (const args of [["codex"], []]) {
-      const resolveKey = vi.fn(() => ({ error: "must not be reached" }));
-      const issueToken = vi.fn(); const startServe = vi.fn(); const spawn = vi.fn();
-      const output: string[] = [];
-      expect(await launchCommand(args, { env: { PATH: entry === "absolute-cwd" ? dir : entry, PATHEXT: ".CMD" },
-        cwd: () => dir, stateDir: () => dir, isTTY: () => true, ask: async () => "codex",
-        resolveKey, issueToken, startServe, spawn, findServe: async () => null,
-        write: text => output.push(text), writeErr: () => {},
-      })).toBe(1);
-      expect(resolveKey).not.toHaveBeenCalled(); expect(issueToken).not.toHaveBeenCalled();
-      expect(startServe).not.toHaveBeenCalled(); expect(spawn).not.toHaveBeenCalled();
-      if (args.length === 0) expect(output.join(" ")).not.toMatch(/Codex\s+installed/);
-    }
-  } finally { process.chdir(previous); }
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
+function fixture(layout = "bin") {
+  const root = mkdtempSync(join(tmpdir(), "launch-path-final-")); dirs.push(root);
+  const bin = join(root, layout); mkdirSync(bin, { recursive: true });
+  const executable = join(bin, process.platform === "win32" ? "codex.cmd" : "codex");
+  writeFileSync(executable, "inert fixture", { mode: 0o775 }); chmodSync(bin, 0o775);
+  return { root, bin, executable };
+}
+async function probe(path: string, cwd: string, picked: boolean) {
+  const stateDir = mkdtempSync(join(tmpdir(), "launch-probe-state-")); dirs.push(stateDir);
+  const resolveKey = vi.fn(() => ({ error: "probe reached credential boundary" }));
+  const issueToken = vi.fn(), startServe = vi.fn(), spawn = vi.fn(); const output: string[] = [];
+  const result = await launchCommand(picked ? [] : ["codex"], { env: { PATH: path, PATHEXT: ".CMD" },
+    cwd: () => cwd, stateDir: () => stateDir, isTTY: () => true, ask: async () => "codex",
+    resolveKey, issueToken, startServe, spawn, findServe: async () => null,
+    write: text => output.push(text), writeErr: () => {},
+  });
+  expect(result).toBe(1); expect(issueToken).not.toHaveBeenCalled();
+  expect(startServe).not.toHaveBeenCalled(); expect(spawn).not.toHaveBeenCalled();
+  return { resolveKey, output: output.join(" ") };
+}
+it.each(["node_modules/.bin", "", ".", "./bin", ".\\bin", "C:bin"])("ignores %s PATH in named launch and picker", async entry => {
+  const f = fixture("node_modules/.bin");
+  mkdirSync(join(f.root, "bin"));
+  for (const dir of [f.root, join(f.root, "bin")]) writeFileSync(join(dir, process.platform === "win32" ? "codex.cmd" : "codex"), "inert fixture", { mode: 0o700 });
+  const previous = process.cwd(); process.chdir(f.root);
+  try { for (const picked of [false, true]) {
+    const result = await probe(entry, f.root, picked);
+    expect(result.resolveKey).not.toHaveBeenCalled();
+    if (picked) expect(result.output).not.toMatch(/Codex\s+installed/);
+  } } finally { process.chdir(previous); }
+});
+it.each(["same directory", "parent", "home ancestor", "filesystem root"])("accepts an absolute PATH with cwd at %s", async location => {
+  const f = fixture(".local/bin");
+  const cwd = location === "same directory" ? f.bin : location === "parent" ? dirname(f.bin) : location === "home ancestor" ? f.root : parse(f.root).root;
+  for (const picked of [false, true]) expect((await probe(f.bin, cwd, picked)).resolveKey).toHaveBeenCalledOnce();
+});
+it.each([".local/bin", "npm-global/bin", ".nvm/versions/node/bin", ".bun/bin", ".volta/bin", "homebrew/bin", "nix/store/bin"])("accepts a 775 absolute installation at %s under the temporary directory", async layout => {
+  const f = fixture(layout);
+  for (const picked of [false, true]) expect((await probe(f.bin, process.cwd(), picked)).resolveKey).toHaveBeenCalledOnce();
+});
+it("does not run an ACL process while listing the picker", async () => {
+  const f = fixture();
+  expect(await launchCommand([], { env: { PATH: f.bin, PATHEXT: ".CMD" }, cwd: () => process.cwd(), isTTY: () => false, write: () => {}, writeErr: () => {} })).toBe(2);
+  expect(execFileSync).not.toHaveBeenCalled();
 });
 
-it.runIf(process.platform === "win32")("rejects an absolute installation directory writable by other users", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "launch-acl-")); dirs.push(dir);
-  writeFileSync(join(dir, "codex.cmd"), "@echo inert fixture");
-  const probe = async () => {
-    const resolveKey = vi.fn(() => ({ error: "probe reached credential boundary" }));
-    const result = await launchCommand(["codex"], { env: { ...process.env, PATH: dir, PATHEXT: ".CMD" },
-      cwd: () => process.cwd(), stateDir: () => dir, resolveKey, findServe: async () => null, writeErr: () => {},
-    });
-    expect(result).toBe(1); return resolveKey;
-  };
-  const root = process.env.SystemRoot!;
-  execFileSync(join(root, "System32", "icacls.exe"), [dir, "/grant", "*S-1-1-0:(OI)(CI)M"], { windowsHide: true, stdio: "ignore" });
-  expect(await probe()).not.toHaveBeenCalled();
-});
-
-it("admits an absolute system installation and fails closed on unknown permissions", () => {
-  // Tool-cache/node installations can legitimately be writable by other users.
-  const systemBinary = process.platform === "win32" ? windowsSystemExecutable("cmd.exe") : "/bin/sh";
-  expect(findLaunchBinary(basename(systemBinary), { PATH: dirname(systemBinary), PATHEXT: ".EXE" }, process.cwd())).toBe(realpathSync(systemBinary));
-  expect(launchBinaryIsPrivate(join(process.cwd(), "does-not-exist"))).toBe(false);
-});
-it("refuses a directory alias whose canonical binary is inside the project", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "launch-junction-")); dirs.push(dir);
-  const project = join(dir, "project"); mkdirSync(project);
-  const alias = join(dir, "alias"); symlinkSync(project, alias, process.platform === "win32" ? "junction" : "dir");
-  writeFileSync(join(project, process.platform === "win32" ? "codex.cmd" : "codex"), "inert fixture", { mode: 0o700 });
-  expect(findLaunchBinary("codex", { PATH: alias, PATHEXT: ".CMD" }, project)).toBeNull();
+it.each([false, true])("distinguishes no admissible PATH entries from a missing executable (picked=%s)", async picked => {
+  const f = fixture();
+  for (const [path, message] of [["node_modules/.bin", "no absolute PATH entries"], [f.bin, "no `claude` on absolute PATH"]]) {
+    let error = "";
+    expect(await launchCommand(picked ? [] : ["claude"], { env: { PATH: path, PATHEXT: ".CMD" }, cwd: () => f.root,
+      isTTY: () => true, ask: async () => "claude", write: () => {}, writeErr: text => { error += text; },
+    })).toBe(1);
+    expect(error).toContain(message);
+  }
 });

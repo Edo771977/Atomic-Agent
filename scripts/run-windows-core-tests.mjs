@@ -370,7 +370,7 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
-  // W15.4b: credential-free refusal of untrusted launch executables.
+  // W15.4b: absolute PATH selection without cwd/mode/ACL restrictions.
   'src/cli/launch-binary-safety.test.ts',
   // W15.4b: operator selection precedes all credential/server activity.
   'src/cli/launch-bare.test.ts',

@@ -17,7 +17,7 @@ import { spawn as nodeSpawn, type SpawnOptions } from "node:child_process";
 import { constants as osConstants } from "node:os";
 
 import { resolveStateDir } from "../config/index.js";
-import { findLaunchBinary } from "./launch-binary.js";
+import { absoluteLaunchPath, findLaunchBinary } from "./launch-binary.js";
 import {
   DEFAULT_LAUNCH_MODEL,
   findLaunchIntegration,
@@ -165,7 +165,7 @@ export interface LaunchCommandDeps {
   readonly stateDir?: () => string;
   readonly cwd?: () => string;
   readonly env?: NodeJS.ProcessEnv;
-  /** Override the trusted executable resolver (test seam). */
+  /** Override the absolute-PATH executable resolver (test seam). */
   readonly findBinary?: (binary: string) => string | null;
   readonly findServe?: (stateDir: string, cwd: string) => Promise<LaunchServe | null>;
   readonly startServe?: (stateDir: string, cwd: string) => Promise<LaunchServe | { readonly error: string }>;
@@ -197,7 +197,7 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   const cwd = (deps.cwd ?? (() => process.cwd()))();
   const found = new Map<string, string | null>();
   const findBinary = (b: string): string | null => {
-    if (!found.has(b)) found.set(b, (deps.findBinary ?? ((name: string) => findLaunchBinary(name, env, cwd)))(b));
+    if (!found.has(b)) found.set(b, (deps.findBinary ?? ((name: string) => findLaunchBinary(name, env)))(b));
     return found.get(b) ?? null;
   };
   let integration = parsed.integration;
@@ -209,7 +209,7 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   const binaryPath = findBinary(integration.binary);
   if (!binaryPath && !parsed.printEnv) {
     writeErr(
-      `launch: ${integration.displayName} is not installed (no trusted \`${integration.binary}\` on absolute PATH).\n` +
+      `launch: ${integration.displayName} is not installed (${absoluteLaunchPath(env) === "" ? "no absolute PATH entries; empty, dot and relative entries are ignored" : `no \`${integration.binary}\` on absolute PATH`}).\n` +
         `Install it with: ${integration.installHint}\n`,
     );
     return 1;
