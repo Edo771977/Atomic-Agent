@@ -39,3 +39,48 @@ describe("W5.1c imported MCP trust", () => {
     expect(JSON.parse(readFileSync(join(source, "config.json"), "utf8")).mcp.servers[0]).toEqual(entry);
   });
 });
+
+describe("imported MCP inline secrets", () => {
+  it.each([false, true])("copies env and headers only with secrets=%s", async (secrets) => {
+    const root = mkdtempSync(join(tmpdir(), "mcp-secrets-")); roots.push(root);
+    const source = join(root, "source"), target = join(root, "target"); mkdirSync(source); mkdirSync(target);
+    const env = { GITHUB_TOKEN: "fixture-github-value", OPENAI_API_KEY: "fixture-openai-value", LANGUAGE: "fixture-language" };
+    const headers = { Authorization: "Bearer fixture-auth-value", "X-Profile": "fixture-profile-value" };
+    const entries = [
+      { name: "stdio", enabled: true, env, transport: { kind: "stdio", command: "inert-program" } },
+      ...["sse", "streamable_http"].map(kind => ({ name: kind.replace("_", "-"), enabled: true, env,
+        transport: { kind, url: "https://example.invalid/mcp", headers } })),
+    ];
+    writeFileSync(join(source, "config.json"), JSON.stringify({ mcp: { servers: entries } }));
+    const importer = new AtomicAgentImporter({ sourceDir: source, stateDir: target,
+      userConfigFile: join(target, "config.json"), globalSkillsDir: join(target, "skills"), targets: {} as never });
+    const options = secrets ? ["mcp", "secrets"] as const : ["mcp"] as const;
+    const preview = await importer.run({ options, execute: false, overwrite: false });
+    const report = await importer.run({ options, execute: true, overwrite: false });
+    const saved = JSON.parse(readFileSync(join(target, "config.json"), "utf8")).mcp.servers;
+    for (const server of saved) {
+      expect(server.enabled).toBe(false);
+      if (secrets) expect(server.env).toEqual(env);
+      else expect(server.env).toBeUndefined();
+      if (server.transport.kind !== "stdio") {
+        if (secrets) expect(server.transport.headers).toEqual(headers);
+        else expect(server.transport.headers).toBeUndefined();
+      }
+    }
+    for (const result of [preview, report]) {
+      const mcpItems = result.items.filter(item => item.kind === "mcp");
+      expect(mcpItems).toHaveLength(3);
+      for (const item of mcpItems) {
+        for (const key of Object.keys(env)) {
+          if (secrets) expect(item.reason).not.toContain(key);
+          else expect(item.reason).toContain("env." + key);
+        }
+        if (item.source !== "stdio" && !secrets) {
+          for (const key of Object.keys(headers)) expect(item.reason).toContain("transport.headers." + key);
+        }
+      }
+      for (const value of [...Object.values(env), ...Object.values(headers)]) expect(JSON.stringify(result)).not.toContain(value);
+    }
+    expect(JSON.parse(readFileSync(join(source, "config.json"), "utf8")).mcp.servers).toEqual(entries);
+  });
+});

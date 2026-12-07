@@ -38,3 +38,5 @@ Imported local provider model modes equal to the shared inferred default are omi
 Atomic Desktop onItem reports reason deleted when insertMissing refuses a session and the target has no row. The Atomic Agent import report preserves that reason as skipped/deleted; existing destination rows keep the already here reason. Aggregate imported/skipped counts are unchanged.
 
 W5.1c extends Atomic Agent import disarming to remote MCP servers as well as stdio: all entries arrive disabled, without `approval`, `trust`, `trustedReadOnlyTools` or `local`. The person must review the executable or endpoint and credentials before enabling it. This grants no network consent and imports no setup-share API.
+
+Atomic Agent MCP imports copy inline `env` and transport `headers` values only with `secrets`, like provider keys. Without that option all such values are omitted; preview and execution reports name the omitted keys without their values. Source entries remain unchanged.
