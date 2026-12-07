@@ -372,7 +372,9 @@ export const criticalFiles = [
 export const supplementalFiles = [
   // #1819: real bootstrap live-session metadata lookup.
   'src/runtime/bootstrap-worker-depth.test.ts',
-  // #1819: stamped worker identity stays separate from persistence.
+  // #1819: callerDepth unit cases cover identity versus operator preference.
+  // Dispatch cases are in criticalFiles: fusion-delegate.test.ts; real
+  // bootstrap coverage is classified immediately above.
   'src/session/fusion-worker-session.test.ts',
   // W19.1: job grammar, transport agreement and session ownership.
   'src/llm/grammar/build-grammar.test.ts',
