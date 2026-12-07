@@ -1,3 +1,4 @@
+import { withSessionFusionWorker } from "../../session/session-fusion-team.js";
 import { normaliseOpenAiChatResponse } from "../../llm/provider/openai/openai-normalise-response.js";
 import {
   ApprovalGate,
@@ -18,7 +19,7 @@ import type { ResolvedRunMode } from "../../llm/run-mode/index.js";
 import { createEmptySessionState, type SessionState } from "../../session/session-state.js";
 import { createRuntimeSessionFactories } from "../../runtime/composition/runtime-session-services.js";
 import { pluginAgentProfiles } from "../../runtime/composition/runtime-tool-catalog.js";
-import { FUSION_WORKER_ID_PREFIX, FUSION_WORKER_METADATA_KEY, type FusionWorkerMeta } from "../../session/fusion-worker-session.js";
+import { createFusionWorkerSession, FUSION_WORKER_ID_PREFIX, FUSION_WORKER_METADATA_KEY, type FusionWorkerMeta } from "../../session/fusion-worker-session.js";
 import { StructuredLogger } from "../../tracing/structured-logger.js";
 import { loadAgentProfiles } from "../../agent-profiles/profile-loader.js";
 import { readSettingsAgentProfiles } from "../../agent-profiles/settings-profiles.js";
@@ -3813,14 +3814,33 @@ describe("fusion.delegate refuses a worker by depth, not by name (ATO-1740)", ()
   });
 });
 
-describe("worker depth malformed stamps", () => {
-  it.each([null, 42, {}, { depth: 0 }])("refuses an ordinary id with a malformed worker stamp %j", async (stamp) => {
+describe("worker identity does not collide with chat preferences", () => {
+  it.each([null, 42, {}, { depth: 0 }])("lets an ordinary id with a non-worker fusionWorker value %j reach admission", async (stamp) => {
     const runTurn = vi.fn(async () => turnResult());
     const result = await buildFusionDelegateTool(deps({ runTurn,
       readSessionMetadata: () => ({ [FUSION_WORKER_METADATA_KEY]: stamp }),
+      resolveRunMode: () => fusionMode({ effective: "cloud" }),
     })).run({ tasks: TASKS }, ctx({ sessionId: "ordinary-id" }));
     expect(result.status).toBe("error");
+    expect(result.details.reason).toBe("not-fusion");
+    expect(runTurn).not.toHaveBeenCalled();
+  });
+  it("keeps an operator's preferred worker out of caller depth", async () => {
+    const metadata = withSessionFusionWorker({}, { ref: "openai:fixture", providerId: "openai", model: "fixture" }, 1);
+    const result = await buildFusionDelegateTool(deps({
+      readSessionMetadata: () => metadata,
+      resolveRunMode: () => fusionMode({ effective: "cloud" }),
+    })).run({ tasks: TASKS }, ctx({ sessionId: "s-operator" }));
+    expect(result.details.reason).toBe("not-fusion");
+  });
+  it("refuses a real factory worker even if its id is changed to an ordinary id", async () => {
+    const worker = createFusionWorkerSession({ workingDir: REPO, meta: { parentSessionId: "parent", taskId: "task" } });
+    const runTurn = vi.fn(async () => turnResult());
+    const result = await buildFusionDelegateTool(deps({ runTurn, readSessionMetadata: () => worker.metadata,
+      resolveRunMode: () => fusionMode({ effective: "cloud" }),
+    })).run({ tasks: TASKS }, ctx({ sessionId: "ordinary-id" }));
     expect(result.details.reason).toBe("recursive-delegation");
     expect(runTurn).not.toHaveBeenCalled();
   });
+
 });
