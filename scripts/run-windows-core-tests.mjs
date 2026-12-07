@@ -378,6 +378,12 @@ export const supplementalFiles = [
   // Dispatch cases are in criticalFiles: fusion-delegate.test.ts; real
   // bootstrap coverage is classified immediately above.
   'src/session/fusion-worker-session.test.ts',
+  // W15.4b: final child PATH and inert interpreter selection on the native host.
+  'src/cli/launch-child-path.test.ts',
+  // W15.4b: absolute PATH selection without cwd/mode/ACL restrictions.
+  'src/cli/launch-binary-safety.test.ts',
+  // W15.4b: operator selection precedes all credential/server activity.
+  'src/cli/launch-bare.test.ts',
   // Native Windows PowerShell literal tokenizer and launch preview regressions.
   'src/cli/launch-powershell-literals.test.ts',
   // W15.4a: Windows preview and embedded credential boundaries.
