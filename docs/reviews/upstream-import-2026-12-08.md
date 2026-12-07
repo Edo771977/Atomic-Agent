@@ -3,6 +3,8 @@
 Status: current
 Owner: docs/reviews/
 
+> Aggiornamento decisionale del 7 dicembre 2026 (notte 5): mentions e logbook sono riaperti per port graduali. IMAP resta esclusa: fuori identità — #475. Restano i prerequisiti tecnici; per lo stato corrente vedi [triage](../user/upstream-2026-11-triage.md) e [ledger notte 5](upstream-import-2026-12-09-ledger.json).
+
 ## Esito e perimetro
 
 Verifiche eseguite il 7 dicembre 2026 (Europe/Rome); il nome del rapporto dell'8 dicembre segue la destinazione richiesta per notte 4. Sei PR di codice aperte, nessuna unita da questa attività. Le due sotto-wave richieste sono #1694 redazione/formato e #1623 visibilità MCP: entrambe 1/3 e senza dipendenze fra loro. #1792/until è proposta completa nel perimetro senza TTY. #1569, #1766 e #1947 portano soltanto residui verificati, conservando i precedenti adattamenti.
