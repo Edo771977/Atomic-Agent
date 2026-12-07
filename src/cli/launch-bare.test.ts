@@ -17,8 +17,10 @@ describe("W15.4b bare launch", () => {
   });
   it("lists installed state without a terminal, owner resolution, token or server activity", async () => {
     const f = fixture();
-    expect(await launchCommand([], f.deps)).toBe(0);
-    expect(f.write.mock.calls.flat().join("")).toContain("not installed");
+    expect(await launchCommand([], f.deps)).toBe(2);
+    expect(f.writeErr.mock.calls.flat().join("")).toContain("missing agent name");
+    expect(f.writeErr.mock.calls.flat().join("")).toContain("not installed");
+    expect(f.write).not.toHaveBeenCalled();
     for (const fn of [f.resolveKey, f.spawn, f.startServe, f.issueToken, f.findServe, f.deps.ask]) expect(fn).not.toHaveBeenCalled();
   });
   it("cancel and an invalid choice start nothing and resolve no credential", async () => {

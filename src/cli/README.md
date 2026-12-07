@@ -222,7 +222,7 @@ The launched CLI cannot present approvals. A server started by launch refuses re
 
 Launch server logs live in `<stateDir>/logs/launch-serve-<port>.log`; startup keeps the current log and the nine newest other launch logs (best effort for files still open on Windows). Unrelated logs are retained.
 
-Without a CLI name, `launch` lists supported clients and installed state. A terminal asks which to start; a pipe only lists. Canceling, an invalid choice or a missing selected binary starts nothing. Preview output defaults to PowerShell on Windows and POSIX elsewhere; `--shell` selects either explicitly. CMD formatting remains unavailable.
+Without a CLI name, `launch` lists supported clients and installed state. A terminal asks which to start; without a TTY, missing agent name and the list go to stderr with exit 2. Canceling, an invalid choice or a missing selected binary starts nothing. Preview output defaults to PowerShell on Windows and POSIX elsewhere; `--shell` selects either explicitly. CMD formatting remains unavailable.
 
 No client config files are written. Codex uses transient `-c` provider overrides; OpenCode reads its transient inline config; Claude uses its base URL/auth environment. The token is never put in arguments, diagnostic messages or launch logs. Owner-key probes accept only literal loopback HTTP origins, reject userinfo, and refuse redirects. See [launch-command.ts](launch-command.ts), [launch-serve.ts](launch-serve.ts) and the [HTTP token contract](../http/README.md#named-http-tokens).
 
@@ -263,3 +263,5 @@ Managed `models start` and `models start-embedding` clear their configured port 
 Windows PowerShell previews use the same npm-shim resolution as a real launch and pass the resulting native command line through `ProcessStartInfo.Arguments`. This preserves embedded native quotes on Windows PowerShell 5.1 and PowerShell 7.x, including npm `.cmd` shims. Arguments, environment values and paths quote all tokenizer-recognized typographic apostrophes as well as ASCII apostrophes. The preview still starts nothing inside Atomic Agent and contains no live launch token.
 
 `--shell` requires `--print-env`. On Windows, the default preview syntax is PowerShell even when the command is entered from cmd.exe; execute that preview in PowerShell, not Command Prompt.
+
+Bare `atag launch` without a TTY reports missing agent name and the CLI list on stderr, exits 2 and starts nothing.

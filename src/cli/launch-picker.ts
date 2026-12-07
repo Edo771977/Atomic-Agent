@@ -5,7 +5,7 @@
  * 2. Now it lists the coding CLIs it can start, each marked installed or
  * not, the way `ollama launch` with no integration opens a picker. In a
  * terminal the person picks one by number or name; without one (a script,
- * a pipe) the list is printed with the command to run and nothing starts.
+ * a pipe) missing agent name and the list go to stderr with exit 2.
  */
 
 import { createInterface } from "node:readline/promises";
@@ -72,11 +72,12 @@ export async function pickLaunchIntegration(
   deps: LaunchPickDeps,
 ): Promise<LaunchPickResult> {
   const isTTY = deps.isTTY ?? (() => process.stdin.isTTY === true && process.stdout.isTTY === true);
-  deps.write(formatLaunchChoices(choices));
   if (!isTTY()) {
-    deps.write("Start one with: atag launch <name>, e.g. atag launch claude\n");
-    return { kind: "done", code: 0 };
+    deps.writeErr("launch: missing agent name\n" + formatLaunchChoices(choices));
+    deps.writeErr("Start one with: atag launch <name>, e.g. atag launch claude\n");
+    return { kind: "done", code: 2 };
   }
+  deps.write(formatLaunchChoices(choices));
   const answer = await (deps.ask ?? defaultAsk)(`Which one? [1-${choices.length} or a name, Enter to cancel] `);
   const pick = readLaunchPick(answer, choices);
   if (pick === null) {
