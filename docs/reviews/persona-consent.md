@@ -11,7 +11,7 @@ Il bearer serve autentica un client, non la presenza di una persona. Può essere
 
 | Richiedente | Può fare | Non può fare |
 |---|---|---|
-| Persona dalla TUI o CLI interattiva locale | Esaminare una singola azione e confermarla sul presenter locale fidato | Trasformare la conferma in un grant permanente, riusarla su un'altra azione o ignorare un deny B1 |
+| Persona dalla TUI locale verificata | Esaminare una singola azione e confermarla sul presenter locale fidato | Trasformare la conferma in un grant permanente, riusarla su un'altra azione o ignorare un deny B1 |
 | Client HTTP con bearer owner o nominato | Usare le route e gli scope già autorizzati | Dichiararsi persona con header/body, risolvere una conferma locale, ottenere un grant dal bearer |
 | Figlio o worker, anche con bearer owner e stdin TTY | Usare le capacità espressamente delegate | Acquisire o consumare consenso persona; attendere una richiesta invisibile; ereditare credenziali/handle persona |
 | Plugin, ToolHook, futuro hook di sessione o MCP | Proporre lavoro attraverso il dispatch del runtime | Installare il presenter, risolvere una decisione o essere riclassificato come input locale dalla propria risposta |
@@ -34,13 +34,13 @@ Scelta B2: prima alternativa, come primitiva senza API consumatrici. Non si intr
 
 ## Contratto della primitiva
 
-La composizione fidata crea un'istanza per frontend locale. Conserva privatamente il lato `local`; ai futuri ingressi si consegna soltanto un lato delegato che rifiuta. Nessun campo `actor`, `human`, `surface` o `isTTY` ricevuto da HTTP/tool/NDJSON sceglie il lato locale. La primitiva non viene registrata come tool, esportata nel runtime pubblico o installata su un canale.
+Soltanto il bootstrap TUI crea l'istanza locale. La CLI ordinaria non può provare di essere stata avviata direttamente dalla persona. Conserva privatamente il lato `local`; ai futuri ingressi si consegna soltanto un lato delegato che rifiuta. Nessun campo `actor`, `human`, `surface` o `isTTY` ricevuto da HTTP/tool/NDJSON sceglie il lato locale. La primitiva non viene registrata come tool, esportata nel runtime pubblico o installata su un canale.
 
-Un'azione immutabile contiene un'operazione da un enum chiuso, un identificatore opaco della risorsa, la revisione/digest dello stato da modificare e il digest del contesto (chat e sua nascita, scope e preview completa quando pertinenti). I digest sono calcolati dal futuro consumer dopo la validazione, mai accettati come attestazione da un client. La primitiva limita e valida questi campi prima di coinvolgere il presenter. Non contiene valori di segreti, testo di email, fatti o script.
+Un'azione immutabile contiene un'operazione da un enum chiuso, un identificatore opaco della risorsa, la revisione/digest dello stato da modificare e il digest del contesto (chat e sua nascita, scope quando pertinente). I digest sono calcolati dal futuro consumer dopo la validazione, mai accettati come attestazione da un client. La primitiva limita e valida questi campi prima di coinvolgere il presenter. Non contiene valori di segreti, testo di email, fatti o script.
 
-Il presenter riceve soltanto il record congelato, non le credenziali o il payload. Il futuro consumer deve mostrare separatamente una preview mascherata, completa e limitata, e includerne il digest nel contesto autorizzato; un'azione che non può essere rappresentata integralmente è rifiutata. Nomi segreti riservati vanno resi come etichette protette, senza leggere il valore per costruire la domanda.
+Il consumer fornisce la preview completa già mascherata, entro 4096 byte UTF-8. La primitiva calcola SHA-256, lo include nella chiave e passa lo stesso testo immutabile al presenter. Al consumo ricalcola il digest. Nomi segreti riservati vanno resi come etichette protette, senza leggere il valore per costruire la domanda.
 
-La persona deve confermare esplicitamente; risposta assente, errore, cancel, decisione automatica e grant salvato non producono una ricevuta. Il presenter deve usare il vero evento locale, non una callback pilotabile da tool/canali. Con stdin non TTY o processo non verificato il presenter non viene chiamato. Le sonde vengono ripetute dopo l'attesa e prima del consumo, perché la disponibilità può cambiare.
+La persona deve confermare esplicitamente; risposta assente, errore, cancel, decisione automatica e grant salvato non producono una ricevuta. Il presenter deve usare il vero evento locale, non una callback pilotabile da tool/canali. Con stdin non TTY o processo non verificato il presenter non viene chiamato. Con un presenter configurato, la TUI verifica una sola volta la provenienza su console Linux fisica, attraverso shell di sistema e login privilegiato diretto di init. Ricontrolla parent, gruppo, sessione e terminale alla richiesta e al consumo. PTY, Windows, macOS e catene non verificabili ricevono un rifiuto. Il terminale condiviso con un MCP stdio resta un rischio: TIOCSTI può iniettare input dove il kernel lo consente. Prima di attivare consumer occorre separare il terminale o provare che questa iniezione è disabilitata.
 
 La ricevuta dura al massimo 30 secondi dalla conferma, misurati con clock monotono. È vincolata al record completo e alla sua istanza, non serializzabile come capacità, monouso. Ogni tentativo di consumo la ritira prima di confrontare l'azione: un tentativo sbagliato non lascia un credito utilizzabile. Revoca del frontend, Stop e shutdown invalidano ricevute e conferme pendenti; una risposta tardiva non può crearne una nuova. Il numero di richieste pendenti è limitato a uno per istanza; non esiste coda invisibile né un timer che tenga vivo il processo. Una conferma ha anche un limite finito di attesa; il timeout interrompe la presentazione e ignora le risposte tardive.
 
@@ -75,7 +75,6 @@ Ogni operazione ha il proprio valore enum. Lettura, scrittura, cancellazione e r
 | Ambiente | Comportamento |
 |---|---|
 | TUI locale | La futura composizione passa solo eventi tastiera/mouse locali al presenter dedicato; nessun `runTurn` può sintetizzarli. Serve una prova d'integrazione prima di attivare un consumer |
-| CLI interattiva | Processo verificato e vero TTY; input locale esplicito, azione mostrata integralmente; stdin ereditato da un figlio non basta |
 | Senza TTY / headless | Rifiuto immediato e fail-closed, anche con bearer owner, saved allow o `--yes`; nessuna lettura da pipe come conferma |
 | Serve | Le route HTTP sono delegate e non ottengono il lato locale. Un serve avviato da terminale non rende persona le sue richieste HTTP |
 | Desktop / sidecar | Rifiuto finché manca un canale nativo con attestazione dell'evento utente. NDJSON e un webview flag non sono sufficienti |
@@ -85,7 +84,7 @@ B2 senza consumer non modifica l'interfaccia TUI, la CLI o la compatibilità HTT
 
 ## Ordine delle importazioni sbloccabili
 
-1. **B2:** primitiva isolata e test separati per bearer del figlio, worker, plugin/hook/MCP, presenter locale TUI, TTY assente, azione diversa/replay, scadenza, Stop e assenza di segreti nei log. Dipende da questa PR B1. Nessuna API consumatrice.
+1. **B2:** primitiva isolata e un test del contratto delegato comune, più verifiche del presenter locale TUI, TTY assente, azione diversa/replay, scadenza, Stop e assenza di segreti nei log. Dipende da questa PR B1. Nessuna API consumatrice.
 2. **#1624**, preferita come primo consumer: regola manuale con digest della regola, transazione/versione, route bearer/admin e conferma locale separata. In alternativa **#1576**, soltanto scelta fallback; mai entrambe come prima wave.
 3. **#1642**, poi **#1661** e **#1670**, dopo il prerequisite C3a: input bounded, ownership job e review effettiva prima della memoria. Il consenso da solo non corregge parser o scope.
 4. **#1708**, per tipi di restore separati, dopo memory-disabled/read scope e conservazione dei metadata.
