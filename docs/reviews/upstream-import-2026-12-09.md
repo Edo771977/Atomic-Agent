@@ -7,7 +7,7 @@ Owner: docs/reviews/
 
 Lavoro eseguito il 7 dicembre 2026, Europe/Rome; il nome del rapporto segue la destinazione richiesta. Sei PR aperte prima di questo rapporto, nessuna PR unita dall'attività. **Il piano non è interamente esaurito:** A e B1 sono proposte complete; B2 è la primitiva isolata autorizzata, senza consumer. C comprende due port parziali. D è esclusa dalla decisione #475. B3 non portata. E attende il consenso persona. Non si dichiara un blocco esterno per lavoro ancora da implementare.
 
-Base iniziale `7172e2cf47a22f392fd7884d0d23ee24a3dcb1b6`; durante l'attività il proprietario ha fatto avanzare main a `d04936f0fcecf4bfce64499a9df1bfb2549c72b7`. #476/#477 sono state aggiornate a quel main; le altre proposte partono da esso. I cambiamenti riservati shell/command-job/setup-share provengono soltanto da main: nessun diff proprio delle proposte li modifica. Nessuna modifica propria a project-path-rules o preferiti cloud #437.
+Base iniziale `7172e2cf47a22f392fd7884d0d23ee24a3dcb1b6`; durante l'attività il proprietario ha fatto avanzare main a `d04936f0fcecf4bfce64499a9df1bfb2549c72b7`. #476/#477 sono state aggiornate a quel main; le altre proposte partono da esso. Nel seguito della #467, il solo watcher di shell evita di riesaminare righe già scartate durante la stessa attesa. Nessuna modifica propria a project-path-rules o preferiti cloud #437.
 
 Il checkout atomic-nightly originale, con modifiche preesistenti, è stato conservato. Il lavoro usa un worktree isolato; un secondo worktree contiene soltanto la combinazione locale per le verifiche. La combinazione è costruita con `merge-tree` e oggetti `commit-tree`, non con merge in main o accettazione di PR su GitHub.
 
@@ -36,7 +36,7 @@ La combinazione locale `codex/night5-validation` è ricostruibile con gli head e
 
 | Ordine | PR fork | Livello | Dipende da | Upstream contenute | Perimetro |
 |---:|---|---|---|---|---|
-| 1 | [#476](https://github.com/Edo771977/Atomic-Agent/pull/476) | [doc/test] | Nessuna | Decisione #475 | Esclusioni e IMAP esclusa, mentions e logbook riaperte |
+| 1 | [#476](https://github.com/Edo771977/Atomic-Agent/pull/476) | [doc/test] | Nessuna | Decisione #475 | IMAP esclusa, mentions e logbook riaperte |
 | 2 | [#479](https://github.com/Edo771977/Atomic-Agent/pull/479) | [normale] | #476 | #2031 parziale | Solo parser puro delle mention |
 | 3 | [#480](https://github.com/Edo771977/Atomic-Agent/pull/480) | [sicurezza] | #476 | #1909/#2098 parziali, #2143 sul parser | Solo settings/preferenze logbook, senza IO |
 | 4 | [#477](https://github.com/Edo771977/Atomic-Agent/pull/477) | [doc/test] | Nessuna | Progetto B1 | Threat model, alternative, integrazioni, regole e ordine consumer |
@@ -49,12 +49,12 @@ Ogni import ha un commit per PR upstream, con SHA e adattamenti nel corpo; i com
 
 Le nove famiglie escluse sono annotate in ordine alfabetico in fork-differences e con lo stato «Esclusa: decisione del proprietario, vedi #475» nel triage/ledger. Le parti già adattate di PR miste restano distinte: #1745 esterno, #1766/#1819 subagent, #1827 MCP e #2080 indice hanno scope esclusi separati. Nessun test `*-deferred.test.ts` è rimosso o disattivato.
 
-Mentions e logbook sono riaperti. IMAP resta esclusa dal classificatore, dal triage e dal ledger.
+Mentions e logbook sono riaperti. Il classificatore, il triage e il ledger registrano IMAP come esclusa.
 
 ## B — consenso della persona
 
 - **B1 proposta completa (#477):** modello di minaccia per tutti i richiedenti, confronto delle alternative, approval/B1/W5.3/canali/NDJSON, regole per ciascuna operazione e frontend, ordine dei port. Il progetto è nella PR, non già su main.
-- **B2 primitiva isolata (#478):** ricevute congelate e opache in WeakMap, monouso e vincolate all'azione, 30 secondi monotoni; TTY/OS ricontrollati, timeout, abort e Stop. Lato delegato sempre rifiutato. Nessun token serializzato, log, route o consumer segreti/regole/memoria.
+- **B2 primitiva isolata (#478):** ricevute congelate e opache in WeakMap, monouso e vincolate all'azione, 30 secondi monotoni; provenienza verificata alla composizione TUI con presenter e ricontrollo economico del terminale, del parent e del gruppo. Timeout, abort e Stop revocano la richiesta. Lato delegato sempre rifiutato. Nessun token serializzato, log, route o consumer segreti/regole/memoria.
 - **Prove:** il test del lato delegato esercita una sola interfaccia comune. I test dei singoli ingressi spettano ai rispettivi consumer.
 - **B3 non eseguita:** prima serve un presenter locale realmente collegato a un consumer. Poi preferire #1624, con digest/versione della regola e autorizzazione ordinaria separata. #1576 è l'alternativa, non un secondo consumer simultaneo. API segreti #1671 non importata.
 
