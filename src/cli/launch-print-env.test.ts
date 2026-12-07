@@ -11,6 +11,9 @@ const plan: LaunchPlan = {
 };
 
 describe("W15.4a launch preview", () => {
+  it("refuses --shell unless --print-env is selected", () => {
+    expect(parseLaunchArgs(["codex", "--shell", "powershell"])).toEqual({ error: "--shell requires --print-env" });
+  });
   it("parses explicit supported shells while refusing unsupported syntax", () => {
     expect(parseLaunchArgs(["codex", "--print-env", "--shell", "powershell"])).toMatchObject({ shell: "powershell" });
     expect(parseLaunchArgs(["codex", "--shell=sh", "--print-env"])).toMatchObject({ shell: "posix" });

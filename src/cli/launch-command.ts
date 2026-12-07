@@ -120,6 +120,7 @@ export function parseLaunchArgs(args: readonly string[]): LaunchArgs | { error: 
     else if (name === undefined) name = arg;
     else return { error: `unexpected argument ${arg} (put the agent's own arguments after --)` };
   }
+  if (shell !== null && !printEnv) return { error: "--shell requires --print-env" };
   if (!name) return { error: "missing agent name" };
   const integration = findLaunchIntegration(name);
   if (!integration) {
