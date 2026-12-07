@@ -1,0 +1,338 @@
+{
+  "main": "d04936f0fcecf4bfce64499a9df1bfb2549c72b7",
+  "upstream": "20efc58611c5ac31827acd0c250da9e239e68332",
+  "proposals": [
+    {
+      "pr": 476,
+      "branch": "codex/night5-owner-decisions",
+      "level": "doc/test",
+      "depends": [],
+      "upstream": [],
+      "scope": "Esclusioni #475 e riapertura aree",
+      "head": "b79df8a4c8f52615452178a838c81c10bbcfccf6",
+      "url": "https://github.com/Edo771977/Atomic-Agent/pull/476"
+    },
+    {
+      "pr": 477,
+      "branch": "codex/night5-persona-design",
+      "level": "doc/test",
+      "depends": [],
+      "upstream": [],
+      "scope": "B1: progetto consenso persona",
+      "head": "ca7fcd63fd6e426b9d3db68b31fea5b2c16ecc7a",
+      "url": "https://github.com/Edo771977/Atomic-Agent/pull/477"
+    },
+    {
+      "pr": 478,
+      "branch": "codex/night5-persona-mechanism",
+      "level": "sicurezza",
+      "depends": [
+        477
+      ],
+      "upstream": [],
+      "scope": "B2: sola primitiva, senza API consumatrici",
+      "head": "1f641520c510981730842f8667e0c235dcbda917",
+      "url": "https://github.com/Edo771977/Atomic-Agent/pull/478"
+    },
+    {
+      "pr": 479,
+      "branch": "codex/night5-mentions-parser",
+      "level": "normale",
+      "depends": [
+        476
+      ],
+      "upstream": [
+        2031
+      ],
+      "scope": "C: solo parser puro mentions",
+      "head": "f1a52b160a3f902b9c93c64855a0bd4d82d3601e",
+      "url": "https://github.com/Edo771977/Atomic-Agent/pull/479"
+    },
+    {
+      "pr": 480,
+      "branch": "codex/night5-logbook-settings",
+      "level": "sicurezza",
+      "depends": [
+        476
+      ],
+      "upstream": [
+        1909,
+        2098,
+        2143
+      ],
+      "scope": "C: sole impostazioni/preferenze pure logbook",
+      "head": "821a03ba9b7fdaac456233ff929edb24ceba9789",
+      "url": "https://github.com/Edo771977/Atomic-Agent/pull/480"
+    },
+    {
+      "pr": 481,
+      "branch": "codex/night5-imap-connection",
+      "level": "sicurezza",
+      "depends": [
+        476
+      ],
+      "upstream": [
+        1719
+      ],
+      "scope": "D1 parziale: config/keychain e sonda TLS LOGIN",
+      "head": "5fd422300511ad8fd4f95aece3fb8ad0595e8f4a",
+      "url": "https://github.com/Edo771977/Atomic-Agent/pull/481"
+    }
+  ],
+  "mergeTree": {
+    "pairwise": [
+      {
+        "left": 476,
+        "right": "main",
+        "clean": true,
+        "tree": "c2e58310ee0efc548f564b2655621dbbf7f72f80"
+      },
+      {
+        "left": 476,
+        "right": 477,
+        "clean": true,
+        "tree": "ae6a6bd53f982a56c245a613a1cc76d695520799"
+      },
+      {
+        "left": 476,
+        "right": 478,
+        "clean": true,
+        "tree": "c83fe2c140937fc528620eca9a3dd838d6d11987"
+      },
+      {
+        "left": 476,
+        "right": 479,
+        "clean": true,
+        "tree": "c147b3e110d3420358a942123a4d07ad4be0b0cb"
+      },
+      {
+        "left": 476,
+        "right": 480,
+        "clean": true,
+        "tree": "734811eb9b6e22d192869157c5d328d33e0eb58c"
+      },
+      {
+        "left": 476,
+        "right": 481,
+        "clean": true,
+        "tree": "7b349579075db68fbd2d2deb0ffbb5d4fda06d82"
+      },
+      {
+        "left": 477,
+        "right": "main",
+        "clean": true,
+        "tree": "e24c8b5129dca482bdfe55100e4892eed15a8eef"
+      },
+      {
+        "left": 477,
+        "right": 478,
+        "clean": true,
+        "tree": "52224c04d164d2d6633d2f421550e8e11c4d93ba"
+      },
+      {
+        "left": 477,
+        "right": 479,
+        "clean": true,
+        "tree": "6c3ff7677449dbc7b04a1ffddda9cbae5f41af47"
+      },
+      {
+        "left": 477,
+        "right": 480,
+        "clean": true,
+        "tree": "c7e2b727f0ee8d07fdabf02069feba10f69586b8"
+      },
+      {
+        "left": 477,
+        "right": 481,
+        "clean": true,
+        "tree": "e0a6f14dbecf89c1ed5291eca0780a057bb33077"
+      },
+      {
+        "left": 478,
+        "right": "main",
+        "clean": true,
+        "tree": "052b7a88124282f0fcaecbf117f539890cb75e0c"
+      },
+      {
+        "left": 478,
+        "right": 479,
+        "clean": true,
+        "tree": "f673e8c353d967e91174b6cf4da135dcc4383e29"
+      },
+      {
+        "left": 478,
+        "right": 480,
+        "clean": true,
+        "tree": "bcd6ae73f3eb3b20ed44282f16f726e9995733a5"
+      },
+      {
+        "left": 478,
+        "right": 481,
+        "clean": true,
+        "tree": "4cb57e88498c83f00337d4d4075392cf3e2343c8"
+      },
+      {
+        "left": 479,
+        "right": "main",
+        "clean": true,
+        "tree": "c147b3e110d3420358a942123a4d07ad4be0b0cb"
+      },
+      {
+        "left": 479,
+        "right": 480,
+        "clean": true,
+        "tree": "0669066033b47655f6da16c88485a57ea25db916"
+      },
+      {
+        "left": 479,
+        "right": 481,
+        "clean": true,
+        "tree": "34db4be9ff6176b05cee0d5a8ae1743e0737741f"
+      },
+      {
+        "left": 480,
+        "right": "main",
+        "clean": true,
+        "tree": "734811eb9b6e22d192869157c5d328d33e0eb58c"
+      },
+      {
+        "left": 480,
+        "right": 481,
+        "clean": true,
+        "tree": "25a9b3e71f4c9a6be3da849053b40c1658b59f34"
+      },
+      {
+        "left": 481,
+        "right": "main",
+        "clean": true,
+        "tree": "7b349579075db68fbd2d2deb0ffbb5d4fda06d82"
+      }
+    ],
+    "combinedProof": {
+      "head": "10a5834acd85a1684a43f9c8e0c8f6a432872215",
+      "steps": [
+        {
+          "pr": 476,
+          "previous": "d04936f0fcecf4bfce64499a9df1bfb2549c72b7",
+          "head": "b79df8a4c8f52615452178a838c81c10bbcfccf6",
+          "tree": "c2e58310ee0efc548f564b2655621dbbf7f72f80",
+          "result": "1e1b3b56c7d15a9151d8b75cb3c797f3a32e58d8"
+        },
+        {
+          "pr": 477,
+          "previous": "1e1b3b56c7d15a9151d8b75cb3c797f3a32e58d8",
+          "head": "ca7fcd63fd6e426b9d3db68b31fea5b2c16ecc7a",
+          "tree": "ae6a6bd53f982a56c245a613a1cc76d695520799",
+          "result": "c77e22c8ed8472999e17ac5f018e780068b4aacb"
+        },
+        {
+          "pr": 478,
+          "previous": "c77e22c8ed8472999e17ac5f018e780068b4aacb",
+          "head": "1f641520c510981730842f8667e0c235dcbda917",
+          "tree": "67290797ef10e5b538ee8b0b604fbe6e0ef994c9",
+          "result": "a61e9c54eee6399cdd5bb493caa81f8685ae54ac"
+        },
+        {
+          "pr": 479,
+          "previous": "a61e9c54eee6399cdd5bb493caa81f8685ae54ac",
+          "head": "f1a52b160a3f902b9c93c64855a0bd4d82d3601e",
+          "tree": "8696ef51c847efc4bd84906bbfc15ccf868de374",
+          "result": "849e1caf977a0ff80d9dc43f7ea981b6300bce87"
+        },
+        {
+          "pr": 480,
+          "previous": "849e1caf977a0ff80d9dc43f7ea981b6300bce87",
+          "head": "821a03ba9b7fdaac456233ff929edb24ceba9789",
+          "tree": "9adea7c659385a9bd2178a7088dc781c4d0ce68b",
+          "result": "0138af7648a3b9a71f1b2e6fec8903231a083a87"
+        },
+        {
+          "pr": 481,
+          "previous": "0138af7648a3b9a71f1b2e6fec8903231a083a87",
+          "head": "5fd422300511ad8fd4f95aece3fb8ad0595e8f4a",
+          "tree": "e9b792027bd86a917995990f2f0ac11409e05378",
+          "result": "10a5834acd85a1684a43f9c8e0c8f6a432872215"
+        }
+      ],
+      "notMergedOrPushed": true
+    },
+    "finalReport": {
+      "branch": "codex/night5-report",
+      "againstMainAndSixProposals": 7,
+      "clean": true,
+      "verifiedBeforePublication": true
+    }
+  },
+  "checks": {
+    "476": {
+      "vitest": {
+        "files": 46,
+        "passed": 460
+      },
+      "red": "1 failed / 1 passed on initial main: stale exclusive area classification"
+    },
+    "477": {
+      "vitest": {
+        "files": 45,
+        "passed": 458
+      },
+      "red": "design only"
+    },
+    "478": {
+      "vitest": {
+        "files": 73,
+        "passed": 827
+      },
+      "red": "module absent on main; native OS-check negative control fails, restored 24/24"
+    },
+    "479": {
+      "vitest": {
+        "files": 46,
+        "passed": 463
+      },
+      "red": "module absent on main"
+    },
+    "480": {
+      "vitest": {
+        "files": 47,
+        "passed": 474
+      },
+      "red": "module absent on main; unadapted parser 4 failures; #2098 2 failures; #2143 1 failure"
+    },
+    "481": {
+      "vitest": {
+        "files": 130,
+        "passed": 2343,
+        "preexistingSkipped": 1
+      },
+      "red": "modules absent on main; native OS-check negative control fails, restored 23/23"
+    }
+  },
+  "commonChecks": {
+    "lint": "passed",
+    "imports": "passed; zero runtime cycles/exceptions",
+    "testTypes": "659 inherited explicit debt diagnostics, zero new errors",
+    "docs": "passed",
+    "newTestsQuarantinedOrSkipped": 0
+  },
+  "limitations": [
+    "No new native macOS/Linux certification",
+    "Persona TUI presenter tested as in-process contract, no consumer wired",
+    "IMAP worker policy is a host contract; real registered child tested natively",
+    "No complete feature activation claimed for C/D",
+    "Upstream status container #2290 reconciled to feature #2187 for mentions"
+  ],
+  "combinedChecks": {
+    "head": "10a5834acd85a1684a43f9c8e0c8f6a432872215",
+    "lint": "passed",
+    "imports": "3051 modules, 12717 local edges, zero runtime cycles/exceptions",
+    "docs": "478 active files, passed",
+    "vitest": {
+      "files": 162,
+      "passed": 2735,
+      "preexistingSkipped": 1
+    },
+    "testTypes": "6174 roots; 659 inherited debt diagnostics; no new errors",
+    "preexistingSkip": "src/config/agent/persona-resolve.test.ts:63: skipIf win32, unchanged on main"
+  }
+}

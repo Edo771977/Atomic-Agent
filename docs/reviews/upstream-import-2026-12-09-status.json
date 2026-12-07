@@ -1,0 +1,93 @@
+{
+  "command": "npm run --silent upstream:status -- --fork-ref <fork> --upstream-ref 20efc58611c5ac31827acd0c250da9e239e68332",
+  "interpretation": "Raw Git compatibility metrics; exclusions and partial feature states are separate in the ledger. proposals is a local synthetic validation tree, not main.",
+  "snapshots": [
+    {
+      "name": "before",
+      "fork": "7172e2cf47a22f392fd7884d0d23ee24a3dcb1b6",
+      "upstream": "20efc58611c5ac31827acd0c250da9e239e68332",
+      "total": 1019,
+      "counts": {
+        "identical": 119,
+        "presente": 19,
+        "pulito": 65,
+        "conflitto": 816
+      },
+      "areas": {
+        "mentions": {
+          "presente": 0,
+          "pulito": 0,
+          "conflitto": 17
+        },
+        "logbook": {
+          "presente": 0,
+          "pulito": 0,
+          "conflitto": 10
+        },
+        "imap-mail": {
+          "presente": 0,
+          "pulito": 0,
+          "conflitto": 4
+        }
+      }
+    },
+    {
+      "name": "main-after",
+      "fork": "d04936f0fcecf4bfce64499a9df1bfb2549c72b7",
+      "upstream": "20efc58611c5ac31827acd0c250da9e239e68332",
+      "total": 1019,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 65,
+        "conflitto": 814
+      },
+      "areas": {
+        "mentions": {
+          "presente": 0,
+          "pulito": 0,
+          "conflitto": 17
+        },
+        "logbook": {
+          "presente": 0,
+          "pulito": 0,
+          "conflitto": 10
+        },
+        "imap-mail": {
+          "presente": 0,
+          "pulito": 0,
+          "conflitto": 4
+        }
+      }
+    },
+    {
+      "name": "proposals",
+      "fork": "10a5834acd85a1684a43f9c8e0c8f6a432872215",
+      "upstream": "20efc58611c5ac31827acd0c250da9e239e68332",
+      "total": 1019,
+      "counts": {
+        "identical": 119,
+        "presente": 22,
+        "pulito": 65,
+        "conflitto": 813
+      },
+      "areas": {
+        "mentions": {
+          "presente": 0,
+          "pulito": 0,
+          "conflitto": 17
+        },
+        "logbook": {
+          "presente": 1,
+          "pulito": 0,
+          "conflitto": 9
+        },
+        "imap-mail": {
+          "presente": 0,
+          "pulito": 0,
+          "conflitto": 4
+        }
+      }
+    }
+  ]
+}
