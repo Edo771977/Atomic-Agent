@@ -5,7 +5,7 @@ Owner: docs/reviews/
 
 ## Esito e perimetro
 
-Lavoro eseguito il 7 dicembre 2026, Europe/Rome; il nome del rapporto segue la destinazione richiesta. Sei PR aperte prima di questo rapporto, nessuna PR unita dall'attività. **Il piano non è interamente esaurito:** A e B1 sono proposte complete; B2 è la primitiva isolata autorizzata, senza consumer. C e D sono import parziali esplicitamente delimitati, con i seguiti sotto. B3 non portata. E non iniziata perché A–D non sono tutte fatte o bloccate. Non si dichiara un blocco esterno per lavoro ancora da implementare.
+Lavoro eseguito il 7 dicembre 2026, Europe/Rome; il nome del rapporto segue la destinazione richiesta. Sei PR aperte prima di questo rapporto, nessuna PR unita dall'attività. **Il piano non è interamente esaurito:** A e B1 sono proposte complete; B2 è la primitiva isolata autorizzata, senza consumer. C comprende due port parziali. D è esclusa dalla decisione #475. B3 non portata. E attende il consenso persona. Non si dichiara un blocco esterno per lavoro ancora da implementare.
 
 Base iniziale `7172e2cf47a22f392fd7884d0d23ee24a3dcb1b6`; durante l'attività il proprietario ha fatto avanzare main a `d04936f0fcecf4bfce64499a9df1bfb2549c72b7`. #476/#477 sono state aggiornate a quel main; le altre proposte partono da esso. I cambiamenti riservati shell/command-job/setup-share provengono soltanto da main: nessun diff proprio delle proposte li modifica. Nessuna modifica propria a project-path-rules o preferiti cloud #437.
 
@@ -36,27 +36,26 @@ La combinazione locale `codex/night5-validation` è ricostruibile con gli head e
 
 | Ordine | PR fork | Livello | Dipende da | Upstream contenute | Perimetro |
 |---:|---|---|---|---|---|
-| 1 | [#476](https://github.com/Edo771977/Atomic-Agent/pull/476) | [doc/test] | Nessuna | Decisione #475 | Esclusioni e riapertura IMAP/mentions/logbook |
-| 2 | [#477](https://github.com/Edo771977/Atomic-Agent/pull/477) | [doc/test] | Nessuna | Progetto B1 | Threat model, alternative, integrazioni, regole e ordine consumer |
-| 3 | [#478](https://github.com/Edo771977/Atomic-Agent/pull/478) | [sicurezza] | #477 | Primitiva del fork | Consenso opaco monouso, nessuna API consumatrice |
-| 4 | [#479](https://github.com/Edo771977/Atomic-Agent/pull/479) | [normale] | #476 | #2031 parziale | Solo parser puro delle mention |
-| 5 | [#480](https://github.com/Edo771977/Atomic-Agent/pull/480) | [sicurezza] | #476 | #1909/#2098 parziali, #2143 sul parser | Solo settings/preferenze logbook, senza IO |
-| 6 | [#481](https://github.com/Edo771977/Atomic-Agent/pull/481) | [sicurezza] | #476 | #1719 parziale | Config keychain e sonda TLS LOGIN, senza consumer |
-| 7 | Questo rapporto | [doc/test] | #476; documenta #477–#481 | Censimento e ledger | Merge consigliato dopo le proposte documentate |
+| 1 | [#476](https://github.com/Edo771977/Atomic-Agent/pull/476) | [doc/test] | Nessuna | Decisione #475 | Esclusioni e IMAP esclusa, mentions e logbook riaperte |
+| 2 | [#479](https://github.com/Edo771977/Atomic-Agent/pull/479) | [normale] | #476 | #2031 parziale | Solo parser puro delle mention |
+| 3 | [#480](https://github.com/Edo771977/Atomic-Agent/pull/480) | [sicurezza] | #476 | #1909/#2098 parziali, #2143 sul parser | Solo settings/preferenze logbook, senza IO |
+| 4 | [#477](https://github.com/Edo771977/Atomic-Agent/pull/477) | [doc/test] | Nessuna | Progetto B1 | Threat model, alternative, integrazioni, regole e ordine consumer |
+| 5 | [#478](https://github.com/Edo771977/Atomic-Agent/pull/478) | [sicurezza] | #477 | Primitiva del fork | Consenso opaco monouso, nessuna API consumatrice |
+| 6 | Questo rapporto | [doc/test] | #476–#480 | Censimento e ledger | Merge consigliato dopo le proposte documentate |
 
 Ogni import ha un commit per PR upstream, con SHA e adattamenti nel corpo; i commit del fork e gli aggiornamenti di main sono separati. Tutti gli autori/committer delle modifiche pubblicate usano noreply. Le proposte restano sotto circa 1500 righe ciascuna, anche contando la documentazione della dipendenza #476. Nessun identificativo di modello è aggiunto ai commit.
 
 ## A — decisioni del proprietario
 
-Le otto famiglie escluse sono annotate in ordine alfabetico in fork-differences e con lo stato «Esclusa: decisione del proprietario, vedi #475» nel triage/ledger. Le parti già adattate di PR miste restano distinte: #1745 esterno, #1766/#1819 subagent, #1827 MCP e #2080 indice hanno scope esclusi separati. Nessun test `*-deferred.test.ts` è rimosso o disattivato.
+Le nove famiglie escluse sono annotate in ordine alfabetico in fork-differences e con lo stato «Esclusa: decisione del proprietario, vedi #475» nel triage/ledger. Le parti già adattate di PR miste restano distinte: #1745 esterno, #1766/#1819 subagent, #1827 MCP e #2080 indice hanno scope esclusi separati. Nessun test `*-deferred.test.ts` è rimosso o disattivato.
 
-L'esclusione di mentions, logbook e imap-mail è revocata. I rapporti storici ricevono una nota di prevalenza della nuova decisione; il ledger dell'8 dicembre resta uno snapshot storico. `upstream:status` non marca più quelle tre directory come aree esclusive. Il nuovo test di classificazione fallisce sul main iniziale e passa dopo la correzione.
+Mentions e logbook sono riaperti. IMAP resta esclusa dal classificatore, dal triage e dal ledger.
 
 ## B — consenso della persona
 
 - **B1 proposta completa (#477):** modello di minaccia per tutti i richiedenti, confronto delle alternative, approval/B1/W5.3/canali/NDJSON, regole per ciascuna operazione e frontend, ordine dei port. Il progetto è nella PR, non già su main.
 - **B2 primitiva isolata (#478):** ricevute congelate e opache in WeakMap, monouso e vincolate all'azione, 30 secondi monotoni; TTY/OS ricontrollati, timeout, abort e Stop. Lato delegato sempre rifiutato. Nessun token serializzato, log, route o consumer segreti/regole/memoria.
-- **Prove:** presenter locale TUI come contratto in-process; test distinti per worker, plugin/hook/MCP, canali/NDJSON, TTY assente, replay/azione diversa, segreti e revoche. Un vero figlio registrato con bearer sintetico e marker cancellato viene rifiutato; togliere la verifica OS fa fallire la prova nativa.
+- **Prove:** il test del lato delegato esercita una sola interfaccia comune. I test dei singoli ingressi spettano ai rispettivi consumer.
 - **B3 non eseguita:** prima serve un presenter locale realmente collegato a un consumer. Poi preferire #1624, con digest/versione della regola e autorizzazione ordinaria separata. #1576 è l'alternativa, non un secondo consumer simultaneo. API segreti #1671 non importata.
 
 Il codice arbitrario nello stesso processo resta nel trusted computing base: non si pretende di isolare un plugin che abbia già capacità native arbitrarie. Il lato locale non deve essere esposto dai futuri dispatch. Desktop/serve/NDJSON restano fail-closed per questo consenso finché manca il loro canale dedicato.
@@ -79,22 +78,18 @@ Segue, nell'ordine:
 
 Le quattro regressioni sul parser logbook non adattato dimostrano che scartare liste invalide lasciava enabled=true. Il fork disabilita la cattura in quel caso; le preferenze rifiutano 51 app e nomi oltre 200 unità UTF-16. Non è stato aggiunto un writer per far sembrare completo il port.
 
-## D — imap-mail
+## Censimento filtrato per identità
 
-**D1 parziale (#481):** config con soli riferimenti keychain, ammissione OS/host/progetto/worker e offline, TLS verificato, sonda LOGIN con limiti e chiusura immediata. Non è una sorgente webhook attivata. Il test nativo prova zero letture credenziali/connessioni dal vero figlio con bearer; la prova TCP plaintext mostra che non riceve LOGIN o password.
-
-| Sotto-wave restante | Lavoro necessario prima dell'attivazione |
-|---|---|
-| D1 completamento | Enrollment/persistenza protetta e composizione runtime; collegare la revoca offline/policy/leadership al segnale. La slice corrente supporta solo keychain e LOGIN ASCII, senza dotenv/XOAUTH2/Unicode literals |
-| D2 lettura | Parser wire/MIME bounded, limiti su numero e dimensione messaggi/parti/allegati; niente scrittura allegati senza read scope; mascheramento prima di taglio e proiezione, nonce frame e callback/taint prima di prompt o task |
-| D3 invio | L'upstream corrente dichiara assente SMTP. Qualsiasi futuro sender richiede TLS/host configurato/offline e approvazione esplicita per invio anche con auto/saved allow; nessun invio automatico viene aggiunto |
-| D4 tasks/scheduler | #1719 e #1702: ownership/leadership, stop offline, quote attraverso reconnect/restart, email non fidata; mittente o From coincidente non attestano persona. Niente auto-start da header ambiguo |
-
-Le prove di D1 non sono dichiarate prove dei vincoli D2–D4 ancora non implementati. Nessuna email reale viene letta o inviata, nessun allegato salvato.
+| Area | Decisione | Perimetro |
+|---|---|---|
+| Mentions e logbook | Importare | Parser e impostazioni. Per letture, cattura o rete servono i controlli indicati in C. |
+| Consenso persona, regole persistenti e hook | Progettare | Collegamento al presenter locale, verifica del consumer e dei limiti di esecuzione. |
+| IMAP (#1702, #1719) | Escludere | fuori identità — #475. Nessun port in coda. |
+| Altre otto famiglie escluse | Escludere | Si applicano i motivi registrati nel [perimetro del fork](../user/fork-scope.md). |
 
 ## E — hook di sessione
 
-Non iniziata: la condizione richiesta «A–D fatte o bloccate» non è raggiunta. Nessun codice hook né documento session-hooks che finga la disponibilità del consumer persona. L'ordine resta #1855, #1901, #2024/#2107, #2113; la progettazione richiesta su hash/comando, env/B1/egress, output non fidato e Stop senza nuova autorizzazione resta nella coda.
+In attesa del consumer persona. Nessun codice hook né documento session-hooks che finga la disponibilità del consumer persona. L'ordine resta #1855, #1901, #2024/#2107, #2113; la progettazione richiesta su hash/comando, env/B1/egress, output non fidato e Stop senza nuova autorizzazione resta nella coda.
 
 ## Ledger e conteggi
 
@@ -105,12 +100,12 @@ Non iniziata: la condizione richiesta «A–D fatte o bloccate» non è raggiunt
 | Avviabile, rinviata per dimensione/adattamento | 8 |
 | Bloccata | 65 |
 | Bloccata da prerequisito preciso | 21 |
-| Da importare: decisione del proprietario | 5 |
-| Esclusa: decisione del proprietario, vedi #475 | 10 |
+| Da importare: decisione del proprietario | 4 |
+| Esclusa: decisione del proprietario, vedi #475 | 12 |
 | Già nel fork | 9 |
 | Già nel fork (censimento storico) | 165 |
 | Già nel fork su main | 10 |
-| Port parziale proposto | 5 |
+| Port parziale proposto | 4 |
 | Port parziale su main | 5 |
 | Proposta preesistente, non su main | 2 |
 | Rinviata | 45 |
@@ -118,9 +113,11 @@ Non iniziata: la condizione richiesta «A–D fatte o bloccate» non è raggiunt
 | Rinviata: decisione già documentata su main | 1 |
 | **Totale** | **355** |
 
-Le **otto famiglie #475** sono contate separatamente: **10 PR interamente escluse** (#1562/#1563/#1630/#1679/#1697/#1704/#1733/#1834/#1863/#2259), fuori dalla coda da importare; **5 PR miste con soli scope esclusi** (#1745/#1766/#1819/#1827/#2080), già incluse nei rispettivi stati, senza sommarle una seconda volta. Restano 345 voci non interamente escluse, non tutte mancanti. I cinque port parziali proposti sono le slice C/D di questa notte (non cinque PR distinte). Altri cinque port parziali della notte 4 sono già su main: #1569 via #466, #1623 via #470, #1694 via #469, #1766 via #471 e #1947 via #472. #1792/#467 è ora registrata su main. Stato merged e commit di merge sono verificati sia su GitHub sia come antenati del main fissato; nessun ulteriore riesame di equivalenza del residuo viene implicato. Gli stati storici non diventano una nuova certificazione di equivalenza.
+Le **nove famiglie #475** sono contate separatamente: **12 PR interamente escluse** (#1562/#1563/#1630/#1679/#1697/#1702/#1704/#1719/#1733/#1834/#1863/#2259), fuori dalla coda da importare; **5 PR miste con soli scope esclusi** (#1745/#1766/#1819/#1827/#2080), già incluse nei rispettivi stati, senza sommarle una seconda volta. Restano 343 voci non interamente escluse, non tutte mancanti. I quattro port parziali proposti appartengono alla sezione C. Altri cinque port parziali della notte 4 sono già su main: #1569 via #466, #1623 via #470, #1694 via #469, #1766 via #471 e #1947 via #472. #1792/#467 è ora registrata su main. Stato merged e commit di merge sono verificati sia su GitHub sia come antenati del main fissato; nessun ulteriore riesame di equivalenza del residuo viene implicato. Gli stati storici non diventano una nuova certificazione di equivalenza.
 
-## Verifiche
+## Verifiche storiche della combinazione iniziale
+
+Le misure seguenti precedono la decisione definitiva su IMAP.
 
 ### Lint
 
