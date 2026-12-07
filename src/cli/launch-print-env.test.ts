@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { formatPrintEnv, launchCommand, parseLaunchArgs } from "./launch-command.js";
+import { formatPrintEnv, launchCommand, LAUNCH_HELP, parseLaunchArgs } from "./launch-command.js";
 import type { LaunchCommandDeps } from "./launch-command.js";
 import type { LaunchPlan } from "./launch-integrations.js";
 
@@ -11,6 +11,9 @@ const plan: LaunchPlan = {
 };
 
 describe("W15.4a launch preview", () => {
+  it("states that Windows previews default to PowerShell even from cmd.exe", () => {
+    expect(LAUNCH_HELP).toContain("PowerShell even from cmd.exe");
+  });
   it("refuses --shell unless --print-env is selected", () => {
     expect(parseLaunchArgs(["codex", "--shell", "powershell"])).toEqual({ error: "--shell requires --print-env" });
   });
