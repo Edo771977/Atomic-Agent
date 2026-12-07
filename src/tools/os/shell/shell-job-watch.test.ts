@@ -89,3 +89,18 @@ it("retains unread error lines after a ready wait elapses and consumes only thro
   expect(await watch.waitForLine(pattern("next ready"),20)).toMatchObject({kind:"matched"});
   f.finish();
 });
+
+describe("reviewed fixed-width regex syntax", () => {
+  it.each([
+    ["(ready|error)", "ERROR"], ["\\bready\\b", "ready!"], ["\\Bready\\B", "xreadyx"],
+    ["[(]", "("], ["[()+*?{}|]", "*"], ["\\x41", "A"], ["^\\sok$", " ok"],
+    ["port \\d", "port 4"], ["^\\w$", "a"],
+  ])("accepts bounded %s", (raw, text) => {
+    const result = compileWatchPattern(raw); expect(result.ok).toBe(true);
+    if (result.ok) expect(result.pattern.test(text)).toBe(true);
+  });
+  it.each(["(a+)+$", "((a))", "(a)(b)", "(?=a)", "(a)\\1", "port \\d+", "server.*ready", "^\\s*ok$"])("keeps unbounded or nested patterns refused: %s", raw => {
+    const result = compileWatchPattern(raw); expect(result.ok).toBe(false);
+    if (!result.ok && /[+*]/.test(raw)) expect(result.message).toMatch(/port.*\\d.*server\|ready/);
+  });
+});

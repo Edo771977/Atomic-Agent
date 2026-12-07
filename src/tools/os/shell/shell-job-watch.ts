@@ -48,22 +48,35 @@ export function compileWatchPattern(
     return { ok: false, message: `\`until\` is longer than ${WATCH_MAX_PATTERN_CHARS} characters` };
   }
   try {
-    const pattern = new RegExp(raw, "i");
-    // Fixed-width atoms, classes, anchors and at most 16 alternatives only.
-    // No quantifiers, groups, lookaround or backreferences: pattern and line
-    // bounds alone do not prevent catastrophic backtracking in JavaScript.
-    if (raw.split("|").length > 16) return { ok: false, message: "\`until\` has too many alternatives" };
+    // No repeated atoms or nested groups: every alternative has bounded work.
+    const unsupported = (): { ok: false; message: string } => ({ ok: false,
+      message: "until supports one non-nested group, classes and fixed-width escapes, without quantifiers or backreferences; try port \\d or server|ready" });
+    let inClass = false, inGroup = false, groupUsed = false, alternatives = 1;
     for (let i = 0; i < raw.length; i++) {
       const ch = raw[i]!;
       if (ch === "\\") {
         const escaped = raw[++i];
-        if (escaped === undefined || !"\\.^$|?*+(){}[]-sSdDwWtrn".includes(escaped)) {
-          return { ok: false, message: "\`until\` uses an unsupported escape" };
-        }
-      } else if ("()*+?{}".includes(ch)) {
-        return { ok: false, message: "\`until\` supports fixed-width atoms and alternatives only; no groups or quantifiers" };
-      }
+        if (escaped === undefined) return unsupported();
+        if (inClass) continue; // Class contents are character atoms, not group syntax.
+        if (escaped === "x" || escaped === "u") {
+          const count = escaped === "x" ? 2 : 4;
+          if (!new RegExp("^[0-9a-f]{" + count + "}$", "i").test(raw.slice(i + 1, i + 1 + count))) return unsupported();
+          i += count;
+        } else if (!"\\.^$|?*+(){}[]-sSdDwWbBtrn".includes(escaped)) return unsupported();
+      } else if (inClass) {
+        if (ch === "]") inClass = false;
+      } else if (ch === "[") inClass = true;
+      else if (ch === "(") {
+        if (inGroup || groupUsed) return unsupported();
+        inGroup = true; groupUsed = true;
+      } else if (ch === ")") {
+        if (!inGroup) return unsupported();
+        inGroup = false;
+      } else if ("*+?{}".includes(ch)) return unsupported();
+      else if (ch === "|" && ++alternatives > 16) return { ok: false, message: "until has too many alternatives" };
     }
+    if (inClass || inGroup) return unsupported();
+    const pattern = new RegExp(raw, "i");
     return { ok: true, pattern };
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
