@@ -370,6 +370,8 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  // #1819: stamped worker identity stays separate from persistence.
+  'src/session/fusion-worker-session.test.ts',
   'src/approval/approval-gate-ask-every-level.test.ts',
   'src/tools/os/shell-command-guard/rules-credentials.test.ts',
   'src/tools/os/shell-command-guard/rules-encoded-exec.test.ts',

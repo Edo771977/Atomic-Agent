@@ -448,12 +448,19 @@ describe("runtime tool assembly phases and live MCP catalog", () => {
     const dangerous = { approvals, approvalRequired: true };
     const builder = vi.spyOn(fusionTools, "buildFusionDelegateTool"); const confinement = vi.spyOn(readScope, "confineReads");
     const resolveOriginalRequest = vi.fn(() => "current request");
+    const readSessionMetadata = vi.fn(() => ({ fusionWorker: { parentSessionId: "parent", taskId: "task", depth: 2 } }));
     registerRuntimeFusionAndReadScope({ config, toolRegistry, approvals, dangerous, declaredInputs: new osTools.DeclaredInputsRegistry(),
-      resolveOriginalRequest, runTurn: async () => externalOperation(), createEphemeralSession: () => createEmptySessionState({ id: "worker", workingDir: directory }),
+      readSessionMetadata, resolveOriginalRequest, runTurn: async () => externalOperation(), createEphemeralSession: () => createEmptySessionState({ id: "worker", workingDir: directory }),
       prepareLocalLink: async () => {}, emitAgentLoopEventFor: () => {}, resolveCurrentRunMode: () => resolveRunMode(resolveLlmConfig(config)),
       providerRegistry: { getProvider: () => undefined }, llama: { measuredTokensPerSecond: () => null, fetchSlots: async () => ({ slots: [] }), probeHealth: async () => "answered" as const }, slotManager: { poolSize: () => 2 }, workingDir: directory, logger });
     const wired = builder.mock.calls[0]?.[0]; const protectedReads = confinement.mock.calls[0]?.[1];
     if (!wired || !protectedReads) throw new Error("late tool phase missing");
+    expect(wired.readSessionMetadata).toBe(readSessionMetadata);
+    const refused = await toolRegistry.get("fusion.delegate")!.run({ tasks: [] }, {
+      sessionId: "ordinary-worker-id", workingDir: directory, stepIndex: 0, signal: new AbortController().signal,
+    });
+    expect(refused.details.reason).toBe("recursive-delegation");
+    expect(readSessionMetadata).toHaveBeenCalledWith("ordinary-worker-id");
     expect(wired.approvals).toBe(approvals); expect(wired.approvalRequired).toBe(true);
     expect(wired.resolveOriginalRequest?.("session")).toBe("current request");
     expect(resolveOriginalRequest).toHaveBeenCalledWith("session");

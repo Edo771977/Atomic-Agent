@@ -523,3 +523,5 @@ The provider wizard and both live chat pickers hide speech, transcription and gu
 
 W28.3a adds read-only temperature guidance to the local model detail screen. [Catalog recommendations](../../src/local-llm/catalog/README.md)
 Product analytics events carry the normalized desktop, terminal UI or CLI surface even when install dimensions are unavailable. [Analytics and opt-out](../../src/analytics/README.md)
+
+The Fusion-only #1819 proposal refuses recursive delegation from trusted live-session worker metadata even when the caller uses an ordinary session id. A worker-prefixed id or malformed worker stamp also refuses before admission and worker turns. This stricter check does not change persistence classification, worker policy, ownership, budgets or consent. The subagent.run portion remains deferred with C1e.
