@@ -35,6 +35,12 @@ describe("W5.1c imported MCP trust", () => {
     for (const field of ["approval", "trust", "local"]) expect(saved).not.toHaveProperty(field);
     expect(saved.transport).toEqual(transport);
     expect(report.items).toMatchObject([{ kind: "mcp", status: "migrated", reason: expect.stringContaining("disabled") }]);
+    const reason = report.items[0]?.reason;
+    for (const field of ["approval", "trust", "trustedReadOnlyTools", ...(transport.kind === "stdio" ? ["local"] : [])]) {
+      expect(reason).toContain(field);
+    }
+    expect(reason).toContain("config.json");
+    for (const value of ["pure_read", "unsafe", "inert-program", "https://example.invalid"]) expect(reason).not.toContain(value);
     expect(JSON.stringify(report)).not.toContain("example.invalid");
     expect(JSON.parse(readFileSync(join(source, "config.json"), "utf8")).mcp.servers[0]).toEqual(entry);
   });

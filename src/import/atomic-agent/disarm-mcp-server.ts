@@ -46,5 +46,11 @@ export function importedMcpReason(entry: Record<string, unknown>, migrateSecrets
       omitted.push(...Object.keys(headers).map(key => "transport.headers." + key));
     }
   }
-  return IMPORTED_MCP_OFF_REASON + (omitted.length ? "; omitted (secrets off): " + omitted.join(", ") : "");
+  const dropped = ["approval", "trust", "trustedReadOnlyTools", "local"]
+    .filter(field => Object.hasOwn(entry, field));
+  const parts = [IMPORTED_MCP_OFF_REASON];
+  if (dropped.length) parts.push("omitted source trust fields: " + dropped.join(", ") +
+    "; check them in config.json, then add them yourself through the protected configuration path after review");
+  if (omitted.length) parts.push("omitted (secrets off): " + omitted.join(", "));
+  return parts.join("; ");
 }
