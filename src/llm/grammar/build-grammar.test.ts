@@ -982,7 +982,8 @@ describe("os.shell.run cannot be called with empty args", () => {
    * legal, and small local models took that way out instead of writing the
    * command they had just planned (Nemotron 3.5 Bolt E4B, 23.10.2026: the
    * call failed, the script never ran, the turn ended without its file).
-   * The shell has its own branch: `cmd` first, a non-empty string.
+   * The shell branch leads with a non-empty `cmd` or a job form (`wait`,
+   * `kill`, `jobs`). Trailing free-form pairs are still checked at runtime.
    */
   const EMPTY = '[{"tool":"os.shell.run","args":{}}]';
   const EMPTY_CMD = '[{"tool":"os.shell.run","args":{"cmd":""}}]';

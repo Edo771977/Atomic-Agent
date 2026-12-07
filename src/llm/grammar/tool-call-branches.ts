@@ -17,7 +17,8 @@ export const GRAMMAR_EXIT_TOOL = "reply";
  * `tool-name`, because their args have required fields the generic
  * `object` rule cannot enforce (`grammars/tool-call.gbnf`): under it
  * `{"args":{}}` is legal and small local models take that way out.
- * `os.shell.run` needs a non-empty `cmd`, `os.fs.read` a non-empty
+ * `os.shell.run` leads with a non-empty `cmd` or a job form (`wait`, `kill`,
+ * `jobs`); `os.fs.read` needs a non-empty
  * `path`, `os.fs.write` a non-empty `path` and a `content` string; the
  * rest (ATO-1114) are held to their own tool's check the same way, as
  * the grammar file lists. `finish` is here for its prose `summary`: it
