@@ -303,7 +303,7 @@ export class ClaudeCodeImporter {
         continue;
       }
       toAppend.push(mapped.server);
-      items.push({ ...base, ...(mapped.server.transport.kind === "stdio" ? { reason: "imported stdio server is disabled; enable it after operator review" } : {}) });
+      items.push({ ...base, reason: "imported MCP server is disabled; enable it after operator review" });
     }
     if (!options.execute || toAppend.length === 0) return;
     try {

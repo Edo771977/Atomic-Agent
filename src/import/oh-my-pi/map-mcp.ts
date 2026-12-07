@@ -10,9 +10,8 @@ import type { OhMyPiMcpServer } from "./oh-my-pi-source.js";
  * Oh-My-Pi's dialect is the common client shortcut — `type` +
  * `command`/`url` at the top level — with `stdio` implied when `type`
  * is absent, `http` meaning a streamable HTTP endpoint, and an
- * optional `cwd` on stdio servers. A server the source marked
- * `disabled` maps to `enabled: false`, so the migrated config says
- * what `mcp.json` said. Oh-My-Pi-only tuning (`timeout`,
+ * optional `cwd` on stdio servers. Every imported transport maps to `enabled: false`; the operator
+ * must review it before enabling it. Oh-My-Pi-only tuning (`timeout`,
  * `requestIdFormat`, `auth`, `oauth`) has no counterpart here and is
  * dropped. The candidate runs through the canonical validator, so
  * nothing unvalidated can reach the config file.
@@ -44,12 +43,11 @@ export function mapOhMyPiMcpServer(entry: OhMyPiMcpServer): MapMcpResult {
   const candidate: Record<string, unknown> = {
     name: entry.name,
     transport,
-    ...(transport.kind === "stdio" ? { enabled: false } : {}),
+    enabled: false,
   };
   if (raw.env && typeof raw.env === "object" && !Array.isArray(raw.env)) {
     candidate.env = raw.env;
   }
-  if (entry.disabled) candidate.enabled = false;
 
   try {
     const out = parseMcpServers([candidate], "mcp.servers");

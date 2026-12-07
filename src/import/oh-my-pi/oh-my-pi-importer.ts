@@ -133,7 +133,7 @@ export class OhMyPiImporter {
       toAppend.push(mapped.server);
       items.push({
         ...base,
-        ...(entry.disabled ? { reason: "disabled in mcp.json" } : mapped.server.transport.kind === "stdio" ? { reason: "imported stdio server is disabled; enable it after operator review" } : {}),
+        reason: entry.disabled ? "disabled in mcp.json" : "imported MCP server is disabled; enable it after operator review",
       });
     }
     if (!options.execute || toAppend.length === 0) return;
