@@ -370,6 +370,8 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  // W15.4a: Windows preview and embedded credential boundaries.
+  'src/cli/launch-print-env.test.ts',
   'src/approval/approval-gate-ask-every-level.test.ts',
   'src/tools/os/shell-command-guard/rules-credentials.test.ts',
   'src/tools/os/shell-command-guard/rules-encoded-exec.test.ts',

@@ -24,6 +24,7 @@ async function run(args: string[], over: LaunchCommandDeps = {}) {
   let out = "";
   let err = "";
   const deps: LaunchCommandDeps = {
+    platform: "linux", // These existing assertions exercise POSIX output on every host.
     write: (t) => { out += t; },
     writeErr: (t) => { err += t; },
     stateDir: () => "/state",

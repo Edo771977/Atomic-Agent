@@ -41,6 +41,9 @@ import { launchChildEnv } from "./launch-child-env.js";
 import { AGENT_TOOL_CHILD_ENV, isSecretEnvName } from "../sandbox/command-env.js";
 import { resolveWindowsCliInvocation } from "../llm/provider/subscription-cli/windows-cli-shim.js";
 
+import { defaultPrintEnvShell, formatCommandLine, formatEnvLine, parsePrintEnvShell, PRINT_ENV_SHELLS, type PrintEnvShell } from "./print-env-format.js";
+import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../error-reporting/secret-detector.js";
+
 export const LAUNCH_HELP = [
   "Usage: atomic-agent launch <agent> [--model <id>] [--print-env] [-- <agent args>]",
   "",
@@ -54,6 +57,7 @@ export const LAUNCH_HELP = [
   "  --model <id>   Model name the CLI sends (default atomic-agent). The model active in",
   "                 Atomic Agent answers whatever the name is.",
   "  --print-env    Print the environment and command instead of running it (keys masked)",
+  "  --shell <s>    Preview syntax: posix or powershell (default powershell on Windows)",
   "  -- <args>      Passed to the agent unchanged, e.g. atag launch codex -- exec \"fix the tests\"",
   "",
   "Answers come from the Atomic Agent turn path (/v1/messages, /v1/responses, /v1/chat/completions):",
@@ -84,6 +88,7 @@ export interface LaunchArgs {
   readonly integration: LaunchIntegration;
   readonly model: string | null;
   readonly printEnv: boolean;
+  readonly shell: PrintEnvShell | null;
   readonly extraArgs: readonly string[];
 }
 
@@ -94,11 +99,16 @@ export function parseLaunchArgs(args: readonly string[]): LaunchArgs | { error: 
   let name: string | undefined;
   let model: string | null = null;
   let printEnv = false;
+  let shell: PrintEnvShell | null = null;
   for (let i = 0; i < own.length; i++) {
     const arg = own[i] as string;
     if (arg === "-h" || arg === "--help") return "help";
     if (arg === "--print-env") printEnv = true;
-    else if (arg === "--model") {
+    else if (arg === "--shell" || arg.startsWith("--shell=")) {
+      const value = arg === "--shell" ? own[++i] : arg.slice("--shell=".length);
+      shell = value ? parsePrintEnvShell(value) : null;
+      if (!shell) return { error: `--shell expects one of: ${PRINT_ENV_SHELLS.join(", ")}` };
+    } else if (arg === "--model") {
       const value = own[i + 1];
       if (!value || value.startsWith("-")) return { error: "--model expects a model id" };
       model = value;
@@ -115,20 +125,30 @@ export function parseLaunchArgs(args: readonly string[]): LaunchArgs | { error: 
   if (!integration) {
     return { error: `unknown agent ${name} (one of: ${LAUNCH_INTEGRATIONS.map((i) => i.id).join(", ")})` };
   }
-  return { integration, model, printEnv, extraArgs };
+  return { integration, model, printEnv, shell, extraArgs };
 }
 
-/** Shell-style lines for `--print-env`, secrets masked. */
-export function formatPrintEnv(binary: string, plan: LaunchPlan): string {
-  const quote = (v: string): string => (/^[\w@%+=:,./-]*$/.test(v) && v !== "" ? v : `'${v.replace(/'/g, `'\\''`)}'`);
-  const lines = Object.entries(plan.env).map(([name, value]) =>
-    value !== "" && (isSecretEnvName(name) || plan.secretEnv.includes(name)) ? `export ${name}=${quote(MASKED)}` : `export ${name}=${quote(value)}`,
-  );
-  lines.push([binary, ...plan.args].map(quote).join(" "));
+/** Mask raw values before shell quoting, including credentials embedded in JSON/argv. */
+export function formatPrintEnv(
+  binary: string,
+  plan: LaunchPlan,
+  shell: PrintEnvShell = "posix",
+  known: readonly KnownSecret[] = knownSecretsFromEnv(),
+): string {
+  const secrets = [...known, ...knownSecretsFromEnv(plan.env), ...plan.secretEnv.flatMap(name => {
+    const value = plan.env[name];
+    return value ? [{ value, label: name }] : [];
+  })];
+  const mask = (value: string): string => maskSecrets(value, secrets);
+  const lines = Object.entries(plan.env).map(([name, value]) => formatEnvLine(
+    shell, name, value !== "" && (isSecretEnvName(name) || plan.secretEnv.includes(name)) ? MASKED : mask(value),
+  ));
+  lines.push(formatCommandLine(shell, mask(binary), plan.args.map(mask)));
   return `${lines.join("\n")}\n`;
 }
 
 export interface LaunchCommandDeps {
+  readonly platform?: NodeJS.Platform;
   readonly write?: (text: string) => void;
   readonly writeErr?: (text: string) => void;
   readonly stateDir?: () => string;
@@ -182,7 +202,8 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     // this process exits.
     const baseUrl = serve?.baseUrl ?? loopbackBaseUrl(8787);
     if (!serve) writeErr(`launch: no atag serve runs in ${cwd}; start one with: atag serve --cwd .\n`);
-    write(formatPrintEnv(binaryPath ?? integration.binary, buildPlan(parsed, baseUrl, MASKED)));
+    write(formatPrintEnv(binaryPath ?? integration.binary, buildPlan(parsed, baseUrl, MASKED),
+      parsed.shell ?? defaultPrintEnvShell(deps.platform ?? process.platform), knownSecretsFromEnv(env)));
     return 0;
   }
   const given = env.ATOMIC_AGENT_API_KEY?.trim() || null;

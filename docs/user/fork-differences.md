@@ -523,3 +523,5 @@ The provider wizard and both live chat pickers hide speech, transcription and gu
 
 W28.3a adds read-only temperature guidance to the local model detail screen. [Catalog recommendations](../../src/local-llm/catalog/README.md)
 Product analytics events carry the normalized desktop, terminal UI or CLI surface even when install dimensions are unavailable. [Analytics and opt-out](../../src/analytics/README.md)
+
+W15.4a partially proposes upstream #1930 for `launch --print-env`: Windows defaults to literal PowerShell syntax; `--shell posix` or `--shell powershell` selects explicitly. Opaque known credentials are masked before quoting, including inside argv and JSON values. Previews still resolve no owner key, issue no launch token and start no process; marked children remain refused. Command Prompt formatting is deferred pending expansion-safe validation. The share/pair output changes remain deferred with W13.1/W13.2; no remote-device API is enabled.
