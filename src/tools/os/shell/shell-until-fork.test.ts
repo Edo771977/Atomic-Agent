@@ -91,4 +91,16 @@ describe("until fork authorization and ownership", () => {
     await tool().run({ cmd: "unit-fixture", until: "ready" }, context());
     jobs.endSession("owner"); expect(fake.job.stop).toHaveBeenCalledOnce(); expect(jobs.list("owner")).toEqual([]);
   });
+
+  it("reports a cancelled until start as killed without suggesting wait", async () => {
+    const fake = fakeJob(""); const abort = new AbortController();
+    const subscribe = fake.job.onOutput;
+    fake.job.onOutput = fn => { const off = subscribe(fn); queueMicrotask(() => abort.abort()); return off; };
+    vi.mocked(startCommandJob).mockReturnValue(fake.job);
+    const result = await tool().run({cmd:"unit-fixture",until:"ready"}, {...context(),signal:abort.signal});
+    expect(fake.job.stop).toHaveBeenCalledOnce();
+    expect(result.summary).toMatch(/killed|stopped/i);
+    expect(result.summary).not.toMatch(/still running|use.*wait|wait.*job/i);
+    expect(jobs.list("owner")).toEqual([]);
+  });
 });

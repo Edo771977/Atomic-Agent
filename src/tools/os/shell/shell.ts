@@ -58,6 +58,7 @@ import {
 } from "./shell-interpretation.js";
 import {
   classifyShellCall,
+  collect,
   listShellJobs,
   renderShellDetached,
   runShellKill,
@@ -582,7 +583,10 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
         maxJobs: jobs.maxJobs,
       });
       // A cancelled turn does not leave behind what it was starting.
-      if (ctx.signal.aborted && record.state === "running") jobs.stop(record, "kill");
+      if (ctx.signal.aborted && record.state === "running") {
+        jobs.stop(record, "kill");
+        return collect(jobs, record);
+      }
       return result;
     }
     if (background) {
