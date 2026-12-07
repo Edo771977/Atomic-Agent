@@ -39,9 +39,9 @@ import { issueLaunchToken, type LaunchTokenResult } from "./launch-token.js";
 import { pruneDeadHttpLaunchTokens } from "../http/http-token-store.js";
 import { launchChildEnv } from "./launch-child-env.js";
 import { AGENT_TOOL_CHILD_ENV, isSecretEnvName } from "../sandbox/command-env.js";
-import { resolveWindowsCliInvocation } from "../llm/provider/subscription-cli/windows-cli-shim.js";
+import { resolveWindowsCliInvocation, type CliInvocation } from "../llm/provider/subscription-cli/windows-cli-shim.js";
 
-import { defaultPrintEnvShell, formatCommandLine, formatEnvLine, parsePrintEnvShell, PRINT_ENV_SHELLS, type PrintEnvShell } from "./print-env-format.js";
+import { defaultPrintEnvShell, formatCommandLine, formatEnvLine, formatPowerShellInvocation, parsePrintEnvShell, PRINT_ENV_SHELLS, type PrintEnvShell } from "./print-env-format.js";
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../error-reporting/secret-detector.js";
 
 export const LAUNCH_HELP = [
@@ -134,6 +134,7 @@ export function formatPrintEnv(
   plan: LaunchPlan,
   shell: PrintEnvShell = "posix",
   known: readonly KnownSecret[] = knownSecretsFromEnv(),
+  invocation?: CliInvocation,
 ): string {
   const secrets = [...known, ...knownSecretsFromEnv(plan.env), ...plan.secretEnv.flatMap(name => {
     const value = plan.env[name];
@@ -143,7 +144,9 @@ export function formatPrintEnv(
   const lines = Object.entries(plan.env).map(([name, value]) => formatEnvLine(
     shell, name, value !== "" && (isSecretEnvName(name) || plan.secretEnv.includes(name)) ? MASKED : mask(value),
   ));
-  lines.push(formatCommandLine(shell, mask(binary), plan.args.map(mask)));
+  lines.push(shell === "powershell" && invocation !== undefined
+    ? formatPowerShellInvocation({ ...invocation, command: mask(invocation.command), args: invocation.args.map(mask) })
+    : formatCommandLine(shell, mask(binary), plan.args.map(mask)));
   return `${lines.join("\n")}\n`;
 }
 
@@ -202,9 +205,18 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     // this process exits.
     const baseUrl = serve?.baseUrl ?? loopbackBaseUrl(8787);
     if (!serve) writeErr(`launch: no atag serve runs in ${cwd}; start one with: atag serve --cwd .\n`);
-    write(formatPrintEnv(binaryPath ?? integration.binary, buildPlan(parsed, baseUrl, MASKED),
-      parsed.shell ?? defaultPrintEnvShell(deps.platform ?? process.platform), knownSecretsFromEnv(env)));
-    return 0;
+    const plan = buildPlan(parsed, baseUrl, MASKED);
+    const platform = deps.platform ?? process.platform;
+    try {
+      const invocation = platform === "win32"
+        ? launchInvocation(binaryPath ?? integration.binary, plan.args, env, platform) : undefined;
+      write(formatPrintEnv(binaryPath ?? integration.binary, plan,
+        parsed.shell ?? defaultPrintEnvShell(platform), knownSecretsFromEnv(env), invocation));
+      return 0;
+    } catch {
+      writeErr("launch: cannot represent the client invocation safely in this preview\n");
+      return 1;
+    }
   }
   const given = env.ATOMIC_AGENT_API_KEY?.trim() || null;
   const key = (deps.resolveKey ?? resolveServeApiKey)(given, stateDir);
@@ -271,6 +283,13 @@ function buildPlan(parsed: LaunchArgs, baseUrl: string, token: string): LaunchPl
   });
 }
 
+/** Shared Windows resolution for both execution and the printable preview. */
+function launchInvocation(binary: string, args: readonly string[], env: NodeJS.ProcessEnv, platform = process.platform): CliInvocation {
+  return platform === "win32" && /\.(cmd|bat)$/i.test(binary)
+    ? resolveWindowsCliInvocation({ binary, args, env, platform })
+    : { command: binary, args: [...args], windowsVerbatimArguments: false };
+}
+
 /**
  * Run the CLI with this terminal and forward its exit code. While it runs,
  * Ctrl+C belongs to the CLI (it is in the same process group and gets the
@@ -284,10 +303,8 @@ export function runChild(
   spawn: typeof nodeSpawn,
   writeErr: (text: string) => void,
 ): Promise<number> {
-  const viaShell = process.platform === "win32" && /\.(cmd|bat)$/i.test(binaryPath);
   const env = { ...launchChildEnv(baseEnv), ...plan.env };
-  const invocation = viaShell ? resolveWindowsCliInvocation({ binary: binaryPath, args: plan.args, env })
-    : { command: binaryPath, args: [...plan.args], windowsVerbatimArguments: false };
+  const invocation = launchInvocation(binaryPath, plan.args, env);
   const options: SpawnOptions = { stdio: "inherit", env, shell: false,
     ...(invocation.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}) };
   const child = spawn(invocation.command, invocation.args, options);
