@@ -334,5 +334,53 @@
     },
     "testTypes": "6174 roots; 659 inherited debt diagnostics; no new errors",
     "preexistingSkip": "src/config/agent/persona-resolve.test.ts:63: skipIf win32, unchanged on main"
+  },
+  "historicalProposalReconciliation": {
+    "main": "d04936f0fcecf4bfce64499a9df1bfb2549c72b7",
+    "confirmedMerged": [
+      {
+        "pr": 466,
+        "state": "closed",
+        "merged": true,
+        "merge": "8f7d566aca660d506dbf5b500c8f00a5f06cfc75",
+        "head": "8873184487194433864c3187837f209beaae8ade"
+      },
+      {
+        "pr": 467,
+        "state": "closed",
+        "merged": true,
+        "merge": "ed307327bb26f35cf63677e846a90b7e46106f58",
+        "head": "60405f7d19b7de17263a479edc889adffc67923b"
+      },
+      {
+        "pr": 469,
+        "state": "closed",
+        "merged": true,
+        "merge": "06a25a9089caedace75daa68cd6b9070a5ba4227",
+        "head": "ec825b74014e829538f7c33c464dc4632cfefc37"
+      },
+      {
+        "pr": 470,
+        "state": "closed",
+        "merged": true,
+        "merge": "dfc7d340e1f6f9dc1fa41965a7274ee537b3e963",
+        "head": "2cdeea50db984ca827b6e9fd3362b216d817fb8b"
+      },
+      {
+        "pr": 471,
+        "state": "closed",
+        "merged": true,
+        "merge": "811dfff0009881c8987cb3d32a184e79a76903d4",
+        "head": "c3b44fb65b48e6769d3f2825acf5ca8f21df93cd"
+      },
+      {
+        "pr": 472,
+        "state": "closed",
+        "merged": true,
+        "merge": "7172e2cf47a22f392fd7884d0d23ee24a3dcb1b6",
+        "head": "f53d2c21b44876d73e1acaddd6a6110d0846f09f"
+      }
+    ],
+    "evidence": "GitHub merged=true and git merge-base --is-ancestor <merge> origin/main for each entry"
   }
 }

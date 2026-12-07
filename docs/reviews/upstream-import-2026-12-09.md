@@ -109,16 +109,16 @@ Non iniziata: la condizione richiesta «A–D fatte o bloccate» non è raggiunt
 | Esclusa: decisione del proprietario, vedi #475 | 10 |
 | Già nel fork | 9 |
 | Già nel fork (censimento storico) | 165 |
-| Già nel fork su main | 9 |
-| Port parziale proposto | 10 |
-| Port proposto | 1 |
+| Già nel fork su main | 10 |
+| Port parziale proposto | 5 |
+| Port parziale su main | 5 |
 | Proposta preesistente, non su main | 2 |
 | Rinviata | 45 |
 | Rinviata per sicurezza | 4 |
 | Rinviata: decisione già documentata su main | 1 |
 | **Totale** | **355** |
 
-Le **otto famiglie #475** sono contate separatamente: **10 PR interamente escluse** (#1562/#1563/#1630/#1679/#1697/#1704/#1733/#1834/#1863/#2259), fuori dalla coda da importare; **5 PR miste con soli scope esclusi** (#1745/#1766/#1819/#1827/#2080), già incluse nei rispettivi stati, senza sommarle una seconda volta. Restano 345 voci non interamente escluse, non tutte mancanti. I dieci port parziali includono cinque proposte storiche; non sono dieci nuove PR di questa notte. Gli stati storici non diventano una nuova certificazione di equivalenza.
+Le **otto famiglie #475** sono contate separatamente: **10 PR interamente escluse** (#1562/#1563/#1630/#1679/#1697/#1704/#1733/#1834/#1863/#2259), fuori dalla coda da importare; **5 PR miste con soli scope esclusi** (#1745/#1766/#1819/#1827/#2080), già incluse nei rispettivi stati, senza sommarle una seconda volta. Restano 345 voci non interamente escluse, non tutte mancanti. I cinque port parziali proposti sono le slice C/D di questa notte (non cinque PR distinte). Altri cinque port parziali della notte 4 sono già su main: #1569 via #466, #1623 via #470, #1694 via #469, #1766 via #471 e #1947 via #472. #1792/#467 è ora registrata su main. Stato merged e commit di merge sono verificati sia su GitHub sia come antenati del main fissato; nessun ulteriore riesame di equivalenza del residuo viene implicato. Gli stati storici non diventano una nuova certificazione di equivalenza.
 
 ## Verifiche
 
