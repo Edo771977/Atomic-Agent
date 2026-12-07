@@ -9,6 +9,22 @@ Shell and verification executions now have registered runtime process identities
 
 Shell `until` (#1792) watches the next matching output line after the existing command guard and approval. It preserves session job ownership, kept-job cleanup and the attested process-tree runner, with no TTY. Patterns are case-insensitive, limited to 128 characters and 16 alternatives, and exclude groups, quantifiers and backreferences; unread output is capped at 200 lines of 512 UTF-16 units, with oversized lines discarded. No idle wake, TTY input or new grant is introduced. [Shell contract](../../src/tools/os/shell/README.md)
 
+## Deliberate exclusions (owner decision, 7 December 2026)
+
+The nine surfaces below remain absent by [owner decision #475](https://github.com/Edo771977/Atomic-Agent/issues/475). Their existing absence tests stay in place. Mentions and logbook are open for staged imports. See the [scope and import criterion](fork-scope.md).
+
+| Surface (alphabetical) | State and prerequisite |
+|---|---|
+| Browser take-over (#1679) | Excluded for now; #475. Human hand-back, restart/cancel and retained profile/tab/read scope need a separate design. |
+| File index (C4a; #1697 and the document-index part of #2080) | Excluded for now; #475. Protected inputs, secret admission and canonical chat scope remain prerequisites. |
+| Guest channels (#1863) | Excluded for now; #475. Attested guest identity and isolated sessions without owner memory, secrets or grants remain prerequisites. |
+| IMAP/SMTP mail | Mailbox monitoring is outside the fork’s project scope (#475). |
+| Install-page attribution (#2259) | Excluded for now; #475. Analytics consent, opt-out, offline and incognito handling remain prerequisites. |
+| Llama external servers (B7b3; #1562, #1563, external part of #1745, #1834) | Excluded for now; #475. Authenticated probes, egress/offline and peer/budget admission remain prerequisites. |
+| MCP sandbox (B6b; #1630 and MCP part of #1827) | Excluded for now; #475. Native sandbox evidence and protected process inventories remain prerequisites. |
+| Subagent.run (C1e; #1733 and subagent parts of #1766/#1819) | Excluded for now; #475. Unknown cloud prices and active-child accounting remain prerequisites. Fusion adaptations remain present. |
+| Telephony (B5c; #1704 and follow-ups) | Excluded for now; #475. Call approval, offline/child limits, credential scrubbing and costs remain prerequisites. |
+
 ## Last sync with upstream
 
 The fork was last brought in step with upstream on 17 November 2026:
@@ -136,7 +152,7 @@ The TUI lists the fork’s active shortcuts under `/help`; Ctrl+R opens the mode
 
 Trace replay and runtime use the same local Atomic Mail address rule. See [prompt drift replay](../../src/replay/README.md).
 
-The B5a IMAP ingress (#1702 and #1719) is deferred: ambiguous sender headers, domain-wide auto-start and the trustFromHeader bypass can start unverified tasks, and the credential resolver does not refuse tool children. Existing Atomic Mail behavior and #240 extractor fixes are preserved. [Evidence and reopening tests](../reviews/b5a-imap.md).
+The B5a IMAP ingress (#1702 and #1719) is excluded by owner decision #475. Earlier reviews also found that ambiguous sender headers, domain-wide auto-start and the trustFromHeader bypass can start unverified tasks, and the credential resolver does not refuse tool children. Existing Atomic Mail behavior and #240 extractor fixes are preserved. [Evidence and reopening tests](../reviews/b5a-imap.md).
 
 ## Regeneration history
 

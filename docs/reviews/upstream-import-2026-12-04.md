@@ -3,6 +3,8 @@
 Status: current
 Owner: docs/reviews/
 
+> Aggiornamento decisionale del 7 dicembre 2026 (notte 5): mentions e logbook sono riaperti per port graduali. IMAP resta esclusa: fuori identità — #475. Restano i prerequisiti tecnici; per lo stato corrente vedi [triage](../user/upstream-2026-11-triage.md) e [ledger notte 5](upstream-import-2026-12-09-ledger.json).
+
 ## Confronto riproducibile
 
 Base comune `6d1f14fcd4ae08e592a71fe52f0146c5aa7bab64`, fork `2bee6f256a9818a16e8f1691bf1e330576306608`, upstream `dc5edee2ff7ed38b06fc67c1b40d6e5760e04f0d`. Il riferimento remoto del fork è rimasto fermo. La simulazione combina i branch con merge-tree in oggetti locali. Albero risultante `dd9c7a7585203e296d08151657e957a046c3b11b`.
