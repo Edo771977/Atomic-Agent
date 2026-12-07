@@ -523,3 +523,5 @@ The provider wizard and both live chat pickers hide speech, transcription and gu
 
 W28.3a adds read-only temperature guidance to the local model detail screen. [Catalog recommendations](../../src/local-llm/catalog/README.md)
 Product analytics events carry the normalized desktop, terminal UI or CLI surface even when install dimensions are unavailable. [Analytics and opt-out](../../src/analytics/README.md)
+
+W19.1 proposes upstream #1769: the local root-array grammar can emit existing shell job forms `wait`, `kill` and `jobs` without inventing `cmd`. Parsing, native schemas, session ownership and dispatch stay on the existing fork contracts. The fork retains its tighter 17 KiB grammar sanity check and both relative F49 growth bounds; no runtime or dispatch ceiling is raised. The whole grammar and job ownership/classifier suites are classified in the Windows core gate.
