@@ -22,7 +22,8 @@ import { knownProviderEnvVar, stripUnknownKeySources } from "./known-provider-en
  *    `Authorization` carries the key without a secret-looking name;
  *  - it follows a secret-named flag in `args` (`--api-key xyz`, `--token=xyz`);
  *  - it looks like a known key format anywhere (`sk-…`, `ghp_…`, `xoxb-…`).
- * A URL keeps its address but loses `user:pass@` and secret-named query
+ * A remote MCP URL, or a provider URL outside fixed preset origins, loses
+ * its path as well. Other URLs keep their address but lose `user:pass@` and secret-named query
  * parameters. A provider's `apiKeyCommand` is dropped whole (it is a
  * program to run, not a value to blank), and so is a key env var name
  * that is not the known one for the provider's address. Every blanked
