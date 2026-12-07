@@ -45,7 +45,7 @@ const ALL_VALUES_MAPS = new Set(["env", "headers"]);
  */
 const NAME_KEY = /(Env|EnvVars?|Header)$/;
 const PLAIN_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
-const SECRET_FLAG = /^--?[A-Za-z0-9_-]*(token|key|secret|password|passwd|auth|credential)[A-Za-z0-9_-]*$/i;
+const SECRET_FLAG = /^(?:-p|--(?:pat|bearer)|--?[A-Za-z0-9_-]*(?:token|key|secret|password|passwd|auth|credential)[A-Za-z0-9_-]*)$/i;
 const KEY_SHAPED =
   /\b(sk-[A-Za-z0-9_-]{16,}|sk_(live|test)_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[A-Za-z0-9_-]{20,}|glpat-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16}|ntn_[A-Za-z0-9]{20,})/;
 
@@ -131,7 +131,7 @@ class Redactor {
       if (arg.startsWith("-") && eq > 0 && SECRET_FLAG.test(arg.slice(0, eq)) && eq < arg.length - 1) {
         this.redacted.push(at);
         out.push(arg.slice(0, eq + 1));
-      } else if (typeof prev === "string" && SECRET_FLAG.test(prev)) {
+      } else if (/authorization\s*:\s*bearer\s+\S+/i.test(arg) || (typeof prev === "string" && (/authorization\s*:\s*bearer\s*$/i.test(prev) || SECRET_FLAG.test(prev))) || (typeof prev === "string" && /^bearer$/i.test(prev) && typeof list[i - 2] === "string" && /^authorization:$/i.test(list[i - 2] as string))) {
         out.push(this.blank(at));
       } else {
         out.push(this.value(arg, at, "args", false));

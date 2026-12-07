@@ -39,3 +39,11 @@ it("drops unknown section fields and nested transport authority", () => {
 it.each(["../private","bad.name","a".repeat(49)])("rejects invalid persona names: %s", name => {
  expect(()=>buildShareableConfig({agent:{personas:{definitions:{[name]:{instructions:"x"}}}}})).toThrow();
 });
+
+
+it("blanks pat bearer password operands and short authorization tokens", () => {
+ const args=["--pat","tiny-pat","--bearer=short-bearer","--password","short-pass","-p","short-p","-H","Authorization: Bearer abc","Authorization:","Bearer","short-split"];
+ const r=buildShareableConfig({mcp:{servers:[{name:"a",transport:{kind:"stdio",command:"test",args}}]}});
+ const clean=(r.config.mcp as {servers:{transport:{args:string[]}}[]}).servers[0]!.transport.args;
+ expect(clean).toEqual(["--pat","","--bearer=","--password","","-p","","-H","","Authorization:","Bearer",""]);
+});
