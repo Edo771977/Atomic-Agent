@@ -5,6 +5,8 @@ Owner: src/approval/
 
 This area owns approval policy and routing. Read [AGENTS.md](AGENTS.md) before changing it.
 
+The dormant [persona consent primitive](persona-consent.ts) implements the [B1 design](https://github.com/Edo771977/Atomic-Agent/pull/477) without an API consumer. Only a trusted local presenter closure can issue an opaque, action-bound, 30-second single-use receipt; delegated interfaces always refuse. Native operator discovery and TTY availability are rechecked, pending decisions are bounded and cancel/close revokes authority. No token, receipt, secret value or presenter error is logged or serialized. It does not change ordinary approvals, register a tool or wire a TUI/desktop presenter. Future consumers must keep the local closure private and enforce their own policy, scope, revision and complete masked review.
+
 ## Entry points
 
 - [coding-mode.ts](coding-mode.ts): shared default/plan/auto/bypass mapping and mode metadata; frontends adapt its policy to their controls.
