@@ -271,3 +271,5 @@ Launch trusts fully qualified absolute PATH entries. Empty, dot and relative ent
 The picker uses the same launch path as a named client: `launch-process.test.ts` exercises a real child and descendant, all six allowed HTTP route patterns, denial of other routes, filtered credentials and preserved ordinary client settings, and registry revocation on exit.
 
 The same absolute-directory filter is applied to the final client environment after plan overrides and before spawning, and to launch-owned serve startup. PATH stays explicitly empty if no absolute entries survive, so no default search path is substituted. Windows PATH aliases are collapsed to one PATH variable. Preview output prints that filtered PATH. This controls PATH lookup; it does not sandbox a launcher or its interpreter.
+
+Lookup preserves the executable path and name found in PATH for both launch and preview; it does not replace symlinks with realpath. This preserves dispatch through Volta, mise and busybox-style shims.

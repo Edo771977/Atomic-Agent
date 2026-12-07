@@ -1,9 +1,11 @@
-import { execFileSync } from "node:child_process";
-import { chmodSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn as nodeSpawn } from "node:child_process";
+import { chmodSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, parse } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { launchCommand } from "./launch-command.js";
+import { findLaunchBinary } from "./launch-binary.js";
+import { posixQuote } from "./print-env-format.js";
+import { launchCommand, runChild } from "./launch-command.js";
 
 vi.mock("node:child_process", async importOriginal => ({
   ...await importOriginal<typeof import("node:child_process")>(),
@@ -66,4 +68,41 @@ it.each([false, true])("distinguishes no admissible PATH entries from a missing 
     })).toBe(1);
     expect(error).toContain(message);
   }
+});
+
+function aliasFixture() {
+  const f = fixture("physical-target");
+  vi.stubEnv("ATOMIC_AGENT_STATE_DIR", f.root);
+  const aliasDir = join(f.root, "PATH-shim-name"), receipt = join(f.root, "invoked-name.txt");
+  const executable = join(aliasDir, process.platform === "win32" ? "codex.cmd" : "codex");
+  if (process.platform === "win32") {
+    writeFileSync(f.executable, `@echo off\r\n> "${receipt}" echo %~f0\r\n`);
+    symlinkSync(f.bin, aliasDir, "junction");
+  } else {
+    mkdirSync(aliasDir);
+    const dispatcher = join(f.bin, "dispatcher");
+    writeFileSync(dispatcher, `#!/bin/sh\nprintf '%s' "$0" > ${posixQuote(receipt)}\n`, { mode: 0o700 });
+    symlinkSync(dispatcher, executable);
+  }
+  return { ...f, aliasDir, receipt, executable };
+}
+it("returns the PATH alias rather than the canonical target", () => {
+  const f = aliasFixture();
+  expect(findLaunchBinary("codex", { PATH: f.aliasDir, PATHEXT: ".CMD" })).toBe(f.executable);
+});
+it.each([false, true])("keeps the PATH alias in the command preview (picked=%s)", async picked => {
+  const f = aliasFixture(); let output = "";
+  expect(await launchCommand(picked ? ["--print-env"] : ["codex", "--print-env"], {
+    env: { PATH: f.aliasDir, PATHEXT: ".CMD" }, cwd: () => f.root, stateDir: () => f.root,
+    isTTY: () => true, ask: async () => "codex", findServe: async () => null,
+    write: text => { output += text; }, writeErr: () => {},
+  })).toBe(0);
+  const command = output.split("\n").filter(line => !line.startsWith("$env:") && !line.startsWith("export ")).join("\n");
+  expect(command).toContain("PATH-shim-name"); expect(command).not.toContain("physical-target");
+});
+it("invokes a native PATH alias with its own path and name", async () => {
+  const f = aliasFixture(); const env = { PATH: f.aliasDir, PATHEXT: ".CMD" };
+  const binary = findLaunchBinary("codex", env); expect(binary).not.toBeNull();
+  expect(await runChild(binary!, { env: {}, args: [], secretEnv: [] }, env, nodeSpawn, () => {})).toBe(0);
+  expect(readFileSync(f.receipt, "utf8").trim()).toBe(f.executable);
 });
