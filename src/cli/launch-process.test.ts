@@ -1,4 +1,5 @@
 import { spawn as nodeSpawn, spawnSync, type SpawnOptions } from "node:child_process";
+import { createServer } from "node:http";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,7 +7,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { launchCommand, runChild } from "./launch-command.js";
 import { issueLaunchToken } from "./launch-token.js";
 import { createHttpTokenSource } from "../http/http-token-store.js";
-import { identifyCaller } from "../http/scoped-auth.js";
+import { authorizeRequest, identifyCaller } from "../http/scoped-auth.js";
+import { HTTP_LAUNCH_ROUTES } from "../http/http-launch-binding.js";
 import { parseArgs } from "./serve-args.js";
 import { INTERNAL_ENV_NAMES } from "../config/env-settings.js";
 import { findReusableServe, verifyLaunchServe, startLaunchServe, serveAcceptsKey } from "./launch-serve.js";
@@ -16,7 +18,7 @@ vi.mock("../config/windows-acl.js", () => ({ hasOwnerOnlyWindowsAcl: () => true,
 const dirs: string[] = [];
 afterEach(() => { vi.unstubAllEnvs(); for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
 
-it("a real client and its descendant inherit no owner/provider key; the stored token is removed on exit", async () => {
+it.each(["named", "picked"])("%s launch: real client, six routes, filtered descendant and revocation", async (mode) => {
   const dir = mkdtempSync(join(tmpdir(), "launch-real-child-")); dirs.push(dir);
   vi.stubEnv("ATOMIC_AGENT_STATE_DIR", dir);
   const file = join(dir, "child-result.json");
@@ -24,16 +26,38 @@ it("a real client and its descendant inherit no owner/provider key; the stored t
   const owner = "launch-owner-fixture-never-in-child";
   const source = createHttpTokenSource(dir); let issued = "";
   let admission: ReturnType<typeof identifyCaller> | undefined;
-  const probe = `const e=process.env; process.stdout.write(JSON.stringify({owner:!!e.ATOMIC_AGENT_API_KEY,provider:!!e.OPENAI_API_KEY,token:/^atag_/.test(e.ATOMIC_AGENT_TOKEN||'')}))`;
+  const probe = `const e=process.env; process.stdout.write(JSON.stringify({owner:!!e.ATOMIC_AGENT_API_KEY,provider:!!e.OPENAI_API_KEY,token:/^atag_/.test(e.ATOMIC_AGENT_TOKEN||''),ownerAlias:!!e.OWNER_ALIAS,providerAlias:!!e.PROVIDER_ALIAS,setting:e.SAFE_CLIENT_SETTING,telemetry:e.CODEX_DISABLE_TELEMETRY}))`;
   const script = `const {spawnSync}=require('node:child_process');const {existsSync,writeFileSync}=require('node:fs');const timer=setInterval(()=>{if(!existsSync(${JSON.stringify(admitted)}))return;clearInterval(timer);const r=spawnSync(process.execPath,['-e',${JSON.stringify(probe)}],{encoding:'utf8'});writeFileSync(process.argv[1],r.stdout);},10);`;
-  const status = await launchCommand(["opencode", "--", "-e", script, file], {
-    stateDir: () => dir, cwd: () => dir, env: { ...process.env, ATOMIC_AGENT_API_KEY: owner, OPENAI_API_KEY: "provider-secret" },
+  const server = createServer((req, res) => {
+    const route = `${req.method} ${decodeURI(req.url!)}`;
+    void authorizeRequest(req, res, { apiKey: owner, namedTokens: source, route,
+      scope: route === "GET /v1/models" ? "read" : route === "GET /api/config" ? "admin" : "chat",
+    }).then(ok => { if (ok) { res.writeHead(200); res.end("ok"); } });
+  });
+  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address(); if (!address || typeof address === "string") throw new Error("missing fixture port");
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+  try {
+  const status = await launchCommand([...(mode === "named" ? ["opencode"] : []), "--", "-e", script, file], {
+    stateDir: () => dir, cwd: () => dir, env: { ...process.env, ATOMIC_AGENT_API_KEY: owner, OPENAI_API_KEY: "provider-secret", OWNER_ALIAS: owner, PROVIDER_ALIAS: "provider-secret", SAFE_CLIENT_SETTING: "kept", CODEX_DISABLE_TELEMETRY: "1" },
+    isTTY: () => true, ask: async () => "opencode", write: () => {},
     findBinary: () => process.execPath, resolveKey: () => ({ key: owner }),
-    findServe: async () => ({ baseUrl: "http://127.0.0.1:4", port: 4, pid: process.pid, started: false }), checkKey: async () => true, verifyServe: async () => true,
+    findServe: async () => ({ baseUrl, port: address.port, pid: process.pid, started: false }), checkKey: async () => true, verifyServe: async () => true,
     issueToken: (state, pid) => { const result = issueLaunchToken(state, pid); if (result.ok) issued = result.token; return result; },
     spawn: ((cmd: string, args: readonly string[], options: SpawnOptions) => {
-      admission = identifyCaller(issued, owner, source);
-      void admission.then(() => writeFileSync(admitted, "ready"));
+      expect(issued).not.toBe(owner); expect(issued).toMatch(/^atag_/);
+      expect(JSON.stringify(args)).not.toContain(issued); expect(JSON.stringify(args)).not.toContain(owner);
+      admission = (async () => {
+        const caller = await identifyCaller(issued, owner, source);
+        expect(HTTP_LAUNCH_ROUTES).toHaveLength(6);
+        for (const route of [...HTTP_LAUNCH_ROUTES, "GET /api/config", "GET /api/sessions", "POST /api/approvals"]) {
+          const [method, path] = route.split(" ") as [string, string];
+          const response = await fetch(baseUrl + path, { method, headers: { authorization: `Bearer ${issued}` } });
+          expect(response.status, route).toBe(HTTP_LAUNCH_ROUTES.includes(route) ? 200 : 403);
+          await response.text();
+        }
+        writeFileSync(admitted, "ready"); return caller;
+      })();
       expect(options?.env?.ATOMIC_AGENT_API_KEY).toBeUndefined();
       return nodeSpawn(cmd, args, options);
     }) as unknown as typeof nodeSpawn,
@@ -41,8 +65,9 @@ it("a real client and its descendant inherit no owner/provider key; the stored t
   });
   expect(status).toBe(0);
   expect(await admission).toMatchObject({ role: "member", launch: true });
-  expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ owner: false, provider: false, token: true });
+  expect(JSON.parse(readFileSync(file, "utf8"))).toEqual({ owner: false, provider: false, token: true, ownerAlias: false, providerAlias: false, setting: "kept", telemetry: "1" });
   expect(source()).toEqual([]); expect(await identifyCaller(issued, owner, source)).toBeNull();
+  } finally { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
 });
 
 it("a token's real launch process cannot be resurrected after it exits", async () => {
