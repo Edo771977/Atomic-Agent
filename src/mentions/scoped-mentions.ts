@@ -122,12 +122,15 @@ export function createScopedMentions(options: ScopedMentionOptions) {
           if (kind?.kind === "range") {
             got = local(resolve(workingDir, kind.path), signal);
             if (got) got.text = got.text.split("\n").slice(kind.start - 1, kind.end).join("\n");
-          } else if (kind?.kind === "url") {
-            if (!options.dispatch || options.offline()) throw unavailable();
-            const result = await options.dispatch("os.web.fetch", { url: kind.url, maxChars: SOURCE_BYTES }, signal);
+          } else if (kind?.kind === "diff" || kind?.kind === "git" || kind?.kind === "url") {
+            if (!options.dispatch || kind.kind === "url" && options.offline()) throw unavailable();
+            const tool = kind.kind === "diff" ? "os.git.diff" : kind.kind === "git" ? "os.git.log" : "os.web.fetch";
+            const args = kind.kind === "diff" ? { revisionRange: "HEAD", paths: ["."] }
+              : kind.kind === "git" ? { limit: kind.count, path: "." } : { url: kind.url, maxChars: SOURCE_BYTES };
+            const result = await options.dispatch(tool, args, signal);
             if (result.status !== "ok" || result.truncated || result.fullOutputTruncated || result.details?.truncated === true || signal.aborted) throw unavailable();
             got = { text: options.mask(result.fullOutput ?? result.summary), path: "" };
-          } else if (kind?.kind === "diff" || kind?.kind === "git") { throw unavailable(); }
+          }
           if (!got) continue;
           options.onUntrusted();
           if (signal.aborted) throw unavailable();
