@@ -466,6 +466,7 @@ export const supplementalFiles = [
   'src/setup-share/redact-setup-nested.test.ts',
   'src/setup-share/setup-format-boundaries.test.ts',
   'src/setup-share/setup-nonenumerable.test.ts',
+  'src/setup-share/setup-sharing-followups.test.ts',
   'src/sidecar/payload-compatibility.test.ts',
   'src/sidecar/session-replacement.test.ts',
   // Canonical direct entry, built-process ping/shutdown and import isolation.
