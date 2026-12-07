@@ -182,6 +182,8 @@ C2b keeps upstream #1606 deferred, including its HTTP-400 retry and environment 
 
 [W4.2 (#306)](https://github.com/Edo771977/Atomic-Agent/pull/306) imports upstream #1870 and #1906 with one `cherry-pick -x` per source commit. Auxiliary image/audio calls resend once for a genuine temperature refusal, preserving the selected provider, endpoint, native wire conversion, credentials and physical request budget. Every send rechecks provider/project/host policy, caller egress admission and offline mode, and each describe attempt owns a fresh Privacy Shield archive. Echoed keys are removed from HTTP errors. Codex CLI refuses a client turn override while accepting entry defaults and trusted Fusion team models; Claude/cloud selection, known-model admission and independent Fusion models/reviewers remain intact. The separate next-step endpoint (#283) stays deferred. [Tests and adaptations](../reviews/w42-choice-retry.md), [review corrections](../reviews/w42-review-followup.md). [Classifier follow-up](../reviews/w42-review2.md). [OpenAI/Azure parity follow-up](../reviews/w42-review3.md).
 
+Plugin bundle notices now describe profiles as usable by Fusion tasks; they no longer claim that profiles have not landed. `subagent.run` remains deferred. [Plugins](../../src/plugins/README.md)
+
 ## Fusion team
 
 B7b3 keeps upstream #1562/#1563 and 81cd5a040 deferred together. The candidate's authenticated /props callback bypasses provider, host, egress, B1 and offline preflight, uses automatic redirects, and admits an unbounded response and untrusted display label. A local-llama id is not proof that an endpoint is this computer. No probe, served-label reconciliation or dependent TUI behavior is enabled. [Reproduction and reopening requirements](../reviews/b7b3-external-llama.md).
@@ -319,6 +321,8 @@ B7a4 defers upstream #1576 local-fallback consent. The candidate persistence own
 
 ## Setup and measurement
 
+Setup sharing has a first data-only slice: bounded redaction and manifest validation, without export/import commands or archive IO. MCP entries are disabled and their inherited authority discarded in the projection. [Format and limits](../../src/setup-share/README.md)
+
 W14.1 ([fork #310](https://github.com/Edo771977/Atomic-Agent/pull/310)) imports #1847 as three separate upstream commits (`8359a98b`, `6113b577`, `479e7614`). `/context` itemises prompt sections and MCP servers and suggests on-demand tool loading on small windows. Only token counts, fixed section labels and authorized descriptor namespaces leave the measurement path. Skill/tool text cannot invent a displayed header or server name. Hidden prompt bodies, keys, MCP env/headers/command arguments remain excluded, including from the existing HTTP preview, which retains chat scope and private/hidden-chat visibility. Measurement preserves stable-prefix bytes and the fork’s context/project fields.
 
 W14.1a imports upstream #1935 with `cherry-pick -x`: project instructions now have a token count and a fixed “project instructions” row in /context. Local totals include the bounded block; cloud reports its existing full block and excludes that body from the conversation row so each token appears in one diagnostic row. Identical rendered instructions have the same count in either mode; local retains the 1,500-token cap while cloud sends the complete body. Stable-prefix bytes, structured MCP label authorization and #310 HTTP session visibility are preserved; diagnostics contain counts and fixed labels, never instructions or the project name. [Review corrections and verification](../reviews/w141a-review-followup.md).
@@ -344,6 +348,10 @@ W9.1 keeps upstream #1814 project/profile slash commands deferred: trusting an u
 ## MCP over HTTP
 
 The HTTP MCP endpoint from upstream #1705 remains deferred in B3. Its transport registry is shared across credentials and idle sessions only expire when another initialize runs. No /mcp routes or permissions are added. Import requires token ownership, bounded admission and timed stream closure, alongside the existing memory scope and skill-confirmation rules. [HTTP review](../../src/http/README.md)
+
+## MCP tool visibility
+
+MCP discovery omits tools explicitly restricted to an app audience, including malformed explicit visibility. The first #1623 slice adds no UI resource fetch, HTML or renderer, and preserves operator filtering and approval classes. [MCP catalog](../../src/mcp/README.md#tool-audience-visibility)
 
 ## Crawling a site
 
@@ -391,6 +399,8 @@ The [sixth PR 281 review](../reviews/b7a-281-review6.md) charges harmless and re
 
 ## Provider refusal reports
 
+After the existing one retry, two empty native-tools initial answers no longer generate an external error report. Local traces and chat/host events still receive the failure. Single empties, grammar-repair failures and newer transport/grammar/tool failures continue to report under the existing opt-out and privacy gates. [Reporting contract](../../src/error-reporting/README.md)
+
 B7a3 imports upstream #1727 refusal tags, with a stricter closed vocabulary for provider error codes. Structural paths cannot carry user-chosen names; offline, reporting opt-out and incognito suppress delivery as before. [Review](../reviews/b7a3-provider-refusals.md).
 
 W31.3 ports the provider refusal ownership tag from upstream #1839. Classifying an account refusal requires a known cloud endpoint and matching HTTP evidence. [Error reporting](../../src/error-reporting/README.md).
@@ -402,6 +412,8 @@ W31.5d ports upstream #1989. Confirmed cloud account refusals skip turn reportin
 W41.1 (upstream #1640, candidate awaiting independent review) imports both source commits separately with `cherry-pick -x`. The template keeps the owner credential in the existing protected `/data/serve-api.key` and passes only its path to the unchanged CLI. Compose has no owner environment/dotenv input, publishes only host loopback and keeps dedicated data/work volumes. The image uses a verified Node digest, signed Debian snapshot and lockfile install with lifecycle scripts disabled. The health check skips the model probe. The dedicated real-image gate checks UID/tools/authentication, SQLite persistence, signal/reaping, offline operation and filtered context. No Docker socket or personal state is mounted; #235/#266 remain unresolved boundaries. [Usage](self-host.md); [source mapping and proof](../reviews/w411-docker-self-host.md).
 
 ## Security and reliability
+
+HTTP SSE streams send response headers immediately, including when no event is pending. Authorization is still checked before every data write; this does not enable MCP elicitation. [HTTP contract](../../src/http/README.md)
 
 The #1673 recipe base adds only local `recipe check|link` inspection utilities. It neither opens a handler/chat nor executes text, changes settings or grants trust. Agent tool children use supplied stdin/text links; arbitrary file inputs remain operator-only because this CLI has no inherited read-scope/input capability. #351 attestation remains before dispatch. Real file reads are descriptor-checked and capped at 32 KiB plus one overflow byte; stdin also has a ten-second completion bound. `scanId` is a content identifier, never approval. [Review](../reviews/recipes-1673-base.md).
 

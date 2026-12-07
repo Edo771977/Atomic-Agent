@@ -1,3 +1,4 @@
+import { isModelVisibleMcpTool } from "./mcp-app-visibility.js";
 /**
  * Single-server MCP client.
  *
@@ -290,10 +291,12 @@ export class McpClient {
       description?: string;
       inputSchema?: unknown;
       annotations?: Record<string, unknown>;
+      _meta?: unknown;
     }>) {
       if (!MCP_TOOL_NAME_RE.test(t.name)) continue;
       // Turned off by the operator (`enabledTools` / `disabledTools`).
       if (!isMcpToolEnabled(this.config, t.name)) continue;
+      if (!isModelVisibleMcpTool(t._meta)) continue;
       const qualifiedName = qualifyMcpToolName(this.config.name, t.name);
       // Sanity: the qualified name must round-trip through
       // splitMcpToolName cleanly. If not, drop — this is the same

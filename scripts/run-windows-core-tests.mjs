@@ -389,7 +389,10 @@ export const supplementalFiles = [
   // W15.4a: Windows preview and embedded credential boundaries.
   'src/cli/launch-print-env.test.ts',
   // W19.1: job grammar, transport agreement and session ownership.
+  // Quiet SSE commitment and authorization after headers.
+  'src/http/request-context-sse.test.ts',
   'src/llm/grammar/build-grammar.test.ts',
+  'src/mcp/mcp-app-visibility.test.ts',
   'src/tools/os/shell/shell-job-calls.test.ts',
   'src/tools/os/shell/shell-jobs.test.ts',
   // Until: authorization/ownership/bounds and native pipe-only process tree.
@@ -425,6 +428,7 @@ export const supplementalFiles = [
   'src/tui/chat/format-provider-refusal-for-chat.test.ts',
   'src/error-reporting/failure-owner-evidence.test.ts',
   'src/error-reporting/context-window-too-small-report.test.ts',
+  'src/plugins/plugin-bundle.test.ts',
   'src/prompt/build-prompt-crowded-window.test.ts',
   'src/prompt/crowded-window.test.ts',
   'src/prompt/fit-pinned-conversation.test.ts',
@@ -457,6 +461,11 @@ export const supplementalFiles = [
   'src/runtime/vision-real-turn.test.ts',
   'src/tools/vision/read-paths.test.ts',
   'src/tools/vision/load-image-races.test.ts',
+  // Setup data-only redaction and manifest bounds.
+  'src/setup-share/redact-setup-config.test.ts',
+  'src/setup-share/redact-setup-nested.test.ts',
+  'src/setup-share/setup-format-boundaries.test.ts',
+  'src/setup-share/setup-nonenumerable.test.ts',
   'src/sidecar/payload-compatibility.test.ts',
   'src/sidecar/session-replacement.test.ts',
   // Canonical direct entry, built-process ping/shutdown and import isolation.
@@ -475,6 +484,7 @@ export const supplementalFiles = [
   'src/tools/os/fs/fs-grep.test.ts',
   'src/session/project-receipts.test.ts',
   'src/runtime/composition/runtime-project.test.ts',
+  'src/runtime/composition/runtime-repeated-empty-reporting.test.ts',
   'src/session/project-lessons.test.ts',
   'src/cli/project-lessons-command.test.ts',
   'src/runtime/tool-contract-composition.test.ts',
