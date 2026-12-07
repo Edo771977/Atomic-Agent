@@ -24,6 +24,23 @@ const T0 = Date.parse("2026-08-02T10:00:00Z");
 const SKILL_MD = "---\nname: triage\ndescription: Sort the inbox\n---\nBody\n";
 
 describe("OhMyPiImporter", () => {
+  it.each([
+    { command: "inert-fixture" },
+    { type: "http", url: "https://example.invalid/mcp" },
+    { type: "sse", url: "https://example.invalid/events" },
+  ])("never enables an imported MCP transport: %j", async (raw) => {
+    writeFileSync(join(sourceDir, "mcp.json"), JSON.stringify({ mcpServers: { imported: raw } }));
+    const report = await buildImporter().run({ options: ["mcp"], execute: true, overwrite: false });
+    const path = join(stateDir, "config.json");
+    const saved = JSON.parse(readFileSync(path, "utf8")).mcp.servers;
+    expect(saved).toHaveLength(1);
+    expect(saved[0].enabled).toBe(false);
+    expect(report.items).toMatchObject([{ kind: "mcp", status: "migrated", reason: expect.stringContaining("disabled") }]);
+    const before = readFileSync(path, "utf8");
+    await buildImporter().run({ options: ["mcp"], execute: true, overwrite: true });
+    expect(readFileSync(path, "utf8")).toBe(before);
+  });
+
   let sourceDir: string;
   let stateDir: string;
   let sessionStore: SessionStore;

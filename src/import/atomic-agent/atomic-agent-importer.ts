@@ -12,7 +12,7 @@ import { KNOWN_SECRET_ENV_VARS } from "../../sandbox/command-env.js";
 import { readLlmBlockOrDefault } from "../../config/llm-provider-commands.js";
 import { withoutDefaultLocalProviderModelMode } from "../../config/model-mode.js";
 import type { UserLlmProviderEntry } from "../../config/llm-config.js";
-import { disarmImportedMcpServer, IMPORTED_MCP_OFF_REASON } from "./disarm-mcp-server.js";
+import { disarmImportedMcpServer, importedMcpReason } from "./disarm-mcp-server.js";
 import type { McpServerConfig } from "../../mcp/mcp-types.js";
 import {
   checkAtomicDesktopSource,
@@ -279,9 +279,10 @@ export class AtomicAgentImporter {
           continue;
         }
         have.add(name);
-        const server = entry as McpServerConfig;
-        servers.push(disarmImportedMcpServer(server as unknown as Record<string, unknown>));
-        mine.push({ kind: "mcp", source: name, destination: name, status: "migrated", reason: IMPORTED_MCP_OFF_REASON });
+        const rawServer = entry as Record<string, unknown>;
+        const migrateSecrets = selected.has("secrets");
+        servers.push(disarmImportedMcpServer(rawServer, migrateSecrets));
+        mine.push({ kind: "mcp", source: name, destination: name, status: "migrated", reason: importedMcpReason(rawServer, migrateSecrets) });
       }
     }
     if (selected.has("providers")) {

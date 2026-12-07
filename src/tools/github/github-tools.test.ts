@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { rm } from "node:fs/promises";
+import { runWorkerTasks } from "../fusion/worker-runner.js";
+import { createEmptySessionState } from "../../session/session-state.js";
+import { FUSION_WORKER_ID_PREFIX } from "../../session/fusion-worker-session.js";
 import { ApprovalGate } from "../../approval/approval-gate.js";
 import type { GithubApi } from "../../github/index.js";
 import { GITHUB_NOT_CONNECTED } from "../../github/index.js";
@@ -159,6 +162,50 @@ describe("github.* tools", () => {
     expect(result.summary).toMatch(/<<<UNTRUSTED EXTERNAL CONTENT ([a-f0-9]{16})>>>[\s\S]*<<<END UNTRUSTED EXTERNAL CONTENT \1>>>/);
     expect(gate.holdsForOutsideContent(ctx.sessionId, "http")).toBe(true);
     expect(gate.holdsForOutsideContent("another-session", "http")).toBe(false);
+  });
+
+  it.each(["github.pr.list", "github.issue.list"])("marks the parent live when a Fusion worker invokes %s", async (name) => {
+    const gate = approveAll(); gate.setTaintReview(() => true);
+    const api = fakeApi();
+    const registry = new ToolRegistry({ onUntrustedOutput: (id, source) => gate.noteUntrustedContent(id, source) });
+    for (const tool of toolsWith(api, { gate }).values()) registry.register(tool);
+    const parentId = "github-parent";
+    const workerId = FUSION_WORKER_ID_PREFIX + "github-list";
+    const liveHolds: boolean[] = [];
+    const workerCalls: string[] = [];
+    const summaries: string[] = [];
+    const rows = await runWorkerTasks({
+      approvals: gate,
+      workingDir: repo,
+      emitEvent: () => {},
+      createEphemeralSession: meta => createEmptySessionState({ id: workerId, workingDir: repo,
+        metadata: { fusionWorker: { ...meta } } }),
+      runTurn: async session => {
+        workerCalls.push(session.id);
+        liveHolds.push(gate.holdsForOutsideContent(parentId, "http"));
+        const result = await registry.invoke(name, { repo: "acme/widgets" }, { ...makeCtx(repo), sessionId: session.id });
+        summaries.push(result.summary);
+        // Observe before the worker returns; completion-only relay is insufficient.
+        liveHolds.push(gate.holdsForOutsideContent(parentId, "http"));
+        return { session, reason: "reply", stepCount: 1 };
+      },
+    }, {
+      parentSessionId: parentId,
+      tasks: [{ id: "list", title: "Read GitHub", instructions: "Read the requested GitHub list" }],
+      maxWorkers: 1, providerId: "local-llama", workerModel: "fixture", workerMaxSteps: 2,
+      workerTimeoutMs: 60_000, signal: new AbortController().signal,
+    });
+    expect(workerCalls).toEqual([workerId]);
+    expect(api.calls).toEqual([name === "github.pr.list" ? "listPullRequests" : "listIssues"]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.status).toBe("ok");
+    expect(summaries[0]).toMatch(/<<<UNTRUSTED EXTERNAL CONTENT ([a-f0-9]{16})>>>[\s\S]*<<<END UNTRUSTED EXTERNAL CONTENT \1>>>/);
+    expect(liveHolds).toEqual([false, true]);
+    expect(gate.holdsForOutsideContent(parentId, "http")).toBe(true);
+    expect(gate.holdsForOutsideContent("another-session", "http")).toBe(false);
+    gate.clearUntrustedContent(parentId);
+    gate.noteUntrustedContent(workerId, "after worker cleanup");
+    expect(gate.holdsForOutsideContent(parentId, "http")).toBe(false);
   });
 
   it("every tool refuses with the offline reason while offline mode is on", async () => {
