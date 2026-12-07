@@ -370,6 +370,8 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  // W5.1c: imported stdio and remote MCP entries carry no source trust.
+  'src/import/atomic-agent/import-mcp-disarm.test.ts',
   'src/approval/approval-gate-ask-every-level.test.ts',
   'src/tools/os/shell-command-guard/rules-credentials.test.ts',
   'src/tools/os/shell-command-guard/rules-encoded-exec.test.ts',

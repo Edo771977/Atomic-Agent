@@ -523,3 +523,5 @@ The provider wizard and both live chat pickers hide speech, transcription and gu
 
 W28.3a adds read-only temperature guidance to the local model detail screen. [Catalog recommendations](../../src/local-llm/catalog/README.md)
 Product analytics events carry the normalized desktop, terminal UI or CLI surface even when install dimensions are unavailable. [Analytics and opt-out](../../src/analytics/README.md)
+
+W5.1c proposes upstream #1939: Atomic Agent imports disable every MCP entry, including remote HTTP/SSE, and discard imported approval, trust and trustedReadOnlyTools choices. The fork also discards the local-only egress assertion, so enabling an imported entry does not silently inherit it. Commands/endpoints remain for operator review; the report explains the disabled state. The existing operator-only import boundary remains.
