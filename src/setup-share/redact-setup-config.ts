@@ -1,3 +1,5 @@
+import { PERSONA_NAME_PATTERN } from "../config/agent/persona-config.js";
+import type { UserLlmProviderEntry, UserModelEntry } from "../config/llm-config.js";
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../error-reporting/secret-detector.js";
 import { assertBoundedSetupData } from "./setup-data-bounds.js";
 import { isSecretConfigKey } from "../config/config-paths.js";
@@ -144,6 +146,9 @@ class Redactor {
   }
 }
 
+const PROVIDER_FIELDS = ["id", "kind", "privacy", "modelMode", "modelModes", "url", "apiKey", "model", "baseUrl", "apiKeyEnvVar", "extraApiKeyEnvVars", "defaultChatModel", "defaultEmbeddingModel", "headers", "apiKeyHeader", "supportsTools", "supportsVision", "supportsAudio", "requestTimeoutMs", "maxOutputTokens", "promptCache", "messageShape", "providerPreferences", "extraBody", "strictTools", "userModels", "subscriptionCli"] satisfies (keyof UserLlmProviderEntry)[];
+const MODEL_FIELDS = ["id", "kind", "contextWindow", "dim", "supportsVision", "supportsAudio", "supportsTools", "supportsPromptCache", "reasoningFormat", "pricing", "params"] satisfies (keyof UserModelEntry)[];
+
 function named(list: unknown, idKey: string): Array<{ id: string; entry: Record<string, unknown> }> {
   if (!Array.isArray(list)) return [];
   const out: Array<{ id: string; entry: Record<string, unknown> }> = [];
@@ -178,14 +183,27 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
   checkKeys(raw);
   const r = new Redactor(known);
   const cleanId = (id: string): string => { if (looksLikeKey(id) || maskSecrets(id, known) !== id) throw new Error("Setup contains credential-bearing names"); return id; };
+  const take = (raw: unknown, fields: readonly string[], path: string): Record<string, unknown> => {
+    const obj = asObject(raw);
+    if (!obj) throw new Error("Setup section must be an object");
+    return Object.fromEntries(Object.entries(obj).filter(([key]) => {
+      if (fields.includes(key)) return true;
+      r.redacted.push(path + "." + key); return false;
+    }));
+  };
   const config: Record<string, unknown> = {};
   const servers = named(asObject(raw.mcp)?.servers, "name");
   if (servers.length > 0) {
     config.mcp = {
       servers: servers.map(({ id, entry }) => {
-        const rest = { ...entry, enabled: false };
-        const transport = asObject(entry.transport);
-        if (transport && Object.hasOwn(transport, "url")) rest.transport = { ...transport, url: r.origin(transport.url, "mcp.servers[" + id + "].transport.url") };
+        const path = "mcp.servers[" + id + "]";
+        const rest = { ...take(entry, ["name", "transport", "env"], path), enabled: false };
+        const transport = entry.transport === undefined ? undefined : take(entry.transport, ["kind", "command", "args", "cwd", "url", "headers"], path + ".transport");
+        if (transport) {
+          for (const key of ["kind", "command", "cwd", "url"]) if (transport[key] !== undefined && typeof transport[key] !== "string") throw new Error("Invalid setup transport field");
+          (rest as Record<string, unknown>).transport = transport;
+        }
+        if (transport && Object.hasOwn(transport, "url")) (rest as Record<string, unknown>).transport = { ...transport, url: r.origin(transport.url, "mcp.servers[" + id + "].transport.url") };
         for (const key of ["trust", "approval", "trustedReadOnlyTools", "localOnlyEgress"]) {
           if (Object.hasOwn(rest, key)) { delete (rest as Record<string, unknown>)[key]; r.redacted.push(`mcp.servers[${id}].${key}`); }
         }
@@ -202,7 +220,19 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
         // out whole and listed, so the recipient sets their own. A key env
         // var name stays only for a known service at its own address
         // (known-provider-env.ts); import applies the same rule.
-        const rest = { ...entry };
+        const path = "llm.providers[" + id + "]";
+        const rest = take(entry, PROVIDER_FIELDS, path);
+        if (rest.privacy !== undefined) rest.privacy = take(rest.privacy, ["shield"], path + ".privacy");
+        if (rest.subscriptionCli !== undefined) rest.subscriptionCli = take(rest.subscriptionCli, ["cli", "streaming", "maxBudgetUsd"], path + ".subscriptionCli");
+        if (Array.isArray(rest.userModels)) rest.userModels = rest.userModels.map((model, i) => {
+          const item = take(model, MODEL_FIELDS, path + ".userModels[" + i + "]");
+          if (item.pricing !== undefined) {
+            const pricing = take(item.pricing, ["input", "output", "cacheRead", "cacheWrite", "longContext", "serviceTierMultipliers"], path + ".pricing");
+            if (pricing.longContext !== undefined) pricing.longContext = take(pricing.longContext, ["thresholdTokens", "input", "output", "cacheRead", "cacheWrite"], path + ".pricing.longContext");
+            item.pricing = pricing;
+          }
+          return item;
+        });
         if (Object.hasOwn(rest, "baseUrl") && !knownProviderEnvVar(entry)) rest.baseUrl = r.origin(rest.baseUrl, "llm.providers[" + id + "].baseUrl");
         for (const key of stripUnknownKeySources(rest)) r.redacted.push(`llm.providers[${id}].${key}`);
         return r.value(rest, `llm.providers[${id}]`, "", false);
@@ -211,9 +241,15 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
   }
   const definitions = asObject(asObject(asObject(raw.agent)?.personas)?.definitions) ?? {};
   const personas = Object.keys(definitions).map(cleanId);
+  for (const name of personas) if (!PERSONA_NAME_PATTERN.test(name)) throw new Error("Invalid setup persona name");
+  const safeDefinitions = Object.fromEntries(personas.map(name => {
+    const entry = take(definitions[name], ["instructions", "style"], "agent.personas.definitions." + name);
+    if (typeof entry.instructions !== "string" || (entry.style !== undefined && typeof entry.style !== "string")) throw new Error("Invalid setup persona text");
+    return [name, entry];
+  }));
   if (personas.length > 0) {
     config.agent = {
-      personas: { projects: {}, definitions: r.value(definitions, "agent.personas.definitions", "", false) },
+      personas: { projects: {}, definitions: r.value(safeDefinitions, "agent.personas.definitions", "", false) },
     };
   }
   return {

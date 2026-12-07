@@ -23,3 +23,19 @@ it("keeps only remote origins and detects Telegram tokens in free text", () => {
  for(const name of ["opaque-zapier","opaque-composio","opaque-slack"])expect(JSON.stringify(r)).not.toContain(name);
  expect(r.redacted).toContain("mcp.servers[s0].transport.url");
 });
+
+
+it("drops unknown section fields and nested transport authority", () => {
+ const r=buildShareableConfig({mcp:{servers:[{name:"a",privateKey:"opaque",cookie:"c",transport:{kind:"stdio",command:"test",trust:"all",approval:"never",extraHeaders:{X:"hidden"}}}]},llm:{providers:[{id:"p",kind:"openai-compatible",baseUrl:"https://api.openai.com/v1",pat:"opaque",bearer:"b",extraHeaders:{X:"hidden"},privacy:{shield:"auto",trust:true},subscriptionCli:{cli:"codex",streaming:true,cookie:"opaque"}}]},agent:{personas:{definitions:{p:{instructions:"hello",style:"brief",privateKey:"opaque",unknown:"value"}}}}});
+ const servers=(r.config.mcp as {servers:Record<string,unknown>[]}).servers;
+ expect(servers[0]).toEqual({name:"a",enabled:false,transport:{kind:"stdio",command:"test"}});
+ const p=(r.config.llm as {providers:Record<string,unknown>[]}).providers[0]!;
+ for(const key of ["pat","bearer","extraHeaders"])expect(p).not.toHaveProperty(key);
+ expect(()=>buildShareableConfig({agent:{personas:{definitions:{p:{instructions:{cookie:"hidden"}}}}}})).toThrow();
+ expect(()=>buildShareableConfig({mcp:{servers:[{name:"a",transport:{kind:"stdio",command:{cookie:"hidden"}}}]}})).toThrow();
+ expect(p.privacy).toEqual({shield:"auto"});expect(p.subscriptionCli).toEqual({cli:"codex",streaming:true});
+ expect(r.config.agent).toEqual({personas:{projects:{},definitions:{p:{instructions:"hello",style:"brief"}}}});
+});
+it.each(["../private","bad.name","a".repeat(49)])("rejects invalid persona names: %s", name => {
+ expect(()=>buildShareableConfig({agent:{personas:{definitions:{[name]:{instructions:"x"}}}}})).toThrow();
+});
