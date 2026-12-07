@@ -1,4 +1,7 @@
 import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { ApprovalGate, type ApprovalRequest } from "../../approval/approval-gate.js";
+import { buildOsShellTool } from "../../tools/os/shell/shell.js";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -1045,6 +1048,44 @@ describe("os.shell.run cannot be called with empty args", () => {
     }
     // Free-form trailing pairs are not authority: dispatch still rejects mixed forms.
     expect(classifyShellCall({ wait: 3, cmd: "echo unexpected" }).kind).toBe("invalid");
+  });
+
+  it.each([false, true])("keeps duplicate job keys on command guard and approval paths (trailing cmd=%s)", async (trailingCmd) => {
+    // Known grammar limit: free-form pairs may repeat the leading job key.
+    // JSON keeps the last value, so this is a command, not a job operation.
+    const argsWire = trailingCmd
+      ? '{"jobs":true,"jobs":false,"args":["push"],"cmd":"git"}'
+      : '{"jobs":true,"jobs":false,"args":["git","push"]}';
+    const wire = '[{"tool":"os.shell.run","args":' + argsWire + '}]';
+    const grammar = buildGrammarForTools(await buildGrammar(PLAIN_INSTRUCT_PROFILE), ["os.shell.run"]);
+    expect(gbnfAccepts(grammar, "root", wire)).toBe(true);
+    for (const profile of [QWEN_THINK_PROFILE, GEMMA4_THINK_PROFILE]) {
+      expect(gbnfAccepts(await buildGrammar(profile), "shell-args", argsWire)).toBe(true);
+    }
+    const calls = parseToolCalls(wire).calls;
+    expect(calls).toHaveLength(1);
+    const args = calls[0]!.args;
+    expect(args.jobs).toBe(false);
+    expect(classifyShellCall(args)).toEqual({ kind: "cmd" });
+    expect(openAiToolCallsToBatch([{ function: { name: "os__shell__run", arguments: argsWire } }]).calls).toEqual(calls);
+    const requests: ApprovalRequest[] = [];
+    const gate = new ApprovalGate({ level: 1, emit: req => {
+      requests.push(req);
+      gate.reject(req.approvalId, "fixture denial");
+    } });
+    const ctx = { workingDir: tmpdir(), sessionId: "duplicate-jobs", stepIndex: 0, signal: new AbortController().signal };
+    const blocked = await buildOsShellTool({ approvals: gate, approvalRequired: true,
+      shellPolicy: { isGitRemoteSyncEnabled: () => false } }).run(args, ctx);
+    expect(blocked.status).toBe("error");
+    expect(blocked.details.guardRule).toBe("policy.git_remote_sync_off");
+    if (!trailingCmd) expect(blocked.details.recoveredMissingCmd).toBe("argv");
+    expect(requests).toHaveLength(0);
+    await expect(buildOsShellTool({ approvals: gate, approvalRequired: true,
+      shellPolicy: { isGitRemoteSyncEnabled: () => true } }).run(args, ctx))
+      .rejects.toMatchObject({ name: "ApprovalDeniedError" });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({ category: "shell", preview: "git push" });
+    if (!trailingCmd) expect(requests[0]!.reason).toContain("reconstructed from args");
   });
 
   it("the static grammar file has no generic way to name os.shell.run", () => {
