@@ -27,3 +27,11 @@ describe("pure logbook settings prerequisite", () => {
     expect(logbookCapturing({ ...on, enabled: false }, start + 10)).toBe(false);
   });
 });
+
+it("preserves title-only exclusions and a separate valid standup clock", () => {
+  expect(parseLogbookSettings({titleOnlyApps:[" Mail "],standupAt:"09:30"})).toMatchObject({titleOnlyApps:["Mail"],standupAt:"09:30"});
+  expect(parseLogbookSettings({standupAt:"24:00"})).toMatchObject({standupAt:null});
+});
+it("fails closed rather than capture after dropping an invalid title-only app", () => {
+  expect(parseLogbookSettings({enabled:true,titleOnlyApps:["x".repeat(201)]}).enabled).toBe(false);
+});

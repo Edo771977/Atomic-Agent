@@ -10,6 +10,8 @@ export const MIN_RETENTION_DAYS = 1;
 export const MAX_RETENTION_DAYS = 365;
 /** Most extra apps a person can exclude; more is a typo, not a list. */
 export const MAX_EXCLUDED_APPS = 50;
+/** Longest app name or bundle id kept in either list; longer ones are dropped on read. */
+export const MAX_APP_NAME_LENGTH = 200;
 
 export interface LogbookSettings {
   enabled: boolean;
@@ -21,6 +23,13 @@ export interface LogbookSettings {
   pausedUntil: number | null;
   /** Extra apps never captured: bundle ids (prefix match) or app names. */
   excludeApps: string[];
+  /**
+   * Apps noted by window title only (ATO-2526, "describe less"): no
+   * screenshot and no model call, just the app and its window title.
+   */
+  titleOnlyApps: string[];
+  /** Local time `HH:MM` the standup is written every morning, or `null` (off, the default). */
+  standupAt: string | null;
 }
 
 export const DEFAULT_LOGBOOK_SETTINGS: Readonly<LogbookSettings> = Object.freeze({
@@ -29,7 +38,26 @@ export const DEFAULT_LOGBOOK_SETTINGS: Readonly<LogbookSettings> = Object.freeze
   retentionDays: DEFAULT_RETENTION_DAYS,
   pausedUntil: null,
   excludeApps: [],
+  titleOnlyApps: [],
+  standupAt: null,
 });
+
+const CLOCK_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** `HH:MM` on a 24-hour clock. */
+export function isStandupClock(value: unknown): value is string {
+  return typeof value === "string" && CLOCK_RE.test(value);
+}
+
+function appList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value
+        .filter((v): v is string => typeof v === "string")
+        .map((v) => v.trim())
+        .filter((v) => v.length > 0 && v.length <= MAX_APP_NAME_LENGTH)
+        .slice(0, MAX_EXCLUDED_APPS)
+    : [];
+}
 
 
 export function clampInterval(value: unknown): number {
@@ -47,31 +75,26 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
 
 /** Any JSON value into settings: unknown keys dropped, bad values defaulted. Never throws. */
 function validAppList(value: unknown): boolean {
-  return value === undefined || Array.isArray(value) && value.length <= MAX_EXCLUDED_APPS && value.every(v => typeof v === "string" && v.trim().length <= 200);
+  return value === undefined || Array.isArray(value) && value.length <= MAX_EXCLUDED_APPS && value.every(v => typeof v === "string" && v.trim().length <= MAX_APP_NAME_LENGTH);
 }
 
 export function parseLogbookSettings(raw: unknown): LogbookSettings {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
-    return { ...DEFAULT_LOGBOOK_SETTINGS, excludeApps: [] };
+    return { ...DEFAULT_LOGBOOK_SETTINGS, excludeApps: [], titleOnlyApps: [] };
   }
   const o = raw as Record<string, unknown>;
   const paused =
     typeof o.pausedUntil === "number" && Number.isFinite(o.pausedUntil) && o.pausedUntil > 0
       ? o.pausedUntil
       : null;
-  const exclude = Array.isArray(o.excludeApps)
-    ? o.excludeApps
-        .filter((v): v is string => typeof v === "string")
-        .map((v) => v.trim())
-        .filter((v) => v.length > 0 && v.length <= 200)
-        .slice(0, MAX_EXCLUDED_APPS)
-    : [];
   return {
-    enabled: o.enabled === true && validAppList(o.excludeApps),
+    enabled: o.enabled === true && validAppList(o.excludeApps) && validAppList(o.titleOnlyApps),
     intervalMinutes: clampInterval(o.intervalMinutes),
     retentionDays: clampRetention(o.retentionDays),
     pausedUntil: paused,
-    excludeApps: exclude,
+    excludeApps: appList(o.excludeApps),
+    titleOnlyApps: appList(o.titleOnlyApps),
+    standupAt: isStandupClock(o.standupAt) ? o.standupAt : null,
   };
 }
 
