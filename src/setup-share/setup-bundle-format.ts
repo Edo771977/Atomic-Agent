@@ -106,16 +106,18 @@ export function skillNameOf(path: string): string | null {
 export function manifestProblem(raw: unknown): string | null {
   try { assertBoundedSetupData(raw); } catch { return "manifest exceeds JSON data bounds"; }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return "manifest is not an object";
+  const onlyKeys = (obj: object, allowed: readonly string[]): boolean => Object.keys(obj).every(key => allowed.includes(key));
+  if (!onlyKeys(raw, ["format", "version", "createdAt", "appVersion", "contents", "redacted", "leftOut", "files"])) return "unknown manifest field";
   const m = raw as Partial<SetupManifest>;
   if (m.format !== BUNDLE_FORMAT) return "unsupported setup format";
   if (m.version !== BUNDLE_VERSION) return "unsupported setup version";
-  if (typeof m.createdAt !== "string" || m.createdAt.length > 64 || !Number.isFinite(Date.parse(m.createdAt))) return "invalid creation time";
+  if (typeof m.createdAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(m.createdAt) || !Number.isFinite(Date.parse(m.createdAt)) || new Date(m.createdAt).toISOString().replace(".000Z", "Z") !== m.createdAt.replace(".000Z", "Z")) return "invalid creation time";
   if (m.appVersion !== null && (typeof m.appVersion !== "string" || m.appVersion.length > 128)) return "invalid app version";
   if (!Array.isArray(m.files) || m.files.length > MAX_ENTRIES) return "invalid file list";
   let total = 0;
   const seen = new Set<string>();
   for (const f of m.files) {
-    if (!f || typeof f.path !== "string" || !isAllowedBundlePath(f.path)) return "manifest lists a forbidden path";
+    if (!f || !onlyKeys(f, ["path", "size"]) || typeof f.path !== "string" || !isAllowedBundlePath(f.path)) return "manifest lists a forbidden path";
     const path = f.path.toLowerCase();
     if (seen.has(path)) return "manifest lists duplicate or case-aliased paths";
     seen.add(path);
@@ -128,5 +130,15 @@ export function manifestProblem(raw: unknown): string | null {
   if (!strings(m.redacted) || !strings(m.leftOut)) return "invalid redaction metadata";
   const c = m.contents;
   if (!c || !strings(c.skills) || !strings(c.agents) || !strings(c.mcpServers) || !strings(c.providers) || !strings(c.personas) || typeof c.memory !== "boolean") return "invalid contents metadata";
+  if (!onlyKeys(c, ["skills", "agents", "mcpServers", "providers", "personas", "memory"])) return "unknown contents field";
+  const safeName = (name: string): boolean => name.length <= 128 && name !== "." && name !== ".." && SAFE_SEGMENT.test(name) && !/[. ]$/.test(name) && !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(name) && !isSkippedDirName(name) && !isCredentialFileName(name);
+  if (!c.skills.every(safeName) || !c.agents.every(name => safeName(name) && AGENT_FILE.test(name + ".md"))) return "invalid skill or agent name";
+  const unique = (names: string[]): boolean => new Set(names.map(name => name.toLowerCase())).size === names.length;
+  if (![c.skills, c.agents, c.mcpServers, c.providers, c.personas].every(unique)) return "duplicate contents identity";
+  const listedSkills = new Set(m.files.map(f => skillNameOf(f.path)).filter((name): name is string => name !== null));
+  const listedAgents = new Set(m.files.filter(f => f.path.startsWith("agents/")).map(f => f.path.slice(7, -3)));
+  const same = (names: string[], listed: Set<string>): boolean => names.length === listed.size && names.every(name => listed.has(name));
+  if (!same(c.skills, listedSkills) || !same(c.agents, listedAgents) || c.memory !== seen.has(MEMORY_NAME)) return "contents and files disagree";
+  if ((c.mcpServers.length || c.providers.length || c.personas.length) && !seen.has(CONFIG_NAME)) return "config contents require config.json";
   return null;
 }

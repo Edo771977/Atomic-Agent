@@ -46,3 +46,13 @@ describe("quiet SSE response commitment", () => {
     writer.close();
   });
 });
+
+
+it("commits the approval event stream headers exactly once", async () => {
+ const {createApprovalEventsHandler}=await import("./route-approval.js");
+ const res=response();
+ const ctx={runtime:{approvals:{isPending:()=>true}},approvalBus:{prune:vi.fn(),snapshot:()=>[],subscribe:()=>()=>{}}} as unknown as import("./request-context.js").HandlerContext;
+ const pending=createApprovalEventsHandler()({} as never,res as unknown as ServerResponse,ctx);
+ try { expect(res.flushHeaders).toHaveBeenCalledOnce(); }
+ finally { res.emit("close");await pending; }
+});

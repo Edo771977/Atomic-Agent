@@ -7,6 +7,8 @@ This fork (Edo771977/atomic-agent) starts from [AtomicBot-ai/atomic-agent](https
 
 Shell and verification executions now have registered runtime process identities. The CLI checks ancestry/start time or the runner's Windows Job Object independently of environment variables, retains hard child refusals, and routes sensitive operations to the existing agent ApprovalGate for one-shot consent. A textual guard's decision is reused once for that execution. An unavailable/headless consent channel refuses with exit 77. Linux subreaper adoption, the fallback/macOS double-fork limits, Windows helper/WMI limits and the same-account/namespace boundary are detailed in the [CLI runtime contract](../../src/cli/docs/tool-runtime-boundary.md). The merged #307/#320 textual rules are unchanged. The 64-bit Windows helper emits its Win32 bindings in memory without an external compiler, DLL cache or shared broker, preserving separate jobs and owner ACLs.
 
+Shell `until` (#1792) watches the next matching output line after the existing command guard and approval. It preserves session job ownership, kept-job cleanup and the attested process-tree runner, with no TTY. Patterns are case-insensitive, limited to 128 characters and 16 alternatives, and exclude groups, quantifiers and backreferences; unread output is capped at 200 lines of 512 UTF-16 units, with oversized lines discarded. No idle wake, TTY input or new grant is introduced. [Shell contract](../../src/tools/os/shell/README.md)
+
 ## Last sync with upstream
 
 The fork was last brought in step with upstream on 17 November 2026:
@@ -412,6 +414,8 @@ W41.1 (upstream #1640, candidate awaiting independent review) imports both sourc
 ## Security and reliability
 
 HTTP SSE streams send response headers immediately, including when no event is pending. Authorization is still checked before every data write; this does not enable MCP elicitation. [HTTP contract](../../src/http/README.md)
+
+Setup-sharing helpers fail closed on unknown section fields, remote URL paths, credential operands and malformed inventories before any export is wired. MCP audience diagnostics contain only the tool name and a fixed malformed-metadata reason. [Setup contract](../../src/setup-share/README.md)
 
 The #1673 recipe base adds only local `recipe check|link` inspection utilities. It neither opens a handler/chat nor executes text, changes settings or grants trust. Agent tool children use supplied stdin/text links; arbitrary file inputs remain operator-only because this CLI has no inherited read-scope/input capability. #351 attestation remains before dispatch. Real file reads are descriptor-checked and capped at 32 KiB plus one overflow byte; stdin also has a ten-second completion bound. `scanId` is a content identifier, never approval. [Review](../reviews/recipes-1673-base.md).
 

@@ -218,7 +218,6 @@ function parseDecision(raw: unknown): ParsedDecision | null {
 export function createApprovalEventsHandler(): HttpHandler {
   return async (_req, res, ctx) => {
     const sse = beginSse(res, {}, { heartbeatMs: SSE_HEARTBEAT_MS, ...(ctx.stillAuthorized ? { stillAuthorized: ctx.stillAuthorized } : {}) });
-    res.flushHeaders();
     ctx.approvalBus.prune((request) =>
       ctx.runtime.approvals.isPending(request.approvalId),
     );
