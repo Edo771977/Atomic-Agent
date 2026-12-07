@@ -347,6 +347,10 @@ W9.1 keeps upstream #1814 project/profile slash commands deferred: trusting an u
 
 The HTTP MCP endpoint from upstream #1705 remains deferred in B3. Its transport registry is shared across credentials and idle sessions only expire when another initialize runs. No /mcp routes or permissions are added. Import requires token ownership, bounded admission and timed stream closure, alongside the existing memory scope and skill-confirmation rules. [HTTP review](../../src/http/README.md)
 
+## MCP tool visibility
+
+MCP discovery omits tools explicitly restricted to an app audience, including malformed explicit visibility. The first #1623 slice adds no UI resource fetch, HTML or renderer, and preserves operator filtering and approval classes. [MCP catalog](../../src/mcp/README.md#tool-audience-visibility)
+
 ## Crawling a site
 
 W33.3 brings the embedded IPv4 checks from upstream #2022. The fork additionally blocks the entire NAT64 and 6to4 prefixes, and crawl remains static for every caller. Fetch retains its existing public DNS rotation, per-hop pinning for curl and per-step egress checks. [Web tool boundaries](../../src/tools/os/web/README.md).

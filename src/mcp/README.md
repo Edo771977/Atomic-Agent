@@ -25,6 +25,10 @@ Cloud tool, resource and prompt text projections bypass presentation character c
 
 Organization MCP allowlist (ATO-587): `McpManagerDeps.serverPolicy` is asked before every connect (start, restart, enable, live add). A server not on the allowlist stays `down` with the reason as `lastError`; in warn-only mode it connects and `mcp.server_not_on_allowlist` is logged. See [../policy/README.md](../policy/README.md).
 
+## Tool audience visibility
+
+The first MCP Apps slice filters discovery metadata only: a tool with explicit `_meta.ui.visibility` that omits `model` is not offered in the model catalog. Empty, malformed or oversized explicit audiences also stay hidden. Missing visibility preserves the existing default. Operator allow/deny lists still apply and resource class/approval remain unchanged. No Apps capability is advertised and no UI URI, HTML, page fetch, renderer or tool-result payload is added.
+
 ## Server catalog
 
 [mcp-catalog-data.ts](mcp-catalog-data.ts) lists known servers by shelf (Basics, Code & docs, Work apps, Web & growth). An entry is only a pasteable `mcpServers` shortcut plus the `<your ...>` values the user must fill in, each with a label and, for keys, where to get one. Picking an entry fills the add box; the normal `parseAddServerJson` + `persistMcpServer` path still does the write, and a submit that still holds a placeholder is refused. Add an entry only after checking its package name or URL and key variable against the official README; A server that signs in through the browser instead of taking a key carries `"auth": "oauth"` (url servers only); the add flows then point at `/mcp auth <id>` or the desktop row's Sign in. An entry's `server` carries `"local": true` only when the server works on local data and never reaches the network (today filesystem, git, time, memory, sequential thinking; see [folder egress constraints](#folder-egress-constraints)); servers that fetch, browse or call an API, and any we are unsure of, stay unmarked. The desktop keeps a copy in `desktop/renderer/mcp-catalog.js` on the desktop branch, and its test compares the two.

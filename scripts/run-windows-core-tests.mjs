@@ -392,6 +392,7 @@ export const supplementalFiles = [
   // Quiet SSE commitment and authorization after headers.
   'src/http/request-context-sse.test.ts',
   'src/llm/grammar/build-grammar.test.ts',
+  'src/mcp/mcp-app-visibility.test.ts',
   'src/tools/os/shell/shell-job-calls.test.ts',
   'src/tools/os/shell/shell-jobs.test.ts',
   // W8.1a: GitHub framing and the fork live parent/worker taint link.
