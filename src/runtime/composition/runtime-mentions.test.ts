@@ -1,0 +1,51 @@
+import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createRuntimeMentionInput, runtimeMentionPalette } from "./runtime-mentions.js";
+import { createEmptySessionState } from "../../session/session-state.js";
+import { createFusionWorkerSession } from "../../session/fusion-worker-session.js";
+import type { AtomicAgentConfig } from "../../config/index.js";
+
+let root: string, state: string;
+beforeEach(() => { root = mkdtempSync(join(tmpdir(), "runtime-mentions-")); state = join(root, "state"); mkdirSync(state); writeFileSync(join(root, "a.txt"), "HOST_READ_SENTINEL"); });
+afterEach(() => rmSync(root, { recursive: true, force: true }));
+function fixture() {
+  const registry = { invoke: vi.fn(), observeDispatch: vi.fn(), dispatchRefusal: vi.fn((): Error | null => null) };
+  const approvals = { ruleDecisionFor: vi.fn((): "deny" | "ask" | null => null), noteUntrustedContent: vi.fn() };
+  const readConfig = () => ({ paths: { stateDir: state, userConfigFile: join(state, "config.json"), localModelsDataDir: join(state, "models") } } as AtomicAgentConfig);
+  return { registry, approvals, readConfig, prepare: createRuntimeMentionInput({ registry, approvals, readConfig }) };
+}
+it("observes policy reads before projection and marks the owning chat", async () => {
+  const f = fixture(), session = createEmptySessionState({ id: "host-mention", workingDir: root });
+  const result = await f.prepare(session, { userMessage: "@a.txt", signal: new AbortController().signal });
+  expect(result).toContain("HOST_READ_SENTINEL");
+  expect(f.registry.observeDispatch).toHaveBeenCalledWith("os.fs.read", { path: join(root, "a.txt") }, expect.objectContaining({ sessionId: session.id }));
+  expect(f.approvals.noteUntrustedContent).toHaveBeenCalledWith(session.id, "a user-mentioned source");
+});
+it.each(["deny", "ask"] as const)("keeps a saved %s ahead of local mention reads", async rule => {
+  const f = fixture(); f.approvals.ruleDecisionFor.mockReturnValue(rule);
+  const result = await f.prepare(createEmptySessionState({ id: "host-test", workingDir: root }), { userMessage: "@a.txt", signal: new AbortController().signal });
+  expect(result).not.toContain("HOST_READ_SENTINEL");
+});
+it("keeps policy refusals and tool filters ahead of all source content", async () => {
+  const f = fixture(); f.registry.dispatchRefusal.mockReturnValue(Error("policy-deny"));
+  const session = createEmptySessionState({ id: "host-test", workingDir: root });
+  expect(await f.prepare(session, { userMessage: "@a.txt", signal: new AbortController().signal })).not.toContain("HOST_READ_SENTINEL");
+  expect(await f.prepare(session, { userMessage: "@diff", signal: new AbortController().signal, toolFilter: () => false })).not.toContain("HOST_READ_SENTINEL");
+  expect(f.registry.invoke).not.toHaveBeenCalled();
+});
+it("does not expand a worker brief or an unstamped reserved worker id", async () => {
+  const f = fixture();
+  for (const session of [createFusionWorkerSession({ workingDir: root, meta: { parentSessionId: "p", taskId: "t" } }),
+    createEmptySessionState({ id: "s-w-fixture", workingDir: root })]) {
+    expect(await f.prepare(session, { userMessage: "@a.txt", signal: new AbortController().signal })).toBe("@a.txt");
+  }
+  expect(f.registry.observeDispatch).not.toHaveBeenCalled();
+});
+it("TUI palette and runtime expansion use the same newly created protected directories", async () => {
+  const f = fixture(); const auth = join(state, "auth"); mkdirSync(auth); writeFileSync(join(auth, "key"), "AUTH_SENTINEL");
+  expect(runtimeMentionPalette(root, f.readConfig)).not.toContain(join("state", "auth", "key"));
+  const result = await f.prepare(createEmptySessionState({ id: "host-test", workingDir: root }), { userMessage: "@state/auth/key", signal: new AbortController().signal });
+  expect(result).not.toContain("AUTH_SENTINEL");
+});
