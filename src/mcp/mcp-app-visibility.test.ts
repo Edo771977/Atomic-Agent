@@ -35,3 +35,14 @@ describe("MCP app-only visibility before catalog registration", () => {
     expect(catalog.tools[0]).not.toHaveProperty("ui");
   });
 });
+
+
+it("logs malformed visibility without metadata or valid app-only tools", async () => {
+ const logger={warn:vi.fn()};
+ const client=new McpClient({name:"demo",enabled:true,transport:{kind:"stdio",command:"unused"}},{logger});
+ const tools=[{name:"broken",description:"private-description",_meta:{ui:{visibility:["private-sentinel"],resourceUri:"ui://private-page"}}},{name:"app_only",_meta:{ui:{visibility:["app"]}}},{name:"ordinary"}];
+ (client as unknown as {client:unknown}).client={getServerCapabilities:()=>({tools:{}}),listTools:async()=>({tools})};
+ expect((await client.refreshCatalog()).tools.map(t=>t.rawName)).toEqual(["ordinary"]);
+ expect(logger.warn).toHaveBeenCalledExactlyOnceWith("mcp.tool_hidden",{tool:"broken",reason:"malformed visibility metadata"});
+ expect(JSON.stringify(logger.warn.mock.calls)).not.toMatch(/private|resourceUri|description/);
+});

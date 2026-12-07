@@ -39,7 +39,36 @@ describe("setup format first-wave boundaries", () => {
     expect(manifestProblem({ ...manifest(), files: Array.from({ length: 5001 }, (_, n) => ({ path: `skills/a/${n}.txt`, size: 0 })) })).not.toBeNull();
   });
   it("accepts bounded valid metadata and refuses traversal and OS-special names", () => {
-    expect(manifestProblem({ ...manifest(), files: [{ path: "skills/demo/SKILL.md", size: 100 }] })).toBeNull();
+    expect(manifestProblem({ ...manifest(), contents: {...manifest().contents, skills: ["demo"]}, files: [{ path: "skills/demo/SKILL.md", size: 100 }] })).toBeNull();
     for (const path of ["../config.json", "skills/a/CON", "skills/a/name.", "skills/a/name ", "skills/a/file:stream", "skills/a/../outside"]) expect(manifestProblem({ ...manifest(), files: [{ path, size: 1 }] })).not.toBeNull();
   });
+});
+
+
+describe("strict manifest contents", () => {
+ it.each(["../escape","bad/name","CON","trailing."])("rejects unsafe skill/agent names %s", name => {
+  expect(manifestProblem({...manifest(),contents:{...manifest().contents,skills:[name]}})).not.toBeNull();
+  expect(manifestProblem({...manifest(),contents:{...manifest().contents,agents:[name]}})).not.toBeNull();
+ });
+ it("requires exact skills agents memory and config file inventories", () => {
+  const c=manifest().contents;
+  for(const raw of [
+   {...manifest(),contents:{...c,skills:["demo"]}},
+   {...manifest(),files:[{path:"skills/demo/SKILL.md",size:1}]},
+   {...manifest(),contents:{...c,agents:["worker"]}},
+   {...manifest(),files:[{path:"agents/worker.md",size:1}]},
+   {...manifest(),contents:{...c,memory:true}},
+   {...manifest(),files:[{path:"memory.sqlite",size:1}]},
+   {...manifest(),contents:{...c,providers:["p"]}},
+  ]) expect(manifestProblem(raw)).not.toBeNull();
+  expect(manifestProblem({...manifest(),contents:{...c,skills:["demo"],agents:["worker"],providers:["p"],memory:true},files:[{path:"skills/demo/SKILL.md",size:1},{path:"agents/worker.md",size:1},{path:"config.json",size:1},{path:"memory.sqlite",size:1}]})).toBeNull();
+ });
+ it.each(["December 7 2026","2026-02-30T00:00:00Z","2026-12-07","2026-12-07T25:00:00Z"])("rejects non-strict ISO time %s", createdAt => {
+  expect(manifestProblem({...manifest(),createdAt})).not.toBeNull();
+ });
+ it("rejects unknown keys at every manifest schema object", () => {
+  expect(manifestProblem({...manifest(),unknown:true})).not.toBeNull();
+  expect(manifestProblem({...manifest(),contents:{...manifest().contents,unknown:true}})).not.toBeNull();
+  expect(manifestProblem({...manifest(),files:[{path:"config.json",size:1,unknown:true}]})).not.toBeNull();
+ });
 });

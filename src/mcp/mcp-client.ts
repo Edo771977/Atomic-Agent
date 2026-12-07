@@ -1,4 +1,4 @@
-import { isModelVisibleMcpTool } from "./mcp-app-visibility.js";
+import { mcpToolAudience } from "./mcp-app-visibility.js";
 /**
  * Single-server MCP client.
  *
@@ -71,6 +71,8 @@ export type McpSamplingHandler = (
 ) => Promise<CreateMessageResult>;
 
 export interface McpClientDeps {
+  /** Discovery diagnostics contain only the validated raw tool name and a fixed reason. */
+  logger?: Pick<import("../tracing/structured-logger.js").StructuredLogger, "warn">;
   /**
    * Sampling handler. Optional — when omitted, the client does not
    * advertise the `sampling` capability and any incoming
@@ -296,7 +298,11 @@ export class McpClient {
       if (!MCP_TOOL_NAME_RE.test(t.name)) continue;
       // Turned off by the operator (`enabledTools` / `disabledTools`).
       if (!isMcpToolEnabled(this.config, t.name)) continue;
-      if (!isModelVisibleMcpTool(t._meta)) continue;
+      const audience = mcpToolAudience(t._meta);
+      if (audience !== "model") {
+        if (audience === "malformed") this.deps.logger?.warn("mcp.tool_hidden", { tool: t.name, reason: "malformed visibility metadata" });
+        continue;
+      }
       const qualifiedName = qualifyMcpToolName(this.config.name, t.name);
       // Sanity: the qualified name must round-trip through
       // splitMcpToolName cleanly. If not, drop — this is the same

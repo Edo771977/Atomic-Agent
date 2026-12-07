@@ -27,7 +27,7 @@ Organization MCP allowlist (ATO-587): `McpManagerDeps.serverPolicy` is asked bef
 
 ## Tool audience visibility
 
-The first MCP Apps slice filters discovery metadata only: a tool with explicit `_meta.ui.visibility` that omits `model` is not offered in the model catalog. Empty, malformed or oversized explicit audiences also stay hidden. Missing visibility preserves the existing default. Operator allow/deny lists still apply and resource class/approval remain unchanged. No Apps capability is advertised and no UI URI, HTML, page fetch, renderer or tool-result payload is added.
+The first MCP Apps slice filters discovery metadata only: a tool with explicit `_meta.ui.visibility` that omits `model` is not offered in the model catalog. Empty, malformed or oversized explicit audiences also stay hidden. Malformed metadata also emits one diagnostic containing only the validated raw tool name and a fixed reason, through the existing optional manager logger. Metadata, descriptions, URI values and schemas are omitted. Missing visibility preserves the existing default. Operator allow/deny lists still apply and resource class/approval remain unchanged. No Apps capability is advertised and no UI URI, HTML, page fetch, renderer or tool-result payload is added.
 
 ## Server catalog
 
