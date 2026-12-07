@@ -17,6 +17,8 @@ In managed mode, when the agent can establish that its chat engine is gone on th
 
 The provider registry keeps defensive construction-entry snapshots and exposes credential-free identity fields only after a successful build or replacement. Measured Fusion routing compares those loaded fields with current configuration. `LlamaServerProvider.textRequestBaseUrl` instead reads the actual shared text client's effective base (its pinned override or current local URL); its vision entry URL is separate. Together with the tracked `chatModelId`, this supports known managed-local history without claiming remote served-weight attestation.
 
+The repeated-empty reporting predicate recognizes only two consecutive native-tools initial empty failures. It stops at the first canonical failure, so an older model empty cannot suppress a new transport, grammar or tool error. Runtime uses it only on external error reporting; retry counts, local traces and event delivery do not change.
+
 ## Entry points
 
 - [provider/completion-boundary.ts](provider/completion-boundary.ts): internal request-local clock capture before local accounting; private prompt-event capability, never provider metadata or serialized payload.
