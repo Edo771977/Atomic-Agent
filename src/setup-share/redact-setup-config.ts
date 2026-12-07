@@ -44,6 +44,9 @@ const ALL_VALUES_MAPS = new Set(["env", "headers"]);
  * is a plain name.
  */
 const NAME_KEY = /(Env|EnvVars?|Header)$/;
+const ENV_NAME_KEY = /(Env|EnvVars?)$/;
+const ENV_NAME = /^[A-Z_][A-Z0-9_]*$/;
+const invalidEnvName = (key: string, value: unknown): boolean => ENV_NAME_KEY.test(key) && !(typeof value === "string" && ENV_NAME.test(value));
 const PLAIN_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 const SECRET_FLAG = /^(?:-p|--(?:pat|bearer)|--?[A-Za-z0-9_-]*(?:token|key|secret|password|passwd|auth|credential)[A-Za-z0-9_-]*)$/i;
 const KEY_SHAPED =
@@ -91,6 +94,7 @@ class Redactor {
       if (key === "args" && !blankAll) return this.args(value, path);
       return value.map((item, i) => this.value(item, `${path}[${i}]`, key, blankAll));
     }
+    if (invalidEnvName(key, value)) return this.blank(path);
     const obj = asObject(value);
     if (obj) {
       const out: Record<string, unknown> = {};
@@ -168,7 +172,7 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
   assertBoundedSetupData(raw);
   const known: KnownSecret[] = [...knownSecretsFromEnv()];
   const gather = (value: unknown, key = "", blankAll = false): void => {
-    if (typeof value === "string" && value && (blankAll || secretName(key) && !(NAME_KEY.test(key) && PLAIN_NAME.test(value)))) known.push({ value, label: "setup" });
+    if (typeof value === "string" && value && (blankAll || invalidEnvName(key, value) || secretName(key) && !(NAME_KEY.test(key) && PLAIN_NAME.test(value)))) known.push({ value, label: "setup" });
     else if (Array.isArray(value)) for (const item of value) gather(item, key, blankAll);
     else if (value !== null && typeof value === "object") for (const [k,v] of Object.entries(value)) gather(v, k, blankAll || (secretName(key) && !NAME_KEY.test(key)) || ALL_VALUES_MAPS.has(k.toLowerCase()));
   };

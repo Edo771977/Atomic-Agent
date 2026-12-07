@@ -55,3 +55,10 @@ it("blanks numeric boolean and null credentials including nested maps", () => {
  expect(p.apiKey).toBe("");expect(p.apiKeyHeader).toBe("");expect(p.extraBody).toEqual({token:{pin:""},password:"",pat:"",bearer:"",cookie:"",privateKey:""});
  expect((r.config.mcp as {servers:{env:unknown}[]}).servers[0]!.env).toEqual({PIN:"",FLAG:"",EMPTY:""});
 });
+
+
+it("keeps only uppercase environment names recursively", () => {
+ const r=buildShareableConfig({llm:{providers:[{id:"p",kind:"openai-compatible",extraBody:{validEnv:"MY_VAR_1",badEnv:"lower-case",nested:{authEnv:"opaqueToken",extraEnvVars:["OK_NAME","bad-name",42],objectEnv:{secret:"hidden"}}}}]}});
+ const p=(r.config.llm as {providers:{extraBody:unknown}[]}).providers[0]!;
+ expect(p.extraBody).toEqual({validEnv:"MY_VAR_1",badEnv:"",nested:{authEnv:"",extraEnvVars:["OK_NAME","",""],objectEnv:""}});
+});
