@@ -1,6 +1,7 @@
 import { render } from "ink-testing-library";
 import { describe, expect, it } from "vitest";
 
+import { getLocalModelDef } from "../../local-llm/catalog/models-catalog.js";
 import { createInitialLocalModelsPanelState } from "./local-models-panel-state.js";
 import type { LocalModelsPanelState } from "./local-models-panel-state.js";
 import { LocalModelsPanel } from "./local-models-panel.js";
@@ -53,5 +54,18 @@ describe("LocalModelsPanel daemon lines", () => {
     });
     expect(out).toContain("pid 4321 alive but /health unreachable");
     expect(out).not.toContain("key rejected");
+  });
+});
+
+describe("LocalModelsPanel catalog temperature", () => {
+  it("shows one temperature for Gemma in the model detail", () => {
+    const def = getLocalModelDef("gemma-4-e4b");
+    const out = frame({
+      ...createInitialLocalModelsPanelState(),
+      mode: "detail",
+      rows: [{ id: def.id, def, downloaded: false, active: false, mmprojStatus: "missing" }],
+    });
+    expect(out.split("\n").map(line => line.trim())).toContain("Card temperature: 1");
+    expect(out).not.toContain("thinking 1 / off 1");
   });
 });

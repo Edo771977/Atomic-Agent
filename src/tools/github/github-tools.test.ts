@@ -3,7 +3,7 @@ import { rm } from "node:fs/promises";
 import { ApprovalGate } from "../../approval/approval-gate.js";
 import type { GithubApi } from "../../github/index.js";
 import { GITHUB_NOT_CONNECTED } from "../../github/index.js";
-import type { ToolDefinition } from "../tool-registry.js";
+import { ToolRegistry, type ToolDefinition } from "../tool-registry.js";
 import {
   makeCtx,
   makeGitRepo,
@@ -148,6 +148,17 @@ describe("github.* tools", () => {
     expect(tools.get("github.pr.create")?.readonly).toBe(false);
     expect(tools.get("github.issue.create")?.readonly).toBe(false);
     expect(tools.get("github.issue.comment")?.readonly).toBe(false);
+  });
+
+  it.each(["github.pr.list", "github.issue.list"])("frames %s and taints the calling session through the registry", async (name) => {
+    const gate = approveAll(); gate.setTaintReview(() => true);
+    const registry = new ToolRegistry({ onUntrustedOutput: (id, source) => gate.noteUntrustedContent(id, source) });
+    for (const tool of toolsWith(fakeApi()).values()) registry.register(tool);
+    const ctx = makeCtx(repo);
+    const result = await registry.invoke(name, {}, ctx);
+    expect(result.summary).toMatch(/<<<UNTRUSTED EXTERNAL CONTENT ([a-f0-9]{16})>>>[\s\S]*<<<END UNTRUSTED EXTERNAL CONTENT \1>>>/);
+    expect(gate.holdsForOutsideContent(ctx.sessionId, "http")).toBe(true);
+    expect(gate.holdsForOutsideContent("another-session", "http")).toBe(false);
   });
 
   it("every tool refuses with the offline reason while offline mode is on", async () => {
