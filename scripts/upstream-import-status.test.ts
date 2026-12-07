@@ -47,7 +47,8 @@ it("classifies independent picks against an explicit offline ref without changin
     const cli = fileURLToPath(new URL("./upstream-import-status.mjs", import.meta.url));
     const output = execFileSync(process.execPath, [cli, "--fork-ref", "main", "--upstream-ref", "upstream-fixture"], { cwd, encoding: "utf8" });
     const report = JSON.parse(output);
-    expect(report.commits[0].exclusive).toEqual(["telephony"]);
+    expect(report.commits[0].exclusive).toEqual(["imap-mail", "telephony"]);
+    expect(report.commits[0].exclusionReasons["imap-mail"]).toBe("fuori identità — #475");
     expect(report.counts).toEqual({ identical: 1, presente: 1, pulito: 3, conflitto: 1 });
     expect(report.commits.map((c: { pr: number }) => c.pr)).toEqual([10, 11, 12, null, 13]);
     expect(report.commits[2].conflicts).toEqual(["shared"]);

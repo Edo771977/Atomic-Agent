@@ -66,7 +66,7 @@ const restricted = {
   "#339": /^src\/(?:agent\/(?:step|docs\/recovery\.md$)|llm\/grammar\/)/,
   "#341": /^src\/(?:cli\/(?:run|headless)|session\/|import\/)/,
 };
-const exclusive = ["telephony"];
+const exclusive = ["imap-mail", "telephony"];
 const counts = { identical: [...cherry.values()].filter(s => s === "-").length, presente: 0, pulito: 0, conflitto: 0 };
 const byArea = Object.create(null), byPullRequest = Object.create(null);
 function count(table, key, status) {
@@ -85,6 +85,9 @@ for (const c of commits) {
   c.triage = byPr.get(c.pr) ?? row?.note ?? null;
   c.blockedBy = Object.entries(restricted).filter(([, re]) => c.files.some(f => re.test(f))).map(([k]) => k);
   c.exclusive = exclusive.filter(area => c.files.some(f => f.startsWith("src/" + area + "/")));
+  c.exclusionReasons = Object.fromEntries(c.exclusive.map(area => [area,
+    area === "imap-mail" ? "fuori identità — #475" : "decisione del proprietario — #475",
+  ]));
   c.areas = [...new Set(c.files.map(f => f.match(/^src\/(tools\/[^/]+|llm\/provider|[^/]+)/)?.[1] ?? (f.includes("/") ? f.split("/")[0] : "root")))].sort();
   counts[c.status]++;
   count(byPullRequest, c.pr ?? "unknown", c.status);
