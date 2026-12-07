@@ -466,7 +466,6 @@ export const supplementalFiles = [
   'src/setup-share/redact-setup-nested.test.ts',
   'src/setup-share/setup-format-boundaries.test.ts',
   'src/setup-share/setup-nonenumerable.test.ts',
-  'src/setup-share/setup-sharing-followups.test.ts',
   'src/sidecar/payload-compatibility.test.ts',
   'src/sidecar/session-replacement.test.ts',
   // Canonical direct entry, built-process ping/shutdown and import isolation.
@@ -530,6 +529,8 @@ export const supplementalFiles = [
   'scripts/self-host-fork.test.ts',
   'scripts/contributor-forms.test.ts',
   'src/analytics/analytics-surface.test.ts',
+  // Setup redaction follow-up, whole-file portable regression.
+  'src/setup-share/setup-sharing-followups.test.ts',
   'src/tasks/task-store-open-failure.test.ts',
   'src/tasks/task-store.test.ts',
   'src/tasks/task-board.test.ts',
