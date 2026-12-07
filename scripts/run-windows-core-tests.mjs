@@ -372,8 +372,19 @@ export const criticalFiles = [
 export const supplementalFiles = [
   // W15.4b: operator selection precedes all credential/server activity.
   'src/cli/launch-bare.test.ts',
+  // Native Windows PowerShell literal tokenizer and launch preview regressions.
+  'src/cli/launch-powershell-literals.test.ts',
   // W15.4a: Windows preview and embedded credential boundaries.
   'src/cli/launch-print-env.test.ts',
+  // W19.1: job grammar, transport agreement and session ownership.
+  'src/llm/grammar/build-grammar.test.ts',
+  'src/tools/os/shell/shell-job-calls.test.ts',
+  'src/tools/os/shell/shell-jobs.test.ts',
+  // W8.1a: GitHub framing and the fork live parent/worker taint link.
+  'src/tools/github/github-tools.test.ts',
+  'src/approval/approval-gate-taint.test.ts',
+  // W5.1c: imported stdio and remote MCP entries carry no source trust.
+  'src/import/atomic-agent/import-mcp-disarm.test.ts',
   'src/approval/approval-gate-ask-every-level.test.ts',
   'src/tools/os/shell-command-guard/rules-credentials.test.ts',
   'src/tools/os/shell-command-guard/rules-encoded-exec.test.ts',

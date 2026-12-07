@@ -1,8 +1,8 @@
 /**
  * ATO-1603: every event this runtime sends carries the same `surface`
  * property (`desktop` / `tui` / `cli`), so a PostHog query split by
- * surface never sees a null. The desktop app stamps the same name on its
- * own events (desktop/main/analytics/core.ts globalProps).
+ * surface never sees a null, including clients constructed without
+ * install dimensions. The separate upstream desktop app is outside this fork.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 

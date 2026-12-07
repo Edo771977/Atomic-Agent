@@ -39,3 +39,5 @@ Reply attachments are validated regular files, resolved to absolute paths, dedup
 - [Registry](../tool-registry.ts), [roles](../tool-roles.ts), [resource classes](../../agent/tool-resource-class.ts), [batch contract](../../agent/docs/batching.md).
 - [Descriptors](../../prompt/tool-descriptors.ts), [JSON schemas](../../prompt/default-tool-args-schemas.ts), [strict wire rules](../../llm/docs/profiles.md).
 - [Roles tests](../tool-roles.test.ts), [schema coverage](../../prompt/default-tool-args-schemas.test.ts), [reply](../conversation/reply.ts), [reply tests](../conversation/reply.test.ts).
+
+GitHub PR and issue lists are external content: registry invocation frames them with the standard nonce fence and reports the source to the calling session’s outside-content callback. This does not change read-only resource class, authorization or egress. Fusion uses the fork’s existing live `followTaint` link for parent/worker holds and removes that link during worker cleanup.
