@@ -25,7 +25,7 @@ import type { ResolvedRunMode } from "../../llm/run-mode/index.js";
 import type { SlotManager } from "../../llm/slot-manager.js";
 import type { StructuredLogger } from "../../tracing/index.js";
 import type { KnownSecret } from "../../error-reporting/secret-detector.js";
-import { isFusionWorkerSessionId } from "../../session/fusion-worker-session.js";
+import { callerDepth } from "../../session/fusion-worker-session.js";
 import {
   DEFAULT_FUSION_CLOUD_WORKERS,
   DEFAULT_FUSION_MAX_ORCHESTRATOR_TASKS_PER_TURN,
@@ -232,6 +232,8 @@ export const FUSION_DELEGATE_TOOL = "fusion.delegate";
 export const ORCHESTRATOR_TASK_MAX_WIDTH = 2;
 
 export interface FusionDelegateDeps extends WorkerRunnerDeps {
+  /** Trusted live-session metadata; never tool arguments. Absent for legacy embedders. */
+  readSessionMetadata?: (sessionId: string) => Record<string, unknown> | undefined;
   writeProjectReceipt?: ProjectReceiptWriter;
   receiptProjectFolder?: () => string | undefined;
   /**
@@ -533,7 +535,7 @@ export function buildFusionDelegateTool(
     ctx: ToolContext,
     admitted: FanoutAdmission,
   ): Promise<CompressedToolResult> {
-      if (isFusionWorkerSessionId(ctx.sessionId)) {
+      if (callerDepth(ctx.sessionId, deps.readSessionMetadata?.(ctx.sessionId)) >= 1) {
         return error(
           "fusion.delegate is not available to a worker: do the task you were given and report back in your reply.",
           { reason: "recursive-delegation" },
