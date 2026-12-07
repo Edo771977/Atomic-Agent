@@ -95,6 +95,7 @@ export class JobLineWatch {
   private flushed = false;
   private readonly partial = { stdout: "", stderr: "" };
   private dropped = 0;
+  private firstLineIndex = 0;
   private readonly clipped = { stdout: false, stderr: false };
   private readonly wakers = new Set<() => void>();
   private readonly unsubscribe: () => void;
@@ -127,10 +128,12 @@ export class JobLineWatch {
    */
   async waitForLine(pattern: RegExp, ms: number, signal?: AbortSignal): Promise<WatchOutcome> {
     const deadline = ms > 0 && Number.isFinite(ms) ? Date.now() + ms : Number.POSITIVE_INFINITY;
+    let nextLineIndex = this.firstLineIndex;
     for (;;) {
       if (this.job.exited() !== null) this.flushAtExit();
-      const matched = this.consumeMatch(pattern);
+      const matched = this.consumeMatch(pattern, nextLineIndex);
       if (matched) return matched;
+      nextLineIndex = this.firstLineIndex + this.lines.length;
       // `flushed`: also a job that could not be spawned, which never exits.
       if (this.job.exited() !== null || this.flushed) return { kind: "exited", dropped: this.takeDropped() };
       if (signal?.aborted) return { kind: "aborted", dropped: this.takeDropped() };
@@ -140,17 +143,18 @@ export class JobLineWatch {
     }
   }
 
-  private consumeMatch(pattern: RegExp): WatchOutcome | null {
-    const index = this.lines.findIndex((line) => {
+  private consumeMatch(pattern: RegExp, nextLineIndex: number): WatchOutcome | null {
+    let index = Math.max(0, nextLineIndex - this.firstLineIndex);
+    for (; index < this.lines.length; index++) {
       pattern.lastIndex = 0;
-      return pattern.test(line.text);
-    });
-    // A later wait can use a different pattern; only a match consumes lines.
-    if (index < 0) return null;
+      if (pattern.test(this.lines[index]!.text)) break;
+    }
+    if (index >= this.lines.length) return null;
     const line = this.lines[index]!;
     const before = [...this.recent, ...this.lines.slice(0, index)].slice(-WATCH_CONTEXT_LINES);
     this.recent = [...before, line].slice(-WATCH_CONTEXT_LINES);
     this.lines.splice(0, index + 1);
+    this.firstLineIndex += index + 1;
     return { kind: "matched", line, before, dropped: this.takeDropped() };
   }
 
@@ -194,6 +198,7 @@ export class JobLineWatch {
       const over = this.lines.length - WATCH_MAX_LINES;
       this.lines.splice(0, over);
       this.dropped += over;
+      this.firstLineIndex += over;
     }
   }
 

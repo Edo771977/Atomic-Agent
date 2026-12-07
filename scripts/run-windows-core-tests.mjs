@@ -14,8 +14,11 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  'src/mentions/mention-kinds.test.ts',
   'src/llm/llama-core-record-security.test.ts',
   'src/local-llm/core/core-moe-load.test.ts',
+  'src/logbook/logbook-preferences.test.ts',
+  'src/logbook/logbook-settings.test.ts',
   'src/local-llm/server/cpu-moe.test.ts',
   'src/config/local-models/cpu-moe-config.test.ts',
   'src/local-llm/server/port-holder.test.ts',
@@ -119,6 +122,8 @@ export const externalCriticalFiles = [
   'src/http/http-launch-binding.test.ts',
   // W20.1: offered Telegram grants retain their live gate and channel ownership.
   'src/approval/pending-grant-context.test.ts',
+  'src/approval/persona-consent-native.test.ts',
+  'src/approval/persona-consent.test.ts',
   'src/channels/telegram/approval-bridge.test.ts',
   'src/channels/telegram/approval-bridge-question.test.ts',
   'src/channels/telegram/approval-bridge-grants.test.ts',
