@@ -2,7 +2,7 @@ import { readFileSync, readlinkSync, statSync } from "node:fs";
 import { createPersonaConsentAuthority, type PersonaConsentOptions } from "../approval/persona-consent.js";
 import { isVerifiedOperatorProcess } from "../sandbox/usage-operator-context.js";
 
-/** Linux stat fields 4â€“7, after the final ')' delimiting comm. */
+/** Linux stat fields 4–7, after the final ')' delimiting comm. */
 function processGroup(pid: number) {
   const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
   const [parent, group, session, terminal] = stat.slice(stat.lastIndexOf(")") + 2).split(" ").slice(1, 5).map(Number);
