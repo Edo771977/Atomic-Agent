@@ -378,6 +378,10 @@ export const supplementalFiles = [
   // Dispatch cases are in criticalFiles: fusion-delegate.test.ts; real
   // bootstrap coverage is classified immediately above.
   'src/session/fusion-worker-session.test.ts',
+  // Native Windows PowerShell literal tokenizer and launch preview regressions.
+  'src/cli/launch-powershell-literals.test.ts',
+  // W15.4a: Windows preview and embedded credential boundaries.
+  'src/cli/launch-print-env.test.ts',
   // W19.1: job grammar, transport agreement and session ownership.
   'src/llm/grammar/build-grammar.test.ts',
   'src/tools/os/shell/shell-job-calls.test.ts',

@@ -39,7 +39,10 @@ import { issueLaunchToken, type LaunchTokenResult } from "./launch-token.js";
 import { pruneDeadHttpLaunchTokens } from "../http/http-token-store.js";
 import { launchChildEnv } from "./launch-child-env.js";
 import { AGENT_TOOL_CHILD_ENV, isSecretEnvName } from "../sandbox/command-env.js";
-import { resolveWindowsCliInvocation } from "../llm/provider/subscription-cli/windows-cli-shim.js";
+import { resolveWindowsCliInvocation, type CliInvocation } from "../llm/provider/subscription-cli/windows-cli-shim.js";
+
+import { defaultPrintEnvShell, formatCommandLine, formatEnvLine, formatPowerShellInvocation, parsePrintEnvShell, PRINT_ENV_SHELLS, type PrintEnvShell } from "./print-env-format.js";
+import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../error-reporting/secret-detector.js";
 
 export const LAUNCH_HELP = [
   "Usage: atomic-agent launch <agent> [--model <id>] [--print-env] [-- <agent args>]",
@@ -54,6 +57,8 @@ export const LAUNCH_HELP = [
   "  --model <id>   Model name the CLI sends (default atomic-agent). The model active in",
   "                 Atomic Agent answers whatever the name is.",
   "  --print-env    Print the environment and command instead of running it (keys masked)",
+  "  --shell <s>    Preview syntax: posix or powershell",
+  "                 Windows defaults to PowerShell even from cmd.exe; use PowerShell to run it.",
   "  -- <args>      Passed to the agent unchanged, e.g. atag launch codex -- exec \"fix the tests\"",
   "",
   "Answers come from the Atomic Agent turn path (/v1/messages, /v1/responses, /v1/chat/completions):",
@@ -84,6 +89,7 @@ export interface LaunchArgs {
   readonly integration: LaunchIntegration;
   readonly model: string | null;
   readonly printEnv: boolean;
+  readonly shell: PrintEnvShell | null;
   readonly extraArgs: readonly string[];
 }
 
@@ -94,11 +100,16 @@ export function parseLaunchArgs(args: readonly string[]): LaunchArgs | { error: 
   let name: string | undefined;
   let model: string | null = null;
   let printEnv = false;
+  let shell: PrintEnvShell | null = null;
   for (let i = 0; i < own.length; i++) {
     const arg = own[i] as string;
     if (arg === "-h" || arg === "--help") return "help";
     if (arg === "--print-env") printEnv = true;
-    else if (arg === "--model") {
+    else if (arg === "--shell" || arg.startsWith("--shell=")) {
+      const value = arg === "--shell" ? own[++i] : arg.slice("--shell=".length);
+      shell = value ? parsePrintEnvShell(value) : null;
+      if (!shell) return { error: `--shell expects one of: ${PRINT_ENV_SHELLS.join(", ")}` };
+    } else if (arg === "--model") {
       const value = own[i + 1];
       if (!value || value.startsWith("-")) return { error: "--model expects a model id" };
       model = value;
@@ -110,25 +121,40 @@ export function parseLaunchArgs(args: readonly string[]): LaunchArgs | { error: 
     else if (name === undefined) name = arg;
     else return { error: `unexpected argument ${arg} (put the agent's own arguments after --)` };
   }
+  if (shell !== null && !printEnv) return { error: "--shell requires --print-env" };
   if (!name) return { error: "missing agent name" };
   const integration = findLaunchIntegration(name);
   if (!integration) {
     return { error: `unknown agent ${name} (one of: ${LAUNCH_INTEGRATIONS.map((i) => i.id).join(", ")})` };
   }
-  return { integration, model, printEnv, extraArgs };
+  return { integration, model, printEnv, shell, extraArgs };
 }
 
-/** Shell-style lines for `--print-env`, secrets masked. */
-export function formatPrintEnv(binary: string, plan: LaunchPlan): string {
-  const quote = (v: string): string => (/^[\w@%+=:,./-]*$/.test(v) && v !== "" ? v : `'${v.replace(/'/g, `'\\''`)}'`);
-  const lines = Object.entries(plan.env).map(([name, value]) =>
-    value !== "" && (isSecretEnvName(name) || plan.secretEnv.includes(name)) ? `export ${name}=${quote(MASKED)}` : `export ${name}=${quote(value)}`,
-  );
-  lines.push([binary, ...plan.args].map(quote).join(" "));
+/** Mask raw values before shell quoting, including credentials embedded in JSON/argv. */
+export function formatPrintEnv(
+  binary: string,
+  plan: LaunchPlan,
+  shell: PrintEnvShell = "posix",
+  known: readonly KnownSecret[] = knownSecretsFromEnv(),
+  resolveInvocation?: (binary: string, args: readonly string[]) => CliInvocation,
+): string {
+  const secrets = [...known, ...knownSecretsFromEnv(plan.env), ...plan.secretEnv.flatMap(name => {
+    const value = plan.env[name];
+    return value ? [{ value, label: name }] : [];
+  })];
+  const mask = (value: string): string => maskSecrets(value, secrets);
+  const lines = Object.entries(plan.env).map(([name, value]) => formatEnvLine(
+    shell, name, value !== "" && (isSecretEnvName(name) || plan.secretEnv.includes(name)) ? MASKED : mask(value),
+  ));
+  const invocation = shell === "powershell" ? resolveInvocation?.(mask(binary), plan.args.map(mask)) : undefined;
+  lines.push(invocation !== undefined
+    ? formatPowerShellInvocation({ ...invocation, command: mask(invocation.command) })
+    : formatCommandLine(shell, mask(binary), plan.args.map(mask)));
   return `${lines.join("\n")}\n`;
 }
 
 export interface LaunchCommandDeps {
+  readonly platform?: NodeJS.Platform;
   readonly write?: (text: string) => void;
   readonly writeErr?: (text: string) => void;
   readonly stateDir?: () => string;
@@ -182,8 +208,18 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     // this process exits.
     const baseUrl = serve?.baseUrl ?? loopbackBaseUrl(8787);
     if (!serve) writeErr(`launch: no atag serve runs in ${cwd}; start one with: atag serve --cwd .\n`);
-    write(formatPrintEnv(binaryPath ?? integration.binary, buildPlan(parsed, baseUrl, MASKED)));
-    return 0;
+    const plan = buildPlan(parsed, baseUrl, MASKED);
+    const platform = deps.platform ?? process.platform;
+    try {
+      const resolveInvocation = platform === "win32"
+        ? (binary: string, args: readonly string[]) => launchInvocation(binary, args, env, platform) : undefined;
+      write(formatPrintEnv(binaryPath ?? integration.binary, plan,
+        parsed.shell ?? defaultPrintEnvShell(platform), knownSecretsFromEnv(env), resolveInvocation));
+      return 0;
+    } catch {
+      writeErr("launch: cannot represent the client invocation safely in this preview\n");
+      return 1;
+    }
   }
   const given = env.ATOMIC_AGENT_API_KEY?.trim() || null;
   const key = (deps.resolveKey ?? resolveServeApiKey)(given, stateDir);
@@ -250,6 +286,13 @@ function buildPlan(parsed: LaunchArgs, baseUrl: string, token: string): LaunchPl
   });
 }
 
+/** Shared Windows resolution for both execution and the printable preview. */
+function launchInvocation(binary: string, args: readonly string[], env: NodeJS.ProcessEnv, platform = process.platform): CliInvocation {
+  return platform === "win32" && /\.(cmd|bat)$/i.test(binary)
+    ? resolveWindowsCliInvocation({ binary, args, env, platform })
+    : { command: binary, args: [...args], windowsVerbatimArguments: false };
+}
+
 /**
  * Run the CLI with this terminal and forward its exit code. While it runs,
  * Ctrl+C belongs to the CLI (it is in the same process group and gets the
@@ -263,10 +306,8 @@ export function runChild(
   spawn: typeof nodeSpawn,
   writeErr: (text: string) => void,
 ): Promise<number> {
-  const viaShell = process.platform === "win32" && /\.(cmd|bat)$/i.test(binaryPath);
   const env = { ...launchChildEnv(baseEnv), ...plan.env };
-  const invocation = viaShell ? resolveWindowsCliInvocation({ binary: binaryPath, args: plan.args, env })
-    : { command: binaryPath, args: [...plan.args], windowsVerbatimArguments: false };
+  const invocation = launchInvocation(binaryPath, plan.args, env);
   const options: SpawnOptions = { stdio: "inherit", env, shell: false,
     ...(invocation.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}) };
   const child = spawn(invocation.command, invocation.args, options);
