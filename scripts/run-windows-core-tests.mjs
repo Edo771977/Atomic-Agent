@@ -370,6 +370,8 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  // Native Windows PowerShell literal tokenizer and launch preview regressions.
+  'src/cli/launch-powershell-literals.test.ts',
   // W15.4a: Windows preview and embedded credential boundaries.
   'src/cli/launch-print-env.test.ts',
   // W19.1: job grammar, transport agreement and session ownership.

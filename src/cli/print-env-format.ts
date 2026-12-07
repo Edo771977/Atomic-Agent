@@ -26,16 +26,16 @@ export function posixQuote(value: string): string {
 }
 
 /**
- * PowerShell literal string: single quotes, a quote inside doubled.
+ * PowerShell literal string: ASCII and typographic single quotes doubled.
  * Nothing expands in it. Bare only for plain words: `,` builds an array,
  * a leading `@` splats, and a bare `--` is eaten by the parser.
  */
 export function powershellQuote(value: string): string {
-  return /^[\w+=:./\\-]+$/.test(value) && value !== "--" ? value : `'${value.replace(/'/g, "''")}'`;
+  return /^[\w+=:./\\-]+$/.test(value) && value !== "--" ? value : `'${value.replace(/['\u2018-\u201b]/g, quote => quote + quote)}'`;
 }
 
 export function formatEnvLine(shell: PrintEnvShell, name: string, value: string): string {
-  if (shell === "powershell") return `$env:${name} = '${value.replace(/'/g, "''")}'`;
+  if (shell === "powershell") return `$env:${name} = '${value.replace(/['\u2018-\u201b]/g, quote => quote + quote)}'`;
   return `export ${name}=${posixQuote(value)}`;
 }
 
