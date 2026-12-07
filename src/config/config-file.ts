@@ -29,9 +29,9 @@ export function getDotenvPath(stateDir: string): string {
   return join(stateDir, ".env");
 }
 
-/** Folders reserved for sign-in data. Their descendants are protected on reads and writes. */
+/** Folders reserved for sign-in data and private logbook observations. Their descendants are protected on reads and writes. */
 export function getStateSecretDirectories(stateDir: string): readonly string[] {
-  return ["auth", "mcp-oauth", "whatsapp-auth"].map(name => join(stateDir, name) + sep);
+  return ["auth", "logbook", "mcp-oauth", "whatsapp-auth"].map(name => join(stateDir, name) + sep);
 }
 
 /** Installed skill roots are write-protected, without secret-read classification. */

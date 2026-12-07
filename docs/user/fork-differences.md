@@ -429,6 +429,8 @@ W41.1 (upstream #1640, candidate awaiting independent review) imports both sourc
 
 ## Security and reliability
 
+Logbook observations are protected with the sign-in state directories. A read-only day reader requires private host scope, enabled memory and verified owner permissions, with canonical descriptor checks and byte/record caps; it returns masked untrusted frames. Capture, writes, cloud query and CLI activation remain unavailable. [Logbook contract](../../src/logbook/README.md)
+
 HTTP SSE streams send response headers immediately, including when no event is pending. Authorization is still checked before every data write; this does not enable MCP elicitation. [HTTP contract](../../src/http/README.md)
 
 Setup-sharing helpers fail closed on unknown section fields, remote URL paths, credential operands and malformed inventories before any export is wired. MCP audience diagnostics contain only the tool name and a fixed malformed-metadata reason. [Setup contract](../../src/setup-share/README.md)
