@@ -11,13 +11,14 @@ Shell `until` (#1792) watches the next matching output line after the existing c
 
 ## Deliberate exclusions (owner decision, 7 December 2026)
 
-The eight surfaces below remain absent by [owner decision #475](https://github.com/Edo771977/Atomic-Agent/issues/475). Their existing absence tests stay in place. Mentions, logbook and IMAP mail have been reopened for staged imports; their safety prerequisites still apply.
+The nine surfaces below remain absent by [owner decision #475](https://github.com/Edo771977/Atomic-Agent/issues/475). Their existing absence tests stay in place. Mentions and logbook are open for staged imports. See the [scope and import criterion](fork-scope.md).
 
 | Surface (alphabetical) | State and prerequisite |
 |---|---|
 | Browser take-over (#1679) | Excluded for now; #475. Human hand-back, restart/cancel and retained profile/tab/read scope need a separate design. |
 | File index (C4a; #1697 and the document-index part of #2080) | Excluded for now; #475. Protected inputs, secret admission and canonical chat scope remain prerequisites. |
 | Guest channels (#1863) | Excluded for now; #475. Attested guest identity and isolated sessions without owner memory, secrets or grants remain prerequisites. |
+| IMAP/SMTP mail | Mailbox monitoring is outside the fork’s project scope (#475). |
 | Install-page attribution (#2259) | Excluded for now; #475. Analytics consent, opt-out, offline and incognito handling remain prerequisites. |
 | Llama external servers (B7b3; #1562, #1563, external part of #1745, #1834) | Excluded for now; #475. Authenticated probes, egress/offline and peer/budget admission remain prerequisites. |
 | MCP sandbox (B6b; #1630 and MCP part of #1827) | Excluded for now; #475. Native sandbox evidence and protected process inventories remain prerequisites. |
@@ -151,7 +152,7 @@ The TUI lists the fork’s active shortcuts under `/help`; Ctrl+R opens the mode
 
 Trace replay and runtime use the same local Atomic Mail address rule. See [prompt drift replay](../../src/replay/README.md).
 
-The B5a IMAP ingress (#1702 and #1719) was reopened by the owner on 7 December 2026 for staged imports. Until those land, its previous safety deferral remains: ambiguous sender headers, domain-wide auto-start and the trustFromHeader bypass can start unverified tasks, and the credential resolver does not refuse tool children. Existing Atomic Mail behavior and #240 extractor fixes are preserved. [Evidence and reopening tests](../reviews/b5a-imap.md).
+The B5a IMAP ingress (#1702 and #1719) is excluded by owner decision #475. Earlier reviews also found that ambiguous sender headers, domain-wide auto-start and the trustFromHeader bypass can start unverified tasks, and the credential resolver does not refuse tool children. Existing Atomic Mail behavior and #240 extractor fixes are preserved. [Evidence and reopening tests](../reviews/b5a-imap.md).
 
 ## Regeneration history
 

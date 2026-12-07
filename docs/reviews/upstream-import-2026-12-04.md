@@ -3,7 +3,7 @@
 Status: current
 Owner: docs/reviews/
 
-> Aggiornamento decisionale del 7 dicembre 2026 (notte 5): le precedenti esclusioni di mentions, logbook e imap-mail riportate in questo snapshot storico sono revocate. Restano i prerequisiti tecnici; per lo stato corrente vedi [triage](../user/upstream-2026-11-triage.md) e [ledger notte 5](upstream-import-2026-12-09-ledger.json).
+> Aggiornamento decisionale del 7 dicembre 2026 (notte 5): mentions e logbook sono riaperti per port graduali. IMAP resta esclusa: fuori identità — #475. Restano i prerequisiti tecnici; per lo stato corrente vedi [triage](../user/upstream-2026-11-triage.md) e [ledger notte 5](upstream-import-2026-12-09-ledger.json).
 
 ## Confronto riproducibile
 
