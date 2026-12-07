@@ -17,7 +17,8 @@ import { spawn as nodeSpawn, type SpawnOptions } from "node:child_process";
 import { constants as osConstants } from "node:os";
 
 import { resolveStateDir } from "../config/index.js";
-import { findOnPath } from "./cloudflared.js";
+import { findLaunchBinary } from "./launch-binary.js";
+import { absoluteLaunchPath, launchPathEnvironment } from "./launch-path.js";
 import {
   DEFAULT_LAUNCH_MODEL,
   findLaunchIntegration,
@@ -25,6 +26,7 @@ import {
   type LaunchIntegration,
   type LaunchPlan,
 } from "./launch-integrations.js";
+import { launchChoices, pickLaunchIntegration } from "./launch-picker.js";
 import {
   findReusableServe,
   loopbackBaseUrl,
@@ -45,13 +47,15 @@ import { defaultPrintEnvShell, formatCommandLine, formatEnvLine, formatPowerShel
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../error-reporting/secret-detector.js";
 
 export const LAUNCH_HELP = [
-  "Usage: atomic-agent launch <agent> [--model <id>] [--print-env] [-- <agent args>]",
+  "Usage: atomic-agent launch [<agent>] [--model <id>] [--print-env] [-- <agent args>]",
   "",
   "Start another coding CLI on Atomic Agent: it talks to `atag serve` on this machine",
   "(reused when one already runs in this folder, else started for this run and stopped after).",
   "",
   "Agents:",
   ...LAUNCH_INTEGRATIONS.map((i) => `  ${i.id.padEnd(9)} ${i.displayName} (${i.installHint})`),
+  "",
+  "Without a name, lists available CLIs; an interactive terminal asks which to start.",
   "",
   "Options:",
   "  --model <id>   Model name the CLI sends (default atomic-agent). The model active in",
@@ -86,7 +90,7 @@ export function launchApprovalNote(serve: { baseUrl: string; started: boolean })
 }
 
 export interface LaunchArgs {
-  readonly integration: LaunchIntegration;
+  readonly integration: LaunchIntegration | null;
   readonly model: string | null;
   readonly printEnv: boolean;
   readonly shell: PrintEnvShell | null;
@@ -122,7 +126,7 @@ export function parseLaunchArgs(args: readonly string[]): LaunchArgs | { error: 
     else return { error: `unexpected argument ${arg} (put the agent's own arguments after --)` };
   }
   if (shell !== null && !printEnv) return { error: "--shell requires --print-env" };
-  if (!name) return { error: "missing agent name" };
+  if (!name) return { integration: null, model, printEnv, shell, extraArgs };
   const integration = findLaunchIntegration(name);
   if (!integration) {
     return { error: `unknown agent ${name} (one of: ${LAUNCH_INTEGRATIONS.map((i) => i.id).join(", ")})` };
@@ -154,12 +158,15 @@ export function formatPrintEnv(
 }
 
 export interface LaunchCommandDeps {
+  readonly isTTY?: () => boolean;
+  readonly ask?: (prompt: string) => Promise<string>;
   readonly platform?: NodeJS.Platform;
   readonly write?: (text: string) => void;
   readonly writeErr?: (text: string) => void;
   readonly stateDir?: () => string;
   readonly cwd?: () => string;
   readonly env?: NodeJS.ProcessEnv;
+  /** Override the absolute-PATH executable resolver (test seam). */
   readonly findBinary?: (binary: string) => string | null;
   readonly findServe?: (stateDir: string, cwd: string) => Promise<LaunchServe | null>;
   readonly startServe?: (stateDir: string, cwd: string) => Promise<LaunchServe | { readonly error: string }>;
@@ -188,11 +195,22 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     writeErr(`launch: ${parsed.error}\n\n${LAUNCH_HELP}\n`);
     return 2;
   }
-  const { integration } = parsed;
-  const binaryPath = (deps.findBinary ?? ((b: string) => findOnPath(b, env)))(integration.binary);
+  const cwd = (deps.cwd ?? (() => process.cwd()))();
+  const found = new Map<string, string | null>();
+  const findBinary = (b: string): string | null => {
+    if (!found.has(b)) found.set(b, (deps.findBinary ?? ((name: string) => findLaunchBinary(name, env)))(b));
+    return found.get(b) ?? null;
+  };
+  let integration = parsed.integration;
+  if (integration === null) {
+    const picked = await pickLaunchIntegration(launchChoices(findBinary), { write, writeErr, isTTY: deps.isTTY, ask: deps.ask });
+    if (picked.kind === "done") return picked.code;
+    integration = picked.integration;
+  }
+  const binaryPath = findBinary(integration.binary);
   if (!binaryPath && !parsed.printEnv) {
     writeErr(
-      `launch: ${integration.displayName} is not installed (no \`${integration.binary}\` on PATH).\n` +
+      `launch: ${integration.displayName} is not installed (${absoluteLaunchPath(env) === "" ? "no absolute PATH entries; empty, dot and relative entries are ignored" : `no \`${integration.binary}\` on absolute PATH`}).\n` +
         `Install it with: ${integration.installHint}\n`,
     );
     return 1;
@@ -200,7 +218,6 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
 
   const stateDir = (deps.stateDir ?? resolveStateDir)();
   if (!pruneDeadHttpLaunchTokens(stateDir).ok) writeErr("launch: could not clean stale launch token entries\n");
-  const cwd = (deps.cwd ?? (() => process.cwd()))();
   const findServe = deps.findServe ?? ((s: string, c: string) => findReusableServe(s, c, deps.serveDeps));
   let serve = await findServe(stateDir, cwd);
   if (parsed.printEnv) {
@@ -208,7 +225,8 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     // this process exits.
     const baseUrl = serve?.baseUrl ?? loopbackBaseUrl(8787);
     if (!serve) writeErr(`launch: no atag serve runs in ${cwd}; start one with: atag serve --cwd .\n`);
-    const plan = buildPlan(parsed, baseUrl, MASKED);
+    const previewPlan = buildPlan(integration, parsed, baseUrl, MASKED);
+    const plan = { ...previewPlan, env: { ...previewPlan.env, PATH: absoluteLaunchPath(env) } };
     const platform = deps.platform ?? process.platform;
     try {
       const resolveInvocation = platform === "win32"
@@ -229,7 +247,7 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   }
   if (!serve) {
     writeErr(`launch: starting atag serve for ${cwd} ...\n`);
-    const started = await (deps.startServe ?? ((s: string, c: string) => startLaunchServe(s, c, { ...deps.serveDeps, env, apiKey: key.key })))(stateDir, cwd);
+    const started = await (deps.startServe ?? ((s: string, c: string) => startLaunchServe(s, c, { ...deps.serveDeps, env: launchPathEnvironment(env), apiKey: key.key })))(stateDir, cwd);
     if ("error" in started) {
       writeErr(`launch: ${started.error}\n`);
       return 1;
@@ -261,7 +279,7 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   process.once("SIGTERM", revokeOnSignal);
   process.once("SIGHUP", revokeOnSignal);
   try {
-    const plan = buildPlan(parsed, serve.baseUrl, credential.token);
+    const plan = buildPlan(integration, parsed, serve.baseUrl, credential.token);
     writeErr(`launch: ${integration.displayName} on Atomic Agent at ${serve.baseUrl}\n`);
     writeErr(launchApprovalNote(serve));
     return await runChild(binaryPath as string, plan, launchChildEnv(env, key.key), deps.spawn ?? nodeSpawn, writeErr);
@@ -276,8 +294,8 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   }
 }
 
-function buildPlan(parsed: LaunchArgs, baseUrl: string, token: string): LaunchPlan {
-  return parsed.integration.build({
+function buildPlan(integration: LaunchIntegration, parsed: LaunchArgs, baseUrl: string, token: string): LaunchPlan {
+  return integration.build({
     baseUrl,
     token,
     model: parsed.model ?? DEFAULT_LAUNCH_MODEL,
@@ -306,7 +324,7 @@ export function runChild(
   spawn: typeof nodeSpawn,
   writeErr: (text: string) => void,
 ): Promise<number> {
-  const env = { ...launchChildEnv(baseEnv), ...plan.env };
+  const env = launchPathEnvironment({ ...launchChildEnv(baseEnv), ...plan.env });
   const invocation = launchInvocation(binaryPath, plan.args, env);
   const options: SpawnOptions = { stdio: "inherit", env, shell: false,
     ...(invocation.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}) };
