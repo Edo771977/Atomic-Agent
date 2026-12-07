@@ -5,6 +5,8 @@ Owner: src/plugins/
 
 A plugin is a folder that bundles skills, slash commands, subagent profiles, hooks and MCP servers, in the format Claude Code plugins use (also Codex, Cursor and Agent Plugins manifests). Read [AGENTS.md](AGENTS.md) before changing it.
 
+Bundle discovery notes describe the already-supported Fusion `profile` field. They do not advertise `subagent.run`, which remains deferred, or grant a discovered profile any trust.
+
 ## Entry points
 
 - [plugin-manifest.ts](plugin-manifest.ts): detects the format and validates the manifest; paths may not leave the plugin.

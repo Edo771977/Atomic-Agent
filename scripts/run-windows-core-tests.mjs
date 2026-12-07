@@ -415,6 +415,7 @@ export const supplementalFiles = [
   'src/tui/chat/format-provider-refusal-for-chat.test.ts',
   'src/error-reporting/failure-owner-evidence.test.ts',
   'src/error-reporting/context-window-too-small-report.test.ts',
+  'src/plugins/plugin-bundle.test.ts',
   'src/prompt/build-prompt-crowded-window.test.ts',
   'src/prompt/crowded-window.test.ts',
   'src/prompt/fit-pinned-conversation.test.ts',
