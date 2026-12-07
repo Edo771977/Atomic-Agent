@@ -395,6 +395,10 @@ export const supplementalFiles = [
   'src/mcp/mcp-app-visibility.test.ts',
   'src/tools/os/shell/shell-job-calls.test.ts',
   'src/tools/os/shell/shell-jobs.test.ts',
+  // Until: authorization/ownership/bounds and native pipe-only process tree.
+  'src/tools/os/shell/shell-job-watch.test.ts',
+  'src/tools/os/shell/shell-until-fork.test.ts',
+  'src/tools/os/shell/shell-until.test.ts',
   // W8.1a: GitHub framing and the fork live parent/worker taint link.
   'src/tools/github/github-tools.test.ts',
   'src/approval/approval-gate-taint.test.ts',

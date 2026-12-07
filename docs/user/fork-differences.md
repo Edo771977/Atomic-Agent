@@ -7,6 +7,8 @@ This fork (Edo771977/atomic-agent) starts from [AtomicBot-ai/atomic-agent](https
 
 Shell and verification executions now have registered runtime process identities. The CLI checks ancestry/start time or the runner's Windows Job Object independently of environment variables, retains hard child refusals, and routes sensitive operations to the existing agent ApprovalGate for one-shot consent. A textual guard's decision is reused once for that execution. An unavailable/headless consent channel refuses with exit 77. Linux subreaper adoption, the fallback/macOS double-fork limits, Windows helper/WMI limits and the same-account/namespace boundary are detailed in the [CLI runtime contract](../../src/cli/docs/tool-runtime-boundary.md). The merged #307/#320 textual rules are unchanged. The 64-bit Windows helper emits its Win32 bindings in memory without an external compiler, DLL cache or shared broker, preserving separate jobs and owner ACLs.
 
+Shell `until` (#1792) watches the next matching output line after the existing command guard and approval. It preserves session job ownership, kept-job cleanup and the attested process-tree runner, with no TTY. Patterns are case-insensitive, limited to 128 characters and 16 alternatives, and exclude groups, quantifiers and backreferences; unread output is capped at 200 lines of 512 UTF-16 units, with oversized lines discarded. No idle wake, TTY input or new grant is introduced. [Shell contract](../../src/tools/os/shell/README.md)
+
 ## Last sync with upstream
 
 The fork was last brought in step with upstream on 17 November 2026:
