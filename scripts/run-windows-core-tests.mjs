@@ -384,6 +384,7 @@ export const supplementalFiles = [
   'src/cli/launch-print-env.test.ts',
   // W19.1: job grammar, transport agreement and session ownership.
   'src/llm/grammar/build-grammar.test.ts',
+  'src/mcp/mcp-app-visibility.test.ts',
   'src/tools/os/shell/shell-job-calls.test.ts',
   'src/tools/os/shell/shell-jobs.test.ts',
   // W8.1a: GitHub framing and the fork live parent/worker taint link.
