@@ -31,6 +31,7 @@ import { describeLlmFailure } from "./llm-failure-context.js";
 import { runtimeKnownSecrets } from "./runtime-tool-catalog.js";
 import { isUnreportedLocalServerFailure } from "../../llm/reliability/local-server-error.js";
 import { isUnregisteredToolStreak } from "../../llm/reliability/unregistered-tool-failure.js";
+import { isRepeatedEmptyAnswer } from "../../llm/reliability/repeated-empty-answer.js";
 import { isRepeatedModelLoop } from "../../llm/reliability/repeated-loop-failure.js";
 
 export function createRuntimeTraces(
@@ -287,7 +288,8 @@ export function createRuntimeTraces(
         !isExpectedProviderLimit(event.error) &&
         !isUnreportedLocalServerFailure(event.error) &&
         !isUnregisteredToolStreak(event.error) &&
-        !isRepeatedModelLoop(event.error)
+        !isRepeatedModelLoop(event.error) &&
+        !isRepeatedEmptyAnswer(event.error)
       ) {
         const reporter = getErrorReporter();
         captureError(reporter, event.error, {

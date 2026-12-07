@@ -389,6 +389,8 @@ The [sixth PR 281 review](../reviews/b7a-281-review6.md) charges harmless and re
 
 ## Provider refusal reports
 
+After the existing one retry, two empty native-tools initial answers no longer generate an external error report. Local traces and chat/host events still receive the failure. Single empties, grammar-repair failures and newer transport/grammar/tool failures continue to report under the existing opt-out and privacy gates. [Reporting contract](../../src/error-reporting/README.md)
+
 B7a3 imports upstream #1727 refusal tags, with a stricter closed vocabulary for provider error codes. Structural paths cannot carry user-chosen names; offline, reporting opt-out and incognito suppress delivery as before. [Review](../reviews/b7a3-provider-refusals.md).
 
 W31.3 ports the provider refusal ownership tag from upstream #1839. Classifying an account refusal requires a known cloud endpoint and matching HTTP evidence. [Error reporting](../../src/error-reporting/README.md).
