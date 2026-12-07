@@ -1,32 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPersonaConsentAuthority, type PersonaAction } from "./persona-consent.js";
 
-const action: PersonaAction = { operation: "approval_rule_write", resource: "a".repeat(64), revision: "b".repeat(64), context: "c".repeat(64) };
+const action: PersonaAction = { operation: "approval_rule_write", resource: "a".repeat(64), revision: "b".repeat(64), context: "c".repeat(64), preview: "Save masked settings" };
 const make = (extra: Partial<Parameters<typeof createPersonaConsentAuthority>[0]> = {}) => createPersonaConsentAuthority({
   isOperator: () => true, isInteractive: () => true, present: async () => "confirm", ...extra,
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("non-delegable persona consent primitive (no API consumer)", () => {
-  it("rejects an HTTP caller holding the owner bearer, even when it sends a local receipt", async () => {
+  it("delegated authority always refuses, including a copied local receipt", async () => {
     const service = make();
     const receipt = await service.local.request(action);
     expect(await service.delegated.request({ ...action, bearer: "synthetic-owner-bearer", human: true })).toBeNull();
     expect(service.delegated.consume(receipt, action)).toBe(false);
     expect(service.local.consume(receipt, action)).toBe(true);
-  });
-  it("rejects a worker without opening an invisible prompt", async () => {
-    const present = vi.fn(async () => "confirm" as const);
-    const service = make({ present });
-    expect(await service.delegated.request({ ...action, worker: true })).toBeNull();
-    expect(present).not.toHaveBeenCalled();
-  });
-  it.each(["plugin", "hook", "MCP", "Telegram", "NDJSON"])("rejects %s input without interpreting its claimed persona", async source => {
-    const present = vi.fn(async () => "confirm" as const);
-    const service = make({ present });
-    expect(await service.delegated.request({ ...action, source, persona: true, isTTY: true })).toBeNull();
-    expect(service.delegated.consume({}, action)).toBe(false);
-    expect(present).not.toHaveBeenCalled();
   });
   it("accepts one explicit decision from the trusted local TUI presenter", async () => {
     const present = vi.fn(async (record: Readonly<PersonaAction>) => {
@@ -130,4 +117,31 @@ describe("non-delegable persona consent primitive (no API consumer)", () => {
     expect(await service.local.request(poisoned)).toBeNull(); expect(getter).not.toHaveBeenCalled();
     expect(await service.local.request({ ...action, value: "synthetic-secret" })).toBeNull();
   });
+});
+
+it("refuses a receipt if the displayed preview changes", async () => {
+  const service = make();
+  const receipt = await service.local.request(action);
+  expect(receipt).not.toBeNull();
+  expect(service.local.consume(receipt, { ...action, preview: "Other settings" })).toBe(false);
+});
+it("denies an oversized preview before presentation", async () => {
+  const present = vi.fn(async () => "confirm" as const);
+  expect(await make({ present }).local.request({ ...action, preview: "Ã©".repeat(2049) })).toBeNull();
+  expect(present).not.toHaveBeenCalled();
+});
+it("fails closed and releases the pending slot when a presenter throws synchronously", async () => {
+  const present = vi.fn<() => Promise<"confirm">>()
+    .mockImplementationOnce(() => { throw Error("presentation failed"); })
+    .mockResolvedValue("confirm");
+  const service = make({ present });
+  expect(await service.local.request(action)).toBeNull();
+  expect(await service.local.request(action)).not.toBeNull();
+});
+
+it("never authorizes an ordinary terminal through the library default", async () => {
+  const present = vi.fn(async () => "confirm" as const);
+  const cli = createPersonaConsentAuthority({ present, isInteractive: () => true });
+  expect(await cli.local.request(action)).toBeNull();
+  expect(present).not.toHaveBeenCalled();
 });

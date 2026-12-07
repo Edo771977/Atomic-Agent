@@ -1,5 +1,5 @@
 import { performance } from "node:perf_hooks";
-import { isVerifiedOperatorProcess } from "../sandbox/usage-operator-context.js";
+import { createHash } from "node:crypto";
 
 const operations = new Set([
   "secret_read", "secret_write", "secret_delete", "secret_refresh",
@@ -13,6 +13,8 @@ export interface PersonaAction {
   resource: string;
   revision: string;
   context: string;
+  /** Complete, already masked text for the trusted presenter. */
+  preview: string;
 }
 declare const receiptBrand: unique symbol;
 export interface PersonaReceipt { readonly [receiptBrand]: true }
@@ -29,21 +31,26 @@ function snapshot(value: unknown): Readonly<PersonaAction> | null {
   try {
     if (value === null || typeof value !== "object") return null;
     const descriptors = Object.getOwnPropertyDescriptors(value);
-    const keys = ["operation", "resource", "revision", "context"] as const;
+    const keys = ["operation", "resource", "revision", "context", "preview"] as const;
     if (Reflect.ownKeys(value).length !== keys.length || keys.some(k => !descriptors[k] || !("value" in descriptors[k]!))) return null;
     const operation: unknown = descriptors.operation!.value;
     if (typeof operation !== "string" || !operations.has(operation as PersonaOperation)) return null;
-    const fields = keys.slice(1).map(k => descriptors[k]!.value as unknown);
+    const fields = ["resource", "revision", "context"].map(k => descriptors[k]!.value as unknown);
     if (!fields.every(v => typeof v === "string" && /^[a-f0-9]{64}$/.test(v))) return null;
-    return Object.freeze({ operation: operation as PersonaOperation, resource: fields[0] as string,
+    const preview: unknown = descriptors.preview!.value;
+    if (typeof preview !== "string" || !preview.trim() || preview.length > 4096 ||
+        Buffer.byteLength(preview, "utf8") > 4096 || /[\uD800-\uDFFF]/u.test(preview) ||
+        /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/u.test(preview)) return null;
+    return Object.freeze({ preview, operation: operation as PersonaOperation, resource: fields[0] as string,
       revision: fields[1] as string, context: fields[2] as string });
   } catch { return null; }
 }
-const key = (action: Readonly<PersonaAction>): string => JSON.stringify([action.operation, action.resource, action.revision, action.context]);
+const key = (action: Readonly<PersonaAction>): string => JSON.stringify([action.operation, action.resource, action.revision, action.context,
+  createHash("sha256").update(action.preview).digest("hex")]);
 
 /** In-process primitive only. No public API, tool, environment token or ordinary approval integration. */
 export function createPersonaConsentAuthority(options: PersonaConsentOptions = {}) {
-  const isOperator = options.isOperator ?? isVerifiedOperatorProcess;
+  const isOperator = options.isOperator ?? (() => false);
   const isInteractive = options.isInteractive ?? (() => process.stdin.isTTY === true && process.stdout.isTTY === true);
   const now = options.now ?? (() => performance.now());
   const present = options.present;
@@ -74,7 +81,7 @@ export function createPersonaConsentAuthority(options: PersonaConsentOptions = {
       });
       // Attach rejection handling immediately: a late rejected presenter never escapes to logs.
       const decision = await Promise.race([Promise.resolve(present(action, controller.signal)).catch(() => "deny"), cancelled]);
-      if (decision !== "confirm" || controller.signal.aborted || signal?.aborted || !available()) return null;
+      if (decision !== "confirm" || controller.signal.aborted || !available()) return null;
       const created = clock(); if (!Number.isFinite(created)) return null;
       const receipt = Object.freeze(Object.create(null)) as PersonaReceipt;
       issued.set(receipt, { key: key(action), created, signal });

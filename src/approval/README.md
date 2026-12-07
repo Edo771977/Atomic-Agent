@@ -5,7 +5,7 @@ Owner: src/approval/
 
 This area owns approval policy and routing. Read [AGENTS.md](AGENTS.md) before changing it.
 
-The dormant [persona consent primitive](persona-consent.ts) implements the [B1 design](https://github.com/Edo771977/Atomic-Agent/pull/477) without an API consumer. Only a trusted local presenter closure can issue an opaque, action-bound, 30-second single-use receipt; delegated interfaces always refuse. Native operator discovery and TTY availability are rechecked, pending decisions are bounded and cancel/close revokes authority. No token, receipt, secret value or presenter error is logged or serialized. It does not change ordinary approvals, register a tool or wire a TUI/desktop presenter. Future consumers must keep the local closure private and enforce their own policy, scope, revision and complete masked review.
+The dormant [persona consent primitive](persona-consent.ts) implements the [B1 design](https://github.com/Edo771977/Atomic-Agent/pull/477) without an API consumer. Only TUI bootstrap composes local authority. With a presenter, it checks Linux console login ancestry and registered runner discovery once, then rechecks terminal identity, parent and process group before issuing or consuming a receipt. A PTY, an unknown ancestor or an unsupported OS leaves consent unavailable. The primitive hashes the complete masked preview it passes to the presenter (4096 UTF-8 bytes maximum). Receipt lifetime is 30 seconds. No consumer or presenter is installed yet.
 
 ## Entry points
 
