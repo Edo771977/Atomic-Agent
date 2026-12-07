@@ -1,7 +1,7 @@
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../error-reporting/secret-detector.js";
 import { assertBoundedSetupData } from "./setup-data-bounds.js";
 import { isSecretConfigKey } from "../config/config-paths.js";
-import { stripUnknownKeySources } from "./known-provider-env.js";
+import { knownProviderEnvVar, stripUnknownKeySources } from "./known-provider-env.js";
 
 /**
  * ATO-1073: the part of `config.json` that goes into a shared setup, with
@@ -48,7 +48,7 @@ const KEY_SHAPED =
   /\b(sk-[A-Za-z0-9_-]{16,}|sk_(live|test)_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[A-Za-z0-9_-]{20,}|glpat-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16}|ntn_[A-Za-z0-9]{20,})/;
 
 export function looksLikeKey(value: string): boolean {
-  return KEY_SHAPED.test(value);
+  return KEY_SHAPED.test(value) || /\d{6,}:[A-Za-z0-9_-]{30,}/.test(value);
 }
 
 function asObject(v: unknown): Record<string, unknown> | undefined {
@@ -108,6 +108,12 @@ class Redactor {
       return url;
     }
     return value;
+  }
+
+  origin(value: unknown, path: string): string {
+    this.redacted.push(path);
+    if (typeof value !== "string") return "";
+    try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url.origin : ""; } catch { return ""; }
   }
 
   private args(list: unknown[], path: string): unknown[] {
@@ -178,6 +184,8 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
     config.mcp = {
       servers: servers.map(({ id, entry }) => {
         const rest = { ...entry, enabled: false };
+        const transport = asObject(entry.transport);
+        if (transport && Object.hasOwn(transport, "url")) rest.transport = { ...transport, url: r.origin(transport.url, "mcp.servers[" + id + "].transport.url") };
         for (const key of ["trust", "approval", "trustedReadOnlyTools", "localOnlyEgress"]) {
           if (Object.hasOwn(rest, key)) { delete (rest as Record<string, unknown>)[key]; r.redacted.push(`mcp.servers[${id}].${key}`); }
         }
@@ -195,6 +203,7 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
         // var name stays only for a known service at its own address
         // (known-provider-env.ts); import applies the same rule.
         const rest = { ...entry };
+        if (Object.hasOwn(rest, "baseUrl") && !knownProviderEnvVar(entry)) rest.baseUrl = r.origin(rest.baseUrl, "llm.providers[" + id + "].baseUrl");
         for (const key of stripUnknownKeySources(rest)) r.redacted.push(`llm.providers[${id}].${key}`);
         return r.value(rest, `llm.providers[${id}]`, "", false);
       }),
