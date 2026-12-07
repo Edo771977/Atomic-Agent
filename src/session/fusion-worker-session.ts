@@ -152,3 +152,22 @@ export function childFusionWorkerDepth(parentMetadata: Record<string, unknown> |
 export function isFusionWorkerSessionId(id: string): boolean {
   return id.startsWith(FUSION_WORKER_ID_PREFIX);
 }
+
+/**
+ * The depth of the calling session, read from its session data. Fails
+ * closed: a session whose id carries the worker prefix (`s-w-`) is at
+ * least depth 1 even when its stamp is missing or broken, since only
+ * `createFusionWorkerSession` mints such ids. For any other id, only a valid
+ * stamp read by `readFusionWorkerMeta` proves worker identity: the same key
+ * also holds the operator chat’s preferred worker, which is not an identity.
+ * This read does not change persistence classification or enable subagent.run.
+ */
+export function callerDepth(
+  sessionId: string,
+  metadata: Record<string, unknown> | undefined,
+): number {
+  const stamped = readSessionDepth(metadata);
+  return isFusionWorkerSessionId(sessionId)
+    ? Math.max(stamped, FUSION_WORKER_DEFAULT_DEPTH)
+    : stamped;
+}

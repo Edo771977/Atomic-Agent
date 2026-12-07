@@ -1,3 +1,5 @@
+import { withSessionFusionWorker } from "./session-fusion-team.js";
+import { callerDepth } from "./fusion-worker-session.js";
 import { describe, it, expect } from "vitest";
 import {
   FUSION_WORKER_ID_PREFIX,
@@ -160,5 +162,18 @@ describe("fusion worker sessions", () => {
       expect(readSessionDepth(child.metadata)).toBe(2);
       expect(childFusionWorkerDepth(child.metadata)).toBe(3);
     });
+  });
+});
+
+describe("callerDepth distinguishes identity from a preferred worker", () => {
+  it("does not classify an operator preference as worker identity", () => {
+    const metadata = withSessionFusionWorker({}, { ref: "openai:fixture", providerId: "openai", model: "fixture" }, 1);
+    expect(callerDepth("s-operator", metadata)).toBe(0);
+  });
+  it("keeps factory worker identity and conservative prefixed-id fallback", () => {
+    const worker = createFusionWorkerSession({ workingDir: "/project", meta: { parentSessionId: "parent", taskId: "task" } });
+    expect(callerDepth(worker.id, worker.metadata)).toBe(1);
+    expect(callerDepth("ordinary-id", worker.metadata)).toBe(1);
+    for (const metadata of [undefined, {}, { fusionWorker: null }, { fusionWorker: 42 }]) expect(callerDepth("s-w-broken", metadata)).toBe(1);
   });
 });

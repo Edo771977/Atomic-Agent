@@ -1,9 +1,11 @@
 import type Database from "better-sqlite3";
+import { SESSION_LIST_VISIBLE_SQL } from "./session-list-visibility.js";
 import { SESSION_TITLE_METADATA_KEY } from "./session-title.js";
 import { SESSION_TRASHED_METADATA_KEY } from "./session-trashed.js";
 import {
   FUSION_WORKER_ID_PREFIX,
   FUSION_WORKER_METADATA_KEY,
+  readFusionWorkerMeta,
 } from "./fusion-worker-session.js";
 
 /**
@@ -205,7 +207,7 @@ export function classifySessionForSearch(row: ClassifyRow): SessionSearchSource 
   }
   const set = (key: string): boolean =>
     meta[key] !== undefined && meta[key] !== null && meta[key] !== false;
-  if (set(FUSION_WORKER_METADATA_KEY) || meta.internal === true || set("subagent")
+  if (readFusionWorkerMeta(meta) !== null || meta.internal === true || set("subagent")
     || set("private") || set("hidden") || set("withheld")) {
     return null;
   }
@@ -317,6 +319,18 @@ export class SessionSearchIndex {
         err instanceof Error ? err.message : String(err),
       );
     }
+    // Earlier classifiers cached an operator's preferred worker as hidden.
+    // Invalidate only those formerly excluded, now publicly eligible rows.
+    // Existing sync budgets rebuild their text; chat timestamps and genuinely
+    // private/worker index entries stay untouched. Non-null sources make this
+    // repair idempotent on subsequent index construction.
+    db.prepare(`DELETE FROM session_search_state
+      WHERE source IS NULL AND EXISTS (
+        SELECT 1 FROM sessions WHERE id = session_search_state.session_id
+          AND CASE WHEN json_valid(payload) THEN
+            json_type(payload, '$.metadata.${FUSION_WORKER_METADATA_KEY}') IS NOT NULL
+            AND (${SESSION_LIST_VISIBLE_SQL}) ELSE 0 END
+      )`).run();
     const stale = `
       FROM sessions AS s
       LEFT JOIN session_search_state AS st ON st.session_id = s.id

@@ -896,6 +896,7 @@ export async function connectRuntimeMcpCatalog(input: {
 }
 
 export function registerRuntimeFusionAndReadScope(input: {
+  readSessionMetadata?: FusionDelegateDeps["readSessionMetadata"];
   config: AtomicAgentConfig;
   verifyResearchOwner?: Parameters<typeof buildResearchDeepTool>[0]["verifyOwner"];
   toolRegistry: ToolRegistry;
@@ -1082,6 +1083,7 @@ export function registerRuntimeFusionAndReadScope(input: {
 
   toolRegistry.register(
     buildFusionDelegateTool({
+      readSessionMetadata: input.readSessionMetadata,
       runTurn: (session, userMessage, turnOptions) =>
         runTurn(session, userMessage, turnOptions),
       createEphemeralSession,
