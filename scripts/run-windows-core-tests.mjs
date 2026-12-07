@@ -377,6 +377,8 @@ export const supplementalFiles = [
   // W8.1a: GitHub framing and the fork live parent/worker taint link.
   'src/tools/github/github-tools.test.ts',
   'src/approval/approval-gate-taint.test.ts',
+  // W5.1c: imported stdio and remote MCP entries carry no source trust.
+  'src/import/atomic-agent/import-mcp-disarm.test.ts',
   'src/approval/approval-gate-ask-every-level.test.ts',
   'src/tools/os/shell-command-guard/rules-credentials.test.ts',
   'src/tools/os/shell-command-guard/rules-encoded-exec.test.ts',
