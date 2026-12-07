@@ -123,6 +123,8 @@ export const externalCriticalFiles = [
   'src/http/http-launch-binding.test.ts',
   // W20.1: offered Telegram grants retain their live gate and channel ownership.
   'src/approval/pending-grant-context.test.ts',
+  'src/approval/persona-consent-native.test.ts',
+  'src/approval/persona-consent.test.ts',
   'src/channels/telegram/approval-bridge.test.ts',
   'src/channels/telegram/approval-bridge-question.test.ts',
   'src/channels/telegram/approval-bridge-grants.test.ts',

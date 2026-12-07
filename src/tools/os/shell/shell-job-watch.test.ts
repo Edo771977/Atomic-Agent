@@ -104,3 +104,17 @@ describe("reviewed fixed-width regex syntax", () => {
     if (!result.ok && /[+*]/.test(raw)) expect(result.message).toMatch(/port.*\\d.*server\|ready/);
   });
 });
+
+it("evaluates each completed line just once per active wait", async () => {
+  const f = fake("first\n");
+  const watch = new JobLineWatch(f.job);
+  const target = pattern("ready");
+  const evaluations = vi.spyOn(target, "test");
+  const waiting = watch.waitForLine(target, 0);
+  for (const chunk of ["second\n", "rea", "dy\n"]) {
+    f.emit(chunk);
+    await Promise.resolve();
+  }
+  expect(await waiting).toMatchObject({ kind: "matched" });
+  expect(evaluations.mock.calls.map(([text]) => text)).toEqual(["first", "second", "ready"]);
+});
