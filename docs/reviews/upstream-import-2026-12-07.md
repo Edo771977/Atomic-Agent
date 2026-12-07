@@ -3,6 +3,8 @@
 Status: current
 Owner: docs/reviews/
 
+> Aggiornamento decisionale del 7 dicembre 2026 (notte 5): le precedenti esclusioni di mentions, logbook e imap-mail riportate in questo snapshot storico sono revocate. Restano i prerequisiti tecnici; per lo stato corrente vedi [triage](../user/upstream-2026-11-triage.md) e [ledger notte 5](upstream-import-2026-12-09-ledger.json).
+
 ## Esito e confini
 
 Questa tornata ha aperto sette PR prima del rapporto: una rettifica documentale e sei port, di cui due parziali. Nessuna PR è stata unita da questa attività. Le cinque serie B sono state riesaminate e rinviate con superficie e proposta di suddivisione: non sono dichiarate importate. Le 29 PR del brief e tutte le righe upstream che nominano direttamente #307/#320/#323/#326/#334/#337/#339/#341 o W5.3 hanno uno stato qui sotto. Il riesame comprende anche #2054, già nella proposta #437.

@@ -66,7 +66,7 @@ const restricted = {
   "#339": /^src\/(?:agent\/(?:step|docs\/recovery\.md$)|llm\/grammar\/)/,
   "#341": /^src\/(?:cli\/(?:run|headless)|session\/|import\/)/,
 };
-const exclusive = ["imap-mail", "telephony", "mentions", "logbook"];
+const exclusive = ["telephony"];
 const counts = { identical: [...cherry.values()].filter(s => s === "-").length, presente: 0, pulito: 0, conflitto: 0 };
 const byArea = Object.create(null), byPullRequest = Object.create(null);
 function count(table, key, status) {
