@@ -1238,6 +1238,7 @@ export async function createAgentRuntime(
   });
 
   registerRuntimeFusionAndReadScope({
+    readSessionMetadata: (id) => sessionReadTaint.liveSession(id)?.metadata,
     config, toolRegistry, runTurn, createEphemeralSession, resolveOriginalRequest: (id) => turnRequests.get(id),
     declaredInputs, prepareLocalLink, emitAgentLoopEventFor, resolveCurrentRunMode: resolveSessionRunMode,
     currentWorker: () => sessionTeam.get(turnContext.getStore()?.sessionId)?.worker ?? null,

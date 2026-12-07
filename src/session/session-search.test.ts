@@ -65,6 +65,9 @@ describe("SessionStore.searchTranscripts", () => {
     expect(hits[0]?.title).toBe("Staging deploy");
     expect(hits[0]?.workingDir).toBe("/w");
     expect(hits.some((h) => h.snippet.includes("«"))).toBe(true);
+    // Exact markers: a re-encoded literal such as "Â«" still contains "«".
+    expect(hits.some((h) => /«staging»/i.test(h.snippet))).toBe(true);
+    expect(hits.every((h) => !/[ÂÃâ]/.test(h.snippet))).toBe(true);
     // Tool output is not indexed.
     expect(store.searchTranscripts({ query: "secret" }).hits).toEqual([]);
   });
@@ -186,7 +189,7 @@ describe("SessionStore.searchTranscripts", () => {
     session("open", words);
     session("incog", words, { incognito: { since: 1, owner: "x" } } as unknown as Partial<SessionState>);
     session("s-w-worker", words);
-    session("stamped", words, { metadata: { fusionWorker: { taskId: "t" } } });
+    session("stamped", words, { metadata: { fusionWorker: { parentSessionId: "parent", taskId: "t" } } });
     session("sub", words, { metadata: { subagent: true } });
     session("internal", words, { metadata: { internal: true } });
     const { hits } = store.searchTranscripts({ query: "platypus" });

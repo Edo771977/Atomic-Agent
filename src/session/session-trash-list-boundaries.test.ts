@@ -33,7 +33,7 @@ describe("SessionStore.listTrashed — privacy, limits and folder scope", () => 
     if (invisible && invisible !== "workerId" && invisible !== "incognito") {
       state.metadata = {
         ...state.metadata,
-        [invisible]: invisible === "fusionWorker" ? { taskId: "fixture-task" } : true,
+        [invisible]: invisible === "fusionWorker" ? { parentSessionId: "fixture-parent", taskId: "fixture-task" } : true,
       };
     }
     state.updatedAt = stamp;
