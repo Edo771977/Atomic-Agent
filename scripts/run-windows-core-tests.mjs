@@ -370,6 +370,8 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  // W15.4b: final child PATH and inert interpreter selection on the native host.
+  'src/cli/launch-child-path.test.ts',
   // W15.4b: absolute PATH selection without cwd/mode/ACL restrictions.
   'src/cli/launch-binary-safety.test.ts',
   // W15.4b: operator selection precedes all credential/server activity.

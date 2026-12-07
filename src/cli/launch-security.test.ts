@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { getConfig } from "../config/index.js";
 import { launchChildEnv } from "./launch-child-env.js";
 import { cliChildEnv } from "../llm/provider/subscription-cli/cli-child-env.js";
+const pathFixture = process.platform === "win32" ? "C:\\fixture\\bin" : "/bin";
 vi.mock("../config/index.js", () => ({ resolveStateDir: () => "/fixture", getConfig: vi.fn(() => ({})) }));
 
 // Dynamic loading makes the pre-import failure an assertion about the missing command.
@@ -50,7 +51,7 @@ function fixture(mode = "exit") {
     return child;
   });
   return { release, issueToken, findServe, spawn, received: () => received, argv: () => argv, output: () => output,
-    deps: { env: { PATH: "/bin", LANG: "it_IT", LAUNCH_OUTPUT: "/synthetic/client-output", ATOMIC_AGENT_API_KEY: owner, ANTHROPIC_API_KEY: "anthropic-secret", OPENAI_API_KEY: "openai-secret", AWS_SECRET_ACCESS_KEY: "cloud-secret", AWS_ACCESS_KEY_ID: "cloud-id", GOOGLE_APPLICATION_CREDENTIALS: "/private/credentials", OWNER_ALIAS: owner, CUSTOM_CREDENTIAL: "configured-secret" },
+    deps: { env: { PATH: pathFixture, LANG: "it_IT", LAUNCH_OUTPUT: "/synthetic/client-output", ATOMIC_AGENT_API_KEY: owner, ANTHROPIC_API_KEY: "anthropic-secret", OPENAI_API_KEY: "openai-secret", AWS_SECRET_ACCESS_KEY: "cloud-secret", AWS_ACCESS_KEY_ID: "cloud-id", GOOGLE_APPLICATION_CREDENTIALS: "/private/credentials", OWNER_ALIAS: owner, CUSTOM_CREDENTIAL: "configured-secret" },
       stateDir: () => "/fixture", cwd: () => "/work", findBinary: () => "/bin/cli", resolveKey: () => ({ key: owner }),
       checkKey: async () => true, verifyServe: async () => true, findServe, issueToken, spawn,
       write: (t: string) => { output += t; }, writeErr: (t: string) => { output += t; } } };
@@ -61,7 +62,7 @@ it.each(["claude", "codex", "opencode"])("%s receives only a launch token and no
   expect(await launchCommand([agent], f.deps)).toBe(7);
   expect(f.issueToken).toHaveBeenCalledWith("/fixture", 4242);
   expect(Object.values(f.received())).toContain(token);
-  expect(f.received()).toMatchObject({ PATH: "/bin", LANG: "it_IT", LAUNCH_OUTPUT: "/synthetic/client-output" });
+  expect(f.received()).toMatchObject({ PATH: pathFixture, LANG: "it_IT", LAUNCH_OUTPUT: "/synthetic/client-output" });
   for (const secret of [owner, "anthropic-secret", "openai-secret", "cloud-secret", "cloud-id", "/private/credentials", "configured-secret"]) expect(Object.values(f.received())).not.toContain(secret);
   expect(f.argv().join(" ") + f.output()).not.toContain(token);
   expect(f.output()).not.toContain(owner); expect(f.release).toHaveBeenCalledTimes(1);
@@ -119,7 +120,7 @@ it("starts its server through the supported credential ingress, without owner al
   try {
     let received: NodeJS.ProcessEnv = {}; let argv: string[] = [];
     const end = vi.fn(); const stdin = Object.assign(new EventEmitter(), { end });
-    await startLaunchServe(dir, dir, { apiKey: owner, env: { PATH: "/bin", ATOMIC_AGENT_API_KEY: owner, OWNER_ALIAS: owner }, freePort: async () => 41999,
+    await startLaunchServe(dir, dir, { apiKey: owner, env: { PATH: pathFixture, ATOMIC_AGENT_API_KEY: owner, OWNER_ALIAS: owner }, freePort: async () => 41999,
       spawn: ((_file: string, args: string[], options: { env: NodeJS.ProcessEnv }) => { received = options.env; argv = args; return { pid: undefined, stdin, on: () => {}, unref: () => {} }; }) as never });
     expect(received.OWNER_ALIAS).toBeUndefined();
     expect(argv.join(" ")).not.toContain(owner);

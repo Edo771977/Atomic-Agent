@@ -1,3 +1,4 @@
+import { launchPathEnvironment } from "./launch-path.js";
 import { getConfig } from "../config/index.js";
 import { buildApiKeyCommandEnv } from "../llm/provider/openai/api-key-command-env.js";
 import { apiKeyCommandCredentials } from "../llm/provider/openai/api-key-command-credentials.js";
@@ -13,5 +14,5 @@ export function launchChildEnv(base: NodeJS.ProcessEnv, ownerKey?: string): Node
   for (const [name, value] of Object.entries(env)) {
     if (!isCliTelemetryOptOut(name) && (secretName(name) || value !== undefined && values.has(value))) delete env[name];
   }
-  return env;
+  return launchPathEnvironment(env);
 }

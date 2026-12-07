@@ -17,7 +17,8 @@ import { spawn as nodeSpawn, type SpawnOptions } from "node:child_process";
 import { constants as osConstants } from "node:os";
 
 import { resolveStateDir } from "../config/index.js";
-import { absoluteLaunchPath, findLaunchBinary } from "./launch-binary.js";
+import { findLaunchBinary } from "./launch-binary.js";
+import { absoluteLaunchPath, launchPathEnvironment } from "./launch-path.js";
 import {
   DEFAULT_LAUNCH_MODEL,
   findLaunchIntegration,
@@ -224,7 +225,8 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
     // this process exits.
     const baseUrl = serve?.baseUrl ?? loopbackBaseUrl(8787);
     if (!serve) writeErr(`launch: no atag serve runs in ${cwd}; start one with: atag serve --cwd .\n`);
-    const plan = buildPlan(integration, parsed, baseUrl, MASKED);
+    const previewPlan = buildPlan(integration, parsed, baseUrl, MASKED);
+    const plan = { ...previewPlan, env: { ...previewPlan.env, PATH: absoluteLaunchPath(env) } };
     const platform = deps.platform ?? process.platform;
     try {
       const resolveInvocation = platform === "win32"
@@ -245,7 +247,7 @@ export async function launchCommand(args: string[], deps: LaunchCommandDeps = {}
   }
   if (!serve) {
     writeErr(`launch: starting atag serve for ${cwd} ...\n`);
-    const started = await (deps.startServe ?? ((s: string, c: string) => startLaunchServe(s, c, { ...deps.serveDeps, env, apiKey: key.key })))(stateDir, cwd);
+    const started = await (deps.startServe ?? ((s: string, c: string) => startLaunchServe(s, c, { ...deps.serveDeps, env: launchPathEnvironment(env), apiKey: key.key })))(stateDir, cwd);
     if ("error" in started) {
       writeErr(`launch: ${started.error}\n`);
       return 1;
@@ -322,7 +324,7 @@ export function runChild(
   spawn: typeof nodeSpawn,
   writeErr: (text: string) => void,
 ): Promise<number> {
-  const env = { ...launchChildEnv(baseEnv), ...plan.env };
+  const env = launchPathEnvironment({ ...launchChildEnv(baseEnv), ...plan.env });
   const invocation = launchInvocation(binaryPath, plan.args, env);
   const options: SpawnOptions = { stdio: "inherit", env, shell: false,
     ...(invocation.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}) };

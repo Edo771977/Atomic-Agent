@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LAUNCH_HELP, launchCommand, MASKED, parseLaunchArgs, type LaunchCommandDeps } from "./launch-command.js";
 import type { LaunchServe } from "./launch-serve.js";
 
+const pathFixture = process.platform === "win32" ? "C:\\fixture\\bin" : "/bin";
 const SERVE: LaunchServe = { baseUrl: "http://127.0.0.1:41234", port: 41234, pid: 4242, started: false };
 
 function fakeSpawn(exitCode: number | null, signal: NodeJS.Signals | null = null) {
@@ -29,7 +30,7 @@ async function run(args: string[], over: LaunchCommandDeps = {}) {
     writeErr: (t) => { err += t; },
     stateDir: () => "/state",
     cwd: () => "/work",
-    env: { PATH: "/bin" },
+    env: { PATH: pathFixture },
     findBinary: (b) => `/usr/local/bin/${b}`,
     resolveKey: () => ({ key: "the-serve-key" }),
     findServe: async () => SERVE,
@@ -114,7 +115,7 @@ describe("atag launch (ATO-2172)", () => {
     expect(calls[0]?.cmd).toBe("/usr/local/bin/claude");
     expect(calls[0]?.args).toEqual(["--continue"]);
     expect(calls[0]?.env).toMatchObject({
-      PATH: "/bin",
+      PATH: pathFixture,
       ANTHROPIC_BASE_URL: "http://127.0.0.1:41234",
       ANTHROPIC_AUTH_TOKEN: "dedicated-launch-token",
     });
