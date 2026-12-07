@@ -104,7 +104,7 @@ export function noSliceFitsMessage(contextWindow?: number | null): string {
 
 /** A control inbox, separate from user messages and from the FIFO's occupied lock. */
 export function createContextCompaction(deps: ContextCompactionDependencies) {
-  const accepting = new Map<string, AbortSignal>();
+  const accepting = new Map<string, { signal: AbortSignal; extractiveOnly: boolean }>();
   const requests = new Map<string, ManualRequest>();
   const active = new Map<string, AbortController>();
   const autoFailed = new Set<string>();
@@ -147,10 +147,11 @@ export function createContextCompaction(deps: ContextCompactionDependencies) {
     return session;
   }
 
-  function perform(input: BuildPromptInput, options: CompactionStepOptions, request?: ManualRequest, inTurn = true): Promise<SessionState> | undefined {
+  function perform(input: BuildPromptInput, options: CompactionStepOptions, request?: ManualRequest, inTurn = true, extractiveOnly = false): Promise<SessionState> | undefined {
     if (stopped || options.signal.aborted) { request?.settle(cancelled()); return undefined; }
     diagnose(input.session);
-    const config = deps.config();
+    const configured = deps.config();
+    const config = extractiveOnly ? { ...configured, mode: "extractive" as const, memoryFlush: false } : configured;
     if (!request && !options.requested && (autoFailed.has(input.session.id) || !config.auto)) return undefined;
     const prompt = buildPrompt(input);
     const id = input.session.id;
@@ -169,7 +170,7 @@ export function createContextCompaction(deps: ContextCompactionDependencies) {
     const prefixReuse = input.profileWindowApplies === false ? undefined : input.profile?.prefixReuse;
     const decide = (measured?: number) => decideCompaction(input.session, prompt, config, request ? "manual" : options.requested,
       { ...(prefixReuse ? { prefixReuse } : {}), ...(measured !== undefined ? { measuredActiveTokens: measured } : {}) });
-    const measureText = request ? null : exactCountCandidate(input.session, prompt, config, options.requested);
+    const measureText = request || extractiveOnly ? null : exactCountCandidate(input.session, prompt, config, options.requested);
     let counter: TokenCounter | undefined;
     if (measureText !== null) {
       try { counter = deps.tokenCounter?.(id, options.providerId); } catch { /* The heuristic decides. */ }
@@ -221,14 +222,14 @@ export function createContextCompaction(deps: ContextCompactionDependencies) {
       }).finally(release);
   }
 
-  function enqueue(id: string, request: ManualRequest) {
+  function enqueue(id: string, request: ManualRequest, extractiveOnly = false) {
     request.queued = true;
     void deps.turnController.enqueue({
       sessionId: id, origin: "cli", signal: request.signal,
       run: async () => {
         if (request.signal.aborted || stopped) { request.settle(cancelled()); return; }
         const state = load(id); // Read under the lock, never use a frontend's mirror.
-        await perform(deps.promptInput(state), { signal: request.signal }, request, false);
+        await perform(deps.promptInput(state), { signal: request.signal }, request, false, extractiveOnly);
       },
     }).catch((error: unknown) => {
       const result: CompactionResult = request.signal.aborted ? cancelled() : {
@@ -243,19 +244,28 @@ export function createContextCompaction(deps: ContextCompactionDependencies) {
   }
 
   const control: ContextCompactionControl = {
-    open(id, signal) { deps.background?.cancel(id); accepting.set(id, signal); autoFailed.delete(id); },
+    open(id, signal, extractiveOnly = false) {
+      deps.background?.cancel(id);
+      // A manual checkpoint queued by an earlier turn would reload this
+      // turn's transcript under its earlier routing policy.
+      const pending = requests.get(id);
+      if (extractiveOnly && pending?.queued) pending.controller.abort();
+      accepting.set(id, { signal, extractiveOnly });
+      autoFailed.delete(id);
+    },
     close(id) {
+      const extractiveOnly = accepting.get(id)?.extractiveOnly;
       accepting.delete(id);
       autoFailed.delete(id);
       const request = requests.get(id);
       // Enqueue without awaiting: the caller still owns the turn lock here.
-      if (request && !request.running && !request.queued) enqueue(id, request);
-      deps.background?.schedule(id);
+      if (request && !request.running && !request.queued) enqueue(id, request, extractiveOnly);
+      if (!extractiveOnly) deps.background?.schedule(id);
     },
     beforeStep(input, options) {
       deps.background?.cancel(input.session.id);
       const request = requests.get(input.session.id);
-      return perform(input, options, request?.queued ? undefined : request);
+      return perform(input, options, request?.queued ? undefined : request, true, accepting.get(input.session.id)?.extractiveOnly);
     },
   };
 
@@ -265,7 +275,7 @@ export function createContextCompaction(deps: ContextCompactionDependencies) {
       if (stopped || options.signal?.aborted) return Promise.resolve(cancelled());
       if (requests.has(id) || active.has(id)) return Promise.resolve({ status: "busy", reason: "manual" });
       deps.background?.cancel(id);
-      const turnSignal = accepting.get(id);
+      const turnSignal = accepting.get(id)?.signal;
       if (!turnSignal) load(id);
       const controller = new AbortController();
       const signal = AbortSignal.any([controller.signal, ...(options.signal ? [options.signal] : []), ...(turnSignal ? [turnSignal] : [])]);

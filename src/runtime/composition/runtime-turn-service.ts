@@ -1,3 +1,4 @@
+import { withReviewedPathRule } from "../../session/reviewed-path-rule.js";
 import { approvalActors, type ApprovalActors } from "../../approval/approval-actors.js";
 import { releasePrivacyVault, linkPrivacyVault, pinPrivacyVault, unlinkPrivacyVault, withPrivacyShieldTurn } from "../../privacy/index.js";
 import { SHARED_URL_SEND_SITES } from "../../tools/os/web/url-data-guard.js";
@@ -213,6 +214,7 @@ export function createRuntimeTurnService(
    * ceiling ride along unchanged.
    */
   const buildLoopTurnBudget = (runOptions: {
+    skipAuxiliaryModelCalls?: true;
     maxSteps?: number;
     signal?: AbortSignal;
     providerId?: string;
@@ -229,6 +231,7 @@ export function createRuntimeTurnService(
     reasoningBudgetTokens?: number;
     interactive?: boolean;
   }) => ({
+    ...(runOptions.skipAuxiliaryModelCalls ? { extractiveCompactionOnly: true as const } : {}),
     ...(runOptions.officePublicationScope ? { officePublicationScope: runOptions.officePublicationScope } : {}),
     // A person is watching this chat: a model that runs out of memory
     // is restarted only after they say so (ATO-334).
@@ -741,6 +744,7 @@ export function createRuntimeTurnService(
       /** What the turn's progress marker records beyond the message (ATO-1109). */
       checkpoint?: TurnCheckpointOptions;
       /** Where the turn came in; picks the reply's `### answer-style`. */
+      skipAuxiliaryModelCalls?: true;
       origin?: TurnOrigin;
       requestedByToken?: string;
       /**
@@ -1122,7 +1126,7 @@ export function createRuntimeTurnService(
         // turn answers within its budget.
         const turnProvider = resolveModelMode(modelModePolicy, runOptions.providerId ?? turnPrimary ?? turnRoute.main.providerId, runOptions.model);
         const activeProvider = resolveModelMode(captureModelModePolicy(resolveLlmConfig(getConfig()), resolveActiveModelName));
-        const sameProvider = sameSideCallProvider(turnProvider, activeProvider);
+        const sameProvider = !runOptions.skipAuxiliaryModelCalls && sameSideCallProvider(turnProvider, activeProvider);
         // Never for an incognito chat (ATO-586): no list shows its name,
         // and the late title save would write back a row its close deleted.
         if (
@@ -1139,7 +1143,7 @@ export function createRuntimeTurnService(
         }
         // Self-learning (ATO-67): same contract, gated on the turn's
         // length, origin and ending inside the reviewer.
-        if (deps.experienceReview?.maybeReview(finished, {
+        if (!runOptions.skipAuxiliaryModelCalls && deps.experienceReview?.maybeReview(finished, {
           result,
           turnProvider,
           origin: runOptions.origin,
@@ -1306,10 +1310,12 @@ export function createRuntimeTurnService(
       maxSteps?: number;
       signal?: AbortSignal;
       eventHook?: TurnEventHook;
+      skipAuxiliaryModelCalls?: true;
       origin?: TurnOrigin;
       requestedByToken?: string;
       requirePublicSession?: boolean;
       /** Host-owned, narrowing check against the fresh public session after the FIFO grants ownership. */
+      reviewedPathRule?: import("../../session/reviewed-path-rule.js").ReviewedPathRule;
       admitPublicSession?: (fresh: SessionState) => boolean;
       providerId?: string;
       /** See `executeTurn`'s `model`. */
@@ -1404,8 +1410,11 @@ export function createRuntimeTurnService(
           if (fresh === null || fresh === undefined || runOptions.admitPublicSession?.(fresh) === false) throw new Error("chat unavailable");
           // ATO-42: on the copy the turn runs and saves, never before the lock.
           applySessionProject(fresh, runOptions.project);
-          const { boardAttempt, requireBoardAttempt, admitPublicSession: _admitPublicSession, ...turnOptions } = runOptions;
-          return executeTurnWithBoardAttempt(fresh, userMessage, turnOptions, boardAttempt, requireBoardAttempt);
+          const { boardAttempt, requireBoardAttempt, reviewedPathRule, admitPublicSession: _admitPublicSession, ...turnOptions } = runOptions;
+          const execute = () => executeTurnWithBoardAttempt(fresh, userMessage, turnOptions, boardAttempt, requireBoardAttempt);
+          return reviewedPathRule && _admitPublicSession && origin === "tui"
+            ? withReviewedPathRule(fresh, reviewedPathRule.selection, reviewedPathRule.recheck, execute, reviewedPathRule.attached, reviewedPathRule.notifyMatch)
+            : execute();
         }),
       ...(runOptions.eventHook ? { eventHook: runOptions.eventHook } : {}),
       ...(runOptions.signal ? { signal: runOptions.signal } : {}),

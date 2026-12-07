@@ -42,7 +42,7 @@ import { providersCommand } from "./providers-command.js";
 import { setupCommand } from "./setup-command.js";
 import { whisperCommand } from "./whisper-command.js";
 import { diarizeCommand } from "./diarize-command.js";
-import { tuiCommand } from "../tui/index.js";
+import { isBareTuiLaunchFlag, tuiCommand } from "../tui/index.js";
 import { recoverInterruptedFitTest, releaseSuspendedChatBeforeTui, warnLiveFitTestBeforeTui } from "./models-fit-test-restore.js";
 import { installTransportDeadlines } from "../llm/transport-deadlines.js";
 import { applyOfflineModeFromConfigFile } from "./offline-from-config.js";
@@ -411,6 +411,8 @@ async function main(): Promise<number> {
   if (!command) {
     return runTui([]);
   }
+  // ATO-2500: `atomic-agent --models a/b` is the TUI with that flag.
+  if (isBareTuiLaunchFlag(command)) return runTui([command, ...rest]);
   const descriptor = COMMANDS.find((c) => c.name === command);
   if (!descriptor) {
     process.stderr.write(`unknown command: ${command}\n`);

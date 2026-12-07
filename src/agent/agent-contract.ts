@@ -588,6 +588,8 @@ export type TaskStopCause =
   | "turn_budget";
 
 export interface RunTurnOptions {
+  /** Keep maintenance for a route-reviewed turn entirely local. */
+  extractiveCompactionOnly?: true;
   officePublicationScope?: import("../tools/os/office/office-publication.js").OfficePublicationScope;
   /** Frozen policy for this turn, its workers and background reflection. */
   modelModePolicy?: import("../llm/model-mode.js").ModelModePolicy;

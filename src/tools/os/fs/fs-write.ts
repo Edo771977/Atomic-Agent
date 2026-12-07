@@ -1,8 +1,9 @@
+import { writeForReviewedRule } from "./fs-reviewed-rule-write.js";
 import { sessionReadRoots } from "../../read-scope/index.js";
 import { activePolicy } from "../../../policy/policy-active.js";
 import { policyCallRefusal } from "../../../policy/policy-enforce.js";
 import { OS_FS_WRITE_CONTRACT, parseWriteArgs } from "./fs-write-contract.js";
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import { dirname } from "node:path";
 import { compressToolResult } from "../../../compressor/result-compressor.js";
 import { resolveUserPath } from "../expand-home.js";
@@ -172,12 +173,7 @@ export function buildOsFsWriteTool(
         mode === "replace" &&
         (await changedSinceRead(ctx.fileVersions, target));
       await mkdir(dirname(target), { recursive: true });
-      if (mode === "append") {
-        const { appendFile } = await import("node:fs/promises");
-        await appendFile(target, content, "utf8");
-      } else {
-        await writeFile(target, content, "utf8");
-      }
+      const markRule = await writeForReviewedRule(ctx, target, content, mode === "append");
       await recordOwnWrite(ctx.fileVersions, target);
       const guard =
         prior === null
@@ -225,7 +221,7 @@ export function buildOsFsWriteTool(
           : prior.content === null
             ? undefined
             : countLineDelta(prior.content.toString("utf8"), content);
-      return withStaleReadNotice(withReplaceNotes(
+      const result = withStaleReadNotice(withReplaceNotes(
         withParseWarning(
           compressToolResult({
             tool: "os.fs.write",
@@ -254,6 +250,8 @@ export function buildOsFsWriteTool(
         ),
         [guard],
       ), changed);
+      markRule?.();
+      return result;
     },
   };
 }

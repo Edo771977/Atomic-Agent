@@ -283,6 +283,10 @@ export function reduceUiAction(
     case "reasoning_level_set":
       // Display only; the submit path hands the level to the orchestrator.
       return state.reasoningLevel === action.level ? state : { ...state, reasoningLevel: action.level };
+    case "next_cloud_favorite": return {...state, nextCloudFavorite:action.entry};
+    case "model_ring_loaded":
+      // ATO-2500: display only (the bar's `fav 2/3`); the file stays the store.
+      return { ...state, modelRing: action.ring };
     case "plan_handoff_dismissed":
       // Mode untouched: dismissing a plan is declining this one, not
       // leaving the mode you are planning in.
@@ -570,9 +574,11 @@ export function reduceUiAction(
         // the next genuine failure here read as "stopped by user".
         abortArmed: false,
         aborting: false,
+        nextCloudFavorite:null,
         session: {
           ...state.session,
           sessionId: action.sessionId,
+          birthId:action.birthId,
           workingDir: action.workingDir,
           // The orchestrator re-reads it for the new session right after.
           providerRestriction: null,

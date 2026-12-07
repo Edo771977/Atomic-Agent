@@ -124,7 +124,7 @@ export class AgentLoop {
     options: RunTurnOptions,
   ): Promise<RunTurnResult> {
     this.deps.steeringInbox?.open(session.id);
-    this.deps.compaction?.open(session.id, options.signal);
+    this.deps.compaction?.open(session.id, options.signal, options.extractiveCompactionOnly);
     // Like the fan-out grant: forgotten when a turn starts rather than
     // when it ends, so an aborted turn cannot carry a no into the next.
     this.deps.forgetDeclinedApprovals?.(session.id);

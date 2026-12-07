@@ -75,13 +75,15 @@ function fixture(overrides: Partial<CompactionConfig>, flushReply: () => Promise
   const store = vi.fn((_note: MemoryStoreInput) => ({}));
   const log = vi.fn();
   const persist = vi.fn((next: SessionState) => { stored = next; });
+  const background = { schedule: vi.fn(), cancel: vi.fn(), shutdown: vi.fn() };
   const service = createContextCompaction({
+    background,
     config: () => config, sessionStore: { load: (id) => id === state.id ? stored : null }, turnController: new TurnController(),
     complete, persist, emit: () => {}, sideCallSlotId: () => 3, promptInput: input,
     route: (_id: string, providerId?: string) => ({ providerId: providerId ?? "current", transport: "grammar" as const, serverTemplate: true }),
     memoryNotes: { enabled: () => true, store, log, outsideContentSources, ...(isOutsideTool ? { isOutsideTool } : {}) },
   });
-  return { ...service, state, complete, store, log, stored: () => stored };
+  return { ...service, state, complete, store, log, background, stored: () => stored };
 }
 
 describe("compaction memory flush config", () => {
@@ -134,6 +136,34 @@ describe("compaction memory flush", () => {
     // Nothing reached the visible conversation: same records, only the checkpoint is new.
     expect(f.stored().turns).toEqual(before);
     expect(f.stored().compaction?.summary).not.toContain("Did not deploy the green button.");
+  });
+
+  it.each([undefined, "overflow"] as const)("bounds a reviewed turn without auxiliary calls (trigger %s)", async (requested) => {
+    const f = fixture({ mode: "model", memoryFlush: true });
+    const signal = new AbortController().signal;
+    f.control.open(f.state.id, signal, true);
+    const next = await f.control.beforeStep(input(f.state), { signal, ...(requested ? { requested } : {}) });
+    f.control.close(f.state.id);
+    expect(f.complete).not.toHaveBeenCalled();
+    expect(f.store).not.toHaveBeenCalled();
+    expect(f.background.schedule).not.toHaveBeenCalled();
+    expect(next?.compaction).toMatchObject({ kind: "extractive", model: null });
+    expect(next!.compaction!.tokensAfter).toBeLessThan(next!.compaction!.tokensBefore);
+    expect(next!.compaction!.tokensAfter).toBeLessThanOrEqual(Math.floor(4000 * createCompactionDefaults().targetRatio));
+    f.control.open(f.state.id, signal);
+    f.control.close(f.state.id);
+    expect(f.background.schedule).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a pending manual checkpoint extractive when the reviewed turn ends", async () => {
+    const f = fixture({ mode: "model", memoryFlush: true });
+    f.control.open(f.state.id, new AbortController().signal, true);
+    const pending = f.compactSession(f.state.id);
+    f.control.close(f.state.id);
+    expect(await pending).toMatchObject({ status: "compacted" });
+    expect(f.stored().compaction?.kind).toBe("extractive");
+    expect(f.complete).not.toHaveBeenCalled();
+    expect(f.store).not.toHaveBeenCalled();
   });
 
   it("flag on with a model summary: the flush runs first, then the summary", async () => {

@@ -163,6 +163,7 @@ const SECTIONS: readonly {
   { key: "conversation", label: CONVERSATION_SECTION_LABEL },
   { key: "compaction", label: "context summary" },
   // ATO-2452: the chat's project instructions (ATO-42), counted in `total`.
+  { key: "projectRules", label: "project rules" },
   { key: "project", label: PROJECT_INSTRUCTIONS_SECTION_LABEL },
   { key: "recalled", label: "recalled memory" },
   { key: "memoryIndex", label: "memory index" },

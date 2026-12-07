@@ -5,6 +5,7 @@ import {
 } from "./commands/slash-command-handler.js";
 import { runRunModeVerb } from "./commands/run-mode-verb.js";
 import { runModelModeCommand } from "./commands/model-mode-command.js";
+import { runModelRingCommand } from "./model-ring/model-ring-actions.js";
 import { runPersonaCommand } from "./commands/persona-command.js";
 import { queueMoveLine } from "./commands/queue-move-command.js";
 import { describeThinkLevel } from "./commands/think-command.js";
@@ -470,6 +471,7 @@ export function runSlashCommand(
     runModelModeCommand(result.modelModeCommand, dispatch);
     callbacks.onSkillsRefreshRequested?.();
   }
+  if (result.modelRingCommand) runModelRingCommand(result.modelRingCommand, state, dispatch);
   if (result.personaCommand) runPersonaCommand(result.personaCommand, dispatch);
   if (result.learnCommand) {
     if (callbacks.onLearnCommand) callbacks.onLearnCommand(result.learnCommand);

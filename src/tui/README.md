@@ -39,6 +39,7 @@ C3c keeps the dependent chat-export facts review (#1661) unavailable while its e
 - [Chats in Trash](session-trash/README.md)
 - [File mentions in the composer](file-mentions/README.md)
 - [Theme chooser](theme-picker/README.md)
+- [Favorite models](model-ring/README.md)
 - [Rewind picker](rewind/README.md)
 - [Observation views](observe/README.md)
 - [Privacy settings](privacy/README.md)

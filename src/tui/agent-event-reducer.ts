@@ -204,7 +204,8 @@ export function reduceTuiState(state: TuiState, action: TuiAction): TuiState {
       return {
         ...state,
         nextStepSuggestion: null,
-        session: { ...state.session, sessionId: action.sessionId },
+        nextCloudFavorite: null,
+        session: { ...state.session, sessionId: action.sessionId, birthId: action.birthId },
         // A different thread has a different window fill. Carrying the
         // old figure over would read as "this fresh session is already
         // 40% full" until the first prompt lands.

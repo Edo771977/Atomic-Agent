@@ -411,7 +411,7 @@ describe("TuiApp (smoke)", () => {
     unmount();
   });
 
-  it("esc opens the operator menu over the prompt; the retired ctrl+p does not", async () => {
+  it("esc opens the operator menu over the prompt; the favorite shortcut does not", async () => {
     const bus = makeTuiEventBus();
     const { lastFrame, stdin, unmount } = render(
       <TuiApp session={SESSION} bus={bus} callbacks={noopCallbacks()} />,

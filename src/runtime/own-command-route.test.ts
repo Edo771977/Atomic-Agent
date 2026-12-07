@@ -50,3 +50,13 @@ describe("reviewed TUI routing", () => {
     expect(()=>route.recheck()).toThrow(/routing/);
   });
 });
+it("reviews exactly the per-turn favorite model even when its provider has a different default", () => {
+  const f = fixture();
+  const favorite = {provider:"cloud",model:"reviewed-model"};
+  const route = captureOwnCommandRoute(() => ({...f.inputs, favorite}));
+  expect(route.label).toContain("cloud / reviewed-model");
+  expect(route.label).not.toContain("local-llama");
+  expect(route.label).not.toContain(" / remote");
+  favorite.model = "another-model";
+  expect(route.recheck).toThrow(/route changed/i);
+});
