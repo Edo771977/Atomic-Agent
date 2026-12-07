@@ -14,8 +14,6 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
-  'src/imap-mail/imap-connection-native.test.ts',
-  'src/imap-mail/imap-connection.test.ts',
   'src/llm/llama-core-record-security.test.ts',
   'src/local-llm/core/core-moe-load.test.ts',
   'src/local-llm/server/cpu-moe.test.ts',
@@ -61,6 +59,8 @@ export const externalCriticalFiles = [
   'src/cli/usage-operator-native.test.ts',
   'src/sandbox/usage-operator-context.test.ts',
   'src/http/tool-consent-channel.test.ts',
+  'src/imap-mail/imap-connection-native.test.ts',
+  'src/imap-mail/imap-connection.test.ts',
   'src/sandbox/tool-runner-registry.test.ts',
   'src/sandbox/tool-runner-lifetime.test.ts',
   'src/sandbox/tool-runner-entry.test.ts',
