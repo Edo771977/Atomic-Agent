@@ -16,3 +16,9 @@ it("review 13: disabled shell descriptor matches main byte for byte", async () =
     vi.resetModules();
   }
 });
+
+it("textual shell schema offers until for both command and wait forms", async () => {
+  const { getToolDescriptorByName } = await import("./tool-descriptors.js");
+  const text = getToolDescriptorByName("os.shell.run")!.argsSchema;
+  expect(text.match(/until\?: string/g)).toHaveLength(2);
+});
