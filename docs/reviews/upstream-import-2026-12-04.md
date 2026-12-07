@@ -29,6 +29,8 @@ Dei 694 commit senza patch identica, 426 cambierebbero ancora l’albero e non h
 
 ## In attesa delle PR aperte
 
+**Rettifica del 7 dicembre 2026.** Il vincolo usato in questa ricognizione era errato: le PR del fork #307, #320, #334, #337, #339 e #341, insieme a W5.3 (#351), erano già unite in main il 1 dicembre. Le 115 PR upstream elencate nei perimetri seguenti passano alla valutazione normale, con verifica dei prerequisiti e dei requisiti di sicurezza nel codice. Il quadro di partenza indica 86 PR importate o adattate e 29 da riesaminare; questa rettifica rimuove il vincolo, senza certificare l’equivalenza integrale delle 86. Non ci sono più aree vietate per PR aperte. Restano escluse dalla decisione del proprietario solo `src/imap-mail`, `src/telephony`, `src/mentions` e `src/logbook`, quindi anche upstream #1909. Le tabelle e i conteggi sottostanti conservano la ricognizione storica, non descrivono blocchi attuali.
+
 198 commit distinti toccano almeno un perimetro riservato. Sono elencati gli SHA non equivalenti che toccano almeno un percorso riservato. Un commit può comparire sotto più vincoli. Per #337 la scansione conserva prudenzialmente tutto `src/local-llm/server/`. Le patch identiche non richiedono un pick.
 
 ### #307/#320
@@ -669,6 +671,8 @@ Una riga riunisce i commit non identici di ogni PR. Le triplette indicano presen
 | update | 0/1/1 | 0/1/1 |
 
 ## Seconda ricognizione del 4 dicembre
+
+**Rettifica del 7 dicembre 2026 (notte 2).** Anche questa ricognizione ereditava il vincolo errato: #307/#320/#334/#337/#339/#341 e W5.3 (#351) erano già unite il 1 dicembre. Le 115 PR upstream non erano bloccate da PR aperte e passano alla valutazione normale; la coda storica «Bloccate dai perimetri» e il rinvio W18.3 per #334 non costituiscono prerequisiti attuali. Restano validi i requisiti funzionali e di sicurezza da verificare su main e la scelta del proprietario sulle sole aree esclusive `src/imap-mail`, `src/telephony`, `src/mentions`, `src/logbook`. I numeri e le note originarie sono mantenuti come storia.
 
 Le proposte seguenti partono da `c8ab3a18f84adf371765311b367b73895ae268c1`. Il confronto usa upstream `dc5edee2ff7ed38b06fc67c1b40d6e5760e04f0d`. Per ripeterlo eseguire `npm run --silent upstream:status -- --fork-ref c8ab3a18f84adf371765311b367b73895ae268c1 --upstream-ref dc5edee2ff7ed38b06fc67c1b40d6e5760e04f0d`.
 
