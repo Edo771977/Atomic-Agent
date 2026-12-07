@@ -21,6 +21,7 @@ File trigger creation, edits and configuration saves strictly validate the optio
 - [agent-execution-config.ts](agent-execution-config.ts)
 - [full agent policy](agent/README.md)
 - [http-config.ts](http-config.ts)
+- [imap-connection-config.ts](imap-connection-config.ts): dormant reference-only TLS LOGIN probe configuration; not assembled into webhook/config-schema and never accepts inline or environment credentials.
 - [tool-config.ts](tool-config.ts)
 - [project-constraints-config.ts](project-constraints-config.ts) and [project-constraint-match.ts](project-constraint-match.ts): `projects.constraints` (v80), parsed fail closed, and `resolveProjectConstraint(config, workingDir)` → `ProviderPolicy | undefined` (`{ key, allowedProviders, allowedEgress, allowedProviderHosts, matchedDir, allows(id), allowsEgress(class) }`), `hasProjectConstraints`, the stamp helpers for fusion workers, `EGRESS_CLASSES`, and `projectConstraintNotices` (unknown keys and providers, shared by load and doctor); enforcement is [provider policy](../llm/docs/provider-policy.md)
 - [skills-config.ts](skills-config.ts)
