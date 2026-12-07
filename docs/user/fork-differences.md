@@ -523,3 +523,5 @@ The provider wizard and both live chat pickers hide speech, transcription and gu
 
 W28.3a adds read-only temperature guidance to the local model detail screen. [Catalog recommendations](../../src/local-llm/catalog/README.md)
 Product analytics events carry the normalized desktop, terminal UI or CLI surface even when install dimensions are unavailable. [Analytics and opt-out](../../src/analytics/README.md)
+
+W8.1a proposes the remaining #1972 GitHub list framing: PR and issue titles, branches, labels and logins pass through the registry’s nonce frame and outside-content callback. The fork already links worker and parent taint live with `followTaint`; that stronger existing timing is retained instead of adding upstream’s completion-only relay. Local reads stay classified as local, the link is removed with worker grants, and subagent.run remains unavailable.
