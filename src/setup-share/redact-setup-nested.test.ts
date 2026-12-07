@@ -62,3 +62,9 @@ it("keeps only uppercase environment names recursively", () => {
  const p=(r.config.llm as {providers:{extraBody:unknown}[]}).providers[0]!;
  expect(p.extraBody).toEqual({validEnv:"MY_VAR_1",badEnv:"",nested:{authEnv:"",extraEnvVars:["OK_NAME","",""],objectEnv:""}});
 });
+
+
+it.each(["//user:pass@host/path","user:pass@host","connect //a:p@host now"])("blanks scheme-less user info: %s", instructions => {
+ const r=buildShareableConfig({agent:{personas:{definitions:{p:{instructions}}}}});
+ expect((r.config.agent as {personas:{definitions:{p:{instructions:string}}}}).personas.definitions.p.instructions).toBe("");
+});

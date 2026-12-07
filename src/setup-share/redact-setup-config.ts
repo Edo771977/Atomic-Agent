@@ -107,7 +107,7 @@ class Redactor {
     if ((blankAll || (secretName(key) && (!NAME_KEY.test(key) || typeof value !== "string"))) && value !== "") return this.blank(path);
     if (typeof value !== "string" || value === "") return value;
     const secretKey = secretName(key) && !(NAME_KEY.test(key) && PLAIN_NAME.test(value));
-    if (blankAll || secretKey || looksLikeKey(value)) return this.blank(path);
+    if (blankAll || secretKey || looksLikeKey(value) || /(?:\/\/)?[^\s/:@]+:[^\s/@]+@(?=[^\s/@])/.test(value)) return this.blank(path);
     const url = redactUrl(value);
     if (maskSecrets(url ?? value, this.known) !== (url ?? value)) return this.blank(path);
     if (url !== null) {
