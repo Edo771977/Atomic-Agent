@@ -183,6 +183,8 @@ export interface AgentLoopDependencies {
    * starts only: a steer leaves the outside text in the context.
    */
   clearUntrustedContent?: (sessionId: string) => void;
+  /** Private host input expansion, after taint reset and under the owned turn. */
+  prepareUserInput?: (session: SessionState, options: RunTurnOptions) => Promise<string>;
   /**
    * Deny every approval `sessionId` is waiting on, as nobody's decision
    * (`ApprovalGate.denyPendingForSession`). The loop calls it once a

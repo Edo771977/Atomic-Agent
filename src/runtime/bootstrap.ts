@@ -1,3 +1,4 @@
+import { createRuntimeMentionInput, runtimeMentionPalette } from "./composition/runtime-mentions.js";
 import { resolveVisionRunLocalOnly } from "./vision-local-only.js";
 import { createVisionRequestPreparer } from "./vision-request.js";
 import { readOsSandboxSettings, warmLinuxSystemInventory } from "../sandbox/os-sandbox.js";
@@ -873,6 +874,7 @@ export async function createAgentRuntime(
     },
     forgetDeclinedApprovals: (sessionId: string) => approvals.forgetDeclined(sessionId),
     clearUntrustedContent: (sessionId: string) => approvals.clearUntrustedContent(sessionId),
+    prepareUserInput: createRuntimeMentionInput({ registry: toolRegistry, approvals, readConfig: getConfig }),
     denyPendingApprovals: (sessionId: string, reason: string) => {
       approvals.denyPendingForSession(sessionId, reason);
     },
@@ -1398,6 +1400,7 @@ export async function createAgentRuntime(
     })),
     providerRegistry,
     capabilities,
+    mentionFiles: () => runtimeMentionPalette(workingDir, getConfig),
     toolDescriptors: effectiveToolDescriptors(),
     grammar: getGrammar(),
     logger,

@@ -547,6 +547,8 @@ export interface AgentRuntime {
   /** In-memory TUI review of the logical text route. Never authorizes a provider or a network send. */
   readonly reviewOwnCommandRoute?: (sessionId: string) => { label: string; recheck(): void };
   readonly capabilities: CapabilitiesSummary;
+  /** Bounded local mention palette with fresh scope/protected-path checks. Missing means unavailable. */
+  mentionFiles?(): string[];
   readonly skillCatalog: readonly SkillCatalogEntry[];
   /**
    * Installed skills `skills.catalogTokenBudget` left out of
