@@ -143,7 +143,7 @@ La [semantica Linux del subreaper](https://man7.org/linux/man-pages/man2/PR_SET_
 
 La preview ora contiene 2049 veri caratteri é: 2049 unità UTF-16, 4098 byte UTF-8. Il test asserisce entrambi i lati del limite e diventa rosso rimuovendo soltanto Buffer.byteLength (1 fallimento su 21 test). Su main i moduli non esistono: i due file nuovi/corretti falliscono al caricamento, distinto dalla prova comportamentale sui mutanti. Nessuna mutazione è lasciata nel codice.
 
-Rimosso il primo test nativo ridondante: il default senza isOperator è già coperto dal test unitario «never authorizes an ordinary terminal through the library default». Il loader morto, il commento ACL/Job falso e il titolo che chiamava terminale una pipe erano tutti in quel solo caso. Gli altri test esistenti non vengono disattivati; la prova Linux preesistente resta specifica per piattaforma e non è stata eseguita qui. Il commento stat usa UTF-8 corretto. La ricerca Ã/â€ in src/docs rileva anche debito storico nel triage; la notte 6 corregge solo i nuovi file persona e non riscrive il triage intero.
+Rimosso il primo test nativo ridondante: il default senza isOperator è già coperto dal test unitario «never authorizes an ordinary terminal through the library default». Il loader morto, il commento ACL/Job falso e il titolo che chiamava terminale una pipe erano tutti in quel solo caso. Gli altri test esistenti non vengono disattivati; la prova Linux preesistente resta specifica per piattaforma e non è stata eseguita qui. Il commento stat usa UTF-8 corretto. La ricerca dei marker di mojibake in src/docs rileva anche debito storico nel triage; la notte 6 corregge solo i nuovi file persona e non riscrive il triage intero.
 
 ### A4: precondizioni prima di qualsiasi consumer
 
