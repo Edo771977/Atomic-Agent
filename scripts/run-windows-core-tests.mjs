@@ -14,8 +14,6 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
-  // Persona host: inert OS identity fixtures, whole-file on Windows.
-  'src/tui/persona-consent-host.test.ts',
   'src/llm/llama-core-record-security.test.ts',
   'src/local-llm/core/core-moe-load.test.ts',
   'src/local-llm/server/cpu-moe.test.ts',
@@ -123,6 +121,8 @@ export const externalCriticalFiles = [
   'src/approval/pending-grant-context.test.ts',
   'src/approval/persona-consent-native.test.ts',
   'src/approval/persona-consent.test.ts',
+  // Persona host: inert OS identity fixtures, whole-file on Windows.
+  'src/tui/persona-consent-host.test.ts',
   'src/channels/telegram/approval-bridge.test.ts',
   'src/channels/telegram/approval-bridge-question.test.ts',
   'src/channels/telegram/approval-bridge-grants.test.ts',
