@@ -370,6 +370,8 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  // #1819: real bootstrap live-session metadata lookup.
+  'src/runtime/bootstrap-worker-depth.test.ts',
   // #1819: stamped worker identity stays separate from persistence.
   'src/session/fusion-worker-session.test.ts',
   // W19.1: job grammar, transport agreement and session ownership.
