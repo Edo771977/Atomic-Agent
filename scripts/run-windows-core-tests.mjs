@@ -370,6 +370,8 @@ export const criticalFiles = [
 ];
 /** Additional whole-file regressions outside the exhaustively classified core directories. */
 export const supplementalFiles = [
+  // Session visibility must distinguish preferred workers from worker identity.
+  'src/session/session-worker-preference-visibility.test.ts',
   // #1819: real bootstrap live-session metadata lookup.
   'src/runtime/bootstrap-worker-depth.test.ts',
   // #1819: callerDepth unit cases cover identity versus operator preference.

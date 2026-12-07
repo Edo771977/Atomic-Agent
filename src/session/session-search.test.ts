@@ -186,7 +186,7 @@ describe("SessionStore.searchTranscripts", () => {
     session("open", words);
     session("incog", words, { incognito: { since: 1, owner: "x" } } as unknown as Partial<SessionState>);
     session("s-w-worker", words);
-    session("stamped", words, { metadata: { fusionWorker: { taskId: "t" } } });
+    session("stamped", words, { metadata: { fusionWorker: { parentSessionId: "parent", taskId: "t" } } });
     session("sub", words, { metadata: { subagent: true } });
     session("internal", words, { metadata: { internal: true } });
     const { hits } = store.searchTranscripts({ query: "platypus" });
