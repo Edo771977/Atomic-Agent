@@ -1,0 +1,82 @@
+/** Pure settings prerequisite only; no capture, storage, frontend or scheduler consumer. */
+export const LOGBOOK_DIR = "logbook";
+export const LOGBOOK_SETTINGS_FILE = "settings.json";
+
+export const DEFAULT_INTERVAL_MINUTES = 5;
+export const MIN_INTERVAL_MINUTES = 1;
+export const MAX_INTERVAL_MINUTES = 60;
+export const DEFAULT_RETENTION_DAYS = 14;
+export const MIN_RETENTION_DAYS = 1;
+export const MAX_RETENTION_DAYS = 365;
+/** Most extra apps a person can exclude; more is a typo, not a list. */
+export const MAX_EXCLUDED_APPS = 50;
+
+export interface LogbookSettings {
+  enabled: boolean;
+  /** Minutes between two screenshots. */
+  intervalMinutes: number;
+  /** Days of observations kept, today included; older day files are deleted. */
+  retentionDays: number;
+  /** Epoch ms until which nothing is captured, or `null` when not paused. */
+  pausedUntil: number | null;
+  /** Extra apps never captured: bundle ids (prefix match) or app names. */
+  excludeApps: string[];
+}
+
+export const DEFAULT_LOGBOOK_SETTINGS: Readonly<LogbookSettings> = Object.freeze({
+  enabled: false,
+  intervalMinutes: DEFAULT_INTERVAL_MINUTES,
+  retentionDays: DEFAULT_RETENTION_DAYS,
+  pausedUntil: null,
+  excludeApps: [],
+});
+
+
+export function clampInterval(value: unknown): number {
+  return clampInt(value, MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES, DEFAULT_INTERVAL_MINUTES);
+}
+
+export function clampRetention(value: unknown): number {
+  return clampInt(value, MIN_RETENTION_DAYS, MAX_RETENTION_DAYS, DEFAULT_RETENTION_DAYS);
+}
+
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+/** Any JSON value into settings: unknown keys dropped, bad values defaulted. Never throws. */
+function validAppList(value: unknown): boolean {
+  return value === undefined || Array.isArray(value) && value.length <= MAX_EXCLUDED_APPS && value.every(v => typeof v === "string" && v.trim().length <= 200);
+}
+
+export function parseLogbookSettings(raw: unknown): LogbookSettings {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    return { ...DEFAULT_LOGBOOK_SETTINGS, excludeApps: [] };
+  }
+  const o = raw as Record<string, unknown>;
+  const paused =
+    typeof o.pausedUntil === "number" && Number.isFinite(o.pausedUntil) && o.pausedUntil > 0
+      ? o.pausedUntil
+      : null;
+  const exclude = Array.isArray(o.excludeApps)
+    ? o.excludeApps
+        .filter((v): v is string => typeof v === "string")
+        .map((v) => v.trim())
+        .filter((v) => v.length > 0 && v.length <= 200)
+        .slice(0, MAX_EXCLUDED_APPS)
+    : [];
+  return {
+    enabled: o.enabled === true && validAppList(o.excludeApps),
+    intervalMinutes: clampInterval(o.intervalMinutes),
+    retentionDays: clampRetention(o.retentionDays),
+    pausedUntil: paused,
+    excludeApps: exclude,
+  };
+}
+
+/** On, and not inside a pause. */
+export function logbookCapturing(settings: LogbookSettings, now: number): boolean {
+  if (!settings.enabled) return false;
+  return settings.pausedUntil === null || now >= settings.pausedUntil;
+}
