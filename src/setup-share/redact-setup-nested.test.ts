@@ -74,3 +74,20 @@ it.each(["same","SAME"])("rejects duplicate and case-aliased setup identities: %
  expect(()=>buildShareableConfig({mcp:{servers:[{name:"same"},{name:duplicate}]}})).toThrow(/duplicate/i);
  expect(()=>buildShareableConfig({llm:{providers:[{id:"same",kind:"openai-compatible"},{id:duplicate,kind:"openai-compatible"}]}})).toThrow(/duplicate/i);
 });
+
+it("mutation: rejects opaque credentials embedded in even omitted object keys", () => {
+ const secret="opaque-key-inventory-sentinel-123";
+ expect(()=>buildShareableConfig({omitted:{["prefix-"+secret]:true},llm:{providers:[{id:"p",kind:"openai-compatible",apiKey:secret}]}})).toThrow(/credential-bearing names/);
+});
+it("mutation: enforces the 512 inventory cap independently of JSON bounds", async () => {
+ const {knownSecretsFromEnv}=await import("../error-reporting/secret-detector.js");
+ const extra=knownSecretsFromEnv().length;
+ const raw=(count:number)=>({mcp:{servers:[{name:"a",env:Object.fromEntries(Array.from({length:count},(_,i)=>["V_"+i,"inventory-opaque-value-"+i])),transport:{kind:"stdio",command:"test"}}]}});
+ expect(()=>buildShareableConfig(raw(512-extra))).not.toThrow();
+ expect(()=>buildShareableConfig(raw(513-extra))).toThrow(/inventory/);
+});
+it.each(["env","headers"])("mutation: gathers nested %s secrets for free-text masking", map => {
+ const secret="opaque-map-credential-sentinel-456";
+ const r=buildShareableConfig({mcp:{servers:[{name:"a",...(map==="env"?{env:{REGION:{nested:secret}}}:{}),transport:{kind:"stdio",command:"test",...(map==="headers"?{headers:{Region:{nested:secret}}}:{})}}]},agent:{personas:{definitions:{p:{instructions:"reference "+secret+" here"}}}}});
+ expect(JSON.stringify(r)).not.toContain(secret);
+});
