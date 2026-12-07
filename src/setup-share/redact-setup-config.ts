@@ -157,11 +157,14 @@ const MODEL_FIELDS = ["id", "kind", "contextWindow", "dim", "supportsVision", "s
 function named(list: unknown, idKey: string): Array<{ id: string; entry: Record<string, unknown> }> {
   if (!Array.isArray(list)) return [];
   const out: Array<{ id: string; entry: Record<string, unknown> }> = [];
+  const seen = new Set<string>();
   for (const raw of list) {
     const entry = asObject(raw);
     const id = entry?.[idKey];
     if (entry && typeof id === "string" && id) {
       if (looksLikeKey(id)) throw new Error("Setup contains credential-bearing names");
+      if (seen.has(id.toLowerCase())) throw new Error("Setup contains duplicate identities");
+      seen.add(id.toLowerCase());
       out.push({ id, entry });
     }
   }

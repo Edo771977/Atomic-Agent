@@ -68,3 +68,9 @@ it.each(["//user:pass@host/path","user:pass@host","connect //a:p@host now"])("bl
  const r=buildShareableConfig({agent:{personas:{definitions:{p:{instructions}}}}});
  expect((r.config.agent as {personas:{definitions:{p:{instructions:string}}}}).personas.definitions.p.instructions).toBe("");
 });
+
+
+it.each(["same","SAME"])("rejects duplicate and case-aliased setup identities: %s", duplicate => {
+ expect(()=>buildShareableConfig({mcp:{servers:[{name:"same"},{name:duplicate}]}})).toThrow(/duplicate/i);
+ expect(()=>buildShareableConfig({llm:{providers:[{id:"same",kind:"openai-compatible"},{id:duplicate,kind:"openai-compatible"}]}})).toThrow(/duplicate/i);
+});
