@@ -453,6 +453,11 @@ export const supplementalFiles = [
   'src/runtime/vision-real-turn.test.ts',
   'src/tools/vision/read-paths.test.ts',
   'src/tools/vision/load-image-races.test.ts',
+  // Setup data-only redaction and manifest bounds.
+  'src/setup-share/redact-setup-config.test.ts',
+  'src/setup-share/redact-setup-nested.test.ts',
+  'src/setup-share/setup-format-boundaries.test.ts',
+  'src/setup-share/setup-nonenumerable.test.ts',
   'src/sidecar/payload-compatibility.test.ts',
   'src/sidecar/session-replacement.test.ts',
   // Canonical direct entry, built-process ping/shutdown and import isolation.
