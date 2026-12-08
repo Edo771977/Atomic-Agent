@@ -14,6 +14,9 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  // Night 7 path admission: native junctions and real 8.3 names.
+  'src/sandbox/sandbox-cache-env.test.ts',
+  'src/sandbox/workspace-root-guard.test.ts',
   'src/mentions/mention-kinds.test.ts',
   'src/llm/llama-core-record-security.test.ts',
   'src/local-llm/core/core-moe-load.test.ts',

@@ -25,6 +25,8 @@ Windows internal executables use [windows-system-executable.ts](windows-system-e
 
 [os-sandbox.ts](os-sandbox.ts) applies the OS sandbox to shell jobs and verification command processes. Set `ATOMIC_AGENT_SANDBOX=workspace` to enable it or `off` to disable it. Linux uses Bubblewrap with a private PID namespace and procfs. macOS uses a parameterized Seatbelt profile and keeps its host loopback available. Windows has no backend. A requested sandbox that fails to start never reruns the command without confinement.
 
+Workspace policy construction rejects the host home, its ancestors and every filesystem root before granting any workspace access. Existing paths and missing suffixes resolve through their canonical parents; Windows uses native canonicalization to expand junctions and 8.3 names, with case-insensitive ancestry checks. Choose a normal project subdirectory. This admission check does not enable a Windows sandbox.
+
 Native Windows Safe Mode refuses commands when requested. The [Windows assessment](../../docs/user/windows-sandbox-assessment.md) records the research results. Run the CLI or TUI inside WSL2 to use the Linux backend.
 
 On x64 and arm64 Linux, Bubblewrap loads a host-generated seccomp filter from a private pipe on file descriptor 3. Offline shell, verification and Git processes cannot create new Unix-domain sockets or datagram socket pairs. Stream and sequenced-packet pairs remain available for private IPC. On other CPU architectures only the existing namespace and filesystem protections apply.
@@ -32,6 +34,8 @@ On x64 and arm64 Linux, Bubblewrap loads a host-generated seccomp filter from a 
 The verify service supervisor receives readiness and HTTP probes through its inherited standard input. It makes each probe inside the isolated network and returns a tagged response on standard output. Service logs travel separately from probe responses. The service inherits no probe input, and the host creates no relay socket in the workspace.
 
 An offline workspace command drops the container, SSH/GPG agent and D-Bus socket variables. On Linux the filesystem masks include the absolute Unix socket selected by `CONTAINER_HOST`. A one-time network approval retains the fork's existing SSH, Docker and session-bus environment restrictions.
+
+Sandboxed command environments redirect npm/node-gyp/pnpm, Yarn, Bun, pip/uv, Go, Cargo, Gradle, XDG and Maven caches to a distinct temporary root for each command. Case variants cannot restore inherited shared cache paths; Maven appends the private repository selection after existing JVM options. Shared home caches gain no writable grant. Sandbox-off shell and Git keep their original cache environment and argv. The mapping creates no directory or reusable cache store; backend temp lifetime and later runner cleanup remain separate.
 
 The working directory and temporary directories are writable. A command-supplied `cwd` adds no permissions. The state directory and known credential locations are hidden. On Linux, the available mounts also limit ordinary reads. OS permissions and the dispatch read scope still apply. See the user guide for the Linux mount list and coverage of local and directory-service homes. Linux blocks direct IP access to the host and the outside network when isolated. Pathname Unix sockets on Linux and process metadata on macOS have separate security boundaries.
 
