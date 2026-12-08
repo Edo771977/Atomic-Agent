@@ -8,6 +8,7 @@ import { toolRunnerDiscoveryDir } from "./tool-runner-registry.js";
 import { powershellPath, windowsProbeEnv, WINDOWS_JOB_API } from "./tool-windows-job.js";
 import { writeToolRunnerPayload } from "./tool-runner-payload.js";
 import { WINDOWS_JSON_API } from "./tool-windows-json.js";
+import type { PrivateCacheLease } from "./sandbox-private-cache.js";
 
 export interface ToolRunnerOptions {
   /** Filter bytes from the host sandbox, delivered through the authenticated bootstrap. */
@@ -23,6 +24,8 @@ export interface ToolRunnerOptions {
   shell?: boolean | string;
   /** Host-only seam for testing the documented Linux fallback. */
   linuxSubreaper?: false;
+  /** Host-only private cache ownership; never selected from command environment. */
+  privateCache?: PrivateCacheLease;
 }
 export interface ToolRunnerPayload extends ToolRunnerOptions {
   command: string;
@@ -50,6 +53,7 @@ export function spawnToolRunner(command: string, args: string[], options: ToolRu
   const executionId = options.executionId ?? randomBytes(16).toString("hex");
   const payload: ToolRunnerPayload = { ...options, command, args, stateDir: resolve(options.stateDir), executionId,
     discoveryDir: options.discoveryDir ?? toolRunnerDiscoveryDir() };
+  if (process.platform === "win32" && options.privateCache) throw new Error("Private cache cleanup requires a POSIX sandbox runner.");
   const entry = new URL(`./tool-runner-entry.${import.meta.url.endsWith(".ts") ? "ts" : "js"}`, import.meta.url);
   // Node >=25.7 already strips these erasable TS modules. Resolve their .js
   // source imports locally without starting a second compiler process; cold

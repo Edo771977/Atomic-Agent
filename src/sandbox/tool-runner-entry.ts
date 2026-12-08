@@ -1,3 +1,4 @@
+import { cleanupPrivateCache } from "./sandbox-private-cache.js";
 import { spawnWithFilter } from "./command-job-spawn.js";
 import { unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,10 +12,11 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
   const windows = process.platform === "win32";
   // Source-mode loaders may already own a compiler helper. It is part of the
   // trusted runner, not a command descendant whose completion we must await.
-  const initialTable = windows ? undefined : readProcessTable();
-  const initialChildren = new Set([...(initialTable?.values() ?? [])].filter(p => p.ppid === process.pid).map(p => `${p.pid}:${p.startTime}`));
   const paths: string[] = [];
+  let canCleanup = true; // No command has started yet.
   try {
+    const initialTable = windows ? undefined : readProcessTable();
+    const initialChildren = new Set([...(initialTable?.values() ?? [])].filter(p => p.ppid === process.pid).map(p => `${p.pid}:${p.startTime}`));
     if (!windows) {
       const identity = initialTable?.get(process.pid);
       if (!identity) throw new Error("Cannot establish the runner's process start time");
@@ -24,6 +26,7 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
       };
       for (const dir of new Set([join(payload.stateDir, "tool-runners"), payload.discoveryDir])) paths.push(writeToolRunnerRecord(dir, record));
     }
+    canCleanup = false;
     const child = spawnWithFilter(payload.command, payload.args, {
       ...(payload.seccompFilter === undefined ? {} : { fd3Input: Buffer.from(payload.seccompFilter, "base64") }),
       cwd: payload.cwd, env: payload.env, stdio: "inherit", windowsHide: true,
@@ -37,6 +40,7 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
     }
     const result = await new Promise<number>((resolve, reject) => {
       child.on("error", error => {
+        if (child.pid === undefined) canCleanup = true;
         writeFileSync(join(payload.stateDir, "tool-runners", `${payload.executionId}.error.json`), JSON.stringify({ code: (error as NodeJS.ErrnoException).code, message: error.message }), { mode: 0o600, flag: "wx" });
         reject(error);
       });
@@ -59,9 +63,11 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
         await new Promise(resolve => setTimeout(resolve, 50));
       }
     }
+    canCleanup = !windows;
     process.exitCode = result;
   } finally {
     // Windows' outer job owner removes records after the last member exits.
     if (!windows) for (const path of paths) { try { unlinkSync(path); } catch { /* stale records fail liveness */ } }
+    if (canCleanup && payload.privateCache) cleanupPrivateCache(payload.privateCache);
   }
 }

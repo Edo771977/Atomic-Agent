@@ -1,6 +1,8 @@
 import { getConfig, getStateSecretPaths, resolveStateDir } from "../config/index.js";
 import { runCommand } from "./command-runner.js";
-import { buildOsSandboxEnv, buildOsSandboxPolicy, formatSandboxUnavailable, readOsSandboxSettings, wrapWithOsSandbox } from "./os-sandbox.js";
+import { prepareOsSandboxEnv, buildOsSandboxPolicy, formatSandboxUnavailable, readOsSandboxSettings, wrapWithOsSandbox } from "./os-sandbox.js";
+import { markAgentToolChild } from "./command-env.js";
+import type { PrivateCacheLease } from "./sandbox-private-cache.js";
 
 export function sandboxGitArgs(): string[] {
   return readOsSandboxSettings().mode === "workspace" ? [
@@ -23,14 +25,15 @@ export function prepareSandboxGit(
   env: NodeJS.ProcessEnv,
   readOnlyWorkspaceRoots: readonly string[] = [],
   workspaceRoots: readonly string[] = [cwd],
-): { command: string; args: string[]; env: NodeJS.ProcessEnv; fd3Input?: Buffer } {
+): { command: string; args: string[]; env: NodeJS.ProcessEnv; fd3Input?: Buffer; privateCache?: PrivateCacheLease } {
   if (readOsSandboxSettings().mode !== "workspace") return { command: "git", args: [...args], env };
   const wrapped = wrapWithOsSandbox("git", args, buildOsSandboxPolicy({
     workspaceRoots, readOnlyWorkspaceRoots, gitMetadataWritable: true,
     stateDir: resolveStateDir(), protectedPaths: getStateSecretPaths(getConfig().paths), network: false,
   }), { cwd });
   if (!wrapped.ok) throw new Error(formatSandboxUnavailable(wrapped.reason));
-  return { ...wrapped, env: buildOsSandboxEnv(sandboxGitEnv(env), false, cwd) };
+  const prepared = prepareOsSandboxEnv(sandboxGitEnv(env), false, cwd);
+  return { ...wrapped, ...prepared, env: markAgentToolChild(prepared.env) };
 }
 
 export function runSandboxGit(
@@ -40,5 +43,5 @@ export function runSandboxGit(
   workspaceRoots?: readonly string[],
 ): ReturnType<typeof runCommand> {
   const launch = prepareSandboxGit(args, options.cwd, options.env, readOnlyWorkspaceRoots, workspaceRoots);
-  return runCommand(launch.command, launch.args, { ...options, env: launch.env, fd3Input: launch.fd3Input });
+  return runCommand(launch.command, launch.args, { ...options, env: launch.env, fd3Input: launch.fd3Input, privateCache: launch.privateCache });
 }

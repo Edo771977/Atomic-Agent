@@ -3,13 +3,14 @@ import { EventEmitter } from "node:events";
 import { join } from "node:path";
 
 const lifecycle = vi.hoisted(() => ({
-  table: vi.fn(), children: vi.fn(), unlink: vi.fn(), publish: vi.fn(), spawn: vi.fn(),
+  table: vi.fn(), children: vi.fn(), unlink: vi.fn(), publish: vi.fn(), spawn: vi.fn(), cache: vi.fn(),
 }));
 vi.mock("node:child_process", () => ({ spawn: lifecycle.spawn }));
 vi.mock("node:fs", () => ({ unlinkSync: lifecycle.unlink, writeFileSync: vi.fn() }));
 vi.mock("./tool-process-identity.js", () => ({ readProcessTable: lifecycle.table }));
 vi.mock("./tool-runner-registry.js", () => ({ writeToolRunnerRecord: lifecycle.publish }));
 vi.mock("./tool-runner-lifetime.js", () => ({ linuxRunnerHasChildren: lifecycle.children }));
+vi.mock("./sandbox-private-cache.js", () => ({ cleanupPrivateCache: lifecycle.cache }));
 import { runToolRunner } from "./tool-runner-entry.js";
 
 const originalExitCode = process.exitCode;
@@ -24,19 +25,23 @@ it.skipIf(process.platform !== "linux")("retains both records across a missed ad
   const child = Object.assign(new EventEmitter(), { pid: 99 });
   lifecycle.spawn.mockReturnValue(child);
   let completed = false;
-  const done = runToolRunner({ command: "synthetic", args: [], cwd: "/fixture", env: {}, stateDir: "/state", discoveryDir: "/discovery", executionId: "a".repeat(32) })
+  const lease = { path: "/tmp/atomic-agent-tool-cache-fixture", dev: "1", ino: "2" };
+  const done = runToolRunner({ command: "synthetic", args: [], cwd: "/fixture", env: {}, stateDir: "/state", discoveryDir: "/discovery", executionId: "a".repeat(32), privateCache: lease })
     .then(() => { completed = true; });
   child.emit("exit", 0, null);
   await vi.advanceTimersByTimeAsync(0);
   expect(lifecycle.publish).toHaveBeenCalledTimes(2);
   expect(lifecycle.unlink).not.toHaveBeenCalled();
+  expect(lifecycle.cache).not.toHaveBeenCalled();
   expect(completed).toBe(false);
   await vi.advanceTimersByTimeAsync(50);
   expect(lifecycle.unlink).not.toHaveBeenCalled();
+  expect(lifecycle.cache).not.toHaveBeenCalled();
   expect(completed).toBe(false);
   await vi.advanceTimersByTimeAsync(50);
   await done;
   expect(completed).toBe(true);
+  expect(lifecycle.cache).toHaveBeenCalledExactlyOnceWith(lease);
   expect(lifecycle.unlink.mock.calls).toEqual([["/state/tool-runners/record.json"], ["/discovery/record.json"]]);
   expect(process.exitCode).toBe(0);
 });
@@ -78,13 +83,14 @@ it("preserves macOS rejection when the post-exit process census is unavailable",
     const child = Object.assign(new EventEmitter(), { pid: 99 });
     lifecycle.spawn.mockReturnValue(child);
     let failure: unknown;
-    const done = runToolRunner({ command: "synthetic", args: [], cwd: "/fixture", env: {}, stateDir: "/state", discoveryDir: "/discovery", executionId: "a".repeat(32) })
+    const done = runToolRunner({ command: "synthetic", args: [], cwd: "/fixture", env: {}, stateDir: "/state", discoveryDir: "/discovery", executionId: "a".repeat(32), privateCache: { path: "/tmp/atomic-agent-tool-cache-fixture", dev: "1", ino: "2" } })
       .catch(error => { failure = error; });
     child.emit("exit", 0, null);
     await vi.advanceTimersByTimeAsync(0);
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toBe("ps snapshot unavailable");
     expect(lifecycle.children).not.toHaveBeenCalled();
+    expect(lifecycle.cache).not.toHaveBeenCalled();
     expect(lifecycle.unlink.mock.calls).toEqual([[join("/state", "tool-runners", "record.json")], [join("/discovery", "record.json")]]);
     await done;
   } finally { Object.defineProperty(process, "platform", platform); }

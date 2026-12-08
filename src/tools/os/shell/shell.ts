@@ -14,7 +14,7 @@ import {
   formatSandboxUnavailable,
   readOsSandboxSettings,
   wrapWithOsSandbox,
-  buildOsSandboxEnv,
+  prepareOsSandboxEnv,
   type OsSandboxSettings,
 } from "../../../sandbox/os-sandbox.js";
 import { quoteCmdArg } from "../../../sandbox/shell-invocation.js";
@@ -548,11 +548,13 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
       buildCommandEnv(process.env, options.envPassthrough ?? []),
     );
     const commandEnv = pinned === undefined ? baseEnv : withOnlyPath(baseEnv, pinned.path);
+    const prepared = sandbox.mode === "workspace" ? prepareOsSandboxEnv(commandEnv, network, pinned?.cwd ?? cwd) : { env: commandEnv };
     const job = startCommandJob(spawnCommand, spawnArgs, {
+      privateCache: prepared.privateCache,
       fd3Input,
       cwd: pinned?.cwd ?? cwd,
       // A pinned run gets only the pin's filtered PATH (issue #95).
-      env: markAgentToolChild(sandbox.mode === "workspace" ? buildOsSandboxEnv(commandEnv, network, pinned?.cwd ?? cwd) : commandEnv),
+      env: markAgentToolChild(prepared.env),
       ...(facts.gog ? { maxOutputBytes: GOG_MAX_OUTPUT_BYTES } : {}),
       ...(spawnSpec.windowsVerbatimArguments
         ? { windowsVerbatimArguments: true }
