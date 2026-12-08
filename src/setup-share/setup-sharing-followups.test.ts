@@ -205,3 +205,58 @@ it.each([
 ] as const)("keeps redacting %s", (_name, args) => {
   expect(JSON.stringify(cleanArgs([...args], "curl"))).not.toContain("opaque-review-secret");
 });
+
+
+it.each([
+  ["docker exec combined", "docker", ["exec", "-i", "db", "mysql", "-uroot", "-pSECRETPW"]],
+  ["docker exec separate", "docker", ["exec", "db", "mysql", "-p", "SECRETPW"]],
+  ["env wrapper", "env", ["mysql", "-pSECRETPW"]],
+  ["npx mysql-mcp", "npx", ["-y", "mysql-mcp", "-pSECRETPW"]],
+  ["mysqlsh", "mysqlsh", ["-pSECRETPW"]],
+  ["sshpass combined", "sshpass", ["-pSECRETPW", "ssh", "host"]],
+  ["sshpass separate", "sshpass", ["-p", "SECRETPW", "ssh", "host"]],
+  ["mongosh separate", "mongosh", ["-u", "root", "-p", "SECRETPW"]],
+  ["single-dash pass", "any-command", ["-pass=SECRETPW"]],
+] as const)("third review redacts %s", (_name, command, args) => {
+  expect(JSON.stringify(cleanArgs([...args], command))).not.toContain("SECRETPW");
+});
+it("third review detects the original command before a spaced POSIX path is omitted", () => {
+  const result = getServer(mcp({ kind: "stdio", command: "/opt/my apps/mysql", args: ["-pX"] }));
+  expect(result.transport.command).toBe("");
+  expect(result.transport.args).toEqual(["-p"]);
+});
+it.each(["mysqlsh", "mysqlimport", "mysqlcheck", "mysqlshow", "mysqlpump", "mariadb-import", "mariadb-check",
+  "mariadb-show", "mariadb-dump", "mariadb-admin", "mariadb-custom", "mongo", "mongosh", "mongodump", "mongorestore", "sshpass"])("third review covers password family %s", command => {
+  expect(cleanArgs(["-pSECRETPW"], command)).toEqual(["-p"]);
+});
+it.each([
+  ["uvx", ["mysql-mcp", "-pSECRETPW"]],
+  ["npx", ["-y", "mysql-mcp@1.2.3", "-pSECRETPW"]],
+  ["uvx", ["mysql-mcp@1.2.3", "-p", "SECRETPW"]],
+] as const)("third review covers %s package wrapper %j", (command, args) => {
+  expect(JSON.stringify(cleanArgs([...args], command))).not.toContain("SECRETPW");
+});
+it("third review redacts separate single-dash pass", () => {
+  expect(cleanArgs(["-pass", "SECRETPW"])).toEqual(["-pass", ""]);
+});
+it("third review does not use a later command to redact an earlier Docker port", () => {
+  expect(cleanArgs(["-p8080", "exec", "db", "mysql", "-pSECRETPW"], "docker")).toEqual(["-p8080", "exec", "db", "mysql", "-p"]);
+});
+it.each(["docker", "podman"])("third review preserves %s user and group names", command => {
+  expect(cleanArgs(["run", "--user", "app:app"], command)).toEqual(["run", "--user", "app:app"]);
+});
+it.each([["--user", "OpaqueFixtureToken34159:"], ["--user=OpaqueFixtureToken34159:"], ["-uOpaqueFixtureToken34159:"]])("third review redacts a passwordless credential %s", (...args) => {
+  expect(JSON.stringify(cleanArgs(args, "curl"))).not.toContain("OpaqueFixtureToken34159");
+});
+it.each(["X-Auth-Token", "PRIVATE-TOKEN"])("third review redacts the %s header", name => {
+  expect(JSON.stringify(cleanArgs(["-H", name + ": SECRETPW"], "curl"))).not.toContain("SECRETPW");
+});
+it("third review still masks a known credential in a Docker user name", () => {
+  const raw = { ...mcp({ kind: "stdio", command: "docker", args: ["run", "--user", "KnownDockerUser314159:app"] }),
+    ...provider({ apiKey: "KnownDockerUser314159" }) };
+  expect(JSON.stringify(buildShareableConfig(raw).config)).not.toContain("KnownDockerUser314159");
+});
+
+it("third review keeps a named password flag in the mysql family", () => {
+  expect(cleanArgs(["-pass", "SECRETPW", "-pass=SECRETPW"], "mysql")).toEqual(["-pass", "", "-pass="]);
+});

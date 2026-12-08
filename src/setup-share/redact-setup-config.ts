@@ -56,19 +56,20 @@ const ENV_NAME_KEY = /(Env|EnvVars?)$/;
 const ENV_NAME = /^(?![A-Z0-9]{20,}$)[A-Z_][A-Z0-9_]{0,127}$/;
 const invalidEnvName = (key: string, value: unknown): boolean => ENV_NAME_KEY.test(key) && !(typeof value === "string" && ENV_NAME.test(value));
 const PLAIN_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
-const secretFlag = (flag: string): boolean => /^(?:-u|--proxy-user|--oauth2-bearer|--pass|--db-pass|--key)$/i.test(flag) || /^--?[A-Za-z0-9_-]+$/.test(flag) && secretName(flag.replace(/^-+/, ""));
+const secretFlag = (flag: string): boolean => /^(?:-u|--proxy-user|--oauth2-bearer|-pass|--pass|--db-pass|--key)$/i.test(flag) || /^--?[A-Za-z0-9_-]+$/.test(flag) && secretName(flag.replace(/^-+/, ""));
 
-const passwordCommand = (command: string): boolean => /^(?:mysql|mariadb|mysqldump|mariadb-dump|mysqladmin|mariadb-admin)(?:\.exe)?$/i.test(command.split(/[\\/]/).at(-1) ?? "");
+const passwordCommand = (command: string): boolean => /^(?:mysql(?:-mcp|sh|dump|admin|import|check|show|pump)?|mariadb(?:-[a-z0-9][a-z0-9-]*)?|mongo(?:sh|dump|restore)?|sshpass)(?:\.(?:exe|cmd))?(?:@[^\s/\\]+)?$/i.test(command.split(/[\\/]/).at(-1) ?? "");
 const authHeader = /^(?:-H|--header=)?(?:authorization|proxy-authorization)\s*:/i;
-const credentialHeader = /^(?:-H|--header=)?(?:authorization|proxy-authorization|x-api-key|api-key|x-goog-api-key|Ocp-Apim-Subscription-Key)\s*:/i;
+const credentialHeader = /^(?:-H|--header=)?(?:authorization|proxy-authorization|x-api-key|api-key|x-goog-api-key|x-auth-token|private-token|Ocp-Apim-Subscription-Key)\s*:/i;
 const authScheme = /^(?:Basic|Bearer|Token|Digest|Negotiate|OAuth)$/i;
 function safeOperand(flag: string, value: string): boolean {
   return /^--token-limit$/i.test(flag) && /^\d+$/.test(value) || /^--session$/i.test(flag) && value === "default";
 }
 function userOperand(value: string, command: string): string {
   // --user is also a pip switch and a Docker UID:GID, not always curl auth.
-  const numericUser = /^(?:docker|podman)(?:\.exe)?$/i.test(command.split(/[\\/]/).at(-1) ?? "") && /^\d+:\d+$/.test(value);
-  return /^[^=:\s]+:.+/.test(value) && !numericUser ? value.slice(0, value.indexOf(":") + 1) : value;
+  const containerUser = /^(?:docker|podman)(?:\.exe)?$/i.test(command.split(/[\\/]/).at(-1) ?? "") && /^(?:\d+|[a-z_][a-z0-9_.-]*):(?:\d+|[a-z_][a-z0-9_.-]*)$/i.test(value);
+  if (/^[^=:\s]+:$/.test(value)) return "";
+  return /^[^=:\s]+:.+/.test(value) && !containerUser ? value.slice(0, value.indexOf(":") + 1) : value;
 }
 
 const KEY_SHAPED =
@@ -122,7 +123,7 @@ class Redactor {
       const out: Record<string, unknown> = {};
       for (const [child, inner] of Object.entries(obj)) {
         const all = blankAll || (secretField(key, value, path) && !NAME_KEY.test(key)) || ALL_VALUES_MAPS.has(child.toLowerCase());
-        out[child] = this.value(inner, `${path}.${child}`, child, all, typeof obj.command === "string" ? obj.command : command);
+        out[child] = this.value(inner, `${path}.${child}`, child, all, typeof obj.command === "string" && obj.command ? obj.command : command);
       }
       return out;
     }
@@ -157,13 +158,14 @@ class Redactor {
 
   private args(list: unknown[], path: string, command: string): unknown[] {
     const out: unknown[] = [];
-    const mysql = passwordCommand(command);
+    let password = passwordCommand(command);
     for (let i = 0; i < list.length; i++) {
       const arg = list[i];
       const at = `${path}[${i}]`;
       if (typeof arg !== "string") throw new Error("Setup command arguments must be strings");
       const prev = i > 0 && typeof list[i - 1] === "string" ? list[i - 1] as string : "";
       const before = i > 1 && typeof list[i - 2] === "string" ? list[i - 2] as string : "";
+      password ||= passwordCommand(prev);
       const eq = arg.indexOf("=");
       const flag = eq > 0 ? arg.slice(0, eq) : arg;
       const operand = eq > 0 ? arg.slice(eq + 1) : arg;
@@ -171,8 +173,8 @@ class Redactor {
       const splitAuth = authHeader.test(prev) && authScheme.test(prev.slice(prev.indexOf(":") + 1).trim()) ||
         authHeader.test(before) && before.trimEnd().endsWith(":") && authScheme.test(prev);
       if (/^-u[^=:\s]+:/i.test(arg)) {
-        this.redacted.push(at); out.push(this.value(arg.slice(0, arg.indexOf(":") + 1), at, "args", false));
-      } else if (mysql && /^-p.+/.test(arg)) {
+        this.redacted.push(at); out.push(this.value(arg.endsWith(":") ? arg.slice(0, 2) : arg.slice(0, arg.indexOf(":") + 1), at, "args", false));
+      } else if (password && /^-p.+/.test(arg) && !/^-(?:pass|password|passphrase|pwd|pat|private-key)(?:=|$)/i.test(arg)) {
         this.redacted.push(at); out.push("-p");
       } else if (eq > 0 && safeOperand(flag, operand) || safeOperand(prev, arg)) {
         out.push(this.value(arg, at, "args", false));
@@ -185,7 +187,7 @@ class Redactor {
       } else if (eq > 0 && arg.startsWith("-") && secretFlag(flag) && operand) {
         this.redacted.push(at); out.push(flag + "=");
       } else if (credentialHeader.test(arg) && arg.slice(arg.indexOf(":") + 1).trim() || splitAuth ||
-          previousHeader && !(authHeader.test(prev) && authScheme.test(arg)) || secretFlag(prev) || mysql && prev === "-p") {
+          previousHeader && !(authHeader.test(prev) && authScheme.test(arg)) || secretFlag(prev) || password && prev === "-p") {
         out.push(this.blank(at));
       } else if (eq > 0 && arg.startsWith("-")) {
         out.push(flag + "=" + this.value(operand, at, "args", false));
@@ -258,6 +260,7 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
         const path = "mcp.servers[" + id + "]";
         const rest = { ...take(entry, ["name", "transport", "env", "disabledTools", "enabledTools"], path), enabled: false };
         const transport = entry.transport === undefined ? undefined : take(entry.transport, ["kind", "command", "args", "cwd", "url", "headers"], path + ".transport");
+        const originalCommand = typeof transport?.command === "string" ? transport.command : "";
         if (transport) {
           for (const key of ["kind", "command", "cwd", "url"]) if (transport[key] !== undefined && typeof transport[key] !== "string") throw new Error("Invalid setup transport field");
           for (const key of ["command", "cwd"]) {
@@ -271,7 +274,7 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
         for (const key of ["trust", "approval", "trustedReadOnlyTools", "localOnlyEgress"]) {
           if (Object.hasOwn(rest, key)) { delete (rest as Record<string, unknown>)[key]; r.redacted.push(`mcp.servers[${id}].${key}`); }
         }
-        return r.value(rest, `mcp.servers[${id}]`, "", false);
+        return r.value(rest, `mcp.servers[${id}]`, "", false, originalCommand);
       }),
     };
   }
