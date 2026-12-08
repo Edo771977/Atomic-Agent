@@ -27,9 +27,10 @@ function fixture(answer: unknown = []) {
   const sync = vi.fn((_path: string, _language: string, _text: string): void => {});
   const checkRead = vi.fn(async (_tool: string, _args: Record<string, unknown>, _ctx: ToolContext, _target?: string): Promise<import("../../../../compressor/result-compressor.js").CompressedToolResult | null> => null);
   const protectedInputs = vi.fn(() => [protectedFile]);
+  const maskOutput = vi.fn((text: string) => text);
   const dispatch = createLspReadDispatch({ transport: { request, sync }, checkRead, protectedInputs,
-    readRoots: () => [root] });
-  return { dispatch, request, sync, checkRead, protectedInputs };
+    readRoots: () => [root], maskOutput });
+  return { dispatch, request, sync, checkRead, protectedInputs, maskOutput };
 }
 const input = (path: string, action = "definition") => ({ action, uri: uri(path), line: 0, character: 1, languageId: "typescript" });
 it("keeps distinct 64-bit file IDs distinct beyond Number precision", () => {
@@ -38,6 +39,47 @@ it("keeps distinct 64-bit file IDs distinct beyond Number precision", () => {
   expect(sameLspFileIdentity({ dev: 1n, ino }, { dev: 1n, ino: ino + 1n })).toBe(false);
   expect(sameLspFileIdentity({ dev: 1n, ino }, { dev: 2n, ino })).toBe(false);
   expect(sameLspFileIdentity({ dev: 1n, ino }, { dev: 1n, ino })).toBe(true);
+});
+it("masks outside diagnostic paths, drops unknown fields and accepts ordinary diagnostics", async () => {
+  const f = fixture({ kind: "full", items: [{ range, severity: 1, message: `error in \`${outside}\``, data: "PRIVATE_DATA" },
+    { range, severity: 2, message: "ordinary diagnostic" }] });
+  const answer = await f.dispatch(input(source, "diagnostics"), ctx);
+  expect(answer).toEqual({ kind: "diagnostics", diagnostics: [{ range, severity: 1, message: "[path]" },
+    { range, severity: 2, message: "ordinary diagnostic" }] });
+});
+it("masks a whole diagnostic with an unquoted outside path with spaces, and credentials before budgeting", async () => {
+  const f = fixture({ items: [{ range, message: `error ${outside}` }, { range, message: "HOST_SECRET ordinary" }] });
+  f.maskOutput.mockImplementation(text => text.replaceAll("HOST_SECRET", "[secret]"));
+  expect(await f.dispatch(input(source, "diagnostics"), ctx)).toEqual({ kind: "diagnostics", diagnostics: [
+    { range, message: "[path]" }, { range, message: "[secret] ordinary" }] });
+});
+it("rechecks diagnostic source scope after the pending response with an accepted control", async () => {
+  const f = fixture({ items: [{ range, message: "ordinary" }] });
+  f.request.mockImplementationOnce(async () => { f.checkRead.mockResolvedValue({ status: "error" } as never); return { items: [{ range, message: "withheld" }] }; });
+  await expect(f.dispatch(input(source, "diagnostics"), ctx)).rejects.toThrow(/refused/i);
+  f.checkRead.mockResolvedValue(null);
+  expect(await f.dispatch(input(source, "diagnostics"), ctx)).toMatchObject({ kind: "diagnostics", diagnostics: [{ message: "ordinary" }] });
+});
+it.each(["hover", "symbols", "diagnostics"])("caps complete UTF-8 output after masking: %s", async action => {
+  const text = "🧪".repeat(5000), diagnostic = { range, message: text, severity: 1 };
+  const answer = action === "hover" ? { contents: Array(100).fill(text) }
+    : action === "symbols" ? Array(2000).fill({ name: text, range }) : { kind: "full", items: Array(2000).fill(diagnostic) };
+  const f = fixture(answer);
+  const result = await f.dispatch(input(source, action), ctx);
+  expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThanOrEqual(65536);
+  expect(result).toHaveProperty("truncated", true);
+});
+it("settles in-flight cancellation without waiting for a transport that ignores the signal", async () => {
+  const f = fixture(); const controller = new AbortController();
+  let release!: (v: unknown) => void, entered!: () => void;
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  f.request.mockImplementationOnce(() => { entered(); return new Promise(resolve => { release = resolve; }); });
+  let outcome = "pending";
+  const done = f.dispatch(input(source), { ...ctx, signal: controller.signal }).then(() => { outcome = "resolved"; }, error => { outcome = String(error); });
+  await started; controller.abort(); await new Promise(resolve => setImmediate(resolve));
+  try { expect(outcome).toMatch(/cancel/i); }
+  finally { release([{ uri: uri(outside), range }]); await done; }
+  await f.dispatch(input(source), ctx); expect(f.sync).toHaveBeenCalledTimes(2);
 });
 
 it.each(["definition", "references", "hover", "symbols"])("accepts ordinary nested project with spaces: %s", async action => {
@@ -145,8 +187,9 @@ it("refuses a different descriptor identity after host admission while ordinary 
 it("uses only read LSP method names, bounded source and output, without writing the project", async () => {
   const f = fixture(Array.from({ length: 2100 }, () => ({ uri: uri(source), range })));
   const result = await f.dispatch(input(source, "references"), ctx);
-  expect(f.request.mock.calls[0]).toEqual(["textDocument/references", { textDocument: { uri: uri(source) }, position: { line: 0, character: 1 }, context: { includeDeclaration: true } }, 20_000]);
-  expect(result.kind === "hits" && result.hits.length).toBe(2000);
+  expect(f.request.mock.calls[0]).toEqual(["textDocument/references", { textDocument: { uri: uri(source) }, position: { line: 0, character: 1 }, context: { includeDeclaration: true } }, 20_000, ctx.signal]);
+  expect(result.kind === "hits" && result.hits.length).toBeGreaterThan(0);
+  expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThanOrEqual(65536);
   expect(f.sync.mock.calls[0]?.[2]).toBe("export const value = 42;\n");
   writeFileSync(source, "a".repeat(2 * 1024 * 1024 + 1));
   await expect(f.dispatch(input(source), ctx)).rejects.toThrow(/refused/i);
