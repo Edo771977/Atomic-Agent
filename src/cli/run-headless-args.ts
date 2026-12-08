@@ -20,6 +20,7 @@ export interface RunHeadlessArgs {
   prompt: string | null;
   promptFile: string | null;
   force: boolean;
+  ephemeral: boolean;
   allowedTools: string[];
   disallowedTools: string[];
 }
@@ -33,6 +34,7 @@ export function emptyHeadlessArgs(): RunHeadlessArgs {
     prompt: null,
     promptFile: null,
     force: false,
+    ephemeral: false,
     allowedTools: [],
     disallowedTools: [],
   };
@@ -69,6 +71,9 @@ export function readHeadlessFlag(
       if (list.length > 128) return { error: "too many tool patterns" };
       return i + 1;
     }
+    case "--ephemeral":
+      acc.ephemeral = true;
+      return i;
     case "--force":
       acc.force = true;
       return i;

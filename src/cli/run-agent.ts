@@ -137,6 +137,7 @@ const HELP =
     "  --working-dir <dir>  Alias for --cwd",
     "  --max-steps <n>      Hard step ceiling for one task (default: agent.task.maxSteps)",
     "  --no-approval        Force approval level 5: auto-approve every dangerous tool call",
+    "  --ephemeral          Private run: no memory/history; same lifecycle as --incognito",
     "  --incognito          Incognito chat: nothing is saved to memory, the chat is deleted when the run ends",
     "  --director <member>  Fusion director for this chat, one of llm.runMode.fusion.team.directors",
     "                       (\"<providerId>:<model>\"); default: the only one available, else the team's default",
@@ -375,6 +376,7 @@ export function parseRunArgs(
     if (autoApproveProject) return { error: "lesson status edits cannot be combined with --auto-approve-project" };
   }
   if (approve && session === null) return { error: "--approve needs --session <id>" };
+  if (headless.ephemeral) incognito = true;
   if (session !== null && incognito) return { error: "--session and --incognito cannot be combined" };
   const conflict = headlessArgsConflict(headless, incognito);
   if (conflict !== null) return { error: conflict };
@@ -1024,6 +1026,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     process.stderr.write(`${toolSelection.error}\n`);
     return 2;
   }
+  let promptConsumesStdin = parsed.promptFile === "-";
   if (parsed.promptFile !== null) {
     try {
       if (parsed.promptFile === "-") {
@@ -1034,6 +1037,16 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       if (parsed.prompt.trim().length === 0) throw new Error("the prompt file is empty");
     } catch (err) {
       process.stderr.write(`Cannot read prompt: ${err instanceof Error ? err.message : String(err)}\n`);
+      return 2;
+    }
+  }
+  if (parsed.prompt !== null && parsed.promptFile === null && process.stdin.isTTY !== true) {
+    try {
+      const context = await readRunPromptStdin(process.stdin);
+      promptConsumesStdin = true;
+      if (context.length > 0) parsed.prompt += `\n\n<stdin>\n${context}\n</stdin>`;
+    } catch (error) {
+      process.stderr.write(`Cannot read stdin context: ${error instanceof Error ? error.message : String(error)}\n`);
       return 2;
     }
   }
@@ -1134,7 +1147,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
             }
             try {
               answer =
-                stdinLines === null || parsed.promptFile === "-"
+                stdinLines === null || promptConsumesStdin
                   ? { approved: false, unavailable: true }
                   : await promptApproval(request, stdinLines, process.stdin.isTTY === true);
             } catch (err) {
@@ -1144,7 +1157,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
               );
               answer = { approved: false, unavailable: true };
             }
-            const promptStdinReason = answer.unavailable && parsed.promptFile === "-"
+            const promptStdinReason = answer.unavailable && promptConsumesStdin
               ? "stdin was used for the prompt (--prompt-file -); no approval input remains. " : "";
             if (promptStdinReason) process.stderr.write(`  approval unavailable: ${promptStdinReason}\n`);
             runtime.approvals.resolve({
@@ -1223,7 +1236,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       exitCode = step.kind === "updated" ? PROJECT_GATE_EXIT : 1;
       return exitCode;
     }
-    stdinLines = parsed.promptFile === "-" ? {
+    stdinLines = promptConsumesStdin ? {
       next: async () => null, peek: async () => null, close: () => {},
     } : createStdinLineQueue({
       input: process.stdin,

@@ -85,3 +85,11 @@ describe("#2001 restrictive tool list flags", () => {
     expect(parseRunArgs([flag, " , "])).toHaveProperty("error");
   });
 });
+
+
+it("#2001 ephemeral uses the private session contract and refuses every resume spelling", () => {
+  expect(parseRunArgs(["--ephemeral"])).toMatchObject({ ephemeral: true, incognito: true });
+  for (const flags of [["--resume", "s-fixture"], ["--continue"], ["--session", "s-fixture"]]) {
+    expect(parseRunArgs(["--ephemeral", ...flags])).toHaveProperty("error");
+  }
+});

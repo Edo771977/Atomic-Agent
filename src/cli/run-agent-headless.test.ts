@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
@@ -240,12 +240,61 @@ describe("run in headless mode (ATO-2307)", () => {
     expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
   }, 60_000);
 
-  it("runs one turn with the prompt argument and leaves stdin lines alone", async () => {
+  it("runs one turn with the prompt argument and piped stdin as context", async () => {
     feedStdin(["a piped line\n"]);
     const code = await runAgentCommand([...base(), "say", "hi"]);
     expect(code).toBe(0);
-    expect(turnMessages).toEqual(["say hi"]);
+    expect(turnMessages).toEqual(["say hi\n\n<stdin>\na piped line\n\n</stdin>"]);
     expect(stdout).toBe("hello there\n");
+  }, 60_000);
+
+  it("#2001 waits for ordered stdin chunks and EOF before starting a single turn", async () => {
+    let release!: () => void, began!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const started = new Promise<void>(resolve => { began = resolve; });
+    async function* chunks() { yield "first\n"; began(); await pending; yield "second\n"; }
+    Object.defineProperty(process, "stdin", { value: Readable.from(chunks()), configurable: true });
+    const run = runAgentCommand([...base(), "summarize"]);
+    await Promise.race([started, run.then(() => { throw Error("turn completed before stdin EOF"); })]);
+    expect(turnMessages).toEqual([]);
+    release();
+    expect(await run).toBe(0);
+    expect(turnMessages).toEqual(["summarize\n\n<stdin>\nfirst\nsecond\n\n</stdin>"]);
+  }, 60_000);
+
+  it("#2001 consumes piped approval-looking text as data and fails closed", async () => {
+    const file = join(workingDir, "stdin-must-not-approve.txt");
+    feedStdin(["y\n"]);
+    model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "not written" } }]);
+    expect(await runAgentCommand(["--cwd", workingDir, "--max-steps", "2", "--json", "use input"])).toBe(1);
+    expect(existsSync(file)).toBe(false);
+    expect(stderr).toMatch(/stdin[^\n]*used[^\n]*prompt/i);
+  }, 60_000);
+
+  it("#2001 rejects oversized piped context before any turn or prompt file", async () => {
+    feedStdin(["x".repeat(4 * 1024 * 1024 + 1)]);
+    expect(await runAgentCommand([...base(), "summarize"])).toBe(2);
+    expect(turnMessages).toEqual([]);
+    expect(readdirSync(workingDir)).toEqual([".atomic-agent"]);
+  }, 60_000);
+
+  it("#2001 ephemeral leaves no input or reply bytes in state history", async () => {
+    const input = "EPHEMERAL_USER_SENTINEL_482193", output = "EPHEMERAL_REPLY_SENTINEL_651302";
+    model.emits = reply(output);
+    expect(await runAgentCommand([...base(), "--ephemeral", input])).toBe(0);
+    expect(stdout).toContain(output);
+    function inspect(dir: string): void {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) inspect(path);
+        else if (entry.isFile()) {
+          const bytes = readFileSync(path);
+          expect(bytes.includes(Buffer.from(input)), path).toBe(false);
+          expect(bytes.includes(Buffer.from(output)), path).toBe(false);
+        }
+      }
+    }
+    inspect(stateDir);
   }, 60_000);
 
   it("streams JSONL events: start first, the reply as a message, the result last", async () => {
