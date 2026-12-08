@@ -124,6 +124,8 @@ export interface StartSessionPayload {
 }
 
 export interface SendMessagePayload {
+  /** Preserve this field when forwarding a runtime-generated project continuation. */
+  userMessageOrigin?: "runtime";
   sessionId: string;
   text: string;
   maxSteps?: number;

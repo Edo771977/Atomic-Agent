@@ -130,6 +130,9 @@ export class AgentLoop {
     this.deps.forgetDeclinedApprovals?.(session.id);
     this.deps.clearUntrustedContent?.(session.id);
     try {
+      if (options.userMessage !== undefined && this.deps.prepareUserInput) {
+        options = { ...options, userMessage: await this.deps.prepareUserInput(session, options) };
+      }
       return await trackProjectLessonExposure(() => this.runTurnInner(session, options));
     } finally {
       this.deps.compaction?.close(session.id);
