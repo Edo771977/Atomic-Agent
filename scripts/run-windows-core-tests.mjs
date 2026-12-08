@@ -18,6 +18,7 @@ export const externalCriticalFiles = [
   'src/tools/os/office/xlsx-tool.test.ts',
   // Night 7 path admission: native junctions and real 8.3 names.
   'src/sandbox/sandbox-cache-env.test.ts',
+  'src/sandbox/sandbox-cache-mount-proof.test.ts',
   'src/sandbox/workspace-root-guard.test.ts',
   'src/mentions/mention-kinds.test.ts',
   'src/llm/llama-core-record-security.test.ts',
@@ -142,6 +143,8 @@ export const externalCriticalFiles = [
   'src/http/http-launch-binding.test.ts',
   // W20.1: offered Telegram grants retain their live gate and channel ownership.
   'src/approval/fanout-security-matrix.test.ts',
+  'src/approval/turn-write-grants.test.ts',
+  'src/runtime/composition/runtime-turn-service.test.ts',
   'src/approval/pending-grant-context.test.ts',
   'src/approval/persona-consent-native.test.ts',
   'src/approval/persona-consent.test.ts',

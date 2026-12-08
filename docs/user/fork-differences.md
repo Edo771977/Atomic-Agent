@@ -329,6 +329,10 @@ Headless tool lists (#2001 wave 1) restrict CLI turns and Fusion workers through
 
 W22.1 / upstream #1840 is partial: a pure bounded signature/identity/replay verifier and untrusted-text framing are imported, with three separate source cherry-picks. The channel stays unregistered: no listener, credential reader, comment approvals, session dispatcher or automatic publication. Runtime activation and the Linear follow-ups remain held behind explicit integration gates. [Scope and provenance](../reviews/w221-linear-admission.md).
 
+## Turn-only workspace write grants
+
+The #1756 second slice supplies host-only workspace write grants bound to one runtime turn, with synchronous revocation and stale-decision checks at dispatch. No worker/child inheritance, persistent grant, frontend payload or persona consumer is added. [Approval contract](../../src/approval/README.md).
+
 ## WhatsApp channel
 
 The B5b WhatsApp Web channel (#1672) is deferred: Baileys/protobufjs add install hooks, inbound text is unframed, and auth/QR paths are outside the protected inventories. No dependency or runtime/turn-controller change is imported. [Evidence and reopening tests](../reviews/b5b-whatsapp.md).
@@ -518,6 +522,8 @@ B7a2 imports upstream #1715 PDF export. The TUI requires an explicit --confirm-i
 The B5c Twilio client (#1704) is deferred: it lacks mandatory per-call approval, offline and child credential refusal; encoded Basic authorization can escape through errors. Upstream provides no incoming-call or signature-verification slice in this commit. [Evidence and reopening tests](../reviews/b5c-twilio.md).
 
 ## OS sandbox for commands
+
+Cache mount proofs for #1827 audit the already restricted policy and name missing Linux/Bubblewrap or macOS/Seatbelt evidence as skips. Ordinary project/temp writes retain positive controls, including native Windows junction/8.3 paths. No new mount grant, MCP sandbox or runner cleanup is introduced. [Sandbox contract](../../src/sandbox/README.md).
 
 W6.2a partially imports #1827: workspace policy construction refuses home, its ancestors and filesystem roots after canonicalization, including native Windows junctions, mixed case and 8.3 spellings. Ordinary project folders remain accepted. Cache, mount, runner and verify follow-ups remain separate; MCP stays excluded by #475.
 

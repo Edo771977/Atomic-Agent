@@ -92,6 +92,8 @@ export type RuntimeTurnState = ReturnType<typeof prepareRuntimeTurnState>;
 type RuntimeTraces = ReturnType<typeof createRuntimeTraces>;
 
 export interface RuntimeTurnDependencies {
+  /** Host grant lifecycle; absent in narrow embedders means no turn write grant can be minted. */
+  turnWriteGrants?: import("../../approval/turn-write-grants.js").TurnWriteGrants;
   sessions: {
     sessionStore: Pick<SessionStore, "save" | "load" | "beginTurn" | "releaseTurn" | "finishTurn" | "checkpointTurn">
       & Partial<Pick<SessionStore, "loadHeadlessResume">>;
@@ -1257,7 +1259,11 @@ export function createRuntimeTurnService(
     const worker = readFusionWorkerMeta(session.metadata);
     if (worker) linkPrivacyVault(session.id, worker.parentSessionId);
     const release = pinPrivacyVault(session.id);
+    let closeWriteTurn: (() => void) | undefined;
     try {
+      if (!worker && runOptions?.origin !== "fusion" && runOptions?.origin !== "subagent") {
+        closeWriteTurn = deps.turnWriteGrants?.begin(session.id, session.workingDir, runOptions?.signal);
+      }
       return await withPrivacyShieldTurn(session.id, () =>
         inSessionPolicy(session, () => {
           const run = () => executeTurnInPolicy(session, userMessage, runOptions);
@@ -1272,6 +1278,7 @@ export function createRuntimeTurnService(
           });
         }));
     } finally {
+      closeWriteTurn?.();
       if (worker) unlinkPrivacyVault(session.id);
       release();
     }

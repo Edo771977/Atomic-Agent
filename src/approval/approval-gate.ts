@@ -1,3 +1,4 @@
+import { TurnWriteGrants } from "./turn-write-grants.js";
 import { approvalActors } from "./approval-actors.js";
 import { FanoutScopeRegistry, isInside } from "./fanout-scope.js";
 import { ReadScopeGrants } from "./read-scope-grants.js";
@@ -201,7 +202,7 @@ export interface ApprovalRequest {
  * category the prompt was not about. `always` saves an allow rule built
  * from the pending request (`buildAlwaysRule`) in the rules store.
  */
-export type ApprovalGrantScope = "category" | "shape" | "always";
+export type ApprovalGrantScope = "category" | "shape" | "always" | "turn";
 
 /** See `ApprovalDecision.pinnedExec`. */
 export interface PinnedExec {
@@ -417,6 +418,9 @@ interface PendingEntry {
  * (see `request` / `resolve`).
  */
 export class ApprovalGate {
+  readonly turnWrites = new TurnWriteGrants();
+  private readonly turnWriteDecisions = new WeakMap<ApprovalDecision, () => boolean>();
+  isDecisionCurrent(decision: ApprovalDecision): boolean { return this.turnWriteDecisions.get(decision)?.() ?? true; }
   private readonly pending = new Map<string, PendingEntry>();
   /** Read-only prompt guards are retired when the operator clears session grants. */
   private pendingGrantContexts = new WeakMap<PendingEntry, object>();
@@ -755,6 +759,7 @@ export class ApprovalGate {
    * worker's links to its parent (`followDeclined`, `followTaint`), go with them.
    */
   clearSessionGrants(sessionId?: string): void {
+    this.turnWrites.revoke(sessionId);
     if (sessionId === undefined) this.pendingGrantContexts = new WeakMap();
     else for (const entry of this.pending.values()) {
       if (entry.request.sessionId === sessionId) this.pendingGrantContexts.delete(entry);
@@ -811,6 +816,7 @@ export class ApprovalGate {
     params: Omit<ApprovalRequest, "approvalId"> & { approvalId?: string },
     { signal, requireExplicitDecision }: { signal?: AbortSignal; requireExplicitDecision?: boolean } = {},
   ): Promise<ApprovalDecision> {
+    this.turnWrites.observeSignal(params.sessionId, signal);
     requireExplicitDecision ||= params.askEveryLevel === true;
     const approvalId = params.approvalId ?? randomUUID();
     const workdir = params.workdir ?? currentApprovalWorkdir();
@@ -823,6 +829,7 @@ export class ApprovalGate {
     const sameTurn = actors?.sessionId === params.sessionId ? actors : undefined;
     const request: ApprovalRequest = {
       ...params,
+      ...(params.targetPaths ? { targetPaths: [...params.targetPaths] } : {}),
       ...(sameTurn?.requestedByToken ? { requestedByToken: sameTurn.requestedByToken } : {}),
       ...(sameTurn?.steeredByTokens.size ? { steeredByTokens: [...sameTurn.steeredByTokens] } : {}),
       approvalId,
@@ -884,7 +891,12 @@ export class ApprovalGate {
       if (!isAutoApprovedAt(this.level, request.category)) {
         recordAutoApproval("grant", request.category, auto.replace(/^auto-approved \((.*)\)$/, "$1"));
       }
-      return Promise.resolve({ approvalId, approved: true, reason: auto });
+      const decision = { approvalId, approved: true, reason: auto };
+      if (auto === "auto-approved (turn write grant)") {
+        const valid = this.turnWrites.receipt(request);
+        this.turnWriteDecisions.set(decision, () => valid() && (!this.taintReview() || this.taintSourcesOf(request.sessionId).length === 0));
+      }
+      return Promise.resolve(decision);
     }
     if (!requireExplicitDecision && rule?.decision === "allow") {
       recordAutoApproval(
@@ -1114,6 +1126,7 @@ export class ApprovalGate {
       return `auto-approved (level ${this.level})`;
     }
     if (!isGrantableCategory(request.category)) return null;
+    if (this.policiesBySession.get(request.sessionId)?.onPrompt !== "refuse" && this.turnWrites.covers(request) && (!this.taintReview() || this.taintSourcesOf(request.sessionId).length === 0)) return "auto-approved (turn write grant)";
     const grants = this.grantsBySession.get(request.sessionId);
     if (!grants) return null;
     // A browser submit / off-site grant covers the one site it was made
@@ -1426,7 +1439,11 @@ export class ApprovalGate {
       at: Date.now(),
     });
     if (decision.approved && decision.grant) {
-      this.recordGrant(entry.request, decision.grant);
+      if (decision.grant === "turn") {
+        if (decision.automatic !== true && this.policiesBySession.get(entry.request.sessionId)?.onPrompt !== "refuse" && this.turnWrites.grant(entry.request)) {
+          this.turnWriteDecisions.set(decision, this.turnWrites.receipt(entry.request));
+        }
+      } else this.recordGrant(entry.request, decision.grant);
     }
     if (decision.approved && decision.automatic !== true) {
       this.recordVerifyPageTurnGrant(entry.request);

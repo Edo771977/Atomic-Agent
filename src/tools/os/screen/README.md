@@ -1,0 +1,10 @@
+# Screen contracts
+
+Status: current
+Owner: src/tools/os/screen/
+
+Existing screen tools and platform restrictions are described in the [OS tools guide](../README.md#screen-control-macos). The #1680 first slice adds only `screen-element-contract.ts`: a bounded, versioned data snapshot tied to an exact session, app and window generation. Element paths have at most 14 indices, lists at most 200 elements and JSON at most 64 KiB. Frames permit negative multi-monitor coordinates; malformed fields are refused. Sensitive/password-role values are omitted. Returned data is immutable and untrusted; matching owner strings do not prove OS provenance or authorize any action.
+
+`SCREEN_ELEMENTS_CAPABILITY` stays unavailable on every platform. There is no backend, permission probe, accessibility call, input synthesis, registration, cache, renderer or runtime consumer in this slice. Future actions require fresh OS ownership, protected-app, consent and scope checks; this contract cannot substitute for them. The scenario contract is proposed with it in the same PR.
+
+Checks: `npx vitest run src/tools/os/screen src/prompt`; `npm run lint`; `npm run imports:check`; `npm run typecheck:tests`; `npm run docs:check`.
