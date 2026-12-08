@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { nativeShortPath } from "../../test/helpers/windows-short-path.js";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -84,7 +84,7 @@ it("pins the canonical workspace before waiting and refuses a retargeted root",a
   expect(f.gate.turnWrites.covers(changed)).toBe(false);close();
 });
 it.runIf(process.platform==="win32")("uses real Windows 8.3 and case aliases for an ordinary accepted write",async()=>{
-  const short=execFileSync("C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",["-NoProfile","-NonInteractive","-Command",`$f=New-Object -ComObject Scripting.FileSystemObject; $f.GetFolder('${root.replaceAll("'","''")}').ShortPath`],{encoding:"utf8"}).trim();expect(short).toMatch(/~/);
+  const short=nativeShortPath(root);expect(short).toMatch(/~/);
   const f=await granted();expect(f.gate.turnWrites.covers(request(join(short.toUpperCase(),"FILE WITH SPACES.TXT")))).toBe(true);f.close();
 });
 
