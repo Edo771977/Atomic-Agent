@@ -57,7 +57,7 @@ vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
           if (model.hideBeforeTurn) runtime.sessionStore.save({ ...args[0], metadata: { ...args[0].metadata, private: true } });
           turnSessions.push(args[0].id);
           turnMessages.push(args[1]);
-          for (const call of injectedCalls) args[2]?.eventHook?.({type:"llm_event",event:{type:"tool_call_parsed",call,batchIndex:0}});
+          for (const call of injectedCalls) args[2]?.eventHook?.({type:"llm_event",event:{type:"tool_call_parsed",call,batchIndex:0,batchSize:1}});
           const result = await runTurn(...args);
           if (model.outputAfterTurn !== null) writeFileSync(model.outputAfterTurn, "created during turn");
           // Inference overrides bypass runtime metering; inject the explicit host receipt for this seam test.
