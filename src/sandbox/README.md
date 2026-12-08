@@ -43,6 +43,10 @@ On Linux, Safe Mode starts an asynchronous read of the system trees during runti
 
 For activation, one-time network consent and service verification limits, see the [user guide](../../docs/user/os-sandbox.md).
 
+Shell, verification and sandboxed Git use `prepareOsSandboxEnv` with the effective cwd and the same cache policy. Linux caches live in Bubblewrap's private `/tmp`; destroying the namespace removes them without deleting any similarly named host directory. Seatbelt commands receive a fresh host-created cache lease through the authenticated runner payload, separate from environment variables. After verified whole-tree completion the runner removes only that lease, comparing the native directory's full-width device/inode identity. Directory replacements and links refuse cleanup; explicit project/user caches are never cleanup targets. Sandbox-off executions create no lease. Sandboxed Git now uses the same attested spawn seam as shell and verification.
+
+A forced runner kill or unavailable process census cannot prove that descendants stopped using a host cache. Such a lease is retained rather than deleting an unverified directory; this slice adds no background scavenger. Native Linux namespace isolation requires the dedicated Bubblewrap job. The lifecycle tests separately cover real descendant completion without requiring namespace privileges. Simulated Darwin selection on Windows/Linux verifies the lease protocol, not the Seatbelt backend.
+
 Checks: `npx vitest run src/sandbox` when tests are present; `npm run lint`; `npm run docs:check`.
 
 Stdio MCP servers do not use this wrapper yet. Upstream #1630 remains deferred until the server process has enforced host egress and fork state/trust protections. The macOS Seatbelt backend above remains part of main. [B6b review](../../docs/reviews/b6b-mcp-sandbox.md).

@@ -9,6 +9,8 @@ Each authorized spec carries a separate host-only execution context into `runVer
 
 ## Entry points
 
+Sandboxed command/service launches share the shell runner's private-cache policy. The effective verification cwd controls project cache configuration; a host cache lease is carried separately from child env and removed by the runner after verified descendant completion. Linux private caches disappear with the Bubblewrap namespace. [Lifecycle and limits](../../sandbox/README.md).
+
 - [verify-run-args.ts](verify-run-args.ts): argument parsing and bounds; errors name the field.
 - [run-verify.ts](run-verify.ts): `runVerify` / `runChecks` and the `VerifyRunResult` shape.
 - [verify-authorization.ts](verify-authorization.ts): the approval plan, shared by the tool and contract checks; only declared fields pass.

@@ -35,7 +35,7 @@ it("shell, verify and Git carry the same owned cache policy with effective neste
     Object.defineProperty(process, "platform", { ...platform, value: "darwin" });
     const tool = buildOsShellTool({ approvals: gate, approvalRequired: true, sandbox: () => ({ mode: "workspace", network: false }) });
     await expect(tool.run({ cmd: "echo", args: ["inert"], cwd }, { workingDir: root, sessionId: "cache-policy", stepIndex: 0, signal: new AbortController().signal })).rejects.toBe(sentinel);
-    expect(() => spawnVerifyProcess("echo", ["inert"], { cwd, workspaceRoot: root })).toThrow(sentinel);
+    expect(() => spawnVerifyProcess("echo", ["inert"], { cwd, workspaceRoot: root, network: false, timeoutMs: 1000 })).toThrow(sentinel);
     const { prepareSandboxGit } = await import("./sandbox-git.js");
     const git = prepareSandboxGit(["status"], cwd, {}); captured.push(git); leases.push(git.privateCache!);
     expect(captured).toHaveLength(3);
@@ -47,7 +47,7 @@ it("shell, verify and Git carry the same owned cache policy with effective neste
     }
     expect(new Set(leases.map(lease => lease.path)).size).toBe(3);
     vi.stubEnv("ATOMIC_AGENT_SANDBOX", "off");
-    expect(() => spawnVerifyProcess("echo", ["inert"], { cwd, workspaceRoot: root })).toThrow(sentinel);
+    expect(() => spawnVerifyProcess("echo", ["inert"], { cwd, workspaceRoot: root, network: false, timeoutMs: 1000 })).toThrow(sentinel);
     expect(captured.at(-1)!.privateCache).toBeUndefined();
     expect(prepareSandboxGit(["status"], cwd, {})).not.toHaveProperty("privateCache");
   } finally { Object.defineProperty(process, "platform", platform); }
