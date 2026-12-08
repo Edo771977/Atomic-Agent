@@ -1,6 +1,6 @@
 import { loadOutputSchema, settleStructuredAnswer, type OutputSchema } from "./run-output-schema.js";
 import { buildRunToolFilter, unmatchedToolPatterns } from "./run-tool-filter.js";
-import { readRunPromptFile, readRunPromptStdin } from "./run-prompt-input.js";
+import { readRunPromptFile, readRunPromptStdin, readRunStdinContext } from "./run-prompt-input.js";
 import { validateExportFile, writeExportFile } from "../session/chat-export-file.js";
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
 import { createRunOutputSafety, createRunTokenAccounting } from "./run-output-safety.js";
@@ -126,7 +126,7 @@ const HELP =
     "  atomic-agent run [options]           interactive: one message per line",
     '  echo "<goal>" | atomic-agent run     one-shot: answer on stdout, logs on stderr',
     "                                       (each piped line is a separate turn)",
-    '  atomic-agent run [options] "<goal>"  one turn; piped stdin adds context, terminal input answers approvals',
+    '  atomic-agent run [options] "<goal>"  one turn; stdin only answers approvals',
     "",
     "Options:",
     "  --force             Allow -o / --output-last-message to replace an existing file",
@@ -142,6 +142,7 @@ const HELP =
     "  --no-approval        Force approval level 5: auto-approve every dangerous tool call",
     "  --output-schema <file|json>  Validate final JSON; mismatch exits 3 without publishing -o",
     "                       Schema files are regular files inside --cwd; no automatic repair call",
+    "  --stdin-context      Append up to 64 KiB of UTF-8 stdin to the prompt; consumes approval input",
     "  --ephemeral          Private run: no memory/history; same lifecycle as --incognito",
     "  --incognito          Incognito chat: nothing is saved to memory, the chat is deleted when the run ends",
     "  --director <member>  Fusion director for this chat, one of llm.runMode.fusion.team.directors",
@@ -382,7 +383,7 @@ export function parseRunArgs(
   }
   if (approve && session === null) return { error: "--approve needs --session <id>" };
   if (headless.ephemeral) incognito = true;
-  if (session !== null && incognito) return { error: "--session and --incognito cannot be combined" };
+  if (session !== null && incognito) return { error: `--session and ${headless.ephemeral ? "--ephemeral" : "--incognito"} cannot be combined` };
   const conflict = headlessArgsConflict(headless, incognito);
   if (conflict !== null) return { error: conflict };
   if (session !== null && headless.resume !== null) return { error: "--session cannot be combined with --resume or --continue" };
@@ -742,7 +743,7 @@ interface ChatLoopOptions {
   lines: StdinLineQueue;
   /** Whether turns are offered `ask_user` (`cliShowsQuestions`). */
   questions: boolean;
-  /** The prompt argument (ATO-2307): one turn; piped stdin has already been folded into its context. */
+  /** The prompt argument (ATO-2307): one turn; stdin is reserved for approvals unless context was explicitly requested. */
   prompt?: string;
   publicResume?: boolean;
   /** Restriction only; ordinary policy, approval and worker ceilings still apply. */
@@ -1054,11 +1055,11 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       return 2;
     }
   }
-  if (parsed.prompt !== null && parsed.promptFile === null && process.stdin.isTTY !== true) {
+  if (parsed.stdinContext) {
     try {
-      const context = await readRunPromptStdin(process.stdin);
+      const context = await readRunStdinContext(process.stdin);
       promptConsumesStdin = true;
-      if (context.length > 0) parsed.prompt += `\n\n<stdin>\n${context}\n</stdin>`;
+      if (context.length > 0) parsed.prompt += `\n\n<stdin>\n${context.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}\n</stdin>`;
     } catch (error) {
       process.stderr.write(`Cannot read stdin context: ${error instanceof Error ? error.message : String(error)}\n`);
       return 2;
@@ -1184,7 +1185,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
               answer = { approved: false, unavailable: true };
             }
             const promptStdinReason = answer.unavailable && promptConsumesStdin
-              ? "stdin was used for the prompt (--prompt-file -); no approval input remains. " : "";
+              ? "stdin was used for the prompt (--prompt-file - or --stdin-context); no approval input remains. " : "";
             if (promptStdinReason) process.stderr.write(`  approval unavailable: ${promptStdinReason}\n`);
             runtime.approvals.resolve({
               approvalId: request.approvalId,

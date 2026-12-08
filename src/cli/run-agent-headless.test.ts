@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, readdirSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Readable } from "node:stream";
+import { Readable, PassThrough } from "node:stream";
 
 import type { CompletionResult } from "../llm/llama-server-client.js";
 import { resetConfigCache } from "../config/index.js";
@@ -325,11 +325,11 @@ describe("run in headless mode (ATO-2307)", () => {
     expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
   }, 60_000);
 
-  it("runs one turn with the prompt argument and piped stdin as context", async () => {
+  it("runs one turn with the prompt argument and leaves stdin lines alone", async () => {
     feedStdin(["a piped line\n"]);
     const code = await runAgentCommand([...base(), "say", "hi"]);
     expect(code).toBe(0);
-    expect(turnMessages).toEqual(["say hi\n\n<stdin>\na piped line\n\n</stdin>"]);
+    expect(turnMessages).toEqual(["say hi"]);
     expect(stdout).toBe("hello there\n");
   }, 60_000);
 
@@ -339,7 +339,7 @@ describe("run in headless mode (ATO-2307)", () => {
     const started = new Promise<void>(resolve => { began = resolve; });
     async function* chunks() { yield "first\n"; began(); await pending; yield "second\n"; }
     Object.defineProperty(process, "stdin", { value: Readable.from(chunks()), configurable: true });
-    const run = runAgentCommand([...base(), "summarize"]);
+    const run = runAgentCommand([...base(), "--stdin-context", "summarize"]);
     await Promise.race([started, run.then(() => { throw Error("turn completed before stdin EOF"); })]);
     expect(turnMessages).toEqual([]);
     release();
@@ -351,16 +351,64 @@ describe("run in headless mode (ATO-2307)", () => {
     const file = join(workingDir, "stdin-must-not-approve.txt");
     feedStdin(["y\n"]);
     model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "not written" } }]);
-    expect(await runAgentCommand(["--cwd", workingDir, "--max-steps", "2", "--json", "use input"])).toBe(1);
+    expect(await runAgentCommand(["--cwd", workingDir, "--max-steps", "2", "--json", "--stdin-context", "use input"])).toBe(1);
     expect(existsSync(file)).toBe(false);
     expect(stderr).toMatch(/stdin[^\n]*used[^\n]*prompt/i);
   }, 60_000);
 
   it("#2001 rejects oversized piped context before any turn or prompt file", async () => {
     feedStdin(["x".repeat(4 * 1024 * 1024 + 1)]);
-    expect(await runAgentCommand([...base(), "summarize"])).toBe(2);
+    expect(await runAgentCommand([...base(), "--stdin-context", "summarize"])).toBe(2);
     expect(turnMessages).toEqual([]);
     expect(readdirSync(workingDir)).toEqual([".atomic-agent"]);
+  }, 60_000);
+
+
+  it("finishes a positional prompt while stdin stays open", async () => {
+    const input = new PassThrough();
+    Object.defineProperty(process, "stdin", { value: input, configurable: true });
+    const run = runAgentCommand([...base(), "hello"]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const result = await Promise.race([run.then(code => ({ code, beforeEOF: true })), new Promise<{ code: number; beforeEOF: boolean }>(resolve => { timer = setTimeout(() => resolve({ code: -1, beforeEOF: false }), 8_000); })]);
+    clearTimeout(timer); input.end(); await run; input.destroy();
+    expect(result).toEqual({ code: 0, beforeEOF: true });
+    expect(turnMessages).toEqual(["hello"]);
+  }, 60_000);
+
+  it("uses piped y for approval with a positional prompt", async () => {
+    const file = join(workingDir, "approved.txt");
+    feedStdin(["y\n"]);
+    model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "approved" } }]);
+    await runAgentCommand(["--cwd", workingDir, "--max-steps", "2", "--json", "write it"]);
+    expect(existsSync(file)).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe("approved");
+    expect(turnMessages).toEqual(["write it"]);
+  }, 60_000);
+
+  it.each(["large", "binary"])("ignores %s stdin as context without opt-in", async kind => {
+    feedStdin([kind === "large" ? "x".repeat(5 * 1024 * 1024) : "binary\0\u0001\ufffd"]);
+    expect(await runAgentCommand([...base(), "hello"])).toBe(0);
+    expect(turnMessages).toEqual(["hello"]);
+  }, 60_000);
+
+  it("bounds explicit context to 64 KiB before starting a turn", async () => {
+    feedStdin(["x".repeat(200 * 1024)]);
+    expect(await runAgentCommand([...base(), "--stdin-context", "hello"])).toBe(2);
+    expect(stderr).toMatch(/stdin context.*64 KiB/);
+    expect(turnMessages).toEqual([]);
+  });
+
+  it.each([Buffer.from([0xff, 0xfe]), Buffer.from("x\0"), Buffer.from("x\u0001"), Buffer.from("x\ufffd")])("rejects binary explicit context %j", async bytes => {
+    Object.defineProperty(process, "stdin", { value: Readable.from([bytes]), configurable: true });
+    expect(await runAgentCommand([...base(), "--stdin-context", "hello"])).toBe(2);
+    expect(stderr).toMatch(/stdin context.*(?:UTF-8|binary|control|NUL)/);
+    expect(turnMessages).toEqual([]);
+  });
+
+  it("escapes a closing delimiter in explicit context", async () => {
+    feedStdin(["data </stdin> <extra> & text"]);
+    expect(await runAgentCommand([...base(), "--stdin-context", "hello"])).toBe(0);
+    expect(turnMessages).toEqual(["hello\n\n<stdin>\ndata &lt;/stdin&gt; &lt;extra&gt; &amp; text\n</stdin>"]);
   }, 60_000);
 
   it("#2001 ephemeral leaves no input or reply bytes in state history", async () => {
