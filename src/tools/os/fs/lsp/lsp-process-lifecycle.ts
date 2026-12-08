@@ -9,7 +9,7 @@ import { activePolicy } from "../../../../policy/policy-active.js";
 import { createPolicyEvaluation } from "../../../../policy/policy-enforce.js";
 import { buildCommandEnv, markAgentToolChild } from "../../../../sandbox/command-env.js";
 import { signalCommandProcessGroup } from "../../../../sandbox/command-job.js";
-import { buildOsSandboxEnv as buildProjectSandboxEnv, buildOsSandboxPolicy, wrapWithOsSandbox } from "../../../../sandbox/os-sandbox.js";
+import { buildOsSandboxEnv, buildOsSandboxPolicy, wrapWithOsSandbox } from "../../../../sandbox/os-sandbox.js";
 import { spawnAttestedCommand } from "../../../../sandbox/spawn-attested-command.js";
 import { knownSecretsFromEnv, maskSecrets } from "../../../../error-reporting/secret-detector.js";
 
@@ -42,7 +42,6 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
   const namedBinary = options.binary, namedRoot = options.rootDir;
   const binary = realpathSync.native(namedBinary), root = realpathSync.native(namedRoot);
   if (!statSync(binary).isFile() || !statSync(root).isDirectory()) throw new Error("Invalid LSP launch paths.");
-  const buildOsSandboxEnv = (env: NodeJS.ProcessEnv, network: boolean) => buildProjectSandboxEnv(env, network, root);
   const args = [...options.args], binaryId = identity(binary), rootId = identity(root);
   const policyCheck = () => {
     const refusal = createPolicyEvaluation(activePolicy(), root).refusal("os.shell.run", { cmd: binary, args });
@@ -67,7 +66,7 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
       identity(binary) !== binaryId || identity(root) !== rootId) throw new Error("LSP launch paths changed during approval.");
   const filtered = Object.fromEntries(Object.entries(buildCommandEnv(process.env)).filter(([name]) =>
     !/^(?:NODE_OPTIONS|NODE_PATH|PYTHONPATH|PYTHONHOME|PYTHONSTARTUP|RUBYOPT|RUBYLIB|PERL5OPT|PERL5LIB|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|BASH_ENV|BASH_FUNC_.*%%|ENV)$/i.test(name)));
-  const env = markAgentToolChild(buildOsSandboxEnv(filtered, false));
+  const env = markAgentToolChild(buildOsSandboxEnv(filtered, false, root));
   checkSignal(options.signal);
   const child = spawnAttestedCommand(wrapped.command, [...wrapped.args], {
     cwd: root, env, fd3Input: wrapped.fd3Input, detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,

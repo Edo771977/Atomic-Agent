@@ -38,18 +38,6 @@ function start(extra: { signal?: AbortSignal; onApproval?: (request: ApprovalReq
   return startIsolatedLspProcess({ binary, args: extra.args ?? ["--stdio"], rootDir: dir, sessionId: "lsp-owner", approvals,
     signal: extra.signal ?? new AbortController().signal });
 }
-it("preserves npmrc cache settings from the LSP project root", async () => {
-  writeFileSync(join(dir, ".npmrc"), "cache=./offline-cache\ncache-dir=./offline-pnpm-cache\n");
-  vi.stubEnv("npm_config_cache", undefined); vi.stubEnv("NPM_CONFIG_CACHE", undefined);
-  vi.stubEnv("npm_config_cache_dir", undefined); vi.stubEnv("NPM_CONFIG_CACHE_DIR", undefined);
-  const handle = await start();
-  try {
-    const env = vi.mocked(spawnAttestedCommand).mock.calls[0]![2].env!;
-    expect(env).not.toHaveProperty("npm_config_cache");
-    expect(env).not.toHaveProperty("npm_config_cache_dir");
-  } finally { handle.stop(); }
-});
-
 const deny = () => mergePolicySources([{ status: { kind: "system", location: "fixture", state: "loaded" }, file: parsePolicyFile({ rules: [{ action: "shell", resource: "*", effect: "deny" }] }) }]);
 it("requires an explicit binary decision even at level 5 and strips secrets/loader hooks", async () => {
   vi.stubEnv("OPENAI_API_KEY", "LSP_PRIVATE_KEY_SENTINEL"); vi.stubEnv("NODE_OPTIONS", "--require unsafe");
@@ -113,6 +101,18 @@ it("spawn failure rejects and leaves no process exit listener", async () => {
   vi.mocked(spawnAttestedCommand).mockImplementation(() => { queueMicrotask(() => child.emit("error", Error("fixture start failure"))); return child as never; });
   await expect(start()).rejects.toThrow(/start failure/);
   expect(process.listenerCount("exit")).toBe(before);
+});
+
+it("preserves npmrc cache settings from the LSP project root", async () => {
+  writeFileSync(join(dir, ".npmrc"), "cache=./offline-cache\ncache-dir=./offline-pnpm-cache\n");
+  vi.stubEnv("npm_config_cache", undefined); vi.stubEnv("NPM_CONFIG_CACHE", undefined);
+  vi.stubEnv("npm_config_cache_dir", undefined); vi.stubEnv("NPM_CONFIG_CACHE_DIR", undefined);
+  const handle = await start();
+  try {
+    const env = vi.mocked(spawnAttestedCommand).mock.calls[0]![2].env!;
+    expect(env).not.toHaveProperty("npm_config_cache");
+    expect(env).not.toHaveProperty("npm_config_cache_dir");
+  } finally { handle.stop(); }
 });
 
 it("strips Java options, language search paths, startup files and exported shell functions", async () => {
