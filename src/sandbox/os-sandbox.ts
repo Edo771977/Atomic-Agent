@@ -41,13 +41,13 @@ export function readOsSandboxSettings(
 }
 
 /** Prepare the wrapper environment before the kernel has installed confinement. */
-export function buildOsSandboxEnv(env: NodeJS.ProcessEnv, network = false): NodeJS.ProcessEnv {
+export function buildOsSandboxEnv(env: NodeJS.ProcessEnv, network = false, cwd = process.cwd()): NodeJS.ProcessEnv {
   const commandEnv = network ? env : withoutLocalSocketEnv(env);
   const safe = Object.fromEntries(Object.entries(commandEnv).filter(([key]) =>
     !/^(?:LD_|DYLD_|_RLD_)|^(?:GLIBC_TUNABLES|GCONV_PATH|LOCPATH|NLSPATH|GIO_EXTRA_MODULES|GIO_MODULE_DIR|SSH_AUTH_SOCK|DOCKER_HOST|DBUS_SESSION_BUS_ADDRESS|DISPLAY|XAUTHORITY|WAYLAND_DISPLAY|TMUX|XDG_RUNTIME_DIR)$/.test(key)));
   const temp = process.platform === "linux" ? "/tmp" : tmpdir();
   const cache = join(temp, `atomic-agent-tool-cache-${randomUUID()}`);
-  return withSandboxCacheEnv({ ...safe, GIT_CONFIG_GLOBAL: "/dev/null", GIT_OPTIONAL_LOCKS: "0", TMPDIR: temp }, cache);
+  return withSandboxCacheEnv({ ...safe, GIT_CONFIG_GLOBAL: "/dev/null", GIT_OPTIONAL_LOCKS: "0", TMPDIR: temp }, cache, homedir(), cwd);
 }
 
 export interface OsSandboxPolicy {
