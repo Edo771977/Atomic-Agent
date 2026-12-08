@@ -41,6 +41,7 @@ export const externalCriticalFiles = [
   'src/tools/os/fs/lsp/lsp-process-lifecycle.test.ts',
   'src/tools/os/fs/lsp/lsp-read-dispatch.test.ts',
   'src/tools/os/fs/lsp/lsp-read-text-regression.test.ts',
+  'src/tools/os/fs/lsp/lsp-diagnostic-text-regression.test.ts',
   'src/tools/os/git/git-network-barrier.test.ts',
   'src/tools/os/git/git-local-scope.test.ts',
   'src/tools/os/git/git-local-scale.test.ts',
