@@ -26,6 +26,7 @@ describe("Telegram project gate", () => {
   let dir: string;
   let view: ProjectGateView | undefined;
   let messages: string[];
+  let origins: Array<string | undefined>;
   let decisions: ProjectDecision[];
   let backlogDecisions: Array<{ sessionId: string; decision: ProjectBacklogDecision }>;
   let sent: string[];
@@ -37,7 +38,7 @@ describe("Telegram project gate", () => {
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "atomic-tg-project-"));
     view = undefined;
-    messages = [];
+    messages = []; origins = [];
     decisions = [];
     backlogDecisions = [];
     sent = [];
@@ -57,8 +58,9 @@ describe("Telegram project gate", () => {
         liveProjectTurn: () => liveProjectTurn,
       },
       turnController: { isBusy: () => false },
-      runTurn: async (session: SessionState, text: string, opts?: { eventHook?: (e: AgentLoopEvent) => void }) => {
+      runTurn: async (session: SessionState, text: string, opts?: { userMessageOrigin?: string; eventHook?: (e: AgentLoopEvent) => void }) => {
         messages.push(text);
+        origins.push(opts?.userMessageOrigin);
         if (text === "propose a lesson") {
           opts?.eventHook?.({ type: "llm_event", event: {
             type: "tool_call_executed", batchIndex: 0, batchSize: 1,
@@ -121,6 +123,7 @@ describe("Telegram project gate", () => {
     await say("/plan approve 3");
     expect(decisions).toEqual([{ gate: { kind: "plan" }, version: 3, verdict: "approve" }]);
     expect(sent).toContain("Approved the plan (version 3): 2 tasks, $0.12 (+1 unpriced), ~1m30s.");
+    expect(origins).toEqual([undefined, "runtime"]);
     expect(messages).toEqual(["build a puzzle game", 'I approved. Continue with milestone "Base".']);
   });
 

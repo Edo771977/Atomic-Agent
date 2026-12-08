@@ -23,6 +23,7 @@ const project = vi.hoisted(() => ({
   after: undefined as ProjectGateView | undefined,
   decisions: [] as ProjectDecision[],
   messages: [] as string[],
+  origins: [] as Array<"human" | "runtime" | undefined>,
   /** The project each turn ran with (`session.project` passed to runTurn). */
   turnProjects: [] as unknown[],
   /** What a refused decision answers (default: over today's limit). */
@@ -58,6 +59,7 @@ vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
         shutdown: () => (project.hangShutdown ? new Promise<void>(() => {}) : realShutdown()),
         runTurn: async (...args: Parameters<typeof runTurn>) => {
           project.messages.push(args[1]);
+          project.origins.push(args[2]?.userMessageOrigin);
           project.turnProjects.push(args[0].project);
           const result = await runTurn(...args);
           if (project.openAfterTurn.length > 0) project.view = project.openAfterTurn.shift();
@@ -148,6 +150,7 @@ describe("run at a fusion project gate", () => {
     stderr = "";
     project.after = running;
     project.messages = [];
+    project.origins = [];
     feed([]);
     expect(await runAgentCommand(["--cwd", workingDir, "--no-approval", "--session", id, "--approve"])).toBe(3);
     expect(project.decisions).toEqual([]);
@@ -177,12 +180,14 @@ describe("run at a fusion project gate", () => {
     stderr = "";
     project.after = running;
     project.messages = [];
+    project.origins = [];
     project.turnProjects = [];
     feed([]);
     const code = await runAgentCommand(["--cwd", workingDir, "--no-approval", "--session", id, "--approve", "3"]);
     expect(code).toBe(0);
     expect(project.decisions).toEqual([{ gate: { kind: "plan" }, version: 3, verdict: "approve" }]);
     expect(stderr).toContain("project: approved the plan (version 3)");
+    expect(project.origins.at(-1)).toBe("runtime");
     expect(project.messages).toEqual(['I approved. Continue with milestone "Base".']);
     // The continuing turn runs on the decided project, so its save keeps
     // the approval instead of writing the chat's older copy back.
@@ -210,6 +215,7 @@ describe("run at a fusion project gate", () => {
     project.after = { ...planGate, version: 4, decisions: [{ ...d1, status: "deferred" }, { ...d2, status: "active" }] };
     stderr = "";
     project.messages = [];
+    project.origins = [];
     feed(["this must not become a turn\n"]);
     expect(await runAgentCommand([
       "--cwd", workingDir, "--no-approval", "--session", id, "--defer-decision", "d1", "--reactivate-decision", "d2",
