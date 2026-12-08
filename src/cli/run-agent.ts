@@ -1086,12 +1086,12 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       value && isSecretEnvName(label) ? [{ label, value, exact: true }] : []),
   ];
   const outputSafety = createRunOutputSafety({ workingDir: parsed.workingDir,
-    knownSecrets: () => [...initialOutputSecrets, ...runtimeKnownSecrets(getConfig())] });
+    knownSecrets: () => [...initialOutputSecrets, ...runtimeKnownSecrets(getConfig())],
+    onWarning: message => process.stderr.write(`JSON output warning: ${message}\n`) });
   outputSafety.notePaths([...getStateSecretPaths(config.paths),
     ...(parsed.promptFile !== null && parsed.promptFile !== "-" ? [parsed.promptFile] : []),
     ...(parsed.outputSchema !== null && !parsed.outputSchema.trimStart().startsWith("{") ? [parsed.outputSchema] : []),
     ...pathsNamedIn(parsed.prompt ?? ""),
-    ...((parsed.prompt ?? "").match(/(?:\.{1,2}[\\/])?(?:[\w.-]+[\\/])*[\w-]+\.[A-Za-z0-9]{1,10}/g) ?? []),
   ]);
   const tokenAccounting = createRunTokenAccounting();
   let jsonProjectionFailed = false;
@@ -1296,7 +1296,6 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       eventHook: (event: AgentLoopEvent) => {
         const line = runJsonEvent(event, cursor);
         if (line !== null) {
-          outputSafety.noteEvent(line);
           if (parsed.outputFormat === "stream-json") writeJson(line);
         }
       },

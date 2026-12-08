@@ -10,6 +10,7 @@ import { resetConfigCache } from "../config/index.js";
 /** ATO-2307: `atomic-agent run` for scripts, on the production turn path. */
 
 const model = vi.hoisted(() => ({ emits: "", hideBeforeTurn: false, reportUsage: false, calls: 0, outputAfterTurn: null as string | null }));
+const injectedCalls = vi.hoisted(() => [] as {tool:string;args:Record<string,unknown>}[]);
 const turnMessages = vi.hoisted(() => [] as string[]);
 const turnSessions = vi.hoisted(() => [] as string[]);
 
@@ -56,6 +57,7 @@ vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
           if (model.hideBeforeTurn) runtime.sessionStore.save({ ...args[0], metadata: { ...args[0].metadata, private: true } });
           turnSessions.push(args[0].id);
           turnMessages.push(args[1]);
+          for (const call of injectedCalls) args[2]?.eventHook?.({type:"llm_event",event:{type:"tool_call_parsed",call,batchIndex:0}});
           const result = await runTurn(...args);
           if (model.outputAfterTurn !== null) writeFileSync(model.outputAfterTurn, "created during turn");
           // Inference overrides bypass runtime metering; inject the explicit host receipt for this seam test.
@@ -90,6 +92,7 @@ describe("run in headless mode (ATO-2307)", () => {
     model.reportUsage = false;
     model.outputAfterTurn = null;
     model.calls = 0;
+    injectedCalls.length = 0;
     turnMessages.length = 0;
     turnSessions.length = 0;
     stdout = "";
@@ -160,6 +163,26 @@ describe("run in headless mode (ATO-2307)", () => {
   });
 
 
+
+  it("preserves decimals, filenames and normal tool paths in actual headless JSON",async()=>{
+    const text="7.5 + 2 = 9.5, see README.md (Node.js) in the src folder";
+    model.emits=reply(text);injectedCalls.push({tool:"os.fs.read",args:{path:"src/app.ts"}});
+    expect(await runAgentCommand([...base(),"--json","What is 7.5 + 2? cite README.md and Node.js, look in src/;"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,result:text});
+    expect(jsonLines()).toContainEqual(expect.objectContaining({type:"tool_call",args:{path:"src/app.ts"}}));
+  });
+  it.each(["json","stream-json"])("finishes 1000 touched files and depth-20 MCP arguments with valid %s",async format=>{
+    for(let i=0;i<1000;i++)injectedCalls.push({tool:"os.fs.read",args:{path:`src/file-${i}.ts`}});
+    let nested:unknown="ordinary value";for(let i=0;i<20;i++)nested={child:nested};
+    injectedCalls.push({tool:"mcp.example",args:{nested,rows:Array.from({length:11000},(_,i)=>({id:i}))}});
+    expect(await runAgentCommand([...base(),"--output-format",format,"Summarize the project"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({type:"result",isError:false,result:"hello there"});
+  });
+  it("preserves ordinary schema constants and filenames in actual JSON",async()=>{
+    const value={text:"7.5 + 2 = 9.5, see README.md (Node.js) in the src folder"};model.emits=reply(JSON.stringify(value));
+    expect(await runAgentCommand([...base(),"--output-format","json","--output-schema",JSON.stringify({const:value}),"What is 7.5 + 2? cite README.md and Node.js, look in src/;"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,structuredOutput:value});
+  });
   it("#2001 JSON accounting reports run tokens independently of session lifetime spend", async () => {
     model.reportUsage = true;
     expect(await runAgentCommand([...base(),"--output-format","json","hello"])).toBe(0);

@@ -25,10 +25,10 @@ it("masks relative protected input paths, basenames, native canonical aliases an
   for(const name of [relative,"payroll 2026.csv","payroll%202026.csv"])expect(json).not.toContain(name);
   expect(safety.project({type:"message",text:"ordinary explanation"}).text).toBe("ordinary explanation");
 });
-it("collects protected input names from a Fusion tool call before projecting the call or later results",()=>{
+it("preserves ordinary tool paths and prose without treating model arguments as protected input",()=>{
   const safety=createRunOutputSafety({workingDir:root,knownSecrets:()=>[]});
-  safety.project({type:"tool_call",args:{tasks:[{inputs:["inputs/payroll 2026.csv"]}]}});
-  expect(JSON.stringify(safety.project({type:"result",result:"payroll 2026.csv"}))).not.toContain("payroll");
+  expect(safety.project({type:"tool_call",args:{path:"src/app.ts",input:"README.md",source:"Node.js"}})).toEqual({type:"tool_call",args:{path:"src/app.ts",input:"README.md",source:"Node.js"}});
+  expect(safety.project({type:"result",result:"7.5 + 2 = 9.5, see README.md (Node.js) in the src folder"}).result).toBe("7.5 + 2 = 9.5, see README.md (Node.js) in the src folder");
 });
 it("refreshes credentials at each projection and never mutates the raw input object",()=>{
   const known: {label:string;value:string;exact:true}[]=[];
@@ -37,10 +37,12 @@ it("refreshes credentials at each projection and never mutates the raw input obj
   known.push({label:"rotated",value:raw.text,exact:true});expect(safety.project(raw).text).not.toBe(raw.text);
   expect(raw.text).toBe("opaque-password-49qz82");
 });
-it("fails closed when the inventory exceeds its bound rather than evicting protected inputs",()=>{
+it("keeps more than 2048 explicitly protected inputs without failing the run or dropping earlier names",()=>{
   const safety=createRunOutputSafety({workingDir:root,knownSecrets:()=>[]});
   safety.notePaths(Array.from({length:2100},(_,i)=>`inputs/private-${i}.csv`));
-  expect(safety.available).toBe(false);expect(safety.project({type:"result",result:"inputs/private-0.csv"})).toMatchObject({isError:true,result:null});
+  expect(safety.available).toBe(true);
+  const result=safety.project({type:"result",result:"inputs/private-0.csv inputs/private-2099.csv"});
+  expect(result).not.toHaveProperty("isError");expect(result.result).not.toContain("private-");
 });
 it.runIf(process.platform==="win32")("masks real 8.3, case, junction and long-name forms of the same protected input",()=>{
   const short=execFileSync("C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",["-NoProfile","-NonInteractive","-Command",`$f=New-Object -ComObject Scripting.FileSystemObject; $f.GetFile('${join(root,"inputs","payroll 2026.csv").replaceAll("'","''")}').ShortPath`],{encoding:"utf8"}).trim();
@@ -62,4 +64,19 @@ it.each([-1,Infinity,NaN,1.5,Number.MAX_SAFE_INTEGER+1])("never reports invalid 
 it("marks aggregate safe-integer overflow unknown",()=>{
   const usage=createRunTokenAccounting();usage.add({promptTokens:Number.MAX_SAFE_INTEGER,completionTokens:1});usage.add({promptTokens:1,completionTokens:1});
   expect(usage.snapshot()).toMatchObject({promptTokens:null,complete:false});
+});
+
+it("masks a protected extensionless basename and all observed encodings",()=>{
+ const safety=createRunOutputSafety({workingDir:root,knownSecrets:()=>[]});
+ safety.notePaths(["inputs/private payroll"]);
+ const full=join(root,"inputs","private payroll");
+ for(const form of ["private payroll","inputs/private payroll",full,pathToFileURL(full).href,encodeURIComponent("inputs/private payroll")]){
+   expect(safety.project({type:"result",result:form}).result).not.toContain("payroll");
+ }
+});
+it("projects a large nested MCP event without failing the run",()=>{
+ const safety=createRunOutputSafety({workingDir:root,knownSecrets:()=>[]});
+ let nested:unknown={path:"src/app.ts"};for(let i=0;i<20;i++)nested={child:nested};
+ const event=safety.project({type:"tool_call",args:{nested,rows:Array.from({length:11000},(_,i)=>({id:i}))}});
+ expect(safety.available).toBe(true);expect(event).toHaveProperty("args");expect(JSON.parse(JSON.stringify(event)).type).toBe("tool_call");
 });

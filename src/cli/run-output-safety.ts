@@ -24,25 +24,25 @@ export function createRunTokenAccounting() {
     },
   };
 }
-const INPUT_FIELD = /^(?:path|paths|file|files|input|inputs|inputFiles|source|sources|uri|cwd|workingDir|attachments)$/i;
+
 const escaped = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-export function createRunOutputSafety(options: { workingDir: string; knownSecrets: () => readonly KnownSecret[] }) {
-  const root = resolve(options.workingDir), names = new Set<string>();
-  let available = true;
+export function createRunOutputSafety(options: { workingDir: string; knownSecrets: () => readonly KnownSecret[]; onWarning?: (message: string) => void }) {
+  const root = resolve(options.workingDir), names = new Set<string>(), warned = new Set<string>();
+  let available = true, dirty = false, matcher: RegExp | null = null;
+  const warn = (message: string): void => { if (!warned.has(message)) { warned.add(message); options.onWarning?.(message); } };
   const add = (value: string): void => {
-    if (!value || value.length > 32768 || value.includes("\0")) { if (value) available = false; return; }
-    names.add(value);
-    if (names.size > 16384) available = false;
+    if (value && !names.has(value)) { names.add(value); dirty = true; }
   };
+  // Only host-selected protected inputs enter this inventory. Model tool arguments
+  // and ordinary workspace paths never become protected merely by being touched.
   const notePaths = (paths: readonly string[]): void => {
-    if (paths.length > 2048) { available = false; return; }
     for (const raw of paths) {
       try {
+        if (!raw) continue;
+        if (raw.includes(String.fromCharCode(0))) { warn("Invalid protected path spelling omitted from JSON masking."); continue; }
         let input = raw;
         if (/^file:/i.test(input)) input = fileURLToPath(input);
         let path = resolve(root, input);
-        // Local drive aliases may use 8.3 even when the lexical root is long.
-        // Direct foreign/UNC paths trigger no canonical metadata probe.
         if (isInside(root, path) || (process.platform === "win32" && /^[A-Za-z]:[\\/]/.test(path))) {
           try {
             const canonical = realpathSync.native(path);
@@ -53,41 +53,32 @@ export function createRunOutputSafety(options: { workingDir: string; knownSecret
           add(form); add(form.replaceAll("\\", "/")); add(form.replaceAll("/", "\\")); add(encodeURIComponent(form));
         }
         const name = basename(path);
-        if (name.includes(".")) { add(name); add(encodeURIComponent(name)); }
-      } catch { available = false; }
+        add(name); add(encodeURIComponent(name));
+      } catch { warn("Unsupported protected path spelling omitted from JSON masking."); }
     }
-  };
-  const noteEvent = (event: unknown): void => {
-    const active = new Set<object>(); let nodes = 0;
-    const walk = (value: unknown, selected: boolean, depth: number): void => {
-      if (++nodes > 10000 || depth > 16) { available = false; return; }
-      if (typeof value === "string") { if (selected) notePaths([value]); return; }
-      if (value === null || typeof value !== "object") return;
-      if (active.has(value)) return;
-      active.add(value);
-      if (Array.isArray(value)) for (const item of value) walk(item, selected, depth + 1);
-      else for (const [key, item] of Object.entries(value)) walk(item, INPUT_FIELD.test(key), depth + 1);
-      active.delete(value);
-    };
-    walk(event, false, 0);
   };
   const maskPaths = (text: string): string => {
-    const sorted = [...names].sort((a,b) => b.length-a.length);
-    for (const name of sorted) {
-      text = text.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${escaped(name)}(?![\\p{L}\\p{N}_])`, process.platform === "win32" ? "giu" : "gu"), "[redacted:path]");
+    if (dirty) {
+      // Compile once per inventory revision, not once per name per string.
+      const alternatives = [...names].sort((a,b) => b.length-a.length).map(escaped).join("|");
+      matcher = alternatives ? new RegExp(
+        String.raw`(?<![\p{L}\p{N}_])(?:${alternatives})(?![\p{L}\p{N}_])`,
+        process.platform === "win32" || process.platform === "darwin" ? "giu" : "gu") : null;
+      dirty = false;
     }
-    return text;
+    return matcher ? text.replace(matcher, "[redacted:path]") : text;
   };
   return {
-    get available() { return available; }, notePaths, noteEvent,
+    get available() { return available; }, notePaths,
     project(event: RunJsonEvent): RunJsonEvent {
       const closed = (): RunJsonEvent => ({ type: event.type === "result" ? "result" : "error", isError: true, result: null, error: "Run JSON output unavailable." });
-      noteEvent(event);
-      if (!available) return closed();
       try {
         const redacted = redactRunJsonEvent(event, options.knownSecrets());
         const walk = (value: unknown): unknown => {
-          if (typeof value === "string") return maskPaths(value);
+          if (typeof value === "string") {
+            if (value === "[redacted:structure]") warn("Deep or cyclic JSON event structure was abbreviated.");
+            return maskPaths(value);
+          }
           if (Array.isArray(value)) return value.map(walk);
           if (value !== null && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key,v]) => [maskPaths(key),walk(v)]));
           return value;
