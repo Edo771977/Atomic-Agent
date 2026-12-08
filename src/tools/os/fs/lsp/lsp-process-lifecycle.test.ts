@@ -111,6 +111,18 @@ it("spawn failure rejects and leaves no process exit listener", async () => {
   expect(process.listenerCount("exit")).toBe(before);
 });
 
+it("preserves npmrc cache settings from the LSP project root", async () => {
+  writeFileSync(join(dir, ".npmrc"), "cache=./offline-cache\ncache-dir=./offline-pnpm-cache\n");
+  vi.stubEnv("npm_config_cache", undefined); vi.stubEnv("NPM_CONFIG_CACHE", undefined);
+  vi.stubEnv("npm_config_cache_dir", undefined); vi.stubEnv("NPM_CONFIG_CACHE_DIR", undefined);
+  const handle = await start();
+  try {
+    const env = vi.mocked(spawnAttestedCommand).mock.calls[0]![2].env!;
+    expect(env).not.toHaveProperty("npm_config_cache");
+    expect(env).not.toHaveProperty("npm_config_cache_dir");
+  } finally { handle.stop(); }
+});
+
 it("strips Java options, language search paths, startup files and exported shell functions", async () => {
   const names = ["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "PERL5LIB", "RUBYLIB", "PYTHONSTARTUP", "BASH_FUNC_fixture%%"];
   for (const name of names) vi.stubEnv(name, "INERT_STARTUP_SENTINEL");

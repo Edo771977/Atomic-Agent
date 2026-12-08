@@ -46,3 +46,6 @@ Read README.md, ../tools/docs/contracts.md and ../runtime/docs/lifecycle.md befo
 ## Validation
 
 `npx vitest run src/approval`; `npm run lint`; `npm run docs:check`. The production typecheck excludes tests; see [development checks](../../docs/development.md).
+
+
+The #1756 wave 1 [matrix](fanout-security-matrix.test.ts) audits the existing levels 1–5: the current ladder, organization deny before fan-out scope, bidirectional taint and worker refusal, scope ownership/revocation, and worker exclusions under broad profiles. It introduces no turn grant or quiet fan-out behavior; those later slices remain pending.

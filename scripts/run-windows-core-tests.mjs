@@ -17,6 +17,7 @@ export const externalCriticalFiles = [
   'src/tools/os/office/xlsx-dependency-security.test.ts',
   'src/tools/os/office/xlsx-tool.test.ts',
   // Night 7 path admission: native junctions and real 8.3 names.
+  'src/sandbox/sandbox-cache-env.test.ts',
   'src/sandbox/workspace-root-guard.test.ts',
   'src/mentions/mention-kinds.test.ts',
   'src/llm/llama-core-record-security.test.ts',
@@ -83,6 +84,7 @@ export const externalCriticalFiles = [
   'src/sandbox/tool-runner.test.ts',
   'src/sandbox/tool-runner-payload.test.ts',
   'src/sandbox/tool-windows-job.test.ts',
+  'src/runtime/message-origin-inventory.test.ts',
   'src/runtime/session-rewind-service.test.ts',
   'src/runtime/session-rewind-contract.test.ts',
   'src/tools/os/shell-command-guard/credential-coverage-doc.test.ts',
@@ -139,11 +141,15 @@ export const externalCriticalFiles = [
   'src/cli/launch-process.test.ts',
   'src/http/http-launch-binding.test.ts',
   // W20.1: offered Telegram grants retain their live gate and channel ownership.
+  'src/approval/fanout-security-matrix.test.ts',
   'src/approval/pending-grant-context.test.ts',
   'src/approval/persona-consent-native.test.ts',
   'src/approval/persona-consent.test.ts',
   // Persona host: inert OS identity fixtures, whole-file on Windows.
+  'src/tui/goal/goal-commands.test.ts',
   'src/tui/persona-consent-host.test.ts',
+  'src/tui/skills/plugin-command-slash.test.ts',
+  'src/tui/skills/skill-slash-submit.test.ts',
   'src/channels/telegram/approval-bridge.test.ts',
   'src/channels/telegram/approval-bridge-question.test.ts',
   'src/channels/telegram/approval-bridge-grants.test.ts',
