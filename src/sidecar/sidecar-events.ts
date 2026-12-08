@@ -128,6 +128,8 @@ export interface RunStepPayload {
 }
 
 export interface SendMessagePayload {
+  /** Preserve this field when forwarding a runtime-generated project continuation. */
+  userMessageOrigin?: "runtime";
   sessionId: string;
   text: string;
   maxSteps?: number;
@@ -510,7 +512,7 @@ export interface ProjectDecisionPayload {
  * `send_message` (the gate closed and the director has work).
  */
 export type ProjectDecisionResult =
-  | { ok: true; view: ProjectGateView; continueMessage: string | null }
+  | { ok: true; view: ProjectGateView; continueMessage: string | null; userMessageOrigin?: "runtime" }
   | { ok: false; error: { code: string; message: string }; view?: ProjectGateView };
 
 /**

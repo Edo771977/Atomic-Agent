@@ -861,7 +861,7 @@ async function handleSlashCommand(
         ? await runProjectCommand(rest, deps)
         : runDecisionStatusCommand(verb === "/defer" ? "defer" : "reactivate", rest, deps);
       await sendText(ctx, ref.target, out.text);
-      if (out.continueWith !== null) await dispatchToRuntime(out.continueWith, ref, ctx);
+      if (out.continueWith !== null) await dispatchToRuntime(out.continueWith, ref, ctx, null, "runtime");
       return;
     }
     case "/cancel": {
@@ -957,6 +957,7 @@ async function dispatchToRuntime(
   ref: ChatRef,
   ctx: InboundContext,
   sender: SenderIdentity | null = null,
+  userMessageOrigin?: "runtime",
 ): Promise<void> {
   const prompt = withSenderIdentity(text, sender);
   const session = acquireOrCreateSession(ref, ctx);
@@ -1082,6 +1083,7 @@ async function dispatchToRuntime(
   try {
     const result = await ctx.runtime.runTurn(session, prompt, {
       origin: "telegram",
+      ...(userMessageOrigin ? { userMessageOrigin } : {}),
       signal: controller.signal,
       eventHook,
     });

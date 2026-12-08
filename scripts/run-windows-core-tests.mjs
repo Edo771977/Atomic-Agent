@@ -39,6 +39,14 @@ export const externalCriticalFiles = [
   'src/tools/os/git/git-local-scope.test.ts',
   'src/tools/os/git/git-local-scale.test.ts',
   'src/tools/os/git/git-security-docs.test.ts',
+  // Shared mentions: whole-file admission and turn-order contracts.
+  'src/agent/mention-input-order.test.ts',
+  'src/mentions/mention-git-dispatch.test.ts',
+  'src/mentions/mention-url-guard.test.ts',
+  'src/mentions/scoped-mentions.test.ts',
+  'src/runtime/composition/runtime-mentions.test.ts',
+  'src/tools/os/git/git-log-capture.test.ts',
+
   'src/tools/os/git/git-configured-programs.test.ts',
   'src/tools/os/git/git-review-regressions.test.ts',
   'src/tools/os/git/git-arg-guard.test.ts',

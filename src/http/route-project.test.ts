@@ -163,6 +163,7 @@ describe("/api/project", () => {
     const r = await post({ session: "s1", gate: { kind: "plan" }, version: 3, verdict: "approve" });
     expect(r.status).toBe(200);
     expect((r.json.view as ProjectGateView).gate).toEqual({ kind: "none" });
+    expect(r.json.user_message_origin).toBe("runtime");
     expect(r.json.continue_message).toBe('I approved. Continue with milestone "Base".');
     expect(decide).toHaveBeenCalledWith("s1", { gate: { kind: "plan" }, version: 3, verdict: "approve" });
   });

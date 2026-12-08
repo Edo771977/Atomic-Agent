@@ -1,3 +1,4 @@
+import { splitMentionedFiles } from "../mentions/mention-block.js";
 import { typedArgsOfRendered } from "./rendered-command-texts.js";
 import type { ToolApprovalRecord } from "../approval/approval-ledger.js";
 import { estimateTokens } from "../prompt/token-budget.js";
@@ -180,7 +181,7 @@ export function steeredUserTurn(
 }
 
 function namedPathsField(text: string): { namedPathsText?: string } {
-  const typed = typedArgsOfRendered(text);
+  const typed = typedArgsOfRendered(text) ?? splitMentionedFiles(text)?.typed;
   return typed !== undefined ? { namedPathsText: typed } : {};
 }
 
