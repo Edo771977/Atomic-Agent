@@ -93,3 +93,18 @@ it("#2001 ephemeral uses the private session contract and refuses every resume s
     expect(parseRunArgs(["--ephemeral", ...flags])).toHaveProperty("error");
   }
 });
+
+it("names the private flag actually used in every resume conflict", () => {
+  for (const flag of ["--ephemeral", "--incognito"]) {
+    for (const resume of [["--session", "fixture"], ["--resume", "fixture"], ["--continue"]]) {
+      const parsed = parseRunArgs([flag, ...resume]);
+      expect(parsed).toHaveProperty("error");
+      expect((parsed as {error: string}).error).toContain(flag);
+    }
+  }
+});
+it("requires a positional prompt for explicit stdin context", () => {
+  expect(parseRunArgs(["--stdin-context", "hello"])).toMatchObject({ stdinContext: true });
+  expect(parseRunArgs(["--stdin-context"])).toHaveProperty("error");
+  expect(parseRunArgs(["--stdin-context", "--prompt-file", "-"])).toHaveProperty("error");
+});
