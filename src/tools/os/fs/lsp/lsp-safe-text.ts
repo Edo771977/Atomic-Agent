@@ -29,7 +29,7 @@ export async function maskLspText(value: string, source: string, admit: (uri: st
         else native = token.startsWith("~/") || token.startsWith("~\\") ? resolve(homedir(), token.slice(2)) : token;
         if (/^(?:\\\\|\/\/)/.test(native)) { consumed = end; break; }
         if (!isAbsolute(native)) native = resolve(dirname(source), native);
-        statSync(native); // Metadata only; a missing target leaves the token unchanged.
+        if (!statSync(native).isFile()) continue; // Metadata only; prose and directory tokens stay unchanged.
       } catch (error) {
         if (["ENOENT", "ENOTDIR", "EINVAL"].includes((error as NodeJS.ErrnoException).code ?? "") || error instanceof TypeError) continue;
         consumed = end; break; // Indeterminate metadata must not expose a target.
