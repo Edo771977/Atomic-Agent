@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { nativeShortPath } from "../../test/helpers/windows-short-path.js";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,7 +45,7 @@ it("keeps more than 2048 explicitly protected inputs without failing the run or 
   expect(result).not.toHaveProperty("isError");expect(result.result).not.toContain("private-");
 });
 it.runIf(process.platform==="win32")("masks real 8.3, case, junction and long-name forms of the same protected input",()=>{
-  const short=execFileSync("C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",["-NoProfile","-NonInteractive","-Command",`$f=New-Object -ComObject Scripting.FileSystemObject; $f.GetFile('${join(root,"inputs","payroll 2026.csv").replaceAll("'","''")}').ShortPath`],{encoding:"utf8"}).trim();
+  const short=nativeShortPath(join(root,"inputs","payroll 2026.csv"));
   expect(short).toMatch(/~/);const safety=createRunOutputSafety({workingDir:root,knownSecrets:()=>[]});safety.notePaths([short]);
   const json=JSON.stringify(safety.project({type:"result",result:short.toUpperCase(),basename:"payroll 2026.csv",relative:"inputs/payroll 2026.csv"}));
   expect(json).not.toMatch(/payroll|PAYROL~|private inputs/i);
