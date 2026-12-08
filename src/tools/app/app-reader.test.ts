@@ -45,10 +45,11 @@ it("reads inert HTML as masked untrusted data and lists only projected metadata"
   expect((await reader.read(id, ctx)).html).toBe("\ufeff<html>UTF-8 BOM</html>");
 });
 
-it.each(["disabled", "incognito", "aborted"])("does no store lookup when %s and accepts the enabled ordinary read", async mode => {
+it.each(["disabled", "predicate-failed", "incognito", "aborted"])("does no store lookup when %s and accepts the enabled ordinary read", async mode => {
   save();
   const stateDir = vi.fn(() => state); deps.stateDir = stateDir;
   if (mode === "disabled") deps.memoryEnabled = () => false;
+  if (mode === "predicate-failed") deps.memoryEnabled = () => { throw Error("private host details"); };
   if (mode === "incognito") ctx.incognito = true;
   if (mode === "aborted") ctx.signal = AbortSignal.abort();
   await expect(createAppReader(deps).read(id, ctx)).rejects.toThrow(/disabled|cancelled/);

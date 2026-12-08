@@ -39,7 +39,9 @@ export function createAppReader(deps: AppReadDependencies) {
   if ([deps.stateDir, deps.memoryEnabled, deps.readRoots, deps.protectedInputs, deps.checkRead, deps.maskOutput].some(fn => typeof fn !== "function")) throw refused();
   const active = (ctx: ToolContext): void => {
     if (ctx.signal.aborted) throw new Error("App read cancelled.");
-    if (ctx.incognito === true || !deps.memoryEnabled(ctx)) throw new Error("App memory disabled.");
+    let enabled = false;
+    try { enabled = deps.memoryEnabled(ctx) === true; } catch { /* Unknown memory state cannot authorize a read. */ }
+    if (ctx.incognito === true || !enabled) throw new Error("App memory disabled.");
   };
   const guarded = async <T>(ctx: ToolContext, fn: () => Promise<T>): Promise<T> => {
     active(ctx);
