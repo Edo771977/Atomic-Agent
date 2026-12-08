@@ -1,5 +1,5 @@
 import { buildRunToolFilter, unmatchedToolPatterns } from "./run-tool-filter.js";
-import { readRunPromptFile, readRunPromptStdin } from "./run-prompt-input.js";
+import { readRunPromptFile, readRunPromptStdin, readRunStdinContext } from "./run-prompt-input.js";
 import { validateExportFile, writeExportFile } from "../session/chat-export-file.js";
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
 import { redactRunJsonEvent } from "./run-json-redaction.js";
@@ -123,7 +123,7 @@ const HELP =
     "  atomic-agent run [options]           interactive: one message per line",
     '  echo "<goal>" | atomic-agent run     one-shot: answer on stdout, logs on stderr',
     "                                       (each piped line is a separate turn)",
-    '  atomic-agent run [options] "<goal>"  one turn with this message; stdin only answers approvals',
+    '  atomic-agent run [options] "<goal>"  one turn; stdin only answers approvals',
     "",
     "Options:",
     "  --force             Allow -o / --output-last-message to replace an existing file",
@@ -137,6 +137,8 @@ const HELP =
     "  --working-dir <dir>  Alias for --cwd",
     "  --max-steps <n>      Hard step ceiling for one task (default: agent.task.maxSteps)",
     "  --no-approval        Force approval level 5: auto-approve every dangerous tool call",
+    "  --stdin-context      Append up to 64 KiB of UTF-8 stdin to the prompt; consumes approval input",
+    "  --ephemeral          Private run: no memory/history; same lifecycle as --incognito",
     "  --incognito          Incognito chat: nothing is saved to memory, the chat is deleted when the run ends",
     "  --director <member>  Fusion director for this chat, one of llm.runMode.fusion.team.directors",
     "                       (\"<providerId>:<model>\"); default: the only one available, else the team's default",
@@ -375,7 +377,8 @@ export function parseRunArgs(
     if (autoApproveProject) return { error: "lesson status edits cannot be combined with --auto-approve-project" };
   }
   if (approve && session === null) return { error: "--approve needs --session <id>" };
-  if (session !== null && incognito) return { error: "--session and --incognito cannot be combined" };
+  if (headless.ephemeral) incognito = true;
+  if (session !== null && incognito) return { error: `--session and ${headless.ephemeral ? "--ephemeral" : "--incognito"} cannot be combined` };
   const conflict = headlessArgsConflict(headless, incognito);
   if (conflict !== null) return { error: conflict };
   if (session !== null && headless.resume !== null) return { error: "--session cannot be combined with --resume or --continue" };
@@ -735,7 +738,7 @@ interface ChatLoopOptions {
   lines: StdinLineQueue;
   /** Whether turns are offered `ask_user` (`cliShowsQuestions`). */
   questions: boolean;
-  /** The prompt argument (ATO-2307): one turn with it, no message read from stdin. */
+  /** The prompt argument (ATO-2307): one turn; stdin is reserved for approvals unless context was explicitly requested. */
   prompt?: string;
   publicResume?: boolean;
   /** Restriction only; ordinary policy, approval and worker ceilings still apply. */
@@ -1025,6 +1028,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     process.stderr.write(`${toolSelection.error}\n`);
     return 2;
   }
+  let promptConsumesStdin = parsed.promptFile === "-";
   if (parsed.promptFile !== null) {
     try {
       if (parsed.promptFile === "-") {
@@ -1035,6 +1039,16 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       if (parsed.prompt.trim().length === 0) throw new Error("the prompt file is empty");
     } catch (err) {
       process.stderr.write(`Cannot read prompt: ${err instanceof Error ? err.message : String(err)}\n`);
+      return 2;
+    }
+  }
+  if (parsed.stdinContext) {
+    try {
+      const context = await readRunStdinContext(process.stdin);
+      promptConsumesStdin = true;
+      if (context.length > 0) parsed.prompt += `\n\n<stdin>\n${context.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}\n</stdin>`;
+    } catch (error) {
+      process.stderr.write(`Cannot read stdin context: ${error instanceof Error ? error.message : String(error)}\n`);
       return 2;
     }
   }
@@ -1135,7 +1149,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
             }
             try {
               answer =
-                stdinLines === null || parsed.promptFile === "-"
+                stdinLines === null || promptConsumesStdin
                   ? { approved: false, unavailable: true }
                   : await promptApproval(request, stdinLines, process.stdin.isTTY === true);
             } catch (err) {
@@ -1145,8 +1159,8 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
               );
               answer = { approved: false, unavailable: true };
             }
-            const promptStdinReason = answer.unavailable && parsed.promptFile === "-"
-              ? "stdin was used for the prompt (--prompt-file -); no approval input remains. " : "";
+            const promptStdinReason = answer.unavailable && promptConsumesStdin
+              ? "stdin was used for the prompt (--prompt-file - or --stdin-context); no approval input remains. " : "";
             if (promptStdinReason) process.stderr.write(`  approval unavailable: ${promptStdinReason}\n`);
             runtime.approvals.resolve({
               approvalId: request.approvalId,
@@ -1224,7 +1238,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       exitCode = step.kind === "updated" ? PROJECT_GATE_EXIT : 1;
       return exitCode;
     }
-    stdinLines = parsed.promptFile === "-" ? {
+    stdinLines = promptConsumesStdin ? {
       next: async () => null, peek: async () => null, close: () => {},
     } : createStdinLineQueue({
       input: process.stdin,
