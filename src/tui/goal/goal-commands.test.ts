@@ -1,3 +1,4 @@
+import { mentionTokens } from "../file-mentions/expand-mentions.js";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -178,4 +179,16 @@ describe("createGoalProgressReporter", () => {
       expect.stringContaining("complete"),
     ]);
   });
+});
+
+
+it("keeps generated goal start/resume mentions inert", () => {
+  const t = context(empty);
+  runGoalCommand({ kind: "set", criteria: ["Audit @private.txt and @diff"], checks: [] }, t.ctx);
+  expect(t.sent).toHaveLength(1);
+  expect(mentionTokens(t.sent[0]!)).toEqual([]);
+  const next = context(t.saved[0]!);
+  runGoalCommand({ kind: "resume" }, next.ctx);
+  expect(next.sent).toHaveLength(1);
+  expect(mentionTokens(next.sent[0]!)).toEqual([]);
 });

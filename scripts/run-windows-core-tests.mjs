@@ -84,6 +84,7 @@ export const externalCriticalFiles = [
   'src/sandbox/tool-runner.test.ts',
   'src/sandbox/tool-runner-payload.test.ts',
   'src/sandbox/tool-windows-job.test.ts',
+  'src/runtime/message-origin-inventory.test.ts',
   'src/runtime/session-rewind-service.test.ts',
   'src/runtime/session-rewind-contract.test.ts',
   'src/tools/os/shell-command-guard/credential-coverage-doc.test.ts',
@@ -145,7 +146,10 @@ export const externalCriticalFiles = [
   'src/approval/persona-consent-native.test.ts',
   'src/approval/persona-consent.test.ts',
   // Persona host: inert OS identity fixtures, whole-file on Windows.
+  'src/tui/goal/goal-commands.test.ts',
   'src/tui/persona-consent-host.test.ts',
+  'src/tui/skills/plugin-command-slash.test.ts',
+  'src/tui/skills/skill-slash-submit.test.ts',
   'src/channels/telegram/approval-bridge.test.ts',
   'src/channels/telegram/approval-bridge-question.test.ts',
   'src/channels/telegram/approval-bridge-grants.test.ts',
