@@ -13,6 +13,14 @@ let base: string, root: string, file: string;
 beforeEach(()=>{base=realpathSync.native(mkdtempSync(join(tmpdir(),"turn write grant ")));root=join(base,"nested project");mkdirSync(root);file=join(root,"file with spaces.txt");writeFileSync(file,"ordinary input");});
 afterEach(()=>rmSync(base,{recursive:true,force:true}));
 const request=(path=file,sessionId="parent")=>({sessionId,tool:"os.fs.write",category:"fs_write_workspace" as const,reason:"Allow these workspace writes for this turn",workdir:root,targetPaths:[path]});
+it("keeps a Deny with typed reason declined until another human input", async () => {
+  let prompts = 0;
+  const gate = new ApprovalGate({ level: 1, emit: r => { prompts++; gate.resolve({ approvalId: r.approvalId, approved: prompts > 1, ...(prompts === 1 ? { reason: "No, do not change this file." } : {}) }); } });
+  expect((await gate.request(request())).approved).toBe(false);
+  expect((await gate.request(request())).approved).toBe(false); expect(prompts).toBe(1);
+  expect((await gate.request(request(join(root, "ordinary-other.txt")))).approved).toBe(true);
+  gate.forgetDeclined("parent"); expect((await gate.request(request())).approved).toBe(true);
+});
 it.runIf(process.platform === "win32")("accepts ordinary turn writes on a mapped non-C drive", async () => {
   const drive = ["W:", "V:", "U:"].find(d => { try { realpathSync.native(d + "/"); return false; } catch { return true; } });
   expect(drive).toBeDefined();

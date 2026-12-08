@@ -1316,13 +1316,11 @@ export class ApprovalGate {
   }
 
   /**
-   * Remember a bare Deny, for `declinedInTurn`. A typed reply is left
-   * out: its words reach the model as a steer the loop only drains at
-   * the next step, and "yes, go ahead" or "put it in ~/Documents" can
-   * make the very next call the thing the user asked for.
+   * Remember every person's Deny, including one carrying a reason.
+   * A separately queued human reply clears it when actually applied as
+   * steering; a reason on the denial alone cannot reopen the action.
    */
-  private recordDeclined(request: ApprovalRequest, reason?: string, store = this.declinedBySession): void {
-    if (store === this.declinedBySession && (reason?.trim() ?? "") !== "") return;
+  private recordDeclined(request: ApprovalRequest, _reason?: string, store = this.declinedBySession): void {
     let declined = store.get(request.sessionId);
     if (declined === undefined) {
       declined = { calls: new Set(), targets: new Map() };
