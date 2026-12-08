@@ -1,4 +1,6 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { projectContinueMessage } from "../../session/project-continue.js";
+import { fixtureProjectGateView } from "../../session/project-gate-view-fixtures.js";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { ToolOutputSpill } from "../../tools/tool-output-spill.js";
 import { compressToolResult } from "../../compressor/result-compressor.js";
@@ -86,4 +88,18 @@ it("checks canonical policy targets even when the working directory is an alias"
   const session = createEmptySessionState({ id: "aliased", workingDir: alias });
   const reply = await f.prepare(session, { userMessage: "@note", signal: new AbortController().signal });
   expect(reply).not.toContain("ALIAS_POLICY_CONTENT");
+});
+
+it("a text-only client forwarding a project continuation never reads or dispatches mentions", async () => {
+  const view = fixtureProjectGateView({ kind: "none" }, { expectation: { kind: "run_milestone", id: "m1" } });
+  const message = projectContinueMessage({ ...view,
+    milestones: view.milestones.map(item => ({ ...item, title: "Review @diff and @a.txt for team@example.org" })),
+  }, { gate: { kind: "plan" }, verdict: "approve", version: 3 });
+  const f = fixture();
+  expect(message).toContain("team@example.org");
+  await f.prepare(createEmptySessionState({ id: "project", workingDir: root }), {
+    userMessage: message!, signal: new AbortController().signal,
+  });
+  expect(f.registry.invoke).not.toHaveBeenCalled();
+  expect(f.registry.observeDispatch).not.toHaveBeenCalled();
 });

@@ -1,3 +1,4 @@
+import { literalRuntimeMessage } from "../mentions/mention-block.js";
 import {
   buildGoalContinuationMessage,
   buildGoalKickoffMessage,
@@ -212,7 +213,7 @@ export function createSessionGoalActionHandler(): HttpHandler {
       sessionId: id,
       goal: outcome.goal,
       ...(outcome.pending ? { pending: true } : {}),
-      ...(outcome.message === undefined ? {} : { message: outcome.message }),
+      ...(outcome.message === undefined ? {} : { message: literalRuntimeMessage(outcome.message), user_message_origin: "runtime" }),
     });
   };
 }

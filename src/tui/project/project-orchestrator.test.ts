@@ -85,7 +85,7 @@ describe("project decisions from the TUI", () => {
     await f.app.decideProject("s1", plan);
     expect(projectDecision).toHaveBeenCalledWith("s1", plan);
     expect(f.emit).toHaveBeenCalledWith({ type: "project_card_shown", sessionId: "s1", view });
-    expect(f.sendMessage).toHaveBeenCalledWith('I approved. Continue with milestone "Base".');
+    expect(f.sendMessage).toHaveBeenCalledWith({ runtimeText: 'I approved. Continue with milestone "Base".' });
   });
 
   it("an edit shows the re-estimated plan and starts nothing", async () => {

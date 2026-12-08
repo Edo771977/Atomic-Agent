@@ -17,10 +17,16 @@
  * recorded on the session by `projectDecision`, never by this text.
  */
 
+import { literalRuntimeMessage } from "../mentions/mention-block.js";
 import type { ProjectGateView } from "./project-gate-view.js";
 import type { ProjectDecision } from "./session-project.js";
 
 export function projectContinueMessage(view: ProjectGateView, decision: ProjectDecision): string | null {
+  const text = projectFollowup(view, decision);
+  return text === null ? null : literalRuntimeMessage(text);
+}
+
+function projectFollowup(view: ProjectGateView, decision: ProjectDecision): string | null {
   if (view.gate.kind !== "none") return null;
   const exp = view.expectation;
   const note = decision.edits?.note?.trim();

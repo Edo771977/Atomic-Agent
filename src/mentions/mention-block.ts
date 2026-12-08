@@ -95,6 +95,12 @@ export function collapseMentionedFiles(message: string): string {
   return [split.typed, ...lines].join("\n");
 }
 
+/** Plain-text transports can echo generated follow-ups without carrying their origin.
+ * Quote mention introducers before returning those messages to a client. */
+export function literalRuntimeMessage(text: string): string {
+  return text.replace(/(^|[\s([{"'`])@/g, "$1\\@");
+}
+
 /** What input history recalls: just the typed text. */
 export function typedTextOf(message: string): string {
   return splitMentionedFiles(message)?.typed ?? message;

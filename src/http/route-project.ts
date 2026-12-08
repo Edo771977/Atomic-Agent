@@ -117,7 +117,7 @@ export function createProjectDecisionHandler(): HttpHandler {
       // relays its events to the bus, so the route does not publish again.
       // What the client sends as the next message when the decision closed
       // the gate on director work (null: nothing to run).
-      sendJson(res, 200, { session_id: sessionId, view: outcome.view, continue_message: projectContinueMessage(outcome.view, decision) });
+      sendJson(res, 200, { session_id: sessionId, view: outcome.view, user_message_origin: "runtime", continue_message: projectContinueMessage(outcome.view, decision) });
       return;
     }
     const current = ctx.runtime.projectState?.(sessionId) ?? null;

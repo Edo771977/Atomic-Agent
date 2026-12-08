@@ -633,6 +633,7 @@ export interface AgentRuntime {
       signal?: AbortSignal;
       eventHook?: TurnEventHook;
       origin?: TurnOrigin;
+      userMessageOrigin?: "human" | "runtime";
       requestedByToken?: string;
       /** Fail closed if a resumed public chat is missing or private when the turn lock is acquired. */
       requirePublicSession?: boolean;
@@ -802,6 +803,7 @@ export interface AgentRuntime {
        * reply gets that surface's `### answer-style` (ATO-966).
        */
       origin?: TurnOrigin;
+      userMessageOrigin?: "human" | "runtime";
       requestedByToken?: string;
       /** See `runTurn`'s `answerChannel`; wins over `origin`. */
       answerChannel?: AnswerChannel;
