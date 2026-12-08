@@ -5,6 +5,20 @@ Owner: docs/reviews/
 
 Esecuzione il **7 dicembre 2026, Europe/Rome**; il nome del rapporto del 10 dicembre segue la richiesta. Cinque PR di lavoro aperte, nessuna unita da questa attività. Il piano non è interamente esaurito: B è subordinata alla decisione A1, D ha soltanto il reader e restano le sotto-wave descritte sotto.
 
+## Correzioni dell’8 dicembre
+
+Il proprietario ha unito #484, #485 e #486. Le correzioni sono basate su main `935356da3`. La decisione A1 è presa: progettare il canale desktop fuori banda (c). Il primo consumer #1624 resta subordinato alla verifica nativa dell’isolamento. Le cifre nelle sezioni successive si riferiscono alla prima consegna. In particolare, la verifica del manifest Windows non certificava il successo della suite su Windows CI.
+
+| Ordine proposto | Modifica e prova osservata |
+|---|---|
+| 1. [#490 setup-share](https://github.com/Edo771977/Atomic-Agent/pull/490), `2916951d6` | 14 fallimenti iniziali negli endpoint nativi, flag Go, credenziali argv e mailto, campi metadata, header Azure e comando Windows. Dopo la correzione, 573 test verdi nelle aree selezionate con prompt e manifest. Quattro mutazioni sulle forme di credenziale fanno fallire un test ciascuna. I controlli positivi sui due endpoint già corretti passavano anche prima. |
+| 2. [#487 Logbook](https://github.com/Edo771977/Atomic-Agent/pull/487), `5af0afcc5` | La prova con antenato collegato falliva sulla testa precedente. I mutanti che omettono privacy della state dir, verifica dei byte letti o realpath del giorno falliscono ciascuno nel test dedicato. Dopo il ripristino, 498 test verdi con prompt e manifest. |
+| 3. [#488 menzioni](https://github.com/Edo771977/Atomic-Agent/pull/488), `3a9aac35c`, `423476e46`, `b563965a5` | Quattro fallimenti iniziali su palette asincrona con 505 file, retry, origine del messaggio e incognito. Un controllo con spill reale include il caso positivo su disco in chat ordinaria. Altri due test rossi hanno richiesto di controllare la policy sul nome canonico anche con radice alias e di mascherare i nomi della palette a blocchi. Le mutazioni su nlink, prefisso digitato, origine runtime e incognito falliscono ciascuna nel test pertinente. Le soglie delle fonti troncate e il limite delle API di listing sono documentati. |
+| 4. [#491 progetto desktop](https://github.com/Edo771977/Atomic-Agent/pull/491), `4e6d17d2a` | Solo progetto. Descrive peer, input e cattura schermo per OS, nonce e consumo, rifiuto senza desktop e prove richieste prima dell’attivazione. I 500 test locali passati coprono il comportamento preesistente. |
+| 5. [#489 rapporto](https://github.com/Edo771977/Atomic-Agent/pull/489) | Registra gli esiti e la decisione del proprietario. |
+
+**Windows nativo.** Con TEMP in formato breve NTFS, i file selezionati dal manifest ed eseguiti con opzioni, timeout e worker del gate danno 48/48 per setup-share, 22/22 per il reader Logbook, 31/31 per scoped-mentions e runtime-mentions, 42/42 per i contratti persona e 6/6 per il censimento e upstream-status. Le prove usano il filesystem Windows reale. Le corse complete del runner locale e di Actions hanno uno stato separato, consultabile nelle singole PR. Nessun merge eseguito in questa tornata.
+
 ## Riferimenti e stato Git
 
 Fetch di origin/main e upstream/main eseguiti. Upstream dichiarato e congelato: `20efc58611c5ac31827acd0c250da9e239e68332`, identico al limite della notte 5. Main iniziale `d04936f0fcecf4bfce64499a9df1bfb2549c72b7`; durante il lavoro il proprietario ha unito #476–#480, #482 e #483, fino a `91f47c7f5afd5b7b341adf57134044e062903449`. Le dipendenze precedenti sono quindi già su main. I rami interessati sono stati riallineati e le PR ritargettizzate a main. L'originale atomic-nightly è rimasto sul suo ramo, con le **7659 modifiche locali preesistenti** conservate; lavoro isolato in worktree dedicati.
