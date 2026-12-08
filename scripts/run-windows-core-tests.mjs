@@ -17,6 +17,7 @@ export const externalCriticalFiles = [
   'src/tools/os/office/xlsx-dependency-security.test.ts',
   'src/tools/os/office/xlsx-tool.test.ts',
   // Night 7 path admission: native junctions and real 8.3 names.
+  'src/sandbox/sandbox-cache-env.test.ts',
   'src/sandbox/workspace-root-guard.test.ts',
   'src/mentions/mention-kinds.test.ts',
   'src/llm/llama-core-record-security.test.ts',

@@ -163,13 +163,25 @@ it("prepares the wrapper without caller-controlled native loader settings", () =
     DOCKER_HOST: "unix:///fixture/docker.sock",
     XDG_CACHE_HOME: "/fixture/cache",
   });
+  const cache = dirname(env.npm_config_cache!);
+  const repository = join(cache, "m2");
   expect(env).toEqual({
     PATH: "/usr/bin",
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_OPTIONAL_LOCKS: "0",
     TMPDIR: process.platform === "linux" ? "/tmp" : tmpdir(),
     XDG_CACHE_HOME: expect.stringContaining("atomic-agent-tool-cache-"),
-    npm_config_cache: join(env.XDG_CACHE_HOME!, "npm"),
+    npm_config_cache: join(cache, "npm"),
+    npm_config_devdir: join(cache, "node-gyp"),
+    npm_config_cache_dir: join(cache, "pnpm-cache"),
+    BUN_INSTALL_CACHE_DIR: join(cache, "bun"),
+    PIP_CACHE_DIR: join(cache, "pip"),
+    UV_CACHE_DIR: join(cache, "uv"),
+    GOMODCACHE: join(cache, "go-mod"),
+    GOCACHE: join(cache, "go-build"),
+    CARGO_HOME: join(cache, "cargo"),
+    GRADLE_USER_HOME: join(cache, "gradle"),
+    ...(/\s/.test(repository) ? {} : { MAVEN_OPTS: `-Dmaven.repo.local=${repository}` }),
   });
 });
 
