@@ -509,6 +509,8 @@ The B5c Twilio client (#1704) is deferred: it lacks mandatory per-call approval,
 
 ## OS sandbox for commands
 
+Cache mount proofs for #1827 audit the already restricted policy and name missing Linux/Bubblewrap or macOS/Seatbelt evidence as skips. Ordinary project/temp writes retain positive controls, including native Windows junction/8.3 paths. No new mount grant, MCP sandbox or runner cleanup is introduced. [Sandbox contract](../../src/sandbox/README.md).
+
 W6.2a partially imports #1827: workspace policy construction refuses home, its ancestors and filesystem roots after canonicalization, including native Windows junctions, mixed case and 8.3 spellings. Ordinary project folders remain accepted. Cache, mount, runner and verify follow-ups remain separate; MCP stays excluded by #475.
 
 W6.2b partially imports #1827 after W6.2a: known package cache variables, including Maven repository options and case variants, point into a distinct per-command temporary root. Shared home caches receive no writable grant. Real shell-child and Git launch checks preserve sandbox-off behavior. Native mount evidence, runner/verify changes and reusable cache stores remain pending; MCP remains excluded.
