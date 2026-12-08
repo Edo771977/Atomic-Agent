@@ -3,7 +3,7 @@
 Status: current
 Owner: src/runtime/
 
-Mention expansion accepts the person's input after the FIFO/policy frame owns the turn. Generated text must carry runtime origin or literal mention introducers. The [AST guard](../message-origin-inventory.test.ts) inventories the production runTurn/executeTurn/round/submit boundaries, userMessage objects, user-role projections and five shared producers in [the reviewed inventory](../message-origin-inventory.json). The inventory contains 125 sites; provider/store/rendering records are included so they cannot silently become a new input path. No test automatically rewrites this inventory.
+Mention expansion accepts the person's input after the FIFO/policy frame owns the turn. Generated text must carry runtime origin or literal mention introducers. The [AST guard](../message-origin-inventory.test.ts) inventories the production runTurn/executeTurn/round/submit boundaries, userMessage objects, user-role projections and five shared producers in [the reviewed inventory](../message-origin-inventory.json). This is a reviewed snapshot using the fixed ingress and producer name lists in the test, not a proof that every possible new entry name or alias is discovered. The inventory contains 125 sites; provider/store/rendering records are included so they cannot silently become a new input path. No test automatically rewrites this inventory.
 
 | Source | Runtime construction/forwarding points | Origin or literal boundary |
 |---|---|---|
@@ -18,6 +18,6 @@ Mention expansion accepts the person's input after the FIFO/policy frame owns th
 | Individually reviewed commands | own-command snapshot/review and chat-orchestrator.runOneTurn reviewed path | The sealed JSON snapshot is kept intact and the turn carries runtime origin; it is not escaped into invalid JSON or expanded a second time. |
 | Memory, store, prompt and provider projections | Inventoried userMessage/role:user records after turn admission | Data projection does not call mention admission again and cannot attest human origin. |
 
-Every production site has a stable key and a fingerprint of its input expression and origin conditions; the shared producers have their body fingerprinted. A new unreviewed call or user-message object, a removed runtime marker, or a changed condition fails the guard. The controls include computed/parenthesized calls and explicit generated @ inputs. Updating the inventory requires reviewing the source and recording the origin or literalization boundary; it is not a new grant.
+Every production site has a stable key and a fingerprint of its input expression and origin conditions; the shared producers have their body fingerprinted. A new unreviewed call matching those fixed names or user-message object, a removed runtime marker, or a changed condition fails the guard. The controls include computed/parenthesized calls and explicit generated @ inputs. Updating the inventory requires reviewing the source and recording the origin or literalization boundary; it is not a new grant.
 
 Behavioral regressions cover goal start/resume, skill/plugin slash text, the existing runtime/project/worker/scheduler boundaries and retry ordering. Construction of a logbook reader is separately lazy with memory disabled; no logbook connection or persona consumer is added.

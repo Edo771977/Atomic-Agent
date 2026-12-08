@@ -1,3 +1,14 @@
+import { literalRuntimeMessage } from "../../mentions/mention-block.js";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { installPluginFromDir } from "../../plugins/plugin-install.js";
+import { resetPluginCache } from "../../plugins/plugin-runtime.js";
+import { writeClaudePlugin } from "../../plugins/plugin-test-helpers.js";
+import type { AgentRuntime } from "../../runtime/bootstrap.js";
+import { userTurn } from "../../session/conversation-turn.js";
+import { userNamedPaths } from "../../tools/read-scope/read-scope-roots.js";
+import { SkillsOrchestrator } from "./skills-orchestrator.js";
 import { mentionTokens } from "../file-mentions/expand-mentions.js";
 import { describe, expect, it, vi } from "vitest";
 import { createInitialTuiState } from "../tui-state.js";
@@ -98,8 +109,34 @@ describe("plugin commands in the slash palette", () => {
 
 it("does not activate mentions synthesized by a plugin slash template", () => {
   const callbacks = { onApprovalDecision() {}, onAbort() {}, onQuit() {}, onMessageSubmitted: vi.fn(),
-    preparePluginCommand: () => "Check @private.txt and @diff" };
+    preparePluginCommand: () => literalRuntimeMessage("Check @private.txt and @diff") };
   handleEditorSubmit("/tools:review", state([plugin("tools:review")]), vi.fn(), callbacks);
   expect(callbacks.onMessageSubmitted).toHaveBeenCalledOnce();
   expect(mentionTokens(callbacks.onMessageSubmitted.mock.calls[0]![0])).toEqual([]);
+});
+
+it("keeps only the person's typed path in read scope after sending a plugin template containing @", () => {
+  const root = mkdtempSync(join(tmpdir(), "plugin-read-scope-"));
+  const stateDir = join(root, "state");
+  // Fictitious names only: no read or existence check is made on either target.
+  const typed = join(root, "person@input.txt").replaceAll("\\", "/");
+  const authored = join(root, "template@only.txt").replaceAll("\\", "/");
+  resetPluginCache();
+  try {
+    const src = writeClaudePlugin(join(root, "plugin"));
+    mkdirSync(join(src, "commands"), { recursive: true });
+    writeFileSync(join(src, "commands", "scope.md"), 'Read "' + authored + '" and @template-marker. $ARGUMENTS');
+    installPluginFromDir(stateDir, src);
+    const orchestrator = new SkillsOrchestrator({ config: { paths: { stateDir } } } as AgentRuntime,
+      { subscribe: () => () => {}, emit: () => {} });
+    const submitted = vi.fn();
+    handleEditorSubmit('/demo:scope "' + typed + '" @argument-marker', state([plugin("demo:scope")]), vi.fn(), {
+      onApprovalDecision() {}, onAbort() {}, onQuit() {}, onMessageSubmitted: submitted,
+      preparePluginCommand: (name, args) => orchestrator.preparePluginCommand(name, args),
+    });
+    expect(submitted).toHaveBeenCalledOnce();
+    const sent = submitted.mock.calls[0]![0] as string;
+    expect(mentionTokens(sent)).toEqual([]);
+    expect(userNamedPaths([userTurn(sent)])).toEqual([typed]);
+  } finally { resetPluginCache(); rmSync(root, { recursive: true, force: true }); }
 });
