@@ -231,7 +231,7 @@ export async function requireApproval(
   if (decision.approved && options.approvals.isDecisionCurrent?.(decision) === false) {
     throw new ApprovalDeniedError(prompt.tool, "The turn write grant was revoked or ended.", { byUser: false });
   }
-  if (decision.approved && signal.aborted) throw new ApprovalDeniedError(prompt.tool, "The turn was cancelled.", { byUser: false });
+  if (decision.approved && signal?.aborted === true) throw new ApprovalDeniedError(prompt.tool, "The turn was cancelled.", { byUser: false });
   if (!decision.approved) {
     throw new ApprovalDeniedError(prompt.tool, decision.reason, {
       byUser: decision.automatic !== true,
