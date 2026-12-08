@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { ApprovalGate } from "../approval/approval-gate.js";
 import { buildOsShellTool } from "../tools/os/shell/shell.js";
@@ -9,8 +9,8 @@ import { buildOsSandboxEnv, buildOsSandboxPolicy } from "./os-sandbox.js";
 import { prepareSandboxGit } from "./sandbox-git.js";
 
 const caches = {
-  npm_config_cache: "npm", npm_config_devdir: "node-gyp", npm_config_store_dir: "pnpm-store",
-  npm_config_cache_dir: "pnpm-cache", YARN_CACHE_FOLDER: "yarn", YARN_GLOBAL_FOLDER: "yarn-berry",
+  npm_config_cache: "npm", npm_config_devdir: "node-gyp",
+  npm_config_cache_dir: "pnpm-cache", YARN_GLOBAL_FOLDER: "yarn-berry",
   BUN_INSTALL_CACHE_DIR: "bun", PIP_CACHE_DIR: "pip", UV_CACHE_DIR: "uv", GOMODCACHE: "go-mod",
   GOCACHE: "go-build", CARGO_HOME: "cargo", GRADLE_USER_HOME: "gradle", XDG_CACHE_HOME: "xdg",
 };
@@ -20,6 +20,37 @@ const within = (root: string, path: string) => {
   return !isAbsolute(offset) && offset !== ".." && !offset.startsWith(`..${sep}`);
 };
 describe("#1827 wave 2 cache environment", () => {
+  it("respects local Yarn and pnpm cache configuration", () => {
+    const project = mkdtempSync(join(tmpdir(), "project-cache-"));
+    try {
+      writeFileSync(join(project, ".yarnrc.yml"), "cacheFolder: ./.yarn/cache\nenableGlobalCache: false\n");
+      writeFileSync(join(project, ".npmrc"), "store-dir=./.pnpm-store\n");
+      const env = withSandboxCacheEnv({}, join(project, "temporary"));
+      expect(env).not.toHaveProperty("YARN_CACHE_FOLDER");
+      expect(env).not.toHaveProperty("npm_config_store_dir");
+    } finally { rmSync(project, { recursive: true, force: true }); }
+  });
+  it.each(["GOMODCACHE", "CARGO_HOME", "GRADLE_USER_HOME"])("keeps explicit external %s without granting access", name => {
+    const fixture = mkdtempSync(join(tmpdir(), "external-cache-"));
+    try {
+      const home = join(fixture, "home"), cache = join(fixture, "toolchain-cache");
+      mkdirSync(home); mkdirSync(cache);
+      const env = withSandboxCacheEnv({ [name]: cache }, join(fixture, "temp"), home);
+      expect(env[name]).toBe(cache);
+      const policy = buildOsSandboxPolicy({ workspaceRoots: [join(home, "project")], home, network: false, tmp: join(fixture, "scratch") });
+      expect(policy.writableRoots.some(root => within(root, cache))).toBe(false);
+      expect(withSandboxCacheEnv({ [name]: join(home, "cache") }, join(fixture, "temp"), home)[name]).not.toBe(join(home, "cache"));
+    } finally { rmSync(fixture, { recursive: true, force: true }); }
+  });
+  it("keeps an explicit Maven repository outside the home", () => {
+    const fixture = mkdtempSync(join(tmpdir(), "external-maven-"));
+    try {
+      const cache = join(fixture, "m2"); mkdirSync(cache);
+      const options = "-Xmx512m -Dmaven.repo.local=" + cache;
+      expect(withSandboxCacheEnv({ MAVEN_OPTS: options }, join(fixture, "temp"), join(fixture, "home")).MAVEN_OPTS).toBe(options);
+    } finally { rmSync(fixture, { recursive: true, force: true }); }
+  });
+
   it.each(Object.entries(caches))("redirects %s and removes mixed-case inherited aliases", (name, suffix) => {
     const env = buildOsSandboxEnv({ [name.toLowerCase()]: "SHARED_CACHE_SENTINEL", [name.toUpperCase()]: "SHARED_CACHE_SENTINEL" });
     const root = env.npm_config_cache!;
@@ -45,10 +76,10 @@ describe("#1827 wave 2 cache environment", () => {
     expect(tail).not.toContain("SHARED_CACHE_SENTINEL");
     expect(tail).toContain("m2");
   });
-  it("quotes a Maven repository beneath a temporary path with spaces", () => {
+  it("leaves Maven default repository when the temporary path contains spaces", () => {
     const root = join(process.cwd(), "private cache");
     const env = withSandboxCacheEnv({}, root);
-    expect(env.MAVEN_OPTS).toBe(`-Dmaven.repo.local="${join(root, "m2")}"`);
+    expect(env.MAVEN_OPTS).toBeUndefined();
   });
   it("preserves off-mode shell cache values through a real child process", async () => {
     const work = mkdtempSync(join(tmpdir(), "cache-off-child-"));
