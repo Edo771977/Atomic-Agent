@@ -304,6 +304,8 @@ The B4b direct ChatGPT/Copilot OAuth chain (#1578/#1579/#1707) is deferred: the 
 
 ## Local engine startup
 
+The #1905 second slice adds an inert read-only dispatcher with native canonical URI admission, live read/secret and protected-input checks before synchronization and on each returned location. Outside targets are dropped, including hover URI segments. No tool or runtime consumer is registered. [Read dispatch contract](../../src/tools/os/fs/lsp/README.md).
+
 The first #1905 slice supplies an inert LSP process lifecycle with explicit per-binary consent, B1 rechecks, a scrubbed environment, required closed-network confinement and process-group cancellation. Windows and macOS refuse this factory pending a closed-network backend. It has no document operations, runtime consumer or tool registration; existing diagnostics are unchanged. [Lifecycle contract](../../src/tools/os/fs/lsp/README.md).
 
 W26.1a (#2016) estimates MoE split fit with explicit `cpuMoe: auto`, a verified Core backend, and measured free host and device memory. The Qwen 3 Next 80B-A3B catalog entry can be inspected offline. Explicit context takes precedence. An unflagged fallback restores the first fit and its slots within the original deadline.
@@ -314,7 +316,7 @@ W3.1 imports upstream #1777/#1798. Core's downloaded-binary check reports fixed 
 
 ## Local workers
 
-Headless tool lists (#2001 wave 1) restrict CLI turns and Fusion workers through dispatch filters. B1, read scope and unavailable approvals still refuse admitted tool names; malformed or unmatched patterns start no turn. Stdin/ephemeral, response schema and usage follow-ups are separate.
+Headless tool lists (#2001 wave 1) restrict CLI turns and Fusion workers through dispatch filters. B1, read scope and unavailable approvals still refuse admitted tool names; malformed or unmatched patterns start no turn. The second #2001 wave adds bounded in-memory stdin context with no approval reuse, and ephemeral runs use the incognito lifecycle without memory/history. Native FIFO tests cover Windows named pipes and POSIX FIFOs; schema and usage follow-ups remain separate.
 
 - **Reasoning.** Local workers' reasoning is bounded by default ([#6](https://github.com/Edo771977/atomic-agent/pull/6)).
 - **Self-checks.** Workers check their own work, and a failing check's output reaches the retry and the orchestrator ([#7](https://github.com/Edo771977/atomic-agent/pull/7)).
@@ -358,6 +360,10 @@ W14.1a imports upstream #1935 with `cherry-pick -x`: project instructions now ha
 W5.1b imports upstream #1829 with operator-only disarmed import and standalone explicit consent in shell/verify.run, including indirect CLI verbs and environment resets. Provider executable fields are discarded and stdio MCP is reported disabled. Helpers filter credentials; each trusted subscription CLI receives only its own approved subscription token. Literal local destinations survive without userinfo. Origin restrictions and deferred APIs remain unchanged. [Correction review](../reviews/w51b-review-corrections.md).
 
 The B4c Composio account CLI/TUI import (#1687/#1688) is deferred: connected accounts are readable from a marked child, and account selection changes the stable prompt prefix. Existing ATO-548 configuration and session pins are unchanged. [Review and reopening requirements](../reviews/b4c-composio-accounts.md).
+
+## Headless output schema
+
+The #2001 third slice validates final strict JSON from an inline schema or a bounded canonical project file. Mismatch exits 3 before output-file publication. The fork uses deterministic validation without an extra inference, new generated user messages or approval changes. [CLI contract](../../src/cli/README.md).
 
 ## Hermes Python plugins
 

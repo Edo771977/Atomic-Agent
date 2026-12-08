@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { copyFile, mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { isProcessRunning } from "../../../../test/helpers/process-liveness.js";
@@ -273,3 +273,16 @@ describe.skipIf(process.platform === "win32")(
     });
   },
 );
+
+it("returns a structured Safe Mode refusal and guidance for a home workspace", async () => {
+  const approvals = new ApprovalGate({ emit: () => { throw Error("No approval expected"); } });
+  const tool = buildOsShellTool({ approvals, approvalRequired: false, sandbox: () => ({mode: "workspace", network: false}) });
+  const result = await tool.run({cmd: process.execPath, args: ["-e", "process.exit(99)"]}, {
+    workingDir: homedir(), sessionId: "home-refusal-fixture", stepIndex: 0, signal: new AbortController().signal,
+  });
+  expect(result.status).toBe("error");
+  expect(result.summary).toContain("Safe Mode");
+  expect(result.summary).toContain("Unsafe workspace root");
+  expect(result.summary).toContain("ATOMIC_AGENT_SANDBOX");
+  expect(result.summary).toContain("not run");
+});

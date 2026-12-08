@@ -1,0 +1,33 @@
+name: Windows usage repeated gate
+
+on:
+  push:
+    branches: [codex/night7-windows-ancestry-fix]
+    paths:
+      - src/sandbox/tool-runner-registry.ts
+      - src/sandbox/tool-runner-registry.test.ts
+      - src/cli/usage-operator-native.test.ts
+      - .github/workflows/windows-usage-repeated.yml
+
+permissions:
+  contents: read
+
+jobs:
+  repeated-native-usage:
+    name: Windows usage 20 consecutive runs
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 25.7.0
+      - run: npx --yes npm@12.2.2 ci --strict-allow-scripts
+      - name: Run every native usage case twenty times without retry
+        shell: pwsh
+        run: |
+          for ($iteration = 1; $iteration -le 20; $iteration++) {
+            Write-Output "Windows usage gate iteration $iteration/20"
+            node node_modules/vitest/vitest.mjs run src/cli/usage-operator-native.test.ts --maxWorkers=1 --testTimeout=60000 --hookTimeout=60000
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
