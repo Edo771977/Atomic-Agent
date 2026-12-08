@@ -30,7 +30,7 @@ export function prepareSandboxGit(
     stateDir: resolveStateDir(), protectedPaths: getStateSecretPaths(getConfig().paths), network: false,
   }), { cwd });
   if (!wrapped.ok) throw new Error(formatSandboxUnavailable(wrapped.reason));
-  return { ...wrapped, env: buildOsSandboxEnv(sandboxGitEnv(env)) };
+  return { ...wrapped, env: buildOsSandboxEnv(sandboxGitEnv(env), false, cwd) };
 }
 
 export function runSandboxGit(

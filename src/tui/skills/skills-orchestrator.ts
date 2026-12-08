@@ -155,10 +155,9 @@ export class SkillsOrchestrator {
 
   /** The installed-plugin renderer is separate from individual file review. */
   preparePluginCommand(name: string, args: string): string {
-    const text = renderPluginCommand(this.runtime.config.paths.stateDir, name, args);
-    const lit = literalRuntimeMessage(text);
-    rememberRenderedCommand(lit, args);
-    return lit;
+    const text = renderPluginCommand(this.runtime.config.paths.stateDir, name, args, literalRuntimeMessage);
+    rememberRenderedCommand(text, args);
+    return text;
   }
 
   private readonly commandReview = new CommandReview();

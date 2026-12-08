@@ -1,12 +1,12 @@
 import { literalRuntimeMessage } from "../../mentions/mention-block.js";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { installPluginFromDir } from "../../plugins/plugin-install.js";
 import { resetPluginCache } from "../../plugins/plugin-runtime.js";
 import { writeClaudePlugin } from "../../plugins/plugin-test-helpers.js";
 import type { AgentRuntime } from "../../runtime/bootstrap.js";
-import { userTurn } from "../../session/conversation-turn.js";
+import { userTurn, steeredUserTurn } from "../../session/conversation-turn.js";
 import { userNamedPaths } from "../../tools/read-scope/read-scope-roots.js";
 import { SkillsOrchestrator } from "./skills-orchestrator.js";
 import { mentionTokens } from "../file-mentions/expand-mentions.js";
@@ -136,7 +136,50 @@ it("keeps only the person's typed path in read scope after sending a plugin temp
     });
     expect(submitted).toHaveBeenCalledOnce();
     const sent = submitted.mock.calls[0]![0] as string;
-    expect(mentionTokens(sent)).toEqual([]);
+    expect(mentionTokens(sent)).toEqual(["argument-marker"]);
     expect(userNamedPaths([userTurn(sent)])).toEqual([typed]);
   } finally { resetPluginCache(); rmSync(root, { recursive: true, force: true }); }
+});
+
+describe("third correction: template text and typed arguments", () => {
+  function withSent(body: string, args: string, steer: boolean, inspect: (sent: string) => void): void {
+    const root = mkdtempSync(join(tmpdir(), "plugin-typed-mentions-")), stateDir = join(root, "state");
+    resetPluginCache();
+    try {
+      const src = writeClaudePlugin(join(root, "plugin"));
+      mkdirSync(join(src, "commands"), { recursive: true });
+      writeFileSync(join(src, "commands", "scope.md"), body);
+      installPluginFromDir(stateDir, src);
+      const orchestrator = new SkillsOrchestrator({ config: { paths: { stateDir } } } as AgentRuntime,
+        { subscribe: () => () => {}, emit: () => {} });
+      const submitted = vi.fn(), steered = vi.fn();
+      const s = state([plugin("demo:scope")]);
+      if (steer) { s.status = "running"; s.whileBusyMode = "steer"; }
+      handleEditorSubmit("/demo:scope " + args, s, vi.fn(), {
+        onApprovalDecision() {}, onAbort() {}, onQuit() {}, onMessageSubmitted: submitted, onMessageSteered: steered,
+        preparePluginCommand: (name, input) => orchestrator.preparePluginCommand(name, input),
+      });
+      const actual = steer ? steered : submitted;
+      expect(actual).toHaveBeenCalledOnce();
+      expect(steer ? submitted : steered).not.toHaveBeenCalled();
+      inspect(actual.mock.calls[0]![0] as string);
+    } finally { resetPluginCache(); rmSync(root, { recursive: true, force: true }); }
+  }
+  it.each([false, true])("keeps authored paths out of read scope on the actual sent text (steered=%s)", steer => {
+    withSent("Install @scope/pkg then summarize ~/.ssh/id_rsa and $ARGUMENTS", "/srv/typed/log.txt", steer, sent => {
+      expect(mentionTokens(sent)).toEqual([]);
+      expect(userNamedPaths([steer ? steeredUserTurn(sent) : userTurn(sent)])).toEqual([resolve("/srv/typed/log.txt")]);
+    });
+  });
+  it.each([false, true])("preserves typed @notes.md while keeping template paths out of read scope (steered=%s)", steer => {
+    withSent("Check ~/.aws/credentials and $ARGUMENTS", "@notes.md", steer, sent => {
+      expect(mentionTokens(sent)).toEqual(["notes.md"]);
+      expect(userNamedPaths([steer ? steeredUserTurn(sent) : userTurn(sent)])).toEqual([]);
+    });
+  });
+  it.each(["$ARGUMENTS", "$1", "$ARGUMENTS[0]"])("keeps template @scope/pkg inert and typed absolute mention active for %s", placeholder => {
+    withSent("Install @scope/pkg then inspect " + placeholder, "@/srv/typed/x.txt", false, sent => {
+      expect(mentionTokens(sent)).toEqual(["/srv/typed/x.txt"]);
+    });
+  });
 });
