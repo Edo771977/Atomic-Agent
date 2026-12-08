@@ -3,6 +3,37 @@
 Status: current
 Owner: docs/reviews/
 
+## Revisione della notte 9 — 8 dicembre 2026
+
+Questo aggiornamento prevale sullo snapshot storico sotto per head, basi e risultati della revisione. [Evidenza della revisione](upstream-import-2026-12-13-review.json). Main verificato: `db8b75dd3a`. #513 e #516 erano ancora aperte in CI all'inizio: la PR minore è partita solo dopo i merge del proprietario, confermati via API e come antenati di main. Anche #507 è stata unita dal proprietario; la base effettiva di #520 è ora **main**, con soli documenti in diff. Nessuna PR è stata unita da questa attività.
+
+| PR | Head pubblicata | Test prima → dopo | Mutazioni rilevate/introdotte |
+|---|---|---|---:|
+| [#511](https://github.com/Edo771977/Atomic-Agent/pull/511) | `f3eca19ec3` | 4 RED iniziali, poi RED per quote/divisione → 5/5 nuove fixture; Windows 590/0/1, Linux 588/0/3 | 6/6: 5 codice + 1 manifest |
+| [#512](https://github.com/Edo771977/Atomic-Agent/pull/512) | `c8a83688c2` | 5 RED diagnostica → 5/5; dispatcher 58/58; Windows 603/0/1, Linux 601/0/3 | 3/3: 2 codice + 1 manifest, oltre alle prove ereditate #511 |
+| [#519](https://github.com/Edo771977/Atomic-Agent/pull/519) | `373f22e244` | subscription-cli 796+2 → **798/798 in 28 file, entrambi gli host**; manifest+CLI 807/807 | 5/5: 4 runtime + 1 manifest |
+| [#521](https://github.com/Edo771977/Atomic-Agent/pull/521) | `5c12c94954` | main 65 pass/13 fail → stessi test 78/78; gate Windows 1056/0/1, Linux 1053/0/4 | 4/4: 3 codice + 1 manifest |
+
+I contatori dei gate sono pass/fail/skip; non sommano esecuzioni sovrapposte. Le **18/18 mutazioni nuove** sono state rilevate e ripristinate. Le mutazioni iniziali della notte, riportate sotto, appartengono ai loro snapshot originali.
+
+LSP riconosce token ancorati che risolvono a file regolari esistenti: oscura solo il token rifiutato, preservando testo, commenti, pacchetti, frazioni, URL HTTP(S) e percorsi mancanti. Quote senza spazio precedente e divisioni con spazi hanno regressioni proprie. Hover senza definizione ammessa, anche per keyword/built-in o server senza definition, restituisce null senza esporre errori. L'inventario con una directory protetta rifiuta hard link prima di sync/request. Le modifiche #511 sono state portate in #512 con tre merge, mantenendo masker host, budget e cancellazione della sw3. Nessuna registrazione o nuovo backend.
+
+Il runner generale conserva spawnWithFilter; la lease o il percorso host di Git sandboxato selezionano l'attestazione. Shell/verify e Git bufferizzato/streaming, inclusi i due stream Fusion, mantengono l'attestazione richiesta. Lo spawn sincrono registra il codice originale in error.json. Il cleanup Go 0555 cambia permessi soltanto su descriptor di directory verificate dentro la lease, senza seguire link né chmod di file/hard link. Il README dichiara il limite macOS di doppio fork+setsid: il census non prova l'intero albero come su Linux. Seatbelt nativo resta non eseguito; una lease indeterminata rimane conservata.
+
+Il job Windows **147847979238**, sulla vecchia head `fd6a9d986`, falliva prima di Vitest per private-git-launch.test.ts non classificato. Ora il file Fusion e il nuovo routing sono critical whole-file; EINVAL e Windows wiring restano nella lista supplemental esistente. Anche le nuove fixture LSP e app sono critical intere. Manifest finali: #511 9/9, #512 10/10, #519 9/9, #521 9/9; preflight scope/supplemental senza unclassified, missing, overlapping o duplicati. Nessun nuovo deferred, skip o quarantine per aggirare il gate. Le regressioni filesystem usano solo dati inerti temporanei; i test controllano il rifiuto prima del transport o dell'apertura del target, con normali file indipendenti accettati.
+
+La suite ampia richiesta su #519, dopo il fix, produce **Windows 11920 pass/9 fail/205 skip**, **Linux nativo uid1000 12043 pass/2 fail/74 skip**. I nove fail Windows coincidono esattamente con main (25 pass/9 fail/11 skip); i due fail Linux sono namespace Bubblewrap negati, riprodotti su main (21 pass/2 fail). Il primo bind Linux aveva un terzo errore del puntatore .git Windows, eliminato usando una copia Linux senza cambiare test. Dopo la classificazione sono stati rieseguiti manifest e tutti i 798 subscription-cli: **807/807, zero skip, su entrambi gli host**. La CI delle head nuove resta distinta da queste prove locali.
+
+#521 contiene soltanto expiry Telegram automatico con Deny umano preservato, hard link app da directory protette, nove controlli bidi nei nomi con normali nomi internazionali accettati, e la sezione browser dedicata. Base main dopo #513/#516; nessuna modifica ai loro branch. Totale **69 righe aggiunte/rimosse**, con manifest incluso.
+
+Quattro statici e tipi degli script verdi su tutti i branch; **659 debiti TS espliciti invariati**. Prompt, inventario origini runtime e compatibilità SDK eseguiti; nessun tool schema/descrizione, hash parity o mirror modificato. La composizione finale `cf75f55c94`, tree `fb943d56e6b97cbd57b28c06dd41c3c61c989013`, passa con **648/0/5 su Windows reale 8.3** e **647/0/6 su Linux non root**, inclusi i nuovi guard, il manifest e la vita del runner. **19/19 merge-tree** puliti su main, coppie, dipendenze, rapporto e composizione; i src tree delle head pubblicate coincidono con quelli dei gate runtime, dopo i soli aggiornamenti manifest. Le PR restano sotto 1200 righe ciascuna. Nessun rebase, amend o force-push; identità noreply verificata.
+
+Gli skip esatti per file/test e i motivi di piattaforma/backend/opt-in sono nell'evidenza. I nuovi hard link app e i controlli bidi sono eseguiti su entrambi gli host; il test Go 0555 è POSIX e passa realmente come uid1000. I test di isolamento richiesto non sono dichiarati superati nel container senza namespace. Nessun test esistente disattivato, retry o quarantena. Nessuna esclusione #475 o consumer persona riaperti.
+
+Il rapporto aggiornato passa **472/472 test su ciascun host**, zero skip, e i quattro controlli statici. Nell'ultima osservazione della [CI #519 sulla head 373f22e244](https://github.com/Edo771977/Atomic-Agent/actions/runs/48175458546), Windows core reliability e alcuni job Test/costo risultano ancora in corso; no-canvas, diagnosi runner Windows, smoke offline e verify browser macOS sono verdi. Il verify browser macOS non è una prova Seatbelt. Nessun esito CI completo viene dedotto dal manifest locale.
+
+## Snapshot originale della notte
+
 Nome richiesto: **13 dicembre 2026**. Esecuzione effettiva: **8 dicembre 2026**, Europe/Rome. **Dipende da #507**: base `codex/night8-report`, senza modificarla. La terza correzione è stata verificata sul remoto e attesa fino alla conclusione prima di iniziare. Tutte le voci A–G assegnate hanno ora una proposta pubblicata; nessuna PR è stata unita da questa attività. Le funzioni inerti restano inerti fino alla revisione.
 
 Fonti: [ledger aggiornato](upstream-import-2026-12-13-ledger.json), [evidenza verificabile](upstream-import-2026-12-13-evidence.json), [filtro del fork](../user/fork-scope.md), [differenze](../user/fork-differences.md), [censimento e suddivisione](upstream-import-2026-12-10-census.md), [rapporto notte 7, #503](https://github.com/Edo771977/Atomic-Agent/pull/503), [notte 8](upstream-import-2026-12-12.md). L'evidenza conserva SHA, contatori, firme dei fallimenti, skip per test, mutazioni e confronti; non contiene log integrali, env o segreti delle fixture.
