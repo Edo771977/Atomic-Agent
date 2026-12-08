@@ -104,3 +104,13 @@ describe("#1827 wave 2 cache environment", () => {
     expect(launch.env).toBe(env);
   });
 });
+
+it("keeps the effective last explicit Maven repository outside the home", () => {
+  const fixture = mkdtempSync(join(tmpdir(), "maven-option-order-"));
+  try {
+    const home = join(fixture, "home"), cache = join(fixture, "external");
+    mkdirSync(cache);
+    const options = `-Dmaven.repo.local=${join(home, "m2")} -Xmx512m -Dmaven.repo.local=${cache}`;
+    expect(withSandboxCacheEnv({ MAVEN_OPTS: options }, join(fixture, "temp"), home).MAVEN_OPTS).toBe(options);
+  } finally { rmSync(fixture, { recursive: true, force: true }); }
+});

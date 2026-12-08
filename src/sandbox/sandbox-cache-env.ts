@@ -27,7 +27,7 @@ export function withSandboxCacheEnv(env: NodeJS.ProcessEnv, root: string, home =
     replacements[name] = EXPLICIT_CACHES.has(name) && externalCache(value, home) ? value : join(root, subdir);
   }
   const mavenOpts = inherited("MAVEN_OPTS")?.trim();
-  const explicitRepo = mavenOpts?.match(/(?:^|\s)-Dmaven\.repo\.local=([^\s"']+)(?=\s|$)/)?.[1];
+  const explicitRepo = [...(mavenOpts?.matchAll(/(?:^|\s)-Dmaven\.repo\.local=([^\s"']+)(?=\s|$)/g) ?? [])].at(-1)?.[1];
   const repository = join(root, "m2");
   // POSIX mvn expands MAVEN_OPTS without eval: literal quotes cannot protect spaces.
   if (externalCache(explicitRepo, home) || /\s/.test(repository)) {
