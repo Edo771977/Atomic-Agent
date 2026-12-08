@@ -115,7 +115,7 @@
   {"key":"src/tui/goal/goal-commands.ts|runGoalCommand|call:send|1","hash":"09b9932b55d8fb689ef6409fbe89bdea5a96dd626b462589cb6ae6b2af6585dd"},
   {"key":"src/tui/goal/goal-commands.ts|runGoalCommand|call:send|2","hash":"6188db508cdc1461c589dfa279fe3e6d34bad1c1d2d4fc192f22e9645b9181ed"},
   {"key":"src/tui/reducer-helpers.ts|appendUserMessage|message-object|1","hash":"d942393fccb993000f6ad7786e4a2af021c6d1224a5047e29245a0ec225dd794"},
-  {"key":"src/tui/submit-handler.ts|<module>|producer:prepareInvocationText|1","hash":"35ac4bc5f5c012df174d4ec0b60645ec37c019a0203369383a28965a7125e728"},
+  {"key":"src/tui/submit-handler.ts|<module>|producer:prepareInvocationText|1","hash":"678556d740b89ee4a5418ccdc55882cca673ec9d60c38cbd3d460906871c2517"},
   {"key":"src/tui/submit-handler.ts|handleEditorSubmit|call:onMessageSubmitted|1","hash":"ec1100f94d08782707c55b7702835e148e3b7d4e5a2ed412b1e9c7efa496c517"},
   {"key":"src/tui/submit-handler.ts|runFusionRunAction|call:onMessageSubmitted|1","hash":"5ba5a08c86b0879c47b6c03f7fa70fa65a25e39e7777b29a7031af3b2565f209"},
   {"key":"src/tui/submit-handler.ts|runResumeInterruptedTurn|call:onMessageSubmitted|1","hash":"5ba5a08c86b0879c47b6c03f7fa70fa65a25e39e7777b29a7031af3b2565f209"},
