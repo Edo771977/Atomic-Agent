@@ -291,3 +291,6 @@ export function startCommandJob(
     },
   };
 }
+
+/** Shared with the inert LSP lifecycle; the same group semantics as command jobs. */
+export { signalGroup as signalCommandProcessGroup };

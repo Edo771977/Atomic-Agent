@@ -591,13 +591,22 @@ describe("a worker's self-check before its reply closes the task", () => {
     const [row] = await runWorkerTasks(deps, {
       ...BASE,
       workerReasoning: "low",
-      tasks: [{ id: "t", title: "T", instructions: "x", files: ["out.txt"] }],
+      parentToolFilter: name => name !== "os.shell.run",
+      tasks: [{ id: "t", title: "T", instructions: "x", files: ["out.txt"],
+        agentProfile: { name: "restricted", source: "builtin", prompt: "", tools: ["os.fs.*", "os.shell.run", "fusion.delegate"] } }],
       onWorkerUsage: (_id, u) => usage.push(u.completionTokens),
       signal: controller.signal,
     });
     expect(calls).toHaveLength(2);
     const [first, grace] = calls.map((c) => c.options);
     expect(grace!.toolFilter).toBe(first!.toolFilter);
+    for (const turn of [first!, grace!]) {
+      expect(turn.toolFilter!("os.fs.read")).toBe(true);
+      expect(turn.toolFilter!("os.fs.write")).toBe(true);
+      expect(turn.toolFilter!("os.shell.run")).toBe(false);
+      expect(turn.toolFilter!("browser.navigate")).toBe(false);
+      expect(turn.toolFilter!("fusion.delegate")).toBe(false);
+    }
     expect(grace!.toolRole).toBe(first!.toolRole);
     expect(grace!.origin).toBe(first!.origin);
     expect(grace!.providerId).toBe(first!.providerId);

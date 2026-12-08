@@ -147,22 +147,40 @@ describe("run in headless mode (ATO-2307)", () => {
     } finally { delete process.env.ATOMIC_AGENT_TOOL_CHILD; }
   }, 60_000);
 
+  it("fails closed on an unmatched deny before starting a turn", async () => {
+    expect(await runAgentCommand([...base(), "--disallowed-tools", "os.fs.wirte", "hello"])).toBe(2);
+    expect(turnMessages).toEqual([]);
+    expect(model.calls).toBe(0);
+  }, 60_000);
+
+  it("refuses an unoffered write even when the headless provider emits it", async () => {
+    const file = join(workingDir, "filtered-write.txt");
+    model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "not written" } }]);
+    await runAgentCommand([...base(), "--allowed-tools", "os.fs.read", "--max-steps", "2", "--json", "read only"]);
+    expect(existsSync(file)).toBe(false);
+    expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
+  }, 60_000);
+
   it("keeps B1 deny ahead of --no-approval and headless output", async () => {
     writeFileSync(join(stateDir, "policy.json"), JSON.stringify({ version: 1, rules: [{ action: "edit", resource: "*", effect: "deny" }] }));
     const file = join(workingDir, "denied.txt");
     model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "not written" } }]);
-    await runAgentCommand([...base(), "--max-steps", "1", "--json", "write the fixture"]);
+    await runAgentCommand([...base(), "--allowed-tools", "os.fs.write", "--max-steps", "2", "--json", "write the fixture"]);
     expect(existsSync(file)).toBe(false);
     expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
   }, 60_000);
 
   it("keeps read scope and unavailable approval on a piped headless run", async () => {
     const sentinel = "SYNTHETIC_UNREAD_CONTENT_334455";
-    const file = join(stateDir, "outside-workspace.txt"); writeFileSync(file, sentinel);
-    model.emits = JSON.stringify([{ tool: "os.fs.read", args: { path: file } }]);
-    await runAgentCommand(["--cwd", workingDir, "--max-steps", "1", "--json", "read the fixture"]);
-    expect(stdout).not.toContain(sentinel);
-    expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
+    // OS temp is deliberately scratch-readable in the fork; use an actual outside root.
+    const outside = mkdtempSync(join(process.cwd(), ".headless-outside-scope-"));
+    try {
+      const file = join(outside, "outside-workspace.txt"); writeFileSync(file, sentinel);
+      model.emits = JSON.stringify([{ tool: "os.fs.read", args: { path: file } }]);
+      await runAgentCommand(["--cwd", workingDir, "--allowed-tools", "os.fs.read", "--max-steps", "2", "--json", "read the fixture"]);
+      expect(stdout).not.toContain(sentinel);
+      expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
+    } finally { rmSync(outside, { recursive: true, force: true }); }
   }, 60_000);
 
   it("rechecks resume visibility inside the turn lock before reading the chat", async () => {
