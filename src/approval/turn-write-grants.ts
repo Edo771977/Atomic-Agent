@@ -6,7 +6,8 @@ import type { ApprovalRequest } from "./approval-gate.js";
 type WriteRequest = Pick<ApprovalRequest, "sessionId" | "tool" | "category" | "workdir" | "targetPaths" | "oneShot">;
 interface TurnState { root: string | null; namedRoot: string; cancelled: boolean; granted: boolean; generation: number; signals: Map<AbortSignal, () => void> }
 const WRITE_TOOLS = new Set(["os.fs.write", "os.fs.edit", "os.fs.patch", "os.fs.mkdir"]);
-function canonical(path: string): string {
+export const isTurnWriteTool = (tool: string): boolean => WRITE_TOOLS.has(tool);
+export function canonicalTurnWritePath(path: string): string {
   if (!isAbsolute(path) || path.includes("\0") || (process.platform === "win32" && path.slice(2).includes(":"))) throw Error("Invalid write path");
   const absolute = resolve(path);
   let parent = absolute;
@@ -52,10 +53,14 @@ export class TurnWriteGrants {
       !request.workdir || !request.targetPaths?.length || [...state.signals.keys()].some(s => s.aborted)) return false;
     try {
       const root = state.root;
-      return root === realpathSync.native(state.namedRoot) && root === realpathSync.native(request.workdir) && request.targetPaths.every(path => isInside(root, canonical(path)));
+      return root === realpathSync.native(state.namedRoot) && root === realpathSync.native(request.workdir) && request.targetPaths.every(path => isInside(root, canonicalTurnWritePath(path)));
     } catch { return false; }
   }
   /** Called by the gate only after an explicit pending `grant: turn` decision. */
+  canGrant(request: WriteRequest): boolean {
+    const state = this.turns.get(request.sessionId);
+    return !!state && this.eligible(request, state);
+  }
   grant(request: WriteRequest): boolean {
     const state = this.turns.get(request.sessionId);
     if (!state || !this.eligible(request, state)) return false;

@@ -410,7 +410,10 @@ describe("ApprovalBridge.handleCallback", () => {
 
   it("denies on `n`, resolves the gate, edits the message", async () => {
     const h = makeHarness();
-    await h.bridge.dispatch(req("abc"), 7);
+    const request = req("abc");
+    request.preview = "PRIVATE_PREVIEW_SENTINEL"; request.reason = "PRIVATE_REASON_SENTINEL";
+    request.affectedResources = ["/fixture/private/path with spaces"];
+    await h.bridge.dispatch(request, 7);
 
     await h.bridge.handleCallback(callback("abc", "n"));
 

@@ -3,6 +3,8 @@
 Status: current
 Owner: src/tui/
 
+An active workspace-write approval may offer “workspace writes this turn”, using its mouse button or Ctrl+T. Both use the same decision path and only appear when the gate advertises `canTurn`; ordinary typing and other sessions' prompts retain their existing key rules. [Turn-grant contract](../approval/README.md#turn-only-workspace-write-grants).
+
 This area owns terminal interface. Read [AGENTS.md](AGENTS.md) before changing it.
 
 C3c keeps the dependent chat-export facts review (#1661) unavailable while its extraction/service prerequisites are deferred and the candidate approves every row by default. Existing import UI remains available. [Review](../../docs/reviews/c3c-tui-facts.md).

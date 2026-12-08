@@ -147,7 +147,7 @@ export interface ApprovalResponsePayload {
   approvalId: string;
   approved: boolean;
   reason?: string;
-  grant?: "session" | "shape" | "always";
+  grant?: "session" | "shape" | "always" | "turn";
   grantHost?: string;
   answer?: { selected?: Array<string | number>; other?: string };
 }
@@ -306,6 +306,8 @@ export interface ApprovalRequestPayload {
   riskLevel?: "low" | "medium" | "high";
   riskReason?: string;
   canSession?: boolean;
+  /** Active workspace writes for this turn only; absent means unavailable. */
+  canTurn?: boolean;
   grantHost?: string;
   canShape?: boolean;
   canAlways?: boolean;
