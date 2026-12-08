@@ -22,6 +22,10 @@ it.each(["AXSecureTextField", "password", "text"])("does not return sensitive %s
   expect(JSON.stringify(result)).not.toContain("PRIVATE");
   expect(parse({ ...snapshot, elements: [{ ...element, role: "AXTextField", value: "ordinary" }] })?.elements[0]?.value).toBe("ordinary");
 });
+it("does not return password-role values even without a sensitivity flag", () => {
+  expect(parse({ ...snapshot, elements: [{ ...element, role: "AXSecureTextField", value: "PRIVATE" }] })?.elements[0]).not.toHaveProperty("value");
+  expect(parse(snapshot)).not.toBeNull();
+});
 it("bounds encoded input before parsing and rejects non-JSON", () => {
   expect(parseScreenElementSnapshot(" ".repeat(65537), owner)).toBeNull();
   expect(parseScreenElementSnapshot("{", owner)).toBeNull();
