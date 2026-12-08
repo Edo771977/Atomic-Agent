@@ -45,3 +45,20 @@ it.runIf(process.platform==="win32")("accepts native Windows 8.3 and case aliase
   const short=execFileSync("C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",["-NoProfile","-NonInteractive","-Command",`$f=New-Object -ComObject Scripting.FileSystemObject; $f.GetFolder('${root.replaceAll("'","''")}').ShortPath`],{encoding:"utf8"}).trim();
   expect(short).toMatch(/~/);expect(loadOutputSchema(join(short.toUpperCase(),"SCHEMA.JSON"),root)).toEqual({ok:true,schema});
 });
+
+it("accepts 2500 integers without applying the schema node budget to the answer",()=>{
+ const value=Array.from({length:2500},(_,i)=>i);
+ expect(settleStructuredAnswer(JSON.stringify(value),{type:"array",items:{type:"integer"}})).toEqual({ok:true,value});
+});
+it("accepts 600 complete rows under the answer byte ceiling",()=>{
+ const value=Array.from({length:600},(_,id)=>({id,name:"ordinary row "+id,ok:true}));
+ const schema={type:"array",items:{type:"object",properties:{id:{type:"integer"},name:{type:"string"},ok:{type:"boolean"}},required:["id","name","ok"],additionalProperties:false}};
+ expect(settleStructuredAnswer(JSON.stringify(value),schema)).toEqual({ok:true,value});
+});
+it("bounds answer bytes and checks depth iteratively, independently of schema limits",()=>{
+ let value:unknown=1;for(let i=0;i<100;i++)value=[value];
+ expect(settleStructuredAnswer(JSON.stringify(value),{})).toEqual({ok:true,value});
+ for(let i=0;i<200;i++)value=[value];
+ expect(settleStructuredAnswer(JSON.stringify(value),{})).toMatchObject({ok:false});
+ expect(settleStructuredAnswer(JSON.stringify("x".repeat(4*1024*1024)),{type:"string"})).toMatchObject({ok:false});
+});

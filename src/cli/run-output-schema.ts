@@ -38,12 +38,24 @@ export function loadOutputSchema(value: string, workingDir: string): LoadedOutpu
     return { ok: true, schema: schema as OutputSchema };
   } catch { return invalid(); }
 }
+// The answer has its own byte/depth ceilings; schema complexity is unrelated to row count.
+function answerDepthAllowed(value: unknown): boolean {
+  const pending: { value: unknown; depth: number }[] = [{ value, depth: 0 }];
+  while (pending.length) {
+    const item = pending.pop()!;
+    if (item.depth > 256) return false;
+    if (item.value !== null && typeof item.value === "object") {
+      for (const child of Object.values(item.value)) pending.push({ value: child, depth: item.depth + 1 });
+    }
+  }
+  return true;
+}
 export type StructuredOutcome = { ok: true; value: unknown } | { ok: false; error: string };
 export function settleStructuredAnswer(reply: string | null, schema: OutputSchema): StructuredOutcome {
   try {
     if (reply === null || Buffer.byteLength(reply) > 4 * 1024 * 1024) throw Error();
     const value: unknown = JSON.parse(reply);
-    if (!bounded(value) || !validateJsonSchemaValue(value, schema)) throw Error();
+    if (!answerDepthAllowed(value) || !validateJsonSchemaValue(value, schema)) throw Error();
     return { ok: true, value };
   } catch { return { ok: false, error: "The final answer does not match the output schema." }; }
 }
