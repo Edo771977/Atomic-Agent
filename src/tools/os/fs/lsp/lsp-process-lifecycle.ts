@@ -9,7 +9,7 @@ import { activePolicy } from "../../../../policy/policy-active.js";
 import { createPolicyEvaluation } from "../../../../policy/policy-enforce.js";
 import { buildCommandEnv, markAgentToolChild } from "../../../../sandbox/command-env.js";
 import { signalCommandProcessGroup } from "../../../../sandbox/command-job.js";
-import { buildOsSandboxEnv, buildOsSandboxPolicy, wrapWithOsSandbox } from "../../../../sandbox/os-sandbox.js";
+import { buildOsSandboxEnv as buildProjectSandboxEnv, buildOsSandboxPolicy, wrapWithOsSandbox } from "../../../../sandbox/os-sandbox.js";
 import { spawnAttestedCommand } from "../../../../sandbox/spawn-attested-command.js";
 import { knownSecretsFromEnv, maskSecrets } from "../../../../error-reporting/secret-detector.js";
 
@@ -42,6 +42,7 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
   const namedBinary = options.binary, namedRoot = options.rootDir;
   const binary = realpathSync.native(namedBinary), root = realpathSync.native(namedRoot);
   if (!statSync(binary).isFile() || !statSync(root).isDirectory()) throw new Error("Invalid LSP launch paths.");
+  const buildOsSandboxEnv = (env: NodeJS.ProcessEnv, network: boolean) => buildProjectSandboxEnv(env, network, root);
   const args = [...options.args], binaryId = identity(binary), rootId = identity(root);
   const policyCheck = () => {
     const refusal = createPolicyEvaluation(activePolicy(), root).refusal("os.shell.run", { cmd: binary, args });
@@ -65,24 +66,29 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
   if (realpathSync.native(namedBinary) !== binary || realpathSync.native(namedRoot) !== root ||
       identity(binary) !== binaryId || identity(root) !== rootId) throw new Error("LSP launch paths changed during approval.");
   const filtered = Object.fromEntries(Object.entries(buildCommandEnv(process.env)).filter(([name]) =>
-    !/^(?:NODE_OPTIONS|NODE_PATH|PYTHONPATH|PYTHONHOME|RUBYOPT|PERL5OPT|BASH_ENV|ENV)$/i.test(name)));
-  const env = markAgentToolChild(buildOsSandboxEnv(filtered, false, root));
+    !/^(?:NODE_OPTIONS|NODE_PATH|PYTHONPATH|PYTHONHOME|PYTHONSTARTUP|RUBYOPT|RUBYLIB|PERL5OPT|PERL5LIB|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|BASH_ENV|BASH_FUNC_.*%%|ENV)$/i.test(name)));
+  const env = markAgentToolChild(buildOsSandboxEnv(filtered, false));
   checkSignal(options.signal);
   const child = spawnAttestedCommand(wrapped.command, [...wrapped.args], {
     cwd: root, env, fd3Input: wrapped.fd3Input, detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
   });
   let stopped = false;
+  let startupTimer: NodeJS.Timeout | undefined;
   let rejectStart: ((error: Error) => void) | undefined;
   const stop = (): void => {
     if (stopped) return;
     stopped = true;
+    clearTimeout(startupTimer);
     options.signal.removeEventListener("abort", cancel);
     process.removeListener("exit", stop);
     signalCommandProcessGroup(child, "SIGKILL");
     child.stdin.destroy(); child.stdout.destroy(); child.stderr.destroy();
   };
   const cancel = (): void => { stop(); rejectStart?.(new Error("LSP startup cancelled.")); };
-  child.once("exit", stop);
+  child.once("exit", (code, signal) => {
+    stop();
+    rejectStart?.(new Error(`LSP server exited during startup (code ${code ?? "none"}, signal ${signal ?? "none"}).`));
+  });
   child.once("error", error => { stop(); rejectStart?.(error); });
   process.once("exit", stop);
   options.signal.addEventListener("abort", cancel, { once: true });
@@ -90,7 +96,11 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
   for (const stream of [child.stdin, child.stdout, child.stderr]) (stream as { unref?: () => void }).unref?.();
   await new Promise<void>((resolve, reject) => {
     rejectStart = reject;
-    child.once("spawn", () => { rejectStart = undefined; resolve(); });
+    child.once("spawn", () => {
+      // A spawn event alone also occurs for commands that immediately exit.
+      // Observe startup once; protocol readiness belongs to the LSP client.
+      startupTimer = setTimeout(() => { rejectStart = undefined; resolve(); }, 100);
+    });
     if (options.signal.aborted) cancel();
   });
   return Object.freeze({ child, stop });
