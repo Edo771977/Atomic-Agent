@@ -1,11 +1,12 @@
 /** Host-only #1905 slice 2. No registration, write method or prompt surface. */
 import { realpathSync, statSync, type BigIntStats } from "node:fs";
 import { open } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isInside } from "../../../../approval/fanout-scope.js";
 import type { ReadTargetCheck } from "../../../read-scope/confine-reads.js";
 import type { ToolContext } from "../../../tool-registry.js";
+import { maskLspText } from "./lsp-safe-text.js";
 
 const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
 const MAX_HITS = 2000;
@@ -84,7 +85,10 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
           for (const input of deps.protectedInputs()) {
             const protectedPath = canonicalProtectedPath(input);
             if (isInside(protectedPath, path)) throw refused();
-            try { if (sameFile(statSync(protectedPath, { bigint: true }), info)) throw refused(); }
+            try {
+              const protectedInfo = statSync(protectedPath, { bigint: true });
+              if ((protectedInfo.isDirectory() && info.nlink > 1n) || sameFile(protectedInfo, info)) throw refused();
+            }
             catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
           }
         };
@@ -125,7 +129,9 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
       if (action === "hover") {
         // Hover may quote a foreign definition's signature/doc without any URI.
         // Unknown, mixed or refused provenance suppresses the complete hover.
-        const locations = list(await deps.transport.request("textDocument/definition", { textDocument, position }, 20_000));
+        let locations: unknown[];
+        try { locations = list(await deps.transport.request("textDocument/definition", { textDocument, position }, 20_000)); }
+        catch { cancel(ctx); return { kind: "hover", text: null }; }
         if (!locations.length || locations.length > MAX_HITS) return { kind: "hover", text: null };
         for (const location of locations) {
           const r = record(location), value = r?.targetUri ?? r?.uri;
@@ -139,21 +145,8 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
     cancel(ctx);
     const safeText = async (value: string): Promise<string | null> => {
       if (value.length > 32768) return null;
-      // URI-bearing prose is admitted as a whole; no foreign URI survives clipping.
-      let out = "", offset = 0;
-      const paths = /(["'`])((?:[a-z][a-z0-9+.-]*:[\\/]|\/|\\\\|\.{1,2}[\\/]|~[\\/])[^"'`\r\n]+)\1|(?:[a-z][a-z0-9+.-]*:[\\/]|\/|\\\\|\.{1,2}[\\/]|~[\\/])[^\s<>"'`\])}]+/gi;
-      for (const match of value.matchAll(paths)) {
-        try {
-          const token = match[2] ?? match[0];
-          const isUri = /^[a-z][a-z0-9+.-]*:/i.test(token) && !/^[a-z]:[\\/]/i.test(token);
-          if (token.startsWith("~")) return null;
-          const { path } = await admit(isUri ? token : pathToFileURL(isAbsolute(token) ? token : resolve(dirname(source), token)).href);
-          const replacement = isUri ? pathToFileURL(path).href : path;
-          out += value.slice(offset, match.index) + (match[1] ? match[1] + replacement + match[1] : replacement);
-          offset = match.index + match[0].length;
-        } catch { cancel(ctx); return null; }
-      }
-      return out + value.slice(offset);
+      const safe = await maskLspText(value, source, admit);
+      cancel(ctx); return safe;
     };
     if (action === "hover") {
       // Even URI-less hover text belongs to the source whose scope may have changed.

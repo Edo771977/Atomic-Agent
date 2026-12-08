@@ -103,12 +103,12 @@ it("checks every symbol and nested child location before exposing names", async 
 it("drops a hover containing an outside URI, keeping ordinary and scoped hover text", async () => {
   const f = fixture({ contents: [{ value: `see ${uri(outside)}` }, { value: "const value: 42" }, { value: `see ${uri(source)}` }] });
   const result = await f.dispatch(input(source, "hover"), ctx);
-  expect(result).toEqual({ kind: "hover", text: `const value: 42\n\nsee ${uri(source)}` });
+  expect(result).toEqual({ kind: "hover", text: `see [path]\n\nconst value: 42\n\nsee ${uri(source)}` });
 });
 it("canonicalizes hover URI aliases and drops single-slash file URIs outside scope", async () => {
   const alias = join(root, "alias"); symlinkSync(root, alias, process.platform === "win32" ? "junction" : "dir");
   const f = fixture({ contents: [{ value: uri(join(alias, "source file.ts")) }, { value: uri(outside).replace("file:///", "file:/") }] });
-  expect(await f.dispatch(input(source, "hover"), ctx)).toEqual({ kind: "hover", text: uri(source) });
+  expect(await f.dispatch(input(source, "hover"), ctx)).toEqual({ kind: "hover", text: `${uri(source)}\n\n[path]` });
 });
 it("rechecks protected inputs after the read decision, accepting an unchanged inventory", async () => {
   const f = fixture(); f.checkRead.mockImplementationOnce(async () => { f.protectedInputs.mockReturnValue([source]); return null; });
@@ -177,13 +177,14 @@ it("refuses hard links to protected input identities, accepting ordinary hard li
 });
 
 it.each(["hover", "symbols"])("drops plain outside paths and non-file single-slash schemes in %s", async action => {
-  const answer = action === "hover" ? { contents: [outside, "untitled:/abs/out/secret.ts", "ordinary"] }
-    : [{ name: outside, range }, { name: "untitled:/abs/out/secret.ts", range }, { name: "ordinary", range }];
+  const virtual = uri(outside).replace(/^file:\/+/, "untitled:/");
+  const answer = action === "hover" ? { contents: [outside, virtual, "ordinary"] }
+    : [{ name: outside, range }, { name: virtual, range }, { name: "ordinary", range }];
   const f = fixture(answer);
   // An honest server reports this hover's definition in the selected project.
   f.request.mockImplementation(async method => method === "textDocument/definition" ? [{ uri: uri(source), range }] : answer);
   expect(await f.dispatch(input(source, action), ctx)).toEqual(action === "hover"
-    ? { kind: "hover", text: "ordinary" } : { kind: "hits", hits: [{ uri: uri(source), range, name: "ordinary" }] });
+    ? { kind: "hover", text: "[path]\n\n[path]\n\nordinary" } : { kind: "hits", hits: ["[path]", "[path]", "ordinary"].map(name => ({ uri: uri(source), range, name })) });
 });
 
 it("suppresses an honest hover signature/doc when any definition is outside scope or unavailable", async () => {
