@@ -295,8 +295,8 @@ function runEnhanceCurrentDraft(
 
 /**
  * The message a skill or plugin command turns into. A plugin command is
- * rendered from its template (`$ARGUMENTS`, `$1`..`$9`) and then sent
- * exactly as if the user had typed it.
+ * rendered and literalized by the orchestrator, which records only the
+ * person's typed arguments for read scope before sending the same text.
  */
 function prepareInvocationText(result: SlashDispatchResult, callbacks: TuiAppCallbacks): string {
   if (result.skillInvocation) {
@@ -308,7 +308,7 @@ function prepareInvocationText(result: SlashDispatchResult, callbacks: TuiAppCal
   const { name, args } = result.pluginCommandInvocation;
   const text = callbacks.preparePluginCommand(name, args);
   if (text.trim().length === 0) throw new Error(`plugin command /${name} rendered an empty message`);
-  return literalRuntimeMessage(text);
+  return text;
 }
 
 /**

@@ -175,6 +175,8 @@ export interface FusionWorkerRunnerDepsExtras {
 }
 
 export interface WorkerRunnerCoreOptions {
+  /** Inherited parent turn ceiling, intersected with worker/profile policy. */
+  parentToolFilter?: (name: string) => boolean;
   parentSessionId: string;
   tasks: readonly DelegateTask[];
   /** Concurrency ceiling, already reconciled against the slot pool. */
