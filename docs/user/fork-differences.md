@@ -323,6 +323,10 @@ W3.1 imports upstream #1777/#1798. Core's downloaded-binary check reports fixed 
 
 W22.1 / upstream #1840 is partial: a pure bounded signature/identity/replay verifier and untrusted-text framing are imported, with three separate source cherry-picks. The channel stays unregistered: no listener, credential reader, comment approvals, session dispatcher or automatic publication. Runtime activation and the Linear follow-ups remain held behind explicit integration gates. [Scope and provenance](../reviews/w221-linear-admission.md).
 
+## Turn-only workspace write grants
+
+The #1756 second slice supplies host-only workspace write grants bound to one runtime turn, with synchronous revocation and stale-decision checks at dispatch. No worker/child inheritance, persistent grant, frontend payload or persona consumer is added. [Approval contract](../../src/approval/README.md).
+
 ## WhatsApp channel
 
 The B5b WhatsApp Web channel (#1672) is deferred: Baileys/protobufjs add install hooks, inbound text is unframed, and auth/QR paths are outside the protected inventories. No dependency or runtime/turn-controller change is imported. [Evidence and reopening tests](../reviews/b5b-whatsapp.md).
