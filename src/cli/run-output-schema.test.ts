@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { nativeShortPath } from "../../test/helpers/windows-short-path.js";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -42,7 +42,7 @@ it("validates strict JSON without prose, fences, coercion or inventing values",(
 });
 it.runIf(process.platform==="win32")("accepts native Windows 8.3 and case aliases of a schema in scope",()=>{
   writeFileSync(join(root,"schema.json"),JSON.stringify(schema));
-  const short=execFileSync("C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",["-NoProfile","-NonInteractive","-Command",`$f=New-Object -ComObject Scripting.FileSystemObject; $f.GetFolder('${root.replaceAll("'","''")}').ShortPath`],{encoding:"utf8"}).trim();
+  const short=nativeShortPath(root);
   expect(short).toMatch(/~/);expect(loadOutputSchema(join(short.toUpperCase(),"SCHEMA.JSON"),root)).toEqual({ok:true,schema});
 });
 
