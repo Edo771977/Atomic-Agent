@@ -14,6 +14,8 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  'src/tools/os/office/xlsx-dependency-security.test.ts',
+  'src/tools/os/office/xlsx-tool.test.ts',
   // Night 7 path admission: native junctions and real 8.3 names.
   'src/sandbox/sandbox-cache-env.test.ts',
   'src/sandbox/workspace-root-guard.test.ts',
@@ -36,6 +38,8 @@ export const externalCriticalFiles = [
   'src/local-llm/server/port-reclaim.test.ts',
   'src/local-llm/server/port-reclaim-core-ownership.test.ts',
   // W33.1: upstream guard, complete operand inventory and resolved transports.
+  'src/tools/os/fs/lsp/lsp-process-lifecycle.test.ts',
+  'src/tools/os/fs/lsp/lsp-read-dispatch.test.ts',
   'src/tools/os/git/git-network-barrier.test.ts',
   'src/tools/os/git/git-local-scope.test.ts',
   'src/tools/os/git/git-local-scale.test.ts',
@@ -124,10 +128,13 @@ export const externalCriticalFiles = [
   'src/cli/serve-refuse-approvals.test.ts',
   'src/cli/run-agent-headless.test.ts',
   'src/cli/run-headless-args.test.ts',
+  'src/cli/run-output-schema.test.ts',
   'src/cli/run-json-events.test.ts',
   'src/cli/run-model-pin.test.ts',
   'src/cli/run-resume-session.test.ts',
+  'src/cli/run-tool-filter.test.ts',
   'src/cli/run-headless-security.test.ts',
+  'src/cli/run-input-private.test.ts',
   'src/cli/launch-security.test.ts',
   'src/cli/launch-consent.test.ts',
   'src/cli/launch-process.test.ts',

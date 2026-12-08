@@ -73,3 +73,38 @@ it("accepts prompt files and refuses mixing input sources", () => {
   expect(parseRunArgs(["--prompt-file", "a", "words"])).toHaveProperty("error");
   expect(parseRunArgs(["--prompt-file", "a", "--prompt-file", "b"])).toHaveProperty("error");
 });
+
+
+describe("#2001 restrictive tool list flags", () => {
+  it("parses repeated allow/deny lists without changing approvals", () => {
+    expect(parseRunArgs(["--allowed-tools", "os.fs.read, os.fs.*", "--allowed-tools", "verify.*", "--disallowed-tools", "os.fs.write"]))
+      .toMatchObject({ allowedTools: ["os.fs.read", "os.fs.*", "verify.*"], disallowedTools: ["os.fs.write"], noApproval: false });
+  });
+  it.each(["--allowed-tools", "--disallowed-tools"])("rejects absent or empty values for %s", flag => {
+    expect(parseRunArgs([flag])).toHaveProperty("error");
+    expect(parseRunArgs([flag, " , "])).toHaveProperty("error");
+  });
+});
+
+
+it("#2001 ephemeral uses the private session contract and refuses every resume spelling", () => {
+  expect(parseRunArgs(["--ephemeral"])).toMatchObject({ ephemeral: true, incognito: true });
+  for (const flags of [["--resume", "s-fixture"], ["--continue"], ["--session", "s-fixture"]]) {
+    expect(parseRunArgs(["--ephemeral", ...flags])).toHaveProperty("error");
+  }
+});
+
+it("names the private flag actually used in every resume conflict", () => {
+  for (const flag of ["--ephemeral", "--incognito"]) {
+    for (const resume of [["--session", "fixture"], ["--resume", "fixture"], ["--continue"]]) {
+      const parsed = parseRunArgs([flag, ...resume]);
+      expect(parsed).toHaveProperty("error");
+      expect((parsed as {error: string}).error).toContain(flag);
+    }
+  }
+});
+it("requires a positional prompt for explicit stdin context", () => {
+  expect(parseRunArgs(["--stdin-context", "hello"])).toMatchObject({ stdinContext: true });
+  expect(parseRunArgs(["--stdin-context"])).toHaveProperty("error");
+  expect(parseRunArgs(["--stdin-context", "--prompt-file", "-"])).toHaveProperty("error");
+});

@@ -1,4 +1,6 @@
-import { readRunPromptFile, readRunPromptStdin } from "./run-prompt-input.js";
+import { loadOutputSchema, settleStructuredAnswer, type OutputSchema } from "./run-output-schema.js";
+import { buildRunToolFilter, unmatchedToolPatterns } from "./run-tool-filter.js";
+import { readRunPromptFile, readRunPromptStdin, readRunStdinContext } from "./run-prompt-input.js";
 import { validateExportFile, writeExportFile } from "../session/chat-export-file.js";
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
 import { redactRunJsonEvent } from "./run-json-redaction.js";
@@ -122,11 +124,12 @@ const HELP =
     "  atomic-agent run [options]           interactive: one message per line",
     '  echo "<goal>" | atomic-agent run     one-shot: answer on stdout, logs on stderr',
     "                                       (each piped line is a separate turn)",
-    '  atomic-agent run [options] "<goal>"  one turn with this message; stdin only answers approvals',
+    '  atomic-agent run [options] "<goal>"  one turn; stdin only answers approvals',
     "",
     "Options:",
     "  --force             Allow -o / --output-last-message to replace an existing file",
     "                       Output is relative to --cwd and written only after success with a reply",
+    "  --allowed-tools <list> / --disallowed-tools <list>  Restrict tools; grants no approval",
     "  --prompt-file <path|->  Read one UTF-8 prompt, at most 4 MiB, from a regular file or stdin",
     "                       File paths are relative to --cwd; non-regular files are refused",
     "                       With -, stdin cannot answer approvals; unavailable requests are denied",
@@ -135,6 +138,10 @@ const HELP =
     "  --working-dir <dir>  Alias for --cwd",
     "  --max-steps <n>      Hard step ceiling for one task (default: agent.task.maxSteps)",
     "  --no-approval        Force approval level 5: auto-approve every dangerous tool call",
+    "  --output-schema <file|json>  Validate final JSON; mismatch exits 3 without publishing -o",
+    "                       Schema files are regular files inside --cwd; no automatic repair call",
+    "  --stdin-context      Append up to 64 KiB of UTF-8 stdin to the prompt; consumes approval input",
+    "  --ephemeral          Private run: no memory/history; same lifecycle as --incognito",
     "  --incognito          Incognito chat: nothing is saved to memory, the chat is deleted when the run ends",
     "  --director <member>  Fusion director for this chat, one of llm.runMode.fusion.team.directors",
     "                       (\"<providerId>:<model>\"); default: the only one available, else the team's default",
@@ -373,7 +380,8 @@ export function parseRunArgs(
     if (autoApproveProject) return { error: "lesson status edits cannot be combined with --auto-approve-project" };
   }
   if (approve && session === null) return { error: "--approve needs --session <id>" };
-  if (session !== null && incognito) return { error: "--session and --incognito cannot be combined" };
+  if (headless.ephemeral) incognito = true;
+  if (session !== null && incognito) return { error: `--session and ${headless.ephemeral ? "--ephemeral" : "--incognito"} cannot be combined` };
   const conflict = headlessArgsConflict(headless, incognito);
   if (conflict !== null) return { error: conflict };
   if (session !== null && headless.resume !== null) return { error: "--session cannot be combined with --resume or --continue" };
@@ -733,9 +741,11 @@ interface ChatLoopOptions {
   lines: StdinLineQueue;
   /** Whether turns are offered `ask_user` (`cliShowsQuestions`). */
   questions: boolean;
-  /** The prompt argument (ATO-2307): one turn with it, no message read from stdin. */
+  /** The prompt argument (ATO-2307): one turn; stdin is reserved for approvals unless context was explicitly requested. */
   prompt?: string;
   publicResume?: boolean;
+  /** Restriction only; ordinary policy, approval and worker ceilings still apply. */
+  toolFilter?: (name: string) => boolean;
   /** `--model`: the provider (and model) every turn is pinned to. */
   modelPin?: RunModelPin;
   /** Sees every event of each turn (the JSON stream). */
@@ -837,6 +847,7 @@ async function runChatLoop(opts: ChatLoopOptions): Promise<ChatLoopResult> {
       ...(opts.publicResume ? { requirePublicSession: true } : {}),
       questions: opts.questions,
       ...(opts.modelPin ?? {}),
+      ...(opts.toolFilter === undefined ? {} : { toolFilter: opts.toolFilter }),
       eventHook: (event) => {
         collector.onEvent(event);
         opts.eventHook?.(event);
@@ -1015,6 +1026,18 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     process.stderr.write(`${parsed.error}\n`);
     return 2;
   }
+  const toolSelection = buildRunToolFilter(parsed.allowedTools, parsed.disallowedTools);
+  if ("error" in toolSelection) {
+    process.stderr.write(`${toolSelection.error}\n`);
+    return 2;
+  }
+  let outputSchema: OutputSchema | null = null;
+  if (parsed.outputSchema !== null) {
+    const loaded = loadOutputSchema(parsed.outputSchema, parsed.workingDir);
+    if (!loaded.ok) { process.stderr.write(loaded.error + "\n"); return 2; }
+    outputSchema = loaded.schema;
+  }
+  let promptConsumesStdin = parsed.promptFile === "-";
   if (parsed.promptFile !== null) {
     try {
       if (parsed.promptFile === "-") {
@@ -1025,6 +1048,16 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       if (parsed.prompt.trim().length === 0) throw new Error("the prompt file is empty");
     } catch (err) {
       process.stderr.write(`Cannot read prompt: ${err instanceof Error ? err.message : String(err)}\n`);
+      return 2;
+    }
+  }
+  if (parsed.stdinContext) {
+    try {
+      const context = await readRunStdinContext(process.stdin);
+      promptConsumesStdin = true;
+      if (context.length > 0) parsed.prompt += `\n\n<stdin>\n${context.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}\n</stdin>`;
+    } catch (error) {
+      process.stderr.write(`Cannot read stdin context: ${error instanceof Error ? error.message : String(error)}\n`);
       return 2;
     }
   }
@@ -1125,7 +1158,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
             }
             try {
               answer =
-                stdinLines === null || parsed.promptFile === "-"
+                stdinLines === null || promptConsumesStdin
                   ? { approved: false, unavailable: true }
                   : await promptApproval(request, stdinLines, process.stdin.isTTY === true);
             } catch (err) {
@@ -1135,8 +1168,8 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
               );
               answer = { approved: false, unavailable: true };
             }
-            const promptStdinReason = answer.unavailable && parsed.promptFile === "-"
-              ? "stdin was used for the prompt (--prompt-file -); no approval input remains. " : "";
+            const promptStdinReason = answer.unavailable && promptConsumesStdin
+              ? "stdin was used for the prompt (--prompt-file - or --stdin-context); no approval input remains. " : "";
             if (promptStdinReason) process.stderr.write(`  approval unavailable: ${promptStdinReason}\n`);
             runtime.approvals.resolve({
               approvalId: request.approvalId,
@@ -1187,6 +1220,10 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
   let exitCode = 0;
   let incognitoSessionId: string | null = null;
   try {
+    if (unmatchedToolPatterns(toolSelection.patterns, runtime.toolRegistry.list().map(tool => tool.name)).length > 0) {
+      process.stderr.write("Tool selection contains patterns with no registered match; no turn was started.\n");
+      return 2;
+    }
     const resumed =
       (parsed.resume ?? parsed.session) === null
         ? null
@@ -1210,7 +1247,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       exitCode = step.kind === "updated" ? PROJECT_GATE_EXIT : 1;
       return exitCode;
     }
-    stdinLines = parsed.promptFile === "-" ? {
+    stdinLines = promptConsumesStdin ? {
       next: async () => null, peek: async () => null, close: () => {},
     } : createStdinLineQueue({
       input: process.stdin,
@@ -1238,6 +1275,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       projectGate: { approveFirst: parsed.approve, approveVersion: parsed.approveVersion, auto: parsed.autoApproveProject },
       trace,
       ...(parsed.prompt === null ? {} : { prompt: parsed.prompt }),
+      ...(toolSelection.filter === undefined ? {} : { toolFilter: toolSelection.filter }),
       publicResume: resumed !== null,
       ...(modelPin === undefined ? {} : { modelPin }),
       ...(parsed.outputFormat === "stream-json"
@@ -1251,7 +1289,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       onReply: (reply) => {
         if (reply !== null) lastReply = reply;
       },
-      textOutput: !json,
+      textOutput: !json && outputSchema === null,
     });
     const finalSession = loop.session;
     if (!parsed.incognito) inPhase(trace, "session-save", () => runtime.sessionStore.save(finalSession));
@@ -1277,19 +1315,26 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     } else if (loop.projectGate === "waiting") {
       exitCode = PROJECT_GATE_EXIT;
     }
+    const structured = outputSchema !== null && exitCode === 0 && !controller.signal.aborted
+      ? settleStructuredAnswer(lastReply, outputSchema) : null;
+    if (structured !== null && !structured.ok) { exitCode = 3; process.stderr.write(structured.error + "\n"); }
+    if (outputSchema !== null && controller.signal.aborted) exitCode = 1;
+    const publishedReply = outputSchema === null ? lastReply : structured?.ok ? JSON.stringify(structured.value) : null;
+    if (!json && structured?.ok && exitCode === 0) process.stdout.write(JSON.stringify(structured.value) + "\n");
     let outputError: string | null = null;
-    if (exitCode === 0 && !controller.signal.aborted && lastReply !== null && parsed.outputLastMessage !== null) {
-      outputError = writeExportFile(resolve(parsed.workingDir, parsed.outputLastMessage), lastReply, parsed.force, [parsed.workingDir], "--output-last-message");
+    if (exitCode === 0 && !controller.signal.aborted && publishedReply !== null && parsed.outputLastMessage !== null) {
+      outputError = writeExportFile(resolve(parsed.workingDir, parsed.outputLastMessage), publishedReply!, parsed.force, [parsed.workingDir], "--output-last-message");
       if (outputError !== null) { process.stderr.write(`${outputError}\n`); exitCode = 1; }
     }
     if (json) {
       writeJson(
         { ...runResultEvent({
           session: finalSession,
-          reply: lastReply,
+          reply: publishedReply,
           durationMs: Date.now() - startedAt,
           isError: exitCode !== 0,
-        }), ...(outputError === null ? {} : { outputError }) },
+        }), ...(outputError === null ? {} : { outputError }),
+          ...(structured === null ? {} : structured.ok ? { structuredOutput: structured.value } : { schemaError: structured.error }) },
       );
     }
   } catch (err) {

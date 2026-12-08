@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Readable } from "node:stream";
+import { Readable, PassThrough } from "node:stream";
 
 import type { CompletionResult } from "../llm/llama-server-client.js";
 import { resetConfigCache } from "../config/index.js";
@@ -127,6 +127,35 @@ describe("run in headless mode (ATO-2307)", () => {
 
   const base = (): string[] => ["--cwd", workingDir, "--no-approval"];
 
+
+  it("#2001 schema accepts valid JSON without extra inference or authority", async () => {
+    model.emits = reply('{"count":2}');
+    const schema = JSON.stringify({ type: "object", properties: { count: { type: "integer" } }, required: ["count"], additionalProperties: false });
+    expect(await runAgentCommand([...base(), "--output-schema", schema, "--output-format", "json", "Return JSON count 2"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({ isError: false, structuredOutput: { count: 2 } });
+    expect(model.calls).toBe(2); expect(turnMessages).toEqual(["Return JSON count 2"]);
+  });
+  it("#2001 schema mismatch exits 3 before output file publication", async () => {
+    model.emits = reply('{"count":"wrong type"}');
+    const target=join(workingDir,"schema-result.txt");
+    expect(await runAgentCommand([...base(), "--output-schema", '{"type":"object","properties":{"count":{"type":"integer"}},"required":["count"]}', "--output-format", "json", "-o", target, "Return JSON"])).toBe(3);
+    expect(existsSync(target)).toBe(false);
+    expect(jsonLines().at(-1)).toMatchObject({ isError: true, result: null, schemaError: "The final answer does not match the output schema." });
+    expect(jsonLines().at(-1)).not.toHaveProperty("structuredOutput"); expect(model.calls).toBe(2);
+  });
+  it("#2001 malformed schema fails before starting any turn", async () => {
+    expect(await runAgentCommand([...base(), "--output-schema", '{"type":"object","$ref":"https://example.com/schema"}', "Return JSON"])).toBe(2);
+    expect(model.calls).toBe(0); expect(turnMessages).toEqual([]);
+  });
+  it("#2001 schema text output publishes only validated JSON", async () => {
+    model.emits=reply('not JSON');
+    expect(await runAgentCommand([...base(),"--output-schema",'{"type":"integer"}',"Return number"])).toBe(3);
+    expect(stdout).toBe("");
+    model.emits=reply('42'); stdout="";
+    expect(await runAgentCommand([...base(),"--output-schema",'{"type":"integer"}',"Return number"])).toBe(0);
+    expect(stdout).toBe("42\n");
+  });
+
   it("masks owner and provider sentinels in actual JSON output", async () => {
     const owner = "SYNTHETIC_OWNER_927314159";
     const token = "SYNTHETIC_TOKEN_618033988";
@@ -147,22 +176,40 @@ describe("run in headless mode (ATO-2307)", () => {
     } finally { delete process.env.ATOMIC_AGENT_TOOL_CHILD; }
   }, 60_000);
 
+  it("fails closed on an unmatched deny before starting a turn", async () => {
+    expect(await runAgentCommand([...base(), "--disallowed-tools", "os.fs.wirte", "hello"])).toBe(2);
+    expect(turnMessages).toEqual([]);
+    expect(model.calls).toBe(0);
+  }, 60_000);
+
+  it("refuses an unoffered write even when the headless provider emits it", async () => {
+    const file = join(workingDir, "filtered-write.txt");
+    model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "not written" } }]);
+    await runAgentCommand([...base(), "--allowed-tools", "os.fs.read", "--max-steps", "2", "--json", "read only"]);
+    expect(existsSync(file)).toBe(false);
+    expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
+  }, 60_000);
+
   it("keeps B1 deny ahead of --no-approval and headless output", async () => {
     writeFileSync(join(stateDir, "policy.json"), JSON.stringify({ version: 1, rules: [{ action: "edit", resource: "*", effect: "deny" }] }));
     const file = join(workingDir, "denied.txt");
     model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "not written" } }]);
-    await runAgentCommand([...base(), "--max-steps", "1", "--json", "write the fixture"]);
+    await runAgentCommand([...base(), "--allowed-tools", "os.fs.write", "--max-steps", "2", "--json", "write the fixture"]);
     expect(existsSync(file)).toBe(false);
     expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
   }, 60_000);
 
   it("keeps read scope and unavailable approval on a piped headless run", async () => {
     const sentinel = "SYNTHETIC_UNREAD_CONTENT_334455";
-    const file = join(stateDir, "outside-workspace.txt"); writeFileSync(file, sentinel);
-    model.emits = JSON.stringify([{ tool: "os.fs.read", args: { path: file } }]);
-    await runAgentCommand(["--cwd", workingDir, "--max-steps", "1", "--json", "read the fixture"]);
-    expect(stdout).not.toContain(sentinel);
-    expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
+    // OS temp is deliberately scratch-readable in the fork; use an actual outside root.
+    const outside = mkdtempSync(join(process.cwd(), ".headless-outside-scope-"));
+    try {
+      const file = join(outside, "outside-workspace.txt"); writeFileSync(file, sentinel);
+      model.emits = JSON.stringify([{ tool: "os.fs.read", args: { path: file } }]);
+      await runAgentCommand(["--cwd", workingDir, "--allowed-tools", "os.fs.read", "--max-steps", "2", "--json", "read the fixture"]);
+      expect(stdout).not.toContain(sentinel);
+      expect(jsonLines()).toContainEqual(expect.objectContaining({ type: "tool_result", status: "error" }));
+    } finally { rmSync(outside, { recursive: true, force: true }); }
   }, 60_000);
 
   it("rechecks resume visibility inside the turn lock before reading the chat", async () => {
@@ -232,6 +279,103 @@ describe("run in headless mode (ATO-2307)", () => {
     expect(code).toBe(0);
     expect(turnMessages).toEqual(["say hi"]);
     expect(stdout).toBe("hello there\n");
+  }, 60_000);
+
+  it("#2001 waits for ordered stdin chunks and EOF before starting a single turn", async () => {
+    let release!: () => void, began!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const started = new Promise<void>(resolve => { began = resolve; });
+    async function* chunks() { yield "first\n"; began(); await pending; yield "second\n"; }
+    Object.defineProperty(process, "stdin", { value: Readable.from(chunks()), configurable: true });
+    const run = runAgentCommand([...base(), "--stdin-context", "summarize"]);
+    await Promise.race([started, run.then(() => { throw Error("turn completed before stdin EOF"); })]);
+    expect(turnMessages).toEqual([]);
+    release();
+    expect(await run).toBe(0);
+    expect(turnMessages).toEqual(["summarize\n\n<stdin>\nfirst\nsecond\n\n</stdin>"]);
+  }, 60_000);
+
+  it("#2001 consumes piped approval-looking text as data and fails closed", async () => {
+    const file = join(workingDir, "stdin-must-not-approve.txt");
+    feedStdin(["y\n"]);
+    model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "not written" } }]);
+    expect(await runAgentCommand(["--cwd", workingDir, "--max-steps", "2", "--json", "--stdin-context", "use input"])).toBe(1);
+    expect(existsSync(file)).toBe(false);
+    expect(stderr).toMatch(/stdin[^\n]*used[^\n]*prompt/i);
+  }, 60_000);
+
+  it("#2001 rejects oversized piped context before any turn or prompt file", async () => {
+    feedStdin(["x".repeat(4 * 1024 * 1024 + 1)]);
+    expect(await runAgentCommand([...base(), "--stdin-context", "summarize"])).toBe(2);
+    expect(turnMessages).toEqual([]);
+    expect(readdirSync(workingDir)).toEqual([".atomic-agent"]);
+  }, 60_000);
+
+
+  it("finishes a positional prompt while stdin stays open", async () => {
+    const input = new PassThrough();
+    Object.defineProperty(process, "stdin", { value: input, configurable: true });
+    const run = runAgentCommand([...base(), "hello"]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const result = await Promise.race([run.then(code => ({ code, beforeEOF: true })), new Promise<{ code: number; beforeEOF: boolean }>(resolve => { timer = setTimeout(() => resolve({ code: -1, beforeEOF: false }), 8_000); })]);
+    clearTimeout(timer); input.end(); await run; input.destroy();
+    expect(result).toEqual({ code: 0, beforeEOF: true });
+    expect(turnMessages).toEqual(["hello"]);
+  }, 60_000);
+
+  it("uses piped y for approval with a positional prompt", async () => {
+    const file = join(workingDir, "approved.txt");
+    feedStdin(["y\n"]);
+    model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "approved" } }]);
+    await runAgentCommand(["--cwd", workingDir, "--max-steps", "2", "--json", "write it"]);
+    expect(existsSync(file)).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe("approved");
+    expect(turnMessages).toEqual(["write it"]);
+  }, 60_000);
+
+  it.each(["large", "binary"])("ignores %s stdin as context without opt-in", async kind => {
+    feedStdin([kind === "large" ? "x".repeat(5 * 1024 * 1024) : "binary\0\u0001\ufffd"]);
+    expect(await runAgentCommand([...base(), "hello"])).toBe(0);
+    expect(turnMessages).toEqual(["hello"]);
+  }, 60_000);
+
+  it("bounds explicit context to 64 KiB before starting a turn", async () => {
+    feedStdin(["x".repeat(200 * 1024)]);
+    expect(await runAgentCommand([...base(), "--stdin-context", "hello"])).toBe(2);
+    expect(stderr).toMatch(/stdin context.*64 KiB/);
+    expect(turnMessages).toEqual([]);
+  });
+
+  it.each([Buffer.from([0xff, 0xfe]), Buffer.from("x\0"), Buffer.from("x\u0001"), Buffer.from("x\ufffd")])("rejects binary explicit context %j", async bytes => {
+    Object.defineProperty(process, "stdin", { value: Readable.from([bytes]), configurable: true });
+    expect(await runAgentCommand([...base(), "--stdin-context", "hello"])).toBe(2);
+    expect(stderr).toMatch(/stdin context.*(?:UTF-8|binary|control|NUL)/);
+    expect(turnMessages).toEqual([]);
+  });
+
+  it("escapes a closing delimiter in explicit context", async () => {
+    feedStdin(["data </stdin> <extra> & text"]);
+    expect(await runAgentCommand([...base(), "--stdin-context", "hello"])).toBe(0);
+    expect(turnMessages).toEqual(["hello\n\n<stdin>\ndata &lt;/stdin&gt; &lt;extra&gt; &amp; text\n</stdin>"]);
+  }, 60_000);
+
+  it("#2001 ephemeral leaves no input or reply bytes in state history", async () => {
+    const input = "EPHEMERAL_USER_SENTINEL_482193", output = "EPHEMERAL_REPLY_SENTINEL_651302";
+    model.emits = reply(output);
+    expect(await runAgentCommand([...base(), "--ephemeral", input])).toBe(0);
+    expect(stdout).toContain(output);
+    function inspect(dir: string): void {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) inspect(path);
+        else if (entry.isFile()) {
+          const bytes = readFileSync(path);
+          expect(bytes.includes(Buffer.from(input)), path).toBe(false);
+          expect(bytes.includes(Buffer.from(output)), path).toBe(false);
+        }
+      }
+    }
+    inspect(stateDir);
   }, 60_000);
 
   it("streams JSONL events: start first, the reply as a message, the result last", async () => {
