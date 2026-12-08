@@ -14,6 +14,9 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
   // trusted runner, not a command descendant whose completion we must await.
   const paths: string[] = [];
   let canCleanup = true; // No command has started yet.
+  const recordError = (error: Error): void => {
+    writeFileSync(join(payload.stateDir, "tool-runners", `${payload.executionId}.error.json`), JSON.stringify({ code: (error as NodeJS.ErrnoException).code, message: error.message }), { mode: 0o600, flag: "wx" });
+  };
   try {
     const initialTable = windows ? undefined : readProcessTable();
     const initialChildren = new Set([...(initialTable?.values() ?? [])].filter(p => p.ppid === process.pid).map(p => `${p.pid}:${p.startTime}`));
@@ -26,13 +29,14 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
       };
       for (const dir of new Set([join(payload.stateDir, "tool-runners"), payload.discoveryDir])) paths.push(writeToolRunnerRecord(dir, record));
     }
-    canCleanup = false;
-    const child = spawnWithFilter(payload.command, payload.args, {
+    let child: ReturnType<typeof spawnWithFilter>;
+    try { child = spawnWithFilter(payload.command, payload.args, {
       ...(payload.seccompFilter === undefined ? {} : { fd3Input: Buffer.from(payload.seccompFilter, "base64") }),
       cwd: payload.cwd, env: payload.env, stdio: "inherit", windowsHide: true,
       ...(payload.shell ? { shell: payload.shell } : {}),
       ...(payload.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
-    });
+    }); } catch (error) { recordError(error as Error); throw error; }
+    canCleanup = false;
     if (child.pid !== undefined) {
       try {
         writeFileSync(join(payload.stateDir, "tool-runners", `${payload.executionId}.command.json`), JSON.stringify({ pid: child.pid }), { flag: "wx", mode: 0o600 });
@@ -41,7 +45,7 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
     const result = await new Promise<number>((resolve, reject) => {
       child.on("error", error => {
         if (child.pid === undefined) canCleanup = true;
-        writeFileSync(join(payload.stateDir, "tool-runners", `${payload.executionId}.error.json`), JSON.stringify({ code: (error as NodeJS.ErrnoException).code, message: error.message }), { mode: 0o600, flag: "wx" });
+        recordError(error);
         reject(error);
       });
       child.on("exit", (code, signal) => resolve(code ?? (signal ? 128 : 1)));

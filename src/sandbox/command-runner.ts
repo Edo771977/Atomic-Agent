@@ -1,4 +1,5 @@
 import { spawnAttestedCommand } from "./spawn-attested-command.js";
+import { spawnWithFilter } from "./command-job-spawn.js";
 import type { PrivateCacheLease } from "./sandbox-private-cache.js";
 
 import { buildCommandEnv } from "./command-env.js";
@@ -26,6 +27,8 @@ export function isBrokenPipe(err: unknown): boolean {
 }
 
 export interface CommandOptions {
+  /** Host-selected sandbox Git launch; a marker in env alone is not this capability. */
+  attested?: boolean;
   privateCache?: PrivateCacheLease;
   fd3Input?: Buffer;
   cwd: string;
@@ -102,7 +105,8 @@ export async function runCommand(
   const timeoutMs = options.timeoutMs ?? 60_000;
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   return new Promise<CommandResult>((resolve, reject) => {
-    const child = spawnAttestedCommand(command, args, {
+    const spawn = options.privateCache !== undefined || options.attested === true ? spawnAttestedCommand : spawnWithFilter;
+    const child = spawn(command, args, {
       privateCache: options.privateCache,
       fd3Input: options.fd3Input,
       cwd: options.cwd,

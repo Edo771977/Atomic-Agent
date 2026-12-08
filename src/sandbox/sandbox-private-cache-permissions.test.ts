@@ -1,0 +1,24 @@
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, expect, it } from "vitest";
+import { createPrivateCache, cleanupPrivateCache } from "./sandbox-private-cache.js";
+const cleanup: (() => void)[] = [];
+afterEach(() => cleanup.splice(0).reverse().forEach(fn => fn()));
+it.skipIf(process.platform === "win32")("removes Go-style 0555 cache directories without chmod through links or changing outside hard links", () => {
+  const lease = createPrivateCache(), outside = mkdtempSync(join(tmpdir(), "cache outside fixture "));
+  const module = join(lease.path, "modules"), version = join(module, "fixture@v1");
+  mkdirSync(version, { recursive: true });
+  writeFileSync(join(version, "inert.txt"), "cached fixture");
+  writeFileSync(join(outside, "keep"), "outside fixture"); chmodSync(join(outside, "keep"), 0o444);
+  linkSync(join(outside, "keep"), join(version, "hard-link"));
+  symlinkSync(outside, join(version, "link"), "dir");
+  chmodSync(version, 0o555); chmodSync(module, 0o555); chmodSync(outside, 0o555);
+  cleanup.push(() => { chmodSync(outside, 0o700); rmSync(outside, { recursive: true, force: true }); });
+  cleanup.push(() => { if (existsSync(lease.path)) { chmodSync(module, 0o700); chmodSync(version, 0o700); rmSync(lease.path, { recursive: true, force: true }); } });
+  expect(cleanupPrivateCache(lease)).toBe(true);
+  expect(existsSync(lease.path)).toBe(false);
+  expect(readFileSync(join(outside, "keep"), "utf8")).toBe("outside fixture");
+  expect(statSync(outside).mode & 0o777).toBe(0o555);
+  expect(statSync(join(outside, "keep")).mode & 0o777).toBe(0o444);
+});

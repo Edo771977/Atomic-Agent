@@ -3,10 +3,10 @@ import { EventEmitter } from "node:events";
 import { join } from "node:path";
 
 const lifecycle = vi.hoisted(() => ({
-  table: vi.fn(), children: vi.fn(), unlink: vi.fn(), publish: vi.fn(), spawn: vi.fn(), cache: vi.fn(),
+  table: vi.fn(), children: vi.fn(), unlink: vi.fn(), publish: vi.fn(), spawn: vi.fn(), cache: vi.fn(), error: vi.fn(),
 }));
 vi.mock("node:child_process", () => ({ spawn: lifecycle.spawn }));
-vi.mock("node:fs", () => ({ unlinkSync: lifecycle.unlink, writeFileSync: vi.fn() }));
+vi.mock("node:fs", () => ({ unlinkSync: lifecycle.unlink, writeFileSync: lifecycle.error }));
 vi.mock("./tool-process-identity.js", () => ({ readProcessTable: lifecycle.table }));
 vi.mock("./tool-runner-registry.js", () => ({ writeToolRunnerRecord: lifecycle.publish }));
 vi.mock("./tool-runner-lifetime.js", () => ({ linuxRunnerHasChildren: lifecycle.children }));
@@ -14,6 +14,17 @@ vi.mock("./sandbox-private-cache.js", () => ({ cleanupPrivateCache: lifecycle.ca
 import { runToolRunner } from "./tool-runner-entry.js";
 
 const originalExitCode = process.exitCode;
+
+it("records a synchronous spawn error with its original code and releases an unstarted lease", async () => {
+  lifecycle.table.mockReturnValue(new Map([[process.pid, { pid: process.pid, ppid: 1, startTime: "fixture" }]]));
+  lifecycle.publish.mockImplementation((dir: string) => join(dir, "record.json"));
+  const error = Object.assign(Error("inert spawn EINVAL"), { code: "EINVAL" });
+  lifecycle.spawn.mockImplementation(() => { throw error; });
+  const lease = { path: "inert-captured-lease", dev: "1", ino: "2" };
+  await expect(runToolRunner({ command: "fixture", args: [], cwd: "/fixture", env: {}, stateDir: "/state", discoveryDir: "/discovery", executionId: "b".repeat(32), privateCache: lease })).rejects.toBe(error);
+  expect(lifecycle.error).toHaveBeenCalledWith(join("/state", "tool-runners", `${"b".repeat(32)}.error.json`), JSON.stringify({ code: "EINVAL", message: "inert spawn EINVAL" }), { mode: 0o600, flag: "wx" });
+  expect(lifecycle.cache).toHaveBeenCalledExactlyOnceWith(lease);
+});
 afterEach(() => { vi.useRealTimers(); vi.resetAllMocks(); process.exitCode = originalExitCode; });
 
 it.skipIf(process.platform !== "linux")("retains both records across a missed adoption snapshot and cleans up only after verified completion", async () => {
