@@ -273,3 +273,6 @@ The picker uses the same launch path as a named client: `launch-process.test.ts`
 The same absolute-directory filter is applied to the final client environment after plan overrides and before spawning, and to launch-owned serve startup. PATH stays explicitly empty if no absolute entries survive, so no default search path is substituted. Windows PATH aliases are collapsed to one PATH variable. Preview output prints that filtered PATH. This controls PATH lookup; it does not sandbox a launcher or its interpreter.
 
 Lookup preserves the executable path and name found in PATH for both launch and preview; it does not replace symlinks with realpath. This preserves dispatch through Volta, mise and busybox-style shims.
+
+
+`run --allowed-tools <list>` and `--disallowed-tools <list>` accept comma/space-separated names, namespace `.*` patterns and the supported profile aliases. They only restrict each turn and its Fusion workers; terminal reply/finish stay available. They grant no approval and do not bypass B1, read scope, input protection, taint or the worker/profile ceiling. Malformed or currently unmatched patterns refuse before the first turn, including headless and unavailable MCP selections. Each flag accepts at most 128 entries of at most 128 characters; repeated flags share the entry limit. Without either flag, behavior is unchanged.

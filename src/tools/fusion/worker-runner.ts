@@ -1705,7 +1705,7 @@ async function runOneTask(
       ...(options.model === undefined ? {} : { model: options.model }),
       maxSteps,
       taskMaxDurationMs,
-      toolFilter: workerToolFilterFor(task.agentProfile?.tools),
+      toolFilter: workerToolFilterFor(task.agentProfile?.tools, options.parentToolFilter),
       toolRole: WORKER_TOOL_ROLE,
       ...(options.workerReasoning === undefined || options.workerReasoning === "unbounded"
         ? {}
@@ -2071,7 +2071,7 @@ async function runOneTask(
           ...(target.pinModel === undefined ? {} : { model: target.pinModel }),
           maxSteps: stepBudget.value,
           taskMaxDurationMs: timeoutMs,
-          toolFilter: workerToolFilterFor(task.agentProfile?.tools),
+          toolFilter: workerToolFilterFor(task.agentProfile?.tools, options.parentToolFilter),
           toolRole: WORKER_TOOL_ROLE,
           signal: AbortSignal.any([
             options.signal,

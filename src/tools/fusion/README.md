@@ -268,3 +268,6 @@ B7b3 defers the external llama.cpp served-label import (#1562/#1563 and 81cd5a04
 Worker write/edit counts describe observations, including changes made in place before a failed attempt. They do not prove delivery, review acceptance or candidate promotion. Reports use bounded project-relative paths. Continuation requires the same session birth and working directory to recover these observations. The HTTP stream omits the path list. [Port scope and verification](../../../docs/reviews/w341-fusion-file-observations.md).
 
 Recursive delegation is refused using the calling live session’s worker depth, with the worker-id prefix as a conservative fallback even for missing or malformed stamps. On ordinary ids, only a valid worker stamp establishes identity; a preferred-worker chat setting does not. Metadata comes from the runtime’s active session, never tool arguments. This check grants no permissions and leaves the existing C1 budget/ownership guards intact; subagent.run remains unavailable.
+
+
+Headless tool selections (#2001 wave 1) follow both legacy and role-routed fan-outs into every worker attempt. Parent, worker policy and profile filters intersect, including escalation replacement turns. A parent selection cannot restore a tool excluded by worker policy or profile. Ordinary approval and B1 enforcement remain independent.

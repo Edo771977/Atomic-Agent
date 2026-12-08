@@ -1,3 +1,4 @@
+import { buildRunToolFilter, unmatchedToolPatterns } from "./run-tool-filter.js";
 import { readRunPromptFile, readRunPromptStdin } from "./run-prompt-input.js";
 import { validateExportFile, writeExportFile } from "../session/chat-export-file.js";
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
@@ -127,6 +128,7 @@ const HELP =
     "Options:",
     "  --force             Allow -o / --output-last-message to replace an existing file",
     "                       Output is relative to --cwd and written only after success with a reply",
+    "  --allowed-tools <list> / --disallowed-tools <list>  Restrict tools; grants no approval",
     "  --prompt-file <path|->  Read one UTF-8 prompt, at most 4 MiB, from a regular file or stdin",
     "                       File paths are relative to --cwd; non-regular files are refused",
     "                       With -, stdin cannot answer approvals; unavailable requests are denied",
@@ -736,6 +738,8 @@ interface ChatLoopOptions {
   /** The prompt argument (ATO-2307): one turn with it, no message read from stdin. */
   prompt?: string;
   publicResume?: boolean;
+  /** Restriction only; ordinary policy, approval and worker ceilings still apply. */
+  toolFilter?: (name: string) => boolean;
   /** `--model`: the provider (and model) every turn is pinned to. */
   modelPin?: RunModelPin;
   /** Sees every event of each turn (the JSON stream). */
@@ -833,6 +837,7 @@ async function runChatLoop(opts: ChatLoopOptions): Promise<ChatLoopResult> {
       ...firstTeam,
       signal: opts.controller.signal,
       origin: "cli",
+      ...(opts.toolFilter === undefined ? {} : { toolFilter: opts.toolFilter }),
       ...(opts.publicResume ? { requirePublicSession: true } : {}),
       questions: opts.questions,
       ...(opts.modelPin ?? {}),
@@ -1014,6 +1019,11 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     process.stderr.write(`${parsed.error}\n`);
     return 2;
   }
+  const toolSelection = buildRunToolFilter(parsed.allowedTools, parsed.disallowedTools);
+  if ("error" in toolSelection) {
+    process.stderr.write(`${toolSelection.error}\n`);
+    return 2;
+  }
   if (parsed.promptFile !== null) {
     try {
       if (parsed.promptFile === "-") {
@@ -1186,6 +1196,10 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
   let exitCode = 0;
   let incognitoSessionId: string | null = null;
   try {
+    if (unmatchedToolPatterns(toolSelection.patterns, runtime.toolRegistry.list().map(tool => tool.name)).length > 0) {
+      process.stderr.write("Tool selection contains patterns with no registered match; no turn was started.\n");
+      return 2;
+    }
     const resumed =
       (parsed.resume ?? parsed.session) === null
         ? null
@@ -1237,6 +1251,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       projectGate: { approveFirst: parsed.approve, approveVersion: parsed.approveVersion, auto: parsed.autoApproveProject },
       trace,
       ...(parsed.prompt === null ? {} : { prompt: parsed.prompt }),
+      ...(toolSelection.filter === undefined ? {} : { toolFilter: toolSelection.filter }),
       publicResume: resumed !== null,
       ...(modelPin === undefined ? {} : { modelPin }),
       ...(parsed.outputFormat === "stream-json"
