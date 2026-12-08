@@ -9,7 +9,7 @@ import { resetConfigCache } from "../config/index.js";
 
 /** ATO-2307: `atomic-agent run` for scripts, on the production turn path. */
 
-const model = vi.hoisted(() => ({ emits: "", hideBeforeTurn: false, calls: 0, outputAfterTurn: null as string | null }));
+const model = vi.hoisted(() => ({ emits: "", hideBeforeTurn: false, reportUsage: false, calls: 0, outputAfterTurn: null as string | null }));
 const turnMessages = vi.hoisted(() => [] as string[]);
 const turnSessions = vi.hoisted(() => [] as string[]);
 
@@ -24,6 +24,7 @@ vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
     stop: true,
     truncated: false,
     timing: { promptMs: 0, predictedMs: 0, promptTokens: 5, predictedTokens: 3 },
+    ...(model.reportUsage ? { usage: { promptTokens: 5, completionTokens: 3, totalTokens: 8 } } : {}),
     cacheHitTokens: 0,
     slotId: 0,
     modelId: null,
@@ -57,7 +58,8 @@ vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
           turnMessages.push(args[1]);
           const result = await runTurn(...args);
           if (model.outputAfterTurn !== null) writeFileSync(model.outputAfterTurn, "created during turn");
-          return result;
+          // Inference overrides bypass runtime metering; inject the explicit host receipt for this seam test.
+          return model.reportUsage ? { ...result, usage: { promptTokens: 10, completionTokens: 6 } } : result;
         },
       });
     },
@@ -85,6 +87,7 @@ describe("run in headless mode (ATO-2307)", () => {
     resetConfigCache();
     model.emits = reply("hello there");
     model.hideBeforeTurn = false;
+    model.reportUsage = false;
     model.outputAfterTurn = null;
     model.calls = 0;
     turnMessages.length = 0;
@@ -156,6 +159,32 @@ describe("run in headless mode (ATO-2307)", () => {
     expect(stdout).toBe("42\n");
   });
 
+
+  it("#2001 JSON accounting reports run tokens independently of session lifetime spend", async () => {
+    model.reportUsage = true;
+    expect(await runAgentCommand([...base(),"--output-format","json","hello"])).toBe(0);
+    const result=jsonLines().at(-1)!;
+    expect(result.tokenUsage).toMatchObject({reportedTurns:1,unreportedTurns:0,complete:true,promptTokens:expect.any(Number),completionTokens:expect.any(Number)});
+    expect((result.tokenUsage as {promptTokens:number}).promptTokens).toBeGreaterThan(0);
+  });
+  it("#2001 masks realistic credentials and protected prompt-file names in actual JSON", async () => {
+    const key="sk-proj-7sxP9z4N2qW8eR6tY1uI5oA3sD0fG4hJ8kL6zX2cV9bN1mQ5";
+    const promptFile=join(workingDir,"payroll 2026.txt");writeFileSync(promptFile,"Summarize the project");
+    process.env.HEADLESS_SECRET_TOKEN=key;
+    try {model.emits=reply("payroll 2026.txt "+key);
+      expect(await runAgentCommand([...base(),"--json","--prompt-file",promptFile])).toBe(0);
+      expect(stdout).not.toContain(key);expect(stdout).not.toContain("payroll 2026.txt");
+    } finally {delete process.env.HEADLESS_SECRET_TOKEN;}
+  });
+  it("#2001 refuses schema success when masking changes a required constant", async () => {
+    const credential="service-key-91df40e6b23c";process.env.HEADLESS_SECRET_TOKEN=credential;
+    try {model.emits=reply(JSON.stringify({value:credential}));
+      const schema={type:"object",properties:{value:{const:credential}},required:["value"]};
+      expect(await runAgentCommand([...base(),"--output-format","json","--output-schema",JSON.stringify(schema),"Return JSON"])).toBe(3);
+      expect(stdout).not.toContain(credential);expect(jsonLines().at(-1)).toMatchObject({isError:true,result:null});
+      expect(jsonLines().at(-1)).not.toHaveProperty("structuredOutput");
+    } finally {delete process.env.HEADLESS_SECRET_TOKEN;}
+  });
   it("masks owner and provider sentinels in actual JSON output", async () => {
     const owner = "SYNTHETIC_OWNER_927314159";
     const token = "SYNTHETIC_TOKEN_618033988";

@@ -115,6 +115,7 @@ export function runResultEvent(input: {
   reply: string | null;
   durationMs: number;
   isError: boolean;
+  tokenUsage?: ReturnType<ReturnType<typeof import("./run-output-safety.js").createRunTokenAccounting>["snapshot"]>;
 }): RunJsonEvent {
   const { session } = input;
   return {
@@ -128,6 +129,7 @@ export function runResultEvent(input: {
     durationMs: input.durationMs,
     lastError: session.lastError,
     usage: session.sessionUsage ?? null,
+    ...(input.tokenUsage === undefined ? {} : { tokenUsage: input.tokenUsage }),
   };
 }
 
