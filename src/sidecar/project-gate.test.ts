@@ -93,7 +93,7 @@ it("forwards project_gate for its session and takes project_decision", async () 
 
     send("ok", "project_decision", { sessionId: "chat", gate: { kind: "plan" }, version: 3, verdict: "approve" });
     const ok = await response("ok");
-    expect(ok.payload).toMatchObject({ ok: true, view: { version: 4 }, continueMessage: 'I approved. Continue with milestone "Base".' });
+    expect(ok.payload).toMatchObject({ ok: true, view: { version: 4 }, userMessageOrigin: "runtime", continueMessage: 'I approved. Continue with milestone "Base".' });
     expect(decisions.at(-1)).toEqual(["chat", { gate: { kind: "plan" }, version: 3, verdict: "approve" }]);
 
     send("none", "project_decision", { sessionId: "nope", gate: { kind: "plan" }, version: 3, verdict: "approve" });

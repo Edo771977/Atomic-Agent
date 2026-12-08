@@ -58,6 +58,7 @@ export type GoalRoundRunner = (
   message: string,
   taskMaxDurationMs: number | undefined,
   taskMaxCostUsd?: number,
+  messageOrigin?: "runtime",
 ) => Promise<RunTurnResult>;
 
 export function createRuntimeGoalRunner(deps: RuntimeGoalDeps) {
@@ -165,12 +166,19 @@ export function createRuntimeGoalRunner(deps: RuntimeGoalDeps) {
       : resumed && stored.roundsUsed > 0
         ? buildGoalContinuationMessage(goal, [])
         : buildGoalKickoffMessage(goal);
+    let callerMessage = userMessage.trim().length > 0;
     running.add(session.id);
     controls.delete(session.id);
     try {
       const outcome = await runGoal(
         {
-          runRound: (s, m, o) => runRound(s, m, o.taskMaxDurationMs, o.taskMaxCostUsd),
+          runRound: (s, m, o) => {
+            if (callerMessage) {
+              callerMessage = false;
+              return runRound(s, m, o.taskMaxDurationMs, o.taskMaxCostUsd);
+            }
+            return runRound(s, m, o.taskMaxDurationMs, o.taskMaxCostUsd, "runtime");
+          },
           runChecks,
           judge,
           saveGoal,
