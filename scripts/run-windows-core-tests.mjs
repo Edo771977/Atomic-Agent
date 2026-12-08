@@ -537,6 +537,8 @@ export const supplementalFiles = [
   'scripts/self-host-fork.test.ts',
   'scripts/contributor-forms.test.ts',
   'src/analytics/analytics-surface.test.ts',
+  // Setup redaction follow-up, whole-file portable regression.
+  'src/setup-share/setup-sharing-followups.test.ts',
   'src/tasks/task-store-open-failure.test.ts',
   'src/tasks/task-store.test.ts',
   'src/tasks/task-board.test.ts',

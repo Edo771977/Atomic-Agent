@@ -102,7 +102,7 @@ describe("buildShareableConfig", () => {
     const [github, remote] = (r.config.mcp as { servers: Array<Record<string, any>> }).servers;
     expect(github!.env).toEqual({ GITHUB_TOKEN: "", REGION: "" });
     expect(github!.transport.args).toEqual(["--api-key", "", "--token=", "--verbose", "serve"]);
-    expect(remote!.transport.url).toBe("https://mcp.example.com");
+    expect(remote!.transport.url).toBe("https://mcp.example.com/sse");
     expect(remote!.transport.url).not.toContain("team=t");
     expect(r.redacted).toEqual(expect.arrayContaining([
       "mcp.servers[github].env.GITHUB_TOKEN",
