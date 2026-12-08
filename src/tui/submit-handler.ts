@@ -1,3 +1,4 @@
+import { literalRuntimeMessage } from "../mentions/mention-block.js";
 import {
   dispatchSlashCommand,
   ENHANCE_USAGE,
@@ -294,14 +295,14 @@ function runEnhanceCurrentDraft(
 
 /**
  * The message a skill or plugin command turns into. A plugin command is
- * rendered from its template (`$ARGUMENTS`, `$1`..`$9`) and then sent
- * exactly as if the user had typed it.
+ * rendered and literalized by the orchestrator, which records only the
+ * person's typed arguments for read scope before sending the same text.
  */
 function prepareInvocationText(result: SlashDispatchResult, callbacks: TuiAppCallbacks): string {
   if (result.skillInvocation) {
     if (!callbacks.prepareSkillInvocation) throw new Error("Skill invocation is unavailable");
     const { name, input } = result.skillInvocation;
-    return callbacks.prepareSkillInvocation(name, input);
+    return literalRuntimeMessage(callbacks.prepareSkillInvocation(name, input));
   }
   if (!result.pluginCommandInvocation || !callbacks.preparePluginCommand) throw new Error("Plugin commands are unavailable");
   const { name, args } = result.pluginCommandInvocation;
