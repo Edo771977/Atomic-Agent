@@ -1,3 +1,4 @@
+import { mentionTokens } from "../file-mentions/expand-mentions.js";
 import { describe, expect, it, vi } from "vitest";
 import { createInitialTuiState } from "../tui-state.js";
 import { fakeSession } from "../test-fixtures.js";
@@ -92,4 +93,13 @@ describe("plugin commands in the slash palette", () => {
     const s = tuiReducer(state([plugin("tools:review")]), { type: "skills_refresh_failed", error: "boom" });
     expect(skillSlashCommands(s.skillsPanel).map(c => c.name)).toEqual(["tools:review"]);
   });
+});
+
+
+it("does not activate mentions synthesized by a plugin slash template", () => {
+  const callbacks = { onApprovalDecision() {}, onAbort() {}, onQuit() {}, onMessageSubmitted: vi.fn(),
+    preparePluginCommand: () => "Check @private.txt and @diff" };
+  handleEditorSubmit("/tools:review", state([plugin("tools:review")]), vi.fn(), callbacks);
+  expect(callbacks.onMessageSubmitted).toHaveBeenCalledOnce();
+  expect(mentionTokens(callbacks.onMessageSubmitted.mock.calls[0]![0])).toEqual([]);
 });

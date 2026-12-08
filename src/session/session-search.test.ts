@@ -65,9 +65,9 @@ describe("SessionStore.searchTranscripts", () => {
     expect(hits[0]?.title).toBe("Staging deploy");
     expect(hits[0]?.workingDir).toBe("/w");
     expect(hits.some((h) => h.snippet.includes("«"))).toBe(true);
-    // Exact markers: a re-encoded literal such as "Â«" still contains "«".
+    // Exact markers: a re-encoded literal can still contain the original marker character.
     expect(hits.some((h) => /«staging»/i.test(h.snippet))).toBe(true);
-    expect(hits.every((h) => !/[ÂÃâ]/.test(h.snippet))).toBe(true);
+    expect(hits.every((h) => !/[\u00c2\u00c3\u00e2]/.test(h.snippet))).toBe(true);
     // Tool output is not indexed.
     expect(store.searchTranscripts({ query: "secret" }).hits).toEqual([]);
   });

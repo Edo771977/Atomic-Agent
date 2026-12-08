@@ -122,8 +122,8 @@ it.skipIf(process.platform !== "linux" || process.env.ATOMIC_AGENT_REQUIRE_BWRAP
     )}`);
     const preparation = warm.map(([policyMs, wrapMs]) => policyMs! + wrapMs!);
     const warmPreparationMs = median(preparation);
-    // Shared runners are normally around 100â€“250 ms and can drift above that.
-    // Leave scheduling headroom while catching the historical 10â€“19 s stalls.
+    // Shared runners are normally around 100–250 ms and can drift above that.
+    // Leave scheduling headroom while catching the historical 10–19 s stalls.
     const launchBudgetMs = 1_000;
     console.info(`Safe Mode warm preparation median: ${warmPreparationMs.toFixed(1)} ms`);
     expect(warmPreparationMs, `warm preparation in ms: ${format(preparation)}`).toBeLessThan(launchBudgetMs);
@@ -364,9 +364,9 @@ describe("wrapWithOsSandbox", () => {
       const w = wrapWithOsSandbox("ls", [], p, { platform: "linux", bwrap: "/usr/bin/bwrap" });
       if (!w.ok) throw new Error(w.reason);
       const at = (path: string) => w.args.indexOf(path);
-      expect(w.args[at(join(home, ".netrc")) - 1]).toBe("/dev/null");
-      expect(w.args[at(join(home, ".netrc")) - 2]).toBe("--ro-bind");
-      expect(w.args[at(join(home, ".ssh")) - 1]).toBe("--tmpfs");
+      expect(w.args[at(join(p.home, ".netrc")) - 1]).toBe("/dev/null");
+      expect(w.args[at(join(p.home, ".netrc")) - 2]).toBe("--ro-bind");
+      expect(w.args[at(join(p.home, ".ssh")) - 1]).toBe("--tmpfs");
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
