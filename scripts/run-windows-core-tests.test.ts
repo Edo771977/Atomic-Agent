@@ -13,6 +13,11 @@ const scratch = mkdtempSync(join(tmpdir(), "windows-core-scope-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 describe("Windows core gate scope", () => {
+  it("keeps night 9 LSP text admission as a whole-file critical check", () => {
+    const file = "src/tools/os/fs/lsp/lsp-read-text-regression.test.ts";
+    expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
+    expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
+  });
   it("runs the runtime CLI barrier, consent channel and real Job Object regressions", () => {
     for (const file of ["src/cli/runtime-tool-boundary.test.ts", "src/http/tool-consent-channel.test.ts", "src/sandbox/tool-runner-registry.test.ts", "src/sandbox/tool-runner.test.ts", "src/sandbox/tool-runner-lifetime.test.ts", "src/sandbox/tool-runner-entry.test.ts"]) expect(externalCriticalFiles).toContain(file);
   });
