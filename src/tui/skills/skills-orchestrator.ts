@@ -3,6 +3,7 @@ import { runtimeKnownSecrets } from "../../runtime/runtime-known-secrets.js";
 import { projectDecisionOriginRefusal } from "../../sandbox/project-decision-origin.js";
 import { learnedSkillScope } from "../../skills/learning/learn-scope.js";
 import { isIncognitoSession } from "../../session/incognito.js";
+import { literalRuntimeMessage } from "../../mentions/mention-block.js";
 import { rememberRenderedCommand } from "../../session/rendered-command-texts.js";
 import { pluginSkillPart, setPluginPartEnabled } from "../../plugins/plugin-install.js";
 import {
@@ -155,8 +156,9 @@ export class SkillsOrchestrator {
   /** The installed-plugin renderer is separate from individual file review. */
   preparePluginCommand(name: string, args: string): string {
     const text = renderPluginCommand(this.runtime.config.paths.stateDir, name, args);
-    rememberRenderedCommand(text, args);
-    return text;
+    const lit = literalRuntimeMessage(text);
+    rememberRenderedCommand(lit, args);
+    return lit;
   }
 
   private readonly commandReview = new CommandReview();

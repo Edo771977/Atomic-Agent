@@ -147,3 +147,17 @@ it.each([true, false])("counts only served time across the original and replacem
     clock.mockRestore();
   }
 });
+
+
+it("#2001 retains the parent ceiling when escalation replaces a worker", async () => {
+  const h = harness();
+  const runTurn = h.deps.runTurn;
+  h.deps.runTurn = async (...args) => {
+    expect(args[2].toolFilter?.("os.fs.write")).toBe(false);
+    expect(args[2].toolFilter?.("os.fs.read")).toBe(true);
+    return runTurn(...args);
+  };
+  await runWorkerTasks(h.deps, { ...BASE, tasks: TASK, signal: new AbortController().signal,
+    escalation: { target: TARGET, pricing: PRICING }, parentToolFilter: name => name !== "os.fs.write" });
+  expect(h.seen).toHaveLength(2);
+});

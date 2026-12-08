@@ -36,6 +36,7 @@ export const externalCriticalFiles = [
   'src/local-llm/server/port-reclaim.test.ts',
   'src/local-llm/server/port-reclaim-core-ownership.test.ts',
   // W33.1: upstream guard, complete operand inventory and resolved transports.
+  'src/tools/os/fs/lsp/lsp-process-lifecycle.test.ts',
   'src/tools/os/git/git-network-barrier.test.ts',
   'src/tools/os/git/git-local-scope.test.ts',
   'src/tools/os/git/git-local-scale.test.ts',
@@ -128,6 +129,7 @@ export const externalCriticalFiles = [
   'src/cli/run-json-events.test.ts',
   'src/cli/run-model-pin.test.ts',
   'src/cli/run-resume-session.test.ts',
+  'src/cli/run-tool-filter.test.ts',
   'src/cli/run-headless-security.test.ts',
   'src/cli/launch-security.test.ts',
   'src/cli/launch-consent.test.ts',

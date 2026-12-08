@@ -91,12 +91,15 @@ export function isWorkerVisibleTool(name: string): boolean {
  */
 export function workerToolFilterFor(
   allowlist: readonly string[] | undefined,
+  parentFilter?: (name: string) => boolean,
 ): (name: string) => boolean {
-  if (allowlist === undefined) return isWorkerVisibleTool;
+  if (allowlist === undefined) return parentFilter === undefined
+    ? isWorkerVisibleTool
+    : name => isWorkerVisibleTool(name) && parentFilter(name);
   const exact = new Set([...PROFILE_ALWAYS_ALLOWED, ...allowlist.filter((p) => !p.endsWith(".*"))]);
   const prefixes = allowlist.filter((p) => p.endsWith(".*")).map((p) => p.slice(0, -1));
   return (name) =>
-    isWorkerVisibleTool(name) && (exact.has(name) || prefixes.some((prefix) => name.startsWith(prefix)));
+    isWorkerVisibleTool(name) && parentFilter?.(name) !== false && (exact.has(name) || prefixes.some((prefix) => name.startsWith(prefix)));
 }
 
 /**
