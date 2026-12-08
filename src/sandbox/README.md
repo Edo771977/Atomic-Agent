@@ -25,6 +25,8 @@ Windows internal executables use [windows-system-executable.ts](windows-system-e
 
 [os-sandbox.ts](os-sandbox.ts) applies the OS sandbox to shell jobs and verification command processes. Set `ATOMIC_AGENT_SANDBOX=workspace` to enable it or `off` to disable it. Linux uses Bubblewrap with a private PID namespace and procfs. macOS uses a parameterized Seatbelt profile and keeps its host loopback available. Windows has no backend. A requested sandbox that fails to start never reruns the command without confinement.
 
+Workspace policy construction rejects the host home, its ancestors and every filesystem root before granting any workspace access. Existing paths and missing suffixes resolve through their canonical parents; Windows uses native canonicalization to expand junctions and 8.3 names, with case-insensitive ancestry checks. Choose a normal project subdirectory. This admission check does not enable a Windows sandbox.
+
 Native Windows Safe Mode refuses commands when requested. The [Windows assessment](../../docs/user/windows-sandbox-assessment.md) records the research results. Run the CLI or TUI inside WSL2 to use the Linux backend.
 
 On x64 and arm64 Linux, Bubblewrap loads a host-generated seccomp filter from a private pipe on file descriptor 3. Offline shell, verification and Git processes cannot create new Unix-domain sockets or datagram socket pairs. Stream and sequenced-packet pairs remain available for private IPC. On other CPU architectures only the existing namespace and filesystem protections apply.

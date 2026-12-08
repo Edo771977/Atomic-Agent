@@ -9,7 +9,7 @@ import { execFile, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { withoutLocalSocketEnv } from "./os-sandbox-sockets.js";
 
 export type OsSandboxMode = "off" | "workspace";
@@ -119,7 +119,7 @@ export const SECRET_HOME_PATHS: readonly string[] = [
 /** The real path when it exists (Seatbelt matches resolved paths). */
 function real(path: string): string {
   try {
-    return process.platform === "linux" ? realpathSync.native(path) : realpathSync(path);
+    return process.platform === "darwin" ? realpathSync(path) : realpathSync.native(path);
   } catch {
     return path;
   }
@@ -269,9 +269,18 @@ function gitMetadata(roots: readonly string[], hostMounts: ReadonlySet<string>, 
 export function buildOsSandboxPolicy(
   input: OsSandboxPolicyInput,
 ): OsSandboxPolicy {
+  const namedHome = resolve(input.home ?? homedir());
+  const canonicalHome = canonicalFuturePath(namedHome);
   const home = real(input.home ?? homedir());
   const tmp = input.tmp ?? tmpdir();
-  const work = unique(input.workspaceRoots.map((p) => real(resolve(p))));
+  const namedWork = input.workspaceRoots.map(p => resolve(p));
+  const work = unique(namedWork.map(canonicalFuturePath));
+  // Reject before constructing any writable policy, independently of backend.
+  // Canonical parents also cover junctions and native Windows 8.3 aliases.
+  if (namedWork.some(root => root === parse(root).root || contains(root, namedHome)) ||
+      work.some(root => root === parse(root).root || contains(root, canonicalHome))) {
+    throw new Error("Unsafe workspace root: choose a project folder below home or outside its ancestors.");
+  }
   const writableRoots = unique([
     ...work,
     ...(process.platform === "linux" ? [] : [real(tmp)]),
