@@ -8,6 +8,33 @@ Nome richiesto: **12 dicembre 2026**. Esecuzione effettiva: **8 dicembre 2026**,
 Restano da implementare **#1827 sotto-wave 4 (runner/verify/cleanup), #2047 sotto-wave 1–2 e, facoltativa, #1680/#1691 sotto-wave 1**. Le prove native Linux/macOS di D3 rimangono mancanti. Nessuna di queste voci viene marcata completata.
 
 
+## Terza correzione - 8 dicembre 2026
+
+Questa sezione e la voce `thirdCorrection` nell'[evidenza](upstream-import-2026-12-12-corrections.json) aggiornano i riesami precedenti. Gli SHA della #507 identificano il sorgente funzionale prima del commit documentale corrente; l'head pubblicato si trova nella PR.
+
+| PR | Head dopo le correzioni e i merge |
+|---|---|
+| #493 | `669198d24f` |
+| #496 | `e5eed49700` |
+| #499 | `06c167e623` |
+| #502 | `d3f9a54589` |
+| #504 | `b0a639afc8` |
+| #505 | `672632a3e1` |
+| #506 | `eb2a127597` |
+| #507 | `d7ec879b3d` |
+
+- #493: nessuna variabile Yarn iniettata; `.npmrc` del progetto o dell'utente conserva `cache` e `cache-dir`. Shell, verify, git e LSP usano il cwd effettivo. Sei regressioni rosse sull'head iniziale, poi 28/28 test cache. Due mutazioni rilevate (1 e 5 failure).
+- #499: solo il template e le sostituzioni del plugin rendono inerti le @, prima di inserire gli argomenti della persona. Registrazione e invio usano lo stesso testo. Test con plugin installato e handleEditorSubmit, turno normale e steered: cinque failure iniziali, poi 30/30. Entrambe le mutazioni rilevate (5 failure ciascuna). Il chiamante LSP aggiuntivo ha 1 RED, 11/11 GREEN e una mutazione rilevata, su fixture senza server reale.
+- #504: le directory di stato proteggono solo percorsi completi; basename dei file solo con punto e non generici. Rimossa la raccolta dei percorsi dal prompt. Lo schema valida il valore originale; il mascheramento successivo avvisa senza trasformare il successo in exit 3. Dieci failure iniziali, poi 91/91; tre mutazioni rilevate (6, 1 e 1 failure). `batchSize: 1` era già presente nei push preliminari ed è conservato.
+
+**Yarn 4.5.3 reale eseguito**: is-number@7.0.0 senza .yarnrc.yml. Con l'helper iniziale install exit 0, riferimento alla cache temporanea in .pnp.cjs e require exit 1 dopo la sua rimozione. Con l'helper corretto nessuna chiave YARN_, nessun riferimento temporaneo e require exit 0. TLS resta verificato tramite il trust store di sistema. Hash dell'helper provato e dettagli sono nell'evidenza.
+
+**Windows mirato**: 667/667 in 54 file sulla composizione, inclusi prompt, manifest e inventario origini; altri 11/11 per il chiamante LSP. Dopo i merge: #505 117/117 sui test propri e sul submit plugin; #506 31 pass e due skip nativi Linux/macOS nei test cache/mount. I chiamanti shell/verify sono verificati separatamente, con gli skip di piattaforma indicati nell'evidenza. Non è il gate Actions integrale. Lint, imports:check, typecheck:tests e docs:check verdi sui branch corretti e sulla composizione finale; 659 debiti TS preesistenti, nessun errore nuovo.
+
+**Linux esteso**, identico comando e ambiente per candidato/main: candidato 10883 pass, 22 asserzioni fallite e un errore di raccolta, 54 skip in 919 file; main 10840 pass, 22 asserzioni fallite e un errore di raccolta, 54 skip in 917 file. 23 failure con la stessa firma di main; nessuna nuova firma di failure. I 22 failure iniziali derivano dal rifiuto dell'esecuzione root del sandbox; l'errore di raccolta deriva dall'assenza di Git nell'archivio. Nomi e messaggi completi sono nell'evidenza. Probe separato sui quattro file, con Git e UID 1000: candidato e main entrambi 51 pass, 2 fail e 22 skip. Restano solo due test Bubblewrap reali: Docker nega la creazione dei namespace. Nessuna attestazione nativa Bubblewrap viene dichiarata verde. Lo snapshot esteso precede il solo follow-up LSP fuori da questi otto ambiti; il chiamante LSP finale passa anche su Linux (11/11). La composizione finale dei sette file mirati passa con 158 test e due skip per alias nativi Windows.
+
+Propagazione con git merge: #493 -> #496 -> #499 -> #502 -> #505/#506/#507, e #504 -> #507. Nove merge-tree puliti sulla catena e sui due ingressi del rapporto. La #507 incorpora ora anche i sorgenti dai merge di allineamento; la sua differenza non è più solo documentale. Nuovi commit e autore noreply, nessun rebase/amend/force-push, nessuna PR unita. Esclusioni #475, consenso persona congelato e assenza di nuovi grant invariati.
+
 ## Riesame delle correzioni - 8 dicembre 2026
 
 Questa sezione aggiorna gli esiti; le sezioni successive conservano la fotografia della prima sessione. Nessuna PR unita. Esclusioni #475, consenso persona congelato e assenza di nuovi grant invariati. [Evidenza aggiornata](upstream-import-2026-12-12-corrections.json): head, scope/exit Linux, mutazioni, merge-tree e hash dei log locali.
