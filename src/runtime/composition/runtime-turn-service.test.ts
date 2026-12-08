@@ -1,6 +1,7 @@
 import { forgetPrivacyVault, privacyShieldSessionStats, privacyVaultFor } from "../../privacy/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
+import { createRuntimeMentionInput } from "./runtime-mentions.js";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as configuration from "../../config/index.js";
@@ -130,6 +131,31 @@ describe("runtime turn ownership recipes", () => {
     expect(automatic.every(options => options.userMessageOrigin === "runtime")).toBe(true);
     await fixture.service.runTurn(session("person"), "@file", { origin: "tui" });
     expect(fixture.loop.runTurn.mock.lastCall?.[1]).not.toHaveProperty("userMessageOrigin");
+  });
+
+  it.each(["tui", "http", "cli"] as const)("expands the first human goal message from %s only", async origin => {
+    await writeFile(join(dir, "a.txt"), "HUMAN_GOAL_SOURCE");
+    const invoke = vi.fn();
+    const prepare = createRuntimeMentionInput({
+      registry: { invoke, observeDispatch: vi.fn(), dispatchRefusal: vi.fn() },
+      approvals: { ruleDecisionFor: vi.fn(), noteUntrustedContent: vi.fn() },
+      readConfig: () => fixture.config,
+    });
+    const rounds: string[] = [];
+    fixture.loop.runTurn.mockImplementation(async (state, options) => {
+      rounds.push(await prepare(state, options));
+      return result(state, options);
+    });
+    const service = createRuntimeTurnService(fixture.config, {
+      ...fixture.deps, execution: { ...fixture.deps.execution, llmComplete: async () =>
+        completion(JSON.stringify({ criteria: [{ index: 1, verdict: "not_met", reason: "inspect @diff" }] })) },
+    });
+    await service.runTurn(session(), "please read @a.txt", {
+      origin, goal: { criteria: ["review @diff"], maxRounds: 2 },
+    });
+    expect(rounds[0]).toContain("HUMAN_GOAL_SOURCE");
+    expect(rounds.slice(1).some(text => text.includes("@diff"))).toBe(true);
+    expect(invoke).not.toHaveBeenCalled();
   });
 
   it("state preparation creates fresh shutdown-shared handles without starting work", () => {

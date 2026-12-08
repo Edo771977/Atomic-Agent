@@ -1365,10 +1365,10 @@ export function createRuntimeTurnService(
           ...(onGoalProgress ? { onGoalProgress } : {}),
         },
         // Each round is an ordinary turn: queued, approved and saved alike.
-        (roundSession, message, remainingMs, remainingUsd) =>
+        (roundSession, message, remainingMs, remainingUsd, messageOrigin) =>
           runTurn(roundSession, message, {
             ...turnOptions,
-            userMessageOrigin: "runtime",
+            ...(messageOrigin ? { userMessageOrigin: messageOrigin } : {}),
             ...(remainingMs === undefined ? {} : { taskMaxDurationMs: remainingMs }),
             ...(remainingUsd === undefined ? {} : { taskMaxCostUsd: remainingUsd }),
           }),
