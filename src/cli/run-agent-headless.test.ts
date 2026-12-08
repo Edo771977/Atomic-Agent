@@ -1,7 +1,8 @@
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, readdirSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { Readable, PassThrough } from "node:stream";
 
 import type { CompletionResult } from "../llm/llama-server-client.js";
@@ -199,15 +200,55 @@ describe("run in headless mode (ATO-2307)", () => {
       expect(stdout).not.toContain(key);expect(stdout).not.toContain("payroll 2026.txt");
     } finally {delete process.env.HEADLESS_SECRET_TOKEN;}
   });
-  it("#2001 refuses schema success when masking changes a required constant", async () => {
+  it("#2001 preserves schema success and warns when masking changes a required constant", async () => {
     const credential="service-key-91df40e6b23c";process.env.HEADLESS_SECRET_TOKEN=credential;
     try {model.emits=reply(JSON.stringify({value:credential}));
       const schema={type:"object",properties:{value:{const:credential}},required:["value"]};
-      expect(await runAgentCommand([...base(),"--output-format","json","--output-schema",JSON.stringify(schema),"Return JSON"])).toBe(3);
-      expect(stdout).not.toContain(credential);expect(jsonLines().at(-1)).toMatchObject({isError:true,result:null});
-      expect(jsonLines().at(-1)).not.toHaveProperty("structuredOutput");
+      expect(await runAgentCommand([...base(),"--output-format","json","--output-schema",JSON.stringify(schema),"Return JSON"])).toBe(0);
+      expect(stdout).not.toContain(credential);expect(jsonLines().at(-1)).toMatchObject({isError:false});
+      expect(jsonLines().at(-1)).toHaveProperty("structuredOutput");
+      expect(stderr).toMatch(/warning:.*mask.*schema|warning:.*schema.*mask/i);
     } finally {delete process.env.HEADLESS_SECRET_TOKEN;}
   });
+
+  it.each(["json", "stream-json"])("third correction: preserves common state directory words in %s", async format => {
+    const text = "Use auth headers; check logbook; plugins installed; project-decisions; prompt-cache; mcp-oauth; whatsapp-auth; usage-history-write; Auth AUTH";
+    model.emits=reply(text);
+    expect(await runAgentCommand([...base(),"--output-format",format,"explain auth"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,result:text});
+  },60000);
+  it("third correction: preserves src/auth/x.ts in a tool_call and an ordinary file named in the prompt",async()=>{
+    const text="Review x.ts in the src folder";model.emits=reply(text);
+    injectedCalls.push({tool:"os.fs.read",args:{path:"src/auth/x.ts"}});
+    expect(await runAgentCommand([...base(),"--json","review "+join(workingDir,"src","auth","x.ts")])).toBe(0);
+    expect(jsonLines()).toContainEqual(expect.objectContaining({type:"tool_call",args:{path:"src/auth/x.ts"}}));
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,result:text});
+  },60000);
+  it("third correction: accepts an original auth enum value",async()=>{
+    model.emits=reply('{"mode":"auth"}');
+    const schema={type:"object",properties:{mode:{enum:["auth","none"]}},required:["mode"]};
+    expect(await runAgentCommand([...base(),"--output-format","json","--output-schema",JSON.stringify(schema),"Return auth mode"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,structuredOutput:{mode:"auth"}});
+  },60000);
+  it("third correction: preserves an absolute directory name mentioned in the prompt",async()=>{
+    const text="The "+basename(workingDir)+" project builds; index.ts is fine";model.emits=reply(text);
+    expect(await runAgentCommand([...base(),"--output-format","json","review "+workingDir+" and "+join(workingDir,"src","index.ts")])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,result:text});
+  },60000);
+  it("third correction: preserves the home name when the prompt contains a bare tilde",async()=>{
+    const text="User "+basename(homedir())+" can read the explanation";model.emits=reply(text);
+    expect(await runAgentCommand([...base(),"--output-format","json","look at ~ please"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,result:text});
+  },60000);
+  it("third correction: still masks protected prompt input spellings in actual JSON",async()=>{
+    mkdirSync(join(workingDir,"inputs"));const relative="inputs/payroll 2026.txt",full=join(workingDir,relative);
+    writeFileSync(full,"Summarize safely");
+    model.emits=reply([relative,full,pathToFileURL(full).href,encodeURIComponent(relative),"payroll 2026.txt"].join("\n"));
+    expect(await runAgentCommand([...base(),"--json","--prompt-file",relative])).toBe(0);
+    for(const form of [relative,"payroll 2026.txt","payroll%202026.txt",encodeURIComponent(relative)])expect(stdout).not.toContain(form);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false});
+  },60000);
+
   it("masks owner and provider sentinels in actual JSON output", async () => {
     const owner = "SYNTHETIC_OWNER_927314159";
     const token = "SYNTHETIC_TOKEN_618033988";

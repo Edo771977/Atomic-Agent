@@ -5,7 +5,6 @@ import { validateExportFile, writeExportFile } from "../session/chat-export-file
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
 import { createRunOutputSafety, createRunTokenAccounting } from "./run-output-safety.js";
 import { getStateSecretPaths } from "../config/config-file.js";
-import { pathsNamedIn } from "../tools/read-scope/read-scope-roots.js";
 import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
 import { isSecretEnvName } from "../sandbox/command-env.js";
 
@@ -1092,7 +1091,6 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
   outputSafety.notePaths([...getStateSecretPaths(config.paths),
     ...(parsed.promptFile !== null && parsed.promptFile !== "-" ? [parsed.promptFile] : []),
     ...(parsed.outputSchema !== null && !parsed.outputSchema.trimStart().startsWith("{") ? [parsed.outputSchema] : []),
-    ...pathsNamedIn(parsed.prompt ?? ""),
   ]);
   const tokenAccounting = createRunTokenAccounting();
   let jsonProjectionFailed = false;
@@ -1334,8 +1332,13 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       ? settleStructuredAnswer(lastReply, outputSchema) : null;
     if (structured?.ok && outputSchema !== null) {
       const projected = outputSafety.project({ type: "result", structuredOutput: structured.value });
-      structured = outputSafety.available ? settleStructuredAnswer(JSON.stringify(projected.structuredOutput), outputSchema)
-        : { ok: false, error: "Run JSON output unavailable." };
+      if (!outputSafety.available) structured = { ok: false, error: "Run JSON output unavailable." };
+      else {
+        if (JSON.stringify(projected.structuredOutput) !== JSON.stringify(structured.value)) {
+          process.stderr.write("JSON output warning: structured output was masked after schema validation.\n");
+        }
+        structured = { ok: true, value: projected.structuredOutput };
+      }
     }
     if (json && !outputSafety.available) exitCode = 1;
     if (structured !== null && !structured.ok) { exitCode = 3; process.stderr.write(structured.error + "\n"); }

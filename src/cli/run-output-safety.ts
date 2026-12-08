@@ -1,5 +1,6 @@
 /** Run-scoped output projection. None of these inventories grants read authority. */
-import { realpathSync } from "node:fs";
+import { realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isInside } from "../approval/fanout-scope.js";
@@ -35,6 +36,7 @@ export function createRunOutputSafety(options: { workingDir: string; knownSecret
   };
   // Only host-selected protected inputs enter this inventory. Model tool arguments
   // and ordinary workspace paths never become protected merely by being touched.
+  const genericFileNames = new Set(["readme.md", "package.json", "package-lock.json", "tsconfig.json", "jsconfig.json", "config.json", "settings.json", "index.ts", "index.js", "app.ts", "app.js"]);
   const notePaths = (paths: readonly string[]): void => {
     for (const raw of paths) {
       try {
@@ -42,6 +44,7 @@ export function createRunOutputSafety(options: { workingDir: string; knownSecret
         if (raw.includes(String.fromCharCode(0))) { warn("Invalid protected path spelling omitted from JSON masking."); continue; }
         let input = raw;
         if (/^file:/i.test(input)) input = fileURLToPath(input);
+        if (/^~[\\/]/.test(input)) input = resolve(homedir(), input.slice(2));
         let path = resolve(root, input);
         if (isInside(root, path) || (process.platform === "win32" && /^[A-Za-z]:[\\/]/.test(path))) {
           try {
@@ -49,11 +52,20 @@ export function createRunOutputSafety(options: { workingDir: string; knownSecret
             if (isInside(root, canonical)) path = canonical;
           } catch { /* Missing input still has a protected spelling. */ }
         }
-        for (const form of [raw, input, path, relative(root, path), pathToFileURL(path).href]) {
+        let directory = /[\\/]$/.test(raw);
+        if (!directory) { try { directory = statSync(path).isDirectory(); } catch { /* Known directory entries carry a trailing separator. */ } }
+        const forms = directory
+          ? [path, pathToFileURL(path).href]
+          : [raw, input, path, relative(root, path), pathToFileURL(path).href];
+        const fromHome = relative(homedir(), path);
+        if (fromHome && isInside(homedir(), path)) forms.push("~/" + fromHome.replaceAll("\\", "/"));
+        for (const form of forms) {
           add(form); add(form.replaceAll("\\", "/")); add(form.replaceAll("/", "\\")); add(encodeURIComponent(form));
         }
         const name = basename(path);
-        add(name); add(encodeURIComponent(name));
+        if (!directory && name.includes(".") && !genericFileNames.has(name.toLowerCase())) {
+          add(name); add(encodeURIComponent(name));
+        }
       } catch { warn("Unsupported protected path spelling omitted from JSON masking."); }
     }
   };

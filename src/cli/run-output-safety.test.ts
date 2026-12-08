@@ -1,7 +1,7 @@
 import { nativeShortPath } from "../../test/helpers/windows-short-path.js";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createRunOutputSafety, createRunTokenAccounting } from "./run-output-safety.js";
@@ -66,11 +66,12 @@ it("marks aggregate safe-integer overflow unknown",()=>{
   expect(usage.snapshot()).toMatchObject({promptTokens:null,complete:false});
 });
 
-it("masks a protected extensionless basename and all observed encodings",()=>{
+it("preserves an extensionless basename while masking its protected path spellings",()=>{
  const safety=createRunOutputSafety({workingDir:root,knownSecrets:()=>[]});
  safety.notePaths(["inputs/private payroll"]);
  const full=join(root,"inputs","private payroll");
- for(const form of ["private payroll","inputs/private payroll",full,pathToFileURL(full).href,encodeURIComponent("inputs/private payroll")]){
+ expect(safety.project({type:"result",result:"private payroll"}).result).toBe("private payroll");
+ for(const form of ["inputs/private payroll",full,pathToFileURL(full).href,encodeURIComponent("inputs/private payroll")]){
    expect(safety.project({type:"result",result:form}).result).not.toContain("payroll");
  }
 });
@@ -79,4 +80,18 @@ it("projects a large nested MCP event without failing the run",()=>{
  let nested:unknown={path:"src/app.ts"};for(let i=0;i<20;i++)nested={child:nested};
  const event=safety.project({type:"tool_call",args:{nested,rows:Array.from({length:11000},(_,i)=>({id:i}))}});
  expect(safety.available).toBe(true);expect(event).toHaveProperty("args");expect(JSON.parse(JSON.stringify(event)).type).toBe("tool_call");
+});
+
+it("third correction: state directories never mask common words or relative tool paths",()=>{
+ const safety=createRunOutputSafety({workingDir:root,knownSecrets:()=>[]});
+ safety.notePaths(["auth","logbook","mcp-oauth","whatsapp-auth","installed","project-decisions","prompt-cache","usage-history-write"].map(name=>join(root,"state",name)+sep));
+ const text="Use auth headers; check logbook; plugins installed; project-decisions; prompt-cache; usage-history-write; Auth AUTH";
+ expect(safety.project({type:"result",result:text}).result).toBe(text);
+ expect(safety.project({type:"tool_call",args:{path:"src/auth/x.ts"}})).toEqual({type:"tool_call",args:{path:"src/auth/x.ts"}});
+});
+it("third correction: generic dotted basenames remain prose while protected full paths are masked",()=>{
+ const safety=createRunOutputSafety({workingDir:root,knownSecrets:()=>[]});
+ safety.notePaths([join(root,"protected","README.md"),join(root,"protected","config.json")]);
+ expect(safety.project({type:"result",result:"Read README.md and config.json"}).result).toBe("Read README.md and config.json");
+ expect(JSON.stringify(safety.project({type:"result",result:join(root,"protected","README.md")}))).not.toContain("README.md");
 });
