@@ -25,7 +25,7 @@ function save(name = id, html = page) {
   return directory;
 }
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "apps project with spaces "));
+  root = realpathSync.native(mkdtempSync(join(tmpdir(), "apps project with spaces ")));
   state = join(root, "nested", "state"); outside = join(root, "outside"); mkdirSync(outside);
   ctx = { workingDir: join(root, "nested"), sessionId: "apps-reader", stepIndex: 0, signal: new AbortController().signal };
   deps = { stateDir: () => state, memoryEnabled: () => true, readRoots: () => [ctx.workingDir], protectedInputs: () => [], checkRead: vi.fn<ReadTargetCheck>(async () => null), maskOutput: text => text.replaceAll("SECRET", "[masked]") };
