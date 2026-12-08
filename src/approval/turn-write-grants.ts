@@ -1,5 +1,5 @@
 /** Host-only, in-memory workspace write grants owned by one active turn. */
-import { realpathSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isInside } from "./fanout-scope.js";
 import type { ApprovalRequest } from "./approval-gate.js";
@@ -14,6 +14,10 @@ function canonical(path: string): string {
     try { return join(realpathSync.native(parent), relative(parent, absolute)); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      // ENOENT can mean a dangling link, not an ordinary missing target.
+      // Refuse it rather than reconstructing a lexical path through its parent.
+      try { if (lstatSync(parent).isSymbolicLink()) throw Error("Dangling write symlink"); }
+      catch (probe) { if ((probe as NodeJS.ErrnoException).code !== "ENOENT") throw probe; }
       const next = dirname(parent); if (next === parent) throw error; parent = next;
     }
   }

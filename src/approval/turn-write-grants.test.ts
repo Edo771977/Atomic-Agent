@@ -87,3 +87,13 @@ it.runIf(process.platform==="win32")("uses real Windows 8.3 and case aliases for
   const short=execFileSync("C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",["-NoProfile","-NonInteractive","-Command",`$f=New-Object -ComObject Scripting.FileSystemObject; $f.GetFolder('${root.replaceAll("'","''")}').ShortPath`],{encoding:"utf8"}).trim();expect(short).toMatch(/~/);
   const f=await granted();expect(f.gate.turnWrites.covers(request(join(short.toUpperCase(),"FILE WITH SPACES.TXT")))).toBe(true);f.close();
 });
+
+it("refuses dangling symlinks outside the pinned workspace, including missing descendants",async()=>{
+ const outside=join(base,"out");mkdirSync(outside);
+ const link=join(root,"dangle");symlinkSync(join(outside,"missing"),link,process.platform==="win32"?"junction":"file");
+ const directoryLink=join(root,"dangle-dir");symlinkSync(join(outside,"missing"),directoryLink,process.platform==="win32"?"junction":"dir");
+ const f=await granted();
+ expect(f.gate.turnWrites.covers(request(link))).toBe(false);
+ expect(f.gate.turnWrites.covers(request(join(directoryLink,"child.txt")))).toBe(false);
+ expect(f.gate.turnWrites.covers(request(join(root,"ordinary-new.txt")))).toBe(true);f.close();
+});
