@@ -304,6 +304,8 @@ The B4b direct ChatGPT/Copilot OAuth chain (#1578/#1579/#1707) is deferred: the 
 
 ## Local engine startup
 
+The #1905 second slice adds an inert read-only dispatcher with native canonical URI admission, live read/secret and protected-input checks before synchronization and on each returned location. Outside targets are dropped, including hover URI segments. No tool or runtime consumer is registered. [Read dispatch contract](../../src/tools/os/fs/lsp/README.md).
+
 The first #1905 slice supplies an inert LSP process lifecycle with explicit per-binary consent, B1 rechecks, a scrubbed environment, required closed-network confinement and process-group cancellation. Windows and macOS refuse this factory pending a closed-network backend. It has no document operations, runtime consumer or tool registration; existing diagnostics are unchanged. [Lifecycle contract](../../src/tools/os/fs/lsp/README.md).
 
 W26.1a (#2016) estimates MoE split fit with explicit `cpuMoe: auto`, a verified Core backend, and measured free host and device memory. The Qwen 3 Next 80B-A3B catalog entry can be inspected offline. Explicit context takes precedence. An unflagged fallback restores the first fit and its slots within the original deadline.
@@ -326,6 +328,10 @@ Headless tool lists (#2001 wave 1) restrict CLI turns and Fusion workers through
 ## Linear webhook admission
 
 W22.1 / upstream #1840 is partial: a pure bounded signature/identity/replay verifier and untrusted-text framing are imported, with three separate source cherry-picks. The channel stays unregistered: no listener, credential reader, comment approvals, session dispatcher or automatic publication. Runtime activation and the Linear follow-ups remain held behind explicit integration gates. [Scope and provenance](../reviews/w221-linear-admission.md).
+
+## Turn-only workspace write grants
+
+The #1756 second slice supplies host-only workspace write grants bound to one runtime turn, with synchronous revocation and stale-decision checks at dispatch. No worker/child inheritance, persistent grant, frontend payload or persona consumer is added. [Approval contract](../../src/approval/README.md).
 
 ## WhatsApp channel
 
@@ -518,6 +524,8 @@ B7a2 imports upstream #1715 PDF export. The TUI requires an explicit --confirm-i
 The B5c Twilio client (#1704) is deferred: it lacks mandatory per-call approval, offline and child credential refusal; encoded Basic authorization can escape through errors. Upstream provides no incoming-call or signature-verification slice in this commit. [Evidence and reopening tests](../reviews/b5c-twilio.md).
 
 ## OS sandbox for commands
+
+Cache mount proofs for #1827 audit the already restricted policy and name missing Linux/Bubblewrap or macOS/Seatbelt evidence as skips. Ordinary project/temp writes retain positive controls, including native Windows junction/8.3 paths. No new mount grant, MCP sandbox or runner cleanup is introduced. [Sandbox contract](../../src/sandbox/README.md).
 
 W6.2a partially imports #1827: workspace policy construction refuses home, its ancestors and filesystem roots after canonicalization, including native Windows junctions, mixed case and 8.3 spellings. Ordinary project folders remain accepted. Cache, mount, runner and verify follow-ups remain separate; MCP stays excluded by #475.
 

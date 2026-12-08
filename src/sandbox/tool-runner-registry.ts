@@ -115,7 +115,13 @@ export function findToolRunner(options: {
     ancestors.set(current.pid, depth);
     const parent = table.get(current.ppid);
     // Windows can enumerate the Idle sentinel as PID 0 with parent PID 0.
-    current = platform === "win32" && current.ppid === 0 && parent?.pid === 0 && parent.ppid === 0
+    // ParentProcessId survives parent exit on Windows. A newer creation identity
+    // proves that this numeric PID has been reused, so it is not an ancestor.
+    // Job membership below still examines every live authenticated record.
+    const reusedParent = platform === "win32" && parent !== undefined &&
+      /^\d+$/.test(current.startTime) && /^\d+$/.test(parent.startTime) &&
+      BigInt(parent.startTime) > BigInt(current.startTime);
+    current = reusedParent || platform === "win32" && current.ppid === 0 && parent?.pid === 0 && parent.ppid === 0
       ? undefined
       : parent;
   }

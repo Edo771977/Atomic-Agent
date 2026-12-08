@@ -49,3 +49,13 @@ Read README.md, ../tools/docs/contracts.md and ../runtime/docs/lifecycle.md befo
 
 
 The #1756 wave 1 [matrix](fanout-security-matrix.test.ts) audits the existing levels 1–5: the current ladder, organization deny before fan-out scope, bidirectional taint and worker refusal, scope ownership/revocation, and worker exclusions under broad profiles. It introduces no turn grant or quiet fan-out behavior; those later slices remain pending.
+
+## Turn-only workspace write grants
+
+The #1756 second slice adds a host-only `grant: "turn"` decision for an already pending workspace write. Only an explicit nonautomatic decision can mint it, and only while the runtime owns that session turn. It covers os.fs.write/edit/patch/mkdir within the native canonical workspace pinned at turn start; all targets must remain inside it. Existing input protection, restore, policy and dispatch guards still apply. It never grants shell, configuration, deletion, MCP, fan-out or child one-shot consent. Frontend/HTTP/sidecar grant payloads are unchanged and do not accept this new host-only selector; no new persistent grant or persona-consent consumer is introduced.
+
+The [turn store](turn-write-grants.ts) is bound to the exact session, not a parent/worker relationship. Runtime bootstrap passes the same store to the turn service; no worker owner is created. Success, throw and cancellation close it in finally; abort also revokes synchronously while unwinding is pending. clearSessionGrants and explicit turnWrites.revoke retire grants immediately. A private WeakMap associates a generation check with each decision that consumed the grant. requireApproval checks it again after its await, so a queued dispatch whose grant was revoked refuses rather than consuming stale approval. A JSON copy carries no receipt authority. Grant state is never serialized or exported to a process. Old close handles cannot retire a replacement turn.
+
+The standing approval ladder is unchanged: at a level that already permits workspace writes, revoking this grant does not revoke that separate authority. At lower levels a new explicit decision is needed. Saved deny/ask rules remain above the grant; with taint review active, outside content also retires its ability to answer automatically. Native realpath expands symlink, case and Windows 8.3 aliases; missing-file targets resolve through the nearest existing parent. This scope discipline is not OS isolation against compromised same-account code.
+
+Turn write grants refuse dangling symlinks as well as canonical escapes. Currently no frontend sends `grant: "turn"`; `os.fs.patch` and `os.fs.write` append/create requests do not pass `targetPaths`. Frontend and dispatch integration belong to sub-wave 3.
