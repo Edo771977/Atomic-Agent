@@ -103,3 +103,15 @@ it("a text-only client forwarding a project continuation never reads or dispatch
   expect(f.registry.invoke).not.toHaveBeenCalled();
   expect(f.registry.observeDispatch).not.toHaveBeenCalled();
 });
+
+it("refuses a policy deny on the written alias when the real path is permitted", async () => {
+  const alias = join(root, "alias");
+  symlinkSync(state, alias, process.platform === "win32" ? "junction" : "dir");
+  writeFileSync(join(state, "note"), "ALIAS_ONLY_CONTENT");
+  const f = fixture();
+  f.approvals.ruleDecisionFor.mockImplementation((...args: unknown[]) =>
+    (args[0] as { targetPaths: string[] }).targetPaths.includes(join(alias, "note")) ? "deny" : null);
+  const reply = await f.prepare(createEmptySessionState({ id: "alias-policy", workingDir: alias }),
+    { userMessage: "@note", signal: new AbortController().signal });
+  expect(reply).not.toContain("ALIAS_ONLY_CONTENT");
+});
