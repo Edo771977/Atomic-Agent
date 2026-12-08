@@ -127,6 +127,35 @@ describe("run in headless mode (ATO-2307)", () => {
 
   const base = (): string[] => ["--cwd", workingDir, "--no-approval"];
 
+
+  it("#2001 schema accepts valid JSON without extra inference or authority", async () => {
+    model.emits = reply('{"count":2}');
+    const schema = JSON.stringify({ type: "object", properties: { count: { type: "integer" } }, required: ["count"], additionalProperties: false });
+    expect(await runAgentCommand([...base(), "--output-schema", schema, "--output-format", "json", "Return JSON count 2"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({ isError: false, structuredOutput: { count: 2 } });
+    expect(model.calls).toBe(2); expect(turnMessages).toEqual(["Return JSON count 2"]);
+  });
+  it("#2001 schema mismatch exits 3 before output file publication", async () => {
+    model.emits = reply('{"count":"wrong type"}');
+    const target=join(workingDir,"schema-result.txt");
+    expect(await runAgentCommand([...base(), "--output-schema", '{"type":"object","properties":{"count":{"type":"integer"}},"required":["count"]}', "--output-format", "json", "-o", target, "Return JSON"])).toBe(3);
+    expect(existsSync(target)).toBe(false);
+    expect(jsonLines().at(-1)).toMatchObject({ isError: true, result: null, schemaError: "The final answer does not match the output schema." });
+    expect(jsonLines().at(-1)).not.toHaveProperty("structuredOutput"); expect(model.calls).toBe(2);
+  });
+  it("#2001 malformed schema fails before starting any turn", async () => {
+    expect(await runAgentCommand([...base(), "--output-schema", '{"type":"object","$ref":"https://example.com/schema"}', "Return JSON"])).toBe(2);
+    expect(model.calls).toBe(0); expect(turnMessages).toEqual([]);
+  });
+  it("#2001 schema text output publishes only validated JSON", async () => {
+    model.emits=reply('not JSON');
+    expect(await runAgentCommand([...base(),"--output-schema",'{"type":"integer"}',"Return number"])).toBe(3);
+    expect(stdout).toBe("");
+    model.emits=reply('42'); stdout="";
+    expect(await runAgentCommand([...base(),"--output-schema",'{"type":"integer"}',"Return number"])).toBe(0);
+    expect(stdout).toBe("42\n");
+  });
+
   it("masks owner and provider sentinels in actual JSON output", async () => {
     const owner = "SYNTHETIC_OWNER_927314159";
     const token = "SYNTHETIC_TOKEN_618033988";
