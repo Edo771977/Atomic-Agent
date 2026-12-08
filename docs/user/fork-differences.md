@@ -357,6 +357,10 @@ W5.1b imports upstream #1829 with operator-only disarmed import and standalone e
 
 The B4c Composio account CLI/TUI import (#1687/#1688) is deferred: connected accounts are readable from a marked child, and account selection changes the stable prompt prefix. Existing ATO-548 configuration and session pins are unchanged. [Review and reopening requirements](../reviews/b4c-composio-accounts.md).
 
+## Headless output schema
+
+The #2001 third slice validates final strict JSON from an inline schema or a bounded canonical project file. Mismatch exits 3 before output-file publication. The fork uses deterministic validation without an extra inference, new generated user messages or approval changes. [CLI contract](../../src/cli/README.md).
+
 ## Hermes Python plugins
 
 The upstream #1639 Python-to-MCP bridge remains deferred in B6a. CLI trust strings do not provide the fork's TUI confirmation, content identity or child write protection; changed plugin code executes without renewed trust. No bridge or shim is shipped. [Review and reproducible tests](../reviews/b6a-hermes-bridge.md).

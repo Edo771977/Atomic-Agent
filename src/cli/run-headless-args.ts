@@ -10,6 +10,7 @@ export type RunOutputFormat = "text" | "json" | "stream-json";
 
 export interface RunHeadlessArgs {
   outputFormat: RunOutputFormat;
+  outputSchema: string | null;
   /** `--model`: a model id, a provider id, or `<provider>:<model>`. */
   model: string | null;
   /** `--resume <id>` (an id or unique id prefix), or `latest` for `--continue`. */
@@ -28,6 +29,7 @@ export interface RunHeadlessArgs {
 export function emptyHeadlessArgs(): RunHeadlessArgs {
   return {
     outputFormat: "text",
+    outputSchema: null,
     model: null,
     resume: null,
     outputLastMessage: null,
@@ -82,6 +84,12 @@ export function readHeadlessFlag(
       if (v === null || (v.startsWith("-") && v !== "-")) return { error: "--prompt-file needs a file path or -" };
       if (acc.promptFile !== null) return { error: "--prompt-file may only be given once" };
       acc.promptFile = v;
+      return i + 1;
+    }
+    case "--output-schema": {
+      const v = value();
+      if (v === null || v.startsWith("-") || acc.outputSchema !== null || v.length > 32768) return { error: "--output-schema needs one bounded schema or file path" };
+      acc.outputSchema = v;
       return i + 1;
     }
     case "--output-format": {

@@ -1,3 +1,4 @@
+import { loadOutputSchema, settleStructuredAnswer, type OutputSchema } from "./run-output-schema.js";
 import { buildRunToolFilter, unmatchedToolPatterns } from "./run-tool-filter.js";
 import { readRunPromptFile, readRunPromptStdin } from "./run-prompt-input.js";
 import { validateExportFile, writeExportFile } from "../session/chat-export-file.js";
@@ -137,6 +138,8 @@ const HELP =
     "  --working-dir <dir>  Alias for --cwd",
     "  --max-steps <n>      Hard step ceiling for one task (default: agent.task.maxSteps)",
     "  --no-approval        Force approval level 5: auto-approve every dangerous tool call",
+    "  --output-schema <file|json>  Validate final JSON; mismatch exits 3 without publishing -o",
+    "                       Schema files are regular files inside --cwd; no automatic repair call",
     "  --ephemeral          Private run: no memory/history; same lifecycle as --incognito",
     "  --incognito          Incognito chat: nothing is saved to memory, the chat is deleted when the run ends",
     "  --director <member>  Fusion director for this chat, one of llm.runMode.fusion.team.directors",
@@ -1027,6 +1030,12 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     process.stderr.write(`${toolSelection.error}\n`);
     return 2;
   }
+  let outputSchema: OutputSchema | null = null;
+  if (parsed.outputSchema !== null) {
+    const loaded = loadOutputSchema(parsed.outputSchema, parsed.workingDir);
+    if (!loaded.ok) { process.stderr.write(loaded.error + "\n"); return 2; }
+    outputSchema = loaded.schema;
+  }
   let promptConsumesStdin = parsed.promptFile === "-";
   if (parsed.promptFile !== null) {
     try {
@@ -1279,7 +1288,7 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       onReply: (reply) => {
         if (reply !== null) lastReply = reply;
       },
-      textOutput: !json,
+      textOutput: !json && outputSchema === null,
     });
     const finalSession = loop.session;
     if (!parsed.incognito) inPhase(trace, "session-save", () => runtime.sessionStore.save(finalSession));
@@ -1305,19 +1314,26 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     } else if (loop.projectGate === "waiting") {
       exitCode = PROJECT_GATE_EXIT;
     }
+    const structured = outputSchema !== null && exitCode === 0 && !controller.signal.aborted
+      ? settleStructuredAnswer(lastReply, outputSchema) : null;
+    if (structured !== null && !structured.ok) { exitCode = 3; process.stderr.write(structured.error + "\n"); }
+    if (outputSchema !== null && controller.signal.aborted) exitCode = 1;
+    const publishedReply = outputSchema === null ? lastReply : structured?.ok ? JSON.stringify(structured.value) : null;
+    if (!json && structured?.ok && exitCode === 0) process.stdout.write(JSON.stringify(structured.value) + "\n");
     let outputError: string | null = null;
-    if (exitCode === 0 && !controller.signal.aborted && lastReply !== null && parsed.outputLastMessage !== null) {
-      outputError = writeExportFile(resolve(parsed.workingDir, parsed.outputLastMessage), lastReply, parsed.force, [parsed.workingDir], "--output-last-message");
+    if (exitCode === 0 && !controller.signal.aborted && publishedReply !== null && parsed.outputLastMessage !== null) {
+      outputError = writeExportFile(resolve(parsed.workingDir, parsed.outputLastMessage), publishedReply!, parsed.force, [parsed.workingDir], "--output-last-message");
       if (outputError !== null) { process.stderr.write(`${outputError}\n`); exitCode = 1; }
     }
     if (json) {
       writeJson(
         { ...runResultEvent({
           session: finalSession,
-          reply: lastReply,
+          reply: publishedReply,
           durationMs: Date.now() - startedAt,
           isError: exitCode !== 0,
-        }), ...(outputError === null ? {} : { outputError }) },
+        }), ...(outputError === null ? {} : { outputError }),
+          ...(structured === null ? {} : structured.ok ? { structuredOutput: structured.value } : { schemaError: structured.error }) },
       );
     }
   } catch (err) {

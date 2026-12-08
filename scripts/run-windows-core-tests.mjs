@@ -121,6 +121,7 @@ export const externalCriticalFiles = [
   'src/cli/serve-refuse-approvals.test.ts',
   'src/cli/run-agent-headless.test.ts',
   'src/cli/run-headless-args.test.ts',
+  'src/cli/run-output-schema.test.ts',
   'src/cli/run-json-events.test.ts',
   'src/cli/run-model-pin.test.ts',
   'src/cli/run-resume-session.test.ts',
