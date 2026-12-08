@@ -22,7 +22,7 @@ import { stripUnknownKeySources } from "./known-provider-env.js";
  *  - it sits in an `env` or `headers` map, where `GITHUB_TOKEN` or
  *    `Authorization` carries the key without a secret-looking name;
  *  - it follows a secret-named flag in `args` (`--api-key xyz`, `--token=xyz`);
- *  - it looks like a known key format anywhere (`sk-â€¦`, `ghp_â€¦`, `xoxb-â€¦`).
+ *  - it looks like a known key format anywhere (`sk-…`, `ghp_…`, `xoxb-…`).
  * MCP URLs retain only known /mcp or /sse endpoints. Provider URLs
  * retain only preset paths (or llama-server /v1); query values, fragments
  * and user info are removed. A provider's `apiKeyCommand` is dropped whole (it is a
@@ -40,8 +40,8 @@ export interface ShareableConfig {
 
 const secretName = (key: string): boolean => key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/[_\s-]+/).some(part => /^(?:token|auth|session|jwt|signature|cookie|pwd|passphrase|sig)$/i.test(part)) || isSecretConfigKey(key) || /api.?key|private.?key|authorization|access.?token|password|passwd|secret|credential|^(?:pat|bearer|cookie)$/i.test(key);
 function secretField(key: string, value: unknown, path: string): boolean {
-  if (path.endsWith(".params.token_limit") && typeof value === "number") return false;
-  if (path.endsWith(".params.session_id") && typeof value === "string") return false;
+  if (/^\.?llm\.providers\[[^\]]+\]\.userModels\[\d+\]\.params\.token_limit$/.test(path) && typeof value === "number") return false;
+  if (/^\.?llm\.providers\[[^\]]+\]\.userModels\[\d+\]\.params\.session_id$/.test(path) && typeof value === "string") return false;
   if (path.endsWith(".extraBody.session") && value === "default") return false;
   return secretName(key);
 }
@@ -56,7 +56,21 @@ const ENV_NAME_KEY = /(Env|EnvVars?)$/;
 const ENV_NAME = /^(?![A-Z0-9]{20,}$)[A-Z_][A-Z0-9_]{0,127}$/;
 const invalidEnvName = (key: string, value: unknown): boolean => ENV_NAME_KEY.test(key) && !(typeof value === "string" && ENV_NAME.test(value));
 const PLAIN_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
-const secretFlag = (flag: string): boolean => /^(?:-p|-u|--user)$/i.test(flag) || /^--?[A-Za-z0-9_-]+$/.test(flag) && secretName(flag.replace(/^-+/, ""));
+const secretFlag = (flag: string): boolean => /^(?:-u|--proxy-user|--oauth2-bearer|--pass|--db-pass|--key)$/i.test(flag) || /^--?[A-Za-z0-9_-]+$/.test(flag) && secretName(flag.replace(/^-+/, ""));
+
+const passwordCommand = (command: string): boolean => /^(?:mysql|mariadb|mysqldump|mariadb-dump|mysqladmin|mariadb-admin)(?:\.exe)?$/i.test(command.split(/[\\/]/).at(-1) ?? "");
+const authHeader = /^(?:-H|--header=)?(?:authorization|proxy-authorization)\s*:/i;
+const credentialHeader = /^(?:-H|--header=)?(?:authorization|proxy-authorization|x-api-key|api-key|x-goog-api-key|Ocp-Apim-Subscription-Key)\s*:/i;
+const authScheme = /^(?:Basic|Bearer|Token|Digest|Negotiate|OAuth)$/i;
+function safeOperand(flag: string, value: string): boolean {
+  return /^--token-limit$/i.test(flag) && /^\d+$/.test(value) || /^--session$/i.test(flag) && value === "default";
+}
+function userOperand(value: string, command: string): string {
+  // --user is also a pip switch and a Docker UID:GID, not always curl auth.
+  const numericUser = /^(?:docker|podman)(?:\.exe)?$/i.test(command.split(/[\\/]/).at(-1) ?? "") && /^\d+:\d+$/.test(value);
+  return /^[^=:\s]+:.+/.test(value) && !numericUser ? value.slice(0, value.indexOf(":") + 1) : value;
+}
+
 const KEY_SHAPED =
   /\b(sk-[A-Za-z0-9_-]{16,}|sk_(live|test)_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[A-Za-z0-9_-]{20,}|glpat-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16}|ntn_[A-Za-z0-9]{20,})/;
 
@@ -97,9 +111,9 @@ class Redactor {
   readonly redacted: string[] = [];
   constructor(private readonly known: readonly KnownSecret[]) {}
 
-  value(value: unknown, path: string, key: string, blankAll: boolean): unknown {
+  value(value: unknown, path: string, key: string, blankAll: boolean, command = ""): unknown {
     if (Array.isArray(value)) {
-      if (key === "args" && !blankAll) return this.args(value, path);
+      if (key === "args" && !blankAll) return this.args(value, path, command);
       return value.map((item, i) => this.value(item, `${path}[${i}]`, key, blankAll));
     }
     if (invalidEnvName(key, value) || /Header$/.test(key) && typeof value === "string" && !/^(?:Authorization|x-api-key|api-key|x-goog-api-key|Ocp-Apim-Subscription-Key)$/i.test(value)) return this.blank(path);
@@ -108,7 +122,7 @@ class Redactor {
       const out: Record<string, unknown> = {};
       for (const [child, inner] of Object.entries(obj)) {
         const all = blankAll || (secretField(key, value, path) && !NAME_KEY.test(key)) || ALL_VALUES_MAPS.has(child.toLowerCase());
-        out[child] = this.value(inner, `${path}.${child}`, child, all);
+        out[child] = this.value(inner, `${path}.${child}`, child, all, typeof obj.command === "string" ? obj.command : command);
       }
       return out;
     }
@@ -141,25 +155,40 @@ class Redactor {
     return result;
   }
 
-  private args(list: unknown[], path: string): unknown[] {
+  private args(list: unknown[], path: string, command: string): unknown[] {
     const out: unknown[] = [];
+    const mysql = passwordCommand(command);
     for (let i = 0; i < list.length; i++) {
       const arg = list[i];
       const at = `${path}[${i}]`;
-      if (typeof arg !== "string") {
-        throw new Error("Setup command arguments must be strings");
-      }
-      const prev = i > 0 ? list[i - 1] : undefined;
+      if (typeof arg !== "string") throw new Error("Setup command arguments must be strings");
+      const prev = i > 0 && typeof list[i - 1] === "string" ? list[i - 1] as string : "";
+      const before = i > 1 && typeof list[i - 2] === "string" ? list[i - 2] as string : "";
       const eq = arg.indexOf("=");
-      if (/^-u[^:]*:/i.test(arg)) {
-        this.redacted.push(at); out.push("-u");
-      } else if (/^-p.+/i.test(arg) && !/^-p(?:ort|ath|roject|refix|rofile)(?:=|$)/.test(arg)) {
+      const flag = eq > 0 ? arg.slice(0, eq) : arg;
+      const operand = eq > 0 ? arg.slice(eq + 1) : arg;
+      const previousHeader = credentialHeader.test(prev) && prev.trimEnd().endsWith(":");
+      const splitAuth = authHeader.test(prev) && authScheme.test(prev.slice(prev.indexOf(":") + 1).trim()) ||
+        authHeader.test(before) && before.trimEnd().endsWith(":") && authScheme.test(prev);
+      if (/^-u[^=:\s]+:/i.test(arg)) {
+        this.redacted.push(at); out.push(this.value(arg.slice(0, arg.indexOf(":") + 1), at, "args", false));
+      } else if (mysql && /^-p.+/.test(arg)) {
         this.redacted.push(at); out.push("-p");
-      } else if (arg.startsWith("-") && eq > 0 && secretFlag(arg.slice(0, eq)) && eq < arg.length - 1) {
-        this.redacted.push(at);
-        out.push(arg.slice(0, eq + 1));
-      } else if (/authorization\s*:\s*\S+\s+\S+/i.test(arg) || (typeof prev === "string" && (/authorization\s*:\s*bearer\s*$/i.test(prev) || secretFlag(prev))) || (typeof prev === "string" && /^bearer$/i.test(prev) && typeof list[i - 2] === "string" && /^authorization:$/i.test(list[i - 2] as string))) {
+      } else if (eq > 0 && safeOperand(flag, operand) || safeOperand(prev, arg)) {
+        out.push(this.value(arg, at, "args", false));
+      } else if (/^--user$/i.test(prev) || eq > 0 && /^--user$/i.test(flag)) {
+        const combined = eq > 0 && /^--user$/i.test(flag);
+        const user = combined ? operand : arg;
+        const clean = userOperand(user, command);
+        if (clean !== user) this.redacted.push(at);
+        out.push(this.value(combined ? flag + "=" + clean : clean, at, "args", false));
+      } else if (eq > 0 && arg.startsWith("-") && secretFlag(flag) && operand) {
+        this.redacted.push(at); out.push(flag + "=");
+      } else if (credentialHeader.test(arg) && arg.slice(arg.indexOf(":") + 1).trim() || splitAuth ||
+          previousHeader && !(authHeader.test(prev) && authScheme.test(arg)) || secretFlag(prev) || mysql && prev === "-p") {
         out.push(this.blank(at));
+      } else if (eq > 0 && arg.startsWith("-")) {
+        out.push(flag + "=" + this.value(operand, at, "args", false));
       } else {
         out.push(this.value(arg, at, "args", false));
       }
@@ -198,7 +227,7 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
   const known: KnownSecret[] = [...knownSecretsFromEnv()];
   const gather = (value: unknown, key = "", blankAll = false, path = ""): void => {
     if (typeof value === "string" && value && (blankAll || invalidEnvName(key, value) || secretField(key, value, path) && !(NAME_KEY.test(key) && PLAIN_NAME.test(value)))) known.push({ value, label: "setup" });
-    else if (Array.isArray(value)) for (const item of value) gather(item, key, blankAll, path);
+    else if (Array.isArray(value)) for (const [index, item] of value.entries()) gather(item, key, blankAll, path + "[" + index + "]");
     else if (value !== null && typeof value === "object") for (const [k,v] of Object.entries(value)) gather(v, k, blankAll || (secretField(key, value, path) && !NAME_KEY.test(key)) || ALL_VALUES_MAPS.has(k.toLowerCase()), path + "." + k);
   };
   gather(raw);
@@ -232,7 +261,7 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
         if (transport) {
           for (const key of ["kind", "command", "cwd", "url"]) if (transport[key] !== undefined && typeof transport[key] !== "string") throw new Error("Invalid setup transport field");
           for (const key of ["command", "cwd"]) {
-            if (typeof transport[key] === "string" && (key === "cwd" || (/\s/.test(transport[key] as string) && !/^[a-z]:\\(?:[\w.-][\w .-]*\\)+[\w.-]+\.exe$/i.test(transport[key] as string)))) {
+            if (typeof transport[key] === "string" && (key === "cwd" || (/\s/.test(transport[key] as string) && !/^[a-z]:\\(?:[\w.-][\w ().-]*\\)+[\w.-]+\.(?:exe|cmd)$/i.test(transport[key] as string)))) {
               transport[key] = ""; r.redacted.push(path + ".transport." + key);
             }
           }
