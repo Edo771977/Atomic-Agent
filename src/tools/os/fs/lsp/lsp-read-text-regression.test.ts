@@ -28,7 +28,7 @@ function fixture(contents: string[]) {
 }
 it("keeps common hover code, slash prose, packages, fractions and web URLs", async () => {
   const contents = ["```ts\nfunction f(): void // ok\n```", "Returns true/false", "See https://example.com", "plain",
-    "a/b", "// comment", "react/jsx-runtime", "@scope/pkg", "Expected 1/2 arguments"];
+    "a/b", "// comment", "react/jsx-runtime", "@scope/pkg", "Expected 1/2 arguments", "a / b", "1 / 2"];
   expect(await fixture(contents).run()).toEqual({ kind: "hover", text: contents.join("\n\n") });
 });
 it("keeps nonexistent anchored paths and masks only existing outside tokens with surrounding prose", async () => {
