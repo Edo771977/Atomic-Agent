@@ -1,3 +1,4 @@
+import { literalRuntimeMessage } from "../mentions/mention-block.js";
 import {
   dispatchSlashCommand,
   ENHANCE_USAGE,
@@ -301,13 +302,13 @@ function prepareInvocationText(result: SlashDispatchResult, callbacks: TuiAppCal
   if (result.skillInvocation) {
     if (!callbacks.prepareSkillInvocation) throw new Error("Skill invocation is unavailable");
     const { name, input } = result.skillInvocation;
-    return callbacks.prepareSkillInvocation(name, input);
+    return literalRuntimeMessage(callbacks.prepareSkillInvocation(name, input));
   }
   if (!result.pluginCommandInvocation || !callbacks.preparePluginCommand) throw new Error("Plugin commands are unavailable");
   const { name, args } = result.pluginCommandInvocation;
   const text = callbacks.preparePluginCommand(name, args);
   if (text.trim().length === 0) throw new Error(`plugin command /${name} rendered an empty message`);
-  return text;
+  return literalRuntimeMessage(text);
 }
 
 /**
