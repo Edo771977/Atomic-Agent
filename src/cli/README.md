@@ -276,3 +276,8 @@ Lookup preserves the executable path and name found in PATH for both launch and 
 
 
 `run --allowed-tools <list>` and `--disallowed-tools <list>` accept comma/space-separated names, namespace `.*` patterns and the supported profile aliases. They only restrict each turn and its Fusion workers; terminal reply/finish stay available. They grant no approval and do not bypass B1, read scope, input protection, taint or the worker/profile ceiling. Malformed or currently unmatched patterns refuse before the first turn, including headless and unavailable MCP selections. Each flag accepts at most 128 entries of at most 128 characters; repeated flags share the entry limit. Without either flag, behavior is unchanged.
+
+
+With a positional prompt and non-terminal stdin, `run` reads at most 4 MiB of UTF-8 bytes in order, waits for EOF, and adds one `<stdin>` context block before one turn. That stream cannot also answer approvals: unavailable requests fail closed. No prompt temporary file is created. `--prompt-file -` remains one stdin prompt; a regular prompt file keeps the separate approval stream. Without a positional prompt, line-by-line FIFO chat input is unchanged. Prompt files must be regular files and are opened nonblocking before descriptor inspection, including native Windows named pipes and POSIX FIFOs.
+
+`--ephemeral` uses the fork's incognito lifecycle: no memory learning, no ordinary history, and private-session discard at exit. It refuses `--session`, `--resume` and `--continue`. The incognito startup cleanup handles an interrupted discard; see the runtime lifecycle contract. Explicitly requested output artifacts retain their normal write approval and destination checks.

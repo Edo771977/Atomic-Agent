@@ -21,7 +21,7 @@ it("refuses a real native FIFO/named pipe before reading private content", async
     const source = `import {readRunPromptFile} from './src/cli/run-prompt-input.ts';try{console.log(readRunPromptFile(process.argv[1]));process.exitCode=1;}catch{console.log('regular-file-required');process.exitCode=17;}`;
     const result = await new Promise<{ code: string | number | undefined; stdout: string; stderr: string }>(resolve => {
       execFile(process.execPath, ["--import", "tsx", "--input-type=module", "-e", source, pipe], { cwd: process.cwd(), timeout: 60_000 },
-        (error, stdout, stderr) => resolve({ code: error?.code, stdout, stderr }));
+        (error, stdout, stderr) => resolve({ code: error?.code ?? undefined, stdout, stderr }));
     });
     expect(result.code).toBe(17);
     expect(result.stdout.trim()).toBe("regular-file-required");

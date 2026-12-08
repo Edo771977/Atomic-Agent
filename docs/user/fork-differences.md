@@ -312,7 +312,7 @@ W3.1 imports upstream #1777/#1798. Core's downloaded-binary check reports fixed 
 
 ## Local workers
 
-Headless tool lists (#2001 wave 1) restrict CLI turns and Fusion workers through dispatch filters. B1, read scope and unavailable approvals still refuse admitted tool names; malformed or unmatched patterns start no turn. Stdin/ephemeral, response schema and usage follow-ups are separate.
+Headless tool lists (#2001 wave 1) restrict CLI turns and Fusion workers through dispatch filters. B1, read scope and unavailable approvals still refuse admitted tool names; malformed or unmatched patterns start no turn. The second #2001 wave adds bounded in-memory stdin context with no approval reuse, and ephemeral runs use the incognito lifecycle without memory/history. Native FIFO tests cover Windows named pipes and POSIX FIFOs; schema and usage follow-ups remain separate.
 
 - **Reasoning.** Local workers' reasoning is bounded by default ([#6](https://github.com/Edo771977/atomic-agent/pull/6)).
 - **Self-checks.** Workers check their own work, and a failing check's output reaches the retry and the orchestrator ([#7](https://github.com/Edo771977/atomic-agent/pull/7)).
