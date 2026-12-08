@@ -5,10 +5,11 @@ import { join } from "node:path";
 import { createLogbookReader } from "./logbook-reader.js";
 import { getStateSecretDirectories } from "../config/config-file.js";
 
-const faults = vi.hoisted(() => ({ changedPath: "", extraByte: false }));
+const faults = vi.hoisted(() => ({ changedPath: "", extraByte: false, observed: [] as string[] }));
 vi.mock("node:fs", async importOriginal => {
   const fs = await importOriginal<typeof import("node:fs")>();
   return { ...fs,
+    lstatSync: (...args: Parameters<typeof fs.lstatSync>) => { faults.observed.push(String(args[0])); return fs.lstatSync(...args); },
     realpathSync: Object.assign((path: string) => fs.realpathSync(path), {
       native: (path: string) => path === faults.changedPath ? path + ".changed" : fs.realpathSync.native(path),
     }),
@@ -67,10 +68,10 @@ it("refuses too many entries", () => {
   writeFileSync(file, (JSON.stringify(entry)+"\n").repeat(1001)); expect(make().readDay(day).status).toBe("unavailable");
 });
 it("refuses an oversized entry instead of silently cutting source records", () => {
-  writeFileSync(file, JSON.stringify({ ...entry, text: "Ã©".repeat(2049) })); expect(make().readDay(day).status).toBe("unavailable");
+  writeFileSync(file, JSON.stringify({ ...entry, text: "é".repeat(2049) })); expect(make().readDay(day).status).toBe("unavailable");
 });
 it("masks complete records before projection cuts", () => {
-  writeFileSync(file, Array.from({length: 50}, () => JSON.stringify({ ...entry, text: "Ã©".repeat(500)+"OPAQUE_PRIVATE_SECRET" })).join("\n"));
+  writeFileSync(file, Array.from({length: 50}, () => JSON.stringify({ ...entry, text: "é".repeat(500)+"OPAQUE_PRIVATE_SECRET" })).join("\n"));
   const result = make().readDay(day); expect(result.status).toBe("ok"); expect(result.output).not.toContain("OPAQUE_PRIVATE");
   expect(Buffer.byteLength(result.output)).toBeLessThanOrEqual(16000); expect(result.output).toContain("<<<END UNTRUSTED");
 });
@@ -114,4 +115,21 @@ it("refuses a day resolving elsewhere even if its stat remains stable", () => {
 it("refuses an extra byte read even with unchanged stat metadata", () => {
   faults.extraByte = true;
   expect(make().readDay(day).status).toBe("unavailable");
+});
+
+
+it("does not observe state at construction or while memory is disabled", () => {
+  faults.observed = [];
+  const reader = make({ memoryDisabled: () => true });
+  expect(faults.observed).toEqual([]);
+  expect(reader.readDay(day).status).toBe("unavailable");
+  expect(faults.observed).toEqual([]);
+});
+it("refuses when permissions fail only on logbook, with state and day otherwise admitted", () => {
+  const canonicalDir = realpathSync.native(dir);
+  const permissions = vi.fn((path: string) => path !== canonicalDir);
+  expect(make({ permissions }).readDay(day).status).toBe("unavailable");
+  expect(permissions).toHaveBeenCalledWith(realpathSync.native(state), true);
+  expect(permissions).toHaveBeenCalledWith(canonicalDir, true);
+  expect(permissions.mock.calls.some(([path]) => path === realpathSync.native(file))).toBe(false);
 });
