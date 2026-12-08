@@ -1,9 +1,10 @@
+import { PROVIDER_PRESETS } from "../llm/provider/presets/provider-presets.js";
 import { PERSONA_NAME_PATTERN } from "../config/agent/persona-config.js";
 import type { UserLlmProviderEntry, UserModelEntry } from "../config/llm-config.js";
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../error-reporting/secret-detector.js";
 import { assertBoundedSetupData } from "./setup-data-bounds.js";
 import { isSecretConfigKey } from "../config/config-paths.js";
-import { knownProviderEnvVar, stripUnknownKeySources } from "./known-provider-env.js";
+import { stripUnknownKeySources } from "./known-provider-env.js";
 
 /**
  * ATO-1073: the part of `config.json` that goes into a shared setup, with
@@ -22,9 +23,9 @@ import { knownProviderEnvVar, stripUnknownKeySources } from "./known-provider-en
  *    `Authorization` carries the key without a secret-looking name;
  *  - it follows a secret-named flag in `args` (`--api-key xyz`, `--token=xyz`);
  *  - it looks like a known key format anywhere (`sk-…`, `ghp_…`, `xoxb-…`).
- * A remote MCP URL, or a provider URL outside fixed preset origins, loses
- * its path as well. Other URLs keep their address but lose `user:pass@` and secret-named query
- * parameters. A provider's `apiKeyCommand` is dropped whole (it is a
+ * MCP URLs retain only known /mcp or /sse endpoints. Provider URLs
+ * retain only preset paths (or llama-server /v1); query values, fragments
+ * and user info are removed. A provider's `apiKeyCommand` is dropped whole (it is a
  * program to run, not a value to blank), and so is a key env var name
  * that is not the known one for the provider's address. Every blanked
  * spot is listed, so the recipient knows what to fill in.
@@ -37,7 +38,7 @@ export interface ShareableConfig {
   personas: string[];
 }
 
-const secretName = (key: string): boolean => isSecretConfigKey(key) || /api.?key|private.?key|authorization|access.?token|password|passwd|secret|credential|^(?:pat|bearer|cookie)$/i.test(key);
+const secretName = (key: string): boolean => key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/[_\s-]+/).some(part => /^(?:token|auth|session|jwt|signature|cookie|pwd|passphrase|sig)$/i.test(part)) || isSecretConfigKey(key) || /api.?key|private.?key|authorization|access.?token|password|passwd|secret|credential|^(?:pat|bearer|cookie)$/i.test(key);
 const ALL_VALUES_MAPS = new Set(["env", "headers"]);
 /**
  * Key names that hold the name of where a key lives, not the key
@@ -46,10 +47,10 @@ const ALL_VALUES_MAPS = new Set(["env", "headers"]);
  */
 const NAME_KEY = /(Env|EnvVars?|Header)$/;
 const ENV_NAME_KEY = /(Env|EnvVars?)$/;
-const ENV_NAME = /^[A-Z_][A-Z0-9_]*$/;
+const ENV_NAME = /^(?![A-Z0-9]{20,}$)[A-Z_][A-Z0-9_]{0,127}$/;
 const invalidEnvName = (key: string, value: unknown): boolean => ENV_NAME_KEY.test(key) && !(typeof value === "string" && ENV_NAME.test(value));
 const PLAIN_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
-const SECRET_FLAG = /^(?:-p|--(?:pat|bearer)|--?[A-Za-z0-9_-]*(?:token|key|secret|password|passwd|auth|credential)[A-Za-z0-9_-]*)$/i;
+const secretFlag = (flag: string): boolean => /^(?:-p|-u)$/i.test(flag) || /^--?[A-Za-z0-9_-]+$/.test(flag) && secretName(flag.replace(/^-+/, ""));
 const KEY_SHAPED =
   /\b(sk-[A-Za-z0-9_-]{16,}|sk_(live|test)_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[A-Za-z0-9_-]{20,}|glpat-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16}|ntn_[A-Za-z0-9]{20,})/;
 
@@ -95,7 +96,7 @@ class Redactor {
       if (key === "args" && !blankAll) return this.args(value, path);
       return value.map((item, i) => this.value(item, `${path}[${i}]`, key, blankAll));
     }
-    if (invalidEnvName(key, value)) return this.blank(path);
+    if (invalidEnvName(key, value) || /Header$/.test(key) && typeof value === "string" && !/^(?:Authorization|x-api-key|api-key|x-goog-api-key)$/i.test(value)) return this.blank(path);
     const obj = asObject(value);
     if (obj) {
       const out: Record<string, unknown> = {};
@@ -108,7 +109,7 @@ class Redactor {
     if ((blankAll || (secretName(key) && (!NAME_KEY.test(key) || typeof value !== "string"))) && value !== "") return this.blank(path);
     if (typeof value !== "string" || value === "") return value;
     const secretKey = secretName(key) && !(NAME_KEY.test(key) && PLAIN_NAME.test(value));
-    if (blankAll || secretKey || looksLikeKey(value) || /(?:\/\/)?[^\s/:@]+:[^\s/@]+@(?=[^\s/@])/.test(value)) return this.blank(path);
+    if (blankAll || secretKey || looksLikeKey(value) || /(?:^|\s)(?:\/\/)?(?!mailto:)[^\s/:@]+:[^\s/@]+@(?=[^\s/@])/i.test(value)) return this.blank(path);
     const url = redactUrl(value);
     if (maskSecrets(url ?? value, this.known) !== (url ?? value)) return this.blank(path);
     if (url !== null) {
@@ -118,10 +119,20 @@ class Redactor {
     return value;
   }
 
-  origin(value: unknown, path: string): string {
-    this.redacted.push(path);
-    if (typeof value !== "string") return "";
-    try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url.origin : ""; } catch { return ""; }
+  endpoint(value: unknown, path: string, paths: readonly string[]): string {
+    let result = "";
+    if (typeof value === "string") {
+      try {
+        const url = new URL(value);
+        if (["https:", "http:"].includes(url.protocol)) {
+          const suffix = [...paths].sort((a, b) => b.length - a.length)
+            .find(p => p !== "/" && (url.pathname === p || url.pathname.startsWith(p + "/"))) ?? "";
+          result = url.origin + suffix;
+        }
+      } catch { /* malformed destination remains blank */ }
+    }
+    if (result !== value) this.redacted.push(path);
+    return result;
   }
 
   private args(list: unknown[], path: string): unknown[] {
@@ -134,10 +145,12 @@ class Redactor {
       }
       const prev = i > 0 ? list[i - 1] : undefined;
       const eq = arg.indexOf("=");
-      if (arg.startsWith("-") && eq > 0 && SECRET_FLAG.test(arg.slice(0, eq)) && eq < arg.length - 1) {
+      if (/^-p.+/i.test(arg)) {
+        this.redacted.push(at); out.push("-p");
+      } else if (arg.startsWith("-") && eq > 0 && secretFlag(arg.slice(0, eq)) && eq < arg.length - 1) {
         this.redacted.push(at);
         out.push(arg.slice(0, eq + 1));
-      } else if (/authorization\s*:\s*bearer\s+\S+/i.test(arg) || (typeof prev === "string" && (/authorization\s*:\s*bearer\s*$/i.test(prev) || SECRET_FLAG.test(prev))) || (typeof prev === "string" && /^bearer$/i.test(prev) && typeof list[i - 2] === "string" && /^authorization:$/i.test(list[i - 2] as string))) {
+      } else if (/authorization\s*:\s*bearer\s+\S+/i.test(arg) || (typeof prev === "string" && (/authorization\s*:\s*bearer\s*$/i.test(prev) || secretFlag(prev))) || (typeof prev === "string" && /^bearer$/i.test(prev) && typeof list[i - 2] === "string" && /^authorization:$/i.test(list[i - 2] as string))) {
         out.push(this.blank(at));
       } else {
         out.push(this.value(arg, at, "args", false));
@@ -155,11 +168,11 @@ class Redactor {
 const PROVIDER_FIELDS = ["id", "kind", "privacy", "modelMode", "modelModes", "url", "apiKey", "model", "baseUrl", "apiKeyEnvVar", "extraApiKeyEnvVars", "defaultChatModel", "defaultEmbeddingModel", "headers", "apiKeyHeader", "supportsTools", "supportsVision", "supportsAudio", "requestTimeoutMs", "maxOutputTokens", "promptCache", "messageShape", "providerPreferences", "extraBody", "strictTools", "userModels", "subscriptionCli"] satisfies (keyof UserLlmProviderEntry)[];
 const MODEL_FIELDS = ["id", "kind", "contextWindow", "dim", "supportsVision", "supportsAudio", "supportsTools", "supportsPromptCache", "reasoningFormat", "pricing", "params"] satisfies (keyof UserModelEntry)[];
 
-function named(list: unknown, idKey: string): Array<{ id: string; entry: Record<string, unknown> }> {
+function named(list: unknown, idKey: string, missing: (index: number) => void): Array<{ id: string; entry: Record<string, unknown> }> {
   if (!Array.isArray(list)) return [];
   const out: Array<{ id: string; entry: Record<string, unknown> }> = [];
   const seen = new Set<string>();
-  for (const raw of list) {
+  for (const [index, raw] of list.entries()) {
     const entry = asObject(raw);
     const id = entry?.[idKey];
     if (entry && typeof id === "string" && id) {
@@ -167,7 +180,7 @@ function named(list: unknown, idKey: string): Array<{ id: string; entry: Record<
       if (seen.has(id.toLowerCase())) throw new Error("Setup contains duplicate identities");
       seen.add(id.toLowerCase());
       out.push({ id, entry });
-    }
+    } else missing(index);
   }
   return out;
 }
@@ -201,18 +214,23 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
     }));
   };
   const config: Record<string, unknown> = {};
-  const servers = named(asObject(raw.mcp)?.servers, "name");
+  const servers = named(asObject(raw.mcp)?.servers, "name", index => r.redacted.push("mcp.servers[" + index + "]"));
   if (servers.length > 0) {
     config.mcp = {
       servers: servers.map(({ id, entry }) => {
         const path = "mcp.servers[" + id + "]";
-        const rest = { ...take(entry, ["name", "transport", "env"], path), enabled: false };
+        const rest = { ...take(entry, ["name", "transport", "env", "disabledTools", "enabledTools"], path), enabled: false };
         const transport = entry.transport === undefined ? undefined : take(entry.transport, ["kind", "command", "args", "cwd", "url", "headers"], path + ".transport");
         if (transport) {
           for (const key of ["kind", "command", "cwd", "url"]) if (transport[key] !== undefined && typeof transport[key] !== "string") throw new Error("Invalid setup transport field");
+          for (const key of ["command", "cwd"]) {
+            if (typeof transport[key] === "string" && (key === "cwd" || /\s/.test(transport[key] as string))) {
+              transport[key] = ""; r.redacted.push(path + ".transport." + key);
+            }
+          }
           (rest as Record<string, unknown>).transport = transport;
         }
-        if (transport && Object.hasOwn(transport, "url")) (rest as Record<string, unknown>).transport = { ...transport, url: r.origin(transport.url, "mcp.servers[" + id + "].transport.url") };
+        if (transport && Object.hasOwn(transport, "url")) (rest as Record<string, unknown>).transport = { ...transport, url: r.endpoint(transport.url, "mcp.servers[" + id + "].transport.url", ["/mcp", "/sse"]) };
         for (const key of ["trust", "approval", "trustedReadOnlyTools", "localOnlyEgress"]) {
           if (Object.hasOwn(rest, key)) { delete (rest as Record<string, unknown>)[key]; r.redacted.push(`mcp.servers[${id}].${key}`); }
         }
@@ -220,7 +238,7 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
       }),
     };
   }
-  const providers = named(asObject(raw.llm)?.providers, "id");
+  const providers = named(asObject(raw.llm)?.providers, "id", index => r.redacted.push("llm.providers[" + index + "]"));
   if (providers.length > 0) {
     config.llm = {
       providers: providers.map(({ id, entry }) => {
@@ -236,15 +254,25 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
         if (Array.isArray(rest.userModels)) rest.userModels = rest.userModels.map((model, i) => {
           const item = take(model, MODEL_FIELDS, path + ".userModels[" + i + "]");
           if (item.pricing !== undefined) {
-            const pricing = take(item.pricing, ["input", "output", "cacheRead", "cacheWrite", "longContext", "serviceTierMultipliers"], path + ".pricing");
-            if (pricing.longContext !== undefined) pricing.longContext = take(pricing.longContext, ["thresholdTokens", "input", "output", "cacheRead", "cacheWrite"], path + ".pricing.longContext");
+            const pricing = take(item.pricing, ["input", "output", "cacheRead", "cacheWrite", "longContext", "serviceTierMultipliers"], path + ".userModels[" + i + "].pricing");
+            if (pricing.longContext !== undefined) pricing.longContext = take(pricing.longContext, ["thresholdTokens", "input", "output", "cacheRead", "cacheWrite"], path + ".userModels[" + i + "].pricing.longContext");
             item.pricing = pricing;
           }
           return item;
         });
-        if (Object.hasOwn(rest, "baseUrl") && !knownProviderEnvVar(entry)) rest.baseUrl = r.origin(rest.baseUrl, "llm.providers[" + id + "].baseUrl");
         for (const key of stripUnknownKeySources(rest)) r.redacted.push(`llm.providers[${id}].${key}`);
-        return r.value(rest, `llm.providers[${id}]`, "", false);
+        for (const key of ["baseUrl", "url"]) {
+          if (typeof rest[key] !== "string") continue;
+          let paths: string[] = [];
+          try {
+            const origin = new URL(rest[key] as string).origin;
+            paths = PROVIDER_PRESETS.filter(p => new URL(p.baseUrl).origin === origin)
+              .map(p => new URL(p.baseUrl).pathname.replace(/\/$/, ""));
+            if (origin === "https://api.openai.com" || rest.kind === "llama-server") paths.push("/v1");
+          } catch { /* invalid destinations were filtered above */ }
+          rest[key] = r.endpoint(rest[key], path + "." + key, paths);
+        }
+        return r.value(rest, path, "", false);
       }),
     };
   }

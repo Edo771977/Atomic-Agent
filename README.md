@@ -49,6 +49,19 @@ Drives your browser, edits files, runs approved commands, and remembers context 
 >
 > Full list, with the PR behind each change: **[docs/user/fork-differences.md](docs/user/fork-differences.md)**.
 >
+> **What the fork leaves out, on purpose.** The fork is a local agent for work on your files and projects: files, code, commands, Git/GitHub, web, MCP, and local or cloud models. It is not a general personal assistant. These upstream features are not imported (owner decision, [#475](https://github.com/Edo771977/Atomic-Agent/issues/475)):
+> - **IMAP/SMTP mail.** Watching a mailbox opens a new way in for outside content, unrelated to your projects.
+> - **Telephony.** Calls cost money and act in the world; approval, limits and cost control are not in place.
+> - **Guest channels.** Strangers chatting with your agent would need proven identities and sessions cut off from your memory, secrets and permissions.
+> - **Subagent.run.** Unknown cloud prices and no accounting of running children; Fusion already covers delegation.
+> - **External llama servers.** Probes, offline mode and spending limits for someone else's server are not verified.
+> - **MCP sandbox.** No native proof yet that MCP servers stay inside the sandbox.
+> - **File index.** Indexing documents needs protection for input files and secrets first.
+> - **Browser take-over.** Handing a live browser back and forth with you needs its own design.
+> - **Install-page attribution.** Marketing analytics without consent, opt-out and offline handling.
+>
+> These can be imported later if the reasons go away. Details and the criterion for future imports: **[docs/user/fork-scope.md](docs/user/fork-scope.md)**.
+>
 > The Quick Install below and upstream's release packages install **upstream's** code, without these changes. To use the fork:
 > - **From source:** `npm ci && npm run build && npm link`.
 > - **Desktop app:** the `desktop-<platform>` artifact of this repository's **Desktop packages** workflow.
