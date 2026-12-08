@@ -178,7 +178,7 @@ export function spawnVerifyProcess(
   const child = spawnAttestedCommand(wrapped.command, wrapped.args, {
     fd3Input: wrapped.fd3Input,
     cwd,
-    env: markAgentToolChild(sandboxed ? buildOsSandboxEnv(env) : env),
+    env: markAgentToolChild(sandboxed ? buildOsSandboxEnv(env, false, cwd) : env),
     detached,
     stdio: [options.stdin === undefined && !options.serviceProbe ? "ignore" : "pipe", "pipe", "pipe"],
     windowsHide: true,
