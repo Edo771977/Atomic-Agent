@@ -2156,3 +2156,16 @@ describe("a stopped worker's abort reason (ATO-1677)", () => {
     );
   });
 });
+
+
+it("#2001 keeps the parent tool ceiling in actual worker turns", async () => {
+  const { deps, calls } = harness(async () => turnResult());
+  await runWorkerTasks(deps, { ...BASE, tasks: tasks(1), maxWorkers: 1,
+    parentToolFilter: (name: string) => name !== "os.shell.run", signal: new AbortController().signal });
+  expect(calls.length).toBeGreaterThan(0);
+  for (const call of calls) {
+    expect(call.options?.toolFilter?.("os.shell.run")).toBe(false);
+    expect(call.options?.toolFilter?.("fusion.delegate")).toBe(false);
+    expect(call.options?.toolFilter?.("os.fs.read")).toBe(true);
+  }
+});

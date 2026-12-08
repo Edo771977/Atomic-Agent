@@ -73,3 +73,15 @@ it("accepts prompt files and refuses mixing input sources", () => {
   expect(parseRunArgs(["--prompt-file", "a", "words"])).toHaveProperty("error");
   expect(parseRunArgs(["--prompt-file", "a", "--prompt-file", "b"])).toHaveProperty("error");
 });
+
+
+describe("#2001 restrictive tool list flags", () => {
+  it("parses repeated allow/deny lists without changing approvals", () => {
+    expect(parseRunArgs(["--allowed-tools", "os.fs.read, os.fs.*", "--allowed-tools", "verify.*", "--disallowed-tools", "os.fs.write"]))
+      .toMatchObject({ allowedTools: ["os.fs.read", "os.fs.*", "verify.*"], disallowedTools: ["os.fs.write"], noApproval: false });
+  });
+  it.each(["--allowed-tools", "--disallowed-tools"])("rejects absent or empty values for %s", flag => {
+    expect(parseRunArgs([flag])).toHaveProperty("error");
+    expect(parseRunArgs([flag, " , "])).toHaveProperty("error");
+  });
+});
