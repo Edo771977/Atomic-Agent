@@ -122,6 +122,7 @@ export const externalCriticalFiles = [
   'src/cli/launch-process.test.ts',
   'src/http/http-launch-binding.test.ts',
   // W20.1: offered Telegram grants retain their live gate and channel ownership.
+  'src/approval/fanout-security-matrix.test.ts',
   'src/approval/pending-grant-context.test.ts',
   'src/approval/persona-consent-native.test.ts',
   'src/approval/persona-consent.test.ts',
