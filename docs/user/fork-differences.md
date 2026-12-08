@@ -304,6 +304,8 @@ The B4b direct ChatGPT/Copilot OAuth chain (#1578/#1579/#1707) is deferred: the 
 
 ## Local engine startup
 
+The first #1905 slice supplies an inert LSP process lifecycle with explicit per-binary consent, B1 rechecks, a scrubbed environment, required closed-network confinement and process-group cancellation. Windows and macOS refuse this factory pending a closed-network backend. It has no document operations, runtime consumer or tool registration; existing diagnostics are unchanged. [Lifecycle contract](../../src/tools/os/fs/lsp/README.md).
+
 W26.1a (#2016) estimates MoE split fit with explicit `cpuMoe: auto`, a verified Core backend, and measured free host and device memory. The Qwen 3 Next 80B-A3B catalog entry can be inspected offline. Explicit context takes precedence. An unflagged fallback restores the first fit and its slots within the original deadline.
 
 B7a5 imports the ATO-421 TUI startup marker with prerequisite ba8bf8343. The fork retains its engine wait ceilings, avoids assigning lock ownership to a pre-lock marker, and covers a first start before the models directory exists. Error and cancellation cleanup are tested. [Review](../reviews/b7a5-start-marker.md).
