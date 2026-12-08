@@ -173,10 +173,7 @@ it("prepares the wrapper without caller-controlled native loader settings", () =
     XDG_CACHE_HOME: expect.stringContaining("atomic-agent-tool-cache-"),
     npm_config_cache: join(cache, "npm"),
     npm_config_devdir: join(cache, "node-gyp"),
-    npm_config_store_dir: join(cache, "pnpm-store"),
     npm_config_cache_dir: join(cache, "pnpm-cache"),
-    YARN_CACHE_FOLDER: join(cache, "yarn"),
-    YARN_GLOBAL_FOLDER: join(cache, "yarn-berry"),
     BUN_INSTALL_CACHE_DIR: join(cache, "bun"),
     PIP_CACHE_DIR: join(cache, "pip"),
     UV_CACHE_DIR: join(cache, "uv"),
@@ -184,7 +181,7 @@ it("prepares the wrapper without caller-controlled native loader settings", () =
     GOCACHE: join(cache, "go-build"),
     CARGO_HOME: join(cache, "cargo"),
     GRADLE_USER_HOME: join(cache, "gradle"),
-    MAVEN_OPTS: `-Dmaven.repo.local=${/\s/.test(repository) ? `"${repository}"` : repository}`,
+    ...(/\s/.test(repository) ? {} : { MAVEN_OPTS: `-Dmaven.repo.local=${repository}` }),
   });
 });
 
