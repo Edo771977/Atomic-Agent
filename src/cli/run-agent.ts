@@ -123,7 +123,7 @@ const HELP =
     "  atomic-agent run [options]           interactive: one message per line",
     '  echo "<goal>" | atomic-agent run     one-shot: answer on stdout, logs on stderr',
     "                                       (each piped line is a separate turn)",
-    '  atomic-agent run [options] "<goal>"  one turn with this message; stdin only answers approvals',
+    '  atomic-agent run [options] "<goal>"  one turn; piped stdin adds context, terminal input answers approvals',
     "",
     "Options:",
     "  --force             Allow -o / --output-last-message to replace an existing file",
@@ -737,7 +737,7 @@ interface ChatLoopOptions {
   lines: StdinLineQueue;
   /** Whether turns are offered `ask_user` (`cliShowsQuestions`). */
   questions: boolean;
-  /** The prompt argument (ATO-2307): one turn with it, no message read from stdin. */
+  /** The prompt argument (ATO-2307): one turn; piped stdin has already been folded into its context. */
   prompt?: string;
   publicResume?: boolean;
   /** Restriction only; ordinary policy, approval and worker ceilings still apply. */
