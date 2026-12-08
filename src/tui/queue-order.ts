@@ -19,8 +19,8 @@ export interface QueueSnapshot {
  * Returns the new watermark, or `null` when either index is out of range
  * or nothing would move.
  */
-export function moveQueuedMessage(
-  queue: string[],
+export function moveQueuedMessage<T>(
+  queue: T[],
   from: number,
   to: number,
   ahead: number,

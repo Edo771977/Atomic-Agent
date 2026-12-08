@@ -817,11 +817,11 @@ async function runChatLoop(opts: ChatLoopOptions): Promise<ChatLoopResult> {
 
   let team = opts.team;
   let turnsDriven = 0;
-  const driveTurn = (message: string): Promise<void> => {
+  const driveTurn = (message: string, userMessageOrigin?: "runtime"): Promise<void> => {
     turnsDriven += 1;
-    return inPhase(opts.trace, "turn", () => driveTurnUntraced(message), { n: turnsDriven });
+    return inPhase(opts.trace, "turn", () => driveTurnUntraced(message, userMessageOrigin), { n: turnsDriven });
   };
-  const driveTurnUntraced = async (message: string): Promise<void> => {
+  const driveTurnUntraced = async (message: string, userMessageOrigin?: "runtime"): Promise<void> => {
     const collector = collectReply();
     const firstTeam = team;
     team = undefined;
@@ -839,6 +839,7 @@ async function runChatLoop(opts: ChatLoopOptions): Promise<ChatLoopResult> {
       ...firstTeam,
       signal: opts.controller.signal,
       origin: "cli",
+      ...(userMessageOrigin ? { userMessageOrigin } : {}),
       ...(opts.publicResume ? { requirePublicSession: true } : {}),
       questions: opts.questions,
       ...(opts.modelPin ?? {}),
@@ -930,7 +931,7 @@ async function runChatLoop(opts: ChatLoopOptions): Promise<ChatLoopResult> {
       process.stderr.write(`project: ${step.line}\n`);
       session = withProject(session, step.project);
       if (step.message === null) return true;
-      await driveTurn(step.message);
+      await driveTurn(step.message, "runtime");
       mode = gate.auto ? "approve" : "stop";
     }
   };

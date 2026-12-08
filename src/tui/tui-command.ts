@@ -99,7 +99,6 @@ import {
   resolveStartupWorkingDir,
 } from "./startup-working-dir.js";
 import { readRecentWorkingDirs } from "../session/index.js";
-import { createMentionFileIndex, expandFileMentions } from "./file-mentions/index.js";
 import type { InitialTuiLayoutOptions, TuiSessionInfo } from "./tui-state.js";
 import { composeTuiPersonaConsent } from "./persona-consent-host.js";
 import { FUSION_RUNS_EMPTY } from "./run-mode/fusion-intro.js";
@@ -336,7 +335,7 @@ export async function tuiCommand(args: string[]): Promise<number> {
   };
 
   // One file list per working directory for the session (file-mentions/).
-  const mentionFiles = createMentionFileIndex();
+
   const orchestrator = new ChatOrchestrator(runtime, bus, {
     maxSteps,
     llamaUrl: config.localModels.url,
@@ -601,8 +600,8 @@ export async function tuiCommand(args: string[]): Promise<number> {
         onMessageSubmitted: (text) => orchestrator.sendMessage(text),
         // The `@` palette and its expansion (ATO-665) read the same folder
         // the agent's own tools are rooted at.
-        listMentionFiles: () => mentionFiles.list(runtime.capabilities.workingDir),
-        expandFileMentions: (text) => expandFileMentions(text, runtime.capabilities.workingDir),
+        listMentionFiles: async () => runtime.mentionFiles?.() ?? [],
+        // Runtime expands under its owned turn. No raw TUI file-reader fallback.
         onLastTurnRollbackRequested: (expect) => orchestrator.rollbackLastTurn(expect),
         onQueueClearRequested: () => orchestrator.clearQueue(),
         onQueueMoveRequested: (from, to, expected) => orchestrator.moveQueued(from, to, expected),

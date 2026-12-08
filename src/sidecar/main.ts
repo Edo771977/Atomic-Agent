@@ -416,6 +416,7 @@ export async function bootstrapSidecar(): Promise<{
           signal,
           // The desktop app: picks the reply's `### answer-style`.
           origin: "sidecar",
+          ...(request.payload.userMessageOrigin === "runtime" ? { userMessageOrigin: "runtime" } : {}),
           // Issue #39: stamped on the session's first turn, kept after.
           projectGates: active.projectGates,
           // A person reads this chat and answers `approval_request`s, so
@@ -550,7 +551,7 @@ export async function bootstrapSidecar(): Promise<{
       }
       const outcome = runtime.projectDecision(id, decision);
       if (outcome.ok) {
-        return { ok: true, view: outcome.view, continueMessage: projectContinueMessage(outcome.view, decision) };
+        return { ok: true, view: outcome.view, userMessageOrigin: "runtime", continueMessage: projectContinueMessage(outcome.view, decision) };
       }
       const current = runtime.projectState?.(id) ?? null;
       return { ok: false, error: outcome.error, ...(current === null ? {} : { view: current }) };
