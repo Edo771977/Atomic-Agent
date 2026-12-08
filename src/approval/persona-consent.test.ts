@@ -125,9 +125,12 @@ it("refuses a receipt if the displayed preview changes", async () => {
   expect(receipt).not.toBeNull();
   expect(service.local.consume(receipt, { ...action, preview: "Other settings" })).toBe(false);
 });
-it("denies an oversized preview before presentation", async () => {
+it("denies a preview below the character cap but above the UTF-8 byte cap", async () => {
   const present = vi.fn(async () => "confirm" as const);
-  expect(await make({ present }).local.request({ ...action, preview: "Ã©".repeat(2049) })).toBeNull();
+  const preview = "é".repeat(2049);
+  expect(preview.length).toBeLessThan(4096);
+  expect(Buffer.byteLength(preview, "utf8")).toBeGreaterThan(4096);
+  expect(await make({ present }).local.request({ ...action, preview })).toBeNull();
   expect(present).not.toHaveBeenCalled();
 });
 it("fails closed and releases the pending slot when a presenter throws synchronously", async () => {
