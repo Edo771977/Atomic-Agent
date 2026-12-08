@@ -1,0 +1,104 @@
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ApprovalGate, type ApprovalRequest } from "../../../../approval/approval-gate.js";
+import { mergePolicySources } from "../../../../policy/policy-loader.js";
+import { parsePolicyFile } from "../../../../policy/policy-schema.js";
+
+const fixture = vi.hoisted(() => ({ platform: "linux", policy: undefined as unknown, wrapOk: true }));
+vi.mock("node:os", async original => ({ ...await original<typeof import("node:os")>(), platform: () => fixture.platform }));
+vi.mock("../../../../policy/policy-active.js", () => ({ activePolicy: () => fixture.policy }));
+vi.mock("../../../../sandbox/os-sandbox.js", async original => ({ ...await original<typeof import("../../../../sandbox/os-sandbox.js")>(),
+  wrapWithOsSandbox: vi.fn((command, args) => fixture.wrapOk ? { ok: true, command, args } : { ok: false, reason: "backend unavailable" }) }));
+vi.mock("../../../../sandbox/spawn-attested-command.js", () => ({ spawnAttestedCommand: vi.fn() }));
+vi.mock("../../../../sandbox/command-job.js", () => ({ signalCommandProcessGroup: vi.fn() }));
+const { startIsolatedLspProcess } = await import("./lsp-process-lifecycle.js");
+const { spawnAttestedCommand } = await import("../../../../sandbox/spawn-attested-command.js");
+const { signalCommandProcessGroup } = await import("../../../../sandbox/command-job.js");
+const { wrapWithOsSandbox } = await import("../../../../sandbox/os-sandbox.js");
+let dir: string, binary: string;
+let child: EventEmitter & { stdin: PassThrough; stdout: PassThrough; stderr: PassThrough; pid: number; unref: ReturnType<typeof vi.fn> };
+beforeEach(() => {
+  vi.clearAllMocks(); fixture.platform = "linux"; fixture.wrapOk = true;
+  fixture.policy = mergePolicySources([]);
+  dir = mkdtempSync(join(tmpdir(), "lsp-lifecycle-")); binary = join(dir, "server-fixture"); writeFileSync(binary, "inert binary fixture");
+  child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), pid: 12345, unref: vi.fn() });
+  vi.mocked(spawnAttestedCommand).mockImplementation(() => { queueMicrotask(() => child.emit("spawn")); return child as never; });
+});
+afterEach(() => { vi.unstubAllEnvs(); rmSync(dir, { recursive: true, force: true }); });
+function start(extra: { signal?: AbortSignal; onApproval?: (request: ApprovalRequest) => void; worker?: boolean; args?: string[] } = {}) {
+  const approvals = new ApprovalGate({ level: 5, emit: request => {
+    extra.onApproval?.(request);
+    approvals.resolve({ approvalId: request.approvalId, approved: true });
+  } });
+  if (extra.worker) approvals.setSessionPolicy("lsp-owner", { onPrompt: "refuse", reason: "no presenter" });
+  return startIsolatedLspProcess({ binary, args: extra.args ?? ["--stdio"], rootDir: dir, sessionId: "lsp-owner", approvals,
+    signal: extra.signal ?? new AbortController().signal });
+}
+const deny = () => mergePolicySources([{ status: { kind: "system", location: "fixture", state: "loaded" }, file: parsePolicyFile({ rules: [{ action: "shell", resource: "*", effect: "deny" }] }) }]);
+it("requires an explicit binary decision even at level 5 and strips secrets/loader hooks", async () => {
+  vi.stubEnv("OPENAI_API_KEY", "LSP_PRIVATE_KEY_SENTINEL"); vi.stubEnv("NODE_OPTIONS", "--require unsafe");
+  vi.stubEnv("PYTHONPATH", "unsafe"); vi.stubEnv("LD_PRELOAD", "unsafe");
+  const onApproval = vi.fn();
+  const handle = await start({ onApproval });
+  expect(onApproval).toHaveBeenCalledOnce();
+  expect(onApproval.mock.calls[0]![0]).toMatchObject({ tool: "os.code.lsp.start", oneShot: true });
+  expect(spawnAttestedCommand).toHaveBeenCalledOnce();
+  const env = vi.mocked(spawnAttestedCommand).mock.calls[0]![2].env!;
+  for (const name of ["OPENAI_API_KEY", "NODE_OPTIONS", "PYTHONPATH", "LD_PRELOAD"]) expect(env[name]).toBeUndefined();
+  expect(env.ATOMIC_AGENT_TOOL_CHILD).toBe("1");
+  handle.stop();
+});
+it("requires confinement with network false even when global sandbox is off", async () => {
+  vi.stubEnv("ATOMIC_AGENT_SANDBOX", "off");
+  const handle = await start();
+  expect(vi.mocked(wrapWithOsSandbox).mock.calls[0]![2]).toMatchObject({ network: false });
+  handle.stop();
+});
+it.each(["win32", "darwin"])("refuses unsupported closed-network confinement on %s", async platform => {
+  fixture.platform = platform;
+  await expect(start()).rejects.toThrow(/closed.network|confinement/i);
+  expect(spawnAttestedCommand).not.toHaveBeenCalled();
+});
+it("never falls back to an unconfined spawn when the backend refuses", async () => {
+  fixture.wrapOk = false;
+  await expect(start()).rejects.toThrow(/backend unavailable/);
+  expect(spawnAttestedCommand).not.toHaveBeenCalled();
+});
+it("B1 deny refuses before consent and spawn", async () => {
+  fixture.policy = deny(); const onApproval = vi.fn();
+  await expect(start({ onApproval })).rejects.toThrow();
+  expect(onApproval).not.toHaveBeenCalled(); expect(spawnAttestedCommand).not.toHaveBeenCalled();
+});
+it("rechecks B1 and binary identity after the approval await", async () => {
+  await expect(start({ onApproval: () => { fixture.policy = deny(); } })).rejects.toThrow();
+  expect(spawnAttestedCommand).not.toHaveBeenCalled();
+  fixture.policy = mergePolicySources([]);
+  await expect(start({ onApproval: () => writeFileSync(binary, "changed fixture binary") })).rejects.toThrow(/changed/i);
+  expect(spawnAttestedCommand).not.toHaveBeenCalled();
+});
+it("unavailable approval and cancellation before/during consent start no child", async () => {
+  await expect(start({ worker: true })).rejects.toThrow();
+  await expect(start({ signal: AbortSignal.abort() })).rejects.toThrow();
+  const controller = new AbortController();
+  await expect(start({ signal: controller.signal, onApproval: () => controller.abort() })).rejects.toThrow();
+  expect(spawnAttestedCommand).not.toHaveBeenCalled();
+});
+it("snapshots argv before consent and cleans the process group and listeners on cancel", async () => {
+  const before = process.listenerCount("exit"); const controller = new AbortController(); const args = ["--stdio"];
+  const handle = await start({ args, signal: controller.signal, onApproval: () => args.push("--changed") });
+  expect(vi.mocked(wrapWithOsSandbox).mock.calls[0]![1]).toEqual(["--stdio"]);
+  controller.abort(); handle.stop();
+  expect(signalCommandProcessGroup).toHaveBeenCalledExactlyOnceWith(child, "SIGKILL");
+  expect(child.stdin.destroyed && child.stdout.destroyed && child.stderr.destroyed).toBe(true);
+  expect(process.listenerCount("exit")).toBe(before);
+});
+it("spawn failure rejects and leaves no process exit listener", async () => {
+  const before = process.listenerCount("exit");
+  vi.mocked(spawnAttestedCommand).mockImplementation(() => { queueMicrotask(() => child.emit("error", Error("fixture start failure"))); return child as never; });
+  await expect(start()).rejects.toThrow(/start failure/);
+  expect(process.listenerCount("exit")).toBe(before);
+});

@@ -304,6 +304,10 @@ The B4b direct ChatGPT/Copilot OAuth chain (#1578/#1579/#1707) is deferred: the 
 
 ## Local engine startup
 
+The #1905 second slice adds an inert read-only dispatcher with native canonical URI admission, live read/secret and protected-input checks before synchronization and on each returned location. Outside targets are dropped, including hover URI segments. No tool or runtime consumer is registered. [Read dispatch contract](../../src/tools/os/fs/lsp/README.md).
+
+The first #1905 slice supplies an inert LSP process lifecycle with explicit per-binary consent, B1 rechecks, a scrubbed environment, required closed-network confinement and process-group cancellation. Windows and macOS refuse this factory pending a closed-network backend. It has no document operations, runtime consumer or tool registration; existing diagnostics are unchanged. [Lifecycle contract](../../src/tools/os/fs/lsp/README.md).
+
 W26.1a (#2016) estimates MoE split fit with explicit `cpuMoe: auto`, a verified Core backend, and measured free host and device memory. The Qwen 3 Next 80B-A3B catalog entry can be inspected offline. Explicit context takes precedence. An unflagged fallback restores the first fit and its slots within the original deadline.
 
 B7a5 imports the ATO-421 TUI startup marker with prerequisite ba8bf8343. The fork retains its engine wait ceilings, avoids assigning lock ownership to a pre-lock marker, and covers a first start before the models directory exists. Error and cancellation cleanup are tested. [Review](../reviews/b7a5-start-marker.md).
@@ -510,6 +514,8 @@ B7a2 imports upstream #1715 PDF export. The TUI requires an explicit --confirm-i
 The B5c Twilio client (#1704) is deferred: it lacks mandatory per-call approval, offline and child credential refusal; encoded Basic authorization can escape through errors. Upstream provides no incoming-call or signature-verification slice in this commit. [Evidence and reopening tests](../reviews/b5c-twilio.md).
 
 ## OS sandbox for commands
+
+W6.2a partially imports #1827: workspace policy construction refuses home, its ancestors and filesystem roots after canonicalization, including native Windows junctions, mixed case and 8.3 spellings. Ordinary project folders remain accepted. Cache, mount, runner and verify follow-ups remain separate; MCP stays excluded by #475.
 
 The fork adapts upstream ATO-469 and ATO-472 with a private Linux PID namespace, protected state paths and explicit one-time shell network consent. Verification commands share the wrapper. See the [activation guide](os-sandbox.md) for supported systems and limits.
 
