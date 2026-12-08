@@ -124,6 +124,8 @@ export const externalCriticalFiles = [
   'src/approval/pending-grant-context.test.ts',
   'src/approval/persona-consent-native.test.ts',
   'src/approval/persona-consent.test.ts',
+  // Persona host: inert OS identity fixtures, whole-file on Windows.
+  'src/tui/persona-consent-host.test.ts',
   'src/channels/telegram/approval-bridge.test.ts',
   'src/channels/telegram/approval-bridge-question.test.ts',
   'src/channels/telegram/approval-bridge-grants.test.ts',
