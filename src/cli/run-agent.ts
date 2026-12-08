@@ -3,7 +3,8 @@ import { buildRunToolFilter, unmatchedToolPatterns } from "./run-tool-filter.js"
 import { readRunPromptFile, readRunPromptStdin, readRunStdinContext } from "./run-prompt-input.js";
 import { validateExportFile, writeExportFile } from "../session/chat-export-file.js";
 import { projectDecisionOriginRefusal } from "./project-decision-origin.js";
-import { redactRunJsonEvent } from "./run-json-redaction.js";
+import { createRunOutputSafety, createRunTokenAccounting } from "./run-output-safety.js";
+import { getStateSecretPaths } from "../config/config-file.js";
 import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
 import { isSecretEnvName } from "../sandbox/command-env.js";
 
@@ -752,6 +753,7 @@ interface ChatLoopOptions {
   eventHook?: (event: AgentLoopEvent) => void;
   /** Gets each turn's closing reply, null when the turn ended without one. */
   onReply?: (reply: string | null) => void;
+  onUsage?: (usage: { promptTokens: number; completionTokens: number } | undefined) => void;
   /** False in the JSON formats: stdout carries JSON only, not the reply lines. */
   textOutput: boolean;
   /**
@@ -856,6 +858,7 @@ async function runChatLoop(opts: ChatLoopOptions): Promise<ChatLoopResult> {
     } finally {
       if (claimState !== null) opts.runtime.sessionStore.releaseTurn(session.id, claimState);
     }
+    opts.onUsage?.(result.usage);
     session = result.session;
     const reply = collector.getReply();
     opts.onReply?.(reply);
@@ -1082,8 +1085,19 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     ...Object.entries(process.env).flatMap(([label, value]) =>
       value && isSecretEnvName(label) ? [{ label, value, exact: true }] : []),
   ];
+  const outputSafety = createRunOutputSafety({ workingDir: parsed.workingDir,
+    knownSecrets: () => [...initialOutputSecrets, ...runtimeKnownSecrets(getConfig())],
+    onWarning: message => process.stderr.write(`JSON output warning: ${message}\n`) });
+  outputSafety.notePaths([...getStateSecretPaths(config.paths),
+    ...(parsed.promptFile !== null && parsed.promptFile !== "-" ? [parsed.promptFile] : []),
+    ...(parsed.outputSchema !== null && !parsed.outputSchema.trimStart().startsWith("{") ? [parsed.outputSchema] : []),
+  ]);
+  const tokenAccounting = createRunTokenAccounting();
+  let jsonProjectionFailed = false;
   const writeJson = (event: RunJsonEvent): void => {
-    process.stdout.write(`${JSON.stringify(redactRunJsonEvent(event, [...initialOutputSecrets, ...runtimeKnownSecrets(getConfig())]))}\n`);
+    const safe = outputSafety.project(event);
+    jsonProjectionFailed ||= !outputSafety.available;
+    process.stdout.write(JSON.stringify(safe) + "\n");
   };
   const startedAt = Date.now();
 
@@ -1278,14 +1292,13 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
       ...(toolSelection.filter === undefined ? {} : { toolFilter: toolSelection.filter }),
       publicResume: resumed !== null,
       ...(modelPin === undefined ? {} : { modelPin }),
-      ...(parsed.outputFormat === "stream-json"
-        ? {
-            eventHook: (event: AgentLoopEvent) => {
-              const line = runJsonEvent(event, cursor);
-              if (line !== null) writeJson(line);
-            },
-          }
-        : {}),
+      eventHook: (event: AgentLoopEvent) => {
+        const line = runJsonEvent(event, cursor);
+        if (line !== null) {
+          if (parsed.outputFormat === "stream-json") writeJson(line);
+        }
+      },
+      onUsage: usage => tokenAccounting.add(usage),
       onReply: (reply) => {
         if (reply !== null) lastReply = reply;
       },
@@ -1315,8 +1328,19 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
     } else if (loop.projectGate === "waiting") {
       exitCode = PROJECT_GATE_EXIT;
     }
-    const structured = outputSchema !== null && exitCode === 0 && !controller.signal.aborted
+    let structured = outputSchema !== null && exitCode === 0 && !controller.signal.aborted
       ? settleStructuredAnswer(lastReply, outputSchema) : null;
+    if (structured?.ok && outputSchema !== null) {
+      const projected = outputSafety.project({ type: "result", structuredOutput: structured.value });
+      if (!outputSafety.available) structured = { ok: false, error: "Run JSON output unavailable." };
+      else {
+        if (JSON.stringify(projected.structuredOutput) !== JSON.stringify(structured.value)) {
+          process.stderr.write("JSON output warning: structured output was masked after schema validation.\n");
+        }
+        structured = { ok: true, value: projected.structuredOutput };
+      }
+    }
+    if (json && !outputSafety.available) exitCode = 1;
     if (structured !== null && !structured.ok) { exitCode = 3; process.stderr.write(structured.error + "\n"); }
     if (outputSchema !== null && controller.signal.aborted) exitCode = 1;
     const publishedReply = outputSchema === null ? lastReply : structured?.ok ? JSON.stringify(structured.value) : null;
@@ -1333,10 +1357,12 @@ export async function runAgentCommand(args: string[], options: RunAgentCommandOp
           reply: publishedReply,
           durationMs: Date.now() - startedAt,
           isError: exitCode !== 0,
+          tokenUsage: tokenAccounting.snapshot(),
         }), ...(outputError === null ? {} : { outputError }),
           ...(structured === null ? {} : structured.ok ? { structuredOutput: structured.value } : { schemaError: structured.error }) },
       );
     }
+    if (jsonProjectionFailed) exitCode = 1;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     process.stderr.write(`fatal: ${msg}\n`);

@@ -367,6 +367,8 @@ The B4c Composio account CLI/TUI import (#1687/#1688) is deferred: connected acc
 
 ## Headless output schema
 
+The #2001 fourth slice adds per-run token accounting and masks live credentials plus observed protected input aliases in every JSON event, validating structured answers again after masking. No additional inference or grant is created.
+
 The #2001 third slice validates final strict JSON from an inline schema or a bounded canonical project file. Mismatch exits 3 before output-file publication. The fork uses deterministic validation without an extra inference, new generated user messages or approval changes. [CLI contract](../../src/cli/README.md).
 
 ## Hermes Python plugins
