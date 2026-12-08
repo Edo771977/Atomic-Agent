@@ -1,0 +1,256 @@
+{
+  "upstream": "20efc58611c5ac31827acd0c250da9e239e68332",
+  "base": "91f47c7f5afd5b7b341adf57134044e062903449",
+  "components": [
+    {
+      "pr": 484,
+      "ref": "codex/night6-persona-followups",
+      "sha": "d3267ecb2d657d03c1d4b114b29c093569c196f7"
+    },
+    {
+      "pr": 485,
+      "ref": "codex/night6-setup-share",
+      "sha": "d95fe95c5f549bb18e2b0a4dc264c5696700dd3b"
+    },
+    {
+      "pr": 488,
+      "ref": "codex/night6-mentions-boundary",
+      "sha": "8e70cee7b680c3932458f3a016bdcf1a2897ad6a"
+    },
+    {
+      "pr": 487,
+      "ref": "codex/night6-logbook-store",
+      "sha": "5233baa64a888fd0167ae9347874d537d6cacd37"
+    },
+    {
+      "pr": 486,
+      "ref": "codex/night6-census",
+      "sha": "d20a84bc9f7d159e47602e386f6b53d2c56c60cf"
+    }
+  ],
+  "pairs": [
+    {
+      "left": "main",
+      "right": 484,
+      "exit": 0,
+      "tree": "fecdd0631004a940c8e68150daf583ac2d748b47"
+    },
+    {
+      "left": "main",
+      "right": 485,
+      "exit": 0,
+      "tree": "d2b4f3efcadb4701e7148ed3db5e010f534d23e0"
+    },
+    {
+      "left": 484,
+      "right": 485,
+      "exit": 0,
+      "tree": "bb4f4b51a41cfd4221891326cc69a24ca2f5b301"
+    },
+    {
+      "left": "main",
+      "right": 488,
+      "exit": 0,
+      "tree": "863f1327db276710eb17ee3c259aeeb8deaea536"
+    },
+    {
+      "left": 484,
+      "right": 488,
+      "exit": 0,
+      "tree": "a4749f2228dad7a36e1ff222d1d7ae29e07cbe75"
+    },
+    {
+      "left": 485,
+      "right": 488,
+      "exit": 0,
+      "tree": "9228d62378e81a4320a82e646d0c0c27de71f02b"
+    },
+    {
+      "left": "main",
+      "right": 487,
+      "exit": 0,
+      "tree": "3cc1fe3a7c4cc10501f6d3482336f62e936390ce"
+    },
+    {
+      "left": 484,
+      "right": 487,
+      "exit": 0,
+      "tree": "1849bc0f06837ccc9cf8605a9e44128445e43c0f"
+    },
+    {
+      "left": 485,
+      "right": 487,
+      "exit": 0,
+      "tree": "709dca6a7b8bd2b29032fdf022f7b09be507b640"
+    },
+    {
+      "left": 488,
+      "right": 487,
+      "exit": 0,
+      "tree": "c29230e027b9538bab70274c2ff1659ddd2c5ee9"
+    },
+    {
+      "left": "main",
+      "right": 486,
+      "exit": 0,
+      "tree": "7dd0d62ec7f053fdd63bb66a3bb38d6c9a589bee"
+    },
+    {
+      "left": 484,
+      "right": 486,
+      "exit": 0,
+      "tree": "b26856e90f5f42fba2ad74d77f714e8c19153767"
+    },
+    {
+      "left": 485,
+      "right": 486,
+      "exit": 0,
+      "tree": "5ccb80b8ab5f1d3419d891b9cc375dc2cbcec9e4"
+    },
+    {
+      "left": 488,
+      "right": 486,
+      "exit": 0,
+      "tree": "fd5b0f56e47ef4ca19a280b495b5a71dba16b13a"
+    },
+    {
+      "left": 487,
+      "right": 486,
+      "exit": 0,
+      "tree": "2ef062e8fddfc8b1be671c07a8198fc448284c5a"
+    }
+  ],
+  "combination": [
+    {
+      "pr": 484,
+      "head": "d3267ecb2d657d03c1d4b114b29c093569c196f7",
+      "tree": "fecdd0631004a940c8e68150daf583ac2d748b47",
+      "cumulative": "02dbfdd4484f74b4236bd0779e1dddca5237af0d"
+    },
+    {
+      "pr": 485,
+      "head": "d95fe95c5f549bb18e2b0a4dc264c5696700dd3b",
+      "tree": "b4de11cc3754d29d587c05e25a388df65b54aa20",
+      "cumulative": "e699068968bb3e7c81019170ceca91716847156e"
+    },
+    {
+      "pr": 488,
+      "head": "8e70cee7b680c3932458f3a016bdcf1a2897ad6a",
+      "tree": "90c1fab819fdb94d88a1cef1101c9bf11b3d3901",
+      "cumulative": "803953e071f849bf32bbaf41d232e6b8c546cc81"
+    },
+    {
+      "pr": 487,
+      "head": "5233baa64a888fd0167ae9347874d537d6cacd37",
+      "tree": "cdefd289a74d11d5cae06a59a60b8b15b2c7395f",
+      "cumulative": "c05ab1e634828a2195e62e3eb782a0570f43ada1"
+    },
+    {
+      "pr": 486,
+      "head": "d20a84bc9f7d159e47602e386f6b53d2c56c60cf",
+      "tree": "34b0ae3df5884cf26868976cf2f6ac76982a4976",
+      "cumulative": "e2122e40f94332c93fdb8054604cc5c87e656ad6"
+    }
+  ],
+  "final": "e2122e40f94332c93fdb8054604cc5c87e656ad6",
+  "tree": "34b0ae3df5884cf26868976cf2f6ac76982a4976",
+  "published": false,
+  "checks": {
+    "lint": {
+      "exit": 0
+    },
+    "imports": {
+      "exit": 0,
+      "modules": 3054,
+      "runtimeCycles": 0,
+      "exceptions": 0
+    },
+    "testTypes": {
+      "exit": 0,
+      "roots": 6184,
+      "explicitDebt": 659,
+      "newErrors": 0
+    },
+    "docs": {
+      "exit": 0,
+      "activeFiles": 481
+    },
+    "vitest": {
+      "exit": 0,
+      "filesPassed": 67,
+      "testsPassed": 683,
+      "testsSkipped": 1,
+      "scope": [
+        "src/approval/persona-consent.test.ts",
+        "src/approval/persona-consent-native.test.ts",
+        "src/tui/persona-consent-host.test.ts",
+        "src/mentions",
+        "src/runtime/composition/runtime-mentions.test.ts",
+        "src/logbook",
+        "src/config/state-credential-paths.test.ts",
+        "src/setup-share",
+        "scripts/upstream-census.test.ts",
+        "scripts/upstream-import-status.test.ts",
+        "scripts/run-windows-core-tests.test.ts",
+        "src/prompt",
+        "src/tools/os/git/git-log-capture.test.ts"
+      ]
+    },
+    "tuiAndAgent": {
+      "exit": 0,
+      "filesPassed": 9,
+      "testsPassed": 120,
+      "testsSkipped": 1,
+      "scope": [
+        "src/agent/mention-input-order.test.ts",
+        "src/tui/file-mentions",
+        "src/tui/submit-handler.test.ts"
+      ]
+    },
+    "integrationSeams": {
+      "exit": 0,
+      "filesPassed": 4,
+      "filesSkipped": 1,
+      "testsPassed": 66,
+      "testsSkipped": 8,
+      "scope": [
+        "src/memory/name-grounding.test.ts",
+        "src/memory/profile-store-name-grounding.test.ts",
+        "src/session/conversation-turn.test.ts",
+        "src/tools/read-scope/read-scope-roots.test.ts",
+        "src/runtime/bootstrap-queued-turn.test.ts"
+      ]
+    }
+  },
+  "reportChecks": {
+    "lint": {
+      "exit": 0
+    },
+    "imports": {
+      "exit": 0,
+      "modules": 3050,
+      "runtimeCycles": 0
+    },
+    "testTypes": {
+      "exit": 0,
+      "roots": 6171,
+      "explicitDebt": 659,
+      "newErrors": 0
+    },
+    "docs": {
+      "exit": 0,
+      "activeFiles": 482
+    },
+    "vitest": {
+      "exit": 0,
+      "filesPassed": 47,
+      "testsPassed": 464,
+      "scope": [
+        "scripts/upstream-census.test.ts",
+        "scripts/upstream-import-status.test.ts",
+        "scripts/run-windows-core-tests.test.ts",
+        "src/prompt"
+      ]
+    }
+  }
+}

@@ -14,6 +14,10 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  'src/tools/os/office/xlsx-dependency-security.test.ts',
+  'src/tools/os/office/xlsx-tool.test.ts',
+  // Night 7 path admission: native junctions and real 8.3 names.
+  'src/sandbox/workspace-root-guard.test.ts',
   'src/mentions/mention-kinds.test.ts',
   'src/llm/llama-core-record-security.test.ts',
   'src/local-llm/core/core-moe-load.test.ts',
@@ -33,6 +37,8 @@ export const externalCriticalFiles = [
   'src/local-llm/server/port-reclaim.test.ts',
   'src/local-llm/server/port-reclaim-core-ownership.test.ts',
   // W33.1: upstream guard, complete operand inventory and resolved transports.
+  'src/tools/os/fs/lsp/lsp-process-lifecycle.test.ts',
+  'src/tools/os/fs/lsp/lsp-read-dispatch.test.ts',
   'src/tools/os/git/git-network-barrier.test.ts',
   'src/tools/os/git/git-local-scope.test.ts',
   'src/tools/os/git/git-local-scale.test.ts',
