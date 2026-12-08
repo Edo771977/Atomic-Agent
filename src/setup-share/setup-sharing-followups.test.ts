@@ -78,3 +78,35 @@ it.each(["mcpServers", "providers", "personas"])("validates manifest %s names", 
 it.each(["redacted", "leftOut"])("rejects traversal and controls in %s metadata", field => {
   for (const value of ["../escape", "bad\u0000value"]) expect(manifestProblem({ ...manifest(), [field]: [value] })).not.toBeNull();
 });
+
+it.each([
+  ["openrouter", "https://openrouter.ai/api"],
+  ["gemini", "https://generativelanguage.googleapis.com/v1beta/openai"],
+  ["anthropic", "https://api.anthropic.com"],
+  ["aimlapi", "https://api.aimlapi.com"],
+])("keeps the fixed native %s endpoint", (kind, baseUrl) => {
+  expect(getProvider(provider({ kind, baseUrl })).baseUrl).toBe(baseUrl);
+});
+it.each(["-port=8080", "-path", "-project", "-prefix", "-profile"])("preserves Go flag %s", flag => {
+  expect(getServer(mcp({ args: [flag, "dev"] })).transport.args).toEqual([flag, "dev"]);
+});
+it.each([["-uuser:opaque-fixture"], ["--user", "user:opaque-fixture"], ["-H", "Authorization: Token opaque-fixture"]])("omits credential operand %s", (...args) => {
+  expect(JSON.stringify(getServer(mcp({ args })))).not.toContain("opaque-fixture");
+});
+it("omits password-bearing mailto", () => {
+  expect(getProvider(provider({ extraBody: { note: "Use mailto:admin:opaque-fixture@db.local" } })).extraBody).toEqual({ note: "" });
+});
+it("preserves noncredential metadata and still masks known values there", () => {
+  const params = { token_limit: 42, session_id: "fixture-id" };
+  expect(getProvider(provider({ userModels: [{ params }], extraBody: { session: "default" } }))).toMatchObject({
+    userModels: [{ params }], extraBody: { session: "default" },
+  });
+  expect(getProvider(provider({ apiKey: "KnownFixture-908435", extraBody: { session: "KnownFixture-908435" } })).extraBody).toEqual({ session: "" });
+});
+it("preserves the Azure subscription header name", () => {
+  expect(getProvider(provider({ apiKeyHeader: "Ocp-Apim-Subscription-Key" })).apiKeyHeader).toBe("Ocp-Apim-Subscription-Key");
+});
+it("preserves a Windows executable path containing spaces", () => {
+  const command = "C:\\Program Files\\nodejs\\node.exe";
+  expect(getServer(mcp({ kind: "stdio", command })).transport.command).toBe(command);
+});

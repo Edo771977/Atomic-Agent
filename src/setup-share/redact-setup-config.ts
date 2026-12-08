@@ -22,7 +22,7 @@ import { stripUnknownKeySources } from "./known-provider-env.js";
  *  - it sits in an `env` or `headers` map, where `GITHUB_TOKEN` or
  *    `Authorization` carries the key without a secret-looking name;
  *  - it follows a secret-named flag in `args` (`--api-key xyz`, `--token=xyz`);
- *  - it looks like a known key format anywhere (`sk-…`, `ghp_…`, `xoxb-…`).
+ *  - it looks like a known key format anywhere (`sk-â€¦`, `ghp_â€¦`, `xoxb-â€¦`).
  * MCP URLs retain only known /mcp or /sse endpoints. Provider URLs
  * retain only preset paths (or llama-server /v1); query values, fragments
  * and user info are removed. A provider's `apiKeyCommand` is dropped whole (it is a
@@ -39,6 +39,12 @@ export interface ShareableConfig {
 }
 
 const secretName = (key: string): boolean => key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").split(/[_\s-]+/).some(part => /^(?:token|auth|session|jwt|signature|cookie|pwd|passphrase|sig)$/i.test(part)) || isSecretConfigKey(key) || /api.?key|private.?key|authorization|access.?token|password|passwd|secret|credential|^(?:pat|bearer|cookie)$/i.test(key);
+function secretField(key: string, value: unknown, path: string): boolean {
+  if (path.endsWith(".params.token_limit") && typeof value === "number") return false;
+  if (path.endsWith(".params.session_id") && typeof value === "string") return false;
+  if (path.endsWith(".extraBody.session") && value === "default") return false;
+  return secretName(key);
+}
 const ALL_VALUES_MAPS = new Set(["env", "headers"]);
 /**
  * Key names that hold the name of where a key lives, not the key
@@ -50,7 +56,7 @@ const ENV_NAME_KEY = /(Env|EnvVars?)$/;
 const ENV_NAME = /^(?![A-Z0-9]{20,}$)[A-Z_][A-Z0-9_]{0,127}$/;
 const invalidEnvName = (key: string, value: unknown): boolean => ENV_NAME_KEY.test(key) && !(typeof value === "string" && ENV_NAME.test(value));
 const PLAIN_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
-const secretFlag = (flag: string): boolean => /^(?:-p|-u)$/i.test(flag) || /^--?[A-Za-z0-9_-]+$/.test(flag) && secretName(flag.replace(/^-+/, ""));
+const secretFlag = (flag: string): boolean => /^(?:-p|-u|--user)$/i.test(flag) || /^--?[A-Za-z0-9_-]+$/.test(flag) && secretName(flag.replace(/^-+/, ""));
 const KEY_SHAPED =
   /\b(sk-[A-Za-z0-9_-]{16,}|sk_(live|test)_[A-Za-z0-9]{8,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[A-Za-z0-9_-]{20,}|glpat-[A-Za-z0-9_-]{16,}|hf_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16}|ntn_[A-Za-z0-9]{20,})/;
 
@@ -96,20 +102,20 @@ class Redactor {
       if (key === "args" && !blankAll) return this.args(value, path);
       return value.map((item, i) => this.value(item, `${path}[${i}]`, key, blankAll));
     }
-    if (invalidEnvName(key, value) || /Header$/.test(key) && typeof value === "string" && !/^(?:Authorization|x-api-key|api-key|x-goog-api-key)$/i.test(value)) return this.blank(path);
+    if (invalidEnvName(key, value) || /Header$/.test(key) && typeof value === "string" && !/^(?:Authorization|x-api-key|api-key|x-goog-api-key|Ocp-Apim-Subscription-Key)$/i.test(value)) return this.blank(path);
     const obj = asObject(value);
     if (obj) {
       const out: Record<string, unknown> = {};
       for (const [child, inner] of Object.entries(obj)) {
-        const all = blankAll || (secretName(key) && !NAME_KEY.test(key)) || ALL_VALUES_MAPS.has(child.toLowerCase());
+        const all = blankAll || (secretField(key, value, path) && !NAME_KEY.test(key)) || ALL_VALUES_MAPS.has(child.toLowerCase());
         out[child] = this.value(inner, `${path}.${child}`, child, all);
       }
       return out;
     }
-    if ((blankAll || (secretName(key) && (!NAME_KEY.test(key) || typeof value !== "string"))) && value !== "") return this.blank(path);
+    if ((blankAll || (secretField(key, value, path) && (!NAME_KEY.test(key) || typeof value !== "string"))) && value !== "") return this.blank(path);
     if (typeof value !== "string" || value === "") return value;
-    const secretKey = secretName(key) && !(NAME_KEY.test(key) && PLAIN_NAME.test(value));
-    if (blankAll || secretKey || looksLikeKey(value) || /(?:^|\s)(?:\/\/)?(?!mailto:)[^\s/:@]+:[^\s/@]+@(?=[^\s/@])/i.test(value)) return this.blank(path);
+    const secretKey = secretField(key, value, path) && !(NAME_KEY.test(key) && PLAIN_NAME.test(value));
+    if (blankAll || secretKey || looksLikeKey(value) || /\bmailto:[^\s@]*:[^\s@]*@/i.test(value) || /(?:^|\s)(?:\/\/)?(?!mailto:)[^\s/:@]+:[^\s/@]+@(?=[^\s/@])/i.test(value)) return this.blank(path);
     const url = redactUrl(value);
     if (maskSecrets(url ?? value, this.known) !== (url ?? value)) return this.blank(path);
     if (url !== null) {
@@ -145,12 +151,14 @@ class Redactor {
       }
       const prev = i > 0 ? list[i - 1] : undefined;
       const eq = arg.indexOf("=");
-      if (/^-p.+/i.test(arg)) {
+      if (/^-u[^:]*:/i.test(arg)) {
+        this.redacted.push(at); out.push("-u");
+      } else if (/^-p.+/i.test(arg) && !/^-p(?:ort|ath|roject|refix|rofile)(?:=|$)/.test(arg)) {
         this.redacted.push(at); out.push("-p");
       } else if (arg.startsWith("-") && eq > 0 && secretFlag(arg.slice(0, eq)) && eq < arg.length - 1) {
         this.redacted.push(at);
         out.push(arg.slice(0, eq + 1));
-      } else if (/authorization\s*:\s*bearer\s+\S+/i.test(arg) || (typeof prev === "string" && (/authorization\s*:\s*bearer\s*$/i.test(prev) || secretFlag(prev))) || (typeof prev === "string" && /^bearer$/i.test(prev) && typeof list[i - 2] === "string" && /^authorization:$/i.test(list[i - 2] as string))) {
+      } else if (/authorization\s*:\s*\S+\s+\S+/i.test(arg) || (typeof prev === "string" && (/authorization\s*:\s*bearer\s*$/i.test(prev) || secretFlag(prev))) || (typeof prev === "string" && /^bearer$/i.test(prev) && typeof list[i - 2] === "string" && /^authorization:$/i.test(list[i - 2] as string))) {
         out.push(this.blank(at));
       } else {
         out.push(this.value(arg, at, "args", false));
@@ -188,10 +196,10 @@ function named(list: unknown, idKey: string, missing: (index: number) => void): 
 export function buildShareableConfig(raw: Record<string, unknown>): ShareableConfig {
   assertBoundedSetupData(raw);
   const known: KnownSecret[] = [...knownSecretsFromEnv()];
-  const gather = (value: unknown, key = "", blankAll = false): void => {
-    if (typeof value === "string" && value && (blankAll || invalidEnvName(key, value) || secretName(key) && !(NAME_KEY.test(key) && PLAIN_NAME.test(value)))) known.push({ value, label: "setup" });
-    else if (Array.isArray(value)) for (const item of value) gather(item, key, blankAll);
-    else if (value !== null && typeof value === "object") for (const [k,v] of Object.entries(value)) gather(v, k, blankAll || (secretName(key) && !NAME_KEY.test(key)) || ALL_VALUES_MAPS.has(k.toLowerCase()));
+  const gather = (value: unknown, key = "", blankAll = false, path = ""): void => {
+    if (typeof value === "string" && value && (blankAll || invalidEnvName(key, value) || secretField(key, value, path) && !(NAME_KEY.test(key) && PLAIN_NAME.test(value)))) known.push({ value, label: "setup" });
+    else if (Array.isArray(value)) for (const item of value) gather(item, key, blankAll, path);
+    else if (value !== null && typeof value === "object") for (const [k,v] of Object.entries(value)) gather(v, k, blankAll || (secretField(key, value, path) && !NAME_KEY.test(key)) || ALL_VALUES_MAPS.has(k.toLowerCase()), path + "." + k);
   };
   gather(raw);
   if (known.length > 512) throw new Error("Setup credential inventory exceeds bounds");
@@ -224,7 +232,7 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
         if (transport) {
           for (const key of ["kind", "command", "cwd", "url"]) if (transport[key] !== undefined && typeof transport[key] !== "string") throw new Error("Invalid setup transport field");
           for (const key of ["command", "cwd"]) {
-            if (typeof transport[key] === "string" && (key === "cwd" || /\s/.test(transport[key] as string))) {
+            if (typeof transport[key] === "string" && (key === "cwd" || (/\s/.test(transport[key] as string) && !/^[a-z]:\\(?:[\w.-][\w .-]*\\)+[\w.-]+\.exe$/i.test(transport[key] as string)))) {
               transport[key] = ""; r.redacted.push(path + ".transport." + key);
             }
           }
@@ -268,6 +276,8 @@ export function buildShareableConfig(raw: Record<string, unknown>): ShareableCon
             const origin = new URL(rest[key] as string).origin;
             paths = PROVIDER_PRESETS.filter(p => new URL(p.baseUrl).origin === origin)
               .map(p => new URL(p.baseUrl).pathname.replace(/\/$/, ""));
+            if (rest.kind === "openrouter" && origin === "https://openrouter.ai") paths.push("/api");
+            if (rest.kind === "gemini" && origin === "https://generativelanguage.googleapis.com") paths.push("/v1beta/openai");
             if (origin === "https://api.openai.com" || rest.kind === "llama-server") paths.push("/v1");
           } catch { /* invalid destinations were filtered above */ }
           rest[key] = r.endpoint(rest[key], path + "." + key, paths);
