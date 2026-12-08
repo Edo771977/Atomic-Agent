@@ -1,6 +1,7 @@
 /** Host-only #1905 slice 2. No registration, write method or prompt surface. */
 import { realpathSync, statSync } from "node:fs";
 import { open } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isInside } from "../../../../approval/fanout-scope.js";
 import type { ReadTargetCheck } from "../../../read-scope/confine-reads.js";
@@ -40,6 +41,19 @@ function nativePath(uri: string): string {
   if (process.platform === "win32" && path.slice(2).includes(":")) throw refused();
   return realpathSync.native(path);
 }
+function canonicalProtectedPath(path: string): string {
+  if (!isAbsolute(path)) throw refused();
+  let parent = path;
+  const missing: string[] = [];
+  for (;;) {
+    try { return join(realpathSync.native(parent), ...missing); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      const next = dirname(parent); if (next === parent) throw error;
+      missing.unshift(basename(parent)); parent = next;
+    }
+  }
+}
 function rangeOf(v: unknown): Range | null {
   const r = record(v), start = record(r?.start), end = record(r?.end);
   if (![start?.line, start?.character, end?.line, end?.character].every(n => Number.isSafeInteger(n) && (n as number) >= 0)) return null;
@@ -61,14 +75,15 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
         const path = nativePath(value);
         const roots = deps.readRoots(ctx).map(p => realpathSync.native(p));
         if (!roots.some(root => isInside(root, path))) throw refused();
-        // A missing protected path is an indeterminate inventory, never permission.
-        if (deps.protectedInputs().some(p => isInside(realpathSync.native(p), path))) throw refused();
+        // Missing protected files keep their canonical future identity without
+        // blocking unrelated reads. Permission/metadata errors remain refusals.
+        if (deps.protectedInputs().some(p => isInside(canonicalProtectedPath(p), path))) throw refused();
         if (await deps.checkRead("os.code.lsp", { path }, ctx, "os.fs.read") !== null) throw refused();
         cancel(ctx);
         // Detect retargeting while the host was waiting for an ordinary read decision.
         if (nativePath(value) !== path) throw refused();
         const currentRoots = deps.readRoots(ctx).map(p => realpathSync.native(p));
-        if (!currentRoots.some(root => isInside(root, path)) || deps.protectedInputs().some(p => isInside(realpathSync.native(p), path))) throw refused();
+        if (!currentRoots.some(root => isInside(root, path)) || deps.protectedInputs().some(p => isInside(canonicalProtectedPath(p), path))) throw refused();
         return path;
       } catch { cancel(ctx); throw refused(); }
     };

@@ -107,10 +107,11 @@ it("rechecks protected inputs after the read decision, accepting an unchanged in
   f.protectedInputs.mockReturnValue([protectedFile]); await f.dispatch(input(source), ctx);
   expect(f.sync).toHaveBeenCalledOnce();
 });
-it("refuses an unavailable protected-file inventory with a valid control", async () => {
+it("accepts absent protected inventory entries without weakening protection of existing inputs", async () => {
   const f = fixture(); f.protectedInputs.mockReturnValue([join(root, "missing-input")]);
-  await expect(f.dispatch(input(source), ctx)).rejects.toThrow(/refused/i);
-  f.protectedInputs.mockReturnValue([protectedFile]); await f.dispatch(input(source), ctx);
+  await f.dispatch(input(source), ctx);
+  f.protectedInputs.mockReturnValue([protectedFile]);
+  await expect(f.dispatch(input(protectedFile), ctx)).rejects.toThrow(/refused/i);
   expect(f.request).toHaveBeenCalledOnce();
 });
 it("does not sync a target retargeted while waiting at the host dispatch check", async () => {
