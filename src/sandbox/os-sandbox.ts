@@ -10,6 +10,7 @@ import { randomUUID } from "node:crypto";
 import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
+import { withSandboxCacheEnv } from "./sandbox-cache-env.js";
 import { withoutLocalSocketEnv } from "./os-sandbox-sockets.js";
 
 export type OsSandboxMode = "off" | "workspace";
@@ -46,7 +47,7 @@ export function buildOsSandboxEnv(env: NodeJS.ProcessEnv, network = false): Node
     !/^(?:LD_|DYLD_|_RLD_)|^(?:GLIBC_TUNABLES|GCONV_PATH|LOCPATH|NLSPATH|GIO_EXTRA_MODULES|GIO_MODULE_DIR|SSH_AUTH_SOCK|DOCKER_HOST|DBUS_SESSION_BUS_ADDRESS|DISPLAY|XAUTHORITY|WAYLAND_DISPLAY|TMUX|XDG_RUNTIME_DIR)$/.test(key)));
   const temp = process.platform === "linux" ? "/tmp" : tmpdir();
   const cache = join(temp, `atomic-agent-tool-cache-${randomUUID()}`);
-  return { ...safe, GIT_CONFIG_GLOBAL: "/dev/null", GIT_OPTIONAL_LOCKS: "0", TMPDIR: temp, XDG_CACHE_HOME: cache, npm_config_cache: join(cache, "npm") };
+  return withSandboxCacheEnv({ ...safe, GIT_CONFIG_GLOBAL: "/dev/null", GIT_OPTIONAL_LOCKS: "0", TMPDIR: temp }, cache);
 }
 
 export interface OsSandboxPolicy {
