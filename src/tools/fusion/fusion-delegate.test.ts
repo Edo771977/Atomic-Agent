@@ -77,13 +77,15 @@ it("passes legacy worker and role model overrides to the worker turns", async ()
       },
     }),
     runTurn: async (_session, _request, options) => {
+      expect(options.toolFilter?.("os.shell.run")).toBe(false);
+      expect(options.toolFilter?.("os.fs.read")).toBe(true);
       ran.push([options.providerId, options.model]);
       return turnResult();
     },
   }));
   const result = await tool.run({ tasks: [
     { id: "base", instructions: "draft" }, { id: "role", role: "review", instructions: "review" },
-  ] }, ctx());
+  ] }, ctx({ toolFilter: name => name !== "os.shell.run" }));
   expect(result.status).toBe("ok");
   expect(ran).toEqual(expect.arrayContaining([["base", "worker-model"], ["openrouter", "director-model"]]));
 });

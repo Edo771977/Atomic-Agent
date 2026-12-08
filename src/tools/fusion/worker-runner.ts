@@ -662,6 +662,7 @@ async function runOneTask(
   permitControl?: TaskPermitControl,
 ): Promise<WorkerTaskResult> {
   const startedAt = Date.now();
+  const taskToolFilter = workerToolFilterFor(task.agentProfile?.tools, options.parentToolFilter);
   // Branch isolation (ATO-946): the task's own workspace stands in for
   // the working directory everywhere below. Without it, nothing changes.
   const isolated = options.taskWorkspace?.(task.id);
@@ -1705,7 +1706,7 @@ async function runOneTask(
       ...(options.model === undefined ? {} : { model: options.model }),
       maxSteps,
       taskMaxDurationMs,
-      toolFilter: workerToolFilterFor(task.agentProfile?.tools),
+      toolFilter: taskToolFilter,
       toolRole: WORKER_TOOL_ROLE,
       ...(options.workerReasoning === undefined || options.workerReasoning === "unbounded"
         ? {}
@@ -2071,7 +2072,7 @@ async function runOneTask(
           ...(target.pinModel === undefined ? {} : { model: target.pinModel }),
           maxSteps: stepBudget.value,
           taskMaxDurationMs: timeoutMs,
-          toolFilter: workerToolFilterFor(task.agentProfile?.tools),
+          toolFilter: taskToolFilter,
           toolRole: WORKER_TOOL_ROLE,
           signal: AbortSignal.any([
             options.signal,

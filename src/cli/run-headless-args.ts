@@ -20,6 +20,8 @@ export interface RunHeadlessArgs {
   prompt: string | null;
   promptFile: string | null;
   force: boolean;
+  allowedTools: string[];
+  disallowedTools: string[];
 }
 
 export function emptyHeadlessArgs(): RunHeadlessArgs {
@@ -31,6 +33,8 @@ export function emptyHeadlessArgs(): RunHeadlessArgs {
     prompt: null,
     promptFile: null,
     force: false,
+    allowedTools: [],
+    disallowedTools: [],
   };
 }
 
@@ -53,6 +57,18 @@ export function readHeadlessFlag(
     return next === undefined || next.length === 0 ? null : next;
   };
   switch (flag) {
+    case "--allowed-tools":
+    case "--disallowed-tools": {
+      const v = value();
+      const names = v === null || v.startsWith("-") ? [] : v.split(/[,\s]+/).filter(Boolean);
+      if (names.length === 0 || names.length > 128 || names.some(name => name.length > 128)) {
+        return { error: `${flag} needs a bounded list of tool names or prefix.* patterns` };
+      }
+      const list = flag === "--allowed-tools" ? acc.allowedTools : acc.disallowedTools;
+      for (const name of names) if (!list.includes(name)) list.push(name);
+      if (list.length > 128) return { error: "too many tool patterns" };
+      return i + 1;
+    }
     case "--force":
       acc.force = true;
       return i;

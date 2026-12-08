@@ -127,6 +127,7 @@ export const externalCriticalFiles = [
   'src/cli/run-json-events.test.ts',
   'src/cli/run-model-pin.test.ts',
   'src/cli/run-resume-session.test.ts',
+  'src/cli/run-tool-filter.test.ts',
   'src/cli/run-headless-security.test.ts',
   'src/cli/launch-security.test.ts',
   'src/cli/launch-consent.test.ts',
