@@ -69,7 +69,7 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
   const env = markAgentToolChild(buildOsSandboxEnv(filtered, false));
   checkSignal(options.signal);
   const child = spawnAttestedCommand(wrapped.command, [...wrapped.args], {
-    cwd: root, env, fd3Input: wrapped.fd3Input, detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
+    cwd: root, env, fd3Input: wrapped.fd3Input, killOnOwnerExit: true, detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
   });
   let stopped = false;
   let startupTimer: NodeJS.Timeout | undefined;
@@ -79,7 +79,6 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
     stopped = true;
     clearTimeout(startupTimer);
     options.signal.removeEventListener("abort", cancel);
-    process.removeListener("exit", stop);
     signalCommandProcessGroup(child, "SIGKILL");
     child.stdin.destroy(); child.stdout.destroy(); child.stderr.destroy();
   };
@@ -89,7 +88,6 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
     rejectStart?.(new Error(`LSP server exited during startup (code ${code ?? "none"}, signal ${signal ?? "none"}).`));
   });
   child.once("error", error => { stop(); rejectStart?.(error); });
-  process.once("exit", stop);
   options.signal.addEventListener("abort", cancel, { once: true });
   child.unref();
   for (const stream of [child.stdin, child.stdout, child.stderr]) (stream as { unref?: () => void }).unref?.();

@@ -1,7 +1,7 @@
 /** Host-only #1905 slice 2. No registration, write method or prompt surface. */
-import { realpathSync, statSync } from "node:fs";
+import { realpathSync, statSync, type BigIntStats } from "node:fs";
 import { open } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isInside } from "../../../../approval/fanout-scope.js";
 import type { ReadTargetCheck } from "../../../read-scope/confine-reads.js";
@@ -35,7 +35,7 @@ const cancel = (ctx: ToolContext): void => { if (ctx.signal.aborted) throw new E
 function nativePath(uri: string): string {
   if (uri.length > 32768 || /[\x00-\x20]/.test(uri)) throw refused();
   const parsed = new URL(uri);
-  if (parsed.protocol !== "file:" || /[?#]/.test(parsed.href)) throw refused();
+  if (parsed.protocol !== "file:" || /[?#]/.test(parsed.href) || (parsed.host !== "" && parsed.host !== "localhost")) throw refused();
   const path = fileURLToPath(parsed);
   // Alternate streams do not identify an independently protected file.
   if (process.platform === "win32" && path.slice(2).includes(":")) throw refused();
@@ -59,6 +59,9 @@ function rangeOf(v: unknown): Range | null {
   if (![start?.line, start?.character, end?.line, end?.character].every(n => Number.isSafeInteger(n) && (n as number) >= 0)) return null;
   return { start: { line: start!.line as number, character: start!.character as number }, end: { line: end!.line as number, character: end!.character as number } };
 }
+/** Full native file IDs; converting NTFS inode values to Number loses bits. */
+export const sameLspFileIdentity = (a: Pick<BigIntStats, "dev" | "ino">, b: Pick<BigIntStats, "dev" | "ino">): boolean => a.dev === b.dev && a.ino === b.ino;
+const sameFile = sameLspFileIdentity;
 
 export function createLspReadDispatch(deps: LspReadDependencies) {
   // Required capabilities have no permissive defaults, even for an embedder.
@@ -69,41 +72,46 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
     if (!["definition", "references", "hover", "symbols"].includes(String(action))) throw new Error("Unsupported LSP read operation.");
     if (typeof raw.uri !== "string" || typeof raw.languageId !== "string" || raw.languageId.length > 64 ||
       ![raw.line, raw.character].every(n => Number.isSafeInteger(n) && (n as number) >= 0)) throw refused();
-    const admit = async (value: string): Promise<string> => {
+    const admit = async (value: string, expected?: BigIntStats): Promise<{ path: string; info: BigIntStats }> => {
       cancel(ctx);
       try {
         const path = nativePath(value);
-        const roots = deps.readRoots(ctx).map(p => realpathSync.native(p));
-        if (!roots.some(root => isInside(root, path))) throw refused();
-        // Missing protected files keep their canonical future identity without
-        // blocking unrelated reads. Permission/metadata errors remain refusals.
-        if (deps.protectedInputs().some(p => isInside(canonicalProtectedPath(p), path))) throw refused();
+        const info = statSync(path, { bigint: true });
+        if (expected && !sameFile(info, expected)) throw refused();
+        const checkScope = (): void => {
+          const roots = deps.readRoots(ctx).map(p => realpathSync.native(p));
+          if (!roots.some(root => isInside(root, path))) throw refused();
+          for (const input of deps.protectedInputs()) {
+            const protectedPath = canonicalProtectedPath(input);
+            if (isInside(protectedPath, path)) throw refused();
+            try { if (sameFile(statSync(protectedPath, { bigint: true }), info)) throw refused(); }
+            catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+          }
+        };
+        checkScope();
         if (await deps.checkRead("os.code.lsp", { path }, ctx, "os.fs.read") !== null) throw refused();
         cancel(ctx);
         // Detect retargeting while the host was waiting for an ordinary read decision.
-        if (nativePath(value) !== path) throw refused();
-        const currentRoots = deps.readRoots(ctx).map(p => realpathSync.native(p));
-        if (!currentRoots.some(root => isInside(root, path)) || deps.protectedInputs().some(p => isInside(canonicalProtectedPath(p), path))) throw refused();
-        return path;
+        if (nativePath(value) !== path || !sameFile(statSync(path, { bigint: true }), info)) throw refused();
+        checkScope();
+        return { path, info };
       } catch { cancel(ctx); throw refused(); }
     };
-    const source = await admit(raw.uri);
+    const { path: source, info: sourceIdentity } = await admit(raw.uri);
     const sourceUri = pathToFileURL(source).href;
     const handle = await open(source, "r");
     let text: string;
     try {
-      const info = await handle.stat();
-      if (!info.isFile() || info.size > MAX_SOURCE_BYTES) throw refused();
+      const info = await handle.stat({ bigint: true });
+      if (!info.isFile() || info.size > BigInt(MAX_SOURCE_BYTES) || !sameFile(info, sourceIdentity)) throw refused();
       // Recheck the real destination after opening; read from this descriptor only.
-      if (await admit(sourceUri) !== source) throw refused();
-      const current = statSync(source);
-      if (current.dev !== info.dev || current.ino !== info.ino) throw refused();
+      await admit(sourceUri, info);
       const bytes = Buffer.alloc(MAX_SOURCE_BYTES + 1);
       const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0);
       if (bytesRead > MAX_SOURCE_BYTES) throw refused();
       text = bytes.subarray(0, bytesRead).toString("utf8");
     } finally { await handle.close(); }
-    await admit(sourceUri);
+    await admit(sourceUri, sourceIdentity);
     cancel(ctx);
     const textDocument = { uri: sourceUri };
     const position = { line: raw.line, character: raw.character };
@@ -111,8 +119,21 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
     const params = action === "symbols" ? { textDocument } : { textDocument, position,
       ...(action === "references" ? { context: { includeDeclaration: true } } : {}) };
     let answer: unknown;
+    const definitions: string[] = [];
     try {
       deps.transport.sync(source, raw.languageId, text);
+      if (action === "hover") {
+        // Hover may quote a foreign definition's signature/doc without any URI.
+        // Unknown, mixed or refused provenance suppresses the complete hover.
+        const locations = list(await deps.transport.request("textDocument/definition", { textDocument, position }, 20_000));
+        if (!locations.length || locations.length > MAX_HITS) return { kind: "hover", text: null };
+        for (const location of locations) {
+          const r = record(location), value = r?.targetUri ?? r?.uri;
+          if (typeof value !== "string") return { kind: "hover", text: null };
+          try { await admit(value); } catch { cancel(ctx); return { kind: "hover", text: null }; }
+          definitions.push(value);
+        }
+      }
       answer = await deps.transport.request(method, params, 20_000);
     } catch { cancel(ctx); throw new Error("LSP read request failed."); }
     cancel(ctx);
@@ -120,10 +141,15 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
       if (value.length > 32768) return null;
       // URI-bearing prose is admitted as a whole; no foreign URI survives clipping.
       let out = "", offset = 0;
-      for (const match of value.matchAll(/(?:file:|[a-z][a-z0-9+.-]*:\/\/)[^\s<>"'`\])}]+/gi)) {
+      const paths = /(["'`])((?:[a-z][a-z0-9+.-]*:[\\/]|\/|\\\\|\.{1,2}[\\/]|~[\\/])[^"'`\r\n]+)\1|(?:[a-z][a-z0-9+.-]*:[\\/]|\/|\\\\|\.{1,2}[\\/]|~[\\/])[^\s<>"'`\])}]+/gi;
+      for (const match of value.matchAll(paths)) {
         try {
-          const path = await admit(match[0]);
-          out += value.slice(offset, match.index) + pathToFileURL(path).href;
+          const token = match[2] ?? match[0];
+          const isUri = /^[a-z][a-z0-9+.-]*:/i.test(token) && !/^[a-z]:[\\/]/i.test(token);
+          if (token.startsWith("~")) return null;
+          const { path } = await admit(isUri ? token : pathToFileURL(isAbsolute(token) ? token : resolve(dirname(source), token)).href);
+          const replacement = isUri ? pathToFileURL(path).href : path;
+          out += value.slice(offset, match.index) + (match[1] ? match[1] + replacement + match[1] : replacement);
           offset = match.index + match[0].length;
         } catch { cancel(ctx); return null; }
       }
@@ -131,7 +157,8 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
     };
     if (action === "hover") {
       // Even URI-less hover text belongs to the source whose scope may have changed.
-      try { await admit(sourceUri); } catch { cancel(ctx); return { kind: "hover", text: null }; }
+      try { await admit(sourceUri, sourceIdentity); for (const definition of definitions) await admit(definition); }
+      catch { cancel(ctx); return { kind: "hover", text: null }; }
       const parts: string[] = [];
       for (const part of list(record(answer)?.contents).slice(0, 100)) {
         const value = typeof part === "string" ? part : record(part)?.value;
@@ -152,7 +179,7 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
         const range = rangeOf(location.targetSelectionRange ?? location.targetRange ?? location.selectionRange ?? location.range);
         if (typeof value !== "string" || range === null) continue;
         let path: string;
-        try { path = await admit(value); } catch { cancel(ctx); continue; }
+        try { ({ path } = await admit(value)); } catch { cancel(ctx); continue; }
         const name = action === "symbols" && typeof r.name === "string" ? await safeText(r.name) : undefined;
         if (name === null) continue;
         hits.push({ uri: pathToFileURL(path).href, range, ...(name === undefined ? {} : { name }) });

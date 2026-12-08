@@ -8,6 +8,41 @@ import { findToolRunner } from "./tool-runner-registry.js";
 import { killProcessTree } from "./kill-process-tree.js";
 
 const roots: string[] = [];
+it.runIf(process.platform === "win32")("refuses owner supervision before launch where the LSP backend is unavailable", () => {
+  expect(() => spawnToolRunner(process.execPath, ["-e", "0"], { cwd: tmpdir(), env: {}, stateDir: tmpdir(), killOnOwnerExit: true })).toThrow(/unavailable/);
+});
+it.runIf(process.platform === "linux")("kills a real supervised server when its agent owner receives SIGKILL", async () => {
+  const root = mkdtempSync(join(tmpdir(), "lsp-owner-death-")); roots.push(root);
+  const module = new URL("./tool-runner.ts", import.meta.url).href;
+  const program = `import {spawnToolRunner} from ${JSON.stringify(module)};
+    const c=spawnToolRunner(process.execPath,['-e',"console.log(JSON.stringify({serverPid:process.pid}));setInterval(()=>{},1000)"],
+      {cwd:${JSON.stringify(root)},stateDir:${JSON.stringify(root)},discoveryDir:${JSON.stringify(join(root, "discovery"))},env:{},killOnOwnerExit:true});
+    console.log(JSON.stringify({runnerPid:c.pid}));c.stdout.pipe(process.stdout);c.stderr.pipe(process.stderr);`;
+  const owner = spawn(process.execPath, ["--import", import.meta.resolve("tsx"), "--input-type=module", "-e", program], { cwd: root, windowsHide: true });
+  const pids: { runnerPid?: number; serverPid?: number } = {};
+  let output = "", errors = "";
+  owner.stdout!.on("data", bytes => {
+    output += bytes;
+    for (const line of output.trim().split("\n")) { try { Object.assign(pids, JSON.parse(line)); } catch { /* incomplete line */ } }
+  });
+  owner.stderr!.on("data", bytes => { errors += bytes; });
+  const live = (pid: number) => {
+    try { return !/\) Z /.test(readFileSync(`/proc/${pid}/stat`, "utf8")); } catch { return false; }
+  };
+  try {
+    await expect.poll(() => pids.serverPid, { timeout: 10000, message: errors }).toBeGreaterThan(0);
+    expect(live(pids.serverPid!)).toBe(true);
+    const exited = new Promise(resolve => owner.once("exit", resolve));
+    owner.kill("SIGKILL"); await exited;
+    await expect.poll(() => live(pids.serverPid!), { timeout: 5000 }).toBe(false);
+    await expect.poll(() => live(pids.runnerPid!), { timeout: 5000 }).toBe(false);
+  } finally {
+    owner.kill("SIGKILL");
+    if (pids.runnerPid) { try { process.kill(-pids.runnerPid, "SIGKILL"); } catch { /* already stopped */ } }
+    if (pids.serverPid) { try { process.kill(pids.serverPid, "SIGKILL"); } catch { /* already stopped */ } }
+    owner.stdout?.destroy(); owner.stderr?.destroy();
+  }
+}, 30000);
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })));
 it("preserves inert argv and aggregate environment sizes supported by direct spawn", async () => {
   const root = mkdtempSync(join(tmpdir(), "atag-runner-payload-")); roots.push(root);
@@ -23,12 +58,12 @@ it("preserves inert argv and aggregate environment sizes supported by direct spa
   expect(direct).toEqual({ code: 0, output: "60 2000\n", error: "" });
   expect(await collect(spawnToolRunner(process.execPath, args, { cwd: root, env, stateDir: root, discoveryDir: join(root, "discovery") }))).toEqual(direct);
 }, 30_000);
-it.skipIf(process.platform !== "linux")("delivers the filter pipe and ordinary stdin separately to an attested child", async () => {
+it.skipIf(process.platform !== "linux").each([false, true])("delivers filter and stdin separately (owner supervision: %s)", async killOnOwnerExit => {
   const root = mkdtempSync(join(tmpdir(), "runner-filter-pipe-"));
   roots.push(root);
   const fields = "const fs=require('node:fs'); console.log(fs.readFileSync(0,'utf8') + ':' + fs.readFileSync(3,'utf8'))";
   const child = spawnToolRunner(process.execPath, ["-e", fields], {
-    cwd: root, env: {}, stateDir: root, discoveryDir: join(root, "discovery"),
+    cwd: root, env: {}, stateDir: root, discoveryDir: join(root, "discovery"), killOnOwnerExit,
     seccompFilter: Buffer.from("filter-fixture").toString("base64"),
   });
   let output = "";
