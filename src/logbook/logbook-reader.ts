@@ -3,6 +3,8 @@ import { join, resolve } from "node:path";
 import { ownerOnlyPath } from "../sandbox/tool-runner-registry.js";
 import { markUntrustedResult } from "../tools/untrusted-tool-output.js";
 
+import { LOGBOOK_DIR } from "./logbook-settings.js";
+
 export interface LogbookReadOptions {
   stateDir: string;
   /** Private host capabilities; never selected by a tool or HTTP payload. */
@@ -22,7 +24,16 @@ const fold = (path: string) => process.platform === "win32" ? path.toLowerCase()
 
 /** Read-only adaptation of upstream day files. No directory creation, capture, writer or cloud query. */
 export function createLogbookReader(options: LogbookReadOptions) {
-  const state = resolve(options.stateDir), dir = join(state, "logbook");
+  function canonicalState(): string | undefined {
+    try {
+      const configured = resolve(options.stateDir);
+      const before = lstatSync(configured);
+      if (!before.isDirectory() || before.isSymbolicLink()) return;
+      const canonical = realpathSync.native(configured);
+      if (equal(before, lstatSync(canonical))) return canonical;
+    } catch { /* Missing or unverifiable state remains unavailable. */ }
+  }
+  const state = canonicalState();
   const permissions = options.permissions ?? ownerOnlyPath;
   const privatePath = (path: string, directory: boolean): Stats => {
     const stat = lstatSync(path);
@@ -37,6 +48,8 @@ export function createLogbookReader(options: LogbookReadOptions) {
         if (options.memoryDisabled() !== false || signal?.aborted || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return unavailable();
         const date = new Date(day + "T00:00:00Z");
         if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) return unavailable();
+        if (!state) return unavailable();
+        const dir = join(state, LOGBOOK_DIR);
         const file = join(dir, day + ".jsonl");
         if (options.canRead(file) !== true) return unavailable();
         const stateBefore = privatePath(state, true), dirBefore = privatePath(dir, true), before = privatePath(file, false);

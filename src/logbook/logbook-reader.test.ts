@@ -1,10 +1,25 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, linkSync } from "node:fs";
+import { realpathSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, linkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLogbookReader } from "./logbook-reader.js";
 import { getStateSecretDirectories } from "../config/config-file.js";
 
+const faults = vi.hoisted(() => ({ changedPath: "", extraByte: false }));
+vi.mock("node:fs", async importOriginal => {
+  const fs = await importOriginal<typeof import("node:fs")>();
+  return { ...fs,
+    realpathSync: Object.assign((path: string) => fs.realpathSync(path), {
+      native: (path: string) => path === faults.changedPath ? path + ".changed" : fs.realpathSync.native(path),
+    }),
+    readSync(fd: number, buf: Buffer, offset: number, length: number, position: null) {
+      const n = fs.readSync(fd, buf, offset, length, position);
+      if (faults.extraByte && n === 0 && length === 1) { buf[offset] = 32; return 1; }
+      return n;
+    },
+  };
+});
+afterEach(() => { faults.changedPath = ""; faults.extraByte = false; });
 let state: string, dir: string, file: string;
 const day = "2026-12-07";
 const entry = { at: day + "T12:00:00Z", app: "Editor", bundleId: null, text: "NOTE_SENTINEL" };
@@ -52,10 +67,10 @@ it("refuses too many entries", () => {
   writeFileSync(file, (JSON.stringify(entry)+"\n").repeat(1001)); expect(make().readDay(day).status).toBe("unavailable");
 });
 it("refuses an oversized entry instead of silently cutting source records", () => {
-  writeFileSync(file, JSON.stringify({ ...entry, text: "é".repeat(2049) })); expect(make().readDay(day).status).toBe("unavailable");
+  writeFileSync(file, JSON.stringify({ ...entry, text: "Ã©".repeat(2049) })); expect(make().readDay(day).status).toBe("unavailable");
 });
 it("masks complete records before projection cuts", () => {
-  writeFileSync(file, Array.from({length: 50}, () => JSON.stringify({ ...entry, text: "é".repeat(500)+"OPAQUE_PRIVATE_SECRET" })).join("\n"));
+  writeFileSync(file, Array.from({length: 50}, () => JSON.stringify({ ...entry, text: "Ã©".repeat(500)+"OPAQUE_PRIVATE_SECRET" })).join("\n"));
   const result = make().readDay(day); expect(result.status).toBe("ok"); expect(result.output).not.toContain("OPAQUE_PRIVATE");
   expect(Buffer.byteLength(result.output)).toBeLessThanOrEqual(16000); expect(result.output).toContain("<<<END UNTRUSTED");
 });
@@ -74,4 +89,29 @@ it("has no capture, writer, deletion, settings activation or cloud query surface
 it("refuses if taint observation fails without logging source text", () => {
   const result = make({ onUntrusted: () => { throw Error("NOTE_SENTINEL"); } }).readDay(day);
   expect(result.status).toBe("unavailable"); expect(result.output).not.toContain("NOTE_SENTINEL");
+});
+
+it("accepts a linked ancestor but refuses a linked state directory", () => {
+  const real = join(state, "real");
+  const actual = join(real, "private");
+  mkdirSync(join(actual, "logbook"), { recursive: true });
+  writeFileSync(join(actual, "logbook", day + ".jsonl"), JSON.stringify(entry));
+  const alias = join(state, "alias");
+  symlinkSync(real, alias, process.platform === "win32" ? "junction" : "dir");
+  expect(make({ stateDir: join(alias, "private") }).readDay(day).status).toBe("ok");
+  const linkedState = join(state, "linked-state");
+  symlinkSync(actual, linkedState, process.platform === "win32" ? "junction" : "dir");
+  expect(make({ stateDir: linkedState }).readDay(day).status).toBe("unavailable");
+});
+it("checks privacy of state itself independently of its children", () => {
+  const permissions = (_path: string, directory: boolean) => !directory || _path.endsWith("logbook");
+  expect(make({ permissions }).readDay(day).status).toBe("unavailable");
+});
+it("refuses a day resolving elsewhere even if its stat remains stable", () => {
+  faults.changedPath = realpathSync.native(file);
+  expect(make().readDay(day).status).toBe("unavailable");
+});
+it("refuses an extra byte read even with unchanged stat metadata", () => {
+  faults.extraByte = true;
+  expect(make().readDay(day).status).toBe("unavailable");
 });
