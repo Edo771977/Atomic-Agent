@@ -1307,6 +1307,23 @@
       "report-lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "report-typecheck-tests.log": "23fa3f71c60e77373a3cfdd068bd54a4accf171c61e335bffb1a62184e74f3f9",
       "report-windows.log": "be36a25ba1860b7378dc5ae12652413dd0ffaf7906496c67eb71c3b127ab1f51"
+    },
+    "pr504Status": {
+      "state": "closed",
+      "merged": false,
+      "closedAt": "2026-12-08T16:52:28Z",
+      "reason": "base_ref_deleted: codex/night8-headless-schema after #501 merged",
+      "pullRequestSnapshotHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+      "correctedBranchHead": "b0a639afc8076686860798c2613288140eef6237",
+      "codeIncludedIn507": true,
+      "retargetAttempt": "GitHub API 422: cannot change base of a closed pull request; no metadata change applied",
+      "reopened": false
+    },
+    "mergeTree504AgainstMain": {
+      "base": "origin/main",
+      "head": "codex/night8-headless-json",
+      "status": 0,
+      "tree": "b96df0d91d0374d9743b83903feb30bd0dfee919"
     }
   }
 }
