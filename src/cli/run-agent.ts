@@ -839,10 +839,10 @@ async function runChatLoop(opts: ChatLoopOptions): Promise<ChatLoopResult> {
       ...firstTeam,
       signal: opts.controller.signal,
       origin: "cli",
-      ...(opts.toolFilter === undefined ? {} : { toolFilter: opts.toolFilter }),
       ...(opts.publicResume ? { requirePublicSession: true } : {}),
       questions: opts.questions,
       ...(opts.modelPin ?? {}),
+      ...(opts.toolFilter === undefined ? {} : { toolFilter: opts.toolFilter }),
       eventHook: (event) => {
         collector.onEvent(event);
         opts.eventHook?.(event);
