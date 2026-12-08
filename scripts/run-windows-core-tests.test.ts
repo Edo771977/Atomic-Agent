@@ -13,6 +13,7 @@ const scratch = mkdtempSync(join(tmpdir(), "windows-core-scope-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 describe("Windows core gate scope", () => {
+
   it("runs the runtime CLI barrier, consent channel and real Job Object regressions", () => {
     for (const file of ["src/cli/runtime-tool-boundary.test.ts", "src/http/tool-consent-channel.test.ts", "src/sandbox/tool-runner-registry.test.ts", "src/sandbox/tool-runner.test.ts", "src/sandbox/tool-runner-lifetime.test.ts", "src/sandbox/tool-runner-entry.test.ts"]) expect(externalCriticalFiles).toContain(file);
   });
@@ -29,6 +30,13 @@ describe("Windows core gate scope", () => {
     expect((deferredFiles as string[]).length).toBeGreaterThan(0);
   });
 
+  it("keeps night 9 spawn and private Git regressions as whole-file critical checks", () => {
+    for (const file of ["src/tools/fusion/private-git-launch.test.ts", "src/sandbox/command-runner-routing.test.ts"]) {
+      expect(criticalFiles).toContain(file);
+      expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
+    }
+    for (const file of ["src/llm/provider/subscription-cli/spawn-einval.test.ts", "src/llm/provider/subscription-cli/windows-wiring.test.ts"]) expect(supplementalFiles).toContain(file);
+  });
   it("reports a new unlisted test file and a stale listed one", () => {
     const fake = join(scratch, "drift");
     for (const path of [...(criticalFiles as string[]).slice(1), ...(deferredFiles as string[]), "src/tools/fusion/brand-new.test.ts"]) {
