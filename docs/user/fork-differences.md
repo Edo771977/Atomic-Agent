@@ -482,6 +482,8 @@ Child process environment filtering depends on the launcher. The shell builder n
 
   See [#76](https://github.com/Edo771977/atomic-agent/pull/76).
 
+Mentions use one runtime expansion after taint reset and under the owned turn. Files/ranges/folders use fresh canonical read scope and protected inventories; Git and URLs use the existing decorated dispatch and reject truncated captures. TUI has no raw reader fallback, and source blocks cannot widen read roots or ground personal names. [Mention contract](../../src/mentions/README.md)
+
 ## PowerPoint slide layouts
 
 W18.1 ports both upstream #1807 commits separately with `cherry-pick -x`: seven slide layouts, automatic selection and overflow to notes. The fork preserves approved destinations, declared inputs, image read scope/taint and restore behavior, and rejects oversized post-layout notes, aggregate text/images and expanded ZIP parts instead of truncating content. Cancellation prevents publication. Adjacent exclusive temporary files still publish with rename, without requiring hard links; the existing final filesystem race window and Windows ACL limits remain explicit. W18.1 is merged in #364, followed by W18.1a in #384 and W18.1b in #392; W18.1c is proposed separately below. [Source mapping, failing controls and limits](../reviews/w181-slide-layouts.md).

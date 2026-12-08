@@ -130,6 +130,7 @@ const MODEL_DEFAULT = "atomic-agent";
  * `model`).
  */
 interface ChatCompletionRequest {
+  user_message_origin?: "runtime";
   model?: string;
   messages?: Array<{ role?: string; content?: string }>;
   stream?: boolean;
@@ -185,6 +186,7 @@ interface ChatCompletionRequest {
 }
 
 interface ParsedRequest {
+  userMessageOrigin?: "runtime";
   model: string;
   stream: boolean;
   /** `stream_options.include_usage`: end the stream with a usage chunk. */
@@ -314,6 +316,7 @@ async function handleNonStream(
     result = await ctx.runtime.runTurn(env.session, env.request.userMessage, {
       signal: controller.signal,
       origin: "http",
+      ...(env.request.userMessageOrigin ? { userMessageOrigin: env.request.userMessageOrigin } : {}),
       ...(ctx.caller && ctx.caller.role !== "owner" ? { requestedByToken: ctx.caller.name } : {}),
       // ATO-42: stamped inside the session's turn lock, so a turn that
       // is running cannot save over it.
@@ -517,6 +520,7 @@ async function handleStream(
       ...(officeScope ? { officePublicationScope: officeScope } : {}),
       signal: controller.signal,
       origin: "http",
+      ...(env.request.userMessageOrigin ? { userMessageOrigin: env.request.userMessageOrigin } : {}),
       ...(ctx.caller && ctx.caller.role !== "owner" ? { requestedByToken: ctx.caller.name } : {}),
       // ATO-1148: a project's own cloud model, for this turn only.
       ...(env.request.turnModel
@@ -1656,6 +1660,7 @@ async function parseRequestBody(
     includeUsage: body.stream_options?.include_usage === true,
     systemPrompt,
     userMessage: lastUser.content,
+    ...(body.user_message_origin === "runtime" ? { userMessageOrigin: "runtime" } : {}),
     firstUserMessage: firstUser?.content ?? lastUser.content,
     sessionIdOverride,
     workingDir,

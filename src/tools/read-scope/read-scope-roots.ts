@@ -1,3 +1,4 @@
+import { splitMentionedFiles } from "../../mentions/mention-block.js";
 import { homedir } from "node:os";
 import { resolve } from "node:path";
 
@@ -94,7 +95,7 @@ export function userNamedPaths(
   const found: string[] = [];
   for (const turn of turns) {
     if (turn.kind !== "user") continue;
-    for (const path of pathsNamedIn(turn.namedPathsText ?? turn.text, options)) {
+    for (const path of pathsNamedIn(turn.namedPathsText ?? splitMentionedFiles(turn.text)?.typed ?? turn.text, options)) {
       if (!found.includes(path)) found.push(path);
     }
   }
