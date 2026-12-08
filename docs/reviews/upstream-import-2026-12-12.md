@@ -50,7 +50,7 @@ Tutte le righe seguenti sono proposte da revisionare. Le dipendenze documentali 
 | [#502](https://github.com/Edo771977/Atomic-Agent/pull/502) | doc/test | #499; #489/#491 ora su main | Decisioni esclusione e rinvio #1855 | 786 |
 | [#505](https://github.com/Edo771977/Atomic-Agent/pull/505) | sicurezza | #496 e #502; base #502 | #1756 wave 2, grant host-only per turno | 243 |
 | [#506](https://github.com/Edo771977/Atomic-Agent/pull/506) | sicurezza | #493 e #502; base #502 | #1827 wave 3, audit/prove mount | 58 |
-| Questo rapporto | doc/test | main; snapshot di tutte le proposte | Rapporto/ledger/evidenza, senza codice | meno di 1200 |
+| Questo rapporto | doc/test | #502; main aggiornato incluso | Rapporto/ledger/evidenza; lifecycle #497 ereditato da main | meno di 1200 |
 
 Ordine consigliato: **#492 → #493 → #494 → #495 → #496 → #499 → #502**, quindi **#500**, **#501 → #504**, **#505** e **#506**; **#503** è documentale e indipendente; questo rapporto per ultimo. Le catene #500 e #501/#504 possono essere recensite in parallelo alla catena documentale. #500 è già retargetizzata a main dopo il merge del proprietario di #497.
 
@@ -117,6 +117,6 @@ Riproduzione separata **su main fd108a1**: `npx vitest run src/sandbox/os-sandbo
 
 Il [ledger della sessione](upstream-import-2026-12-12-ledger.json) è uno snapshot della composizione proposta: **355 voci**, **15 esclusioni integrali**, **340 censite** e **14 nuove sorgenti analytics tutte escluse**. Conserva le altre classificazioni storiche: 184 già nel fork, 149 bloccate e sette importabili per sotto-wave; non è un nuovo audit delle righe intoccate. I file storici 12-10/12-11 non sono riscritti dal rapporto. Nelle PR funzionali cambiano solo le voci/righe interessate.
 
-`git merge-tree --write-tree`: **81/81 confronti puliti** fra ogni nuova PR e main/le precedenti proposte, più tutte le coppie delle sei nuove PR. Composizione sequenziale pulita. SHA e risultati sono fissati nell'evidenza. Le dipendenze aggiunte per i conflitti documentali iniziali sono esplicite; nessuna PR precedente è stata corretta o unita. Anche il rapporto viene verificato contro le proposte prima della pubblicazione.
+`git merge-tree --write-tree`: **81/81 confronti puliti** fra ogni nuova PR e main/le precedenti proposte, più tutte le coppie delle sei nuove PR. Composizione sequenziale pulita. SHA e risultati sono fissati nell'evidenza. Le dipendenze aggiunte per i conflitti documentali iniziali sono esplicite; nessuna PR precedente è stata corretta o unita. Il rapporto dipende da #502 e incorpora main aggiornato: evita il conflitto preesistente #499/main sulla riga triage adiacente a #497, senza correggere #499. **17/17 confronti puliti** del rapporto con gli head fissati. La differenza contro #502 include il lifecycle #497 già su main; i soli tre file nuovi del rapporto sono documenti.
 
 Il checkout originale atomic-nightly e le sue modifiche locali sono conservati. I worktree e i log della sessione restano disponibili per la revisione. Autori noreply; nessuna pubblicazione o rilascio effettuato.
