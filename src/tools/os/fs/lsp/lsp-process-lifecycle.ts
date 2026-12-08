@@ -66,7 +66,7 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
       identity(binary) !== binaryId || identity(root) !== rootId) throw new Error("LSP launch paths changed during approval.");
   const filtered = Object.fromEntries(Object.entries(buildCommandEnv(process.env)).filter(([name]) =>
     !/^(?:NODE_OPTIONS|NODE_PATH|PYTHONPATH|PYTHONHOME|RUBYOPT|PERL5OPT|BASH_ENV|ENV)$/i.test(name)));
-  const env = markAgentToolChild(buildOsSandboxEnv(filtered, false));
+  const env = markAgentToolChild(buildOsSandboxEnv(filtered, false, root));
   checkSignal(options.signal);
   const child = spawnAttestedCommand(wrapped.command, [...wrapped.args], {
     cwd: root, env, fd3Input: wrapped.fd3Input, detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,
