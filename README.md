@@ -59,6 +59,10 @@ Drives your browser, edits files, runs approved commands, and remembers context 
 > - **File index.** Indexing documents needs protection for input files and secrets first.
 > - **Browser take-over.** Handing a live browser back and forth with you needs its own design.
 > - **Install-page attribution.** Marketing analytics without consent, opt-out and offline handling.
+> - **Quota telemetry.** Reports on installed quota, not work on your files or projects.
+> - **WhatsApp channel.** A general-assistant chat channel with pairing, outside any project.
+> - **Upstream release gates.** Upstream's own product release policy, not a runtime feature.
+> - **Usage analytics events.** Extra product tracking (failed messages, downloads, navigation, app close), not needed for your work.
 >
 > These can be imported later if the reasons go away. Details and the criterion for future imports: **[docs/user/fork-scope.md](docs/user/fork-scope.md)**.
 >
