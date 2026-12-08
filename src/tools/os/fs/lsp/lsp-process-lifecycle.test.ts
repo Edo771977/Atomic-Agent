@@ -103,6 +103,29 @@ it("spawn failure rejects and leaves no process exit listener", async () => {
   expect(process.listenerCount("exit")).toBe(before);
 });
 
+it("strips Java options, language search paths, startup files and exported shell functions", async () => {
+  const names = ["JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "PERL5LIB", "RUBYLIB", "PYTHONSTARTUP", "BASH_FUNC_fixture%%"];
+  for (const name of names) vi.stubEnv(name, "INERT_STARTUP_SENTINEL");
+  const handle = await start();
+  try {
+    const env = vi.mocked(spawnAttestedCommand).mock.calls[0]![2].env!;
+    for (const name of names) expect(env[name], name).toBeUndefined();
+  } finally { handle.stop(); }
+});
+
+it.each([0, 1])("reports immediate server exit %s instead of returning a started handle", async code => {
+  const before = process.listenerCount("exit");
+  vi.mocked(spawnAttestedCommand).mockImplementation(() => {
+    queueMicrotask(() => { child.emit("spawn"); setTimeout(() => child.emit("exit", code, null), 0); });
+    return child as never;
+  });
+  const outcome = await start().then(() => "started handle", error => String(error));
+  await new Promise(resolve => setTimeout(resolve, 20));
+  expect(outcome).toMatch(new RegExp("exited.*" + code));
+  expect(process.listenerCount("exit")).toBe(before);
+  expect(child.stdin.destroyed && child.stdout.destroyed && child.stderr.destroyed).toBe(true);
+});
+
 it("preserves npmrc cache settings from the LSP project root", async () => {
   writeFileSync(join(dir, ".npmrc"), "cache=./offline-cache\ncache-dir=./offline-pnpm-cache\n");
   vi.stubEnv("npm_config_cache", undefined); vi.stubEnv("NPM_CONFIG_CACHE", undefined);
