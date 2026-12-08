@@ -1,3 +1,4 @@
+import { literalRuntimeMessage } from "../../mentions/mention-block.js";
 import {
   buildGoalContinuationMessage,
   buildGoalKickoffMessage,
@@ -70,7 +71,7 @@ export function runGoalCommand(command: GoalCommand, ctx: GoalCommandContext): v
       );
       store(goal);
       ctx.say(`goal set: ${goal.criteria.length} criteria, ${goal.checks.length} checks, up to ${goal.maxRounds} rounds`);
-      ctx.send(buildGoalKickoffMessage(goal));
+      ctx.send(literalRuntimeMessage(buildGoalKickoffMessage(goal)));
       return;
     }
     case "check_add":
@@ -133,7 +134,7 @@ export function runGoalCommand(command: GoalCommand, ctx: GoalCommandContext): v
       }
       const goal = resumeGoalState(stored, ctx.now());
       store(goal);
-      ctx.send(goal.roundsUsed > 0 ? buildGoalContinuationMessage(goal, []) : buildGoalKickoffMessage(goal));
+      ctx.send(literalRuntimeMessage(goal.roundsUsed > 0 ? buildGoalContinuationMessage(goal, []) : buildGoalKickoffMessage(goal)));
       return;
     }
     case "clear": {
