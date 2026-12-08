@@ -364,9 +364,9 @@ describe("wrapWithOsSandbox", () => {
       const w = wrapWithOsSandbox("ls", [], p, { platform: "linux", bwrap: "/usr/bin/bwrap" });
       if (!w.ok) throw new Error(w.reason);
       const at = (path: string) => w.args.indexOf(path);
-      expect(w.args[at(join(home, ".netrc")) - 1]).toBe("/dev/null");
-      expect(w.args[at(join(home, ".netrc")) - 2]).toBe("--ro-bind");
-      expect(w.args[at(join(home, ".ssh")) - 1]).toBe("--tmpfs");
+      expect(w.args[at(join(p.home, ".netrc")) - 1]).toBe("/dev/null");
+      expect(w.args[at(join(p.home, ".netrc")) - 2]).toBe("--ro-bind");
+      expect(w.args[at(join(p.home, ".ssh")) - 1]).toBe("--tmpfs");
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
