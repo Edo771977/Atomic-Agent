@@ -14,7 +14,7 @@ export interface ScopedMentionOptions {
   protectedFiles(): readonly string[];
   protectedFolders(): readonly string[];
   mask(text: string): string;
-  onRead(path: string): void;
+  onRead(path: string, canonicalPath?: string): void;
   onUntrusted(): void;
   offline(): boolean;
   /** The fork's fully decorated registry only. No raw exec/fetch fallback. */
@@ -57,10 +57,7 @@ export function createScopedMentions(options: ScopedMentionOptions) {
     }
     if (before.isDirectory()) return { text: list(real, signal), path: real };
     if (!before.isFile() || before.nlink !== 1 || before.size > SOURCE_BYTES) throw unavailable();
-    const sourceRoot = options.roots().find(root => inside(resolve(root), path));
-    const projected = sourceRoot && resolve(canonical(resolve(sourceRoot)), relative(resolve(sourceRoot), path));
-    if (projected && fold(projected) !== fold(real)) options.onRead(real);
-    options.onRead(path);
+    options.onRead(path, real);
     if (signal.aborted) throw unavailable();
     const fd = openSync(real, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
     try {

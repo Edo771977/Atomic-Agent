@@ -2,7 +2,7 @@ import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { ToolRegistry } from "../../tools/tool-registry.js";
 import { ToolOutputSpill } from "../../tools/tool-output-spill.js";
 import { compressToolResult } from "../../compressor/result-compressor.js";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, realpathSync, symlinkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRuntimeMentionInput, runtimeMentionPalette } from "./runtime-mentions.js";
@@ -74,4 +74,16 @@ it("supplies incognito to the registry before a diff can spill", async () => {
   expect(existsSync(baseDir)).toBe(false);
   await prepare(session, input);
   expect(existsSync(baseDir)).toBe(true);
+});
+
+it("checks canonical policy targets even when the working directory is an alias", async () => {
+  const alias = join(root, "alias");
+  symlinkSync(state, alias, process.platform === "win32" ? "junction" : "dir");
+  writeFileSync(join(state, "note"), "ALIAS_POLICY_CONTENT");
+  const f = fixture();
+  f.registry.dispatchRefusal.mockImplementation((...args: unknown[]) =>
+    (args[1] as { path: string }).path === realpathSync.native(join(state, "note")) ? Error("protected") : null);
+  const session = createEmptySessionState({ id: "aliased", workingDir: alias });
+  const reply = await f.prepare(session, { userMessage: "@note", signal: new AbortController().signal });
+  expect(reply).not.toContain("ALIAS_POLICY_CONTENT");
 });

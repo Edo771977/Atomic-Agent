@@ -122,6 +122,16 @@ describe("runtime turn ownership recipes", () => {
   });
   function session(id = "session") { return createEmptySessionState({ id, workingDir: dir }); }
 
+  it("supplies the input origin to mention preparation for scheduler and goal rounds", async () => {
+    await fixture.service.runTurn(session("scheduled"), "@diff", { origin: "scheduler" });
+    await fixture.service.runTurn(session("goal"), "", { goal: { criteria: ["inspect @diff"], maxRounds: 1 } });
+    const automatic = fixture.loop.runTurn.mock.calls.map(([, options]) => options);
+    expect(automatic.length).toBeGreaterThanOrEqual(2);
+    expect(automatic.every(options => options.userMessageOrigin === "runtime")).toBe(true);
+    await fixture.service.runTurn(session("person"), "@file", { origin: "tui" });
+    expect(fixture.loop.runTurn.mock.lastCall?.[1].userMessageOrigin).toBe("human");
+  });
+
   it("state preparation creates fresh shutdown-shared handles without starting work", () => {
     const next = prepareRuntimeTurnState();
     expect(next.pendingSessionNamings).not.toBe(fixture.state.pendingSessionNamings);

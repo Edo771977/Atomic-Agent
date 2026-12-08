@@ -32,14 +32,16 @@ export function createRuntimeMentionInput(deps: {
       protectedFolders: () => getStateSecretDirectories(deps.readConfig().paths.stateDir),
       mask: value => maskSecrets(value, runtimeKnownSecrets(deps.readConfig())),
       offline: isOfflineNetwork,
-      onRead(path) {
+      onRead(written, real = written) {
         if (options.toolFilter && !options.toolFilter("os.fs.read")) throw Error("mention unavailable");
         // Observation tightens provider policy before the data enters any prompt.
-        deps.registry.observeDispatch("os.fs.read", { path }, context);
-        if (deps.registry.dispatchRefusal("os.fs.read", { path }, context)) throw Error("mention unavailable");
-        const rule = deps.approvals.ruleDecisionFor({ sessionId: session.id, tool: "os.fs.read",
-          category: "fs_read_outside", targetPaths: [path], workdir: session.workingDir });
-        if (rule === "deny" || rule === "ask") throw Error("mention unavailable");
+        for (const path of new Set([written, real])) {
+          deps.registry.observeDispatch("os.fs.read", { path }, context);
+          if (deps.registry.dispatchRefusal("os.fs.read", { path }, context)) throw Error("mention unavailable");
+          const rule = deps.approvals.ruleDecisionFor({ sessionId: session.id, tool: "os.fs.read",
+            category: "fs_read_outside", targetPaths: [path], workdir: session.workingDir });
+          if (rule === "deny" || rule === "ask") throw Error("mention unavailable");
+        }
       },
       onUntrusted: () => deps.approvals.noteUntrustedContent(session.id, "a user-mentioned source"),
       dispatch(tool, args, signal) {
