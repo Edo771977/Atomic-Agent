@@ -1,4 +1,4 @@
-import { compileToolAllowlist } from "../agent-profiles/profile-tools.js";
+import { PROFILE_ALWAYS_ALLOWED, compileToolAllowlist } from "../agent-profiles/profile-tools.js";
 
 /**
  * `run --allowed-tools` / `--disallowed-tools` (ATO-2440) as the turn's
@@ -18,8 +18,8 @@ import { compileToolAllowlist } from "../agent-profiles/profile-tools.js";
  * is a usage error: a typo in a deny list must not quietly allow the tool.
  */
 
-/** Never hidden: without them the turn cannot end with an answer. */
-const ALWAYS_VISIBLE: ReadonlySet<string> = new Set(["reply", "finish"]);
+/** Keep the same terminal/discovery floor as profiles, including finish. */
+const ALWAYS_VISIBLE: ReadonlySet<string> = new Set([...PROFILE_ALWAYS_ALLOWED, "finish"]);
 
 export interface RunToolFilter {
   /** Absent when neither list was given. */

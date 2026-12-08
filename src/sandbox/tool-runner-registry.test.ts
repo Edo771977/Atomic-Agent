@@ -258,3 +258,28 @@ it.each(["reused-false", "reused-throw", "gone-false", "gone-throw"])("strict re
   expect(findToolRunner(options)).toBeUndefined();
   expect(() => findToolRunner({ ...options, strictDiscovery: true })).toThrow(/indeterminate/i);
 });
+
+it.each(["live", "stale"])("does not follow a reused Windows parent PID into an apparent cycle (%s record)", status => {
+  const f = fixture();
+  f.record.job = `Local\\atag-${f.record.executionId}`;
+  writeToolRunnerRecord(f.registry, f.record);
+  f.table.set(43, { pid: 43, ppid: 42, startTime: "133000000000000200" });
+  f.table.set(42, { pid: 42, ppid: 10, startTime: "133000000000000100" });
+  // Windows retains the original numeric ParentProcessId after its parent exits.
+  // PID 10 now belongs to a newer process whose own parent happens to be 42.
+  f.table.set(10, { pid: 10, ppid: 42, startTime: "133000000000000300" });
+  if (status === "stale") f.table.get(41)!.startTime = "expired";
+  const options = { registryDirs: [f.registry], table: f.table, pid: 43, platform: "win32" as const, strictDiscovery: true, isInJob: () => false, ownerOnly: () => true };
+  expect(findToolRunner(options)).toBeUndefined();
+  if (status === "live") {
+    expect(findToolRunner({ ...options, isInJob: () => true })).toEqual(f.record);
+    expect(() => findToolRunner({ ...options, isInJob: () => { throw Error("unavailable"); } })).toThrow(/indeterminate/);
+  }
+});
+
+it("keeps refusing a Windows cycle when creation identities cannot establish PID reuse", () => {
+  const f = fixture(); writeToolRunnerRecord(f.registry, f.record);
+  f.table.set(43, { pid: 43, ppid: 42, startTime: "unknown" });
+  f.table.set(42, { pid: 42, ppid: 43, startTime: "unknown" });
+  expect(() => findToolRunner({ registryDirs: [f.registry], table: f.table, pid: 43, platform: "win32", strictDiscovery: true, ownerOnly: () => true })).toThrow(/indeterminate/);
+});
