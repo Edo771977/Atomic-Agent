@@ -93,7 +93,9 @@ export function workerToolFilterFor(
   allowlist: readonly string[] | undefined,
   parentFilter?: (name: string) => boolean,
 ): (name: string) => boolean {
-  if (allowlist === undefined) return name => isWorkerVisibleTool(name) && parentFilter?.(name) !== false;
+  if (allowlist === undefined) return parentFilter === undefined
+    ? isWorkerVisibleTool
+    : name => isWorkerVisibleTool(name) && parentFilter(name);
   const exact = new Set([...PROFILE_ALWAYS_ALLOWED, ...allowlist.filter((p) => !p.endsWith(".*"))]);
   const prefixes = allowlist.filter((p) => p.endsWith(".*")).map((p) => p.slice(0, -1));
   return (name) =>
