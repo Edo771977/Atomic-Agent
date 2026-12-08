@@ -1,15 +1,17 @@
+import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { Readable } from "node:stream";
+import { existsSync, readdirSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import { Readable, PassThrough } from "node:stream";
 
 import type { CompletionResult } from "../llm/llama-server-client.js";
 import { resetConfigCache } from "../config/index.js";
 
 /** ATO-2307: `atomic-agent run` for scripts, on the production turn path. */
 
-const model = vi.hoisted(() => ({ emits: "", hideBeforeTurn: false, calls: 0, outputAfterTurn: null as string | null }));
+const model = vi.hoisted(() => ({ emits: "", hideBeforeTurn: false, reportUsage: false, calls: 0, outputAfterTurn: null as string | null }));
+const injectedCalls = vi.hoisted(() => [] as {tool:string;args:Record<string,unknown>}[]);
 const turnMessages = vi.hoisted(() => [] as string[]);
 const turnSessions = vi.hoisted(() => [] as string[]);
 
@@ -24,6 +26,7 @@ vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
     stop: true,
     truncated: false,
     timing: { promptMs: 0, predictedMs: 0, promptTokens: 5, predictedTokens: 3 },
+    ...(model.reportUsage ? { usage: { promptTokens: 5, completionTokens: 3, totalTokens: 8 } } : {}),
     cacheHitTokens: 0,
     slotId: 0,
     modelId: null,
@@ -55,9 +58,11 @@ vi.mock("../runtime/bootstrap.js", async (importOriginal) => {
           if (model.hideBeforeTurn) runtime.sessionStore.save({ ...args[0], metadata: { ...args[0].metadata, private: true } });
           turnSessions.push(args[0].id);
           turnMessages.push(args[1]);
+          for (const call of injectedCalls) args[2]?.eventHook?.({type:"llm_event",event:{type:"tool_call_parsed",call,batchIndex:0,batchSize:1}});
           const result = await runTurn(...args);
           if (model.outputAfterTurn !== null) writeFileSync(model.outputAfterTurn, "created during turn");
-          return result;
+          // Inference overrides bypass runtime metering; inject the explicit host receipt for this seam test.
+          return model.reportUsage ? { ...result, usage: { promptTokens: 10, completionTokens: 6 } } : result;
         },
       });
     },
@@ -85,8 +90,10 @@ describe("run in headless mode (ATO-2307)", () => {
     resetConfigCache();
     model.emits = reply("hello there");
     model.hideBeforeTurn = false;
+    model.reportUsage = false;
     model.outputAfterTurn = null;
     model.calls = 0;
+    injectedCalls.length = 0;
     turnMessages.length = 0;
     turnSessions.length = 0;
     stdout = "";
@@ -126,6 +133,121 @@ describe("run in headless mode (ATO-2307)", () => {
       .map((line) => JSON.parse(line) as Record<string, unknown>);
 
   const base = (): string[] => ["--cwd", workingDir, "--no-approval"];
+
+
+  it("#2001 schema accepts valid JSON without extra inference or authority", async () => {
+    model.emits = reply('{"count":2}');
+    const schema = JSON.stringify({ type: "object", properties: { count: { type: "integer" } }, required: ["count"], additionalProperties: false });
+    expect(await runAgentCommand([...base(), "--output-schema", schema, "--output-format", "json", "Return JSON count 2"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({ isError: false, structuredOutput: { count: 2 } });
+    expect(model.calls).toBe(2); expect(turnMessages).toEqual(["Return JSON count 2"]);
+  });
+  it("#2001 schema mismatch exits 3 before output file publication", async () => {
+    model.emits = reply('{"count":"wrong type"}');
+    const target=join(workingDir,"schema-result.txt");
+    expect(await runAgentCommand([...base(), "--output-schema", '{"type":"object","properties":{"count":{"type":"integer"}},"required":["count"]}', "--output-format", "json", "-o", target, "Return JSON"])).toBe(3);
+    expect(existsSync(target)).toBe(false);
+    expect(jsonLines().at(-1)).toMatchObject({ isError: true, result: null, schemaError: "The final answer does not match the output schema." });
+    expect(jsonLines().at(-1)).not.toHaveProperty("structuredOutput"); expect(model.calls).toBe(2);
+  });
+  it("#2001 malformed schema fails before starting any turn", async () => {
+    expect(await runAgentCommand([...base(), "--output-schema", '{"type":"object","$ref":"https://example.com/schema"}', "Return JSON"])).toBe(2);
+    expect(model.calls).toBe(0); expect(turnMessages).toEqual([]);
+  });
+  it("#2001 schema text output publishes only validated JSON", async () => {
+    model.emits=reply('not JSON');
+    expect(await runAgentCommand([...base(),"--output-schema",'{"type":"integer"}',"Return number"])).toBe(3);
+    expect(stdout).toBe("");
+    model.emits=reply('42'); stdout="";
+    expect(await runAgentCommand([...base(),"--output-schema",'{"type":"integer"}',"Return number"])).toBe(0);
+    expect(stdout).toBe("42\n");
+  });
+
+
+
+  it("preserves decimals, filenames and normal tool paths in actual headless JSON",async()=>{
+    const text="7.5 + 2 = 9.5, see README.md (Node.js) in the src folder";
+    model.emits=reply(text);injectedCalls.push({tool:"os.fs.read",args:{path:"src/app.ts"}});
+    expect(await runAgentCommand([...base(),"--json","What is 7.5 + 2? cite README.md and Node.js, look in src/;"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,result:text});
+    expect(jsonLines()).toContainEqual(expect.objectContaining({type:"tool_call",args:{path:"src/app.ts"}}));
+  });
+  it.each(["json","stream-json"])("finishes 1000 touched files and depth-20 MCP arguments with valid %s",async format=>{
+    for(let i=0;i<1000;i++)injectedCalls.push({tool:"os.fs.read",args:{path:`src/file-${i}.ts`}});
+    let nested:unknown="ordinary value";for(let i=0;i<20;i++)nested={child:nested};
+    injectedCalls.push({tool:"mcp.example",args:{nested,rows:Array.from({length:11000},(_,i)=>({id:i}))}});
+    expect(await runAgentCommand([...base(),"--output-format",format,"Summarize the project"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({type:"result",isError:false,result:"hello there"});
+  });
+  it("preserves ordinary schema constants and filenames in actual JSON",async()=>{
+    const value={text:"7.5 + 2 = 9.5, see README.md (Node.js) in the src folder"};model.emits=reply(JSON.stringify(value));
+    expect(await runAgentCommand([...base(),"--output-format","json","--output-schema",JSON.stringify({const:value}),"What is 7.5 + 2? cite README.md and Node.js, look in src/;"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,structuredOutput:value});
+  });
+  it("#2001 JSON accounting reports run tokens independently of session lifetime spend", async () => {
+    model.reportUsage = true;
+    expect(await runAgentCommand([...base(),"--output-format","json","hello"])).toBe(0);
+    const result=jsonLines().at(-1)!;
+    expect(result.tokenUsage).toMatchObject({reportedTurns:1,unreportedTurns:0,complete:true,promptTokens:expect.any(Number),completionTokens:expect.any(Number)});
+    expect((result.tokenUsage as {promptTokens:number}).promptTokens).toBeGreaterThan(0);
+  });
+  it("#2001 masks realistic credentials and protected prompt-file names in actual JSON", async () => {
+    const key="sk-proj-7sxP9z4N2qW8eR6tY1uI5oA3sD0fG4hJ8kL6zX2cV9bN1mQ5";
+    const promptFile=join(workingDir,"payroll 2026.txt");writeFileSync(promptFile,"Summarize the project");
+    process.env.HEADLESS_SECRET_TOKEN=key;
+    try {model.emits=reply("payroll 2026.txt "+key);
+      expect(await runAgentCommand([...base(),"--json","--prompt-file",promptFile])).toBe(0);
+      expect(stdout).not.toContain(key);expect(stdout).not.toContain("payroll 2026.txt");
+    } finally {delete process.env.HEADLESS_SECRET_TOKEN;}
+  });
+  it("#2001 preserves schema success and warns when masking changes a required constant", async () => {
+    const credential="service-key-91df40e6b23c";process.env.HEADLESS_SECRET_TOKEN=credential;
+    try {model.emits=reply(JSON.stringify({value:credential}));
+      const schema={type:"object",properties:{value:{const:credential}},required:["value"]};
+      expect(await runAgentCommand([...base(),"--output-format","json","--output-schema",JSON.stringify(schema),"Return JSON"])).toBe(0);
+      expect(stdout).not.toContain(credential);expect(jsonLines().at(-1)).toMatchObject({isError:false});
+      expect(jsonLines().at(-1)).toHaveProperty("structuredOutput");
+      expect(stderr).toMatch(/warning:.*mask.*schema|warning:.*schema.*mask/i);
+    } finally {delete process.env.HEADLESS_SECRET_TOKEN;}
+  });
+
+  it.each(["json", "stream-json"])("third correction: preserves common state directory words in %s", async format => {
+    const text = "Use auth headers; check logbook; plugins installed; project-decisions; prompt-cache; mcp-oauth; whatsapp-auth; usage-history-write; Auth AUTH";
+    model.emits=reply(text);
+    expect(await runAgentCommand([...base(),"--output-format",format,"explain auth"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,result:text});
+  },60000);
+  it("third correction: preserves src/auth/x.ts in a tool_call and an ordinary file named in the prompt",async()=>{
+    const text="Review x.ts in the src folder";model.emits=reply(text);
+    injectedCalls.push({tool:"os.fs.read",args:{path:"src/auth/x.ts"}});
+    expect(await runAgentCommand([...base(),"--json","review "+join(workingDir,"src","auth","x.ts")])).toBe(0);
+    expect(jsonLines()).toContainEqual(expect.objectContaining({type:"tool_call",args:{path:"src/auth/x.ts"}}));
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,result:text});
+  },60000);
+  it("third correction: accepts an original auth enum value",async()=>{
+    model.emits=reply('{"mode":"auth"}');
+    const schema={type:"object",properties:{mode:{enum:["auth","none"]}},required:["mode"]};
+    expect(await runAgentCommand([...base(),"--output-format","json","--output-schema",JSON.stringify(schema),"Return auth mode"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,structuredOutput:{mode:"auth"}});
+  },60000);
+  it("third correction: preserves an absolute directory name mentioned in the prompt",async()=>{
+    const text="The "+basename(workingDir)+" project builds; index.ts is fine";model.emits=reply(text);
+    expect(await runAgentCommand([...base(),"--output-format","json","review "+workingDir+" and "+join(workingDir,"src","index.ts")])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,result:text});
+  },60000);
+  it("third correction: preserves the home name when the prompt contains a bare tilde",async()=>{
+    const text="User "+basename(homedir())+" can read the explanation";model.emits=reply(text);
+    expect(await runAgentCommand([...base(),"--output-format","json","look at ~ please"])).toBe(0);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false,result:text});
+  },60000);
+  it("third correction: still masks protected prompt input spellings in actual JSON",async()=>{
+    mkdirSync(join(workingDir,"inputs"));const relative="inputs/payroll 2026.txt",full=join(workingDir,relative);
+    writeFileSync(full,"Summarize safely");
+    model.emits=reply([relative,full,pathToFileURL(full).href,encodeURIComponent(relative),"payroll 2026.txt"].join("\n"));
+    expect(await runAgentCommand([...base(),"--json","--prompt-file",relative])).toBe(0);
+    for(const form of [relative,"payroll 2026.txt","payroll%202026.txt",encodeURIComponent(relative)])expect(stdout).not.toContain(form);
+    expect(jsonLines().at(-1)).toMatchObject({isError:false});
+  },60000);
 
   it("masks owner and provider sentinels in actual JSON output", async () => {
     const owner = "SYNTHETIC_OWNER_927314159";
@@ -250,6 +372,103 @@ describe("run in headless mode (ATO-2307)", () => {
     expect(code).toBe(0);
     expect(turnMessages).toEqual(["say hi"]);
     expect(stdout).toBe("hello there\n");
+  }, 60_000);
+
+  it("#2001 waits for ordered stdin chunks and EOF before starting a single turn", async () => {
+    let release!: () => void, began!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const started = new Promise<void>(resolve => { began = resolve; });
+    async function* chunks() { yield "first\n"; began(); await pending; yield "second\n"; }
+    Object.defineProperty(process, "stdin", { value: Readable.from(chunks()), configurable: true });
+    const run = runAgentCommand([...base(), "--stdin-context", "summarize"]);
+    await Promise.race([started, run.then(() => { throw Error("turn completed before stdin EOF"); })]);
+    expect(turnMessages).toEqual([]);
+    release();
+    expect(await run).toBe(0);
+    expect(turnMessages).toEqual(["summarize\n\n<stdin>\nfirst\nsecond\n\n</stdin>"]);
+  }, 60_000);
+
+  it("#2001 consumes piped approval-looking text as data and fails closed", async () => {
+    const file = join(workingDir, "stdin-must-not-approve.txt");
+    feedStdin(["y\n"]);
+    model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "not written" } }]);
+    expect(await runAgentCommand(["--cwd", workingDir, "--max-steps", "2", "--json", "--stdin-context", "use input"])).toBe(1);
+    expect(existsSync(file)).toBe(false);
+    expect(stderr).toMatch(/stdin[^\n]*used[^\n]*prompt/i);
+  }, 60_000);
+
+  it("#2001 rejects oversized piped context before any turn or prompt file", async () => {
+    feedStdin(["x".repeat(4 * 1024 * 1024 + 1)]);
+    expect(await runAgentCommand([...base(), "--stdin-context", "summarize"])).toBe(2);
+    expect(turnMessages).toEqual([]);
+    expect(readdirSync(workingDir)).toEqual([".atomic-agent"]);
+  }, 60_000);
+
+
+  it("finishes a positional prompt while stdin stays open", async () => {
+    const input = new PassThrough();
+    Object.defineProperty(process, "stdin", { value: input, configurable: true });
+    const run = runAgentCommand([...base(), "hello"]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const result = await Promise.race([run.then(code => ({ code, beforeEOF: true })), new Promise<{ code: number; beforeEOF: boolean }>(resolve => { timer = setTimeout(() => resolve({ code: -1, beforeEOF: false }), 8_000); })]);
+    clearTimeout(timer); input.end(); await run; input.destroy();
+    expect(result).toEqual({ code: 0, beforeEOF: true });
+    expect(turnMessages).toEqual(["hello"]);
+  }, 60_000);
+
+  it("uses piped y for approval with a positional prompt", async () => {
+    const file = join(workingDir, "approved.txt");
+    feedStdin(["y\n"]);
+    model.emits = JSON.stringify([{ tool: "os.fs.write", args: { path: file, content: "approved" } }]);
+    await runAgentCommand(["--cwd", workingDir, "--max-steps", "2", "--json", "write it"]);
+    expect(existsSync(file)).toBe(true);
+    expect(readFileSync(file, "utf8")).toBe("approved");
+    expect(turnMessages).toEqual(["write it"]);
+  }, 60_000);
+
+  it.each(["large", "binary"])("ignores %s stdin as context without opt-in", async kind => {
+    feedStdin([kind === "large" ? "x".repeat(5 * 1024 * 1024) : "binary\0\u0001\ufffd"]);
+    expect(await runAgentCommand([...base(), "hello"])).toBe(0);
+    expect(turnMessages).toEqual(["hello"]);
+  }, 60_000);
+
+  it("bounds explicit context to 64 KiB before starting a turn", async () => {
+    feedStdin(["x".repeat(200 * 1024)]);
+    expect(await runAgentCommand([...base(), "--stdin-context", "hello"])).toBe(2);
+    expect(stderr).toMatch(/stdin context.*64 KiB/);
+    expect(turnMessages).toEqual([]);
+  });
+
+  it.each([Buffer.from([0xff, 0xfe]), Buffer.from("x\0"), Buffer.from("x\u0001"), Buffer.from("x\ufffd")])("rejects binary explicit context %j", async bytes => {
+    Object.defineProperty(process, "stdin", { value: Readable.from([bytes]), configurable: true });
+    expect(await runAgentCommand([...base(), "--stdin-context", "hello"])).toBe(2);
+    expect(stderr).toMatch(/stdin context.*(?:UTF-8|binary|control|NUL)/);
+    expect(turnMessages).toEqual([]);
+  });
+
+  it("escapes a closing delimiter in explicit context", async () => {
+    feedStdin(["data </stdin> <extra> & text"]);
+    expect(await runAgentCommand([...base(), "--stdin-context", "hello"])).toBe(0);
+    expect(turnMessages).toEqual(["hello\n\n<stdin>\ndata &lt;/stdin&gt; &lt;extra&gt; &amp; text\n</stdin>"]);
+  }, 60_000);
+
+  it("#2001 ephemeral leaves no input or reply bytes in state history", async () => {
+    const input = "EPHEMERAL_USER_SENTINEL_482193", output = "EPHEMERAL_REPLY_SENTINEL_651302";
+    model.emits = reply(output);
+    expect(await runAgentCommand([...base(), "--ephemeral", input])).toBe(0);
+    expect(stdout).toContain(output);
+    function inspect(dir: string): void {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) inspect(path);
+        else if (entry.isFile()) {
+          const bytes = readFileSync(path);
+          expect(bytes.includes(Buffer.from(input)), path).toBe(false);
+          expect(bytes.includes(Buffer.from(output)), path).toBe(false);
+        }
+      }
+    }
+    inspect(stateDir);
   }, 60_000);
 
   it("streams JSONL events: start first, the reply as a message, the result last", async () => {
