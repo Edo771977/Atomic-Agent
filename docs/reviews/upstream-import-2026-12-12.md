@@ -7,6 +7,67 @@ Nome richiesto: **12 dicembre 2026**. Esecuzione effettiva: **8 dicembre 2026**,
 
 Restano da implementare **#1827 sotto-wave 4 (runner/verify/cleanup), #2047 sotto-wave 1–2 e, facoltativa, #1680/#1691 sotto-wave 1**. Le prove native Linux/macOS di D3 rimangono mancanti. Nessuna di queste voci viene marcata completata.
 
+
+## Riesame delle correzioni - 8 dicembre 2026
+
+Questa sezione aggiorna gli esiti; le sezioni successive conservano la fotografia della prima sessione. Nessuna PR unita. Esclusioni #475, consenso persona congelato e assenza di nuovi grant invariati. [Evidenza aggiornata](upstream-import-2026-12-12-corrections.json): head, scope/exit Linux, mutazioni, merge-tree e hash dei log locali.
+
+Prima di intervenire sono stati verificati branch e chat della notte 7. Preliminari gia presenti: #493 `8112fb0812`, #495 `04c6f7c1db`, #499 `bd6116769c`. Propagazione con git merge: #495 -> #501 -> #504; #499 -> #502 -> #505/#506/#507. Nessun rebase, amend o force-push. I nuovi riesami della notte 7 restano separati.
+
+| PR | Head pubblicato | Gate Windows con prompt | Mutazioni uccise |
+|---|---|---|---|
+| #501 | `70c92b50d7` | 523 passed (523) | 2/2 |
+| #502 | `78a206245f` | 455 passed (455) | n/a |
+| #504 | `7f4dc0156f` | 545 passed (545) | 3/3 |
+| #505 | `73cbbb68fd` | 470 passed (470) | 1/1 |
+| #506 | `6818ae7eb6` | 453 passed | 2 skipped (455) | 1/1 |
+
+Correzioni:
+- #501: limite 2000 nodi/profondita 24 solo sullo schema. Risposta fino a 4 MiB e profondita 256, controllata iterativamente. Documentati pattern JavaScript senza timeout (ReDoS con schemi non fidati) e interruzione con exit 1.
+- #504: rimossi regex generica del prompt e inventario dei campi percorso dei tool. Inventario solo di configurazione con segreti, file prompt/schema e input protetti dalla read scope. Un matcher per revisione dell'inventario sostituisce le RegExp per nome/stringa. Numero di percorsi o nodi evento non fanno fallire run ordinari; strutture profonde/cicliche abbreviate con avviso stderr. Basename senza estensione e case macOS coperti; limite base64 documentato. Fixture evento corretto con batchSize.
+- #505: lstat distingue link pendente e target mancante; il primo viene rifiutato, anche con discendenti mancanti. README esplicito: nessun frontend invia grant: "turn"; os.fs.patch e os.fs.write append/create non passano targetPaths. Integrazione della sotto-wave 3.
+- #506: fixture in beforeAll nella temp del sistema, writableRoots per piattaforma, cache Linux nella /tmp privata, ATOMIC_AGENT_REQUIRE_BWRAP=1 e skip root senza consenso nominato. File incluso in sandbox-bubblewrap.yml. Windows prova normalizzazione/junction/8.3, non isolamento di scrittura.
+
+I fixture Windows usano la stessa API FSO nativa tramite cscript/WSH: PowerShell restava bloccato all'avvio su questo host. Le asserzioni di junction, 8.3 e case restano attive; nessun test saltato per aggirare il blocco.
+
+### Test prima/dopo
+
+| PR | Rosso prima | Verde dopo |
+|---|---|---|
+| #501 | 3 failure: 2500 interi, 600 righe e profondita risposta separata | 14/14 unit; gate finale 523 passed (523) |
+| #504 | 6 failure mirate: testo/schema/tool ordinari, oltre 2048 input, basename senza estensione, evento profondo/grande | 58/58 prima della propagazione; gate finale 545 passed (545) |
+| #505 | 1 failure: covers() ammetteva il link pendente esterno | 20/20 unit; gate finale 470 passed (470) |
+| #506 | Linux: 1 fail, 1 pass, 3 skip, con scratch erroneamente atteso writable | Solo file Linux: 2 pass/3 skip; gate Windows finale 453 passed | 2 skipped (455) |
+
+Sette mutazioni ripristinate e rilevate da AssertionError: budget schema rimesso sulla risposta; profondita risposta disabilitata; inventario protetto disabilitato; wiring CLI dell'inventario disabilitato; rivalidazione schema dopo masking disabilitata; controllo link pendente rimosso; home aggiunta alle radici scrivibili. Prove interrotte nell'avvio della shell o non applicate non conteggiate.
+
+### Linux, esito reale
+
+Linux x64/Debian bookworm in Docker, Node 26.13.1, npm ci dal lockfile. npx vitest run con un worker, timeout test/hook 60 secondi. Test locali, non certificazione dell'immagine Ubuntu Actions.
+
+| Scope | Esito test | Exit |
+|---|---|---:|
+| #501 | 522 passed | 1 skipped (523) | 0 |
+| #502 | 455 passed (455) | 0 |
+| #504 mirata | 543 passed | 2 skipped (545) | 0 |
+| #505 | 897 passed | 1 skipped (898) | 0 |
+| #506 | 452 passed | 3 skipped (455) | 0 |
+| #504 intera CLI/approval | 1 failed | 2204 passed | 14 skipped (2219) | 1 |
+
+La suite ampia resta **rossa**: `run-memory-trace.test.ts:143`, incremento RSS 10330112 invece di oltre 52428800. Lo stesso test sullo snapshot separato #501 fallisce con 11104256; test e implementazione non hanno differenze rispetto a main. Failure registrato senza cambiare/disabilitare il test e senza dichiarare verde la suite completa. Tutti i test dei file corretti passano; #504 mirata su head finale comprende schema, safety, headless, args e prompt.
+
+Gli snapshot Linux #501/#505/#506 precedono i soli commit dei fixture Windows/WSH: questi ultimi hanno gate Windows e typecheck verdi. #504 mirata usa l'head finale. Hash esatti e skip nell'evidenza.
+
+**Prova nativa Bubblewrap: non eseguita.** Il tentativo con opt-in e consenso root non puo creare i namespace nel container: harness exit 1, "No permissions to create new namespace". Nessun esito di isolamento ottenuto. Root senza consenso produce lo skip nominato; test di policy verdi non sostituiscono la prova nativa. Anche la prova macOS resta non eseguita.
+
+### CI e ordine di unione
+
+test.yml ascolta pull_request con base main e push su main. Le PR impilate con base #495/#501/#499/#502 non eseguono automaticamente l'intera suite Linux di quel workflow: assenza del check non equivale a verde. Verifiche locali e failure della suite ampia distinti. Prova mount inclusa in sandbox-bubblewrap.yml per job utente/root.
+
+Ordine tecnico proposto, subordinato al riesame e al failure Linux documentato: #492 -> #493 -> #496 -> #499 -> #502; in parallelo #494 -> #495 -> #501 -> #504; dopo #502, #505 e #506; #507 per ultimo. #500 risulta gia unita dal proprietario. #508/#509/#510 e il secondo riesame delle correzioni notte 7 sono attivita distinte.
+
+git merge-tree --write-tree: **21/21 coppie pulite** fra main aggiornato e i sei branch #501/#502/#504/#505/#506/#507. Main verificato: `3864ccd35f1866c46b11b6f1bbb48e8643242d9a`. Rapporto allineato a #502 con merge. Lint, imports:check, typecheck:tests e docs:check sulle correzioni funzionali verdi: 659 diagnostiche di debito note, nessun errore nuovo. Gate Windows e prompt come sopra. Autore noreply; nessuna PR unita.
+
 ## Riferimenti e stato upstream
 
 Upstream prima/dopo fissato a `20efc58611c5ac31827acd0c250da9e239e68332`. Fetch finale senza avanzamento: **zero nuovi commit sorgente** da classificare. I 14 commit analytics già censiti sono tutti esclusi dalla decisione proprietario #475 dell'8/12/2026, nelle quattro PR #2302/#2304/#2305/#2306.

@@ -1,0 +1,487 @@
+{
+  "date": "2026-12-08",
+  "timezone": "Europe/Rome",
+  "heads": {
+    "501": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+    "502": "78a206245f4e89f917e1475532d1281efe3b89e9",
+    "504": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+    "505": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+    "506": "6818ae7eb61bade45c9222c21dcfdf44903b5b99"
+  },
+  "reportBase": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+  "main": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+  "runtime": "Linux x64 / Debian bookworm container / Node 26.13.1 / npm ci from lockfile",
+  "windows": {
+    "501": {
+      "tests": "523 passed (523)",
+      "files": "47 passed (47)",
+      "exit": 0
+    },
+    "502": {
+      "tests": "455 passed (455)",
+      "files": "45 passed (45)",
+      "exit": 0
+    },
+    "504": {
+      "tests": "545 passed (545)",
+      "files": "48 passed (48)",
+      "exit": 0
+    },
+    "505": {
+      "tests": "470 passed (470)",
+      "files": "45 passed (45)",
+      "exit": 0
+    },
+    "506": {
+      "tests": "453 passed | 2 skipped (455)",
+      "files": "45 passed (45)",
+      "exit": 0
+    }
+  },
+  "linux": {
+    "501": {
+      "id": "501",
+      "head": "3fc370fc80ee553d2b9f8f2ae0db384b22daf936",
+      "files": "47 passed (47)",
+      "exit": 0,
+      "tests": "522 passed | 1 skipped (523)"
+    },
+    "502": {
+      "id": "502",
+      "head": "78a206245f4e89f917e1475532d1281efe3b89e9",
+      "files": "45 passed (45)",
+      "exit": 0,
+      "tests": "455 passed (455)"
+    },
+    "504": {
+      "id": "504",
+      "head": "aa9a5201c3d50579ceb97c0da3697336a70d0aca",
+      "files": "1 failed | 186 passed | 1 skipped (188)",
+      "exit": 1,
+      "tests": "1 failed | 2204 passed | 14 skipped (2219)"
+    },
+    "505": {
+      "id": "505",
+      "head": "ec6c599c709daac50fdcb7eb73637c9d8ceec151",
+      "files": "74 passed (74)",
+      "exit": 0,
+      "tests": "897 passed | 1 skipped (898)"
+    },
+    "506": {
+      "id": "506",
+      "head": "90a23577740e4dc9ece9e202130040468b170ccf",
+      "files": "45 passed (45)",
+      "exit": 0,
+      "tests": "452 passed | 3 skipped (455)"
+    },
+    "504f": {
+      "id": "504f",
+      "head": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+      "files": "48 passed (48)",
+      "exit": 0,
+      "tests": "543 passed | 2 skipped (545)"
+    }
+  },
+  "mutations": {
+    "501": [
+      {
+        "name": "schema-budget-on-answer",
+        "exit": 1,
+        "killed": true
+      },
+      {
+        "name": "answer-depth-disabled",
+        "exit": 1,
+        "killed": true
+      }
+    ],
+    "504": [
+      {
+        "name": "protected-paths-disabled",
+        "exit": 1,
+        "killed": true
+      },
+      {
+        "name": "cli-protected-inventory-disabled",
+        "exit": 1,
+        "killed": true
+      },
+      {
+        "name": "schema-after-mask-disabled",
+        "exit": 1,
+        "killed": true
+      }
+    ],
+    "505": [
+      {
+        "name": "dangling-link-check-disabled",
+        "exit": 1,
+        "killed": true
+      }
+    ],
+    "506": [
+      {
+        "name": "shared-home-writable",
+        "exit": 1,
+        "killed": true
+      }
+    ]
+  },
+  "checks": {
+    "501": [
+      {
+        "name": "lint",
+        "code": 0
+      },
+      {
+        "name": "imports",
+        "code": 0
+      },
+      {
+        "name": "types",
+        "code": 0
+      },
+      {
+        "name": "docs",
+        "code": 0
+      }
+    ],
+    "504": [
+      {
+        "name": "lint",
+        "code": 0
+      },
+      {
+        "name": "imports",
+        "code": 0
+      },
+      {
+        "name": "types",
+        "code": 0
+      },
+      {
+        "name": "docs",
+        "code": 0
+      }
+    ],
+    "505": [
+      {
+        "name": "lint",
+        "code": 0
+      },
+      {
+        "name": "imports",
+        "code": 0
+      },
+      {
+        "name": "types",
+        "code": 0
+      },
+      {
+        "name": "docs",
+        "code": 0
+      }
+    ],
+    "506": [
+      {
+        "name": "lint",
+        "code": 0
+      },
+      {
+        "name": "imports",
+        "code": 0
+      },
+      {
+        "name": "types",
+        "code": 0
+      },
+      {
+        "name": "docs",
+        "code": 0
+      }
+    ]
+  },
+  "merges": {
+    "heads": {
+      "origin/main": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+      "codex/night8-headless-schema": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+      "codex/night8-owner-exclusions": "78a206245f4e89f917e1475532d1281efe3b89e9",
+      "codex/night8-headless-json": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+      "codex/night8-turn-write-grants": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+      "codex/night8-cache-mount-proof": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+      "codex/night8-report": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff"
+    },
+    "rows": [
+      {
+        "a": "origin/main",
+        "b": "codex/night8-headless-schema",
+        "aHead": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+        "bHead": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+        "exit": 0,
+        "output": "a59569faded08c752b389aa6ee6a996d6eb660b5",
+        "stderr": ""
+      },
+      {
+        "a": "origin/main",
+        "b": "codex/night8-owner-exclusions",
+        "aHead": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+        "bHead": "78a206245f4e89f917e1475532d1281efe3b89e9",
+        "exit": 0,
+        "output": "140a8828adfe7f3e5f858a76a36c59a200417211",
+        "stderr": ""
+      },
+      {
+        "a": "origin/main",
+        "b": "codex/night8-headless-json",
+        "aHead": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+        "bHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+        "exit": 0,
+        "output": "caf4a1c4b75a2f75c6c4f6f0d34de74dd244b9a0",
+        "stderr": ""
+      },
+      {
+        "a": "origin/main",
+        "b": "codex/night8-turn-write-grants",
+        "aHead": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+        "bHead": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+        "exit": 0,
+        "output": "fd0d73135cb2aa97652a03d2e1fe0291ba1f2fea",
+        "stderr": ""
+      },
+      {
+        "a": "origin/main",
+        "b": "codex/night8-cache-mount-proof",
+        "aHead": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+        "bHead": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+        "exit": 0,
+        "output": "eead715ad3d3ace90d90b70b2672eff06310f3e6",
+        "stderr": ""
+      },
+      {
+        "a": "origin/main",
+        "b": "codex/night8-report",
+        "aHead": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+        "bHead": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+        "exit": 0,
+        "output": "377ad73c2844324d9a79f6f547c7728bf94e96b7",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-schema",
+        "b": "codex/night8-owner-exclusions",
+        "aHead": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+        "bHead": "78a206245f4e89f917e1475532d1281efe3b89e9",
+        "exit": 0,
+        "output": "a5b23fa4b0e225e85c5ab4492303f3541938e0ad",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-schema",
+        "b": "codex/night8-headless-json",
+        "aHead": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+        "bHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+        "exit": 0,
+        "output": "2ff04b601725a886cbc7c012cc33652bb062c297",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-schema",
+        "b": "codex/night8-turn-write-grants",
+        "aHead": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+        "bHead": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+        "exit": 0,
+        "output": "f7086c63e36aed05ec8096fca40eb67faa1d1c50",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-schema",
+        "b": "codex/night8-cache-mount-proof",
+        "aHead": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+        "bHead": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+        "exit": 0,
+        "output": "bca767bcf5f39ffca8a014eb57679d106586c624",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-schema",
+        "b": "codex/night8-report",
+        "aHead": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+        "bHead": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+        "exit": 0,
+        "output": "fbb9ca26d8ff283385b35f4e22768e23aed7ba2c",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-owner-exclusions",
+        "b": "codex/night8-headless-json",
+        "aHead": "78a206245f4e89f917e1475532d1281efe3b89e9",
+        "bHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+        "exit": 0,
+        "output": "d99cddef6212d4bbb9f42d9b348fc8205280b6de",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-owner-exclusions",
+        "b": "codex/night8-turn-write-grants",
+        "aHead": "78a206245f4e89f917e1475532d1281efe3b89e9",
+        "bHead": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+        "exit": 0,
+        "output": "03ff4fc8b36584f7cde9cc11c1e217ddaeebaee5",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-owner-exclusions",
+        "b": "codex/night8-cache-mount-proof",
+        "aHead": "78a206245f4e89f917e1475532d1281efe3b89e9",
+        "bHead": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+        "exit": 0,
+        "output": "97fb5435c85589eaa7efea99c8ad5749b27de25f",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-owner-exclusions",
+        "b": "codex/night8-report",
+        "aHead": "78a206245f4e89f917e1475532d1281efe3b89e9",
+        "bHead": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+        "exit": 0,
+        "output": "3a6f3069db55786af6467ef3683a3182e3e39ca4",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-json",
+        "b": "codex/night8-turn-write-grants",
+        "aHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+        "bHead": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+        "exit": 0,
+        "output": "a352954b4b695f77ca54109d6f6295029943c452",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-json",
+        "b": "codex/night8-cache-mount-proof",
+        "aHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+        "bHead": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+        "exit": 0,
+        "output": "b6981f4a39d9de9939b5dae963f3d039956b293d",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-json",
+        "b": "codex/night8-report",
+        "aHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+        "bHead": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+        "exit": 0,
+        "output": "9cb0d609ae2b3e18527493396017d54c3dbc109f",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-turn-write-grants",
+        "b": "codex/night8-cache-mount-proof",
+        "aHead": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+        "bHead": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+        "exit": 0,
+        "output": "3039dbb1bea71e2e9ed744be369c28932f4140ab",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-turn-write-grants",
+        "b": "codex/night8-report",
+        "aHead": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+        "bHead": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+        "exit": 0,
+        "output": "8f47347e6f90a1da8c0f9266ee791a1cf66d13af",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-cache-mount-proof",
+        "b": "codex/night8-report",
+        "aHead": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+        "bHead": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+        "exit": 0,
+        "output": "47e6c8da90d80dd141ffd36e927cbb93a353b54a",
+        "stderr": ""
+      }
+    ]
+  },
+  "logHashes": [
+    {
+      "name": "repair501-red.log",
+      "sha256": "1a877554f71b6ffd00a0debfa4807ed709bb104229d8d0e2f4a7a2bd579a3c8e"
+    },
+    {
+      "name": "repair504-red-focused.log",
+      "sha256": "b94ef4f7835503d108d2aa332dbde06d7daf1d09ca79b350ee24f5ca3272f870"
+    },
+    {
+      "name": "repair505-red.log",
+      "sha256": "79ca5f4cc795c2cd09ec067f814f486df3c432b2bf19b7d311e57971906b8812"
+    },
+    {
+      "name": "repair506-linux-red.log",
+      "sha256": "4d623759f86007e1ee84f2be21a35fbd87997922ef95d73c6cdfbc0d9f54ca0a"
+    },
+    {
+      "name": "repair506-linux-native-attempt.log",
+      "sha256": "8c025e23cc96d848dad43e5b2bc2344cbc6c4eba623695c7f2da7638b131d325"
+    },
+    {
+      "name": "repair501-windows.log",
+      "sha256": "0a93f557318e43cbcfda0bc3fea361123dffcdc51ef233c2579bb56f13e524f0"
+    },
+    {
+      "name": "repair502-windows.log",
+      "sha256": "6762a84c56907886a1bb6cc9e9e6726bb582756f31e50b36f6e5a86ad24e09c1"
+    },
+    {
+      "name": "repair504-windows.log",
+      "sha256": "f9f63f14f833a4e06246e471dfa284eebff97e6451c461ec3e241e78e7085463"
+    },
+    {
+      "name": "repair505-windows.log",
+      "sha256": "ed38cb9a37cdc3e05965cf135630ba0a520b46c0d8d7cd766a947a2b35ba4373"
+    },
+    {
+      "name": "repair506-windows.log",
+      "sha256": "7b73c46b680ab868a54f2a28dd49acec5c4666b1b88354a80623e21baa76ddd5"
+    },
+    {
+      "name": "repair501-linux-final.log",
+      "sha256": "4e854f25966123620e51654007970a90fbbfd952c1ca31217f98fa30669d4c37"
+    },
+    {
+      "name": "repair502-linux-final.log",
+      "sha256": "485a506a66a1481896f9d61eeb2f5c734740777b9e5d580341af30500fceb980"
+    },
+    {
+      "name": "repair504-linux-final.log",
+      "sha256": "42ea8996c2064f3fa59b23d8b9d16f622b262a2562d89421398641a117bbb70a"
+    },
+    {
+      "name": "repair505-linux-final.log",
+      "sha256": "f7edb29982c857016cb3de1d8dba7033611ec5c42351ba52acb872f5961f9f36"
+    },
+    {
+      "name": "repair506-linux-final.log",
+      "sha256": "bb62f913666004eff98dbd780509b858654432c015f2567c8bf31765efa91604"
+    },
+    {
+      "name": "repair504f-linux-final.log",
+      "sha256": "7802aeb9063baf6239b5851f01ba335c5f78b085eb13b48bc76d7f5e27c86acf"
+    }
+  ],
+  "bubblewrap": {
+    "outcome": "non eseguita",
+    "harnessExit": 1,
+    "reason": "Kernel/container denies new namespaces; no isolation receipt"
+  },
+  "memoryControl": {
+    "file": "src/cli/run-memory-trace.test.ts:143",
+    "broadDelta": 10330112,
+    "separate501Delta": 11104256,
+    "expectedGreaterThan": 52428800,
+    "unchangedAgainstMain": [
+      "src/cli/run-memory-trace.ts",
+      "src/cli/run-memory-trace.test.ts"
+    ]
+  }
+}
