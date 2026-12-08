@@ -1,3 +1,4 @@
+import { emptyHeadlessArgs, readHeadlessFlag } from "./run-headless-args.js";
 import { describe, expect, it } from "vitest";
 import { buildRunToolFilter, unmatchedToolPatterns } from "./run-tool-filter.js";
 import { workerToolFilterFor } from "../tools/fusion/worker-tool-policy.js";
@@ -28,4 +29,13 @@ describe("#2001 selection only narrows authority", () => {
     expect(filter("os.fs.read")).toBe(true);
     for (const name of ["os.fs.write", "os.shell.run", "memory.profile.set", "fusion.delegate"]) expect(filter(name), name).toBe(false);
   });
+});
+
+
+it.each(["--allowed-tools", "--disallowed-tools"])("bounds each entry and the combined repeated list for %s", flag => {
+  expect(readHeadlessFlag([flag, "x".repeat(129)], 0, emptyHeadlessArgs())).toHaveProperty("error");
+  expect(readHeadlessFlag([flag, Array.from({ length: 129 }, (_, i) => `tool${i}`).join(",")], 0, emptyHeadlessArgs())).toHaveProperty("error");
+  const acc = emptyHeadlessArgs();
+  expect(readHeadlessFlag([flag, Array.from({ length: 128 }, (_, i) => `tool${i}`).join(",")], 0, acc)).toBe(1);
+  expect(readHeadlessFlag([flag, "another"], 0, acc)).toHaveProperty("error");
 });
