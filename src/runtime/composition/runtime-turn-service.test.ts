@@ -129,7 +129,7 @@ describe("runtime turn ownership recipes", () => {
     expect(automatic.length).toBeGreaterThanOrEqual(2);
     expect(automatic.every(options => options.userMessageOrigin === "runtime")).toBe(true);
     await fixture.service.runTurn(session("person"), "@file", { origin: "tui" });
-    expect(fixture.loop.runTurn.mock.lastCall?.[1].userMessageOrigin).toBe("human");
+    expect(fixture.loop.runTurn.mock.lastCall?.[1]).not.toHaveProperty("userMessageOrigin");
   });
 
   it("state preparation creates fresh shutdown-shared handles without starting work", () => {

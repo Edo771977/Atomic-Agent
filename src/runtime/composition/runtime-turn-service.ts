@@ -1068,8 +1068,9 @@ export function createRuntimeTurnService(
         };
         const result = await runInBrowserScope(browserScope, () => loop.runTurn(session, {
           userMessage,
-          userMessageOrigin: runOptions.origin === "scheduler" || runOptions.origin === "fusion" || runOptions.origin === "subagent"
-            ? "runtime" : runOptions.userMessageOrigin ?? "human",
+          ...(runOptions.userMessageOrigin === "runtime" || runOptions.origin === "scheduler" ||
+              runOptions.origin === "fusion" || runOptions.origin === "subagent"
+            ? { userMessageOrigin: "runtime" as const } : {}),
           modelModePolicy,
           // The same record the workers' briefs quote, pinned into the
           // orchestrator's own prompt once the packer drops its carrier.
