@@ -61,7 +61,10 @@ export function createAppReader(deps: AppReadDependencies) {
       for (const input of deps.protectedInputs()) {
         const protectedPath = future(input);
         if (isInside(protectedPath, path)) throw refused();
-        try { if (info && identity(statSync(protectedPath, { bigint: true }), info)) throw refused(); }
+        try {
+          const protectedInfo = statSync(protectedPath, { bigint: true });
+          if (info && ((protectedInfo.isDirectory() && info.isFile() && info.nlink > 1n) || identity(protectedInfo, info))) throw refused();
+        }
         catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
       }
       return { path, info };

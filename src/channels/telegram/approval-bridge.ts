@@ -495,7 +495,7 @@ export class ApprovalBridge {
     for (const state of this.pending.values()) state.cancelTimer();
     this.pending.clear();
     for (const approvalId of ids) {
-      this.deps.approvals.resolve({ approvalId, approved: false, reason });
+      this.deps.approvals.resolve({ approvalId, approved: false, reason, automatic: true });
     }
   }
 
