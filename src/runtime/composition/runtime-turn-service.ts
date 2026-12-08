@@ -742,6 +742,7 @@ export function createRuntimeTurnService(
       checkpoint?: TurnCheckpointOptions;
       /** Where the turn came in; picks the reply's `### answer-style`. */
       origin?: TurnOrigin;
+      userMessageOrigin?: "human" | "runtime";
       requestedByToken?: string;
       /**
        * The reply's surface when the origin cannot tell it: an HTTP
@@ -1067,6 +1068,8 @@ export function createRuntimeTurnService(
         };
         const result = await runInBrowserScope(browserScope, () => loop.runTurn(session, {
           userMessage,
+          userMessageOrigin: runOptions.origin === "scheduler" || runOptions.origin === "fusion" || runOptions.origin === "subagent"
+            ? "runtime" : runOptions.userMessageOrigin ?? "human",
           modelModePolicy,
           // The same record the workers' briefs quote, pinned into the
           // orchestrator's own prompt once the packer drops its carrier.
@@ -1307,6 +1310,7 @@ export function createRuntimeTurnService(
       signal?: AbortSignal;
       eventHook?: TurnEventHook;
       origin?: TurnOrigin;
+      userMessageOrigin?: "human" | "runtime";
       requestedByToken?: string;
       requirePublicSession?: boolean;
       /** Host-owned, narrowing check against the fresh public session after the FIFO grants ownership. */
@@ -1363,6 +1367,7 @@ export function createRuntimeTurnService(
         (roundSession, message, remainingMs, remainingUsd) =>
           runTurn(roundSession, message, {
             ...turnOptions,
+            userMessageOrigin: "runtime",
             ...(remainingMs === undefined ? {} : { taskMaxDurationMs: remainingMs }),
             ...(remainingUsd === undefined ? {} : { taskMaxCostUsd: remainingUsd }),
           }),

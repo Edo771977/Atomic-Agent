@@ -548,7 +548,7 @@ export interface AgentRuntime {
   readonly reviewOwnCommandRoute?: (sessionId: string) => { label: string; recheck(): void };
   readonly capabilities: CapabilitiesSummary;
   /** Bounded local mention palette with fresh scope/protected-path checks. Missing means unavailable. */
-  mentionFiles?(): string[];
+  mentionFiles?(): Promise<string[]>;
   readonly skillCatalog: readonly SkillCatalogEntry[];
   /**
    * Installed skills `skills.catalogTokenBudget` left out of

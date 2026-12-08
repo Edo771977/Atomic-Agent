@@ -637,6 +637,7 @@ export interface RunTurnOptions {
   signal: AbortSignal;
   /** Optional new user message to append before stepping. */
   userMessage?: string;
+  userMessageOrigin?: "human" | "runtime";
   /**
    * The operator's request behind this turn, as the runtime records it
    * for the workers' briefs (`pickOriginalRequest`). Reaches every step's

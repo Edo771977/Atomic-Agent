@@ -5,6 +5,8 @@ import { maskSecrets } from "../../error-reporting/secret-detector.js";
 import { isOfflineNetwork } from "../../llm/offline-network.js";
 import { createScopedMentions } from "../../mentions/scoped-mentions.js";
 import { isFusionWorkerSessionId, readFusionWorkerMeta } from "../../session/fusion-worker-session.js";
+import { isIncognitoSession } from "../../session/incognito.js";
+import type { MentionFileIndex } from "../../mentions/file-index.js";
 import { sessionBirthId, type SessionState } from "../../session/session-state.js";
 import { userNamedPaths } from "../../tools/read-scope/read-scope-roots.js";
 import type { ToolContext, ToolRegistry } from "../../tools/tool-registry.js";
@@ -16,12 +18,13 @@ export function createRuntimeMentionInput(deps: {
   approvals: Pick<ApprovalGate, "ruleDecisionFor" | "noteUntrustedContent">;
   readConfig(): AtomicAgentConfig;
 }) {
-  return async (session: SessionState, options: Pick<RunTurnOptions, "userMessage" | "signal" | "toolFilter">): Promise<string> => {
+  return async (session: SessionState, options: Pick<RunTurnOptions, "userMessage" | "userMessageOrigin" | "signal" | "toolFilter">): Promise<string> => {
     const text = options.userMessage ?? "";
     // A worker brief is model output, not a human request to inline files or fetch URLs.
-    if (isFusionWorkerSessionId(session.id) || readFusionWorkerMeta(session.metadata) !== null || options.signal.aborted) return text;
+    if (options.userMessageOrigin === "runtime" || isFusionWorkerSessionId(session.id) || readFusionWorkerMeta(session.metadata) !== null || options.signal.aborted) return text;
     const context: ToolContext = { workingDir: session.workingDir, sessionId: session.id,
       sessionBirthId: sessionBirthId(session), stepIndex: 0, signal: options.signal,
+      ...(isIncognitoSession(session) ? { incognito: true } : {}),
       readRoots: userNamedPaths(session.turns), ...(options.toolFilter ? { toolFilter: options.toolFilter } : {}) };
     const source = createScopedMentions({
       roots: () => [session.workingDir, ...userNamedPaths(session.turns)],
@@ -48,13 +51,13 @@ export function createRuntimeMentionInput(deps: {
   };
 }
 
-/** Palette only: bounded filesystem walk, same fresh inventory, no Git subprocess fallback. */
-export function runtimeMentionPalette(workingDir: string, readConfig: () => AtomicAgentConfig): string[] {
+/** Palette only: cached asynchronous file index, filtered against current protected paths. */
+export function runtimeMentionPalette(workingDir: string, readConfig: () => AtomicAgentConfig, index?: MentionFileIndex): Promise<string[]> {
   return createScopedMentions({
     roots: () => [workingDir],
     protectedFiles: () => getStateSecretPaths(readConfig().paths),
     protectedFolders: () => getStateSecretDirectories(readConfig().paths.stateDir),
     mask: text => maskSecrets(text, runtimeKnownSecrets(readConfig())),
     onRead() {}, onUntrusted() {}, offline: isOfflineNetwork,
-  }).inventory(workingDir, new AbortController().signal);
+  }).inventory(workingDir, new AbortController().signal, index);
 }

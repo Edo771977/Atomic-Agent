@@ -1,5 +1,8 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { ToolRegistry } from "../../tools/tool-registry.js";
+import { ToolOutputSpill } from "../../tools/tool-output-spill.js";
+import { compressToolResult } from "../../compressor/result-compressor.js";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRuntimeMentionInput, runtimeMentionPalette } from "./runtime-mentions.js";
@@ -45,7 +48,30 @@ it("does not expand a worker brief or an unstamped reserved worker id", async ()
 });
 it("TUI palette and runtime expansion use the same newly created protected directories", async () => {
   const f = fixture(); const auth = join(state, "auth"); mkdirSync(auth); writeFileSync(join(auth, "key"), "AUTH_SENTINEL");
-  expect(runtimeMentionPalette(root, f.readConfig)).not.toContain(join("state", "auth", "key"));
+  expect(await runtimeMentionPalette(root, f.readConfig)).not.toContain(join("state", "auth", "key"));
   const result = await f.prepare(createEmptySessionState({ id: "host-test", workingDir: root }), { userMessage: "@state/auth/key", signal: new AbortController().signal });
   expect(result).not.toContain("AUTH_SENTINEL");
+});
+
+it("does not interpret runtime-authored goal and scheduler input", async () => {
+  const f = fixture();
+  const session = createEmptySessionState({ id: "automatic", workingDir: root });
+  const result = await f.prepare(session, { userMessage: "@diff", userMessageOrigin: "runtime", signal: new AbortController().signal });
+  expect(f.registry.invoke).not.toHaveBeenCalled();
+  expect(result).toBe("@diff");
+});
+it("supplies incognito to the registry before a diff can spill", async () => {
+  const f = fixture();
+  const session = createEmptySessionState({ id: "private", workingDir: root });
+  const privateSession = { ...session, incognito: { since: 1, owner: "fixture" } };
+  const baseDir = join(root, "spill");
+  const registry = new ToolRegistry({ outputSpill: new ToolOutputSpill({ baseDir }) });
+  registry.register({ name: "os.git.diff", description: "fixture", readonly: true,
+    run: async () => compressToolResult({ tool: "os.git.diff", status: "ok", output: "line\\n".repeat(20000) }) });
+  const prepare = createRuntimeMentionInput({ ...f, registry });
+  const input = { userMessage: "@diff", signal: new AbortController().signal };
+  await prepare(privateSession, input);
+  expect(existsSync(baseDir)).toBe(false);
+  await prepare(session, input);
+  expect(existsSync(baseDir)).toBe(true);
 });

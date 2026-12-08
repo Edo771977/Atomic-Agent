@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createScopedMentions } from "./scoped-mentions.js";
@@ -90,10 +91,10 @@ it("fails closed without guarded dispatch and on cancellation", async () => {
   expect(await expand("@https://public.test/")).toContain("unavailable");
 });
 
-it("filters the TUI palette with the same dynamic protected inventory", () => {
+it("filters the TUI palette with the same dynamic protected inventory", async () => {
   writeFileSync(join(root, "input.txt"), "private"); writeFileSync(join(root, "safe.txt"), "safe");
   const service = make({ protectedFiles: () => [join(root, "input.txt")] });
-  expect(service.inventory(root, new AbortController().signal)).toEqual(["safe.txt"]);
+  expect(await service.inventory(root, new AbortController().signal)).toEqual(["safe.txt"]);
 });
 
 it("protects directory entries in the shared file inventory too", async () => {
@@ -107,4 +108,36 @@ it("gives the masker the entire source before any projection cut", async () => {
   const mask = vi.fn((text: string) => text.replaceAll("OPAQUE_PRIVATE_SECRET", "[masked]"));
   await expand("@a.txt", { mask, limits: { entries: 8, entryBytes: 1200, totalBytes: 1800 } });
   expect(mask).toHaveBeenCalledWith(content);
+});
+
+it("indexes deep tracked names asynchronously beyond the old listing limit", async () => {
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root });
+  git("init", "--quiet");
+  for (let i = 0; i < 505; i++) writeFileSync(join(root, "item" + i), "");
+  mkdirSync(join(root, "src", "deep"), { recursive: true });
+  writeFileSync(join(root, "src/deep/last.txt"), "");
+  writeFileSync(join(root, ".gitignore"), "ignored.txt");
+  writeFileSync(join(root, "ignored.txt"), "");
+  git("add", ".");
+  const listing = make().inventory(root, new AbortController().signal);
+  expect(listing).toBeInstanceOf(Promise);
+  const names = await listing;
+  expect(names).toContain("src/deep/last.txt");
+  expect(names).not.toContain("ignored.txt");
+  expect(names.length).toBeGreaterThan(500);
+  expect(names.length).toBeLessThanOrEqual(20000);
+});
+it("on retry expands only the originally typed mentions", async () => {
+  writeFileSync(join(root, "a.txt"), "see @b.txt and @diff");
+  writeFileSync(join(root, "b.txt"), "SECOND_CONTENT");
+  const dispatch = vi.fn();
+  const result = await expand(await expand("read @a.txt"), { dispatch });
+  expect(dispatch).not.toHaveBeenCalled();
+  expect(result).not.toContain("SECOND_CONTENT");
+  expect(result).toContain("see @b.txt and @diff");
+});
+it("refuses a hard link to a file in a different root", async () => {
+  writeFileSync(join(outside, "file"), "OUTSIDE_CONTENT");
+  linkSync(join(outside, "file"), join(root, "link"));
+  expect(await expand("@link")).not.toContain("OUTSIDE_CONTENT");
 });

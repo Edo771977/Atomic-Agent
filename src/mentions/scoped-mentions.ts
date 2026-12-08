@@ -5,7 +5,8 @@ import { markUntrustedResult } from "../tools/untrusted-tool-output.js";
 import { neutraliseControlMarkers } from "../tools/control-marker-guard.js";
 import type { CompressedToolResult } from "../compressor/result-compressor.js";
 import { parseMentionKind } from "./mention-kinds.js";
-import { appendMentionBlock, type MentionedFile } from "./mention-block.js";
+import { createMentionFileIndex, type MentionFileIndex } from "./file-index.js";
+import { appendMentionBlock, typedTextOf, type MentionedFile } from "./mention-block.js";
 
 export interface ScopedMentionOptions {
   /** Private host capabilities, recomputed per read; no caller payload selects these. */
@@ -40,7 +41,7 @@ export function createScopedMentions(options: ScopedMentionOptions) {
 
   function admitted(path: string): string {
     const written = resolve(path), real = canonical(written);
-    if (!options.roots().some(root => inside(resolve(root), written) && inside(canonical(resolve(root)), real))) throw unavailable();
+    if (!options.roots().some(root => (inside(resolve(root), written) || inside(canonical(resolve(root)), written)) && inside(canonical(resolve(root)), real))) throw unavailable();
     if (options.protectedFiles().some(file => file.endsWith("/") || file.at(-1)?.charCodeAt(0) === 92
       ? inside(canonical(resolve(file)), real) : fold(canonical(resolve(file))) === fold(real)) ||
         options.protectedFolders().some(folder => inside(canonical(resolve(folder)), real))) throw unavailable();
@@ -56,7 +57,10 @@ export function createScopedMentions(options: ScopedMentionOptions) {
     }
     if (before.isDirectory()) return { text: list(real, signal), path: real };
     if (!before.isFile() || before.nlink !== 1 || before.size > SOURCE_BYTES) throw unavailable();
-    options.onRead(real);
+    const sourceRoot = options.roots().find(root => inside(resolve(root), path));
+    const projected = sourceRoot && resolve(canonical(resolve(sourceRoot)), relative(resolve(sourceRoot), path));
+    if (projected && fold(projected) !== fold(real)) options.onRead(real);
+    options.onRead(path);
     if (signal.aborted) throw unavailable();
     const fd = openSync(real, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
     try {
@@ -98,13 +102,31 @@ export function createScopedMentions(options: ScopedMentionOptions) {
     return options.mask(files.sort().join("\n") + (queue.length || files.length >= 200 || visited >= 2000 ? "\n[listing bounded]" : ""));
   }
   return Object.freeze({
-    inventory(workingDir: string, signal: AbortSignal): string[] {
+    async inventory(workingDir: string, signal: AbortSignal, index: MentionFileIndex = createMentionFileIndex()): Promise<string[]> {
       try {
         const root = admitted(resolve(workingDir));
-        return list(root, signal).split("\n").filter(path => path && !/\s/.test(path) && !path.startsWith("["));
+        const names = await index.list(root);
+        admitted(workingDir);
+        const files = new Set<string>();
+        const folders = options.protectedFolders().map(path => canonical(resolve(path)));
+        for (const path of options.protectedFiles()) {
+          if (/[\\\\/]$/.test(path)) folders.push(canonical(resolve(path)));
+          else files.add(fold(canonical(resolve(path))));
+        }
+        const visible: string[] = [];
+        for (let n = 0; n < names.length; n++) {
+          if (n % 256 === 0) await new Promise<void>(done => setImmediate(done));
+          if (signal.aborted) return [];
+          const name = names[n]!;
+          const path = resolve(root, name);
+          if (!isAbsolute(name) && inside(root, path) && !files.has(fold(path)) &&
+              !folders.some(folder => inside(folder, path))) visible.push(name);
+        }
+        return visible;
       } catch { return []; }
     },
     async expand(text: string, workingDir: string, signal: AbortSignal): Promise<string> {
+      text = typedTextOf(text);
       if (signal.aborted || text.length > 65536) return text;
       const tokens = [...text.matchAll(/(^|[\s([{"'`])@([^\s]+)/g)].slice(0, 32).map(match => match[2]!).filter(token => token.length <= 512);
       const files: MentionedFile[] = [], seen = new Set<string>();

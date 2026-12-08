@@ -1,3 +1,4 @@
+import { createMentionFileIndex } from "../mentions/file-index.js";
 import { createRuntimeMentionInput, runtimeMentionPalette } from "./composition/runtime-mentions.js";
 import { resolveVisionRunLocalOnly } from "./vision-local-only.js";
 import { createVisionRequestPreparer } from "./vision-request.js";
@@ -681,6 +682,7 @@ export async function createAgentRuntime(
     });
   }
 
+  const mentionIndex = createMentionFileIndex();
   const budgetNotices = new RequestBudgetNotices(emitAgentLoopEventFor);
   let captureUsageHistory: ReturnType<typeof createUsageHistoryPrivacy> = () => undefined;
   const { prepareLocalLink, llmComplete, llmCompleteStream, dailySpendLimit, beginUsageHistory } = connectRuntimeFallback(options, {
@@ -1400,7 +1402,7 @@ export async function createAgentRuntime(
     })),
     providerRegistry,
     capabilities,
-    mentionFiles: () => runtimeMentionPalette(workingDir, getConfig),
+    mentionFiles: () => runtimeMentionPalette(workingDir, getConfig, mentionIndex),
     toolDescriptors: effectiveToolDescriptors(),
     grammar: getGrammar(),
     logger,
