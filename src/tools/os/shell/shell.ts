@@ -510,19 +510,24 @@ export function buildOsShellTool(options: OsShellToolOptions): ToolDefinition {
           affectedResources: [cwd],
         }, ctx.signal, true);
       }
-      const wrapped = wrapWithOsSandbox(
-        spawnSpec.command,
-        spawnSpec.args,
-        // Roots from the session's working directory only: `cwd` is a
-        // model-supplied argument and must stay inside the workspace.
-        buildOsSandboxPolicy({
-          workspaceRoots: [ctx.workingDir],
-          ...(options.stateDir === undefined ? {} : { stateDir: options.stateDir }),
-          protectedPaths: options.protectedPaths,
-          network,
-        }),
-        { cwd: pinned?.cwd ?? cwd },
-      );
+      let wrapped: ReturnType<typeof wrapWithOsSandbox>;
+      try {
+        wrapped = wrapWithOsSandbox(
+          spawnSpec.command,
+          spawnSpec.args,
+          // Roots from the session's working directory only: `cwd` is a
+          // model-supplied argument and must stay inside the workspace.
+          buildOsSandboxPolicy({
+            workspaceRoots: [ctx.workingDir],
+            ...(options.stateDir === undefined ? {} : { stateDir: options.stateDir }),
+            protectedPaths: options.protectedPaths,
+            network,
+          }),
+          { cwd: pinned?.cwd ?? cwd },
+        );
+      } catch (error) {
+        wrapped = { ok: false, reason: error instanceof Error ? error.message : "sandbox policy is unavailable" };
+      }
       if (!wrapped.ok) {
         return compressToolResult({
           tool: "os.shell.run",
