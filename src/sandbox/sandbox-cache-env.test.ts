@@ -10,7 +10,7 @@ import { prepareSandboxGit } from "./sandbox-git.js";
 
 const caches = {
   npm_config_cache: "npm", npm_config_devdir: "node-gyp",
-  npm_config_cache_dir: "pnpm-cache", YARN_GLOBAL_FOLDER: "yarn-berry",
+  npm_config_cache_dir: "pnpm-cache",
   BUN_INSTALL_CACHE_DIR: "bun", PIP_CACHE_DIR: "pip", UV_CACHE_DIR: "uv", GOMODCACHE: "go-mod",
   GOCACHE: "go-build", CARGO_HOME: "cargo", GRADLE_USER_HOME: "gradle", XDG_CACHE_HOME: "xdg",
 };
@@ -113,4 +113,38 @@ it("keeps the effective last explicit Maven repository outside the home", () => 
     const options = `-Dmaven.repo.local=${join(home, "m2")} -Xmx512m -Dmaven.repo.local=${cache}`;
     expect(withSandboxCacheEnv({ MAVEN_OPTS: options }, join(fixture, "temp"), home).MAVEN_OPTS).toBe(options);
   } finally { rmSync(fixture, { recursive: true, force: true }); }
+});
+
+describe("third correction: project and user cache settings", () => {
+  it("injects no YARN_ variable for the Yarn 4 default project", () => {
+    expect(Object.keys(buildOsSandboxEnv({})).filter(name => /^YARN_/i.test(name))).toEqual([]);
+  });
+  it.each([
+    ["project", "cache", "npm_config_cache", "npm_config_cache_dir"],
+    ["user", "cache", "npm_config_cache", "npm_config_cache_dir"],
+    ["project", "cache-dir", "npm_config_cache_dir", "npm_config_cache"],
+    ["user", "cache-dir", "npm_config_cache_dir", "npm_config_cache"],
+  ] as const)("preserves %s .npmrc %s without injecting %s", (source, key, variable, other) => {
+    const fixture = mkdtempSync(join(tmpdir(), "cache-config-"));
+    const home = join(fixture, "home"), project = join(fixture, "project"), temp = join(fixture, "temporary");
+    mkdirSync(home); mkdirSync(project);
+    try {
+      writeFileSync(join(source === "project" ? project : home, ".npmrc"), key + "=./offline-cache\n");
+      const env = withSandboxCacheEnv({}, temp, home, project);
+      expect(env).not.toHaveProperty(variable);
+      expect(env[other]).toBeDefined();
+    } finally { rmSync(fixture, { recursive: true, force: true }); }
+  });
+  it("uses the actual command cwd and the selected user npmrc in the environment builder", () => {
+    const fixture = mkdtempSync(join(tmpdir(), "cache-builder-project-"));
+    const project = join(fixture, "project"), user = join(fixture, "user.npmrc");
+    mkdirSync(project);
+    try {
+      writeFileSync(join(project, ".npmrc"), "cache=./project-cache\n");
+      writeFileSync(user, "cache-dir=./user-cache\n");
+      const env = buildOsSandboxEnv({ npm_config_userconfig: user }, false, project);
+      expect(env).not.toHaveProperty("npm_config_cache");
+      expect(env).not.toHaveProperty("npm_config_cache_dir");
+    } finally { rmSync(fixture, { recursive: true, force: true }); }
+  });
 });

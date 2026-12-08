@@ -174,7 +174,6 @@ it("prepares the wrapper without caller-controlled native loader settings", () =
     npm_config_cache: join(cache, "npm"),
     npm_config_devdir: join(cache, "node-gyp"),
     npm_config_cache_dir: join(cache, "pnpm-cache"),
-    YARN_GLOBAL_FOLDER: join(cache, "yarn-berry"),
     BUN_INSTALL_CACHE_DIR: join(cache, "bun"),
     PIP_CACHE_DIR: join(cache, "pip"),
     UV_CACHE_DIR: join(cache, "uv"),
