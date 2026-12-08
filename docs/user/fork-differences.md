@@ -433,7 +433,7 @@ Logbook observations are protected with the sign-in state directories. A read-on
 
 HTTP SSE streams send response headers immediately, including when no event is pending. Authorization is still checked before every data write; this does not enable MCP elicitation. [HTTP contract](../../src/http/README.md)
 
-Setup-sharing helpers fail closed on unknown section fields, remote URL paths, credential operands and malformed inventories before any export is wired. MCP audience diagnostics contain only the tool name and a fixed malformed-metadata reason. [Setup contract](../../src/setup-share/README.md)
+Setup-sharing helpers fail closed on unknown section fields, private URL suffixes, credential operands and malformed inventories before any export is wired. Normalized provider preset paths, MCP /mcp and /sse, and disabled/enabled tool lists survive redaction; free-map secret names, combined password flags, inline command arguments and personal cwd do not. MCP audience diagnostics contain only the tool name and a fixed malformed-metadata reason. [Setup contract](../../src/setup-share/README.md)
 
 The #1673 recipe base adds only local `recipe check|link` inspection utilities. It neither opens a handler/chat nor executes text, changes settings or grants trust. Agent tool children use supplied stdin/text links; arbitrary file inputs remain operator-only because this CLI has no inherited read-scope/input capability. #351 attestation remains before dispatch. Real file reads are descriptor-checked and capped at 32 KiB plus one overflow byte; stdin also has a ten-second completion bound. `scanId` is a content identifier, never approval. [Review](../reviews/recipes-1673-base.md).
 

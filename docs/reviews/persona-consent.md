@@ -99,3 +99,58 @@ Anche i rapporti che citano «confine persona» (ad esempio trust Hermes #1639, 
 Test prima del codice, senza confronti di tempo assoluto. I test della primitiva usano clock monotono controllato e presenter locale isolato; le prove dei consumer devono attraversare gli ingressi reali, compreso un figlio con bearer owner, senza affidarsi a un campo `actor` inviato dal client. Ogni nuovo file di test è classificato nel gate Windows in ordine alfabetico. Nessuna modifica a grammatica, descrizioni tool o prefisso stabile è necessaria per B2 isolata.
 
 Un rifiuto non registra il payload o l'eccezione del presenter. Le sentinelle devono coprire logger, stdout/stderr, serializzazione della ricevuta e report, oltre al token e al valore di un segreto. Lint, import checker, test types senza nuovo debito, docs, aree toccate, prompt e gate Windows precedono ogni PR; i fallimenti identici su main vanno riprodotti e riportati. Ogni branch viene confrontato con main e con le altre proposte tramite `git merge-tree --write-tree`.
+
+## Notte 6: provenienza della console e decisione A1
+
+Verifiche del 7 dicembre 2026 (Europe/Rome); il rapporto richiesto mantiene il nome 10 dicembre. Base runtime proposta #478 `f226a7d7c`, documento #477 `7052c55a2`; main fissato `d04936f0f`. Nessun consumer è attivo.
+
+### Evidenza e limiti
+
+**Osservazione diretta delle sorgenti versionate**, non dei processi di una distribuzione: [util-linux v2.40, login.c](https://github.com/util-linux/util-linux/blob/c1c1ab8b8e67e04ee293d4cf5679430a5b174bb8/login-utils/login.c#L1086-L1177), funzione `fork_session`, chiama TIOCNOTTY prima del fork; il parent chiude gli fd e attende, il child chiama setsid, riapre il terminale e usa TIOCSCTTY. Questo spiega il rifiuto della catena util-linux da parte del gate attuale. Non si generalizza a tutte le versioni/package di Fedora, Arch, RHEL o Debian.
+
+[shadow 4.15.3, login.c](https://github.com/shadow-maint/shadow/blob/d63956d64020cfdf4dd18d87140f699518ca661e/src/login.c#L1147-L1180) fa fork sotto USE_PAM e lascia il parent in wait; il child chiama setsid/TIOCSCTTY soltanto se getppid è 1. Con PAM e parent login vivo conserva quindi la sessione ereditata. La configurazione senza PAM può fare exec della shell senza lasciare un antenato login: il gate può rifiutare anche shadow. Nessuna attestazione di compatibilità con una distribuzione Ubuntu viene dedotta da questo file.
+
+**Nessuna catena pid/sid/tty reale osservata.** L'host disponibile è Windows; Docker CLI non trova il daemon Linux. WSL elenca soltanto docker-desktop, senza una distribuzione di prova. Non si avviano servizi o login di sistema per simulare una prova nativa.
+
+**Simulazioni inerti derivate dalle sorgenti**, con numeri ipotetici (tty 1025 = tty1):
+
+| Caso | PID | PPID | SID | TTY | Immagine | Gate corrente |
+|---|---:|---:|---:|---:|---|---|
+| util-linux parent | 2 | 1 | 2 | 0 | /bin/login, uid 0 | rifiuta |
+| util-linux child dopo exec | 8 | 2 | 8 | 1025 | /bin/bash | — |
+| TUI nella console util-linux | 100 | 8 | 8 | 1025 | processo TUI | — |
+| shadow PAM parent | 2 | 1 | 9 | 1025 | /bin/login, uid 0 | ammette la fixture |
+| shadow PAM shell | 8 | 2 | 9 | 1025 | /bin/bash | — |
+| TUI nella console shadow | 100 | 8 | 9 | 1025 | processo TUI | — |
+
+Il test host prova il rifiuto util-linux attuale e il caso shadow simulato. Non esercita autenticazione, PAM, init, ACL o un vero terminale. Nessun exploit o rilancio operativo della catena hook/PTY/setsid è eseguito.
+
+### Opzioni
+
+| Opzione | Ammette / rifiuta | Difese e limiti |
+|---|---|---|
+| (a) Login senza tty e figlio diretto session leader sul ttyN verificato | Ammetterebbe la forma util-linux e la forma shadow attuale; manterrebbe il rifiuto di /dev/pts, SSH/tmux e OS non supportati | Blocca la fixture hook → script/PTY anche dopo reparenting se resta il vincolo fisico ttyN. Occorrono identità/start time coerenti per login e figlio, non solo PID. Non impedisce sovrascrittura della preview via /dev/tty o ptrace same-uid; nessuna prova nativa disponibile certifica il nuovo ramo. |
+| (b) Nessun antenato atag, con subreaper obbligatorio e attestato | Potrebbe accogliere normali terminali soltanto dopo un progetto ulteriore; qui i PTY resterebbero vietati | La sola assenza di atag è insufficiente: dopo l'uscita del genitore, una fixture double-fork può perdere tale antenato. PR_SET_CHILD_SUBREAPER sul runtime vivo conserva l'ascendenza degli orfani anche attraverso setsid; non prova la persona, non isola /dev/tty o ptrace e deve coprire tutti i lanci. |
+| (c) Conferma fuori banda separata dai figli | Consentirebbe un frontend con canale autenticato dedicato; assenza del canale resta fail-closed | Se input e visualizzazione sono realmente inaccessibili ai figli, non dipende dalla catena login e resiste alla fixture hook/PTY/setsid e alla scrittura sul tty. Una notifica desktop generica o un codice sullo stesso tty non bastano. Occorre isolare anche il processo del canale da ptrace dello stesso uid; il canale deve legare azione/digest, scadenza, monouso e cancel. |
+
+La [semantica Linux del subreaper](https://man7.org/linux/man-pages/man2/PR_SET_CHILD_SUBREAPER.2const.html) riguarda il chiamante: sopravvive a exec, non è ereditata dal fork. Un helper avviato *dopo* Node non può rendere subreaper il suo parent. Node non espone prctl nella sua [API process](https://nodejs.org/docs/v26.13.1/api/process.html). Il fork usa già un wrapper Python/ctypes opzionale in `src/sandbox/tool-runner.ts` prima dell'exec del runner: è una chiamata nativa preesistente, non una capacità pura Node. Il fallback per sessione/gruppo non attesta l'adozione; non basta riusarlo come condizione negativa globale. Un launcher pre-exec obbligatorio richiederebbe una decisione sulla distribuzione e prove Linux.
+
+**Raccomandazione unica: (c).** Lasciare il gate com'è e nessun consumer; non allargare ai PTY. **Domanda al proprietario: approvi un progetto del canale fuori banda con display/input e processo isolati dai figli, oppure vuoi mantenere il consenso indisponibile?** La domanda riguarda un futuro progetto, non l'autorizzazione ad attivare consumer ora. B (#1624) saltata perché A1 resta aperto.
+
+### A2–A3: test e mutazioni
+
+`src/tui/persona-consent-host.test.ts` usa soltanto record /proc inerti: parent, gruppo, sessione, terminale, fd0 e fd1 sono variati separatamente prima della presentazione, dopo conferma e prima del consumo. Il controllo positivo evita un falso verde fail-closed. Sostituire la closure di recheck con true rende rossi 18 test; ripristinata la sorgente, 21 test host verdi. Il caso PTY resta rifiutato.
+
+La preview ora contiene 2049 veri caratteri é: 2049 unità UTF-16, 4098 byte UTF-8. Il test asserisce entrambi i lati del limite e diventa rosso rimuovendo soltanto Buffer.byteLength (1 fallimento su 21 test). Su main i moduli non esistono: i due file nuovi/corretti falliscono al caricamento, distinto dalla prova comportamentale sui mutanti. Nessuna mutazione è lasciata nel codice.
+
+Rimosso il primo test nativo ridondante: il default senza isOperator è già coperto dal test unitario «never authorizes an ordinary terminal through the library default». Il loader morto, il commento ACL/Job falso e il titolo che chiamava terminale una pipe erano tutti in quel solo caso. Gli altri test esistenti non vengono disattivati; la prova Linux preesistente resta specifica per piattaforma e non è stata eseguita qui. Il commento stat usa UTF-8 corretto. La ricerca dei marker di mojibake in src/docs rileva anche debito storico nel triage; la notte 6 corregge solo i nuovi file persona e non riscrive il triage intero.
+
+### A4: precondizioni prima di qualsiasi consumer
+
+Separare il terminale copre TIOCSTI **e** la scrittura da figli sulla preview tramite /dev/tty o un fd ereditato. Stdio pipe non basta se il processo ha ancora un terminale di controllo. Nel fork gli hook POSIX usano già detached con stdin/out/err pipe (hook-runner.ts); la creazione sessione di Node rimuove il terminale di controllo, ma un figlio same-uid può ancora tentare di aprire esplicitamente il dispositivo. Serve un confine OS o il canale (c), non una promessa basata sul solo setsid.
+
+Gli MCP stdio oggi passano command/args/env/cwd all'SDK senza detached; il trasporto SDK usa pipe ma può conservare la sessione di controllo. Non lo si cambia in questa slice: l'SDK non espone un'opzione detached e introdurre un trasporto o launcher nuovo richiede gestione/test di avvio, shutdown, abort e processo orfano. La cattura di consenso resta spenta nel frattempo; questa non è una garanzia MCP già implementata né il sandbox MCP escluso da #475.
+
+Con yama.ptrace_scope=0 un processo dumpable dello stesso uid può essere ispezionato/modificato, inclusi callback e input della TUI. Un canale nello stesso account senza isolamento di processo non risolve tale minaccia. Il consumer deve ricevere dalla composizione una capacità privata attestata di presenter isolato: prima di registrare il consumer, verificare terminale/handle non ereditabili, tutti i lanci hook/MCP separati e la policy OS che impedisce ptrace (o separazione UID/servizio equivalente). Evidenza assente o non verificabile: non installare il presenter, non accettare enabled/config/bearer come sostituto. Richiesta e commit ricontrollano disponibilità, digest/versione, policy e cancel sotto lock. Test negativi dei singoli ingressi e prove OS della piattaforma precedono l'attivazione.
+
+Riferimenti immutabili verificati tramite tag GitHub e contenuto per commit: util-linux v2.40 → `c1c1ab8b8e67e04ee293d4cf5679430a5b174bb8`, blob login.c `c8544f6a17cd3e58e73683ade859006e8e596c43`; shadow 4.15.3 → `d63956d64020cfdf4dd18d87140f699518ca661e`, blob login.c `9fed7b38511a54bc09a497f3ad4d1b189dc8765b`. Sono prove sulle sorgenti versionate, non una traccia di processi.

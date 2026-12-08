@@ -132,6 +132,9 @@ export function manifestProblem(raw: unknown): string | null {
   if (!c || !strings(c.skills) || !strings(c.agents) || !strings(c.mcpServers) || !strings(c.providers) || !strings(c.personas) || typeof c.memory !== "boolean") return "invalid contents metadata";
   if (!onlyKeys(c, ["skills", "agents", "mcpServers", "providers", "personas", "memory"])) return "unknown contents field";
   const safeName = (name: string): boolean => name.length <= 128 && name !== "." && name !== ".." && SAFE_SEGMENT.test(name) && !/[. ]$/.test(name) && !/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(name) && !isSkippedDirName(name) && !isCredentialFileName(name);
+  if (![c.mcpServers, c.providers, c.personas].every(names => names.every(safeName))) return "invalid config identity";
+  const safeMetadata = (value: string): boolean => value.length > 0 && !/[\u0000-\u001f\u007f-\u009f]/.test(value) && !value.includes("..") && !value.includes("\\") && !value.startsWith("/") && !/^[A-Za-z]:/.test(value);
+  if (!m.redacted.every(value => safeMetadata(value) && !value.includes("/")) || !m.leftOut.every(safeMetadata)) return "invalid redaction path";
   if (!c.skills.every(safeName) || !c.agents.every(name => safeName(name) && AGENT_FILE.test(name + ".md"))) return "invalid skill or agent name";
   const unique = (names: string[]): boolean => new Set(names.map(name => name.toLowerCase())).size === names.length;
   if (![c.skills, c.agents, c.mcpServers, c.providers, c.personas].every(unique)) return "duplicate contents identity";

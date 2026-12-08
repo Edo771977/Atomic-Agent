@@ -125,6 +125,8 @@ export const externalCriticalFiles = [
   'src/approval/pending-grant-context.test.ts',
   'src/approval/persona-consent-native.test.ts',
   'src/approval/persona-consent.test.ts',
+  // Persona host: inert OS identity fixtures, whole-file on Windows.
+  'src/tui/persona-consent-host.test.ts',
   'src/channels/telegram/approval-bridge.test.ts',
   'src/channels/telegram/approval-bridge-question.test.ts',
   'src/channels/telegram/approval-bridge-grants.test.ts',
@@ -528,6 +530,7 @@ export const supplementalFiles = [
   'src/agent/progress/test-command-key.test.ts',
   'src/import/handoff/handoff-source.test.ts',
   'scripts/run-windows-core-tests.test.ts',
+  'scripts/upstream-census.test.ts',
   'scripts/upstream-import-status.test.ts',
   'scripts/w51b-review-parity-doc.test.ts',
   'scripts/e2e-artifacts.test.ts',
@@ -535,6 +538,8 @@ export const supplementalFiles = [
   'scripts/self-host-fork.test.ts',
   'scripts/contributor-forms.test.ts',
   'src/analytics/analytics-surface.test.ts',
+  // Setup redaction follow-up, whole-file portable regression.
+  'src/setup-share/setup-sharing-followups.test.ts',
   'src/tasks/task-store-open-failure.test.ts',
   'src/tasks/task-store.test.ts',
   'src/tasks/task-board.test.ts',
