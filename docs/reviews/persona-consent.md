@@ -157,7 +157,11 @@ Riferimenti immutabili verificati tramite tag GitHub e contenuto per commit: uti
 
 ## Decisione del proprietario, 8 dicembre 2026
 
-Il proprietario ha scelto di progettare l'opzione (c), con il processo nativo desktop Tauri come primo candidato. È **solo un progetto**, non una garanzia implementata. La finestra nativa e il runtime che conserva ricevute e chiavi devono essere isolati dai richiedenti. Una finestra Rust separata dal renderer non costituisce da sola quel confine. In assenza di tutte le precondizioni seguenti, nessun consumer viene attivato.
+> **Stato: congelato (decisione del proprietario 8/12/2026)**
+>
+> Restano spente le integrazioni previste dal progetto: #1624 (consenti sempre), #1671 (segreti via API/CLI), #1576 (fallback), ripristino memoria e import fatti (#1642, #1661, #1670, #1708), #1877 e #2072. Il progetto seguente resta soltanto un riferimento: broker, confinamento Windows e aggiornamenti firmati non si costruiscono. Le quattro domande restano sospese; si riapre solo se cambia il bisogno, con una nuova decisione del proprietario. Nessun consumer viene attivato.
+
+Prima del congelamento il proprietario aveva scelto di progettare l'opzione (c), con il processo nativo desktop Tauri come primo candidato. È **solo un progetto**, non una garanzia implementata. La finestra nativa e il runtime che conserva ricevute e chiavi devono essere isolati dai richiedenti. Una finestra Rust separata dal renderer non costituisce da sola quel confine. In assenza di tutte le precondizioni seguenti, nessun consumer viene attivato.
 
 «Senza desktop» significa che manca l'istanza nativa attestata e il suo canale privato: CLI, TUI standalone, serve e headless rifiutano il consenso desktop. Il vecchio gate console resta codice distinto e dormiente, con i limiti A1/A4; la sua presenza non abilita consumer né costituisce un fallback del desktop.
 
@@ -176,7 +180,7 @@ Per **ogni consumer**, prima dell'attivazione, provare che l'archivio autoritati
 
 Un journal firmato/autenticato deve coprire contenuto, consumer, progetto, versione, politica e provenienza, e rifiutare cancellazione, troncamento e rollback senza ricadere su default permissivi. La radice di fiducia e l'ultimo contatore valido non possono stare negli stessi file scrivibili dai figli. Blob modificabili nel workspace possono essere input o copie non fidate, mai l'archivio autoritativo. Autenticità non garantisce riservatezza o disponibilità: i segreti richiedono anche protezione delle letture. Chiave esportabile dal runtime o firma prodotta su richiesta del delegato non risolvono il problema.
 
-La state dir da sola e i permessi 0600 non bastano. Il sandbox obbligatorio sarebbe una **nuova condizione di prodotto**, con costo di compatibilità per toolchain e MCP; non si importa né si riapre il sandbox MCP B6b escluso da #475 in questa PR. Se quella copertura resta esclusa e nessun broker separato è approvato, i consumer incompatibili restano indisponibili. Questa è la prima decisione da chiedere al proprietario.
+La state dir da sola e i permessi 0600 non bastano. Il sandbox obbligatorio sarebbe una **nuova condizione di prodotto**, con costo di compatibilità per toolchain e MCP; non si importa né si riapre il sandbox MCP B6b escluso da #475 in questa PR. Se quella copertura resta esclusa e nessun broker separato è approvato, i consumer incompatibili restano indisponibili. Questa era la prima decisione da chiedere al proprietario; dal congelamento resta sospesa e non autorizza lavori.
 
 ### Chi può richiedere una conferma
 
@@ -264,7 +268,9 @@ Queste sono **prove da progettare ed eseguire in seguito**, non risultati nativi
 
 Le fixture IPC coprono il protocollo, non il riconoscimento del gesto né il confinamento OS distribuito. Le prove native interattive e quelle di filesystem/processo sono prerequisiti separati. Anche dopo superamento, attivare un solo consumer per wave, con i suoi test al punto di effetto; nessuna attivazione generica tramite enabled. Le esclusioni #475 restano in vigore.
 
-### Domande per il proprietario
+### Domande per il proprietario — sospese
+
+Il congelamento sospende tutte e quattro le domande: non richiedono una risposta ora e non autorizzano lavoro. Restano come riferimento solo per una futura riapertura se cambia il bisogno.
 
 1. **Archivi (priorità principale):** accetti un profilo obbligatorio che isoli tutti i richiedenti e gli archivi, oppure un broker/identità separata con stato autenticato e runtime protetto? Se la protezione non è realizzabile per #1624, segreti, fallback o memoria, confermi di mantenerne indisponibile il consumer? La sola finestra desktop non li sblocca; #1624 non è ancora un primo consumer pronto.
 2. **Windows:** quale costo accetti fra confinamento dei figli (AppContainer/token/IL con tutte le prove), broker separato e rinuncia al consenso nativo? Nessuna alternativa è già implementata; un secondo dispositivo richiede comunque protezione di runtime e archivi.
