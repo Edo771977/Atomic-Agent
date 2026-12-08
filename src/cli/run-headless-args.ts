@@ -20,6 +20,7 @@ export interface RunHeadlessArgs {
   /** Positional words: one turn with this message, stdin is not read as messages. */
   prompt: string | null;
   promptFile: string | null;
+  stdinContext: boolean;
   force: boolean;
   ephemeral: boolean;
   allowedTools: string[];
@@ -35,6 +36,7 @@ export function emptyHeadlessArgs(): RunHeadlessArgs {
     outputLastMessage: null,
     prompt: null,
     promptFile: null,
+    stdinContext: false,
     force: false,
     ephemeral: false,
     allowedTools: [],
@@ -73,6 +75,9 @@ export function readHeadlessFlag(
       if (list.length > 128) return { error: "too many tool patterns" };
       return i + 1;
     }
+    case "--stdin-context":
+      acc.stdinContext = true;
+      return i;
     case "--ephemeral":
       acc.ephemeral = true;
       return i;
@@ -140,10 +145,11 @@ export function headlessArgsConflict(
   acc: RunHeadlessArgs,
   incognito: boolean,
 ): string | null {
+  if (acc.stdinContext && (acc.prompt === null || acc.promptFile !== null)) return "--stdin-context requires a prompt argument and cannot be combined with --prompt-file";
   if (acc.force && acc.outputLastMessage === null) return "--force needs --output-last-message";
   if (acc.promptFile !== null && acc.prompt !== null) return "--prompt-file cannot be combined with a prompt argument";
   if (acc.resume !== null && incognito) {
-    return "--incognito starts a new chat, so it cannot run with --resume or --continue";
+    return `${acc.ephemeral ? "--ephemeral" : "--incognito"} starts a new chat, so it cannot run with --resume or --continue`;
   }
   if (acc.prompt !== null && acc.prompt.trim().length === 0) {
     return "the prompt argument is empty";

@@ -24,14 +24,28 @@ export function readRunPromptFile(path: string): string {
   } finally { closeSync(fd); }
 }
 
-export async function readRunPromptStdin(input: AsyncIterable<string | Uint8Array>): Promise<string> {
+async function readStdinBytes(input: AsyncIterable<string | Uint8Array>, limit: number, oversized: () => Error): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let bytes = 0;
   for await (const chunk of input) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     bytes += buffer.length;
-    if (bytes > MAX_RUN_PROMPT_BYTES) throw tooLarge();
+    if (bytes > limit) throw oversized();
     chunks.push(buffer);
   }
-  return Buffer.concat(chunks, bytes).toString("utf8");
+  return Buffer.concat(chunks, bytes);
+}
+
+export async function readRunPromptStdin(input: AsyncIterable<string | Uint8Array>): Promise<string> {
+  return (await readStdinBytes(input, MAX_RUN_PROMPT_BYTES, tooLarge)).toString("utf8");
+}
+
+/** Context is explicit, bounded and text-only; it never shares approval input. */
+export async function readRunStdinContext(input: AsyncIterable<string | Uint8Array>): Promise<string> {
+  const bytes = await readStdinBytes(input, 64 * 1024, () => new Error("stdin context exceeds the 64 KiB (65536 bytes) limit"));
+  let text: string;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { throw new Error("stdin context must be valid UTF-8 text, not binary input"); }
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\ufffd]/u.test(text)) throw new Error("stdin context contains NUL, binary or control characters");
+  return text;
 }
