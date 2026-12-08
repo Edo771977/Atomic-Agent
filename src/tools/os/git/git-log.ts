@@ -79,6 +79,7 @@ export const osGitLogTool: ToolDefinition = {
         status: "ok",
         output: human,
         details: {
+          truncated: result.truncated,
           count: entries.length,
           entries,
           revisionRange: revisionRange ?? null,

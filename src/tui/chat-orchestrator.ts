@@ -129,6 +129,7 @@ import {
 import { turnsToMessages } from "./chat/turns-to-messages.js";
 import { formatSessionFusionNotice } from "./fusion-resume-notice.js";
 import { projectResumeLine } from "./project/project-card-lines.js";
+import { literalRuntimeMessage } from "../mentions/mention-block.js";
 import { projectContinueMessage } from "../session/project-continue.js";
 import { withProject, type ProjectDecision } from "../session/session-project.js";
 import { projectLessonPanel, type ProjectLessonChoice } from "../session/project-lesson-operations.js";
@@ -273,6 +274,9 @@ export const INCOGNITO_CLOSED_NOTICE =
 const INCOGNITO_CLOSE_FAILED_NOTICE =
   "could not delete the incognito chat — retry deletion or restart to retry cleanup";
 
+type QueuedInput = string | { runtimeText: string };
+const inputText = (input: QueuedInput): string => typeof input === "string" ? input : input.runtimeText;
+
 /**
  * Owns the single live chat session. Each call to `sendMessage` queues a
  * macro-turn through `runtime.runTurn`; only one turn is in flight at any
@@ -301,7 +305,7 @@ export class ChatOrchestrator {
   private pendingUpdateVersion: string | null = null;
   /** ATO-1125: what the release policy says about the running version. */
   private requiredUpdate: RequiredUpdate = null;
-  private readonly queue: string[] = [];
+  private readonly queue: QueuedInput[] = [];
   private readonly pendingCompactions = new Set<string>();
   /**
    * The running `/enhance`, if any. One at a time (a second would race
@@ -861,7 +865,7 @@ export class ChatOrchestrator {
     this.session = withProject(this.session, outcome.project);
     if (decision.verdict === "cancel") this.notify("project cancelled");
     const next = projectContinueMessage(outcome.view, decision);
-    if (next !== null) this.sendMessage(next);
+    if (next !== null) this.sendMessage({ runtimeText: next });
   }
 
   /**
@@ -1562,7 +1566,7 @@ export class ChatOrchestrator {
       });
     }
     if (!this.currentController) {
-      const dropped = [...this.queue];
+      const dropped = this.queue.map(inputText);
       if (dropped.length) {
         this.clearQueue();
         notices.push({ text: formatDroppedQueueOnSwitchNotice(dropped) });
@@ -1575,7 +1579,7 @@ export class ChatOrchestrator {
     // — its end-of-turn cleanup keys on that, and a switch-back while it
     // unwinds re-attaches it — but nothing claims it is still working.
     const stopping = this.currentController.signal.aborted;
-    const dropped = [...this.queue];
+    const dropped = this.queue.map(inputText);
     if (dropped.length > 0) {
       this.queue.length = 0;
       this.droppedWhileFull = 0;
@@ -1801,7 +1805,8 @@ export class ChatOrchestrator {
     void this.runOneTurn(text, false, scope);
   }
 
-  sendMessage(text: string): void {
+  sendMessage(input: QueuedInput): void {
+    const text = inputText(input);
     // Sending is the person's answer to the draft; a rewrite landing in
     // the composer after it would be noise.
     this.cancelPromptEnhance();
@@ -1830,12 +1835,12 @@ export class ChatOrchestrator {
         return;
       }
       this.droppedWhileFull = 0;
-      this.queue.push(text);
+      this.queue.push(input);
       this.emitQueue();
       return;
     }
     if (this.holdForDirectorPick(text)) return;
-    void this.runOneTurn(text);
+    void this.runOneTurn(input);
   }
 
   /**
@@ -1942,7 +1947,7 @@ export class ChatOrchestrator {
     // Even an empty queue can carry a stale steer watermark.
     this.steeredAhead = 0;
     if (this.queue.length === 0) return;
-    const dropped = [...this.queue];
+    const dropped = this.queue.map(inputText);
     this.queue.length = 0;
     this.emitQueue();
     if (this.session) this.releaseDroppedResumes(this.session.id, dropped);
@@ -1956,7 +1961,7 @@ export class ChatOrchestrator {
    */
   moveQueued(from: number, to: number, expected: QueueSnapshot): boolean {
     if (expected.sessionId !== this.session?.id || expected.queued.length !== this.queue.length ||
-        expected.queued.some((text, index) => text !== this.queue[index])) return false;
+        expected.queued.some((text, index) => text !== inputText(this.queue[index]!))) return false;
     const ahead = moveQueuedMessage(this.queue, from, to, this.steeredAhead);
     if (ahead === null) return false;
     this.steeredAhead = ahead;
@@ -2221,7 +2226,7 @@ export class ChatOrchestrator {
    * the reducer — the exact drift this design removed.
    */
   private emitQueue(): void {
-    this.bus.emit({ type: "queue_changed", queued: [...this.queue] });
+    this.bus.emit({ type: "queue_changed", queued: this.queue.map(inputText) });
   }
 
   /**
@@ -2271,11 +2276,12 @@ export class ChatOrchestrator {
 
   private readonly waitingModelMessages = new Map<string, string>();
 
-  private async runOneTurn(text: string, fromQueue = false, reviewed?: ReviewedTurn): Promise<void> {
+  private async runOneTurn(input: QueuedInput, fromQueue = false, reviewed?: ReviewedTurn): Promise<void> {
+    const text = inputText(input);
     // A queued message drained mid route change (a model start resumes the
     // queue) goes back to the head of the queue; the editor may hold a draft.
     if (fromQueue && this.composerRoutePending) {
-      this.queue.unshift(text);
+      this.queue.unshift(input);
       this.emitQueue();
       return;
     }
@@ -2413,6 +2419,7 @@ export class ChatOrchestrator {
           : { reasoningOverride: this.reasoningOverride }),
         signal: controller.signal,
         origin: "tui",
+        ...(typeof input !== "string" ? { userMessageOrigin: "runtime" as const } : {}),
         // The operator is at the chat: a model that runs out of memory
         // is restarted only after they answer (ATO-334).
         interactive: true,
@@ -2752,7 +2759,7 @@ export class ChatOrchestrator {
   abortCurrentTurn(): void {
     this.cancelPromptEnhance();
     if (this.session) this.runtime.cancelSessionCompaction?.(this.session.id);
-    const dropped = [...this.queue];
+    const dropped = this.queue.map(inputText);
     if (dropped.length > 0) {
       this.queue.length = 0;
       this.droppedWhileFull = 0;
@@ -2785,7 +2792,7 @@ export class ChatOrchestrator {
         this.session = next;
         this.runtime.sessionStore.save(next);
       },
-      send: (text) => this.sendMessage(text),
+      send: (text) => this.sendMessage({ runtimeText: literalRuntimeMessage(text) }),
       say: (text) => this.bus.emit({ type: "system_message", text }),
       show: (goal) => this.showGoal(goal),
       defaultMaxTokens: getConfig().agent.goal?.maxTokens ?? 0,
