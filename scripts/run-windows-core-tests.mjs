@@ -18,6 +18,7 @@ export const externalCriticalFiles = [
   'src/llm/llama-core-record-security.test.ts',
   'src/local-llm/core/core-moe-load.test.ts',
   'src/logbook/logbook-preferences.test.ts',
+  'src/logbook/logbook-reader.test.ts',
   'src/logbook/logbook-settings.test.ts',
   'src/local-llm/server/cpu-moe.test.ts',
   'src/config/local-models/cpu-moe-config.test.ts',

@@ -57,10 +57,11 @@ describe("state credential files (ATO-2496)", () => {
     expect(new Set(secrets).size).toBe(secrets.length);
   });
 
-  it("pins the sign-in folders against their owners, as directory entries", () => {
+  it("pins private state folders against their owners, as directory entries", () => {
     const dirs = getStateSecretDirectories(stateDir);
     expect(dirs).toEqual([
       join(stateDir, "auth") + sep,
+      join(stateDir, "logbook") + sep,
       join(stateDir, MCP_OAUTH_DIR) + sep,
       // Reserved even when the channel is absent.
       join(stateDir, "whatsapp-auth") + sep,
@@ -70,7 +71,7 @@ describe("state credential files (ATO-2496)", () => {
       expect(getTrustConfigPaths(paths)).toContain(dir);
       expect(getStateSecretPaths(paths)).toContain(dir);
     }
-    expect(mcpOAuthFilePath(stateDir, "github").startsWith(dirs[1]!)).toBe(true);
+    expect(mcpOAuthFilePath(stateDir, "github").startsWith(join(stateDir, MCP_OAUTH_DIR) + sep)).toBe(true);
   });
 
   it("asks trust_config for a write to http-tokens.json, not a plain home write", async () => {
