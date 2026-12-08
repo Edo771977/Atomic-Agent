@@ -141,3 +141,13 @@ it("refuses a hard link to a file in a different root", async () => {
   linkSync(join(outside, "file"), join(root, "link"));
   expect(await expand("@link")).not.toContain("OUTSIDE_CONTENT");
 });
+
+it("masks sensitive palette names in a single batch", async () => {
+  writeFileSync(join(root, "OPAQUE_PRIVATE_SECRET.txt"), "");
+  writeFileSync(join(root, "public.txt"), "");
+  const mask = vi.fn((names: string) => names.replaceAll("OPAQUE_PRIVATE_SECRET", "masked"));
+  const names = await make({ mask }).inventory(root, new AbortController().signal);
+  expect(names).toContain("masked.txt");
+  expect(names).toContain("public.txt");
+  expect(mask).toHaveBeenCalledTimes(1);
+});

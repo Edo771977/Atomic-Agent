@@ -111,14 +111,20 @@ export function createScopedMentions(options: ScopedMentionOptions) {
           else files.add(fold(canonical(resolve(path))));
         }
         const visible: string[] = [];
+        let batch: string[] = [];
         for (let n = 0; n < names.length; n++) {
-          if (n % 256 === 0) await new Promise<void>(done => setImmediate(done));
+          if (n % 256 === 0) {
+            if (batch.length) visible.push(...options.mask(batch.join("\n")).split("\n"));
+            batch = [];
+            await new Promise<void>(done => setImmediate(done));
+          }
           if (signal.aborted) return [];
           const name = names[n]!;
           const path = resolve(root, name);
           if (!isAbsolute(name) && inside(root, path) && !files.has(fold(path)) &&
-              !folders.some(folder => inside(folder, path))) visible.push(name);
+              !folders.some(folder => inside(folder, path))) batch.push(name);
         }
+        if (batch.length) visible.push(...options.mask(batch.join("\n")).split("\n"));
         return visible;
       } catch { return []; }
     },
