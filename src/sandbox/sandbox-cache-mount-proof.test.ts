@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { nativeShortPath } from "../../test/helpers/windows-short-path.js";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
@@ -32,7 +32,7 @@ it("Seatbelt write policy is a deny plus parameterized workspace/temp grants, wi
 });
 it.runIf(process.platform==="win32")("Windows policy accepts a normal linked project through native 8.3 spellings [requires Windows host]",()=>{
   const alias=join(base,"project alias");symlinkSync(work,alias,"junction");
-  const short=execFileSync("C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe",["-NoProfile","-NonInteractive","-Command",`$f=New-Object -ComObject Scripting.FileSystemObject; $f.GetFolder('${alias.replaceAll("'","''")}').ShortPath`],{encoding:"utf8"}).trim();
+  const short=nativeShortPath(alias);
   expect(short).toMatch(/~/);expect(buildOsSandboxPolicy({workspaceRoots:[short],home,tmp:scratch,network:false}).workspaceRoots).toEqual([work]);
 });
 const linuxSkip = process.platform !== "linux" ? "requires Linux host"
