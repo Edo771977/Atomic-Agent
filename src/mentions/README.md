@@ -16,3 +16,6 @@ Incognito dispatch disables tool-output spills. Retries rescan only the typed pr
 [Block formatting](mention-block.ts) is shared with the TUI. New user turns retain their typed-only namedPathsText; legacy rendered blocks are also stripped when deriving read roots. Grounding personal names strips source blocks in live and stored chat lines. Source text cannot widen roots or vouch for a personal claim.
 
 Checks: mentions, runtime-mentions, mention-input-order, TUI file mentions, read-scope-roots, name-grounding, conversation-turn, relevant Git/web guards, prompt and Windows gate tests; lint/imports/test types/docs.
+
+
+[Message origin inventory](../runtime/docs/message-origins.md) lists runtime, goal, project, scheduler, retry and slash-generated inputs. A reviewed command retains its sealed JSON bytes and is marked runtime; skill/plugin and goal slash text literalize introducers. The AST guard fails for new unreviewed message sites and changed origin conditions. This follow-up adds no capture, LSP tool, file index or persona consumer.
