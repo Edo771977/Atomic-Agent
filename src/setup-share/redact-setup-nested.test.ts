@@ -43,7 +43,7 @@ it.each(["../private","bad.name","a".repeat(49)])("rejects invalid persona names
 
 it("blanks pat bearer password operands and short authorization tokens", () => {
  const args=["--pat","tiny-pat","--bearer=short-bearer","--password","short-pass","-p","short-p","-H","Authorization: Bearer abc","Authorization:","Bearer","short-split"];
- const r=buildShareableConfig({mcp:{servers:[{name:"a",transport:{kind:"stdio",command:"test",args}}]}});
+ const r=buildShareableConfig({mcp:{servers:[{name:"a",transport:{kind:"stdio",command:"mysql",args}}]}});
  const clean=(r.config.mcp as {servers:{transport:{args:string[]}}[]}).servers[0]!.transport.args;
  expect(clean).toEqual(["--pat","","--bearer=","--password","","-p","","-H","","Authorization:","Bearer",""]);
 });
