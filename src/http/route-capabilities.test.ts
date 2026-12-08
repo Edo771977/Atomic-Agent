@@ -61,6 +61,7 @@ describe("GET /api/capabilities", () => {
     expect(body.agent.approvalDecisions).toEqual([
       "allow-once",
       "allow-in-chat",
+      "allow-for-turn",
       "allow-always",
       "deny",
     ]);

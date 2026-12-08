@@ -7,6 +7,7 @@ import {
   type ApprovalRequest,
 } from "../../../approval/approval-gate.js";
 import { buildOsFsWriteTool } from "./fs-write.js";
+import { buildOsFsPatchTool } from "./fs-patch.js";
 
 /**
  * `[e]` on the approval prompt: the operator moves a write somewhere
@@ -24,6 +25,29 @@ describe("os.fs.write retarget", () => {
 
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
+  });
+  it.each(["create", "append"])("passes every %s target into the turn grant", async mode => {
+    let prompts = 0;
+    const gate = new ApprovalGate({ level: 1, emit: r => { prompts++; gate.resolve({ approvalId: r.approvalId, approved: true, grant: "turn" }); } });
+    const close = gate.turnWrites.begin("s1", dir);
+    try {
+      const tool = buildOsFsWriteTool({ approvals: gate, approvalRequired: true });
+      if (mode === "append") await writeFile(join(dir, "first.txt"), "first");
+      await tool.run({ path: "first.txt", content: "one", mode }, ctx());
+      expect(gate.turnWrites.covers({ sessionId: "s1", tool: "os.fs.write", category: "fs_write_workspace", workdir: dir, targetPaths: [join(dir, "first.txt")] })).toBe(true);
+      await tool.run({ path: "second.txt", content: "two", mode: "create" }, ctx());
+      expect(prompts).toBe(1);
+    } finally { close(); }
+  });
+  it("passes patch targets into the turn grant", async () => {
+    const gate = new ApprovalGate({ level: 1, emit: r => gate.resolve({ approvalId: r.approvalId, approved: true, grant: "turn" }) });
+    const close = gate.turnWrites.begin("s1", dir);
+    try {
+      const tool = buildOsFsPatchTool({ approvals: gate, approvalRequired: true });
+      await tool.run({ patch: "*** Begin Patch\n*** Add File: nested/new file.txt\n+hello\n*** End Patch", apply: true }, ctx());
+      expect(gate.turnWrites.covers({ sessionId: "s1", tool: "os.fs.patch", category: "fs_write_workspace", workdir: dir, targetPaths: [join(dir, "nested", "new file.txt")] })).toBe(true);
+      expect(await readFile(join(dir, "nested", "new file.txt"), "utf8")).toContain("hello");
+    } finally { close(); }
   });
 
   function ctx() {

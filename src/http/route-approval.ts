@@ -33,6 +33,7 @@ interface ResolveBody {
 export const APPROVAL_DECISIONS = [
   "allow-once",
   "allow-in-chat",
+  "allow-for-turn",
   "allow-always",
   "deny",
 ] as const;
@@ -40,7 +41,7 @@ export const APPROVAL_DECISIONS = [
 type ParsedDecision = {
   approved: boolean;
   /** `shape` for allow-in-chat, `always` for allow-always. */
-  grant?: "shape" | "always";
+  grant?: "shape" | "always" | "turn";
 };
 
 /**
@@ -51,7 +52,7 @@ type ParsedDecision = {
  */
 export function approvalEventPayload(
   request: ApprovalRequest,
-  gate: Pick<ApprovalGate, "canGrantAlways">,
+  gate: Pick<ApprovalGate, "canGrantAlways"> & Partial<Pick<ApprovalGate, "canGrantTurn">>,
 ): ApprovalRequest & { canAlways: boolean; alwaysLabel?: string } {
   const canAlways = gate.canGrantAlways(request);
   return {
@@ -62,6 +63,7 @@ export function approvalEventPayload(
       ...((request.steeredByTokens ?? []).map(name => `steer dal token ${name}`)),
     ].join(" · "),
     canAlways,
+    canTurn: gate.canGrantTurn?.(request) ?? false,
     ...(canAlways ? { alwaysLabel: describeAlwaysRule(request) } : {}),
   };
 }
@@ -108,7 +110,7 @@ export function createResolveApprovalHandler(): HttpHandler {
         res,
         400,
         openaiError(
-          "decision must be one of allow-once|allow-in-chat|allow-always|deny|approve|reject",
+          "decision must be one of allow-once|allow-in-chat|allow-for-turn|allow-always|deny|approve|reject",
         ),
       );
       return;
@@ -142,6 +144,9 @@ export function createResolveApprovalHandler(): HttpHandler {
       }
     }
     const inChat = grant === "shape";
+    if (grant === "turn" && pending !== null && !ctx.runtime.approvals.canGrantTurn(pending)) {
+      sendError(res, 400, openaiError("allow-for-turn is unavailable for this request; answer allow-once or deny")); return;
+    }
     if (grant === "always") {
       const request = ctx.runtime.approvals.pendingRequest(approvalId);
       if (request !== null && !ctx.runtime.approvals.canGrantAlways(request)) {
@@ -188,6 +193,7 @@ export function createResolveApprovalHandler(): HttpHandler {
       approvalId,
       approved,
       ...(inChat ? { grant: "chat" } : {}),
+      ...(grant === "turn" ? { grant: "turn" } : {}),
       ...(grant === "always" ? { grant: "always", rule } : {}),
     });
   };
@@ -199,6 +205,7 @@ function parseDecision(raw: unknown): ParsedDecision | null {
   if (normalised === "allow-once" || normalised === "approve")
     return { approved: true };
   if (normalised === "allow-in-chat") return { approved: true, grant: "shape" };
+  if (normalised === "allow-for-turn") return { approved: true, grant: "turn" };
   if (normalised === "allow-always") return { approved: true, grant: "always" };
   if (normalised === "deny" || normalised === "reject")
     return { approved: false };

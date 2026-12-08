@@ -1,4 +1,4 @@
-import { TurnWriteGrants } from "./turn-write-grants.js";
+import { TurnWriteGrants, isTurnWriteTool, canonicalTurnWritePath } from "./turn-write-grants.js";
 import { approvalActors } from "./approval-actors.js";
 import { FanoutScopeRegistry, isInside } from "./fanout-scope.js";
 import { ReadScopeGrants } from "./read-scope-grants.js";
@@ -56,6 +56,8 @@ import {
 import type { UserQuestion, UserQuestionAnswer } from "./user-question.js";
 
 export interface ApprovalRequest {
+  /** Host-owned offer only; the gate rechecks the live turn when resolved. */
+  canTurn?: boolean;
   requestedByToken?: string;
   steeredByTokens?: string[];
   approvalId: string;
@@ -129,11 +131,10 @@ export interface ApprovalRequest {
    */
   redirectablePath?: string;
   /**
-   * Absolute paths of the files this call would replace, move or remove
-   * as a whole, when the tool can name them. A file tool sets them only
-   * for a whole-file action: `os.fs.write` replacing a file, `os.fs.trash`,
-   * `os.fs.restore` — an edit or a patch changes part of a file and names
-   * none. A shell command names the files its line writes, redirects
+   * Absolute files this call changes, when the tool can name them.
+   * Writes name create/append/replace targets, patches name every target;
+   * these also bind the workspace turn grant. A shell command names the
+   * files its line writes, redirects
    * into, moves, copies onto or removes (`shellWriteTargets`). Read only
    * by the gate's same-turn rule (`declinedInTurn`): once the user has
    * pressed Deny on a whole-file call, a shell command or another call of
@@ -419,6 +420,9 @@ interface PendingEntry {
  */
 export class ApprovalGate {
   readonly turnWrites = new TurnWriteGrants();
+  canGrantTurn(request: ApprovalRequest): boolean {
+    return this.policiesBySession.get(request.sessionId)?.onPrompt !== "refuse" && this.turnWrites.canGrant(request);
+  }
   private readonly turnWriteDecisions = new WeakMap<ApprovalDecision, () => boolean>();
   isDecisionCurrent(decision: ApprovalDecision): boolean { return this.turnWriteDecisions.get(decision)?.() ?? true; }
   private readonly pending = new Map<string, PendingEntry>();
@@ -830,6 +834,7 @@ export class ApprovalGate {
     const request: ApprovalRequest = {
       ...params,
       ...(params.targetPaths ? { targetPaths: [...params.targetPaths] } : {}),
+      ...(params.commandArgv ? { commandArgv: [...params.commandArgv] } : {}),
       ...(sameTurn?.requestedByToken ? { requestedByToken: sameTurn.requestedByToken } : {}),
       ...(sameTurn?.steeredByTokens.size ? { steeredByTokens: [...sameTurn.steeredByTokens] } : {}),
       approvalId,
@@ -952,6 +957,7 @@ export class ApprovalGate {
         return;
       }
       signal?.addEventListener("abort", onAbort, { once: true });
+      request.canTurn = this.canGrantTurn(request);
       this.emitter(request);
       // After the emitter: a host that answers synchronously has already
       // closed it, and an observer must not start a timer for it.
@@ -1279,10 +1285,10 @@ export class ApprovalGate {
     if (targets.length === 0) return null;
     for (const declined of this.declinedRecords(query.sessionId, store)) {
       for (const target of targets) {
-        const tool = declined.targets.get(target);
+        const tool = declined.targets.get(targetKey(target));
         if (
           tool !== undefined &&
-          (isShellCommandCategory(query.category) || tool === query.tool)
+          (isShellCommandCategory(query.category) || tool === query.tool || (isTurnWriteTool(tool) && isTurnWriteTool(query.tool)))
         ) {
           return `${tool} on ${target} (this call would change that file too)`;
         }
@@ -1310,13 +1316,11 @@ export class ApprovalGate {
   }
 
   /**
-   * Remember a bare Deny, for `declinedInTurn`. A typed reply is left
-   * out: its words reach the model as a steer the loop only drains at
-   * the next step, and "yes, go ahead" or "put it in ~/Documents" can
-   * make the very next call the thing the user asked for.
+   * Remember every person's Deny, including one carrying a reason.
+   * A separately queued human reply clears it when actually applied as
+   * steering; a reason on the denial alone cannot reopen the action.
    */
-  private recordDeclined(request: ApprovalRequest, reason?: string, store = this.declinedBySession): void {
-    if (store === this.declinedBySession && (reason?.trim() ?? "") !== "") return;
+  private recordDeclined(request: ApprovalRequest, _reason?: string, store = this.declinedBySession): void {
     let declined = store.get(request.sessionId);
     if (declined === undefined) {
       declined = { calls: new Set(), targets: new Map() };
@@ -1325,7 +1329,7 @@ export class ApprovalGate {
     declined.calls.add(callKey(request));
     if (isShellCommandCategory(request.category)) return;
     for (const target of normaliseTargets(request.targetPaths)) {
-      declined.targets.set(target, request.tool);
+      declined.targets.set(targetKey(target), request.tool);
     }
   }
 
@@ -1430,6 +1434,9 @@ export class ApprovalGate {
   resolve(decision: ApprovalDecision): boolean {
     const entry = this.pending.get(decision.approvalId);
     if (!entry) return false;
+    if (decision.approved && decision.grant === "turn" && entry.request.canTurn && !this.canGrantTurn(entry.request)) {
+      decision = { ...decision, approved: false, grant: undefined, automatic: true, reason: "The offered turn grant is no longer available." };
+    }
     this.pending.delete(decision.approvalId);
     entry.detach();
     this.observePending((o) => o.closed(decision.approvalId));
@@ -1731,8 +1738,8 @@ function callKey(request: ApprovalRequest): string {
   return JSON.stringify([
     request.tool,
     request.category,
-    request.reason,
-    (request.preview ?? "").replace(/\s+/g, " ").trim(),
+    request.commandArgv?.length ? ["argv", ...request.commandArgv] : request.preview !== undefined
+      ? ["preview", request.preview.replace(/\s+/g, " ").trim()] : ["reason", request.reason],
     [...(request.affectedResources ?? [])].sort(),
     normaliseTargets(request.targetPaths).sort(),
   ]);
@@ -1741,5 +1748,14 @@ function callKey(request: ApprovalRequest): string {
 /** `targetPaths` resolved and de-duplicated (`..`, `.`, trailing `/`). */
 function normaliseTargets(paths: readonly string[] | undefined): string[] {
   if (paths === undefined) return [];
-  return [...new Set(paths.map((p) => resolvePath(p)))];
+  const targets: string[] = [];
+  for (const raw of paths) {
+    const path = resolvePath(raw); targets.push(path);
+    // Keep nominal and canonical identities. Do not introduce a remote SMB
+    // lookup while constructing a denial key for a host-supplied UNC name.
+    if (process.platform === "win32" && path.startsWith("\\\\")) continue;
+    try { targets.push(canonicalTurnWritePath(path)); } catch { /* nominal identity still applies */ }
+  }
+  return [...new Set(targets)];
 }
+const targetKey = (path: string): string => process.platform === "win32" ? path.toLowerCase() : path;

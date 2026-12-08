@@ -41,6 +41,10 @@ function frameOf(
 }
 
 describe("ApprovalModal", () => {
+  it("offers turn-only writes only when the host advertises them", () => {
+    expect(frameOf(request({ canTurn: true }))).toContain("workspace writes this turn");
+    expect(frameOf(request({ canTurn: false }))).not.toContain("workspace writes this turn");
+  });
   it("shows the outside-content warning on an ask_user question", () => {
     const question = { prompt: "Which one?", options: [{ label: "a" }, { label: "b" }], multiSelect: false, allowOther: false };
     const warned = frameOf(request({ tool: "ask_user", category: "user_question", question, riskNote: "read outside content this turn (a web page); careful" }));

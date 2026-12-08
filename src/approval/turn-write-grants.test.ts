@@ -1,4 +1,5 @@
 import { nativeShortPath } from "../../test/helpers/windows-short-path.js";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +13,70 @@ let base: string, root: string, file: string;
 beforeEach(()=>{base=realpathSync.native(mkdtempSync(join(tmpdir(),"turn write grant ")));root=join(base,"nested project");mkdirSync(root);file=join(root,"file with spaces.txt");writeFileSync(file,"ordinary input");});
 afterEach(()=>rmSync(base,{recursive:true,force:true}));
 const request=(path=file,sessionId="parent")=>({sessionId,tool:"os.fs.write",category:"fs_write_workspace" as const,reason:"Allow these workspace writes for this turn",workdir:root,targetPaths:[path]});
+it("keeps a Deny with typed reason declined until another human input", async () => {
+  let prompts = 0;
+  const gate = new ApprovalGate({ level: 1, emit: r => { prompts++; gate.resolve({ approvalId: r.approvalId, approved: prompts > 1, ...(prompts === 1 ? { reason: "No, do not change this file." } : {}) }); } });
+  expect((await gate.request(request())).approved).toBe(false);
+  expect((await gate.request(request())).approved).toBe(false); expect(prompts).toBe(1);
+  expect((await gate.request(request(join(root, "ordinary-other.txt")))).approved).toBe(true);
+  gate.forgetDeclined("parent"); expect((await gate.request(request())).approved).toBe(true);
+});
+it.runIf(process.platform === "win32")("accepts ordinary turn writes on a mapped non-C drive", async () => {
+  const drive = ["W:", "V:", "U:"].find(d => { try { realpathSync.native(d + "/"); return false; } catch { return true; } });
+  expect(drive).toBeDefined();
+  const subst = "C:/Windows/System32/subst.exe"; execFileSync(subst, [drive!, root], { windowsHide: true });
+  const f = fixture(); let close = () => {};
+  try {
+    close = f.gate.turnWrites.begin("parent", drive! + "/");
+    const r = { ...request(drive! + "/file with spaces.txt"), workdir: drive! + "/" };
+    expect((await f.gate.request(r)).approved).toBe(true);
+    expect(f.gate.turnWrites.covers({ ...r, targetPaths: [drive! + "/nested/new file.txt"] })).toBe(true);
+  } finally { close(); execFileSync(subst, [drive!, "/D"], { windowsHide: true }); }
+});
+it("keeps a denied file declined through a native symlink alias, accepting another file", async () => {
+  const alias = join(base, "denied alias"); symlinkSync(root, alias, process.platform === "win32" ? "junction" : "dir");
+  let prompts = 0;
+  const gate = new ApprovalGate({ level: 1, emit: r => { prompts++; gate.resolve({ approvalId: r.approvalId, approved: prompts > 1 }); } });
+  expect((await gate.request(request())).approved).toBe(false);
+  expect((await gate.request(request(join(alias, "file with spaces.txt")))).approved).toBe(false);
+  expect(prompts).toBe(1);
+  expect((await gate.request(request(join(alias, "another.txt")))).approved).toBe(true);
+});
+it.runIf(process.platform === "win32")("keeps a denied file declined through native 8.3 and case aliases", async () => {
+  const short = nativeShortPath(root); expect(short).toMatch(/~/);
+  let prompts = 0;
+  const gate = new ApprovalGate({ level: 1, emit: r => { prompts++; gate.resolve({ approvalId: r.approvalId, approved: prompts > 1 }); } });
+  expect((await gate.request(request())).approved).toBe(false);
+  expect((await gate.request(request(join(short.toUpperCase(), "FILE WITH SPACES.TXT")))).approved).toBe(false);
+  expect(prompts).toBe(1);
+  expect((await gate.request(request(join(short, "ordinary-new.txt")))).approved).toBe(true);
+});
+it("does not downgrade an expired offered turn grant into one-shot approval", async () => {
+  let close = () => {};
+  const gate = new ApprovalGate({ level: 1, emit: r => { expect(r.canTurn).toBe(true); close(); gate.resolve({ approvalId: r.approvalId, approved: true, grant: "turn" }); } });
+  close = gate.turnWrites.begin("parent", root);
+  expect((await gate.request(request())).approved).toBe(false);
+  expect(gate.turnWrites.covers(request())).toBe(false);
+});
+it("does not bypass a denied write by retrying through patch, accepting a different file", async () => {
+  let prompts = 0;
+  const gate = new ApprovalGate({ level: 1, emit: r => { prompts++; gate.resolve({ approvalId: r.approvalId, approved: prompts > 1 }); } });
+  expect((await gate.request(request())).approved).toBe(false);
+  expect((await gate.request({ ...request(), tool: "os.fs.patch", reason: "different route" })).approved).toBe(false);
+  expect(prompts).toBe(1);
+  expect((await gate.request({ ...request(join(root, "other.txt")), tool: "os.fs.patch" })).approved).toBe(true);
+});
+it.each([1,2,3,4,5] as const)("does not re-prompt a cosmetically changed denied command at level %i without person input", async level => {
+  let prompts = 0;
+  const gate = new ApprovalGate({ level, emit: r => { prompts++; gate.resolve({ approvalId: r.approvalId, approved: prompts > 1 }); } });
+  const cmd = { sessionId: "parent", tool: "os.shell.run", category: "shell" as const, reason: "first", preview: "fixed command", commandArgv: ["fixture", "one"], workdir: root };
+  expect((await gate.request(cmd, { requireExplicitDecision: true })).approved).toBe(false);
+  expect((await gate.request({ ...cmd, reason: "try again", preview: "cosmetic new wording" })).approved).toBe(false);
+  expect(prompts).toBe(1);
+  expect((await gate.request({ ...cmd, commandArgv: ["fixture", "different"], reason: "ordinary" }, { requireExplicitDecision: true })).approved).toBe(true);
+  gate.forgetDeclined("parent");
+  expect((await gate.request(cmd, { requireExplicitDecision: true })).approved).toBe(true);
+});
 function fixture(){let prompts=0;const gate=new ApprovalGate({level:1,emit:r=>{prompts++;gate.resolve({approvalId:r.approvalId,approved:prompts===1,...(prompts===1?{grant:"turn" as const}:{})});}});return{gate,prompts:()=>prompts};}
 async function granted(){const f=fixture();const controller=new AbortController();const close=f.gate.turnWrites.begin("parent",root,controller.signal);await f.gate.request(request(),{signal:controller.signal});return{...f,controller,close};}
 it("creates a turn-only write grant from an explicit pending decision, allowing ordinary nested paths",async()=>{

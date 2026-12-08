@@ -49,6 +49,20 @@ describe("sidecar approval payloads (ATO-1270)", () => {
       workdir: project,
     };
   }
+  it("offers and accepts only active workspace turn grants", async () => {
+    const close = gate.turnWrites.begin("s", project);
+    const params = { sessionId: "s", tool: "os.fs.write", category: "fs_write_workspace" as const, workdir: project, targetPaths: [join(project, "out.txt")], reason: "write" };
+    const result = gate.request(params), request = pending[0]!;
+    expect(approvalRequestPayload(request, gate)).toHaveProperty("canTurn", true);
+    expect(resolveApprovalResponse({ approvalId: request.approvalId, approved: true, grant: "turn" }, gate)).toBe(true);
+    expect((await result).approved).toBe(true);
+    expect((await gate.request({ ...params, targetPaths: [join(project, "next.txt")] })).approved).toBe(true);
+    close();
+    const after = gate.request(params), next = pending.at(-1)!;
+    expect(approvalRequestPayload(next, gate)).toHaveProperty("canTurn", false);
+    expect(() => responseGrant({ approvalId: next.approvalId, approved: true, grant: "turn" }, gate)).toThrow(/pending|grant/i);
+    gate.resolve({ approvalId: next.approvalId, approved: false }); await after;
+  });
 
   it("a shell request carries its shape and every grant it can take", () => {
     const request: ApprovalRequest = { approvalId: "a1", ...gitStatus() };
@@ -159,7 +173,7 @@ describe("sidecar approval payloads (ATO-1270)", () => {
       workdir: project,
     });
     const request = pending[0]!;
-    for (const grant of ["session", "shape", "always"] as const) {
+    for (const grant of ["session", "shape", "always", "turn"] as const) {
       expect(() =>
         resolveApprovalResponse({ approvalId: request.approvalId, approved: true, grant }, gate),
       ).toThrow(/still pending/);

@@ -182,7 +182,7 @@ export interface ApprovalResponsePayload {
    * the request's `canSession` / `canShape` / `canAlways` allows; any
    * other fails the request and the approval stays pending.
    */
-  grant?: "session" | "shape" | "always";
+  grant?: "session" | "shape" | "always" | "turn";
   /**
    * With `grant: "session"`, the site the host showed the grant for:
    * echo the request's `grantHost` (ATO-1474). The agent records the
@@ -257,6 +257,8 @@ export interface ApprovalRequestPayload {
    * reads as `false`.
    */
   canSession?: boolean;
+  /** Active workspace writes for this turn only; absent means unavailable. */
+  canTurn?: boolean;
   /**
    * When `canSession` and the session grant covers one site rather than
    * the whole category (ATO-1474): the host of a browser submit or
