@@ -8,7 +8,7 @@ describe("#2001 selection only narrows authority", () => {
     const result = buildRunToolFilter(["os.fs.*"], ["os.fs.write", "reply", "finish"]);
     expect(result).not.toHaveProperty("error");
     if ("error" in result) throw Error(result.error);
-    for (const [name, allowed] of [["os.fs.read", true], ["os.fs.write", false], ["os.shell.run", false], ["tool.view", false], ["reply", true], ["finish", true]] as const) {
+    for (const [name, allowed] of [["os.fs.read", true], ["os.fs.write", false], ["os.shell.run", false], ["tool.view", true], ["reply", true], ["finish", true]] as const) {
       expect(result.filter?.(name), name).toBe(allowed);
     }
   });
@@ -21,7 +21,7 @@ describe("#2001 selection only narrows authority", () => {
     const result = buildRunToolFilter(["Read"], []);
     if ("error" in result) throw Error(result.error);
     expect(result.filter?.("os.fs.read")).toBe(true);
-    expect(result.filter?.("tool.view")).toBe(false);
+    expect(result.filter?.("tool.view")).toBe(true);
     expect(result.filter?.("os.shell.run")).toBe(false);
   });
   it("intersects parent, profile and worker ceilings without restoring excluded tools", () => {
@@ -38,4 +38,11 @@ it.each(["--allowed-tools", "--disallowed-tools"])("bounds each entry and the co
   const acc = emptyHeadlessArgs();
   expect(readHeadlessFlag([flag, Array.from({ length: 128 }, (_, i) => `tool${i}`).join(",")], 0, acc)).toBe(1);
   expect(readHeadlessFlag([flag, "another"], 0, acc)).toHaveProperty("error");
+});
+
+it("keeps profile discovery tools visible even when explicitly denied", () => {
+  const result = buildRunToolFilter(["Read"], ["tool.*"]);
+  if ("error" in result) throw Error(result.error);
+  for (const name of ["tool.view", "tool.search", "reply", "finish"]) expect(result.filter?.(name), name).toBe(true);
+  expect(result.filter?.("os.fs.write")).toBe(false);
 });
