@@ -2419,7 +2419,7 @@ export class ChatOrchestrator {
           : { reasoningOverride: this.reasoningOverride }),
         signal: controller.signal,
         origin: "tui",
-        ...(typeof input !== "string" ? { userMessageOrigin: "runtime" as const } : {}),
+        ...(reviewed || typeof input !== "string" ? { userMessageOrigin: "runtime" as const } : {}),
         // The operator is at the chat: a model that runs out of memory
         // is restarted only after they answer (ATO-334).
         interactive: true,

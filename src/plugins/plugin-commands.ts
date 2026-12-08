@@ -171,14 +171,16 @@ export function shortCommandAliases(commands: readonly Pick<PluginCommand, "name
  * Re-reads the plugin state, so a command switched off after the palette
  * was drawn fails here instead of running.
  */
-export function renderPluginCommand(stateDir: string, name: string, args: string): string {
+export function renderPluginCommand(stateDir: string, name: string, args: string, templateText: (text: string) => string = text => text): string {
   const key = name.toLowerCase();
   for (const { record, bundle } of loadEnabledPlugins(stateDir).plugins) {
     for (const entry of bundle.commands) {
       if (`${bundle.name}:${entry.name.toLowerCase()}` !== key) continue;
       if (isPartDisabled(record, `command:${entry.name}`)) throw new Error(`plugin command /${key} is turned off`);
       const parsed = readCommandFile(entry.file);
-      return renderCommandTemplate(parsed.body, args, { root: bundle.root, data: pluginDataDir(stateDir, bundle.name) });
+      return renderCommandTemplate(templateText(parsed.body), args, {
+        root: templateText(bundle.root), data: templateText(pluginDataDir(stateDir, bundle.name)),
+      });
     }
   }
   throw new Error(`plugin command /${key} is not available; is its plugin enabled?`);

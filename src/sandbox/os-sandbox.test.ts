@@ -122,8 +122,8 @@ it.skipIf(process.platform !== "linux" || process.env.ATOMIC_AGENT_REQUIRE_BWRAP
     )}`);
     const preparation = warm.map(([policyMs, wrapMs]) => policyMs! + wrapMs!);
     const warmPreparationMs = median(preparation);
-    // Shared runners are normally around 100â€“250 ms and can drift above that.
-    // Leave scheduling headroom while catching the historical 10â€“19 s stalls.
+    // Shared runners are normally around 100–250 ms and can drift above that.
+    // Leave scheduling headroom while catching the historical 10–19 s stalls.
     const launchBudgetMs = 1_000;
     console.info(`Safe Mode warm preparation median: ${warmPreparationMs.toFixed(1)} ms`);
     expect(warmPreparationMs, `warm preparation in ms: ${format(preparation)}`).toBeLessThan(launchBudgetMs);
@@ -163,13 +163,25 @@ it("prepares the wrapper without caller-controlled native loader settings", () =
     DOCKER_HOST: "unix:///fixture/docker.sock",
     XDG_CACHE_HOME: "/fixture/cache",
   });
+  const cache = dirname(env.npm_config_cache!);
+  const repository = join(cache, "m2");
   expect(env).toEqual({
     PATH: "/usr/bin",
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_OPTIONAL_LOCKS: "0",
     TMPDIR: process.platform === "linux" ? "/tmp" : tmpdir(),
     XDG_CACHE_HOME: expect.stringContaining("atomic-agent-tool-cache-"),
-    npm_config_cache: join(env.XDG_CACHE_HOME!, "npm"),
+    npm_config_cache: join(cache, "npm"),
+    npm_config_devdir: join(cache, "node-gyp"),
+    npm_config_cache_dir: join(cache, "pnpm-cache"),
+    BUN_INSTALL_CACHE_DIR: join(cache, "bun"),
+    PIP_CACHE_DIR: join(cache, "pip"),
+    UV_CACHE_DIR: join(cache, "uv"),
+    GOMODCACHE: join(cache, "go-mod"),
+    GOCACHE: join(cache, "go-build"),
+    CARGO_HOME: join(cache, "cargo"),
+    GRADLE_USER_HOME: join(cache, "gradle"),
+    ...(/\s/.test(repository) ? {} : { MAVEN_OPTS: `-Dmaven.repo.local=${repository}` }),
   });
 });
 
@@ -349,9 +361,9 @@ describe("wrapWithOsSandbox", () => {
       const w = wrapWithOsSandbox("ls", [], p, { platform: "linux", bwrap: "/usr/bin/bwrap" });
       if (!w.ok) throw new Error(w.reason);
       const at = (path: string) => w.args.indexOf(path);
-      expect(w.args[at(join(home, ".netrc")) - 1]).toBe("/dev/null");
-      expect(w.args[at(join(home, ".netrc")) - 2]).toBe("--ro-bind");
-      expect(w.args[at(join(home, ".ssh")) - 1]).toBe("--tmpfs");
+      expect(w.args[at(join(p.home, ".netrc")) - 1]).toBe("/dev/null");
+      expect(w.args[at(join(p.home, ".netrc")) - 2]).toBe("--ro-bind");
+      expect(w.args[at(join(p.home, ".ssh")) - 1]).toBe("--tmpfs");
     } finally {
       rmSync(home, { recursive: true, force: true });
     }

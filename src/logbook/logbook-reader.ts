@@ -33,7 +33,6 @@ export function createLogbookReader(options: LogbookReadOptions) {
       if (equal(before, lstatSync(canonical))) return canonical;
     } catch { /* Missing or unverifiable state remains unavailable. */ }
   }
-  const state = canonicalState();
   const permissions = options.permissions ?? ownerOnlyPath;
   const privatePath = (path: string, directory: boolean): Stats => {
     const stat = lstatSync(path);
@@ -48,6 +47,7 @@ export function createLogbookReader(options: LogbookReadOptions) {
         if (options.memoryDisabled() !== false || signal?.aborted || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return unavailable();
         const date = new Date(day + "T00:00:00Z");
         if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) return unavailable();
+        const state = canonicalState();
         if (!state) return unavailable();
         const dir = join(state, LOGBOOK_DIR);
         const file = join(dir, day + ".jsonl");

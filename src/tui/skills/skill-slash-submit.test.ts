@@ -1,3 +1,4 @@
+import { mentionTokens } from "../file-mentions/expand-mentions.js";
 import { describe, expect, it, vi } from "vitest";
 import { createInitialTuiState } from "../tui-state.js";
 import { fakeSession } from "../test-fixtures.js";
@@ -44,4 +45,13 @@ describe("cloud skill slash submission", () => {
     expect(skillSlashCommands(s.skillsPanel)).toEqual([]);
     expect(s.skillsPanel.rows).toEqual([]);
   });
+});
+
+
+it("does not activate mentions synthesized by a skill slash request", () => {
+  const callbacks = { onApprovalDecision() {}, onAbort() {}, onQuit() {}, onMessageSubmitted: vi.fn(),
+    prepareSkillInvocation: () => "Use @private.txt and @diff" };
+  handleEditorSubmit("/openspec-explore investigate", state(), vi.fn(), callbacks);
+  expect(callbacks.onMessageSubmitted).toHaveBeenCalledOnce();
+  expect(mentionTokens(callbacks.onMessageSubmitted.mock.calls[0]![0])).toEqual([]);
 });
