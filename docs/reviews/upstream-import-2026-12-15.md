@@ -3,6 +3,54 @@
 Status: review snapshot; proposte aperte, nessun merge eseguito.
 Owner: Edo771977.
 
+## Prima correzione notte 11 — 9 dicembre 2026
+
+Questa sezione prevale sugli snapshot originali sotto per head, test e CI delle #530/#534/#532. Un solo nuovo commit per ciascuna PR, sui rami esistenti; nessuna PR nuova e nessun merge remoto. Main verificato: `6eaf6162a4a4`. Il proprietario ha unito #531, #533, #535 e #536; restano i limiti già dichiarati per renderer eseguibile, backend screen e #1867. [Evidenza della prima correzione](upstream-import-2026-12-15-first-correction.json).
+
+Snapshot CI: **2026-12-09 19:44:48 UTC**. Righe riferite alle head nuove; nessun precedente verde sostituisce un esito corrente rosso/in corso.
+
+| PR | Head prima → dopo | Dipendenza | Windows mirato pass/fail/skip | Linux uid 1000 mirato | CI GitHub |
+|---|---|---|---:|---:|---|
+| [#530](https://github.com/Edo771977/Atomic-Agent/pull/530) | `28a0264ae6c3` → `82472a4d7c8f` | main | 863/0/1 | 861/0/3 | [Prompt regression](https://github.com/Edo771977/Atomic-Agent/actions/runs/48388378463): skipped; [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48388378519): in_progress; [Self-host image](https://github.com/Edo771977/Atomic-Agent/actions/runs/48388378878): success; [Bubblewrap isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/48388378466): failure; [TUI (real terminal)](https://github.com/Edo771977/Atomic-Agent/actions/runs/48388378590): success |
+| [#534](https://github.com/Edo771977/Atomic-Agent/pull/534) | `bc3865c6525e` → `27d63f40d7bb` | dipende da #530 aggiornata | 790/0/1 | 788/0/3 | [Self-host image](https://github.com/Edo771977/Atomic-Agent/actions/runs/48388436435): success; [Bubblewrap isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/48388436549): success |
+| [#532](https://github.com/Edo771977/Atomic-Agent/pull/532) | `5523d8e8ab3e` → `62a4770e3cd6` | main | 585/0/0 | 583/0/2 | [Bubblewrap isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/48383341192): failure; [Self-host image](https://github.com/Edo771977/Atomic-Agent/actions/runs/48383341153): success; [Prompt regression](https://github.com/Edo771977/Atomic-Agent/actions/runs/48383341356): skipped; [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48383341099): in_progress |
+
+### #530 — percorso predefinito e catalogo stabile
+
+LSP disabilitato: nessuna composizione del filtro runtime, stessa funzione del genitore, stesso marcatore solo prompt, grammatica base byte per byte e stesso trim senza allowReadFallback aggiunto. LSP attivo: il catalogo usa il filtro originale del genitore, mantenendo identico il prefisso umano/runtime nella sessione; la restrizione LSP vive in grammatica, schema nativo e dispatch. Il genitore solo prompt mantiene il marcatore **e i suoi altri nomi nella grammatica**, con tutti i gate di ruolo/set ancora applicati. La composizione aggiuntiva aveva inizialmente ristretto un nome solo prompt: il nuovo caso rosso è corretto, non è un'aspettativa rimossa.
+
+Il turn service riconosce le submission TUI interattive, anche revisionate/strutturate registrate runtime-origin, per l'ammissione LSP ordinaria. Origine e stato dei rifiuti approvazioni non cambiano. Worker e filtri parentali continuano a restringere. Allowlist headless: scelto il nome esatto `os.code.lsp`; `os.*` / `os.code.*` non bastano. Corrette le due frecce mojibake in `src/agent/tool-resource-class.ts`; sorgente JSDoc, settings-docs e reference ora spiegano il tool richiamabile dal modello. Quote/backtick aperti davanti a un percorso assoluto sono mascherati anche senza chiusura. Descrittore/schema del tool invariati rispetto alla prima proposta: hash LSP intenzionale invariato, suite prompt eseguita.
+
+Prima sul vecchio head: selezione delle regressioni 131 pass/12 fail; ulteriore caso grammaticale solo prompt rosso durante la composizione → verde. Dopo, selezione finale verde nella tabella. Cinque mutazioni introdotte/uccise/ripristinate: opt-in enabled, catalogo stabile, marcatore, allowlist esatta, quote aperte. Stabilità: 20×12 casi originali = 240 pass, più 20×1 caso grammaticale aggiuntivo = 20 pass; zero fail.
+
+La selezione completa richiesta `npx vitest run src/tools/os/fs/lsp src/prompt src/agent src/cli` (con seam runtime/settings/origini/manifest) è stata ripetuta sul commit finale: **Windows 4584/12/98**, **Linux uid1000 4614/0/80** (pass/fail/skip). Gli stessi 12 casi Windows falliscono sul main separato `6eaf6162a4a4` (151/12/4): EPERM nei symlink di profile-loader/read-coverage; quattro casi http tokens; due memory-backup (modulo ACL PowerShell e slash); due serve; skill history; skill install child. Riproduzione, senza skip:
+
+```sh
+npx vitest run src/agent-profiles/profile-loader.test.ts src/agent/progress/read-coverage.test.ts src/cli/http-command.test.ts src/cli/memory-backup.test.ts src/cli/serve-command.test.ts src/cli/skill-history-command.test.ts src/cli/skill.test.ts
+```
+
+Il primo passaggio completo Linux aveva dato 4612/1/80: caso PTY di `skill-history-command.test.ts`, status child null invece di 1 (spawn con limite 15 s). Lo stesso insieme su main passa 166/0/1; sulla stessa copia della PR il file isolato passa 10/0/0, e la selezione completa sul commit finale passa 4614/0/80. Il primo errore resta come esito instabile osservato, senza attribuzione a main. Nessuna modifica, esclusione o quarantena di questi test. La selezione mirata e i gate finali, dopo gli aggiustamenti di tipizzazione delle fixture, sono quelli verdi della tabella; debito 659 invariato.
+
+CI #530 nuova head: Bubblewrap **arm64 rosso**, run [48388378466](https://github.com/Edo771977/Atomic-Agent/actions/runs/48388378466), job 148605031478, 105/1/6: caso xdg global exclusions di `sandbox-git-integration.test.ts`. Normal e root verdi. File/workflow non modificati qui; nessuna riproduzione nativa identica su main ottenuta, quindi non dichiarato preesistente dimostrato. Il rosso resta visibile nella tabella e nel rapporto.
+
+### #534 — confine dei campi e inventario per chiamata
+
+Il filtro comune riconosce quote, apici e backtick non chiusi; al confine dei 32 KiB conserva la prosa sicura e tronca/maschera la coda assoluta. Test distinti per chiusura esattamente sul taglio, import("... , backtick/apice, path Windows, UNC, file URI parziale e path che attraversa il confine, su hover e diagnostiche; negativo ordinario lungo con a/b, //, 1/2, react/jsx-runtime e https:// conservato con marcatore. Prima: 23/12 nel file delle regressioni; dopo: tutte verdi nella selezione finale. Venti ripetizioni dei 13 casi nuovi, 260 pass/zero fail.
+
+L'inventario protetto ora salva il set degli inode **per singola dispatch**, senza ripetere readdir per ciascun candidato hard link. Ricontrolla identità/mtime/ctime delle directory dopo ogni await: una nuova alias protetta causa rifiuto. Il test conta una scansione per chiamata e invalida dopo una modifica reale in fixture. La descrizione è corretta: attesta target canonico entro readRoots e assenza dall'inventario protetto, **non** appartenenza a uno store pnpm. La nuova base #530 viene incorporata nel solo commit di correzione; nessun merge PR su GitHub.
+
+### #532 — conservazione della versione corrente
+
+Una coppia valida resta corrente; non viene ripristinata e quindi non viene sovrascritta durante recovery. L'update seguente la conserva normalmente in versions/: il repro v1 → v2-committed → lock legacy/tmp → v3 mantiene v2 nelle versioni. Solo manifest assente/illeggibile/invalido o lunghezza HTML incoerente consente il ripristino del record o della versione salvata più recente per sequenza. L'anteprima dice Keep current version oppure Restore version <token> because current pair is damaged. Il record owner fsynced viene preparato in cartella di staging e pubblicato insieme al lock con rename. Un create interrotto mantiene la provenienza se update/restore rifiutano; create può riprenderlo, delete ricicla la cartella con soli file propri dopo pulizia approvata. Le decisioni recovery restano umane one-shot e Deny vincolante.
+
+Prima sul vecchio head: writer 38/5; dopo 43/0/0. Venti ripetizioni dei cinque nuovi casi, 100 pass/zero fail. Quattro mutazioni introdotte/uccise/ripristinate: rollback della coppia integra, owner non atomico, provenienza persa, anteprima inesatta. App+prompt/origini/manifest Windows 585/0/0, Linux uid1000 583/0/2 (casi Windows). lint/imports:check/typecheck:tests/docs:check verdi, nessun debito nuovo.
+
+CI #532 nuova head: Bubblewrap **normal rosso**, run [48383341192](https://github.com/Edo771977/Atomic-Agent/actions/runs/48383341192), job 148587029549, 105/2/5. Falliscono i due casi Git metadata/global exclusions in `sandbox-git-integration.test.ts`; root e arm64 verdi. File/workflow non modificati qui. Nessuna riproduzione nativa identica su main ottenuta: questo guasto non è classificato preesistente dimostrato e non è nascosto dal verde locale. Ultimo stato complessivo nella tabella.
+
+### Conflitti e ledger
+
+merge-tree --write-tree eseguito prima del push con main e dipendenze; adiacenza app README con la policy renderer già unita risolta prima del commit #532. #534 incorpora la nuova #530 conservando entrambe le correzioni del testo e le guide. Tutti i commit usano noreply; nessun identificativo di modello o trailer aggiunto. Nessuna descrizione/schema di tool cambiata in questa correzione, né sidecar event/SDK mirror. Ledger aggiornato per head e unioni del proprietario, 355 identità/categorie storiche preservate. Dettagli dei casi falliti, skip, mutazioni e controlli nell'evidenza collegata.
+
 Esecuzione effettiva: 9 dicembre 2026 (Europe/Rome). Il nome del rapporto segue la data richiesta, non dichiara esecuzioni future. Sette PR di codice aperte, nessuna unita da questa attività. B si ferma alla policy inerte; C e D sono saltate per i motivi verificati sotto. Le proposte non sono funzionalità già su main.
 
 ## F — upstream:status e censimento
