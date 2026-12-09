@@ -57,6 +57,7 @@ export const externalCriticalFiles = [
   'src/mentions/mention-url-guard.test.ts',
   'src/mentions/scoped-mentions.test.ts',
   'src/runtime/composition/runtime-mentions.test.ts',
+  'src/tools/os/fs/fs-patch-plan-approval.test.ts',
   'src/tools/os/git/git-log-capture.test.ts',
 
   'src/tools/os/git/git-configured-programs.test.ts',

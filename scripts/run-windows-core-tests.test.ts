@@ -115,3 +115,9 @@ it("keeps app mutation security regressions whole-file critical", () => {
   expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
   expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
 });
+
+it("keeps inert patch-plan identity regressions whole-file critical", () => {
+  const file = "src/tools/os/fs/fs-patch-plan-approval.test.ts";
+  expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
+  expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
+});

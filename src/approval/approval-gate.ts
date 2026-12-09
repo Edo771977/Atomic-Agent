@@ -1290,9 +1290,9 @@ export class ApprovalGate {
         if (
           tool !== undefined &&
           // A declined hunk is not a permanent denial of this file. The exact
-          // hashed patch was checked by callKey above. A target-only fanout
+          // hashed plan was checked by callKey above. A target-only fanout
           // preflight still returns true and therefore cannot bypass the gate.
-          !(tool === "os.fs.patch" && query.tool === tool && typeof query.preview === "string" && /\nPatch content SHA-256: [a-f0-9]{64}$/.test(query.preview)) &&
+          !(tool === "os.fs.patch" && query.tool === tool && patchPlanKey(query) !== undefined) &&
           (isShellCommandCategory(query.category) || tool === query.tool || (isTurnWriteTool(tool) && isTurnWriteTool(query.tool)))
         ) {
           return `${tool} on ${target} (this call would change that file too)`;
@@ -1739,11 +1739,15 @@ function isShellCommandCategory(category: ApprovalCategory): boolean {
  * re-emitted with different spacing is still the same command; target
  * paths are normalised, so `./notes.txt` and `notes.txt` are one file.
  */
+function patchPlanKey(request: Pick<ApprovalRequest, "tool" | "preview">): string | undefined {
+  return request.tool === "os.fs.patch" ? /\nPatch plan SHA-256: ([a-f0-9]{64})$/.exec(request.preview ?? "")?.[1] : undefined;
+}
 function callKey(request: ApprovalRequest): string {
+  const plan = patchPlanKey(request);
   return JSON.stringify([
     request.tool,
     request.category,
-    request.commandArgv?.length ? ["argv", ...request.commandArgv] : request.preview !== undefined
+    plan !== undefined ? ["patch-plan", plan] : request.commandArgv?.length ? ["argv", ...request.commandArgv] : request.preview !== undefined
       ? ["preview", request.preview.replace(/\s+/g, " ").trim()] : ["reason", request.reason],
     [...(request.affectedResources ?? [])].sort(),
     normaliseTargets(request.targetPaths).sort(),
