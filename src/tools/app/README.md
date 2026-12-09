@@ -88,8 +88,7 @@ with the stage basename and errno, without absolute paths. Cleanup handles at mo
 32 directories per operation and reports retained work instead of blocking an
 ordinary update. Delete recovery reports recycled:false when no app directory
 remained to recycle.
-Active locks and stages share one owner parser/liveness seam. The owner format is
-unchanged here; the separate night-12 host/boot identity work must extend that seam.
+Active locks and stages share one owner parser/liveness seam. The host/boot extension below applies that shared seam to both active locks and stages.
 
 The writer regression is whole-file critical in the native Windows gate.
 
@@ -116,3 +115,23 @@ requests are denied. A closed 4096-byte ready-event schema is inert UI data, wit
 a channel or command capability. Browser enforcement, DOM rendering and attempts to
 fetch/require/process/top.location/file:// are **not executed** in this slice; policy
 tests do not attest a browser boundary. These remain required before sw5 exposure.
+
+
+
+New lock records use schema v2 with host and OS boot identity alongside PID.
+Only a matching host and boot permits local PID liveness checks. A different
+verified boot on the same host proves the old process cannot survive; foreign
+hosts and unavailable boot identity retain the lock without consulting local
+PIDs. Legacy v1 records require the existing explicit one-shot human recovery
+warning, never PID inference. Recovery still preserves any valid current pair.
+The host identity is read lazily only for an enabled mutation and retained for
+that writer's process lifetime. The host includes the native machine ID so equal hostnames do not imply identity.
+Linux uses boot UUID, Darwin kern.boottime seconds/microseconds and
+Windows OS LastBootUpTime; failed/bounded probes return unknown, without guessing.
+
+Active locks and owned staging directories share the same host/boot parser. Legacy
+stages remain unknown and are retained; legacy active locks require a one-shot
+human recovery decision, preserving a valid committed pair.
+
+OS identity commands receive only the system path/locale and required Windows
+variables; agent credentials and user PowerShell module paths are not inherited.
