@@ -181,3 +181,39 @@ it("bounds masking-only registrations and accepts fresh values after owned brows
   await backend.shutdown(); expect(() => instance.retainScenarioSecret("ordinary Unicode città 🌍")).not.toThrow();
   expect(() => instance.retainScenarioSecret(String.fromCharCode(0xd800))).toThrow();
 });
+
+it.each(["agent", "temp"] as const)("refuses automatic downloads from a replay click in %s and preserves fresh default browsing", async profile => {
+  // Chromium Linux cannot complete a download in a Unicode profile directory.
+  // Keep the project Unicode, but use an isolated ASCII profile with spaces.
+  const profileRoot = mkdtempSync(join(tmpdir(), "scenario download profile "));
+  await backend.shutdown(); backend = new PlaywrightBackend({ userDataDir: join(profileRoot, "browser"), profile, noSandbox: process.env.ATOMIC_AGENT_TEST_CHROME_NO_SANDBOX === "1", channel: "chrome", headless: true, launchTimeoutMs: 15000 }); deps.backend = backend;
+  try {
+  server.removeAllListeners("request"); server.on("request", (req, res) => {
+    if (req.url === "/fixture.txt") { res.setHeader("Content-Disposition", 'attachment; filename="inert-fixture.txt"'); res.end("ordinary inert fixture"); }
+    else { res.setHeader("Content-Type", "text/html"); res.end("<button onclick=\"location.href='/fixture.txt'\">Export fixture</button>"); }
+  });
+  const downloadOrdinary = async () => {
+    await backend.navigate({ url }); const context = (backend as unknown as { context: import("playwright-core").BrowserContext }).context;
+    const page = context.pages().find(candidate => candidate.url() === url)!; expect(page).toBeDefined();
+    const calls = vi.spyOn(context.browser()!, "newBrowserCDPSession"); await backend.snapshot(); expect(calls).not.toHaveBeenCalled(); calls.mockRestore();
+    const pending = page.waitForEvent("download", { timeout: 5000 }); await page.getByRole("button", { name: "Export fixture" }).click();
+    const download = await pending; expect(await download.failure()).toBeNull();
+    expect(readFileSync((await download.path())!, "utf8")).toBe("ordinary inert fixture"); await download.delete();
+  };
+  await downloadOrdinary();
+  const blocked = new Map<string, string>(), watched = new WeakSet<import("playwright-core").CDPSession>();
+  const internal = backend as unknown as { replayDownloadSession: import("playwright-core").CDPSession; protectDownloadContexts(context: import("playwright-core").BrowserContext): Promise<void> };
+  const protect = internal.protectDownloadContexts.bind(backend);
+  vi.spyOn(internal, "protectDownloadContexts").mockImplementation(async context => {
+    await protect(context); const cdp = internal.replayDownloadSession;
+    if (cdp && !watched.has(cdp)) { watched.add(cdp); cdp.on("Browser.downloadProgress", event => { blocked.set(event.guid, event.state); }); }
+  });
+  let navigations = 0; const readGuard = deps.checkRead;
+  deps.checkRead = async (...args) => { if (args[0] === "browser.navigate" && ++navigations === 2) await backend.shutdown(); return readGuard(...args); };
+  const s = ordinary(); s.steps = [{ kind: "navigate", url }, { kind: "navigate", url }, { kind: "click", target: { role: "button", name: "Export fixture" } }] as never; await trusted(s);
+  await expect(createScenarioReplay(deps).run("ordinary", ctx)).rejects.toThrow(/download.*refused/i);
+  await expect.poll(() => [...blocked.values()].includes("canceled"), { timeout: 5000 }).toBe(true);
+  expect([...blocked.values()]).not.toContain("completed");
+  await backend.shutdown(); await downloadOrdinary();
+  } finally { await backend.shutdown(); await rm(profileRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+}, 30000);

@@ -240,3 +240,11 @@ distinct values and 64 MiB of encoded catalog bytes; reaching a limit refuses be
 typing and closing the owned browser permits fresh input. Invalid Unicode refuses;
 ordinary Unicode is accepted. With no replay secret registrations, snapshots and
 debug formatting follow the unchanged default path.
+
+
+Replay also denies Chromium automatic downloads, including links and delayed page
+actions, at the browser protocol before a file is saved. Attempted downloads refuse
+the replay. Denial covers default and temporary owned contexts and lasts until the
+owned browser closes, because a page may trigger a later download. A fresh ordinary
+browser retains its existing default behavior; no normal startup path enables this
+restriction. Upload/download steps remain unsupported and never receive read grants.

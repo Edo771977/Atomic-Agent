@@ -1,7 +1,7 @@
 import { registerProcessSecret } from "../../error-reporting/process-secrets.js";
 import { knownSecretsFromEnv, maskSecrets } from "../../error-reporting/secret-detector.js";
 import type { ChildProcess } from "node:child_process";
-import type { Browser as PwBrowser, BrowserContext as PwBrowserContext, Page } from "playwright-core";
+import type { Browser as PwBrowser, BrowserContext as PwBrowserContext, Page, CDPSession } from "playwright-core";
 import type { BrowserChannel, BrowserConnectMode } from "../../config/index.js";
 import { loadPlaywrightCore } from "../../native/load-playwright-core.js";
 import { summariseAriaSnapshot } from "./aria-compressor.js";
@@ -207,6 +207,12 @@ export class PlaywrightBackend implements BrowserBackend {
   /** Console and network events of the agent's pages (`browser.debug`, ATO-701). */
   private readonly replaySecretOwners = new Map<string, { release: () => void; bytes: number }>();
   private replaySecretBytes = 0;
+  private replayDenyDownloads = false;
+  private replayDownloadRuns = 0;
+  private replayDownloadAttempts = 0;
+  private replayDownloadBrowser: PwBrowser | null = null;
+  private replayDownloadSession: CDPSession | null = null;
+  private readonly replayDownloadContexts = new Set<string>();
   private readonly replaySecretCatalog = () => this.replaySecretOwners.size ? knownSecretsFromEnv() : [];
   private readonly debug = new PageDebugLog(Date.now, this.replaySecretCatalog);
 
@@ -227,6 +233,37 @@ export class PlaywrightBackend implements BrowserBackend {
     if (this.replaySecretOwners.size >= 1024 || this.replaySecretBytes + bytes > 64 * 1024 * 1024) throw new ScenarioReplaySecretLimitError();
     const releases = [...forms].map(form => registerProcessSecret("scenario-parameter", form));
     this.replaySecretOwners.set(value, { bytes, release: () => { for (const release of releases) release(); } }); this.replaySecretBytes += bytes;
+  }
+
+  /** A replay page can start a delayed download; denial lasts until shutdown. */
+  async protectScenarioDownloads(): Promise<() => void> {
+    if (!this.scenarioReplayAllowed()) throw Error("Scenario downloads require the agent-owned browser.");
+    this.replayDownloadRuns++;
+    try { await this.protectDownloadContexts(await this.requireContext()); }
+    catch (error) { this.replayDownloadRuns--; throw error; }
+    let active = true;
+    return () => { if (active) { active = false; this.replayDownloadRuns--; } };
+  }
+  scenarioReplayDownloadAttempts(): number { return this.replayDownloadAttempts; }
+  private async protectDownloadContexts(context: PwBrowserContext): Promise<void> {
+    if (!this.replayDenyDownloads && this.replayDownloadRuns === 0) return;
+    this.replayDenyDownloads = true;
+    const browser = context.browser(); if (!browser) throw Error("Scenario download protection unavailable.");
+    if (browser !== this.replayDownloadBrowser) {
+      await this.replayDownloadSession?.detach().catch(() => undefined);
+      this.replayDownloadBrowser = browser; this.replayDownloadContexts.clear(); this.replayDownloadSession = await browser.newBrowserCDPSession();
+      this.replayDownloadSession.on("Browser.downloadWillBegin", () => { if (this.replayDenyDownloads) this.replayDownloadAttempts++; });
+    }
+    // Chromium releases this override when its CDP session detaches.
+    const cdp = this.replayDownloadSession!;
+    {
+      const contexts = await cdp.send("Target.getBrowserContexts");
+      const defaultId = (contexts as { defaultBrowserContextId?: string }).defaultBrowserContextId;
+      for (const id of [defaultId ?? "", ...contexts.browserContextIds]) if (!this.replayDownloadContexts.has(id)) {
+        await cdp.send("Browser.setDownloadBehavior", { behavior: "deny", eventsEnabled: true, ...(id ? { browserContextId: id } : {}) });
+        this.replayDownloadContexts.add(id);
+      }
+    }
   }
 
   debugLog(): PageDebugLog {
@@ -297,6 +334,9 @@ export class PlaywrightBackend implements BrowserBackend {
     this.ready = null;
     for (const owner of this.replaySecretOwners.values()) owner.release();
     this.replaySecretOwners.clear(); this.replaySecretBytes = 0;
+    await this.replayDownloadSession?.detach().catch(() => undefined); this.replayDownloadSession = null;
+    this.replayDenyDownloads = false; this.replayDownloadBrowser = null;
+    this.replayDownloadContexts.clear();
   }
 
   async hasRef(ref: string): Promise<boolean> {
@@ -818,20 +858,21 @@ export class PlaywrightBackend implements BrowserBackend {
   private async callerContext(): Promise<PwBrowserContext> {
     const main = await this.requireContext();
     const scope = currentBrowserScope();
-    if (!scope) return main;
+    const secured = async (context: PwBrowserContext) => { await this.protectDownloadContexts(context); return context; };
+    if (!scope) return secured(main);
     if (this.tempProfiles.choiceFor(scope.sessionId, this.options.profile ?? "agent") === "temp") {
       if (this.userProfile) throw new Error(TEMP_PROFILE_IN_USER_CHROME);
       // Workers draw from their own pool, so parallel workers never push
       // each other's profile out.
       const pool = scope.workerOf !== undefined ? this.workerContexts : this.tempProfiles;
-      return pool.open(requireBrowser(main), scope.sessionId);
+      return secured(await pool.open(requireBrowser(main), scope.sessionId));
     }
     // A worker's own context where that is cheap: never in the user's
     // Chrome, where the agent stays in the tabs it opened.
     if (scope.workerOf !== undefined && this.options.workerIsolation === "context" && !this.userProfile) {
-      return this.workerContexts.open(requireBrowser(main), scope.sessionId);
+      return secured(await this.workerContexts.open(requireBrowser(main), scope.sessionId));
     }
-    return main;
+    return secured(main);
   }
 
   /**

@@ -65,6 +65,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
     const timer = setTimeout(stop, totalMs);
     const ctx = { ...context, signal: controller.signal, incognito: true };
     const secrets: KnownSecret[] = [];
+    let releaseDownloads: (() => void) | undefined;
     // This private registry has no beforeInvoke, spill, state effects, trace or
     // memory consumer. All returned parameter values are transient and masked.
     const registry = new ToolRegistry({ onDispatch: deps.onDispatch, dispatchGuard: deps.dispatchGuard, onUntrustedOutput: deps.onUntrustedOutput,
@@ -91,15 +92,18 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
         try { initial = await deps.store.get(name, context); } catch { throw refusal(); }
         if (!initial.trusted) throw new ReplayRefusal("Scenario content needs a fresh trust approval.");
         if (initial.scenario.steps.length > SCENARIO_REPLAY_LIMITS.steps) throw refusal();
+        releaseDownloads = await deps.backend.protectScenarioDownloads(); controller.signal.throwIfAborted();
+        const downloadStart = deps.backend.scenarioReplayDownloadAttempts();
+        const verifyDownloads = () => { if (deps.backend.scenarioReplayDownloadAttempts() !== downloadStart) throw new ReplayRefusal("Scenario download refused; downloads are unsupported."); };
         const verify = async () => {
-          controller.signal.throwIfAborted();
+          controller.signal.throwIfAborted(); verifyDownloads();
           let current: typeof initial; try { current = await deps.store.get(name, context); } catch { throw refusal(); }
           controller.signal.throwIfAborted();
           if (!current.trusted || current.hash !== initial.hash) throw new ReplayRefusal("Scenario content changed; a fresh trust approval is required.");
         };
         const invoke = async (tool: string, args: Record<string, unknown>) => {
           await verify(); if (ctx.toolFilter && !ctx.toolFilter(tool)) throw refusal();
-          return checked(await registry.invoke(tool, args, ctx));
+          const result = checked(await registry.invoke(tool, args, ctx)); verifyDownloads(); return result;
         };
         const resolveTarget = async (target: ScenarioTarget): Promise<string> => {
           const text = pageText(await invoke("browser.read_aria", { mode: "full" }));
@@ -157,7 +161,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
     finally {
       clearTimeout(timer); context.signal.removeEventListener("abort", stop);
       if (controller.signal.aborted) await deps.backend.shutdown().catch(() => undefined);
-      secrets.length = 0; running = false;
+      releaseDownloads?.(); secrets.length = 0; running = false;
     }
   } };
 }
