@@ -72,18 +72,20 @@ const sameFile = sameLspFileIdentity;
 /** Per-call protected-inode admission only, not a persistent/general file index. */
 type ProtectedSnapshot = { identities: Set<string>; directories: { path: string; info: BigIntStats }[] };
 const identityKey = (info: BigIntStats): string => `${info.dev}:${info.ino}`;
-function protectedDirectorySnapshot(root: string): ProtectedSnapshot {
+function protectedDirectorySnapshot(root: string, budget: { remaining: number }): ProtectedSnapshot {
   const identities = new Set<string>(), directories: ProtectedSnapshot["directories"] = [];
-  const queue = [{ path: root, depth: 0 }]; let remaining = 4096;
+  const queue = [{ path: root, depth: 0 }];
   while (queue.length) {
     const { path, depth } = queue.pop()!;
     const before = lstatSync(path, { bigint: true });
     if (before.isSymbolicLink() || !before.isDirectory() || depth > 16) throw refused();
     for (const name of readdirSync(path)) {
-      if (--remaining < 0) throw refused();
+      if (--budget.remaining < 0) throw refused();
       const child = join(path, name), info = lstatSync(child, { bigint: true });
+      // Nested links store no regular-file inode in this directory. Do not
+      // traverse them; explicitly named protected links are canonicalized at admission.
+      if (info.isSymbolicLink()) continue;
       identities.add(identityKey(info));
-      if (info.isSymbolicLink()) throw refused(); // Unknown alias provenance remains closed.
       if (info.isDirectory()) queue.push({ path: child, depth: depth + 1 });
     }
     const after = lstatSync(path, { bigint: true });
@@ -105,9 +107,12 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
     // Per-dispatch cache only; directory identities/timestamps are rechecked
     // around every host await, so newly inserted protected aliases still refuse.
     const protectedSnapshots = new Map<string, ProtectedSnapshot>();
+    // One finite 16x larger budget across all roots, not one allowance per root.
+    // This admits ordinary large prompt caches while bounding private inventory work.
+    const inventoryBudget = { remaining: 65536 };
     const protectedDirectoryHasIdentity = (root: string, wanted: BigIntStats): boolean => {
       let snapshot = protectedSnapshots.get(root);
-      if (!snapshot) { snapshot = protectedDirectorySnapshot(root); protectedSnapshots.set(root, snapshot); }
+      if (!snapshot) { snapshot = protectedDirectorySnapshot(root, inventoryBudget); protectedSnapshots.set(root, snapshot); }
       for (const pin of snapshot.directories) {
         const now = lstatSync(pin.path, { bigint: true });
         if (now.isSymbolicLink() || !sameFile(now, pin.info) || now.mtimeNs !== pin.info.mtimeNs || now.ctimeNs !== pin.info.ctimeNs) throw refused();

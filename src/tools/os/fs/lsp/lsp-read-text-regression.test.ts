@@ -1,4 +1,4 @@
-import { linkSync, mkdirSync, mkdtempSync, realpathSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, lstatSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,7 +9,7 @@ import { maskLspText } from "./lsp-safe-text.js";
 
 vi.mock("node:fs", async original => {
   const actual = await original<typeof import("node:fs")>();
-  return { ...actual, statSync: vi.fn(actual.statSync), readdirSync: vi.fn(actual.readdirSync) };
+  return { ...actual, statSync: vi.fn(actual.statSync), readdirSync: vi.fn(actual.readdirSync), lstatSync: vi.fn(actual.lstatSync) };
 });
 
 let base: string, root: string, source: string, outside: string;
@@ -177,4 +177,59 @@ it("scans protected directories once per dispatch and checks changes after a hos
   await f.run("definition"); expect(vi.mocked(readdirSync).mock.calls.filter(c => c[0] === protectedRoot)).toHaveLength(2);
   let changed = false; f.deps.checkRead.mockImplementation(async () => { if (!changed) { changed = true; linkSync(source, join(protectedRoot, "new-key")); } return null; });
   await expect(f.run("definition")).rejects.toThrow(/refused/i);
+});
+
+
+it("admits pnpm links with a simulated 5000-entry prompt-cache and a nested symlink, retaining real protected aliases", async () => {
+  const cache = join(root, "prompt-cache"); mkdirSync(cache); writeFileSync(join(cache, "key"), "inert protected bytes");
+  symlinkSync(root, join(cache, "linked-project"), process.platform === "win32" ? "junction" : "dir");
+  linkSync(source, join(root, "pnpm-link.ts"));
+  const read = vi.mocked(readdirSync), stat = vi.mocked(lstatSync), actualRead = read.getMockImplementation()!, actualStat = stat.getMockImplementation()!;
+  const model = actualStat(join(cache, "key"), { bigint: true }) as import("node:fs").BigIntStats;
+  const names = Array.from({ length: 5000 }, (_, i) => `cache-${i}`);
+  read.mockImplementation(((path: unknown) => String(path) === cache ? [...names, ...(actualRead(path as never, undefined as never) as unknown as string[])] : actualRead(path as never, undefined as never)) as never);
+  stat.mockImplementation(((path: unknown, options: unknown) => {
+    const match = String(path).startsWith(cache + (process.platform === "win32" ? "\\" : "/")) ? /cache-(\d+)$/.exec(String(path)) : null;
+    return match ? Object.assign(Object.create(Object.getPrototypeOf(model)), model, { ino: model.ino + BigInt(match[1]!) + 10000n }) : actualStat(path as never, options as never);
+  }) as never);
+  try {
+    const f = fixture(["ordinary"]); f.protectedInputs.mockReturnValue([cache]);
+    expect(await f.run("definition")).toMatchObject({ kind: "hits" });
+    linkSync(source, join(cache, "protected-alias"));
+    await expect(f.run("definition")).rejects.toThrow(/refused/i);
+  } finally { read.mockImplementation(actualRead); stat.mockImplementation(actualStat); }
+});
+it("truncates a quoted path with a location suffix crossing the 32 KiB boundary", async () => {
+  const text = "a".repeat(32768 - outside.length - 3) + ' "' + outside + ':12" ' + "b".repeat(100);
+  const f = fixture([text]); const hover = await f.run();
+  expect(hover.kind === "hover" ? hover.text : "").not.toContain(outside.slice(0, 12));
+  expect(hover).toMatchObject({ truncated: true });
+});
+
+
+it.each(['"', "'", "`"])("masks the longest existing quoted prefix with suffixes in hover and diagnostics: %s", async quote => {
+  for (const suffix of [":12:3", ":12", " is here", ":line", ", details"]) {
+    const text = `see ${quote}${outside}${suffix}${quote} ok`;
+    const f = fixture([text]); const hover = await f.run();
+    expect(hover.kind === "hover" ? hover.text : "").toBe(`see ${quote}[path]${suffix}${quote} ok`);
+    f.request.mockImplementation(async method => method === "textDocument/diagnostic" ? { items: [{ range, message: text }] } : []);
+    const diagnostic = await f.run("diagnostics");
+    expect(diagnostic.kind === "diagnostics" ? diagnostic.diagnostics[0]?.message : "").toBe(`see ${quote}[path]${suffix}${quote} ok`);
+  }
+});
+it("keeps common quoted text and an in-scope relative path readable while masking a quoted file URI fragment", async () => {
+  mkdirSync(join(root, "src")); writeFileSync(join(root, "src", "a.ts"), "ordinary");
+  const normal = '"src/a.ts:12:3" "a/b" "1/2" "react/jsx-runtime" "https://x.y/z" `plain` and more';
+  const text = normal + ` "${pathToFileURL(outside).href}#L3"`;
+  const f = fixture([text]); const expected = normal + ' "[path]"';
+  expect(await f.run()).toMatchObject({ kind: "hover", text: expected });
+  f.request.mockImplementation(async () => ({ items: [{ range, message: text }] }));
+  expect(await f.run("diagnostics")).toMatchObject({ kind: "diagnostics", diagnostics: [{ message: expected }] });
+});
+it("masks a Windows drive prefix with a line suffix using inert metadata", async () => {
+  const stat = vi.mocked(statSync), real = stat.getMockImplementation()!;
+  const inert = real(outside, { bigint: true });
+  stat.mockImplementation(((path: unknown, options: unknown) => String(path).endsWith(String.raw`C:\x\y.ts`) ? inert : real(path as never, options as never)) as never);
+  try { expect(await maskLspText(String.raw`see "C:\x\y.ts:3:1" ok`, source, async () => { throw Error("outside"); })).toBe('see "[path]:3:1" ok'); }
+  finally { stat.mockImplementation(real); }
 });

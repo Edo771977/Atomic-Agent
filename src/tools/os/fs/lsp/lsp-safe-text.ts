@@ -35,7 +35,7 @@ export async function maskLspText(value: string, source: string, admit: (uri: st
     while (!quoted && closing-- > 0 && candidate.endsWith(")")) candidate = candidate.slice(0, -1);
     if (Buffer.byteLength(candidate, "utf8") > PATH_BYTES || clipped && start + candidate.length >= value.length)
       return out + value.slice(offset, start) + "[truncated]";
-    const ends = quoted ? [candidate.length] : [candidate.length, ...Array.from(candidate.matchAll(/[\s\])},;!?]|\.(?=\s|$)|:(?=\d|\s|$)/g), m => m.index!)].sort((a, b) => b - a);
+    const ends = [candidate.length, ...Array.from(candidate.matchAll(/[\s\])},;!?]|\.(?=\s|$)|:(?![\\/])/g), m => m.index!)].sort((a, b) => b - a);
     let consumed = 0, rendered = false;
     for (const end of ends) {
       if (end === 0) continue;
@@ -70,7 +70,7 @@ export async function maskLspText(value: string, source: string, admit: (uri: st
     }
     if (consumed !== 0 && !rendered) { out += value.slice(offset, start) + "[path]"; offset = start + consumed; }
     // Revisit unconsumed prose so a later independent path is also inspected.
-    paths.lastIndex = start + (consumed || Math.max(1, candidate.search(/\s/) < 0 ? candidate.length : candidate.search(/\s/))) + (quoted ? 1 : 0);
+    paths.lastIndex = start + (consumed || Math.max(1, candidate.search(/\s/) < 0 ? candidate.length : candidate.search(/\s/))) + (quoted && consumed === candidate.length ? 1 : 0);
   }
   return out + value.slice(offset) + (clipped ? "[truncated]" : "");
 }

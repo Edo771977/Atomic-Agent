@@ -124,7 +124,7 @@ export class AgentLoop {
     session: SessionState,
     options: RunTurnOptions,
   ): Promise<RunTurnResult> {
-    if (getConfig().tools.lsp?.enabled === true && options.userMessageOrigin === "runtime" && !options.lspHumanInput) {
+    if (this.deps.toolDescriptors?.some(d => d.name === "os.code.lsp") === true && options.userMessageOrigin === "runtime" && !options.lspHumanInput) {
       options = { ...options, toolFilter: runtimeLspToolFilter(options.toolFilter, this.deps.toolDescriptors?.map(d => d.name)) };
     }
     this.deps.steeringInbox?.open(session.id);
