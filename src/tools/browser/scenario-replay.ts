@@ -1,4 +1,4 @@
-/** #1691 sw4: host-only browser replay; never registered or checkpointed. */
+/** #1691/#1680 sw4: host-only browser replay; never registered or checkpointed. */
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
 import type { DangerousToolOptions } from "../../approval/dangerous-tool.js";
 import { ToolRegistry, type ToolContext, type ToolRegistryOptions } from "../tool-registry.js";
@@ -31,7 +31,7 @@ export interface ScenarioReplayDependencies {
   requestParameter: (parameter: Readonly<{ name: string; secret: boolean }>, signal: AbortSignal) => Promise<string | null>;
 }
 class ReplayRefusal extends Error {}
-const refusal = () => new ReplayRefusal("Scenario replay refused.");
+const refusal = () => new ReplayRefusal("Scenario replay refused; screen steps, uploads, downloads and screenshots are unsupported.");
 const checked = (result: CompressedToolResult) => { if (result.status !== "ok") throw refusal(); return result; };
 function pageText(result: CompressedToolResult): string {
   const world = result.details.worldSnapshot as { text?: unknown } | undefined;

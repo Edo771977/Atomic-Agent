@@ -45,6 +45,11 @@ it("requires trust again after disk edits and accepts fresh ordinary approval", 
   await expect(createScenarioReplay(deps).run("ordinary", ctx)).rejects.toThrow(/trust|approval/i); expect(hits).toBe(0);
   await deps.store.trust("ordinary", ctx); expect((await createScenarioReplay(deps).run("ordinary", ctx)).completed).toBe(3);
 }, 30000);
+it("refuses screen steps clearly before browser activity", async () => {
+  await trusted(); const file = join(root, "state/scenarios/store.json"), value = JSON.parse(readFileSync(file, "utf8"));
+  value.scenarios[0].steps = [{ kind: "screen", action: "click" }]; writeFileSync(file, JSON.stringify(value));
+  await expect(createScenarioReplay(deps).run("ordinary", ctx)).rejects.toThrow(/screen.*unsupported/i); expect(hits).toBe(0);
+});
 it.each(["javascript:void(0)", "data:text/html,ordinary", "blob:https://example.test/id", "view-source:https://example.test"])("refuses forbidden URL %s without opening it", async forbidden => {
   await trusted(); const file = join(root, "state/scenarios/store.json"), value = JSON.parse(readFileSync(file, "utf8"));
   value.scenarios[0].steps[0].url = forbidden; writeFileSync(file, JSON.stringify(value));
