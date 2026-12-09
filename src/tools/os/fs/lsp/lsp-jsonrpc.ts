@@ -22,6 +22,7 @@ export interface JsonRpcConnection {
     method: string,
     params: unknown,
     timeoutMs: number,
+    signal?: AbortSignal,
   ): Promise<T>;
   notify(method: string, params: unknown): void;
   onNotification(handler: NotificationHandler): void;
@@ -34,6 +35,7 @@ interface Pending {
   resolve(value: unknown): void;
   reject(err: Error): void;
   timer: ReturnType<typeof setTimeout>;
+  cleanup(): void;
 }
 
 /** Encode one message with its `Content-Length` header. */
@@ -109,6 +111,7 @@ export function createJsonRpcConnection(
     disposed = true;
     for (const entry of pending.values()) {
       clearTimeout(entry.timer);
+      entry.cleanup();
       entry.reject(new Error(reason));
     }
     pending.clear();
@@ -140,6 +143,7 @@ export function createJsonRpcConnection(
     if (entry === undefined) return;
     pending.delete(msg.id);
     clearTimeout(entry.timer);
+    entry.cleanup();
     if (msg.error !== undefined) {
       entry.reject(new Error(msg.error.message ?? "LSP request failed"));
     } else {
@@ -163,19 +167,31 @@ export function createJsonRpcConnection(
   output.on("error", () => dispose());
 
   return {
-    request<T>(method: string, params: unknown, timeoutMs: number): Promise<T> {
+    request<T>(method: string, params: unknown, timeoutMs: number, signal?: AbortSignal): Promise<T> {
       if (disposed) return Promise.reject(new Error("LSP connection closed"));
+      if (signal?.aborted) return Promise.reject(new Error("LSP request cancelled"));
       const id = nextId++;
       return new Promise<T>((resolve, reject) => {
         const timer = setTimeout(() => {
           pending.delete(id);
+          cleanup();
           reject(new Error(`LSP ${method} timed out after ${timeoutMs} ms`));
         }, timeoutMs);
+        const cleanup = () => signal?.removeEventListener("abort", cancel);
+        const cancel = () => {
+          if (!pending.delete(id)) return;
+          clearTimeout(timer); cleanup();
+          write({ jsonrpc: "2.0", method: "$/cancelRequest", params: { id } });
+          reject(new Error("LSP request cancelled"));
+        };
         pending.set(id, {
           resolve: (value) => resolve(value as T),
           reject,
           timer,
+          cleanup,
         });
+        signal?.addEventListener("abort", cancel, { once: true });
+        if (signal?.aborted) { cancel(); return; }
         write({ jsonrpc: "2.0", id, method, params });
       });
     },

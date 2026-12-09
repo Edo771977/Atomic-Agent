@@ -42,6 +42,19 @@ function wire() {
 
 const FILE = "/repo/src/a.ts";
 const URI = pathToFileURL(FILE).href;
+it("cancels the pending RPC id, ignores its late answer and keeps the connection usable", async () => {
+  const w = wire(), controller = new AbortController(); let outcome = "pending";
+  const pending = w.connection.request("textDocument/hover", {}, 20000, controller.signal).then(() => { outcome = "resolved"; }, error => { outcome = String(error); });
+  try {
+    await w.until(1); controller.abort(); await new Promise(resolve => setImmediate(resolve));
+    expect(outcome).toMatch(/cancel/i);
+    expect(w.received[1]).toMatchObject({ method: "$/cancelRequest", params: { id: w.received[0]!.id } });
+    w.send({ jsonrpc: "2.0", id: w.received[0]!.id, result: "late" });
+    const normal = w.connection.request("textDocument/hover", {}, 20000);
+    await w.until(3); w.send({ jsonrpc: "2.0", id: w.received[2]!.id, result: "ordinary" });
+    expect(await normal).toBe("ordinary");
+  } finally { w.connection.dispose(); await pending; }
+});
 
 describe("LSP server process (ATO-503)", () => {
   it("sends the server's initializationOptions in initialize", async () => {

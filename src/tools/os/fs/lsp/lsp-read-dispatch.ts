@@ -10,14 +10,17 @@ import { createLspTextBudget, maskLspText } from "./lsp-safe-text.js";
 
 const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
 const MAX_HITS = 2000;
+const MAX_OUTPUT_BYTES = 65536;
 type RecordValue = Record<string, unknown>;
 type Range = { start: { line: number; character: number }; end: { line: number; character: number } };
 type Hit = { uri: string; range: Range; name?: string };
-export type LspReadAnswer = { kind: "hits"; hits: Hit[] } | { kind: "hover"; text: string | null };
+type Diagnostic = { range: Range; severity?: number; message: string };
+export type LspReadAnswer = ({ kind: "hits"; hits: Hit[] } | { kind: "hover"; text: string | null } |
+  { kind: "diagnostics"; diagnostics: Diagnostic[] }) & { truncated?: true };
 export interface LspReadTransport {
   /** Synchronization is a server notification; never a filesystem write. */
   sync(path: string, languageId: string, text: string): void;
-  request(method: string, params: unknown, timeoutMs: number): Promise<unknown>;
+  request(method: string, params: unknown, timeoutMs: number, signal?: AbortSignal): Promise<unknown>;
 }
 export interface LspReadDependencies {
   /** Must be backed by the isolated lifecycle, not the legacy diagnostics launcher. */
@@ -28,6 +31,8 @@ export interface LspReadDependencies {
   readonly protectedInputs: () => readonly string[];
   /** Current session/worker roots, including only grants owned by that session. */
   readonly readRoots: (ctx: ToolContext) => readonly string[];
+  /** Live host credential masker; no permissive default for an inert embedder. */
+  readonly maskOutput: (text: string) => string;
 }
 const record = (v: unknown): RecordValue | null => v !== null && typeof v === "object" && !Array.isArray(v) ? v as RecordValue : null;
 const list = (v: unknown): unknown[] => Array.isArray(v) ? v : v == null ? [] : [v];
@@ -66,11 +71,11 @@ const sameFile = sameLspFileIdentity;
 
 export function createLspReadDispatch(deps: LspReadDependencies) {
   // Required capabilities have no permissive defaults, even for an embedder.
-  if (typeof deps.checkRead !== "function" || typeof deps.protectedInputs !== "function" || typeof deps.readRoots !== "function") throw refused();
+  if (typeof deps.checkRead !== "function" || typeof deps.protectedInputs !== "function" || typeof deps.readRoots !== "function" || typeof deps.maskOutput !== "function") throw refused();
   return async (raw: RecordValue, ctx: ToolContext): Promise<LspReadAnswer> => {
     cancel(ctx);
     const action = raw.action;
-    if (!["definition", "references", "hover", "symbols"].includes(String(action))) throw new Error("Unsupported LSP read operation.");
+    if (!["definition", "references", "hover", "symbols", "diagnostics"].includes(String(action))) throw new Error("Unsupported LSP read operation.");
     if (typeof raw.uri !== "string" || typeof raw.languageId !== "string" || raw.languageId.length > 64 ||
       ![raw.line, raw.character].every(n => Number.isSafeInteger(n) && (n as number) >= 0)) throw refused();
     const admit = async (value: string, expected?: BigIntStats): Promise<{ path: string; info: BigIntStats }> => {
@@ -117,10 +122,26 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
     } finally { await handle.close(); }
     await admit(sourceUri, sourceIdentity);
     cancel(ctx);
+    // Transport cancellation sends $/cancelRequest when supported. The local
+    // promise also settles immediately if an embedder ignores the signal.
+    const request = (method: string, params: unknown): Promise<unknown> => new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error?: Error, value?: unknown): void => {
+        if (settled) return; settled = true; clearTimeout(timer);
+        ctx.signal.removeEventListener("abort", aborted);
+        if (error) reject(error); else resolve(value);
+      };
+      const aborted = () => finish(new Error("LSP read cancelled."));
+      const timer = setTimeout(() => finish(new Error("LSP read request failed.")), 20000);
+      ctx.signal.addEventListener("abort", aborted, { once: true });
+      if (ctx.signal.aborted) { aborted(); return; }
+      try { Promise.resolve(deps.transport.request(method, params, 20000, ctx.signal)).then(value => finish(undefined, value), () => finish(new Error("LSP read request failed."))); }
+      catch { finish(new Error("LSP read request failed.")); }
+    });
     const textDocument = { uri: sourceUri };
     const position = { line: raw.line, character: raw.character };
-    const method = action === "symbols" ? "textDocument/documentSymbol" : `textDocument/${action}`;
-    const params = action === "symbols" ? { textDocument } : { textDocument, position,
+    const method = action === "symbols" ? "textDocument/documentSymbol" : action === "diagnostics" ? "textDocument/diagnostic" : `textDocument/${action}`;
+    const params = action === "symbols" || action === "diagnostics" ? { textDocument } : { textDocument, position,
       ...(action === "references" ? { context: { includeDeclaration: true } } : {}) };
     let answer: unknown;
     const definitions: string[] = [];
@@ -130,7 +151,7 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
         // Hover may quote a foreign definition's signature/doc without any URI.
         // Unknown, mixed or refused provenance suppresses the complete hover.
         let locations: unknown[];
-        try { locations = list(await deps.transport.request("textDocument/definition", { textDocument, position }, 20_000)); }
+        try { locations = list(await request("textDocument/definition", { textDocument, position })); }
         catch { cancel(ctx); return { kind: "hover", text: null }; }
         if (!locations.length || locations.length > MAX_HITS) return { kind: "hover", text: null };
         for (const location of locations) {
@@ -140,12 +161,21 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
           definitions.push(value);
         }
       }
-      answer = await deps.transport.request(method, params, 20_000);
+      answer = await request(method, params);
     } catch { cancel(ctx); throw new Error("LSP read request failed."); }
     cancel(ctx);
     const textBudget = createLspTextBudget();
+    let truncated = false, remaining = MAX_OUTPUT_BYTES - 128;
+    const flags = () => truncated ? { truncated: true as const } : {};
+    const keep = (entry: unknown): boolean => {
+      const bytes = Buffer.byteLength(JSON.stringify(entry)) + 4;
+      if (bytes > remaining) { truncated = true; return false; }
+      remaining -= bytes; return true;
+    };
     const safeText = async (value: string): Promise<string | null> => {
-      if (value.length > 32768) return null;
+      if (value.length > 32768) { truncated = true; return null; }
+      try { value = deps.maskOutput(value); } catch { throw new Error("LSP output masking failed."); }
+      if (value.length > 32768) { truncated = true; return null; }
       const safe = await maskLspText(value, source, admit, textBudget);
       cancel(ctx); return safe;
     };
@@ -154,19 +184,36 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
       try { await admit(sourceUri, sourceIdentity); for (const definition of definitions) await admit(definition); }
       catch { cancel(ctx); return { kind: "hover", text: null }; }
       const parts: string[] = [];
+      if (list(record(answer)?.contents).length > 100) truncated = true;
       for (const part of list(record(answer)?.contents).slice(0, 100)) {
         const value = typeof part === "string" ? part : record(part)?.value;
         if (typeof value !== "string") continue;
         const safe = await safeText(value);
-        if (safe !== null) parts.push(safe);
+        if (safe !== null && keep(safe)) parts.push(safe);
       }
-      return { kind: "hover", text: parts.length ? parts.join("\n\n") : null };
+      return { kind: "hover", text: parts.length ? parts.join("\n\n") : null, ...flags() };
+    }
+    if (action === "diagnostics") {
+      await admit(sourceUri, sourceIdentity);
+      const diagnostics: Diagnostic[] = [], items = record(answer)?.items;
+      if (!Array.isArray(items)) return { kind: "diagnostics", diagnostics };
+      if (items.length > MAX_HITS) truncated = true;
+      for (const item of items.slice(0, MAX_HITS)) {
+        const r = record(item), range = rangeOf(r?.range);
+        if (!range || typeof r?.message !== "string") continue;
+        const message = await safeText(r.message);
+        if (message === null) continue;
+        const diagnostic = { range, message, ...([1, 2, 3, 4].includes(r.severity as number) ? { severity: r.severity as number } : {}) };
+        if (!keep(diagnostic)) break;
+        diagnostics.push(diagnostic);
+      }
+      cancel(ctx); return { kind: "diagnostics", diagnostics, ...flags() };
     }
     const hits: Hit[] = [];
     let visited = 0;
     const walk = async (items: unknown[], depth: number): Promise<void> => {
       for (const item of items) {
-        if (++visited > MAX_HITS) return;
+        if (++visited > MAX_HITS) { truncated = true; return; }
         const r = record(item); if (!r) continue;
         const location = action === "symbols" ? record(r.location) ?? r : r;
         const value = location.targetUri ?? location.uri ?? (action === "symbols" ? sourceUri : null);
@@ -176,12 +223,15 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
         try { ({ path } = await admit(value)); } catch { cancel(ctx); continue; }
         const name = action === "symbols" && typeof r.name === "string" ? await safeText(r.name) : undefined;
         if (name === null) continue;
-        hits.push({ uri: pathToFileURL(path).href, range, ...(name === undefined ? {} : { name }) });
+        const hit = { uri: pathToFileURL(path).href, range, ...(name === undefined ? {} : { name }) };
+        if (!keep(hit)) return;
+        hits.push(hit);
         if (action === "symbols" && depth < 3 && Array.isArray(r.children)) await walk(r.children, depth + 1);
+        else if (action === "symbols" && Array.isArray(r.children) && r.children.length) truncated = true;
       }
     };
     await walk(list(answer), 0);
     cancel(ctx);
-    return { kind: "hits", hits };
+    return { kind: "hits", hits, ...flags() };
   };
 }
