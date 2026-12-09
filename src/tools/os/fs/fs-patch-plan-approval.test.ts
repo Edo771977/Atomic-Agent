@@ -12,6 +12,7 @@ const io = vi.hoisted(() => ({ files: new Map<string, string>(), writes: vi.fn()
 vi.mock("node:fs/promises", async original => {
   const actual = await original<typeof import("node:fs/promises")>();
   return { ...actual,
+    realpath: vi.fn(async (path: unknown, ...args: unknown[]) => String(path).includes("patch identity inert") ? String(path) : Reflect.apply(actual.realpath, actual, [path, ...args])),
     stat: vi.fn(async (path: unknown, ...args: unknown[]) => {
       if (String(path).includes("patch identity inert")) {
         if (!io.files.has(String(path))) throw Object.assign(Error("missing virtual file"), { code: "ENOENT" });
@@ -87,4 +88,76 @@ it("distinguishes deleting, writing an empty file and moving to different destin
     fingerprints.push(f.requests[0]!.preview!.match(/SHA-256: ([a-f0-9]{64})/)![1]!);
   }
   expect(new Set(fingerprints).size).toBe(texts.length); noWrites();
+});
+
+
+// Revised plans on declined targets must wait for an explicit human answer.
+// These tests retain the virtual filesystem and inert write sinks above.
+function correctionFixture(smart: boolean) {
+  const requests: ApprovalRequest[] = [];
+  const gate = new ApprovalGate({ level: 1, emit: request => {
+    requests.push(request);
+    if (requests.length === 1) gate.resolve({ approvalId: request.approvalId, approved: false });
+  } });
+  const reviewer = { enabled: () => smart, review: vi.fn(async () => ({ risk: "medium" as const, reason: "inert fixture" })) };
+  gate.setRiskReviewer(reviewer);
+  return { gate, requests, reviewer, tool: buildOsFsPatchTool({ approvals: gate, approvalRequired: true }) };
+}
+async function denyInitial(f: ReturnType<typeof correctionFixture>, initial = patch()) {
+  await expect(f.tool.run({ patch: initial, apply: true }, ctx)).rejects.toThrow();
+  f.reviewer.review.mockResolvedValue({ risk: "low", reason: "inert fixture" } as never);
+  f.reviewer.review.mockClear(); noWrites();
+}
+async function waitForHuman(f: ReturnType<typeof correctionFixture>, text: string) {
+  const count = f.requests.length, settled = vi.fn();
+  const result = f.tool.run({ patch: text, apply: true }, ctx);
+  void result.then(settled, settled);
+  await vi.waitFor(() => expect(f.requests).toHaveLength(count + 1), { timeout: 500 });
+  const pending = f.requests.at(-1)!;
+  expect(f.gate.isPending(pending.approvalId)).toBe(true);
+  expect(pending.oneShot).toBe(true); expect(pending.canTurn).toBe(false);
+  expect(settled).not.toHaveBeenCalled(); expect(f.reviewer.review).not.toHaveBeenCalled(); noWrites();
+  return { result, pending };
+}
+it.each([false, true].flatMap(smart => ["space", "tab", "blank line", "no newline"].map(variant => [smart, variant] as const)))("holds byte-significant corrections for a human with smart approval %s: %s", async (smart, variant) => {
+  const f = correctionFixture(smart); await denyInitial(f);
+    if (variant === "no newline") io.files.set(target, "before");
+    const text = patch(variant === "space" ? "changed " : variant === "tab" ? "changed\t" : variant === "blank line" ? "changed\n+" : "changed");
+    const { result, pending } = await waitForHuman(f, text);
+    f.gate.resolve({ approvalId: pending.approvalId, approved: false });
+    await expect(result).rejects.toThrow(); noWrites();
+    const count = f.requests.length;
+    await expect(f.tool.run({ patch: text + "\n", apply: true }, ctx)).rejects.toMatchObject({ declinedEarlier: true });
+    expect(f.requests).toHaveLength(count); noWrites();
+});
+it("holds each target split from a declined multi-file plan for a human", async () => {
+  const f = correctionFixture(true); io.files.set(join(root, "other.txt"), "before\n");
+  const combined = patch().replace("*** End Patch", "*** Update File: other.txt\n@@\n-before\n+changed\n*** End Patch");
+  await denyInitial(f, combined);
+  for (const file of ["file with spaces.txt", "other.txt"]) {
+    const { result, pending } = await waitForHuman(f, patch("changed", file));
+    f.gate.resolve({ approvalId: pending.approvalId, approved: false });
+    await expect(result).rejects.toThrow(); noWrites();
+  }
+});
+it.each(["level", "session grant", "turn grant", "allow rule"])("does not let a %s answer a corrected declined plan", async mode => {
+  const f = correctionFixture(false); await denyInitial(f);
+  if (mode === "level") f.gate.setLevel(5);
+  if (mode === "turn grant") vi.spyOn(f.gate.turnWrites, "covers").mockReturnValue(true);
+  if (mode === "session grant") {
+    const grant = f.gate.request({ sessionId: ctx.sessionId, tool: "os.fs.write", category: "fs_write_workspace", reason: "inert independent consent", targetPaths: [join(root, "independent.txt")] });
+    f.gate.resolve({ approvalId: f.requests.at(-1)!.approvalId, approved: true, grant: "category" }); await grant;
+  }
+  if (mode === "allow rule") f.gate.setRules({ list: () => [{ id: "inert", decision: "allow", tool: "os.fs.patch", source: "user", createdAt: "2026-12-09" }], add: () => { throw Error("inert rule store"); }, remove: () => false });
+  const { result, pending } = await waitForHuman(f, patch("conscious correction"));
+  f.gate.resolve({ approvalId: pending.approvalId, approved: false }); await expect(result).rejects.toThrow(); noWrites();
+});
+it("applies an ordinary corrected plan only after the person consciously approves its exact bytes", async () => {
+  const f = correctionFixture(true); await denyInitial(f);
+  const { result, pending } = await waitForHuman(f, patch("  consciously corrected \t"));
+  f.gate.resolve({ approvalId: pending.approvalId, approved: true, grant: "category" });
+  expect((await result).status).toBe("ok");
+  expect(io.writes).toHaveBeenCalledExactlyOnceWith(target, "  consciously corrected \t\n", "utf8");
+  expect(f.gate.sessionGrants(ctx.sessionId).categories).not.toContain("fs_write_workspace");
+  expect(io.deletes).not.toHaveBeenCalled();
 });
