@@ -1,3 +1,4 @@
+import { catalogToolFilter } from "../step/prompt-only-tool-filter.js";
 import type { AgentLoopDependencies, RunTurnOptions } from "../agent-contract.js";
 import type { SessionState } from "../../session/session-state.js";
 import { recordTurn } from "../../session/session-state.js";
@@ -81,7 +82,7 @@ export function prepareAgentTurn(
       ? deps.resolveLlmSlice(options.providerId, options.model)
       : null;
   const visibleToolDescriptors = (): readonly ToolDescriptor[] => {
-    const filter = options.toolFilter;
+    const filter = catalogToolFilter(options.toolFilter);
     return filter
       ? deps.toolDescriptors.filter(({ name }) => filter(name))
       : deps.toolDescriptors;

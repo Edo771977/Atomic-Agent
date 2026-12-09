@@ -70,7 +70,10 @@ export const sameLspFileIdentity = (a: Pick<BigIntStats, "dev" | "ino">, b: Pick
 const sameFile = sameLspFileIdentity;
 
 /** Per-call protected-inode admission only, not a persistent/general file index. */
-function protectedDirectoryHasIdentity(root: string, wanted: BigIntStats): boolean {
+type ProtectedSnapshot = { identities: Set<string>; directories: { path: string; info: BigIntStats }[] };
+const identityKey = (info: BigIntStats): string => `${info.dev}:${info.ino}`;
+function protectedDirectorySnapshot(root: string): ProtectedSnapshot {
+  const identities = new Set<string>(), directories: ProtectedSnapshot["directories"] = [];
   const queue = [{ path: root, depth: 0 }]; let remaining = 4096;
   while (queue.length) {
     const { path, depth } = queue.pop()!;
@@ -79,14 +82,15 @@ function protectedDirectoryHasIdentity(root: string, wanted: BigIntStats): boole
     for (const name of readdirSync(path)) {
       if (--remaining < 0) throw refused();
       const child = join(path, name), info = lstatSync(child, { bigint: true });
-      if (sameFile(info, wanted)) return true;
+      identities.add(identityKey(info));
       if (info.isSymbolicLink()) throw refused(); // Unknown alias provenance remains closed.
       if (info.isDirectory()) queue.push({ path: child, depth: depth + 1 });
     }
     const after = lstatSync(path, { bigint: true });
     if (!sameFile(before, after) || before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs) throw refused();
+    directories.push({ path, info: after });
   }
-  return false;
+  return { identities, directories };
 }
 
 export function createLspReadDispatch(deps: LspReadDependencies) {
@@ -98,6 +102,18 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
     if (!["definition", "references", "hover", "symbols", "diagnostics"].includes(String(action))) throw new Error("Unsupported LSP read operation.");
     if (typeof raw.uri !== "string" || typeof raw.languageId !== "string" || raw.languageId.length > 64 ||
       ![raw.line, raw.character].every(n => Number.isSafeInteger(n) && (n as number) >= 0)) throw refused();
+    // Per-dispatch cache only; directory identities/timestamps are rechecked
+    // around every host await, so newly inserted protected aliases still refuse.
+    const protectedSnapshots = new Map<string, ProtectedSnapshot>();
+    const protectedDirectoryHasIdentity = (root: string, wanted: BigIntStats): boolean => {
+      let snapshot = protectedSnapshots.get(root);
+      if (!snapshot) { snapshot = protectedDirectorySnapshot(root); protectedSnapshots.set(root, snapshot); }
+      for (const pin of snapshot.directories) {
+        const now = lstatSync(pin.path, { bigint: true });
+        if (now.isSymbolicLink() || !sameFile(now, pin.info) || now.mtimeNs !== pin.info.mtimeNs || now.ctimeNs !== pin.info.ctimeNs) throw refused();
+      }
+      return snapshot.identities.has(identityKey(wanted));
+    };
     const admit = async (value: string, expected?: BigIntStats): Promise<{ path: string; info: BigIntStats }> => {
       cancel(ctx);
       try {

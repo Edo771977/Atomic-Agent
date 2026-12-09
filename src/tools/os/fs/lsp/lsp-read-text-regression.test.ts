@@ -1,4 +1,4 @@
-import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, realpathSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -9,7 +9,7 @@ import { maskLspText } from "./lsp-safe-text.js";
 
 vi.mock("node:fs", async original => {
   const actual = await original<typeof import("node:fs")>();
-  return { ...actual, statSync: vi.fn(actual.statSync) };
+  return { ...actual, statSync: vi.fn(actual.statSync), readdirSync: vi.fn(actual.readdirSync) };
 });
 
 let base: string, root: string, source: string, outside: string;
@@ -30,7 +30,7 @@ function fixture(contents: string[]) {
   const deps = { transport: { sync, request }, checkRead: vi.fn(async () => null), protectedInputs, readRoots: () => [root], maskOutput: (s: string) => s };
   const dispatch = createLspReadDispatch(deps);
   const run = (action = "hover", file = source) => dispatch({ action, uri: pathToFileURL(file).href, line: 0, character: 0, languageId: "typescript" }, ctx);
-  return { run, sync, request, protectedInputs };
+  return { run, sync, request, protectedInputs, deps };
 }
 it("keeps common hover code, slash prose, packages, fractions and web URLs", async () => {
   const contents = ["```ts\nfunction f(): void // ok\n```", "Returns true/false", "See https://example.com", "plain",
@@ -130,4 +130,51 @@ it("admits pnpm-style workspace hard links with a directory inventory, refusing 
   expect(await f.run("definition", ordinary)).toMatchObject({ kind: "hits" }); expect(f.sync).toHaveBeenCalled();
   const alias = join(root, "protected-alias.ts"); linkSync(secret, alias); f.sync.mockClear();
   await expect(f.run("definition", alias)).rejects.toThrow(/refused/); expect(f.sync).not.toHaveBeenCalled();
+});
+
+
+it.each(['"', "'", "`"])("masks an unterminated quoted absolute path with %s and keeps ordinary prose", async quote => {
+  expect(await fixture([`see ${quote}${outside}`]).run()).toEqual({ kind: "hover", text: `see ${quote}[path]` });
+  const ordinary = 'a/b // 1/2 react/jsx-runtime https://example.test';
+  expect(await fixture([ordinary]).run()).toEqual({ kind: "hover", text: ordinary });
+});
+
+it.each(['"', "'", "`", 'import("'])("never exposes a quoted path at the field clipping boundary: %s", async opening => {
+  const quote = opening.slice(-1), before = "a".repeat(32768 - outside.length - opening.length - 1) + " ";
+  const f = fixture([before + opening + outside + quote + " tail " + "b".repeat(100)]);
+  const answer = await f.run(); expect(answer).toMatchObject({ kind: "hover", truncated: true });
+  expect(answer.kind === "hover" ? answer.text : "").not.toContain(outside); expect(JSON.stringify(answer)).toContain("[truncated]");
+  f.request.mockImplementation(async method => method === "textDocument/diagnostic" ? { items: [{ range, message: before + opening + outside + quote + "b".repeat(100) }] } : []);
+  const diagnostic = await f.run("diagnostics"); expect(diagnostic.kind === "diagnostics" ? diagnostic.diagnostics.map(d => d.message).join("\n") : "").not.toContain(outside);
+});
+it.each([String.raw`C:\fixture\secret.ts`, String.raw`\\server\share\secret.ts`, 'file:///outside/secret.ts', '/outside/secret.ts'])("masks incomplete path tails across the cut: %s", async path => {
+  for (const offset of [0, 1, 8]) {
+    const text = "z".repeat(32768 - path.length - 2 + offset) + ' "' + path + '" tail ' + "b".repeat(100);
+    const safe = await maskLspText(text, source, async () => { throw Error("outside"); });
+    expect(safe).not.toContain(path.slice(0, 8)); expect(safe).toContain("[truncated]");
+    const f = fixture([text]); const hover = await f.run();
+    expect(hover.kind === "hover" ? hover.text : "").not.toContain(path.slice(0, 8));
+    f.request.mockImplementation(async method => method === "textDocument/diagnostic" ? { items: [{ range, message: text }] } : []);
+    const diagnostics = await f.run("diagnostics");
+    expect(diagnostics.kind === "diagnostics" ? diagnostics.diagnostics.map(d => d.message).join("\n") : "").not.toContain(path.slice(0, 8));
+  }
+});
+it("keeps ordinary long slash prose truncated, rather than masking the whole field", async () => {
+  const ordinary = 'a/b // 1/2 react/jsx-runtime https://example.test ';
+  const answer = await fixture([ordinary.repeat(900)]).run();
+  expect(answer).toMatchObject({ kind: "hover", truncated: true });
+  expect(JSON.stringify(answer)).toContain(ordinary); expect(JSON.stringify(answer)).toContain("[truncated]");
+});
+
+
+it("scans protected directories once per dispatch and checks changes after a host await", async () => {
+  const protectedRoot = join(root, "protected"); mkdirSync(protectedRoot); writeFileSync(join(protectedRoot, "key"), "inert");
+  const alias = join(root, "linked.ts"); linkSync(source, alias);
+  const f = fixture(["ordinary"]); f.protectedInputs.mockReturnValue([protectedRoot]);
+  f.request.mockResolvedValue([{ uri: pathToFileURL(alias).href, range }, { uri: pathToFileURL(source).href, range }]);
+  vi.mocked(readdirSync).mockClear(); await f.run("definition");
+  expect(vi.mocked(readdirSync).mock.calls.filter(c => c[0] === protectedRoot)).toHaveLength(1);
+  await f.run("definition"); expect(vi.mocked(readdirSync).mock.calls.filter(c => c[0] === protectedRoot)).toHaveLength(2);
+  let changed = false; f.deps.checkRead.mockImplementation(async () => { if (!changed) { changed = true; linkSync(source, join(protectedRoot, "new-key")); } return null; });
+  await expect(f.run("definition")).rejects.toThrow(/refused/i);
 });

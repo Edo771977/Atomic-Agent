@@ -49,3 +49,19 @@ Unsupported definition/hover capabilities return null at the transport, with emp
 definition hits or a null hover at the read boundary. Output uses the existing
 `lsp-safe-text.ts` path masker. New descriptor/schema and compact bytes are deliberately
 pinned in `src/prompt/lsp-prefix-parity.test.ts`; historical shell parity is unchanged.
+
+
+Runtime continuations keep the identical session catalog/prefix; only their LSP
+grammar, native schema and dispatch admission narrow. With LSP disabled no filter
+is composed, preserving parent identity, prompt-only marks and batch trim. A
+composed prompt-only parent keeps its mark; LSP alone still narrows grammar.
+Interactive TUI submissions retain ordinary admission even when reviewed input
+is recorded as runtime-origin; this tag does not reset approval refusals. Headless
+allowlists require exact `os.code.lsp`; `os.*` / `os.code.*` do not opt in.
+Unterminated quoted absolute path tails are masked without native lookup.
+
+The hard-link check attests the canonical target within current read roots and
+absence from the protected inventory, not membership of a pnpm store. Protected
+directory inode sets are cached only for one dispatch; each use rechecks directory
+identity/timestamps, and any change refuses. Unterminated quoted absolute paths,
+including a closing quote lost at truncation, are masked before returning text.
