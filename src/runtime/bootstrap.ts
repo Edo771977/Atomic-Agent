@@ -1,3 +1,4 @@
+import { schedulePrivateCacheSweep } from "../sandbox/sandbox-cache-scavenger.js";
 import { createMentionFileIndex } from "../mentions/file-index.js";
 import { createRuntimeMentionInput, runtimeMentionPalette } from "./composition/runtime-mentions.js";
 import { resolveVisionRunLocalOnly } from "./vision-local-only.js";
@@ -1566,5 +1567,6 @@ export async function createAgentRuntime(
   // is still starting).
   scheduler?.start();
 
+  if (process.platform === "darwin") schedulePrivateCacheSweep();
   return runtime;
 }

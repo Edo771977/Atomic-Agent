@@ -23,6 +23,8 @@ export const externalCriticalFiles = [
   // Night 7 path admission: native junctions and real 8.3 names.
   'src/sandbox/sandbox-cache-env.test.ts',
   'src/sandbox/sandbox-cache-mount-proof.test.ts',
+  'src/sandbox/sandbox-cache-scavenger.test.ts',
+  'src/sandbox/sandbox-cache-users.test.ts',
   'src/sandbox/workspace-root-guard.test.ts',
   'src/sandbox/command-runner-routing.test.ts',
   'src/mentions/mention-kinds.test.ts',
