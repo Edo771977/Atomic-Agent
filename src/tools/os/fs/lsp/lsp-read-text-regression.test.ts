@@ -89,7 +89,7 @@ it("bounds adversarial field probes at 64 and completes below 200 ms without exp
     const started = performance.now();
     const answer = await maskLspText("/a ".repeat(1000), source, async () => ({ path: source }));
     const elapsed = performance.now() - started;
-    expect(answer).toBe("[path]"); expect(stat.mock.calls.length).toBeLessThanOrEqual(64);
+    expect(answer).toBe("[truncated]"); expect(stat.mock.calls.length).toBeLessThanOrEqual(64);
     expect(elapsed).toBeLessThan(200);
   } finally { stat.mockImplementation(real); }
 });
@@ -110,6 +110,24 @@ it("shares a 512-probe text budget across every field of a response", async () =
 it("masks an oversized candidate without probing or admitting it", async () => {
   vi.mocked(statSync).mockClear();
   const admit = vi.fn(async () => ({ path: source }));
-  expect(await maskLspText("/" + "x".repeat(4096), source, admit)).toBe("[path]");
+  expect(await maskLspText("/" + "x".repeat(4096), source, admit)).toBe("[truncated]");
   expect(statSync).not.toHaveBeenCalled(); expect(admit).not.toHaveBeenCalled();
+});
+
+it("truncates a long no-newline slash tail while retaining ordinary preceding text", async () => {
+  const f = fixture(["ordinary a/b // 1/2 react/jsx-runtime https://example.test " + "/" + "x".repeat(5000)]);
+  const answer = await f.run(); expect(answer).toMatchObject({ kind: "hover", text: expect.stringContaining("ordinary a/b // 1/2 react/jsx-runtime https://example.test") });
+  expect(JSON.stringify(answer)).toContain("[truncated]"); expect(JSON.stringify(answer)).not.toContain('"text":"[path]"');
+});
+it("truncates fields above 32 KiB after masking complete fields and real outside paths", async () => {
+  const f = fixture([`see \`${outside}\` ordinary a/b // 1/2 react/jsx-runtime https://example.test ` + "normal ".repeat(6000)]);
+  const answer = JSON.stringify(await f.run()); expect(answer).toContain("[truncated]"); expect(answer).toContain("ordinary a/b // 1/2"); expect(answer).not.toContain(outside);
+});
+it("admits pnpm-style workspace hard links with a directory inventory, refusing a protected inode alias", async () => {
+  const inventory = join(base, "protected directory"); mkdirSync(inventory); const secret = join(inventory, "secret.ts"); writeFileSync(secret, "inert protected fixture");
+  const ordinary = join(root, "dependency.ts"); linkSync(source, ordinary);
+  const f = fixture(["ordinary"]); f.protectedInputs.mockReturnValue([inventory]);
+  expect(await f.run("definition", ordinary)).toMatchObject({ kind: "hits" }); expect(f.sync).toHaveBeenCalled();
+  const alias = join(root, "protected-alias.ts"); linkSync(secret, alias); f.sync.mockClear();
+  await expect(f.run("definition", alias)).rejects.toThrow(/refused/); expect(f.sync).not.toHaveBeenCalled();
 });

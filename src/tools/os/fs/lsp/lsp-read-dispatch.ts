@@ -1,5 +1,5 @@
 /** Host-only #1905 slice 2. No registration, write method or prompt surface. */
-import { realpathSync, statSync, type BigIntStats } from "node:fs";
+import { lstatSync, readdirSync, realpathSync, statSync, type BigIntStats } from "node:fs";
 import { open } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -69,6 +69,26 @@ function rangeOf(v: unknown): Range | null {
 export const sameLspFileIdentity = (a: Pick<BigIntStats, "dev" | "ino">, b: Pick<BigIntStats, "dev" | "ino">): boolean => a.dev === b.dev && a.ino === b.ino;
 const sameFile = sameLspFileIdentity;
 
+/** Per-call protected-inode admission only, not a persistent/general file index. */
+function protectedDirectoryHasIdentity(root: string, wanted: BigIntStats): boolean {
+  const queue = [{ path: root, depth: 0 }]; let remaining = 4096;
+  while (queue.length) {
+    const { path, depth } = queue.pop()!;
+    const before = lstatSync(path, { bigint: true });
+    if (before.isSymbolicLink() || !before.isDirectory() || depth > 16) throw refused();
+    for (const name of readdirSync(path)) {
+      if (--remaining < 0) throw refused();
+      const child = join(path, name), info = lstatSync(child, { bigint: true });
+      if (sameFile(info, wanted)) return true;
+      if (info.isSymbolicLink()) throw refused(); // Unknown alias provenance remains closed.
+      if (info.isDirectory()) queue.push({ path: child, depth: depth + 1 });
+    }
+    const after = lstatSync(path, { bigint: true });
+    if (!sameFile(before, after) || before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs) throw refused();
+  }
+  return false;
+}
+
 export function createLspReadDispatch(deps: LspReadDependencies) {
   // Required capabilities have no permissive defaults, even for an embedder.
   if (typeof deps.checkRead !== "function" || typeof deps.protectedInputs !== "function" || typeof deps.readRoots !== "function" || typeof deps.maskOutput !== "function") throw refused();
@@ -92,7 +112,7 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
             if (isInside(protectedPath, path)) throw refused();
             try {
               const protectedInfo = statSync(protectedPath, { bigint: true });
-              if ((protectedInfo.isDirectory() && info.nlink > 1n) || sameFile(protectedInfo, info)) throw refused();
+              if ((protectedInfo.isDirectory() && info.nlink > 1n && protectedDirectoryHasIdentity(protectedPath, info)) || sameFile(protectedInfo, info)) throw refused();
             }
             catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
           }
@@ -174,10 +194,11 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
       remaining -= bytes; return true;
     };
     const safeText = async (value: string): Promise<string | null> => {
-      if (value.length > 32768) { truncated = true; return null; }
+      if (value.length > 32768) truncated = true;
       try { value = deps.maskOutput(value); } catch { throw new Error("LSP output masking failed."); }
-      if (value.length > 32768) { truncated = true; return null; }
+      if (value.length > 32768) truncated = true;
       const safe = await maskLspText(value, source, admit, textBudget);
+      if (safe.includes("[truncated]")) truncated = true;
       cancel(ctx); return safe;
     };
     if (action === "hover") {
