@@ -152,37 +152,36 @@ describe("readOsSandboxSettings (ATO-469)", () => {
   });
 });
 
-it("prepares the wrapper without caller-controlled native loader settings", () => {
-  const env = buildOsSandboxEnv({
-    PATH: "/usr/bin",
-    LD_PRELOAD: "/fixture/loader.so",
-    LD_DEBUG_OUTPUT: "/fixture/loader.log",
-    DYLD_INSERT_LIBRARIES: "/fixture/loader.dylib",
-    GCONV_PATH: "/fixture",
-    SSH_AUTH_SOCK: "/fixture/ssh-agent.sock",
-    DOCKER_HOST: "unix:///fixture/docker.sock",
-    XDG_CACHE_HOME: "/fixture/cache",
-  });
-  const cache = dirname(env.npm_config_cache!);
-  const repository = join(cache, "m2");
-  expect(env).toEqual({
-    PATH: "/usr/bin",
-    GIT_CONFIG_GLOBAL: "/dev/null",
-    GIT_OPTIONAL_LOCKS: "0",
-    TMPDIR: process.platform === "linux" ? "/tmp" : tmpdir(),
-    XDG_CACHE_HOME: expect.stringContaining("atomic-agent-tool-cache-"),
-    npm_config_cache: join(cache, "npm"),
-    npm_config_devdir: join(cache, "node-gyp"),
-    npm_config_cache_dir: join(cache, "pnpm-cache"),
-    BUN_INSTALL_CACHE_DIR: join(cache, "bun"),
-    PIP_CACHE_DIR: join(cache, "pip"),
-    UV_CACHE_DIR: join(cache, "uv"),
-    GOMODCACHE: join(cache, "go-mod"),
-    GOCACHE: join(cache, "go-build"),
-    CARGO_HOME: join(cache, "cargo"),
-    GRADLE_USER_HOME: join(cache, "gradle"),
-    ...(/\s/.test(repository) ? {} : { MAVEN_OPTS: `-Dmaven.repo.local=${repository}` }),
-  });
+it.each(["plain", "project-cache"])("prepares the wrapper without caller-controlled native loader settings (%s)", mode => {
+  const project = mkdtempSync(join(tmpdir(), "loader policy project "));
+  try {
+    if (mode === "project-cache") writeFileSync(join(project, ".npmrc"), "cache=./project-cache\ncache-dir=./pnpm-cache\n");
+    const env = buildOsSandboxEnv({
+      PATH: "/usr/bin",
+      LD_PRELOAD: "/fixture/loader.so",
+      LD_DEBUG_OUTPUT: "/fixture/loader.log",
+      DYLD_INSERT_LIBRARIES: "/fixture/loader.dylib",
+      GCONV_PATH: "/fixture",
+      SSH_AUTH_SOCK: "/fixture/ssh-agent.sock",
+      DOCKER_HOST: "unix:///fixture/docker.sock",
+      XDG_CACHE_HOME: "/fixture/cache",
+    }, false, project);
+    // This guard is independent of package-cache selection. A legitimate .npmrc
+    // suppresses npm overrides, so neither the ambient home nor cwd may decide
+    // whether a native-loader test passes. Cache mapping has its own suite.
+    expect(env).toMatchObject({
+      PATH: "/usr/bin",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_OPTIONAL_LOCKS: "0",
+      TMPDIR: process.platform === "linux" ? "/tmp" : tmpdir(),
+      XDG_CACHE_HOME: expect.stringContaining("atomic-agent-tool-cache-"),
+    });
+    expect(Object.keys(env).filter(key => /^(?:LD_|DYLD_|_RLD_)|^(?:GLIBC_TUNABLES|GCONV_PATH|LOCPATH|NLSPATH|GIO_EXTRA_MODULES|GIO_MODULE_DIR|SSH_AUTH_SOCK|DOCKER_HOST)$/.test(key))).toEqual([]);
+    if (mode === "project-cache") {
+      expect(env).not.toHaveProperty("npm_config_cache");
+      expect(env).not.toHaveProperty("npm_config_cache_dir");
+    }
+  } finally { rmSync(project, { recursive: true, force: true }); }
 });
 
 it("removes socket addresses and agent hints from an offline sandbox", () => {

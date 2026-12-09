@@ -1,0 +1,432 @@
+{
+  "verifiedOn": "2026-12-08",
+  "initialMain": "939efa6e3568ad4589e44a425a38aeee04101cda",
+  "currentMain": "fd108a1ded42a95b34d7bda7438264fef4e44dbc",
+  "upstream": "20efc58611c5ac31827acd0c250da9e239e68332",
+  "validationCommit": "9837f2e3cdbd63c089b9ccecfd3b7b5f177ae019",
+  "validationTree": "5a9a948c5796e4d14d887561bb63dc959c4688af",
+  "changedEntries": [
+    1756,
+    1827,
+    1905,
+    2001
+  ],
+  "proposalOnly": true,
+  "report": "upstream-import-2026-12-11.md",
+  "before": {
+    "base": "6d1f14fcd4ae08e592a71fe52f0146c5aa7bab64",
+    "fork": "939efa6e3568ad4589e44a425a38aeee04101cda",
+    "upstream": "20efc58611c5ac31827acd0c250da9e239e68332",
+    "total": 1019,
+    "counts": {
+      "identical": 119,
+      "presente": 21,
+      "pulito": 65,
+      "conflitto": 814
+    }
+  },
+  "after": {
+    "base": "6d1f14fcd4ae08e592a71fe52f0146c5aa7bab64",
+    "fork": "9837f2e3cdbd63c089b9ccecfd3b7b5f177ae019",
+    "upstream": "20efc58611c5ac31827acd0c250da9e239e68332",
+    "total": 1019,
+    "counts": {
+      "identical": 119,
+      "presente": 21,
+      "pulito": 65,
+      "conflitto": 814
+    }
+  },
+  "afterTree": "5a9a948c5796e4d14d887561bb63dc959c4688af",
+  "rawStatusSha256": {
+    "before": "5708698cc2e31070eba61ea5854f081365bdfdd6a67362fd7d0014278ea9dd47",
+    "after": "a186ca2a7df9db32df7061741b82eb6b098f0a12c3dfaa0183a430e8622e8b3e"
+  },
+  "pairwise": {
+    "pairs": 28,
+    "conflicts": 0
+  },
+  "stages": [
+    {
+      "commit": "695096f8ce890af7429884b4cf171da6d3cf9761",
+      "tree": "00bb6ec3d7101fe1b743728a3ba5ecd51c819bd8",
+      "head": "94ee2d42f4cc0ace62bbe2fe1a54b6318ffd8fe9",
+      "ref": "origin/codex/night7-workspace-guard"
+    },
+    {
+      "commit": "8855b7b0519eadbfbaaacfb7d8b4ae2e554ae458",
+      "tree": "fe8659c8bff9d72e68ded7d53d098e7142b9f535",
+      "head": "de5c100779ef4824a1ce98694d90792a2dc66683",
+      "ref": "origin/codex/night7-cache-env"
+    },
+    {
+      "commit": "46ee006c2c7caefee380398c92dd7e15c631daae",
+      "tree": "708d0384630fab87728c00ed7435cea699073ccc",
+      "head": "140d9d47bbb146ce7444b1919164908d0492bba9",
+      "ref": "origin/codex/night7-headless-tool-filter"
+    },
+    {
+      "commit": "db494dd5cd5a0cb89ee10b3bcbf98fcfcd016a4d",
+      "tree": "a4905847d4a3a98453355c70f833f36874ce854a",
+      "head": "6cf151792dcbfe8734b0c27f44baba6098ffeeec",
+      "ref": "origin/codex/night7-stdin-ephemeral"
+    },
+    {
+      "commit": "9c254472f7307fcf9f8cfe23268068430a0359c3",
+      "tree": "53f79d8d0a03f86591f899510c6c43be2fb62e26",
+      "head": "7e16d80f3cf7eedbc8b177a460674d10d24949fb",
+      "ref": "origin/codex/night7-approval-matrix"
+    },
+    {
+      "commit": "6339b24a532df78099f2d85eb707c8f910e8e6b1",
+      "tree": "875bb54eaa07646b7189707d3c178c55238149d8",
+      "head": "be6edd38b39a911a6cfe5572932586469201551a",
+      "ref": "origin/codex/night7-lsp-lifecycle"
+    },
+    {
+      "commit": "9837f2e3cdbd63c089b9ccecfd3b7b5f177ae019",
+      "tree": "5a9a948c5796e4d14d887561bb63dc959c4688af",
+      "head": "329f8104da9f2b712f43ca90c92d2e0d09d49d80",
+      "ref": "origin/codex/night7-small-followups"
+    }
+  ],
+  "testRuns": [
+    {
+      "file": "night7-f-last-windows.json",
+      "pass": 635,
+      "fail": 9,
+      "skip": 11,
+      "sha256": "cf8e228d3bcc6f8de79fe84c86f318bfec79ec9a8803c58c859ae7c7cdb47292"
+    },
+    {
+      "file": "night7-b2-last-tests.json",
+      "pass": 509,
+      "fail": 0,
+      "skip": 0,
+      "sha256": "28d88032d2152aef07b7667043d4752105d141fba621bbb741c8bd23992518fb"
+    },
+    {
+      "file": "night7-report-final-tests.json",
+      "pass": 458,
+      "fail": 0,
+      "skip": 0,
+      "sha256": "370765cfbcd85e89aeea8f2726cf254eb4c505df9431686457be0f70f938d73e"
+    },
+    {
+      "file": "night7-integration-tests.json",
+      "pass": 3104,
+      "fail": 23,
+      "skip": 80,
+      "sha256": "f33e3c53e104e4cc33eae3c41f2efbcedae2be9002a40b2a1de520068d8db52b"
+    },
+    {
+      "file": "night7-main-native-os.json",
+      "pass": 24,
+      "fail": 9,
+      "skip": 11,
+      "sha256": "5953c31ac784b2f516462ec3b508a6c25e6f611cd1f381b13afa7110e01629b5"
+    },
+    {
+      "file": "night7-main-extra-baseline.json",
+      "pass": 52,
+      "fail": 12,
+      "skip": 4,
+      "sha256": "75298b2374bf03ca1a08019bf56b01c043408341fbcdc03ced197bd21ea5f6c2"
+    },
+    {
+      "file": "night7-integration-final-tests.json",
+      "pass": 3782,
+      "fail": 11,
+      "skip": 58,
+      "sha256": "be03dd0ad720c0707bff1cc3f7ac161330b72a07e0783c413695f5ae40746d73"
+    },
+    {
+      "file": "night7-b1-identity-tests.json",
+      "pass": 801,
+      "fail": 0,
+      "skip": 0,
+      "sha256": "766b65e5c71b01bc0aae6155cfb9064d83a1a69702f3136f9b9eb6312872583e"
+    },
+    {
+      "file": "night7-integration-identity-tests.json",
+      "pass": 1058,
+      "fail": 0,
+      "skip": 0,
+      "sha256": "6252bbe2cee729b821c66950793d6718ba36c760b1294eb2238a4687f56f9dcb"
+    },
+    {
+      "file": "night7-latest-main-tests.json",
+      "pass": 746,
+      "fail": 0,
+      "skip": 0,
+      "sha256": "e943dbbc09466b7585f2b97d3fb46e3e0463ff1bf34942cdfd857dbbe23b306d"
+    }
+  ],
+  "baselineFailures": [
+    {
+      "file": "src/sandbox/os-sandbox.test.ts",
+      "test": "buildOsSandboxPolicy writes go to the project and temp only"
+    },
+    {
+      "file": "src/sandbox/os-sandbox.test.ts",
+      "test": "buildOsSandboxPolicy hides credential folders and the agent's state"
+    },
+    {
+      "file": "src/sandbox/os-sandbox.test.ts",
+      "test": "buildOsSandboxPolicy protects a configured model key outside the state root"
+    },
+    {
+      "file": "src/sandbox/os-sandbox.test.ts",
+      "test": "buildOsSandboxPolicy keeps the state directory hidden when it contains the working folder"
+    },
+    {
+      "file": "src/sandbox/os-sandbox.test.ts",
+      "test": "wrapWithOsSandbox wraps with sandbox-exec on macOS, paths as -D parameters"
+    },
+    {
+      "file": "src/sandbox/os-sandbox.test.ts",
+      "test": "round 3 point 4: refuses a workspace inside state and passes an explicit chdir"
+    },
+    {
+      "file": "src/sandbox/os-sandbox.test.ts",
+      "test": "round 3 point 5: protects root home and privileged etc files"
+    },
+    {
+      "file": "src/sandbox/os-sandbox.test.ts",
+      "test": "round 4 point 4: mounts a workspace toolchain read-only after the writable workspace"
+    },
+    {
+      "file": "src/sandbox/os-sandbox.test.ts",
+      "test": "round 4 point 5: a large dependency tree stays read-only without blocking shell launch"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "test": "atag http tokens (ATO-583) add prints the token once on stdout; list never shows it"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "test": "atag http tokens (ATO-583) accepts --role=<role>"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "test": "atag http tokens (ATO-583) remove revokes; a second remove is a failure, not a usage error"
+    },
+    {
+      "file": "src/cli/http-command.test.ts",
+      "test": "refuses token management from an agent tool child"
+    },
+    {
+      "file": "src/cli/memory-backup.test.ts",
+      "test": "atomic-agent memory backup (ATO-46) publishes Windows files with only the current user's ACL"
+    },
+    {
+      "file": "src/cli/memory-backup.test.ts",
+      "test": "atomic-agent memory backup (ATO-46) no memory yet is a plain failure; the default folder sits under the state dir"
+    },
+    {
+      "file": "src/cli/serve-command.test.ts",
+      "test": "serve --tunnel without cloudflared exits 1 with an install hint, and never boots a runtime"
+    },
+    {
+      "file": "src/cli/serve-command.test.ts",
+      "test": "registers the active serve key for masking (undefined)"
+    },
+    {
+      "file": "src/cli/skill-history-command.test.ts",
+      "test": "skill history / restore / curate withholds learned show JSON for a credential configured after draft saving"
+    },
+    {
+      "file": "src/cli/skill-history-command.test.ts",
+      "test": "skill history / restore / curate plain skill list with installed skills keeps stdout to installed rows when drafts wait (ATO-67)"
+    },
+    {
+      "file": "src/cli/skill-history-command.test.ts",
+      "test": "skill history / restore / curate refuses approval without a terminal even with a valid fingerprint argument"
+    },
+    {
+      "file": "src/cli/skill-history-command.test.ts",
+      "test": "skill history / restore / curate skill learned lists pending drafts, approve and discard them; skill list --json marks them pending (ATO-67)"
+    }
+  ],
+  "ciSnapshot": {
+    "capturedAt": "2026-12-08 12:11:54 UTC",
+    "event": "pull_request",
+    "rows": [
+      {
+        "pr": 492,
+        "head": "94ee2d42f4cc0ace62bbe2fe1a54b6318ffd8fe9",
+        "runs": [
+          {
+            "name": "Prompt regression",
+            "id": 48056575882,
+            "status": "completed",
+            "conclusion": "skipped",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056575882"
+          },
+          {
+            "name": "Test",
+            "id": 48056575868,
+            "status": "in_progress",
+            "conclusion": null,
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056575868"
+          },
+          {
+            "name": "Bubblewrap isolation",
+            "id": 48056575803,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056575803"
+          },
+          {
+            "name": "Self-host image",
+            "id": 48056575846,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056575846"
+          }
+        ]
+      },
+      {
+        "pr": 493,
+        "head": "de5c100779ef4824a1ce98694d90792a2dc66683",
+        "runs": [
+          {
+            "name": "Bubblewrap isolation",
+            "id": 48056584002,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056584002"
+          },
+          {
+            "name": "Self-host image",
+            "id": 48056583976,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056583976"
+          }
+        ]
+      },
+      {
+        "pr": 494,
+        "head": "140d9d47bbb146ce7444b1919164908d0492bba9",
+        "runs": [
+          {
+            "name": "Prompt regression",
+            "id": 48056610995,
+            "status": "completed",
+            "conclusion": "skipped",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056610995"
+          },
+          {
+            "name": "Self-host image",
+            "id": 48056611226,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056611226"
+          },
+          {
+            "name": "TUI (real terminal)",
+            "id": 48056611065,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056611065"
+          },
+          {
+            "name": "Test",
+            "id": 48056611136,
+            "status": "in_progress",
+            "conclusion": null,
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056611136"
+          },
+          {
+            "name": "Bubblewrap isolation",
+            "id": 48056611236,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056611236"
+          }
+        ]
+      },
+      {
+        "pr": 495,
+        "head": "6cf151792dcbfe8734b0c27f44baba6098ffeeec",
+        "runs": [
+          {
+            "name": "Self-host image",
+            "id": 48056616941,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056616941"
+          }
+        ]
+      },
+      {
+        "pr": 496,
+        "head": "7e16d80f3cf7eedbc8b177a460674d10d24949fb",
+        "runs": [
+          {
+            "name": "Self-host image",
+            "id": 48056592475,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056592475"
+          }
+        ]
+      },
+      {
+        "pr": 497,
+        "head": "be6edd38b39a911a6cfe5572932586469201551a",
+        "runs": [
+          {
+            "name": "Prompt regression",
+            "id": 48056623488,
+            "status": "completed",
+            "conclusion": "skipped",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056623488"
+          },
+          {
+            "name": "Self-host image",
+            "id": 48056623711,
+            "status": "in_progress",
+            "conclusion": null,
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056623711"
+          },
+          {
+            "name": "Test",
+            "id": 48056623755,
+            "status": "in_progress",
+            "conclusion": null,
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056623755"
+          },
+          {
+            "name": "Bubblewrap isolation",
+            "id": 48056623476,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056623476"
+          }
+        ]
+      },
+      {
+        "pr": 499,
+        "head": "329f8104da9f2b712f43ca90c92d2e0d09d49d80",
+        "runs": [
+          {
+            "name": "Self-host image",
+            "id": 48056602066,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056602066"
+          },
+          {
+            "name": "Bubblewrap isolation",
+            "id": 48056601831,
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48056601831"
+          }
+        ]
+      }
+    ]
+  }
+}

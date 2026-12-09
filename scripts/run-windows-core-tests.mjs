@@ -14,8 +14,12 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  'src/tools/app/app-writer.test.ts',
   'src/tools/os/office/xlsx-dependency-security.test.ts',
   'src/tools/os/office/xlsx-tool.test.ts',
+  'src/tools/app/app-format.test.ts',
+  'src/tools/app/app-reader.test.ts',
+  'src/tools/app/app-name-display.test.ts',
   // Night 7 path admission: native junctions and real 8.3 names.
   'src/sandbox/sandbox-cache-env.test.ts',
   'src/sandbox/sandbox-cache-mount-proof.test.ts',
@@ -48,6 +52,8 @@ export const externalCriticalFiles = [
   'src/tools/os/git/git-local-scope.test.ts',
   'src/tools/os/git/git-local-scale.test.ts',
   'src/tools/os/git/git-security-docs.test.ts',
+  'src/tools/browser/scenario-store.test.ts',
+  'src/tools/browser/scenario-store-screen-contract.test.ts',
   // Shared mentions: whole-file admission and turn-order contracts.
   'src/agent/mention-input-order.test.ts',
   'src/mentions/mention-git-dispatch.test.ts',
@@ -133,6 +139,7 @@ export const externalCriticalFiles = [
   'src/cli/serve-refuse-approvals.test.ts',
   'src/cli/run-agent-headless.test.ts',
   'src/cli/run-headless-args.test.ts',
+  'src/cli/run-output-safety.test.ts',
   'src/cli/run-output-schema.test.ts',
   'src/cli/run-json-events.test.ts',
   'src/cli/run-model-pin.test.ts',
@@ -146,6 +153,8 @@ export const externalCriticalFiles = [
   'src/http/http-launch-binding.test.ts',
   // W20.1: offered Telegram grants retain their live gate and channel ownership.
   'src/approval/fanout-security-matrix.test.ts',
+  'src/approval/turn-write-grants.test.ts',
+  'src/runtime/composition/runtime-turn-service.test.ts',
   'src/approval/pending-grant-context.test.ts',
   'src/approval/persona-consent-native.test.ts',
   'src/approval/persona-consent.test.ts',

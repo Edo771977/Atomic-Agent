@@ -3,6 +3,8 @@
 Status: current
 Owner: src/agent/
 
+A human-origin turn or applied person steering clears the previous approval refusal boundary. A continuation marked `userMessageOrigin: "runtime"` retains it, so automatic continuation cannot re-propose a declined action as a new approval question. The existing host origin contract is used; this adds no persona-consent consumer.
+
 This area owns agent turn and step execution. Read [AGENTS.md](AGENTS.md) before changing it.
 
 ## Entry points
