@@ -2,11 +2,13 @@
 import { spawnSync } from "node:child_process";
 import { lstatSync, readFileSync, readdirSync, readlinkSync } from "node:fs";
 export interface PrivateCacheUsage { pids: ReadonlySet<number>; references: readonly string[] }
-export function readPrivateCacheUsage(uid: number): PrivateCacheUsage {
+/** Host-only test scoping; production always enumerates the complete /proc. */
+export interface PrivateCacheCensusHost { linuxPids?: () => readonly number[] }
+export function readPrivateCacheUsage(uid: number, host: PrivateCacheCensusHost = {}): PrivateCacheUsage {
   if (process.platform === "linux") {
     const snapshot = () => {
       const rows = new Map<number, string>();
-      for (const name of readdirSync("/proc").filter(name => /^[1-9]\d*$/.test(name))) {
+      for (const name of (host.linuxPids ? host.linuxPids().map(String) : readdirSync("/proc")).filter(name => /^[1-9]\d*$/.test(name))) {
         try {
           if (lstatSync(`/proc/${name}`).uid !== uid) continue;
           const value = readFileSync(`/proc/${name}/stat`, "utf8"), fields = value.slice(value.lastIndexOf(")") + 2).split(/\s+/);
@@ -15,20 +17,33 @@ export function readPrivateCacheUsage(uid: number): PrivateCacheUsage {
       }
       return rows;
     };
-    const before = snapshot(), references: string[] = [];
-    if (before.size > 65536) throw Error("Cache process census too large");
-    for (const pid of before.keys()) {
-      // EPERM/EACCES, including another namespace's same-UID process, is unknown.
-      references.push(readFileSync(`/proc/${pid}/environ`, "utf8"), readFileSync(`/proc/${pid}/cmdline`, "utf8"), readlinkSync(`/proc/${pid}/cwd`));
-      for (const fd of readdirSync(`/proc/${pid}/fd`)) {
-        try { references.push(readlinkSync(`/proc/${pid}/fd/${fd}`)); }
-        catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    const vanished = (error: unknown) => ["ENOENT", "ESRCH"].includes((error as NodeJS.ErrnoException).code ?? "");
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const before = snapshot(), references: string[] = [];
+      if (before.size > 65536) throw Error("Cache process census too large");
+      let churn = false;
+      for (const pid of before.keys()) {
+        try {
+          // A disappearing proc entry is churn; a live same-UID EACCES is unknown.
+          references.push(readFileSync(`/proc/${pid}/environ`, "utf8"), readFileSync(`/proc/${pid}/cmdline`, "utf8"), readlinkSync(`/proc/${pid}/cwd`));
+          for (const fd of readdirSync(`/proc/${pid}/fd`)) {
+            try { references.push(readlinkSync(`/proc/${pid}/fd/${fd}`)); }
+            catch (error) { if (!vanished(error)) throw error; }
+          }
+        } catch (error) {
+          if (!vanished(error)) throw error;
+          churn = true;
+        }
+        if (references.length > 100000 || references.reduce((size, value) => size + Buffer.byteLength(value), 0) > 16 * 1024 * 1024) throw Error("Cache process census too large");
       }
-      if (references.length > 100000 || references.reduce((size, value) => size + Buffer.byteLength(value), 0) > 16 * 1024 * 1024) throw Error("Cache process census too large");
+      const after = snapshot();
+      if (!churn && JSON.stringify([...before].sort()) === JSON.stringify([...after].sort())) {
+        return { pids: new Set(before.keys()), references };
+      }
+      // Discard all references from an unstable attempt. Only churn retries;
+      // access errors, malformed evidence and limits above retain the lease.
     }
-    const after = snapshot();
-    if (JSON.stringify([...before].sort()) !== JSON.stringify([...after].sort())) throw Error("Cache process census changed");
-    return { pids: new Set(before.keys()), references };
+    throw Error("Cache process census changed after three attempts");
   }
   if (process.platform === "darwin") {
     const run = (binary: string, args: string[]) => {

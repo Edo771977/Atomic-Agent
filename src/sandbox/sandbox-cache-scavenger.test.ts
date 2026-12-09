@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createPrivateCache } from "./sandbox-private-cache.js";
+import { readPrivateCacheUsage } from "./sandbox-cache-users.js";
 import * as sweepModule from "./sandbox-cache-scavenger.js";
 import { scavengePrivateCaches, PRIVATE_CACHE_MIN_AGE, type CacheSweepHost } from "./sandbox-cache-scavenger.js";
 let root: string, host: CacheSweepHost;
@@ -60,7 +61,11 @@ it.skipIf(process.platform !== "linux" || process.getuid?.() === 0)("reclaims a 
   const module = new URL("./sandbox-private-cache.ts", import.meta.url).href;
   const output = execFileSync(process.execPath, ["--import", import.meta.resolve("tsx"), "--input-type=module", "-e", `import {createPrivateCache} from ${JSON.stringify(module)};console.log(JSON.stringify(createPrivateCache()))`], { encoding: "utf8", env: { ...process.env, TMPDIR: root } });
   const lease = JSON.parse(output.trim()) as { path: string };
-  const result = scavengePrivateCaches(root, { ...host, usage: undefined }); expect(result.removed).toBe(1); expect(existsSync(lease.path)).toBe(false);
+  // Native /proc reads, scoped to this test process and the terminated creator.
+  // Unrelated same-UID host churn is not a dependency of this filesystem proof.
+  const creator = JSON.parse(readFileSync(join(lease.path, ".lease.json"), "utf8")) as { pid: number };
+  const linuxPids = () => [process.pid, creator.pid];
+  const result = scavengePrivateCaches(root, { ...host, usage: () => readPrivateCacheUsage(host.uid!()!, { linuxPids }) }); expect(result.removed).toBe(1); expect(existsSync(lease.path)).toBe(false);
 });
 
 it.each(["recent", "metadata missing", "creator alive", "creator unknown"])("does not start a census for a sole %s lease", kind => {
@@ -86,4 +91,10 @@ it("defers the sweep until after the runtime result can be observed", async () =
   const runtime = await Promise.resolve().then(() => { schedule(sweep); return { ready: true }; });
   expect(runtime.ready).toBe(true); expect(sweep).not.toHaveBeenCalled();
   await vi.runAllTimersAsync(); expect(sweep).toHaveBeenCalledTimes(1);
+});
+
+it.each(["EACCES", "uncertain after churn"])("retains the lease after final census uncertainty: %s", code => {
+  const lease = createPrivateCache(); host.usage = vi.fn(() => { throw Object.assign(Error("inert census uncertainty"), { code }); });
+  expect(scavengePrivateCaches(root, host)).toEqual({ removed: 0, retained: 1 });
+  expect(existsSync(lease.path)).toBe(true); expect(host.usage).toHaveBeenCalledTimes(1);
 });

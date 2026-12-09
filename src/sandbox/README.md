@@ -77,7 +77,12 @@ filters, so a recent, unmarked or live-owner lease never starts it alone.
 
 The host census is conservative: a live creator PID or any process reference
 to the lease retains it. Linux checks same-UID environments, argv, cwd and open
-descriptor paths, between equal PID/start snapshots. Darwin checks environment/
+descriptor paths, between equal PID/start snapshots. ENOENT/ESRCH entries
+that disappear during reads trigger a fresh attempt, with all earlier
+references discarded; at most three attempts are made, only for process churn.
+Final uncertainty or EACCES on a live same-UID process retains the lease.
+The native orphan test scopes real /proc reads to its own process and terminated
+creator, separately from the deterministic complete-census churn tests. Darwin checks environment/
 argv and lsof paths between equal process snapshots, excluding only each exact
 ps observer. Failed, changed, inaccessible, oversized or incomplete evidence
 authorizes no removal. It never signals a process. Same-account arbitrary code
@@ -98,3 +103,8 @@ Darwin protocol checks do not attest Seatbelt or macOS process completeness.
 Linux non-root native orphan recovery is separate evidence. Windows has no
 new sandbox or production UID/census backend; its filesystem and alias tests
 exercise the required host test seams.
+
+The macOS census still uses bounded synchronous ps/lsof probes in the deferred
+setImmediate job. Asynchronous macOS spawning is deferred; runtime construction
+does not await this job, but a later event-loop stall remains possible. Native
+macOS census and Seatbelt evidence are not run on this host.
