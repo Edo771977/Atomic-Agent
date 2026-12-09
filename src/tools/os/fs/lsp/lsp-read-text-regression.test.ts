@@ -120,3 +120,31 @@ it.each(['"', "'", "`"])("masks an unterminated quoted absolute path with %s and
   const ordinary = 'a/b // 1/2 react/jsx-runtime https://example.test';
   expect(await fixture([ordinary]).run()).toEqual({ kind: "hover", text: ordinary });
 });
+
+
+it.each(['"', "'", "`"])("masks the longest existing quoted prefix with suffixes in hover and diagnostics: %s", async quote => {
+  for (const suffix of [":12:3", ":12", " is here", ":line", ", details"]) {
+    const text = `see ${quote}${outside}${suffix}${quote} ok`;
+    const f = fixture([text]); const hover = await f.run();
+    expect(hover.kind === "hover" ? hover.text : "").toBe(`see ${quote}[path]${suffix}${quote} ok`);
+    f.request.mockImplementation(async method => method === "textDocument/diagnostic" ? { items: [{ range, message: text }] } : []);
+    const diagnostic = await f.run("diagnostics");
+    expect(diagnostic.kind === "diagnostics" ? diagnostic.diagnostics[0]?.message : "").toBe(`see ${quote}[path]${suffix}${quote} ok`);
+  }
+});
+it("keeps common quoted text and an in-scope relative path readable while masking a quoted file URI fragment", async () => {
+  mkdirSync(join(root, "src")); writeFileSync(join(root, "src", "a.ts"), "ordinary");
+  const normal = '"src/a.ts:12:3" "a/b" "1/2" "react/jsx-runtime" "https://x.y/z" `plain` and more';
+  const text = normal + ` "${pathToFileURL(outside).href}#L3"`;
+  const f = fixture([text]); const expected = normal + ' "[path]"';
+  expect(await f.run()).toMatchObject({ kind: "hover", text: expected });
+  f.request.mockImplementation(async () => ({ items: [{ range, message: text }] }));
+  expect(await f.run("diagnostics")).toMatchObject({ kind: "diagnostics", diagnostics: [{ message: expected }] });
+});
+it("masks a Windows drive prefix with a line suffix using inert metadata", async () => {
+  const stat = vi.mocked(statSync), real = stat.getMockImplementation()!;
+  const inert = real(outside, { bigint: true });
+  stat.mockImplementation(((path: unknown, options: unknown) => String(path).endsWith(String.raw`C:\x\y.ts`) ? inert : real(path as never, options as never)) as never);
+  try { expect(await maskLspText(String.raw`see "C:\x\y.ts:3:1" ok`, source, async () => { throw Error("outside"); })).toBe('see "[path]:3:1" ok'); }
+  finally { stat.mockImplementation(real); }
+});

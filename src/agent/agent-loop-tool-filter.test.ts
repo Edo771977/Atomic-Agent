@@ -211,13 +211,13 @@ describe("worker tool-filter dispatch authorization", () => {
 
 describe("LSP runtime prefix regression", () => {
   afterEach(() => vi.restoreAllMocks());
-  async function capture(enabled: boolean, options: Partial<RunTurnOptions>) {
+  async function capture(enabled: boolean, options: Partial<RunTurnOptions>, registered = enabled) {
     const config = configuration.getConfig();
     vi.spyOn(configuration, "getConfig").mockReturnValue({ ...config, tools: { ...config.tools, lsp: { enabled } } });
     let captured!: RunTurnOptions;
     const proto = AgentLoop.prototype as unknown as { runTurnInner(session: unknown, options: RunTurnOptions): Promise<never> };
     vi.spyOn(proto, "runTurnInner").mockImplementation(async (_session, o) => { captured = o; return {} as never; });
-    await new AgentLoop({} as never).runTurn({ id: "inert" } as never, { ...options, maxSteps: options.maxSteps ?? 3, signal: options.signal ?? new AbortController().signal });
+    await new AgentLoop({ toolDescriptors: registered ? DEFAULT_TOOL_DESCRIPTORS : DEFAULT_TOOL_DESCRIPTORS.filter(d => d.name !== "os.code.lsp") } as never).runTurn({ id: "inert" } as never, { ...options, maxSteps: options.maxSteps ?? 3, signal: options.signal ?? new AbortController().signal });
     return captured;
   }
   it.each(["runtime", "scheduler"])("keeps the original function, prompt-only mark and trim for a default %s turn", async () => {
@@ -228,6 +228,13 @@ describe("LSP runtime prefix regression", () => {
     const unfiltered = await capture(false, { userMessageOrigin: "runtime" });
     expect(unfiltered.toolFilter).toBeUndefined();
     expect(turnPolicyForTrim({ registry: {} as never }, unfiltered.toolFilter)).toEqual({});
+  });
+  it("keeps runtime LSP restricted after config reload disables a still registered descriptor", async () => {
+    const options = await capture(false, { userMessageOrigin: "runtime" }, true);
+    expect(options.toolFilter?.("os.code.lsp")).toBe(false);
+    const parent = (name: string) => name !== "tasks.comment";
+    const absent = await capture(true, { userMessageOrigin: "runtime", toolFilter: parent }, false);
+    expect(absent.toolFilter).toBe(parent);
   });
   it("preserves the prompt-only mark when LSP restriction is composed", async () => {
     const options = await capture(true, { userMessageOrigin: "runtime", toolFilter: promptOnlyToolFilter(() => true) });

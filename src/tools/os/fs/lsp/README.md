@@ -59,3 +59,10 @@ Interactive TUI submissions retain ordinary admission even when reviewed input
 is recorded as runtime-origin; this tag does not reset approval refusals. Headless
 allowlists require exact `os.code.lsp`; `os.*` / `os.code.*` do not opt in.
 Unterminated quoted absolute path tails are masked without native lookup.
+
+
+Quoted path tokens use the same longest-existing-prefix candidates as bare tokens,
+including line/column and prose suffixes. Delimiters do not split drive or URI
+scheme prefixes. Missing/common quoted prose stays unchanged. Runtime restriction
+tracks the startup catalog descriptor rather than live config, so reloading the
+setting off cannot authorize a runtime call to a still registered LSP tool.
