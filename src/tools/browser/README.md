@@ -162,3 +162,32 @@ One honest, fixed identity for the browser the agent launches and for the curl t
 Read [tool instructions](../AGENTS.md) and the adjacent tests before changing the classifier or the gate order.
 
 A navigation outside the configured allowed domains can require both site approval and URL approval. Each decision retains its own grant scope.
+
+
+## Inert canonical scenario store (sw3)
+
+[scenario-store.ts](scenario-store.ts) is a host-only API, with no registration,
+recording, screen backend or replay. It stores schema-v1 JSON in
+stateDir/scenarios/store.json, with at most 50 scenarios. Every write and read
+reuses the scenario contract's 256 KiB, 200-step and 100-parameter bounds.
+Unknown fields/versions, executable URL schemes (javascript:, data:, blob:,
+view-source:), credential URLs and sensitive parameter defaults remain refused,
+including after disk edits. file://localhost remains inert metadata and must be
+rechecked against native local-file, scope and egress guards at future replay.
+
+The host must supply live memory/incognito, scope, protected-input and dispatch
+read checks. Local native paths reject UNC before and after canonicalization;
+single-link bounded descriptor reads use O_NOFOLLOW. Writes pass through the
+existing filesystem approval, verify the loaded revision after its await and
+publish fsynced same-directory temporary bytes by rename. Stale concurrent
+saves refuse rather than overwrite another revision.
+
+Canonical object keys are ordered deterministically; arrays retain their order.
+scenario.trust asks explicitly at every level for the exact canonical content
+and SHA-256, with one-shot semantics. It rereads after approval. Trust belongs
+to that content, canonical store path, session and store instance, in memory
+only; disk metadata cannot forge it and restarting requires approval again.
+A changed hash revokes trust. No trust bit is stored with untrusted content.
+Successful trust grants no step execution, screen capability, network access,
+credential access, or future replay consent. Each future replay step still
+needs its independent live guards. Screen and scenario capabilities stay false.

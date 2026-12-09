@@ -17,6 +17,10 @@ describe("Windows core gate scope", () => {
     for (const file of ["src/cli/runtime-tool-boundary.test.ts", "src/http/tool-consent-channel.test.ts", "src/sandbox/tool-runner-registry.test.ts", "src/sandbox/tool-runner.test.ts", "src/sandbox/tool-runner-lifetime.test.ts", "src/sandbox/tool-runner-entry.test.ts"]) expect(externalCriticalFiles).toContain(file);
   });
   it("classifies every test file in its directories as critical or deferred", () => {
+    for (const file of ["src/tools/browser/scenario-store.test.ts", "src/tools/browser/scenario-store-screen-contract.test.ts"]) {
+      expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
+      expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
+    }
     expect(scopeDrift(root)).toEqual({ unclassified: [], missing: [], overlapping: [] });
   });
 
