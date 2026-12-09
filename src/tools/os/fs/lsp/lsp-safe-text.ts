@@ -3,20 +3,37 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-/** Prose is not a path. Inspect only anchored, file-like tokens and existing targets. */
-export async function maskLspText(value: string, source: string, admit: (uri: string) => Promise<{ path: string }>): Promise<string> {
-  // Quoting determines boundaries for names with spaces. For bare paths take
-  // the longest existing prefix, leaving ordinary trailing prose intact.
-  const paths = /(^|[\s(]|(?=["'`]))(?:(["'`])((?:file:[\\/]|[a-z]:[\\/]|\/(?!\/)|\\\\|\.{1,2}[\\/]|~[\\/]|(?!https?:)[a-z][a-z0-9+.-]*:\/(?!\/))[^\r\n]*?)\2|((?:file:[\\/]|[a-z]:[\\/]|\/(?!\/)|\\\\|\.{1,2}[\\/]|~[\\/]|(?!https?:)[a-z][a-z0-9+.-]*:\/(?!\/))[^\r\n"'`<>]+))/gim;
-  let out = "", offset = 0;
+const FIELD_LIMIT = 64, RESPONSE_LIMIT = 512, PATH_BYTES = 4096;
+export interface LspTextBudget { candidatesRemaining: number; statsRemaining: number }
+export const createLspTextBudget = (): LspTextBudget => ({ candidatesRemaining: RESPONSE_LIMIT, statsRemaining: RESPONSE_LIMIT });
+const uriPrefix = String.raw`(?:file:[\\/]|(?!https?:)[a-z][a-z0-9+.-]*:\/\/)`;
+const localPrefix = String.raw`(?:[a-z]:[\\/]|\/(?!\/)|\\\\|\.{1,2}[\\/]|~[\\/]|(?!https?:)[a-z][a-z0-9+.-]*:\/(?!\/))`;
+const pattern = String.raw`(?<uri>(?<![\w.+-])${uriPrefix}[^\s<>"'\x60]+)|(?<prefix>^|[\s(]|(?=["'\x60]))(?:(?<quote>["'\x60])(?<quoted>(?:${uriPrefix}|${localPrefix})[^\r\n]*?)\k<quote>|(?<bare>${localPrefix}[^\r\n"'\x60<>]+))`;
+
+/** Probe budgets cover text lookup; the host's scope/input checks remain mandatory. */
+export async function maskLspText(value: string, source: string, admit: (uri: string) => Promise<{ path: string }>, budget = createLspTextBudget()): Promise<string> {
+  if (value.length > 32768 || budget.candidatesRemaining <= 0 || budget.statsRemaining <= 0) return "[path]";
+  const paths = new RegExp(pattern, "gim");
+  let out = "", offset = 0, candidates = 0, stats = 0, parenCursor = 0, openParens = 0;
   for (let match; (match = paths.exec(value)) !== null;) {
-    const quoted = match[2] !== undefined, candidate = match[3] ?? match[4]!;
-    const start = match.index + match[1]!.length + (quoted ? 1 : 0);
+    const groups = match.groups!, quoted = groups.quote !== undefined;
+    let candidate = groups.uri ?? groups.quoted ?? groups.bare!;
+    const start = match.index + (groups.uri ? 0 : (groups.prefix?.length ?? 0) + (quoted ? 1 : 0));
+    while (parenCursor < start) {
+      const ch = value[parenCursor++];
+      if (ch === "(") openParens++; else if (ch === ")") openParens = Math.max(0, openParens - 1);
+    }
+    let closing = openParens;
+    while (!quoted && closing-- > 0 && candidate.endsWith(")")) candidate = candidate.slice(0, -1);
+    if (Buffer.byteLength(candidate, "utf8") > PATH_BYTES) return "[path]";
     const ends = quoted ? [candidate.length] : [candidate.length, ...Array.from(candidate.matchAll(/[\s\])},;!?]|\.(?=\s|$)|:(?=\d|\s|$)/g), m => m.index!)].sort((a, b) => b - a);
     let consumed = 0, rendered = false;
     for (const end of ends) {
       if (end === 0) continue;
+      if (candidates >= FIELD_LIMIT || budget.candidatesRemaining <= 0) return "[path]";
+      candidates++; budget.candidatesRemaining--;
       const token = candidate.slice(0, end);
+      if (/^(?!https?:)[a-z][a-z0-9+.-]*:\/\//i.test(token) && !/^file:/i.test(token)) { consumed = end; break; }
       const scheme = /^[a-z][a-z0-9+.-]*:/i.test(token) && !/^[a-z]:[\\/]/i.test(token);
       let native: string;
       try {
@@ -29,9 +46,11 @@ export async function maskLspText(value: string, source: string, admit: (uri: st
         else native = token.startsWith("~/") || token.startsWith("~\\") ? resolve(homedir(), token.slice(2)) : token;
         if (/^(?:\\\\|\/\/)/.test(native)) { consumed = end; break; }
         if (!isAbsolute(native)) native = resolve(dirname(source), native);
-        if (!statSync(native).isFile()) continue; // Metadata only; prose and directory tokens stay unchanged.
+        if (stats >= FIELD_LIMIT || budget.statsRemaining <= 0) return "[path]";
+        stats++; budget.statsRemaining--;
+        if (!statSync(native).isFile()) continue;
       } catch (error) {
-        if (["ENOENT", "ENOTDIR", "EINVAL"].includes((error as NodeJS.ErrnoException).code ?? "") || error instanceof TypeError) continue;
+        if (["ENOENT", "ENOTDIR", "EINVAL", "ENAMETOOLONG"].includes((error as NodeJS.ErrnoException).code ?? "") || error instanceof TypeError) continue;
         consumed = end; break; // Indeterminate metadata must not expose a target.
       }
       let replacement = "[path]";

@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isInside } from "../../../../approval/fanout-scope.js";
 import type { ReadTargetCheck } from "../../../read-scope/confine-reads.js";
 import type { ToolContext } from "../../../tool-registry.js";
-import { maskLspText } from "./lsp-safe-text.js";
+import { createLspTextBudget, maskLspText } from "./lsp-safe-text.js";
 
 const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
 const MAX_HITS = 2000;
@@ -143,9 +143,10 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
       answer = await deps.transport.request(method, params, 20_000);
     } catch { cancel(ctx); throw new Error("LSP read request failed."); }
     cancel(ctx);
+    const textBudget = createLspTextBudget();
     const safeText = async (value: string): Promise<string | null> => {
       if (value.length > 32768) return null;
-      const safe = await maskLspText(value, source, admit);
+      const safe = await maskLspText(value, source, admit, textBudget);
       cancel(ctx); return safe;
     };
     if (action === "hover") {

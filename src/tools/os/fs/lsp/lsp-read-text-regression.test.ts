@@ -1,10 +1,16 @@
-import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createLspReadDispatch } from "./lsp-read-dispatch.js";
 import type { ToolContext } from "../../../tool-registry.js";
+import { maskLspText } from "./lsp-safe-text.js";
+
+vi.mock("node:fs", async original => {
+  const actual = await original<typeof import("node:fs")>();
+  return { ...actual, statSync: vi.fn(actual.statSync) };
+});
 
 let base: string, root: string, source: string, outside: string;
 const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } };
@@ -53,4 +59,57 @@ it("returns a null hover when definition is unsupported without requesting hover
   const f = fixture(["ordinary"]); f.request.mockRejectedValueOnce(Object.assign(Error("fixture unsupported method"), { code: -32601 }));
   expect(await f.run()).toEqual({ kind: "hover", text: null });
   expect(f.request.mock.calls.map(call => call[0])).toEqual(["textDocument/definition"]);
+});
+it.each([
+  ["uri=", "", "uri=[path]"], ["[", "]", "[[path]]"], ["<", ">", "<[path]>"],
+  ["see:", "", "see:[path]"], ["jar:", "", "jar:[path]"], ["zip", "", "[path]"],
+])("masks a file URI adjacent to punctuation or another scheme: %s", async (prefix, suffix, expected) => {
+  expect(await fixture([prefix + pathToFileURL(outside).href + suffix]).run()).toEqual({ kind: "hover", text: expected });
+});
+it.each(["vscode-remote://ssh/fixture/secret.ts", "custom+scheme://host/fixture/secret.ts"])("masks opaque non-web URI without a filesystem lookup: %s", async value => {
+  const admit = vi.fn(async () => ({ path: source })); vi.mocked(statSync).mockClear();
+  expect(await maskLspText(value, source, admit)).toBe("[path]");
+  expect(statSync).not.toHaveBeenCalled(); expect(admit).not.toHaveBeenCalled();
+});
+it("keeps a normal scoped file URI after punctuation and preserves a Markdown closing parenthesis", async () => {
+  expect(await fixture(["uri=" + pathToFileURL(source).href, "[x](" + pathToFileURL(outside).href + "#L1)"]).run()).toEqual({ kind: "hover", text: "uri=" + pathToFileURL(source).href + "\n\n[x]([path])" });
+});
+it.each(["const total = price / quantity + " + "someVeryLongIdentifierName".repeat(12), "... Did you mean ./" + "x".repeat(260) + " ok"])("preserves ordinary long prose when a lookup reports ENAMETOOLONG: %s", async value => {
+  const stat = vi.mocked(statSync), real = stat.getMockImplementation()!;
+  const error = Object.assign(Error("inert long-name lookup"), { code: "ENAMETOOLONG" });
+  stat.mockImplementation(() => { throw error; });
+  try { expect(await maskLspText(value, source, async () => ({ path: source }))).toBe(value); }
+  finally { stat.mockImplementation(real); }
+});
+it("bounds adversarial field probes at 64 and completes below 200 ms without exposing unchecked paths", async () => {
+  const stat = vi.mocked(statSync), real = stat.getMockImplementation()!;
+  const missing = Object.assign(Error("inert missing lookup"), { code: "ENOENT" });
+  stat.mockClear(); stat.mockImplementation(() => { throw missing; });
+  try {
+    const started = performance.now();
+    const answer = await maskLspText("/a ".repeat(1000), source, async () => ({ path: source }));
+    const elapsed = performance.now() - started;
+    expect(answer).toBe("[path]"); expect(stat.mock.calls.length).toBeLessThanOrEqual(64);
+    expect(elapsed).toBeLessThan(200);
+  } finally { stat.mockImplementation(real); }
+});
+it("shares a 512-probe text budget across every field of a response", async () => {
+  const f = fixture(Array(100).fill("/a ".repeat(20))), stat = vi.mocked(statSync), real = stat.getMockImplementation()!;
+  const missing = Object.assign(Error("inert missing lookup"), { code: "ENOENT" });
+  let probes = 0;
+  stat.mockImplementation(((file: Parameters<typeof statSync>[0], options?: Parameters<typeof statSync>[1]) => {
+    if (String(file).startsWith("/a")) { probes++; throw missing; }
+    return real(file, options as never);
+  }) as typeof statSync);
+  try {
+    const answer = await f.run(); expect(answer.kind).toBe("hover");
+    expect(probes).toBeGreaterThan(0); expect(probes).toBeLessThanOrEqual(512);
+    expect(JSON.stringify(answer)).not.toContain("/a");
+  } finally { stat.mockImplementation(real); }
+});
+it("masks an oversized candidate without probing or admitting it", async () => {
+  vi.mocked(statSync).mockClear();
+  const admit = vi.fn(async () => ({ path: source }));
+  expect(await maskLspText("/" + "x".repeat(4096), source, admit)).toBe("[path]");
+  expect(statSync).not.toHaveBeenCalled(); expect(admit).not.toHaveBeenCalled();
 });
