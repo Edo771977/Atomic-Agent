@@ -8,3 +8,5 @@ Existing screen tools and platform restrictions are described in the [OS tools g
 `SCREEN_ELEMENTS_CAPABILITY` stays unavailable on every platform. There is no backend, permission probe, accessibility call, input synthesis, registration, cache, renderer or runtime consumer in this slice. Future actions require fresh OS ownership, protected-app, consent and scope checks; this contract cannot substitute for them. The scenario contract is proposed with it in the same PR.
 
 Checks: `npx vitest run src/tools/os/screen src/prompt`; `npm run lint`; `npm run imports:check`; `npm run typecheck:tests`; `npm run docs:check`.
+
+The joint #1680/#1691 sw3 host scenario store adds only canonical persisted data and content-specific trust. [Conformance](../../browser/scenario-store-screen-contract.test.ts) keeps both advertised capabilities false: no real screen backend, permission probe, replay or step execution is added.
