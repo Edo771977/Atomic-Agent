@@ -32,3 +32,13 @@ it("bounds encoded input before parsing and rejects non-JSON", () => {
   expect(parseScreenElementSnapshot("null", owner)).toBeNull();
   expect(parse(snapshot)).not.toBeNull();
 });
+
+it("truncates an ordinary long text value with a marker instead of dropping the snapshot", () => {
+  const owner = { sessionId: "normal", appId: "project", generation: "1" };
+  const value = "ordinary a/b // 1/2 react/jsx-runtime https://example.test ".repeat(4);
+  const element = { path: [0], role: "textbox", name: "Notes", value, x: 1, y: 1, width: 10, height: 10, actions: [], enabled: true };
+  const parse = (entry: typeof element) => parseScreenElementSnapshot(JSON.stringify({ version: 1, ...owner, elements: [entry] }), owner);
+  const result = parse(element); expect(result).not.toBeNull(); expect(result!.elements[0]!.value).toBe(value.slice(0, 77) + "...");
+  expect(parse({ ...element, value: "normal" })!.elements[0]!.value).toBe("normal");
+  expect(parse({ ...element, role: "password" })!.elements[0]!.value).toBeUndefined();
+});

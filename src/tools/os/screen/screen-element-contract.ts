@@ -21,13 +21,14 @@ export function parseScreenElementSnapshot(raw: string, owner: ScreenSnapshotOwn
   for (const rawElement of v.elements) {
     const e = object(rawElement);
     if (!e || Object.keys(e).some(k => !fields.has(k)) || !Array.isArray(e.path) || e.path.length > 14 || !e.path.every(n => Number.isSafeInteger(n) && n >= 0) ||
-        !text(e.role, 80) || !e.role || !text(e.name, 120) || e.value !== undefined && !text(e.value, 80) ||
+        !text(e.role, 80) || !e.role || !text(e.name, 120) || e.value !== undefined && !text(e.value, 65536) ||
         ![e.x, e.y, e.width, e.height].every(n => typeof n === "number" && Number.isFinite(n)) || (e.width as number) <= 0 || (e.height as number) <= 0 ||
         !Array.isArray(e.actions) || e.actions.length > 16 || !e.actions.every(s => text(s, 64) && s.length > 0) ||
         typeof e.enabled !== "boolean" || e.sensitive !== undefined && typeof e.sensitive !== "boolean") return null;
+    const value = typeof e.value === "string" && Array.from(e.value).length > 80 ? Array.from(e.value).slice(0, 77).join("") + "..." : e.value;
     const sensitive = e.sensitive === true || /secure|password/i.test(e.role);
     elements.push(Object.freeze({ path: Object.freeze([...e.path] as number[]), role: e.role, name: e.name,
-      ...(!sensitive && e.value !== undefined ? { value: e.value as string } : {}),
+      ...(!sensitive && e.value !== undefined ? { value: value as string } : {}),
       x: e.x as number, y: e.y as number, width: e.width as number, height: e.height as number,
       actions: Object.freeze([...e.actions] as string[]), enabled: e.enabled }));
   }
