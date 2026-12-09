@@ -203,6 +203,11 @@ export class PlaywrightBackend implements BrowserBackend {
 
   constructor(private readonly options: PlaywrightBackendOptions) {}
 
+  /** Host-only replay never attaches to an externally owned or user browser. */
+  scenarioReplayAllowed(): boolean {
+    return this.options.connect !== "user-chrome" && !this.options.cdpUrl;
+  }
+
   debugLog(): PageDebugLog {
     return this.debug;
   }

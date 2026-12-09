@@ -193,3 +193,38 @@ credential access, or future replay consent. Each future replay step still
 needs its independent live guards. Screen and scenario capabilities stay false.
 
 Scenario saves revalidate the canonical JSON encoding against the per-scenario byte limit before approval or writes, including lone-surrogate escaping. Invalid UTF-8/JSON archives report a scenario-store domain error.
+
+
+## Browser-only scenario replay (sw4 partial)
+
+`createScenarioReplay` is a host API, absent from the model catalog, UI and default
+runtime. `SCENARIO_CAPABILITY` stays inert. The host supplies the canonical store,
+agent-owned Playwright backend, live approval gate, domain policy, read/input check,
+folder egress guard and read/untrusted taint observers. Attached/user browsers refuse.
+No screen adapter, upload, download, screenshot or executable page action is exposed.
+Each step invokes the existing browser tool inside a private registry with those
+guards, without checkpoint, transcript, spill or durable state effects. Host callbacks
+must not persist arguments or parameter answers. Disabled/default wiring is unchanged.
+
+Replay rechecks session/content trust before every call and after parameter input.
+A disk edit requires new human approval. Targets use a freshly guarded ARIA read,
+an exact role/name and a unique ref; ambiguous targets refuse. Browser action gates
+retain their normal password/payment/commit approvals and same-turn denials.
+Parameters have no saved defaults and are requested at each use, held only during
+the run and masked exactly from returned text, including page reflection. Replay
+returns only masked untrusted text; it writes no screenshots or durable memory.
+
+The contract still rejects javascript/data/blob/view-source URLs. `file://localhost`
+is supported as a native local file only: the existing URL decoder, read/input guard,
+browser_nonweb decision and landed-page checks all apply; scenario trust grants none.
+The fixed ceilings are 200 steps, 60 seconds total, 500 inspected target refs and
+16 KiB returned text, cut only at whole lines. A host may tighten the time budget.
+Cancellation is checked before/after asynchronous backend work and between calls;
+it closes the agent browser to interrupt an active action and closes again after
+late startup settles. A cancelled parameter UI cannot hold replay open indefinitely.
+
+Real Chromium tests in `scenario-replay.test.ts` serve only disposable local pages.
+They cover ordinary actions/text, trust edits including an input-time race, screen
+and forbidden URL refusals, domain/egress/read checks, protected fields, cancellation,
+parameter reflection, total/output bounds and native local files. Contract/store
+tests separately cover malformed persisted data and Windows aliases/8.3/other drives.
