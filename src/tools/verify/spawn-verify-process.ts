@@ -31,7 +31,7 @@ import {
   formatSandboxUnavailable,
   readOsSandboxSettings,
   wrapWithOsSandbox,
-  buildOsSandboxEnv,
+  prepareOsSandboxEnv,
 } from "../../sandbox/os-sandbox.js";
 import { killProcessTree } from "../../sandbox/kill-process-tree.js";
 import {
@@ -175,10 +175,12 @@ export function spawnVerifyProcess(
     ...buildCommandEnv(process.env),
     ...(options.network ? {} : networkBlockEnv()),
   }, options.env ?? {});
+  const prepared = sandboxed ? prepareOsSandboxEnv(env, false, cwd) : { env };
   const child = spawnAttestedCommand(wrapped.command, wrapped.args, {
+    privateCache: prepared.privateCache,
     fd3Input: wrapped.fd3Input,
     cwd,
-    env: markAgentToolChild(sandboxed ? buildOsSandboxEnv(env, false, cwd) : env),
+    env: markAgentToolChild(prepared.env),
     detached,
     stdio: [options.stdin === undefined && !options.serviceProbe ? "ignore" : "pipe", "pipe", "pipe"],
     windowsHide: true,

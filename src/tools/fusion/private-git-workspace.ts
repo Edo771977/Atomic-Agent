@@ -1,6 +1,5 @@
-import { sandboxGitArgs, sandboxGitEnv, runSandboxGit, prepareSandboxGit } from "../../sandbox/sandbox-git.js";
+import { sandboxGitArgs, sandboxGitEnv, runSandboxGit, spawnSandboxGit } from "../../sandbox/sandbox-git.js";
 /** Independent Git stores. Only object data, refs and shallow boundaries cross the source boundary. */
-import { spawnWithFilter } from "../../sandbox/command-job-spawn.js";
 import { createHash, randomBytes } from "node:crypto";
 import { constants, createWriteStream, type Stats } from "node:fs";
 import { lstat, mkdir, open, readFile, readdir, readlink, realpath, rename, rm, writeFile } from "node:fs/promises";
@@ -56,10 +55,10 @@ async function objects(source: string, tips: string[], snapshot: PrivateGitSnaps
 async function importObjects(source: string, destination: string, tips: string[], snapshot: PrivateGitSnapshot): Promise<void> {
   const ids = await objects(source, tips, snapshot);
   const options = { env: env(snapshot.emptyConfig), windowsHide: true, stdio: "pipe" as const };
-  const producerGit = prepareSandboxGit([...prefix, ...sandboxGitArgs(), "pack-objects", "--stdout", "--threads=1", "--window=0"], source, options.env);
-  const consumerGit = prepareSandboxGit([...prefix, ...sandboxGitArgs(), "index-pack", "--stdin"], destination, options.env);
-  const producer = spawnWithFilter(producerGit.command, producerGit.args, { ...options, fd3Input: producerGit.fd3Input, env: producerGit.env, cwd: source });
-  const consumer = spawnWithFilter(consumerGit.command, consumerGit.args, { ...options, fd3Input: consumerGit.fd3Input, env: consumerGit.env, cwd: destination });
+  const producer = spawnSandboxGit([...prefix, ...sandboxGitArgs(), "pack-objects", "--stdout", "--threads=1", "--window=0"], source, options);
+  let consumer: ReturnType<typeof spawnSandboxGit>;
+  try { consumer = spawnSandboxGit([...prefix, ...sandboxGitArgs(), "index-pack", "--stdin"], destination, options); }
+  catch (error) { killProcessTree(producer, { force: true }); throw error; }
   const children = [producer, consumer];
   let error: Error | undefined;
   const stop = (reason: unknown): void => {

@@ -11,6 +11,48 @@ Checks: `npx vitest run src/tools/app src/prompt`; `npm run lint`; `npm run impo
 
 The second slice adds `createAppReader`, an inert host API for current-page list/read. It is not registered as a tool. Every dependency is required: state-directory provider, live memory-enabled predicate, session read roots, protected-input inventory, existing dispatch read checker and output masker. The host must include its live incognito state in the memory predicate; `ToolContext.incognito` independently refuses reads. Disabled/incognito/cancelled calls do not look up the store. No default root or implicit grant exposes the global agent state.
 
+List calls the asynchronous host read checker once per candidate manifest. Descriptor identity, scope, protected-input and memory checks still run around the open and read. Native results are checked again for UNC before any roots lookup or stat; path comparisons on Windows and macOS ignore case.
+
 Each directory/file is checked against native canonical roots and the live read checker before use and after asynchronous decisions. Remote UNC spellings are rejected before native path resolution. Protected paths, directory roots and existing hard-link identities are refused. When the inventory contains a directory, regular files with multiple hard links are conservatively refused before opening; ordinary single-link files remain accepted. File snapshots bind full-width device/inode IDs, size and timestamps across admission, descriptor open, host decisions and read completion; the manifest is read again after the page to refuse mixed revisions. Normal internal aliases, spaces, nested projects, Windows 8.3 and non-C drives remain supported. Missing scoped stores list as empty. File contents must be valid UTF-8; page BOM bytes are preserved.
 
 Manifest reads are at most 16 KiB and page reads at most 4 MiB, admitted before allocation/open. Listing examines at most 2,000 entry candidates with a 32-entry directory buffer, retains at most 500 metadata rows and stops at the 64 KiB encoded JSON ceiling. Invalid/unreadable candidates and exhausted bounds mark the result truncated. Full fields are masked before output budgeting; page truncation also respects encoded JSON bytes. Source chat IDs are not returned. Both outputs are explicitly untrusted; HTML/JS is returned only as text. No write/update/delete, version restore, renderer, shortcut, network/catalog or runtime wiring is included.
+
+
+## Inert approved mutations (sw3)
+
+[app-writer.ts](app-writer.ts) exposes a required-dependency host API for create,
+update, restore and delete. There is still no runtime registration, renderer or
+HTML/JS execution. All mutations use the existing filesystem approval funnel,
+with canonical target paths checked again after approval. Its app.* names do not
+join the turn-write allowlist; a filesystem turn grant never silently covers a
+new app operation. No new persistent grant is introduced. Memory-disabled,
+incognito, cancellation and oversized input refuse before the state provider.
+
+Native paths remain local, including after realpath (mapped UNC is refused).
+Live read scope, the read checker, protected-input and trust-config inventories,
+single-link regular files and bounded UTF-8 descriptor reads guard current data
+and versions. Symlinks may resolve within apps/, but never escape it. A changed
+alias or file identity after an approval refuses; internal aliases, spaces,
+Unicode, nested projects, Windows 8.3 and other local drives remain accepted.
+
+Independent writers compete for an exclusive per-app directory lock. A stale
+lock after a crash conservatively blocks mutations; it is not automatically
+reclaimed. Complete owner-only temporary files are created beside each target,
+fsynced, then renamed. Failed staging leaves the current revision intact; a
+failed manifest rename restores the old page with another prepared rename.
+There is no await between publication and rollback. This is atomic publication
+per file, not a filesystem-wide transaction: a process or OS crash between the
+two renames may require recovery from the retained version. The reader's
+existing revision/size checks still apply. Neither this API nor the reader is
+OS isolation against arbitrary same-account code replacing directories.
+
+Updates and restores retain at most three previous manifest/page bundles under
+versions/. The update approval explicitly includes retention and its canonical
+targets. The returned previousVersion token can be supplied to a separately
+approved restore; no stored bundle confers execution or approval authority.
+Unknown children, malformed version names, oversized histories and hard-linked
+versions refuse. Delete passes the admitted app directory to the existing
+platform recycler (fs_trash categorization inside workspace/home). Unavailable,
+failed or cancelled recycling never falls back to permanent deletion.
+
+The writer regression is whole-file critical in the native Windows gate.

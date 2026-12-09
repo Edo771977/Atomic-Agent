@@ -13,10 +13,24 @@ const scratch = mkdtempSync(join(tmpdir(), "windows-core-scope-"));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
 describe("Windows core gate scope", () => {
+  it("keeps night 9 diagnostic text as a whole-file critical check", () => {
+    const file = "src/tools/os/fs/lsp/lsp-diagnostic-text-regression.test.ts";
+    expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
+    expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
+  });
+  it("keeps night 9 LSP text admission as a whole-file critical check", () => {
+    const file = "src/tools/os/fs/lsp/lsp-read-text-regression.test.ts";
+    expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
+    expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
+  });
   it("runs the runtime CLI barrier, consent channel and real Job Object regressions", () => {
     for (const file of ["src/cli/runtime-tool-boundary.test.ts", "src/http/tool-consent-channel.test.ts", "src/sandbox/tool-runner-registry.test.ts", "src/sandbox/tool-runner.test.ts", "src/sandbox/tool-runner-lifetime.test.ts", "src/sandbox/tool-runner-entry.test.ts"]) expect(externalCriticalFiles).toContain(file);
   });
   it("classifies every test file in its directories as critical or deferred", () => {
+    for (const file of ["src/tools/browser/scenario-store.test.ts", "src/tools/browser/scenario-store-screen-contract.test.ts"]) {
+      expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
+      expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
+    }
     expect(scopeDrift(root)).toEqual({ unclassified: [], missing: [], overlapping: [] });
   });
 
@@ -29,6 +43,13 @@ describe("Windows core gate scope", () => {
     expect((deferredFiles as string[]).length).toBeGreaterThan(0);
   });
 
+  it("keeps night 9 spawn and private Git regressions as whole-file critical checks", () => {
+    for (const file of ["src/tools/fusion/private-git-launch.test.ts", "src/sandbox/command-runner-routing.test.ts"]) {
+      expect(criticalFiles).toContain(file);
+      expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
+    }
+    for (const file of ["src/llm/provider/subscription-cli/spawn-einval.test.ts", "src/llm/provider/subscription-cli/windows-wiring.test.ts"]) expect(supplementalFiles).toContain(file);
+  });
   it("reports a new unlisted test file and a stale listed one", () => {
     const fake = join(scratch, "drift");
     for (const path of [...(criticalFiles as string[]).slice(1), ...(deferredFiles as string[]), "src/tools/fusion/brand-new.test.ts"]) {
@@ -104,4 +125,10 @@ describe("Windows core gate scope", () => {
       { path: "src/unrelated.test.ts", status: "quarantined" },
     ])).toEqual([criticalFiles[0], supplementalFiles[0]]);
   });
+});
+
+it("keeps app mutation security regressions whole-file critical", () => {
+  const file = "src/tools/app/app-writer.test.ts";
+  expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
+  expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
 });

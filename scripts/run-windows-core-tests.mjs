@@ -14,6 +14,7 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  'src/tools/app/app-writer.test.ts',
   'src/tools/os/office/xlsx-dependency-security.test.ts',
   'src/tools/os/office/xlsx-tool.test.ts',
   'src/tools/app/app-format.test.ts',
@@ -23,6 +24,7 @@ export const externalCriticalFiles = [
   'src/sandbox/sandbox-cache-env.test.ts',
   'src/sandbox/sandbox-cache-mount-proof.test.ts',
   'src/sandbox/workspace-root-guard.test.ts',
+  'src/sandbox/command-runner-routing.test.ts',
   'src/mentions/mention-kinds.test.ts',
   'src/llm/llama-core-record-security.test.ts',
   'src/local-llm/core/core-moe-load.test.ts',
@@ -44,10 +46,14 @@ export const externalCriticalFiles = [
   // W33.1: upstream guard, complete operand inventory and resolved transports.
   'src/tools/os/fs/lsp/lsp-process-lifecycle.test.ts',
   'src/tools/os/fs/lsp/lsp-read-dispatch.test.ts',
+  'src/tools/os/fs/lsp/lsp-read-text-regression.test.ts',
+  'src/tools/os/fs/lsp/lsp-diagnostic-text-regression.test.ts',
   'src/tools/os/git/git-network-barrier.test.ts',
   'src/tools/os/git/git-local-scope.test.ts',
   'src/tools/os/git/git-local-scale.test.ts',
   'src/tools/os/git/git-security-docs.test.ts',
+  'src/tools/browser/scenario-store.test.ts',
+  'src/tools/browser/scenario-store-screen-contract.test.ts',
   // Shared mentions: whole-file admission and turn-order contracts.
   'src/agent/mention-input-order.test.ts',
   'src/mentions/mention-git-dispatch.test.ts',
@@ -371,6 +377,7 @@ export const criticalFiles = [
   'src/tools/fusion/candidate-copy-budget.test.ts',
   'src/tools/fusion/branch-workspace-copy-plan.test.ts',
   'src/tools/fusion/branch-private-git.test.ts',
+  'src/tools/fusion/private-git-launch.test.ts',
   'src/tools/fusion/contract-check-authorization.test.ts',
   'src/tools/verify/verify-authorization.test.ts',
   'src/tools/verify/verify-cwd-sandbox.test.ts',

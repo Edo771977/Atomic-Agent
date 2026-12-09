@@ -421,7 +421,8 @@ interface PendingEntry {
 export class ApprovalGate {
   readonly turnWrites = new TurnWriteGrants();
   canGrantTurn(request: ApprovalRequest): boolean {
-    return this.policiesBySession.get(request.sessionId)?.onPrompt !== "refuse" && this.turnWrites.canGrant(request);
+    return this.policiesBySession.get(request.sessionId)?.onPrompt !== "refuse" &&
+      (!this.taintReview() || this.taintSourcesOf(request.sessionId).length === 0) && this.turnWrites.canGrant(request);
   }
   private readonly turnWriteDecisions = new WeakMap<ApprovalDecision, () => boolean>();
   isDecisionCurrent(decision: ApprovalDecision): boolean { return this.turnWriteDecisions.get(decision)?.() ?? true; }
