@@ -35,16 +35,24 @@ and versions. Symlinks may resolve within apps/, but never escape it. A changed
 alias or file identity after an approval refuses; internal aliases, spaces,
 Unicode, nested projects, Windows 8.3 and other local drives remain accepted.
 
-Independent writers compete for an exclusive per-app directory lock. A stale
-lock after a crash conservatively blocks mutations; it is not automatically
-reclaimed. Complete owner-only temporary files are created beside each target,
+Independent writers compete for an exclusive per-app directory lock. A dead-owner transaction or owned temporary files enter an explicit one-shot
+human recovery decision on the next enabled host operation. Live/unknown owner
+locks and unknown children are retained. Empty legacy locks require a warning
+that no owner identity is available; the person must ensure no other writer is active. Complete owner-only temporary files are created beside each target,
 fsynced, then renamed. Failed staging leaves the current revision intact; a
 failed manifest rename restores the old page with another prepared rename.
 There is no await between publication and rollback. This is atomic publication
 per file, not a filesystem-wide transaction: a process or OS crash between the
-two renames may require recovery from the retained version. The reader's
+two renames is recovered from the pinned prior manifest/page in its fsynced owner
+record. Recovery follows no symlink and touches only checked files under apps/. The reader's
 existing revision/size checks still apply. Neither this API nor the reader is
 OS isolation against arbitrary same-account code replacing directories.
+
+Retention orders new bundles by a saved monotonically increasing sequence, never
+filesystem mtime; legacy bundles sort by their saved updatedAt below sequenced ones. The existing app.* approval funnel is retained: app mutations
+are inert and do not consume generic filesystem turn grants; adding a dedicated
+category would not strengthen that contract. Recovery itself is pinned trust_config
+and one-shot human-only, so smart low risk cannot authorize uncertain cleanup.
 
 Updates and restores retain at most three previous manifest/page bundles under
 versions/. The update approval explicitly includes retention and its canonical
@@ -54,6 +62,15 @@ Unknown children, malformed version names, oversized histories and hard-linked
 versions refuse. Delete passes the admitted app directory to the existing
 platform recycler (fs_trash categorization inside workspace/home). Unavailable,
 failed or cancelled recycling never falls back to permanent deletion.
+
+Recovery retains any readable, valid manifest/page pair with matching byte length;
+an empty legacy lock never rolls it back to history. Only a damaged pair uses the
+recorded prior pair or latest saved sequence, and the human preview names that
+choice and reason. Valid current bytes therefore remain current and are retained
+by the following update, rather than overwritten during recovery. Owner JSON is
+fsynced in a separate staging directory before the lock directory is published
+by rename. An interrupted create keeps its recovery provenance on update/restore
+refusal; create can resume it, and delete can recycle its empty owned directory.
 
 The writer regression is whole-file critical in the native Windows gate.
 
