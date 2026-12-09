@@ -191,3 +191,24 @@ it.skipIf(process.platform !== "win32")("reads a real non-C drive alias and nati
   expect(short).toContain("~"); deps.stateDir = () => short;
   expect((await createAppReader(deps).read(id, ctx)).app.id).toBe(id);
 });
+
+it("checks each list candidate once while preserving descriptor and identity checks", async () => {
+  const directory = save(); await createAppReader(deps).list(ctx);
+  expect(vi.mocked(deps.checkRead).mock.calls.filter(call => call[1].path === join(directory, "app.json"))).toHaveLength(1);
+});
+it.each(["darwin", "win32"])("compares admitted canonical paths case-insensitively on %s", async platform => {
+  save(); const descriptor = Object.getOwnPropertyDescriptor(process, "platform")!, original = realpathSync.native;
+  Object.defineProperty(process, "platform", { ...descriptor, value: platform });
+  const native = vi.spyOn(realpathSync, "native").mockImplementation(((path: string) => {
+    const result = original(path); return String(path) === ctx.workingDir ? result.toUpperCase() : result;
+  }) as typeof realpathSync.native);
+  try { expect((await createAppReader(deps).read(id, ctx)).app.id).toBe(id); }
+  finally { native.mockRestore(); Object.defineProperty(process, "platform", descriptor); }
+});
+it("rejects a locally spelled mapped UNC result before consulting read roots", async () => {
+  save(); const original = realpathSync.native;
+  const native = vi.spyOn(realpathSync, "native").mockImplementation(((path: string) => String(path) === join(state, "apps") ? "\\\\untrusted.invalid\\share\\apps" : original(path)) as typeof realpathSync.native);
+  deps.readRoots = vi.fn(() => { throw Error("No remote roots lookup permitted"); });
+  await expect(createAppReader(deps).list(ctx)).rejects.toThrow(); expect(deps.readRoots).not.toHaveBeenCalled();
+  native.mockRestore(); deps.readRoots = () => [ctx.workingDir]; expect((await createAppReader(deps).list(ctx)).apps).toHaveLength(1);
+});
