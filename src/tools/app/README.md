@@ -3,7 +3,7 @@
 Status: current
 Owner: src/tools/app/
 
-The inert #2047 first slice defines the version-1 manifest and fixed layout: `<stateDir>/apps/<id>/app.json`, `index.html` and the reserved `versions/` directory. IDs are lowercase ASCII slugs, at most 64 characters. A manifest is a closed UTF-8 JSON object, at most 16 KiB, with a fixed entry name, canonical UTC timestamps, a display name of at most 80 Unicode code points without bidirectional override/isolate controls (U+202A–U+202E, U+2066–U+2069) and a page byte count from zero to 4 MiB. Serialization projects only the declared fields in fixed order; an unknown schema version needs a future migration. Sorting is independent of locale.
+The inert #2047 first slice defines the version-1 manifest and fixed layout: `<stateDir>/apps/<id>/app.json`, `index.html` and the reserved `versions/` directory. IDs are lowercase ASCII slugs, at most 64 characters. A manifest is a closed UTF-8 JSON object, at most 16 KiB, with a fixed entry name, canonical UTC timestamps, a display name of at most 80 Unicode code points without bidirectional override/isolate controls (U+202AÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œU+202E, U+2066ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œU+2069) and a page byte count from zero to 4 MiB. Serialization projects only the declared fields in fixed order; an unknown schema version needs a future migration. Sorting is independent of locale.
 
 `appPaths` describes lexical paths only. It grants no filesystem access and does not attest links, native aliases or read scope. A later host reader must check those boundaries before I/O. There is no default state directory, disk access, directory creation, write/update/delete API, renderer, shortcut, network client, catalog or tool registration here. HTML and JavaScript remain untrusted file bytes and are never interpreted by this contract.
 
@@ -35,16 +35,24 @@ and versions. Symlinks may resolve within apps/, but never escape it. A changed
 alias or file identity after an approval refuses; internal aliases, spaces,
 Unicode, nested projects, Windows 8.3 and other local drives remain accepted.
 
-Independent writers compete for an exclusive per-app directory lock. A stale
-lock after a crash conservatively blocks mutations; it is not automatically
-reclaimed. Complete owner-only temporary files are created beside each target,
+Independent writers compete for an exclusive per-app directory lock. A dead-owner transaction or owned temporary files enter an explicit one-shot
+human recovery decision on the next enabled host operation. Live/unknown owner
+locks and unknown children are retained. Empty legacy locks require a warning
+that no owner identity is available; the person must ensure no other writer is active. Complete owner-only temporary files are created beside each target,
 fsynced, then renamed. Failed staging leaves the current revision intact; a
 failed manifest rename restores the old page with another prepared rename.
 There is no await between publication and rollback. This is atomic publication
 per file, not a filesystem-wide transaction: a process or OS crash between the
-two renames may require recovery from the retained version. The reader's
+two renames is recovered from the pinned prior manifest/page in its fsynced owner
+record. Recovery follows no symlink and touches only checked files under apps/. The reader's
 existing revision/size checks still apply. Neither this API nor the reader is
 OS isolation against arbitrary same-account code replacing directories.
+
+Retention orders new bundles by a saved monotonically increasing sequence, never
+filesystem mtime; legacy bundles sort by their saved updatedAt below sequenced ones. The existing app.* approval funnel is retained: app mutations
+are inert and do not consume generic filesystem turn grants; adding a dedicated
+category would not strengthen that contract. Recovery itself is pinned trust_config
+and one-shot human-only, so smart low risk cannot authorize uncertain cleanup.
 
 Updates and restores retain at most three previous manifest/page bundles under
 versions/. The update approval explicitly includes retention and its canonical

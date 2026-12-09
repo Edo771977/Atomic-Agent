@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as fs from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -9,6 +10,7 @@ import { trashPaths } from "../os/fs/fs-trash.js";
 import { APP_MAX_BYTES } from "./app-format.js";
 import { createAppWriter, APP_VERSIONS_MAX, type AppWriteDependencies } from "./app-writer.js";
 
+vi.mock("node:crypto", async original => { const actual = await original<typeof import("node:crypto")>(); return { ...actual, randomBytes: vi.fn(actual.randomBytes) }; });
 vi.mock("node:fs", async original => {
   const actual = await original<typeof import("node:fs")>();
   return { ...actual, renameSync: vi.fn(actual.renameSync), writeFileSync: vi.fn(actual.writeFileSync), fsyncSync: vi.fn(actual.fsyncSync) };
@@ -17,14 +19,14 @@ vi.mock("../os/fs/fs-trash.js", () => ({ trashPaths: vi.fn() }));
 let root: string, state: string, ctx: ToolContext, deps: AppWriteDependencies, gate: ApprovalGate;
 let decide: (request: ApprovalRequest) => Promise<{ approved: boolean }>;
 const setHandler = (handler: typeof decide) => { decide = handler; };
-const id = "normal-app", page = "<html>città a/b // 1/2 react/jsx-runtime https://example.test</html>";
+const id = "normal-app", page = "<html>cittÃ  a/b // 1/2 react/jsx-runtime https://example.test</html>";
 const directory = () => join(state, "apps", id);
 const html = () => fs.readFileSync(join(directory(), "index.html"), "utf8");
 const manifest = () => JSON.parse(fs.readFileSync(join(directory(), "app.json"), "utf8"));
 const removeAlias = (path: string) => process.platform === "win32" ? fs.rmdirSync(path) : fs.unlinkSync(path);
 beforeEach(() => {
   vi.clearAllMocks();
-  root = fs.realpathSync.native(fs.mkdtempSync(join(tmpdir(), "apps write città ")));
+  root = fs.realpathSync.native(fs.mkdtempSync(join(tmpdir(), "apps write cittÃ  ")));
   state = join(root, "project with spaces", "nested", "state"); fs.mkdirSync(state, { recursive: true });
   ctx = { workingDir: join(root, "project with spaces"), sessionId: "app-write", stepIndex: 0, signal: new AbortController().signal };
   decide = async () => ({ approved: true });
@@ -107,8 +109,8 @@ afterEach(() => { vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force
 it("accepts normal create, update, approved restore and recycle, keeping HTML inert", async () => {
   const writer = createAppWriter(deps), requests: string[] = [];
   setHandler(async request => { requests.push(request.tool); return { approved: true }; });
-  await writer.create(id, "Città 普通", page, ctx); expect(html()).toBe(page);
-  const changed = await writer.update(id, "Città nuova", "<script>globalThis.APP_WRITE_EXECUTED=true</script>", ctx);
+  await writer.create(id, "CittÃ  æ™®é€š", page, ctx); expect(html()).toBe(page);
+  const changed = await writer.update(id, "CittÃ  nuova", "<script>globalThis.APP_WRITE_EXECUTED=true</script>", ctx);
   expect(manifest().bytes).toBe(Buffer.byteLength(html()));
   await writer.restore(id, changed.previousVersion!, ctx); expect(html()).toBe(page);
   expect((globalThis as Record<string, unknown>).APP_WRITE_EXECUTED).toBeUndefined();
@@ -198,4 +200,70 @@ it("rejects a directory redirected outside apps during approval and accepts an i
   await expect(writer.update(id, "Normal", "escape", ctx)).rejects.toThrow(); expect(fs.readFileSync(join(outside, "index.html"), "utf8")).toBe("outside");
   removeAlias(directory()); fs.symlinkSync(directory() + "-original", directory(), process.platform === "win32" ? "junction" : "dir");
   setHandler(async () => ({ approved: true })); await writer.update(id, "Normal", "inside", ctx); expect(html()).toBe("inside");
+});
+
+it("recovers an empty legacy lock and owned temporary files before another update or delete", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "old", ctx);
+  const lock = join(state, "apps", `.app-lock-${id}`), tmp = join(directory(), `.app-${"a".repeat(32)}.tmp`);
+  fs.mkdirSync(lock); fs.writeFileSync(tmp, "inert abandoned bytes");
+  const requests: ApprovalRequest[] = []; setHandler(async r => { requests.push(r); return { approved: true }; });
+  await createAppWriter(deps).update(id, "Normal", "new", ctx);
+  expect(html()).toBe("new"); expect(fs.existsSync(tmp)).toBe(false); expect(fs.existsSync(lock)).toBe(false);
+  expect(requests.some(r => r.tool === "app.recover" && r.oneShot)).toBe(true);
+  fs.mkdirSync(lock); await writer.delete(id, ctx); expect(fs.existsSync(directory())).toBe(false);
+});
+it("rolls back a torn page/manifest pair from the dead owner's pinned recovery bundle", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "old page", ctx);
+  const current = { raw: fs.readFileSync(join(directory(), "app.json"), "utf8"), html: html() };
+  const lock = join(state, "apps", `.app-lock-${id}`); fs.mkdirSync(lock);
+  fs.writeFileSync(join(lock, "owner.json"), JSON.stringify({ version: 1, appId: id, pid: 12345, current }));
+  fs.writeFileSync(join(directory(), "index.html"), "torn publication with another size");
+  const options = { ...deps, lockOwnerState: () => "dead" as const };
+  setHandler(async r => { if (r.tool === "app.update") { expect(html()).toBe("old page"); expect(manifest().bytes).toBe(8); } return { approved: true }; });
+  await createAppWriter(options).update(id, "Normal", "final page", ctx); expect(html()).toBe("final page");
+});
+it("retains live or uncertain locks, and accepts an ordinary update after their owner releases them", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "old", ctx);
+  const lock = join(state, "apps", `.app-lock-${id}`); fs.mkdirSync(lock);
+  fs.writeFileSync(join(lock, "owner.json"), JSON.stringify({ version: 1, appId: id, pid: 12345, current: null }));
+  for (const status of ["alive", "unknown"] as const) await expect(createAppWriter({ ...deps, lockOwnerState: () => status }).update(id, "Normal", "new", ctx)).rejects.toThrow();
+  expect(html()).toBe("old"); fs.unlinkSync(join(lock, "owner.json")); fs.rmdirSync(lock);
+  await writer.update(id, "Normal", "new", ctx); expect(html()).toBe("new");
+});
+it("refuses symlink recovery artifacts without touching their outside target, accepting ordinary artifacts", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "old", ctx);
+  const outside = join(root, "outside"); fs.mkdirSync(outside); fs.writeFileSync(join(outside, "keep"), "ordinary");
+  const tmp = join(directory(), `.app-${"b".repeat(32)}.tmp`); fs.symlinkSync(outside, tmp, process.platform === "win32" ? "junction" : "dir");
+  await expect(writer.update(id, "Normal", "new", ctx)).rejects.toThrow(); expect(fs.readFileSync(join(outside, "keep"), "utf8")).toBe("ordinary");
+  removeAlias(tmp); fs.writeFileSync(tmp, "ordinary abandoned bytes"); await writer.update(id, "Normal", "new", ctx); expect(html()).toBe("new");
+});
+it("orders retained versions by saved revision timestamps even when every mtime is identical", async () => {
+  let counter = 240; vi.mocked(randomBytes).mockImplementation(((size: number) => Buffer.alloc(size, counter--)) as never);
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v0", ctx);
+  const tokens: string[] = []; for (let i = 1; i <= 7; i++) {
+    const r = await writer.update(id, "Normal", `v${i}`, ctx); tokens.push(r.previousVersion!);
+    for (const name of fs.readdirSync(join(directory(), "versions"))) fs.utimesSync(join(directory(), "versions", name), 100, 100);
+  }
+  const kept = fs.readdirSync(join(directory(), "versions"));
+  expect(new Set(kept)).toEqual(new Set(tokens.slice(-3).map(t => t + ".json")));
+  expect(kept.map(n => JSON.parse(fs.readFileSync(join(directory(), "versions", n), "utf8")).sequence).sort()).toEqual([5, 6, 7]);
+});
+
+it("keeps recovery Deny binding with smart approval enabled and a low reviewer", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "old", ctx);
+  const lock = join(state, "apps", `.app-lock-${id}`); fs.mkdirSync(lock);
+  const review = vi.fn(async () => ({ risk: "low" as const, reason: "inert fixture" }));
+  gate.setRiskReviewer({ enabled: () => true, review });
+  const requests: ApprovalRequest[] = []; setHandler(async r => { requests.push(r); return { approved: false }; });
+  await expect(writer.update(id, "Normal", "new", ctx)).rejects.toThrow();
+  expect(requests).toHaveLength(1); expect(requests[0]).toMatchObject({ tool: "app.recover", oneShot: true });
+  setHandler(async r => { requests.push(r); return { approved: true }; });
+  await expect(writer.update(id, "Normal", "new", ctx)).rejects.toThrow();
+  expect(requests).toHaveLength(1); expect(review).not.toHaveBeenCalled(); expect(html()).toBe("old"); expect(fs.existsSync(lock)).toBe(true);
+});
+it("recovers an older empty-lock crash from the newest saved revision without mtime", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "before", ctx); await writer.update(id, "Normal", "committed", ctx);
+  const lock = join(state, "apps", `.app-lock-${id}`); fs.mkdirSync(lock); fs.writeFileSync(join(directory(), "index.html"), "torn bytes");
+  setHandler(async r => { if (r.tool === "app.update") expect(html()).toBe("before"); return { approved: true }; });
+  await writer.update(id, "Normal", "recovered", ctx); expect(html()).toBe("recovered");
 });
