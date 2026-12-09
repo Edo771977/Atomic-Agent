@@ -44,7 +44,7 @@ import { OS_FS_LOCATE_PROJECT_CONTRACT } from "../tools/os/fs/fs-locate-project-
  *                      runs the terminal call strictly after every
  *                      non-terminal call has settled, so `[store, reply]`
  *                      collapses into one inference whose transcript is
- *                      `tool_call(store) → tool_result(store) →
+ *                      `tool_call(store) â†’ tool_result(store) â†’
  *                      assistant_reply`. Solo terminal calls keep the
  *                      legacy semantics (length-1 batch).
  *
@@ -182,7 +182,7 @@ const TOOL_RESOURCE_CLASS: Record<string, ResourceClass> = {
   "os.email.send": "approval_gated",
 
   // os.screen.* — one shared desktop (ATO-525). All four in one serial
-  // class, so a batched click → capture runs in the order emitted and a
+  // class, so a batched click â†’ capture runs in the order emitted and a
   // screenshot is never taken while a click is still in flight (distinct
   // groups run concurrently).
   "os.screen.capture": "approval_gated",
@@ -440,6 +440,7 @@ const APPROVAL_CATEGORIES_BY_TOOL: Record<string, readonly ApprovalCategory[]> =
     "os.fs.move": FS_WRITE_CATEGORIES,
     // Writes the files ast-grep rewrote, through the same funnel.
     "os.code.rewrite": FS_WRITE_CATEGORIES,
+    "os.code.lsp": ["trust_config"],
     // One new file through the same funnel as os.fs.write (`write-pptx-tool.ts`).
     "os.fs.write_pptx": FS_WRITE_CATEGORIES,
     // Office files ride the write funnel (`office-write.ts`).
@@ -492,6 +493,8 @@ const APPROVAL_CATEGORIES_BY_TOOL: Record<string, readonly ApprovalCategory[]> =
  * unattended either.
  */
 const SOLO_REGARDLESS_OF_APPROVAL: ReadonlySet<string> = new Set([
+  // Every LSP call owns an explicit binary decision, including level 5.
+  "os.code.lsp",
   "research.deep",
   "fusion.delegate",
   // Waits for a person's answer at every approval level; it has no
