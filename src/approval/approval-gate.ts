@@ -133,13 +133,13 @@ export interface ApprovalRequest {
   /**
    * Absolute files this call changes, when the tool can name them.
    * Writes name create/append/replace targets, patches name every target;
-   * these also bind the workspace turn grant. A shell command names the
-   * files its line writes, redirects
-   * into, moves, copies onto or removes (`shellWriteTargets`). Read only
-   * by the gate's same-turn rule (`declinedInTurn`): once the user has
-   * pressed Deny on a whole-file call, a shell command or another call of
-   * the same tool that would change one of its files this turn is the
-   * same action by another route.
+   * these also bind the workspace turn grant. A patch repeats its exact
+   * denied plan without prompting; a different plan on a declined target
+   * requires an explicit one-shot human decision, never review or a grant.
+   * Shell commands name writes, redirects, moves, copies and removals
+   * (`shellWriteTargets`). Denied whole-file writes still block changes
+   * through another route. Target-only scope checks send declined files
+   * to the gate; they cannot authorize a revised patch.
    */
   targetPaths?: string[];
   /**
@@ -376,7 +376,7 @@ interface DeclinedInTurn {
 /** The parts of a request the same-turn target rule reads. */
 type TargetQuery = Pick<
   ApprovalRequest,
-  "sessionId" | "tool" | "category" | "targetPaths"
+  "sessionId" | "tool" | "category" | "targetPaths" | "preview"
 >;
 
 interface PendingEntry {
@@ -868,6 +868,13 @@ export class ApprovalGate {
         unavailable: true,
       });
     }
+    // A revised patch on a declined target is a new human question, never
+    // a low-risk review, standing grant or level-based automatic approval.
+    // The identical digest was already refused above without a prompt.
+    if (patchPlanKey(request) !== undefined && this.hasDeclinedTarget({ ...request, preview: undefined })) {
+      requireExplicitDecision = true;
+      request.oneShot = true;
+    }
     // Saved rules: a deny wins over everything below; an ask skips the
     // level and the grants; an allow is the last way round a prompt.
     const rule = this.matchRule(request);
@@ -1251,9 +1258,9 @@ export class ApprovalGate {
    *    of the same tool, that would change a file a whole-file call the
    *    user declined would have changed — the `printf … > test10.txt`
    *    after a denied `os.fs.write test10.txt`, or that write again with
-   *    other content. An edit or a patch names no target, so a different
-   *    edit of the file asks again: a no to one hunk is not a no to the
-   *    file. Nor is a denied shell command a no to its targets: its
+   *    other content. Edits may omit targets. Patches name every target:
+   *    an identical denied digest stays refused; a different planned
+   *    result on a declined patch target requires a one-shot human yes. Nor is a denied shell command a no to its targets: its
    *    redirects are a side of what it was for, and a no to
    *    `npm test > out.log` is not a no to every later write of out.log.
    *
@@ -1289,6 +1296,10 @@ export class ApprovalGate {
         const tool = declined.targets.get(targetKey(target));
         if (
           tool !== undefined &&
+          // A declined hunk is not a permanent denial of this file. The exact
+          // hashed plan was checked by callKey above. A target-only fanout
+          // preflight still returns true and therefore cannot bypass the gate.
+          !(tool === "os.fs.patch" && query.tool === tool && patchPlanKey(query) !== undefined) &&
           (isShellCommandCategory(query.category) || tool === query.tool || (isTurnWriteTool(tool) && isTurnWriteTool(query.tool)))
         ) {
           return `${tool} on ${target} (this call would change that file too)`;
@@ -1735,11 +1746,15 @@ function isShellCommandCategory(category: ApprovalCategory): boolean {
  * re-emitted with different spacing is still the same command; target
  * paths are normalised, so `./notes.txt` and `notes.txt` are one file.
  */
+function patchPlanKey(request: Pick<ApprovalRequest, "tool" | "preview">): string | undefined {
+  return request.tool === "os.fs.patch" ? /\nPatch plan SHA-256: ([a-f0-9]{64})$/.exec(request.preview ?? "")?.[1] : undefined;
+}
 function callKey(request: ApprovalRequest): string {
+  const plan = patchPlanKey(request);
   return JSON.stringify([
     request.tool,
     request.category,
-    request.commandArgv?.length ? ["argv", ...request.commandArgv] : request.preview !== undefined
+    plan !== undefined ? ["patch-plan", plan] : request.commandArgv?.length ? ["argv", ...request.commandArgv] : request.preview !== undefined
       ? ["preview", request.preview.replace(/\s+/g, " ").trim()] : ["reason", request.reason],
     [...(request.affectedResources ?? [])].sort(),
     normaliseTargets(request.targetPaths).sort(),

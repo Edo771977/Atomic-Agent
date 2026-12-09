@@ -1,8 +1,9 @@
+import { createHash } from "node:crypto";
 import { sessionReadRoots } from "../../read-scope/index.js";
 import { OS_FS_PATCH_CONTRACT } from "./fs-patch-contract.js";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { refuseMaskedSecretWrite } from "./fs-masked-secret-guard.js";
-import { dirname, basename } from "node:path";
+import { dirname, basename, resolve } from "node:path";
 import { parsePatch } from "diff";
 import type { StructuredPatch } from "diff";
 import {
@@ -86,7 +87,7 @@ export function buildOsFsPatchTool(
         if (!outcome.applied || after === null) continue;
         refuseMaskedSecretWrite("os.fs.patch", outcome.path, outcome.originalContent ?? "", after);
       }
-      const preview = formatReport(previews, "applied");
+      const preview = formatReport(previews, "applied") + "\nPatch plan SHA-256: " + patchPlanDigest(planned, args.rootDir);
       // A patch that removes a file (`*** Delete File`, the old path of
       // a move) asks like os.fs.trash does: `fs_trash` is never silent
       // below level 3, where a plain workspace write is from level 2.
@@ -186,6 +187,18 @@ export function buildOsFsPatchTool(
 interface PlannedFile {
   outcome: PreviewOutcome;
   after: string | null;
+}
+
+/** Identity of the bytes this admitted plan would publish, not its envelope. */
+function patchPlanDigest(planned: readonly PlannedFile[], rootDir: string): string {
+  const entries = planned.map(({ outcome, after }) => [outcome.absolute, {
+    applied: outcome.applied,
+    result: after === null
+      ? { kind: outcome.movedTo === undefined ? "delete" : "move-from", to: outcome.movedTo === undefined ? null : resolve(rootDir, outcome.movedTo) }
+      : { kind: outcome.movedFrom === undefined ? "write" : "move-to", content: after, from: outcome.movedFrom === undefined ? null : resolve(rootDir, outcome.movedFrom) },
+  }] as const).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  // JSON preserves every planned byte-significant space, indent and line ending.
+  return createHash("sha256").update(JSON.stringify(entries)).digest("hex");
 }
 
 async function planUnifiedPatch(args: PatchArgs): Promise<PlannedFile[]> {
