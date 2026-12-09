@@ -226,6 +226,13 @@ export function ApprovalModal({
               {`✗ deny · ctrl+${APPROVAL_CHORDS.deny}`}
             </ApprovalButton>
           </Box>
+          {request.canTurn === true ? (
+            <Box flexDirection="row" marginTop={1}>
+              <ApprovalButton request={request} approved grant="turn" tone="secondary">
+                {`allow workspace writes this turn · ctrl+${APPROVAL_CHORDS.grantTurn}`}
+              </ApprovalButton>
+            </Box>
+          ) : null}
           {grantCategory || grantShape || editable ? (
             <Box flexDirection="row" flexWrap="wrap" marginTop={1}>
               {grantCategory ? (

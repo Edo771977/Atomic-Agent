@@ -3,6 +3,8 @@
 Status: current
 Owner: src/sidecar/
 
+`approval_request.canTurn` advertises an available workspace-write grant for the current owning turn. Only then may a host send `approval_response` with `grant: "turn"`; the handler rechecks the live gate and rejects an invalid or expired offer. An absent flag means unavailable. The SDK mirrors both fields; no grant state persists. [Approval contract](../approval/README.md#turn-only-workspace-write-grants).
+
 Owns stdin/stdout transport and host event forwarding. Preserve protocol shapes, request/session ownership and the already-acquired turn lock seam.
 
 Child CLI consent uses the existing owning session's `approval_request` / `approval_response` flow through ApprovalGate. The [runtime boundary](../cli/docs/tool-runtime-boundary.md) adds a request-only local channel to the agent; it adds no NDJSON method that lets a shell child resolve its own approval. An unavailable host or a worker refuse policy denies the sensitive CLI operation.

@@ -3,6 +3,8 @@
 Status: current
 Owner: src/http/
 
+The existing approval route accepts `allow-for-turn` only for an active workspace-write request whose event advertises `canTurn`. It rechecks the owning turn before resolving `grant: "turn"`; invalid choices return 400 and leave the request pending. The grant expires with that turn and never becomes a saved rule. [Approval contract](../approval/README.md#turn-only-workspace-write-grants).
+
 Per-turn model selection refuses a Codex CLI entry (`subscription-cli`, `cli: "codex"`) before starting its client, unless the requested model is the entry's configured model. Its ChatGPT login chooses the model (ATO-1592). Claude CLI and supported cloud entries keep per-turn selection; the fork's known-model checks and independent Fusion reviewers still apply.
 
 B7a1 leaves memory housekeeping restoration (#1708) deferred. Existing history routes retain read/admin scopes; lesson/procedure history and the additional restoration kinds stay unavailable. [Evidence](../../docs/reviews/b7a1-memory-history.md).

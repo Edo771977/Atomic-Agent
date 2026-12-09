@@ -239,13 +239,15 @@ describe("a call the user declined is not asked again in the same turn", () => {
     expect(await readFile(join(dir, "test10.txt"), "utf8")).toBe("привет");
   });
 
-  it("after a typed reply refuses nothing, not even the identical call", async () => {
-    // A host may deliver the words as a steer the loop drains only at
-    // the next step: "yes, go ahead" must not meet an automatic refusal.
+  it("records a typed denial until its separately delivered human reply is applied", async () => {
     answers.push({ approved: false, reason: "да, давай" });
     await expect(write("test10.txt", "привет")).rejects.toMatchObject({
       byUser: true,
     });
+    await expect(write("test10.txt", "привет")).rejects.toThrow(/already declined/i);
+    expect(prompts).toHaveLength(1);
+    // The loop applies the actual human steer before the next step.
+    gate.forgetDeclined("s-1");
     answers.push({ approved: true });
     await write("test10.txt", "привет");
     expect(prompts).toHaveLength(2);

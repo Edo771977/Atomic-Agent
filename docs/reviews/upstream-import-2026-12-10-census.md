@@ -3,29 +3,29 @@
 Status: current
 Owner: docs/reviews/
 
-Il filtro applica fork-scope.md della #476. Non è un nuovo audit di equivalenza del codice storico. Le proposte fuori tema richiedono conferma del proprietario e non cambiano lo stato definitivo. Le 343 voci non interamente escluse sono tutte classificate; le 12 esclusioni integrali #475 rimangono nel ledger e fuori dalla coda. Cinque PR miste conservano gli scope esclusi separati.
+Il filtro applica fork-scope.md della #476. Non è un nuovo audit di equivalenza del codice storico. Le proposte fuori tema sono decise: esclusioni del proprietario #475, 8/12/2026. Le 340 voci non interamente escluse sono tutte classificate; le 15 esclusioni integrali #475 rimangono nel ledger e fuori dalla coda. Cinque PR miste conservano gli scope esclusi separati.
 
-Upstream fissato `20efc58611c5ac31827acd0c250da9e239e68332`; precedente limite `4557b66ebc9795f47041322a4cbf31c23e278185`. Il fetch della notte 6 non sposta upstream/main rispetto alla notte 5. Fra il limite precedente e quello corrente ci sono 14 commit sorgente senza merge: sono elencati sotto, non sommati di nuovo alle 343 voci. Main iniziale `d04936f0fcecf4bfce64499a9df1bfb2549c72b7`, successivamente avanzato dal proprietario a `02e474a61dc47f7e86e2c6e8d37fd4556f31b641`.
+Upstream fissato `20efc58611c5ac31827acd0c250da9e239e68332`; precedente limite `4557b66ebc9795f47041322a4cbf31c23e278185`. Il fetch della notte 6 non sposta upstream/main rispetto alla notte 5. Fra il limite precedente e quello corrente ci sono 14 commit sorgente senza merge: sono elencati sotto, non sommati di nuovo alle voci ereditate. Main iniziale `d04936f0fcecf4bfce64499a9df1bfb2549c72b7`, successivamente avanzato dal proprietario a `02e474a61dc47f7e86e2c6e8d37fd4556f31b641`.
 
 ## Conteggi per area
 
 | Area | Importabile | Bloccata | Fuori tema proposta | Già nel fork |
 |---|---:|---:|---:|---:|
 | Contenitori e integrazione | 0 | 3 | 0 | 0 |
-| Diagnostica e telemetria | 0 | 1 | 1 | 6 |
+| Diagnostica e telemetria | 0 | 1 | 0 | 6 |
 | File, web e artefatti | 4 | 8 | 0 | 10 |
 | Fusion e worker | 1 | 15 | 0 | 23 |
 | Hook e automazione progetto | 0 | 5 | 0 | 0 |
 | Logbook | 0 | 8 | 0 | 0 |
-| MCP, protocolli e canali | 0 | 17 | 1 | 11 |
+| MCP, protocolli e canali | 0 | 17 | 0 | 11 |
 | Memoria | 0 | 8 | 0 | 9 |
 | Mentions | 0 | 5 | 0 | 0 |
 | Modelli e provider | 0 | 32 | 0 | 42 |
 | Runtime, TUI e CLI | 1 | 17 | 0 | 42 |
 | Sicurezza e configurazione | 1 | 26 | 0 | 18 |
-| Supporto, test e distribuzione | 0 | 4 | 1 | 23 |
+| Supporto, test e distribuzione | 0 | 4 | 0 | 23 |
 
-Stima dei commit sorgente ancora da trattare dopo il filtro: **361–554**. Il limite inferiore conta SHA pendenti mappati a voci dentro tema; il superiore aggiunge 193 candidati senza assegnazione funzionale precisa. È una stima di lavoro per commit intero, non il numero di cherry-pick automaticamente importabili, e può includere residui di port già adattati. I merge contenitore non sono feature e non si sommano ai figli.
+Stima storica precedente alle esclusioni del proprietario 8/12/2026 (non aggiornata per queste decisioni): **361–554**. Il limite inferiore conta SHA pendenti mappati a voci dentro tema; il superiore aggiunge 193 candidati senza assegnazione funzionale precisa. È una stima di lavoro per commit intero, non il numero di cherry-pick automaticamente importabili, e può includere residui di port già adattati. I merge contenitore non sono feature e non si sommano ai figli.
 
 ## Tutte le voci non interamente escluse
 
@@ -55,7 +55,7 @@ La colonna motivo riporta il prerequisito per ogni voce bloccata. «Già nel for
 | #1595 | Runtime, TUI e CLI | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
 | #1596 | MCP, protocolli e canali | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
 | #1598 | Supporto, test e distribuzione | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
-| #1600 | Diagnostica e telemetria | Fuori tema, proposta | Telemetria della quota installata, non lavoro sui file o progetti; la decisione release del fork resta invariata. |
+| #1600 | Diagnostica e telemetria | Esclusa #475 | Esclusa per decisione del proprietario #475, 8/12/2026: fuori dallo scope locale file/progetti. Nessuna riapertura automatica. |
 | #1602 | Fusion e worker | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
 | #1604 | Runtime, TUI e CLI | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
 | #1606 | Modelli e provider | Dentro tema, bloccata | Rinvio di sicurezza confermato: endpoint separato assente e nessuna integrazione con provider/host/Privacy Shield. W5.3 attesta processi, non applica policy a una fetch ausiliaria. next-step-endpoint-deferred passa; riaprire solo con admission e mascheramento per ogni retry. |
@@ -94,7 +94,7 @@ La colonna motivo riporta il prerequisito per ogni voce bloccata. «Già nel for
 | #1667 | Modelli e provider | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
 | #1670 | Runtime, TUI e CLI | Dentro tema, bloccata | Lo schermo informativo dipende da estrazione e review fatti C3a/C3b/C3c ancora assenti; non mostrare un flusso non disponibile. |
 | #1671 | Sicurezza e configurazione | Dentro tema, bloccata | CLI/API secrets restano assenti. W5.3 restringe il processo child, ma non costituisce consenso persona per read/delete/save/refresh; #260/#261 non sono riaperte. secrets-api-deferred passa. |
-| #1672 | MCP, protocolli e canali | Fuori tema, proposta | Nuovo canale WhatsApp per assistenza generale e pairing: non serve un progetto locale individuato. |
+| #1672 | MCP, protocolli e canali | Esclusa #475 | Esclusa per decisione del proprietario #475, 8/12/2026: fuori dallo scope locale file/progetti. Nessuna riapertura automatica. |
 | #1673 | Supporto, test e distribuzione | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
 | #1675 | File, web e artefatti | Dentro tema, bloccata | Decisione #447 già su main: backend di cattura e input Windows/Linux richiedono permessi reali e conformance per piattaforma. Non abilitare dal solo cherry-pick pulito. |
 | #1678 | Runtime, TUI e CLI | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
@@ -201,7 +201,7 @@ La colonna motivo riporta il prerequisito per ogni voce bloccata. «Già nel for
 | #1848 | Runtime, TUI e CLI | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
 | #1849 | Sicurezza e configurazione | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
 | #1854 | Memoria | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
-| #1855 | Hook e automazione progetto | Dentro tema, bloccata | Progetto completato in session-hooks.md; codice bloccato dal consumer persona e dalla fiducia per contenuto. |
+| #1855 | Hook e automazione progetto | Dentro tema, bloccata | Solo progetto in session-hooks.md: trust per contenuto e consumer persona precedono gli hook. Consenso persona congelato per decisione del proprietario 8/12/2026; nessun codice autorizzato. |
 | #1856 | Sicurezza e configurazione | Dentro tema, bloccata | Model-share manca di decisione operatore non falsificabile, token dedicato minimo, quote/revoca e policy su bind/media; il token launch del fork non concede questa autorità. |
 | #1857 | Memoria | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
 | #1858 | Modelli e provider | Dentro tema, bloccata | W28.3 legge già header sampling bounded del GGUF di catalogo attestato. Sibling, file esterni e ramo legacy non hanno la stessa provenienza e restano fuori; non ripetere il port parziale. |
@@ -251,7 +251,7 @@ La colonna motivo riporta il prerequisito per ogni voce bloccata. «Già nel for
 | #1922 | Sicurezza e configurazione | Già nel fork | Stato ereditato: Già nel fork. W20.1 ha etichette Telegram abbreviate al centro, scope visibile e binding owner. Il fork resta nel DM owner; il suggerimento forum/topic non è applicabile e non va importato. |
 | #1923 | Sicurezza e configurazione | Dentro tema, bloccata | W5.3 è su main, ma config-secrets-command/secret-ref-resolver del fork non esistono. Input nascosto e lista refs non risolvono il confine persona #260/#261; bloccata dalla base secrets sicura, non dal merge #351. Non aggiungere un comando segreti inattivo. |
 | #1925 | Supporto, test e distribuzione | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
-| #1926 | Supporto, test e distribuzione | Fuori tema, proposta | Politica di release/gate del prodotto upstream, non una funzionalità del runtime del fork. |
+| #1926 | Supporto, test e distribuzione | Esclusa #475 | Esclusa per decisione del proprietario #475, 8/12/2026: fuori dallo scope locale file/progetti. Nessuna riapertura automatica. I moduli GitHub già importati restano storici; è esclusa la politica di rilascio upstream. |
 | #1927 | Sicurezza e configurazione | Dentro tema, bloccata | Git guest dipende dall'identità/scoping #1863/#1916 e da protezione rev:path/pathspec/alias; il solo filtro di stringhe non abilita lettori guest sicuri. |
 | #1928 | Runtime, TUI e CLI | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
 | #1930 | Modelli e provider | Dentro tema, bloccata | #465 unita porta solo launch --print-env POSIX/PowerShell e masking. Share/pair e CMD restano fuori; #458 è poi integrata da #468 per il picker launch, senza abilitare questi residui. |
@@ -377,12 +377,9 @@ La colonna motivo riporta il prerequisito per ogni voce bloccata. «Già nel for
 | #2154 | Supporto, test e distribuzione | Già nel fork | Stato ereditato: Già nel fork (censimento storico). Rapporto notte 2; coda storica, non nuovo audit di equivalenza |
 | #2187 | Mentions | Dentro tema, bloccata | Feature Git/mentions ATO-2806 verificata su GitHub; upstream:status attribuisce queste sorgenti al contenitore wave 12 #2290. Necessaria prima di attivare @diff; nessun port in notte 5. Notte 6, #488 proposta: @diff/@log solo via registry decorato e guard Git del fork; log limitato a metadati commit. Rifiuto capture troncata; fix del relativo flag os.git.log. Attende revisione. |
 
-## Proposte fuori tema da confermare
+## Proposte fuori tema da confermare — decisione registrata
 
-- #1600: Telemetria della quota installata, non lavoro sui file o progetti; la decisione release del fork resta invariata. Nessuno stato definitivo modificato.
-- #1672: Nuovo canale WhatsApp per assistenza generale e pairing: non serve un progetto locale individuato. Nessuno stato definitivo modificato.
-- #1926: Politica di release/gate del prodotto upstream, non una funzionalità del runtime del fork. Nessuno stato definitivo modificato.
-- #2302/#2304/#2305/#2306: strumentazione prodotto; 14 commit nella tabella seguente. Nessuna estensione automatica dell’esclusione #2259.
+Decisione definitiva del proprietario #475, 8/12/2026: #1600 (telemetria quote), #1672 (WhatsApp), #1926 (politica di rilascio upstream) e #2302/#2304/#2305/#2306 (tutti i 14 commit sotto) sono esclusi. Nessuna conferma resta pendente e nessuna voce viene riaperta. La #498 aggiorna già README e fork-scope.md; qui quei file non sono modificati. I moduli GitHub storici della #1926 non vengono rimossi.
 
 ## Nuovi commit sorgente fino al riferimento dichiarato
 
@@ -390,20 +387,20 @@ Attribuzione alle quattro PR funzionali verificata con GitHub commits; #2307 è 
 
 | SHA | PR funzionale | Categoria e motivo |
 |---|---|---|
-| `7f66261433f8317bd1777d67757d43961a6bf3ad` | #2302 | Proposta fuori tema: feat(analytics): send error_category on a failed message_sent (ATO-4753). Strumentazione prodotto; richiede decisione del proprietario. |
-| `2cb33c44a1330b7256f6d39c91cb8c47e151af51` | #2304 | Proposta fuori tema: feat(tui): send model_download_started and model_download_finished (ATO-4754). Strumentazione prodotto; richiede decisione del proprietario. |
-| `55b4de26c91022fe5c290e0f19402cf8953bc53b` | #2305 | Proposta fuori tema: feat(tui): count navigation as ui_action (ATO-4756). Strumentazione prodotto; richiede decisione del proprietario. |
-| `a8830327c7f9a3f85381fb8795e4f1bd3eddffad` | #2306 | Proposta fuori tema: feat(tui): send app_closed with how and last_actions (ATO-4755). Strumentazione prodotto; richiede decisione del proprietario. |
-| `78555bdb6d52eca25af2762158373a19d4e2eaf2` | #2304 | Proposta fuori tema: fix(tui): one started and one finished per download job (ATO-4754). Strumentazione prodotto; richiede decisione del proprietario. |
-| `0b2e9fa4d42b36c8d73227bf00d5293b48daefec` | #2305 | Proposta fuori tema: fix(analytics): cap only navigation ui_action, export the new words (ATO-4756). Strumentazione prodotto; richiede decisione del proprietario. |
-| `a4c7e56a78999eeb4fb91d9bb3f219a86e52f822` | #2302 | Proposta fuori tema: fix(analytics): a stopped thrown turn is cancelled; category only from typed failures (ATO-4753). Strumentazione prodotto; richiede decisione del proprietario. |
-| `bed6c90204db15c4ebd5d0a5051a092a0712999c` | #2304 | Proposta fuori tema: fix(tui): name the download trigger for HF adds, the composer selector and /model use (ATO-4754). Strumentazione prodotto; richiede decisione del proprietario. |
-| `b91bafd869314542a19dfcf8819a0537bf29853f` | #2306 | Proposta fuori tema: fix(analytics): app_closed on the spot, TUI turns only, the desktop's last_actions words (ATO-4755). Strumentazione prodotto; richiede decisione del proprietario. |
-| `f9eaf195a82618a8397a0cc692603c28aac89519` | #2302 | Proposta fuori tema: test(analytics): a turn stopped while queued is sent as cancelled at the service level (ATO-4753). Strumentazione prodotto; richiede decisione del proprietario. |
-| `51f754c010567d3a6ec4e6ee30e0058e53e5dc09` | #2304 | Proposta fuori tema: fix(tui): a not-downloaded model picked in the composer reports trigger selector (ATO-4754). Strumentazione prodotto; richiede decisione del proprietario. |
-| `a42c4a065f834b882144e468f5c8e14be3e5aac0` | #2306 | Proposta fuori tema: fix(analytics): a TUI turn's app_closed token is always released (ATO-4755). Strumentazione prodotto; richiede decisione del proprietario. |
-| `3f632951a6aaa4732bd4e858b5e772b110ebd8d2` | #2305 | Proposta fuori tema: fix(tui): a typed slash command suppresses the tab change it causes, whatever the listener order (ATO-4756). Strumentazione prodotto; richiede decisione del proprietario. |
-| `82ac22eb0239a8a63cd3ee013f3a3c0e2e4c0bc9` | #2306 | Proposta fuori tema: test(analytics): type the throwing capture mock with its properties argument (ATO-4755). Strumentazione prodotto; richiede decisione del proprietario. |
+| `7f66261433f8317bd1777d67757d43961a6bf3ad` | #2302 | Esclusa #475 (decisione proprietario 8/12/2026): feat(analytics): send error_category on a failed message_sent (ATO-4753). Strumentazione prodotto esclusa; decisione definitiva. |
+| `2cb33c44a1330b7256f6d39c91cb8c47e151af51` | #2304 | Esclusa #475 (decisione proprietario 8/12/2026): feat(tui): send model_download_started and model_download_finished (ATO-4754). Strumentazione prodotto esclusa; decisione definitiva. |
+| `55b4de26c91022fe5c290e0f19402cf8953bc53b` | #2305 | Esclusa #475 (decisione proprietario 8/12/2026): feat(tui): count navigation as ui_action (ATO-4756). Strumentazione prodotto esclusa; decisione definitiva. |
+| `a8830327c7f9a3f85381fb8795e4f1bd3eddffad` | #2306 | Esclusa #475 (decisione proprietario 8/12/2026): feat(tui): send app_closed with how and last_actions (ATO-4755). Strumentazione prodotto esclusa; decisione definitiva. |
+| `78555bdb6d52eca25af2762158373a19d4e2eaf2` | #2304 | Esclusa #475 (decisione proprietario 8/12/2026): fix(tui): one started and one finished per download job (ATO-4754). Strumentazione prodotto esclusa; decisione definitiva. |
+| `0b2e9fa4d42b36c8d73227bf00d5293b48daefec` | #2305 | Esclusa #475 (decisione proprietario 8/12/2026): fix(analytics): cap only navigation ui_action, export the new words (ATO-4756). Strumentazione prodotto esclusa; decisione definitiva. |
+| `a4c7e56a78999eeb4fb91d9bb3f219a86e52f822` | #2302 | Esclusa #475 (decisione proprietario 8/12/2026): fix(analytics): a stopped thrown turn is cancelled; category only from typed failures (ATO-4753). Strumentazione prodotto esclusa; decisione definitiva. |
+| `bed6c90204db15c4ebd5d0a5051a092a0712999c` | #2304 | Esclusa #475 (decisione proprietario 8/12/2026): fix(tui): name the download trigger for HF adds, the composer selector and /model use (ATO-4754). Strumentazione prodotto esclusa; decisione definitiva. |
+| `b91bafd869314542a19dfcf8819a0537bf29853f` | #2306 | Esclusa #475 (decisione proprietario 8/12/2026): fix(analytics): app_closed on the spot, TUI turns only, the desktop's last_actions words (ATO-4755). Strumentazione prodotto esclusa; decisione definitiva. |
+| `f9eaf195a82618a8397a0cc692603c28aac89519` | #2302 | Esclusa #475 (decisione proprietario 8/12/2026): test(analytics): a turn stopped while queued is sent as cancelled at the service level (ATO-4753). Strumentazione prodotto esclusa; decisione definitiva. |
+| `51f754c010567d3a6ec4e6ee30e0058e53e5dc09` | #2304 | Esclusa #475 (decisione proprietario 8/12/2026): fix(tui): a not-downloaded model picked in the composer reports trigger selector (ATO-4754). Strumentazione prodotto esclusa; decisione definitiva. |
+| `a42c4a065f834b882144e468f5c8e14be3e5aac0` | #2306 | Esclusa #475 (decisione proprietario 8/12/2026): fix(analytics): a TUI turn's app_closed token is always released (ATO-4755). Strumentazione prodotto esclusa; decisione definitiva. |
+| `3f632951a6aaa4732bd4e858b5e772b110ebd8d2` | #2305 | Esclusa #475 (decisione proprietario 8/12/2026): fix(tui): a typed slash command suppresses the tab change it causes, whatever the listener order (ATO-4756). Strumentazione prodotto esclusa; decisione definitiva. |
+| `82ac22eb0239a8a63cd3ee013f3a3c0e2e4c0bc9` | #2306 | Esclusa #475 (decisione proprietario 8/12/2026): test(analytics): type the throwing capture mock with its properties argument (ATO-4755). Strumentazione prodotto esclusa; decisione definitiva. |
 
 ## Suddivisione delle otto voci avviabili
 
@@ -414,7 +411,7 @@ Ogni sotto-PR ha obiettivo inferiore a 1200 righe, lasciando margine per i test 
 | #1680 + #1691 | 1: contratti/capability screen e scenario inerti insieme; 2: backend screen e permessi reali per piattaforma; 3: store scenario canonico bounded con trust per contenuto; 4: replay per step sotto B1/egress/read scope/cancel. Non separare i due numeri quando cambiano conformance e catalogo condivisi. |
 | #1756 | 1: matrice test livelli 1–5, taint e deny; 2: grant scritture solo per turno e revoca; 3: retry/notifiche dopo rifiuto. #1867 segue, C1e non si importa. |
 | #1827 senza MCP | 1: rifiuto workspace home/root/antenati; 2: cache env e parità sandbox off; 3: mount e prove native macOS/Linux; 4: runner/verify e cleanup. MCP escluso #475. |
-| #1855 | Solo progetto questa notte in session-hooks.md; nessun codice. Trust e consumer persona precedono le sotto-wave per evento. |
+| #1855 | Hook e automazione progetto | Dentro tema, bloccata | Solo progetto in session-hooks.md: trust per contenuto e consumer persona precedono gli hook. Consenso persona congelato per decisione del proprietario 8/12/2026; nessun codice autorizzato. |
 | #1905 | 1: lifecycle LSP con env/consenso/egress; 2: URI e operazioni read-only sotto read scope/input protection; 3: diagnostica/output/cancel; 4: registrazione/schema e worker policy insieme, con hash prompt deliberati. |
 | #2001 | 1: allowlist solo restrittiva CLI/runtime/Fusion; 2: stdin ed ephemeral con FIFO/privacy; 3: schema risposta; 4: accounting e output JSON mascherato. Ogni slice mantiene headless fail-closed. |
 | #2047 | 1: formato/store canonico versionato inerte; 2: list/read sotto scope e memory-disabled dove applicabile; 3: write/update/delete con consenso; 4: renderer isolato e rete separata; 5: catalogo e UI. HTML/JS non fidati e soglie approval invarianti. |

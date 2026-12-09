@@ -1,0 +1,1329 @@
+{
+  "date": "2026-12-08",
+  "timezone": "Europe/Rome",
+  "heads": {
+    "501": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+    "502": "78a206245f4e89f917e1475532d1281efe3b89e9",
+    "504": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+    "505": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+    "506": "6818ae7eb61bade45c9222c21dcfdf44903b5b99"
+  },
+  "reportBase": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+  "main": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+  "runtime": "Linux x64 / Debian bookworm container / Node 26.13.1 / npm ci from lockfile",
+  "windows": {
+    "501": {
+      "tests": "523 passed (523)",
+      "files": "47 passed (47)",
+      "exit": 0
+    },
+    "502": {
+      "tests": "455 passed (455)",
+      "files": "45 passed (45)",
+      "exit": 0
+    },
+    "504": {
+      "tests": "545 passed (545)",
+      "files": "48 passed (48)",
+      "exit": 0
+    },
+    "505": {
+      "tests": "470 passed (470)",
+      "files": "45 passed (45)",
+      "exit": 0
+    },
+    "506": {
+      "tests": "453 passed | 2 skipped (455)",
+      "files": "45 passed (45)",
+      "exit": 0
+    }
+  },
+  "linux": {
+    "501": {
+      "id": "501",
+      "head": "3fc370fc80ee553d2b9f8f2ae0db384b22daf936",
+      "files": "47 passed (47)",
+      "exit": 0,
+      "tests": "522 passed | 1 skipped (523)"
+    },
+    "502": {
+      "id": "502",
+      "head": "78a206245f4e89f917e1475532d1281efe3b89e9",
+      "files": "45 passed (45)",
+      "exit": 0,
+      "tests": "455 passed (455)"
+    },
+    "504": {
+      "id": "504",
+      "head": "aa9a5201c3d50579ceb97c0da3697336a70d0aca",
+      "files": "1 failed | 186 passed | 1 skipped (188)",
+      "exit": 1,
+      "tests": "1 failed | 2204 passed | 14 skipped (2219)"
+    },
+    "505": {
+      "id": "505",
+      "head": "ec6c599c709daac50fdcb7eb73637c9d8ceec151",
+      "files": "74 passed (74)",
+      "exit": 0,
+      "tests": "897 passed | 1 skipped (898)"
+    },
+    "506": {
+      "id": "506",
+      "head": "90a23577740e4dc9ece9e202130040468b170ccf",
+      "files": "45 passed (45)",
+      "exit": 0,
+      "tests": "452 passed | 3 skipped (455)"
+    },
+    "504f": {
+      "id": "504f",
+      "head": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+      "files": "48 passed (48)",
+      "exit": 0,
+      "tests": "543 passed | 2 skipped (545)"
+    }
+  },
+  "mutations": {
+    "501": [
+      {
+        "name": "schema-budget-on-answer",
+        "exit": 1,
+        "killed": true
+      },
+      {
+        "name": "answer-depth-disabled",
+        "exit": 1,
+        "killed": true
+      }
+    ],
+    "504": [
+      {
+        "name": "protected-paths-disabled",
+        "exit": 1,
+        "killed": true
+      },
+      {
+        "name": "cli-protected-inventory-disabled",
+        "exit": 1,
+        "killed": true
+      },
+      {
+        "name": "schema-after-mask-disabled",
+        "exit": 1,
+        "killed": true
+      }
+    ],
+    "505": [
+      {
+        "name": "dangling-link-check-disabled",
+        "exit": 1,
+        "killed": true
+      }
+    ],
+    "506": [
+      {
+        "name": "shared-home-writable",
+        "exit": 1,
+        "killed": true
+      }
+    ]
+  },
+  "checks": {
+    "501": [
+      {
+        "name": "lint",
+        "code": 0
+      },
+      {
+        "name": "imports",
+        "code": 0
+      },
+      {
+        "name": "types",
+        "code": 0
+      },
+      {
+        "name": "docs",
+        "code": 0
+      }
+    ],
+    "504": [
+      {
+        "name": "lint",
+        "code": 0
+      },
+      {
+        "name": "imports",
+        "code": 0
+      },
+      {
+        "name": "types",
+        "code": 0
+      },
+      {
+        "name": "docs",
+        "code": 0
+      }
+    ],
+    "505": [
+      {
+        "name": "lint",
+        "code": 0
+      },
+      {
+        "name": "imports",
+        "code": 0
+      },
+      {
+        "name": "types",
+        "code": 0
+      },
+      {
+        "name": "docs",
+        "code": 0
+      }
+    ],
+    "506": [
+      {
+        "name": "lint",
+        "code": 0
+      },
+      {
+        "name": "imports",
+        "code": 0
+      },
+      {
+        "name": "types",
+        "code": 0
+      },
+      {
+        "name": "docs",
+        "code": 0
+      }
+    ]
+  },
+  "merges": {
+    "heads": {
+      "origin/main": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+      "codex/night8-headless-schema": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+      "codex/night8-owner-exclusions": "78a206245f4e89f917e1475532d1281efe3b89e9",
+      "codex/night8-headless-json": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+      "codex/night8-turn-write-grants": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+      "codex/night8-cache-mount-proof": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+      "codex/night8-report": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff"
+    },
+    "rows": [
+      {
+        "a": "origin/main",
+        "b": "codex/night8-headless-schema",
+        "aHead": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+        "bHead": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+        "exit": 0,
+        "output": "a59569faded08c752b389aa6ee6a996d6eb660b5",
+        "stderr": ""
+      },
+      {
+        "a": "origin/main",
+        "b": "codex/night8-owner-exclusions",
+        "aHead": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+        "bHead": "78a206245f4e89f917e1475532d1281efe3b89e9",
+        "exit": 0,
+        "output": "140a8828adfe7f3e5f858a76a36c59a200417211",
+        "stderr": ""
+      },
+      {
+        "a": "origin/main",
+        "b": "codex/night8-headless-json",
+        "aHead": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+        "bHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+        "exit": 0,
+        "output": "caf4a1c4b75a2f75c6c4f6f0d34de74dd244b9a0",
+        "stderr": ""
+      },
+      {
+        "a": "origin/main",
+        "b": "codex/night8-turn-write-grants",
+        "aHead": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+        "bHead": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+        "exit": 0,
+        "output": "fd0d73135cb2aa97652a03d2e1fe0291ba1f2fea",
+        "stderr": ""
+      },
+      {
+        "a": "origin/main",
+        "b": "codex/night8-cache-mount-proof",
+        "aHead": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+        "bHead": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+        "exit": 0,
+        "output": "eead715ad3d3ace90d90b70b2672eff06310f3e6",
+        "stderr": ""
+      },
+      {
+        "a": "origin/main",
+        "b": "codex/night8-report",
+        "aHead": "3864ccd35f1866c46b11b6f1bbb48e8643242d9a",
+        "bHead": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+        "exit": 0,
+        "output": "377ad73c2844324d9a79f6f547c7728bf94e96b7",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-schema",
+        "b": "codex/night8-owner-exclusions",
+        "aHead": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+        "bHead": "78a206245f4e89f917e1475532d1281efe3b89e9",
+        "exit": 0,
+        "output": "a5b23fa4b0e225e85c5ab4492303f3541938e0ad",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-schema",
+        "b": "codex/night8-headless-json",
+        "aHead": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+        "bHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+        "exit": 0,
+        "output": "2ff04b601725a886cbc7c012cc33652bb062c297",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-schema",
+        "b": "codex/night8-turn-write-grants",
+        "aHead": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+        "bHead": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+        "exit": 0,
+        "output": "f7086c63e36aed05ec8096fca40eb67faa1d1c50",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-schema",
+        "b": "codex/night8-cache-mount-proof",
+        "aHead": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+        "bHead": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+        "exit": 0,
+        "output": "bca767bcf5f39ffca8a014eb57679d106586c624",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-schema",
+        "b": "codex/night8-report",
+        "aHead": "70c92b50d721a1af2c5f10499cd582197a4c5d4e",
+        "bHead": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+        "exit": 0,
+        "output": "fbb9ca26d8ff283385b35f4e22768e23aed7ba2c",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-owner-exclusions",
+        "b": "codex/night8-headless-json",
+        "aHead": "78a206245f4e89f917e1475532d1281efe3b89e9",
+        "bHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+        "exit": 0,
+        "output": "d99cddef6212d4bbb9f42d9b348fc8205280b6de",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-owner-exclusions",
+        "b": "codex/night8-turn-write-grants",
+        "aHead": "78a206245f4e89f917e1475532d1281efe3b89e9",
+        "bHead": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+        "exit": 0,
+        "output": "03ff4fc8b36584f7cde9cc11c1e217ddaeebaee5",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-owner-exclusions",
+        "b": "codex/night8-cache-mount-proof",
+        "aHead": "78a206245f4e89f917e1475532d1281efe3b89e9",
+        "bHead": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+        "exit": 0,
+        "output": "97fb5435c85589eaa7efea99c8ad5749b27de25f",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-owner-exclusions",
+        "b": "codex/night8-report",
+        "aHead": "78a206245f4e89f917e1475532d1281efe3b89e9",
+        "bHead": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+        "exit": 0,
+        "output": "3a6f3069db55786af6467ef3683a3182e3e39ca4",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-json",
+        "b": "codex/night8-turn-write-grants",
+        "aHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+        "bHead": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+        "exit": 0,
+        "output": "a352954b4b695f77ca54109d6f6295029943c452",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-json",
+        "b": "codex/night8-cache-mount-proof",
+        "aHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+        "bHead": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+        "exit": 0,
+        "output": "b6981f4a39d9de9939b5dae963f3d039956b293d",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-headless-json",
+        "b": "codex/night8-report",
+        "aHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+        "bHead": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+        "exit": 0,
+        "output": "9cb0d609ae2b3e18527493396017d54c3dbc109f",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-turn-write-grants",
+        "b": "codex/night8-cache-mount-proof",
+        "aHead": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+        "bHead": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+        "exit": 0,
+        "output": "3039dbb1bea71e2e9ed744be369c28932f4140ab",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-turn-write-grants",
+        "b": "codex/night8-report",
+        "aHead": "73cbbb68fd31f4b8094d067b55ff15d21b729d6b",
+        "bHead": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+        "exit": 0,
+        "output": "8f47347e6f90a1da8c0f9266ee791a1cf66d13af",
+        "stderr": ""
+      },
+      {
+        "a": "codex/night8-cache-mount-proof",
+        "b": "codex/night8-report",
+        "aHead": "6818ae7eb61bade45c9222c21dcfdf44903b5b99",
+        "bHead": "b47245f1c1c7b0e4ac887d9daa6a4a0ab3882fff",
+        "exit": 0,
+        "output": "47e6c8da90d80dd141ffd36e927cbb93a353b54a",
+        "stderr": ""
+      }
+    ]
+  },
+  "logHashes": [
+    {
+      "name": "repair501-red.log",
+      "sha256": "1a877554f71b6ffd00a0debfa4807ed709bb104229d8d0e2f4a7a2bd579a3c8e"
+    },
+    {
+      "name": "repair504-red-focused.log",
+      "sha256": "b94ef4f7835503d108d2aa332dbde06d7daf1d09ca79b350ee24f5ca3272f870"
+    },
+    {
+      "name": "repair505-red.log",
+      "sha256": "79ca5f4cc795c2cd09ec067f814f486df3c432b2bf19b7d311e57971906b8812"
+    },
+    {
+      "name": "repair506-linux-red.log",
+      "sha256": "4d623759f86007e1ee84f2be21a35fbd87997922ef95d73c6cdfbc0d9f54ca0a"
+    },
+    {
+      "name": "repair506-linux-native-attempt.log",
+      "sha256": "8c025e23cc96d848dad43e5b2bc2344cbc6c4eba623695c7f2da7638b131d325"
+    },
+    {
+      "name": "repair501-windows.log",
+      "sha256": "0a93f557318e43cbcfda0bc3fea361123dffcdc51ef233c2579bb56f13e524f0"
+    },
+    {
+      "name": "repair502-windows.log",
+      "sha256": "6762a84c56907886a1bb6cc9e9e6726bb582756f31e50b36f6e5a86ad24e09c1"
+    },
+    {
+      "name": "repair504-windows.log",
+      "sha256": "f9f63f14f833a4e06246e471dfa284eebff97e6451c461ec3e241e78e7085463"
+    },
+    {
+      "name": "repair505-windows.log",
+      "sha256": "ed38cb9a37cdc3e05965cf135630ba0a520b46c0d8d7cd766a947a2b35ba4373"
+    },
+    {
+      "name": "repair506-windows.log",
+      "sha256": "7b73c46b680ab868a54f2a28dd49acec5c4666b1b88354a80623e21baa76ddd5"
+    },
+    {
+      "name": "repair501-linux-final.log",
+      "sha256": "4e854f25966123620e51654007970a90fbbfd952c1ca31217f98fa30669d4c37"
+    },
+    {
+      "name": "repair502-linux-final.log",
+      "sha256": "485a506a66a1481896f9d61eeb2f5c734740777b9e5d580341af30500fceb980"
+    },
+    {
+      "name": "repair504-linux-final.log",
+      "sha256": "42ea8996c2064f3fa59b23d8b9d16f622b262a2562d89421398641a117bbb70a"
+    },
+    {
+      "name": "repair505-linux-final.log",
+      "sha256": "f7edb29982c857016cb3de1d8dba7033611ec5c42351ba52acb872f5961f9f36"
+    },
+    {
+      "name": "repair506-linux-final.log",
+      "sha256": "bb62f913666004eff98dbd780509b858654432c015f2567c8bf31765efa91604"
+    },
+    {
+      "name": "repair504f-linux-final.log",
+      "sha256": "7802aeb9063baf6239b5851f01ba335c5f78b085eb13b48bc76d7f5e27c86acf"
+    }
+  ],
+  "bubblewrap": {
+    "outcome": "non eseguita",
+    "harnessExit": 1,
+    "reason": "Kernel/container denies new namespaces; no isolation receipt"
+  },
+  "memoryControl": {
+    "file": "src/cli/run-memory-trace.test.ts:143",
+    "broadDelta": 10330112,
+    "separate501Delta": 11104256,
+    "expectedGreaterThan": 52428800,
+    "unchangedAgainstMain": [
+      "src/cli/run-memory-trace.ts",
+      "src/cli/run-memory-trace.test.ts"
+    ]
+  },
+  "thirdCorrection": {
+    "date": "2026-12-08",
+    "startingHeads": {
+      "493": "f1a44fa7d2ac11d1536c39428448637e67de40f3",
+      "499": "07527555233608313b4a7701bc84ac30cd8b48f2",
+      "504": "7f4dc0156f22de809a05dd927c21138c9b0f9de1"
+    },
+    "heads": {
+      "493": "669198d24f0ff745adec27c2fcc289eb57480190",
+      "496": "e5eed49700d34a651607bb36a55e0287fe9ca0ee",
+      "499": "06c167e623de28c2d0d0c90d1ace78a0d3c03dd4",
+      "502": "d3f9a5458972ff1dd78057ae2d6a609879229aac",
+      "504": "b0a639afc8076686860798c2613288140eef6237",
+      "505": "672632a3e13af6d16713890730247f7f23eff529",
+      "506": "eb2a127597b42e30a56470798b261d532f2c8e23",
+      "507": "d7ec879b3de649ea85268166388fe7e2b1403c18"
+    },
+    "reportHeadNote": "507 records the functional source head before this evidence-only commit; the published head is on the pull request.",
+    "main": "ff5c7118a26b61283db1987c2e581dd55b4d79b9",
+    "linuxSnapshot": "a461242daa9ad60eadac5690ec266e0770a55abc",
+    "linuxScope": "npx vitest run src/sandbox src/skills src/tui src/session src/runtime src/mentions src/tools/read-scope src/prompt --maxWorkers=1 --testTimeout=60000 --hookTimeout=60000",
+    "linux": {
+      "report": {
+        "files": 919,
+        "failedFiles": 4,
+        "passed": 10883,
+        "failed": 22,
+        "pending": 54,
+        "success": false,
+        "failures": [
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "bwrap seccomp without network (ATO-2469) passes the AF_UNIX filter on fd 3, before the command",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at linux (/r3/report/src/sandbox/os-sandbox-seccomp.test.ts:32:20)\n    at /r3/report/src/sandbox/os-sandbox-seccomp.test.ts:38:15\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "bwrap seccomp without network (ATO-2469) does the same on an arm64 host",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at linux (/r3/report/src/sandbox/os-sandbox-seccomp.test.ts:32:20)\n    at /r3/report/src/sandbox/os-sandbox-seccomp.test.ts:47:15\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "bwrap seccomp without network (ATO-2469) adds no filter when the network is on",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at linux (/r3/report/src/sandbox/os-sandbox-seccomp.test.ts:32:20)\n    at /r3/report/src/sandbox/os-sandbox-seccomp.test.ts:53:15\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "bwrap seccomp without network (ATO-2469) falls back to the path masks alone on a host with no program",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at linux (/r3/report/src/sandbox/os-sandbox-seccomp.test.ts:32:20)\n    at /r3/report/src/sandbox/os-sandbox-seccomp.test.ts:59:15\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "kernel socket policy in a sandboxed command (ATO-2469, real bwrap) denies creation of a Unix socket without contacting a peer",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox-seccomp.test.ts:119:24\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "kernel socket policy in a sandboxed command (ATO-2469, real bwrap) refuses a datagram socketpair, keeps a stream one",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox-seccomp.test.ts:142:24\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox-sockets.test.ts",
+            "name": "uses the canonical socket target once when both environment paths name the same file",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox-sockets.test.ts:18:28\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "wrapWithOsSandbox wraps with bwrap on Linux and drops the network",
+            "messages": [
+              "AssertionError: expected false to be true // Object.is equality\n    at /r3/report/src/sandbox/os-sandbox.test.ts:323:18\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "wrapWithOsSandbox refuses the launch when system inventory times out",
+            "messages": [
+              "AssertionError: expected { ok: false, …(1) } to deeply equal { ok: false, …(1) }\n    at /r3/report/src/sandbox/os-sandbox.test.ts:345:23\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "wrapWithOsSandbox covers a secret file with /dev/null and a folder with tmpfs on Linux",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox.test.ts:362:24\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "review 4: drop all Linux capabilities",
+            "messages": [
+              "AssertionError: expected false to deeply equal ArrayContaining{…}\n    at /r3/report/src/sandbox/os-sandbox.test.ts:384:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "review 12: isolate Linux IPC",
+            "messages": [
+              "AssertionError: expected [] to include '--unshare-ipc'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/report/src/sandbox/os-sandbox.test.ts:396:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "review 1: Linux uses a private temporary mount and strips desktop IPC variables",
+            "messages": [
+              "AssertionError: expected [] to include '--tmpfs /tmp'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/report/src/sandbox/os-sandbox.test.ts:401:48\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "review 6: masks a synthetic home",
+            "messages": [
+              "AssertionError: expected [] to include '--tmpfs /home/op'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/report/src/sandbox/os-sandbox.test.ts:413:48\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 3 point 1: privatizes Linux runtime directories",
+            "messages": [
+              "AssertionError: expected [] to include '--tmpfs /run --tmpfs /run/lock'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/report/src/sandbox/os-sandbox.test.ts:422:48\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 3 point 4: refuses a workspace inside state and passes an explicit chdir",
+            "messages": [
+              "AssertionError: expected [] to include '--chdir /home/op/project'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/report/src/sandbox/os-sandbox.test.ts:439:48\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 3 point 6: disables nested user namespaces when Bubblewrap supports it",
+            "messages": [
+              "AssertionError: expected [] to include '--disable-userns'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/report/src/sandbox/os-sandbox.test.ts:450:38\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 4 point 4: mounts a workspace toolchain read-only after the writable workspace",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox.test.ts:485:28\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 4 point 5: a large dependency tree stays read-only without blocking shell launch",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox.test.ts:524:28\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 4 point 1: mounts selected system paths without binding the host root",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox.test.ts:570:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 4 point 1: masks an inherited submount inside an authorized workspace",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox.test.ts:589:28\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 5 point 4: a trusted sticky Nix store is visible while sockets are masked",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox.test.ts:661:27\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/runtime/vision-text-main-parity.test.ts",
+            "name": "[suite collection or execution]",
+            "messages": [
+              "Command failed: git rev-parse HEAD\nfatal: not a git repository (or any of the parent directories): .git\n"
+            ]
+          }
+        ]
+      },
+      "main": {
+        "files": 917,
+        "failedFiles": 4,
+        "passed": 10840,
+        "failed": 22,
+        "pending": 54,
+        "success": false,
+        "failures": [
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "bwrap seccomp without network (ATO-2469) passes the AF_UNIX filter on fd 3, before the command",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at linux (/r3/main/src/sandbox/os-sandbox-seccomp.test.ts:32:20)\n    at /r3/main/src/sandbox/os-sandbox-seccomp.test.ts:38:15\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "bwrap seccomp without network (ATO-2469) does the same on an arm64 host",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at linux (/r3/main/src/sandbox/os-sandbox-seccomp.test.ts:32:20)\n    at /r3/main/src/sandbox/os-sandbox-seccomp.test.ts:47:15\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "bwrap seccomp without network (ATO-2469) adds no filter when the network is on",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at linux (/r3/main/src/sandbox/os-sandbox-seccomp.test.ts:32:20)\n    at /r3/main/src/sandbox/os-sandbox-seccomp.test.ts:53:15\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "bwrap seccomp without network (ATO-2469) falls back to the path masks alone on a host with no program",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at linux (/r3/main/src/sandbox/os-sandbox-seccomp.test.ts:32:20)\n    at /r3/main/src/sandbox/os-sandbox-seccomp.test.ts:59:15\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "kernel socket policy in a sandboxed command (ATO-2469, real bwrap) denies creation of a Unix socket without contacting a peer",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/main/src/sandbox/os-sandbox-seccomp.test.ts:119:24\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "kernel socket policy in a sandboxed command (ATO-2469, real bwrap) refuses a datagram socketpair, keeps a stream one",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/main/src/sandbox/os-sandbox-seccomp.test.ts:142:24\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox-sockets.test.ts",
+            "name": "uses the canonical socket target once when both environment paths name the same file",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/main/src/sandbox/os-sandbox-sockets.test.ts:18:28\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "wrapWithOsSandbox wraps with bwrap on Linux and drops the network",
+            "messages": [
+              "AssertionError: expected false to be true // Object.is equality\n    at /r3/main/src/sandbox/os-sandbox.test.ts:311:18\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "wrapWithOsSandbox refuses the launch when system inventory times out",
+            "messages": [
+              "AssertionError: expected { ok: false, …(1) } to deeply equal { ok: false, …(1) }\n    at /r3/main/src/sandbox/os-sandbox.test.ts:333:23\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "wrapWithOsSandbox covers a secret file with /dev/null and a folder with tmpfs on Linux",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/main/src/sandbox/os-sandbox.test.ts:350:24\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "review 4: drop all Linux capabilities",
+            "messages": [
+              "AssertionError: expected false to deeply equal ArrayContaining{…}\n    at /r3/main/src/sandbox/os-sandbox.test.ts:372:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "review 12: isolate Linux IPC",
+            "messages": [
+              "AssertionError: expected [] to include '--unshare-ipc'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/main/src/sandbox/os-sandbox.test.ts:384:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "review 1: Linux uses a private temporary mount and strips desktop IPC variables",
+            "messages": [
+              "AssertionError: expected [] to include '--tmpfs /tmp'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/main/src/sandbox/os-sandbox.test.ts:389:48\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "review 6: masks a synthetic home",
+            "messages": [
+              "AssertionError: expected [] to include '--tmpfs /home/op'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/main/src/sandbox/os-sandbox.test.ts:401:48\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 3 point 1: privatizes Linux runtime directories",
+            "messages": [
+              "AssertionError: expected [] to include '--tmpfs /run --tmpfs /run/lock'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/main/src/sandbox/os-sandbox.test.ts:410:48\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 3 point 4: refuses a workspace inside state and passes an explicit chdir",
+            "messages": [
+              "AssertionError: expected [] to include '--chdir /home/op/project'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/main/src/sandbox/os-sandbox.test.ts:427:48\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 3 point 6: disables nested user namespaces when Bubblewrap supports it",
+            "messages": [
+              "AssertionError: expected [] to include '--disable-userns'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/main/src/sandbox/os-sandbox.test.ts:438:38\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 4 point 4: mounts a workspace toolchain read-only after the writable workspace",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/main/src/sandbox/os-sandbox.test.ts:473:28\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 4 point 5: a large dependency tree stays read-only without blocking shell launch",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/main/src/sandbox/os-sandbox.test.ts:512:28\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 4 point 1: mounts selected system paths without binding the host root",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/main/src/sandbox/os-sandbox.test.ts:558:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 4 point 1: masks an inherited submount inside an authorized workspace",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/main/src/sandbox/os-sandbox.test.ts:577:28\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/sandbox/os-sandbox.test.ts",
+            "name": "round 5 point 4: a trusted sticky Nix store is visible while sockets are masked",
+            "messages": [
+              "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/main/src/sandbox/os-sandbox.test.ts:649:27\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+            ]
+          },
+          {
+            "file": "src/runtime/vision-text-main-parity.test.ts",
+            "name": "[suite collection or execution]",
+            "messages": [
+              "Command failed: git rev-parse HEAD\nfatal: not a git repository (or any of the parent directories): .git\n"
+            ]
+          }
+        ]
+      },
+      "newFailures": [],
+      "sharedFailures": [
+        {
+          "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+          "name": "bwrap seccomp without network (ATO-2469) passes the AF_UNIX filter on fd 3, before the command",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at linux (/r3/report/src/sandbox/os-sandbox-seccomp.test.ts:32:20)\n    at /r3/report/src/sandbox/os-sandbox-seccomp.test.ts:38:15\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+          "name": "bwrap seccomp without network (ATO-2469) does the same on an arm64 host",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at linux (/r3/report/src/sandbox/os-sandbox-seccomp.test.ts:32:20)\n    at /r3/report/src/sandbox/os-sandbox-seccomp.test.ts:47:15\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+          "name": "bwrap seccomp without network (ATO-2469) adds no filter when the network is on",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at linux (/r3/report/src/sandbox/os-sandbox-seccomp.test.ts:32:20)\n    at /r3/report/src/sandbox/os-sandbox-seccomp.test.ts:53:15\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+          "name": "bwrap seccomp without network (ATO-2469) falls back to the path masks alone on a host with no program",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at linux (/r3/report/src/sandbox/os-sandbox-seccomp.test.ts:32:20)\n    at /r3/report/src/sandbox/os-sandbox-seccomp.test.ts:59:15\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+          "name": "kernel socket policy in a sandboxed command (ATO-2469, real bwrap) denies creation of a Unix socket without contacting a peer",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox-seccomp.test.ts:119:24\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+          "name": "kernel socket policy in a sandboxed command (ATO-2469, real bwrap) refuses a datagram socketpair, keeps a stream one",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox-seccomp.test.ts:142:24\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox-sockets.test.ts",
+          "name": "uses the canonical socket target once when both environment paths name the same file",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox-sockets.test.ts:18:28\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "wrapWithOsSandbox wraps with bwrap on Linux and drops the network",
+          "messages": [
+            "AssertionError: expected false to be true // Object.is equality\n    at /r3/report/src/sandbox/os-sandbox.test.ts:323:18\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "wrapWithOsSandbox refuses the launch when system inventory times out",
+          "messages": [
+            "AssertionError: expected { ok: false, …(1) } to deeply equal { ok: false, …(1) }\n    at /r3/report/src/sandbox/os-sandbox.test.ts:345:23\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "wrapWithOsSandbox covers a secret file with /dev/null and a folder with tmpfs on Linux",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox.test.ts:362:24\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "review 4: drop all Linux capabilities",
+          "messages": [
+            "AssertionError: expected false to deeply equal ArrayContaining{…}\n    at /r3/report/src/sandbox/os-sandbox.test.ts:384:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "review 12: isolate Linux IPC",
+          "messages": [
+            "AssertionError: expected [] to include '--unshare-ipc'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/report/src/sandbox/os-sandbox.test.ts:396:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "review 1: Linux uses a private temporary mount and strips desktop IPC variables",
+          "messages": [
+            "AssertionError: expected [] to include '--tmpfs /tmp'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/report/src/sandbox/os-sandbox.test.ts:401:48\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "review 6: masks a synthetic home",
+          "messages": [
+            "AssertionError: expected [] to include '--tmpfs /home/op'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/report/src/sandbox/os-sandbox.test.ts:413:48\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "round 3 point 1: privatizes Linux runtime directories",
+          "messages": [
+            "AssertionError: expected [] to include '--tmpfs /run --tmpfs /run/lock'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/report/src/sandbox/os-sandbox.test.ts:422:48\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "round 3 point 4: refuses a workspace inside state and passes an explicit chdir",
+          "messages": [
+            "AssertionError: expected [] to include '--chdir /home/op/project'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/report/src/sandbox/os-sandbox.test.ts:439:48\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "round 3 point 6: disables nested user namespaces when Bubblewrap supports it",
+          "messages": [
+            "AssertionError: expected [] to include '--disable-userns'\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1319:15)\n    at Proxy.<anonymous> (file:///suite/node_modules/@vitest/expect/dist/index.js:1156:15)\n    at Proxy.methodWrapper (file:///suite/node_modules/chai/index.js:1737:25)\n    at /r3/report/src/sandbox/os-sandbox.test.ts:450:38\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "round 4 point 4: mounts a workspace toolchain read-only after the writable workspace",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox.test.ts:485:28\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "round 4 point 5: a large dependency tree stays read-only without blocking shell launch",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox.test.ts:524:28\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "round 4 point 1: mounts selected system paths without binding the host root",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox.test.ts:570:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "round 4 point 1: masks an inherited submount inside an authorized workspace",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox.test.ts:589:28\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ]
+        },
+        {
+          "file": "src/sandbox/os-sandbox.test.ts",
+          "name": "round 5 point 4: a trusted sticky Nix store is visible while sockets are masked",
+          "messages": [
+            "Error: host UID 0 requires explicit operator consent via ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1\n    at /r3/report/src/sandbox/os-sandbox.test.ts:661:27\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2305:20\n    at new Promise (<anonymous>)\n    at runWithTimeout (file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2272:10)\n    at file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:2956:64"
+          ]
+        },
+        {
+          "file": "src/runtime/vision-text-main-parity.test.ts",
+          "name": "[suite collection or execution]",
+          "messages": [
+            "Command failed: git rev-parse HEAD\nfatal: not a git repository (or any of the parent directories): .git\n"
+          ]
+        }
+      ]
+    },
+    "linuxProbe": {
+      "final": {
+        "passed": 51,
+        "failed": 2,
+        "skipped": 22,
+        "files": 4,
+        "failures": [
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "kernel socket policy in a sandboxed command (ATO-2469, real bwrap) denies creation of a Unix socket without contacting a peer",
+            "error": "AssertionError: exit 1 signal null\nstderr: bwrap: No permissions to create new namespace, likely because the kernel does not allow non-privileged user namespaces. See <https://deb.li/bubblewrap> or <file:///usr/share/doc/bubblewrap/README.Debian.gz>.\n\nbwrap args: --dev /dev --unshare-pid --unshare-ipc --unshare-user --cap-drop ALL --ro-bind /usr/bin /usr/bin --ro-bind /usr/sbin /usr/sbin --ro-bind /usr/lib /usr/lib --ro-bind /usr/lib64 /usr/lib64 --ro-bind /usr/libexec /usr/libexec --ro-bind /usr/include /usr/include --ro-bind /usr/share/misc /usr/share/misc --ro-bind /usr/share/ca-certificates /usr/share/ca-certificates --ro-bind /usr/share/git-core /usr/share/git-core --ro-bind /usr/share/locale /usr/share/locale --ro-bind /usr/share/python3 /usr/share/python3 --ro-bind /usr/share/terminfo /usr/share/terminfo --ro-bind /usr/share/zoneinfo /usr/share/zoneinfo --symlink /usr/bin /bin --symlink /usr/sbin /sbin --symlink /usr/lib /lib --symlink /usr/lib64 /lib64 --ro-bind /etc/alternatives /etc/alternatives --ro-bind /etc/services /etc/services --ro-bind /etc/protocols /etc/protocols --symlink /usr/lib/os-release /etc/os-release --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group --ro-bind /etc/nsswitch.conf /etc/nsswitch.conf --ro-bind /etc/hosts /etc/hosts --ro-bind /etc/host.conf /etc/host.conf --ro-bind /etc/gai.conf /etc/gai.conf --symlink /usr/share/zoneinfo/Etc/UTC /etc/localtime --ro-bind /etc/ssl/certs /etc/ssl/certs --disable-userns --tmpfs /home/op --tmpfs /tmp --tmpfs /run --tmpfs /run/lock --tmpfs /var/tmp --symlink ../run /var/run --tmpfs /root --tmpfs /home/node --bind /tmp/atomic-sbx-2469-7cNGOi /tmp/atomic-sbx-2469-7cNGOi --ro-bind /usr/local/bin /usr/local/bin --ro-bind /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm --proc /proc --remount-ro /proc --symlink /proc/self/mounts /etc/mtab --ro-bind /dev/null /etc/shadow --ro-bind /dev/null /etc/gshadow --ro-bind /dev/null /etc/shadow- --ro-bind /dev/null /etc/gshadow- --tmpfs /etc/ssh --remount-ro /etc/ssh --tmpfs /etc/ssl/private --remount-ro /etc/ssl/private --tmpfs /var/backups --remount-ro /var/backups --tmpfs /tmp/atomic-agent-test-A3ni1z --remount-ro /tmp/atomic-agent-test-A3ni1z --unshare-net --seccomp 3 --remount-ro / --die-with-parent --new-session -- /usr/bin/python3 -I -c import socket\ntry: socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\nexcept PermissionError: print('denied'): expected '' to be 'denied' // Object.is equality\n    at /r3/final/src/sandbox/os-sandbox-seccomp.test.ts:122:64\n    at async file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+          },
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "kernel socket policy in a sandboxed command (ATO-2469, real bwrap) refuses a datagram socketpair, keeps a stream one",
+            "error": "AssertionError: exit 1 signal null\nstderr: bwrap: No permissions to create new namespace, likely because the kernel does not allow non-privileged user namespaces. See <https://deb.li/bubblewrap> or <file:///usr/share/doc/bubblewrap/README.Debian.gz>.\n\nbwrap args: --dev /dev --unshare-pid --unshare-ipc --unshare-user --cap-drop ALL --ro-bind /usr/bin /usr/bin --ro-bind /usr/sbin /usr/sbin --ro-bind /usr/lib /usr/lib --ro-bind /usr/lib64 /usr/lib64 --ro-bind /usr/libexec /usr/libexec --ro-bind /usr/include /usr/include --ro-bind /usr/share/misc /usr/share/misc --ro-bind /usr/share/ca-certificates /usr/share/ca-certificates --ro-bind /usr/share/git-core /usr/share/git-core --ro-bind /usr/share/locale /usr/share/locale --ro-bind /usr/share/python3 /usr/share/python3 --ro-bind /usr/share/terminfo /usr/share/terminfo --ro-bind /usr/share/zoneinfo /usr/share/zoneinfo --symlink /usr/bin /bin --symlink /usr/sbin /sbin --symlink /usr/lib /lib --symlink /usr/lib64 /lib64 --ro-bind /etc/alternatives /etc/alternatives --ro-bind /etc/services /etc/services --ro-bind /etc/protocols /etc/protocols --symlink /usr/lib/os-release /etc/os-release --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group --ro-bind /etc/nsswitch.conf /etc/nsswitch.conf --ro-bind /etc/hosts /etc/hosts --ro-bind /etc/host.conf /etc/host.conf --ro-bind /etc/gai.conf /etc/gai.conf --symlink /usr/share/zoneinfo/Etc/UTC /etc/localtime --ro-bind /etc/ssl/certs /etc/ssl/certs --disable-userns --tmpfs /home/op --tmpfs /tmp --tmpfs /run --tmpfs /run/lock --tmpfs /var/tmp --symlink ../run /var/run --tmpfs /root --tmpfs /home/node --bind /tmp/atomic-sbx-2469-V0aBZc /tmp/atomic-sbx-2469-V0aBZc --ro-bind /usr/local/bin /usr/local/bin --ro-bind /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm --proc /proc --remount-ro /proc --symlink /proc/self/mounts /etc/mtab --ro-bind /dev/null /etc/shadow --ro-bind /dev/null /etc/gshadow --ro-bind /dev/null /etc/shadow- --ro-bind /dev/null /etc/gshadow- --tmpfs /etc/ssh --remount-ro /etc/ssh --tmpfs /etc/ssl/private --remount-ro /etc/ssl/private --tmpfs /var/backups --remount-ro /var/backups --tmpfs /tmp/atomic-agent-test-A3ni1z --remount-ro /tmp/atomic-agent-test-A3ni1z --unshare-net --seccomp 3 --remount-ro / --die-with-parent --new-session -- /usr/bin/python3 -c import errno, socket\ntry:\n    socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)\n    print('dgram pair made')\nexcept OSError as e:\n    print('dgram blocked', errno.errorcode[e.errno])\nsocket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)\nprint('stream pair ok'): expected '' to contain 'dgram blocked EPERM'\n    at /r3/final/src/sandbox/os-sandbox-seccomp.test.ts:151:24\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+          }
+        ]
+      },
+      "main-probe": {
+        "passed": 51,
+        "failed": 2,
+        "skipped": 22,
+        "files": 4,
+        "failures": [
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "kernel socket policy in a sandboxed command (ATO-2469, real bwrap) denies creation of a Unix socket without contacting a peer",
+            "error": "AssertionError: exit 1 signal null\nstderr: bwrap: No permissions to create new namespace, likely because the kernel does not allow non-privileged user namespaces. See <https://deb.li/bubblewrap> or <file:///usr/share/doc/bubblewrap/README.Debian.gz>.\n\nbwrap args: --dev /dev --unshare-pid --unshare-ipc --unshare-user --cap-drop ALL --ro-bind /usr/bin /usr/bin --ro-bind /usr/sbin /usr/sbin --ro-bind /usr/lib /usr/lib --ro-bind /usr/lib64 /usr/lib64 --ro-bind /usr/libexec /usr/libexec --ro-bind /usr/include /usr/include --ro-bind /usr/share/misc /usr/share/misc --ro-bind /usr/share/ca-certificates /usr/share/ca-certificates --ro-bind /usr/share/git-core /usr/share/git-core --ro-bind /usr/share/locale /usr/share/locale --ro-bind /usr/share/python3 /usr/share/python3 --ro-bind /usr/share/terminfo /usr/share/terminfo --ro-bind /usr/share/zoneinfo /usr/share/zoneinfo --symlink /usr/bin /bin --symlink /usr/sbin /sbin --symlink /usr/lib /lib --symlink /usr/lib64 /lib64 --ro-bind /etc/alternatives /etc/alternatives --ro-bind /etc/services /etc/services --ro-bind /etc/protocols /etc/protocols --symlink /usr/lib/os-release /etc/os-release --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group --ro-bind /etc/nsswitch.conf /etc/nsswitch.conf --ro-bind /etc/hosts /etc/hosts --ro-bind /etc/host.conf /etc/host.conf --ro-bind /etc/gai.conf /etc/gai.conf --symlink /usr/share/zoneinfo/Etc/UTC /etc/localtime --ro-bind /etc/ssl/certs /etc/ssl/certs --disable-userns --tmpfs /home/op --tmpfs /tmp --tmpfs /run --tmpfs /run/lock --tmpfs /var/tmp --symlink ../run /var/run --tmpfs /root --tmpfs /home/node --bind /tmp/atomic-sbx-2469-FLqpGo /tmp/atomic-sbx-2469-FLqpGo --ro-bind /usr/local/bin /usr/local/bin --ro-bind /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm --proc /proc --remount-ro /proc --symlink /proc/self/mounts /etc/mtab --ro-bind /dev/null /etc/shadow --ro-bind /dev/null /etc/gshadow --ro-bind /dev/null /etc/shadow- --ro-bind /dev/null /etc/gshadow- --tmpfs /etc/ssh --remount-ro /etc/ssh --tmpfs /etc/ssl/private --remount-ro /etc/ssl/private --tmpfs /var/backups --remount-ro /var/backups --tmpfs /tmp/atomic-agent-test-dNkMI9 --remount-ro /tmp/atomic-agent-test-dNkMI9 --unshare-net --seccomp 3 --remount-ro / --die-with-parent --new-session -- /usr/bin/python3 -I -c import socket\ntry: socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\nexcept PermissionError: print('denied'): expected '' to be 'denied' // Object.is equality\n    at /r3/main-probe/src/sandbox/os-sandbox-seccomp.test.ts:122:64\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+          },
+          {
+            "file": "src/sandbox/os-sandbox-seccomp.test.ts",
+            "name": "kernel socket policy in a sandboxed command (ATO-2469, real bwrap) refuses a datagram socketpair, keeps a stream one",
+            "error": "AssertionError: exit 1 signal null\nstderr: bwrap: No permissions to create new namespace, likely because the kernel does not allow non-privileged user namespaces. See <https://deb.li/bubblewrap> or <file:///usr/share/doc/bubblewrap/README.Debian.gz>.\n\nbwrap args: --dev /dev --unshare-pid --unshare-ipc --unshare-user --cap-drop ALL --ro-bind /usr/bin /usr/bin --ro-bind /usr/sbin /usr/sbin --ro-bind /usr/lib /usr/lib --ro-bind /usr/lib64 /usr/lib64 --ro-bind /usr/libexec /usr/libexec --ro-bind /usr/include /usr/include --ro-bind /usr/share/misc /usr/share/misc --ro-bind /usr/share/ca-certificates /usr/share/ca-certificates --ro-bind /usr/share/git-core /usr/share/git-core --ro-bind /usr/share/locale /usr/share/locale --ro-bind /usr/share/python3 /usr/share/python3 --ro-bind /usr/share/terminfo /usr/share/terminfo --ro-bind /usr/share/zoneinfo /usr/share/zoneinfo --symlink /usr/bin /bin --symlink /usr/sbin /sbin --symlink /usr/lib /lib --symlink /usr/lib64 /lib64 --ro-bind /etc/alternatives /etc/alternatives --ro-bind /etc/services /etc/services --ro-bind /etc/protocols /etc/protocols --symlink /usr/lib/os-release /etc/os-release --ro-bind /etc/ld.so.cache /etc/ld.so.cache --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group --ro-bind /etc/nsswitch.conf /etc/nsswitch.conf --ro-bind /etc/hosts /etc/hosts --ro-bind /etc/host.conf /etc/host.conf --ro-bind /etc/gai.conf /etc/gai.conf --symlink /usr/share/zoneinfo/Etc/UTC /etc/localtime --ro-bind /etc/ssl/certs /etc/ssl/certs --disable-userns --tmpfs /home/op --tmpfs /tmp --tmpfs /run --tmpfs /run/lock --tmpfs /var/tmp --symlink ../run /var/run --tmpfs /root --tmpfs /home/node --bind /tmp/atomic-sbx-2469-uxMEvX /tmp/atomic-sbx-2469-uxMEvX --ro-bind /usr/local/bin /usr/local/bin --ro-bind /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm --proc /proc --remount-ro /proc --symlink /proc/self/mounts /etc/mtab --ro-bind /dev/null /etc/shadow --ro-bind /dev/null /etc/gshadow --ro-bind /dev/null /etc/shadow- --ro-bind /dev/null /etc/gshadow- --tmpfs /etc/ssh --remount-ro /etc/ssh --tmpfs /etc/ssl/private --remount-ro /etc/ssl/private --tmpfs /var/backups --remount-ro /var/backups --tmpfs /tmp/atomic-agent-test-dNkMI9 --remount-ro /tmp/atomic-agent-test-dNkMI9 --unshare-net --seccomp 3 --remount-ro / --die-with-parent --new-session -- /usr/bin/python3 -c import errno, socket\ntry:\n    socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)\n    print('dgram pair made')\nexcept OSError as e:\n    print('dgram blocked', errno.errorcode[e.errno])\nsocket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)\nprint('stream pair ok'): expected '' to contain 'dgram blocked EPERM'\n    at /r3/main-probe/src/sandbox/os-sandbox-seccomp.test.ts:151:24\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async file:///suite/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:20"
+          }
+        ]
+      }
+    },
+    "linuxProbeEnvironment": "UID 1000, HOME=/home/node, initialized Git fixture, same archived revisions; Docker does not permit new user namespaces. No root opt-in or extra container capabilities enabled.",
+    "linuxFinalFocused": {
+      "passed": 158,
+      "failed": 0,
+      "skipped": 2,
+      "files": 7,
+      "snapshot": "d7ec879b3de649ea85268166388fe7e2b1403c18"
+    },
+    "linuxFixture": "Both broad revisions use archived source without repository metadata, identical Linux node_modules, Node 26.13.1 and one worker. Native Windows gates use the actual worktrees.",
+    "redGreen": {
+      "493": {
+        "red": 6,
+        "green": 28
+      },
+      "499": {
+        "red": 5,
+        "alreadyPassingPreservationCases": 2,
+        "green": 30
+      },
+      "504": {
+        "red": 10,
+        "alreadyPassingCase": 1,
+        "green": 91
+      },
+      "lspCacheCaller": {
+        "red": 1,
+        "green": 11
+      }
+    },
+    "mutations": [
+      {
+        "case": "inject YARN_GLOBAL_FOLDER",
+        "failed": 1
+      },
+      {
+        "case": "ignore npmrc cache/cache-dir",
+        "failed": 5
+      },
+      {
+        "case": "make typed arguments inert",
+        "failed": 5
+      },
+      {
+        "case": "leave template mentions active",
+        "failed": 5
+      },
+      {
+        "case": "add extensionless/generic basenames",
+        "failed": 6
+      },
+      {
+        "case": "protect paths named in prompt",
+        "failed": 1
+      },
+      {
+        "case": "validate after masking",
+        "failed": 1
+      },
+      {
+        "case": "use host cwd for LSP cache config",
+        "failed": 1
+      }
+    ],
+    "yarn": {
+      "version": "4.5.3",
+      "cases": [
+        {
+          "label": "head",
+          "head": "f1a44fa7d2ac11d1536c39428448637e67de40f3",
+          "sourceSha256": "e8189aa0b6bf2ef92d6bb38bb133b8b4cd55735fc1c513d11c233ebd94c281fa",
+          "injectedYarnKeys": [
+            "YARN_GLOBAL_FOLDER"
+          ],
+          "installExit": 0,
+          "pnpReferencesTemporaryCache": true,
+          "requireAfterRemovalExit": 1
+        },
+        {
+          "label": "corrected",
+          "head": "f1a44fa7d2ac11d1536c39428448637e67de40f3",
+          "sourceSha256": "1ccad5fb187a4a25ee6df86b67abfac2e56b64e52c95e8c19ebd28fb17b00c53",
+          "injectedYarnKeys": [],
+          "installExit": 0,
+          "pnpReferencesTemporaryCache": false,
+          "requireAfterRemovalExit": 0
+        }
+      ],
+      "tls": "NODE_OPTIONS=--use-system-ca; certificate verification enabled",
+      "fixture": "is-number@7.0.0, no .yarnrc.yml, isolated temporary project and command-cache roots",
+      "runtime": "Windows, Node 26.13.1"
+    },
+    "windows": {
+      "downstream505": {
+        "passed": 117,
+        "failed": 0,
+        "files": 3
+      },
+      "downstream506": {
+        "passed": 31,
+        "failed": 0,
+        "skipped": 2,
+        "files": 2
+      },
+      "integrated": {
+        "files": 54,
+        "passed": 667,
+        "failed": 0,
+        "skipped": 0
+      },
+      "lspCaller": {
+        "passed": 11,
+        "failed": 0
+      },
+      "shellAndCache": {
+        "passed": 40,
+        "skipped": 5
+      },
+      "verifyAndGitCallers": {
+        "passed": 34,
+        "skipped": 7
+      },
+      "sandboxEnvironment": {
+        "passed": 1,
+        "unselected": 43
+      },
+      "note": "Counts describe separate, overlapping runs and must not be added. The 667-test integrated run includes prompt, Windows manifest and message-origin inventory. A first pre-gate off-mode child test timed out while host resources were exhausted; the final real-child assertion passed in 789ms. No skip, retry, quarantine or timeout change was committed."
+    },
+    "checks": {
+      "lint": 0,
+      "imports": 0,
+      "typecheckTests": 0,
+      "docs": 0,
+      "existingTypeDebt": 659
+    },
+    "mergeTree": [
+      {
+        "base": "origin/main",
+        "head": "codex/night7-cache-env",
+        "status": 0,
+        "tree": "d28861147b84a339f2b21a7bf7f94a7f053a6c21",
+        "error": ""
+      },
+      {
+        "base": "codex/night7-cache-env",
+        "head": "codex/night7-approval-matrix",
+        "status": 0,
+        "tree": "a7c102484adfe8ec14d4e3ad6d1962d4be8262e7",
+        "error": ""
+      },
+      {
+        "base": "codex/night7-approval-matrix",
+        "head": "codex/night7-small-followups",
+        "status": 0,
+        "tree": "d5cbdb4d418dbb62dc848f0726b037e98d20aa4e",
+        "error": ""
+      },
+      {
+        "base": "codex/night7-small-followups",
+        "head": "codex/night8-owner-exclusions",
+        "status": 0,
+        "tree": "01eae4e52bfa2301b40361f035c34410faadd0de",
+        "error": ""
+      },
+      {
+        "base": "codex/night8-owner-exclusions",
+        "head": "codex/night8-turn-write-grants",
+        "status": 0,
+        "tree": "b7876e48625bf34d1c0b89f094562aa7ae461256",
+        "error": ""
+      },
+      {
+        "base": "codex/night8-owner-exclusions",
+        "head": "codex/night8-cache-mount-proof",
+        "status": 0,
+        "tree": "07fbdcde3c69b115e9512a75065736d16560ebf3",
+        "error": ""
+      },
+      {
+        "base": "codex/night8-owner-exclusions",
+        "head": "codex/night8-report",
+        "status": 0,
+        "tree": "c885163173bacd158ec86ba47fd56118127cb729",
+        "error": ""
+      },
+      {
+        "base": "codex/night8-headless-schema",
+        "head": "codex/night8-headless-json",
+        "status": 0,
+        "tree": "a166eada8a40ad873075eb13f482a64995811068",
+        "error": ""
+      },
+      {
+        "base": "codex/night8-headless-json",
+        "head": "codex/night8-report",
+        "status": 0,
+        "tree": "c885163173bacd158ec86ba47fd56118127cb729",
+        "error": ""
+      }
+    ],
+    "constraints": {
+      "newCommitsOnly": true,
+      "noreply": true,
+      "noCoauthorTrailers": true,
+      "noPrMerged": true,
+      "noNewGrant": true,
+      "personaConsentFrozen": true,
+      "exclusions475Preserved": true
+    },
+    "logHashes": {
+      "505-windows.log": "34404e0f0c95e4b3dd9d65afeb61ec49a1fe59be8aaa25aa9b76a354f02902a5",
+      "506-windows.log": "0ccbc46a958157442d8f8e5d25622bc2f344f640560098d9512caa7a753e7141",
+      "cache-docs.log": "396ec7bd7853b44da58fb12f4ec6b577220b48586a0e3577a8092fac2a6faf90",
+      "cache-green.log": "098b2cef9f8bb9fd1b9368185364fb31a270161fc11832a3e77a4bf776d32f5a",
+      "cache-imports.log": "3a8dc431e3f7f3178f67ab141f8b8dabb6f8adda0cfa2f47ad3f8146b06615ed",
+      "cache-lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "cache-npmrc-mutation.log": "9932e6768c2e3311714d72bd6557aa974ac011f063e0170e419c3804e851202d",
+      "cache-red.log": "b5b01144bc01e7ebc915eeee91c92931fffa6efe8e662abbd19be5752c8e073c",
+      "cache-typecheck-tests.log": "7dd277e8bce6a222529478c06716020536f7261574e720e32ba336dc3a47b0f1",
+      "cache-windows-callers.log": "8a2668579e6afb66465353419d80af5c954852e9d2ea9fed8590c99c5b0c7c8e",
+      "cache-windows-env.log": "53f26092b86e187913dc539bfd774912f3b046270c3efc217db1976418676279",
+      "cache-windows.log": "0152f3b6bd89718eb5192551553f64ae6800dc2ab3cc900aa0357e52db800bda",
+      "cache-yarn-mutation.log": "c603fbf937ee4f918c3da1cb0bf4962d439b31828fb04bb319080247626e3426",
+      "final-env-probe.log": "040e710ce7a1f226d3870d220aa8ccd704b460b236df8330a95e883550ed2446",
+      "final-linux-focused.log": "13cafe529396adccc5e31f48cadcd823ee6d43ed4d3f8c692408b1348bf64e17",
+      "json-basename-mutation.log": "1329c12f8643b1d2437566f3cd7a71650202c589661c3e4e18422cbde358634c",
+      "json-docs.log": "396ec7bd7853b44da58fb12f4ec6b577220b48586a0e3577a8092fac2a6faf90",
+      "json-green.log": "6cb0c009ad99ee418cf16ee8590e35b6d46e72d35f79ec005042e6d8ebb0b693",
+      "json-imports.log": "a623b1fb7c856805510fc27ed751017b414ed8600769f3df4306cf4d2a895803",
+      "json-lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "json-prompt-mutation.log": "468edb978f7661bc2f2c648a6bfb999f0a43717bab832638b524c5628a0b5b4f",
+      "json-red.log": "03dc9eabb6e7d267e635e2b618c662c690528cad46cce091e099e5fb60dd966e",
+      "json-schema-mutation.log": "fbefa2251c6bc8525c91aad8b1a582d3152c5b4a04d4f2890e385f1c761765f0",
+      "json-typecheck-tests.log": "912e0cb3d1706f2d5f47c82683d014732d11ebf0a06c98a5802cb9af40c9c123",
+      "json-windows.log": "0985908b54e18d6b78327318702d3e2b015f80f816e7a01703a4502cacf63cb5",
+      "lsp-cache-green.log": "dd663a0e37061f8e1830e74792cf1f4bed3e7a2309710ee7aa3c7ab211b7bfe0",
+      "lsp-cache-linux.log": "170e922e98a715a008617706c66dc8224720e8cd1645e965c56152380af15951",
+      "lsp-cache-mutation.log": "d9d23c2c237e622389ba8819f988d6bc27c1c13e87ce0c01ad3e361df4ac8879",
+      "lsp-cache-red.log": "fa0fc10501a5d1a2de8a34bc4ae035bbe901e4224a75e341abb2921e6e437e92",
+      "main-broad.log": "f5b4ca84c369c6d3388f7e7d7ec2e191d5aba3432aca174ccba67af9c131268d",
+      "main-probe-env-probe.log": "925be5c567d5306ad0165635c1d807ac10c2e12eae9a8bca4b3024c360ee1e0f",
+      "plugin-args-mutation.log": "75053ae0b085afbccdf1e9ea280634b074050c2a2108fe37108832e84c454399",
+      "plugin-docs.log": "d96412173972411928667ca2471bd1b6e31c391dc77c5b3ca0b3bcea6d32d08e",
+      "plugin-green.log": "d36134a88ff8c2abe59e65716794b3dd43dc5f7cd579e5e47d7ecf2b1306ae0b",
+      "plugin-imports.log": "f9d9ccd9215e13ac7e872290b2179ead0f9afed2be5aa1c5a092c06d20f9ea2b",
+      "plugin-lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "plugin-red.log": "2ad0eae77f7f48f4faedc7c1f5a75683a8357fc05fe7c39a50d034383e28cc5d",
+      "plugin-template-mutation.log": "fe6dd80693f0aab3e7721742964e4f516fc91e0a26eceb04bb3b1900e5bd1758",
+      "plugin-typecheck-tests.log": "f9b5b41577b3fecfb4aaee07b55e541b9618be77d9c1fc56744fa16f13bbfc8e",
+      "plugin-windows.log": "bc2491cf0f030bc7b4dea5b8eca1940dab9b5df661e9e0b9593a3be2e1e34a4f",
+      "push-functional.log": "0a4249fb635e226f35dcabc2531e92a8c2cd2342eb0547a44a96ded127d9a0d1",
+      "report-broad.log": "ac3bee2354fec983f1c4258c913f96e5317101b1274f4297f0e430e70e719357",
+      "report-docs.log": "bc71f51fda6b3338683553ede6a6d6c5a63385245e465148e07a525e2ada5c86",
+      "report-imports.log": "19d2ff64c1215b9f4b858b7cd4e6d184828576ebdbd40acb2fdbf5a1eea32cbd",
+      "report-lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "report-typecheck-tests.log": "23fa3f71c60e77373a3cfdd068bd54a4accf171c61e335bffb1a62184e74f3f9",
+      "report-windows.log": "be36a25ba1860b7378dc5ae12652413dd0ffaf7906496c67eb71c3b127ab1f51"
+    },
+    "pr504Status": {
+      "state": "closed",
+      "merged": false,
+      "closedAt": "2026-12-08T16:52:28Z",
+      "reason": "base_ref_deleted: codex/night8-headless-schema after #501 merged",
+      "pullRequestSnapshotHead": "7f4dc0156f22de809a05dd927c21138c9b0f9de1",
+      "correctedBranchHead": "b0a639afc8076686860798c2613288140eef6237",
+      "codeIncludedIn507": true,
+      "retargetAttempt": "GitHub API 422: cannot change base of a closed pull request; no metadata change applied",
+      "reopened": false
+    },
+    "mergeTree504AgainstMain": {
+      "base": "origin/main",
+      "head": "codex/night8-headless-json",
+      "status": 0,
+      "tree": "b96df0d91d0374d9743b83903feb30bd0dfee919"
+    }
+  }
+}

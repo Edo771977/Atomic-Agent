@@ -979,6 +979,7 @@ function grantConfirmation(
   request: ApprovalRequest,
   scope: ApprovalGrantScope,
 ): string {
+  if (scope === "turn") return "granted: workspace writes for this turn";
   if (scope === "always") {
     // Unlike a session grant this one is saved: say where it went.
     return `saved: ${describeAlwaysRule(request)} (rule kept in approval-rules.json in the agent's state folder)`;
@@ -1034,6 +1035,7 @@ export function decideApproval(
 export type ApprovalHotkey =
   | "approve"
   | "grant_category"
+  | "grant_turn"
   | "grant_shape"
   | "grant_always"
   | "edit_path"
@@ -1100,6 +1102,7 @@ export const APPROVAL_CHORDS = {
   approve: "y",
   deny: "d",
   grantCategory: "f",
+  grantTurn: "t",
   /** Shape grant and path edit share this — see above. */
   contextual: "b",
   /** Next page of a cut preview; only while the preview is cut. */
@@ -1148,6 +1151,7 @@ export function approvalHotkey(
     return request.category === "user_question" ? null : "approve";
   }
   if (lower === APPROVAL_CHORDS.deny) return "deny";
+  if (lower === APPROVAL_CHORDS.grantTurn && request.canTurn === true) return "grant_turn";
   if (lower === APPROVAL_CHORDS.grantCategory && canGrantCategory(request)) {
     return "grant_category";
   }
@@ -1269,6 +1273,9 @@ function handleApprovalKey(
       return true;
     case "grant_category":
       decideApproval(request, true, ctx, "category");
+      return true;
+    case "grant_turn":
+      decideApproval(request, true, ctx, "turn");
       return true;
     case "grant_shape":
       decideApproval(request, true, ctx, "shape");

@@ -29,6 +29,8 @@ Startup reserves one owner before reading caller options. A synchronous request 
 
 ## Turns, streaming and cancellation
 
+An approval event may advertise `canTurn`. A host may then resolve that pending approval with `grant: "turn"` for workspace writes during its owning turn only. An absent flag means unavailable; the sidecar rechecks live scope and ownership before accepting it. No persistent grant is added.
+
 Each `AtomicAgent` has one client FIFO shared by `run()`, `runStreamed()` and `startThread()`. Only the active run installs an event listener and sends `send_message`; waiting runs remain in the client. The sidecar keeps its own existing locked `executeTurn` dispatch. Use separate agents for parallel sessions.
 
 ```ts

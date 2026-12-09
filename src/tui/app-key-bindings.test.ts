@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import type { Key } from "ink";
 
-import { handleAppKey, handlePanelEscape } from "./app-key-bindings.js";
+import { approvalHotkey, handleAppKey, handlePanelEscape } from "./app-key-bindings.js";
 import type { MenuNode } from "./menu/menu-registry.js";
 import { createOnboardingState } from "./onboarding/onboarding-state.js";
 import { RAIL_PAGE_SIZE } from "./session-rail/index.js";
@@ -21,6 +21,16 @@ function pendingRequest(
     ...overrides,
   };
 }
+it("routes ctrl+t only to an offered turn grant", () => {
+  const state = createInitialTuiState(stubSession());
+  state.pendingApproval = pendingRequest({ canTurn: true });
+  expect(approvalHotkey(state, "t", emptyKey({ ctrl: true }))).toBe("grant_turn");
+  const onApprovalDecision = vi.fn();
+  handleAppKey("t", emptyKey({ ctrl: true }), { state, dispatch: vi.fn(), callbacks: { onApprovalDecision, onAbort: vi.fn(), onQuit: vi.fn() }, ctrlCArmed: false, setCtrlCArmed: vi.fn(), sidebarVisible: false, menuLeaderArmed: false, setMenuLeaderArmed: vi.fn(), activateMenuNode: vi.fn(), activateComposerSwitch: vi.fn() });
+  expect(onApprovalDecision).toHaveBeenCalledWith("ap-1", true, "turn");
+  state.pendingApproval = pendingRequest({ canTurn: false });
+  expect(approvalHotkey(state, "t", emptyKey({ ctrl: true }))).toBeNull();
+});
 
 function emptyKey(overrides: Partial<Key> = {}): Key {
   return {

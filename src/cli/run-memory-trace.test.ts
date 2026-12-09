@@ -99,26 +99,35 @@ describe("the run memory trace (issue #106)", () => {
     dir = mkdtempSync(join(tmpdir(), "aa-trace-spin-"));
     const path = join(dir, "trace.ndjson");
     const fixture = join(dir, "fixture.mts");
+    const preload = join(dir, "rss-source.cjs");
+    // RSS can fall after collection, working-set trimming or process teardown.
+    // Exercise the real worker's measurement pipeline with a deterministic,
+    // non-monotone source; ordinary trace tests above still use native RSS.
+    const rssMiB = [256, 128, 160, 144, 176, 168, 184];
+    writeFileSync(preload, `if (!require('node:worker_threads').isMainThread) {
+      const values = ${JSON.stringify(rssMiB)}; let sample = 0;
+      process.memoryUsage.rss = () => values[Math.min(sample++, values.length - 1)] * 1024 * 1024;
+    }`);
     writeFileSync(fixture, [
       `import { startRunMemoryTrace } from ${JSON.stringify(pathToFileURL(join(process.cwd(), "src", "cli", "run-memory-trace.ts")).href)};`,
       `const trace = startRunMemoryTrace({ ${RUN_MEMORY_TRACE_ENV}: ${JSON.stringify(path)} }, { intervalMs: 250 });`,
-      // Keep shutdown open across sampler ticks: the independent worker can
-      // append after the trace's exit handler has written the main thread's exit.
-      'process.on("exit", () => { const until = Date.now() + 500; while (Date.now() < until) {} });',
       'import { readFileSync } from "node:fs";',
       // Wait for an actual baseline sample before blocking the main loop.
       `while (!readFileSync(${JSON.stringify(path)}, "utf8").includes('"kind":"worker"')) {`,
       "  await new Promise((resolve) => setTimeout(resolve, 50));",
       "}",
       "trace.enter(\"spin-phase\");",
-      // Never yields to the event loop for 3 s; allocates up to 300 MiB on the way.
-      "const kept = []; const until = Date.now() + 3_000; let i = 0;",
-      "while (Date.now() < until) { await Promise.resolve(); if (++i % 2_000 === 0 && kept.length < 300) kept.push(Buffer.alloc(1024 * 1024, 1)); }",
+      // Wait for observed worker progress, without yielding a main-loop turn.
+      // A runner timeout remains only a deadlock guard, never a latency assertion.
+      `const sampled = () => readFileSync(${JSON.stringify(path)}, 'utf8').split('\\n')`,
+      `  .filter(line => line.endsWith('}')).map(line => JSON.parse(line))`,
+      `  .filter(record => record.kind === 'worker' && record.phase === 'spin-phase').length;`,
+      "while (sampled() < 5) await Promise.resolve();",
       "process.exit(0);",
     ].join("\n"));
     let err = "";
     const code = await new Promise<number | null>((resolve) => {
-      const child = spawn(process.execPath, ["--import", import.meta.resolve("tsx"), fixture], { stdio: ["ignore", "ignore", "pipe"] });
+      const child = spawn(process.execPath, ["--require", preload, "--import", import.meta.resolve("tsx"), fixture], { stdio: ["ignore", "ignore", "pipe"] });
       child.stderr.on("data", (b: Buffer) => { err += b.toString(); });
       const killer = setTimeout(() => child.kill("SIGKILL"), 30_000);
       child.on("close", (exitCode) => {
@@ -130,17 +139,18 @@ describe("the run memory trace (issue #106)", () => {
     const records = readTrace(path);
     const entered = records.find((r) => r.kind === "phase" && r.phase === "spin-phase")!;
     expect(entered).toBeDefined();
-    const during = records.filter((r) => r.kind === "worker" && r.t > entered.t + 300);
-    expect(during.length).toBeGreaterThanOrEqual(4);
+    const exited = records.findIndex(record => record.kind === "exit");
+    expect(exited).toBeGreaterThan(0);
+    const during = records.slice(0, exited).filter(r => r.kind === "worker" && r.phase === "spin-phase");
+    expect(during.length).toBeGreaterThanOrEqual(5);
     for (const sample of during) expect(sample.phase).toBe("spin-phase");
     const ages = during.map((sample) => sample.heartbeatAgeMs as number);
-    for (let i = 1; i < ages.length; i += 1) expect(ages[i]!).toBeGreaterThan(ages[i - 1]!);
-    expect(ages.at(-1)!).toBeGreaterThan(2_000);
+    for (let i = 1; i < ages.length; i += 1) expect(ages[i]!).toBeGreaterThanOrEqual(ages[i - 1]!);
+    expect(ages.at(-1)!).toBeGreaterThan(ages[0]!);
     // The main thread wrote nothing while it spun.
-    expect(records.filter((r) => r.kind === "main" && r.t > entered.t + 300 && r.t < entered.t + 2_900)).toEqual([]);
-    // The worker saw the process grow while the heap's own samples stopped.
-    const before = records.filter((r) => r.kind === "worker" && r.t < entered.t).at(-1)!;
-    expect((during.at(-1)!.rss as number) - (before.rss as number)).toBeGreaterThan(50 * 1024 * 1024);
+    expect(records.filter(r => r.kind === "main" && r.phase === "spin-phase")).toEqual([]);
+    const worker = records.filter(r => r.kind === "worker");
+    expect(worker.map(record => record.rss)).toEqual(worker.map((_, index) => rssMiB[Math.min(index, rssMiB.length - 1)]! * 1024 * 1024));
     // The main thread's last record is exit; the independent sampler may
     // append another worker record before the process has finished exiting.
     expect(records.filter((record) => record.kind !== "worker").at(-1)).toMatchObject({ kind: "exit", code: 0, phase: "spin-phase" });

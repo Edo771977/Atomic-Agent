@@ -90,7 +90,7 @@ async function trashOneWindows(
   return { ok: true };
 }
 
-async function trashPaths(
+export async function trashPaths(
   absolutes: string[],
   signal: AbortSignal,
 ): Promise<{ ok: true } | { ok: false; index: number; message: string }> {

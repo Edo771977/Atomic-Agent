@@ -410,7 +410,10 @@ describe("ApprovalBridge.handleCallback", () => {
 
   it("denies on `n`, resolves the gate, edits the message", async () => {
     const h = makeHarness();
-    await h.bridge.dispatch(req("abc"), 7);
+    const request = req("abc");
+    request.preview = "PRIVATE_PREVIEW_SENTINEL"; request.reason = "PRIVATE_REASON_SENTINEL";
+    request.affectedResources = ["/fixture/private/path with spaces"];
+    await h.bridge.dispatch(request, 7);
 
     await h.bridge.handleCallback(callback("abc", "n"));
 
@@ -634,8 +637,8 @@ describe("ApprovalBridge across a reconnect", () => {
     h.bridge.expireAll("telegram channel down");
 
     expect(h.approvals.decisions).toEqual([
-      { approvalId: "a-1", approved: false, reason: "telegram channel down" },
-      { approvalId: "a-2", approved: false, reason: "telegram channel down" },
+      { approvalId: "a-1", approved: false, reason: "telegram channel down", automatic: true },
+      { approvalId: "a-2", approved: false, reason: "telegram channel down", automatic: true },
     ]);
     expect(h.bridge.pendingCount()).toBe(0);
     expect(h.scheduled.every((e) => e.cancelled)).toBe(true);
@@ -652,6 +655,16 @@ describe("ApprovalBridge across a reconnect", () => {
     expect(timer.hasRef()).toBe(false);
     h.bridge.cancelAll();
     setTimeoutSpy.mockRestore();
+  });
+  it("marks channel expiry automatic while preserving an explicit owner denial", async () => {
+    const h = makeHarness();
+    await h.bridge.dispatch(req("channel"), 7);
+    h.bridge.expireAll("fixture channel unavailable");
+    expect(h.approvals.decisions[0]).toMatchObject({ approved: false, automatic: true });
+    await h.bridge.dispatch(req("person"), 7);
+    await h.bridge.handleCallback(callback("person", "n"));
+    expect(h.approvals.decisions[1]).toMatchObject({ approved: false });
+    expect(h.approvals.decisions[1]?.automatic).not.toBe(true);
   });
 });
 

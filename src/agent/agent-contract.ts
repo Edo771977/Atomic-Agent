@@ -174,7 +174,8 @@ export interface AgentLoopDependencies {
   /**
    * Forget the calls the user declined on this session (see
    * `ApprovalGate.forgetDeclined`): the gate refuses a repeat of one
-   * for the rest of the turn, and a new turn or a steer is a new answer.
+   * until a new human-origin turn or a steer. Runtime continuations do
+   * not turn the same refusal into another approval question.
    */
   forgetDeclinedApprovals?: (sessionId: string) => void;
   /**

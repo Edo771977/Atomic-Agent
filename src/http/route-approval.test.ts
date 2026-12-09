@@ -1,5 +1,8 @@
 import { hashHttpToken } from "./http-token-store.js";
 import { EventEmitter } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { ServerResponse } from "node:http";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +22,23 @@ describe("POST /api/approval/resolve", () => {
 
   afterEach(async () => {
     await harness.cleanup();
+  });
+  it("accepts allow-for-turn only for an active workspace request", async () => {
+    const root = mkdtempSync(join(tmpdir(), "http turn project "));
+    const gate = harness.runtime.approvals, close = gate.turnWrites.begin("s-turn", root);
+    try {
+      const params = { sessionId: "s-turn", tool: "os.fs.write", category: "fs_write_workspace" as const, workdir: root, targetPaths: [join(root, "file.txt")], reason: "write" };
+      const result = gate.request({ ...params, approvalId: "turn-approved" });
+      expect(approvalEventPayload(gate.pendingRequest("turn-approved")!, gate)).toHaveProperty("canTurn", true);
+      expect((await resolveVia(harness, "turn-approved", "allow-for-turn")).status).toBe(200);
+      expect((await result).approved).toBe(true);
+      expect((await gate.request(params)).approved).toBe(true);
+      close();
+      const invalid = gate.request({ ...params, approvalId: "turn-ended" });
+      expect((await resolveVia(harness, "turn-ended", "allow-for-turn")).status).toBe(400);
+      expect(gate.pendingRequest("turn-ended")).not.toBeNull();
+      gate.resolve({ approvalId: "turn-ended", approved: false }); await invalid;
+    } finally { close(); rmSync(root, { recursive: true, force: true }); }
   });
 
   it("unblocks a pending approval request", async () => {
@@ -368,6 +388,7 @@ describe("approval_request payload (ATO-1142)", () => {
     expect(approvalEventPayload(request, { canGrantAlways: () => true })).toEqual({
       ...request,
       canAlways: true,
+      canTurn: false,
       alwaysLabel: 'Always allow "git status" in this project',
     });
   });

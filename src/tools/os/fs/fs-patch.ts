@@ -103,6 +103,7 @@ export function buildOsFsPatchTool(
           reason: `apply ${planned.length} patch file(s) under ${args.rootDir}`,
           preview,
           affectedResources: previews.map((p) => p.absolute),
+          targetPaths: previews.map((p) => p.absolute),
           workingDir: ctx.workingDir,
           trustConfigPaths: options.trustConfigPaths,
         },

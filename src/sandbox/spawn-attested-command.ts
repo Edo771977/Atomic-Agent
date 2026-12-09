@@ -1,5 +1,5 @@
 import { spawnWithFilter } from "./command-job-spawn.js";
-import type { ChildProcessWithoutNullStreams, SpawnOptions } from "node:child_process";
+import type { ChildProcessWithoutNullStreams, SpawnOptions as ChildSpawnOptions } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { readFileSync, unlinkSync } from "node:fs";
 import { inheritedPolicyStateDir } from "../config/org-policy-paths.js";
@@ -9,11 +9,17 @@ import { AGENT_TOOL_CHILD_ENV } from "./command-env.js";
 import { spawnToolRunner } from "./tool-runner.js";
 import { toolRunnerDiscoveryDir } from "./tool-runner-registry.js";
 import { join } from "node:path";
+import { cleanupPrivateCache, type PrivateCacheLease } from "./sandbox-private-cache.js";
+
+type SpawnOptions = ChildSpawnOptions & { privateCache?: PrivateCacheLease };
 
 /** The shared spawn seam, after the existing textual and OS sandbox guards. */
 export function spawnAttestedCommand(command: string, args: string[], options: SpawnOptions & { fd3Input?: Buffer; killOnOwnerExit?: boolean }): ChildProcessWithoutNullStreams {
   const env = options.env ?? process.env;
-  if (!Object.keys(env).some(name => name.toUpperCase() === AGENT_TOOL_CHILD_ENV)) return spawnWithFilter(command, args, options);
+  if (!Object.keys(env).some(name => name.toUpperCase() === AGENT_TOOL_CHILD_ENV)) {
+    if (options.privateCache) { cleanupPrivateCache(options.privateCache); throw new Error("Private cache requires an attested command."); }
+    return spawnWithFilter(command, args, options);
+  }
   const context = currentToolExecution();
   const stateDir = context?.stateDir ?? inheritedPolicyStateDir(process.env);
   const discoveryDir = context?.discoveryDir ?? toolRunnerDiscoveryDir();
@@ -29,6 +35,7 @@ export function spawnAttestedCommand(command: string, args: string[], options: S
     cwd: String(options.cwd), env, stateDir, discoveryDir, executionId, endpoint: channel?.endpoint,
     ...(options.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
     ...(options.shell ? { shell: options.shell } : {}),
+    privateCache: options.privateCache,
   }) as ChildProcessWithoutNullStreams;
   child.once("close", () => {
     channel?.close();

@@ -6,6 +6,7 @@ import { StringDecoder } from "node:string_decoder";
 import { CappedOutput } from "./capped-output.js";
 import { buildCommandEnv, withoutServeApiKey } from "./command-env.js";
 import { killProcessTree } from "./kill-process-tree.js";
+import type { PrivateCacheLease } from "./sandbox-private-cache.js";
 
 const IS_WINDOWS = process.platform === "win32";
 
@@ -23,6 +24,7 @@ export const DEFAULT_JOB_OUTPUT_BYTES = 1024 * 1024;
 export const JOB_EXIT_SETTLE_MS = JOB_STOP_GRACE_MS + 3_000;
 
 export interface CommandJobOptions {
+  privateCache?: PrivateCacheLease;
   fd3Input?: Buffer;
   cwd: string;
   /** As for `runCommand`: omitted, the filtered env (`buildCommandEnv`, ATO-175). */
@@ -162,6 +164,7 @@ export function startCommandJob(
   const startedAt = Date.now();
   const cap = options.maxOutputBytes ?? DEFAULT_JOB_OUTPUT_BYTES;
   const child = spawnAttestedCommand(command, args, {
+    privateCache: options.privateCache,
     fd3Input: options.fd3Input,
     cwd: options.cwd,
     env: options.env ? withoutServeApiKey(options.env) : buildCommandEnv(process.env),
