@@ -191,3 +191,5 @@ A changed hash revokes trust. No trust bit is stored with untrusted content.
 Successful trust grants no step execution, screen capability, network access,
 credential access, or future replay consent. Each future replay step still
 needs its independent live guards. Screen and scenario capabilities stay false.
+
+Scenario saves revalidate the canonical JSON encoding against the per-scenario byte limit before approval or writes, including lone-surrogate escaping. Invalid UTF-8/JSON archives report a scenario-store domain error.
