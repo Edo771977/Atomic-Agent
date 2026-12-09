@@ -3,6 +3,56 @@
 Status: review snapshot; proposte aperte, nessun merge eseguito.
 Owner: Edo771977.
 
+## Terza correzione notte 11 — 9 dicembre 2026
+
+Questa sezione prevale per lo stato corrente; quelle sotto conservano gli esiti storici. Main verificato su GitHub e con fetch: `4ea7e0590615`. #532 è stata unita dal proprietario, insieme alle già unite #531/#533/#535/#536. Corrette #530 e #534 sui loro rami, un solo nuovo commit ciascuna; aperta la piccola PR [sicurezza] #539 da main per il seguito delle app, un solo commit. Nessun merge eseguito. [Evidenza della terza correzione](upstream-import-2026-12-15-third-correction.json).
+
+Snapshot CI: **2026-12-09T21:06:02.764Z**; gli stati in corso e gli skip non sono verdi. Il workflow Test gira solo con base main, quindi non è previsto su #534: eseguite localmente le aree toccate su Linux uid1000.
+
+| PR | Head prima → dopo | Dipendenza | Windows pass/fail/skip | Linux uid1000 pass/fail/skip | CI GitHub sulla nuova head |
+|---|---|---|---:|---:|---|
+| [#530](https://github.com/Edo771977/Atomic-Agent/pull/530) | `82472a4d7c8f` → `12ab66ae1db8` | main | 2681/2/66 | 2683/0/66 | [Prompt regression](https://github.com/Edo771977/Atomic-Agent/actions/runs/48403082951): skipped; [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48403082970): in_progress; [TUI (real terminal)](https://github.com/Edo771977/Atomic-Agent/actions/runs/48403082773): success; [Self-host image](https://github.com/Edo771977/Atomic-Agent/actions/runs/48403082777): success; [Bubblewrap isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/48403082775): success |
+| [#534](https://github.com/Edo771977/Atomic-Agent/pull/534) | `27d63f40d7bb` → `62ea99bd1263` | dipende da #530 | 694/0/1 | 692/0/3 | [Self-host image](https://github.com/Edo771977/Atomic-Agent/actions/runs/48404369953): success; [Bubblewrap isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/48404369845): success |
+| [#539](https://github.com/Edo771977/Atomic-Agent/pull/539) | `4ea7e0590615` → `c87031b003d6` | main | 605/0/0 | 582/0/2 | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48403981035): in_progress; [Bubblewrap isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/48403980987): failure; [Self-host image](https://github.com/Edo771977/Atomic-Agent/actions/runs/48403981054): success |
+
+### #530 — prefissi citati e descrittore registrato
+
+`lsp-safe-text.ts` prova il prefisso esistente più lungo anche dentro quote, apici e backtick, ai confini di due punti, spazi e punteggiatura. Un file esterno seguito da :12:3, :12, :line o prosa resta mascherato, compresi nomi con spazi e file URI #L3. Il filtro dei turni runtime legge il descrittore registrato: un reload che spegne la configurazione non rende disponibile un tool rimasto nel catalogo. Con tool assente non viene aggiunto un filtro. Catalogo/prefisso, marcatore solo prompt e percorso predefinito restano quelli verificati nel giro precedente.
+
+Prima sul vecchio head `82472a4d7c`: **54 pass/5 fail → 59/0/0**. Cinque nuovi casi LSP coprono hover e diagnostiche, quote/apici/backtick, spazi e Windows con metadati inerti; il caso aggiuntivo agent-loop copre entrambe le combinazioni config/descrittore. Negativi ordinari a/b, //, 1/2, react/jsx-runtime, https:// e relativo scoped. Due mutazioni introdotte, uccise e ripristinate (whole-token-only, configurazione live). Stabilità 20×6 =120 pass/zero fail.
+
+Verifica richiesta `npx vitest run src/tools/os/fs/lsp src/prompt src/agent`, con inventari origini/manifest: Windows **2681/2/66**, Linux uid1000 **2683/0/66**. I due errori Windows sono identici su main aggiornato (**59/2/0**): EPERM nella creazione di file symlink in profile-loader/read-coverage. Nessuna aspettativa modificata o skip aggiunto. Riproduzione:
+
+```sh
+npx vitest run src/agent-profiles/profile-loader.test.ts src/agent/progress/read-coverage.test.ts
+```
+
+### #534 — integrazione e inventario protetto
+
+Incorpora il nuovo head di #530 senza perdere la logica di troncamento: il nuovo caso di hover/diagnostica combina percorso citato, :12 e confine dei 32 KiB. L'inventario fisico protetto resta riusato per chiamata e validato dopo gli await. Budget alzato da 4096 a **65536 voci complessive tra le radici per dispatch**, profondità 16 invariata: un limite ancora finito permette cache con migliaia di voci. I symlink annidati vengono ignorati senza seguirli; un input protetto esplicitamente nominato continua a essere canonicalizzato. Nessuna cartella esclusa per nome: prompt-cache può contenere dati protetti. Un alias fisico protetto o metadati incerti/esaurimento del limite continuano a rifiutare.
+
+Prima sul vecchio head `27d63f40d7`: **36 pass/1 fail** per i due nuovi casi del figlio; dopo anche i cinque nuovi casi citati ereditati: **42/0/0**. Il caso con 5000 voci simula i metadati, usando hard link e symlink reali nella fixture: uso ordinario accettato e alias protetto aggiunto rifiutato. Test completo LSP/prompt più filtro e inventari: Windows **694/0/1**, Linux uid1000 **692/0/3**. Stabilità 20×7 =140 pass/zero fail. Corrette le firme overload fs del mock, senza nuovi debiti.
+
+### #539 — seguito di #532 da main
+
+EACCES/EIO su una coppia valida vengono rilanciati: solo ENOENT, formato/UTF-8 e dimensione classificano danno. Create/delete con coppia rovinata senza storico mandano l'intera cartella al cestino prima di procedere; nessun unlink definitivo dei contenuti. Owner.json resta l'ultimo file rimosso, prima della propria directory; un errore precedente lo conserva. Il pin del lock viene verificato anche dopo l'attesa asincrona del cestino. La pulizia degli stage ammette solo nomi esatti dell'app dentro apps/, senza symlink: owner morto valido o stage vuoto con decisione umana una tantum. Vivi, incerti, estranei e record non riconoscibili restano intatti. SHA-256 di manifest canonico e HTML riusa una revisione identica senza consumare retention.
+
+Prima su main: **43 pass/8 fail → 52/0/0**, incluso un ulteriore caso rosso poi corretto sul lock sostituito durante Trash. Test app/prompt/inventari Windows **605/0/0**, app/prompt Linux uid1000 **582/0/2**. Sei mutazioni introdotte/uccise/ripristinate: errori I/O ignorati, unlink dati, owner rimosso prima, stage non puliti, duplicazione storico, pin post-Trash omesso. Stabilità 20×9 =180 pass/zero fail. Il nuovo gate stage conserva il Deny con smartApproval e revisore low. Test positivi ordinari e fixture reali Windows di alias interni, sottocartelle/spazi, 8.3 e unità non-C restano verdi; I/O e liveness sono simulati.
+
+**Coordinamento prima del push:** il ramo locale non pubblicato `codex/night12-app-lock-identity` contiene modifiche sovrapposte al parsing/serializzazione dell'owner. Non è stato toccato. #539 lascia invariato il formato v1 e concentra lettura/liveness in readOwner, condiviso da lock attivi e stage. L'estensione host/boot della notte 12 dovrà essere integrata in quel punto per entrambi, conservando i test di recupero; non si dichiara che i due alberi locali siano già integrati.
+
+CI #539: Bubblewrap **arm64 rosso**, run [48403980987](https://github.com/Edo771977/Atomic-Agent/actions/runs/48403980987), job 148661093808: caso Git metadata in sandbox-git-integration.test.ts, **Premature close**, 105 pass/1 fail/6 skip; normal e root verdi. File e workflow non modificati qui. Nessuna riproduzione nativa identica su main ottenuta in questa attività: il rosso non viene classificato come preesistente dimostrato. La notte 12 tratta separatamente la stabilità delle fixture in #538. Ultimo stato complessivo nella tabella.
+
+### Gate, skip, conflitti e ordine
+
+lint, imports:check, typecheck:tests e docs:check verdi per tutte e tre le PR; debito **659 invariato**. Rapporto/ledger: test censimento, upstream status, prompt, origini e manifest Windows 478/0/0, Linux uid1000 478/0/0; anche i quattro gate del rapporto verdi. Nessuna descrizione/schema di tool cambiata in questo giro, hash parity precedente conservato intenzionalmente; src/prompt eseguito su tutti i rami. Nessun evento sidecar o mirror SDK modificato. Test nuovi su filesystem ripetuti 20 volte, senza dipendenze da processi/rete personali. Noreply, UTF-8, nessun trailer aggiunto.
+
+Skip espliciti preesistenti: #530 Windows 63 casi cost/parity W10.2 non attivati, 2 profile-file-fail-closed di piattaforma e 1 launcher LSP; Linux 63 W10.2 e 3 casi dispatcher Windows. #534 Windows 1 launcher LSP, Linux 3 dispatcher Windows. #539 Linux 2 casi reader/writer di drive/8.3 Windows; Windows zero. Dettagli per nome nell'evidenza. Nessun test saltato o messo in quarantena da questa correzione. Le varianti Windows citate con stat inerte sono prove simulate; junction, drive e 8.3 delle suite sono eseguiti realmente. Non eseguiti nuovi server reali, renderer, AT-SPI o replay.
+
+merge-tree --write-tree pulito con main e tra #530/#534/#539/#537, oltre alla #538 pubblicata. #534 risolve la sovrapposizione con #530 nel commit d'integrazione. La #437 ha già conflitti con main (triage, agent-loop, tui-command); riproduzione salvata, nessuna modifica al ramo escluso. Ordine: #530 → #534; #539 indipendente da entrambe, poi integrazione host/boot notte 12; #537 dopo le PR di codice. La sola sovrapposizione locale non pubblicata host/boot è dichiarata sopra.
+
+Stato delle voci: #1905 sw4 in review #530+#534; #2047 sw1-sw3 e recovery #532 su main, policy sw4 #531 su main, seguito recovery #539 in review; restano renderer eseguibile sw4 e sw5 catalogo/UI. #1680/#1691: sw2 tutte le piattaforme e sw4 replay ancora rinviati in questa attività; #1867 resta rinviata/esclusa per il consumer subagent.run. Nessun nuovo import upstream o variazione delle esclusioni/consumer congelati. I 355 elementi del ledger mantengono identità e categorie; aggiornati main, merge del proprietario, head e residui.
+
 ## Prima correzione notte 11 — 9 dicembre 2026
 
 Questa sezione prevale sugli snapshot originali sotto per head, test e CI delle #530/#534/#532. Un solo nuovo commit per ciascuna PR, sui rami esistenti; nessuna PR nuova e nessun merge remoto. Main verificato: `6eaf6162a4a4`. Il proprietario ha unito #531, #533, #535 e #536; restano i limiti già dichiarati per renderer eseguibile, backend screen e #1867. [Evidenza della prima correzione](upstream-import-2026-12-15-first-correction.json).
