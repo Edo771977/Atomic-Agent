@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { AgentLoop, type AgentLoopEvent } from "./agent-loop.js";
+import { ApprovalGate } from "../approval/approval-gate.js";
 import { buildDefaultToolRegistry } from "../tools/index.js";
 import { SlotManager } from "../llm/slot-manager.js";
 import { createEmptySessionState } from "../session/session-state.js";
@@ -141,6 +142,19 @@ describe("AgentLoop mid-turn steering", () => {
 
   afterEach(() => {
     rmSync(workingDir, { recursive: true, force: true });
+  });
+  it("retains a denial across a runtime continuation until a human message arrives", async () => {
+    let prompts = 0;
+    const gate = new ApprovalGate({ level: 1, emit: r => { prompts++; gate.resolve({ approvalId: r.approvalId, approved: prompts > 1 }); } });
+    const cmd = { sessionId: "s-denial-origin", tool: "os.shell.run", category: "shell" as const, reason: "fixture action", commandArgv: ["fixture", "action"], workdir: workingDir };
+    expect((await gate.request(cmd)).approved).toBe(false);
+    const { loop } = buildLoop({ steps: 1, forgetDeclinedApprovals: id => gate.forgetDeclined(id) });
+    const runtime = await loop.runTurn(createEmptySessionState({ id: cmd.sessionId, workingDir }), {
+      userMessage: "continue", userMessageOrigin: "runtime", maxSteps: 2, signal: new AbortController().signal,
+    });
+    expect((await gate.request(cmd)).approved).toBe(false); expect(prompts).toBe(1);
+    await loop.runTurn(runtime.session, { userMessage: "continue", userMessageOrigin: "human", maxSteps: 2, signal: new AbortController().signal });
+    expect((await gate.request(cmd)).approved).toBe(true); expect(prompts).toBe(2);
   });
 
   it("folds a message sent during step 0 into step 1's prompt", async () => {

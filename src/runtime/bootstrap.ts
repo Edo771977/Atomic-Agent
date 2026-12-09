@@ -1181,6 +1181,7 @@ export async function createAgentRuntime(
     logger,
   });
   const turnService = createRuntimeTurnService(config, {
+    turnWriteGrants: approvals.turnWrites,
     sessions: { sessionStore, turnContext, turnRequests, turnPreviousReplies, turnsWithoutQuestions },
     execution: { loop, turnController, steeringInbox, shellJobs, slotManager, llmComplete },
     inference: { providerRegistry, resolveActiveLlmSlice, resolveCurrentRunMode, resolveRouteVision, resolveActiveModelName, teamMemberReachable: providers.teamMemberReachable, fallbackChain, dailyLimitRefuses: dailySpendLimit.refuses, budgetNotices, sessionProviderPolicy, sessionReadTaint, constraintScopeBackfill, sessionTeam },

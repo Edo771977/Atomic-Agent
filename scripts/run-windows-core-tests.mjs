@@ -14,8 +14,15 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  'src/tools/app/app-writer.test.ts',
+  'src/tools/os/office/xlsx-dependency-security.test.ts',
+  'src/tools/os/office/xlsx-tool.test.ts',
+  'src/tools/app/app-format.test.ts',
+  'src/tools/app/app-reader.test.ts',
+  'src/tools/app/app-name-display.test.ts',
   // Night 7 path admission: native junctions and real 8.3 names.
   'src/sandbox/sandbox-cache-env.test.ts',
+  'src/sandbox/sandbox-cache-mount-proof.test.ts',
   'src/sandbox/workspace-root-guard.test.ts',
   'src/mentions/mention-kinds.test.ts',
   'src/llm/llama-core-record-security.test.ts',
@@ -37,10 +44,13 @@ export const externalCriticalFiles = [
   'src/local-llm/server/port-reclaim-core-ownership.test.ts',
   // W33.1: upstream guard, complete operand inventory and resolved transports.
   'src/tools/os/fs/lsp/lsp-process-lifecycle.test.ts',
+  'src/tools/os/fs/lsp/lsp-read-dispatch.test.ts',
   'src/tools/os/git/git-network-barrier.test.ts',
   'src/tools/os/git/git-local-scope.test.ts',
   'src/tools/os/git/git-local-scale.test.ts',
   'src/tools/os/git/git-security-docs.test.ts',
+  'src/tools/browser/scenario-store.test.ts',
+  'src/tools/browser/scenario-store-screen-contract.test.ts',
   // Shared mentions: whole-file admission and turn-order contracts.
   'src/agent/mention-input-order.test.ts',
   'src/mentions/mention-git-dispatch.test.ts',
@@ -140,6 +150,8 @@ export const externalCriticalFiles = [
   'src/http/http-launch-binding.test.ts',
   // W20.1: offered Telegram grants retain their live gate and channel ownership.
   'src/approval/fanout-security-matrix.test.ts',
+  'src/approval/turn-write-grants.test.ts',
+  'src/runtime/composition/runtime-turn-service.test.ts',
   'src/approval/pending-grant-context.test.ts',
   'src/approval/persona-consent-native.test.ts',
   'src/approval/persona-consent.test.ts',

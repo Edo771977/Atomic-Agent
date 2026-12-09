@@ -1,3 +1,4 @@
+import { TurnWriteGrants } from "../../approval/turn-write-grants.js";
 import { forgetPrivacyVault, privacyShieldSessionStats, privacyVaultFor } from "../../privacy/index.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRuntimeMentionInput } from "./runtime-mentions.js";
@@ -122,6 +123,34 @@ describe("runtime turn ownership recipes", () => {
     await rm(dir, { recursive: true, force: true });
   });
   function session(id = "session") { return createEmptySessionState({ id, workingDir: dir }); }
+
+
+  it.each([false,true])("#1756 closes write grants when the real turn service settles (throw %s)", async fail => {
+    const grants=new TurnWriteGrants();
+    const service=createRuntimeTurnService(fixture.config,{...fixture.deps,turnWriteGrants:grants});
+    fixture.loop.runTurn.mockImplementationOnce(async (value: SessionState,options:RunTurnOptions)=>{
+      expect(grants.active(value.id)).toBe(true);
+      expect(grants.grant({sessionId:value.id,tool:"os.fs.write",category:"fs_write_workspace",workdir:dir,targetPaths:[join(dir,"new file.txt")]})).toBe(true);
+      if(fail)throw Error("inert turn failure");return result(value,options);
+    });
+    if(fail)await expect(service.runTurn(session(),"request")).rejects.toThrow("inert turn failure");else await service.runTurn(session(),"request");
+    expect(grants.active("session")).toBe(false);
+    expect(grants.covers({sessionId:"session",tool:"os.fs.write",category:"fs_write_workspace",workdir:dir,targetPaths:[join(dir,"new file.txt")]})).toBe(false);
+  });
+  it("#1756 revokes on abort before a blocked turn finishes unwinding",async()=>{
+    const grants=new TurnWriteGrants(),controller=new AbortController();let entered!:()=>void,release!:()=>void;
+    const started=new Promise<void>(r=>entered=r),unwind=new Promise<void>(r=>release=r);
+    const service=createRuntimeTurnService(fixture.config,{...fixture.deps,turnWriteGrants:grants});
+    const call={sessionId:"session",tool:"os.fs.write",category:"fs_write_workspace" as const,workdir:dir,targetPaths:[join(dir,"new file.txt")]};
+    fixture.loop.runTurn.mockImplementationOnce(async (value:SessionState,options:RunTurnOptions)=>{expect(grants.grant(call)).toBe(true);entered();await unwind;return result(value,options);});
+    const pending=service.runTurn(session(),"request",{signal:controller.signal});await started;controller.abort();
+    expect(grants.covers(call)).toBe(false);release();await pending;expect(grants.active("session")).toBe(false);
+  });
+  it.each(["fusion","subagent"] as const)("#1756 never creates a write-grant owner for %s workers",async origin=>{
+    const grants=new TurnWriteGrants();const service=createRuntimeTurnService(fixture.config,{...fixture.deps,turnWriteGrants:grants});
+    fixture.loop.runTurn.mockImplementationOnce(async(value:SessionState,options:RunTurnOptions)=>{expect(grants.active(value.id)).toBe(false);return result(value,options);});
+    await service.runTurn(session(),"worker request",{origin});
+  });
 
   it("supplies the input origin to mention preparation for scheduler and goal rounds", async () => {
     await fixture.service.runTurn(session("scheduled"), "@diff", { origin: "scheduler" });

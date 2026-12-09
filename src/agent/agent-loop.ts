@@ -125,9 +125,9 @@ export class AgentLoop {
   ): Promise<RunTurnResult> {
     this.deps.steeringInbox?.open(session.id);
     this.deps.compaction?.open(session.id, options.signal);
-    // Like the fan-out grant: forgotten when a turn starts rather than
-    // when it ends, so an aborted turn cannot carry a no into the next.
-    this.deps.forgetDeclinedApprovals?.(session.id);
+    // A runtime continuation is not another instruction from the person.
+    // Keep their refusal until a human-origin turn or real steer arrives.
+    if (options.userMessageOrigin !== "runtime") this.deps.forgetDeclinedApprovals?.(session.id);
     this.deps.clearUntrustedContent?.(session.id);
     try {
       if (options.userMessage !== undefined && this.deps.prepareUserInput) {

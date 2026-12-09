@@ -7,6 +7,7 @@ Owner: src/tools/browser/
 
 ## Approval gate
 
+
 - Local file URLs must map to a valid native path. Drive-less Windows URLs, unsupported file hosts, malformed escapes and decoded NUL bytes are refused before opening or reading them, including behind `view-source:` and when a redirect or frame supplies the URL; a non-web grant cannot override that refusal. The shared read-dispatch wrapper refuses invalid URL targets before calling `browser.navigate` or `browser.tabs` new, independently of worker/session scope or approvals; the browser adapters retain their own guard for direct embedders and landed pages.
 - `browser.navigate` and `browser.tabs` new ask before a non-http(s) URL (`browser_nonweb`, level 5). A `file://` URL (also behind `view-source:`) is a local read: it is a read-scope target (`../read-scope/read-scope-targets.ts`), so it asks as `state_secret` for the agent's own secret files and as `fs_read_outside` outside the scope, and its `browser_nonweb` session grant covers that file's directory only (`grantKey` `file:<dir>`; a directory URL keys to itself, not its parent). Where a page lands is checked the same way (`policy.localPages`, built by `localPageCheck` from the runtime's `confineReads` options): after navigate, tabs new, click, Enter and search, a page on a local file outside the read scope or on one of the agent's secret files (a meta refresh, a `file://` listing's parent link) clears the tab and comes back as a `local_file_refused` tool error — refused, not asked; and `read_aria`, the world snapshot and `screenshot` refuse such a page however it got there. The file the call itself named was checked at dispatch and is exempt for that call. A `javascript:` (or `vbscript:`) URL is refused outright: it runs code in the open page, so a `browser_nonweb` answer would otherwise stand in for the click/type gates below.
 - `browser.click` and `browser.type` read the target first (`describeRef`, `describe-element.ts`): the nearest enclosing button / link / submit / menu item / tab (an icon inside a button counts as the button), its name (aria-label, aria-labelledby, label, text), form facts and the URL of the frame it is in. `classify-browser-action.ts` then decides. The check runs after the stale-ref preflight and before the backend acts.
@@ -17,6 +18,12 @@ Owner: src/tools/browser/
 - The session grant ("allow in this chat", `[s]`) for `browser_commit` and `browser_offsite` covers one site: the host the request names (`src/approval/site-grants.ts`, ATO-1181). A grant on `example.com` does not cover `mail.example.com` or any other host; a request that names no host is not offered the grant. "Always allow" is not offered for these two categories, since a saved rule has no site field.
 - A browser call that was not approved stops the browser calls queued after it in the same batch (`agent/dispatch/batch-scheduler.ts`).
 - Classification and previews rely on labels the page supplies, and a page can lie about them. The gate is a safety net, not a guarantee; secrets are never shown in a prompt either way.
+
+## Inert scenario contracts
+
+The inert #1691 first slice, proposed together with #1680, is [scenario-contract.ts](scenario-contract.ts). It validates version-1 JSON data for navigation, search, click, type and bounded non-upload page actions, with role/name targets and declared parameters. Serialized input is at most 256 KiB, 200 steps and 100 parameters. Unknown fields, authority-shaped extras, stale refs, executable URL schemes, credential-bearing URLs, remote file hosts, uploads and script actions refuse. A parameter stores only its name and sensitivity flag, never a default secret value. Ordinary literal text remains data; only a future inspected-field classifier could decide whether it is sensitive. Page digests and URLs are informational and grant no authority. Parsed data is frozen.
+
+`SCENARIO_CAPABILITY` remains unavailable with record/replay/store all false. This slice performs no backend, permission, filesystem, network or platform operation and adds no catalog, recorder, store or replay consumer. It changes no existing browser or screen tool, approval level or prompt descriptor. Before any future replay, each individual step must pass the fork's current scope, credential, policy, egress, approval and landed-page guards; successful parsing never authorizes one.
 
 ## Domain lists
 
@@ -155,3 +162,32 @@ One honest, fixed identity for the browser the agent launches and for the curl t
 Read [tool instructions](../AGENTS.md) and the adjacent tests before changing the classifier or the gate order.
 
 A navigation outside the configured allowed domains can require both site approval and URL approval. Each decision retains its own grant scope.
+
+
+## Inert canonical scenario store (sw3)
+
+[scenario-store.ts](scenario-store.ts) is a host-only API, with no registration,
+recording, screen backend or replay. It stores schema-v1 JSON in
+stateDir/scenarios/store.json, with at most 50 scenarios. Every write and read
+reuses the scenario contract's 256 KiB, 200-step and 100-parameter bounds.
+Unknown fields/versions, executable URL schemes (javascript:, data:, blob:,
+view-source:), credential URLs and sensitive parameter defaults remain refused,
+including after disk edits. file://localhost remains inert metadata and must be
+rechecked against native local-file, scope and egress guards at future replay.
+
+The host must supply live memory/incognito, scope, protected-input and dispatch
+read checks. Local native paths reject UNC before and after canonicalization;
+single-link bounded descriptor reads use O_NOFOLLOW. Writes pass through the
+existing filesystem approval, verify the loaded revision after its await and
+publish fsynced same-directory temporary bytes by rename. Stale concurrent
+saves refuse rather than overwrite another revision.
+
+Canonical object keys are ordered deterministically; arrays retain their order.
+scenario.trust asks explicitly at every level for the exact canonical content
+and SHA-256, with one-shot semantics. It rereads after approval. Trust belongs
+to that content, canonical store path, session and store instance, in memory
+only; disk metadata cannot forge it and restarting requires approval again.
+A changed hash revokes trust. No trust bit is stored with untrusted content.
+Successful trust grants no step execution, screen capability, network access,
+credential access, or future replay consent. Each future replay step still
+needs its independent live guards. Screen and scenario capabilities stay false.

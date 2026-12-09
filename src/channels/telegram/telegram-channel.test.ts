@@ -1852,6 +1852,7 @@ describe("TelegramChannel per-chat approval bindings", () => {
       approvalId: "a-1",
       approved: false,
       reason: "telegram channel down: bot token rejected",
+      automatic: true,
     });
     expect(unsubscribes[0]!).toHaveBeenCalledTimes(1);
     await channel.stop();

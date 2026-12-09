@@ -25,7 +25,7 @@ import type {
  */
 export function approvalRequestPayload(
   request: ApprovalRequest,
-  gate: Pick<ApprovalGate, "canGrantAlways"> | undefined,
+  gate: (Pick<ApprovalGate, "canGrantAlways"> & Partial<Pick<ApprovalGate, "canGrantTurn">>) | undefined,
 ): ApprovalRequestPayload {
   const canAlways = gate?.canGrantAlways(request) ?? false;
   const canSession = canGrantCategory(request);
@@ -45,6 +45,7 @@ export function approvalRequestPayload(
     ...(request.riskLevel !== undefined ? { riskLevel: request.riskLevel } : {}),
     ...(request.riskReason !== undefined ? { riskReason: request.riskReason } : {}),
     canSession,
+    canTurn: gate?.canGrantTurn?.(request) ?? false,
     ...(grantHost !== null ? { grantHost } : {}),
     canShape: canGrantShape(request),
     canAlways,
@@ -110,7 +111,7 @@ function checkGrantHost(
  */
 export function responseGrant(
   payload: ApprovalResponsePayload,
-  gate: Pick<ApprovalGate, "pendingRequest" | "canGrantAlways">,
+  gate: Pick<ApprovalGate, "pendingRequest" | "canGrantAlways"> & Partial<Pick<ApprovalGate, "canGrantTurn">>,
 ): ApprovalGrantScope | undefined {
   const grant = payload.grant;
   if (!payload.approved) return undefined;
@@ -124,6 +125,8 @@ export function responseGrant(
       ? canGrantCategory(request)
       : grant === "shape"
         ? canGrantShape(request)
+        : grant === "turn"
+          ? gate.canGrantTurn?.(request) ?? false
         : grant === "always"
           ? gate.canGrantAlways(request)
           : false;
@@ -144,7 +147,7 @@ export function responseGrant(
  */
 export function resolveApprovalResponse(
   payload: ApprovalResponsePayload,
-  gate: Pick<ApprovalGate, "pendingRequest" | "canGrantAlways" | "resolve">,
+  gate: Pick<ApprovalGate, "pendingRequest" | "canGrantAlways" | "resolve"> & Partial<Pick<ApprovalGate, "canGrantTurn">>,
 ): boolean {
   const grant = responseGrant(payload, gate);
   const answer = questionAnswer(payload, gate);

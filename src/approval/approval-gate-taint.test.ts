@@ -189,8 +189,11 @@ describe("ApprovalGate review after outside content (ATO-618)", () => {
     void gate.request(curl);
     await settle();
     expect(emitted).toHaveLength(2);
-    // A typed reason is not a same-turn decline, so the repeat below is not refused for it.
     gate.reject(emitted[1]!.approvalId, "not now");
+    await expect(gate.request(curl)).resolves.toMatchObject({ approved: false, declinedEarlier: true });
+    // A new human turn resets both boundaries; clearing taint alone cannot
+    // reinterpret the earlier Deny as an invitation to ask again.
+    gate.forgetDeclined("s1");
     gate.clearUntrustedContent("s1");
     await expect(gate.request(curl)).resolves.toMatchObject({ reason: "auto-approved (session grant)" });
   });

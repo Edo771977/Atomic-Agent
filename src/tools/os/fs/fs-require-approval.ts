@@ -122,12 +122,10 @@ export interface FsApprovalRequest {
    */
   redirectablePath?: string;
   /**
-   * Files the call would replace or remove as a whole, for the gate's
-   * same-turn denial rule (`ApprovalRequest.targetPaths`): set by
-   * `os.fs.write` replacing a file, `os.fs.trash` and `os.fs.restore`.
-   * None by default — an edit or a patch changes part of a file (a no
-   * to one hunk is not a no to the next), `extract` names a destination
-   * directory and a git verb its repository.
+   * Named changed files for same-turn refusal and workspace turn grants.
+   * Write supplies create/append/replace targets; patch supplies every
+   * changed file. Broader operations may omit this when they cannot
+   * identify the actual files from their directory scope.
    */
   targetPaths?: readonly string[];
   /**
@@ -255,6 +253,7 @@ export async function requireFsApproval(
       sessionId: request.sessionId,
       tool: request.tool,
       category,
+      workdir: request.workingDir,
       ...(category === "other"
         ? {
             grantKey: fsOtherGrantKey(
