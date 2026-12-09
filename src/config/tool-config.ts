@@ -192,7 +192,9 @@ export interface UserToolsConfig {
   };
   lsp: {
     /**
-     * After-edit diagnostics from language servers (ATO-503): after
+     * Enables the model-callable read-only `os.code.lsp` tool with explicit
+     * server consent and isolated lifecycle, and after-edit diagnostics
+     * from language servers (ATO-503): after
      * `os.fs.write` / `edit` / `patch` change a TypeScript, JavaScript
      * or Python file inside a git repository, the result lists the
      * compiler and type errors the change added. Uses only

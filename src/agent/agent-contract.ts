@@ -639,6 +639,9 @@ export interface RunTurnOptions {
   /** Optional new user message to append before stepping. */
   userMessage?: string;
   userMessageOrigin?: "human" | "runtime";
+  /** Host-only: an interactive TUI submission, including reviewed/structured input.
+   * Restores ordinary LSP admission only; origin and approval refusal state stay unchanged. */
+  lspHumanInput?: true;
   /**
    * The operator's request behind this turn, as the runtime records it
    * for the workers' briefs (`pickOriginalRequest`). Reaches every step's

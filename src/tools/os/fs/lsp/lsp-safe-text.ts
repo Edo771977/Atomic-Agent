@@ -8,7 +8,7 @@ export interface LspTextBudget { candidatesRemaining: number; statsRemaining: nu
 export const createLspTextBudget = (): LspTextBudget => ({ candidatesRemaining: RESPONSE_LIMIT, statsRemaining: RESPONSE_LIMIT });
 const uriPrefix = String.raw`(?:file:[\\/]|(?!https?:)[a-z][a-z0-9+.-]*:\/\/)`;
 const localPrefix = String.raw`(?:[a-z]:[\\/]|\/(?!\/)|\\\\|\.{1,2}[\\/]|~[\\/]|(?!https?:)[a-z][a-z0-9+.-]*:\/(?!\/))`;
-const pattern = String.raw`(?<uri>(?<![\w.+-])${uriPrefix}[^\s<>"'\x60]+)|(?<prefix>^|[\s(]|(?=["'\x60]))(?:(?<quote>["'\x60])(?<quoted>(?:${uriPrefix}|${localPrefix})[^\r\n]*?)\k<quote>|(?<bare>${localPrefix}[^\r\n"'\x60<>]+))`;
+const pattern = String.raw`(?<uri>(?<![\w.+-])${uriPrefix}[^\s<>"'\x60]+)|(?<prefix>^|[\s(]|(?=["'\x60]))(?:(?<quote>["'\x60])(?<quoted>(?:${uriPrefix}|${localPrefix})[^\r\n]*?)(?:\k<quote>|(?<unclosed>$))|(?<bare>${localPrefix}[^\r\n"'\x60<>]+))`;
 
 /** Probe budgets cover text lookup; the host's scope/input checks remain mandatory. */
 export async function maskLspText(value: string, source: string, admit: (uri: string) => Promise<{ path: string }>, budget = createLspTextBudget()): Promise<string> {
@@ -19,6 +19,10 @@ export async function maskLspText(value: string, source: string, admit: (uri: st
     const groups = match.groups!, quoted = groups.quote !== undefined;
     let candidate = groups.uri ?? groups.quoted ?? groups.bare!;
     const start = match.index + (groups.uri ? 0 : (groups.prefix?.length ?? 0) + (quoted ? 1 : 0));
+    if (groups.unclosed !== undefined) {
+      out += value.slice(offset, start) + "[path]"; offset = start + candidate.length;
+      paths.lastIndex = offset; continue;
+    }
     while (parenCursor < start) {
       const ch = value[parenCursor++];
       if (ch === "(") openParens++; else if (ch === ")") openParens = Math.max(0, openParens - 1);
@@ -26,7 +30,7 @@ export async function maskLspText(value: string, source: string, admit: (uri: st
     let closing = openParens;
     while (!quoted && closing-- > 0 && candidate.endsWith(")")) candidate = candidate.slice(0, -1);
     if (Buffer.byteLength(candidate, "utf8") > PATH_BYTES) return "[path]";
-    const ends = quoted ? [candidate.length] : [candidate.length, ...Array.from(candidate.matchAll(/[\s\])},;!?]|\.(?=\s|$)|:(?=\d|\s|$)/g), m => m.index!)].sort((a, b) => b - a);
+    const ends = [candidate.length, ...Array.from(candidate.matchAll(/[\s\])},;!?]|\.(?=\s|$)|:(?![\\/])/g), m => m.index!)].sort((a, b) => b - a);
     let consumed = 0, rendered = false;
     for (const end of ends) {
       if (end === 0) continue;
@@ -61,7 +65,7 @@ export async function maskLspText(value: string, source: string, admit: (uri: st
     }
     if (consumed !== 0 && !rendered) { out += value.slice(offset, start) + "[path]"; offset = start + consumed; }
     // Revisit unconsumed prose so a later independent path is also inspected.
-    paths.lastIndex = start + (consumed || Math.max(1, candidate.search(/\s/) < 0 ? candidate.length : candidate.search(/\s/))) + (quoted ? 1 : 0);
+    paths.lastIndex = start + (consumed || Math.max(1, candidate.search(/\s/) < 0 ? candidate.length : candidate.search(/\s/))) + (quoted && consumed === candidate.length ? 1 : 0);
   }
   return out + value.slice(offset);
 }

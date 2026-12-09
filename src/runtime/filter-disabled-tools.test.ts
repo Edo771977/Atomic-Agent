@@ -12,6 +12,7 @@ const ALL_OPEN: ToolGateConfig = {
   web: { search: { enabled: true } },
   vision: { enabled: true, providerAvailable: true },
   audio: { enabled: true },
+  lsp: { enabled: true },
   memory: {
     profile: { enabled: true },
     notes: { enabled: true },
@@ -358,4 +359,9 @@ describe("e-mail gate", () => {
     // Nothing else moves with it.
     expect(without.size).toBe(withInbox.size - 2);
   });
+});
+
+it("keeps LSP off by default and offers it only with explicit opt-in", () => {
+  expect(nameSet(filterToolDescriptorsByConfig(DEFAULT_TOOL_DESCRIPTORS, { ...ALL_OPEN, lsp: undefined })).has("os.code.lsp")).toBe(false);
+  expect(nameSet(filterToolDescriptorsByConfig(DEFAULT_TOOL_DESCRIPTORS, ALL_OPEN)).has("os.code.lsp")).toBe(true);
 });

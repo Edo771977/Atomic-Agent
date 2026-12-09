@@ -20,6 +20,8 @@ export interface IsolatedLspStart {
   readonly sessionId: string;
   readonly approvals: ApprovalGate;
   readonly signal: AbortSignal;
+  /** Live host scope/inventory admission, repeated after consent before spawn. */
+  readonly recheck?: () => void;
 }
 export interface IsolatedLspProcess {
   readonly child: ChildProcessWithoutNullStreams;
@@ -62,6 +64,7 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
   }, options.signal, true);
   checkSignal(options.signal);
   policyCheck();
+  options.recheck?.();
   if (realpathSync.native(namedBinary) !== binary || realpathSync.native(namedRoot) !== root ||
       identity(binary) !== binaryId || identity(root) !== rootId) throw new Error("LSP launch paths changed during approval.");
   const filtered = Object.fromEntries(Object.entries(buildCommandEnv(process.env)).filter(([name]) =>
