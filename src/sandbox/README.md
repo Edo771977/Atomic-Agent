@@ -109,3 +109,13 @@ setImmediate job. Pending probes yield the event loop; timeouts and uncertainty
 retain the lease. Native macOS census and Seatbelt evidence are not run on this host.
 
 The deferred private-cache sweep now awaits asynchronous ps/lsof/ps probes on macOS, each with a 5-second timeout and a 16 MiB byte ceiling. Exact observer exclusion, stable snapshots, stderr/nonzero refusal and conservative lease retention remain. Failed asynchronous sweeps are contained after runtime construction. Linux keeps its bounded /proc census and non-root native proof; no native macOS host is attested by mocked tests.
+
+
+Native Git/Fusion integration cases each run in a separate Vitest child process,
+with independent temporary fixtures and environment stubs. A late finally after
+a failed child timeout cannot reset the next case's HOME, XDG_CONFIG_HOME or Git
+configuration. Each child case has 45 seconds for cold inventory and attested
+launches; the command wrapper has 60 seconds to include setup/teardown, and the
+parent case has 75 seconds so command cleanup precedes its own timeout. All four
+native cases and their assertions still execute; child name filters select one
+case per process, not a quarantine or omission of the other cases.
