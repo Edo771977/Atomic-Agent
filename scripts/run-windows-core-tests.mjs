@@ -16,6 +16,9 @@ export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typ
 export const externalCriticalFiles = [
   'src/tools/os/office/xlsx-dependency-security.test.ts',
   'src/tools/os/office/xlsx-tool.test.ts',
+  'src/tools/app/app-format.test.ts',
+  'src/tools/app/app-reader.test.ts',
+  'src/tools/app/app-name-display.test.ts',
   // Night 7 path admission: native junctions and real 8.3 names.
   'src/sandbox/sandbox-cache-env.test.ts',
   'src/sandbox/sandbox-cache-mount-proof.test.ts',

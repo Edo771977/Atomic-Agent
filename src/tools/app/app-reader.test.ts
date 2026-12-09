@@ -88,6 +88,19 @@ it("refuses an out-of-scope symlink and accepts a linked store resolving inside 
   deps.stateDir = () => alias;
   expect((await createAppReader(deps).read(id, ctx)).app.id).toBe(id);
 });
+it.each(["app.json", "index.html"])("refuses a %s hard link into a protected directory before opening it, accepting an independent ordinary file", async file => {
+  const directory = save(id, "inert fixture page");
+  const secrets = join(state, "usage-history-write"); mkdirSync(secrets);
+  const target = join(directory, file), secret = join(secrets, file);
+  renameSync(target, secret); linkSync(secret, target);
+  deps.protectedInputs = () => [secrets];
+  vi.mocked(fileIO.open).mockClear();
+  await expect(createAppReader(deps).read(id, ctx)).rejects.toThrow("App read refused.");
+  expect(vi.mocked(fileIO.open).mock.calls.some(call => call[0] === target)).toBe(false);
+  expect(vi.mocked(deps.checkRead).mock.calls.some(call => call[1].path === target)).toBe(false);
+  rmSync(target); writeFileSync(target, readFileSync(secret));
+  expect((await createAppReader(deps).read(id, ctx)).html).toBe("inert fixture page");
+});
 
 it("cancels during a host decision or final masking and accepts a fresh ordinary call", async () => {
   save(); const control = new AbortController(); ctx.signal = control.signal;

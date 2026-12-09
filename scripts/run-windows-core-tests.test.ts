@@ -90,6 +90,12 @@ describe("Windows core gate scope", () => {
     }
   });
 
+  it("keeps night 9 local app guards as whole-file critical checks", () => {
+    for (const file of ["src/tools/app/app-format.test.ts", "src/tools/app/app-reader.test.ts", "src/tools/app/app-name-display.test.ts"]) {
+      expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
+      expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
+    }
+  });
   it("rejects quarantine of either a core or an additional regression", () => {
     expect(quarantinedGateFiles([
       { path: criticalFiles[0], status: "quarantined" },
