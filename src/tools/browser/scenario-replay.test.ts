@@ -183,7 +183,7 @@ it("bounds masking-only registrations and accepts fresh values after owned brows
 });
 
 it.each(["agent", "temp"] as const)("refuses automatic downloads from a replay click in %s and preserves fresh default browsing", async profile => {
-  // Chromium Linux cannot complete a download in a Unicode profile directory.
+  // Chromium Linux download events are unreliable in a Unicode profile directory.
   // Keep the project Unicode, but use an isolated ASCII profile with spaces.
   const profileRoot = mkdtempSync(join(tmpdir(), "scenario download profile "));
   await backend.shutdown(); backend = new PlaywrightBackend({ userDataDir: join(profileRoot, "browser"), profile, noSandbox: process.env.ATOMIC_AGENT_TEST_CHROME_NO_SANDBOX === "1", channel: "chrome", headless: true, launchTimeoutMs: 15000 }); deps.backend = backend;
