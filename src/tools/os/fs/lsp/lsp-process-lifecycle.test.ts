@@ -39,6 +39,14 @@ function start(extra: { signal?: AbortSignal; onApproval?: (request: ApprovalReq
     signal: extra.signal ?? new AbortController().signal });
 }
 const deny = () => mergePolicySources([{ status: { kind: "system", location: "fixture", state: "loaded" }, file: parsePolicyFile({ rules: [{ action: "shell", resource: "*", effect: "deny" }] }) }]);
+it("requires owner death supervision without a process exit listener per handle", async () => {
+  const before = process.listenerCount("exit");
+  const handle = await start();
+  try {
+    expect(vi.mocked(spawnAttestedCommand).mock.calls[0]![2]).toMatchObject({ killOnOwnerExit: true });
+    expect(process.listenerCount("exit")).toBe(before);
+  } finally { handle.stop(); }
+});
 it("requires an explicit binary decision even at level 5 and strips secrets/loader hooks", async () => {
   vi.stubEnv("OPENAI_API_KEY", "LSP_PRIVATE_KEY_SENTINEL"); vi.stubEnv("NODE_OPTIONS", "--require unsafe");
   vi.stubEnv("PYTHONPATH", "unsafe"); vi.stubEnv("LD_PRELOAD", "unsafe");

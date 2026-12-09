@@ -5,9 +5,11 @@ import { readProcessTable } from "./tool-process-identity.js";
 import { linuxRunnerHasChildren } from "./tool-runner-lifetime.js";
 import { writeToolRunnerRecord, type ToolRunnerRecord } from "./tool-runner-registry.js";
 import type { ToolRunnerPayload } from "./tool-runner.js";
+import { watchToolRunnerOwner } from "./tool-runner-owner.js";
 
 /** Internal entry. All launch configuration comes from the host, never model args. */
 export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
+  const unwatchOwner = payload.killOnOwnerExit ? watchToolRunnerOwner() : undefined;
   const windows = process.platform === "win32";
   // Source-mode loaders may already own a compiler helper. It is part of the
   // trusted runner, not a command descendant whose completion we must await.
@@ -61,6 +63,7 @@ export async function runToolRunner(payload: ToolRunnerPayload): Promise<void> {
     }
     process.exitCode = result;
   } finally {
+    unwatchOwner?.();
     // Windows' outer job owner removes records after the last member exits.
     if (!windows) for (const path of paths) { try { unlinkSync(path); } catch { /* stale records fail liveness */ } }
   }

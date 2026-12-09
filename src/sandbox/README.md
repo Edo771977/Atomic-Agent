@@ -7,6 +7,8 @@ Owns command jobs, output caps and process-tree cancellation. Preserve shell int
 
 Entry point: [command-runner.ts](command-runner.ts).
 
+The inert LSP lifecycle opts its attested Linux runner into a host-owned liveness pipe. [tool-runner-owner.ts](tool-runner-owner.ts) terminates the runner's private process group on EOF or pipe failure, including when its agent owner receives SIGKILL. The pipe is independent of command stdin and seccomp fd 3, never a tool argument or grant. Other command lifetimes retain their existing contract. This opt-in refuses on other platforms; Windows LSP still has no closed-network backend. Native Windows commands retain the existing Job Object boundary below.
+
 Linux runner cleanup also checks [kernel child lists](tool-runner-lifetime.ts) after a negative whole-process snapshot. It compares all runner threads' child lists around live-state reads so a fork/adoption during enumeration cannot authorize early cleanup. Changed or unavailable evidence retains the record and uses the existing cancellable poll; stable exited single-task children permit completion without waiting indefinitely for adopted zombies. Only exact initial compiler-child start identities are excluded. The deterministic [lifetime tests](tool-runner-lifetime.test.ts) and [exit/cleanup callbacks](tool-runner-entry.test.ts) use simulated I/O; the existing native Linux runner test remains the integration gate.
 
 A failed Linux process census during completion checks also retains attestation and retries at the next poll. Cleanup requires a subsequent verifiable negative view; a transient read failure does not replace the command's exit status. macOS retains its existing rejection on a failed process census.
