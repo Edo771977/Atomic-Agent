@@ -104,7 +104,8 @@ Linux non-root native orphan recovery is separate evidence. Windows has no
 new sandbox or production UID/census backend; its filesystem and alias tests
 exercise the required host test seams.
 
-The macOS census still uses bounded synchronous ps/lsof probes in the deferred
-setImmediate job. Asynchronous macOS spawning is deferred; runtime construction
-does not await this job, but a later event-loop stall remains possible. Native
-macOS census and Seatbelt evidence are not run on this host.
+The macOS census uses bounded asynchronous ps/lsof/ps probes in the deferred
+setImmediate job. Pending probes yield the event loop; timeouts and uncertainty
+retain the lease. Native macOS census and Seatbelt evidence are not run on this host.
+
+The deferred private-cache sweep now awaits asynchronous ps/lsof/ps probes on macOS, each with a 5-second timeout and a 16 MiB byte ceiling. Exact observer exclusion, stable snapshots, stderr/nonzero refusal and conservative lease retention remain. Failed asynchronous sweeps are contained after runtime construction. Linux keeps its bounded /proc census and non-root native proof; no native macOS host is attested by mocked tests.
