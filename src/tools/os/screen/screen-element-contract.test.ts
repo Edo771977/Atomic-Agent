@@ -42,3 +42,12 @@ it("truncates an ordinary long text value with a marker instead of dropping the 
   expect(parse({ ...element, value: "normal" })!.elements[0]!.value).toBe("normal");
   expect(parse({ ...element, role: "password" })!.elements[0]!.value).toBeUndefined();
 });
+
+it.each(["sk-proj-" + "Aa7b2cD9".repeat(14), "Bearer " + "a7B2c9D1".repeat(14), "API_KEY=" + "b3C8d1E7".repeat(14)])("omits an unmarked token value before any truncation: %s", value => {
+  const result = parse({ ...snapshot, elements: [{ ...element, role: "textbox", value }] });
+  expect(result).not.toBeNull(); expect(result!.elements[0]).not.toHaveProperty("value");
+});
+it("keeps ordinary long text with slashes, packages and URLs instead of treating it as a secret", () => {
+  const value = "ordinary a/b // 1/2 react/jsx-runtime https://example.test ".repeat(4);
+  expect(parse({ ...snapshot, elements: [{ ...element, role: "textbox", value }] })!.elements[0]!.value).toBe(value.slice(0, 77) + "...");
+});
