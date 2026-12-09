@@ -19,3 +19,37 @@ the agent's active environment credentials. A name keeps its masked text; if mar
 expansion exceeds the name bound, the whole name becomes `[redacted:screen-name]`
 rather than a cut marker or path. Values containing a detected secret remain omitted.
 Ordinary names, slash expressions, package names, URLs and unmatched quotes stay visible.
+
+
+## Inert Linux element backend (sw2 partial)
+
+`createLinuxScreenAdapter` is a host-only read-only AT-SPI adapter, disabled unless
+the caller passes `enabled: true`. It is not registered, does not change the runtime
+or global configuration, and leaves advertised capabilities false. Windows and
+Darwin return an explicit unsupported-backend error; the existing macOS tools remain
+separate. No input synthesis, scenario replay, screenshot or durable memory is added.
+
+An enabled capture requires a host-selected PID/window generation, same-UID native
+process start/inode/executable identity around consent and capture, and fresh human
+one-shot `screen_capture` consent at every approval level. A low smart reviewer cannot
+answer it. Known password-manager/keyring executables refuse; ordinary executable
+names are accepted. Returned names/values are untrusted and go through the shared
+snapshot contract, whole-field masking with agent environment secrets, sensitive
+value omission and the existing 80-character value projection.
+
+The fixed Python GI helper uses `/usr/bin/python3 -I`, an allow-listed display/bus
+environment without agent credentials, a 5-second process timeout and 64 KiB output
+ceiling. It reads only the selected app's window through AT-SPI, visits at most 2,000
+nodes, emits at most 200 elements and limits depth to 14. Password-role text is never
+read. Oversized names or unsupported controls are omitted whole; oversized/control values are omitted, never cut
+before masking. The result marks incomplete traversal. No action method is invoked.
+The API references are [Accessible](https://docs.gtk.org/atspi2/class.Accessible.html)
+and [Component extents](https://docs.gtk.org/atspi2/method.Component.get_extents.html).
+
+`fixtures/linux-atspi-recording.json` was recorded from our minimal GTK3 fixture in
+an isolated Xvfb/D-Bus session, not a user's desktop. Its credential-shaped strings
+are explicitly inert. Contract and failure tests replay that recording (simulated);
+separate native evidence runs the real helper against the own GTK application.
+No desktop data is scanned while disabled, and capture returns data only to its
+caller. Native process identity is not authentication against arbitrary same-account
+code replacing the host or accessibility service; output never grants action authority.
