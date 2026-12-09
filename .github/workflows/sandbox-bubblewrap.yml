@@ -62,6 +62,7 @@ jobs:
           sudo install -d -m 0700 -o "$(id -un)" "/run/$tag" "/run/lock/$tag"
           export PATH="$fixtures/bin:$PATH"
           export ATOMIC_AGENT_REQUIRE_BWRAP=1
+          export ATOMIC_AGENT_TEST_LATE_CLEANUP=1
           export ATOMIC_AGENT_TEST_RUNTIME_ROOTS="/run/$tag:/var/run/$tag:/run/lock/$tag"
           fixture_roots=()
           for root in "${system_roots[@]}"; do
@@ -87,7 +88,7 @@ jobs:
           args=(run --maxWorkers=1 src/sandbox/sandbox-cache-lifecycle.test.ts src/sandbox/sandbox-cache-mount-proof.test.ts src/sandbox/os-sandbox-seccomp.test.ts src/sandbox/os-sandbox-sockets.test.ts src/sandbox/seccomp-unix-block.test.ts src/sandbox/os-sandbox.test.ts src/sandbox/os-sandbox-runtime.test.ts src/sandbox/sandbox-git-integration.test.ts src/tools/os/shell/shell-sandbox.test.ts src/tools/verify/verify-cwd-sandbox.test.ts)
           runner=("$fixtures/bin/node")
           if [[ "$TEST_MODE" == root ]]; then
-            runner=(sudo -H env "PATH=$PATH" ATOMIC_AGENT_REQUIRE_BWRAP=1 ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1 "ATOMIC_AGENT_TEST_NIX_STORE=$ATOMIC_AGENT_TEST_NIX_STORE" "ATOMIC_AGENT_TEST_RUNTIME_ROOTS=$ATOMIC_AGENT_TEST_RUNTIME_ROOTS" "ATOMIC_AGENT_TEST_SYSTEM_ROOTS=$ATOMIC_AGENT_TEST_SYSTEM_ROOTS" "ATOMIC_AGENT_TEST_PRIVATE_FILES=$ATOMIC_AGENT_TEST_PRIVATE_FILES" "ATOMIC_AGENT_TEST_NESTED_MOUNT=$ATOMIC_AGENT_TEST_NESTED_MOUNT" "ATOMIC_AGENT_SANDBOX_TOOLCHAINS=$ATOMIC_AGENT_SANDBOX_TOOLCHAINS" "$fixtures/bin/node")
+            runner=(sudo -H env "PATH=$PATH" ATOMIC_AGENT_REQUIRE_BWRAP=1 ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1 ATOMIC_AGENT_TEST_LATE_CLEANUP=1 "ATOMIC_AGENT_TEST_NIX_STORE=$ATOMIC_AGENT_TEST_NIX_STORE" "ATOMIC_AGENT_TEST_RUNTIME_ROOTS=$ATOMIC_AGENT_TEST_RUNTIME_ROOTS" "ATOMIC_AGENT_TEST_SYSTEM_ROOTS=$ATOMIC_AGENT_TEST_SYSTEM_ROOTS" "ATOMIC_AGENT_TEST_PRIVATE_FILES=$ATOMIC_AGENT_TEST_PRIVATE_FILES" "ATOMIC_AGENT_TEST_NESTED_MOUNT=$ATOMIC_AGENT_TEST_NESTED_MOUNT" "ATOMIC_AGENT_SANDBOX_TOOLCHAINS=$ATOMIC_AGENT_SANDBOX_TOOLCHAINS" "$fixtures/bin/node")
           fi
           # Report asynchronous cold inventory and the subsequent live checks.
           "${runner[@]}" --import tsx --input-type=module - <<'JS'

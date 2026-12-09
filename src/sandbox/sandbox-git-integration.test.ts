@@ -52,6 +52,13 @@ it.skipIf(!realBubblewrap)("Git and Fusion keep working inside Bubblewrap with l
     const snapshot = await preparePrivateGitSnapshot({ source: repo, head, seed: join(root, "snapshot.git") });
     expect(snapshot.commit).toBe(head);
     expect(snapshot.trackedPaths).toContain("track.txt");
+    // Diagnostic branch only: reproduce a late finally after Vitest's timeout.
+    // Wait for the next fixture's HOME rather than relying on a delay length.
+    if (process.env.ATOMIC_AGENT_TEST_LATE_CLEANUP === "1") await new Promise<void>(resolve => {
+      const interval = setInterval(() => {
+        if (process.env.HOME?.includes("atomic-git-global-")) { clearInterval(interval); resolve(); }
+      }, 10);
+    });
   } finally {
     vi.unstubAllEnvs();
     await rm(root, { recursive: true, force: true });
