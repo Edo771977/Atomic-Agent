@@ -4,13 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createPrivateCache } from "./sandbox-private-cache.js";
+import * as sweepModule from "./sandbox-cache-scavenger.js";
 import { scavengePrivateCaches, PRIVATE_CACHE_MIN_AGE, type CacheSweepHost } from "./sandbox-cache-scavenger.js";
 let root: string, host: CacheSweepHost;
 beforeEach(() => {
   root = realpathSync.native(mkdtempSync(join(tmpdir(), "cache sweep città "))); vi.stubEnv("TMPDIR", root); vi.stubEnv("TEMP", root); vi.stubEnv("TMP", root);
-  host = { uid: () => Number(lstatSync(root).uid), now: () => Date.now() + PRIVATE_CACHE_MIN_AGE + 10000, usage: () => ({ pids: new Set(), references: [] }) };
+  host = { uid: () => Number(lstatSync(root).uid), now: () => Date.now() + PRIVATE_CACHE_MIN_AGE + 10000, usage: () => ({ pids: new Set(), references: [] }), creatorAlive: () => false };
 });
-afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); rmSync(root, { recursive: true, force: true }); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); rmSync(root, { recursive: true, force: true }); });
 it("removes a verified old orphan and accepts a normal fresh lease without removing it", () => {
   const orphan = createPrivateCache(); writeFileSync(join(orphan.path, "inert"), "normal data");
   expect(scavengePrivateCaches(root, host)).toEqual({ removed: 1, retained: 0 }); expect(existsSync(orphan.path)).toBe(false);
@@ -55,9 +56,34 @@ it.skipIf(process.platform !== "win32")("recovers an ordinary owned lease throug
   const short = execFileSync("cscript.exe", ["//Nologo", script, root], { encoding: "utf8", windowsHide: true }).trim(); expect(short).toContain("~");
   vi.stubEnv("TEMP", short); createPrivateCache(); expect(scavengePrivateCaches(short, host).removed).toBe(1);
 });
-it.skipIf(process.platform !== "linux")("reclaims a native non-root terminated creator using the real process census", () => {
+it.skipIf(process.platform !== "linux" || process.getuid?.() === 0)("reclaims a native non-root terminated creator using the real process census", () => {
   const module = new URL("./sandbox-private-cache.ts", import.meta.url).href;
   const output = execFileSync(process.execPath, ["--import", import.meta.resolve("tsx"), "--input-type=module", "-e", `import {createPrivateCache} from ${JSON.stringify(module)};console.log(JSON.stringify(createPrivateCache()))`], { encoding: "utf8", env: { ...process.env, TMPDIR: root } });
   const lease = JSON.parse(output.trim()) as { path: string };
   const result = scavengePrivateCaches(root, { ...host, usage: undefined }); expect(result.removed).toBe(1); expect(existsSync(lease.path)).toBe(false);
+});
+
+it.each(["recent", "metadata missing", "creator alive", "creator unknown"])("does not start a census for a sole %s lease", kind => {
+  const lease = createPrivateCache(), usage = vi.fn(() => ({ pids: new Set<number>(), references: [] })); host.usage = usage;
+  if (kind === "recent") host.now = () => Date.now();
+  if (kind === "metadata missing") unlinkSync(join(lease.path, ".lease.json"));
+  if (kind === "creator alive") host.creatorAlive = undefined; // real process.kill(pid, 0), current creator is alive
+  if (kind === "creator unknown") host.creatorAlive = () => { throw Error("unavailable creator identity"); };
+  expect(scavengePrivateCaches(root, host).removed).toBe(0); expect(usage).not.toHaveBeenCalled(); expect(existsSync(lease.path)).toBe(true);
+});
+it("only ESRCH is a dead creator; EPERM retains the lease without a census", () => {
+  const lease = createPrivateCache(), usage = vi.fn(() => ({ pids: new Set<number>(), references: [] })); host.usage = usage; host.creatorAlive = undefined;
+  const kill = vi.spyOn(process, "kill").mockImplementation(() => { throw Object.assign(Error("unavailable"), { code: "EPERM" }); });
+  expect(scavengePrivateCaches(root, host).removed).toBe(0); expect(usage).not.toHaveBeenCalled(); expect(existsSync(lease.path)).toBe(true);
+  expect(kill).toHaveBeenCalledWith(process.pid, 0);
+  kill.mockImplementation(() => { throw Object.assign(Error("gone"), { code: "ESRCH" }); });
+  expect(scavengePrivateCaches(root, host).removed).toBe(1); expect(usage).toHaveBeenCalledTimes(1);
+});
+it("defers the sweep until after the runtime result can be observed", async () => {
+  vi.useFakeTimers();
+  const schedule = Reflect.get(sweepModule, "schedulePrivateCacheSweep") as (run: () => unknown) => void;
+  expect(typeof schedule).toBe("function"); const sweep = vi.fn(() => { throw Error("injected census failure"); });
+  const runtime = await Promise.resolve().then(() => { schedule(sweep); return { ready: true }; });
+  expect(runtime.ready).toBe(true); expect(sweep).not.toHaveBeenCalled();
+  await vi.runAllTimersAsync(); expect(sweep).toHaveBeenCalledTimes(1);
 });

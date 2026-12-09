@@ -1,4 +1,4 @@
-import { scavengePrivateCaches } from "../sandbox/sandbox-cache-scavenger.js";
+import { schedulePrivateCacheSweep } from "../sandbox/sandbox-cache-scavenger.js";
 import { createMentionFileIndex } from "../mentions/file-index.js";
 import { createRuntimeMentionInput, runtimeMentionPalette } from "./composition/runtime-mentions.js";
 import { resolveVisionRunLocalOnly } from "./vision-local-only.js";
@@ -160,7 +160,6 @@ export async function createAgentRuntime(
   options: CreateAgentRuntimeOptions,
 ): Promise<AgentRuntime> {
   const config = getConfig();
-  if (process.platform === "darwin") scavengePrivateCaches();
   const sandboxWarmup = readOsSandboxSettings().mode === "workspace" ? warmLinuxSystemInventory() : undefined;
   // Before anything can make a request: Node's global `fetch` applies a
   // 300 s deadline of its own under every AbortSignal this codebase
@@ -1568,5 +1567,6 @@ export async function createAgentRuntime(
   // is still starting).
   scheduler?.start();
 
+  if (process.platform === "darwin") schedulePrivateCacheSweep();
   return runtime;
 }

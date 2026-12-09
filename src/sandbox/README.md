@@ -62,10 +62,16 @@ The #1827 third-slice [mount proofs](sandbox-cache-mount-proof.test.ts) audit th
 
 New leases carry owner-only schema-v1 .lease.json metadata bound to their
 canonical path, dev/ino, creator PID, UID and creation time. Darwin runtime
-startup invokes [the scavenger](sandbox-cache-scavenger.ts). It considers only
+startup schedules [the scavenger](sandbox-cache-scavenger.ts) with an unrefed
+setImmediate immediately before returning the fully constructed runtime, never
+blocking its construction on the process census. It considers only
 immediate own-prefix directories under the canonical OS temp root, owned by
 the current UID, at least 24 hours old. Old leases without verified metadata,
-unknown owners and unsupported process inventories remain on disk.
+unknown owners and unsupported process inventories remain on disk. Ownership,
+bounded valid metadata, age and creator liveness (process.kill(pid, 0)) are
+checked first. Only ESRCH proves the creator absent; EPERM/unknown retains it.
+The expensive census runs only when at least one candidate survives these
+filters, so a recent, unmarked or live-owner lease never starts it alone.
 
 The host census is conservative: a live creator PID or any process reference
 to the lease retains it. Linux checks same-UID environments, argv, cwd and open
@@ -79,13 +85,13 @@ such code. In particular the existing Darwin double-fork/setsid limitation is
 not claimed solved by the scavenger.
 
 Before removal the normal lstat/dev/ino/realpath cleanup runs again. No symlink
-is followed outside the lease, and directory chmod remains descriptor-bound;
-file/hard-link modes are unchanged. Explicit GOMODCACHE, CARGO_HOME and .npmrc
+is followed outside the lease. Permissions are never repaired; EACCES/EPERM
+retains the lease, and directory/file/hard-link modes are unchanged. Explicit GOMODCACHE, CARGO_HOME and .npmrc
 are neither inventoried as deletion targets nor modified. Recovery is bounded
 to 2,000 candidate directories and a bounded host process inventory, with no
-timer, broker, new grant or MCP integration.
+periodic timer, broker, new grant or MCP integration.
 
-Native Seatbelt on macOS: **non eseguita** (no macOS host available). Deterministic
+Native Seatbelt on macOS: **not run** (no macOS host available). Deterministic
 Darwin protocol checks do not attest Seatbelt or macOS process completeness.
 Linux non-root native orphan recovery is separate evidence. Windows has no
 new sandbox or production UID/census backend; its filesystem and alias tests
