@@ -99,3 +99,9 @@ describe("Windows core gate scope", () => {
     ])).toEqual([criticalFiles[0], supplementalFiles[0]]);
   });
 });
+
+it("keeps app mutation security regressions whole-file critical", () => {
+  const file = "src/tools/app/app-writer.test.ts";
+  expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
+  expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
+});

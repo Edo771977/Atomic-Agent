@@ -1,0 +1,196 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import * as fs from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ApprovalGate, type ApprovalRequest } from "../../approval/approval-gate.js";
+import type { ToolContext } from "../tool-registry.js";
+import { trashPaths } from "../os/fs/fs-trash.js";
+import { APP_MAX_BYTES } from "./app-format.js";
+import { createAppWriter, APP_VERSIONS_MAX, type AppWriteDependencies } from "./app-writer.js";
+
+vi.mock("node:fs", async original => {
+  const actual = await original<typeof import("node:fs")>();
+  return { ...actual, renameSync: vi.fn(actual.renameSync), writeFileSync: vi.fn(actual.writeFileSync), fsyncSync: vi.fn(actual.fsyncSync) };
+});
+vi.mock("../os/fs/fs-trash.js", () => ({ trashPaths: vi.fn() }));
+let root: string, state: string, ctx: ToolContext, deps: AppWriteDependencies, gate: ApprovalGate;
+let decide: (request: ApprovalRequest) => Promise<{ approved: boolean }>;
+const setHandler = (handler: typeof decide) => { decide = handler; };
+const id = "normal-app", page = "<html>città a/b // 1/2 react/jsx-runtime https://example.test</html>";
+const directory = () => join(state, "apps", id);
+const html = () => fs.readFileSync(join(directory(), "index.html"), "utf8");
+const manifest = () => JSON.parse(fs.readFileSync(join(directory(), "app.json"), "utf8"));
+const removeAlias = (path: string) => process.platform === "win32" ? fs.rmdirSync(path) : fs.unlinkSync(path);
+beforeEach(() => {
+  vi.clearAllMocks();
+  root = fs.realpathSync.native(fs.mkdtempSync(join(tmpdir(), "apps write città ")));
+  state = join(root, "project with spaces", "nested", "state"); fs.mkdirSync(state, { recursive: true });
+  ctx = { workingDir: join(root, "project with spaces"), sessionId: "app-write", stepIndex: 0, signal: new AbortController().signal };
+  decide = async () => ({ approved: true });
+  gate = new ApprovalGate({ level: 1, emit: request => { void decide(request).then(decision => gate.resolve({ approvalId: request.approvalId, ...decision })); } });
+  deps = { stateDir: () => state, memoryEnabled: () => true, readRoots: () => [ctx.workingDir], protectedInputs: () => [],
+    checkRead: vi.fn(async () => null), approval: { approvals: gate, approvalRequired: true } };
+  vi.mocked(trashPaths).mockImplementation(async paths => { fs.renameSync(paths[0]!, join(root, "recycled")); return { ok: true }; });
+});
+it("keeps every target canonical and rejects a changed internal alias after approval", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", page, ctx);
+  fs.renameSync(directory(), directory() + "-original");
+  fs.symlinkSync(directory() + "-original", directory(), process.platform === "win32" ? "junction" : "dir");
+  setHandler(async request => { expect(request.targetPaths).toContain(join(directory() + "-original", "index.html")); return { approved: true }; });
+  await writer.update(id, "Normal", "canonical", ctx); expect(html()).toBe("canonical");
+  setHandler(async () => { removeAlias(directory()); fs.mkdirSync(directory()); return { approved: true }; });
+  await expect(writer.update(id, "Normal", "changed alias", ctx)).rejects.toThrow();
+  expect(fs.readFileSync(join(directory() + "-original", "index.html"), "utf8")).toBe("canonical");
+});
+it("keeps revision timestamps strictly increasing for same-size writes in the same millisecond", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(1796000000000);
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "aaa", ctx); const first = manifest().updatedAt;
+  await writer.update(id, "Normal", "bbb", ctx); expect(manifest().updatedAt > first).toBe(true);
+});
+it("does not consume an unrelated filesystem turn grant and requires the canonical app decision", async () => {
+  gate.turnWrites.begin(ctx.sessionId, ctx.workingDir, ctx.signal);
+  expect(gate.turnWrites.grant({ sessionId: ctx.sessionId, tool: "os.fs.write", category: "fs_write_workspace", workdir: ctx.workingDir, targetPaths: [join(state, "ordinary.txt")] })).toBe(true);
+  const requests: ApprovalRequest[] = []; setHandler(async request => { requests.push(request); return { approved: true }; });
+  await createAppWriter(deps).create(id, "Normal", page, ctx); expect(requests).toHaveLength(1);
+  expect(requests[0]!.canTurn).not.toBe(true); expect(requests[0]!.targetPaths).toContain(join(directory(), "index.html"));
+});
+it("refuses an escaped apps root even inside read scope and accepts an ordinary store", async () => {
+  const outside = join(root, "project with spaces", "outside"); fs.mkdirSync(outside);
+  fs.symlinkSync(outside, join(state, "apps"), process.platform === "win32" ? "junction" : "dir");
+  await expect(createAppWriter(deps).create(id, "Normal", page, ctx)).rejects.toThrow(); expect(fs.readdirSync(outside)).toEqual([]);
+  removeAlias(join(state, "apps")); await createAppWriter(deps).create(id, "Normal", page, ctx); expect(html()).toBe(page);
+});
+it("refuses a protected future page before creating its app and accepts the independent ordinary app", async () => {
+  deps.protectedInputs = () => [join(directory(), "index.html")];
+  await expect(createAppWriter(deps).create(id, "Normal", page, ctx)).rejects.toThrow(); expect(fs.existsSync(directory())).toBe(false);
+  await createAppWriter(deps).create("ordinary", "Normal", page, ctx); expect(fs.existsSync(join(state, "apps", "ordinary"))).toBe(true);
+});
+it("refuses unknown children and linked versions without recycling or replacing them", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", page, ctx);
+  fs.writeFileSync(join(directory(), "extra"), "protected");
+  await expect(writer.delete(id, ctx)).rejects.toThrow(); fs.unlinkSync(join(directory(), "extra"));
+  const changed = await writer.update(id, "Normal", "new", ctx);
+  const version = join(directory(), "versions", changed.previousVersion + ".json"); fs.linkSync(version, join(root, "linked-version"));
+  await expect(writer.restore(id, changed.previousVersion, ctx)).rejects.toThrow(); expect(html()).toBe("new");
+  fs.unlinkSync(join(root, "linked-version")); await writer.restore(id, changed.previousVersion, ctx); expect(html()).toBe(page);
+});
+it("keeps the complete old page visible until fsync and rename and cancels before publication", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", page, ctx);
+  const actual = await vi.importActual<typeof import("node:fs")>("node:fs");
+  vi.mocked(fs.fsyncSync).mockImplementationOnce(fd => { expect(html()).toBe(page); actual.fsyncSync(fd); deps.memoryEnabled = () => false; });
+  await expect(writer.update(id, "Normal", "new", ctx)).rejects.toThrow(); expect(html()).toBe(page);
+  deps.memoryEnabled = () => true; await writer.update(id, "Normal", "normal", ctx); expect(html()).toBe("normal");
+});
+it("refuses remote UNC input before native resolution and supports the ordinary local path", async () => {
+  deps.stateDir = () => "\\\\untrusted.invalid\\share";
+  const native = vi.spyOn(fs.realpathSync, "native").mockImplementation(() => { throw Error("No network lookup"); });
+  await expect(createAppWriter(deps).create(id, "Normal", page, ctx)).rejects.toThrow(); expect(native).not.toHaveBeenCalled();
+  native.mockRestore(); deps.stateDir = () => state; await createAppWriter(deps).create(id, "Normal", page, ctx); expect(html()).toBe(page);
+});
+it.skipIf(process.platform !== "win32")("writes through a real non-C drive and native 8.3 state spelling", async () => {
+  const drive = ["R:", "S:", "T:", "U:", "V:", "W:"].find(name => !fs.existsSync(name + "\\")); expect(drive).toBeDefined();
+  execFileSync("subst", [drive!, root]);
+  try { deps.stateDir = () => drive! + "\\project with spaces\\nested\\state"; await createAppWriter(deps).create(id, "Normal", page, ctx); expect(html()).toBe(page); }
+  finally { execFileSync("subst", [drive!, "/d"]); }
+  const script = join(root, "short-path.vbs"); fs.writeFileSync(script, 'WScript.Echo CreateObject("Scripting.FileSystemObject").GetFolder(WScript.Arguments(0)).ShortPath');
+  const short = execFileSync("cscript.exe", ["//Nologo", script, state], { encoding: "utf8", windowsHide: true }).trim(); expect(short).toContain("~");
+  deps.stateDir = () => short; await createAppWriter(deps).update(id, "Normal", "8.3", ctx); expect(html()).toBe("8.3");
+});
+afterEach(() => { vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force: true }); });
+
+it("accepts normal create, update, approved restore and recycle, keeping HTML inert", async () => {
+  const writer = createAppWriter(deps), requests: string[] = [];
+  setHandler(async request => { requests.push(request.tool); return { approved: true }; });
+  await writer.create(id, "Città 普通", page, ctx); expect(html()).toBe(page);
+  const changed = await writer.update(id, "Città nuova", "<script>globalThis.APP_WRITE_EXECUTED=true</script>", ctx);
+  expect(manifest().bytes).toBe(Buffer.byteLength(html()));
+  await writer.restore(id, changed.previousVersion!, ctx); expect(html()).toBe(page);
+  expect((globalThis as Record<string, unknown>).APP_WRITE_EXECUTED).toBeUndefined();
+  await writer.delete(id, ctx); expect(fs.existsSync(directory())).toBe(false);
+  expect(fs.readFileSync(join(root, "recycled", "index.html"), "utf8")).toBe(page);
+  expect(requests).toEqual(["app.create", "app.update", "app.restore", "app.delete"]);
+  expect(fs.fsyncSync).toHaveBeenCalled();
+});
+it.each(["disabled", "incognito", "unknown", "cancelled"])("does no store lookup when %s and accepts an ordinary enabled create", async mode => {
+  deps.stateDir = vi.fn(() => state);
+  if (mode === "disabled") deps.memoryEnabled = () => false;
+  if (mode === "unknown") deps.memoryEnabled = () => { throw Error("private"); };
+  if (mode === "incognito") ctx.incognito = true;
+  if (mode === "cancelled") ctx.signal = AbortSignal.abort();
+  await expect(createAppWriter(deps).create(id, "Normal", page, ctx)).rejects.toThrow();
+  expect(deps.stateDir).not.toHaveBeenCalled(); expect(fs.existsSync(join(state, "apps"))).toBe(false);
+  deps.memoryEnabled = () => true; ctx.incognito = false; ctx.signal = new AbortController().signal;
+  await createAppWriter(deps).create(id, "Normal", page, ctx); expect(html()).toBe(page);
+});
+it.each(["create", "update", "restore", "delete"] as const)("keeps the store unchanged after a denied %s", async action => {
+  const writer = createAppWriter(deps); let previous = "";
+  if (action !== "create") { await writer.create(id, "Normal", page, ctx); previous = (await writer.update(id, "Normal", "updated", ctx)).previousVersion!; }
+  setHandler(async () => ({ approved: false }));
+  const before = fs.existsSync(directory()) ? html() : undefined;
+  const run = action === "create" ? writer.create(id, "Normal", page, ctx) : action === "update" ? writer.update(id, "Normal", "denied", ctx) : action === "restore" ? writer.restore(id, previous, ctx) : writer.delete(id, ctx);
+  await expect(run).rejects.toThrow();
+  expect(fs.existsSync(directory()) ? html() : undefined).toBe(before); expect(trashPaths).not.toHaveBeenCalled();
+});
+it("serializes concurrent writers across independent factories with no mixed or partial page", async () => {
+  await createAppWriter(deps).create(id, "Normal", page, ctx);
+  const results = await Promise.allSettled([createAppWriter(deps).update(id, "A", "A".repeat(20000), ctx), createAppWriter(deps).update(id, "B", "B".repeat(30000), ctx)]);
+  expect(results.some(result => result.status === "fulfilled")).toBe(true);
+  expect(["A".repeat(20000), "B".repeat(30000)]).toContain(html()); expect(manifest().bytes).toBe(Buffer.byteLength(html()));
+});
+it.each(["rename", "manifest-rename", "full-disk"])("preserves the previous revision on %s and accepts a subsequent update", async failure => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", page, ctx);
+  const actual = await vi.importActual<typeof import("node:fs")>("node:fs");
+  const originalRename = actual.renameSync, originalWrite = actual.writeFileSync;
+  if (failure === "full-disk") vi.mocked(fs.writeFileSync).mockImplementationOnce(() => { throw Object.assign(Error("full"), { code: "ENOSPC" }); });
+  else vi.mocked(fs.renameSync).mockImplementation((from, to) => {
+    if (String(to).endsWith(failure === "rename" ? "index.html" : "app.json")) { vi.mocked(fs.renameSync).mockImplementation(originalRename); throw Error("rename failed"); }
+    return originalRename(from, to);
+  });
+  await expect(writer.update(id, "Changed", "new page", ctx)).rejects.toThrow();
+  expect(html()).toBe(page); expect(manifest().bytes).toBe(Buffer.byteLength(page));
+  expect(fs.readdirSync(directory()).filter(name => name.startsWith(".app-"))).toEqual([]);
+  vi.mocked(fs.writeFileSync).mockImplementation(originalWrite);
+  await writer.update(id, "Normal", "normal again", ctx); expect(html()).toBe("normal again");
+});
+it("cancels during approval without publishing and accepts the next ordinary call", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", page, ctx);
+  const abort = new AbortController(); ctx.signal = abort.signal;
+  setHandler(async () => { abort.abort(); return { approved: true }; });
+  await expect(writer.delete(id, ctx)).rejects.toThrow(); expect(html()).toBe(page); expect(trashPaths).not.toHaveBeenCalled();
+  ctx.signal = new AbortController().signal; setHandler(async () => ({ approved: true }));
+  await writer.delete(id, ctx); expect(fs.existsSync(directory())).toBe(false);
+});
+it("never falls back to permanent deletion when recycling fails or is interrupted", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", page, ctx);
+  vi.mocked(trashPaths).mockResolvedValueOnce({ ok: false, index: 0, message: "unavailable" });
+  await expect(writer.delete(id, ctx)).rejects.toThrow(); expect(html()).toBe(page);
+  await writer.delete(id, ctx); expect(fs.existsSync(directory())).toBe(false);
+});
+it("bounds retained versions and refuses oversized content before approval or store creation", async () => {
+  const writer = createAppWriter(deps), approve = vi.fn(async () => ({ approved: true })); setHandler(approve);
+  await expect(writer.create(id, "Normal", "x".repeat(APP_MAX_BYTES + 1), ctx)).rejects.toThrow();
+  expect(approve).not.toHaveBeenCalled(); expect(fs.existsSync(join(state, "apps"))).toBe(false);
+  await writer.create(id, "Normal", page, ctx);
+  for (let n = 0; n < APP_VERSIONS_MAX + 3; n++) await writer.update(id, "Normal", String(n), ctx);
+  expect(fs.readdirSync(join(directory(), "versions"))).toHaveLength(APP_VERSIONS_MAX);
+});
+it.each(["scope", "input", "hardlink", "secret", "read-check"])("refuses %s before mutation and accepts another normal app", async kind => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", page, ctx);
+  if (kind === "scope") deps.readRoots = () => [join(root, "outside")];
+  if (kind === "input") deps.protectedInputs = () => [directory()];
+  if (kind === "hardlink") fs.linkSync(join(directory(), "index.html"), join(root, "alias"));
+  if (kind === "secret") { fs.mkdirSync(join(state, "usage-history-write")); deps.protectedInputs = () => [join(state, "usage-history-write")]; fs.linkSync(join(directory(), "index.html"), join(state, "usage-history-write", "secret")); }
+  if (kind === "read-check") deps.checkRead = async () => ({} as never);
+  await expect(writer.update(id, "Normal", "forbidden", ctx)).rejects.toThrow(); expect(html()).toBe(page);
+  deps.readRoots = () => [ctx.workingDir]; deps.protectedInputs = () => []; deps.checkRead = async () => null;
+  await writer.create("another-app", "Normal", page, ctx); expect(fs.existsSync(join(state, "apps", "another-app"))).toBe(true);
+});
+it("rejects a directory redirected outside apps during approval and accepts an internal directory alias", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", page, ctx);
+  const outside = join(root, "outside"); fs.mkdirSync(outside); fs.writeFileSync(join(outside, "index.html"), "outside");
+  setHandler(async () => { fs.renameSync(directory(), directory() + "-original"); fs.symlinkSync(outside, directory(), process.platform === "win32" ? "junction" : "dir"); return { approved: true }; });
+  await expect(writer.update(id, "Normal", "escape", ctx)).rejects.toThrow(); expect(fs.readFileSync(join(outside, "index.html"), "utf8")).toBe("outside");
+  removeAlias(directory()); fs.symlinkSync(directory() + "-original", directory(), process.platform === "win32" ? "junction" : "dir");
+  setHandler(async () => ({ approved: true })); await writer.update(id, "Normal", "inside", ctx); expect(html()).toBe("inside");
+});
