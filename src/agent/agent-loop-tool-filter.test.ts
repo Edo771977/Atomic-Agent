@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { RunTurnOptions } from "./agent-contract.js";
 import { AgentLoop, type AgentLoopEvent } from "./agent-loop.js";
 import type { CompletionResult } from "../llm/llama-server-client.js";
 import type { LlmStreamParams } from "./step-executor.js";
@@ -38,7 +39,7 @@ describe("worker tool-filter dispatch authorization", () => {
     rmSync(workingDir, { recursive: true, force: true });
   });
 
-  async function run(first: CompletionResult, grammar = false, toolFilter = isWorkerVisibleTool, over: Partial<ConstructorParameters<typeof AgentLoop>[0]> = {}) {
+  async function run(first: CompletionResult, grammar = false, toolFilter = isWorkerVisibleTool, over: Partial<ConstructorParameters<typeof AgentLoop>[0]> = {}, turn: Partial<RunTurnOptions> = {}) {
     const registry = new ToolRegistry();
     registry.register(replyTool);
     registry.register(finishTool);
@@ -48,7 +49,7 @@ describe("worker tool-filter dispatch authorization", () => {
     const forbidden = vi.fn(async () => ({ tool: "tasks.schedule", status: "ok" as const, summary: "scheduled", details: {}, truncated: false }));
     registry.register({ name: "tasks.schedule", description: "schedule", readonly: false, run: forbidden });
     const invoked: string[] = [];
-    for (const name of ["os.fs.write", "os.fs.read", "fusion.delegate"]) {
+    for (const name of ["os.fs.write", "os.fs.read", "fusion.delegate", "os.code.lsp"]) {
       registry.register({ name, description: name, readonly: name === "os.fs.read", run: async () => {
         invoked.push(name);
         return { tool: name, status: "ok", summary: name, details: {}, truncated: false };
@@ -72,13 +73,24 @@ describe("worker tool-filter dispatch authorization", () => {
     const worker = createFusionWorkerSession({ workingDir, meta: { parentSessionId: "s-parent", taskId: "review" } });
     const outcome = await loop.runTurn(worker, {
       userMessage: "Review only.", maxSteps: 3, ephemeral: true,
-      toolRole: WORKER_TOOL_ROLE, toolFilter, signal: new AbortController().signal,
+      toolRole: WORKER_TOOL_ROLE, toolFilter, signal: new AbortController().signal, ...turn,
     });
     const executed = events.flatMap(event =>
       event.type === "llm_event" && event.event.type === "tool_call_executed" ? [event.event.result] : [],
     );
     return { outcome, requests, executed, forbidden, invoked, events };
   }
+
+  it.each([
+    { label: "Fusion worker", filter: isWorkerVisibleTool, turn: {} },
+    { label: "runtime continuation", filter: (_name: string) => true, turn: { userMessageOrigin: "runtime" as const } },
+    { label: "restrictive headless allowlist", filter: (name: string) => name === "reply", turn: {} },
+  ])("refuses LSP from $label before its inert sink", async ({ filter, turn }) => {
+    const { invoked, requests, executed } = await run(completion('[{"tool":"os.code.lsp","args":{"action":"definition","uri":"file:///inert.ts","languageId":"typescript","line":0,"character":0}}]'), false, filter, {}, turn);
+    expect(invoked).toEqual([]);
+    expect(executed[0]).toMatchObject({ tool: "os.code.lsp", status: "error", details: { tool_filter: true } });
+    expect(requests[0]!.tools?.some(t => (t as { function?: { name?: string } }).function?.name === "os__code__lsp")).not.toBe(true);
+  });
 
   it.each(["native", "text", "reasoning", "grammar"] as const)("refuses excluded memory writes recovered from %s", async mode => {
     const args = { content: "Worker content must never become durable memory." };

@@ -123,6 +123,7 @@ const TOOL_RESOURCE_CLASS: Record<string, ResourceClass> = {
 
   // os.code.* — structural search (read) and rewrite (fs write funnel)
   "os.code.search": "pure_read",
+  "os.code.lsp": "approval_gated",
   "os.code.rewrite": "approval_gated",
 
   // os.git.* — read-only shell-outs

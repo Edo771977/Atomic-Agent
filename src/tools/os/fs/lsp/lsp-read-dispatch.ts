@@ -16,7 +16,7 @@ type Range = { start: { line: number; character: number }; end: { line: number; 
 type Hit = { uri: string; range: Range; name?: string };
 type Diagnostic = { range: Range; severity?: number; message: string };
 export type LspReadAnswer = ({ kind: "hits"; hits: Hit[] } | { kind: "hover"; text: string | null } |
-  { kind: "diagnostics"; diagnostics: Diagnostic[] }) & { truncated?: true };
+  { kind: "diagnostics"; diagnostics: Diagnostic[] } | { kind: "definition"; result: null }) & { truncated?: true };
 export interface LspReadTransport {
   /** Synchronization is a server notification; never a filesystem write. */
   sync(path: string, languageId: string, text: string): void;
@@ -164,6 +164,7 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
       answer = await request(method, params);
     } catch { cancel(ctx); throw new Error("LSP read request failed."); }
     cancel(ctx);
+    if (action === "definition" && answer === null) return { kind: "definition", result: null };
     const textBudget = createLspTextBudget();
     let truncated = false, remaining = MAX_OUTPUT_BYTES - 128;
     const flags = () => truncated ? { truncated: true as const } : {};

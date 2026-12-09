@@ -33,3 +33,19 @@ The complete JSON answer stays within 64 KiB of UTF-8, including structure and t
 Pull diagnostics use `textDocument/diagnostic` and require server support; no new notification cache, consumer or tool registration is installed. The existing JSON-RPC frame ceiling remains 32 MiB. The dispatcher settles cancellation immediately even when an embedder ignores its signal; a transport backed by the JSON-RPC connection sends `$/cancelRequest` for that exact ID. Late responses are discarded, pending timers/abort listeners are removed on every settlement, and the connection remains usable. Each dispatcher request has an independent 20-second ceiling. Startup/OS cancellation remains owned by the lifecycle; registration/schema/worker policy remain slice 4.
 
 Text lookup recognizes file URIs after non-word delimiters, including URI-bearing Markdown and nested prefixes. Non-web scheme:// tokens are masked without filesystem/network lookup; ordinary HTTP(S) prose remains unchanged. ENAMETOOLONG is a missing candidate, so shorter endings are still tried. An open parenthesis before a token retains its closing Markdown delimiter. Per field, text lookup inspects at most 64 candidate endings and 64 stat calls; one response shares at most 512 of each across hover fragments and symbol names (and diagnostics in slice 3). Candidates are at most 4096 UTF-8 bytes. Exceeding any limit replaces the whole field with `[path]`, never exposing unchecked text. These text-probe budgets do not replace the mandatory host scope/input checks.
+
+## Catalog and worker policy (slice 4)
+
+`os.code.lsp` is a rare, closed-schema tool, registered and offered only with
+`tools.lsp.enabled`. It is approval-gated and runs alone: every call owns an
+isolated lifecycle with a fresh explicit binary decision, closes it on completion
+or cancellation, and never uses the legacy after-edit launcher. Fusion workers
+and runtime-origin continuations cannot discover or dispatch it; a headless
+allowlist can only narrow availability. Only the installed TypeScript and Python
+servers are selected; no binary, network opt-in or server command is a tool argument.
+The whole project must lie inside a permitted root and contain no protected input
+or constrained folder; host admission is repeated after consent before spawn.
+Unsupported definition/hover capabilities return null at the transport, with empty
+definition hits or a null hover at the read boundary. Output uses the existing
+`lsp-safe-text.ts` path masker. New descriptor/schema and compact bytes are deliberately
+pinned in `src/prompt/lsp-prefix-parity.test.ts`; historical shell parity is unchanged.

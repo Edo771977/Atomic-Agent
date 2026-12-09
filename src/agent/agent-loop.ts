@@ -123,6 +123,10 @@ export class AgentLoop {
     session: SessionState,
     options: RunTurnOptions,
   ): Promise<RunTurnResult> {
+    if (options.userMessageOrigin === "runtime") {
+      const parentFilter = options.toolFilter;
+      options = { ...options, toolFilter: name => name !== "os.code.lsp" && parentFilter?.(name) !== false };
+    }
     this.deps.steeringInbox?.open(session.id);
     this.deps.compaction?.open(session.id, options.signal);
     // A runtime continuation is not another instruction from the person.

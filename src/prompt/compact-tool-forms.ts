@@ -103,6 +103,7 @@ const FORMS: Record<string, CompactToolForm> = {
     summary:
       "Outline a code project (key files, symbols, line numbers) before reading; path = one file gives its skeleton.",
   },
+  "os.code.lsp": { summary: "Read code through an approved isolated LSP server.", tier: RARE },
   "os.code.search": {
     summary: "Syntax-aware code search (ast-grep): pattern is code with $VAR metavariables. Needs the ast-grep CLI.",
     tier: RARE,

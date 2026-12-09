@@ -40,6 +40,7 @@ export interface ToolGateConfig {
    * drops `audio.listen`.
    */
   audio?: { enabled: boolean };
+  lsp?: { enabled: boolean };
   memory: {
     profile: { enabled: boolean };
     notes: { enabled: boolean };
@@ -135,6 +136,7 @@ const GATED_TOOLS = {
   webSearch: ["os.web.search"],
   vision: ["vision.describe"],
   audio: ["audio.listen"],
+  lsp: ["os.code.lsp"],
   memoryProfile: [
     "memory.profile.set",
     "memory.profile.remove",
@@ -209,6 +211,7 @@ export function filterToolDescriptorsByConfig(
   gates: ToolGateConfig,
 ): readonly ToolDescriptor[] {
   const disabled = new Set<string>();
+  if (gates.lsp?.enabled !== true) disabled.add("os.code.lsp");
 
   if (!gates.browser.enabled) {
     for (const name of GATED_TOOLS.browser) disabled.add(name);

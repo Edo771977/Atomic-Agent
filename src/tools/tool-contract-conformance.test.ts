@@ -267,6 +267,7 @@ const gates: ToolGateConfig = {
   tasks: { agentToolsEnabled: true }, sessions: { agentToolsEnabled: true }, email: { available: true }, mcp: { enabled: true }, github: { connected: true }, fusion: { enabled: true },
   image: { available: true },
   video: { available: true },
+  lsp: { enabled: true },
   screen: { enabled: true, point: true },
 };
 
@@ -296,7 +297,7 @@ beforeAll(() => {
   registry.register(replyTool);
   for (const definition of buildBrowserTools(browser, dangerous)) registry.register(definition);
   registerOsTools(registry, { ...dangerous, shellJobs, listRecentSessionDirs: () => [], config: {
-    http: USER_CONFIG_DEFAULTS.http, projects: USER_CONFIG_DEFAULTS.projects, tools: USER_CONFIG_DEFAULTS.tools,
+    http: USER_CONFIG_DEFAULTS.http, projects: USER_CONFIG_DEFAULTS.projects, tools: { ...USER_CONFIG_DEFAULTS.tools, lsp: { enabled: true } },
     web: { fetch: USER_CONFIG_DEFAULTS.web.fetch, search: { ...USER_CONFIG_DEFAULTS.web.search, provider: "duckduckgo", persistCache: false } },
   } });
   registerOsScreenTools(registry, { ...dangerous, enabled: true, point: true, platform: "darwin" });
@@ -359,7 +360,7 @@ describe("whole built-in tool catalog conformance", () => {
       expect(resourceClassFor(name)).toBe("terminal");
     }
     // 119 upstream + five project tools.
-    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(128);
+    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(129);
     expect(new Set(names(DEFAULT_TOOL_DESCRIPTORS)).size).toBe(DEFAULT_TOOL_DESCRIPTORS.length);
     expect(registry.list()).toHaveLength(registry.registrations.length);
     for (const definition of registry.registrations) {
