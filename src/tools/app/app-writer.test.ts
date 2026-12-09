@@ -267,3 +267,45 @@ it("recovers an older empty-lock crash from the newest saved revision without mt
   setHandler(async r => { if (r.tool === "app.update") expect(html()).toBe("before"); return { approved: true }; });
   await writer.update(id, "Normal", "recovered", ctx); expect(html()).toBe("recovered");
 });
+
+
+it("preserves v2 committed during legacy staging recovery, including its retained bundle", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx); await writer.update(id, "Normal", "v2-committed", ctx);
+  fs.mkdirSync(join(state, "apps", `.app-lock-${id}`)); fs.writeFileSync(join(directory(), `.app-${"c".repeat(32)}.tmp`), "inert staging");
+  const previews: string[] = []; setHandler(async r => { previews.push(r.preview ?? ""); return { approved: true }; });
+  await writer.update(id, "Normal", "v3", ctx);
+  const versions = fs.readdirSync(join(directory(), "versions")).map(n => JSON.parse(fs.readFileSync(join(directory(), "versions", n), "utf8")).html);
+  expect(versions).toContain("v2-committed"); expect(previews.join("\n")).toContain("Keep current version");
+});
+it("keeps an intact current pair with an empty lock and restores only a truly broken manifest", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx); await writer.update(id, "Normal", "v2-committed", ctx);
+  const lock = join(state, "apps", `.app-lock-${id}`); fs.mkdirSync(lock);
+  const seen: string[] = []; setHandler(async r => { if (r.tool === "app.update") seen.push(html()); return { approved: true }; });
+  await writer.update(id, "Normal", "v3", ctx); expect(seen).toEqual(["v2-committed"]);
+  fs.mkdirSync(lock); fs.writeFileSync(join(directory(), "app.json"), '{"truncated":');
+  const preview: string[] = []; setHandler(async r => { if (r.tool === "app.recover") preview.push(r.preview ?? ""); if (r.tool === "app.update") seen.push(html()); return { approved: true }; });
+  await writer.update(id, "Normal", "v4", ctx); expect(html()).toBe("v4"); expect(seen.at(-1)).toBe("v2-committed"); expect(preview.join("\n")).toContain("current pair is damaged");
+});
+it("publishes a complete fsynced owner record together with the lock", async () => {
+  const rename = vi.mocked(fs.renameSync), real = rename.getMockImplementation()!; let published = 0;
+  rename.mockImplementation((from, to) => { if (String(to).endsWith(`.app-lock-${id}`)) {
+    expect(JSON.parse(fs.readFileSync(join(String(from), "owner.json"), "utf8"))).toMatchObject({ appId: id, current: null });
+    expect(fs.fsyncSync).toHaveBeenCalled(); published++;
+  } return real(from, to); });
+  try { await createAppWriter(deps).create(id, "Normal", "v1", ctx); expect(published).toBe(1); } finally { rename.mockImplementation(real); }
+});
+it("keeps interrupted-create provenance after update refusal so delete can recover it", async () => {
+  fs.mkdirSync(directory(), { recursive: true }); fs.writeFileSync(join(directory(), "index.html"), "partial inert create");
+  const lock = join(state, "apps", `.app-lock-${id}`); fs.mkdirSync(lock); fs.writeFileSync(join(lock, "owner.json"), JSON.stringify({ version: 1, appId: id, pid: 12345, current: null }));
+  const writer = createAppWriter({ ...deps, lockOwnerState: () => "dead" });
+  await expect(writer.update(id, "Normal", "next", ctx)).rejects.toThrow(); expect(fs.existsSync(lock)).toBe(true);
+  await writer.delete(id, ctx); expect(fs.existsSync(directory())).toBe(false); expect(fs.existsSync(lock)).toBe(false);
+});
+
+
+it("restores a genuinely truncated legacy manifest with an exact recovery preview", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx); await writer.update(id, "Normal", "v2-committed", ctx);
+  fs.mkdirSync(join(state, "apps", `.app-lock-${id}`)); fs.writeFileSync(join(directory(), "app.json"), '{"truncated":');
+  const previews: string[] = [], seen: string[] = []; setHandler(async r => { if (r.tool === "app.recover") previews.push(r.preview ?? ""); if (r.tool === "app.update") seen.push(html()); return { approved: true }; });
+  await writer.update(id, "Normal", "v3", ctx); expect(seen).toEqual(["v1"]); expect(previews.join("\n")).toContain("current pair is damaged");
+});

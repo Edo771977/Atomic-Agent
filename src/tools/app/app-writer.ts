@@ -94,6 +94,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
       const lockPath = join(root, `.app-lock-${id}`);
       // Recovery runs on the first enabled host operation after restart, before reading
       // a potentially torn current pair. No background scan of the personal state dir.
+      let recoveredIncomplete = false;
       const recover = async () => {
         const directory = future(paths.directory), lock = info(lockPath);
         const temporary: Pin[] = [];
@@ -133,7 +134,22 @@ export function createAppWriter(deps: AppWriteDependencies) {
             }
           }
         }
-        if (lock && !ownerPath && info(join(directory, "versions"))) {
+        // Preserve a valid committed pair, even when no owner record survived.
+        // Any unreadable/malformed/size-mismatched pair needs explicit recovery.
+        let currentPair: Current | undefined;
+        for (const name of ["index.html", "app.json"]) {
+          const path = join(directory, name); if (info(path)?.isSymbolicLink()) throw refused();
+          await admit(path, "file", true);
+        }
+        try {
+          const raw = await read(join(directory, "app.json"), APP_MANIFEST_MAX_BYTES), manifest = parseAppManifest(raw, id);
+          const page = await read(join(directory, "index.html"), APP_MAX_BYTES);
+          if (manifest && Buffer.byteLength(page) === manifest.bytes) currentPair = { raw, manifest, html: page };
+        } catch { active(ctx); /* damaged pair; all targets remain pinned */ }
+        let recoveryVersion = "owner record";
+        let recoverySequence = -1;
+        if (currentPair) previous = undefined; // Keep it; the next update retains it normally.
+        if (lock && !ownerPath && !currentPair && info(join(directory, "versions"))) {
           // Old sw3 crashes kept the prior bundle before the first publication rename.
           const names = readdirSync(join(directory, "versions"));
           if (names.length > APP_VERSIONS_MAX || names.some(n => !/^[a-f0-9]{32}\.json$/.test(n))) throw refused();
@@ -142,15 +158,22 @@ export function createAppWriter(deps: AppWriteDependencies) {
             const stored = JSON.parse(await read(path, VERSION_MAX_BYTES)) as Record<string, unknown>;
             const manifest = typeof stored.manifest === "string" ? parseAppManifest(stored.manifest, id) : null;
             if (stored.version !== 1 || !manifest || typeof stored.html !== "string" || Buffer.byteLength(stored.html) !== manifest.bytes) throw refused();
-            if (!previous || manifest.updatedAt > previous.manifest.updatedAt) previous = { raw: stored.manifest as string, manifest, html: stored.html };
+            const sequence = Number.isSafeInteger(stored.sequence) && (stored.sequence as number) > 0 ? stored.sequence as number : 0;
+            if (!previous || sequence > recoverySequence || sequence === recoverySequence && manifest.updatedAt > previous.manifest.updatedAt) {
+              previous = { raw: stored.manifest as string, manifest, html: stored.html }; recoverySequence = sequence; recoveryVersion = name;
+            }
           }
         }
+        if (!currentPair && previous === undefined && lock && !ownerPath && (action === "create" || action === "delete")) previous = null;
+        if (!currentPair && !previous && (previous !== null || action === "update" || action === "restore")) throw refused();
+        const recoveryPreview = currentPair ? "Keep current version" : previous
+          ? `Restore version ${recoveryVersion} because current pair is damaged` : "Discard only this interrupted create's own files";
         const targets = [...new Set([directory, lockPath, join(directory, "app.json"), join(directory, "index.html"), ...temporary.map(pin => pin.path), ...(ownerPath ? [ownerPath] : [])])];
         // Legacy empty locks/temps have no owner identity: only the person may
         // authorize their conservative cleanup. Never infer consent from low risk.
         await requireApproval(deps.approval, { sessionId: ctx.sessionId, tool: "app.recover", category: "trust_config", workdir: ctx.workingDir,
           reason: "Recover only this app's interrupted transaction; legacy empty locks have no owner identity. Ensure no other writer is active.",
-          preview: `Recover app ${id}; discard owned temporary bytes; restore the prior pair when recorded`, targetPaths: targets, affectedResources: targets }, ctx.signal, true);
+          preview: `Recover app ${id}; ${recoveryPreview}; discard owned temporary bytes`, targetPaths: targets, affectedResources: targets }, ctx.signal, true);
         if (!same(future(paths.root), root) || !same(future(paths.directory), directory)) throw refused();
         active(ctx); for (const pin of pins) verify(pin, pin.info?.isFile() ? "file" : "dir", !pin.info);
         const replace = (destination: string, value: string) => {
@@ -160,11 +183,12 @@ export function createAppWriter(deps: AppWriteDependencies) {
           renameSync(path, destination);
         };
         if (previous) {
-          for (const path of [join(directory, "index.html"), join(directory, "app.json")]) { if (info(path)?.isSymbolicLink()) throw refused(); await admit(path, "file"); }
+          for (const path of [join(directory, "index.html"), join(directory, "app.json")]) { if (info(path)?.isSymbolicLink()) throw refused(); await admit(path, "file", true); }
           active(ctx); if (!same(future(paths.root), root) || !same(future(paths.directory), directory)) throw refused();
           for (const pin of pins) verify(pin, pin.info?.isFile() ? "file" : "dir", !pin.info);
           replace(join(directory, "index.html"), previous.html); replace(join(directory, "app.json"), previous.raw); }
-        else if (previous === null && action === "create") {
+        else if (previous === null && (action === "create" || action === "delete")) {
+          recoveredIncomplete = true;
           // A recorded interrupted create owns only these two regular files.
           for (const name of readdirSync(directory)) {
             if (!["index.html", "app.json"].includes(name) && !/^\.app-[a-f0-9]{32}\.tmp$/.test(name)) throw refused();
@@ -184,7 +208,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
       const directory = directoryPin.path, pagePath = future(join(directory, "index.html")), manifestPath = future(join(directory, "app.json")), versionsDir = future(join(directory, "versions"));
       if (action === "create") { await admit(pagePath, "file", true); await admit(manifestPath, "file", true); }
       let current: Current | undefined;
-      if (action !== "create") {
+      if (action !== "create" && !recoveredIncomplete) {
         const raw = await read(manifestPath, APP_MANIFEST_MAX_BYTES), manifest = parseAppManifest(raw, id);
         if (!manifest) throw refused();
         const previousHtml = await read(pagePath, APP_MAX_BYTES);
@@ -233,8 +257,29 @@ export function createAppWriter(deps: AppWriteDependencies) {
       for (const pin of pins) verify(pin, pin.info?.isFile() ? "file" : "dir", !pin.info);
       if (!rootPin.info) mkdirSync(root, { mode: 0o700 });
       const rootIdentity = lstatSync(root, { bigint: true });
-      mkdirSync(lockPath, { mode: 0o700 }); const lockIdentity = lstatSync(lockPath, { bigint: true });
-      const temporary: Pin[] = [];
+      // Publish the directory only after its complete owner record is fsynced.
+      // A crash before rename leaves no ownerless active lock.
+      const lockStage = join(root, `.app-lock-stage-${id}-${token}`);
+      mkdirSync(lockStage, { mode: 0o700 }); const stageIdentity = lstatSync(lockStage, { bigint: true });
+      const stagedOwner = join(lockStage, "owner.json"); let stagedOwnerInfo: BigIntStats | undefined;
+      try {
+        const fd = openSync(stagedOwner, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0), 0o600);
+        try {
+          stagedOwnerInfo = fstatSync(fd, { bigint: true });
+          writeFileSync(fd, JSON.stringify({ version: 1, appId: id, pid: process.pid, current: current ? { raw: current.raw, html: current.html } : null }), "utf8"); fsyncSync(fd);
+        } finally { closeSync(fd); }
+        if (info(lockPath)) throw refused();
+        renameSync(lockStage, lockPath);
+      } catch (error) {
+        if (info(lockStage) && identity(lstatSync(lockStage, { bigint: true }), stageIdentity)) {
+          const owner = info(stagedOwner);
+          if (owner && stagedOwnerInfo && identity(owner, stagedOwnerInfo) && !owner.isSymbolicLink() && owner.nlink === 1n) unlinkSync(stagedOwner);
+          if (!readdirSync(lockStage).length) rmdirSync(lockStage);
+        }
+        throw error;
+      }
+      const lockIdentity = lstatSync(lockPath, { bigint: true });
+      const temporary: Pin[] = [{ path: join(lockPath, "owner.json"), info: lstatSync(join(lockPath, "owner.json"), { bigint: true }) }];
       const stillRoot = () => same(future(paths.root), root) && identity(lstatSync(root, { bigint: true }), rootIdentity);
       const removeOwned = (pin: Pin) => {
         if (stillRoot() && pin.info && same(future(dirname(pin.path)), dirname(pin.path))) {
@@ -243,12 +288,6 @@ export function createAppWriter(deps: AppWriteDependencies) {
       };
       let created: BigIntStats | undefined;
       try {
-        const ownerPath = join(lockPath, "owner.json");
-        const ownerFd = openSync(ownerPath, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0), 0o600);
-        try {
-          temporary.push({ path: ownerPath, info: fstatSync(ownerFd, { bigint: true }) });
-          writeFileSync(ownerFd, JSON.stringify({ version: 1, appId: id, pid: process.pid, current: current ? { raw: current.raw, html: current.html } : null }), "utf8"); fsyncSync(ownerFd);
-        } finally { closeSync(ownerFd); }
         if (action === "delete") {
           // Existing platform recycler only. Failure/cancellation has no unlink fallback.
           const result = await trashPaths([directory], ctx.signal); if (!result.ok) throw refused();

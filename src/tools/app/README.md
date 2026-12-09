@@ -63,4 +63,13 @@ versions refuse. Delete passes the admitted app directory to the existing
 platform recycler (fs_trash categorization inside workspace/home). Unavailable,
 failed or cancelled recycling never falls back to permanent deletion.
 
+Recovery retains any readable, valid manifest/page pair with matching byte length;
+an empty legacy lock never rolls it back to history. Only a damaged pair uses the
+recorded prior pair or latest saved sequence, and the human preview names that
+choice and reason. Valid current bytes therefore remain current and are retained
+by the following update, rather than overwritten during recovery. Owner JSON is
+fsynced in a separate staging directory before the lock directory is published
+by rename. An interrupted create keeps its recovery provenance on update/restore
+refusal; create can resume it, and delete can recycle its empty owned directory.
+
 The writer regression is whole-file critical in the native Windows gate.
