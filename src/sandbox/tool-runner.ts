@@ -11,6 +11,8 @@ import { WINDOWS_JSON_API } from "./tool-windows-json.js";
 import type { PrivateCacheLease } from "./sandbox-private-cache.js";
 
 export interface ToolRunnerOptions {
+  /** Host-only liveness pipe. Linux only; other platforms refuse this mode. */
+  killOnOwnerExit?: boolean;
   /** Filter bytes from the host sandbox, delivered through the authenticated bootstrap. */
   seccompFilter?: string;
   cwd: string;
@@ -50,6 +52,7 @@ function trackCommandPid(child: ChildProcess, payload: ToolRunnerPayload): Child
   return child;
 }
 export function spawnToolRunner(command: string, args: string[], options: ToolRunnerOptions): ChildProcess {
+  if (options.killOnOwnerExit && process.platform !== "linux") throw new Error("Owner-supervised tool runner unavailable.");
   const executionId = options.executionId ?? randomBytes(16).toString("hex");
   const payload: ToolRunnerPayload = { ...options, command, args, stateDir: resolve(options.stateDir), executionId,
     discoveryDir: options.discoveryDir ?? toolRunnerDiscoveryDir() };
@@ -76,7 +79,14 @@ export function spawnToolRunner(command: string, args: string[], options: ToolRu
     return trackCommandPid(child, payload);
   };
   const launch = (executable: string, argv: string[], spawnOptions: SpawnOptions) => {
-    try { return track(spawn(executable, argv, spawnOptions)); }
+    try {
+      const child = track(spawn(executable, argv, { ...spawnOptions,
+        ...(options.killOnOwnerExit ? { stdio: ["pipe", "pipe", "pipe", "pipe"] } : {}) }));
+      // The write end stays open for this owner's lifetime but does not keep
+      // an idle owner alive. SIGKILL/crash closes it in the kernel.
+      if (options.killOnOwnerExit) (child.stdio[3] as { unref?: () => void } | null)?.unref?.();
+      return child;
+    }
     catch (error) { transport.cleanup(); throw error; }
   };
   if (process.platform === "win32") {

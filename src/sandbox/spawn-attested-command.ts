@@ -14,7 +14,7 @@ import { cleanupPrivateCache, type PrivateCacheLease } from "./sandbox-private-c
 type SpawnOptions = ChildSpawnOptions & { privateCache?: PrivateCacheLease };
 
 /** The shared spawn seam, after the existing textual and OS sandbox guards. */
-export function spawnAttestedCommand(command: string, args: string[], options: SpawnOptions & { fd3Input?: Buffer }): ChildProcessWithoutNullStreams {
+export function spawnAttestedCommand(command: string, args: string[], options: SpawnOptions & { fd3Input?: Buffer; killOnOwnerExit?: boolean }): ChildProcessWithoutNullStreams {
   const env = options.env ?? process.env;
   if (!Object.keys(env).some(name => name.toUpperCase() === AGENT_TOOL_CHILD_ENV)) {
     if (options.privateCache) { cleanupPrivateCache(options.privateCache); throw new Error("Private cache requires an attested command."); }
@@ -30,6 +30,7 @@ export function spawnAttestedCommand(command: string, args: string[], options: S
     executionId, context: grant, stateDir, registryDirs: [discoveryDir, join(stateDir, "tool-runners")],
   });
   const child = spawnToolRunner(command, args, {
+    ...(options.killOnOwnerExit ? { killOnOwnerExit: true } : {}),
     ...(options.fd3Input === undefined ? {} : { seccompFilter: options.fd3Input.toString("base64") }),
     cwd: String(options.cwd), env, stateDir, discoveryDir, executionId, endpoint: channel?.endpoint,
     ...(options.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
