@@ -2,14 +2,14 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, readdir
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { cleanupPrivateCache, type PrivateCacheLease } from "./sandbox-private-cache.js";
-import { readPrivateCacheUsage, type PrivateCacheUsage } from "./sandbox-cache-users.js";
+import { readPrivateCacheUsageAsync, type PrivateCacheUsage } from "./sandbox-cache-users.js";
 
 export const PRIVATE_CACHE_MIN_AGE = 24 * 60 * 60 * 1000;
 /** Host-only test seams, never a tool argument or environment grant. */
 export interface CacheSweepHost {
   uid?: () => number | undefined;
   now?: () => number;
-  usage?: () => PrivateCacheUsage;
+  usage?: () => PrivateCacheUsage | Promise<PrivateCacheUsage>;
   creatorAlive?: (pid: number) => boolean;
 }
 function creatorIsAlive(pid: number): boolean {
@@ -37,7 +37,7 @@ function candidate(path: string, root: string, uid: number, now: number): Privat
   return { path, dev: value.dev as string, ino: value.ino as string, pid: value.pid as number };
 }
 /** Only immediate, metadata-bearing owned children of the canonical OS temp root. */
-export function scavengePrivateCaches(root = tmpdir(), host: CacheSweepHost = {}): { removed: number; retained: number } {
+export async function scavengePrivateCaches(root = tmpdir(), host: CacheSweepHost = {}): Promise<{ removed: number; retained: number }> {
   const result = { removed: 0, retained: 0 };
   try {
     const uid = host.uid ? host.uid() : process.getuid?.(); if (uid === undefined) return result;
@@ -56,7 +56,7 @@ export function scavengePrivateCaches(root = tmpdir(), host: CacheSweepHost = {}
     }
     if (candidates.length === 0) return result;
     let usage: PrivateCacheUsage;
-    try { usage = host.usage ? host.usage() : readPrivateCacheUsage(uid); }
+    try { usage = await (host.usage ? host.usage() : readPrivateCacheUsageAsync(uid)); }
     catch { return result; }
     for (const lease of candidates) {
       try {
@@ -71,6 +71,6 @@ export function scavengePrivateCaches(root = tmpdir(), host: CacheSweepHost = {}
 
 /** Called immediately before returning a fully constructed runtime. */
 export function schedulePrivateCacheSweep(sweep: () => unknown = () => scavengePrivateCaches()): void {
-  const task = setImmediate(() => { try { sweep(); } catch { /* Best effort; never fail an available runtime. */ } });
+  const task = setImmediate(() => { try { void Promise.resolve(sweep()).catch(() => {}); } catch { /* Best effort; never fail an available runtime. */ } });
   task.unref();
 }
