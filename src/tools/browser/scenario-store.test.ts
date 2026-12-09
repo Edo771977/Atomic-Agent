@@ -116,3 +116,20 @@ it.skipIf(process.platform !== "win32")("accepts native Windows 8.3 and a drive 
   const short = execFileSync("cscript.exe", ["//Nologo", script, join(root, "state with spaces")], { encoding: "utf8", windowsHide: true }).trim(); expect(short).toContain("~");
   deps.stateDir = () => short; expect(await createScenarioStore(deps).list(ctx)).toEqual(["ordinary"]);
 });
+
+it("rejects lone-surrogate expansion after JSON encoding before writing, preserving ordinary long text", async () => {
+  const store = createScenarioStore(deps);
+  const large = (text: string) => ({ ...scenario(), steps: Array.from({ length: 50 }, () => ({ kind: "type", target: { role: "textbox", name: "Notes" }, text })) });
+  const encoded = JSON.stringify(large(String.fromCharCode(0xd800).repeat(1400)));
+  const raw = encoded.replaceAll("\\ud800", String.fromCharCode(0xd800));
+  expect(Buffer.byteLength(raw)).toBeLessThan(262144); expect(Buffer.byteLength(encoded)).toBeGreaterThan(262144);
+  await expect(store.save(raw, ctx)).rejects.toThrow(/Scenario store/); expect(existsSync(path())).toBe(false); expect(requests).toEqual([]);
+  await store.save(JSON.stringify(large("a".repeat(1400))), ctx); expect((await store.get("ordinary", ctx)).scenario.steps).toHaveLength(50);
+});
+it("reports corrupt archives as a domain error without a raw SyntaxError", async () => {
+  const store = createScenarioStore(deps); await store.save(JSON.stringify(scenario()), ctx);
+  writeFileSync(path(), "{broken JSON");
+  await expect(store.list(ctx)).rejects.toThrow("Scenario store is corrupt.");
+  try { await store.list(ctx); } catch (e) { expect(e).not.toBeInstanceOf(SyntaxError); }
+  writeFileSync(path(), JSON.stringify({ version: 1, scenarios: [scenario()] })); expect(await store.list(ctx)).toEqual(["ordinary"]);
+});
