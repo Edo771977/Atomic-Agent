@@ -19,14 +19,14 @@ vi.mock("../os/fs/fs-trash.js", () => ({ trashPaths: vi.fn() }));
 let root: string, state: string, ctx: ToolContext, deps: AppWriteDependencies, gate: ApprovalGate;
 let decide: (request: ApprovalRequest) => Promise<{ approved: boolean }>;
 const setHandler = (handler: typeof decide) => { decide = handler; };
-const id = "normal-app", page = "<html>cittÃ  a/b // 1/2 react/jsx-runtime https://example.test</html>";
+const id = "normal-app", page = "<html>città a/b // 1/2 react/jsx-runtime https://example.test</html>";
 const directory = () => join(state, "apps", id);
 const html = () => fs.readFileSync(join(directory(), "index.html"), "utf8");
 const manifest = () => JSON.parse(fs.readFileSync(join(directory(), "app.json"), "utf8"));
 const removeAlias = (path: string) => process.platform === "win32" ? fs.rmdirSync(path) : fs.unlinkSync(path);
 beforeEach(() => {
   vi.clearAllMocks();
-  root = fs.realpathSync.native(fs.mkdtempSync(join(tmpdir(), "apps write cittÃ  ")));
+  root = fs.realpathSync.native(fs.mkdtempSync(join(tmpdir(), "apps write città ")));
   state = join(root, "project with spaces", "nested", "state"); fs.mkdirSync(state, { recursive: true });
   ctx = { workingDir: join(root, "project with spaces"), sessionId: "app-write", stepIndex: 0, signal: new AbortController().signal };
   decide = async () => ({ approved: true });
@@ -109,8 +109,8 @@ afterEach(() => { vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force
 it("accepts normal create, update, approved restore and recycle, keeping HTML inert", async () => {
   const writer = createAppWriter(deps), requests: string[] = [];
   setHandler(async request => { requests.push(request.tool); return { approved: true }; });
-  await writer.create(id, "CittÃ  æ™®é€š", page, ctx); expect(html()).toBe(page);
-  const changed = await writer.update(id, "CittÃ  nuova", "<script>globalThis.APP_WRITE_EXECUTED=true</script>", ctx);
+  await writer.create(id, "Città 普通", page, ctx); expect(html()).toBe(page);
+  const changed = await writer.update(id, "Città nuova", "<script>globalThis.APP_WRITE_EXECUTED=true</script>", ctx);
   expect(manifest().bytes).toBe(Buffer.byteLength(html()));
   await writer.restore(id, changed.previousVersion!, ctx); expect(html()).toBe(page);
   expect((globalThis as Record<string, unknown>).APP_WRITE_EXECUTED).toBeUndefined();
