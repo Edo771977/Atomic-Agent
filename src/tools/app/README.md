@@ -56,3 +56,27 @@ platform recycler (fs_trash categorization inside workspace/home). Unavailable,
 failed or cancelled recycling never falls back to permanent deletion.
 
 The writer regression is whole-file critical in the native Windows gate.
+
+## Renderer isolation policy (sw4, inert)
+
+Upstream renderer evidence: `31a24acf44161e525964d829b3344c1eff044649`,
+`desktop/main/my-apps-ipc.ts` and `my-apps-store.ts` on the desktop feature branch.
+It uses an Electron BrowserWindow with no preload or Node, a separate app session,
+a custom origin, denied requests/permissions/downloads, and navigation/popup hooks.
+Electron and its renderer are absent from this main checkout. Per the import boundary,
+`app-render-policy.ts` remains data and validation only: no renderer or runtime bridge
+is installed and `available` stays false. No tool catalog or UI changes belong here.
+
+The future host must create a separate sandboxed context with Node and preload absent,
+context isolation enabled and an ephemeral per-app partition without agent credentials.
+Only the exact initial `atomic-app://<id>/` document may be served from an admitted
+page snapshot; the renderer never receives a state-dir path or a filesystem API.
+CSP allows ordinary inline DOM scripts/styles but no eval, connections, workers,
+frames, forms, same-origin sandbox privilege, top navigation or popups. Host hooks must
+also deny navigation, redirects, new windows, webviews, permissions and downloads.
+There is no app network grant: upstream requires offline operation, so agent egress
+cannot admit network for an app. All localhost/private/public/file/data/javascript
+requests are denied. A closed 4096-byte ready-event schema is inert UI data, without
+a channel or command capability. Browser enforcement, DOM rendering and attempts to
+fetch/require/process/top.location/file:// are **not executed** in this slice; policy
+tests do not attest a browser boundary. These remain required before sw5 exposure.
