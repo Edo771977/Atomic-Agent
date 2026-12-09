@@ -13,49 +13,17 @@ permissions:
 
 jobs:
   bubblewrap:
-    name: ${{ matrix.runner == 'ubuntu-24.04-arm' && 'bubblewrap (arm64)' || format('bubblewrap ({0}, proof {1})', matrix.mode, matrix.proof) }}
+    name: ${{ matrix.runner == 'ubuntu-24.04-arm' && 'bubblewrap (arm64)' || format('bubblewrap ({0})', matrix.mode) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
+        mode: [normal, root]
+        runner: [ubuntu-latest]
         include:
-          - mode: normal
-            runner: ubuntu-latest
-            proof: normal
-          - mode: root
-            runner: ubuntu-latest
-            proof: 1
-          - mode: root
-            runner: ubuntu-latest
-            proof: 2
-          - mode: root
-            runner: ubuntu-latest
-            proof: 3
-          - mode: root
-            runner: ubuntu-latest
-            proof: 4
-          - mode: root
-            runner: ubuntu-latest
-            proof: 5
-          - mode: root
-            runner: ubuntu-latest
-            proof: 6
-          - mode: root
-            runner: ubuntu-latest
-            proof: 7
-          - mode: root
-            runner: ubuntu-latest
-            proof: 8
-          - mode: root
-            runner: ubuntu-latest
-            proof: 9
-          - mode: root
-            runner: ubuntu-latest
-            proof: 10
           - mode: root
             runner: ubuntu-24.04-arm
-            proof: arm64
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
