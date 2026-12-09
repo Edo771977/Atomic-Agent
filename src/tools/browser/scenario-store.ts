@@ -72,13 +72,14 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
         const bytes = Buffer.alloc(Number(before.info.size) + 1); let used = 0, count: number;
         while (used < bytes.length && (count = readSync(fd, bytes, used, bytes.length - used, used)) > 0) used += count;
         if (used !== Number(before.info.size) || !equal(fstatSync(fd, { bigint: true }), before.info)) throw refused();
-        raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, used));
+        try { raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, used)); } catch { throw Error("Scenario store is corrupt."); }
       } finally { closeSync(fd); }
       verify();
     }
     let scenarios: Readonly<ScenarioContract>[] = [];
     if (raw) {
-      const stored = JSON.parse(raw) as Record<string, unknown>;
+      let stored: Record<string, unknown>;
+      try { stored = JSON.parse(raw) as Record<string, unknown>; } catch { throw Error("Scenario store is corrupt."); }
       if (!stored || Object.keys(stored).sort().join() !== "scenarios,version" || stored.version !== 1 || !Array.isArray(stored.scenarios) || stored.scenarios.length > SCENARIO_STORE_MAX) throw refused();
       scenarios = stored.scenarios.map(value => parse(JSON.stringify(value)));
       if (new Set(scenarios.map(s => s.name)).size !== scenarios.length) throw refused();
@@ -96,7 +97,11 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
     list: async (ctx: ToolContext) => (await load(ctx)).scenarios.map(s => s.name).sort(),
     get,
     save: async (raw: string, ctx: ToolContext) => {
-      active(ctx); const scenario = parse(raw), snapshot = await load(ctx);
+      active(ctx); const scenario = parse(raw);
+      // JSON escapes unpaired surrogates: validate exactly the encoded representation
+      // that load() will parse, before approval or opening any write target.
+      parse(canonical(scenario));
+      const snapshot = await load(ctx);
       const scenarios = snapshot.scenarios.filter(s => s.name !== scenario.name); scenarios.push(scenario);
       if (scenarios.length > SCENARIO_STORE_MAX) throw refused();
       scenarios.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);

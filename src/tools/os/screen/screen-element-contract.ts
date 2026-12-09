@@ -1,3 +1,4 @@
+import { maskSecrets } from "../../../error-reporting/secret-detector.js";
 /** #1680 first slice: data validation only. A snapshot grants no access or action. */
 export const SCREEN_ELEMENTS_CAPABILITY = Object.freeze({ available: false, backend: false, permissionProbe: false, reason: "inert-contract" } as const);
 export interface ScreenSnapshotOwner { sessionId: string; appId: string; generation: string }
@@ -26,7 +27,7 @@ export function parseScreenElementSnapshot(raw: string, owner: ScreenSnapshotOwn
         !Array.isArray(e.actions) || e.actions.length > 16 || !e.actions.every(s => text(s, 64) && s.length > 0) ||
         typeof e.enabled !== "boolean" || e.sensitive !== undefined && typeof e.sensitive !== "boolean") return null;
     const value = typeof e.value === "string" && Array.from(e.value).length > 80 ? Array.from(e.value).slice(0, 77).join("") + "..." : e.value;
-    const sensitive = e.sensitive === true || /secure|password/i.test(e.role);
+    const sensitive = e.sensitive === true || /secure|password/i.test(e.role) || typeof e.value === "string" && maskSecrets(e.value) !== e.value;
     elements.push(Object.freeze({ path: Object.freeze([...e.path] as number[]), role: e.role, name: e.name,
       ...(!sensitive && e.value !== undefined ? { value: value as string } : {}),
       x: e.x as number, y: e.y as number, width: e.width as number, height: e.height as number,

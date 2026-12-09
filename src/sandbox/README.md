@@ -47,7 +47,7 @@ For activation, one-time network consent and service verification limits, see th
 
 Shell, verification and sandboxed Git use `prepareOsSandboxEnv` with the effective cwd and the same cache policy. Linux caches live in Bubblewrap's private `/tmp`; destroying the namespace removes them without deleting any similarly named host directory. Seatbelt commands receive a fresh host-created cache lease through the authenticated runner payload, separate from environment variables. After the completion check the runner removes only that lease, comparing the native directory's full-width device/inode identity. Whole-tree completion is fully established only on Linux with its subreaper and kernel child lists. On macOS an orphan that double-forks and calls setsid can escape the ancestry/group census, so this check does not prove that every descendant has stopped using the cache. Directory replacements and links refuse cleanup; explicit project/user caches are never cleanup targets. Cleanup never changes permissions. When recursive removal fails with EACCES or EPERM it retains the lease and returns false; it does not attempt permission repair. Later recovery is separate from this command cleanup. Sandbox-off executions create no lease. Sandboxed buffered and streaming Git, including private object import, use the same attested spawn seam as shell and verification. General runCommand keeps filtered spawning unless its host supplies a private lease or selects sandbox-Git attestation; a child environment marker alone does not select that route, preserving subscription CLI buffered/streaming behavior.
 
-A forced runner kill or unavailable process census cannot prove that descendants stopped using a host cache. Such a lease is retained rather than deleting an unverified directory; this slice adds no background scavenger. Native Linux namespace isolation requires the dedicated Bubblewrap job. The lifecycle tests separately cover real descendant completion without requiring namespace privileges. Simulated Darwin selection on Windows/Linux verifies the lease protocol, not the Seatbelt backend.
+A forced runner kill or unavailable process census cannot prove that descendants stopped using a host cache. Such a lease is retained rather than deleting an unverified directory; startup recovery is described below; no periodic background deletion is added. Native Linux namespace isolation requires the dedicated Bubblewrap job. The lifecycle tests separately cover real descendant completion without requiring namespace privileges. Simulated Darwin selection on Windows/Linux verifies the lease protocol, not the Seatbelt backend.
 
 Checks: `npx vitest run src/sandbox` when tests are present; `npm run lint`; `npm run docs:check`.
 
@@ -58,3 +58,54 @@ Stdio MCP servers do not use this wrapper yet. Upstream #1630 remains deferred u
 Usage requires `findToolRunner({ strictDiscovery: true })` for both admission and subsequent checks. Empty or uncreated discovery directories are verified absence; enumeration failures such as EACCES, EIO and ENOTDIR refuse the global read. Once a record has been enumerated, unavailable stat/open/read/close, unverifiable metadata and unavailable permission/containment attestation are indeterminate even if liveness could not yet be read. An enumerated record reporting ENOENT is not the same proof as an uncreated registry. A fully parsed record with a terminated or reused PID remains stale and is ignored. A live Windows record requires its execution-bound Job identity; negative Job membership is verified absence, while malformed/missing identity refuses. POSIX negative proof needs the documented private group/session and caller snapshot fields. Positive verified containment can still deny usage despite other indeterminate records. Existing runner callers retain their previous behavior when the option is omitted. No model or CLI argument can select this option or a discovery directory for usage.
 
 The #1827 third-slice [mount proofs](sandbox-cache-mount-proof.test.ts) audit the existing cache policy without adding production grants or MCP wiring. Shared home caches are absent from explicit writable roots; Seatbelt keeps deny-write plus parameterized workspace/temp grants. Windows verifies policy path normalization through native junction/8.3 spellings; it does not prove native write isolation. Native Linux/Bubblewrap and macOS/sandbox-exec cases separately attempt an inert cache write while requiring an ordinary project write and private-cache write to succeed. Fixtures are created in beforeAll beneath the OS temporary directory, never in the checkout or personal caches. Linux uses the private /tmp mount for its private cache and requires ATOMIC_AGENT_REQUIRE_BWRAP=1; root additionally requires ATOMIC_AGENT_SANDBOX_ALLOW_ROOT=1. Missing opt-in/host or root consent is a named skip, not a pass; a required backend that fails launch or isolation fails the test. The dedicated sandbox-bubblewrap workflow includes this proof in both user and root modes. The tests do not attest a platform on which they were skipped. Runner/verify private-cache cleanup remains slice 4.
+
+
+## Retained lease recovery (#1827, depends on #519)
+
+New leases carry owner-only schema-v1 .lease.json metadata bound to their
+canonical path, dev/ino, creator PID, UID and creation time. Darwin runtime
+startup schedules [the scavenger](sandbox-cache-scavenger.ts) with an unrefed
+setImmediate immediately before returning the fully constructed runtime, never
+blocking its construction on the process census. It considers only
+immediate own-prefix directories under the canonical OS temp root, owned by
+the current UID, at least 24 hours old. Old leases without verified metadata,
+unknown owners and unsupported process inventories remain on disk. Ownership,
+bounded valid metadata, age and creator liveness (process.kill(pid, 0)) are
+checked first. Only ESRCH proves the creator absent; EPERM/unknown retains it.
+The expensive census runs only when at least one candidate survives these
+filters, so a recent, unmarked or live-owner lease never starts it alone.
+
+The host census is conservative: a live creator PID or any process reference
+to the lease retains it. Linux checks same-UID environments, argv, cwd and open
+descriptor paths, between equal PID/start snapshots. ENOENT/ESRCH entries
+that disappear during reads trigger a fresh attempt, with all earlier
+references discarded; at most three attempts are made, only for process churn.
+Final uncertainty or EACCES on a live same-UID process retains the lease.
+The native orphan test scopes real /proc reads to its own process and terminated
+creator, separately from the deterministic complete-census churn tests. Darwin checks environment/
+argv and lsof paths between equal process snapshots, excluding only each exact
+ps observer. Failed, changed, inaccessible, oversized or incomplete evidence
+authorizes no removal. It never signals a process. Same-account arbitrary code
+can conceal a future path held only in its memory; this is cleanup of the
+runtime's leases under its documented process boundary, not OS isolation from
+such code. In particular the existing Darwin double-fork/setsid limitation is
+not claimed solved by the scavenger.
+
+Before removal the normal lstat/dev/ino/realpath cleanup runs again. No symlink
+is followed outside the lease. Permissions are never repaired; EACCES/EPERM
+retains the lease, and directory/file/hard-link modes are unchanged. Explicit GOMODCACHE, CARGO_HOME and .npmrc
+are neither inventoried as deletion targets nor modified. Recovery is bounded
+to 2,000 candidate directories and a bounded host process inventory, with no
+periodic timer, broker, new grant or MCP integration.
+
+Native Seatbelt on macOS: **not run** (no macOS host available). Deterministic
+Darwin protocol checks do not attest Seatbelt or macOS process completeness.
+Linux non-root native orphan recovery is separate evidence. Windows has no
+new sandbox or production UID/census backend; its filesystem and alias tests
+exercise the required host test seams.
+
+The macOS census uses bounded asynchronous ps/lsof/ps probes in the deferred
+setImmediate job. Pending probes yield the event loop; timeouts and uncertainty
+retain the lease. Native macOS census and Seatbelt evidence are not run on this host.
+
+The deferred private-cache sweep now awaits asynchronous ps/lsof/ps probes on macOS, each with a 5-second timeout and a 16 MiB byte ceiling. Exact observer exclusion, stable snapshots, stderr/nonzero refusal and conservative lease retention remain. Failed asynchronous sweeps are contained after runtime construction. Linux keeps its bounded /proc census and non-root native proof; no native macOS host is attested by mocked tests.

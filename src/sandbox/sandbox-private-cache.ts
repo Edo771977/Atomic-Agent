@@ -1,5 +1,5 @@
 /** Host-created lease, carried only through the authenticated runner payload. */
-import { lstatSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { lstatSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
@@ -7,7 +7,11 @@ export interface PrivateCacheLease { path: string; dev: string; ino: string }
 export function createPrivateCache(): PrivateCacheLease {
   const path = realpathSync.native(mkdtempSync(join(tmpdir(), "atomic-agent-tool-cache-")));
   const stat = lstatSync(path, { bigint: true });
-  return { path, dev: String(stat.dev), ino: String(stat.ino) };
+  const lease = { path, dev: String(stat.dev), ino: String(stat.ino) };
+  try {
+    writeFileSync(join(path, ".lease.json"), JSON.stringify({ version: 1, ...lease, uid: Number(stat.uid), pid: process.pid, createdAt: Date.now() }), { flag: "wx", mode: 0o600 });
+  } catch (error) { cleanupPrivateCache(lease); throw error; }
+  return lease;
 }
 
 /** Called only before launch or after verified whole-tree completion. Never infer ownership from env. */
