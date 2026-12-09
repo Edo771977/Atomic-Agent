@@ -377,3 +377,18 @@ describe("os.fs.patch with the *** Begin Patch format", () => {
     expect(await readFile(join(dir, ".env"), "utf8")).toBe("TOKEN=real\n");
   });
 });
+
+it("asks again for corrected hunks on the same file while retaining the exact denied patch", async () => {
+  const root = await mkdtemp(join(tmpdir(), "patch hunk city "));
+  try {
+    await writeFile(join(root, "file with spaces.txt"), "before\n", "utf8"); let prompts = 0;
+    const gate = new ApprovalGate({ level: 1, emit: request => { prompts++; gate.resolve({ approvalId: request.approvalId, approved: prompts > 1 }); } });
+    const tool = buildOsFsPatchTool({ approvals: gate, approvalRequired: true });
+    const patch = (text: string) => `*** Begin Patch\n*** Update File: file with spaces.txt\n@@\n-before\n+${text}\n*** End Patch`;
+    const context = makeCtx(root);
+    await expect(tool.run({ patch: patch("declined"), apply: true }, context)).rejects.toThrow();
+    await expect(tool.run({ patch: patch("declined"), apply: true }, context)).rejects.toThrow(); expect(prompts).toBe(1);
+    expect((await tool.run({ patch: patch("corrected a/b // 1/2 react/jsx-runtime https://example.test"), apply: true }, context)).status).toBe("ok");
+    expect(prompts).toBe(2); expect(await readFile(join(root, "file with spaces.txt"), "utf8")).toContain("corrected a/b");
+  } finally { await rm(root, { recursive: true, force: true }); }
+});

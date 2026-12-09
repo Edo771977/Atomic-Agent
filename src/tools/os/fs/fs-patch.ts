@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { sessionReadRoots } from "../../read-scope/index.js";
 import { OS_FS_PATCH_CONTRACT } from "./fs-patch-contract.js";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
@@ -86,7 +87,7 @@ export function buildOsFsPatchTool(
         if (!outcome.applied || after === null) continue;
         refuseMaskedSecretWrite("os.fs.patch", outcome.path, outcome.originalContent ?? "", after);
       }
-      const preview = formatReport(previews, "applied");
+      const preview = formatReport(previews, "applied") + "\nPatch content SHA-256: " + createHash("sha256").update(args.patch).digest("hex");
       // A patch that removes a file (`*** Delete File`, the old path of
       // a move) asks like os.fs.trash does: `fs_trash` is never silent
       // below level 3, where a plain workspace write is from level 2.

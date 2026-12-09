@@ -376,7 +376,7 @@ interface DeclinedInTurn {
 /** The parts of a request the same-turn target rule reads. */
 type TargetQuery = Pick<
   ApprovalRequest,
-  "sessionId" | "tool" | "category" | "targetPaths"
+  "sessionId" | "tool" | "category" | "targetPaths" | "preview"
 >;
 
 interface PendingEntry {
@@ -1288,6 +1288,10 @@ export class ApprovalGate {
         const tool = declined.targets.get(targetKey(target));
         if (
           tool !== undefined &&
+          // A declined hunk is not a permanent denial of this file. The exact
+          // hashed patch was checked by callKey above. A target-only fanout
+          // preflight still returns true and therefore cannot bypass the gate.
+          !(tool === "os.fs.patch" && query.tool === tool && typeof query.preview === "string" && /\nPatch content SHA-256: [a-f0-9]{64}$/.test(query.preview)) &&
           (isShellCommandCategory(query.category) || tool === query.tool || (isTurnWriteTool(tool) && isTurnWriteTool(query.tool)))
         ) {
           return `${tool} on ${target} (this call would change that file too)`;
