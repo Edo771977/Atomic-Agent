@@ -24,13 +24,16 @@ function local(path: string): void {
 function future(path: string): string {
   local(path); const missing: string[] = []; let parent = path;
   for (;;) {
-    try { return join(realpathSync.native(parent), ...missing); }
+    try { const path = join(realpathSync.native(parent), ...missing); local(path); return path; }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT" || dirname(parent) === parent) throw error;
       missing.unshift(basename(parent)); parent = dirname(parent);
     }
   }
 }
+const pathKey = (path: string) => process.platform === "win32" || process.platform === "darwin" ? path.toLowerCase() : path;
+const samePath = (a: string, b: string) => pathKey(a) === pathKey(b);
+const inside = (root: string, path: string) => isInside(pathKey(root), pathKey(path));
 const identity = (a: BigIntStats, b: BigIntStats) => a.dev === b.dev && a.ino === b.ino;
 const unchanged = (a: BigIntStats, b: BigIntStats) => identity(a, b) && a.size === b.size && a.ctimeNs === b.ctimeNs && a.mtimeNs === b.mtimeNs;
 const encoded = (v: unknown) => Buffer.byteLength(JSON.stringify(v), "utf8");
@@ -47,12 +50,12 @@ export function createAppReader(deps: AppReadDependencies) {
     active(ctx);
     try { return await fn(); } catch { active(ctx); throw refused(); }
   };
-  async function admit(named: string, ctx: ToolContext, operation: "app.list" | "app.read", kind: "dir" | "file", base?: string, expected?: BigIntStats, missing = false) {
+  async function admit(named: string, ctx: ToolContext, operation: "app.list" | "app.read", kind: "dir" | "file", base?: string, expected?: BigIntStats, missing = false, verifiedRead = false) {
     active(ctx); local(named);
     const snapshot = () => {
       active(ctx); const path = future(named);
       const roots = deps.readRoots(ctx).map(future);
-      if (!roots.some(root => isInside(root, path)) || base !== undefined && !isInside(base, path)) throw refused();
+      if (!roots.some(root => inside(root, path)) || base !== undefined && !inside(base, path)) throw refused();
       let info: BigIntStats | undefined;
       try { info = statSync(path, { bigint: true }); }
       catch (error) { if (!missing || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
@@ -60,16 +63,19 @@ export function createAppReader(deps: AppReadDependencies) {
       if (expected && (!info || !(kind === "dir" ? identity(info, expected) : unchanged(info, expected)))) throw refused();
       for (const input of deps.protectedInputs()) {
         const protectedPath = future(input);
-        if (isInside(protectedPath, path)) throw refused();
-        try { if (info && identity(statSync(protectedPath, { bigint: true }), info)) throw refused(); }
+        if (inside(protectedPath, path)) throw refused();
+        try {
+          const protectedInfo = statSync(protectedPath, { bigint: true });
+          if (info && ((protectedInfo.isDirectory() && info.isFile() && info.nlink > 1n) || identity(protectedInfo, info))) throw refused();
+        }
         catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
       }
       return { path, info };
     };
     const before = snapshot();
-    if (await deps.checkRead(operation, { path: before.path }, ctx, kind === "dir" ? "os.fs.list" : "os.fs.read") !== null) throw refused();
+    if (!verifiedRead && await deps.checkRead(operation, { path: before.path }, ctx, kind === "dir" ? "os.fs.list" : "os.fs.read") !== null) throw refused();
     const after = snapshot();
-    if (before.path !== after.path || Boolean(before.info) !== Boolean(after.info) || before.info && after.info &&
+    if (!samePath(before.path, after.path) || Boolean(before.info) !== Boolean(after.info) || before.info && after.info &&
         !(kind === "dir" ? identity(before.info, after.info) : unchanged(before.info, after.info))) throw refused();
     return after;
   }
@@ -80,14 +86,14 @@ export function createAppReader(deps: AppReadDependencies) {
     try {
       const opened = await file.stat({ bigint: true });
       if (!opened.isFile() || !unchanged(opened, before.info)) throw refused();
-      await admit(named, ctx, operation, "file", base, opened);
+      await admit(named, ctx, operation, "file", base, opened, false, operation === "app.list");
       const bytes = Buffer.alloc(Number(opened.size) + 1); let used = 0;
       while (used < bytes.length) {
         active(ctx); const read = await file.read(bytes, used, bytes.length - used, used);
         if (!read.bytesRead) break; used += read.bytesRead;
       }
       if (used !== Number(opened.size) || !unchanged(await file.stat({ bigint: true }), opened)) throw refused();
-      await admit(named, ctx, operation, "file", base, opened);
+      await admit(named, ctx, operation, "file", base, opened, false, operation === "app.list");
       return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes.subarray(0, used));
     } finally { await file.close(); }
   }

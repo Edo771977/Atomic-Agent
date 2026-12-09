@@ -14,8 +14,12 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  'src/tools/app/app-writer.test.ts',
   'src/tools/os/office/xlsx-dependency-security.test.ts',
   'src/tools/os/office/xlsx-tool.test.ts',
+  'src/tools/app/app-format.test.ts',
+  'src/tools/app/app-reader.test.ts',
+  'src/tools/app/app-name-display.test.ts',
   // Night 7 path admission: native junctions and real 8.3 names.
   'src/sandbox/sandbox-cache-env.test.ts',
   'src/sandbox/sandbox-cache-mount-proof.test.ts',
@@ -45,6 +49,8 @@ export const externalCriticalFiles = [
   'src/tools/os/git/git-local-scope.test.ts',
   'src/tools/os/git/git-local-scale.test.ts',
   'src/tools/os/git/git-security-docs.test.ts',
+  'src/tools/browser/scenario-store.test.ts',
+  'src/tools/browser/scenario-store-screen-contract.test.ts',
   // Shared mentions: whole-file admission and turn-order contracts.
   'src/agent/mention-input-order.test.ts',
   'src/mentions/mention-git-dispatch.test.ts',

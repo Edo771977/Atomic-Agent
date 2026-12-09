@@ -88,6 +88,19 @@ it("refuses an out-of-scope symlink and accepts a linked store resolving inside 
   deps.stateDir = () => alias;
   expect((await createAppReader(deps).read(id, ctx)).app.id).toBe(id);
 });
+it.each(["app.json", "index.html"])("refuses a %s hard link into a protected directory before opening it, accepting an independent ordinary file", async file => {
+  const directory = save(id, "inert fixture page");
+  const secrets = join(state, "usage-history-write"); mkdirSync(secrets);
+  const target = join(directory, file), secret = join(secrets, file);
+  renameSync(target, secret); linkSync(secret, target);
+  deps.protectedInputs = () => [secrets];
+  vi.mocked(fileIO.open).mockClear();
+  await expect(createAppReader(deps).read(id, ctx)).rejects.toThrow("App read refused.");
+  expect(vi.mocked(fileIO.open).mock.calls.some(call => call[0] === target)).toBe(false);
+  expect(vi.mocked(deps.checkRead).mock.calls.some(call => call[1].path === target)).toBe(false);
+  rmSync(target); writeFileSync(target, readFileSync(secret));
+  expect((await createAppReader(deps).read(id, ctx)).html).toBe("inert fixture page");
+});
 
 it("cancels during a host decision or final masking and accepts a fresh ordinary call", async () => {
   save(); const control = new AbortController(); ctx.signal = control.signal;
@@ -190,4 +203,25 @@ it.skipIf(process.platform !== "win32")("reads a real non-C drive alias and nati
   const short = execFileSync("cscript.exe", ["//Nologo", script, state], { encoding: "utf8", windowsHide: true }).trim();
   expect(short).toContain("~"); deps.stateDir = () => short;
   expect((await createAppReader(deps).read(id, ctx)).app.id).toBe(id);
+});
+
+it("checks each list candidate once while preserving descriptor and identity checks", async () => {
+  const directory = save(); await createAppReader(deps).list(ctx);
+  expect(vi.mocked(deps.checkRead).mock.calls.filter(call => call[1].path === join(directory, "app.json"))).toHaveLength(1);
+});
+it.each(["darwin", "win32"])("compares admitted canonical paths case-insensitively on %s", async platform => {
+  save(); const descriptor = Object.getOwnPropertyDescriptor(process, "platform")!, original = realpathSync.native;
+  Object.defineProperty(process, "platform", { ...descriptor, value: platform });
+  const native = vi.spyOn(realpathSync, "native").mockImplementation(((path: string) => {
+    const result = original(path); return String(path) === ctx.workingDir ? result.toUpperCase() : result;
+  }) as typeof realpathSync.native);
+  try { expect((await createAppReader(deps).read(id, ctx)).app.id).toBe(id); }
+  finally { native.mockRestore(); Object.defineProperty(process, "platform", descriptor); }
+});
+it("rejects a locally spelled mapped UNC result before consulting read roots", async () => {
+  save(); const original = realpathSync.native;
+  const native = vi.spyOn(realpathSync, "native").mockImplementation(((path: string) => String(path) === join(state, "apps") ? "\\\\untrusted.invalid\\share\\apps" : original(path)) as typeof realpathSync.native);
+  deps.readRoots = vi.fn(() => { throw Error("No remote roots lookup permitted"); });
+  await expect(createAppReader(deps).list(ctx)).rejects.toThrow(); expect(deps.readRoots).not.toHaveBeenCalled();
+  native.mockRestore(); deps.readRoots = () => [ctx.workingDir]; expect((await createAppReader(deps).list(ctx)).apps).toHaveLength(1);
 });

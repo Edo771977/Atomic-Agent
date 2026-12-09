@@ -162,3 +162,12 @@ it("refuses dangling symlinks outside the pinned workspace, including missing de
  expect(f.gate.turnWrites.covers(request(join(directoryLink,"child.txt")))).toBe(false);
  expect(f.gate.turnWrites.covers(request(join(root,"ordinary-new.txt")))).toBe(true);f.close();
 });
+
+it("hides turn grants after external content and offers them again on an ordinary clean turn", async () => {
+  const offers: boolean[] = [];
+  const gate = new ApprovalGate({ level: 1, emit: r => { offers.push(r.canTurn === true); gate.resolve({ approvalId: r.approvalId, approved: true }); } });
+  const close = gate.turnWrites.begin("parent", root); gate.setTaintReview(() => true);
+  gate.noteUntrustedContent("parent", "external document");
+  expect((await gate.request(request())).approved).toBe(true); expect(offers).toEqual([false]);
+  gate.clearUntrustedContent("parent"); expect((await gate.request(request())).approved).toBe(true); expect(offers).toEqual([false, true]); close();
+});
