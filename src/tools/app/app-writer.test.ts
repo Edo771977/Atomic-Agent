@@ -80,7 +80,12 @@ it("keeps the complete old page visible until fsync and rename and cancels befor
   const actual = await vi.importActual<typeof import("node:fs")>("node:fs");
   vi.mocked(fs.fsyncSync).mockImplementationOnce(fd => { expect(html()).toBe(page); actual.fsyncSync(fd); deps.memoryEnabled = () => false; });
   await expect(writer.update(id, "Normal", "new", ctx)).rejects.toThrow(); expect(html()).toBe(page);
-  deps.memoryEnabled = () => true; await writer.update(id, "Normal", "normal", ctx); expect(html()).toBe("normal");
+  deps.memoryEnabled = () => true;
+  const abort = new AbortController(); ctx.signal = abort.signal;
+  vi.mocked(fs.fsyncSync).mockImplementationOnce(fd => { expect(html()).toBe(page); actual.fsyncSync(fd); abort.abort(); });
+  await expect(writer.update(id, "Normal", "cancelled", ctx)).rejects.toThrow(); expect(html()).toBe(page);
+  ctx.signal = new AbortController().signal;
+  await writer.update(id, "Normal", "normal", ctx); expect(html()).toBe("normal");
 });
 it("refuses remote UNC input before native resolution and supports the ordinary local path", async () => {
   deps.stateDir = () => "\\\\untrusted.invalid\\share";
