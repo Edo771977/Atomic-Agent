@@ -38,6 +38,13 @@ describe("Windows core gate scope", () => {
     expect((deferredFiles as string[]).length).toBeGreaterThan(0);
   });
 
+  it("keeps night 9 spawn and private Git regressions as whole-file critical checks", () => {
+    for (const file of ["src/tools/fusion/private-git-launch.test.ts", "src/sandbox/command-runner-routing.test.ts"]) {
+      expect(criticalFiles).toContain(file);
+      expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
+    }
+    for (const file of ["src/llm/provider/subscription-cli/spawn-einval.test.ts", "src/llm/provider/subscription-cli/windows-wiring.test.ts"]) expect(supplementalFiles).toContain(file);
+  });
   it("reports a new unlisted test file and a stale listed one", () => {
     const fake = join(scratch, "drift");
     for (const path of [...(criticalFiles as string[]).slice(1), ...(deferredFiles as string[]), "src/tools/fusion/brand-new.test.ts"]) {
