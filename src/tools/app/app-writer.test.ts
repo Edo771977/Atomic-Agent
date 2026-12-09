@@ -13,7 +13,7 @@ import { createAppWriter, APP_VERSIONS_MAX, type AppWriteDependencies } from "./
 vi.mock("node:crypto", async original => { const actual = await original<typeof import("node:crypto")>(); return { ...actual, randomBytes: vi.fn(actual.randomBytes) }; });
 vi.mock("node:fs", async original => {
   const actual = await original<typeof import("node:fs")>();
-  return { ...actual, renameSync: vi.fn(actual.renameSync), writeFileSync: vi.fn(actual.writeFileSync), fsyncSync: vi.fn(actual.fsyncSync) };
+  return { ...actual, renameSync: vi.fn(actual.renameSync), writeFileSync: vi.fn(actual.writeFileSync), fsyncSync: vi.fn(actual.fsyncSync), readSync: vi.fn(actual.readSync), unlinkSync: vi.fn(actual.unlinkSync), rmdirSync: vi.fn(actual.rmdirSync) };
 });
 vi.mock("../os/fs/fs-trash.js", () => ({ trashPaths: vi.fn() }));
 let root: string, state: string, ctx: ToolContext, deps: AppWriteDependencies, gate: ApprovalGate;
@@ -308,4 +308,75 @@ it("restores a genuinely truncated legacy manifest with an exact recovery previe
   fs.mkdirSync(join(state, "apps", `.app-lock-${id}`)); fs.writeFileSync(join(directory(), "app.json"), '{"truncated":');
   const previews: string[] = [], seen: string[] = []; setHandler(async r => { if (r.tool === "app.recover") previews.push(r.preview ?? ""); if (r.tool === "app.update") seen.push(html()); return { approved: true }; });
   await writer.update(id, "Normal", "v3", ctx); expect(seen).toEqual(["v1"]); expect(previews.join("\n")).toContain("current pair is damaged");
+});
+
+
+it.each(["EACCES", "EIO"])("never overwrites a valid pair when recovery reads fail with %s", async code => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx); await writer.update(id, "Normal", "v2-committed", ctx);
+  fs.mkdirSync(join(state, "apps", `.app-lock-${id}`));
+  const raw = fs.readFileSync(join(directory(), "app.json"), "utf8"), requests: ApprovalRequest[] = [];
+  const error = Object.assign(Error("inert I/O failure"), { code }); vi.mocked(fs.readSync).mockImplementationOnce(() => { throw error; });
+  setHandler(async r => { requests.push(r); return { approved: true }; });
+  await expect(writer.update(id, "Normal", "v3", ctx)).rejects.toBe(error);
+  expect(html()).toBe("v2-committed"); expect(fs.readFileSync(join(directory(), "app.json"), "utf8")).toBe(raw); expect(requests).toEqual([]);
+});
+it.each(["create", "delete"] as const)("recycles a damaged pair without history before %s, preserving both original files", async action => {
+  fs.mkdirSync(directory(), { recursive: true }); fs.writeFileSync(join(directory(), "app.json"), '{"broken":'); fs.writeFileSync(join(directory(), "index.html"), "inert damaged app");
+  fs.mkdirSync(join(state, "apps", `.app-lock-${id}`));
+  const writer = createAppWriter(deps);
+  if (action === "create") await writer.create(id, "Normal", "new app", ctx); else await writer.delete(id, ctx);
+  expect(fs.readFileSync(join(root, "recycled", "app.json"), "utf8")).toBe('{"broken":');
+  expect(fs.readFileSync(join(root, "recycled", "index.html"), "utf8")).toBe("inert damaged app");
+});
+it("retains owner identity until temporary cleanup finishes, including an I/O failure", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx);
+  const unlink = vi.mocked(fs.unlinkSync), real = unlink.getMockImplementation()!;
+  const lock = join(state, "apps", `.app-lock-${id}`); let checked = false;
+  unlink.mockImplementation(path => { if (/\.app-[a-f0-9]{32}\.tmp$/.test(String(path))) {
+    checked = true; expect(fs.existsSync(join(lock, "owner.json"))).toBe(true);
+    throw Object.assign(Error("inert cleanup I/O"), { code: "EIO" });
+  } return real(path); });
+  try { await expect(writer.update(id, "Normal", "v2", ctx)).rejects.toThrow(); expect(checked).toBe(true); expect(fs.existsSync(join(lock, "owner.json"))).toBe(true); }
+  finally { unlink.mockImplementation(real); }
+});
+it("cleans only its own dead lock stages while preserving live, unrelated and symlink stages", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx);
+  const apps = join(state, "apps"), stage = join(apps, `.app-lock-stage-${id}-${"a".repeat(32)}`);
+  fs.mkdirSync(stage); fs.writeFileSync(join(stage, "owner.json"), JSON.stringify({ version: 1, appId: id, pid: 12345, current: null }));
+  const live = join(apps, `.app-lock-stage-${id}-${"b".repeat(32)}`); fs.mkdirSync(live);
+  fs.writeFileSync(join(live, "owner.json"), JSON.stringify({ version: 1, appId: id, pid: 12346, current: null }));
+  const unrelated = join(apps, `.app-lock-stage-other-app-${"c".repeat(32)}`); fs.mkdirSync(unrelated); fs.writeFileSync(join(unrelated, "keep"), "inert");
+  const outside = join(root, "outside-stage"); fs.mkdirSync(outside); fs.writeFileSync(join(outside, "keep"), "ordinary");
+  const alias = join(apps, `.app-lock-stage-${id}-${"d".repeat(32)}`); fs.symlinkSync(outside, alias, process.platform === "win32" ? "junction" : "dir");
+  const empty = join(apps, `.app-lock-stage-${id}-${"e".repeat(32)}`); fs.mkdirSync(empty);
+  await createAppWriter({ ...deps, lockOwnerState: pid => pid === 12345 ? "dead" : "alive" }).update(id, "Normal", "v2", ctx);
+  expect(fs.existsSync(stage)).toBe(false); expect(fs.existsSync(empty)).toBe(false); expect(fs.existsSync(live)).toBe(true); expect(fs.existsSync(unrelated)).toBe(true);
+  expect(fs.readFileSync(join(outside, "keep"), "utf8")).toBe("ordinary"); expect(html()).toBe("v2");
+});
+it("does not consume low smart approval for lock-stage cleanup after Deny", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx);
+  const stage = join(state, "apps", `.app-lock-stage-${id}-${"f".repeat(32)}`); fs.mkdirSync(stage);
+  const review = vi.fn(async () => ({ risk: "low" as const, reason: "inert fixture" })); gate.setRiskReviewer({ enabled: () => true, review });
+  const requests: ApprovalRequest[] = []; setHandler(async r => { requests.push(r); return { approved: false }; });
+  await expect(writer.update(id, "Normal", "v2", ctx)).rejects.toThrow(); expect(fs.existsSync(stage)).toBe(true); expect(html()).toBe("v1");
+  expect(requests).toHaveLength(1); expect(requests[0]?.oneShot).toBe(true); expect(review).not.toHaveBeenCalled();
+});
+it("reuses a saved content hash after recovery without expiring the oldest full-history version", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v0", ctx);
+  for (const value of ["v1", "v2", "v3"]) await writer.update(id, "Normal", value, ctx);
+  const versions = join(directory(), "versions"), before = fs.readdirSync(versions).sort();
+  const old = before.find(n => JSON.parse(fs.readFileSync(join(versions, n), "utf8")).html === "v0")!;
+  fs.mkdirSync(join(state, "apps", `.app-lock-${id}`)); fs.writeFileSync(join(directory(), "app.json"), '{"broken":');
+  const result = await writer.update(id, "Normal", "v4", ctx);
+  expect(fs.readdirSync(versions).sort()).toEqual(before); expect(fs.existsSync(join(versions, old))).toBe(true);
+  expect(before).toContain(result.previousVersion + ".json"); expect(html()).toBe("v4");
+});
+
+
+it("keeps a replacement lock intact if Trash completes after the recovery identity changes", async () => {
+  fs.mkdirSync(directory(), { recursive: true }); fs.writeFileSync(join(directory(), "app.json"), '{"broken":'); fs.writeFileSync(join(directory(), "index.html"), "inert");
+  const lock = join(state, "apps", `.app-lock-${id}`); fs.mkdirSync(lock);
+  vi.mocked(trashPaths).mockImplementation(async paths => { fs.renameSync(paths[0]!, join(root, "recycled")); fs.renameSync(lock, lock + "-old"); fs.mkdirSync(lock); return { ok: true }; });
+  await expect(createAppWriter(deps).delete(id, ctx)).rejects.toThrow();
+  expect(fs.existsSync(lock)).toBe(true); expect(fs.readFileSync(join(root, "recycled", "index.html"), "utf8")).toBe("inert");
 });

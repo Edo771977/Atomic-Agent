@@ -72,6 +72,17 @@ fsynced in a separate staging directory before the lock directory is published
 by rename. An interrupted create keeps its recovery provenance on update/restore
 refusal; create can resume it, and delete can recycle its empty owned directory.
 
+Recovery classifies only missing files, format/UTF-8/size damage as a damaged pair;
+I/O errors propagate without replacing valid bytes. A damaged create without
+history is recycled as a complete directory before create/delete proceeds, never
+permanently unlinked. SHA-256 over canonical manifest and HTML reuses an identical
+saved revision without expiring history. Normal cleanup removes temporary files
+before owner.json and removes its pinned lock directory last. Exact per-app lock
+stage names are cleaned only after human one-shot approval: dead valid owners or
+empty stages; live/unknown/unrecognized owners, unrelated names and symlinks remain.
+Active locks and stages share one owner parser/liveness seam. The owner format is
+unchanged here; the separate night-12 host/boot identity work must extend that seam.
+
 The writer regression is whole-file critical in the native Windows gate.
 
 ## Renderer isolation policy (sw4, inert)
