@@ -3,6 +3,30 @@
 Status: current
 Owner: docs/reviews/
 
+## Terza correzione — 9 dicembre 2026
+
+Questo snapshot prevale sui precedenti per le tre PR corrette. [Evidenza della terza correzione](upstream-import-2026-12-13-third-correction.json). Main verificato: `9afb91006b`. Basi remote: #511 e #519 su main; #512 **dipende da #511**, con la nuova head portata tramite git merge. #521 resta intatta alla correzione del proprietario `7a3ddbfde9`. Nessuna PR unita da questa attività.
+
+| PR | Head | Test prima → dopo | Mutazioni | CI osservata |
+|---|---|---|---|---|
+| [#511](https://github.com/Edo771977/Atomic-Agent/pull/511) | `f5bbd26bd2` | 5 pass/14 fail → 19/19 fixture; gate Windows 605/0/1, Linux 603/0/3 | 7/7 | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48286818465) in corso, Windows core in corso; Bubblewrap e Self-host verdi |
+| [#512](https://github.com/Edo771977/Atomic-Agent/pull/512) | `be24eca89b` | 5 pass/14 fail → 19/19 fixture; gate Windows 619/0/1, Linux 617/0/3 | 1/1 integrazione, più 7/7 ereditate | [Bubblewrap](https://github.com/Edo771977/Atomic-Agent/actions/runs/48287660954) e Self-host verdi; test.yml non avviato (base #511) |
+| [#519](https://github.com/Edo771977/Atomic-Agent/pull/519) | `e16105d86d` | 1 pass/3 fail → 4/4 permessi; subscription-cli **798/798 in 28 file su entrambi gli host** | 2/2 | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48287998085) in corso, Windows core in corso; Bubblewrap e Self-host verdi |
+
+Le **10/10 mutazioni nuove** sono state rilevate e ripristinate. Le sei forme URI richieste, i due schemi non web, ENAMETOOLONG, chiusura Markdown, tetto per campo, tetto per risposta, candidato sovradimensionato e collegamento del budget hanno regressioni in lsp-read-text-regression.test.ts. Restano verdi gli usi normali: codice/commenti, pacchetti, frazioni, HTTP(S), percorsi mancanti e file ammessi. Ogni sotto-blocco ha almeno una mutazione rilevata; nessun tool viene registrato.
+
+Il filtro LSP riconosce URI adiacenti a delimitatori e prefissi annidati; oscura schemi non web opachi senza lookup. ENAMETOOLONG prova fini più corte. Limiti: **64 candidati e stat per campo, 512 condivisi per risposta, candidato 4096 byte UTF-8**; oltre il tetto l'intero campo diventa [path]. Il test con 1000 token /a verifica meno di 200 ms e al massimo 64 lookup. I controlli host di scope/input restano obbligatori. #512 conserva masker host, budget JSON e annullamento della sw3.
+
+Il cleanup non modifica più permessi: rimozione EACCES/EPERM restituisce false e conserva la lease. I test iniettano gli errori su fixture inerti e verificano assenza di chmod/fchmod, conservazione della lease e dati/permessi esterni invariati; nessuna riproduzione operativa della gara. Il caso normale rimuove ancora la lease. Attestazione e routing runner/Git restano intatti. Il README documenta la conservazione e mantiene il limite macOS.
+
+Gate ampio #519 richiesto (subscription-cli, sandbox, Fusion, più prompt/manifest): **Windows 3906/9/60; Linux uid1000 3930/2/43**. I nove fallimenti Windows coincidono esattamente con main (25/9/11); i due Linux coincidono con os-sandbox-seccomp su main (7/2/0), namespace negati. Riproduzioni e skip per file/test nell'evidenza. **Isolamento locale REQUIRE_BWRAP=1: non eseguita**; macOS Seatbelt nativo non eseguito. Nessun test saltato o messo in quarantena per aggirare un errore, nessun retry.
+
+Lint, imports:check, typecheck:tests e docs:check verdi sulle tre head; debito **659** invariato. src/prompt eseguito su ciascun branch, inventario origini verde nei gate LSP. Preflight manifest/supplemental senza unclassified, missing, overlapping o duplicati su tutti e tre. Windows reale usa TEMP/TMP 8.3; Linux gira come uid1000. Nessuno schema, descrizione tool, hash parity o mirror SDK modificato. **13/13 merge-tree** puliti su main, coppie, dipendenze, rapporto e composizione; tree finale `20e421abb9e8e904fa907209fa90f229060a114e`. Ogni PR resta sotto 1200 righe, commit noreply, nessun rebase/amend/force-push. Ordine di unione: #511 → #512; #519 indipendente; rapporto #520 dopo le correzioni. Nessuna nuova sotto-wave o import upstream; ledger annotato soltanto per #1905 e #1827, categorie e 355 voci preservate.
+
+Gate del rapporto: quattro statici verdi (659 debiti invariati) e **472/472**, zero skip, su Windows nativo 8.3: prompt, censimento/status, inventario origini e manifest. Il rapporto finale viene ricontrollato con merge-tree prima del push.
+
+La CI è uno snapshot dopo il push, non un esito dedotto dai test locali. #512 non avvia test.yml perché la base è #511: la suite Linux concatenata è stata eseguita realmente. Stato e job osservati sono nell'evidenza con timestamp.
+
 ## Revisione della notte 9 — 8 dicembre 2026
 
 Questo aggiornamento prevale sullo snapshot storico sotto per head, basi e risultati della revisione. [Evidenza della revisione](upstream-import-2026-12-13-review.json). Main verificato: `db8b75dd3a`. #513 e #516 erano ancora aperte in CI all'inizio: la PR minore è partita solo dopo i merge del proprietario, confermati via API e come antenati di main. Anche #507 è stata unita dal proprietario; la base effettiva di #520 è ora **main**, con soli documenti in diff. Nessuna PR è stata unita da questa attività.
