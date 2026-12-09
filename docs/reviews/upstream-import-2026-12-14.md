@@ -3,6 +3,60 @@
 Status: current
 Owner: docs/reviews/
 
+## Terza correzione notte 10 — 9 dicembre 2026
+
+Questo aggiornamento prevale sullo snapshot originale sotto per teste, dipendenze, test e CI. [Evidenza della terza correzione](upstream-import-2026-12-14-third-correction.json). Main remoto `500d436375` incorporato nel solo rapporto tramite merge; nessuna PR nuova o unita da questa attività. Un solo nuovo commit per PR funzionale, sulle basi attese e senza ripetere il digest già corretto. #521 e gli altri branch restano intatti.
+
+### #526 — decisione umana dopo un target rifiutato
+
+Head `b372cb9271`, base `165a3162cb`. Digest semantico invariato. Il medesimo piano rimane negato senza prompt; una proposta realmente diversa che usa l’esenzione patch sul target rifiutato richiede una decisione **umana esplicita one-shot**, anche con smart approval spenta. Reviewer low, livello, grant di sessione/turno e regole allow sono esclusi; il consenso alla correzione non salva un grant. Docblock targetPaths aggiornato.
+
+Solo prove difensive: letture virtuali, reviewer finto e sink write/unlink/mkdir inerti. Spazio finale, tab finale, riga vuota e assenza di newline hanno casi indipendenti con smart approval acceso/spento; il multi-file diviso nei singoli target resta in attesa della persona. Ogni caso controlla decisione pending/oneShot, nessuna review e zero scritture prima del consenso. Il caso positivo applica al solo sink inerte i byte della correzione consapevolmente approvata. Nessuna dimostrazione di aggiramento su filesystem reale.
+
+Prima **9 pass/14 fail**, dopo **23/23** sullo stesso file. Suite richiesta completa src/approval + src/tools/os/fs, più prompt/origini/manifest: **Windows 1685/0/9; Linux uid1000 1689/0/5**. **2/2 mutazioni nuove** rilevate e ripristinate (requisito esplicito, one-shot).
+
+### #524 — census conservativo e prova nativa stabile
+
+Head `c13f85a426`, base `daadf60caf`; **dipende da #519**, già unita dal proprietario. ENOENT/ESRCH tra lista e lettura delle voci /proc indicano churn: confronto PID/start prima/dopo, scarto di tutti i riferimenti instabili e massimo **tre tentativi, solo per churn**. EACCES su processo vivo stesso UID o incertezza finale conservano la lease. I test deterministici coprono anche scomparsa tra lista e stat, riuso PID e uso normale stabile.
+
+Prima sul census **7 pass/4 fail**, dopo **11/11**; il gate include due test di conservazione della lease su errore finale. Vecchia CI realmente rossa su `daadf60caf`: [default-install](https://github.com/Edo771977/Atomic-Agent/actions/runs/48303085492/job/148300271339), unico fallimento nel test nativo indicato. Un singolo controllo locale della base era **14/0/1**, quindi non viene dichiarata una riproduzione locale deterministica del churn dell’host.
+
+Il test nativo legge davvero /proc, circoscritto al proprio processo e al creatore terminato tramite seam solo host; produzione continua a enumerare tutto /proc. **20/20 invocazioni consecutive su Linux uid1000**, stop al primo errore implementato, ciascuna **16/0/1**: totale **320 pass/0 fail/20 skip**. Unico skip per invocazione: caso Windows 8.3/non-C; il caso nativo non-root è eseguito tutte e venti le volte. Skip root richiesto preservato. Suite richiesta sandbox-cache*.test.ts + bootstrap*.test.ts, con prompt/origini/manifest: **Windows 605/0/5; Linux uid1000 604/0/6**. **3/3 mutazioni nuove** rilevate e ripristinate (retry churn, EACCES, identità snapshot).
+
+Spawn macOS async **rinviato**, documentato nel README: i probe sincroni bounded nel job differito possono ancora occupare successivamente l’event loop. Costruzione runtime resta fuori da quel census. macOS nativo/Seatbelt: **non eseguita**, nessun host disponibile.
+
+### Teste pubblicate e CI GitHub
+
+| PR | Head | Test prima → dopo (pass/fail/skip) | Mutazioni nuove | CI osservata dopo il push |
+|---|---|---|---|---|
+| [#526](https://github.com/Edo771977/Atomic-Agent/pull/526) | `b372cb9271` | 9/14 → 23/0; W 1685/0/9, L 1689/0/5 | 2/2 | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48322783407) in_progress |
+| [#524](https://github.com/Edo771977/Atomic-Agent/pull/524) | `c13f85a426` | 7/4 → 11/0; 20/20 native, 320/0/20 | 3/3 | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48322707973) in_progress |
+| [#529](https://github.com/Edo771977/Atomic-Agent/pull/529) | head finale nella PR dopo il push | rapporto W 477/0/0 | documentazione | vecchia head 0373bbd718 rossa; nuova CI controllata dopo il push nella descrizione PR |
+
+Snapshot con timestamp e tutti i workflow nell’evidenza. Una CI queued/in_progress non è un pass. La vecchia #529 falliva il job costo skipped, caso “64 KiB skipped: data arrays” (91 pass/1 fail), distinto dal census; risultato storico preservato. La head propria del rapporto e la sua nuova CI sono nella descrizione PR per evitare un riferimento circolare nel commit.
+
+| PR già verificate | Head remota | Stato | CI |
+|---|---|---|---|
+| [#511](https://github.com/Edo771977/Atomic-Agent/pull/511) | `f5bbd26bd2` | unita dal proprietario | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48286818465) verde |
+| [#512](https://github.com/Edo771977/Atomic-Agent/pull/512) | `eec997586c` | unita dal proprietario | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48297453943) verde |
+| [#519](https://github.com/Edo771977/Atomic-Agent/pull/519) | `e16105d86d` | unita dal proprietario | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48287998085) verde |
+| [#520](https://github.com/Edo771977/Atomic-Agent/pull/520) | `aeaaec4b6f` | unita dal proprietario | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48303963064) verde |
+| [#522](https://github.com/Edo771977/Atomic-Agent/pull/522) | `6798594c4f` | unita dal proprietario | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48256834351) verde |
+| [#523](https://github.com/Edo771977/Atomic-Agent/pull/523) | `112dc34ba5` | unita dal proprietario | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48252198398) verde |
+| [#525](https://github.com/Edo771977/Atomic-Agent/pull/525) | `e9af94b6f3` | unita dal proprietario | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48254529578) verde |
+| [#527](https://github.com/Edo771977/Atomic-Agent/pull/527) | `e7c2a2fa10` | unita dal proprietario | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48254958150) verde |
+| [#528](https://github.com/Edo771977/Atomic-Agent/pull/528) | `5e7ec0caf0` | unita dal proprietario | [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48255172386) verde |
+
+Le unioni sopra sono del proprietario. Le correzioni LSP/cleanup pregresse sono conservate. #511/#512/#519 ora sono su main: D resta storicamente saltata al checkpoint della notte originale; nessuna sw4 nuova è stata importata in questa correzione. Ordine: #519 soddisfatta → #524; #526 indipendente; #529 segue gli esiti pubblicati.
+
+### Verifiche e limiti
+
+Lint, imports:check, typecheck:tests e docs:check verdi sulle due head; **659 debiti espliciti invariati**, nessun errore nuovo. Prompt, origini e manifest eseguiti. Nessuno schema/descrizione di tool modificato, hash parity conservati di proposito, nessun mirror SDK toccato. **5/5 mutazioni nuove** rilevate e ripristinate; le mutazioni pregresse restano nel loro snapshot. Nuove regressioni negli stessi file whole-file critical del manifest. Skip esatti per file/test nell’evidenza, nessun test disattivato o quarantena; i venti processi Vitest consecutivi sono la prova di stabilità richiesta, non sostituiscono un risultato rosso.
+
+**18/18 merge-tree** puliti su main, dipendenze e coppie; confronto ripetuto sulla head finale del rapporto. Commit nuovi noreply, nessun trailer di modello, rebase/amend/force push o merge delle PR. Ledger: 355 voci e categorie preservate; sole annotazioni nuove #1756/#1827 e metadati dello snapshot, nessuna nuova classificazione/import upstream. Esclusioni e consumer congelati restano tali. Diff complessivi: #526 **243 righe**, #524 **395 righe**, sotto 1200.
+
+## Snapshot originale della notte 10
+
 Nome richiesto: **14 dicembre 2026**; esecuzione effettiva: **9 dicembre 2026**, Europe/Rome. Sette PR di codice pubblicate, nessuna PR unita da questa attività. Le proposte restano da revisionare. Main iniziale `db8b75dd3a`, finale `6ec2e0ecec`: il proprietario ha unito #521 durante il lavoro. Il clone atomic-nightly con modifiche locali è stato preservato; lavoro in checkout isolati.
 
 Fonti: [scope del fork](../user/fork-scope.md), [censimento](upstream-import-2026-12-10-census.md), [notte 9 e correzioni, #520](https://github.com/Edo771977/Atomic-Agent/pull/520), [ledger completo](upstream-import-2026-12-14-ledger.json), [evidenza verificabile](upstream-import-2026-12-14-evidence.json).
