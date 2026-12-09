@@ -87,3 +87,8 @@ it("keeps credentials and Python/Node startup paths out of the accessibility hel
   try { const env = linuxScreenEnvironment(); for (const key of ["OPENAI_API_KEY", "PYTHONPATH", "NODE_OPTIONS"]) expect(env).not.toHaveProperty(key); }
   finally { vi.unstubAllEnvs(); }
 });
+
+it("keeps the joint scenario capability inert when an explicit screen host exists", () => {
+  createLinuxScreenAdapter(deps);
+  expect(SCENARIO_CAPABILITY).toEqual({ available: false, record: false, replay: false, store: false, reason: "inert-contract" });
+});
