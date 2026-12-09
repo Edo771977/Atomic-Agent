@@ -9,11 +9,11 @@ Fonti: [scope del fork](../user/fork-scope.md), [censimento](upstream-import-202
 
 ## PR, dipendenze e CI GitHub
 
-Snapshot CI: **2026-12-09 07:55:54 UTC**. I gate locali non sono la CI GitHub. test.yml gira solo con base main; #524 ha prove Linux non root manuali e non è dichiarata verde per una suite PR assente.
+Snapshot CI: **2026-12-09 08:01:51 UTC**. I gate locali non sono la CI GitHub. test.yml gira solo con base main; #524 ha prove Linux non root manuali e non è dichiarata verde per una suite PR assente.
 
 | PR | Livello / sotto-wave | Base e dipendenze | CI reale osservata |
 |---|---|---|---|
-| [#522](https://github.com/Edo771977/Atomic-Agent/pull/522) | sicurezza · A: #2047 sw3 | main | [Test verde](https://github.com/Edo771977/Atomic-Agent/actions/runs/48248936534); altri workflow disponibili verdi |
+| [#522](https://github.com/Edo771977/Atomic-Agent/pull/522) | sicurezza · A: #2047 sw3 | main | [Test in corso](https://github.com/Edo771977/Atomic-Agent/actions/runs/48256834351); altri workflow ancora in corso |
 | [#523](https://github.com/Edo771977/Atomic-Agent/pull/523) | sicurezza · B: #1680/#1691 sw3 | main | [Test in corso](https://github.com/Edo771977/Atomic-Agent/actions/runs/48252198398); altri workflow disponibili verdi |
 | [#524](https://github.com/Edo771977/Atomic-Agent/pull/524) | sicurezza · C: #1827 recupero lease | dipende da #519 | test.yml non attivo sulla base; workflow disponibili verdi |
 | [#525](https://github.com/Edo771977/Atomic-Agent/pull/525) | sicurezza · E1: grant e contenuti esterni | main | [Test in corso](https://github.com/Edo771977/Atomic-Agent/actions/runs/48254529578); altri workflow disponibili verdi |
@@ -57,7 +57,7 @@ Sopravvivono due mutazioni ridondanti: A rimuove il ricontrollo alias subito dop
 
 Correzioni delle prove: il primo Linux A usava rmdir sui symlink POSIX (tre errori di fixture), corretto con unlink e rieseguito; il primo Linux C mancava di /usr/bin/python3, installato nel solo container prima di ripetere anche il test nativo dei discendenti. Nessun fallimento residuo dei gate mirati è attribuito a main. Non è stata eseguita né dichiarata verde una suite integrale non richiesta.
 
-Composizione finale `8e99513e83`, tree `035b56a638c1dc4276720a93b94635c7f49f59e0`: Windows **1280/0/5**, Linux non root **1273/0/12**. Include dipendenze N9, approvazioni, app, store scenario, screen, patch, read LSP/testo/diagnostica, cache, bootstrap, prompt, origini e manifest. **76/76 merge-tree** puliti fra main, PR N9, tutte le proposte e composizione; ulteriori **12/12** controlli del rapporto su main, dipendenze e proposte, riconfermati sulla head finale. Quattro statici della composizione verdi.
+Composizione finale `79731991cd`, tree `0b3cbf3fecd3b226572eb236e351d7b6d311ca5c`: Windows **1280/0/5**, Linux non root **1273/0/12**. Include dipendenze N9, approvazioni, app, store scenario, screen, patch, read LSP/testo/diagnostica, cache, bootstrap, prompt, origini e manifest. **77/77 merge-tree** puliti fra main, PR N9, tutte le proposte e composizione; ulteriori **12/12** controlli del rapporto su main, dipendenze e proposte, riconfermati sulla head finale. Quattro statici della composizione verdi. Il seguito finale di A aggiunge soltanto l’assert di cancel dopo fsync e prima del rename; tipi e gate Windows/Linux riconfermati, codice produttivo invariato.
 
 Il rapporto passa **473/0/0** su Windows: prompt, censimento, upstream status, manifest e inventario origini; quattro statici verdi. Nessun errore nuovo di tipo.
 
