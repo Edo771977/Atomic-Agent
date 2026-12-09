@@ -1,3 +1,4 @@
+import { runtimeLspToolFilter } from "./step/prompt-only-tool-filter.js";
 import { rememberRestrictedProjectLessonExposure, trackProjectLessonExposure } from "../session/project-lesson-exposure.js";
 import { loopDetectorVerdict } from "../llm/reliability/failure-catalog.js";
 import { resolveModelMode } from "../llm/model-mode.js";
@@ -123,9 +124,8 @@ export class AgentLoop {
     session: SessionState,
     options: RunTurnOptions,
   ): Promise<RunTurnResult> {
-    if (options.userMessageOrigin === "runtime") {
-      const parentFilter = options.toolFilter;
-      options = { ...options, toolFilter: name => name !== "os.code.lsp" && parentFilter?.(name) !== false };
+    if (getConfig().tools.lsp?.enabled === true && options.userMessageOrigin === "runtime" && !options.lspHumanInput) {
+      options = { ...options, toolFilter: runtimeLspToolFilter(options.toolFilter, this.deps.toolDescriptors?.map(d => d.name)) };
     }
     this.deps.steeringInbox?.open(session.id);
     this.deps.compaction?.open(session.id, options.signal);

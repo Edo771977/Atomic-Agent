@@ -1,3 +1,7 @@
+import { grammarToolNames } from "../llm/grammar/build-grammar.js";
+import * as configuration from "../config/index.js";
+import { promptOnlyToolFilter, isPromptOnlyToolFilter } from "./step/prompt-only-tool-filter.js";
+import { turnPolicyForTrim } from "./step/step-batch-policy.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,6 +39,7 @@ describe("worker tool-filter dispatch authorization", () => {
     store = new MemoryStore({ dbFile: join(workingDir, "memory.sqlite"), maxEntries: 20 });
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     store.close();
     rmSync(workingDir, { recursive: true, force: true });
   });
@@ -86,12 +91,40 @@ describe("worker tool-filter dispatch authorization", () => {
     { label: "runtime continuation", filter: (_name: string) => true, turn: { userMessageOrigin: "runtime" as const } },
     { label: "restrictive headless allowlist", filter: (name: string) => name === "reply", turn: {} },
   ])("refuses LSP from $label before its inert sink", async ({ filter, turn }) => {
+    const current = configuration.getConfig();
+    vi.spyOn(configuration, "getConfig").mockReturnValue({ ...current, tools: { ...current.tools, lsp: { enabled: true } } });
     const { invoked, requests, executed } = await run(completion('[{"tool":"os.code.lsp","args":{"action":"definition","uri":"file:///inert.ts","languageId":"typescript","line":0,"character":0}}]'), false, filter, {}, turn);
     expect(invoked).toEqual([]);
     expect(executed[0]).toMatchObject({ tool: "os.code.lsp", status: "error", details: { tool_filter: true } });
     expect(requests[0]!.tools?.some(t => (t as { function?: { name?: string } }).function?.name === "os__code__lsp")).not.toBe(true);
   });
 
+
+  it.each([false, true])("keeps human/runtime/scheduler prefix bytes stable with enabled=%s", async enabled => {
+    const config = configuration.getConfig(); vi.spyOn(configuration, "getConfig").mockReturnValue({ ...config, tools: { ...config.tools, lsp: { enabled } } });
+    const descriptors = DEFAULT_TOOL_DESCRIPTORS.filter(d => enabled || d.name !== "os.code.lsp");
+    const results: Awaited<ReturnType<typeof run>>[] = [];
+    for (const origin of ["human", "runtime", "runtime"] as const) results.push(await run(completion('[{"tool":"reply","args":{"text":"done"}}]'), true, () => true,
+      { toolDescriptors: descriptors }, { toolFilter: undefined, toolRole: "full", userMessageOrigin: origin }));
+    const prefix = (r: typeof results[number]) => r.events.flatMap(e => e.type === "llm_event" && e.event.type === "prompt_built" ? [e.event.prompt.stablePrefix] : [])[0];
+    expect(prefix(results[0]!)).toBeDefined();
+    for (const r of results.slice(1)) {
+      expect(prefix(r)).toBe(prefix(results[0]!));
+      if (!enabled) expect(r.requests[0]!.grammar).toBe('root ::= "ok"');
+    }
+  });
+  it("preserves prompt-only grammar names while excluding LSP", async () => {
+    const config = configuration.getConfig(); vi.spyOn(configuration, "getConfig").mockReturnValue({ ...config, tools: { ...config.tools, lsp: { enabled: true } } });
+    const r = await run(completion('[{"tool":"reply","args":{"text":"done"}}]'), true, promptOnlyToolFilter(name => name !== "tasks.comment"), {}, { userMessageOrigin: "runtime", toolRole: "full" });
+    const names = grammarToolNames(r.requests[0]!.grammar!);
+    expect(names).toContain("tasks.comment"); expect(names).not.toContain("os.code.lsp");
+  });
+  it("allows policy-admitted LSP for reviewed interactive TUI input", async () => {
+    const config = configuration.getConfig(); vi.spyOn(configuration, "getConfig").mockReturnValue({ ...config, tools: { ...config.tools, lsp: { enabled: true } } });
+    const r = await run(completion('[{"tool":"os.code.lsp","args":{}}]'), false, () => true, {},
+      { userMessageOrigin: "runtime", lspHumanInput: true, toolRole: "full" });
+    expect(r.invoked).toContain("os.code.lsp");
+  });
   it.each(["native", "text", "reasoning", "grammar"] as const)("refuses excluded memory writes recovered from %s", async mode => {
     const args = { content: "Worker content must never become durable memory." };
     const batch = JSON.stringify([{ tool: "memory.notes.store", args }]);
@@ -172,5 +205,33 @@ describe("worker tool-filter dispatch authorization", () => {
     const { executed, outcome } = await run(completion('[{"tool":"tool.search","args":{"query":"os.git.show","limit":1}}]'));
     expect(executed[0]).toMatchObject({ tool: "tool.search", status: "ok", details: { results: ["os.git.show"] } });
     expect(outcome.session.loadedTools.some(t => t.name === "os.git.show")).toBe(true);
+  });
+});
+
+
+describe("LSP runtime prefix regression", () => {
+  afterEach(() => vi.restoreAllMocks());
+  async function capture(enabled: boolean, options: Partial<RunTurnOptions>) {
+    const config = configuration.getConfig();
+    vi.spyOn(configuration, "getConfig").mockReturnValue({ ...config, tools: { ...config.tools, lsp: { enabled } } });
+    let captured!: RunTurnOptions;
+    const proto = AgentLoop.prototype as unknown as { runTurnInner(session: unknown, options: RunTurnOptions): Promise<never> };
+    vi.spyOn(proto, "runTurnInner").mockImplementation(async (_session, o) => { captured = o; return {} as never; });
+    await new AgentLoop({} as never).runTurn({ id: "inert" } as never, { ...options, maxSteps: options.maxSteps ?? 3, signal: options.signal ?? new AbortController().signal });
+    return captured;
+  }
+  it.each(["runtime", "scheduler"])("keeps the original function, prompt-only mark and trim for a default %s turn", async () => {
+    const parent = promptOnlyToolFilter(name => name !== "tasks.comment");
+    const options = await capture(false, { userMessageOrigin: "runtime", toolFilter: parent });
+    expect(options.toolFilter).toBe(parent);
+    expect(isPromptOnlyToolFilter(options.toolFilter!)).toBe(true);
+    const unfiltered = await capture(false, { userMessageOrigin: "runtime" });
+    expect(unfiltered.toolFilter).toBeUndefined();
+    expect(turnPolicyForTrim({ registry: {} as never }, unfiltered.toolFilter)).toEqual({});
+  });
+  it("preserves the prompt-only mark when LSP restriction is composed", async () => {
+    const options = await capture(true, { userMessageOrigin: "runtime", toolFilter: promptOnlyToolFilter(() => true) });
+    expect(options.toolFilter?.("os.code.lsp")).toBe(false);
+    expect(isPromptOnlyToolFilter(options.toolFilter!)).toBe(true);
   });
 });

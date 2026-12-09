@@ -44,7 +44,7 @@ import { OS_FS_LOCATE_PROJECT_CONTRACT } from "../tools/os/fs/fs-locate-project-
  *                      runs the terminal call strictly after every
  *                      non-terminal call has settled, so `[store, reply]`
  *                      collapses into one inference whose transcript is
- *                      `tool_call(store) â†’ tool_result(store) â†’
+ *                      `tool_call(store) → tool_result(store) →
  *                      assistant_reply`. Solo terminal calls keep the
  *                      legacy semantics (length-1 batch).
  *
@@ -182,7 +182,7 @@ const TOOL_RESOURCE_CLASS: Record<string, ResourceClass> = {
   "os.email.send": "approval_gated",
 
   // os.screen.* — one shared desktop (ATO-525). All four in one serial
-  // class, so a batched click â†’ capture runs in the order emitted and a
+  // class, so a batched click → capture runs in the order emitted and a
   // screenshot is never taken while a click is still in flight (distinct
   // groups run concurrently).
   "os.screen.capture": "approval_gated",

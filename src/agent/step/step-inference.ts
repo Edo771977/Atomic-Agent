@@ -22,7 +22,7 @@ import type { ToolDescriptor } from "../../prompt/stable-prefix.js";
 import { refusedToolNames } from "../policies/fusion-orchestrator-mode.js";
 import { hasReasoningPrelude, withoutReasoningPrelude, withReasoningBudget, withUnboundedReasoningPrelude } from "../../llm/grammar/reasoning-prelude.js";
 import { buildGrammarForTools } from "../../llm/grammar/build-grammar.js";
-import { isPromptOnlyToolFilter } from "./prompt-only-tool-filter.js";
+import { isPromptOnlyToolFilter, restrictsRuntimeLsp, runtimeLspGrammarNames } from "./prompt-only-tool-filter.js";
 import { applyStrictToolArgs } from "../../llm/grammar/strict-tool-args.js";
 import { getDefaultArgsJsonSchema } from "../../prompt/default-tool-args-schemas.js";
 import type { PromptMessages, ToolCallTransport } from "../../llm/provider/completion-types.js";
@@ -94,10 +94,12 @@ export function prepareStepPrompt(ctx: StepContext, deps: StepDependencies) {
   // the grammar below the role's list. One array feeds the request AND
   // the parser (the adapter memoises on identity), and the batch gate
   // gets the same names — see `step-tool-set.ts`.
+  const wireDescriptors = restrictsRuntimeLsp(ctx.toolFilter)
+    ? roleToolDescriptors.filter(d => d.name !== "os.code.lsp") : roleToolDescriptors;
   const stepDescriptors =
     ctx.toolSet !== undefined
-      ? narrowDescriptorsToToolSet(roleToolDescriptors, ctx.toolSet)
-      : roleToolDescriptors;
+      ? narrowDescriptorsToToolSet(wireDescriptors, ctx.toolSet)
+      : wireDescriptors;
   const reasoningBound = deps.toolTransport === "native_tools"
     ? undefined
     : appliedReasoningBound(ctx, deps.grammar, thinkingOff);
@@ -615,7 +617,11 @@ export function stepGrammarToolNames(
   descriptors: readonly ToolDescriptor[],
 ): readonly string[] | null {
   if (ctx.terminalOnly) return TERMINAL_TOOL_NAMES;
-  let names = descriptors.map((d) => d.name);
+  // A prompt-only parent's hidden names remain in the base grammar. When
+  // narrowing LSP, retain that original catalog, subject to all role/set gates.
+  const inherited = ctx.toolFilter && isPromptOnlyToolFilter(ctx.toolFilter) &&
+    (ctx.toolRole === undefined || ctx.toolRole === "full") ? runtimeLspGrammarNames(ctx.toolFilter) : undefined;
+  let names = inherited ? [...inherited] : descriptors.map((d) => d.name);
   // A role other than `full` has already narrowed `descriptors` to the
   // role's tools plus the loaded ones (`descriptorsForRole`); the grammar
   // must follow, or the sampler could still emit what the prompt no
@@ -640,6 +646,9 @@ export function stepGrammarToolNames(
     const filter = ctx.toolFilter;
     names = names.filter((name) => filter(name));
     restricted = true;
+  }
+  if (restrictsRuntimeLsp(ctx.toolFilter)) {
+    names = names.filter(name => name !== "os.code.lsp"); restricted = true;
   }
   return restricted ? names : null;
 }

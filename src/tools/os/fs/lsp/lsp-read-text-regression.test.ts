@@ -113,3 +113,10 @@ it("masks an oversized candidate without probing or admitting it", async () => {
   expect(await maskLspText("/" + "x".repeat(4096), source, admit)).toBe("[path]");
   expect(statSync).not.toHaveBeenCalled(); expect(admit).not.toHaveBeenCalled();
 });
+
+
+it.each(['"', "'", "`"])("masks an unterminated quoted absolute path with %s and keeps ordinary prose", async quote => {
+  expect(await fixture([`see ${quote}${outside}`]).run()).toEqual({ kind: "hover", text: `see ${quote}[path]` });
+  const ordinary = 'a/b // 1/2 react/jsx-runtime https://example.test';
+  expect(await fixture([ordinary]).run()).toEqual({ kind: "hover", text: ordinary });
+});
