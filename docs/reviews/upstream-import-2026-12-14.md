@@ -57,7 +57,7 @@ Sopravvivono due mutazioni ridondanti: A rimuove il ricontrollo alias subito dop
 
 Correzioni delle prove: il primo Linux A usava rmdir sui symlink POSIX (tre errori di fixture), corretto con unlink e rieseguito; il primo Linux C mancava di /usr/bin/python3, installato nel solo container prima di ripetere anche il test nativo dei discendenti. Nessun fallimento residuo dei gate mirati è attribuito a main. Non è stata eseguita né dichiarata verde una suite integrale non richiesta.
 
-Composizione finale `8e99513e83`, tree `035b56a638c1dc4276720a93b94635c7f49f59e0`: Windows **1280/0/5**, Linux non root **1273/0/12**. Include dipendenze N9, approvazioni, app, store scenario, screen, patch, read LSP/testo/diagnostica, cache, bootstrap, prompt, origini e manifest. **76/76 merge-tree** puliti fra main, PR N9, tutte le proposte e composizione; controlli del commit finale del rapporto aggiunti dopo il commit. Quattro statici della composizione verdi.
+Composizione finale `8e99513e83`, tree `035b56a638c1dc4276720a93b94635c7f49f59e0`: Windows **1280/0/5**, Linux non root **1273/0/12**. Include dipendenze N9, approvazioni, app, store scenario, screen, patch, read LSP/testo/diagnostica, cache, bootstrap, prompt, origini e manifest. **76/76 merge-tree** puliti fra main, PR N9, tutte le proposte e composizione; ulteriori **12/12** controlli del rapporto su main, dipendenze e proposte, riconfermati sulla head finale. Quattro statici della composizione verdi.
 
 Il rapporto passa **473/0/0** su Windows: prompt, censimento, upstream status, manifest e inventario origini; quattro statici verdi. Nessun errore nuovo di tipo.
 
