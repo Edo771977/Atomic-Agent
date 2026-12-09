@@ -12,3 +12,10 @@ An ordinary text value longer than 80 Unicode characters is projected as its fir
 Checks: `npx vitest run src/tools/os/screen src/prompt`; `npm run lint`; `npm run imports:check`; `npm run typecheck:tests`; `npm run docs:check`.
 
 The joint #1680/#1691 sw3 host scenario store adds only canonical persisted data and content-specific trust. [Conformance](../../browser/scenario-store-screen-contract.test.ts) keeps both advertised capabilities false: no real screen backend, permission probe, replay or step execution is added.
+
+
+Both names and values use the shared detector with `knownSecretsFromEnv()`, including
+the agent's active environment credentials. A name keeps its masked text; if marker
+expansion exceeds the name bound, the whole name becomes `[redacted:screen-name]`
+rather than a cut marker or path. Values containing a detected secret remain omitted.
+Ordinary names, slash expressions, package names, URLs and unmatched quotes stay visible.
