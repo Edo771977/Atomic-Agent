@@ -7,7 +7,8 @@ import type { CompressedToolResult } from "../../compressor/result-compressor.js
 import { buildBrowserTools } from "./index.js";
 import type { BrowserBackend } from "./browser-backend.js";
 import type { BrowserDomainPolicy } from "./browser-domain-policy.js";
-import type { PlaywrightBackend } from "./playwright-backend.js";
+import { ScenarioReplaySecretLimitError, type PlaywrightBackend } from "./playwright-backend.js";
+import { classifyBrowserAction } from "./classify-browser-action.js";
 import type { createScenarioStore } from "./scenario-store.js";
 import type { ScenarioTarget } from "./scenario-contract.js";
 import { currentBrowserScope, runInBrowserScope } from "./browser-run-scope.js";
@@ -127,8 +128,10 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
             case "click": await invoke("browser.click", { ref: await resolveTarget(step.target), button: step.button, modifiers: step.modifiers }); break;
             case "type": {
               const ref = await resolveTarget(step.target); let text = step.text;
+              let sensitive = classifyBrowserAction(step.pressEnter ? "type_enter" : "type", await backend.describeRef(ref)).category === "browser_secret";
               if (step.param !== undefined) {
                 const parameter = initial.scenario.params.find(p => p.name === step.param); if (!parameter) throw refusal();
+                sensitive ||= parameter.secret;
                 const value = await new Promise<string | null>((resolve, reject) => {
                   const abort = () => reject(refusal());
                   controller.signal.addEventListener("abort", abort, { once: true });
@@ -137,8 +140,9 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
                 });
                 controller.signal.throwIfAborted();
                 if (typeof value !== "string" || value.length > 2000 || value.includes("\0")) throw refusal();
-                text = value; if (value) secrets.push({ label: "scenario-parameter", value, exact: true });
+                text = value;
               }
+              if (sensitive && text) { deps.backend.retainScenarioSecret(text); secrets.push({ label: "scenario-parameter", value: text, exact: true }); }
               await invoke("browser.type", { ref, text, pressEnter: step.pressEnter, clearFirst: step.clearFirst }); break;
             }
             case "act": await invoke("browser.act", { ...step.action, ...(step.target ? { ref: await resolveTarget(step.target) } : {}) }); break;
@@ -149,7 +153,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
         const text = pageText(await invoke("browser.read_aria", { mode: "full" }));
         return Object.freeze({ completed, hash: initial.hash, text: bounded(maskSecrets(text, [...knownSecretsFromEnv(), ...secrets])), untrusted: true as const });
       });
-    } catch (error) { if (controller.signal.aborted) throw new ReplayRefusal("Scenario replay cancelled or time limit exceeded."); if (error instanceof ReplayRefusal) throw error; throw refusal(); }
+    } catch (error) { if (controller.signal.aborted) throw new ReplayRefusal("Scenario replay cancelled or time limit exceeded."); if (error instanceof ReplayRefusal) throw error; if (error instanceof ScenarioReplaySecretLimitError) throw new ReplayRefusal(error.message); throw refusal(); }
     finally {
       clearTimeout(timer); context.signal.removeEventListener("abort", stop);
       if (controller.signal.aborted) await deps.backend.shutdown().catch(() => undefined);

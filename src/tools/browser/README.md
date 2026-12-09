@@ -210,8 +210,10 @@ Replay rechecks session/content trust before every call and after parameter inpu
 A disk edit requires new human approval. Targets use a freshly guarded ARIA read,
 an exact role/name and a unique ref; ambiguous targets refuse. Browser action gates
 retain their normal password/payment/commit approvals and same-turn denials.
-Parameters have no saved defaults and are requested at each use, held only during
-the run and masked exactly from returned text, including page reflection. Replay
+Parameters have no saved defaults and are requested at each use, kept only in a bounded masking-only RAM catalog while the owned browser may still
+reflect them, and masked before log/snapshot truncation and returned text. Closing
+the owned browser releases registrations; no transcript, trace or durable memory
+receives the values. Ordinary nonsensitive parameter text remains visible. Replay
 returns only masked untrusted text; it writes no screenshots or durable memory.
 
 The contract still rejects javascript/data/blob/view-source URLs. `file://localhost`
@@ -228,3 +230,13 @@ They cover ordinary actions/text, trust edits including an input-time race, scre
 and forbidden URL refusals, domain/egress/read checks, protected fields, cancellation,
 parameter reflection, total/output bounds and native local files. Contract/store
 tests separately cover malformed persisted data and Windows aliases/8.3/other drives.
+
+
+Sensitive parameters and inputs classified as browser_secret register exact/raw,
+URI and form encodings before typing. The existing process-secret masker protects
+later ordinary tool reads and titles too; browser debug collection masks complete
+messages/URLs before their existing cut. The per-browser catalog is limited to 1,024
+distinct values and 64 MiB of encoded catalog bytes; reaching a limit refuses before
+typing and closing the owned browser permits fresh input. Invalid Unicode refuses;
+ordinary Unicode is accepted. With no replay secret registrations, snapshots and
+debug formatting follow the unchanged default path.

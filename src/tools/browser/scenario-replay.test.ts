@@ -1,31 +1,34 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createServer, type Server } from "node:http";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { ApprovalGate, type ApprovalRequest } from "../../approval/approval-gate.js";
-import type { ToolContext } from "../tool-registry.js";
+import { ToolRegistry, type ToolContext } from "../tool-registry.js";
+import { processSecrets } from "../../error-reporting/process-secrets.js";
+import { buildBrowserTools } from "./index.js";
 import { createReadTargetCheck } from "../read-scope/confine-reads.js";
 import { createScenarioStore } from "./scenario-store.js";
 import { PlaywrightBackend } from "./playwright-backend.js";
 import { createScenarioReplay, type ScenarioReplayDependencies } from "./scenario-replay.js";
 
 let root: string, ctx: ToolContext, server: Server, url: string, backend: PlaywrightBackend;
-let deps: ScenarioReplayDependencies, requests: ApprovalRequest[], deny: boolean, hits: number;
+let deps: ScenarioReplayDependencies, requests: ApprovalRequest[], deny: boolean, denyOffsite: boolean, hosts: string[], hits: number;
 const ordinary = () => ({ version: 1, name: "ordinary", createdAt: "2026-12-01T10:00:00.000Z", params: [], steps: [
   { kind: "navigate", url }, { kind: "click", target: { role: "button", name: "Continue" } },
   { kind: "type", target: { role: "textbox", name: "City" }, text: "a/b // 1/2 react/jsx-runtime https://example.test" },
 ] });
 beforeEach(async () => {
-  root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario replay cittÃƒÂ  "))); mkdirSync(join(root, "state"));
+  root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario replay città "))); mkdirSync(join(root, "state"));
   ctx = { workingDir: root, sessionId: "replay", stepIndex: 0, signal: new AbortController().signal };
-  hits = 0; requests = []; deny = false;
-  server = createServer((_req, res) => { hits++; res.setHeader("Content-Type", "text/html");
+  hits = 0; hosts = []; requests = []; deny = false; denyOffsite = false;
+  server = createServer((_req, res) => { hits++; hosts.push(_req.headers.host ?? ""); res.setHeader("Content-Type", "text/html");
     res.end(`<button onclick="document.querySelector('p').textContent='Completed'">Continue</button><label>City<input oninput="document.querySelector('output').textContent=this.value"></label><label>Password<input type="password"></label><p>Ordinary project</p><output></output>`); });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   url = `http://127.0.0.1:${(server.address() as { port: number }).port}/`;
-  const gate = new ApprovalGate({ level: 1, emit: request => { requests.push(request); gate.resolve({ approvalId: request.approvalId, approved: !(deny && request.category === "browser_secret") }); } });
+  const gate = new ApprovalGate({ level: 1, emit: request => { requests.push(request); gate.resolve({ approvalId: request.approvalId, approved: !(deny && request.category === "browser_secret") && !(denyOffsite && request.category === "browser_offsite") }); } });
   const dangerous = { approvals: gate, approvalRequired: true };
   const checkRead = createReadTargetCheck({ grantedDirs: () => [], approvals: dangerous, readScope: () => "working-dir" });
   const store = createScenarioStore({ stateDir: () => join(root, "state"), memoryEnabled: () => true, readRoots: () => [root], protectedInputs: () => [], checkRead, approval: dangerous });
@@ -33,7 +36,15 @@ beforeEach(async () => {
   deps = { store, backend, dangerous, policy: { blockedDomains: [], allowedDomains: ["127.0.0.1"] }, checkRead,
     dispatchGuard: () => null, onDispatch: () => {}, onUntrustedOutput: () => {}, requestParameter: async () => "ordinary parameter" };
 });
-afterEach(async () => { await backend.shutdown(); if (server) { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); } rmSync(root, { recursive: true, force: true }); });
+// Browser shutdown and Windows profile deletion have separate OS completion;
+// the bounded retry allows transient antivirus handles without sharing fixtures.
+afterEach(async () => {
+  const owned = backend, fixture = root, endpoint = server;
+  await owned.shutdown();
+  if (endpoint) { endpoint.closeAllConnections(); await new Promise<void>(resolve => endpoint.close(() => resolve())); }
+  await rm(fixture, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}, 30000);
+
 async function trusted(value: unknown = ordinary()) { await deps.store.save(JSON.stringify(value), ctx); await deps.store.trust("ordinary", ctx); }
 it("executes ordinary navigation, click, field input and text read in real Chromium", async () => {
   await trusted(); const result = await createScenarioReplay(deps).run("ordinary", ctx);
@@ -130,3 +141,43 @@ it("bounds output at whole lines including an unclosed quote or cut path", async
   expect(Buffer.byteLength(result.text)).toBeLessThanOrEqual(16384); expect(result.text).toContain("react/jsx-runtime");
   expect(result.text).not.toContain("unfinished-path"); expect(result.text).toContain("truncated");
 }, 30000);
+
+it("blocks an unapproved test host before the browser sends a request and accepts fresh consent", async () => {
+  const offsite = url.replace("127.0.0.1", "localhost"), s = ordinary(); s.steps = [{ kind: "navigate", url }, { kind: "navigate", url: offsite }];
+  await trusted(s); denyOffsite = true;
+  await expect(createScenarioReplay(deps).run("ordinary", ctx)).rejects.toThrow();
+  expect(requests.some(r => r.category === "browser_offsite")).toBe(true); expect(hosts.some(host => host.startsWith("localhost:"))).toBe(false);
+  expect(await backend.currentUrl()).toBe(url);
+  denyOffsite = false; deps.dangerous.approvals.clearSessionGrants(ctx.sessionId);
+  expect((await createScenarioReplay(deps).run("ordinary", ctx)).completed).toBe(2); expect(hosts.some(host => host.startsWith("localhost:"))).toBe(true);
+}, 30000);
+
+it("keeps reflected sensitive parameters out of browser logs and later reads until shutdown", async () => {
+  const baseline = processSecrets(); server.removeAllListeners("request");
+  server.on("request", (_req, res) => { res.setHeader("Content-Type", "text/html");
+    res.end(`<label>City<input oninput="const v=this.value; console.log(v);document.title=v;document.querySelector('output').textContent=v; void fetch('/echo?q='+encodeURIComponent(v));"></label><output></output>`); });
+  const s = ordinary(); s.params = [{ name: "credential", secret: true }] as never; s.steps = [{ kind: "navigate", url }, { kind: "type", target: { role: "textbox", name: "City" }, param: "credential" }] as never;
+  const secret = "Inert fixture credential città 🌍 " + "a".repeat(800); deps.requestParameter = async () => secret;
+  await trusted(s); await createScenarioReplay(deps).run("ordinary", ctx);
+  await expect.poll(() => backend.debugLog().network(false).some(e => e.url.includes("/echo"))).toBe(true);
+  expect(JSON.stringify(backend.debugLog().console(false))).not.toContain(secret.slice(0, 60));
+  expect(JSON.stringify(backend.debugLog().network(false))).not.toContain(encodeURIComponent(secret).slice(0, 80));
+  const registry = new ToolRegistry(); for (const tool of buildBrowserTools(backend, deps.dangerous, deps.policy)) registry.register(tool);
+  const read = await registry.invoke("browser.read_aria", { mode: "full" }, ctx);
+  expect(JSON.stringify(read)).not.toContain(secret.slice(0, 60));
+  expect(readFileSync(join(root, "state/scenarios/store.json"), "utf8")).not.toContain(secret);
+  await backend.shutdown(); expect(processSecrets()).toEqual(baseline);
+}, 30000);
+it("keeps ordinary nonsensitive parameter text visible", async () => {
+  const s = ordinary(); s.params = [{ name: "city", secret: false }] as never; s.steps[2] = { kind: "type", target: { role: "textbox", name: "City" }, param: "city" } as never;
+  const text = "a/b // 1/2 react/jsx-runtime https://example.test"; deps.requestParameter = async () => text; await trusted(s);
+  expect((await createScenarioReplay(deps).run("ordinary", ctx)).text).toContain(text);
+}, 30000);
+it("bounds masking-only registrations and accepts fresh values after owned browser shutdown", async () => {
+  const instance = backend as PlaywrightBackend & { retainScenarioSecret(value: string): void };
+  for (let i = 0; i < 1024; i++) instance.retainScenarioSecret("inert-fixture-" + i);
+  expect(() => instance.retainScenarioSecret("another-inert-fixture")).toThrow();
+  expect(() => instance.retainScenarioSecret("inert-fixture-0")).not.toThrow();
+  await backend.shutdown(); expect(() => instance.retainScenarioSecret("ordinary Unicode città 🌍")).not.toThrow();
+  expect(() => instance.retainScenarioSecret(String.fromCharCode(0xd800))).toThrow();
+});

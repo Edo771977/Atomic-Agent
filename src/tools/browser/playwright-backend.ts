@@ -1,3 +1,5 @@
+import { registerProcessSecret } from "../../error-reporting/process-secrets.js";
+import { knownSecretsFromEnv, maskSecrets } from "../../error-reporting/secret-detector.js";
 import type { ChildProcess } from "node:child_process";
 import type { Browser as PwBrowser, BrowserContext as PwBrowserContext, Page } from "playwright-core";
 import type { BrowserChannel, BrowserConnectMode } from "../../config/index.js";
@@ -164,6 +166,10 @@ const USER_CHROME_CONNECT_TIMEOUT_MS = 60_000;
  * storage are never read: there is no API here for them, and secret
  * field values are masked in every snapshot (`redact-secret-fields.ts`).
  */
+export class ScenarioReplaySecretLimitError extends Error {
+  constructor() { super("Scenario parameter masking limit or invalid Unicode; close the agent browser before adding fresh values."); }
+}
+
 export class PlaywrightBackend implements BrowserBackend {
   private context: PwBrowserContext | null = null;
   private spawnedProc: ChildProcess | null = null;
@@ -199,13 +205,28 @@ export class PlaywrightBackend implements BrowserBackend {
   private tabOpens: Promise<unknown> = Promise.resolve();
   private stopWorkerEnd: (() => void) | null = null;
   /** Console and network events of the agent's pages (`browser.debug`, ATO-701). */
-  private readonly debug = new PageDebugLog();
+  private readonly replaySecretOwners = new Map<string, { release: () => void; bytes: number }>();
+  private replaySecretBytes = 0;
+  private readonly replaySecretCatalog = () => this.replaySecretOwners.size ? knownSecretsFromEnv() : [];
+  private readonly debug = new PageDebugLog(Date.now, this.replaySecretCatalog);
 
   constructor(private readonly options: PlaywrightBackendOptions) {}
 
   /** Host-only replay never attaches to an externally owned or user browser. */
   scenarioReplayAllowed(): boolean {
     return this.options.connect !== "user-chrome" && !this.options.cdpUrl;
+  }
+
+  /** Masking-only RAM ownership lasts while a page may still reflect an input. */
+  retainScenarioSecret(value: string): void {
+    if (!this.scenarioReplayAllowed() || typeof value !== "string" || value.length > 2000 || value.includes("\0") || Buffer.from(value, "utf8").toString("utf8") !== value) throw new ScenarioReplaySecretLimitError();
+    if (!value || this.replaySecretOwners.has(value)) return;
+    const forms = new Set([value, encodeURIComponent(value), new URLSearchParams({ v: value }).toString().slice(2)]);
+    const catalog = new Set([...forms].flatMap(form => [form, encodeURIComponent(form)]));
+    const bytes = [...catalog].reduce((sum, form) => sum + Buffer.byteLength(form), 0);
+    if (this.replaySecretOwners.size >= 1024 || this.replaySecretBytes + bytes > 64 * 1024 * 1024) throw new ScenarioReplaySecretLimitError();
+    const releases = [...forms].map(form => registerProcessSecret("scenario-parameter", form));
+    this.replaySecretOwners.set(value, { bytes, release: () => { for (const release of releases) release(); } }); this.replaySecretBytes += bytes;
   }
 
   debugLog(): PageDebugLog {
@@ -274,6 +295,8 @@ export class PlaywrightBackend implements BrowserBackend {
     this.userProfile = false;
     this.launchedHeadless = null;
     this.ready = null;
+    for (const owner of this.replaySecretOwners.values()) owner.release();
+    this.replaySecretOwners.clear(); this.replaySecretBytes = 0;
   }
 
   async hasRef(ref: string): Promise<boolean> {
@@ -312,7 +335,8 @@ export class PlaywrightBackend implements BrowserBackend {
     } as never);
     const url = page.url();
     const title = await page.title().catch(() => "");
-    const masked = redactSecretFieldValues(raw, await collectSecretValues(page));
+    const fieldsMasked = redactSecretFieldValues(raw, await collectSecretValues(page));
+    const masked = this.replaySecretOwners.size ? maskSecrets(fieldsMasked, this.replaySecretCatalog()) : fieldsMasked;
     const summary = summariseAriaSnapshot(masked, { url, title }, options?.full
       ? { maxLines: Number.MAX_SAFE_INTEGER, maxChars: 0, dropNoise: false } : {});
     return {
