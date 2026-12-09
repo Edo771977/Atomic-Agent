@@ -42,9 +42,10 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
       "tasks.comment",
       "tasks.request_review",
       "research.deep",
+      "os.code.lsp", // Deliberate #1905 sw4 addition to the current catalog.
     ].sort();
-    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(128);
-    expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(128);
+    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(129);
+    expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(129);
     expect(registry.list().map(tool => tool.name).sort()).toEqual(expectedNames);
     expect(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name).sort()).toEqual(expectedNames);
   }
