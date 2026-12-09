@@ -66,3 +66,12 @@ including line/column and prose suffixes. Delimiters do not split drive or URI
 scheme prefixes. Missing/common quoted prose stays unchanged. Runtime restriction
 tracks the startup catalog descriptor rather than live config, so reloading the
 setting off cannot authorize a runtime call to a still registered LSP tool.
+
+
+When a monorepo Git root lies outside all permitted read roots, the host uses
+the nearest ancestor of the admitted source with a regular `tsconfig.json` or
+`package.json`, staying entirely inside a canonical read root. Markers resolving
+outside that project do not admit it. No marker means refusal; scope is never
+expanded to the outer Git root. The same selection runs after host consent.
+An already permitted Git root retains its existing behavior. This changes no
+descriptor, grammar, default-off catalog or server isolation backend.
