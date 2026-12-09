@@ -1,0 +1,57 @@
+/** Host-only census. Unknown or racing evidence never authorizes reclamation. */
+import { spawnSync } from "node:child_process";
+import { lstatSync, readFileSync, readdirSync, readlinkSync } from "node:fs";
+export interface PrivateCacheUsage { pids: ReadonlySet<number>; references: readonly string[] }
+export function readPrivateCacheUsage(uid: number): PrivateCacheUsage {
+  if (process.platform === "linux") {
+    const snapshot = () => {
+      const rows = new Map<number, string>();
+      for (const name of readdirSync("/proc").filter(name => /^[1-9]\d*$/.test(name))) {
+        try {
+          if (lstatSync(`/proc/${name}`).uid !== uid) continue;
+          const value = readFileSync(`/proc/${name}/stat`, "utf8"), fields = value.slice(value.lastIndexOf(")") + 2).split(/\s+/);
+          if (fields[0] !== "Z" && fields[0] !== "X") rows.set(Number(name), fields[19]!);
+        } catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT" && (error as NodeJS.ErrnoException).code !== "ESRCH") throw error; }
+      }
+      return rows;
+    };
+    const before = snapshot(), references: string[] = [];
+    if (before.size > 65536) throw Error("Cache process census too large");
+    for (const pid of before.keys()) {
+      // EPERM/EACCES, including another namespace's same-UID process, is unknown.
+      references.push(readFileSync(`/proc/${pid}/environ`, "utf8"), readFileSync(`/proc/${pid}/cmdline`, "utf8"), readlinkSync(`/proc/${pid}/cwd`));
+      for (const fd of readdirSync(`/proc/${pid}/fd`)) {
+        try { references.push(readlinkSync(`/proc/${pid}/fd/${fd}`)); }
+        catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+      }
+      if (references.length > 100000 || references.reduce((size, value) => size + Buffer.byteLength(value), 0) > 16 * 1024 * 1024) throw Error("Cache process census too large");
+    }
+    const after = snapshot();
+    if (JSON.stringify([...before].sort()) !== JSON.stringify([...after].sort())) throw Error("Cache process census changed");
+    return { pids: new Set(before.keys()), references };
+  }
+  if (process.platform === "darwin") {
+    const run = (binary: string, args: string[]) => {
+      const result = spawnSync(binary, args, { encoding: "utf8", env: { PATH: "/usr/bin:/bin:/usr/sbin", LC_ALL: "C" }, timeout: 5000, maxBuffer: 16 * 1024 * 1024 });
+      if (result.error || result.status !== 0 || result.stderr.trim() || !result.stdout.trim()) throw Error("Cache process census unavailable");
+      return result;
+    };
+    const args = ["eww", "-U", String(uid), "-o", "pid=,command="];
+    const snapshot = () => {
+      const result = run("/bin/ps", args);
+      return result.stdout.split("\n").filter(line => {
+        if (!line.trim()) return false;
+        const match = /^\s*([1-9]\d*)\s/.exec(line); if (!match) throw Error("Cache process census malformed");
+        return Number(match[1]) !== result.pid;
+      }).sort().join("\n");
+    };
+    const before = snapshot();
+    const files = run("/usr/sbin/lsof", ["-nP", "-a", "-u", String(uid), "-Fpn"]).stdout;
+    const after = snapshot();
+    if (before !== after) throw Error("Cache process census changed");
+    const pids = new Set<number>();
+    for (const line of before.trim().split("\n")) { const match = /^\s*([1-9]\d*)\s/.exec(line); if (!match) throw Error("Cache process census malformed"); pids.add(Number(match[1])); }
+    return { pids, references: [before, files] };
+  }
+  throw Error("Cache process census unsupported");
+}

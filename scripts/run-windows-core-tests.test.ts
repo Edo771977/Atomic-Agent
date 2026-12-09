@@ -22,6 +22,10 @@ describe("Windows core gate scope", () => {
 
   it("keeps critical tests inside the scanned directories or explicit runtime seam list", () => {
     expect(externalCriticalFiles).toContain("src/local-llm/core/core-process-identity-windows.test.ts");
+    for (const file of ["src/sandbox/sandbox-cache-scavenger.test.ts", "src/sandbox/sandbox-cache-users.test.ts"]) {
+      expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
+      expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
+    }
     for (const path of criticalFiles as string[]) {
       expect((coreDirectories as string[]).some((dir) => path.startsWith(`${dir}/`)) || (externalCriticalFiles as string[]).includes(path), path).toBe(true);
     }
