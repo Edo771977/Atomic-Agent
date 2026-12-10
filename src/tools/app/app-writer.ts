@@ -1,4 +1,4 @@
-import { readAppLockIdentity, type AppLockIdentity } from "./app-lock-identity.js";
+import { readAppLockIdentity, appLockProvenance, type AppLockIdentity } from "./app-lock-identity.js";
 /** #2047 sw3. Inert host API; HTML/JS is never evaluated or registered. */
 import { createHash, randomBytes } from "node:crypto";
 import { constants, closeSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, readdirSync,
@@ -105,19 +105,22 @@ export function createAppWriter(deps: AppWriteDependencies) {
           catch (error) { if (error instanceof TypeError) throw new DamagedAppPair("App file is not UTF-8."); throw error; }
         } finally { closeSync(fd); }
       };
-      const readOwner = async (ownerFile: string): Promise<{ current: Current | null; state: "alive" | "dead" | "unknown"; legacy: boolean }> => {
+      const readOwner = async (ownerFile: string): Promise<{ current: Current | null; state: "alive" | "dead" | "unknown"; identityReason: string }> => {
         let previous: Current | null;
             const owner = JSON.parse(await read(ownerFile, VERSION_MAX_BYTES)) as Record<string, unknown>;
             const legacy = owner?.version === 1 && Object.keys(owner).sort().join() === "appId,current,pid,version";
             const modern = owner?.version === 2 && Object.keys(owner).sort().join() === "appId,bootId,current,host,pid,version";
             if (!owner || !legacy && !modern || owner.appId !== id || !Number.isSafeInteger(owner.pid) || (owner.pid as number) <= 0) throw refused();
             let status: "alive" | "dead" | "unknown" = "unknown";
-            if (modern && owner.host === ownerIdentity.host && typeof owner.bootId === "string" && owner.bootId && ownerIdentity.bootId) {
-              if (owner.bootId !== ownerIdentity.bootId) status = "dead"; // A verified different boot cannot retain a process.
-              else if (deps.lockOwnerState) status = deps.lockOwnerState(owner.pid as number);
+            const provenance = modern ? appLockProvenance(owner.host, owner.bootId, ownerIdentity) : "unknown";
+            let identityReason = provenance === "foreign-host" ? "lock creato da un altro host" : "identità di avvio non verificabile";
+            if (provenance === "prior-linux-boot") { status = "dead"; identityReason = "avvio Linux precedente verificato tramite boot_id"; }
+            else if (provenance === "same-boot") {
+              if (deps.lockOwnerState) status = deps.lockOwnerState(owner.pid as number);
               else { try { process.kill(owner.pid as number, 0); status = "alive"; } catch (e) { if ((e as NodeJS.ErrnoException).code === "ESRCH") status = "dead"; } }
+              identityReason = status === "dead" ? "PID locale non più attivo nello stesso avvio" : "stato del processo locale non verificabile";
             }
-            // Foreign/unknown and legacy records never consult a local PID.
+            // Unknown identity never authorizes automatic cleanup or a local PID inference.
             if (owner.current === null) previous = null;
             else {
               const c = owner.current as Record<string, unknown>;
@@ -125,7 +128,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
               const manifest = parseAppManifest(c.raw, id); if (!manifest || Buffer.byteLength(c.html) !== manifest.bytes) throw refused();
               previous = { raw: c.raw, html: c.html, manifest };
             }
-        return { current: previous, state: status, legacy };
+        return { current: previous, state: status, identityReason };
       };
       const lockPath = join(root, `.app-lock-${id}`);
       const cleanLockStages = async (): Promise<void> => {
@@ -195,6 +198,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
         await admit(paths.root, "dir"); await admit(paths.directory, "dir", true);
         let previous: Current | null | undefined;
         let ownerPath: string | undefined;
+        let identityReason = "identità di avvio non verificabile";
         if (lock) {
           if (!lock.isDirectory()) throw refused(); await admit(lockPath, "dir");
           const entries = readdirSync(lockPath);
@@ -202,8 +206,8 @@ export function createAppWriter(deps: AppWriteDependencies) {
           if (entries.length) {
             ownerPath = join(lockPath, "owner.json"); if (info(ownerPath)?.isSymbolicLink()) throw refused();
             const saved = await readOwner(ownerPath);
-            if (saved.state !== "dead" && !saved.legacy) throw refused();
-            previous = saved.current;
+            if (saved.state === "alive") throw refused();
+            identityReason = saved.identityReason; previous = saved.current;
           }
         }
         // Preserve a valid committed pair, even when no owner record survived.
@@ -249,8 +253,8 @@ export function createAppWriter(deps: AppWriteDependencies) {
         // Legacy empty locks/temps have no owner identity: only the person may
         // authorize their conservative cleanup. Never infer consent from low risk.
         await requireApproval(deps.approval, { sessionId: ctx.sessionId, tool: "app.recover", category: "trust_config", workdir: ctx.workingDir,
-          reason: "Recover only this app's interrupted transaction; legacy locks have no verified host/boot identity. Ensure no other writer is active.",
-          preview: `Recover app ${id}; ${recoveryPreview}; discard owned temporary bytes`, targetPaths: targets, affectedResources: targets }, ctx.signal, true);
+          reason: `Recover only this app's interrupted transaction; ${identityReason}. Ensure no other writer is active.`,
+          preview: `Recover app ${id}; ${recoveryPreview}; ${identityReason}; discard owned temporary bytes`, targetPaths: targets, affectedResources: targets }, ctx.signal, true);
         if (!same(future(paths.root), root) || !same(future(paths.directory), directory)) throw refused();
         active(ctx); for (const pin of pins) verify(pin, pin.info?.isFile() ? "file" : "dir", !pin.info);
         const replace = (destination: string, value: string) => {

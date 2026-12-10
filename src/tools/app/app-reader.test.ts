@@ -195,7 +195,7 @@ it("refuses a UNC store before resolving or inspecting it", async () => {
 });
 
 it.skipIf(process.platform !== "win32")("reads a real non-C drive alias and native 8.3 state spelling", async () => {
-  save(); const drive = ["R:", "S:", "T:", "U:", "V:", "W:"].find(name => !existsSync(name + "\\")); expect(drive).toBeDefined();
+  save(); const drive = ["R:", "T:", "V:"].find(name => !existsSync(name + "\\")); expect(drive).toBeDefined();
   execFileSync("subst", [drive!, root]);
   try { deps.stateDir = () => drive! + "\\nested\\state"; expect((await createAppReader(deps).read(id, ctx)).app.id).toBe(id); }
   finally { execFileSync("subst", [drive!, "/d"]); }

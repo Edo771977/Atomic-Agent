@@ -118,20 +118,26 @@ tests do not attest a browser boundary. These remain required before sw5 exposur
 
 
 
-New lock records use schema v2 with host and OS boot identity alongside PID.
-Only a matching host and boot permits local PID liveness checks. A different
-verified boot on the same host proves the old process cannot survive; foreign
-hosts and unavailable boot identity retain the lock without consulting local
-PIDs. Legacy v1 records require the existing explicit one-shot human recovery
-warning, never PID inference. Recovery still preserves any valid current pair.
-The host identity is read lazily only for an enabled mutation and retained for
-that writer's process lifetime. The host includes the native machine ID so equal hostnames do not imply identity.
-Linux uses boot UUID, Darwin kern.boottime seconds/microseconds and
-Windows OS LastBootUpTime; failed/bounded probes return unknown, without guessing.
+New lock records use version 2 with host label/machine ID and boot identity. The
+hostname is informational: only the native machine ID is compared, so a DHCP
+hostname change does not change ownership. Same machine and same known boot
+permit the existing local PID check; a live owner remains refused.
 
-Active locks and owned staging directories share the same host/boot parser. Legacy
-stages remain unknown and are retained; legacy active locks require a one-shot
-human recovery decision, preserving a valid committed pair.
+Unknown boot/machine identity, legacy records and foreign hosts require the same
+fresh one-shot human app.recover decision. Previews distinguish "identità di avvio
+non verificabile" from "lock creato da un altro host". Deny preserves both lock and
+the intact app pair. Neither level bypass nor a low smart reviewer can recover
+these automatically. Missing machine-id in a minimal Linux/container is unknown,
+not an unrecoverable permanent lock.
 
-OS identity commands receive only the system path/locale and required Windows
-variables; agent credentials and user PowerShell module paths are not inherited.
+A different verified Linux kernel boot_id establishes a prior boot. macOS sysctl
+and Windows boot timestamps are derived and may shift; a changed value there is
+unverified and still needs human recovery. No preview describes every v2 record
+as legacy. Unknown owner stages remain retained; the shared parser never infers
+their liveness from an unrelated PID. Collision-safe stage naming, bounded cleanup,
+warnings, I/O refusal sanitization and data preservation from #539 are unchanged.
+
+Native probes use machine-id/boot_id on Linux, fixed sysctl/ioreg on macOS and the
+fixed system PowerShell path on Windows. The helper environment excludes agent
+credentials and user module/startup paths. Failures produce unknown provenance;
+the native identity test does not require /etc/machine-id to exist.

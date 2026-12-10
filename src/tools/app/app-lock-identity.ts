@@ -13,21 +13,22 @@ export function appLockProbeEnvironment(): NodeJS.ProcessEnv {
     PSModulePath: join(system, "System32", "WindowsPowerShell", "v1.0", "Modules") };
 }
 
-export async function readAppLockIdentity(): Promise<AppLockIdentity> {
+export async function readAppLockIdentity(sources: { platform?: NodeJS.Platform; readFile?: (path: string) => Promise<string> } = {}): Promise<AppLockIdentity> {
+  const platform = sources.platform ?? process.platform, readIdentityFile = sources.readFile ?? ((path: string) => readFile(path, "utf8"));
   const label = hostname(); let machineId = "", bootId: string | null = null;
   const probe = async (file: string, args: string[]) => {
     const result = await promisify(execFile)(file, args, { timeout: 5000, maxBuffer: 65536, windowsHide: true, env: appLockProbeEnvironment() });
     if (result.stderr.trim()) throw Error("App lock identity unavailable."); return result.stdout.trim();
   };
   try {
-    if (process.platform === "linux") {
-      const [boot, machine] = await Promise.all([readFile("/proc/sys/kernel/random/boot_id", "utf8"), readFile("/etc/machine-id", "utf8")]);
+    if (platform === "linux") {
+      const [boot, machine] = await Promise.all([readIdentityFile("/proc/sys/kernel/random/boot_id"), readIdentityFile("/etc/machine-id")]);
       if (uuid.test(boot.trim()) && /^[a-f0-9]{32}$/i.test(machine.trim())) { machineId = machine.trim(); bootId = boot.trim(); }
-    } else if (process.platform === "darwin") {
+    } else if (platform === "darwin") {
       const boot = /^\{ sec = (\d+), usec = (\d+) \}/.exec(await probe("/usr/sbin/sysctl", ["-n", "kern.boottime"]));
       const machine = /"IOPlatformUUID"\s*=\s*"([a-f0-9-]+)"/i.exec(await probe("/usr/sbin/ioreg", ["-rd1", "-c", "IOPlatformExpertDevice"]));
       if (boot && machine && uuid.test(machine[1]!)) { machineId = machine[1]!; bootId = `${boot[1]}:${boot[2]}`; }
-    } else if (process.platform === "win32") {
+    } else if (platform === "win32") {
       const file = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
       const script = "$ErrorActionPreference='Stop'; @{bootId=(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o');machineId=(Get-ItemPropertyValue 'HKLM:\\SOFTWARE\\Microsoft\\Cryptography' -Name MachineGuid)} | ConvertTo-Json -Compress";
       const value = JSON.parse(await probe(file, ["-NoProfile", "-NonInteractive", "-Command", script])) as Record<string, unknown>;
@@ -37,4 +38,15 @@ export async function readAppLockIdentity(): Promise<AppLockIdentity> {
     }
   } catch { /* Unknown provenance retains interrupted locks without guessing. */ }
   return Object.freeze({ host: machineId ? `${label}/${machineId.toLowerCase()}` : label, bootId });
+}
+
+/** Hostnames are display labels; only a native machine ID participates in equality. */
+export function appLockProvenance(host: unknown, boot: unknown, current: AppLockIdentity, platform: NodeJS.Platform = process.platform): "same-boot" | "prior-linux-boot" | "foreign-host" | "unknown" {
+  const machine = (value: unknown) => typeof value === "string" && value.length <= 255 ? /\/([a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.exec(value)?.[1]?.toLowerCase() : undefined;
+  const saved = machine(host), live = machine(current.host);
+  if (!saved || !live) return "unknown";
+  if (saved !== live) return "foreign-host";
+  if (typeof boot !== "string" || !boot || !current.bootId) return "unknown";
+  if (boot === current.bootId) return "same-boot";
+  return platform === "linux" && uuid.test(boot) && uuid.test(current.bootId) ? "prior-linux-boot" : "unknown";
 }

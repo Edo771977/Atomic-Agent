@@ -32,7 +32,7 @@ beforeEach(() => {
   decide = async () => ({ approved: true });
   gate = new ApprovalGate({ level: 1, emit: request => { void decide(request).then(decision => gate.resolve({ approvalId: request.approvalId, ...decision })); } });
   deps = { stateDir: () => state, memoryEnabled: () => true, readRoots: () => [ctx.workingDir], protectedInputs: () => [],
-    lockIdentity: async () => ({ host: "fixture-host", bootId: "fixture-boot" }), checkRead: vi.fn(async () => null), approval: { approvals: gate, approvalRequired: true } };
+    lockIdentity: async () => ({ host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot" }), checkRead: vi.fn(async () => null), approval: { approvals: gate, approvalRequired: true } };
   vi.mocked(trashPaths).mockImplementation(async paths => { fs.renameSync(paths[0]!, join(root, "recycled")); return { ok: true }; });
 });
 it("keeps every target canonical and rejects a changed internal alias after approval", async () => {
@@ -96,7 +96,7 @@ it("refuses remote UNC input before native resolution and supports the ordinary 
   native.mockRestore(); deps.stateDir = () => state; await createAppWriter(deps).create(id, "Normal", page, ctx); expect(html()).toBe(page);
 });
 it.skipIf(process.platform !== "win32")("writes through a real non-C drive and native 8.3 state spelling", async () => {
-  const drive = ["R:", "S:", "T:", "U:", "V:", "W:"].find(name => !fs.existsSync(name + "\\")); expect(drive).toBeDefined();
+  const drive = ["S:", "U:", "W:"].find(name => !fs.existsSync(name + "\\")); expect(drive).toBeDefined();
   execFileSync("subst", [drive!, root]);
   try { deps.stateDir = () => drive! + "\\project with spaces\\nested\\state"; await createAppWriter(deps).create(id, "Normal", page, ctx); expect(html()).toBe(page); }
   finally { execFileSync("subst", [drive!, "/d"]); }
@@ -216,7 +216,7 @@ it("rolls back a torn page/manifest pair from the dead owner's pinned recovery b
   const writer = createAppWriter(deps); await writer.create(id, "Normal", "old page", ctx);
   const current = { raw: fs.readFileSync(join(directory(), "app.json"), "utf8"), html: html() };
   const lock = join(state, "apps", `.app-lock-${id}`); fs.mkdirSync(lock);
-  fs.writeFileSync(join(lock, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host", bootId: "fixture-boot", appId: id, pid: 12345, current }));
+  fs.writeFileSync(join(lock, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot", appId: id, pid: 12345, current }));
   fs.writeFileSync(join(directory(), "index.html"), "torn publication with another size");
   const options = { ...deps, lockOwnerState: () => "dead" as const };
   setHandler(async r => { if (r.tool === "app.update") { expect(html()).toBe("old page"); expect(manifest().bytes).toBe(8); } return { approved: true }; });
@@ -225,7 +225,8 @@ it("rolls back a torn page/manifest pair from the dead owner's pinned recovery b
 it("retains live or uncertain locks, and accepts an ordinary update after their owner releases them", async () => {
   const writer = createAppWriter(deps); await writer.create(id, "Normal", "old", ctx);
   const lock = join(state, "apps", `.app-lock-${id}`); fs.mkdirSync(lock);
-  fs.writeFileSync(join(lock, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host", bootId: "fixture-boot", appId: id, pid: 12345, current: null }));
+  fs.writeFileSync(join(lock, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot", appId: id, pid: 12345, current: null }));
+  setHandler(async r => ({approved:r.tool!=="app.recover"}));
   for (const status of ["alive", "unknown"] as const) await expect(createAppWriter({ ...deps, lockOwnerState: () => status }).update(id, "Normal", "new", ctx)).rejects.toThrow();
   expect(html()).toBe("old"); fs.unlinkSync(join(lock, "owner.json")); fs.rmdirSync(lock);
   await writer.update(id, "Normal", "new", ctx); expect(html()).toBe("new");
@@ -289,14 +290,14 @@ it("keeps an intact current pair with an empty lock and restores only a truly br
 it("publishes a complete fsynced owner record together with the lock", async () => {
   const rename = vi.mocked(fs.renameSync), real = rename.getMockImplementation()!; let published = 0;
   rename.mockImplementation((from, to) => { if (String(to).endsWith(`.app-lock-${id}`)) {
-    expect(JSON.parse(fs.readFileSync(join(String(from), "owner.json"), "utf8"))).toMatchObject({ version: 2, host: "fixture-host", bootId: "fixture-boot", appId: id, current: null });
+    expect(JSON.parse(fs.readFileSync(join(String(from), "owner.json"), "utf8"))).toMatchObject({ version: 2, host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot", appId: id, current: null });
     expect(fs.fsyncSync).toHaveBeenCalled(); published++;
   } return real(from, to); });
   try { await createAppWriter(deps).create(id, "Normal", "v1", ctx); expect(published).toBe(1); } finally { rename.mockImplementation(real); }
 });
 it("keeps interrupted-create provenance after update refusal so delete can recover it", async () => {
   fs.mkdirSync(directory(), { recursive: true }); fs.writeFileSync(join(directory(), "index.html"), "partial inert create");
-  const lock = join(state, "apps", `.app-lock-${id}`); fs.mkdirSync(lock); fs.writeFileSync(join(lock, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host", bootId: "fixture-boot", appId: id, pid: 12345, current: null }));
+  const lock = join(state, "apps", `.app-lock-${id}`); fs.mkdirSync(lock); fs.writeFileSync(join(lock, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot", appId: id, pid: 12345, current: null }));
   const writer = createAppWriter({ ...deps, lockOwnerState: () => "dead" });
   await expect(writer.update(id, "Normal", "next", ctx)).rejects.toThrow(); expect(fs.existsSync(lock)).toBe(true);
   await writer.delete(id, ctx); expect(fs.existsSync(directory())).toBe(false); expect(fs.existsSync(lock)).toBe(false);
@@ -344,9 +345,9 @@ it("retains owner identity until temporary cleanup finishes, including an I/O fa
 it("cleans only its own dead lock stages while preserving live, unrelated and symlink stages", async () => {
   const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx);
   const apps = join(state, "apps"), stage = join(apps, `.app-lock-stage.${id}.${"a".repeat(32)}`);
-  fs.mkdirSync(stage); fs.writeFileSync(join(stage, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host", bootId: "fixture-boot", appId: id, pid: 12345, current: null }));
+  fs.mkdirSync(stage); fs.writeFileSync(join(stage, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot", appId: id, pid: 12345, current: null }));
   const live = join(apps, `.app-lock-stage.${id}.${"b".repeat(32)}`); fs.mkdirSync(live);
-  fs.writeFileSync(join(live, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host", bootId: "fixture-boot", appId: id, pid: 12346, current: null }));
+  fs.writeFileSync(join(live, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot", appId: id, pid: 12346, current: null }));
   const unrelated = join(apps, `.app-lock-stage.other-app.${"c".repeat(32)}`); fs.mkdirSync(unrelated); fs.writeFileSync(join(unrelated, "keep"), "inert");
   const outside = join(root, "outside-stage"); fs.mkdirSync(outside); fs.writeFileSync(join(outside, "keep"), "ordinary");
   const alias = join(apps, `.app-lock-stage.${id}.${"d".repeat(32)}`); fs.symlinkSync(outside, alias, process.platform === "win32" ? "junction" : "dir");
@@ -399,7 +400,7 @@ it.each([false, true])("preserves another app's colliding active lock (owner=%s)
 it("keeps ambiguous legacy names even if their owner claims this app", async () => {
   const writer = createAppWriter({ ...deps, lockOwnerState: () => "dead" }); await writer.create(id, "Normal", "v1", ctx);
   const stage = join(state, "apps", `.app-lock-stage-${id}-${"b".repeat(32)}`); fs.mkdirSync(stage);
-  fs.writeFileSync(join(stage, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host", bootId: "fixture-boot", appId: id, pid: 12345, current: null }));
+  fs.writeFileSync(join(stage, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot", appId: id, pid: 12345, current: null }));
   await writer.update(id, "Normal", "v2", ctx); expect(fs.existsSync(stage)).toBe(true);
 });
 it("retains empty legacy stages and cleans only unambiguous legacy stages with a dead matching owner", async () => {
@@ -407,7 +408,7 @@ it("retains empty legacy stages and cleans only unambiguous legacy stages with a
   await writer.create(longId, "Normal", "v1", ctx);
   const apps = join(state, "apps"), empty = join(apps, `.app-lock-stage-${longId}-${"a".repeat(32)}`), owned = join(apps, `.app-lock-stage-${longId}-${"b".repeat(32)}`), foreign = join(apps, `.app-lock-stage-${longId}-${"c".repeat(32)}`);
   for (const stage of [empty, owned, foreign]) fs.mkdirSync(stage);
-  fs.writeFileSync(join(owned, "owner.json"), JSON.stringify({ version: 1, appId: longId, pid: 12345, current: null }));
+  fs.writeFileSync(join(owned, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot", appId: longId, pid: 12345, current: null }));
   fs.writeFileSync(join(foreign, "owner.json"), JSON.stringify({ version: 1, appId: "another-app", pid: 12345, current: null }));
   await writer.update(longId, "Normal", "v2", ctx);
   expect(fs.existsSync(empty)).toBe(true); expect(fs.existsSync(owned)).toBe(false); expect(fs.existsSync(foreign)).toBe(true);
@@ -415,7 +416,7 @@ it("retains empty legacy stages and cleans only unambiguous legacy stages with a
 it("publishes a stage name outside the app-id alphabet and previews exact cleanup names", async () => {
   const writer = createAppWriter({ ...deps, lockOwnerState: () => "dead" }); await writer.create(id, "Normal", "v1", ctx);
   const name = `.app-lock-stage.${id}.${"a".repeat(32)}`, stage = join(state, "apps", name); fs.mkdirSync(stage);
-  fs.writeFileSync(join(stage, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host", bootId: "fixture-boot", appId: id, pid: 12345, current: null }));
+  fs.writeFileSync(join(stage, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot", appId: id, pid: 12345, current: null }));
   const previews: string[] = []; setHandler(async r => { if (r.tool === "app.recover") previews.push(r.preview ?? ""); return { approved: true }; });
   await writer.update(id, "Normal", "v2", ctx);
   expect(previews).toHaveLength(1); expect(previews[0]).toContain(name); expect(fs.existsSync(stage)).toBe(false);
@@ -456,13 +457,14 @@ it("reports recycled false when interrupted-create recovery finds no app directo
 it.each(["foreign-host", "old-boot", "unknown-boot"])("does not classify a %s lock using only the local PID", async kind => {
   const writer = createAppWriter(deps); await writer.create(id, "Normal", "valid-current", ctx);
   const lock = join(state, "apps", `.app-lock-${id}`); fs.mkdirSync(lock);
-  const owner = { version: 2, appId: id, pid: process.pid, host: kind === "foreign-host" ? "another-host" : "fixture-host",
+  const owner = { version: 2, appId: id, pid: process.pid, host: kind === "foreign-host" ? "another-host/22222222222222222222222222222222" : "fixture-host/11111111111111111111111111111111",
     bootId: kind === "old-boot" ? "previous-boot" : kind === "unknown-boot" ? null : "fixture-boot", current: null };
   const bytes = JSON.stringify(owner); fs.writeFileSync(join(lock, "owner.json"), bytes);
   deps.lockOwnerState = vi.fn(() => "alive" as const);
   if (kind === "old-boot") {
     await writer.update(id, "After reboot", "accepted", ctx); expect(html()).toBe("accepted");
   } else {
+    setHandler(async r => ({ approved: r.tool !== "app.recover" }));
     await expect(writer.update(id, "Refused", "bad", ctx)).rejects.toThrow();
     expect(fs.readFileSync(join(lock, "owner.json"), "utf8")).toBe(bytes); expect(html()).toBe("valid-current");
     fs.unlinkSync(join(lock, "owner.json")); fs.rmdirSync(lock);
@@ -492,7 +494,31 @@ it("requires one-shot human recovery for a legacy active owner and preserves its
 it.each(["foreign-host", "unknown-boot"])("retains a %s stage without local PID inference and accepts ordinary updates", async kind => {
   const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx);
   const stage = join(state, "apps", `.app-lock-stage.${id}.${"a".repeat(32)}`); fs.mkdirSync(stage);
-  const raw = JSON.stringify({ version: 2, appId: id, pid: process.pid, host: kind === "foreign-host" ? "another-host" : "fixture-host", bootId: kind === "unknown-boot" ? null : "fixture-boot", current: null });
+  const raw = JSON.stringify({ version: 2, appId: id, pid: process.pid, host: kind === "foreign-host" ? "another-host/22222222222222222222222222222222" : "fixture-host/11111111111111111111111111111111", bootId: kind === "unknown-boot" ? null : "fixture-boot", current: null });
   fs.writeFileSync(join(stage, "owner.json"), raw); deps.lockOwnerState = vi.fn(() => "dead" as const);
   await writer.update(id, "Normal", "accepted", ctx); expect(fs.readFileSync(join(stage, "owner.json"), "utf8")).toBe(raw); expect(deps.lockOwnerState).not.toHaveBeenCalled(); expect(html()).toBe("accepted");
+});
+
+it.each(["null-identity","foreign-machine"])("review correction offers human recovery for %s without guessing PID death", async kind => {
+  if(kind==="null-identity") deps.lockIdentity=async()=>({host:"fixture-host/11111111111111111111111111111111",bootId:null});
+  const writer=createAppWriter(deps); await writer.create(id,"Normal","intact",ctx);
+  const lock=join(state,"apps",`.app-lock-${id}`); fs.mkdirSync(lock);
+  const owner=JSON.stringify({version:2,appId:id,pid:12345,host:kind==="foreign-machine"?"other/22222222222222222222222222222222":"fixture-host/11111111111111111111111111111111",bootId:kind==="null-identity"?null:"fixture-boot",current:null});
+  fs.writeFileSync(join(lock,"owner.json"),owner); deps.lockOwnerState=vi.fn(()=>"dead" as const);
+  const pair=fs.readFileSync(join(directory(),"app.json"),"utf8"), requests:ApprovalRequest[]=[];
+  gate.setLevel(5); const review=vi.fn(async()=>({risk:"low" as const,reason:"fixture"}));gate.setRiskReviewer({enabled:()=>true,review});
+  setHandler(async r=>{requests.push(r);return{approved:r.tool!=="app.recover"}});
+  await expect(writer.update(id,"Normal","not applied",ctx)).rejects.toThrow();
+  expect(requests.some(r=>r.tool==="app.recover"&&r.oneShot)).toBe(true);
+  const preview=requests.find(r=>r.tool==="app.recover")!.preview!;
+  expect(review).not.toHaveBeenCalled(); expect(preview).toContain(kind==="null-identity"?"identità di avvio non verificabile":"lock creato da un altro host");
+  expect(fs.readFileSync(join(lock,"owner.json"),"utf8")).toBe(owner);expect(fs.readFileSync(join(directory(),"app.json"),"utf8")).toBe(pair);expect(html()).toBe("intact");expect(deps.lockOwnerState).not.toHaveBeenCalled();
+  gate.clearSessionGrants(ctx.sessionId);setHandler(async()=>({approved:true}));await writer.update(id,"Normal","accepted",ctx);expect(html()).toBe("accepted");
+});
+it("review correction recognizes a renamed hostname by machine ID and keeps a live same-boot lock refused",async()=>{
+  const writer=createAppWriter(deps);await writer.create(id,"Normal","intact",ctx);const lock=join(state,"apps",`.app-lock-${id}`);fs.mkdirSync(lock);
+  const owner=JSON.stringify({version:2,appId:id,pid:12345,host:"new DHCP label/11111111111111111111111111111111",bootId:"fixture-boot",current:null});fs.writeFileSync(join(lock,"owner.json"),owner);
+  deps.lockOwnerState=vi.fn(()=>"alive" as const);const requests:ApprovalRequest[]=[];setHandler(async r=>{requests.push(r);return{approved:true}});
+  await expect(writer.update(id,"Normal","bad",ctx)).rejects.toThrow();expect(deps.lockOwnerState).toHaveBeenCalledWith(12345);expect(requests).toEqual([]);expect(html()).toBe("intact");
+  deps.lockOwnerState=vi.fn(()=>"dead" as const);await writer.update(id,"Normal","accepted",ctx);expect(html()).toBe("accepted");expect(requests.some(r=>r.tool==="app.recover")).toBe(true);
 });
