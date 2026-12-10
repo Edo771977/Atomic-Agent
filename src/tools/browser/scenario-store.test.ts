@@ -133,3 +133,16 @@ it("reports corrupt archives as a domain error without a raw SyntaxError", async
   try { await store.list(ctx); } catch (e) { expect(e).not.toBeInstanceOf(SyntaxError); }
   writeFileSync(path(), JSON.stringify({ version: 1, scenarios: [scenario()] })); expect(await store.list(ctx)).toEqual(["ordinary"]);
 });
+
+it("names the corrupt archive and a manual remedy while preserving its exact bytes", async () => {
+  const store = createScenarioStore(deps); await store.save(JSON.stringify(scenario()), ctx);
+  const corrupt = "{inert broken archive"; writeFileSync(path(), corrupt);
+  for (const action of [() => store.list(ctx), () => store.save(JSON.stringify(scenario()), ctx)]) {
+    try { await action(); throw Error("unexpected success"); } catch (error) {
+      expect((error as Error).message).toContain(path()); expect((error as Error).message).toMatch(/rename|move.*aside/i);
+    }
+    expect(readFileSync(path(), "utf8")).toBe(corrupt);
+  }
+  renameSync(path(), path() + ".corrupt"); await store.save(JSON.stringify(scenario()), ctx);
+  expect(readFileSync(path() + ".corrupt", "utf8")).toBe(corrupt); expect(await store.list(ctx)).toEqual(["ordinary"]);
+});
