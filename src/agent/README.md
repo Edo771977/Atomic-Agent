@@ -51,3 +51,5 @@ B7b2 resolves full tool-name spellings before every batch check. Built-in nonexa
 Spelling repair is ASCII-only. Non-ASCII input to the resolver is refused before case folding, wrapping or exact lookup; non-ASCII registered candidates are also excluded from spelling repair. Kelvin-sign folding cannot create an alias in either direction, and a BOM is never silently removed by trim.
 
 Names containing a template marker (`<|`, including the literal HTML-escaped `&lt;|`) are refused rather than repaired by truncating their tail. Ordinary quotes, empty-call wrapping and trailing punctuation retain their bounded handling.
+
+The 64 KiB complete-step cost cases discard a fixed balanced main/branch/branch/main warmup before the existing paired medians. Larger cases retain their current sampling. Calibration is selected only by the reference; all fixed samples are retained and a steady 30 percent slowdown still fails the unchanged 1.20 limit.
