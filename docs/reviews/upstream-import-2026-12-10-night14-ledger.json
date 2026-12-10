@@ -67,8 +67,118 @@
           "processAttribution": null
         }
       },
-      "macOS1827": "not executed"
-    }
+      "macOS1827": "not executed",
+      "workerWebSocket": {
+        "proof": "executed",
+        "repetitions": 20,
+        "connections": 20,
+        "httpRequests": 0,
+        "webSocketUpgrades": 20,
+        "bytes": 9700,
+        "sha256": "9b40655b257222b64ace3247623cc1a3919f8caa6cc2669c866f767db992db55"
+      },
+      "pythonReadBoundary": "Not narrowed on Linux: main diagnostic behavior retained; exact read boundary is TypeScript-only.",
+      "browserIframeTls": {
+        "observations": [
+          {
+            "platform": "browser-delivery-windows-repeat",
+            "attempt": "IDN TLS iframe",
+            "context": null,
+            "phase": null,
+            "mode": null,
+            "observations": 20,
+            "connections": 30,
+            "requests": 0,
+            "tlsNames": [
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de"
+            ]
+          },
+          {
+            "platform": "browser-delivery-linux-repeat",
+            "attempt": "IDN TLS iframe",
+            "context": null,
+            "phase": null,
+            "mode": null,
+            "observations": 20,
+            "connections": 20,
+            "requests": 0,
+            "tlsNames": [
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de"
+            ]
+          }
+        ],
+        "attribution": "Counts are phase-window observations after the positive control, without per-connection IDs. Positive-control preconnections/handshakes cannot be separated from iframe-triggered traffic. SNI names really reached the spy; no stronger attribution or zero-SNI claim.",
+        "window": "300 ms after iframe insertion; counters logged before browser shutdown. No claim about unobserved later traffic."
+      }
+    },
+    "correctionEvidence": "docs/reviews/upstream-import-night14-correction.json",
+    "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
+    "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032",
+    "correctedHeads": {
+      "555": "d1d6695603ea025261108837c4c651c46413a429",
+      "556": "680c344a4b48e1ec2441bf59f12d6e27fbf4583a"
+    },
+    "mergedOnMainBeforeCorrection": [
+      554,
+      557,
+      558
+    ]
   },
   "updates": [
     {
@@ -81,7 +191,9 @@
           555,
           557
         ],
-        "remaining": "Replay screen/input e altri backend di piattaforma; nessuna nuova esposizione UI"
+        "remaining": "Review #555; dedicated-worker WebSockets remain unblocked and iframe TCP/TLS metadata is outside the request boundary. Screen replay separately proposed in #560; other platform backends/recorder/UI remain.",
+        "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
+        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032"
       }
     },
     {
@@ -94,7 +206,9 @@
           555,
           557
         ],
-        "remaining": "Passi screen nel replay, recorder e UI; guard globali browser proposti #555; guard richieste #555 non attesta zero TCP negli iframe, limite misurato e documentato"
+        "remaining": "Review #555; dedicated-worker WebSockets remain unblocked and iframe TCP/TLS metadata is outside the request boundary. Screen replay separately proposed in #560; other platform backends/recorder/UI remain.",
+        "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
+        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032"
       }
     },
     {
@@ -126,7 +240,9 @@
         "proposed": [
           556
         ],
-        "remaining": "Unire/revisionare #556; limite server legacy fuori Linux e provenienza arbitraria del testo restano documentati"
+        "remaining": "Review #556: exact Linux read boundary is TypeScript-only. Python on Linux and legacy servers on other platforms retain the documented confidentiality limitation; authorized result prose has no proven provenance.",
+        "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
+        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032"
       }
     },
     {
@@ -141,7 +257,7 @@
     },
     {
       "pr": 2047,
-      "state": "sw1-sw3 e policy renderer su main; renderer eseguibile Linux proposto #554",
+      "state": "sw1-sw4 Linux and app recovery on main via #554/#558; renderer absent from catalog/UI",
       "night14": {
         "actualDateRome": "2026-12-10",
         "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
@@ -149,7 +265,9 @@
           554,
           558
         ],
-        "remaining": "Unire/revisionare #554 e #558; sw5 catalogo/UI non avviata; renderer macOS/Windows rifiutato senza isolamento verificabile"
+        "remaining": "sw5 catalog/UI not started; macOS/Windows renderer still refuse without equivalent verified network isolation.",
+        "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
+        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032"
       }
     }
   ]
