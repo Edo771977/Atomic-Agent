@@ -397,13 +397,14 @@ it.each([false, true])("preserves another app's colliding active lock (owner=%s)
   expect(fs.existsSync(lock)).toBe(true); expect(fs.existsSync(join(lock, "owner.json"))).toBe(hasOwner);
   expect(previews).toEqual([]); expect(html()).toBe("v2");
 });
-it("keeps ambiguous legacy names even if their owner claims this app", async () => {
+it("keeps legacy names that are an existing app lock even if their owner claims this app", async () => {
   const writer = createAppWriter({ ...deps, lockOwnerState: () => "dead" }); await writer.create(id, "Normal", "v1", ctx);
   const stage = join(state, "apps", `.app-lock-stage-${id}-${"b".repeat(32)}`); fs.mkdirSync(stage);
+  fs.mkdirSync(join(state, "apps", `stage-${id}-${"b".repeat(32)}`));
   fs.writeFileSync(join(stage, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot", appId: id, pid: 12345, current: null }));
   await writer.update(id, "Normal", "v2", ctx); expect(fs.existsSync(stage)).toBe(true);
 });
-it("retains empty legacy stages and cleans only unambiguous legacy stages with a dead matching owner", async () => {
+it("cleans approved empty legacy stages and owned dead stages while retaining foreign owners", async () => {
   const longId = "n".repeat(40), writer = createAppWriter({ ...deps, lockOwnerState: () => "dead" });
   await writer.create(longId, "Normal", "v1", ctx);
   const apps = join(state, "apps"), empty = join(apps, `.app-lock-stage-${longId}-${"a".repeat(32)}`), owned = join(apps, `.app-lock-stage-${longId}-${"b".repeat(32)}`), foreign = join(apps, `.app-lock-stage-${longId}-${"c".repeat(32)}`);
@@ -411,7 +412,7 @@ it("retains empty legacy stages and cleans only unambiguous legacy stages with a
   fs.writeFileSync(join(owned, "owner.json"), JSON.stringify({ version: 2, host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot", appId: longId, pid: 12345, current: null }));
   fs.writeFileSync(join(foreign, "owner.json"), JSON.stringify({ version: 1, appId: "another-app", pid: 12345, current: null }));
   await writer.update(longId, "Normal", "v2", ctx);
-  expect(fs.existsSync(empty)).toBe(true); expect(fs.existsSync(owned)).toBe(false); expect(fs.existsSync(foreign)).toBe(true);
+  expect(fs.existsSync(empty)).toBe(false); expect(fs.existsSync(owned)).toBe(false); expect(fs.existsSync(foreign)).toBe(true);
 });
 it("publishes a stage name outside the app-id alphabet and previews exact cleanup names", async () => {
   const writer = createAppWriter({ ...deps, lockOwnerState: () => "dead" }); await writer.create(id, "Normal", "v1", ctx);
@@ -521,4 +522,40 @@ it("review correction recognizes a renamed hostname by machine ID and keeps a li
   deps.lockOwnerState=vi.fn(()=>"alive" as const);const requests:ApprovalRequest[]=[];setHandler(async r=>{requests.push(r);return{approved:true}});
   await expect(writer.update(id,"Normal","bad",ctx)).rejects.toThrow();expect(deps.lockOwnerState).toHaveBeenCalledWith(12345);expect(requests).toEqual([]);expect(html()).toBe("intact");
   deps.lockOwnerState=vi.fn(()=>"dead" as const);await writer.update(id,"Normal","accepted",ctx);expect(html()).toBe("accepted");expect(requests.some(r=>r.tool==="app.recover")).toBe(true);
+});
+
+it.each(["empty", "dead", "unverified"])("offers exact short-ID legacy cleanup with human approval (owner=%s)", async owned => {
+  const writer = createAppWriter({ ...deps, lockOwnerState: () => "dead" }); await writer.create(id, "Normal", "v1", ctx);
+  const name = `.app-lock-stage-${id}-${"a".repeat(32)}`, stage = join(state, "apps", name); fs.mkdirSync(stage);
+  if (owned !== "empty") fs.writeFileSync(join(stage, "owner.json"), JSON.stringify(owned === "unverified" ? { version: 1, appId: id, pid: 12345, current: null } : { version: 2, host: "fixture-host/11111111111111111111111111111111", bootId: "fixture-boot", appId: id, pid: 12345, current: null }));
+  const review = vi.fn(async () => ({ risk: "low" as const, reason: "inert fixture" })); gate.setRiskReviewer({ enabled: () => true, review });
+  setHandler(async r => { if (r.tool === "app.recover") { expect(r.preview).toContain(name); return { approved: false }; } return { approved: true }; });
+  await expect(writer.update(id, "Normal", "denied", ctx)).rejects.toThrow();
+  expect(fs.existsSync(stage)).toBe(true); expect(html()).toBe("v1"); expect(review).not.toHaveBeenCalled();
+  gate.clearSessionGrants(ctx.sessionId); // A fresh user turn can ask again.
+  setHandler(async () => ({ approved: true })); await writer.update(id, "Normal", "accepted", ctx);
+  expect(fs.existsSync(stage)).toBe(false); expect(html()).toBe("accepted");
+});
+it.each(["ENOTDIR", "ELOOP"])("retains a stage after %s and accepts an ordinary update", async code => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx);
+  const stage = join(state, "apps", `.app-lock-stage.${id}.${"a".repeat(32)}`); fs.mkdirSync(stage);
+  const read = vi.mocked(fs.readdirSync), real = read.getMockImplementation()!;
+  read.mockImplementation(((path: unknown, options: unknown) => { if (String(path) === stage) throw Object.assign(Error("PRIVATE_STAGE_ERROR_SENTINEL"), { code }); return real(path as never, options as never); }) as never);
+  try { const result = await writer.update(id, "Normal", "accepted", ctx); expect(result.recoveryWarnings?.join()).toContain(code); expect(JSON.stringify(result)).not.toContain("PRIVATE_STAGE_ERROR_SENTINEL"); expect(fs.existsSync(stage)).toBe(true); expect(html()).toBe("accepted"); }
+  finally { read.mockImplementation(real); }
+});
+it("retains a short legacy name if the colliding app appears during cleanup approval", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx);
+  const name = `.app-lock-stage-${id}-${"a".repeat(32)}`, stage = join(state, "apps", name); fs.mkdirSync(stage);
+  const collision = join(state, "apps", name.slice(".app-lock-".length));
+  setHandler(async r => { if (r.tool === "app.recover") { fs.mkdirSync(collision); fs.writeFileSync(join(collision, "intact"), "other user data"); } return { approved: true }; });
+  await expect(writer.update(id, "Normal", "refused", ctx)).rejects.toThrow();
+  expect(fs.existsSync(stage)).toBe(true); expect(fs.readFileSync(join(collision, "intact"), "utf8")).toBe("other user data"); expect(html()).toBe("v1");
+});
+it("reports only the fixed native identity failure reason during human recovery", async () => {
+  deps.lockIdentity = async () => ({ host: "ordinary", bootId: null, unavailableReason: "native identity probe wrote to stderr" });
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx); fs.mkdirSync(join(state, "apps", `.app-lock-${id}`));
+  let preview = ""; setHandler(async r => { if (r.tool === "app.recover") preview = r.preview ?? ""; return { approved: true }; });
+  const result = await writer.update(id, "Normal", "accepted", ctx);
+  expect(preview).toContain("native identity probe wrote to stderr"); expect(result.recoveryWarnings?.join()).toContain("native identity probe wrote to stderr"); expect(html()).toBe("accepted");
 });

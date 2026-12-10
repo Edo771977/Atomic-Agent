@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { join } from "node:path";
-export interface AppLockIdentity { host: string; bootId: string | null }
+export interface AppLockIdentity { host: string; bootId: string | null; unavailableReason?: "native identity probe wrote to stderr" | "native identity probe failed" }
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 export function appLockProbeEnvironment(): NodeJS.ProcessEnv {
   if (process.platform !== "win32") return { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LC_ALL: "C" };
@@ -13,12 +13,13 @@ export function appLockProbeEnvironment(): NodeJS.ProcessEnv {
     PSModulePath: join(system, "System32", "WindowsPowerShell", "v1.0", "Modules") };
 }
 
-export async function readAppLockIdentity(sources: { platform?: NodeJS.Platform; readFile?: (path: string) => Promise<string> } = {}): Promise<AppLockIdentity> {
+export async function readAppLockIdentity(sources: { platform?: NodeJS.Platform; readFile?: (path: string) => Promise<string>; probe?: (file: string, args: string[]) => Promise<{ stdout: string; stderr: string }> } = {}): Promise<AppLockIdentity> {
   const platform = sources.platform ?? process.platform, readIdentityFile = sources.readFile ?? ((path: string) => readFile(path, "utf8"));
-  const label = hostname(); let machineId = "", bootId: string | null = null;
+  const label = hostname().slice(0, 200) || "host"; let machineId = "", bootId: string | null = null;
+  let unavailableReason: AppLockIdentity["unavailableReason"];
   const probe = async (file: string, args: string[]) => {
-    const result = await promisify(execFile)(file, args, { timeout: 5000, maxBuffer: 65536, windowsHide: true, env: appLockProbeEnvironment() });
-    if (result.stderr.trim()) throw Error("App lock identity unavailable."); return result.stdout.trim();
+    const result = sources.probe ? await sources.probe(file, args) : await promisify(execFile)(file, args, { timeout: 5000, maxBuffer: 65536, windowsHide: true, env: appLockProbeEnvironment() });
+    if (result.stderr.trim()) { unavailableReason = "native identity probe wrote to stderr"; throw Error("App lock identity unavailable."); } return result.stdout.trim();
   };
   try {
     if (platform === "linux") {
@@ -36,8 +37,8 @@ export async function readAppLockIdentity(sources: { platform?: NodeJS.Platform;
         machineId = value.machineId; bootId = value.bootId;
       }
     }
-  } catch { /* Unknown provenance retains interrupted locks without guessing. */ }
-  return Object.freeze({ host: machineId ? `${label}/${machineId.toLowerCase()}` : label, bootId });
+  } catch { unavailableReason ??= "native identity probe failed"; /* Unknown provenance still requires a person. */ }
+  return Object.freeze({ host: machineId ? `${label}/${machineId.toLowerCase()}` : label, bootId, ...(unavailableReason ? { unavailableReason } : {}) });
 }
 
 /** Hostnames are display labels; only a native machine ID participates in equality. */

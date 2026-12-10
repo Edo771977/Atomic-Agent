@@ -67,6 +67,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
       const state = future(deps.stateDir(ctx)), paths = appPaths(state, id); if (!paths) throw refused();
       const recoveryWarnings: string[] = [];
       const warn = (message: string) => { if (recoveryWarnings.length < 32) recoveryWarnings.push(message); };
+      const identityWarning = ownerIdentity.unavailableReason === "native identity probe wrote to stderr" ? ownerIdentity.unavailableReason : ownerIdentity.unavailableReason === "native identity probe failed" ? ownerIdentity.unavailableReason : undefined;
       const warnings = () => recoveryWarnings.length ? { recoveryWarnings: [...recoveryWarnings] } : {};
       const root = future(paths.root);
       if (!same(root, join(state, "apps"))) throw refused();
@@ -128,37 +129,38 @@ export function createAppWriter(deps: AppWriteDependencies) {
               const manifest = parseAppManifest(c.raw, id); if (!manifest || Buffer.byteLength(c.html) !== manifest.bytes) throw refused();
               previous = { raw: c.raw, html: c.html, manifest };
             }
-        return { current: previous, state: status, identityReason };
+        return { current: previous, state: status, identityReason: identityReason + (identityWarning ? ` (${identityWarning})` : "") };
       };
       const lockPath = join(root, `.app-lock-${id}`);
       const cleanLockStages = async (): Promise<void> => {
         if (!info(root) || info(paths.root)?.isSymbolicLink()) return;
         const start = pins.length; await admit(root, "dir");
-        const stages: { directory: Pin; owner?: Pin }[] = [];
+        const stages: { directory: Pin; owner?: Pin; collisionApp?: string }[] = [];
         for (const name of readdirSync(root)) {
           const modern = new RegExp(`^\\.app-lock-stage\\.${id}\\.[a-f0-9]{32}$`).test(name);
           const legacy = new RegExp(`^\\.app-lock-stage-${id}-[a-f0-9]{32}$`).test(name);
           if (!modern && !legacy) continue;
           // A legacy spelling may be another valid app's active lock, even empty.
-          if (legacy && isAppId(name.slice(".app-lock-".length))) continue;
+          const collisionApp = legacy && isAppId(name.slice(".app-lock-".length)) ? join(root, name.slice(".app-lock-".length)) : undefined;
           if (stages.length === 32) { warn("Lock-stage cleanup limited to 32 directories; remaining stages retained."); break; }
           const before = pins.length;
           try {
+            if (collisionApp && info(collisionApp)) continue;
             const path = join(root, name), entry = info(path);
             if (!entry || entry.isSymbolicLink() || !entry.isDirectory()) continue;
             const directoryPin = await admit(path, "dir"), names = readdirSync(path);
-            if (names.length === 0 && modern) stages.push({ directory: directoryPin });
+            if (names.length === 0) stages.push({ directory: directoryPin, collisionApp });
             else if (names.length === 1 && names[0] === "owner.json") {
               const ownerPath = join(path, "owner.json"), ownerInfo = info(ownerPath);
               if (!ownerInfo || ownerInfo.isSymbolicLink() || !ownerInfo.isFile() || ownerInfo.nlink !== 1n) { pins.length = before; continue; }
               const saved = await readOwner(ownerPath);
-              if (saved.state !== "dead") { pins.length = before; continue; }
-              stages.push({ directory: directoryPin, owner: await admit(ownerPath, "file") });
+              if (saved.state === "alive" || saved.state === "unknown" && !legacy) { pins.length = before; continue; }
+              stages.push({ directory: directoryPin, owner: await admit(ownerPath, "file"), collisionApp });
             } else { pins.length = before; continue; }
           } catch (error) {
             active(ctx); pins.length = before;
             const code = (error as NodeJS.ErrnoException).code;
-            if (code && !["EACCES", "EPERM", "EIO", "ENOENT"].includes(code)) throw error;
+            if (code && !["EACCES", "EPERM", "EIO", "ENOENT", "ENOTDIR", "ELOOP"].includes(code)) throw error;
             warn(`Lock stage ${name} retained (${code ?? "unrecognized owner"}).`);
             // Inspection failure never authorizes removal or blocks ordinary work.
           }
@@ -166,11 +168,12 @@ export function createAppWriter(deps: AppWriteDependencies) {
         if (!stages.length) { pins.length = start; return; }
         const targets = stages.flatMap(stage => [stage.directory.path, ...(stage.owner ? [stage.owner.path] : [])]);
         await requireApproval(deps.approval, { sessionId: ctx.sessionId, tool: "app.recover", category: "trust_config", workdir: ctx.workingDir,
-          reason: "Remove this app's owned interrupted lock stages. Empty stages have no owner; ensure no other writer is active.",
+          reason: "Remove this app's owned interrupted lock stages. Empty stages and legacy owner identities may be unverifiable; ensure no other writer is active.",
           preview: `Remove owned lock stages for ${id}:\n${stages.map(stage => basename(stage.directory.path)).join("\n")}`, targetPaths: targets, affectedResources: targets }, ctx.signal, true);
         active(ctx); if (!same(future(paths.root), root)) throw refused();
         for (const pin of pins.slice(start)) verify(pin, pin.info?.isFile() ? "file" : "dir");
         for (const stage of stages) {
+          if (stage.collisionApp && info(stage.collisionApp)) throw refused();
           verify(stage.directory, "dir");
           if (stage.owner) { verify(stage.owner, "file"); unlinkSync(stage.owner.path); }
           rmdirSync(stage.directory.path); // Owner is the last file removed from its pinned directory.
@@ -198,7 +201,8 @@ export function createAppWriter(deps: AppWriteDependencies) {
         await admit(paths.root, "dir"); await admit(paths.directory, "dir", true);
         let previous: Current | null | undefined;
         let ownerPath: string | undefined;
-        let identityReason = "identità di avvio non verificabile";
+        let identityReason = "identità di avvio non verificabile" + (identityWarning ? ` (${identityWarning})` : "");
+        if (identityWarning) warn(identityWarning);
         if (lock) {
           if (!lock.isDirectory()) throw refused(); await admit(lockPath, "dir");
           const entries = readdirSync(lockPath);

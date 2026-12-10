@@ -118,6 +118,18 @@ tests do not attest a browser boundary. These remain required before sw5 exposur
 
 
 
+Legacy stage cleanup also covers short app IDs when the spelling could be another
+app's lock but that app does not exist. Any existing entry for that app retains
+the stage; the absence is checked again after the human decision. Empty legacy
+stages, legacy matching owners with unverifiable identity and verified dead
+matching owners require the same one-shot human-only preview with exact stage names. ENOTDIR/ELOOP inspection failures retain the stage
+and return a bounded warning while an ordinary update remains available.
+
+Native host labels are truncated to 200 characters (or replaced with `host` when
+empty); only machine ID participates in equality. A failed native identity probe
+records a fixed recovery reason. PowerShell stderr is never copied into previews,
+owner records or warnings; only the fixed fact that stderr was present is exposed.
+
 New lock records use version 2 with host label/machine ID and boot identity. The
 hostname is informational: only the native machine ID is compared, so a DHCP
 hostname change does not change ownership. Same machine and same known boot
@@ -133,7 +145,7 @@ not an unrecoverable permanent lock.
 A different verified Linux kernel boot_id establishes a prior boot. macOS sysctl
 and Windows boot timestamps are derived and may shift; a changed value there is
 unverified and still needs human recovery. No preview describes every v2 record
-as legacy. Unknown owner stages remain retained; the shared parser never infers
+as legacy. Unknown non-legacy owner stages remain retained; the shared parser never infers
 their liveness from an unrelated PID. Collision-safe stage naming, bounded cleanup,
 warnings, I/O refusal sanitization and data preservation from #539 are unchanged.
 
