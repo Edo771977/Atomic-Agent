@@ -1,3 +1,4 @@
+import { explainLspReadDiagnostic } from "./lsp-read-isolation.js";
 import { pathToFileURL } from "node:url";
 import type { ApprovalGate } from "../../../../approval/approval-gate.js";
 import type { ToolContext } from "../../../tool-registry.js";
@@ -27,7 +28,11 @@ export function isolatedLspTransport(approvals: ApprovalGate): LspToolOptions["o
         async request(method: string, params: unknown, timeout: number, signal?: AbortSignal) {
           const key = ({ "textDocument/definition": "definitionProvider", "textDocument/hover": "hoverProvider", "textDocument/references": "referencesProvider", "textDocument/documentSymbol": "documentSymbolProvider", "textDocument/diagnostic": "diagnosticProvider" } as Record<string, string>)[method];
           if (!key || !capabilities[key]) return null;
-          return rpc.request(method, params, timeout, signal);
+          const response = await rpc.request(method, params, timeout, signal);
+          if (method === "textDocument/diagnostic" && response && typeof response === "object" && "items" in response && Array.isArray(response.items) && response.items.length <= 2000) {
+            return { ...response, items: response.items.map(item => item && typeof item === "object" && typeof item.message === "string" ? explainLspReadDiagnostic(item) : item) };
+          }
+          return response;
         },
       } };
     } catch (error) { stop(); throw error; }

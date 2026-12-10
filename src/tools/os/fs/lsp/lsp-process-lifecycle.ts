@@ -1,3 +1,4 @@
+import { collectLspRuntimeReadPaths, lspReadPolicy, lspChildEnv } from "./lsp-read-isolation.js";
 /** Inert lifecycle for the future #1905 LSP client; no document or tool surface. */
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { realpathSync, statSync } from "node:fs";
@@ -7,9 +8,9 @@ import type { ApprovalGate } from "../../../../approval/approval-gate.js";
 import { requireApproval } from "../../../../approval/dangerous-tool.js";
 import { activePolicy } from "../../../../policy/policy-active.js";
 import { createPolicyEvaluation } from "../../../../policy/policy-enforce.js";
-import { buildCommandEnv, markAgentToolChild } from "../../../../sandbox/command-env.js";
+import { markAgentToolChild } from "../../../../sandbox/command-env.js";
 import { signalCommandProcessGroup } from "../../../../sandbox/command-job.js";
-import { buildOsSandboxEnv, buildOsSandboxPolicy, wrapWithOsSandbox } from "../../../../sandbox/os-sandbox.js";
+import { wrapWithOsSandbox } from "../../../../sandbox/os-sandbox.js";
 import { spawnAttestedCommand } from "../../../../sandbox/spawn-attested-command.js";
 import { knownSecretsFromEnv, maskSecrets } from "../../../../error-reporting/secret-detector.js";
 
@@ -53,23 +54,24 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
   // Seatbelt retains host loopback; Windows has no filesystem/network backend.
   // Neither can attest this lifecycle's closed-network contract yet.
   if (platform() !== "linux") throw new Error("Closed-network LSP confinement is unavailable on this platform.");
-  const wrapped = wrapWithOsSandbox(binary, args, buildOsSandboxPolicy({ workspaceRoots: [root], network: false }), { cwd: root });
+  const runtimePaths = collectLspRuntimeReadPaths(binary, root);
+  const runtimeIdentity = runtimePaths.map(path => [path, identity(path)] as const);
+  const wrapped = wrapWithOsSandbox(binary, args, lspReadPolicy(namedRoot, runtimePaths), { cwd: root });
   if (!wrapped.ok) throw new Error(wrapped.reason);
   const preview = maskSecrets(JSON.stringify([binary, ...args]), knownSecretsFromEnv());
   if (Buffer.byteLength(preview) > 4096) throw new Error("LSP launch preview is too large.");
   await requireApproval({ approvals: options.approvals, approvalRequired: true }, {
     sessionId: options.sessionId, tool: "os.code.lsp.start", category: "trust_config", workdir: root,
-    reason: "Start this LSP binary with closed-network confinement for the selected project.", preview,
+    reason: "Start this LSP binary with a closed network and read-only access to the selected project and resolved runtime files.", preview,
     affectedResources: [root, binary], commandArgv: [binary, ...args],
   }, options.signal, true);
   checkSignal(options.signal);
   policyCheck();
   options.recheck?.();
+  if (runtimeIdentity.some(([path, initial]) => identity(path) !== initial)) throw new Error("LSP toolchain changed during approval; retry the explicit launch.");
   if (realpathSync.native(namedBinary) !== binary || realpathSync.native(namedRoot) !== root ||
       identity(binary) !== binaryId || identity(root) !== rootId) throw new Error("LSP launch paths changed during approval.");
-  const filtered = Object.fromEntries(Object.entries(buildCommandEnv(process.env)).filter(([name]) =>
-    !/^(?:NODE_OPTIONS|NODE_PATH|PYTHONPATH|PYTHONHOME|PYTHONSTARTUP|RUBYOPT|RUBYLIB|PERL5OPT|PERL5LIB|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|BASH_ENV|BASH_FUNC_.*%%|ENV)$/i.test(name)));
-  const env = markAgentToolChild(buildOsSandboxEnv(filtered, false, root));
+  const env = markAgentToolChild(lspChildEnv(root));
   checkSignal(options.signal);
   const child = spawnAttestedCommand(wrapped.command, [...wrapped.args], {
     cwd: root, env, fd3Input: wrapped.fd3Input, killOnOwnerExit: true, detached: true, stdio: ["pipe", "pipe", "pipe"], windowsHide: true,

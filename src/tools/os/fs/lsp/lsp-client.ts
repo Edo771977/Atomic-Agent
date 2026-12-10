@@ -1,3 +1,7 @@
+import { realpathSync } from "node:fs";
+import { spawnAttestedCommand } from "../../../../sandbox/spawn-attested-command.js";
+import { collectLspRuntimeReadPaths, lspReadPolicy, explainLspReadDiagnostic, LspReadIsolationError, lspChildEnv } from "./lsp-read-isolation.js";
+import { wrapWithOsSandbox } from "../../../../sandbox/os-sandbox.js";
 /**
  * One language server as a child process, speaking LSP over stdio, used
  * for one thing: "here is the file's text, what errors do you see?".
@@ -20,7 +24,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
-import { buildCommandEnv } from "../../../../sandbox/command-env.js";
+import { buildCommandEnv, markAgentToolChild } from "../../../../sandbox/command-env.js";
 import {
   killProcessTree,
   type KillableChild,
@@ -95,6 +99,7 @@ export class LspConnectionClient implements DiagnosticsClient {
   constructor(
     private readonly connection: JsonRpcConnection,
     private readonly onDispose: () => void = () => {},
+    private readonly readIsolated = false,
   ) {
     connection.onNotification((method, params) => {
       if (method === "textDocument/publishDiagnostics") this.onPublish(params);
@@ -114,7 +119,7 @@ export class LspConnectionClient implements DiagnosticsClient {
     await this.connection.request(
       "initialize",
       {
-        processId: process.pid,
+        processId: this.readIsolated ? null : process.pid,
         rootUri,
         workspaceFolders: [{ uri: rootUri, name: basename(rootDir) }],
         capabilities: {
@@ -217,6 +222,7 @@ export class LspConnectionClient implements DiagnosticsClient {
         typeof d === "object" &&
         typeof (d as { message?: unknown }).message === "string",
     );
+    if (this.readIsolated) waiter.latest = waiter.latest.map(explainLspReadDiagnostic);
     if (waiter.settle !== null) clearTimeout(waiter.settle);
     // Without a version the publish may be the syntax-only pass with the
     // type errors still to come, so wait longer for a later one.
@@ -268,7 +274,7 @@ export async function startLspClient(
     throw new Error("LSP server started without stdio pipes");
   }
   const connection = createJsonRpcConnection(stdout, stdin);
-  const client = new LspConnectionClient(connection, forget);
+  const client = new LspConnectionClient(connection, forget, process.platform === "linux");
   const failed = new Promise<never>((_, reject) => {
     child.once("error", (err) => reject(err));
     child.once("exit", (code) => reject(new Error(`LSP server exited (${code})`)));
@@ -294,6 +300,7 @@ export async function startLspClient(
     ]);
   } catch (err) {
     client.dispose();
+    if (process.platform === "linux") throw new LspReadIsolationError();
     throw err;
   }
   return client;
@@ -329,6 +336,14 @@ function spawnServer(options: StartLspClientOptions): ChildProcess {
         [options.binary, ...options.args].map(quoteCmdArg).join(" "),
       )
     : { command: options.binary, args: [...options.args], windowsVerbatimArguments: false };
+  if (process.platform === "linux") {
+    const binary = realpathSync.native(options.binary);
+    const paths = collectLspRuntimeReadPaths(binary, options.rootDir);
+    const wrapped = wrapWithOsSandbox(binary, options.args, lspReadPolicy(options.rootDir, paths), { cwd: options.rootDir });
+    if (!wrapped.ok) throw new LspReadIsolationError();
+    return spawnAttestedCommand(wrapped.command, [...wrapped.args], { cwd: options.rootDir, env: markAgentToolChild(lspChildEnv(options.rootDir)),
+      fd3Input: wrapped.fd3Input, killOnOwnerExit: true, detached: true, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });
+  }
   return spawn(invocation.command, invocation.args, {
     cwd: options.rootDir,
     // The agent's provider keys and tokens stay out of the server.

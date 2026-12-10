@@ -1,3 +1,4 @@
+import { LspReadIsolationError } from "./lsp-read-isolation.js";
 /**
  * After-edit diagnostics from real language servers (ATO-503): after
  * `os.fs.write` / `os.fs.edit` / `os.fs.patch` change a TypeScript,
@@ -143,6 +144,7 @@ export interface LspDiagnosticsOptions {
 }
 
 interface ServerEntry {
+  readBoundaryFailure?: string;
   state: "starting" | "ready" | "failed";
   /** Resolves to the client, or null when the server could not start. */
   ready: Promise<DiagnosticsClient | null>;
@@ -273,7 +275,9 @@ export function createLspDiagnostics(
     const existing = entries.get(key);
     if (existing !== undefined) {
       // A server that died is started again on the next edit.
-      if (existing.state === "ready" && existing.client?.alive === false) {
+      if (existing.state === "failed" && existing.readBoundaryFailure) {
+        stop(key);
+      } else if (existing.state === "ready" && existing.client?.alive === false) {
         entries.delete(key);
       } else {
         return existing;
@@ -300,7 +304,9 @@ export function createLspDiagnostics(
         entry.state = "ready";
         return client;
       },
-      () => {
+      error => {
+        if (error instanceof LspReadIsolationError) entry.readBoundaryFailure = error.message;
+        // Other failures retain the previous cache. Isolation errors can be fixed and retried.
         // Not retried: a server that cannot start in this repository
         // would cost every later edit the same wait.
         entry.state = "failed";
@@ -330,10 +336,11 @@ export function createLspDiagnostics(
     }
     const key = `${spec.id}\u0000${root}`;
     const entry = entryFor(spec, root);
-    if (entry.state === "unavailable" || entry.state === "failed") return null;
+    if (entry.state === "unavailable") return null;
+    if (entry.state === "failed") return entry.readBoundaryFailure ? `[LSP unavailable: ${entry.readBoundaryFailure}]` : null;
     touch(key, entry);
     const client = await withTimeout(entry.ready, startupWaitMs);
-    if (client === null || !client.alive) return null;
+    if (client === null || !client.alive) return entry.readBoundaryFailure ? `[LSP unavailable: ${entry.readBoundaryFailure}]` : null;
     const languageId = spec.languageId(input.absolute);
     entry.busy += 1;
     const job = entry.queue.then(async () => {
@@ -368,8 +375,8 @@ export function createLspDiagnostics(
       if (!options.enabled) return null;
       try {
         return await run(input);
-      } catch {
-        return null;
+      } catch (error) {
+        return error instanceof LspReadIsolationError ? `[LSP unavailable: ${error.message}]` : null;
       }
     },
     dispose() {
