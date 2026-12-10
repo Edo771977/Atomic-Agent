@@ -53,7 +53,7 @@ export function buildRunToolFilter(
     filter: (name) => {
       if (ALWAYS_VISIBLE.has(name)) return true;
       // Broad prefixes are not an explicit opt-in to a server-starting tool.
-      if (allows !== undefined && name === "os.code.lsp" && !allow.patterns.includes(name)) return false;
+      if (allows !== undefined && (name === "os.code.lsp" || name.startsWith("app.")) && !allow.patterns.includes(name)) return false;
       if (allows !== undefined && !allows(name)) return false;
       return !denies(name);
     },

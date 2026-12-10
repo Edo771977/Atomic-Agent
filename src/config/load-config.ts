@@ -564,6 +564,7 @@ export function loadConfig(options: LoadConfigOptions = {}): AtomicAgentConfig {
       screen: { enabled: user.tools.screen.enabled, point: user.tools.screen.point },
       verify: { maxCopyBytes: user.tools.verify.maxCopyBytes, maxGitObjectBytes: user.tools.verify.maxGitObjectBytes ?? DEFAULT_VERIFY_MAX_GIT_OBJECT_BYTES },
       lsp: { enabled: user.tools.lsp.enabled },
+      apps: { enabled: user.tools.apps?.enabled === true },
     },
     log: { level: logLevel },
     tasks: {

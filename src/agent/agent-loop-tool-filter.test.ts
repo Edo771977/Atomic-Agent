@@ -54,7 +54,7 @@ describe("worker tool-filter dispatch authorization", () => {
     const forbidden = vi.fn(async () => ({ tool: "tasks.schedule", status: "ok" as const, summary: "scheduled", details: {}, truncated: false }));
     registry.register({ name: "tasks.schedule", description: "schedule", readonly: false, run: forbidden });
     const invoked: string[] = [];
-    for (const name of ["os.fs.write", "os.fs.read", "fusion.delegate", "os.code.lsp"]) {
+    for (const name of ["os.fs.write", "os.fs.read", "fusion.delegate", "os.code.lsp", "app.list", "app.read", "app.create", "app.update", "app.delete"]) {
       registry.register({ name, description: name, readonly: name === "os.fs.read", run: async () => {
         invoked.push(name);
         return { tool: name, status: "ok", summary: name, details: {}, truncated: false };
@@ -112,6 +112,15 @@ describe("worker tool-filter dispatch authorization", () => {
       expect(prefix(r)).toBe(prefix(results[0]!));
       if (!enabled) expect(r.requests[0]!.grammar).toBe('root ::= "ok"');
     }
+  });
+  it.each(["app.list", "app.read", "app.create", "app.update", "app.delete"])("apps: refuses runtime-origin %s before the inert sink", async name => {
+    const r = await run(completion(JSON.stringify([{ tool: name, args: {} }])), false, () => true, { appToolsEnabled: true }, { userMessageOrigin: "runtime", toolRole: "full" });
+    expect(r.invoked).toEqual([]); expect(r.executed[0]).toMatchObject({ status: "error", details: { tool_filter: true } });
+    expect(r.requests[0]!.tools?.some(t => (t as { function?: { name?: string } }).function?.name === name.replaceAll(".", "__"))).toBe(false);
+  });
+  it("apps: admits ordinary human app.list while retaining runtime refusal after reload", async () => {
+    const r = await run(completion('[{"tool":"app.list","args":{}}]'), false, () => true, { appToolsEnabled: true }, { userMessageOrigin: "human", toolRole: "full" });
+    expect(r.invoked).toContain("app.list");
   });
   it("preserves prompt-only grammar names while excluding LSP", async () => {
     const config = configuration.getConfig(); vi.spyOn(configuration, "getConfig").mockReturnValue({ ...config, tools: { ...config.tools, lsp: { enabled: true } } });

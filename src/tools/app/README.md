@@ -185,3 +185,35 @@ that need additional host configuration are not the native executable. Tests use
 only synthetic HTML and loopback spies, including a raw socket without routes/CSP,
 normal rendering, readiness and process-tree cleanup. Native Linux evidence does
 not certify macOS or Windows confinement; those platforms refuse.
+
+## Opt-in catalog and isolated UI preview (#2047 sw5)
+
+`tools.apps.enabled` defaults to `false`. Restarting with it enabled registers only
+`app.list`, `app.read`, `app.create`, `app.update` and `app.delete`, with closed
+schemas. Fusion workers and runtime-origin turns exclude them; restrictive headless
+allowlists must name each tool exactly (`app.*` is insufficient). Off preserves the
+previous catalog, grammar and stable-prefix bytes.
+
+The runtime also requires enabled notes memory and a non-incognito session. Enabling
+the catalog grants no filesystem scope. Each operation outside admitted read roots
+asks one-shot `fs_read_outside` for the dedicated app directory; it does not extend
+the session grant. Mutations retain the existing write/Trash approval funnel.
+
+The sidecar UI request `app_open` is registered only with the option enabled. It
+requires the active owning session and explicit one-shot `trust_config` consent to
+the exact admitted, masked page hash. Changed content needs a fresh decision. Human
+Deny remains binding with smart approval enabled. Only the Linux Bubblewrap renderer
+with verified network namespace and native Chromium is used; unsupported/unverifiable
+hosts refuse with an actionable error. There is no fallback renderer.
+
+The result is a raster JPEG preview, not an interactive app: fixed 1280×720 viewport,
+at most 512 KiB before base64, no input/runtime bridge. No HTML is returned to the UI,
+and the renderer closes before completion. Preview bytes are never stored. Model
+reads retain their 64 KiB text limit; rendering uses the complete validated masked
+page up to the existing 4 MiB limit. Existing local HTML remains untrusted source data.
+
+Checks: `npx vitest run src/tools/app src/prompt src/runtime/runtime-app-access.test.ts
+src/sidecar/app-ui-route.test.ts sdk/typescript/src/protocol-compat.test.ts`.
+Native probe: `node --import tsx docs/reviews/upstream-import-2026-12-10-app-ui-probe.mjs`
+on Linux with Bubblewrap and `/usr/lib/chromium/chromium`; this creates only an inert
+fixture and measures a local TCP/HTTP spy after verifying that the spy is reachable.

@@ -41,6 +41,7 @@ export interface ToolGateConfig {
    */
   audio?: { enabled: boolean };
   lsp?: { enabled: boolean };
+  apps?: { enabled: boolean };
   memory: {
     profile: { enabled: boolean };
     notes: { enabled: boolean };
@@ -212,6 +213,7 @@ export function filterToolDescriptorsByConfig(
 ): readonly ToolDescriptor[] {
   const disabled = new Set<string>();
   if (gates.lsp?.enabled !== true) disabled.add("os.code.lsp");
+  if (gates.apps?.enabled !== true) for (const d of descriptors) if (d.name.startsWith("app.")) disabled.add(d.name);
 
   if (!gates.browser.enabled) {
     for (const name of GATED_TOOLS.browser) disabled.add(name);

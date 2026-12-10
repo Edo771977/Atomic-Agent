@@ -13,6 +13,7 @@
  */
 
 export const HOST_REQUEST_TYPES = [
+  "app_open",
   "start_session",
   "run_step",
   "send_message",
@@ -423,3 +424,7 @@ export type AgentEvent = {
 }[SidecarEventType];
 
 export type ApprovalCategory = "fs_write_workspace" | "fs_write_home" | "fs_trash" | "http" | "http_write" | "shell" | "shell_dangerous" | "script" | "proc_kill" | "git_remote" | "browser_nonweb" | "browser_commit" | "browser_secret" | "browser_offsite" | "browser_site_tool" | "trust_config" | "publish" | "email" | "fusion_fanout" | "fs_read_outside" | "state_secret" | "paid_generation" | "screen_control" | "screen_capture" | "local_model_restart" | "hook_ask" | "verify_page_local" | "verify_ui_detector" | "user_question" | "session_cross" | "other";
+
+/** Explicit local UI preview; no HTML/JS or persistent image path. */
+export interface AppOpenPayload { sessionId: string; id: string }
+export interface AppOpenResult { mimeType: "image/jpeg"; base64: string }

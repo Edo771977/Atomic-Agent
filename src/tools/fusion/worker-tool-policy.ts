@@ -74,7 +74,7 @@ export const WORKER_EXCLUDED_TOOLS: ReadonlySet<string> = new Set([
 
 /** `RunTurnOptions.toolFilter` for a worker turn. */
 export function isWorkerVisibleTool(name: string): boolean {
-  return !WORKER_EXCLUDED_TOOLS.has(name);
+  return !name.startsWith("app.") && !WORKER_EXCLUDED_TOOLS.has(name);
 }
 
 /**

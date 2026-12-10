@@ -54,6 +54,7 @@ export interface BuildGrammarOptions {
    * untouched (byte-identical to the file).
    */
   browserEnabled?: boolean;
+  appsEnabled?: boolean;
   /**
    * `localModels.reasoningBudgetTokens`: how far the reasoning prelude
    * may run before the grammar admits only the close sentinel, in
@@ -74,10 +75,11 @@ export async function buildGrammar(
     join(grammarsDir, "tool-call.gbnf"),
     "utf8",
   );
+  const withApps = options.appsEnabled === true ? baseGrammar.replace(/^tool-name ::= (.*)$/m, (_line, alternatives: string) => `tool-name ::= ${alternatives} | ${["app.list", "app.read", "app.create", "app.update", "app.delete"].map(name => JSON.stringify(JSON.stringify(name))).join(" | ")}`) : baseGrammar;
   const withBrowser =
     options.browserEnabled === false
-      ? removeBrowserToolRule(baseGrammar)
-      : baseGrammar;
+      ? removeBrowserToolRule(withApps)
+      : withApps;
   const withMcp = applyMcpToolNameRule(
     withBrowser,
     options.mcpToolNameRule ?? null,

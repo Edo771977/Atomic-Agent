@@ -1804,6 +1804,7 @@ export function parseUserConfigFile(raw: unknown): UserConfigFile {
   const toolsScreen = (tools.screen as Record<string, unknown> | undefined) ?? {};
   const toolsVerify = (tools.verify as Record<string, unknown> | undefined) ?? {};
   const toolsLsp = (tools.lsp as Record<string, unknown> | undefined) ?? {};
+  const toolsApps = (tools.apps as Record<string, unknown> | undefined) ?? {};
   const webSearch = (web.search as Record<string, unknown> | undefined) ?? {};
   const webFetch = (web.fetch as Record<string, unknown> | undefined) ?? {};
   const webCrawl = (web.crawl as Record<string, unknown> | undefined) ?? {};
@@ -1940,7 +1941,7 @@ export function parseUserConfigFile(raw: unknown): UserConfigFile {
       ...parseProjectsConfig(projects, () => USER_CONFIG_DEFAULTS.projects),
       constraints: projectConstraints,
     },
-    tools: parseToolsConfig(toolsShell, () => USER_CONFIG_DEFAULTS.tools, toolsScreen, toolsVerify, toolsLsp),
+    tools: parseToolsConfig(toolsShell, () => USER_CONFIG_DEFAULTS.tools, toolsScreen, toolsVerify, toolsLsp, toolsApps),
     browser: parseBrowserConfig(browser, () => USER_CONFIG_DEFAULTS.browser),
     sessions: parseSessionConfig(sessionsRetention, () => USER_CONFIG_DEFAULTS.sessions),
     tracing: parseTracingConfig(

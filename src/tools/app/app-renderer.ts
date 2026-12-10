@@ -17,7 +17,7 @@ export interface AppRendererOptions {
   signal: AbortSignal;
   onReady: (message: Ready) => void;
 }
-export interface AppRendererHandle { close(): Promise<void> }
+export interface AppRendererHandle { close(): Promise<void>; preview(): Promise<Buffer> }
 
 export async function openAppRenderer(options: AppRendererOptions): Promise<AppRendererHandle> {
   if (process.platform !== "linux") throw new Error("App renderer requires Linux with verified Bubblewrap network isolation; this platform is unavailable.");
@@ -63,7 +63,7 @@ export async function openAppRenderer(options: AppRendererOptions): Promise<AppR
       env: { PATH: "/usr/bin:/bin", HOME: "/home/app", XDG_CONFIG_HOME: "/tmp/config", XDG_CACHE_HOME: "/tmp/cache", LANG: "C.UTF-8" } });
     if (signal.aborted) throw new Error("App renderer cancelled.");
     const context = await browser.newContext({ serviceWorkers: "block", permissions: [], acceptDownloads: false,
-      storageState: { cookies: [], origins: [] } });
+      viewport: { width: 1280, height: 720 }, storageState: { cookies: [], origins: [] } });
     await context.routeWebSocket("**/*", socket => socket.close());
     const page = await context.newPage();
     let initial = true, delivered = false;
@@ -91,7 +91,10 @@ export async function openAppRenderer(options: AppRendererOptions): Promise<AppR
     });
     await page.goto(origin, { waitUntil: "load", timeout: 10_000 });
     if (signal.aborted || closing) throw new Error("App renderer cancelled.");
-    return Object.freeze({ close });
+    return Object.freeze({ close, preview: async () => {
+      if (signal.aborted || closing) throw new Error("App renderer cancelled.");
+      return page.screenshot({ type: "jpeg", quality: 70, animations: "disabled", timeout: 5000 });
+    } });
   } catch {
     await close();
     throw new Error(signal.aborted ? "App renderer cancelled." : "App renderer unavailable: Linux Bubblewrap network isolation could not start; no fallback is permitted.");

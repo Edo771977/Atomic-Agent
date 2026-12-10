@@ -54,6 +54,7 @@ import { LSP_TOOL_CONTRACT } from "../tools/os/fs/lsp/lsp-tool-contract.js";
 import { OS_CODE_SEARCH_CONTRACT } from "../tools/os/code/code-search-contract.js";
 import { OS_CODE_REWRITE_CONTRACT } from "../tools/os/code/code-rewrite-contract.js";
 import { DOCUMENT_FORMATS } from "../tools/os/read-document/extractors/extractor-types.js";
+import { APP_TOOL_DESCRIPTORS } from "../tools/app/app-tool-contract.js";
 import type { ToolDescriptor } from "./stable-prefix.js";
 import { GITHUB_TOOL_ARGS_SCHEMAS } from "./github-tool-args-schemas.js";
 import { SCREEN_TOOL_ARGS_SCHEMAS } from "./screen-tool-args-schemas.js";
@@ -1198,7 +1199,7 @@ const DEFAULT_TOOL_ARGS_SCHEMAS: ReadonlyMap<string, Schema> = new Map<
  * to an open object in that case).
  */
 export function getDefaultArgsJsonSchema(name: string): Schema | undefined {
-  return DEFAULT_TOOL_ARGS_SCHEMAS.get(name);
+  return DEFAULT_TOOL_ARGS_SCHEMAS.get(name) ?? APP_TOOL_DESCRIPTORS.find(d => d.name === name)?.argsJsonSchema as Schema | undefined;
 }
 
 /**

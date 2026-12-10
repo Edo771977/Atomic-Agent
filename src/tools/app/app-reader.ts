@@ -100,7 +100,7 @@ export function createAppReader(deps: AppReadDependencies) {
   const metadata = (app: AppManifest): Metadata => ({ version: 1, id: deps.maskOutput(app.id), name: deps.maskOutput(app.name),
     createdAt: app.createdAt, updatedAt: app.updatedAt, bytes: app.bytes, entry: "index.html" });
   return {
-    read: (id: unknown, ctx: ToolContext) => guarded(ctx, async () => {
+    read: (id: unknown, ctx: ToolContext, forRender = false) => guarded(ctx, async () => {
       if (!isAppId(id)) throw refused();
       const paths = appPaths(deps.stateDir(ctx), id); if (!paths) throw refused();
       const root = await admit(paths.root, ctx, "app.read", "dir");
@@ -109,6 +109,7 @@ export function createAppReader(deps: AppReadDependencies) {
       const text = await snapshot(paths.page, APP_MAX_BYTES, root.path, ctx, "app.read");
       if (Buffer.byteLength(text, "utf8") !== manifest.bytes || await snapshot(paths.manifest, APP_MANIFEST_MAX_BYTES, root.path, ctx, "app.read") !== raw) throw refused();
       const html = deps.maskOutput(text), app = metadata(manifest);
+      if (forRender) { await admit(paths.root, ctx, "app.read", "dir", undefined, root.info); active(ctx); return { kind: "app" as const, app, html, untrusted: true as const, truncated: false }; }
       const answer = { kind: "app" as const, app, html: "", untrusted: true as const, truncated: true };
       let low = 0, high = Math.min(html.length, MAX_OUTPUT);
       const prefix = (n: number) => html.slice(0, n > 0 && /[\ud800-\udbff]/.test(html[n - 1]!) ? n - 1 : n);

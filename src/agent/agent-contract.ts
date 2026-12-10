@@ -129,6 +129,8 @@ export interface LocalOutOfMemoryPort {
 }
 
 export interface AgentLoopDependencies {
+  /** Boot-time app registration; no filter is composed while disabled. */
+  appToolsEnabled?: boolean;
   prepareWorkspace?: (session: SessionState, cloud: boolean, signal?: AbortSignal, options?: import("../session/workspace-context.js").WorkspacePrepareOptions) => import("../session/workspace-context.js").SessionWorkspace;
   /** Save model-visible cloud messages before inference, under the turn owner. */
   persistContext?: (state: SessionState) => void;

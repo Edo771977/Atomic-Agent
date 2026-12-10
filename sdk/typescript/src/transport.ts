@@ -5,6 +5,9 @@ import { resolveLimits, SdkError, type SdkLimits } from "./limits.js";
 
 // Mirrors the fork's closed request-error vocabulary, never server text.
 export const REQUEST_ERROR_MESSAGES = {
+  app_preview_unavailable: "Local app preview unavailable. Enable tools.apps.enabled, memory and read scope, and use Linux with verified Bubblewrap network isolation and installed Chromium. No fallback is permitted.",
+  app_content_changed: "Local app changed. Open it again for a new explicit approval.",
+  app_preview_declined: "App preview was not opened. A human decision is required; a denial remains in force for this turn.",
   invalid_request: "no active runtime — call start_session first", unknown_method: "Unknown request method.",
   invalid_params: "Invalid request parameters.", session_mismatch: "The requested session is not active.",
   session_busy: "The active session changed. Submit the request again.", handler_failed: "The request failed.",

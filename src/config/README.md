@@ -93,3 +93,10 @@ The B4a import of upstream #1671 is deferred: a marked child can read/delete a s
 C2b keeps upstream #1606 deferred: ATOMIC_AGENT_NEXT_STEP_URL, ATOMIC_AGENT_NEXT_STEP_MODEL and ATOMIC_AGENT_NEXT_STEP_API_KEY are not supported settings. Suggestions continue through the configured model; a separate endpoint requires the same provider policy, privacy and credential controls. [Candidate evidence and reopening tests](../../docs/reviews/c2b-next-step-endpoint.md).
 
 C1c adds the optional person-authored llm.runMode.agentProfiles dictionary. Shape parsing normalizes names, reports invalid entries and preserves skipped disk entries during unrelated saves. Runtime loading is a separate slice; accepting configuration does not authorize tools or providers. config.json remains protected from agent children.
+
+
+`tools.apps.enabled` is a persisted opt-in, default `false`, with no environment
+override. Restart to rebuild the app tool catalog and optional sidecar `app_open`
+route. It grants neither filesystem read scope nor HTML execution: notes memory,
+non-incognito admission and the existing approval gates remain required. See the
+[app contracts](../tools/app/README.md#opt-in-catalog-and-isolated-ui-preview-2047-sw5).

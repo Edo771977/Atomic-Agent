@@ -25,14 +25,16 @@ export function isPromptOnlyToolFilter(filter: (name: string) => boolean): boole
 
 
 // Runtime LSP admission changes grammar/wire/dispatch, never the session catalog.
-type RuntimeLspFilter = { parent: ((name: string) => boolean) | undefined; grammarNames: readonly string[] | undefined };
+type RuntimeLspFilter = { parent: ((name: string) => boolean) | undefined; grammarNames: readonly string[] | undefined; allowLsp: boolean };
 const runtimeLspFilters = new WeakMap<(name: string) => boolean, RuntimeLspFilter>();
-export function runtimeLspToolFilter(parent?: (name: string) => boolean, grammarNames?: readonly string[]): (name: string) => boolean {
-  const filter = (name: string) => name !== "os.code.lsp" && parent?.(name) !== false;
-  runtimeLspFilters.set(filter, { parent, grammarNames });
+export function runtimeLspToolFilter(parent?: (name: string) => boolean, grammarNames?: readonly string[], allowLsp = false): (name: string) => boolean {
+  const filter = (name: string) => !name.startsWith("app.") && (allowLsp || name !== "os.code.lsp") && parent?.(name) !== false;
+  runtimeLspFilters.set(filter, { parent, grammarNames, allowLsp });
   return parent && isPromptOnlyToolFilter(parent) ? promptOnlyToolFilter(filter) : filter;
 }
 export const restrictsRuntimeLsp = (filter?: (name: string) => boolean): boolean => filter !== undefined && runtimeLspFilters.has(filter);
 export const runtimeLspGrammarNames = (filter?: (name: string) => boolean): readonly string[] | undefined => filter && runtimeLspFilters.get(filter)?.grammarNames;
 export const catalogToolFilter = (filter?: (name: string) => boolean): ((name: string) => boolean) | undefined =>
   filter && runtimeLspFilters.has(filter) ? runtimeLspFilters.get(filter)!.parent : filter;
+
+export const runtimeProcessToolAdmits = (filter: ((name: string) => boolean) | undefined, name: string): boolean => !restrictsRuntimeLsp(filter) || !name.startsWith("app.") && (name !== "os.code.lsp" || runtimeLspFilters.get(filter!)!.allowLsp);

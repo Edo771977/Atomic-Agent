@@ -835,6 +835,7 @@ export async function createAgentRuntime(
     warnReceipt,
   );
   const loopDeps = {
+    appToolsEnabled: config.tools.apps?.enabled === true,
     projectStore,
     writeMilestoneReport: (session: SessionState, milestoneId: string) =>
       writeMilestoneReportReceipt(config.paths.stateDir, writeProjectReceipt, warnReceipt, session, milestoneId),

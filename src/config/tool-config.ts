@@ -121,9 +121,11 @@ export interface RuntimeToolsConfig {
    * and absent reads as off.
    */
   lsp?: { enabled: boolean };
+  apps?: { enabled: boolean };
 }
 
 export interface UserToolsConfig {
+  apps?: { enabled: boolean };
   shell: {
     /**
      * Wall-clock wait, in milliseconds, for an `os.shell.run` call
@@ -242,6 +244,7 @@ export function createToolsDefaults(): UserToolsConfig {
     // Off until asked for: a language server per repository is memory
     // and start-up time a small machine running a local model may lack.
     lsp: { enabled: false },
+    apps: { enabled: false },
   };
 }
 
@@ -257,6 +260,7 @@ export function parseToolsConfig(
   rawScreen: Record<string, unknown> = {},
   rawVerify: Record<string, unknown> = {},
   rawLsp: Record<string, unknown> = {},
+  rawApps: Record<string, unknown> = {},
 ): UserToolsConfig {
   return {
     shell: {
@@ -307,6 +311,7 @@ export function parseToolsConfig(
         "tools.verify.maxGitObjectBytes", 1, MAX_VERIFY_MAX_COPY_BYTES,
       ),
     },
+    apps: { enabled: parseBool(rawApps.enabled ?? readDefaults().apps?.enabled ?? false, "tools.apps.enabled") },
     lsp: {
       enabled: parseBool(
         rawLsp.enabled ?? readDefaults().lsp.enabled,

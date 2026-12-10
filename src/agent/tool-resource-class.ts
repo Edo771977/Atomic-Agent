@@ -77,6 +77,7 @@ export type ResourceClass =
   | "unknown";
 
 const TOOL_RESOURCE_CLASS: Record<string, ResourceClass> = {
+  "app.list": "pure_read", "app.read": "pure_read", "app.create": "approval_gated", "app.update": "approval_gated", "app.delete": "approval_gated",
   // browser.* — single Playwright backend per process
   "browser.navigate": "browser",
   "browser.click": "browser",
@@ -427,6 +428,7 @@ const APPROVAL_CATEGORIES_BY_TOOL: Record<string, readonly ApprovalCategory[]> =
     // dangerous one asks as `shell_dangerous` too (ATO-1266).
     "verify.run": ["shell", "shell_dangerous", "verify_page_local", "verify_ui_detector"],
     "research.deep": ["http_write", "fs_write_workspace"],
+    "app.create": FS_WRITE_CATEGORIES, "app.update": FS_WRITE_CATEGORIES, "app.delete": ["fs_trash", "trust_config", "other"],
     "os.fs.write": FS_WRITE_CATEGORIES,
     // ATO-1137: the same funnel (`requireFsApproval`, kind `write`).
     "canvas.render": FS_WRITE_CATEGORIES,
@@ -493,6 +495,7 @@ const APPROVAL_CATEGORIES_BY_TOOL: Record<string, readonly ApprovalCategory[]> =
  * unattended either.
  */
 const SOLO_REGARDLESS_OF_APPROVAL: ReadonlySet<string> = new Set([
+  "app.create", "app.update", "app.delete",
   // Every LSP call owns an explicit binary decision, including level 5.
   "os.code.lsp",
   "research.deep",

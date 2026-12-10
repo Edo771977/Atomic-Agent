@@ -221,6 +221,7 @@ export async function connectRuntimeLocalProfile(
   } = local;
   let grammar = await buildGrammar(profile, config.paths.grammarsDir, {
     browserEnabled: config.browser.enabled,
+        appsEnabled: config.tools.apps?.enabled === true,
     reasoningBudgetTokens: config.localModels.reasoningBudgetTokens,
   });
   const grammarViolations = checkProfileGrammarAligned(profile, grammar);
@@ -243,6 +244,7 @@ export async function connectRuntimeLocalProfile(
         initialModelId: modelAlias,
         grammarsDir: config.paths.grammarsDir,
         browserEnabled: config.browser.enabled,
+        appsEnabled: config.tools.apps?.enabled === true,
         reasoningBudgetTokens: config.localModels.reasoningBudgetTokens,
         onTotalSlots: (discovered) => {
           if (discovered === slotManager.getSlotCount()) return;

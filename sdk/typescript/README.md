@@ -91,3 +91,11 @@ Failed server requests reject with `AtomicAgentError` (`requestType`, one of the
 Run `npm test --prefix sdk/typescript` to build root and SDK, check SDK test types, then run the SDK suite at one worker. For a wider Vitest selection, build root and SDK first and set `ATOMIC_AGENT_SIDECAR_ENTRY_TEST_BUILT=1`; #372 then reuses that root artifact instead of writing to dist from another test file. Linux/Windows CI perform these builds once before Vitest, with that flag and a separate SDK test-type step. The real SDK process test requires both artifacts and never skips when they are missing. The SDK tests are also registered in the Windows core manifest and the SDK build runs separately in Linux and Windows CI. Unit tests use an inert upstream peer plus a serial peer backed by the fork's actual `TurnController`. The actual compiled-sidecar test uses temporary state/workspace and a scripted loopback HTTP/SSE responder in offline mode with a network tripwire; it tests real turns/approvals/cancel/replacement without a model, real credentials or paid provider. The attempted filesystem write is explicitly denied. The [W40.1 proposal record](../../docs/reviews/w401-typescript-sdk-import.md) records provenance and fail-before evidence.
 
 Session IDs, ping metadata and launch paths are routing/diagnostic data, not authentication credentials or permission grants. The SDK introduces no owner token, serve key or implicit authority. The #370 startup prerequisite was fixed separately by #372; the historical deferral report remains preserved. At publication this client is a proposal awaiting independent review, not a recorded main import.
+
+
+The optional sidecar request `app_open` accepts `AppOpenPayload` (`sessionId`, `id`)
+and returns `AppOpenResult`, a bounded base64 JPEG after explicit host approval.
+It is available only when the host enables `tools.apps.enabled`; rendering requires
+verified Linux isolation. No HTML, input or runtime bridge is exposed to the client.
+The fixed `app_preview_unavailable`, `app_content_changed` and
+`app_preview_declined` errors explain prerequisites, reapproval and human Deny.
