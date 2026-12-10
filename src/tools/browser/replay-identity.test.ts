@@ -20,7 +20,8 @@ it("keeps replay UA identical to the main browser while cookies and storage stay
   backend = new PlaywrightBackend({ userDataDir: join(root, "profile"), headless: true, channel: "chrome", noSandbox: process.env.ATOMIC_AGENT_TEST_CHROME_NO_SANDBOX === "1", launchTimeoutMs: 15000 });
   await backend.navigate({ url });
   const main = (backend as unknown as { context: BrowserContext }).context, mainPage = main.pages()[0]!;
-  await main.addCookies([{ name: "ordinary-main", value: "main-only", url }]);
+  const other = url.replace("127.0.0.1", "localhost");
+  await main.addCookies([{ name: "ordinary-main", value: "main-only", url }, { name: "ordinary-main-other", value: "main-only", url: other }, { name: "unrelated-browser-cookie", value: "inert", url: "http://unrelated.example.invalid/" }]);
   await mainPage.evaluate(() => localStorage.setItem("ordinary-main", "main-only"));
   const mainUA = await mainPage.evaluate(() => navigator.userAgent);
   const cdp = await main.browser()!.newBrowserCDPSession();
@@ -29,11 +30,11 @@ it("keeps replay UA identical to the main browser while cookies and storage stay
   try {
     await replay.navigate({ url });
     const isolated = (replay as unknown as { context: BrowserContext }).context, replayPage = isolated.pages()[0]!;
-    expect(await isolated.cookies()).toEqual([]);
+    expect((await isolated.cookies()).filter(cookie => cookie.name.startsWith("ordinary-"))).toEqual([]);
     expect(await replayPage.evaluate(() => localStorage.getItem("ordinary-main"))).toBeNull();
-    await isolated.addCookies([{ name: "ordinary-replay", value: "replay-only", url }]);
+    await isolated.addCookies([{ name: "ordinary-replay", value: "replay-only", url }, { name: "ordinary-replay-other", value: "replay-only", url: other }]);
     await replayPage.evaluate(() => localStorage.setItem("ordinary-replay", "replay-only"));
-    expect((await main.cookies()).map(cookie => cookie.name)).toEqual(["ordinary-main"]);
+    expect((await main.cookies()).map(cookie => cookie.name).filter(name => name.startsWith("ordinary-")).sort()).toEqual(["ordinary-main", "ordinary-main-other"]);
     expect(await mainPage.evaluate(() => localStorage.getItem("ordinary-replay"))).toBeNull();
     expect(await replayPage.evaluate(() => navigator.userAgent)).toBe(mainUA);
     expect(headers.at(-1)).toBe(mainUA);
