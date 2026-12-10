@@ -252,3 +252,15 @@ Playwright creates the replay context with downloads disabled before any page is
 opened. Automatic downloads refuse the replay. On every exit the context is
 closed, stopping delayed page actions and disposing its download policy; the live
 agent context never changes its own policy. Upload/download steps remain unsupported.
+
+All replay approvals use the async-scoped approval presentation boundary. Policy,
+saved rules, grants and execution inspect the real target. Emitted/pending requests,
+review input, derived risk fields, ledger reasons and gate errors are copied and
+redacted recursively using a snapshot of the replay catalog. Opaque routing IDs
+and closed protocol enums stay intact; every human text field is redacted, including
+tool, preview, reason, paths/resources and future nested text. Denial keys use the
+masked representation plus an opaque digest of the effective call, so the same
+denial also survives scope exit. Scoped denied paths retain only digests, masked
+labels and ancestor digests; native aliases and the existing target rules still apply.
+Human approval waits, like parameter prompts, pause the execution budget and share
+the bounded five-minute-per-wait ceiling. No mutable global emitter is installed.

@@ -1,8 +1,9 @@
+import { approvalText, hasApprovalPresentation, currentApprovalPresentation, rememberApprovalPresentation, exposedApprovalRequest, redactApprovalValue } from "./approval-presentation.js";
 import { TurnWriteGrants, isTurnWriteTool, canonicalTurnWritePath } from "./turn-write-grants.js";
 import { approvalActors } from "./approval-actors.js";
 import { FanoutScopeRegistry, isInside } from "./fanout-scope.js";
 import { ReadScopeGrants } from "./read-scope-grants.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isAbsolute, join, relative, resolve as resolvePath } from "node:path";
 import {
   currentApprovalLedger,
@@ -371,6 +372,8 @@ export class ApprovalGateError extends Error {
 interface DeclinedInTurn {
   calls: Set<string>;
   targets: Map<string, string>;
+  opaqueCalls?: Set<string>;
+  opaqueTargets?: Map<string, { toolKey: string; toolLabel: string; targetLabel: string; patch: boolean; turnWrite: boolean; ancestors: Set<string> }>;
 }
 
 /** The parts of a request the same-turn target rule reads. */
@@ -381,6 +384,7 @@ type TargetQuery = Pick<
 
 interface PendingEntry {
   resolve: (decision: ApprovalDecision) => void;
+  reject: (error: unknown) => void;
   request: ApprovalRequest;
   /**
    * Detaches the caller's abort listener. `{ once: true }` only fires —
@@ -821,6 +825,29 @@ export class ApprovalGate {
     params: Omit<ApprovalRequest, "approvalId"> & { approvalId?: string },
     { signal, requireExplicitDecision }: { signal?: AbortSignal; requireExplicitDecision?: boolean } = {},
   ): Promise<ApprovalDecision> {
+    const presentation = currentApprovalPresentation();
+    if (!presentation) return this.requestInternal(params, { signal, requireExplicitDecision });
+    const mask = presentation.captureMask();
+    const approvalId = params.approvalId ?? randomUUID();
+    let pending: Promise<ApprovalDecision>;
+    try { pending = this.requestInternal({ ...params, approvalId }, { signal, requireExplicitDecision }); }
+    catch (error) { pending = Promise.reject(error); }
+    return pending.then(decision => {
+      if (decision.reason === undefined || mask(decision.reason) === decision.reason) return decision;
+      const exposed = { ...decision, reason: mask(decision.reason) };
+      const receipt = this.turnWriteDecisions.get(decision); if (receipt) this.turnWriteDecisions.set(exposed, receipt);
+      return exposed;
+    }, error => {
+      const pending = this.pending.get(approvalId);
+      if (pending) { this.pending.delete(approvalId); pending.detach(); this.observePending(o => o.closed(approvalId)); }
+      throw redactApprovalValue(error, mask);
+    });
+  }
+
+  private requestInternal(
+    params: Omit<ApprovalRequest, "approvalId"> & { approvalId?: string },
+    { signal, requireExplicitDecision }: { signal?: AbortSignal; requireExplicitDecision?: boolean },
+  ): Promise<ApprovalDecision> {
     this.turnWrites.observeSignal(params.sessionId, signal);
     requireExplicitDecision ||= params.askEveryLevel === true;
     const approvalId = params.approvalId ?? randomUUID();
@@ -846,6 +873,7 @@ export class ApprovalGate {
     // Before auto-approval: a level or a grant that would run a write
     // silently must not become the way round the user's own Deny of it
     // a few steps earlier.
+    rememberApprovalPresentation(request);
     const declined = this.declinedInTurn(request);
     if (declined !== null) {
       return Promise.resolve({
@@ -941,6 +969,7 @@ export class ApprovalGate {
     }
     return new Promise<ApprovalDecision>((resolve, reject) => {
       const onAbort = (): void => {
+        detach();
         if (this.pending.delete(approvalId)) this.observePending((o) => o.closed(approvalId));
         reject(
           new ApprovalGateError(
@@ -949,11 +978,13 @@ export class ApprovalGate {
           ),
         );
       };
+      const finishWait = currentApprovalPresentation()?.beginWait();
       const detach = (): void => {
-        signal?.removeEventListener("abort", onAbort);
+        signal?.removeEventListener("abort", onAbort); finishWait?.();
       };
       this.pending.set(approvalId, {
         resolve,
+        reject,
         request,
         detach,
         ledger: currentApprovalLedger(),
@@ -966,10 +997,10 @@ export class ApprovalGate {
       }
       signal?.addEventListener("abort", onAbort, { once: true });
       request.canTurn = this.canGrantTurn(request);
-      this.emitter(request);
+      this.emitter(exposedApprovalRequest(request));
       // After the emitter: a host that answers synchronously has already
       // closed it, and an observer must not start a timer for it.
-      if (this.pending.has(approvalId)) this.observePending((o) => o.opened(request));
+      if (this.pending.has(approvalId)) this.observePending((o) => o.opened(exposedApprovalRequest(request)));
     });
   }
 
@@ -1000,7 +1031,7 @@ export class ApprovalGate {
     const verdict =
       reviewer === undefined
         ? null
-        : await runRiskReview(reviewer, { request }, signal ? { signal } : {});
+        : await runRiskReview(reviewer, { request: exposedApprovalRequest(request) }, signal ? { signal } : {});
     if (signal?.aborted) {
       throw new ApprovalGateError(
         "approval aborted before a decision was made",
@@ -1076,7 +1107,7 @@ export class ApprovalGate {
       consulted = true;
       verdict = await runRiskReview(
         reviewer,
-        { request, externalSources: sources },
+        { request: exposedApprovalRequest(request), externalSources: sources.map(source => currentApprovalPresentation()?.captureMask()(source) ?? source) },
         signal ? { signal } : {},
       );
     }
@@ -1271,7 +1302,7 @@ export class ApprovalGate {
   private declinedInTurn(request: ApprovalRequest): string | null {
     const key = callKey(request);
     for (const declined of this.declinedRecords(request.sessionId)) {
-      if (declined.calls.has(key)) return "this same call";
+      if (declined.calls.has(key) || declined.opaqueCalls?.has(opaqueKey(rawCallKey(request)))) return "this same call";
     }
     return this.declinedTarget(request);
   }
@@ -1280,7 +1311,7 @@ export class ApprovalGate {
   private unavailableInTurn(request: ApprovalRequest): string | null {
     const key = callKey(request);
     const records = this.declinedRecords(request.sessionId, this.unavailableBySession);
-    if (records.some((record) => record.calls.has(key))) return "this same call";
+    if (records.some((record) => record.calls.has(key) || record.opaqueCalls?.has(opaqueKey(rawCallKey(request))))) return "this same call";
     return this.declinedTarget(request, this.unavailableBySession);
   }
 
@@ -1293,6 +1324,11 @@ export class ApprovalGate {
     if (targets.length === 0) return null;
     for (const declined of this.declinedRecords(query.sessionId, store)) {
       for (const target of targets) {
+        const opaque = declined.opaqueTargets?.get(opaqueKey(targetKey(target)));
+        if (opaque && !(opaque.patch && opaque.toolKey === opaqueKey(query.tool) && patchPlanKey(query) !== undefined) &&
+            (isShellCommandCategory(query.category) || opaque.toolKey === opaqueKey(query.tool) || opaque.turnWrite && isTurnWriteTool(query.tool))) {
+          return `${opaque.toolLabel} on ${opaque.targetLabel} (this call would change that file too)`;
+        }
         const tool = declined.targets.get(targetKey(target));
         if (
           tool !== undefined &&
@@ -1339,9 +1375,17 @@ export class ApprovalGate {
       store.set(request.sessionId, declined);
     }
     declined.calls.add(callKey(request));
+    if (hasApprovalPresentation(request)) (declined.opaqueCalls ??= new Set()).add(opaqueKey(rawCallKey(request)));
     if (isShellCommandCategory(request.category)) return;
     for (const target of normaliseTargets(request.targetPaths)) {
-      declined.targets.set(targetKey(target), request.tool);
+      if (!hasApprovalPresentation(request)) declined.targets.set(targetKey(target), request.tool);
+      else {
+        const ancestors = new Set<string>(); let path = target;
+        while (true) { ancestors.add(opaqueKey(targetKey(path))); const parent = resolvePath(path, ".."); if (parent === path) break; path = parent; }
+        (declined.opaqueTargets ??= new Map()).set(opaqueKey(targetKey(target)), { ancestors,
+          toolKey: opaqueKey(request.tool), toolLabel: approvalText(request, request.tool), targetLabel: approvalText(request, target),
+          patch: request.tool === "os.fs.patch", turnWrite: isTurnWriteTool(request.tool) });
+      }
     }
   }
 
@@ -1365,6 +1409,7 @@ export class ApprovalGate {
   hasDeclinedUnder(sessionId: string, dirs: readonly string[]): boolean {
     const declined = this.declinedBySession.get(sessionId);
     if (declined === undefined) return false;
+    if ([...(declined.opaqueTargets?.values() ?? [])].some(target => dirs.some(dir => target.ancestors.has(opaqueKey(targetKey(resolvePath(dir))))))) return true;
     return [...declined.targets.keys()].some((target) =>
       dirs.some((dir) => isInside(resolvePath(dir), target)),
     );
@@ -1379,6 +1424,7 @@ export class ApprovalGate {
     for (const store of [this.declinedBySession, this.unavailableBySession]) {
       const declined = store.get(sessionId);
       if (declined === undefined) continue;
+      for (const [key, target] of declined.opaqueTargets ?? []) if (dirs.some(dir => target.ancestors.has(opaqueKey(targetKey(resolvePath(dir)))))) declined.opaqueTargets?.delete(key);
       for (const target of [...declined.targets.keys()]) {
         if (dirs.some((dir) => isInside(resolvePath(dir), target))) {
           declined.targets.delete(target);
@@ -1444,6 +1490,17 @@ export class ApprovalGate {
   }
 
   resolve(decision: ApprovalDecision): boolean {
+    const entry = this.pending.get(decision.approvalId);
+    if (!entry || !hasApprovalPresentation(entry.request)) return this.resolveInternal(decision);
+    try { return this.resolveInternal(decision); }
+    catch (error) {
+      if (this.pending.delete(decision.approvalId)) { entry.detach(); this.observePending(o => o.closed(decision.approvalId)); }
+      const exposed = redactApprovalValue(error, text => approvalText(entry.request, text));
+      entry.reject(exposed); throw exposed;
+    }
+  }
+
+  private resolveInternal(decision: ApprovalDecision): boolean {
     const entry = this.pending.get(decision.approvalId);
     if (!entry) return false;
     if (decision.approved && decision.grant === "turn" && entry.request.canTurn && !this.canGrantTurn(entry.request)) {
@@ -1601,7 +1658,7 @@ export class ApprovalGate {
    */
   pendingRequestForSession(sessionId: string): ApprovalRequest | null {
     for (const entry of this.pending.values()) {
-      if (entry.request.sessionId === sessionId) return entry.request;
+      if (entry.request.sessionId === sessionId) return exposedApprovalRequest(entry.request);
     }
     return null;
   }
@@ -1613,7 +1670,7 @@ export class ApprovalGate {
    * where the request carries a shape (`canGrantShape`).
    */
   pendingRequest(approvalId: string): ApprovalRequest | null {
-    return this.pending.get(approvalId)?.request ?? null;
+    const request = this.pending.get(approvalId)?.request; return request ? exposedApprovalRequest(request) : null;
   }
 
   /** Capture validity only: this never approves a request or creates a grant.
@@ -1749,7 +1806,9 @@ function isShellCommandCategory(category: ApprovalCategory): boolean {
 function patchPlanKey(request: Pick<ApprovalRequest, "tool" | "preview">): string | undefined {
   return request.tool === "os.fs.patch" ? /\nPatch plan SHA-256: ([a-f0-9]{64})$/.exec(request.preview ?? "")?.[1] : undefined;
 }
-function callKey(request: ApprovalRequest): string {
+const opaqueKey = (text: string): string => "opaque:" + createHash("sha256").update(text).digest("hex");
+function callKey(request: ApprovalRequest): string { return rawCallKey(exposedApprovalRequest(request)); }
+function rawCallKey(request: ApprovalRequest): string {
   const plan = patchPlanKey(request);
   return JSON.stringify([
     request.tool,

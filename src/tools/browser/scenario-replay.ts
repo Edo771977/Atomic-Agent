@@ -1,3 +1,4 @@
+import { withApprovalPresentation } from "../../approval/approval-presentation.js";
 import { withPrivateBrowserInput } from "./browser-private-input.js";
 /** #1691/#1680 sw4: host-only browser replay; never registered or checkpointed. */
 import { knownSecretsFromEnv, maskSecrets } from "../../error-reporting/secret-detector.js";
@@ -72,6 +73,11 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
     let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(stop, remaining);
     const pause = () => { clearTimeout(timer); timer = undefined; remaining -= performance.now() - started; };
     const resume = () => { started = performance.now(); timer = setTimeout(stop, Math.max(0, remaining)); };
+    let humanWaits = 0;
+    const beginHumanWait = () => {
+      if (humanWaits++ === 0) pause(); const inputTimer = setTimeout(stop, parameterInputMs); let active = true;
+      return () => { if (active) { active = false; clearTimeout(inputTimer); if (--humanWaits === 0) resume(); } };
+    };
     const ctx = { ...context, signal: controller.signal, incognito: true };
     let privateTypeArgs: Record<string, unknown> | undefined;
     // This private registry has no beforeInvoke, spill, state effects, trace or
@@ -96,7 +102,10 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
       return tool.run(tool.name === "browser.type" && privateTypeArgs ? privateTypeArgs : args, call);
     } });
     try {
-      return await runInBrowserScope(currentBrowserScope() ?? { sessionId: ctx.sessionId, attended: false }, async () => {
+      return await withApprovalPresentation({ captureMask: () => {
+        const secrets = [...knownSecretsFromEnv(), ...(replay?.scenarioReplaySecrets() ?? [])];
+        return text => maskSecrets(text, secrets);
+      }, beginWait: beginHumanWait }, () => runInBrowserScope(currentBrowserScope() ?? { sessionId: ctx.sessionId, attended: false }, async () => {
         let initial: Awaited<ReturnType<typeof deps.store.get>>;
         try { initial = await deps.store.get(name, context); } catch { throw refusal(); }
         if (!initial.trusted) throw new ReplayRefusal("Scenario content needs a fresh trust approval.");
@@ -148,15 +157,13 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
               if (step.param !== undefined) {
                 const parameter = initial.scenario.params.find(p => p.name === step.param); if (!parameter) throw refusal();
                 sensitive ||= parameter.secret;
-                pause();
-                let inputTimer: ReturnType<typeof setTimeout> | undefined;
+                const finishWait = beginHumanWait();
                 const value = await new Promise<string | null>((resolve, reject) => {
-                  inputTimer = setTimeout(stop, parameterInputMs);
                   const abort = () => reject(refusal());
                   controller.signal.addEventListener("abort", abort, { once: true });
                   Promise.resolve().then(() => { controller.signal.throwIfAborted(); return deps.requestParameter(parameter, controller.signal); })
                     .then(resolve, reject).finally(() => controller.signal.removeEventListener("abort", abort));
-                }).finally(() => { clearTimeout(inputTimer); resume(); });
+                }).finally(finishWait);
                 controller.signal.throwIfAborted();
                 if (typeof value !== "string" || value.length > 2000 || value.includes("\0")) throw refusal();
                 text = value;
@@ -171,7 +178,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
         }
         const text = pageText(await invoke("browser.read_aria", { mode: "full" }));
         return Object.freeze({ completed, hash: initial.hash, text: bounded(maskSecrets(text, [...knownSecretsFromEnv(), ...(replay?.scenarioReplaySecrets() ?? [])])), untrusted: true as const });
-      });
+      }));
     } catch (error) { if (controller.signal.aborted) throw new ReplayRefusal("Scenario replay cancelled or time limit exceeded."); if (error instanceof ReplayRefusal) throw error; if (error instanceof ScenarioReplaySecretLimitError) throw new ReplayRefusal(error.message); throw refusal(); }
     finally {
       clearTimeout(timer); context.signal.removeEventListener("abort", stop);
