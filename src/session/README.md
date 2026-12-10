@@ -217,3 +217,5 @@ Tombstones expire after 30 days (2,592,000,000 ms) and are pruned on store open 
 The `fusionWorker` metadata key also stores a chat’s preferred-worker selection. Lists and search exclude only valid worker identity stamps (nonempty parent session and task ids), or the conservative `s-w-` id prefix. Preferred-worker choices and malformed nonidentity values on ordinary chat ids do not hide the chat. Other privacy markers remain independent.
 
 The search index also invalidates old null-source cache entries for formerly excluded preferred-worker chats that are now eligible for public lists. Normal bounded sync rebuilds their text without changing chat timestamps. Private sessions and real worker entries stay excluded.
+
+Assistant tool-call history masks complete argument fields and reasoning with the current shared secret detector before the record is appended. The original execution arguments are not mutated; ordinary calls preserve their argument identity. This covers known environment, configured masking-only and registered process credentials, without claiming detection of every arbitrary sensitive value.

@@ -1,3 +1,4 @@
+import { knownSecretsFromEnv, maskSecrets, maskSecretsDeep } from "../error-reporting/secret-detector.js";
 import { splitMentionedFiles } from "../mentions/mention-block.js";
 import { typedArgsOfRendered } from "./rendered-command-texts.js";
 import type { ToolApprovalRecord } from "../approval/approval-ledger.js";
@@ -195,11 +196,11 @@ export function assistantToolCallTurn(params: {
   let turn: ConversationTurn = {
     kind: "assistant_tool_call",
     tool: params.tool,
-    args: params.args,
+    args: maskSecretsDeep(params.args, knownSecretsFromEnv()),
     at: params.at ?? Date.now(),
   };
   if (params.reasoning !== undefined && params.reasoning.length > 0) {
-    turn = { ...turn, reasoning: params.reasoning };
+    turn = { ...turn, reasoning: maskSecrets(params.reasoning, knownSecretsFromEnv()) };
   }
   if (params.thoughtSignature !== undefined && params.thoughtSignature.length > 0) {
     turn = { ...turn, thoughtSignature: params.thoughtSignature };
