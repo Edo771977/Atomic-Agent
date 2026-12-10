@@ -125,3 +125,21 @@ jobs:
           }
           JS
           "${runner[@]}" node_modules/vitest/vitest.mjs "${args[@]}"
+
+  renderer-network:
+    name: Renderer network namespace
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '25.9'
+          cache: npm
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - run: npm ci
+      - name: Run real Chromium in Bubblewrap over CDP pipes
+        env:
+          ATOMIC_AGENT_REQUIRE_BWRAP: '1'
+          ATOMIC_AGENT_BROWSER_EXECUTABLE_PATH: /opt/google/chrome/chrome
+        run: npx vitest run src/tools/app/app-renderer.test.ts

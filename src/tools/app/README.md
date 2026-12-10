@@ -98,9 +98,9 @@ Upstream renderer evidence: `31a24acf44161e525964d829b3344c1eff044649`,
 `desktop/main/my-apps-ipc.ts` and `my-apps-store.ts` on the desktop feature branch.
 It uses an Electron BrowserWindow with no preload or Node, a separate app session,
 a custom origin, denied requests/permissions/downloads, and navigation/popup hooks.
-Electron and its renderer are absent from this main checkout. Per the import boundary,
+Electron is absent from this checkout. Per the import boundary,
 `app-render-policy.ts` remains data and validation only: no renderer or runtime bridge
-is installed and `available` stays false. No tool catalog or UI changes belong here.
+is registered and `available` stays false. No tool catalog or UI changes belong here.
 
 The future host must create a separate sandboxed context with Node and preload absent,
 context isolation enabled and an ephemeral per-app partition without agent credentials.
@@ -141,3 +141,35 @@ Native probes use machine-id/boot_id on Linux, fixed sysctl/ioreg on macOS and t
 fixed system PowerShell path on Windows. The helper environment excludes agent
 credentials and user module/startup paths. Failures produce unknown provenance;
 the native identity test does not require /etc/machine-id to exist.
+
+## Host renderer with Linux network namespace (sw4)
+
+`openAppRenderer` accepts already admitted HTML bytes and a trusted native Chromium
+binary from system directories or a dedicated installation directory mounted read-only. Native executable aliases resolve before mounting. It remains
+unregistered: no catalog, UI, app tool, runtime consumer or default configuration
+changes. The inert policy's `available:false` continues to describe that absence.
+
+Linux requires system Bubblewrap. A new mount/user/PID/IPC/UTS/network namespace
+contains the whole browser process tree, with `--unshare-net`, dropped capabilities,
+private /tmp and /run, a private profile and no workspace, app store, home credentials
+or host runtime socket mounts. CDP uses inherited descriptors 3/4 with
+`--remote-debugging-pipe`; no TCP debugging endpoint is created. Chromium's nested
+sandbox is disabled only inside this mandatory Bubblewrap wrapper. Failure to start
+Bubblewrap refuses; Windows and macOS refuse before launch with no fallback.
+
+The initial virtual HTTPS document is fulfilled from memory with the #531 CSP as
+an HTTP header. Later requests and WebSockets are aborted. Background network,
+component updates, pings, DNS prediction, QUIC and speculative features are disabled;
+all host resolution maps to NOTFOUND. These layers supplement the OS network
+namespace. An aborted navigation may show Chromium's local error document; it does
+not gain access to the host network. Readiness is still the bounded inert schema,
+main-frame only, once, with no command or data bridge. Cancellation and explicit
+close terminate the dedicated browser; the agent's browser is independent.
+
+Native gate: ATOMIC_AGENT_REQUIRE_BWRAP=1 and
+ATOMIC_AGENT_BROWSER_EXECUTABLE_PATH pointing to the native Chromium binary,
+then `npx vitest run src/tools/app/app-renderer.test.ts`. Distribution launch scripts
+that need additional host configuration are not the native executable. Tests use
+only synthetic HTML and loopback spies, including a raw socket without routes/CSP,
+normal rendering, readiness and process-tree cleanup. Native Linux evidence does
+not certify macOS or Windows confinement; those platforms refuse.
