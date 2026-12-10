@@ -88,8 +88,7 @@ with the stage basename and errno, without absolute paths. Cleanup handles at mo
 32 directories per operation and reports retained work instead of blocking an
 ordinary update. Delete recovery reports recycled:false when no app directory
 remained to recycle.
-Active locks and stages share one owner parser/liveness seam. The owner format is
-unchanged here; the separate night-12 host/boot identity work must extend that seam.
+Active locks and stages share one owner parser/liveness seam. The host/boot extension below applies that shared seam to both active locks and stages.
 
 The writer regression is whole-file critical in the native Windows gate.
 
@@ -116,3 +115,29 @@ requests are denied. A closed 4096-byte ready-event schema is inert UI data, wit
 a channel or command capability. Browser enforcement, DOM rendering and attempts to
 fetch/require/process/top.location/file:// are **not executed** in this slice; policy
 tests do not attest a browser boundary. These remain required before sw5 exposure.
+
+
+
+New lock records use version 2 with host label/machine ID and boot identity. The
+hostname is informational: only the native machine ID is compared, so a DHCP
+hostname change does not change ownership. Same machine and same known boot
+permit the existing local PID check; a live owner remains refused.
+
+Unknown boot/machine identity, legacy records and foreign hosts require the same
+fresh one-shot human app.recover decision. Previews distinguish "identità di avvio
+non verificabile" from "lock creato da un altro host". Deny preserves both lock and
+the intact app pair. Neither level bypass nor a low smart reviewer can recover
+these automatically. Missing machine-id in a minimal Linux/container is unknown,
+not an unrecoverable permanent lock.
+
+A different verified Linux kernel boot_id establishes a prior boot. macOS sysctl
+and Windows boot timestamps are derived and may shift; a changed value there is
+unverified and still needs human recovery. No preview describes every v2 record
+as legacy. Unknown owner stages remain retained; the shared parser never infers
+their liveness from an unrelated PID. Collision-safe stage naming, bounded cleanup,
+warnings, I/O refusal sanitization and data preservation from #539 are unchanged.
+
+Native probes use machine-id/boot_id on Linux, fixed sysctl/ioreg on macOS and the
+fixed system PowerShell path on Windows. The helper environment excludes agent
+credentials and user module/startup paths. Failures produce unknown provenance;
+the native identity test does not require /etc/machine-id to exist.

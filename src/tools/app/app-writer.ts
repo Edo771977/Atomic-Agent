@@ -1,3 +1,4 @@
+import { readAppLockIdentity, appLockProvenance, type AppLockIdentity } from "./app-lock-identity.js";
 /** #2047 sw3. Inert host API; HTML/JS is never evaluated or registered. */
 import { createHash, randomBytes } from "node:crypto";
 import { constants, closeSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, readdirSync,
@@ -13,7 +14,7 @@ import { APP_MANIFEST_MAX_BYTES, APP_MAX_BYTES, appPaths, isAppId, parseAppManif
 
 export const APP_VERSIONS_MAX = 3;
 const VERSION_MAX_BYTES = APP_MAX_BYTES * 6 + APP_MANIFEST_MAX_BYTES * 6 + 1024;
-export interface AppWriteDependencies extends Omit<AppReadDependencies, "maskOutput"> { approval: FsDangerousToolOptions; /** Host-only liveness seam; unknown never authorizes recovery. */ lockOwnerState?: (pid: number) => "dead" | "alive" | "unknown" }
+export interface AppWriteDependencies extends Omit<AppReadDependencies, "maskOutput"> { approval: FsDangerousToolOptions; /** Host-only liveness seam; unknown never authorizes recovery. */ lockOwnerState?: (pid: number) => "dead" | "alive" | "unknown"; lockIdentity?: () => Promise<AppLockIdentity> }
 type Pin = { path: string; info: BigIntStats | undefined };
 type Current = { raw: string; manifest: AppManifest; html: string };
 class DamagedAppPair extends Error {}
@@ -48,6 +49,7 @@ function info(path: string): BigIntStats | undefined {
 export function createAppWriter(deps: AppWriteDependencies) {
   if ([deps.stateDir, deps.memoryEnabled, deps.readRoots, deps.protectedInputs, deps.checkRead].some(fn => typeof fn !== "function") ||
       !deps.approval?.approvals || deps.approval.approvalRequired !== true) throw refused();
+  let hostIdentity: Promise<AppLockIdentity> | undefined;
   const active = (ctx: ToolContext): void => {
     if (ctx.signal.aborted) throw Error("App mutation cancelled.");
     let enabled = false; try { enabled = deps.memoryEnabled(ctx) === true; } catch { /* unknown refuses before lookup */ }
@@ -59,6 +61,9 @@ export function createAppWriter(deps: AppWriteDependencies) {
       if (!isAppId(id) || action === "restore" && (typeof revision !== "string" || !/^[a-f0-9]{32}$/.test(revision))) throw refused();
       // Input size and manifest validation precede the state-directory provider.
       if (action === "create" || action === "update") validate(name, html, id);
+      const ownerIdentity = await (hostIdentity ??= (deps.lockIdentity ?? readAppLockIdentity)());
+      active(ctx);
+      if (!ownerIdentity.host || ownerIdentity.host.length > 255 || ownerIdentity.bootId !== null && (!ownerIdentity.bootId || ownerIdentity.bootId.length > 256)) throw refused();
       const state = future(deps.stateDir(ctx)), paths = appPaths(state, id); if (!paths) throw refused();
       const recoveryWarnings: string[] = [];
       const warn = (message: string) => { if (recoveryWarnings.length < 32) recoveryWarnings.push(message); };
@@ -100,13 +105,22 @@ export function createAppWriter(deps: AppWriteDependencies) {
           catch (error) { if (error instanceof TypeError) throw new DamagedAppPair("App file is not UTF-8."); throw error; }
         } finally { closeSync(fd); }
       };
-      const readOwner = async (ownerFile: string): Promise<{ current: Current | null; state: "alive" | "dead" | "unknown" }> => {
+      const readOwner = async (ownerFile: string): Promise<{ current: Current | null; state: "alive" | "dead" | "unknown"; identityReason: string }> => {
         let previous: Current | null;
             const owner = JSON.parse(await read(ownerFile, VERSION_MAX_BYTES)) as Record<string, unknown>;
-            if (!owner || Object.keys(owner).sort().join() !== "appId,current,pid,version" || owner.version !== 1 || owner.appId !== id || !Number.isSafeInteger(owner.pid) || (owner.pid as number) <= 0) throw refused();
+            const legacy = owner?.version === 1 && Object.keys(owner).sort().join() === "appId,current,pid,version";
+            const modern = owner?.version === 2 && Object.keys(owner).sort().join() === "appId,bootId,current,host,pid,version";
+            if (!owner || !legacy && !modern || owner.appId !== id || !Number.isSafeInteger(owner.pid) || (owner.pid as number) <= 0) throw refused();
             let status: "alive" | "dead" | "unknown" = "unknown";
-            if (deps.lockOwnerState) status = deps.lockOwnerState(owner.pid as number);
-            else { try { process.kill(owner.pid as number, 0); status = "alive"; } catch (e) { if ((e as NodeJS.ErrnoException).code === "ESRCH") status = "dead"; } }
+            const provenance = modern ? appLockProvenance(owner.host, owner.bootId, ownerIdentity) : "unknown";
+            let identityReason = provenance === "foreign-host" ? "lock creato da un altro host" : "identità di avvio non verificabile";
+            if (provenance === "prior-linux-boot") { status = "dead"; identityReason = "avvio Linux precedente verificato tramite boot_id"; }
+            else if (provenance === "same-boot") {
+              if (deps.lockOwnerState) status = deps.lockOwnerState(owner.pid as number);
+              else { try { process.kill(owner.pid as number, 0); status = "alive"; } catch (e) { if ((e as NodeJS.ErrnoException).code === "ESRCH") status = "dead"; } }
+              identityReason = status === "dead" ? "PID locale non più attivo nello stesso avvio" : "stato del processo locale non verificabile";
+            }
+            // Unknown identity never authorizes automatic cleanup or a local PID inference.
             if (owner.current === null) previous = null;
             else {
               const c = owner.current as Record<string, unknown>;
@@ -114,7 +128,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
               const manifest = parseAppManifest(c.raw, id); if (!manifest || Buffer.byteLength(c.html) !== manifest.bytes) throw refused();
               previous = { raw: c.raw, html: c.html, manifest };
             }
-        return { current: previous, state: status };
+        return { current: previous, state: status, identityReason };
       };
       const lockPath = join(root, `.app-lock-${id}`);
       const cleanLockStages = async (): Promise<void> => {
@@ -184,6 +198,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
         await admit(paths.root, "dir"); await admit(paths.directory, "dir", true);
         let previous: Current | null | undefined;
         let ownerPath: string | undefined;
+        let identityReason = "identità di avvio non verificabile";
         if (lock) {
           if (!lock.isDirectory()) throw refused(); await admit(lockPath, "dir");
           const entries = readdirSync(lockPath);
@@ -191,8 +206,8 @@ export function createAppWriter(deps: AppWriteDependencies) {
           if (entries.length) {
             ownerPath = join(lockPath, "owner.json"); if (info(ownerPath)?.isSymbolicLink()) throw refused();
             const saved = await readOwner(ownerPath);
-            if (saved.state !== "dead") throw refused();
-            previous = saved.current;
+            if (saved.state === "alive") throw refused();
+            identityReason = saved.identityReason; previous = saved.current;
           }
         }
         // Preserve a valid committed pair, even when no owner record survived.
@@ -238,8 +253,8 @@ export function createAppWriter(deps: AppWriteDependencies) {
         // Legacy empty locks/temps have no owner identity: only the person may
         // authorize their conservative cleanup. Never infer consent from low risk.
         await requireApproval(deps.approval, { sessionId: ctx.sessionId, tool: "app.recover", category: "trust_config", workdir: ctx.workingDir,
-          reason: "Recover only this app's interrupted transaction; legacy empty locks have no owner identity. Ensure no other writer is active.",
-          preview: `Recover app ${id}; ${recoveryPreview}; discard owned temporary bytes`, targetPaths: targets, affectedResources: targets }, ctx.signal, true);
+          reason: `Recover only this app's interrupted transaction; ${identityReason}. Ensure no other writer is active.`,
+          preview: `Recover app ${id}; ${recoveryPreview}; ${identityReason}; discard owned temporary bytes`, targetPaths: targets, affectedResources: targets }, ctx.signal, true);
         if (!same(future(paths.root), root) || !same(future(paths.directory), directory)) throw refused();
         active(ctx); for (const pin of pins) verify(pin, pin.info?.isFile() ? "file" : "dir", !pin.info);
         const replace = (destination: string, value: string) => {
@@ -345,7 +360,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
         const fd = openSync(stagedOwner, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0), 0o600);
         try {
           stagedOwnerInfo = fstatSync(fd, { bigint: true });
-          writeFileSync(fd, JSON.stringify({ version: 1, appId: id, pid: process.pid, current: current ? { raw: current.raw, html: current.html } : null }), "utf8"); fsyncSync(fd);
+          writeFileSync(fd, JSON.stringify({ version: 2, appId: id, host: ownerIdentity.host, bootId: ownerIdentity.bootId, pid: process.pid, current: current ? { raw: current.raw, html: current.html } : null }), "utf8"); fsyncSync(fd);
         } finally { closeSync(fd); }
         if (info(lockPath)) throw refused();
         renameSync(lockStage, lockPath);
