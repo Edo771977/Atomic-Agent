@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { nativeShortPath } from "../../../../../test/helpers/windows-short-path.js";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildLspTool } from "./lsp-tool.js";
@@ -18,7 +20,7 @@ afterEach(() => rmSync(base, { recursive: true, force: true }));
 const args = () => ({ action: "definition", uri: pathToFileURL(source).href, languageId: "typescript", line: 0, character: 1 });
 function fixture() {
   const stop = vi.fn(), request = vi.fn(async () => null);
-  const openTransport = vi.fn(async () => ({ transport: { sync: vi.fn(), request }, stop }));
+  const openTransport = vi.fn(async (_root: string, _source: string, _ctx: ToolContext, _recheck: () => void) => ({ transport: { sync: vi.fn(), request }, stop }));
   const checkRead = vi.fn(async () => null);
   const tool = buildLspTool({ checkRead, protectedInputs: () => [], skipSession: () => false, skipRoot: () => false, openTransport });
   return { tool, openTransport, request, stop, checkRead };
@@ -65,4 +67,45 @@ it("stops a late transport after cancellation during startup", async () => {
   await expect(result).rejects.toThrow(/cancel/); expect(f.stop).not.toHaveBeenCalled();
   release(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
   expect(f.stop).toHaveBeenCalledOnce(); expect(f.request).not.toHaveBeenCalled();
+});
+
+it.each(["package.json", "tsconfig.json"])("accepts an in-scope monorepo subproject with nearest %s", async marker => {
+  const project = join(root, "packages", "ordinary project"), nested = join(project, "src"); mkdirSync(nested, { recursive: true });
+  writeFileSync(join(project, marker), "{}"); source = join(nested, "entry.ts"); writeFileSync(source, "export const value = 42;"); ctx.workingDir = project;
+  const f = fixture(); expect((await f.tool.run(args(), ctx)).status).toBe("ok");
+  expect(f.openTransport.mock.calls[0]?.[0]).toBe(project);
+});
+it("chooses the nearest in-scope marker and accepts an internal source alias", async () => {
+  const project = join(root, "packages"), nested = join(project, "nested project"); mkdirSync(nested, { recursive: true });
+  writeFileSync(join(project, "package.json"), "{}"); writeFileSync(join(nested, "tsconfig.json"), "{}");
+  const alias = join(project, "alias"); symlinkSync(nested, alias, process.platform === "win32" ? "junction" : "dir");
+  source = join(alias, "entry.ts"); writeFileSync(source, "export const value = 42;"); ctx.workingDir = project;
+  const f = fixture(); await f.tool.run(args(), ctx); expect(f.openTransport.mock.calls[0]?.[0]).toBe(nested);
+});
+it("refuses an outside monorepo marker without expanding scope and accepts a local marker", async () => {
+  const project = join(root, "packages", "ordinary project"); mkdirSync(project, { recursive: true }); writeFileSync(join(root, "package.json"), "{}");
+  source = join(project, "entry.ts"); writeFileSync(source, "export const value = 42;"); ctx.workingDir = project;
+  const f = fixture(); await expect(f.tool.run(args(), ctx)).rejects.toThrow(/LSP/); expect(f.openTransport).not.toHaveBeenCalled();
+  writeFileSync(join(project, "package.json"), "{}"); expect((await f.tool.run(args(), ctx)).status).toBe("ok");
+});
+it("rechecks a subproject marker after host consent before using its transport", async () => {
+  const project = join(root, "ordinary project"); mkdirSync(project); writeFileSync(join(project, "package.json"), "{}");
+  source = join(project, "entry.ts"); writeFileSync(source, "export const value = 42;"); ctx.workingDir = project;
+  const f = fixture(); f.openTransport.mockImplementation(async (_root, _source, _ctx, recheck) => {
+    rmSync(join(project, "package.json")); recheck(); return { transport: { sync: vi.fn(), request: f.request }, stop: f.stop };
+  });
+  await expect(f.tool.run(args(), ctx)).rejects.toThrow(/LSP/); expect(f.request).not.toHaveBeenCalled();
+});
+
+it.runIf(process.platform === "win32")("accepts native Windows 8.3 and non-C drive aliases for the scoped subproject", async () => {
+  const project = join(root, "ordinary long project name"); mkdirSync(project); writeFileSync(join(project, "package.json"), "{}");
+  const original = join(project, "ordinary source name.ts"); writeFileSync(original, "export const value = 42;");
+  const short = nativeShortPath(project);
+  expect(short).toMatch(/~[0-9]/); source = join(short, "ordinary source name.ts"); ctx.workingDir = short;
+  expect((await fixture().tool.run(args(), ctx)).status).toBe("ok");
+  const drive = ["R:", "Q:", "P:"].find(d => { try { realpathSync.native(d + "/"); return false; } catch { return true; } });
+  expect(drive).toBeDefined(); execFileSync("subst.exe", [drive!, root], { windowsHide: true });
+  try { ctx.workingDir = join(drive + "/", "ordinary long project name"); source = join(ctx.workingDir, "ordinary source name.ts");
+    expect((await fixture().tool.run(args(), ctx)).status).toBe("ok");
+  } finally { execFileSync("subst.exe", [drive!, "/d"], { windowsHide: true }); }
 });

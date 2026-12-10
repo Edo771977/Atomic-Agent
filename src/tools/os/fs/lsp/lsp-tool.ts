@@ -1,5 +1,5 @@
-import { realpathSync } from "node:fs";
-import { dirname } from "node:path";
+import { realpathSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { isInside } from "../../../../approval/fanout-scope.js";
 import type { ToolContext, ToolDefinition } from "../../../tool-registry.js";
 import type { ReadTargetCheck } from "../../../read-scope/confine-reads.js";
@@ -14,6 +14,25 @@ export interface LspToolOptions {
   skipRoot(root: string): boolean;
   /** Host-only factory; production uses only the isolated lifecycle. */
   openTransport(root: string, source: string, ctx: ToolContext, recheck: () => void): Promise<{ transport: LspReadTransport; stop(): void }>;
+}
+function scopedProjectRoot(source: string, roots: readonly string[]): string | null {
+  const allowed = roots.map(root => realpathSync.native(root));
+  const inside = (path: string) => allowed.some(root => isInside(root, path));
+  const git = findGitRoot(dirname(source));
+  if (git && inside(git)) return git;
+  // A monorepo's Git root is not permission to widen the server's project.
+  for (let folder = dirname(source); inside(folder); folder = dirname(folder)) {
+    for (const marker of ["tsconfig.json", "package.json"]) {
+      try {
+        const path = realpathSync.native(join(folder, marker));
+        if (isInside(folder, path) && inside(path) && statSync(path).isFile()) return folder;
+      } catch (error) {
+        if (!["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+      }
+    }
+    if (dirname(folder) === folder) break;
+  }
+  return null;
 }
 export function buildLspTool(options?: LspToolOptions): ToolDefinition {
   return { name: LSP_TOOL_CONTRACT.name, description: LSP_TOOL_CONTRACT.description, readonly: true,
@@ -35,14 +54,14 @@ export function buildLspTool(options?: LspToolOptions): ToolDefinition {
           if (!opened) {
             // The dispatcher has already admitted and read a pinned source.
             const source = document?.[0]; if (!source) throw new Error("LSP source is unavailable.");
-            const root = findGitRoot(dirname(source));
+            const root = scopedProjectRoot(source, roots());
             if (!root || !roots().some(r => isInside(realpathSync.native(r), root)) || options.skipRoot(root)) throw new Error("LSP project is outside the permitted roots.");
             // A server can index its whole project: never launch over protected inputs.
             for (const input of options.protectedInputs(ctx)) {
               if (isInside(root, input)) throw new Error("LSP project contains protected inputs.");
             }
             const recheck = () => {
-              if (!roots().some(r => isInside(realpathSync.native(r), root)) || options.skipRoot(root)) throw new Error("LSP project admission changed.");
+              if (scopedProjectRoot(source, roots()) !== root || !roots().some(r => isInside(realpathSync.native(r), root)) || options.skipRoot(root)) throw new Error("LSP project admission changed.");
               for (const input of options.protectedInputs(ctx)) if (isInside(root, input)) throw new Error("LSP project contains protected inputs.");
             };
             opened = await options.openTransport(root, source, ctx, recheck);
