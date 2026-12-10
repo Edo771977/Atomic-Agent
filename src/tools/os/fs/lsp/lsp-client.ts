@@ -1,6 +1,6 @@
 import { realpathSync } from "node:fs";
 import { spawnAttestedCommand } from "../../../../sandbox/spawn-attested-command.js";
-import { collectLspRuntimeReadPaths, lspReadPolicy, explainLspReadDiagnostic, LspReadIsolationError, lspChildEnv } from "./lsp-read-isolation.js";
+import { isTypeScriptLsp, lspNodeInvocation, collectLspRuntimeReadPaths, lspReadPolicy, explainLspReadDiagnostic, LspReadIsolationError, lspChildEnv } from "./lsp-read-isolation.js";
 import { wrapWithOsSandbox } from "../../../../sandbox/os-sandbox.js";
 /**
  * One language server as a child process, speaking LSP over stdio, used
@@ -81,6 +81,7 @@ interface Waiter {
 }
 
 export interface StartLspClientOptions {
+  readonly serverId?: "typescript" | "pyright";
   /** Absolute path of the server binary (found on PATH). */
   readonly binary: string;
   readonly args: readonly string[];
@@ -260,6 +261,7 @@ export function uriKey(
 export async function startLspClient(
   options: StartLspClientOptions,
 ): Promise<DiagnosticsClient> {
+  const readIsolated = process.platform === "linux" && isTypeScriptLsp(options.binary, options.serverId);
   const child = spawnServer(options);
   const kill = (): void => stopLspServerProcess(child);
   process.once("exit", kill);
@@ -274,7 +276,7 @@ export async function startLspClient(
     throw new Error("LSP server started without stdio pipes");
   }
   const connection = createJsonRpcConnection(stdout, stdin);
-  const client = new LspConnectionClient(connection, forget, process.platform === "linux");
+  const client = new LspConnectionClient(connection, forget, readIsolated);
   const failed = new Promise<never>((_, reject) => {
     child.once("error", (err) => reject(err));
     child.once("exit", (code) => reject(new Error(`LSP server exited (${code})`)));
@@ -300,7 +302,7 @@ export async function startLspClient(
     ]);
   } catch (err) {
     client.dispose();
-    if (process.platform === "linux") throw new LspReadIsolationError();
+    if (readIsolated) throw new LspReadIsolationError();
     throw err;
   }
   return client;
@@ -336,10 +338,11 @@ function spawnServer(options: StartLspClientOptions): ChildProcess {
         [options.binary, ...options.args].map(quoteCmdArg).join(" "),
       )
     : { command: options.binary, args: [...options.args], windowsVerbatimArguments: false };
-  if (process.platform === "linux") {
+  if (process.platform === "linux" && isTypeScriptLsp(options.binary, options.serverId)) {
     const binary = realpathSync.native(options.binary);
     const paths = collectLspRuntimeReadPaths(binary, options.rootDir);
-    const wrapped = wrapWithOsSandbox(binary, options.args, lspReadPolicy(options.rootDir, paths), { cwd: options.rootDir });
+    const invocation = lspNodeInvocation(binary, options.args);
+    const wrapped = wrapWithOsSandbox(invocation.command, invocation.args, lspReadPolicy(options.rootDir, paths), { cwd: options.rootDir });
     if (!wrapped.ok) throw new LspReadIsolationError();
     return spawnAttestedCommand(wrapped.command, [...wrapped.args], { cwd: options.rootDir, env: markAgentToolChild(lspChildEnv(options.rootDir)),
       fd3Input: wrapped.fd3Input, killOnOwnerExit: true, detached: true, stdio: ["pipe", "pipe", "ignore"], windowsHide: true });

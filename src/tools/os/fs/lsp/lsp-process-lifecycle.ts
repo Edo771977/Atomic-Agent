@@ -1,4 +1,4 @@
-import { collectLspRuntimeReadPaths, lspReadPolicy, lspChildEnv } from "./lsp-read-isolation.js";
+import { lspNodeInvocation, collectLspRuntimeReadPaths, lspReadPolicy, lspChildEnv } from "./lsp-read-isolation.js";
 /** Inert lifecycle for the future #1905 LSP client; no document or tool surface. */
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { realpathSync, statSync } from "node:fs";
@@ -10,11 +10,12 @@ import { activePolicy } from "../../../../policy/policy-active.js";
 import { createPolicyEvaluation } from "../../../../policy/policy-enforce.js";
 import { markAgentToolChild } from "../../../../sandbox/command-env.js";
 import { signalCommandProcessGroup } from "../../../../sandbox/command-job.js";
-import { wrapWithOsSandbox } from "../../../../sandbox/os-sandbox.js";
+import { buildOsSandboxPolicy, wrapWithOsSandbox } from "../../../../sandbox/os-sandbox.js";
 import { spawnAttestedCommand } from "../../../../sandbox/spawn-attested-command.js";
 import { knownSecretsFromEnv, maskSecrets } from "../../../../error-reporting/secret-detector.js";
 
 export interface IsolatedLspStart {
+  readonly serverId?: "typescript" | "pyright";
   readonly binary: string;
   readonly args: readonly string[];
   readonly rootDir: string;
@@ -54,15 +55,18 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
   // Seatbelt retains host loopback; Windows has no filesystem/network backend.
   // Neither can attest this lifecycle's closed-network contract yet.
   if (platform() !== "linux") throw new Error("Closed-network LSP confinement is unavailable on this platform.");
-  const runtimePaths = collectLspRuntimeReadPaths(binary, root);
+  const strict = options.serverId !== "pyright";
+  const runtimePaths = strict ? collectLspRuntimeReadPaths(binary, root) : [binary, process.execPath];
   const runtimeIdentity = runtimePaths.map(path => [path, identity(path)] as const);
-  const wrapped = wrapWithOsSandbox(binary, args, lspReadPolicy(namedRoot, runtimePaths), { cwd: root });
+  const invocation = lspNodeInvocation(binary, args);
+  const policy = strict ? lspReadPolicy(namedRoot, runtimePaths) : buildOsSandboxPolicy({ workspaceRoots: [root], network: false });
+  const wrapped = wrapWithOsSandbox(invocation.command, invocation.args, policy, { cwd: root });
   if (!wrapped.ok) throw new Error(wrapped.reason);
   const preview = maskSecrets(JSON.stringify([binary, ...args]), knownSecretsFromEnv());
   if (Buffer.byteLength(preview) > 4096) throw new Error("LSP launch preview is too large.");
   await requireApproval({ approvals: options.approvals, approvalRequired: true }, {
     sessionId: options.sessionId, tool: "os.code.lsp.start", category: "trust_config", workdir: root,
-    reason: "Start this LSP binary with a closed network and read-only access to the selected project and resolved runtime files.", preview,
+    reason: strict ? "Start this LSP binary with a closed network and read-only access to the selected project and resolved runtime files." : "Start this LSP binary with a closed network and the standard OS sandbox read policy; exact TypeScript read isolation does not apply to this server.", preview,
     affectedResources: [root, binary], commandArgv: [binary, ...args],
   }, options.signal, true);
   checkSignal(options.signal);

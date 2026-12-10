@@ -12,7 +12,7 @@ export function isolatedLspTransport(approvals: ApprovalGate): LspToolOptions["o
   return async (root: string, source: string, ctx: ToolContext, recheck: () => void) => {
     const spec = serverForPath(source), binary = spec && findOnPath(spec.command);
     if (!spec || !binary) throw new Error("No installed language server supports this source.");
-    const process = await startIsolatedLspProcess({ binary, args: spec.args, rootDir: root, sessionId: ctx.sessionId, approvals, signal: ctx.signal, recheck });
+    const process = await startIsolatedLspProcess({ binary, serverId: spec.id, args: spec.args, rootDir: root, sessionId: ctx.sessionId, approvals, signal: ctx.signal, recheck });
     const rpc = createJsonRpcConnection(process.child.stdout, process.child.stdin);
     const stop = () => { rpc.dispose(); process.stop(); };
     try {
@@ -29,7 +29,7 @@ export function isolatedLspTransport(approvals: ApprovalGate): LspToolOptions["o
           const key = ({ "textDocument/definition": "definitionProvider", "textDocument/hover": "hoverProvider", "textDocument/references": "referencesProvider", "textDocument/documentSymbol": "documentSymbolProvider", "textDocument/diagnostic": "diagnosticProvider" } as Record<string, string>)[method];
           if (!key || !capabilities[key]) return null;
           const response = await rpc.request(method, params, timeout, signal);
-          if (method === "textDocument/diagnostic" && response && typeof response === "object" && "items" in response && Array.isArray(response.items) && response.items.length <= 2000) {
+          if (spec.id === "typescript" && method === "textDocument/diagnostic" && response && typeof response === "object" && "items" in response && Array.isArray(response.items) && response.items.length <= 2000) {
             return { ...response, items: response.items.map(item => item && typeof item === "object" && typeof item.message === "string" ? explainLspReadDiagnostic(item) : item) };
           }
           return response;

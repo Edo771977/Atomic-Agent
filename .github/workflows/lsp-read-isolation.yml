@@ -14,13 +14,14 @@ jobs:
         with:
           node-version: 25.9.0
           cache: npm
-      - run: sudo apt-get update && sudo apt-get install -y bubblewrap
+      - run: sudo apt-get update && sudo apt-get install -y bubblewrap python3-jwt python3-venv
       - run: npm ci
       - name: Install inert proof toolchain
-        run: npm install --prefix "$RUNNER_TEMP/lsp proof" --ignore-scripts --no-audit --no-fund typescript@5.9.3 typescript-language-server@6.1.0
+        run: npm install --prefix "$RUNNER_TEMP/lsp proof" --ignore-scripts --no-audit --no-fund typescript@5.9.3 typescript-language-server@6.1.0 pyright@1.1.414
       - name: Exercise real server inside the read boundary
         run: |
           export ATOMIC_AGENT_REQUIRE_LSP_ISOLATION=1
+          export ATOMIC_AGENT_TEST_PYRIGHT_BINARY="$RUNNER_TEMP/lsp proof/node_modules/.bin/pyright-langserver"
           export ATOMIC_AGENT_TEST_LSP_BINARY="$RUNNER_TEMP/lsp proof/node_modules/.bin/typescript-language-server"
           export ATOMIC_AGENT_LSP_SIBLING_FIXTURE_ROOT="$RUNNER_TEMP/lsp proof/node_modules"
           export ATOMIC_AGENT_SANDBOX_TOOLCHAINS="$ATOMIC_AGENT_LSP_SIBLING_FIXTURE_ROOT"

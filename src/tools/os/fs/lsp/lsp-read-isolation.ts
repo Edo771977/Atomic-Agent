@@ -1,12 +1,11 @@
 import { buildCommandEnv } from "../../../../sandbox/command-env.js";
 /** Linux LSP runtime paths, never a project/parent-directory read grant. */
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, isAbsolute, join } from "node:path";
+import { closeSync, existsSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { buildOsSandboxEnv, buildOsSandboxPolicy, type OsSandboxPolicy } from "../../../../sandbox/os-sandbox.js";
 
-export const LSP_READ_BOUNDARY_NOTE = "Linux LSP reads are limited to the chosen project and its resolved server, TypeScript, Node and system libraries. Sibling and hoisted user packages are unavailable. Use a self-contained project with node_modules inside the chosen root; open-read fallback is disabled.";
+export const LSP_READ_BOUNDARY_NOTE = "Linux TypeScript LSP reads are limited to the chosen project and its resolved server, TypeScript, Node and system libraries. Sibling and hoisted user packages are unavailable. Use a self-contained project with node_modules inside the chosen root; open-read fallback is disabled.";
 export class LspReadIsolationError extends Error {
   constructor() { super("LSP read isolation could not start. " + LSP_READ_BOUNDARY_NOTE + " Check the installed toolchain/Bubblewrap and retry."); this.name = "LspReadIsolationError"; }
 }
@@ -17,6 +16,30 @@ export function sharedLibraryPaths(output: string): string[] {
     const match = /=>\s+(\/.*?)\s+\(0x[\da-f]+\)|^\s*(\/.*?)\s+\(0x[\da-f]+\)/i.exec(line);
     return match ? [match[1] ?? match[2]!] : [];
   });
+}
+/** Resolve only ordinary ancestor node_modules, never NODE_PATH or Node global search folders. */
+function localPackage(name: string, from: string): string {
+  if (!/^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$/i.test(name)) throw new LspReadIsolationError();
+  for (let path = from, depth = 0; depth < 64; path = dirname(path), depth++) {
+    const manifest = join(path, "node_modules", name, "package.json");
+    if (existsSync(manifest)) return realpathSync.native(manifest);
+    if (dirname(path) === path) break;
+  }
+  throw new LspReadIsolationError();
+}
+/** Use the agent's real Node, not an env/PATH shim hidden by the read boundary. */
+export function lspNodeInvocation(binary: string, args: readonly string[]): { command: string; args: string[] } {
+  const file = realpathSync.native(binary), fd = openSync(file, "r");
+  let first = "";
+  try { const bytes = Buffer.alloc(512); first = bytes.subarray(0, readSync(fd, bytes)).toString("utf8").split(/\r?\n/, 1)[0]!; }
+  finally { closeSync(fd); }
+  return /^#!\s*(?:\/usr\/bin\/env\s+node|\/[^\s]+\/node)\s*$/.test(first)
+    ? { command: realpathSync.native(process.execPath), args: [file, ...args] } : { command: file, args: [...args] };
+}
+export function isTypeScriptLsp(binary: string, serverId?: string): boolean {
+  if (serverId !== undefined) return serverId === "typescript";
+  const file = realpathSync.native(binary);
+  return /^typescript-language-server(?:\.cmd)?$/i.test(basename(binary)) || /(?:^|[\\/])typescript-language-server(?:[\\/]|$)/i.test(file);
 }
 interface Package { root: string; json: { name?: string; dependencies?: Record<string, string>; optionalDependencies?: Record<string, string> } }
 function packageOf(file: string): Package | null {
@@ -34,8 +57,14 @@ function packageOf(file: string): Package | null {
 export function collectLspRuntimeReadPaths(binary: string, root: string): string[] {
   try {
     const paths = new Set<string>(), packages = new Map<string, Package>();
+    const boundary = buildOsSandboxPolicy({ workspaceRoots: [root], network: false });
+    const contains = (parent: string, child: string) => { const path = relative(parent, child); return path === "" || path !== ".." && !path.startsWith("../") && !path.startsWith("..\\") && !isAbsolute(path); };
+    const admitPackage = (path: string) => {
+      const actual = realpathSync.native(path), project = realpathSync.native(root);
+      if (actual === boundary.home || contains(actual, boundary.stateDir) || contains(boundary.stateDir, actual) || actual !== project && contains(actual, project)) throw new LspReadIsolationError();
+    };
     const add = (path: string) => { if (!isAbsolute(path)) throw new LspReadIsolationError(); paths.add(path); paths.add(realpathSync.native(path)); };
-    const addPackage = (pkg: Package | null) => { if (pkg && !packages.has(pkg.root)) { if (packages.size >= 128) throw new LspReadIsolationError(); packages.set(pkg.root, pkg); add(pkg.root); } };
+    const addPackage = (pkg: Package | null) => { if (pkg && !packages.has(pkg.root)) { if (packages.size >= 128) throw new LspReadIsolationError(); admitPackage(pkg.root); packages.set(pkg.root, pkg); add(pkg.root); } };
     const actualBinary = realpathSync.native(binary);
     add(binary); add(process.execPath);
     for (const executable of [process.execPath, "/usr/bin/env"]) {
@@ -47,16 +76,17 @@ export function collectLspRuntimeReadPaths(binary: string, root: string): string
     for (const path of ["/etc/ld.so.cache", "/etc/localtime"]) if (existsSync(path)) add(path);
     addPackage(packageOf(actualBinary));
     // Prefer the selected project's SDK, then the server's SDK. Never mount its node_modules parent.
-    for (const from of [join(root, "package.json"), actualBinary, import.meta.url]) {
-      try { addPackage(packageOf(createRequire(from).resolve("typescript/package.json"))); break; } catch { /* try the next installed SDK */ }
+    for (const from of [root, dirname(actualBinary)]) {
+      let manifest: string;
+      try { manifest = localPackage("typescript", from); } catch { continue; }
+      addPackage(packageOf(manifest)); break;
     }
     for (const pkg of packages.values()) {
-      const require = createRequire(join(pkg.root, "package.json"));
-      for (const dependency of Object.keys(pkg.json.dependencies ?? {})) {
-        const resolved = require.resolve(dependency); if (isAbsolute(resolved)) addPackage(packageOf(resolved));
-      }
+      for (const dependency of Object.keys(pkg.json.dependencies ?? {})) addPackage(packageOf(localPackage(dependency, pkg.root)));
       for (const dependency of Object.keys(pkg.json.optionalDependencies ?? {})) {
-        try { const resolved = require.resolve(dependency); if (isAbsolute(resolved)) addPackage(packageOf(resolved)); } catch { /* absent optional package is not a read grant */ }
+        let manifest: string;
+        try { manifest = localPackage(dependency, pkg.root); } catch { continue; }
+        addPackage(packageOf(manifest));
       }
     }
     return [...paths].sort((a, b) => a.length - b.length || a.localeCompare(b, "en"));

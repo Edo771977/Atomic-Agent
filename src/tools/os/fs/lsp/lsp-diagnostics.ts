@@ -165,6 +165,7 @@ const UNAVAILABLE: Entry = { state: "unavailable" };
 const defaultStartClient: StartClient = (spec, binary, rootDir) =>
   startLspClient({
     binary,
+    serverId: spec.id,
     args: spec.args,
     ...(spec.initializationOptions === undefined
       ? {}

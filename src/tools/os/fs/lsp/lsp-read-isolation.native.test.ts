@@ -1,6 +1,9 @@
+import { execFileSync } from "node:child_process";
+import Module from "node:module";
+import { collectLspRuntimeReadPaths } from "./lsp-read-isolation.js";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { ApprovalGate } from "../../../../approval/approval-gate.js";
@@ -101,4 +104,48 @@ describe.runIf(native)("native Linux LSP read boundary", () => {
     await expect.poll(() => output.includes("\n"), { timeout: 10000 }).toBe(true);
     expect(JSON.parse(output.trim())).toEqual({ ordinary: "ordinary", outside: "blocked", hasCredential: false, writeDenied: true, cache: "ordinary" });
   }, 45000);
+  it.each(["symlink", "shim"])("keeps TypeScript diagnostics and tools working with PATH node %s", async kind => {
+    const bin = join(sibling, "fake brew bin"); mkdirSync(bin); const node = join(bin, "node");
+    if (kind === "symlink") symlinkSync(process.execPath, node);
+    else { writeFileSync(node, `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} "$@"\n`); chmodSync(node, 0o755); }
+    vi.stubEnv("PATH", bin + ":/usr/bin:/bin"); internal(); writeFileSync(source, ordinarySource);
+    const client = await startLspClient({ binary, args: ["--stdio"], rootDir: root, initializeTimeoutMs: 20000, initializationOptions: { disableAutomaticTypingAcquisition: true } }); cleanup.push(() => client.dispose());
+    expect(JSON.stringify(await client.diagnose(source, "typescript", ordinarySource, 15000))).toContain("2322");
+    expect(JSON.stringify((await isolated(ordinarySource)).hover)).toContain("ordinary");
+  }, 45000);
+  it("ignores a foreign TypeScript SDK from NODE_PATH when selecting the server SDK", async () => {
+    const global = join(sibling, "foreign global"), pkg = join(global, "typescript"); mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "typescript", version: "0.0.0", main: "index.js" })); writeFileSync(join(pkg, "index.js"), "throw Error('foreign SDK must not execute');");
+    const previous = process.env.NODE_PATH, reset = () => (Module as unknown as { _initPaths(): void })._initPaths();
+    vi.stubEnv("NODE_PATH", global); reset();
+    try { internal(); expect(collectLspRuntimeReadPaths(binary, root)).not.toContain(pkg); expect(JSON.stringify((await isolated(ordinarySource)).hover)).toContain("ordinary"); }
+    finally { vi.stubEnv("NODE_PATH", previous); reset(); }
+  }, 45000);
+  it.each(["home", "state", "workspace-ancestor"])("refuses a package manifest that would mount the %s", kind => {
+    const base = join(sibling, "metadata parent"), project = join(base, "project"); mkdirSync(project, { recursive: true });
+    const pkg = kind === "state" ? join(base, "state") : base; mkdirSync(join(pkg, "bin"), { recursive: true });
+    const server = join(pkg, "bin", "fixture-server"); writeFileSync(server, "#!/usr/bin/env node\nsetInterval(()=>{},1000);"); chmodSync(server, 0o755);
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "unrelated-home-project" }));
+    if (kind === "home") vi.stubEnv("HOME", base);
+    if (kind === "state") vi.stubEnv("ATOMIC_AGENT_STATE_DIR", pkg);
+    expect(() => collectLspRuntimeReadPaths(server, project)).toThrow("LSP read isolation");
+  });
+  it.each(["system", "venv"])("preserves ordinary Python imports from a %s installation", async kind => {
+    const pyright = process.env.ATOMIC_AGENT_TEST_PYRIGHT_BINARY; if (!pyright) throw Error("A real installed Pyright language server is required.");
+    let imported = "jwt", python = "/usr/bin";
+    if (kind === "venv") {
+      const venv = join(sibling, "active venv"); execFileSync("/usr/bin/python3", ["-m", "venv", venv], { timeout: 30000 });
+      const lib = execFileSync(join(venv, "bin", "python"), ["-c", "import sysconfig;print(sysconfig.get_path('purelib'))"], { encoding: "utf8" }).trim();
+      imported = "fixture_venv_package"; mkdirSync(join(lib, imported)); writeFileSync(join(lib, imported, "__init__.py"), "VALUE = 1\n");
+      writeFileSync(join(root, "pyrightconfig.json"), JSON.stringify({ venvPath: sibling, venv: "active venv" }));
+      python = join(venv, "bin"); vi.stubEnv("VIRTUAL_ENV", venv);
+    }
+    vi.stubEnv("PATH", dirname(process.execPath) + ":" + python + ":/usr/bin:/bin");
+    const file = join(root, "ordinary.py"), text = `import ${imported}\nimport notexisting_mod\n`; writeFileSync(file, text);
+    const client = await startLspClient({ binary: pyright, args: ["--stdio"], rootDir: root, initializeTimeoutMs: 20000 }); cleanup.push(() => client.dispose());
+    const diagnostics = await client.diagnose(file, "python", text, 15000); expect(diagnostics).not.toBeNull();
+    const messages = diagnostics!.map(d => d.message).join("\n"); expect(messages).toContain("notexisting_mod");
+    expect(messages).not.toContain(`Import "${imported}" could not be resolved`);
+  }, 60000);
+
 });
