@@ -12,7 +12,7 @@ Attività iniziata il **9 dicembre 2026** e proseguita il **10 dicembre 2026**, 
 | #2001, #1756 | Complete | Nessun nuovo port | Nessun seguito |
 | #1827 | Completa; #541 unita da altri | Pulizia API cache su main | Prova nativa macOS **non eseguita** |
 | #1905 LSP | sw1–sw4 e #546 unite da altri | Sottoprogetti su main | Backend isolato Windows/macOS assente |
-| #2047 app | sw1–sw3; sw4 sola policy inerte #531 | #544 identità lock, dipende da #539 | sw4 renderer eseguibile **bloccata**; poi sw5 catalogo/UI |
+| #2047 app | sw1–sw3; #539/#544 unite da altri; sw4 sola policy #531 | Nessun nuovo port app in questa correzione | Renderer eseguibile **bloccato**; poi sw5 catalogo/UI |
 | #1680 screen | sw1, sw3, snapshot #535; #542/#545 unite da altri | Adapter Linux inerte su main | Input e replay screen ancora assenti |
 | #1691 scenari | Contratto/store #523/#533 e recupero #540 su main | #543 replay corretto in review | Recorder, replay screen e UI assenti |
 
@@ -87,17 +87,14 @@ Limite aperto: in #540 è comparso **Premature close**, senza timeout, sul codic
 
 ## PR, dipendenze, ordine e CI GitHub
 
-Snapshot aggiornato alla correzione del 10 dicembre. Le PR #538, #540, #541, #542, #545 e #546 sono state unite da altri e sono ora su main `9a8b0bc456`. Questa chat non ha eseguito merge. La tabella riporta solo le PR ancora aperte; i precedenti snapshot CI restano nell’evidenza.
+Snapshot della terza correzione del 10 dicembre. #539, #544 e #537 sono state unite da altri, insieme alle PR già dichiarate. Main verificato: `68ab63b0b27eb9bd3565da11d8b40f1bb884eec5`. Nessun merge da questa chat. Le CI storiche restano nell’evidenza; la tabella riguarda le PR ancora aperte.
 
 | PR | Livello / base | CI sull’head riportato |
 |---|---|---|
-| [#543](https://github.com/Edo771977/Atomic-Agent/pull/543) `76ca81f7a6` | sicurezza; `main` | [Self-host image success](https://github.com/Edo771977/Atomic-Agent/actions/runs/48542296692); [Bubblewrap isolation success](https://github.com/Edo771977/Atomic-Agent/actions/runs/48542296538); [Prompt regression skipped](https://github.com/Edo771977/Atomic-Agent/actions/runs/48542296592); [Test in_progress](https://github.com/Edo771977/Atomic-Agent/actions/runs/48542296500) |
-| [#544](https://github.com/Edo771977/Atomic-Agent/pull/544) `dad112daf4` | sicurezza; `codex/night11-app-recovery-followup` | [Self-host image success](https://github.com/Edo771977/Atomic-Agent/actions/runs/48543796445); [Bubblewrap isolation success](https://github.com/Edo771977/Atomic-Agent/actions/runs/48543796478) |
-| [#539](https://github.com/Edo771977/Atomic-Agent/pull/539) `be45db5865` | sicurezza; `main` | [Test success](https://github.com/Edo771977/Atomic-Agent/actions/runs/48536055192); [Self-host image success](https://github.com/Edo771977/Atomic-Agent/actions/runs/48536055449); [Prompt regression skipped](https://github.com/Edo771977/Atomic-Agent/actions/runs/48536055106); [Bubblewrap isolation success](https://github.com/Edo771977/Atomic-Agent/actions/runs/48536055140) |
-| [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) `56ab053911` | esterna; `main` | [Test failure](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825); [TUI (real terminal) success](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708862); [Self-host image success](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708964); [Bubblewrap isolation success](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708886) |
-| [#537](https://github.com/Edo771977/Atomic-Agent/pull/537) `472a9ac8c5` | doc/test; `main` | [Test success](https://github.com/Edo771977/Atomic-Agent/actions/runs/48536933518); [Prompt regression skipped](https://github.com/Edo771977/Atomic-Agent/actions/runs/48536933325) |
+| [#543](https://github.com/Edo771977/Atomic-Agent/pull/543) `3c81e4d1e6` | sicurezza; main | [Self-host image success](https://github.com/Edo771977/Atomic-Agent/actions/runs/48571956836); [Test in_progress](https://github.com/Edo771977/Atomic-Agent/actions/runs/48571956856); [Prompt regression skipped](https://github.com/Edo771977/Atomic-Agent/actions/runs/48571956868); [Bubblewrap isolation success](https://github.com/Edo771977/Atomic-Agent/actions/runs/48571956843) |
+| [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) `56ab053911` | esterna; main | [Test failure](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708825); [TUI (real terminal) success](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708862); [Self-host image success](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708964); [Bubblewrap isolation success](https://github.com/Edo771977/Atomic-Agent/actions/runs/47037708886) |
 
-Ordine residuo: #539 prima di #544; #543 è indipendente; rapporti #537/#547 per ultimi. **#544 dipende da #539**, head verificato su GitHub `be45db58654f1eb13681ea08d8415d7dbef450f5`. Solo #544 è stato riallineato a tale SHA. Il prerequisito resta di titolarità esclusiva della chat Notte 11. `test.yml` non gira sulla base in catena di #544: la suite Linux manuale è distinta dalla CI GitHub. #437 resta fuori perimetro.
+Ordine residuo: #543 indipendente su main, poi rapporto #547. #437 resta fuori perimetro con i conflitti già ereditati da main. Le dipendenze #539 → #544 della prima correzione sono storiche e ora entrambe unite da altri. Lo stato del workflow del nuovo commit del rapporto è indicato nel corpo di #547, verificato dopo il push.
 
 ## Controlli e mutazioni della prima pubblicazione
 
@@ -130,6 +127,24 @@ Test dopo il codice: #543, comando richiesto `vitest run src/tools/browser src/p
 Mutazioni della correzione, aggiuntive rispetto al primo ciclo storico: #543 **7 distinte / 7 uccise** (anteprima, argomenti hook, registrazione globale corta, output locale, timer umano, chiusura browser condiviso, download); #544 **5 / 5** (rifiuto ignoto, hostname usato come identità, PID di host esterno, boot derivato, motivo errato). Copie isolate e nessun mutante pubblicato. Tutti i quattro gate richiesti verdi su entrambi i rami; TypeScript conserva **659** diagnostiche di debito e nessun errore nuovo. Schemi, descrizioni e hash parity non cambiati; `src/prompt` eseguito.
 
 Proposta sul costo intermittente, **solo rapporto**: misurare prima main contro main e poi main contro ramo sullo stesso runner fissato e inattivo, con warmup, campioni alternati e dispersione dei rapporti conservata. Solo dopo valutare un criterio robusto. Nessun aumento della soglia 1,2, nessuna modifica al test di costo e nessun test disattivato. I precedenti rossi Premature close sono storici; #538 è ora su main. La tabella sopra descrive la CI effettivamente osservata sui nuovi head, senza trasformare uno stato in corso o rosso in verde.
+
+## Terza correzione: rappresentazioni delle approvazioni del replay
+
+Base `76ca81f7a67832ba18bc35a4a036ca4a55febc05`; unico nuovo commit sul ramo esistente #543: `3c81e4d1e68e789d68d270702a22c160e1f2691f`. Il confine di presentazione è asincrono e locale al replay. Il gate continua a usare target reali per policy, regole, grant ed esecuzione; emette copie redatte di tutti i testi, inclusi campi futuri annidati. I soli ID opachi di routing e gli enum del protocollo mantengono l’identità. Pending getter/observer, input del revisore, riskNote, ragioni nel ledger, decisioni di rifiuto ed errori (anche frozen, annidati e risolti dall’host fuori scope) attraversano lo stesso confine. Nessun emitter globale sostituito.
+
+La chiave primaria del diniego usa la rappresentazione mascherata; digest opachi del contenuto effettivo preservano il diniego anche dopo l’uscita dallo scope, con smart approval low attivo. I target rifiutati conservano digest e label mascherate, mantenendo alias nativi e regole sui genitori. Le ricevute di revoca restano valide quando la decisione viene copiata. L’attesa delle approvazioni, come quella dei parametri, è esclusa dai 60 s di esecuzione e ha lo stesso tetto separato di cinque minuti per attesa.
+
+**Prima → dopo.** Gli 11 casi browser finali su una copia immutabile della base: **2 passati / 9 falliti**. Dopo: comando richiesto browser/prompt/sidecar/Telegram **1845 passati / 0 falliti / 8 skip preesistenti**; suite approval **469/0/1** (il caso pseudo-terminal POSIX su Windows). Tutti i quattro gate verdi, **659** diagnostiche di debito TypeScript e nessun errore nuovo. Descrizioni, schemi e hash parity invariati; prompt eseguito.
+
+I casi coprono la catena navigate/type/Send/Next con browser_offsite, POST esterno consentito con http_write, policy ask/deny sul target reale, query/fragment/path, URL ordinario leggibile, diniego ripetuto e fuori scope, approvazioni browser_commit/browser_secret lente e tetto dell’attesa. In ogni caso sono controllati richiesta, pending/eventi, payload sidecar, testo e .txt Telegram, chiavi di diniego, trace, risultato ed errori.
+
+**Ripetizioni finali:** 20 cicli Chromium Linux dei due file (11 casi browser e 7 casi del gate), **360/0/0**; 20 cicli Windows della prova nativa, **140/0/0**, con junction, 8.3 e unità non C. Altre 20 ripetizioni del caso rafforzato della ricevuta passano; i sei casi non selezionati per giro sono filtri `-t`, non test disattivati. Browser, HTTP e filesystem: **eseguita**. Risposte umane/reviewer e input di policy: **simulate**, usando il gate e la policy reali. Serializzatori sidecar/Telegram eseguiti con trasporto **simulato**, senza invii esterni. Browser Linux con launcher diagnostico senza sandbox OS; macOS nativo **non eseguito**.
+
+**Mutazioni:** 16 distinte, **16 uccise**. Coprono redazione dei campi, pending/observer, chiavi e dinieghi fuori scope, decisioni/errori/request e resolve, input review, ledger, timer/tetto umano, policy sul target reale, alias rifiutati, ricevute e comportamento default. Nel primo ciclo una mutazione della ricevuta sopravviveva: il valore di fixture non redigeva la ragione dell’auto-approvazione. Fixture rafforzata, mutante ucciso e caso ripetuto 20 volte; entrambe le fasi restano nell’evidenza.
+
+Un ciclo intermedio Linux fallisce alla ripetizione 18 nella navigazione della fixture agente dopo il timeout (interruzione chrome-error); la prova ora carica la pagina agente prima del replay e verifica che la stessa pagina sopravviva, seguita dai 20 cicli finali verdi. Nessuna modifica al backend e nessuna riproduzione identica su main dichiarata. Un runner unitario di sviluppo è stato interrotto per un rientro review introdotto con una microtask: valutazione interna riportata sincrona; nessun verde attribuito al run interrotto. Tre errori iniziali di tipi nella fixture sono stati corretti senza aggiungere debito. Nessun test saltato o messo in quarantena per nascondere questi esiti.
+
+Questa correzione modifica solo #543 e #547. #539/#544 restano di storia distinta; le loro unioni sono esterne. La proposta sul costo rimane solo nel rapporto, senza cambi al test o alla soglia.
 
 ## F. Upstream prima e dopo
 
