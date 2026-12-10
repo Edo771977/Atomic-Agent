@@ -81,6 +81,7 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
     if (raw) {
       let stored: Record<string, unknown>;
       try { stored = JSON.parse(raw) as Record<string, unknown>; } catch { throw corrupt(); }
+      if (stored && Number.isSafeInteger(stored.version) && (stored.version as number) > 1) throw Error(`Scenario store version is unsupported. File: ${file}. Use compatible software; preserve this file unchanged.`);
       if (!stored || Object.keys(stored).sort().join() !== "scenarios,version" || stored.version !== 1 || !Array.isArray(stored.scenarios) || stored.scenarios.length > SCENARIO_STORE_MAX) throw corrupt();
       try { scenarios = stored.scenarios.map(value => parse(JSON.stringify(value))); } catch { throw corrupt(); }
       if (new Set(scenarios.map(s => s.name)).size !== scenarios.length) throw corrupt();

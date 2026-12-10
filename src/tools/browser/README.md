@@ -25,6 +25,8 @@ The inert #1691 first slice, proposed together with #1680, is [scenario-contract
 
 `SCENARIO_CAPABILITY` remains unavailable with record/replay/store all false. This slice performs no backend, permission, filesystem, network or platform operation and adds no catalog, recorder, store or replay consumer. It changes no existing browser or screen tool, approval level or prompt descriptor. Before any future replay, each individual step must pass the fork's current scope, credential, policy, egress, approval and landed-page guards; successful parsing never authorizes one.
 
+
+
 ## Domain lists
 
 Organization policy is checked independently of these lists, including when `allowedDomains` is empty. Navigate/new tab and full click/redirect/final URLs use `webfetch`; a browser search also checks its query as `websearch`. Policy `ask` on explicit navigation/search requires a fresh decision, even for a direct embedder with ordinary approvals disabled. Denied final pages are cleared before content is returned; snapshots and frames are checked before reads.
@@ -180,6 +182,8 @@ Unknown fields/versions, executable URL schemes (javascript:, data:, blob:,
 view-source:), credential URLs and sensitive parameter defaults remain refused,
 including after disk edits. file://localhost remains inert metadata and must be
 rechecked against native local-file, scope and egress guards at future replay.
+
+A future numeric archive version reports version unsupported, preserving the original file and offering no corrupt-file rename remedy. Malformed version-1 archives retain the separate corruption diagnosis and approved manual recovery instructions.
 
 The host must supply live memory/incognito, scope, protected-input and dispatch
 read checks. Local native paths reject UNC before and after canonicalization;
