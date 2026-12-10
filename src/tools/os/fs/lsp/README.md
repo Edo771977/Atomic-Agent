@@ -90,3 +90,11 @@ outside that project do not admit it. No marker means refusal; scope is never
 expanded to the outer Git root. The same selection runs after host consent.
 An already permitted Git root retains its existing behavior. This changes no
 descriptor, grammar, default-off catalog or server isolation backend.
+
+## Remaining server read boundary (night 13)
+
+Choosing an in-scope project root does not restrict every server read to that root. The current Linux lifecycle uses the general command Bubblewrap mount policy, including system/toolchain trees and configured toolchain directories. It does not construct an exact TypeScript dependency allowlist. TypeScript can also resolve tsconfig extends/references/paths, imported sibling packages and hoisted node_modules. Returned URI checks and path masking do not establish provenance for an inferred type: a definition inside the selected project can carry a literal type read from an external file, and a diagnostic can quote it without any path token.
+
+Consequently neither hover nor diagnostic text is certified free of out-of-scope type content. Keep tools.lsp.enabled off when that confidentiality boundary is required, and avoid enabling after-edit diagnostics for such projects. This is a documented limitation, not a completed confinement fix or a new approval grant. Windows/macOS still refuse the isolated lifecycle; the legacy diagnostic launcher has separate limits.
+
+The inert [TypeScript provenance probe](../../../../../docs/reviews/upstream-import-2026-12-17-lsp-probe.mjs) creates only a disposable chosen project and sibling containing the literal sentinel. It executes the installed compiler language service 20 times and records whether hover/diagnostics derive that literal. It does not run the LSP server, dispatcher or Bubblewrap, and does not attest their isolation. A complete fix needs native Linux evidence for an exact runtime/server/TypeScript mount allowlist (including symlinked installations), plus a normal accepted project, before claiming the sentinel is absent.
