@@ -3,6 +3,32 @@
 Status: review snapshot; proposte aperte, nessun merge eseguito.
 Owner: Edo771977.
 
+## Correzione #539 — 10 dicembre 2026
+
+Questa sezione prevale per la #539 e per lo stato corrente; quelle sotto conservano gli esiti storici. Main verificato: `9a8b0bc456b5`. Il proprietario ha unito anche #530/#534; nessun merge eseguito da questa attività. Un solo nuovo commit sul ramo esistente codex/night11-app-recovery-followup: `c87031b003d6` → `be45db58654f`. [Evidenza della correzione #539](upstream-import-2026-12-15-fourth-correction.json).
+
+### Namespace e conservazione dei lock
+
+I nuovi stage usano `.app-lock-stage.<id>.<32hex>`: il punto non è ammesso negli id, quindi il nome non può coincidere con il lock di un'altra app. Per i legacy con trattini, se il suffisso dopo .app-lock- è un id valido, la cartella viene sempre ignorata anche quando owner.json dichiara questa app. Gli altri legacy richiedono un owner valido e morto con appId esatto; un legacy vuoto non viene mai rimosso. I nomi esatti di tutte le directory selezionate sono nella preview umana. Root, symlink, pin e consenso umano una tantum restano vincolanti; il Deny con smartApproval e revisore low resta coperto.
+
+Gli errori I/O vengono avvolti in App mutation refused. con il solo errno (EACCES/EIO), senza messaggio, path o cause originali. Uno stage illeggibile viene conservato e segnalato in recoveryWarnings con solo basename e codice; non impedisce un update ordinario. Il limite di 32 rimozioni per operazione conserva e segnala il lavoro restante anziché rifiutare l'operazione dell'app. Delete recovery restituisce recycled:false quando la directory era già assente. Aggiunto il newline finale al README. I punti già verificati di conservazione, Trash, ordine owner e hash restano coperti.
+
+### Test e mutazioni
+
+Prima sul vecchio head: **49 pass/11 fail → 60/0/0** nel writer. Comprende collisione con lock vuoto e con owner dell'altra app, legacy ambiguo, legacy vuoto non ambiguo, owner valido/morto/estraneo, nuovo namespace pubblicato, nomi esatti nel preview, EACCES di stage con update accettato, 34 stage con 32 rimozioni, recycled:false e sanitizzazione EACCES/EIO. Le fixture degli stage realmente propri sono migrate al separatore nuovo; i lock attivi conservano il nome esistente.
+
+Verifica `npx vitest run src/tools/app` con prompt/origini/manifest: **Windows 613/0/0**, **Linux uid1000 611/0/2**. I due skip Linux preesistenti sono i casi drive/8.3 Windows nel reader e writer; entrambi eseguiti su Windows. Nessun test disattivato, saltato o messo in quarantena da questa correzione. File e directory, junction/alias interni, spazi, sottocartelle, 8.3 e drive non-C sono prove eseguite su Windows; errno e liveness sono simulati; anche il recycler è una fixture, non una prova del cestino OS. La copia Linux finale ha sorgente identica a quella pubblicata.
+
+**10 mutazioni introdotte, 10 uccise e ripristinate**: esclusione collisione, legacy vuoto, namespace pubblicato, preview senza nomi, errno grezzo, stage illeggibile bloccante, cap bloccante, recycled sempre true, owner vivo, appId estraneo. **20×12 =240 pass/zero fail** per i casi filesystem nuovi o aggiornati. lint, imports:check, typecheck:tests e docs:check verdi; debito **659 invariato**. Rapporto/ledger: 478/0/0 su Windows e Linux uid1000 nei test censimento, status, prompt, origini e manifest; quattro gate verdi anche sul rapporto. Nessuna descrizione/schema di tool cambia, hash parity precedente conservato e src/prompt eseguito. Nessun sidecar event/SDK mirror modificato. Noreply e UTF-8, nessun trailer aggiunto.
+
+### Conflitti e CI reale
+
+merge-tree --write-tree pulito con main e #537/#543/#547. Il figlio **#544 dipende da #539**: il codice si combina automaticamente, ma **test e README hanno nuovi conflitti** di integrazione con questa migrazione, assenti sul vecchio head. Serve aggiornare il ramo figlio, che non è stato modificato o importato qui; il namespace a punti deve restare e le fixture owner v2 del figlio vanno conservate. #437 mantiene i conflitti già riprodotti sul vecchio head, fuori scope. Ordine: #539 corretta, integrazione #544 nel suo ramo, rapporti.
+
+Snapshot dopo push: **2026-12-10T11:33:25.381Z**. #539 head `be45db58654f`: [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48536055192): in_progress; [Self-host image](https://github.com/Edo771977/Atomic-Agent/actions/runs/48536055449): success; [Prompt regression](https://github.com/Edo771977/Atomic-Agent/actions/runs/48536055106): skipped; [Bubblewrap isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/48536055140): success. Gli stati in corso/in coda e skipped non sono passaggi. Sul vecchio head erano rossi i due casi estranei segnalati dal reviewer: sandbox-git-integration (Premature close) in Bubblewrap arm64 e shell-interactive.test.ts:130 in test (default install), trattati come intermittenti senza modificarli. Eventuali ricorrenze sulla nuova head sono riportate nello snapshot corrente, senza attribuirle al writer.
+
+Ledger: 355 identità/categorie preservate, aggiornata la head #539 e registrate le unioni di #530/#534 da parte del proprietario. Nessun nuovo import upstream o modifica delle esclusioni/consumer congelati. I residui delle altre notti non vengono implementati in questa correzione.
+
 ## Terza correzione notte 11 — 9 dicembre 2026
 
 Questa sezione prevale per lo stato corrente; quelle sotto conservano gli esiti storici. Main verificato su GitHub e con fetch: `4ea7e0590615`. #532 è stata unita dal proprietario, insieme alle già unite #531/#533/#535/#536. Corrette #530 e #534 sui loro rami, un solo nuovo commit ciascuna; aperta la piccola PR [sicurezza] #539 da main per il seguito delle app, un solo commit. Nessun merge eseguito. [Evidenza della terza correzione](upstream-import-2026-12-15-third-correction.json).
