@@ -1,0 +1,129 @@
+{
+  "metadata": {
+    "actualDateRome": "2026-12-10",
+    "requestedReportFilename": "upstream-import-2026-12-18.md",
+    "snapshotUtc": "2026-12-10T20:25:23.279625+00:00",
+    "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+    "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+    "newSourceCommits": 0,
+    "previousLedger": "docs/reviews/upstream-import-2026-12-17-ledger.json",
+    "previousLedgerSha256": "0de20bc7ca9c72a444248ebe2780d4f31d14dc6cb74b06218f4638b439e82aa3",
+    "inheritedEntries": 355,
+    "updatedEntries": 7,
+    "unchangedEntries": 348,
+    "identityCategoriesUnchanged": true,
+    "identityCounts": {
+      "già-nel-fork": 186,
+      "dentro-tema-bloccata": 149,
+      "dentro-tema-importabile": 5
+    },
+    "excluded475": 15,
+    "personaConsumersRemainOff": [
+      1624,
+      1671,
+      1576,
+      1642,
+      1661,
+      1670,
+      1708,
+      1877,
+      2072
+    ],
+    "deferred": [
+      1855,
+      1867
+    ],
+    "proposedPrs": [
+      554,
+      555,
+      556,
+      557,
+      558
+    ],
+    "mergedByThisChat": false,
+    "evidence": "docs/reviews/upstream-import-2026-12-10-night14-evidence.json"
+  },
+  "updates": [
+    {
+      "pr": 1680,
+      "state": "sw1 e sw2 Linux inerte con limiti su main; replay browser #543 unito",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [
+          555,
+          557
+        ],
+        "remaining": "Replay screen/input e altri backend di piattaforma; nessuna nuova esposizione UI"
+      }
+    },
+    {
+      "pr": 1691,
+      "state": "sw3 store/versione futura e replay browser su main",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [
+          555,
+          557
+        ],
+        "remaining": "Passi screen nel replay, recorder e UI; guard globali browser proposti #555"
+      }
+    },
+    {
+      "pr": 1756,
+      "state": "Completa su main",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [],
+        "remaining": "Nessun nuovo port; #1867 resta rinviata"
+      }
+    },
+    {
+      "pr": 1827,
+      "state": "Implementazione completa su main, senza MCP",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [],
+        "remaining": "Prova nativa macOS ancora non eseguita"
+      }
+    },
+    {
+      "pr": 1905,
+      "state": "Funzione completa su main; restrizione letture Linux proposta #556",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [
+          556
+        ],
+        "remaining": "Unire/revisionare #556; limite server legacy fuori Linux e provenienza arbitraria del testo restano documentati"
+      }
+    },
+    {
+      "pr": 2001,
+      "state": "Completa su main",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [],
+        "remaining": "Nessun nuovo port"
+      }
+    },
+    {
+      "pr": 2047,
+      "state": "sw1-sw3 e policy renderer su main; renderer eseguibile Linux proposto #554",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [
+          554,
+          558
+        ],
+        "remaining": "Unire/revisionare #554 e #558; sw5 catalogo/UI non avviata; renderer macOS/Windows rifiutato senza isolamento verificabile"
+      }
+    }
+  ]
+}
