@@ -13,7 +13,7 @@ import { createAppWriter, APP_VERSIONS_MAX, type AppWriteDependencies } from "./
 vi.mock("node:crypto", async original => { const actual = await original<typeof import("node:crypto")>(); return { ...actual, randomBytes: vi.fn(actual.randomBytes) }; });
 vi.mock("node:fs", async original => {
   const actual = await original<typeof import("node:fs")>();
-  return { ...actual, renameSync: vi.fn(actual.renameSync), writeFileSync: vi.fn(actual.writeFileSync), fsyncSync: vi.fn(actual.fsyncSync), readSync: vi.fn(actual.readSync), unlinkSync: vi.fn(actual.unlinkSync), rmdirSync: vi.fn(actual.rmdirSync) };
+  return { ...actual, renameSync: vi.fn(actual.renameSync), writeFileSync: vi.fn(actual.writeFileSync), fsyncSync: vi.fn(actual.fsyncSync), readSync: vi.fn(actual.readSync), unlinkSync: vi.fn(actual.unlinkSync), rmdirSync: vi.fn(actual.rmdirSync), readdirSync: vi.fn(actual.readdirSync) };
 });
 vi.mock("../os/fs/fs-trash.js", () => ({ trashPaths: vi.fn() }));
 let root: string, state: string, ctx: ToolContext, deps: AppWriteDependencies, gate: ApprovalGate;
@@ -315,9 +315,11 @@ it.each(["EACCES", "EIO"])("never overwrites a valid pair when recovery reads fa
   const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx); await writer.update(id, "Normal", "v2-committed", ctx);
   fs.mkdirSync(join(state, "apps", `.app-lock-${id}`));
   const raw = fs.readFileSync(join(directory(), "app.json"), "utf8"), requests: ApprovalRequest[] = [];
-  const error = Object.assign(Error("inert I/O failure"), { code }); vi.mocked(fs.readSync).mockImplementationOnce(() => { throw error; });
+  const error = Object.assign(Error(`open ${root}/protected-secret`), { code, path: join(root, "protected-secret"), syscall: "open" }); vi.mocked(fs.readSync).mockImplementationOnce(() => { throw error; });
   setHandler(async r => { requests.push(r); return { approved: true }; });
-  await expect(writer.update(id, "Normal", "v3", ctx)).rejects.toBe(error);
+  const failure = await writer.update(id, "Normal", "v3", ctx).catch(error => error);
+  expect(failure).toMatchObject({ message: `App mutation refused. (${code})`, code });
+  expect(failure).not.toBe(error); expect(failure.message).not.toContain(root); expect(failure).not.toHaveProperty("path"); expect(failure).not.toHaveProperty("cause");
   expect(html()).toBe("v2-committed"); expect(fs.readFileSync(join(directory(), "app.json"), "utf8")).toBe(raw); expect(requests).toEqual([]);
 });
 it.each(["create", "delete"] as const)("recycles a damaged pair without history before %s, preserving both original files", async action => {
@@ -341,21 +343,21 @@ it("retains owner identity until temporary cleanup finishes, including an I/O fa
 });
 it("cleans only its own dead lock stages while preserving live, unrelated and symlink stages", async () => {
   const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx);
-  const apps = join(state, "apps"), stage = join(apps, `.app-lock-stage-${id}-${"a".repeat(32)}`);
+  const apps = join(state, "apps"), stage = join(apps, `.app-lock-stage.${id}.${"a".repeat(32)}`);
   fs.mkdirSync(stage); fs.writeFileSync(join(stage, "owner.json"), JSON.stringify({ version: 1, appId: id, pid: 12345, current: null }));
-  const live = join(apps, `.app-lock-stage-${id}-${"b".repeat(32)}`); fs.mkdirSync(live);
+  const live = join(apps, `.app-lock-stage.${id}.${"b".repeat(32)}`); fs.mkdirSync(live);
   fs.writeFileSync(join(live, "owner.json"), JSON.stringify({ version: 1, appId: id, pid: 12346, current: null }));
-  const unrelated = join(apps, `.app-lock-stage-other-app-${"c".repeat(32)}`); fs.mkdirSync(unrelated); fs.writeFileSync(join(unrelated, "keep"), "inert");
+  const unrelated = join(apps, `.app-lock-stage.other-app.${"c".repeat(32)}`); fs.mkdirSync(unrelated); fs.writeFileSync(join(unrelated, "keep"), "inert");
   const outside = join(root, "outside-stage"); fs.mkdirSync(outside); fs.writeFileSync(join(outside, "keep"), "ordinary");
-  const alias = join(apps, `.app-lock-stage-${id}-${"d".repeat(32)}`); fs.symlinkSync(outside, alias, process.platform === "win32" ? "junction" : "dir");
-  const empty = join(apps, `.app-lock-stage-${id}-${"e".repeat(32)}`); fs.mkdirSync(empty);
+  const alias = join(apps, `.app-lock-stage.${id}.${"d".repeat(32)}`); fs.symlinkSync(outside, alias, process.platform === "win32" ? "junction" : "dir");
+  const empty = join(apps, `.app-lock-stage.${id}.${"e".repeat(32)}`); fs.mkdirSync(empty);
   await createAppWriter({ ...deps, lockOwnerState: pid => pid === 12345 ? "dead" : "alive" }).update(id, "Normal", "v2", ctx);
   expect(fs.existsSync(stage)).toBe(false); expect(fs.existsSync(empty)).toBe(false); expect(fs.existsSync(live)).toBe(true); expect(fs.existsSync(unrelated)).toBe(true);
   expect(fs.readFileSync(join(outside, "keep"), "utf8")).toBe("ordinary"); expect(html()).toBe("v2");
 });
 it("does not consume low smart approval for lock-stage cleanup after Deny", async () => {
   const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx);
-  const stage = join(state, "apps", `.app-lock-stage-${id}-${"f".repeat(32)}`); fs.mkdirSync(stage);
+  const stage = join(state, "apps", `.app-lock-stage.${id}.${"f".repeat(32)}`); fs.mkdirSync(stage);
   const review = vi.fn(async () => ({ risk: "low" as const, reason: "inert fixture" })); gate.setRiskReviewer({ enabled: () => true, review });
   const requests: ApprovalRequest[] = []; setHandler(async r => { requests.push(r); return { approved: false }; });
   await expect(writer.update(id, "Normal", "v2", ctx)).rejects.toThrow(); expect(fs.existsSync(stage)).toBe(true); expect(html()).toBe("v1");
@@ -379,4 +381,74 @@ it("keeps a replacement lock intact if Trash completes after the recovery identi
   vi.mocked(trashPaths).mockImplementation(async paths => { fs.renameSync(paths[0]!, join(root, "recycled")); fs.renameSync(lock, lock + "-old"); fs.mkdirSync(lock); return { ok: true }; });
   await expect(createAppWriter(deps).delete(id, ctx)).rejects.toThrow();
   expect(fs.existsSync(lock)).toBe(true); expect(fs.readFileSync(join(root, "recycled", "index.html"), "utf8")).toBe("inert");
+});
+
+
+it.each([false, true])("preserves another app's colliding active lock (owner=%s)", async hasOwner => {
+  const writer = createAppWriter({ ...deps, lockOwnerState: () => "dead" });
+  const otherId = `stage-${id}-${"a".repeat(32)}`, apps = join(state, "apps");
+  await writer.create(id, "Normal", "v1", ctx); await writer.create(otherId, "Other", "other bytes", ctx);
+  const lock = join(apps, `.app-lock-${otherId}`); fs.mkdirSync(lock);
+  if (hasOwner) fs.writeFileSync(join(lock, "owner.json"), JSON.stringify({ version: 1, appId: otherId, pid: 12345, current: null }));
+  fs.writeFileSync(join(apps, otherId, "app.json"), '{"broken":');
+  const previews: string[] = []; setHandler(async r => { if (r.tool === "app.recover") previews.push(r.preview ?? ""); return { approved: true }; });
+  await writer.update(id, "Normal", "v2", ctx);
+  expect(fs.existsSync(lock)).toBe(true); expect(fs.existsSync(join(lock, "owner.json"))).toBe(hasOwner);
+  expect(previews).toEqual([]); expect(html()).toBe("v2");
+});
+it("keeps ambiguous legacy names even if their owner claims this app", async () => {
+  const writer = createAppWriter({ ...deps, lockOwnerState: () => "dead" }); await writer.create(id, "Normal", "v1", ctx);
+  const stage = join(state, "apps", `.app-lock-stage-${id}-${"b".repeat(32)}`); fs.mkdirSync(stage);
+  fs.writeFileSync(join(stage, "owner.json"), JSON.stringify({ version: 1, appId: id, pid: 12345, current: null }));
+  await writer.update(id, "Normal", "v2", ctx); expect(fs.existsSync(stage)).toBe(true);
+});
+it("retains empty legacy stages and cleans only unambiguous legacy stages with a dead matching owner", async () => {
+  const longId = "n".repeat(40), writer = createAppWriter({ ...deps, lockOwnerState: () => "dead" });
+  await writer.create(longId, "Normal", "v1", ctx);
+  const apps = join(state, "apps"), empty = join(apps, `.app-lock-stage-${longId}-${"a".repeat(32)}`), owned = join(apps, `.app-lock-stage-${longId}-${"b".repeat(32)}`), foreign = join(apps, `.app-lock-stage-${longId}-${"c".repeat(32)}`);
+  for (const stage of [empty, owned, foreign]) fs.mkdirSync(stage);
+  fs.writeFileSync(join(owned, "owner.json"), JSON.stringify({ version: 1, appId: longId, pid: 12345, current: null }));
+  fs.writeFileSync(join(foreign, "owner.json"), JSON.stringify({ version: 1, appId: "another-app", pid: 12345, current: null }));
+  await writer.update(longId, "Normal", "v2", ctx);
+  expect(fs.existsSync(empty)).toBe(true); expect(fs.existsSync(owned)).toBe(false); expect(fs.existsSync(foreign)).toBe(true);
+});
+it("publishes a stage name outside the app-id alphabet and previews exact cleanup names", async () => {
+  const writer = createAppWriter({ ...deps, lockOwnerState: () => "dead" }); await writer.create(id, "Normal", "v1", ctx);
+  const name = `.app-lock-stage.${id}.${"a".repeat(32)}`, stage = join(state, "apps", name); fs.mkdirSync(stage);
+  fs.writeFileSync(join(stage, "owner.json"), JSON.stringify({ version: 1, appId: id, pid: 12345, current: null }));
+  const previews: string[] = []; setHandler(async r => { if (r.tool === "app.recover") previews.push(r.preview ?? ""); return { approved: true }; });
+  await writer.update(id, "Normal", "v2", ctx);
+  expect(previews).toHaveLength(1); expect(previews[0]).toContain(name); expect(fs.existsSync(stage)).toBe(false);
+  const published = vi.mocked(fs.renameSync).mock.calls.filter(c => String(c[1]).endsWith(`.app-lock-${id}`));
+  expect(published.length).toBeGreaterThan(0); for (const call of published) expect(String(call[0])).toMatch(/\.app-lock-stage\.normal-app\.[a-f0-9]{32}$/);
+});
+it("retains an unreadable stage, signals its errno without paths and still updates normally", async () => {
+  const longId = "n".repeat(40), writer = createAppWriter(deps); await writer.create(longId, "Normal", "v1", ctx);
+  const stage = join(state, "apps", `.app-lock-stage-${longId}-${"a".repeat(32)}`); fs.mkdirSync(stage);
+  const read = vi.mocked(fs.readdirSync), real = read.getMockImplementation()!;
+  read.mockImplementation(((path: unknown, options: unknown) => {
+    if (String(path) === stage) throw Object.assign(Error(`denied ${stage}`), { code: "EACCES", path: stage });
+    return real(path as never, options as never);
+  }) as never);
+  try {
+    const result = await writer.update(longId, "Normal", "v2", ctx);
+    expect(result).toHaveProperty("recoveryWarnings");
+    const warnings = (result as unknown as { recoveryWarnings: string[] }).recoveryWarnings.join("\n");
+    expect(warnings).toContain("EACCES"); expect(warnings).not.toContain(state); expect(fs.existsSync(stage)).toBe(true);
+    expect(fs.readFileSync(join(state, "apps", longId, "index.html"), "utf8")).toBe("v2");
+  } finally { read.mockImplementation(real); }
+});
+it("bounds stage cleanup to 32 without refusing the app's ordinary update", async () => {
+  const writer = createAppWriter(deps); await writer.create(id, "Normal", "v1", ctx);
+  const apps = join(state, "apps"), stages = Array.from({ length: 34 }, (_, n) => join(apps, `.app-lock-stage.${id}.${n.toString(16).padStart(32, "0")}`));
+  for (const stage of stages) fs.mkdirSync(stage);
+  const previews: string[] = []; setHandler(async r => { if (r.tool === "app.recover") previews.push(r.preview ?? ""); return { approved: true }; });
+  const result = await writer.update(id, "Normal", "v2", ctx);
+  expect(stages.filter(p => fs.existsSync(p))).toHaveLength(2); expect(result).toHaveProperty("recoveryWarnings"); expect(html()).toBe("v2");
+  for (const stage of stages.filter(p => !fs.existsSync(p))) expect(previews[0]).toContain(stage.split(/[\\/]/).pop());
+});
+it("reports recycled false when interrupted-create recovery finds no app directory", async () => {
+  fs.mkdirSync(join(state, "apps")); fs.mkdirSync(join(state, "apps", `.app-lock-${id}`));
+  const result = await createAppWriter(deps).delete(id, ctx);
+  expect(result).toEqual({ id, recycled: false }); expect(trashPaths).not.toHaveBeenCalled();
 });

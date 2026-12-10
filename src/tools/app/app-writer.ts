@@ -53,13 +53,16 @@ export function createAppWriter(deps: AppWriteDependencies) {
     let enabled = false; try { enabled = deps.memoryEnabled(ctx) === true; } catch { /* unknown refuses before lookup */ }
     if (ctx.incognito === true || !enabled) throw Error("App memory disabled.");
   };
-  async function mutate(action: "create" | "update" | "restore" | "delete", id: unknown, name: unknown, html: unknown, revision: unknown, ctx: ToolContext): Promise<{ id: string; previousVersion?: string; recycled?: true; untrusted?: true }> {
+  async function mutate(action: "create" | "update" | "restore" | "delete", id: unknown, name: unknown, html: unknown, revision: unknown, ctx: ToolContext): Promise<{ id: string; previousVersion?: string; recycled?: boolean; untrusted?: true; recoveryWarnings?: string[] }> {
     active(ctx);
     try {
       if (!isAppId(id) || action === "restore" && (typeof revision !== "string" || !/^[a-f0-9]{32}$/.test(revision))) throw refused();
       // Input size and manifest validation precede the state-directory provider.
       if (action === "create" || action === "update") validate(name, html, id);
       const state = future(deps.stateDir(ctx)), paths = appPaths(state, id); if (!paths) throw refused();
+      const recoveryWarnings: string[] = [];
+      const warn = (message: string) => { if (recoveryWarnings.length < 32) recoveryWarnings.push(message); };
+      const warnings = () => recoveryWarnings.length ? { recoveryWarnings: [...recoveryWarnings] } : {};
       const root = future(paths.root);
       if (!same(root, join(state, "apps"))) throw refused();
       const pins: Pin[] = [];
@@ -119,30 +122,38 @@ export function createAppWriter(deps: AppWriteDependencies) {
         const start = pins.length; await admit(root, "dir");
         const stages: { directory: Pin; owner?: Pin }[] = [];
         for (const name of readdirSync(root)) {
-          if (!new RegExp(`^\\.app-lock-stage-${id}-[a-f0-9]{32}$`).test(name)) continue;
-          const path = join(root, name), entry = info(path);
-          if (!entry || entry.isSymbolicLink() || !entry.isDirectory()) continue;
-          const before = pins.length, directoryPin = await admit(path, "dir"), names = readdirSync(path);
-          if (names.length === 0) stages.push({ directory: directoryPin });
-          else if (names.length === 1 && names[0] === "owner.json") {
-            const ownerPath = join(path, "owner.json"), ownerInfo = info(ownerPath);
-            if (!ownerInfo || ownerInfo.isSymbolicLink() || !ownerInfo.isFile() || ownerInfo.nlink !== 1n) { pins.length = before; continue; }
-            try {
+          const modern = new RegExp(`^\\.app-lock-stage\\.${id}\\.[a-f0-9]{32}$`).test(name);
+          const legacy = new RegExp(`^\\.app-lock-stage-${id}-[a-f0-9]{32}$`).test(name);
+          if (!modern && !legacy) continue;
+          // A legacy spelling may be another valid app's active lock, even empty.
+          if (legacy && isAppId(name.slice(".app-lock-".length))) continue;
+          if (stages.length === 32) { warn("Lock-stage cleanup limited to 32 directories; remaining stages retained."); break; }
+          const before = pins.length;
+          try {
+            const path = join(root, name), entry = info(path);
+            if (!entry || entry.isSymbolicLink() || !entry.isDirectory()) continue;
+            const directoryPin = await admit(path, "dir"), names = readdirSync(path);
+            if (names.length === 0 && modern) stages.push({ directory: directoryPin });
+            else if (names.length === 1 && names[0] === "owner.json") {
+              const ownerPath = join(path, "owner.json"), ownerInfo = info(ownerPath);
+              if (!ownerInfo || ownerInfo.isSymbolicLink() || !ownerInfo.isFile() || ownerInfo.nlink !== 1n) { pins.length = before; continue; }
               const saved = await readOwner(ownerPath);
               if (saved.state !== "dead") { pins.length = before; continue; }
               stages.push({ directory: directoryPin, owner: await admit(ownerPath, "file") });
-            } catch (error) {
-              if ((error as NodeJS.ErrnoException).code) throw error;
-              pins.length = before; continue; // Unknown ownership is retained, never followed or deleted.
-            }
-          } else { pins.length = before; continue; }
-          if (stages.length > 32) throw refused();
+            } else { pins.length = before; continue; }
+          } catch (error) {
+            active(ctx); pins.length = before;
+            const code = (error as NodeJS.ErrnoException).code;
+            if (code && !["EACCES", "EPERM", "EIO", "ENOENT"].includes(code)) throw error;
+            warn(`Lock stage ${name} retained (${code ?? "unrecognized owner"}).`);
+            // Inspection failure never authorizes removal or blocks ordinary work.
+          }
         }
         if (!stages.length) { pins.length = start; return; }
         const targets = stages.flatMap(stage => [stage.directory.path, ...(stage.owner ? [stage.owner.path] : [])]);
         await requireApproval(deps.approval, { sessionId: ctx.sessionId, tool: "app.recover", category: "trust_config", workdir: ctx.workingDir,
           reason: "Remove this app's owned interrupted lock stages. Empty stages have no owner; ensure no other writer is active.",
-          preview: `Remove ${stages.length} owned lock stages for ${id}`, targetPaths: targets, affectedResources: targets }, ctx.signal, true);
+          preview: `Remove owned lock stages for ${id}:\n${stages.map(stage => basename(stage.directory.path)).join("\n")}`, targetPaths: targets, affectedResources: targets }, ctx.signal, true);
         active(ctx); if (!same(future(paths.root), root)) throw refused();
         for (const pin of pins.slice(start)) verify(pin, pin.info?.isFile() ? "file" : "dir");
         for (const stage of stages) {
@@ -154,7 +165,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
       };
       // Recovery runs on the first enabled host operation after restart, before reading
       // a potentially torn current pair. No background scan of the personal state dir.
-      let recoveredIncomplete = false;
+      let recoveredIncomplete = false, recoveryRecycled = false;
       const recover = async () => {
         const directory = future(paths.directory), lock = info(lockPath);
         const temporary: Pin[] = [];
@@ -250,7 +261,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
               const path = join(directory, name); if (info(path)?.isSymbolicLink()) throw refused(); await admit(path, "file");
             }
             active(ctx); for (const pin of pins) verify(pin, pin.info?.isFile() ? "file" : "dir", !pin.info);
-            const result = await trashPaths([directory], ctx.signal); if (!result.ok) throw refused();
+            const result = await trashPaths([directory], ctx.signal); if (!result.ok) throw refused(); recoveryRecycled = true;
           }
           recoveredIncomplete = true;
         }
@@ -266,7 +277,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
       };
       await cleanLockStages();
       await recover();
-      if (recoveredIncomplete && action === "delete") return { id, recycled: true as const };
+      if (recoveredIncomplete && action === "delete") return { id, recycled: recoveryRecycled, ...warnings() };
       const rootPin = await admit(paths.root, "dir", true);
       const directoryPin = await admit(paths.directory, "dir", action === "create");
       if (action === "create" && directoryPin.info) throw refused();
@@ -327,7 +338,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
       const rootIdentity = lstatSync(root, { bigint: true });
       // Publish the directory only after its complete owner record is fsynced.
       // A crash before rename leaves no ownerless active lock.
-      const lockStage = join(root, `.app-lock-stage-${id}-${token}`);
+      const lockStage = join(root, `.app-lock-stage.${id}.${token}`);
       mkdirSync(lockStage, { mode: 0o700 }); const stageIdentity = lstatSync(lockStage, { bigint: true });
       const stagedOwner = join(lockStage, "owner.json"); let stagedOwnerInfo: BigIntStats | undefined;
       try {
@@ -360,7 +371,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
         if (action === "delete") {
           // Existing platform recycler only. Failure/cancellation has no unlink fallback.
           const result = await trashPaths([directory], ctx.signal); if (!result.ok) throw refused();
-          return { id, recycled: true as const };
+          return { id, recycled: true as const, ...warnings() };
         }
         if (!directoryPin.info) { mkdirSync(directory, { mode: 0o700 }); created = lstatSync(directory, { bigint: true }); }
         const dirIdentity = lstatSync(directory, { bigint: true });
@@ -397,7 +408,7 @@ export function createAppWriter(deps: AppWriteDependencies) {
         renameSync(pageStage, pagePath);
         try { renameSync(manifestStage, manifestPath); }
         catch (error) { if (rollback) renameSync(rollback, pagePath); else unlinkSync(pagePath); throw error; }
-        return { id, ...(existingVersion || nextVersion ? { previousVersion: existingVersion ?? token } : {}), untrusted: true as const };
+        return { id, ...(existingVersion || nextVersion ? { previousVersion: existingVersion ?? token } : {}), untrusted: true as const, ...warnings() };
       } finally {
         for (const pin of temporary) removeOwned(pin);
         if (created && info(directory) && identity(lstatSync(directory, { bigint: true }), created) && readdirSync(directory).length === 0) rmdirSync(directory);
@@ -408,7 +419,8 @@ export function createAppWriter(deps: AppWriteDependencies) {
       }
     } catch (error) {
       active(ctx); const code = (error as NodeJS.ErrnoException)?.code;
-      if (typeof code === "string" && /^E[A-Z]+$/.test(code) && code !== "ENOENT") throw error;
+      if (typeof code === "string" && /^E[A-Z]{1,15}$/.test(code) && code !== "ENOENT")
+        throw Object.assign(Error(`App mutation refused. (${code})`), { code });
       throw refused();
     }
   }
