@@ -146,3 +146,12 @@ it("names the corrupt archive and a manual remedy while preserving its exact byt
   renameSync(path(), path() + ".corrupt"); await store.save(JSON.stringify(scenario()), ctx);
   expect(readFileSync(path() + ".corrupt", "utf8")).toBe(corrupt); expect(await store.list(ctx)).toEqual(["ordinary"]);
 });
+it("reports a future archive version as unsupported and preserves all exact bytes", async () => {
+  const store = createScenarioStore(deps); await store.save(JSON.stringify(scenario()), ctx);
+  const future = JSON.stringify({ version: 2, scenarios: [scenario()], futureField: "ordinary" }); writeFileSync(path(), future);
+  for (const action of [() => store.list(ctx), () => store.save(JSON.stringify(scenario()), ctx)]) {
+    await expect(action()).rejects.toThrow(/version.*unsupported/i);
+    expect(readFileSync(path(), "utf8")).toBe(future);
+  }
+  writeFileSync(path(), JSON.stringify({ version: 1, scenarios: [scenario()] })); expect(await store.list(ctx)).toEqual(["ordinary"]);
+});
