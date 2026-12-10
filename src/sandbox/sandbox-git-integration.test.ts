@@ -1,3 +1,4 @@
+import { nativeFixturePassed } from "./sandbox-native-test-result.js";
 import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,6 +27,7 @@ function nativeCase(name: string, body: () => Promise<void>) {
       timeoutMs: 60000, maxOutputBytes: 2 * 1024 * 1024 });
     expect(result.timedOut, result.stderr).toBe(false);
     expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+    expect(nativeFixturePassed(result.stdout), result.stdout + result.stderr).toBe(true);
   // Cold inventory plus several attested Git/Fusion launches exceeded 15 s on
   // root/arm CI. The child has 45 s; its process has 60 s including worker setup
   // and teardown, and the parent has 75 s so command cleanup always runs first.

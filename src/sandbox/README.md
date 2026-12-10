@@ -119,3 +119,5 @@ retain the lease. Native macOS census and Seatbelt evidence are not run on this 
 
 Only `readPrivateCacheUsageAsync` is exported. Its synchronous Linux /proc helper
 is private; Darwin has no synchronous census API.
+
+Startup cache recovery uses a contained asynchronous sweep; each external process census is limited to 5 seconds and 16 MiB of captured output. A failed, oversized or incomplete census retains the cache rather than authorizing cleanup.
