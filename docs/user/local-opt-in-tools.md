@@ -3,7 +3,7 @@
 Status: current
 Owner: docs/user/
 
-This guide describes merged `main` at `2269cbfc5b`, checked on 10 December 2026.
+This guide describes merged `main` at `a7252b93a7`, checked on 10 December 2026.
 An open pull request does not enable a feature. Host APIs below require an embedding
 application to supply its live approval, scope, cancellation and ownership dependencies.
 
@@ -12,8 +12,8 @@ application to supply its live approval, scope, cancellation and ownership depen
 | Read-only LSP tool, `os.code.lsp` | Set `tools.lsp.enabled` to `true`; default `false`. Restart the runtime to rebuild its registration/catalog. | Every isolated server launch asks for explicit one-shot `trust_config` consent to the resolved binary and project. The isolated lifecycle currently runs only on Linux with Bubblewrap; Windows/macOS refuse it. |
 | Linux accessibility element adapter | Host code calls `createLinuxScreenAdapter({enabled:true, ...})`; omitted/false stays inert. There is no `config.json` key or model tool for it. | Linux AT-SPI/GI, a session accessibility bus and a host-selected window/process identity are required. Every snapshot asks human one-shot `screen_capture` consent at every approval level. Windows/macOS return unsupported. No input or screenshot is produced. |
 | Scenario browser replay | Host code constructs `createScenarioReplay` with the required live dependencies and explicitly calls `run`. There is no runtime switch, catalog entry or UI. | The scenario needs content-specific human trust. Every browser action keeps its existing scope, egress and approval checks. Agent-owned Chromium only; Windows/Linux browser execution has been measured, native macOS evidence is missing. Screen steps are unavailable on this main revision. |
-| Local app list/read and mutations | Only `createAppReader`/`createAppWriter` host APIs are present. There is no `tools.app.enabled` key, `app.*` model catalog or app opening UI. | Reads need live read/input checks; mutations use the filesystem approval funnel, and uncertain recovery asks human one-shot `trust_config`. Storage contracts cover Windows/Linux native aliases; this does not certify rendering on either platform. |
-| App renderer | Only the inert render policy is merged. There is no executable renderer to enable on main. | Opening/executing an app is unavailable. An approved storage write does not authorize HTML/JavaScript execution or network access. |
+| Local app list/read and mutations | Only `createAppReader`/`createAppWriter` host APIs are present. There is no `tools.apps.enabled` key, `app.*` model catalog or app opening UI. | Reads need live read/input checks; mutations use the filesystem approval funnel, and uncertain recovery asks human one-shot `trust_config`. Storage contracts cover Windows/Linux native aliases; this does not certify rendering on either platform. |
+| App renderer | The host-only `openAppRenderer` API is merged; there is no app opening UI or catalog option on this main revision. | Linux only: native Chromium inside verified Bubblewrap network isolation, CDP pipe, restrictive CSP, no runtime bridge. Windows/macOS and unverifiable isolation refuse. A storage approval does not authorize execution; the embedding host must supply explicit opening consent. |
 
 For example, the persisted LSP choice is:
 
