@@ -50,6 +50,12 @@ export class BrowserRequestGuard {
     try { return !binding.policy.localPages || binding.policy.localPages(url, binding.reader) !== null; }
     catch { return true; }
   }
+  private noteRefusal(page: Page, url: string, mainDocument: boolean): void {
+    if (mainDocument) this.refusals.set(page, localFileOfUrl(url) !== null ? "file" : "domain");
+  }
+  private isMainRequest(request: Request, page: Page): boolean {
+    try { return request.frame() === page.mainFrame(); } catch { return false; }
+  }
   private pageOf(request: Request): Page | undefined { try { return request.frame().page(); } catch { return undefined; } }
   async install(context: BrowserContext): Promise<void> {
     if (!this.latest) return;
@@ -66,7 +72,7 @@ export class BrowserRequestGuard {
             refused ||= this.localRefused(page, url, binding);
           }
           if (refused) {
-            if (page && request.isNavigationRequest()) this.refusals.set(page, localFileOfUrl(url) !== null ? "file" : "domain");
+            if (page && request.isNavigationRequest()) this.noteRefusal(page, url, this.isMainRequest(request, page));
             await route.abort("blockedbyclient");
           } else await route.fallback();
         });
@@ -90,11 +96,12 @@ export class BrowserRequestGuard {
     if (!session) {
       session = (async () => {
         const cdp = await page.context().newCDPSession(page);
+        const { frameTree } = await cdp.send("Page.getFrameTree");
+        const mainFrameId = frameTree.frame.id;
         cdp.on("Fetch.requestPaused", event => {
           const current = this.bindings.get(page), url = event.request.url;
-          const file = localFileOfUrl(url) !== null;
           const refused = this.blocked(url, current) || this.localRefused(page, url, current);
-          if (refused && event.resourceType === "Document") this.refusals.set(page, file ? "file" : "domain");
+          if (refused && event.resourceType === "Document") this.noteRefusal(page, url, event.frameId === mainFrameId);
           void cdp.send(refused ? "Fetch.failRequest" : "Fetch.continueRequest", {
             requestId: event.requestId, ...(refused ? { errorReason: "BlockedByClient" } : {}),
           }).catch(() => undefined);

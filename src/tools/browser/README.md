@@ -290,3 +290,8 @@ spies. Unit seams separately verify context.route, page ownership, independent
 session roots and the unchanged path before any policy is installed. No tool
 schema, description, prompt prefix, replay cookie partition or default-off runtime
 registration changes.
+Blocked child frames do not poison the allowed top document's readable snapshot;
+the pending navigation error is recorded only for the main frame. Request guards
+abort the child before HTTP content is sent, but they are not a system network
+sandbox: a native Windows child-frame probe observed one TCP connection with zero
+HTTP requests. Only the renderer has the separate closed network namespace.

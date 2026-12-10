@@ -35,7 +35,7 @@ it("leaves personal pages and their unattributed requests untouched", async () =
 });
 it("keeps each page's read scope when another session becomes active", async () => {
   let handler!: (route: Route) => Promise<void>;
-  const cdp = { on: vi.fn(), send: vi.fn(async () => ({})) };
+  const cdp = { on: vi.fn(), send: vi.fn(async (method: string) => method === "Page.getFrameTree" ? { frameTree: { frame: { id: "main" } } } : {}) };
   const context = { route: async (_pattern: string, run: typeof handler) => { handler = run; }, on: vi.fn(), routeWebSocket: vi.fn(async () => {}), pages: () => [], newCDPSession: async () => cdp };
   const page = () => ({ opener: async () => null, context: () => context, routeWebSocket: vi.fn(async () => {}) }) as unknown as Page;
   const a = page(), b = page(), guard = new BrowserRequestGuard(() => true);

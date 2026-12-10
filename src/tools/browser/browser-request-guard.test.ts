@@ -1,3 +1,5 @@
+// This ambient value is used only inside callbacks serialized into the browser.
+declare const document: any;
 import { createHash } from "node:crypto";
 import type { Duplex } from "node:stream";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -20,14 +22,16 @@ let allowed: Server, spy: Server, allowedUrl: string, blockedUrl: string, connec
 const contexts: BrowserContext[] = [];
 const upgraded = new Set<Duplex>();
 let peerErrors: string[] = [];
+let observeChildFrameSpy = false;
+let spyBytes = 0;
 beforeEach(async () => {
   root = mkdtempSync(join(process.cwd(), "browser request unicode \u00e0 ")); work = join(root, "nested project"); mkdirSync(work);
   inside = join(work, "ordinary.html"); outside = join(root, "outside.html");
   writeFileSync(outside, "<p>inert-outside-sentinel</p><script>console.log('inert-outside-loaded')</script>");
   writeFileSync(inside, `<p>ordinary</p><a href="${pathToFileURL(outside)}">Outside</a><a href="inside-next.html">Next</a>`);
   writeFileSync(join(work, "inside-next.html"), "<p>ordinary next</p>");
-  connections = 0; requests = 0; requireZeroSpy = false; peerErrors = [];
-  spy = createServer((_q, response) => { requests++; response.end("inert blocked page"); }); spy.on("connection", () => { connections++; });
+  connections = 0; requests = 0; requireZeroSpy = false; peerErrors = []; observeChildFrameSpy = false; spyBytes = 0;
+  spy = createServer((_q, response) => { requests++; response.end("inert blocked page"); }); spy.on("connection", socket => { connections++; socket.on("data", bytes => { spyBytes += bytes.length; }); });
   await new Promise<void>(resolve => spy.listen(0, "127.0.0.1", resolve));
   blockedUrl = `http://localhost:${(spy.address() as { port: number }).port}/`;
   allowed = createServer((request, response) => {
@@ -55,13 +59,18 @@ beforeEach(async () => {
     launchChrome: async () => "http://127.0.0.1:1/inert-fixture", connectOverCdp: async () => browser });
 });
 afterEach(async () => {
-  await backend?.shutdown(); await browser?.close(); contexts.length = 0;
+  const owned = backend, running = browser, fixture = root;
+  await owned?.shutdown(); await running?.close(); contexts.length = 0;
   for (const socket of upgraded) socket.destroy(); upgraded.clear();
   for (const server of [allowed, spy]) if (server) { server.closeAllConnections(); await new Promise<void>(resolve => server.close(() => resolve())); }
-  if (dirname(root) !== process.cwd()) throw Error("Fixture cleanup target escaped the checkout.");
-  await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  if (dirname(fixture) !== process.cwd()) throw Error("Fixture cleanup target escaped the checkout.");
+  await rm(fixture, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   vi.restoreAllMocks();
   expect(peerErrors.every(code => code === "ECONNRESET" || code === "EPIPE")).toBe(true);
+  if (observeChildFrameSpy) {
+    expect(requests).toBe(0); expect(spyBytes).toBe(0);
+    console.info(JSON.stringify({ proof: "executed", phase: "blocked child frame after browser shutdown", connections, requests, bytes: spyBytes }));
+  }
   if (requireZeroSpy) {
     expect({ connections, requests }).toEqual({ connections: 0, requests: 0 });
     console.info(JSON.stringify({ proof: "executed", phase: "after browser shutdown", connections, requests }));
@@ -76,7 +85,7 @@ async function setup(kind: "agent" | "replay", initial: string) {
   const registry = new ToolRegistry(); for (const tool of buildBrowserTools(target, dangerous, policy)) registry.register(tool);
   const result = await registry.invoke("browser.navigate", { url: initial }, context);
   expect(result.status).toBe("ok");
-  const owned = kind === "replay" ? browser.contexts().find(candidate => candidate !== contexts[0])! : contexts[0]!;
+  const owned = kind === "replay" ? browser.contexts().filter(candidate => candidate !== contexts[0]).at(-1)! : contexts[0]!;
   const page = owned.pages().at(-1)!;
   return { target, page, owned, registry, context };
 }
@@ -196,3 +205,26 @@ for (const kind of ["agent", "replay"] as const) it(`${kind}: guards a popup Web
   expect(await popup.locator("p").innerText()).toBe("ordinary popup");
   expect({ connections, requests }).toEqual({ connections: 0, requests: 0 });
 }, 15000);
+
+for (const kind of ["agent", "replay"] as const) it(`${kind}: keeps an allowed parent readable after refusing a child frame`, async () => {
+  for (const local of [false, true]) {
+    const { target, page, owned } = await setup(kind, local ? pathToFileURL(inside).href : allowedUrl);
+    observeChildFrameSpy = true;
+    const loaded: string[] = []; owned.on("console", message => loaded.push(message.text()));
+    await page.evaluate(value => new Promise<void>(resolve => { const frame = document.createElement("iframe"); frame.onload = () => resolve(); frame.onerror = () => resolve(); frame.src = value; document.body.append(frame); }), local ? pathToFileURL(outside).href : blockedUrl);
+    expect(await page.locator("p").innerText()).toBe("ordinary");
+    const snapshot = await target.snapshot({ full: true });
+    expect(snapshot.text).toContain("ordinary"); expect(snapshot.text).not.toContain("inert-outside-sentinel");
+    expect(loaded).not.toContain("inert-outside-loaded");
+  }
+}, 20000);
+for (const kind of ["agent", "replay"] as const) it(`${kind}: refuses a file popup even when page-specific CDP setup is delayed`, async () => {
+  const { page, owned } = await setup(kind, pathToFileURL(inside).href);
+  const connect = owned.newCDPSession.bind(owned);
+  vi.spyOn(owned, "newCDPSession").mockImplementation(async target => { if (target !== page) await new Promise(resolve => setTimeout(resolve, 500)); return connect(target); });
+  const loaded: string[] = []; owned.on("console", message => loaded.push(message.text()));
+  const [popup] = await Promise.all([owned.waitForEvent("page"), page.evaluate(value => (globalThis as any).open(value), pathToFileURL(outside).href)]);
+  await popup.waitForLoadState("load").catch(() => undefined); await popup.waitForTimeout(750);
+  expect(loaded).not.toContain("inert-outside-loaded");
+  expect(await popup.locator("body").innerText()).not.toContain("inert-outside-sentinel");
+}, 20000);
