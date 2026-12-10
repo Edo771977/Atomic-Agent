@@ -97,7 +97,9 @@ function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b), middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }
-async function sampleStepCost(run: (side: CostSide) => Promise<number>) {
+async function sampleStepCost(run: (side: CostSide) => Promise<number>, warmup = false) {
+  // Fixed balanced warmup is discarded; sampling never retries until it passes.
+  if (warmup) for (const side of ["main", "branch", "branch", "main"] as const) await run(side);
   const pairs: CostPair[] = [];
   async function pair(index: number, batch: boolean) {
     const values: CostPair = { main: 0, branch: 0 };
@@ -259,7 +261,7 @@ describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: 
           firstReference = false;
         }
         return elapsed;
-      });
+      }, bytes === 65_536);
       console.info("main-relative-step-budget", JSON.stringify({ bytes, path, label,
         mainMs: sampled.mainMs, branchMs: sampled.branchMs, ratio: sampled.ratio,
         pairRatios: sampled.pairs.map(p => p.branch / p.main), samples: sampled.pairs.length }));
@@ -268,4 +270,16 @@ describe.skipIf(process.env.ATOMIC_AGENT_W102_COST_GATE !== "1")("sixth review: 
   // Three paired five-minute observations can exceed the old per-case 30 minutes.
   // The transport job retains its existing hard 60-minute ceiling.
   }, 3_600_000);
+});
+it("warms both 64 KiB executors in balanced order before retaining cost samples", async () => {
+  const calls: CostSide[] = [];
+  const run = async (side: CostSide) => { calls.push(side); return calls.length <= 4 ? side === "main" ? 1000000 : 1000000000 : 1000; };
+  const result = await sampleStepCost(run, true);
+  expect(result.ratio).toBe(1); expect(result.pairs).toHaveLength(5);
+  expect(calls.slice(0, 4)).toEqual(["main", "branch", "branch", "main"]);
+  expect(calls).toHaveLength(14);
+});
+it("retains a real 30 percent slowdown after the discarded balanced warmup", async () => {
+  const result = await sampleStepCost(async side => side === "main" ? 1000 : 1300, true);
+  expect(result.ratio).toBeGreaterThan(1.2); expect(result.pairs).toHaveLength(5);
 });
