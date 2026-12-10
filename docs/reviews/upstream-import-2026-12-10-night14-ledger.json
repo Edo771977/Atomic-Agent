@@ -2,7 +2,7 @@
   "metadata": {
     "actualDateRome": "2026-12-10",
     "requestedReportFilename": "upstream-import-2026-12-18.md",
-    "snapshotUtc": "2026-12-10T20:25:23.279625+00:00",
+    "snapshotUtc": "2026-12-10T21:18:12.818395+00:00",
     "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
     "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
     "newSourceCommits": 0,
@@ -41,7 +41,34 @@
       558
     ],
     "mergedByThisChat": false,
-    "evidence": "docs/reviews/upstream-import-2026-12-10-night14-evidence.json"
+    "evidence": "docs/reviews/upstream-import-2026-12-10-night14-evidence.json",
+    "openMeasuredLimits": {
+      "browserIframeTcp": {
+        "windows": {
+          "proof": "executed",
+          "repetitions": 20,
+          "observations": 40,
+          "tcp": 40,
+          "http": 0,
+          "bytes": 0,
+          "minTcpPerObservation": 1,
+          "maxTcpPerObservation": 1,
+          "processAttribution": null
+        },
+        "linux": {
+          "proof": "executed",
+          "repetitions": 20,
+          "observations": 40,
+          "tcp": 40,
+          "http": 0,
+          "bytes": 0,
+          "minTcpPerObservation": 1,
+          "maxTcpPerObservation": 1,
+          "processAttribution": null
+        }
+      },
+      "macOS1827": "not executed"
+    }
   },
   "updates": [
     {
@@ -67,7 +94,7 @@
           555,
           557
         ],
-        "remaining": "Passi screen nel replay, recorder e UI; guard globali browser proposti #555"
+        "remaining": "Passi screen nel replay, recorder e UI; guard globali browser proposti #555; guard richieste #555 non attesta zero TCP negli iframe, limite misurato e documentato"
       }
     },
     {

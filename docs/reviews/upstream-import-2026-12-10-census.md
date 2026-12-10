@@ -427,7 +427,7 @@ Attività reale 10 dicembre 2026. Main `2269cbfc`; upstream `898d119c` invariato
 | #1827 senza MCP | implementazione completa | prova nativa macOS non eseguita |
 | #1905 | completa con limite #549 documentato | #556 restringe le letture Linux di entrambi i client; revisione/unione pendenti, limite legacy sulle altre piattaforme |
 | #2047 | sw1-sw3 e sola policy renderer | #554 renderer Linux isolato, #558 recupero app; sw5 catalogo/UI non avviata e renderer non esposto |
-| #1680 + #1691 | contratti, adapter Linux inerte con limiti, store/versione futura, replay #543 | #555 guard globali, #557 regressione UA; restano replay screen, altri backend e recorder/UI |
+| #1680 + #1691 | contratti, adapter Linux inerte con limiti, store/versione futura, replay #543 | #555 guard richieste con limite TCP iframe documentato, #557 regressione UA; restano replay screen, altri backend e recorder/UI |
 | #1855 / #1867 | rinviate | consenso persona congelato e nessuna riapertura |
 
 Dettagli, tipo delle prove, conteggi degli spia e CI effettiva nel [rapporto richiesto](upstream-import-2026-12-18.md) e nel [ledger con eredità esplicita](upstream-import-2026-12-10-night14-ledger.json).
