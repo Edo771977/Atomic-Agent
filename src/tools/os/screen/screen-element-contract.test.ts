@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { parseScreenElementSnapshot, SCREEN_ELEMENTS_CAPABILITY } from "./screen-element-contract.js";
 const owner = { sessionId: "local-session", appId: "local.editor", generation: "window:1" };
 const element = { path: [0, 1], role: "AXButton", name: "Salva città", x: -100, y: 2, width: 40, height: 20, actions: ["AXPress"], enabled: true };
@@ -50,4 +50,27 @@ it.each(["sk-proj-" + "Aa7b2cD9".repeat(14), "Bearer " + "a7B2c9D1".repeat(14), 
 it("keeps ordinary long text with slashes, packages and URLs instead of treating it as a secret", () => {
   const value = "ordinary a/b // 1/2 react/jsx-runtime https://example.test ".repeat(4);
   expect(parse({ ...snapshot, elements: [{ ...element, role: "textbox", value }] })!.elements[0]!.value).toBe(value.slice(0, 77) + "...");
+});
+
+it.each(["sk-proj-" + "Aa7b2cD9".repeat(10), "Bearer " + "a7B2c9D1".repeat(10)])("masks a secret in the full name and preserves an ordinary name", name => {
+  const result = parse({ ...snapshot, elements: [{ ...element, name }] });
+  expect(result).not.toBeNull(); expect(result!.elements[0]!.name).not.toContain(name); expect(result!.elements[0]!.name).toContain("redacted");
+  expect(parse(snapshot)!.elements[0]!.name).toBe(element.name);
+});
+it("uses the agent environment secrets for both names and values", () => {
+  const token = "InertAgentCredential9m"; vi.stubEnv("OPENAI_API_KEY", token);
+  try {
+    const result = parse({ ...snapshot, elements: [{ ...element, name: token, value: token }] });
+    expect(JSON.stringify(result)).not.toContain(token); expect(result!.elements[0]).not.toHaveProperty("value");
+  } finally { vi.unstubAllEnvs(); }
+});
+it.each(['a/b', '//', '1/2', 'react/jsx-runtime', 'https://', 'ordinary "C:/cut', 'x'.repeat(119) + '"'])("keeps ordinary name text %s", name => {
+  expect(parse({ ...snapshot, elements: [{ ...element, name }] })!.elements[0]!.name).toBe(name);
+});
+
+it("keeps marker expansion bounded without cutting a quoted name", () => {
+  const token = "Aa7b2cD9Ef3g4Hj5"; vi.stubEnv("OPENAI_API_KEY", token);
+  try { const name = Array(7).fill(token).join(" ");
+    expect(parse({ ...snapshot, elements: [{ ...element, name }] })!.elements[0]!.name).toBe("[redacted:screen-name]");
+  } finally { vi.unstubAllEnvs(); }
 });

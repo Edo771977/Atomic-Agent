@@ -28,7 +28,7 @@ const ALL_ENABLED: ToolGateSourceConfig = {
   tasks: { enabled: true, agentToolsEnabled: true, sessionToolsEnabled: true },
   mcp: { servers: [{}] },
   llm: { runMode: { mode: "fusion" } },
-  tools: { screen: { enabled: true, point: true } },
+  tools: { screen: { enabled: true, point: true }, lsp: { enabled: true } },
 };
 
 /** The env the GitHub gate reads; a token means `github.*` is listed. */
@@ -207,4 +207,9 @@ describe("renderToolsSearch", () => {
     expect(out).toContain("turned off in your config");
     expect(out).toContain("browser.navigate");
   });
+});
+
+it("lists LSP only after its explicit configuration gate", () => {
+  expect(effectiveToolDescriptors({ ...ALL_ENABLED, tools: { lsp: { enabled: false } } }, {}, "linux").some(d => d.name === "os.code.lsp")).toBe(false);
+  expect(effectiveToolDescriptors({ ...ALL_ENABLED, tools: { lsp: { enabled: true } } }, {}, "linux").some(d => d.name === "os.code.lsp")).toBe(true);
 });

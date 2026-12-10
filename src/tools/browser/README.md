@@ -164,6 +164,12 @@ Read [tool instructions](../AGENTS.md) and the adjacent tests before changing th
 A navigation outside the configured allowed domains can require both site approval and URL approval. Each decision retains its own grant scope.
 
 
+A corrupt scenario archive blocks writes and reports the exact store file plus a
+manual rename-to-backup remedy. The host/person must explicitly approve that move
+and choose an unused backup path. The store never deletes, overwrites or moves the
+corrupt bytes automatically. A fresh archive is created only after the person has
+moved the prior file aside; an intact archive is never treated as disposable.
+
 ## Inert canonical scenario store (sw3)
 
 [scenario-store.ts](scenario-store.ts) is a host-only API, with no registration,

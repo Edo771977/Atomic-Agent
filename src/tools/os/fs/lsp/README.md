@@ -21,15 +21,72 @@ The inert [read dispatcher](lsp-read-dispatch.ts) accepts definition, references
 
 Admission precedes source synchronization and checks both read scope and protected inputs again after host awaits. Existing protected inputs also compare device/inode identity, so another hard-link name does not authorize their contents. Missing protected entries retain their future canonical path. Source reads use a bounded regular-file descriptor bound to both admission snapshots; changing the file between canonicalization, approval and open refuses before synchronization. Each returned location and symbol is independently admitted against live scope and input protection; refused targets and their labels are omitted entirely. A nonlocal file URL host refuses before native canonicalization, avoiding an SMB probe on Windows.
 
-Hover first requests definition locations. Missing, unsupported, invalid, mixed or out-of-scope definitions return a null hover, including for built-ins and keywords whose provenance cannot be admitted; unsupported definition does not become a request error. The definition locations are checked again after the hover response. Text masking recognizes anchored absolute, dot-relative, home-relative and local file-URI tokens only when their targets exist; file-like single-slash URI paths follow the same existence rule. It replaces only a refused token with `[path]`, retaining surrounding prose and ordinary symbol names. Missing paths, package specifiers, fractions, code comments and HTTP(S) URLs remain ordinary text. Quoted paths can contain spaces; bare paths use their longest existing prefix. Remote file hosts/UNC are masked without a native lookup. Scoped paths retain canonical spelling. A protected directory inventory conservatively refuses source files with multiple hard links before sync or request, since metadata cannot locate every other link. Unknown response fields are never forwarded. No rename, code action, format, server-side write request or project write is exposed.
+Hover first requests definition locations. Missing, unsupported, invalid, mixed or out-of-scope definitions return a null hover, including for built-ins and keywords whose provenance cannot be admitted; unsupported definition does not become a request error. The definition locations are checked again after the hover response. Text masking recognizes anchored absolute, dot-relative, home-relative and local file-URI tokens only when their targets exist; file-like single-slash URI paths follow the same existence rule. It replaces only a refused token with `[path]`, retaining surrounding prose and ordinary symbol names. Missing paths, package specifiers, fractions, code comments and HTTP(S) URLs remain ordinary text. Quoted paths can contain spaces; bare paths use their longest existing prefix. Remote file hosts/UNC are masked without a native lookup. Scoped paths retain canonical spelling. For a hard-linked source within admitted native roots, a protected directory inventory is checked for its full-width inode identity using a bounded per-call no-symlink traversal (65536 entries total per call, depth 16). Protected aliases, changed/unknown metadata, exhausted bounds still refuse; ordinary pnpm workspace/store links can pass. No general or persistent file index is built. Unknown response fields are never forwarded. No rename, code action, format, server-side write request or project write is exposed.
 
 The source cap is 2 MiB; only 2000 symbol/location entries and depth 3 are inspected. A malicious authorized server can still invent URI-less prose or lie about definition provenance; semantic truth is not established by this dispatcher. Canonical path/descriptor checks do not isolate an OS account already compromised. Dispatch tests use an inert transport and native Windows paths. The owner-death regression launches real Linux processes as a non-root user and kills the agent owner with SIGKILL. It proves runner/server lifetime, not Bubblewrap mount or network isolation; the Docker host's namespace denial remains a separate native limitation.
 Missing protected-file entries resolve through their nearest native existing parent, so an optional protected file that has not been created does not refuse ordinary reads. Permission or indeterminate metadata failures still refuse.
 
 ## Bounded output and cancellation (slice 3)
 
-The complete JSON answer stays within 64 KiB of UTF-8, including structure and the optional `truncated` flag. At most 100 hover fragments and 2000 diagnostic/symbol/location entries are inspected. Fields exceeding 32768 characters are omitted whole; the host masks complete retained fields before they enter the output budget. Unknown diagnostic data, related information and server fields are not forwarded. Diagnostics share hover/symbol token masking: existing refused path tokens become `[path]` without discarding the surrounding message. Missing paths, package specifiers, fractions, code comments and HTTP(S) URLs stay unchanged. Paths with spaces use the same quoted boundaries or longest existing prefix as hover. Host secret masking and complete-answer budgets still apply.
+The complete JSON answer stays within 64 KiB of UTF-8, including structure and the optional `truncated` flag. At most 100 hover fragments and 2000 diagnostic/symbol/location entries are inspected. Fields exceeding 32768 characters retain a masked bounded prefix and a [truncated] marker; the host masks complete retained fields before they enter the output budget. Unknown diagnostic data, related information and server fields are not forwarded. Diagnostics share hover/symbol token masking: existing refused path tokens become `[path]` without discarding the surrounding message. Missing paths, package specifiers, fractions, code comments and HTTP(S) URLs stay unchanged. Paths with spaces use the same quoted boundaries or longest existing prefix as hover. Host secret masking and complete-answer budgets still apply.
 
 Pull diagnostics use `textDocument/diagnostic` and require server support; no new notification cache, consumer or tool registration is installed. The existing JSON-RPC frame ceiling remains 32 MiB. The dispatcher settles cancellation immediately even when an embedder ignores its signal; a transport backed by the JSON-RPC connection sends `$/cancelRequest` for that exact ID. Late responses are discarded, pending timers/abort listeners are removed on every settlement, and the connection remains usable. Each dispatcher request has an independent 20-second ceiling. Startup/OS cancellation remains owned by the lifecycle; registration/schema/worker policy remain slice 4.
 
-Text lookup recognizes file URIs after non-word delimiters, including URI-bearing Markdown and nested prefixes. Non-web scheme:// tokens are masked without filesystem/network lookup; ordinary HTTP(S) prose remains unchanged. ENAMETOOLONG is a missing candidate, so shorter endings are still tried. An open parenthesis before a token retains its closing Markdown delimiter. Per field, text lookup inspects at most 64 candidate endings and 64 stat calls; one response shares at most 512 of each across hover fragments and symbol names (and diagnostics in slice 3). Candidates are at most 4096 UTF-8 bytes. Exceeding any limit replaces the whole field with `[path]`, never exposing unchecked text. These text-probe budgets do not replace the mandatory host scope/input checks.
+Text lookup recognizes file URIs after non-word delimiters, including URI-bearing Markdown and nested prefixes. Non-web scheme:// tokens are masked without filesystem/network lookup; ordinary HTTP(S) prose remains unchanged. ENAMETOOLONG is a missing candidate, so shorter endings are still tried. An open parenthesis before a token retains its closing Markdown delimiter. Per field, text lookup inspects at most 64 candidate endings and 64 stat calls; one response shares at most 512 of each across hover fragments and symbol names (and diagnostics in slice 3). Candidates are at most 4096 UTF-8 bytes. Exceeding a text-probe limit truncates at the unchecked token with `[truncated]`, preserving already checked surrounding prose without exposing an unchecked path. These text-probe budgets do not replace the mandatory host scope/input checks.
+
+## Catalog and worker policy (slice 4)
+
+`os.code.lsp` is a rare, closed-schema tool, registered and offered only with
+`tools.lsp.enabled`. It is approval-gated and runs alone: every call owns an
+isolated lifecycle with a fresh explicit binary decision, closes it on completion
+or cancellation, and never uses the legacy after-edit launcher. Fusion workers
+and runtime-origin continuations cannot discover or dispatch it; a headless
+allowlist can only narrow availability. Only the installed TypeScript and Python
+servers are selected; no binary, network opt-in or server command is a tool argument.
+The whole project must lie inside a permitted root and contain no protected input
+or constrained folder; host admission is repeated after consent before spawn.
+Unsupported definition/hover capabilities return null at the transport, with empty
+definition hits or a null hover at the read boundary. Output uses the existing
+`lsp-safe-text.ts` path masker. New descriptor/schema and compact bytes are deliberately
+pinned in `src/prompt/lsp-prefix-parity.test.ts`; historical shell parity is unchanged.
+
+
+Runtime continuations keep the identical session catalog/prefix; only their LSP
+grammar, native schema and dispatch admission narrow. With LSP disabled no filter
+is composed, preserving parent identity, prompt-only marks and batch trim. A
+composed prompt-only parent keeps its mark; LSP alone still narrows grammar.
+Interactive TUI submissions retain ordinary admission even when reviewed input
+is recorded as runtime-origin; this tag does not reset approval refusals. Headless
+allowlists require exact `os.code.lsp`; `os.*` / `os.code.*` do not opt in.
+Unterminated quoted absolute path tails are masked without native lookup.
+
+The hard-link check attests the canonical target within current read roots and
+absence from the protected inventory, not membership of a pnpm store. Protected
+directory inode sets are cached only for one dispatch; each use rechecks directory
+identity/timestamps, and any change refuses. Unterminated quoted absolute paths,
+including a closing quote lost at truncation, are masked before returning text.
+
+
+The private inode inventory budget is 65536 entries total across roots per call
+(16 times the original cap), retaining depth 16 and per-call reuse. Prompt caches
+are still protected: their name is never an exclusion. Nested symlinks are skipped
+without traversal because their inode is not an alias of a regular source; an
+explicitly named protected symlink remains canonicalized and refused. Physical
+protected hard links and changed directory metadata remain refused. The larger
+finite cap permits common multi-thousand-entry caches without a persistent index.
+
+
+Quoted path tokens use the same longest-existing-prefix candidates as bare tokens,
+including line/column and prose suffixes. Delimiters do not split drive or URI
+scheme prefixes. Missing/common quoted prose stays unchanged. Runtime restriction
+tracks the startup catalog descriptor rather than live config, so reloading the
+setting off cannot authorize a runtime call to a still registered LSP tool.
+
+
+When a monorepo Git root lies outside all permitted read roots, the host uses
+the nearest ancestor of the admitted source with a regular `tsconfig.json` or
+`package.json`, staying entirely inside a canonical read root. Markers resolving
+outside that project do not admit it. No marker means refusal; scope is never
+expanded to the outer Git root. The same selection runs after host consent.
+An already permitted Git root retains its existing behavior. This changes no
+descriptor, grammar, default-off catalog or server isolation backend.

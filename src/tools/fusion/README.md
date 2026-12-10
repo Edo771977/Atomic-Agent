@@ -271,3 +271,5 @@ Recursive delegation is refused using the calling live session’s worker depth,
 
 
 Headless tool selections (#2001 wave 1) follow both legacy and role-routed fan-outs into every worker attempt. Parent, worker policy and profile filters intersect, including escalation replacement turns. A parent selection cannot restore a tool excluded by worker policy or profile. Ordinary approval and B1 enforcement remain independent. A task compiles this intersection once and reuses the same function for its first turn, self-check grace and replacement; with neither profile nor parent restriction, the existing worker filter is returned unchanged.
+
+LSP navigation is excluded from workers: its isolated server requires an explicit operator binary decision. Runtime-origin continuations also cannot dispatch or discover `os.code.lsp`.

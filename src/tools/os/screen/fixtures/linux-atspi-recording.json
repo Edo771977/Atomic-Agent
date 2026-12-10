@@ -1,0 +1,102 @@
+{
+  "source": "Own minimal GTK3 app in an isolated Xvfb and D-Bus test session; no user desktop",
+  "payload": {
+    "snapshot": {
+      "version": 1,
+      "sessionId": "fixture",
+      "appId": "fixture.editor",
+      "generation": "window:1",
+      "elements": [
+        {
+          "path": [],
+          "role": "frame",
+          "name": "Atomic inert fixture editor",
+          "x": 0,
+          "y": 0,
+          "width": 380,
+          "height": 200,
+          "actions": [],
+          "enabled": true,
+          "sensitive": false
+        },
+        {
+          "path": [
+            0
+          ],
+          "role": "filler",
+          "name": "",
+          "x": 0,
+          "y": 0,
+          "width": 380,
+          "height": 200,
+          "actions": [],
+          "enabled": true,
+          "sensitive": false
+        },
+        {
+          "path": [
+            0,
+            0
+          ],
+          "role": "text",
+          "name": "Ordinary city",
+          "x": 0,
+          "y": 0,
+          "width": 380,
+          "height": 44,
+          "actions": [],
+          "enabled": true,
+          "sensitive": false,
+          "value": "a/b // 1/2 react/jsx-runtime https://example.test "
+        },
+        {
+          "path": [
+            0,
+            1
+          ],
+          "role": "password text",
+          "name": "Password",
+          "x": 0,
+          "y": 52,
+          "width": 380,
+          "height": 44,
+          "actions": [],
+          "enabled": true,
+          "sensitive": true
+        },
+        {
+          "path": [
+            0,
+            2
+          ],
+          "role": "text",
+          "name": "InertAgentCredential9m",
+          "x": 0,
+          "y": 104,
+          "width": 380,
+          "height": 44,
+          "actions": [],
+          "enabled": true,
+          "sensitive": false,
+          "value": "InertAgentCredential9m"
+        },
+        {
+          "path": [
+            0,
+            3
+          ],
+          "role": "push button",
+          "name": "Salva città",
+          "x": 0,
+          "y": 156,
+          "width": 380,
+          "height": 44,
+          "actions": [],
+          "enabled": true,
+          "sensitive": false
+        }
+      ]
+    },
+    "truncated": false
+  }
+}

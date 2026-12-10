@@ -35,6 +35,7 @@ describe("worker tool policy", () => {
         "memory.notes.store",
         "memory.profile.remove",
         "memory.profile.set",
+        "os.code.lsp",
         "os.screen.capture",
         "os.screen.click",
         "os.screen.key",

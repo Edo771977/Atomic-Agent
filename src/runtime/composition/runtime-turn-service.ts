@@ -1084,6 +1084,7 @@ export function createRuntimeTurnService(
           // `origin: "fusion"` and gets no block (its reply goes to the
           // orchestrator, not to a person).
           ...(answerChannel !== undefined ? { answerChannel } : {}),
+          ...(runOptions.origin === "tui" && runOptions.interactive ? { lspHumanInput: true as const } : {}),
           ...buildLoopTurnBudget({
             ...runOptions,
             ...(toolFilter !== undefined ? { toolFilter } : {}),

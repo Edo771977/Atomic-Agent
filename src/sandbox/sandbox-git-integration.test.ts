@@ -11,7 +11,28 @@ import { runGit } from "../tools/os/git/git-runner.js";
 import { buildOsSandboxEnv, buildOsSandboxPolicy, wrapWithOsSandbox } from "./os-sandbox.js";
 
 const realBubblewrap = process.platform === "linux" && process.env.ATOMIC_AGENT_REQUIRE_BWRAP === "1";
-it.skipIf(!realBubblewrap)("Git and Fusion keep working inside Bubblewrap with late nested and separate metadata", async () => {
+/** A timed-out Vitest body may still finish its finally later. In particular,
+ * unstubAllEnvs must never clear another case's HOME/XDG/Git configuration.
+ * Each native case owns a worker process as well as a unique temporary tree.
+ */
+function nativeCase(name: string, body: () => Promise<void>) {
+  it.skipIf(!realBubblewrap)(name, async () => {
+    if (process.env.ATOMIC_AGENT_GIT_FIXTURE_WORKER === "1") return body();
+    const pattern = "^" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$";
+    const result = await runCommand(process.execPath, [
+      join(process.cwd(), "node_modules/vitest/vitest.mjs"), "run", "--maxWorkers=1",
+      "src/sandbox/sandbox-git-integration.test.ts", "-t", pattern,
+    ], { cwd: process.cwd(), env: { ...process.env, ATOMIC_AGENT_GIT_FIXTURE_WORKER: "1" },
+      timeoutMs: 60000, maxOutputBytes: 2 * 1024 * 1024 });
+    expect(result.timedOut, result.stderr).toBe(false);
+    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+  // Cold inventory plus several attested Git/Fusion launches exceeded 15 s on
+  // root/arm CI. The child has 45 s; its process has 60 s including worker setup
+  // and teardown, and the parent has 75 s so command cleanup always runs first.
+  }, process.env.ATOMIC_AGENT_GIT_FIXTURE_WORKER === "1" ? 45000 : 75000);
+}
+
+nativeCase("Git and Fusion keep working inside Bubblewrap with late nested and separate metadata", async () => {
   const root = await mkdtemp(join(tmpdir(), "atomic-git-sandbox-"));
   try {
     const repo = join(root, "nested");
@@ -58,7 +79,7 @@ it.skipIf(!realBubblewrap)("Git and Fusion keep working inside Bubblewrap with l
   }
 });
 
-it.skipIf(!realBubblewrap).each(["configured", "xdg"])("round 4 point 3: Git status and Fusion use the same %s global exclusions in Safe Mode", async (kind) => {
+for (const kind of ["configured", "xdg"]) nativeCase(`round 4 point 3: Git status and Fusion use the same ${kind} global exclusions in Safe Mode`, async () => {
   const root = await mkdtemp(join(tmpdir(), "atomic-git-global-"));
   try {
     const home = join(root, "home");
@@ -97,9 +118,9 @@ it.skipIf(!realBubblewrap).each(["configured", "xdg"])("round 4 point 3: Git sta
     vi.unstubAllEnvs();
     await rm(root, { recursive: true, force: true });
   }
-}, 45_000);
+});
 
-it.skipIf(!realBubblewrap)("round 5 point 8: Fusion rejects workspace-supplied ignore sources at both launch paths", async () => {
+nativeCase("round 5 point 8: Fusion rejects workspace-supplied ignore sources at both launch paths", async () => {
   const root = await mkdtemp(join(tmpdir(), "atomic-git-ignore-source-"));
   try {
     const repo = join(root, "repo");

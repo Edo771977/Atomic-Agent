@@ -289,3 +289,9 @@ describe("memoryReadOnlyToolFilter (skill eval turns)", () => {
     expect(filter("memory.notes.recall")).toBe(true);
   });
 });
+
+it("keeps LSP solo even with full trust or a standing trust-config grant", () => {
+  expect(approvalCategoriesFor("os.code.lsp")).toEqual(["trust_config"]);
+  expect(isSoloRegardlessOfApproval("os.code.lsp")).toBe(true);
+  for (const level of [1, 2, 3, 4, 5] as const) expect(gatedCallRunsUnattended("os.code.lsp", { level, grantedCategories: ["trust_config"] })).toBe(false);
+});

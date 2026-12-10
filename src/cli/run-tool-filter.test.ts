@@ -46,3 +46,12 @@ it("keeps profile discovery tools visible even when explicitly denied", () => {
   for (const name of ["tool.view", "tool.search", "reply", "finish"]) expect(result.filter?.(name), name).toBe(true);
   expect(result.filter?.("os.fs.write")).toBe(false);
 });
+
+
+it.each(["os.*", "os.code.*"])("requires exact LSP opt-in even under %s", wildcard => {
+  const broad = buildRunToolFilter([wildcard], []); if ("error" in broad) throw Error(broad.error);
+  expect(broad.filter?.("os.code.lsp")).toBe(false);
+  expect(broad.filter?.("os.code.search" )).toBe(true);
+  const explicit = buildRunToolFilter([wildcard, "os.code.lsp"], []); if ("error" in explicit) throw Error(explicit.error);
+  expect(explicit.filter?.("os.code.lsp")).toBe(true);
+});

@@ -46,6 +46,7 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
   };
   async function load(ctx: ToolContext) {
     active(ctx); const state = native(deps.stateDir(ctx)), directory = join(state, "scenarios"), file = join(directory, "store.json");
+    const corrupt = () => Error(`Scenario store is corrupt. File: ${file}. After explicit approval, rename this file to a separate backup (for example store.corrupt.json), then retry. Do not overwrite an existing backup.`);
     const inspect = () => {
       active(ctx); if (nativeKey(native(directory)) !== nativeKey(directory) || nativeKey(native(file)) !== nativeKey(file)) throw refused();
       if (!deps.readRoots(ctx).map(native).some(root => inside(root, file))) throw refused();
@@ -72,18 +73,18 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
         const bytes = Buffer.alloc(Number(before.info.size) + 1); let used = 0, count: number;
         while (used < bytes.length && (count = readSync(fd, bytes, used, bytes.length - used, used)) > 0) used += count;
         if (used !== Number(before.info.size) || !equal(fstatSync(fd, { bigint: true }), before.info)) throw refused();
-        try { raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, used)); } catch { throw Error("Scenario store is corrupt."); }
+        try { raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, used)); } catch { throw corrupt(); }
       } finally { closeSync(fd); }
       verify();
     }
     let scenarios: Readonly<ScenarioContract>[] = [];
     if (raw) {
       let stored: Record<string, unknown>;
-      try { stored = JSON.parse(raw) as Record<string, unknown>; } catch { throw Error("Scenario store is corrupt."); }
-      if (!stored || Object.keys(stored).sort().join() !== "scenarios,version" || stored.version !== 1 || !Array.isArray(stored.scenarios) || stored.scenarios.length > SCENARIO_STORE_MAX) throw refused();
-      scenarios = stored.scenarios.map(value => parse(JSON.stringify(value)));
-      if (new Set(scenarios.map(s => s.name)).size !== scenarios.length) throw refused();
-    } else if (before.info) throw refused();
+      try { stored = JSON.parse(raw) as Record<string, unknown>; } catch { throw corrupt(); }
+      if (!stored || Object.keys(stored).sort().join() !== "scenarios,version" || stored.version !== 1 || !Array.isArray(stored.scenarios) || stored.scenarios.length > SCENARIO_STORE_MAX) throw corrupt();
+      try { scenarios = stored.scenarios.map(value => parse(JSON.stringify(value))); } catch { throw corrupt(); }
+      if (new Set(scenarios.map(s => s.name)).size !== scenarios.length) throw corrupt();
+    } else if (before.info) throw corrupt();
     return { file, directory, scenarios, verify };
   }
   const trustKey = (file: string, name: string, ctx: ToolContext) => JSON.stringify([ctx.sessionId, nativeKey(file), name]);

@@ -2,6 +2,7 @@ import { RESEARCH_DEEP_DESCRIPTOR } from "../tools/research/research-contract.js
 import type { ToolDescriptor } from "./stable-prefix.js";
 import { SCREEN_TOOL_DESCRIPTORS } from "./screen-tool-descriptors.js";
 import { OS_FS_CODE_MAP_CONTRACT } from "../tools/os/code-map/code-map-contract.js";
+import { LSP_TOOL_CONTRACT } from "../tools/os/fs/lsp/lsp-tool-contract.js";
 import { OS_CODE_SEARCH_CONTRACT } from "../tools/os/code/code-search-contract.js";
 import { OS_CODE_REWRITE_CONTRACT } from "../tools/os/code/code-rewrite-contract.js";
 
@@ -63,6 +64,7 @@ export const DEFAULT_TOOL_DESCRIPTORS_B: readonly ToolDescriptor[] = [
   OS_FS_CODE_MAP_CONTRACT.descriptor,
   // Same reason (ATO-696).
   OS_CODE_SEARCH_CONTRACT.descriptor,
+  LSP_TOOL_CONTRACT.descriptor,
   OS_CODE_REWRITE_CONTRACT.descriptor,
   {
     name: "skill.view",
