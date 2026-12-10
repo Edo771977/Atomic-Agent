@@ -59,4 +59,4 @@ The Linux helper omits complete values above 1024 characters/UTF-8 bytes before 
 The host-only scenario replay can opt into this adapter through `screenLinux.enabled`.
 Its closed `{kind: "screen"}` step reads elements only, with fresh one-shot consent
 and content-trust checks before every acquisition. It adds no input or screenshot
-authority. See the [replay contract](../../browser/README.md#host-only-linux-screen-replay).
+authority. See the [replay contract](../../browser/scenario-replay-screen.md).
