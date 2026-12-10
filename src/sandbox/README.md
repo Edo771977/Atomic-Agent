@@ -49,6 +49,15 @@ Shell, verification and sandboxed Git use `prepareOsSandboxEnv` with the effecti
 
 A forced runner kill or unavailable process census cannot prove that descendants stopped using a host cache. Such a lease is retained rather than deleting an unverified directory; startup recovery is described below; no periodic background deletion is added. Native Linux namespace isolation requires the dedicated Bubblewrap job. The lifecycle tests separately cover real descendant completion without requiring namespace privileges. Simulated Darwin selection on Windows/Linux verifies the lease protocol, not the Seatbelt backend.
 
+Native Git/Fusion integration cases each run in a separate Vitest child process,
+with independent temporary fixtures and environment stubs. A late finally after
+a failed child timeout cannot reset the next case's HOME, XDG_CONFIG_HOME or Git
+configuration. Each child case has 45 seconds for cold inventory and attested
+launches; the command wrapper has 60 seconds to include setup/teardown, and the
+parent case has 75 seconds so command cleanup precedes its own timeout. All four
+native cases and their assertions still execute; child name filters select one
+case per process, not a quarantine or omission of the other cases.
+
 Checks: `npx vitest run src/sandbox` when tests are present; `npm run lint`; `npm run docs:check`.
 
 Stdio MCP servers do not use this wrapper yet. Upstream #1630 remains deferred until the server process has enforced host egress and fork state/trust protections. The macOS Seatbelt backend above remains part of main. [B6b review](../../docs/reviews/b6b-mcp-sandbox.md).
