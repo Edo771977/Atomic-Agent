@@ -1,5 +1,5 @@
 /** Host-only #1905 slice 2. No registration, write method or prompt surface. */
-import { realpathSync, statSync, type BigIntStats } from "node:fs";
+import { lstatSync, readdirSync, realpathSync, statSync, type BigIntStats } from "node:fs";
 import { open } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -16,7 +16,7 @@ type Range = { start: { line: number; character: number }; end: { line: number; 
 type Hit = { uri: string; range: Range; name?: string };
 type Diagnostic = { range: Range; severity?: number; message: string };
 export type LspReadAnswer = ({ kind: "hits"; hits: Hit[] } | { kind: "hover"; text: string | null } |
-  { kind: "diagnostics"; diagnostics: Diagnostic[] }) & { truncated?: true };
+  { kind: "diagnostics"; diagnostics: Diagnostic[] } | { kind: "definition"; result: null }) & { truncated?: true };
 export interface LspReadTransport {
   /** Synchronization is a server notification; never a filesystem write. */
   sync(path: string, languageId: string, text: string): void;
@@ -69,6 +69,32 @@ function rangeOf(v: unknown): Range | null {
 export const sameLspFileIdentity = (a: Pick<BigIntStats, "dev" | "ino">, b: Pick<BigIntStats, "dev" | "ino">): boolean => a.dev === b.dev && a.ino === b.ino;
 const sameFile = sameLspFileIdentity;
 
+/** Per-call protected-inode admission only, not a persistent/general file index. */
+type ProtectedSnapshot = { identities: Set<string>; directories: { path: string; info: BigIntStats }[] };
+const identityKey = (info: BigIntStats): string => `${info.dev}:${info.ino}`;
+function protectedDirectorySnapshot(root: string, budget: { remaining: number }): ProtectedSnapshot {
+  const identities = new Set<string>(), directories: ProtectedSnapshot["directories"] = [];
+  const queue = [{ path: root, depth: 0 }];
+  while (queue.length) {
+    const { path, depth } = queue.pop()!;
+    const before = lstatSync(path, { bigint: true });
+    if (before.isSymbolicLink() || !before.isDirectory() || depth > 16) throw refused();
+    for (const name of readdirSync(path)) {
+      if (--budget.remaining < 0) throw refused();
+      const child = join(path, name), info = lstatSync(child, { bigint: true });
+      // Nested links store no regular-file inode in this directory. Do not
+      // traverse them; explicitly named protected links are canonicalized at admission.
+      if (info.isSymbolicLink()) continue;
+      identities.add(identityKey(info));
+      if (info.isDirectory()) queue.push({ path: child, depth: depth + 1 });
+    }
+    const after = lstatSync(path, { bigint: true });
+    if (!sameFile(before, after) || before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs) throw refused();
+    directories.push({ path, info: after });
+  }
+  return { identities, directories };
+}
+
 export function createLspReadDispatch(deps: LspReadDependencies) {
   // Required capabilities have no permissive defaults, even for an embedder.
   if (typeof deps.checkRead !== "function" || typeof deps.protectedInputs !== "function" || typeof deps.readRoots !== "function" || typeof deps.maskOutput !== "function") throw refused();
@@ -78,6 +104,21 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
     if (!["definition", "references", "hover", "symbols", "diagnostics"].includes(String(action))) throw new Error("Unsupported LSP read operation.");
     if (typeof raw.uri !== "string" || typeof raw.languageId !== "string" || raw.languageId.length > 64 ||
       ![raw.line, raw.character].every(n => Number.isSafeInteger(n) && (n as number) >= 0)) throw refused();
+    // Per-dispatch cache only; directory identities/timestamps are rechecked
+    // around every host await, so newly inserted protected aliases still refuse.
+    const protectedSnapshots = new Map<string, ProtectedSnapshot>();
+    // One finite 16x larger budget across all roots, not one allowance per root.
+    // This admits ordinary large prompt caches while bounding private inventory work.
+    const inventoryBudget = { remaining: 65536 };
+    const protectedDirectoryHasIdentity = (root: string, wanted: BigIntStats): boolean => {
+      let snapshot = protectedSnapshots.get(root);
+      if (!snapshot) { snapshot = protectedDirectorySnapshot(root, inventoryBudget); protectedSnapshots.set(root, snapshot); }
+      for (const pin of snapshot.directories) {
+        const now = lstatSync(pin.path, { bigint: true });
+        if (now.isSymbolicLink() || !sameFile(now, pin.info) || now.mtimeNs !== pin.info.mtimeNs || now.ctimeNs !== pin.info.ctimeNs) throw refused();
+      }
+      return snapshot.identities.has(identityKey(wanted));
+    };
     const admit = async (value: string, expected?: BigIntStats): Promise<{ path: string; info: BigIntStats }> => {
       cancel(ctx);
       try {
@@ -92,7 +133,7 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
             if (isInside(protectedPath, path)) throw refused();
             try {
               const protectedInfo = statSync(protectedPath, { bigint: true });
-              if ((protectedInfo.isDirectory() && info.nlink > 1n) || sameFile(protectedInfo, info)) throw refused();
+              if ((protectedInfo.isDirectory() && info.nlink > 1n && protectedDirectoryHasIdentity(protectedPath, info)) || sameFile(protectedInfo, info)) throw refused();
             }
             catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
           }
@@ -164,6 +205,7 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
       answer = await request(method, params);
     } catch { cancel(ctx); throw new Error("LSP read request failed."); }
     cancel(ctx);
+    if (action === "definition" && answer === null) return { kind: "definition", result: null };
     const textBudget = createLspTextBudget();
     let truncated = false, remaining = MAX_OUTPUT_BYTES - 128;
     const flags = () => truncated ? { truncated: true as const } : {};
@@ -173,10 +215,11 @@ export function createLspReadDispatch(deps: LspReadDependencies) {
       remaining -= bytes; return true;
     };
     const safeText = async (value: string): Promise<string | null> => {
-      if (value.length > 32768) { truncated = true; return null; }
+      if (value.length > 32768) truncated = true;
       try { value = deps.maskOutput(value); } catch { throw new Error("LSP output masking failed."); }
-      if (value.length > 32768) { truncated = true; return null; }
+      if (value.length > 32768) truncated = true;
       const safe = await maskLspText(value, source, admit, textBudget);
+      if (safe.includes("[truncated]")) truncated = true;
       cancel(ctx); return safe;
     };
     if (action === "hover") {

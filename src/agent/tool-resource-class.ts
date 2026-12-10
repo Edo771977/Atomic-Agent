@@ -123,6 +123,7 @@ const TOOL_RESOURCE_CLASS: Record<string, ResourceClass> = {
 
   // os.code.* — structural search (read) and rewrite (fs write funnel)
   "os.code.search": "pure_read",
+  "os.code.lsp": "approval_gated",
   "os.code.rewrite": "approval_gated",
 
   // os.git.* — read-only shell-outs
@@ -439,6 +440,7 @@ const APPROVAL_CATEGORIES_BY_TOOL: Record<string, readonly ApprovalCategory[]> =
     "os.fs.move": FS_WRITE_CATEGORIES,
     // Writes the files ast-grep rewrote, through the same funnel.
     "os.code.rewrite": FS_WRITE_CATEGORIES,
+    "os.code.lsp": ["trust_config"],
     // One new file through the same funnel as os.fs.write (`write-pptx-tool.ts`).
     "os.fs.write_pptx": FS_WRITE_CATEGORIES,
     // Office files ride the write funnel (`office-write.ts`).
@@ -491,6 +493,8 @@ const APPROVAL_CATEGORIES_BY_TOOL: Record<string, readonly ApprovalCategory[]> =
  * unattended either.
  */
 const SOLO_REGARDLESS_OF_APPROVAL: ReadonlySet<string> = new Set([
+  // Every LSP call owns an explicit binary decision, including level 5.
+  "os.code.lsp",
   "research.deep",
   "fusion.delegate",
   // Waits for a person's answer at every approval level; it has no

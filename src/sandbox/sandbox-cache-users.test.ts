@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { runCacheCensusCommand } from "./sandbox-cache-census-command.js";
-import { readPrivateCacheUsage, readPrivateCacheUsageAsync } from "./sandbox-cache-users.js";
+import { readPrivateCacheUsageAsync } from "./sandbox-cache-users.js";
 vi.mock("./sandbox-cache-census-command.js", () => ({ runCacheCensusCommand: vi.fn() }));
 const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
 afterEach(() => { Object.defineProperty(process, "platform", platform); vi.resetAllMocks(); });
@@ -56,24 +56,28 @@ function linuxFixture(mode: string) {
   Object.assign(proc, { active: true, mode, snapshots: 0, reads: 0 });
 }
 afterEach(() => { proc.active = false; });
-it.each(["ENOENT", "ESRCH"])("retries only churn when a listed same-UID process disappears during reads: %s", code => {
-  linuxFixture(code); const usage = readPrivateCacheUsage(1000);
+it.each(["ENOENT", "ESRCH"])("retries only churn when a listed same-UID process disappears during reads: %s", async code => {
+  linuxFixture(code); const usage = await readPrivateCacheUsageAsync(1000);
   expect([...usage.pids]).toEqual([200]); expect(proc.snapshots).toBe(4);
   expect(usage.references).toContain("ordinary argument");
 });
-it("ignores a proc entry disappearing between directory enumeration and stat", () => {
-  linuxFixture("stat disappearance"); expect([...readPrivateCacheUsage(1000).pids]).toEqual([200]); expect(proc.snapshots).toBe(2);
+it("ignores a proc entry disappearing between directory enumeration and stat", async () => {
+  linuxFixture("stat disappearance"); expect([...(await readPrivateCacheUsageAsync(1000)).pids]).toEqual([200]); expect(proc.snapshots).toBe(2);
 });
-it("retains uncertainty after exactly three changed before/after snapshots", () => {
-  linuxFixture("churn"); expect(() => readPrivateCacheUsage(1000)).toThrow("changed"); expect(proc.snapshots).toBe(6);
+it("retains uncertainty after exactly three changed before/after snapshots", async () => {
+  linuxFixture("churn"); await expect(readPrivateCacheUsageAsync(1000)).rejects.toThrow("changed"); expect(proc.snapshots).toBe(6);
 });
-it("does not retry or admit EACCES on a live same-UID process", () => {
-  linuxFixture("EACCES"); expect(() => readPrivateCacheUsage(1000)).toThrow("inert proc disappearance"); expect(proc.snapshots).toBe(1);
+it("does not retry or admit EACCES on a live same-UID process", async () => {
+  linuxFixture("EACCES"); await expect(readPrivateCacheUsageAsync(1000)).rejects.toThrow("inert proc disappearance"); expect(proc.snapshots).toBe(1);
 });
-it("discards references from a reused PID attempt and accepts the next stable identity", () => {
-  linuxFixture("reused PID"); const usage = readPrivateCacheUsage(1000);
+it("discards references from a reused PID attempt and accepts the next stable identity", async () => {
+  linuxFixture("reused PID"); const usage = await readPrivateCacheUsageAsync(1000);
   expect([...usage.pids]).toEqual([200]); expect(proc.snapshots).toBe(4); expect(usage.references).not.toContain("stale-census-reference");
 });
-it("accepts an ordinary stable Linux census without retries", () => {
-  linuxFixture("stable"); expect([...readPrivateCacheUsage(1000).pids]).toEqual([200]); expect(proc.snapshots).toBe(2);
+it("accepts an ordinary stable Linux census without retries", async () => {
+  linuxFixture("stable"); expect([...(await readPrivateCacheUsageAsync(1000)).pids]).toEqual([200]); expect(proc.snapshots).toBe(2);
+});
+
+it("does not export an unsupported synchronous census API on Darwin", async () => {
+  const api = await import("./sandbox-cache-users.js"); expect("readPrivateCacheUsage" in api).toBe(false);
 });

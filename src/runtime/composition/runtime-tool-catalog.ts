@@ -94,6 +94,7 @@ import { createPluginMcpLiveStop } from "../../plugins/plugin-mcp-live.js";
 import { listPluginSubagents } from "../../plugins/plugin-subagents.js";
 import { loadAgentProfiles, normaliseProfileName, readSettingsAgentProfiles, type AgentProfile, type AgentProfileBatch } from "../../agent-profiles/index.js";
 import type { ToolDescriptor } from "../../prompt/stable-prefix.js";
+import { isolatedLspTransport } from "../../tools/os/fs/lsp/lsp-isolated-transport.js";
 import { filterToolDescriptorsByConfig } from "../filter-disabled-tools.js";
 import { readAtomicMailApiKey } from "../../atomic-mail/index.js";
 import { resolveComposioServerConfig } from "../../composio/index.js";
@@ -284,6 +285,13 @@ export function registerRuntimeCoreTools(input: {
     // A Fusion worker edits in its own worktree: a server each would be
     // N servers for one fan-out, so workers get none (ATO-503).
     skipLspSession: isFusionWorkerTurn,
+    lspRead: {
+      checkRead: createReadTargetCheck(runtimeReadConfinement(config, dangerous)),
+      protectedInputs: () => getStateSecretPaths(getConfig().paths),
+      skipSession: isFusionWorkerTurn,
+      skipRoot: root => hasConstrainedFolderInside(getConfig(), root),
+      openTransport: isolatedLspTransport(dangerous.approvals),
+    },
     // A repository holding a constrained folder: the server would read
     // it and its errors could quote it past the read taint (issue #33).
     // Read live, like the egress guard.
@@ -762,6 +770,7 @@ export async function connectRuntimeMcpCatalog(input: {
       video: { available: openRouterImageKey(getConfig()) !== undefined },
       // Boot-time, like the registration above: the tools exist only when
       // they were switched on before start and the host is a Mac.
+      lsp: { enabled: getConfig().tools.lsp?.enabled === true },
       screen: {
         enabled: config.tools.screen.enabled && process.platform === "darwin",
         point: config.tools.screen.point && process.platform === "darwin",

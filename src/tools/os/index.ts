@@ -41,6 +41,7 @@ import { buildOsFsPatchTool } from "./fs/fs-patch.js";
 import { buildOsFsRestoreTool } from "./fs/fs-restore.js";
 import { buildOsFsMoveTool } from "./fs/fs-move.js";
 import { FileRestoreStore } from "./fs/fs-restore-store.js";
+import { buildLspTool, type LspToolOptions } from "./fs/lsp/lsp-tool.js";
 import { createLspDiagnostics } from "./fs/lsp/index.js";
 import { askToStartLspThroughApprovals } from "./fs/lsp/lsp-start-question.js";
 import type { DeclaredInputsRegistry } from "./fs/fs-declared-inputs.js";
@@ -233,6 +234,7 @@ export interface RegisterOsToolsOptions extends DangerousToolOptions {
   skipLspSession?: (sessionId: string) => boolean;
   /** Work trees that start no language server (one holding a constrained folder). */
   skipLspRoot?: (root: string) => boolean;
+  lspRead?: LspToolOptions;
 }
 
 /** What `registerOsTools` leaves running, for the runtime's shutdown. */
@@ -245,6 +247,7 @@ export function registerOsTools(
   registry: ToolRegistry,
   options: RegisterOsToolsOptions,
 ): RegisteredOsTools {
+  if (options.config.tools.lsp?.enabled === true) registry.register(buildLspTool(options.lspRead));
   // Opt-in (ATO-503): nothing starts until the first edit of a
   // TypeScript/JavaScript/Python file inside a git repository.
   const lspDiagnostics =

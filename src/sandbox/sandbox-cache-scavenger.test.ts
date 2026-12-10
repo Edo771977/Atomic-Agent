@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createPrivateCache } from "./sandbox-private-cache.js";
-import { readPrivateCacheUsage } from "./sandbox-cache-users.js";
+import { readPrivateCacheUsageAsync } from "./sandbox-cache-users.js";
 import * as sweepModule from "./sandbox-cache-scavenger.js";
 import { scavengePrivateCaches, PRIVATE_CACHE_MIN_AGE, type CacheSweepHost } from "./sandbox-cache-scavenger.js";
 let root: string, host: CacheSweepHost;
@@ -65,7 +65,7 @@ it.skipIf(process.platform !== "linux" || process.getuid?.() === 0)("reclaims a 
   // Unrelated same-UID host churn is not a dependency of this filesystem proof.
   const creator = JSON.parse(readFileSync(join(lease.path, ".lease.json"), "utf8")) as { pid: number };
   const linuxPids = () => [process.pid, creator.pid];
-  const result = await scavengePrivateCaches(root, { ...host, usage: () => readPrivateCacheUsage(host.uid!()!, { linuxPids }) }); expect(result.removed).toBe(1); expect(existsSync(lease.path)).toBe(false);
+  const result = await scavengePrivateCaches(root, { ...host, usage: () => readPrivateCacheUsageAsync(host.uid!()!, { linuxPids }) }); expect(result.removed).toBe(1); expect(existsSync(lease.path)).toBe(false);
 });
 
 it.each(["recent", "metadata missing", "creator alive", "creator unknown"])("does not start a census for a sole %s lease", async kind => {

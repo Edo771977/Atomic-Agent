@@ -512,6 +512,8 @@ describe("runtime turn ownership recipes", () => {
     const tui = (await optionsFor("tui-grammar", { origin: "tui" }))?.toolFilter;
     expect(descriptors.filter(tool => tui?.(tool.name)).map(tool => tool.name)).toEqual(["reply", "finish", "tasks.list"]);
     expect(grammarFor(tui)).toBe(grammar);
+    const reviewed = await optionsFor("reviewed-tui", { origin: "tui", interactive: true, userMessageOrigin: "runtime" });
+    expect(reviewed).toMatchObject({ userMessageOrigin: "runtime", lspHumanInput: true });
     // A desktop turn already narrowed for ask_user still narrows.
     const desktop = (await optionsFor("desktop-grammar", { origin: "sidecar" }))?.toolFilter;
     expect(grammarFor(desktop)).not.toBe(grammar);

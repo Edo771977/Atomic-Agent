@@ -145,3 +145,13 @@ it.each([0, 1])("reports immediate server exit %s instead of returning a started
   expect(process.listenerCount("exit")).toBe(before);
   expect(child.stdin.destroyed && child.stdout.destroyed && child.stderr.destroyed).toBe(true);
 });
+
+it("keeps a denied LSP launch binding with smart approval enabled and a low reviewer", async () => {
+  const requests: ApprovalRequest[] = [], review = vi.fn(async () => ({ risk: "low" as const, reason: "inert fixture" }));
+  const approvals = new ApprovalGate({ level: 5, emit: request => { requests.push(request); approvals.resolve({ approvalId: request.approvalId, approved: false }); } });
+  approvals.setRiskReviewer({ enabled: () => true, review });
+  const input = { binary, args: ["--stdio"], rootDir: dir, sessionId: "lsp-denied-owner", approvals, signal: new AbortController().signal };
+  await expect(startIsolatedLspProcess(input)).rejects.toThrow();
+  await expect(startIsolatedLspProcess(input)).rejects.toThrow();
+  expect(requests).toHaveLength(1); expect(review).not.toHaveBeenCalled(); expect(spawnAttestedCommand).not.toHaveBeenCalled();
+});
