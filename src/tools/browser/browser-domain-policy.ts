@@ -5,6 +5,7 @@
  * asks first (`browser_offsite`). Matching is by host: an entry matches
  * itself and every subdomain, case-insensitively.
  */
+import { domainToASCII } from "node:url";
 import type { ToolContext } from "../tool-registry.js";
 import type { UserSiteApprovals } from "./user-profile-sites.js";
 import type { UrlDataGuardMode, UrlSendSites } from "../os/web/url-data-guard.js";
@@ -72,12 +73,12 @@ export function normalizeDomainEntry(raw: string): string | null {
   if (at >= 0) entry = entry.slice(at + 1);
   entry = entry.replace(/:\d*$/, "");
   entry = entry.replace(/^(\*\.)+/, "").replace(/^\.+/, "").replace(/\.+$/, "");
-  return entry.length > 0 ? entry : null;
+  return domainToASCII(entry) || null;
 }
 
 /** Lowercased host without a trailing dot. */
 function normalizeHost(host: string): string {
-  return host.trim().toLowerCase().replace(/\.+$/, "");
+  return domainToASCII(host.trim().toLowerCase().replace(/\.+$/, ""));
 }
 
 /** `host` equals `entry` or is a subdomain of it. `entry` is normalised. */
@@ -139,6 +140,7 @@ export function blockedHostOfPage(
 }
 
 export function checkBrowserHost(host: string, policy: BrowserDomainPolicy): DomainVerdict {
+  host = normalizeHost(host);
   if (hostMatchesAny(host, policy.blockedDomains)) return { kind: "blocked", host };
   const allowed = policy.allowedDomains.filter((d) => normalizeDomainEntry(d) !== null);
   if (allowed.length > 0 && !hostMatchesAny(host, allowed)) return { kind: "offsite", host };

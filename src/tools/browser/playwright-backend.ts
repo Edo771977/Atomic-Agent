@@ -392,7 +392,7 @@ export class PlaywrightBackend implements BrowserBackend {
       waitUntil: input.waitUntil ?? "domcontentloaded",
       timeout: input.timeoutMs ?? 30_000,
     }, input.redirectGuard));
-    await this.requestGuards.bind(page, this.requestBinding());
+    await this.requestGuards.bind(page, this.requestBinding(), input.redirectGuard !== undefined);
     this.requestGuards.throwIfRefused(page);
     return { url: page.url(), title: await page.title().catch(() => "") };
   }
@@ -591,7 +591,7 @@ export class PlaywrightBackend implements BrowserBackend {
         const page = await this.openTab(context);
         if (input.url) {
           await this.requestGuards.navigate(page, input.url, () => gotoWithRedirectGuard(page, input.url!, undefined, input.redirectGuard, true));
-          await this.requestGuards.bind(page, this.requestBinding());
+          await this.requestGuards.bind(page, this.requestBinding(), input.redirectGuard !== undefined);
         }
         return { tabs: await enumerateTabs(this.visiblePages(context)) };
       }

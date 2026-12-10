@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   checkBrowserUrl,
+  checkBrowserHost,
   hostMatchesAny,
   hostMatchesDomain,
   normalizeDomainEntry,
@@ -87,4 +88,11 @@ describe("checkBrowserUrl", () => {
   it("an allow-list of only empty entries gates nothing", () => {
     expect(checkBrowserUrl("https://example.com/", { blockedDomains: [], allowedDomains: ["*."] }).kind).toBe("ok");
   });
+});
+
+it("normalizes Unicode domains in entries and direct host checks", () => {
+  expect(normalizeDomainEntry("https://*.b\u00fccher.de/path")).toBe("xn--bcher-kva.de");
+  for (const host of ["b\u00fccher.de", "xn--bcher-kva.de", "sub.xn--bcher-kva.de"])
+    expect(checkBrowserHost(host, { blockedDomains: ["b\u00fccher.de"], allowedDomains: [] }).kind).toBe("blocked");
+  expect(checkBrowserHost("ordinary.test", { blockedDomains: ["b\u00fccher.de"], allowedDomains: [] }).kind).toBe("ok");
 });
