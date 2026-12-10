@@ -4,7 +4,7 @@ import { lstatSync, readFileSync, readdirSync, readlinkSync } from "node:fs";
 export interface PrivateCacheUsage { pids: ReadonlySet<number>; references: readonly string[] }
 /** Host-only test scoping; production always enumerates the complete /proc. */
 export interface PrivateCacheCensusHost { linuxPids?: () => readonly number[] }
-export function readPrivateCacheUsage(uid: number, host: PrivateCacheCensusHost = {}): PrivateCacheUsage {
+function readPrivateCacheUsage(uid: number, host: PrivateCacheCensusHost = {}): PrivateCacheUsage {
   if (process.platform === "linux") {
     const snapshot = () => {
       const rows = new Map<number, string>();
@@ -51,28 +51,25 @@ export function readPrivateCacheUsage(uid: number, host: PrivateCacheCensusHost 
 /** Darwin probes yield the event loop; Linux retains its bounded synchronous /proc census. */
 export async function readPrivateCacheUsageAsync(uid: number, host: PrivateCacheCensusHost = {}): Promise<PrivateCacheUsage> {
   if (process.platform !== "darwin") return readPrivateCacheUsage(uid, host);
-  if (process.platform === "darwin") {
-    const run = async (binary: string, args: string[]) => {
-      const result = await runCacheCensusCommand(binary, args);
-      if (result.error || result.status !== 0 || result.stderr.trim() || !result.stdout.trim()) throw Error("Cache process census unavailable");
-      return result;
-    };
-    const args = ["eww", "-U", String(uid), "-o", "pid=,command="];
-    const snapshot = async () => {
-      const result = await run("/bin/ps", args);
-      return result.stdout.split("\n").filter(line => {
-        if (!line.trim()) return false;
-        const match = /^\s*([1-9]\d*)\s/.exec(line); if (!match) throw Error("Cache process census malformed");
-        return Number(match[1]) !== result.pid;
-      }).sort().join("\n");
-    };
-    const before = await snapshot();
-    const files = (await run("/usr/sbin/lsof", ["-nP", "-a", "-u", String(uid), "-Fpn"])).stdout;
-    const after = await snapshot();
-    if (before !== after) throw Error("Cache process census changed");
-    const pids = new Set<number>();
-    for (const line of before.trim().split("\n")) { const match = /^\s*([1-9]\d*)\s/.exec(line); if (!match) throw Error("Cache process census malformed"); pids.add(Number(match[1])); }
-    return { pids, references: [before, files] };
-  }
-  throw Error("Cache process census unsupported");
+  const run = async (binary: string, args: string[]) => {
+    const result = await runCacheCensusCommand(binary, args);
+    if (result.error || result.status !== 0 || result.stderr.trim() || !result.stdout.trim()) throw Error("Cache process census unavailable");
+    return result;
+  };
+  const args = ["eww", "-U", String(uid), "-o", "pid=,command="];
+  const snapshot = async () => {
+    const result = await run("/bin/ps", args);
+    return result.stdout.split("\n").filter(line => {
+      if (!line.trim()) return false;
+      const match = /^\s*([1-9]\d*)\s/.exec(line); if (!match) throw Error("Cache process census malformed");
+      return Number(match[1]) !== result.pid;
+    }).sort().join("\n");
+  };
+  const before = await snapshot();
+  const files = (await run("/usr/sbin/lsof", ["-nP", "-a", "-u", String(uid), "-Fpn"])).stdout;
+  const after = await snapshot();
+  if (before !== after) throw Error("Cache process census changed");
+  const pids = new Set<number>();
+  for (const line of before.trim().split("\n")) { const match = /^\s*([1-9]\d*)\s/.exec(line); if (!match) throw Error("Cache process census malformed"); pids.add(Number(match[1])); }
+  return { pids, references: [before, files] };
 }
