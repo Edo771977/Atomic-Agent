@@ -1,4 +1,4 @@
-import { maskSecrets } from "../../../error-reporting/secret-detector.js";
+import { knownSecretsFromEnv, maskSecrets } from "../../../error-reporting/secret-detector.js";
 /** #1680 first slice: data validation only. A snapshot grants no access or action. */
 export const SCREEN_ELEMENTS_CAPABILITY = Object.freeze({ available: false, backend: false, permissionProbe: false, reason: "inert-contract" } as const);
 export interface ScreenSnapshotOwner { sessionId: string; appId: string; generation: string }
@@ -19,6 +19,7 @@ export function parseScreenElementSnapshot(raw: string, owner: ScreenSnapshotOwn
       ![owner.sessionId, owner.appId, owner.generation].every(s => text(s, 200) && s.length > 0) ||
       v.sessionId !== owner.sessionId || v.appId !== owner.appId || v.generation !== owner.generation || !Array.isArray(v.elements) || v.elements.length > 200) return null;
   const elements: ScreenElementData[] = [];
+  const secrets = knownSecretsFromEnv();
   for (const rawElement of v.elements) {
     const e = object(rawElement);
     if (!e || Object.keys(e).some(k => !fields.has(k)) || !Array.isArray(e.path) || e.path.length > 14 || !e.path.every(n => Number.isSafeInteger(n) && n >= 0) ||
@@ -27,8 +28,10 @@ export function parseScreenElementSnapshot(raw: string, owner: ScreenSnapshotOwn
         !Array.isArray(e.actions) || e.actions.length > 16 || !e.actions.every(s => text(s, 64) && s.length > 0) ||
         typeof e.enabled !== "boolean" || e.sensitive !== undefined && typeof e.sensitive !== "boolean") return null;
     const value = typeof e.value === "string" && Array.from(e.value).length > 80 ? Array.from(e.value).slice(0, 77).join("") + "..." : e.value;
-    const sensitive = e.sensitive === true || /secure|password/i.test(e.role) || typeof e.value === "string" && maskSecrets(e.value) !== e.value;
-    elements.push(Object.freeze({ path: Object.freeze([...e.path] as number[]), role: e.role, name: e.name,
+    const sensitive = e.sensitive === true || /secure|password/i.test(e.role) || typeof e.value === "string" && maskSecrets(e.value, secrets) !== e.value;
+    const maskedName = maskSecrets(e.name, secrets);
+    const name = maskedName.length <= 120 ? maskedName : "[redacted:screen-name]";
+    elements.push(Object.freeze({ path: Object.freeze([...e.path] as number[]), role: e.role, name,
       ...(!sensitive && e.value !== undefined ? { value: value as string } : {}),
       x: e.x as number, y: e.y as number, width: e.width as number, height: e.height as number,
       actions: Object.freeze([...e.actions] as string[]), enabled: e.enabled }));
