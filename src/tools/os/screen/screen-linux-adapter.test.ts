@@ -92,3 +92,10 @@ it("keeps the joint scenario capability inert when an explicit screen host exist
   createLinuxScreenAdapter(deps);
   expect(SCENARIO_CAPABILITY).toEqual({ available: false, record: false, replay: false, store: false, reason: "inert-contract" });
 });
+it("reports an oversized helper snapshot distinctly from unavailable GI and accepts normal data", async () => {
+  deps.capture = async () => { throw Object.assign(Error("inert"), { code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" }); };
+  await expect(createLinuxScreenAdapter(deps).snapshot(ctx)).rejects.toThrow(/snapshot too large/i);
+  deps.capture = async () => payload() + " ".repeat(65537);
+  await expect(createLinuxScreenAdapter(deps).snapshot(ctx)).rejects.toThrow(/snapshot too large/i);
+  deps.capture = async () => payload(); expect((await createLinuxScreenAdapter(deps).snapshot(ctx)).snapshot.elements).toHaveLength(1);
+});
