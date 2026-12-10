@@ -53,3 +53,5 @@ separate native evidence runs the real helper against the own GTK application.
 No desktop data is scanned while disabled, and capture returns data only to its
 caller. Native process identity is not authentication against arbitrary same-account
 code replacing the host or accessibility service; output never grants action authority.
+
+The Linux helper omits complete values above 1024 characters/UTF-8 bytes before serialization, normalizes CRLF/newline/tab to spaces and budgets every encoded row against the entire 64 KiB envelope. Dropping a value or stopping at the aggregate bound sets truncated. It never clips a value mid-secret. An oversized transport envelope reports snapshot too large distinctly from missing AT-SPI/GI. Tests execute isolated Python with a simulated GI tree; that is not a native desktop acquisition.

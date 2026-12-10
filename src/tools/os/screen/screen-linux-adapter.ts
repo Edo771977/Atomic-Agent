@@ -50,9 +50,9 @@ export function createLinuxScreenAdapter(deps: LinuxScreenDependencies) {
       reason: "Read only this selected Linux accessibility window; no input or screenshot storage", workdir: ctx.workingDir,
       preview: `${maskSecrets(target.appId, knownSecretsFromEnv())}; PID ${target.pid}; window ${target.window}` }, ctx.signal, true);
     await verify();
-    let raw: string; try { raw = await capture(target, ctx.signal); } catch { ctx.signal.throwIfAborted(); throw Error("Linux accessibility unavailable: AT-SPI/GI and a session accessibility bus are required."); }
+    let raw: string; try { raw = await capture(target, ctx.signal); } catch (error) { ctx.signal.throwIfAborted(); if ((error as NodeJS.ErrnoException)?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") throw Error("Linux accessibility snapshot too large (64 KiB limit)."); throw Error("Linux accessibility unavailable: AT-SPI/GI and a session accessibility bus are required."); }
     await verify();
-    if (typeof raw !== "string" || raw.length > 65536 || Buffer.byteLength(raw) > 65536) throw refused();
+    if (typeof raw !== "string" || raw.length > 65536 || Buffer.byteLength(raw) > 65536) throw Error("Linux accessibility snapshot too large (64 KiB limit).");
     let value: Record<string, unknown>; try { value = JSON.parse(raw) as Record<string, unknown>; } catch { throw refused(); }
     if (!value || Object.keys(value).sort().join() !== "snapshot,truncated" || typeof value.truncated !== "boolean") throw refused();
     const snapshot = parseScreenElementSnapshot(JSON.stringify(value.snapshot), { sessionId: target.sessionId, appId: target.appId, generation: target.generation }); if (!snapshot) throw refused();
