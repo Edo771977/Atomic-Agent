@@ -55,3 +55,8 @@ caller. Native process identity is not authentication against arbitrary same-acc
 code replacing the host or accessibility service; output never grants action authority.
 
 The Linux helper omits complete values above 1024 characters/UTF-8 bytes before serialization, normalizes CRLF/newline/tab to spaces and budgets every encoded row against the entire 64 KiB envelope. Dropping a value or stopping at the aggregate bound sets truncated. It never clips a value mid-secret. An oversized transport envelope reports snapshot too large distinctly from missing AT-SPI/GI. Tests execute isolated Python with a simulated GI tree; that is not a native desktop acquisition.
+
+The host-only scenario replay can opt into this adapter through `screenLinux.enabled`.
+Its closed `{kind: "screen"}` step reads elements only, with fresh one-shot consent
+and content-trust checks before every acquisition. It adds no input or screenshot
+authority. See the [replay contract](../../browser/README.md#host-only-linux-screen-replay).
