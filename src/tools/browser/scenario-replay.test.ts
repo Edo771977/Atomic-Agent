@@ -7,6 +7,8 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { ApprovalGate, type ApprovalRequest } from "../../approval/approval-gate.js";
 import { ToolRegistry, type ToolContext } from "../tool-registry.js";
+import { approvalRequestPayload } from "../../sidecar/approval-payload.js";
+import { maskSecrets, knownSecretsFromEnv } from "../../error-reporting/secret-detector.js";
 import { processSecrets } from "../../error-reporting/process-secrets.js";
 import { buildBrowserTools } from "./index.js";
 import { createReadTargetCheck } from "../read-scope/confine-reads.js";
@@ -15,6 +17,11 @@ import { PlaywrightBackend } from "./playwright-backend.js";
 import { createScenarioReplay, type ScenarioReplayDependencies } from "./scenario-replay.js";
 
 let root: string, ctx: ToolContext, server: Server, url: string, backend: PlaywrightBackend;
+let lastReplay: PlaywrightBackend | undefined, onReplayCreated: (child: PlaywrightBackend) => void;
+function captureReplay() {
+  const open = backend.createScenarioReplaySession.bind(backend);
+  vi.spyOn(backend, "createScenarioReplaySession").mockImplementation(async signal => { const child = await open(signal); lastReplay = child; onReplayCreated(child); return child; });
+}
 let deps: ScenarioReplayDependencies, requests: ApprovalRequest[], deny: boolean, denyOffsite: boolean, hosts: string[], hits: number;
 const ordinary = () => ({ version: 1, name: "ordinary", createdAt: "2026-12-01T10:00:00.000Z", params: [], steps: [
   { kind: "navigate", url }, { kind: "click", target: { role: "button", name: "Continue" } },
@@ -23,7 +30,7 @@ const ordinary = () => ({ version: 1, name: "ordinary", createdAt: "2026-12-01T1
 beforeEach(async () => {
   root = realpathSync.native(mkdtempSync(join(tmpdir(), "scenario replay città "))); mkdirSync(join(root, "state"));
   ctx = { workingDir: root, sessionId: "replay", stepIndex: 0, signal: new AbortController().signal };
-  hits = 0; hosts = []; requests = []; deny = false; denyOffsite = false;
+  hits = 0; hosts = []; requests = []; deny = false; denyOffsite = false; lastReplay = undefined; onReplayCreated = () => {};
   server = createServer((_req, res) => { hits++; hosts.push(_req.headers.host ?? ""); res.setHeader("Content-Type", "text/html");
     res.end(`<button onclick="document.querySelector('p').textContent='Completed'">Continue</button><label>City<input oninput="document.querySelector('output').textContent=this.value"></label><label>Password<input type="password"></label><p>Ordinary project</p><output></output>`); });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -33,6 +40,7 @@ beforeEach(async () => {
   const checkRead = createReadTargetCheck({ grantedDirs: () => [], approvals: dangerous, readScope: () => "working-dir" });
   const store = createScenarioStore({ stateDir: () => join(root, "state"), memoryEnabled: () => true, readRoots: () => [root], protectedInputs: () => [], checkRead, approval: dangerous });
   backend = new PlaywrightBackend({ userDataDir: join(root, "browser"), noSandbox: process.env.ATOMIC_AGENT_TEST_CHROME_NO_SANDBOX === "1", channel: "chrome", headless: true, launchTimeoutMs: 15000 });
+  captureReplay();
   deps = { store, backend, dangerous, policy: { blockedDomains: [], allowedDomains: ["127.0.0.1"] }, checkRead,
     dispatchGuard: () => null, onDispatch: () => {}, onUntrustedOutput: () => {}, requestParameter: async () => "ordinary parameter" };
 });
@@ -42,7 +50,7 @@ afterEach(async () => {
   const owned = backend, fixture = root, endpoint = server;
   await owned.shutdown();
   if (endpoint) { endpoint.closeAllConnections(); await new Promise<void>(resolve => endpoint.close(() => resolve())); }
-  await rm(fixture, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  await rm(fixture, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); vi.restoreAllMocks();
 }, 30000);
 
 async function trusted(value: unknown = ordinary()) { await deps.store.save(JSON.stringify(value), ctx); await deps.store.trust("ordinary", ctx); }
@@ -82,10 +90,10 @@ it("cancels during an actual pending page wait and allows a fresh ordinary repla
   const s = ordinary(); s.steps = [{ kind: "navigate", url }, { kind: "act", action: { action: "wait", text: "Never appears", state: "visible", timeoutMs: 30000 } }] as never;
   await trusted(s); const abort = new AbortController(); ctx.signal = abort.signal;
   let started!: () => void; const stepStarted = new Promise<void>(resolve => { started = resolve; });
-  const actual = backend.act.bind(backend);
-  vi.spyOn(backend, "act").mockImplementation(input => { const pending = actual(input); started(); return pending; });
+  await backend.navigate({ url: url + "parallel" });
+  onReplayCreated = child => { const actual = child.act.bind(child); vi.spyOn(child, "act").mockImplementation(input => { const pending = actual(input); started(); return pending; }); };
   const pending = createScenarioReplay(deps).run("ordinary", ctx);
-  await stepStarted; abort.abort(); await expect(pending).rejects.toThrow();
+  await stepStarted; abort.abort(); await expect(pending).rejects.toThrow(); expect(await backend.currentUrl()).toBe(url + "parallel");
   ctx.signal = new AbortController().signal; await trusted(); expect((await createScenarioReplay(deps).run("ordinary", ctx)).completed).toBe(3);
 }, 30000);
 it("requests sensitive parameters at use time, masks reflection and saves no value", async () => {
@@ -127,9 +135,9 @@ it("detects a scenario changed while a parameter is requested and accepts its fr
   deps.requestParameter = async () => "ordinary city"; await deps.store.trust("ordinary", ctx);
   expect((await createScenarioReplay(deps).run("ordinary", ctx)).completed).toBe(3);
 }, 30000);
-it("enforces the total budget during a pending parameter request", async () => {
+it("enforces the separate input budget during a pending parameter request", async () => {
   const s = ordinary(); s.params = [{ name: "city", secret: false }] as never; s.steps[2] = { kind: "type", target: { role: "textbox", name: "City" }, param: "city" } as never;
-  await trusted(s); deps.totalMs = 5000; deps.requestParameter = () => new Promise(() => {});
+  await trusted(s); deps.totalMs = 5000; deps.parameterInputMs = 50; deps.requestParameter = () => new Promise(() => {});
   await expect(createScenarioReplay(deps).run("ordinary", ctx)).rejects.toThrow(/time limit/);
 }, 15000);
 it("bounds output at whole lines including an unclosed quote or cut path", async () => {
@@ -144,24 +152,25 @@ it("bounds output at whole lines including an unclosed quote or cut path", async
 
 it("blocks an unapproved test host before the browser sends a request and accepts fresh consent", async () => {
   const offsite = url.replace("127.0.0.1", "localhost"), s = ordinary(); s.steps = [{ kind: "navigate", url }, { kind: "navigate", url: offsite }];
-  await trusted(s); denyOffsite = true;
+  await backend.navigate({ url: url + "parallel" }); await trusted(s); denyOffsite = true;
   await expect(createScenarioReplay(deps).run("ordinary", ctx)).rejects.toThrow();
   expect(requests.some(r => r.category === "browser_offsite")).toBe(true); expect(hosts.some(host => host.startsWith("localhost:"))).toBe(false);
-  expect(await backend.currentUrl()).toBe(url);
+  expect(await backend.currentUrl()).toBe(url + "parallel");
   denyOffsite = false; deps.dangerous.approvals.clearSessionGrants(ctx.sessionId);
   expect((await createScenarioReplay(deps).run("ordinary", ctx)).completed).toBe(2); expect(hosts.some(host => host.startsWith("localhost:"))).toBe(true);
 }, 30000);
 
-it("keeps reflected sensitive parameters out of browser logs and later reads until shutdown", async () => {
+it("keeps reflected sensitive parameters in the disposable replay context", async () => {
   const baseline = processSecrets(); server.removeAllListeners("request");
   server.on("request", (_req, res) => { res.setHeader("Content-Type", "text/html");
     res.end(`<label>City<input oninput="const v=this.value; console.log(v);document.title=v;document.querySelector('output').textContent=v; void fetch('/echo?q='+encodeURIComponent(v));"></label><output></output>`); });
   const s = ordinary(); s.params = [{ name: "credential", secret: true }] as never; s.steps = [{ kind: "navigate", url }, { kind: "type", target: { role: "textbox", name: "City" }, param: "credential" }] as never;
   const secret = "Inert fixture credential città 🌍 " + "a".repeat(800); deps.requestParameter = async () => secret;
+  onReplayCreated = child => { const type = child.type.bind(child); vi.spyOn(child, "type").mockImplementation(async input => { const result = await type(input); await expect.poll(() => child.debugLog().network(false).some(e=>e.url.includes("/echo"))).toBe(true); return result; }); };
   await trusted(s); await createScenarioReplay(deps).run("ordinary", ctx);
-  await expect.poll(() => backend.debugLog().network(false).some(e => e.url.includes("/echo"))).toBe(true);
-  expect(JSON.stringify(backend.debugLog().console(false))).not.toContain(secret.slice(0, 60));
-  expect(JSON.stringify(backend.debugLog().network(false))).not.toContain(encodeURIComponent(secret).slice(0, 80));
+  expect(lastReplay).toBeDefined();
+  expect(JSON.stringify(lastReplay!.debugLog().console(false))).not.toContain(secret.slice(0, 60));
+  expect(JSON.stringify(lastReplay!.debugLog().network(false))).not.toContain(encodeURIComponent(secret).slice(0, 80));
   const registry = new ToolRegistry(); for (const tool of buildBrowserTools(backend, deps.dangerous, deps.policy)) registry.register(tool);
   const read = await registry.invoke("browser.read_aria", { mode: "full" }, ctx);
   expect(JSON.stringify(read)).not.toContain(secret.slice(0, 60));
@@ -201,19 +210,59 @@ it.each(["agent", "temp"] as const)("refuses automatic downloads from a replay c
     expect(readFileSync((await download.path())!, "utf8")).toBe("ordinary inert fixture"); await download.delete();
   };
   await downloadOrdinary();
-  const blocked = new Map<string, string>(), watched = new WeakSet<import("playwright-core").CDPSession>();
-  const internal = backend as unknown as { replayDownloadSession: import("playwright-core").CDPSession; protectDownloadContexts(context: import("playwright-core").BrowserContext): Promise<void> };
-  const protect = internal.protectDownloadContexts.bind(backend);
-  vi.spyOn(internal, "protectDownloadContexts").mockImplementation(async context => {
-    await protect(context); const cdp = internal.replayDownloadSession;
-    if (cdp && !watched.has(cdp)) { watched.add(cdp); cdp.on("Browser.downloadProgress", event => { blocked.set(event.guid, event.state); }); }
-  });
-  let navigations = 0; const readGuard = deps.checkRead;
-  deps.checkRead = async (...args) => { if (args[0] === "browser.navigate" && ++navigations === 2) await backend.shutdown(); return readGuard(...args); };
-  const s = ordinary(); s.steps = [{ kind: "navigate", url }, { kind: "navigate", url }, { kind: "click", target: { role: "button", name: "Export fixture" } }] as never; await trusted(s);
+  const blocked: Promise<string | null>[] = []; captureReplay();
+  onReplayCreated = child => { const context = (child as unknown as { context: import("playwright-core").BrowserContext }).context; context.on("page", page => { page.on("download", d => { blocked.push(d.failure()); }); });
+    const click = child.click.bind(child); vi.spyOn(child,"click").mockImplementation(async input => { const result = await click(input); await expect.poll(()=>blocked.length).toBeGreaterThan(0); await Promise.all(blocked); return result; });
+  };
+  const s = ordinary(); s.steps = [{ kind: "navigate", url }, { kind: "click", target: { role: "button", name: "Export fixture" } }] as never; await trusted(s);
   await expect(createScenarioReplay(deps).run("ordinary", ctx)).rejects.toThrow(/download.*refused/i);
-  await expect.poll(() => [...blocked.values()].includes("canceled"), { timeout: 5000 }).toBe(true);
-  expect([...blocked.values()]).not.toContain("completed");
-  await backend.shutdown(); await downloadOrdinary();
+  expect(blocked.length).toBeGreaterThan(0); for (const failure of blocked) expect(await failure).toBeTruthy();
+  // Replay closed only its context: download settings of the live agent browser are unchanged.
+  await downloadOrdinary();
   } finally { await backend.shutdown(); await rm(profileRoot, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 }, 30000);
+
+it.each([{ password: false, pressEnter: true }, { password: false, pressEnter: false }, { password: true, pressEnter: true }])("review correction hides secret input from previews and host observers: %j", async ({ password, pressEnter }) => {
+  server.removeAllListeners("request"); server.on("request", (_req,res) => { res.setHeader("Content-Type","text/html"); res.end('<form action="/done"><label>City<input name="c" ' + (password ? 'type="password"' : '') + '></label></form>'); });
+  const sentinel = "inert-sentinel-SECRET-9876", s = ordinary(); s.params = [{ name: "credential", secret: true }] as never;
+  s.steps = [{ kind: "navigate", url }, { kind: "type", target: { role: "textbox", name: "City" }, param: "credential", pressEnter }] as never;
+  // Password ARIA role is still textbox in Chromium's AI snapshot.
+  const trace: unknown[] = [], history: unknown[] = []; deps.requestParameter = async () => sentinel;
+  deps.onDispatch = (name,args) => { trace.push([name,{ ...args }]); }; deps.dispatchGuard = (name,args) => { history.push([name,{ ...args }]); return null; };
+  const invocations = vi.spyOn(ToolRegistry.prototype, "invoke"); await trusted(s);
+  const result = await createScenarioReplay(deps).run("ordinary",ctx);
+  const prompts = requests.filter(r => r.tool === "browser.type");
+  if (pressEnter || password) { expect(prompts).toHaveLength(1); expect(prompts[0]!.preview).toContain(`${sentinel.length} chars (hidden)`); }
+  const payloads = prompts.map(r => approvalRequestPayload(r,deps.dangerous.approvals));
+  const all = JSON.stringify({ requests, payloads, trace, history, invocations: invocations.mock.calls.map(([name,args])=>[name,args]), result });
+  expect(all).not.toContain(sentinel); expect(readFileSync(join(root,"state/scenarios/store.json"),"utf8")).not.toContain(sentinel);
+  invocations.mockRestore();
+},30000);
+it.each(["a","1234"])("review correction keeps short secret %s local to the replay", async secret => {
+  const text = "build a test of a module; fixture PIN 1234", baseline = maskSecrets(text,knownSecretsFromEnv());
+  const s = ordinary(); s.params = [{name:"credential",secret:true}] as never; s.steps[2] = {kind:"type",target:{role:"textbox",name:"City"},param:"credential"} as never;
+  deps.requestParameter = async () => secret;
+  deps.onUntrustedOutput = () => { expect(maskSecrets(text,knownSecretsFromEnv())).toBe(baseline); };
+  await trusted(s); const result = await createScenarioReplay(deps).run("ordinary",ctx);
+  expect(result.text).not.toContain(`value: ${secret}`); expect(result.text).toContain("redacted"); expect(maskSecrets(text,knownSecretsFromEnv())).toBe(baseline);
+},30000);
+it("review correction excludes human input time from the execution budget", async () => {
+  await backend.ensureReady(); const s = ordinary(); s.params = [{name:"city",secret:false}] as never; s.steps[2] = {kind:"type",target:{role:"textbox",name:"City"},param:"city"} as never;
+  deps.totalMs = 2000; deps.requestParameter = async () => { await new Promise(resolve=>setTimeout(resolve,2200)); return "ordinary city"; };
+  await trusted(s); expect((await createScenarioReplay(deps).run("ordinary",ctx)).completed).toBe(3);
+},30000);
+
+it("review correction preserves a human denial with smart approval low and stores no secret key", async () => {
+  server.removeAllListeners("request"); server.on("request", (_req,res) => { res.setHeader("Content-Type","text/html"); res.end('<form action="/done"><label>City<input name="c"></label></form>'); });
+  const sentinel = "inert-sentinel-SECRET-9876", s = ordinary(); s.params = [{name:"credential",secret:true}] as never;
+  s.steps = [{kind:"navigate",url},{kind:"type",target:{role:"textbox",name:"City"},param:"credential",pressEnter:true}] as never;
+  let allow = false; const gate = new ApprovalGate({level:1,emit:request=> { requests.push(request); gate.resolve({approvalId:request.approvalId,approved:allow || request.tool!=="browser.type"}); }});
+  deps.dangerous = {approvals:gate,approvalRequired:true}; deps.requestParameter = async()=>sentinel; await trusted(s);
+  const type = vi.spyOn(PlaywrightBackend.prototype,"type"); await expect(createScenarioReplay(deps).run("ordinary",ctx)).rejects.toThrow();
+  const denied = JSON.stringify(gate,(_key,value)=>value instanceof Map?[...value]:value instanceof Set?[...value]:value); expect(denied).not.toContain(sentinel);
+  const review = vi.fn(async()=>({risk:"low" as const,reason:"fixture"})); gate.setRiskReviewer({enabled:()=>true,review});
+  await expect(createScenarioReplay(deps).run("ordinary",ctx)).rejects.toThrow(); expect(type).not.toHaveBeenCalled(); expect(requests.filter(r=>r.tool==="browser.type")).toHaveLength(1);
+  gate.clearSessionGrants(ctx.sessionId); gate.setRiskReviewer(undefined); const emitted = requests.length;
+  allow = true;
+  expect((await createScenarioReplay(deps).run("ordinary",ctx)).completed).toBe(2); expect(type).toHaveBeenCalledOnce(); expect(requests.length).toBeGreaterThan(emitted);
+},30000);

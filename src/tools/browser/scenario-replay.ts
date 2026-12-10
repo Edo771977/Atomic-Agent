@@ -1,5 +1,6 @@
+import { withPrivateBrowserInput } from "./browser-private-input.js";
 /** #1691/#1680 sw4: host-only browser replay; never registered or checkpointed. */
-import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
+import { knownSecretsFromEnv, maskSecrets } from "../../error-reporting/secret-detector.js";
 import type { DangerousToolOptions } from "../../approval/dangerous-tool.js";
 import { ToolRegistry, type ToolContext, type ToolRegistryOptions } from "../tool-registry.js";
 import type { ReadTargetCheck } from "../read-scope/confine-reads.js";
@@ -13,7 +14,7 @@ import type { createScenarioStore } from "./scenario-store.js";
 import type { ScenarioTarget } from "./scenario-contract.js";
 import { currentBrowserScope, runInBrowserScope } from "./browser-run-scope.js";
 
-export const SCENARIO_REPLAY_LIMITS = Object.freeze({ steps: 200, totalMs: 60000, outputBytes: 16384, targetRefs: 500 });
+export const SCENARIO_REPLAY_LIMITS = Object.freeze({ steps: 200, totalMs: 60000, outputBytes: 16384, targetRefs: 500, parameterInputMs: 300000 });
 export interface ScenarioReplayDependencies {
   store: ReturnType<typeof createScenarioStore>;
   backend: PlaywrightBackend;
@@ -29,6 +30,8 @@ export interface ScenarioReplayDependencies {
   /** Trusted host input UI; must not log, checkpoint or remember the answer. */
   /** Optional tighter host budget; never more than the fixed 60-second ceiling. */
   totalMs?: number;
+  /** Separate human-input ceiling; excluded from the execution budget. */
+  parameterInputMs?: number;
   requestParameter: (parameter: Readonly<{ name: string; secret: boolean }>, signal: AbortSignal) => Promise<string | null>;
 }
 class ReplayRefusal extends Error {}
@@ -54,28 +57,34 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
       [deps.checkRead, deps.dispatchGuard, deps.onDispatch, deps.onUntrustedOutput, deps.requestParameter].some(fn => typeof fn !== "function")) throw refusal();
   const totalMs = deps.totalMs ?? SCENARIO_REPLAY_LIMITS.totalMs;
   if (!Number.isSafeInteger(totalMs) || totalMs <= 0 || totalMs > SCENARIO_REPLAY_LIMITS.totalMs) throw refusal();
+  const parameterInputMs = deps.parameterInputMs ?? SCENARIO_REPLAY_LIMITS.parameterInputMs;
+  if (!Number.isSafeInteger(parameterInputMs) || parameterInputMs <= 0 || parameterInputMs > SCENARIO_REPLAY_LIMITS.parameterInputMs) throw refusal();
   let running = false;
   return { async run(name: string, context: ToolContext) {
     if (running) throw Error("Scenario replay is already running.");
     if (!deps.backend.scenarioReplayAllowed() || deps.policy.userProfile) throw Error("Scenario replay requires the agent-owned browser.");
     context.signal.throwIfAborted(); running = true;
     const controller = new AbortController();
-    const stop = () => { controller.abort(); void deps.backend.shutdown().catch(() => undefined); };
+    let replay: PlaywrightBackend | undefined;
+    const stop = () => { controller.abort(); void replay?.shutdown().catch(() => undefined); };
     context.signal.addEventListener("abort", stop, { once: true });
-    const timer = setTimeout(stop, totalMs);
+    let remaining = totalMs, started = performance.now();
+    let timer: ReturnType<typeof setTimeout> | undefined = setTimeout(stop, remaining);
+    const pause = () => { clearTimeout(timer); timer = undefined; remaining -= performance.now() - started; };
+    const resume = () => { started = performance.now(); timer = setTimeout(stop, Math.max(0, remaining)); };
     const ctx = { ...context, signal: controller.signal, incognito: true };
-    const secrets: KnownSecret[] = [];
-    let releaseDownloads: (() => void) | undefined;
+    let privateTypeArgs: Record<string, unknown> | undefined;
     // This private registry has no beforeInvoke, spill, state effects, trace or
     // memory consumer. All returned parameter values are transient and masked.
     const registry = new ToolRegistry({ onDispatch: deps.onDispatch, dispatchGuard: deps.dispatchGuard, onUntrustedOutput: deps.onUntrustedOutput,
-      knownSecrets: () => [...knownSecretsFromEnv(), ...secrets] });
-    const backend = new Proxy(deps.backend, { get(target, key) {
-      const method = Reflect.get(target, key, target);
-      if (typeof method !== "function") return method;
+      knownSecrets: () => [...knownSecretsFromEnv(), ...(replay?.scenarioReplaySecrets() ?? [])] });
+    const backend = new Proxy({} as PlaywrightBackend, { get(_target, key) {
+      const template = Reflect.get(deps.backend, key, deps.backend);
+      if (typeof template !== "function") return template;
       return async (...args: unknown[]) => {
         controller.signal.throwIfAborted();
-        const result: unknown = await method.apply(target, args);
+        const target = replay; if (!target) throw refusal();
+        const result: unknown = await Reflect.get(target, key, target).apply(target, args);
         controller.signal.throwIfAborted(); return result;
       };
     } }) as BrowserBackend;
@@ -84,7 +93,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
       controller.signal.throwIfAborted();
       const refused = await deps.checkRead(tool.name, args, call);
       controller.signal.throwIfAborted(); if (refused) return refused;
-      return tool.run(args, call);
+      return tool.run(tool.name === "browser.type" && privateTypeArgs ? privateTypeArgs : args, call);
     } });
     try {
       return await runInBrowserScope(currentBrowserScope() ?? { sessionId: ctx.sessionId, attended: false }, async () => {
@@ -92,18 +101,21 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
         try { initial = await deps.store.get(name, context); } catch { throw refusal(); }
         if (!initial.trusted) throw new ReplayRefusal("Scenario content needs a fresh trust approval.");
         if (initial.scenario.steps.length > SCENARIO_REPLAY_LIMITS.steps) throw refusal();
-        releaseDownloads = await deps.backend.protectScenarioDownloads(); controller.signal.throwIfAborted();
-        const downloadStart = deps.backend.scenarioReplayDownloadAttempts();
-        const verifyDownloads = () => { if (deps.backend.scenarioReplayDownloadAttempts() !== downloadStart) throw new ReplayRefusal("Scenario download refused; downloads are unsupported."); };
+        replay = await deps.backend.createScenarioReplaySession(controller.signal); controller.signal.throwIfAborted();
+        const downloadStart = replay.scenarioReplayDownloadAttempts();
+        const verifyDownloads = () => { if (replay!.scenarioReplayDownloadAttempts() !== downloadStart) throw new ReplayRefusal("Scenario download refused; downloads are unsupported."); };
         const verify = async () => {
           controller.signal.throwIfAborted(); verifyDownloads();
           let current: typeof initial; try { current = await deps.store.get(name, context); } catch { throw refusal(); }
           controller.signal.throwIfAborted();
           if (!current.trusted || current.hash !== initial.hash) throw new ReplayRefusal("Scenario content changed; a fresh trust approval is required.");
         };
-        const invoke = async (tool: string, args: Record<string, unknown>) => {
+        const invoke = async (tool: string, args: Record<string, unknown>, sensitive = false) => {
           await verify(); if (ctx.toolFilter && !ctx.toolFilter(tool)) throw refusal();
-          const result = checked(await registry.invoke(tool, args, ctx)); verifyDownloads(); return result;
+          const publicArgs = sensitive ? { ...args, text: "[redacted:scenario-parameter]" } : args;
+          privateTypeArgs = sensitive ? args : undefined;
+          try { const result = checked(await withPrivateBrowserInput(sensitive, () => registry.invoke(tool, publicArgs, ctx))); verifyDownloads(); return result; }
+          finally { privateTypeArgs = undefined; }
         };
         const resolveTarget = async (target: ScenarioTarget): Promise<string> => {
           const text = pageText(await invoke("browser.read_aria", { mode: "full" }));
@@ -136,18 +148,21 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
               if (step.param !== undefined) {
                 const parameter = initial.scenario.params.find(p => p.name === step.param); if (!parameter) throw refusal();
                 sensitive ||= parameter.secret;
+                pause();
+                let inputTimer: ReturnType<typeof setTimeout> | undefined;
                 const value = await new Promise<string | null>((resolve, reject) => {
+                  inputTimer = setTimeout(stop, parameterInputMs);
                   const abort = () => reject(refusal());
                   controller.signal.addEventListener("abort", abort, { once: true });
                   Promise.resolve().then(() => { controller.signal.throwIfAborted(); return deps.requestParameter(parameter, controller.signal); })
                     .then(resolve, reject).finally(() => controller.signal.removeEventListener("abort", abort));
-                });
+                }).finally(() => { clearTimeout(inputTimer); resume(); });
                 controller.signal.throwIfAborted();
                 if (typeof value !== "string" || value.length > 2000 || value.includes("\0")) throw refusal();
                 text = value;
               }
-              if (sensitive && text) { deps.backend.retainScenarioSecret(text); secrets.push({ label: "scenario-parameter", value: text, exact: true }); }
-              await invoke("browser.type", { ref, text, pressEnter: step.pressEnter, clearFirst: step.clearFirst }); break;
+              if (sensitive && text) { replay!.retainScenarioSecret(text); }
+              await invoke("browser.type", { ref, text, pressEnter: step.pressEnter, clearFirst: step.clearFirst }, sensitive); break;
             }
             case "act": await invoke("browser.act", { ...step.action, ...(step.target ? { ref: await resolveTarget(step.target) } : {}) }); break;
             default: throw refusal();
@@ -155,13 +170,13 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
           controller.signal.throwIfAborted(); completed++;
         }
         const text = pageText(await invoke("browser.read_aria", { mode: "full" }));
-        return Object.freeze({ completed, hash: initial.hash, text: bounded(maskSecrets(text, [...knownSecretsFromEnv(), ...secrets])), untrusted: true as const });
+        return Object.freeze({ completed, hash: initial.hash, text: bounded(maskSecrets(text, [...knownSecretsFromEnv(), ...(replay?.scenarioReplaySecrets() ?? [])])), untrusted: true as const });
       });
     } catch (error) { if (controller.signal.aborted) throw new ReplayRefusal("Scenario replay cancelled or time limit exceeded."); if (error instanceof ReplayRefusal) throw error; if (error instanceof ScenarioReplaySecretLimitError) throw new ReplayRefusal(error.message); throw refusal(); }
     finally {
       clearTimeout(timer); context.signal.removeEventListener("abort", stop);
-      if (controller.signal.aborted) await deps.backend.shutdown().catch(() => undefined);
-      releaseDownloads?.(); secrets.length = 0; running = false;
+      await replay?.shutdown().catch(() => undefined);
+      privateTypeArgs = undefined; running = false;
     }
   } };
 }

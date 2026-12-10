@@ -210,20 +210,30 @@ Replay rechecks session/content trust before every call and after parameter inpu
 A disk edit requires new human approval. Targets use a freshly guarded ARIA read,
 an exact role/name and a unique ref; ambiguous targets refuse. Browser action gates
 retain their normal password/payment/commit approvals and same-turn denials.
-Parameters have no saved defaults and are requested at each use, kept only in a bounded masking-only RAM catalog while the owned browser may still
-reflect them, and masked before log/snapshot truncation and returned text. Closing
-the owned browser releases registrations; no transcript, trace or durable memory
-receives the values. Ordinary nonsensitive parameter text remains visible. Replay
-returns only masked untrusted text; it writes no screenshots or durable memory.
+Parameters have no saved defaults and are requested at each use. Sensitive type
+arguments enter the private registry as a marker; onDispatch, dispatchGuard,
+read-scope observers and any host history/trace of those calls receive that marker,
+never the value. Only the tool's internal run closure restores the real text.
+A host-only async sensitivity receipt makes browser_commit previews hide declared
+secrets even in ordinary fields. It is not a model argument or serialized state;
+password/payment classification and approval categories remain unchanged.
+
+Each replay owns one logged-out temporary context within the agent's browser.
+Its debug/snapshot masking catalog includes short secrets and encoded forms,
+without registering any replay value in the process-wide secret registry.
+Closing the replay context releases its values and pages; unrelated sessions,
+their logs and normal browser context remain unchanged. No transcript, trace,
+durable memory or screenshot receives the values.
 
 The contract still rejects javascript/data/blob/view-source URLs. `file://localhost`
 is supported as a native local file only: the existing URL decoder, read/input guard,
 browser_nonweb decision and landed-page checks all apply; scenario trust grants none.
-The fixed ceilings are 200 steps, 60 seconds total, 500 inspected target refs and
-16 KiB returned text, cut only at whole lines. A host may tighten the time budget.
-Cancellation is checked before/after asynchronous backend work and between calls;
-it closes the agent browser to interrupt an active action and closes again after
-late startup settles. A cancelled parameter UI cannot hold replay open indefinitely.
+The fixed execution ceilings are 200 steps, 60 seconds, 500 inspected target
+refs and 16 KiB returned text, cut only at whole lines. Human parameter input
+pauses the execution timer and has a separate five-minute ceiling, which a host
+may tighten. Cancellation closes only the replay context, including a context
+created after a cancelled startup; it does not shut down the shared browser or
+interrupt another agent navigation. Browser startup remains owned by the agent.
 
 Real Chromium tests in `scenario-replay.test.ts` serve only disposable local pages.
 They cover ordinary actions/text, trust edits including an input-time race, screen
@@ -232,19 +242,13 @@ parameter reflection, total/output bounds and native local files. Contract/store
 tests separately cover malformed persisted data and Windows aliases/8.3/other drives.
 
 
-Sensitive parameters and inputs classified as browser_secret register exact/raw,
-URI and form encodings before typing. The existing process-secret masker protects
-later ordinary tool reads and titles too; browser debug collection masks complete
-messages/URLs before their existing cut. The per-browser catalog is limited to 1,024
-distinct values and 64 MiB of encoded catalog bytes; reaching a limit refuses before
-typing and closing the owned browser permits fresh input. Invalid Unicode refuses;
-ordinary Unicode is accepted. With no replay secret registrations, snapshots and
-debug formatting follow the unchanged default path.
+Sensitive parameters and inputs classified as browser_secret are masked locally
+before log/snapshot truncation. The per-replay catalog is limited to 1,024 distinct
+values and 64 MiB of encoded catalog bytes; a limit refuses before typing. Invalid
+Unicode refuses and ordinary Unicode is accepted. With no replay, snapshot/debug
+formatting and process-wide masking follow the unchanged default path.
 
-
-Replay also denies Chromium automatic downloads, including links and delayed page
-actions, at the browser protocol before a file is saved. Attempted downloads refuse
-the replay. Denial covers default and temporary owned contexts and lasts until the
-owned browser closes, because a page may trigger a later download. A fresh ordinary
-browser retains its existing default behavior; no normal startup path enables this
-restriction. Upload/download steps remain unsupported and never receive read grants.
+Playwright creates the replay context with downloads disabled before any page is
+opened. Automatic downloads refuse the replay. On every exit the context is
+closed, stopping delayed page actions and disposing its download policy; the live
+agent context never changes its own policy. Upload/download steps remain unsupported.
