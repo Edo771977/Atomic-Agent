@@ -1,4 +1,4 @@
-import { maskSecrets, redactedMarker } from "../../error-reporting/secret-detector.js";
+import { maskSecrets, redactedMarker, type KnownSecret } from "../../error-reporting/secret-detector.js";
 import { isSecretEnvName } from "../../sandbox/command-env.js";
 
 /**
@@ -77,7 +77,8 @@ function clip(text: string, max: number): string {
 }
 
 /** A URL safe to show: no user info, secret query values and parameter fragments masked. */
-export function redactDebugUrl(raw: string): string {
+export function redactDebugUrl(raw: string, known: readonly KnownSecret[] = []): string {
+  if (known.length) raw = maskSecrets(raw, known);
   let out = raw;
   try {
     const url = new URL(raw);
@@ -97,12 +98,12 @@ export function redactDebugUrl(raw: string): string {
   } catch {
     // Not a URL Node can parse: the detector below still runs.
   }
-  return clip(maskSecrets(out), MAX_URL_CHARS);
+  return clip(maskSecrets(out, known), MAX_URL_CHARS);
 }
 
 /** Message text safe to show: secrets masked, one bounded line block. */
-export function redactDebugText(raw: string): string {
-  return clip(maskSecrets(raw), MAX_TEXT_CHARS);
+export function redactDebugText(raw: string, known: readonly KnownSecret[] = []): string {
+  return clip(maskSecrets(raw, known), MAX_TEXT_CHARS);
 }
 
 class Ring<T> {
@@ -126,16 +127,16 @@ export class PageDebugLog {
   private readonly networkAll = new Ring<NetworkEntry>(RING_ALL);
   private readonly networkErrors = new Ring<NetworkEntry>(RING_ERRORS);
 
-  constructor(private readonly now: () => number = Date.now) {}
+  constructor(private readonly now: () => number = Date.now, private readonly knownSecrets: () => readonly KnownSecret[] = () => []) {}
 
   addConsole(input: { level: string; text: string; source?: string; pageUrl: string }): void {
     const level = normalizeLevel(input.level);
     const entry: ConsoleEntry = {
       at: this.now(),
       level,
-      text: redactDebugText(input.text),
-      ...(input.source ? { source: redactDebugUrl(input.source) } : {}),
-      pageUrl: redactDebugUrl(input.pageUrl),
+      text: redactDebugText(input.text, this.knownSecrets()),
+      ...(input.source ? { source: redactDebugUrl(input.source, this.knownSecrets()) } : {}),
+      pageUrl: redactDebugUrl(input.pageUrl, this.knownSecrets()),
     };
     this.consoleAll.push(entry);
     if (level === "error" || level === "pageerror") this.consoleErrors.push(entry);
@@ -160,11 +161,11 @@ export class PageDebugLog {
     const entry: NetworkEntry = {
       at: this.now(),
       method: input.method.toUpperCase().slice(0, 16),
-      url: redactDebugUrl(input.url),
+      url: redactDebugUrl(input.url, this.knownSecrets()),
       resourceType: input.resourceType.slice(0, 32),
       ...(input.status !== undefined ? { status: input.status } : {}),
-      ...(input.failure !== undefined ? { failure: redactDebugText(input.failure) } : {}),
-      pageUrl: redactDebugUrl(input.pageUrl),
+      ...(input.failure !== undefined ? { failure: redactDebugText(input.failure, this.knownSecrets()) } : {}),
+      pageUrl: redactDebugUrl(input.pageUrl, this.knownSecrets()),
     };
     this.networkAll.push(entry);
     if (isFailedRequest(entry)) this.networkErrors.push(entry);

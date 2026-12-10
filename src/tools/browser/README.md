@@ -203,3 +203,74 @@ credential access, or future replay consent. Each future replay step still
 needs its independent live guards. Screen and scenario capabilities stay false.
 
 Scenario saves revalidate the canonical JSON encoding against the per-scenario byte limit before approval or writes, including lone-surrogate escaping. Invalid UTF-8/JSON archives report a scenario-store domain error.
+
+
+## Browser-only scenario replay (sw4 partial)
+
+`createScenarioReplay` is a host API, absent from the model catalog, UI and default
+runtime. `SCENARIO_CAPABILITY` stays inert. The host supplies the canonical store,
+agent-owned Playwright backend, live approval gate, domain policy, read/input check,
+folder egress guard and read/untrusted taint observers. Attached/user browsers refuse.
+No screen adapter, upload, download, screenshot or executable page action is exposed.
+Each step invokes the existing browser tool inside a private registry with those
+guards, without checkpoint, transcript, spill or durable state effects. Host callbacks
+must not persist arguments or parameter answers. Disabled/default wiring is unchanged.
+
+Replay rechecks session/content trust before every call and after parameter input.
+A disk edit requires new human approval. Targets use a freshly guarded ARIA read,
+an exact role/name and a unique ref; ambiguous targets refuse. Browser action gates
+retain their normal password/payment/commit approvals and same-turn denials.
+Parameters have no saved defaults and are requested at each use. Sensitive type
+arguments enter the private registry as a marker; onDispatch, dispatchGuard,
+read-scope observers and any host history/trace of those calls receive that marker,
+never the value. Only the tool's internal run closure restores the real text.
+A host-only async sensitivity receipt makes browser_commit previews hide declared
+secrets even in ordinary fields. It is not a model argument or serialized state;
+password/payment classification and approval categories remain unchanged.
+
+Each replay owns one logged-out temporary context within the agent's browser.
+Its debug/snapshot masking catalog includes short secrets and encoded forms,
+without registering any replay value in the process-wide secret registry.
+Closing the replay context releases its values and pages; unrelated sessions,
+their logs and normal browser context remain unchanged. No transcript, trace,
+durable memory or screenshot receives the values.
+
+The contract still rejects javascript/data/blob/view-source URLs. `file://localhost`
+is supported as a native local file only: the existing URL decoder, read/input guard,
+browser_nonweb decision and landed-page checks all apply; scenario trust grants none.
+The fixed execution ceilings are 200 steps, 60 seconds, 500 inspected target
+refs and 16 KiB returned text, cut only at whole lines. Human parameter input
+pauses the execution timer and has a separate five-minute ceiling, which a host
+may tighten. Cancellation closes only the replay context, including a context
+created after a cancelled startup; it does not shut down the shared browser or
+interrupt another agent navigation. Browser startup remains owned by the agent.
+
+Real Chromium tests in `scenario-replay.test.ts` serve only disposable local pages.
+They cover ordinary actions/text, trust edits including an input-time race, screen
+and forbidden URL refusals, domain/egress/read checks, protected fields, cancellation,
+parameter reflection, total/output bounds and native local files. Contract/store
+tests separately cover malformed persisted data and Windows aliases/8.3/other drives.
+
+
+Sensitive parameters and inputs classified as browser_secret are masked locally
+before log/snapshot truncation. The per-replay catalog is limited to 1,024 distinct
+values and 64 MiB of encoded catalog bytes; a limit refuses before typing. Invalid
+Unicode refuses and ordinary Unicode is accepted. With no replay, snapshot/debug
+formatting and process-wide masking follow the unchanged default path.
+
+Playwright creates the replay context with downloads disabled before any page is
+opened. Automatic downloads refuse the replay. On every exit the context is
+closed, stopping delayed page actions and disposing its download policy; the live
+agent context never changes its own policy. Upload/download steps remain unsupported.
+
+All replay approvals use the async-scoped approval presentation boundary. Policy,
+saved rules, grants and execution inspect the real target. Emitted/pending requests,
+review input, derived risk fields, ledger reasons and gate errors are copied and
+redacted recursively using a snapshot of the replay catalog. Opaque routing IDs
+and closed protocol enums stay intact; every human text field is redacted, including
+tool, preview, reason, paths/resources and future nested text. Denial keys use the
+masked representation plus an opaque digest of the effective call, so the same
+denial also survives scope exit. Scoped denied paths retain only digests, masked
+labels and ancestor digests; native aliases and the existing target rules still apply.
+Human approval waits, like parameter prompts, pause the execution budget and share
+the bounded five-minute-per-wait ceiling. No mutable global emitter is installed.

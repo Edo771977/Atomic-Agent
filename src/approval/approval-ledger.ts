@@ -1,3 +1,4 @@
+import { currentApprovalPresentation } from "./approval-presentation.js";
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ApprovalCategory } from "./approval-level.js";
 
@@ -75,6 +76,6 @@ export function recordAutoApproval(
     category,
     at: Date.now(),
     via,
-    reason,
+    reason: currentApprovalPresentation()?.captureMask()(reason) ?? reason,
   });
 }

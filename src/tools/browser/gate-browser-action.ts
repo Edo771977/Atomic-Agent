@@ -1,3 +1,4 @@
+import { isPrivateBrowserInput } from "./browser-private-input.js";
 import { gateBrowserUrl } from "./gate-browser-url.js";
 import { activePolicy } from "../../policy/policy-active.js";
 import { policyCallRefusal } from "../../policy/policy-enforce.js";
@@ -183,7 +184,7 @@ export async function gateBrowserAction(
         request,
         element,
         host,
-        verdict.category === "browser_secret",
+        verdict.category === "browser_secret" || isPrivateBrowserInput(),
       ),
       ...(host !== null ? { affectedResources: [host] } : {}),
     },

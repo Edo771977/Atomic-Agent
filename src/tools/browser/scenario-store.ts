@@ -133,7 +133,7 @@ export function createScenarioStore(deps: ScenarioStoreDependencies) {
     trust: async (name: string, ctx: ToolContext) => {
       const before = await get(name, ctx);
       await requireApproval(deps.approval, { sessionId: ctx.sessionId, tool: "scenario.trust", category: "other", askEveryLevel: true,
-        reason: "Trust this exact inert scenario content; replay remains unavailable", preview: before.hash + "\n" + canonical(before.scenario), workdir: ctx.workingDir }, ctx.signal, true);
+        reason: "Trust this exact scenario content; every browser step retains its existing guards", preview: before.hash + "\n" + canonical(before.scenario), workdir: ctx.workingDir }, ctx.signal, true);
       const after = await get(name, ctx); if (after.hash !== before.hash) throw refused();
       const snapshot = await load(ctx); if (digest(snapshot.scenarios.find(s => s.name === name)!) !== before.hash) throw refused();
       trusts.set(trustKey(snapshot.file, name, ctx), before.hash);

@@ -73,3 +73,14 @@ describe("PageDebugLog", () => {
     expect(log.network(true)).toHaveLength(1);
   });
 });
+
+it("keeps default debug bytes unchanged with no replay secret registrations", () => {
+  const baseline = new PageDebugLog(() => 123), empty = new PageDebugLog(() => 123, () => []);
+  for (const log of [baseline, empty]) {
+    for (const text of ["a/b // 1/2 react/jsx-runtime https://example.test", 'unclosed " C:/Project folder/' + "x".repeat(800)]) {
+      log.addConsole({ level: "error", text, source: "https://example.test/source.js", pageUrl: "https://example.test/?ordinary=1/2" });
+      log.addFailure({ method: "GET", url: "https://example.test/?q=" + encodeURIComponent(text), resourceType: "fetch", failure: text, pageUrl: "https://example.test/" });
+    }
+  }
+  expect(JSON.stringify({ console: empty.console(false), network: empty.network(false) })).toBe(JSON.stringify({ console: baseline.console(false), network: baseline.network(false) }));
+});

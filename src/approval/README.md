@@ -63,3 +63,13 @@ Turn write grants refuse dangling symlinks as well as canonical escapes. The gat
 A denial's command identity uses host-supplied argv when available, rather than descriptive reason/preview text. Files named by a denied workspace write remain declined across write/edit/patch/mkdir routes and native aliases; another file or a different command still follows the ordinary ladder. A Deny with a reason remains a refusal. Only a human-origin turn or applied person steering clears it; a continuation marked `userMessageOrigin: "runtime"` retains it. This uses the existing host origin contract and adds no persona-consent consumer. Existing channel approval bridges retain their fixed denial acknowledgements, with no preview, argument, path or secret added to the notification.
 
 With taint review active, the turn-write choice is hidden once this session or its followed parent has read outside content. The live offer uses the same taint predicate as consumption; ordinary clean turns and the existing disabled-taint-review policy retain their choices.
+
+The host-only approval presentation scope is currently used by browser scenario
+replay. It changes exposed representations, not effective policy/rule/grant targets.
+Requests retain private semantic data while pending; emitters, pending observers,
+pending getters and review consumers receive copied redacted text. Routing IDs and
+closed enums remain authoritative. Decisions retain execution fields and revocation
+receipts; their reasons and thrown errors are redacted. Ledger text uses the same
+scope. Scoped declines retain masked call keys and opaque effective-call/target
+identities, preserving cross-scope and native-alias refusals without retained secrets.
+Outside that async scope the existing object identities and behavior are unchanged.

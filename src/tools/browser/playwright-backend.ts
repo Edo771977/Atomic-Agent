@@ -1,3 +1,4 @@
+import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
 import type { ChildProcess } from "node:child_process";
 import type { Browser as PwBrowser, BrowserContext as PwBrowserContext, Page } from "playwright-core";
 import type { BrowserChannel, BrowserConnectMode } from "../../config/index.js";
@@ -164,6 +165,10 @@ const USER_CHROME_CONNECT_TIMEOUT_MS = 60_000;
  * storage are never read: there is no API here for them, and secret
  * field values are masked in every snapshot (`redact-secret-fields.ts`).
  */
+export class ScenarioReplaySecretLimitError extends Error {
+  constructor() { super("Scenario parameter masking limit or invalid Unicode; close the agent browser before adding fresh values."); }
+}
+
 export class PlaywrightBackend implements BrowserBackend {
   private context: PwBrowserContext | null = null;
   private spawnedProc: ChildProcess | null = null;
@@ -199,9 +204,47 @@ export class PlaywrightBackend implements BrowserBackend {
   private tabOpens: Promise<unknown> = Promise.resolve();
   private stopWorkerEnd: (() => void) | null = null;
   /** Console and network events of the agent's pages (`browser.debug`, ATO-701). */
-  private readonly debug = new PageDebugLog();
+  private readonly replaySecretOwners = new Map<string, { secrets: KnownSecret[]; bytes: number }>();
+  private replayContextOnly = false;
+  private replayClosed = false;
+  private replaySecretBytes = 0;
+  private replayDownloadAttempts = 0;
+  private readonly replaySecretCatalog = () => this.replaySecretOwners.size ? [...knownSecretsFromEnv(), ...this.scenarioReplaySecrets()] : [];
+  private readonly debug = new PageDebugLog(Date.now, this.replaySecretCatalog);
 
   constructor(private readonly options: PlaywrightBackendOptions) {}
+
+  /** Host-only replay never attaches to an externally owned or user browser. */
+  scenarioReplayAllowed(): boolean {
+    return this.options.connect !== "user-chrome" && !this.options.cdpUrl;
+  }
+
+  /** Masking-only RAM ownership lasts while a page may still reflect an input. */
+  retainScenarioSecret(value: string): void {
+    if (!this.scenarioReplayAllowed() || typeof value !== "string" || value.length > 2000 || value.includes("\0") || Buffer.from(value, "utf8").toString("utf8") !== value) throw new ScenarioReplaySecretLimitError();
+    if (!value || this.replaySecretOwners.has(value)) return;
+    const forms = new Set([value, encodeURIComponent(value), new URLSearchParams({ v: value }).toString().slice(2)]);
+    const catalog = new Set([...forms].flatMap(form => [form, encodeURIComponent(form)]));
+    const bytes = [...catalog].reduce((sum, form) => sum + Buffer.byteLength(form), 0);
+    if (this.replaySecretOwners.size >= 1024 || this.replaySecretBytes + bytes > 64 * 1024 * 1024) throw new ScenarioReplaySecretLimitError();
+    const secrets = [...catalog].map(form => ({ label: "scenario-parameter", value: form, exact: true }));
+    this.replaySecretOwners.set(value, { bytes, secrets }); this.replaySecretBytes += bytes;
+  }
+
+  scenarioReplaySecrets(): readonly KnownSecret[] { return [...this.replaySecretOwners.values()].flatMap(entry => entry.secrets); }
+  scenarioReplayDownloadAttempts(): number { return this.replayDownloadAttempts; }
+  /** One logged-out context in the agent browser; closing it never closes the shared browser. */
+  async createScenarioReplaySession(signal: AbortSignal): Promise<PlaywrightBackend> {
+    if (!this.scenarioReplayAllowed()) throw Error("Scenario replay requires the agent-owned browser.");
+    signal.throwIfAborted(); const main = await this.requireContext(); signal.throwIfAborted();
+    const context = await requireBrowser(main).newContext({ acceptDownloads: false });
+    if (signal.aborted) { await context.close(); signal.throwIfAborted(); }
+    const child = new PlaywrightBackend({ ...this.options, profile: "agent", workerIsolation: "tabs", headless: this.launchedHeadless ?? true });
+    child.replayContextOnly = true; child.context = context; child.ready = Promise.resolve(); child.launchedHeadless = this.launchedHeadless;
+    child.watchDebug(context);
+    context.on("page", page => { page.on("download", () => { child.replayDownloadAttempts++; }); });
+    return child;
+  }
 
   debugLog(): PageDebugLog {
     return this.debug;
@@ -217,6 +260,7 @@ export class PlaywrightBackend implements BrowserBackend {
   }
 
   ensureReady(): Promise<void> {
+    if (this.replayClosed) return Promise.reject(Error("Scenario replay context is closed."));
     if (!this.ready) {
       // A failed start (Chrome not reachable yet) is retried on the next
       // call instead of failing every later call with the same error.
@@ -237,6 +281,7 @@ export class PlaywrightBackend implements BrowserBackend {
   }
 
   async shutdown(): Promise<void> {
+    if (this.replayContextOnly) this.replayClosed = true;
     this.stopWorkerEnd?.();
     this.stopWorkerEnd = null;
     await this.tempProfiles.closeAll();
@@ -248,7 +293,7 @@ export class PlaywrightBackend implements BrowserBackend {
       if (!this.userProfile) await this.context.close().catch(() => undefined);
       // `connectOverCDP` produces a `Browser` handle separate from the
       // context; close it too so Playwright tears down its CDP session.
-      if (browser) {
+      if (browser && !this.replayContextOnly) {
         await browser.close().catch(() => undefined);
       }
       this.context = null;
@@ -269,6 +314,8 @@ export class PlaywrightBackend implements BrowserBackend {
     this.userProfile = false;
     this.launchedHeadless = null;
     this.ready = null;
+    this.replaySecretOwners.clear(); this.replaySecretBytes = 0;
+
   }
 
   async hasRef(ref: string): Promise<boolean> {
@@ -307,7 +354,8 @@ export class PlaywrightBackend implements BrowserBackend {
     } as never);
     const url = page.url();
     const title = await page.title().catch(() => "");
-    const masked = redactSecretFieldValues(raw, await collectSecretValues(page));
+    const fieldsMasked = redactSecretFieldValues(raw, await collectSecretValues(page));
+    const masked = this.replaySecretOwners.size ? maskSecrets(fieldsMasked, this.replaySecretCatalog()) : fieldsMasked;
     const summary = summariseAriaSnapshot(masked, { url, title }, options?.full
       ? { maxLines: Number.MAX_SAFE_INTEGER, maxChars: 0, dropNoise: false } : {});
     return {
