@@ -7,7 +7,6 @@ Owner: src/tools/browser/
 
 ## Approval gate
 
-
 - Local file URLs must map to a valid native path. Drive-less Windows URLs, unsupported file hosts, malformed escapes and decoded NUL bytes are refused before opening or reading them, including behind `view-source:` and when a redirect or frame supplies the URL; a non-web grant cannot override that refusal. The shared read-dispatch wrapper refuses invalid URL targets before calling `browser.navigate` or `browser.tabs` new, independently of worker/session scope or approvals; the browser adapters retain their own guard for direct embedders and landed pages.
 - `browser.navigate` and `browser.tabs` new ask before a non-http(s) URL (`browser_nonweb`, level 5). A `file://` URL (also behind `view-source:`) is a local read: it is a read-scope target (`../read-scope/read-scope-targets.ts`), so it asks as `state_secret` for the agent's own secret files and as `fs_read_outside` outside the scope, and its `browser_nonweb` session grant covers that file's directory only (`grantKey` `file:<dir>`; a directory URL keys to itself, not its parent). Where a page lands is checked the same way (`policy.localPages`, built by `localPageCheck` from the runtime's `confineReads` options): after navigate, tabs new, click, Enter and search, a page on a local file outside the read scope or on one of the agent's secret files (a meta refresh, a `file://` listing's parent link) clears the tab and comes back as a `local_file_refused` tool error — refused, not asked; and `read_aria`, the world snapshot and `screenshot` refuse such a page however it got there. The file the call itself named was checked at dispatch and is exempt for that call. A `javascript:` (or `vbscript:`) URL is refused outright: it runs code in the open page, so a `browser_nonweb` answer would otherwise stand in for the click/type gates below.
 - `browser.click` and `browser.type` read the target first (`describeRef`, `describe-element.ts`): the nearest enclosing button / link / submit / menu item / tab (an icon inside a button counts as the button), its name (aria-label, aria-labelledby, label, text), form facts and the URL of the frame it is in. `classify-browser-action.ts` then decides. The check runs after the stale-ref preflight and before the backend acts.
@@ -24,8 +23,6 @@ Owner: src/tools/browser/
 The inert #1691 first slice, proposed together with #1680, is [scenario-contract.ts](scenario-contract.ts). It validates version-1 JSON data for navigation, search, click, type and bounded non-upload page actions, with role/name targets and declared parameters. Serialized input is at most 256 KiB, 200 steps and 100 parameters. Unknown fields, authority-shaped extras, stale refs, executable URL schemes, credential-bearing URLs, remote file hosts, uploads and script actions refuse. A parameter stores only its name and sensitivity flag, never a default secret value. Ordinary literal text remains data; only a future inspected-field classifier could decide whether it is sensitive. Page digests and URLs are informational and grant no authority. Parsed data is frozen.
 
 `SCENARIO_CAPABILITY` remains unavailable with record/replay/store all false. This slice performs no backend, permission, filesystem, network or platform operation and adds no catalog, recorder, store or replay consumer. It changes no existing browser or screen tool, approval level or prompt descriptor. Before any future replay, each individual step must pass the fork's current scope, credential, policy, egress, approval and landed-page guards; successful parsing never authorizes one.
-
-
 
 ## Domain lists
 
@@ -67,7 +64,6 @@ A page on a blocked host is never captured. A capture is discarded, never saved,
 - Gates, before the backend acts: any action on a blocked host is refused. `upload` asks as `browser_secret` every time, with each file's name, size and full path in the preview; its paths are also checked like reads (`../read-scope/read-scope-targets.ts`), so the agent's own secret files and files outside the read scope ask first. `key` Enter / Space on a `ref` goes through the click / type gate above (Enter like `type` with Enter, Space like a click); without a `ref` the focused element cannot be read, so Enter / Space ask as `browser_commit`. Accepting a dialog asks as `browser_commit` (it may confirm a delete or a payment); dismissing does not. In the user's own Chrome these `browser_commit` prompts ask as `browser_secret`. select, hover, back, forward, wait and other keys do not ask.
 - After select, key, back and forward the landed page is re-checked against the block list, like after a click.
 
-
 ## Extracting data
 
 `browser.extract { schema, instruction? }` (`extract.ts`, `extract-request.ts`, ATO-699): structured data out of the active page in one call ("every plan's name and price") instead of a read / scroll chain. The page's full ARIA snapshot (cut to half of the window, 8k–200k chars; 48k when the window is unknown) and the caller's JSON Schema go to one side model call on the step's provider, outside the main slot:
@@ -76,7 +72,6 @@ A page on a blocked host is never captured. A capture is discarded, never saved,
 - a native-tools link gets one `emit_extracted_data` function whose parameters are the schema (a non-object root rides under `data`).
 
 The answer is validated against the full schema (`validateJsonSchemaValue`); a mismatch is an error that shows what came back. The page goes through the same check as `read_aria` (`gate-page-read.ts`), sits in an untrusted block in the side call's prompt, and the result is framed as page content. The model is bound by bootstrap after the tools are registered (`BrowserExtractModelRef`); without it the tool says to use `read_aria`.
-
 
 ## Site tools (WebMCP)
 
@@ -88,7 +83,6 @@ The answer is validated against the full schema (`validateJsonSchemaValue`); a m
 - `list` is a page read: a blocked page, or one framing a blocked site, is refused; in your own Chrome a site not opened this session asks first (`gate-page-read.ts`).
 - `call` re-reads the list, checks the arguments against the declared schema (required keys, top-level types, enums, `additionalProperties: false`), then asks as `browser_site_tool` (level 4 beside `browser_commit`; "allow in this chat" covers that one site, `src/approval/site-grants.ts`; never "always"). In your own Chrome it asks as `browser_secret`, every time. The site's `readOnlyHint` is shown, never trusted: every call asks. An answer is thrown away when the page moved to a blocked site.
 - Descriptions, schemas and answers are the site's own text and are framed as outside data, like a page (`untrustedOutput`).
-
 
 ## Page debugging
 
@@ -125,7 +119,6 @@ Without `mode`, a local model or a window ≤ 32k tokens gets `interactive`; oth
 
 One honest, fixed identity for the browser the agent launches and for the curl tools (`os.web.fetch`, `os.http.request`, web search), from `web-identity.ts` (ATO-969): Chrome's reduced User-Agent for this OS with the installed browser's major version (`chrome-version.ts`, else `FALLBACK_CHROME_MAJOR`), and Accept-Language from the system locale. The timezone is never overridden. Headless runs as `--headless=new` and gets that UA (only when the version is known), `--lang` and a 1440x900 window; a headed launch keeps Chrome's own. Fingerprints are never rotated or faked.
 
-
 ## Background runs and throwaway profiles
 
 `browser.headless` in config.json (ATO-959, `browser-run-scope.ts`), default `"auto"`:
@@ -145,7 +138,6 @@ One honest, fixed identity for the browser the agent launches and for the curl t
 - `browser.workerIsolation`: `"tabs"` (default) keeps the workers in the agent's profile, with its logins; `"context"` gives each worker its own throwaway browser context (no cookies or logins shared). In your own Chrome workers always use tabs.
 - `browser.maxTabs` (default 8, 1 to 50) caps the tabs the agent has open at once, throwaway profiles and workers included. One more fails with a plain error naming the setting, until a tab closes. Pop-ups a page opens are not refused.
 
-
 ## Rendering for os.web.fetch
 
 `renderHtml` (`playwright-backend.ts`) and `render-page.ts` serve the `os.web.fetch` page-read ladder (ATO-968): a page that answered curl with a bot wall is loaded in a throwaway tab of the agent's own browser, its rendered HTML read once the challenge has cleared (polled, at most the fetch timeout) and the tab closed. The tab is left out of the tab list and is never the active page. It is not available with `browser.connect: "user-chrome"`, and the domain lists apply as for `browser.navigate` (a host outside a non-empty allow-list is skipped, not asked about).
@@ -164,7 +156,6 @@ One honest, fixed identity for the browser the agent launches and for the curl t
 Read [tool instructions](../AGENTS.md) and the adjacent tests before changing the classifier or the gate order.
 
 A navigation outside the configured allowed domains can require both site approval and URL approval. Each decision retains its own grant scope.
-
 
 A corrupt scenario archive blocks writes and reports the exact store file plus a
 manual rename-to-backup remedy. The host/person must explicitly approve that move
@@ -203,7 +194,6 @@ credential access, or future replay consent. Each future replay step still
 needs its independent live guards. Screen and scenario capabilities stay false.
 
 Scenario saves revalidate the canonical JSON encoding against the per-scenario byte limit before approval or writes, including lone-surrogate escaping. Invalid UTF-8/JSON archives report a scenario-store domain error.
-
 
 ## Browser-only scenario replay (sw4 partial)
 
@@ -251,7 +241,6 @@ and forbidden URL refusals, domain/egress/read checks, protected fields, cancell
 parameter reflection, total/output bounds and native local files. Contract/store
 tests separately cover malformed persisted data and Windows aliases/8.3/other drives.
 
-
 Sensitive parameters and inputs classified as browser_secret are masked locally
 before log/snapshot truncation. The per-replay catalog is limited to 1,024 distinct
 values and 64 MiB of encoded catalog bytes; a limit refuses before typing. Invalid
@@ -274,3 +263,30 @@ denial also survives scope exit. Scoped denied paths retain only digests, masked
 labels and ancestor digests; native aliases and the existing target rules still apply.
 Human approval waits, like parameter prompts, pause the execution budget and share
 the bounded five-minute-per-wait ceiling. No mutable global emitter is installed.
+
+## Persistent request guards
+
+The complete tool set binds the live domain policy and a snapshot of the caller's
+read roots to the backend without starting a browser. Each page keeps its own
+reader across background requests and other active sessions. Agent-owned main,
+temporary, worker and replay contexts install a context.route guard before new
+navigation. Blocked hosts abort for subresources too; page WebSocket routes deny
+blocked hosts while forwarding ordinary sockets. Personal pages and unattributed
+requests in the user's browser remain outside these agent page guards.
+
+Persistent CDP Fetch checks additionally cover file navigations and redirect hops;
+CDP Network blocking handles configured host patterns before follow-up requests.
+Clicks, location changes, popup and meta refresh cannot load an out-of-scope file.
+The existing localPages check retains its scope, protected-input and native URL
+semantics. A refused navigation reports a fixed error without its URL payload.
+Use explicit browser.navigate to ask through existing human read/non-web approvals;
+its already admitted exact initial file is allowed only during that operation.
+No page event grants scope or approves another file. A fresh ordinary navigation
+clears the refusal and remains usable. Routes/CDP sessions die with their context.
+
+Real-browser request tests use only disposable files inside the checkout (outside
+OS scratch, which is intentionally readable), synthetic pages and host loopback
+spies. Unit seams separately verify context.route, page ownership, independent
+session roots and the unchanged path before any policy is installed. No tool
+schema, description, prompt prefix, replay cookie partition or default-off runtime
+registration changes.

@@ -8,6 +8,7 @@
  * `aria-ref=<id>` locator.
  */
 
+import type { BrowserDomainPolicy, LocalPageReader } from "./browser-domain-policy.js";
 import type { PageDebugLog } from "./page-debug-log.js";
 
 export interface AriaSnapshot {
@@ -298,6 +299,7 @@ export interface AnnotateReadResult {
 }
 
 export interface BrowserBackend {
+  setRequestPolicy?(policy: BrowserDomainPolicy, reader: LocalPageReader): Promise<void> | void;
   /** Lazy init; must be safe to call multiple times. */
   ensureReady(): Promise<void>;
   /** Tear down (close the persistent context / disconnect CDP). */
