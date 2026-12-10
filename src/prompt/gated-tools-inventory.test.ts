@@ -16,9 +16,10 @@ import { createLinuxScreenAdapter } from "../tools/os/screen/screen-linux-adapte
 import { SCENARIO_CAPABILITY } from "../tools/browser/scenario-contract.js";
 import { SCREEN_ELEMENTS_CAPABILITY } from "../tools/os/screen/screen-element-contract.js";
 
-// Host APIs are deliberately absent from every model catalog, including enabled
-// catalogs. Absence is stricter than a wildcard allowlist or a worker ceiling;
-// this inventory does not pretend that those APIs are callable tools.
+// Host-only APIs stay absent. Catalog additions are audited automatically when
+// their separate proposal is integrated, without assuming that proposal is on main.
+const registered = (name: string) => DEFAULT_TOOL_DESCRIPTORS.some(d => d.name === name);
+const appNames = ["app.list", "app.read", "app.create", "app.update", "app.delete"];
 const inventory = [
   { label: "#1905 read-only LSP", names: ["os.code.lsp"], registered: true },
   { label: "#1680 Linux AT-SPI", names: ["screen.elements"], registered: false },
@@ -45,21 +46,29 @@ it.each(inventory)("$label: default catalog, sampled grammar and prefix contain 
     expect(descriptors.some(d => d.name === name), name).toBe(false); expect(names, name).not.toContain(name); expect(stable, name).not.toContain(name);
   }
   // Default and an explicit off switch have identical model-visible bytes.
-  const explicit = filterToolDescriptorsByConfig(DEFAULT_TOOL_DESCRIPTORS, { ...gates, lsp: { enabled: false } });
+  const explicit = filterToolDescriptorsByConfig(DEFAULT_TOOL_DESCRIPTORS, Object.assign({ ...gates, lsp: { enabled: false } }, { apps: { enabled: false } }));
   expect(prefix(explicit)).toBe(stable);
   expect(buildGrammarForTools(await buildGrammar(PLAIN_INSTRUCT_PROFILE), explicit.map(d => d.name))).toBe(grammar);
 });
 
-it("keeps host-only functions absent even from an enabled model catalog", () => {
+it("keeps host-only functions absent and admits only opted-in registered additions", () => {
+  const enabled = filterToolDescriptorsByConfig(DEFAULT_TOOL_DESCRIPTORS, Object.assign({ ...gates }, { apps: { enabled: true } }));
+  for (const name of appNames.filter(registered)) expect(enabled.some(d => d.name === name), name).toBe(true);
   const descriptors = filterToolDescriptorsByConfig(DEFAULT_TOOL_DESCRIPTORS, { ...gates, lsp: { enabled: true }, screen: { enabled: true, point: true } });
   expect(descriptors.some(d => d.name === "os.code.lsp")).toBe(true);
-  for (const row of inventory.filter(r => !r.registered)) for (const name of row.names) expect(descriptors.some(d => d.name === name), name).toBe(false);
+  for (const row of inventory) for (const name of row.names.filter(n => !registered(n))) expect(descriptors.some(d => d.name === name), name).toBe(false);
   expect(descriptors.some(d => /^(?:app\.|scenario\.|screen\.elements$)/.test(d.name))).toBe(false);
   expect(SCENARIO_CAPABILITY.replay).toBe(false); expect(SCREEN_ELEMENTS_CAPABILITY.available).toBe(false);
 });
 
 it("excludes LSP from broad Fusion worker policies and unreviewed runtime turns at dispatch", async () => {
-  const worker = workerToolFilterFor(["os.*", "os.code.lsp"], () => true), runtime = runtimeLspToolFilter(() => true);
+  const worker = workerToolFilterFor(["os.*", "os.code.lsp", "app.*", ...appNames], () => true), runtime = runtimeLspToolFilter(() => true);
+  for (const name of appNames.filter(registered)) {
+    for (const filter of [worker, runtime]) expect(toolFilterAdmits(name, filter), name).toBe(false);
+    const broad = buildRunToolFilter(["app.*"], []), exact = buildRunToolFilter(["app.*", name], []);
+    if ("error" in broad || "error" in exact) throw Error("Invalid app fixture");
+    expect(broad.filter?.(name)).toBe(false); expect(exact.filter?.(name)).toBe(true);
+  }
   const base = await buildGrammar(PLAIN_INSTRUCT_PROFILE);
   for (const filter of [worker, runtime]) {
     expect(filter("os.code.lsp")).toBe(false); expect(toolFilterAdmits("os.code.lsp", filter)).toBe(false);
