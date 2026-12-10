@@ -105,3 +105,20 @@ upstream:status è eseguito davvero due volte con fetch upstream. **Zero nuovi c
 - Consenso persona congelato: #1624/#1671/#1576/#1642/#1661/#1670/#1708/#1877/#2072 spenti; broker non costruito; #1855 e #1867 rinviate.
 
 La CI della #551 nello snapshot riporta success per Bubblewrap normal/root/arm64; i relativi job e URL sono nell'evidenza. Questo esito della CI e' distinto dall'impossibilita' di eseguire Bubblewrap nel container locale e non attesta la restrizione LSP o l'isolamento renderer.
+
+## CI dopo la prima pubblicazione del rapporto
+
+Lettura GitHub dopo il push della #553, sulle head indicate. Questo snapshot e' conservato in postPushCi nell'evidenza; i job in corso non sono successi. Il successivo commit documentale registra la lettura, e non eredita la CI della head iniziale del rapporto.
+
+| PR | Head osservata | Stato reale |
+|---|---|---|
+| [#553](https://github.com/Edo771977/Atomic-Agent/pull/553) | `1218653197` | 8 IN_PROGRESS, 1 SUCCESS |
+| [#552](https://github.com/Edo771977/Atomic-Agent/pull/552) | `923b1cac9e` | 5 IN_PROGRESS, 5 SUCCESS |
+| [#551](https://github.com/Edo771977/Atomic-Agent/pull/551) | `a304f03d15` | 4 IN_PROGRESS, 9 SUCCESS |
+| [#550](https://github.com/Edo771977/Atomic-Agent/pull/550) | `b803f73804` | 5 IN_PROGRESS, 8 SUCCESS |
+| [#549](https://github.com/Edo771977/Atomic-Agent/pull/549) | `bd673c03a8` | 4 IN_PROGRESS, 9 SUCCESS |
+| [#548](https://github.com/Edo771977/Atomic-Agent/pull/548) | `5f6dbeee71` | 3 IN_PROGRESS, 10 SUCCESS |
+| [#547](https://github.com/Edo771977/Atomic-Agent/pull/547) | `8c087e483e` | 1 SKIPPED, 9 SUCCESS |
+| [#544](https://github.com/Edo771977/Atomic-Agent/pull/544) | `2bf497d3ad` | 1 IN_PROGRESS, 1 SKIPPED, 12 SUCCESS |
+| [#543](https://github.com/Edo771977/Atomic-Agent/pull/543) | `76ca81f7a6` | 1 SKIPPED, 13 SUCCESS |
+| [#437](https://github.com/Edo771977/Atomic-Agent/pull/437) | `56ab053911` | 1 FAILURE, 14 SUCCESS |
