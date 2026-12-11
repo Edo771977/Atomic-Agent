@@ -266,3 +266,11 @@ it("review correction preserves a human denial with smart approval low and store
   allow = true;
   expect((await createScenarioReplay(deps).run("ordinary",ctx)).completed).toBe(2); expect(type).toHaveBeenCalledOnce(); expect(requests.length).toBeGreaterThan(emitted);
 },30000);
+
+it("opens the agent-owned session for an allowed empty scenario", async () => {
+  await trusted({ ...ordinary(), steps: [] });
+  const result = await createScenarioReplay(deps).run("ordinary", ctx);
+  expect(result.completed).toBe(0);
+  expect(backend.createScenarioReplaySession).toHaveBeenCalledTimes(1);
+  expect(hits).toBe(0);
+}, 30000);

@@ -122,3 +122,12 @@ it("keeps screen gate and content trust enforced when browser replay is unavaila
   await deps.store.trust("ordinary", ctx); expect((await run()).completed).toBe(2);
   expect(deps.backend.createScenarioReplaySession).not.toHaveBeenCalled();
 });
+
+it.each(["disabled browser replay", "user profile"])("empty scenario with %s never reaches Chromium session", async restriction => {
+  await trusted([]);
+  deps.backend.scenarioReplayAllowed = vi.fn(() => restriction === "user profile");
+  if (restriction === "user profile") deps.policy = { ...deps.policy, userProfile: true };
+  await expect(run()).rejects.toThrow(/agent-owned browser/);
+  expect(deps.backend.createScenarioReplaySession).not.toHaveBeenCalled();
+  expect(screen.capture).not.toHaveBeenCalled();
+});

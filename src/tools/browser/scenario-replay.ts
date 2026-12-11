@@ -114,11 +114,11 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
         if (!initial.trusted) throw new ReplayRefusal("Scenario content needs a fresh trust approval.");
         if (initial.scenario.steps.length > SCENARIO_REPLAY_LIMITS.steps) throw refusal();
         const hasScreen = initial.scenario.steps.some(step => step.kind === "screen");
-        const hasBrowser = initial.scenario.steps.some(step => step.kind !== "screen");
+        const hasBrowser = !hasScreen || initial.scenario.steps.some(step => step.kind !== "screen");
         if (hasBrowser && (!deps.backend.scenarioReplayAllowed() || deps.policy.userProfile)) throw new ReplayRefusal("Scenario replay requires the agent-owned browser.");
         if (hasScreen && deps.screenLinux?.enabled !== true) throw new ReplayRefusal("Screen replay is disabled; enable the host Linux screen option explicitly.");
         if (hasScreen && (deps.screenLinux?.platform?.() ?? process.platform) !== "linux") throw new ReplayRefusal("Screen replay is supported only on Linux with AT-SPI.");
-        if (!hasScreen || hasBrowser) replay = await deps.backend.createScenarioReplaySession(controller.signal);
+        if (hasBrowser) replay = await deps.backend.createScenarioReplaySession(controller.signal);
         controller.signal.throwIfAborted();
         const downloadStart = replay?.scenarioReplayDownloadAttempts();
         const verifyDownloads = () => { if (replay && replay.scenarioReplayDownloadAttempts() !== downloadStart) throw new ReplayRefusal("Scenario download refused; downloads are unsupported."); };
