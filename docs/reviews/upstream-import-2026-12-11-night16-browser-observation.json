@@ -1,0 +1,185 @@
+{
+  "actualDateRome": "2026-12-11",
+  "base": "b0e84115a48c128752878ceda1b5cdc47be14035",
+  "type": "eseguita: Chromium reale e server spia locali; solo origini consentite",
+  "productionChanged": false,
+  "inheritedBlockedIframe": {
+    "type": "non eseguita in questa notte; misura ereditata",
+    "windows": {
+      "tcp": 40,
+      "cases": 40,
+      "http": 0,
+      "bytes": 0
+    },
+    "linux": {
+      "tcp": 40,
+      "cases": 40,
+      "http": 0,
+      "bytes": 0
+    },
+    "cause": "non attribuita"
+  },
+  "platforms": {
+    "windows": {
+      "version": "158.0.8127.108",
+      "tests": {
+        "passed": 60,
+        "failed": 0,
+        "skipped": 0
+      },
+      "modes": {
+        "plain": {
+          "repetitions": 20,
+          "totals": {
+            "tcp": 0,
+            "http": 0,
+            "bytes": 0,
+            "downloads": 20
+          },
+          "medianFirstNavigationMs": 1250.41,
+          "medianWarmNavigationMs": 57.4,
+          "preconnectJobsWholeNetlogRange": [
+            8,
+            17
+          ]
+        },
+        "iframe": {
+          "repetitions": 20,
+          "totals": {
+            "tcp": 23,
+            "http": 80,
+            "bytes": 60480,
+            "downloads": 20
+          },
+          "medianFirstNavigationMs": 852.09,
+          "medianWarmNavigationMs": 83.13,
+          "preconnectJobsWholeNetlogRange": [
+            12,
+            25
+          ]
+        },
+        "preconnect": {
+          "repetitions": 20,
+          "totals": {
+            "tcp": 22,
+            "http": 0,
+            "bytes": 0,
+            "downloads": 20
+          },
+          "medianFirstNavigationMs": 740.54,
+          "medianWarmNavigationMs": 55.98,
+          "preconnectJobsWholeNetlogRange": [
+            16,
+            25
+          ]
+        }
+      },
+      "logDigests": {
+        "run-1.log": "417deaf8b1bbed1e5c3b48d67173fc8d77a2b08155d79d12a74d889535465612",
+        "run-10.log": "e6bec9b8766e27b387c331ea0721ca3ef650d4870df9c3cf05d2024cd4b9cb4b",
+        "run-11.log": "024594412b764d210c0b50c5a0e8a52d4b8418b595122382e004452da67a07e7",
+        "run-12.log": "32843a2da9555c98c58683d8670af574436d31b98e91e514f98c836c4be5334c",
+        "run-13.log": "0c2566c1c2f0c24c630ca446a80eab37013ff6d89ec0e9c2dc6efa95795fd6c9",
+        "run-14.log": "a94d228abe032656ea03d2d57765ce6f35db42b93a433bcf6643fa7867ec98ce",
+        "run-15.log": "1eb70f4d4fc49eb8aa11fd384e15fbb60c3da40d81504845921d9f2fdf0e4d00",
+        "run-16.log": "e574d946a70508cef6459cb3738c77e7b14a6b0dff317aa0d214ce3950449578",
+        "run-17.log": "c6ccefd814d6806b20f2443fd439c44f97dbd817cb5ef94861df3f1bbc4cb714",
+        "run-18.log": "2bda110823e116233fb72bc42fa47cae0dafc5fd777fb05f39b814ca32d26639",
+        "run-19.log": "c5f141a21f156517467ec419b1f3a86deb28fd1a601b4b35df2b9e6b1cc7c903",
+        "run-2.log": "e856691519beaa569ecf259ada0f8352bdd1bc03cea6317ba38a7e4ffc3fdbb8",
+        "run-20.log": "b473a48674e73ed923ccfe2b8a61314bf2fe51c5361f29a8f21e2ae91fc98ebd",
+        "run-3.log": "f6062658e4e741ab07021628385f0697a2d5a68f1af841b8368fd0a58086d101",
+        "run-4.log": "a26a31e66aef025b2dd94aec72475e0287c8569c88b704b5fe980b9ba6fef560",
+        "run-5.log": "0b7b9e2cfdde9894d83e8cb5cafc86f36d7b0f85b749edd5a4e0b1d54be84db0",
+        "run-6.log": "e575ec5fd97b570bc1f270372dc2671451f6bfe1fa710db1e2b512fec363f179",
+        "run-7.log": "63c5c25f6b0c25c26b05481b7807436c66bbc1d8099775d940eff2520dd330bb",
+        "run-8.log": "02370f27ed4df7368ce9c89975a5eee06d3010688e313bfa54d8e1e20e8db153",
+        "run-9.log": "5d4cfaad2f1cf6ba8ea6400c81b788c32216dd7f78b53ea78c370da793b5efa8"
+      }
+    },
+    "linux": {
+      "version": "156.0.8078.129",
+      "tests": {
+        "passed": 60,
+        "failed": 0,
+        "skipped": 0
+      },
+      "modes": {
+        "plain": {
+          "repetitions": 20,
+          "totals": {
+            "tcp": 0,
+            "http": 0,
+            "bytes": 0,
+            "downloads": 20
+          },
+          "medianFirstNavigationMs": 888.33,
+          "medianWarmNavigationMs": 64.84,
+          "preconnectJobsWholeNetlogRange": [
+            9,
+            9
+          ]
+        },
+        "iframe": {
+          "repetitions": 20,
+          "totals": {
+            "tcp": 40,
+            "http": 80,
+            "bytes": 55600,
+            "downloads": 20
+          },
+          "medianFirstNavigationMs": 891.51,
+          "medianWarmNavigationMs": 109.75,
+          "preconnectJobsWholeNetlogRange": [
+            13,
+            13
+          ]
+        },
+        "preconnect": {
+          "repetitions": 20,
+          "totals": {
+            "tcp": 20,
+            "http": 0,
+            "bytes": 0,
+            "downloads": 20
+          },
+          "medianFirstNavigationMs": 840.1,
+          "medianWarmNavigationMs": 64.49,
+          "preconnectJobsWholeNetlogRange": [
+            17,
+            17
+          ]
+        }
+      },
+      "logDigests": {
+        "run-1.log": "db1d3d4b76c26d1cb991d3acd63dd58ee5dd1f35da9bbf9ab7f5cc1e4316f924",
+        "run-10.log": "b282035ca6056cb6e07485ca9420808717665d96781eb81359eb38475ba3a236",
+        "run-11.log": "bc2a91ab4e11ec4230e30d16decc8ceb50590f5fdf44be1dada435aa913d10ea",
+        "run-12.log": "4bb8873bbc65f37b5d4fa1fe2f08fb97d7c0d4bf204f4b7106612b7f91b8275c",
+        "run-13.log": "9837bf920de76095a493a1f5dd56b65ea53dd7c9821ecd172d29443890ef9e94",
+        "run-14.log": "f818d2213c592b484b06e836a822cf939c0b997e1ad2fd0ec7aea54395a4df70",
+        "run-15.log": "c8809f6bc9a95a521f7cc770ed3d6bbe7c794218bd7260ab2949231790847325",
+        "run-16.log": "b8e94e1dbdcc2cb499ec48a87593a88fbd17af7b8f189a8721688694e31f624a",
+        "run-17.log": "1a1cc2ea42efe2ca5544c115121897288a7ed3cafaf842d780ddf0b890cade06",
+        "run-18.log": "95fe2d15441c637a6963960e925f002906da0dfaa5af3a4861f64416a64742ea",
+        "run-19.log": "045e2d9ce2be5ee1101cdc59eb6fc346cbf6ec02ad4ca92b14eed9248d313613",
+        "run-2.log": "2edcc887c7e7714f5a1abb9011b748fb0417b10b16422a0c9de6a28a7836a76b",
+        "run-20.log": "2d9f7bed92f5877e89f65cf5d53e083472715dc63c40fb3e2c0b445a42fe9ba2",
+        "run-3.log": "4a14e3f914cd06bfd31a216021a893838c7af124e6c63784f4428011e525eb0b",
+        "run-4.log": "9123e805dedb6d926f4fc8683de58ce8b16d71c48b6950a1faf9e4570ff12579",
+        "run-5.log": "d16452f011cca00a358bda40e2280ab6b0f3c919a1e61379ffb1390f54431da7",
+        "run-6.log": "0f18cf65eaf83f2b7210816ad9c277e7628a7dadf18a27ae84883f1530062d76",
+        "run-7.log": "d64eb4c669205d44793028e10012ddebfaf0c133856b21084cb3102a96fc8768",
+        "run-8.log": "772a68a309a452b30fb7e29845c99b41a5c5c2ffd3d3e52b48edae6e999ca663",
+        "run-9.log": "cf59a8b6517237981cca0f596551818b8d94d96b7286ce88e03a3548bd50ff2d"
+      }
+    }
+  },
+  "limits": [
+    "NetLog aggregate include traffico di background del browser e CDP; non si attribuiscono quei job allo spia senza seguire la catena source_dependency.",
+    "I tempi NetLog hanno una base diversa da performance.now; non sottrarli fra loro.",
+    "Nessun before/after di una correzione: produzione invariata.",
+    "Nessun test di aggiramento, nessuna nuova verifica blocked/OOPIF/WebSocket worker.",
+    "TCP assente significa solo allo spia locale della modalita plain, con controllo positivo iframe."
+  ]
+}

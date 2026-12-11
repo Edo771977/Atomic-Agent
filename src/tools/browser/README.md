@@ -321,3 +321,26 @@ for shared/service workers. A dedicated worker held before execution is not a
 proof of filtering a running worker's WebSocket. The previous native measurements
 remain in #559; the third-correction evidence records current activation outcomes
 and local-spy counters without operational bypass demonstrations.
+
+## Native connection observations (11 December 2026)
+
+The diagnostic `browser-network-observation.test.ts` uses fresh agent-owned
+Chromium profiles, the production launch-argument builder plus temporary NetLog,
+and permitted loopback pages only. It never attaches to personal Chrome or changes
+production flags. It records spy TCP/HTTP/byte counts, launch/CDP/target timestamps,
+HTTP cache hits and aggregate NetLog source dependencies. Raw NetLog is deleted with
+the disposable fixture; logs retain event types/IDs, not request payloads or URLs.
+
+Twenty Windows and twenty Linux repetitions each pass three modes. A permitted
+iframe is the positive browser reachability control. Ordinary cached JavaScript is
+downloaded once across four navigations in every mode. A permitted explicit
+preconnect produces TCP without HTTP or bytes. This is compatible with speculative
+traffic, but does not attribute the previously measured 40 blocked-iframe sockets.
+NetLog includes background/CDP traffic; its clocks differ from performance.now.
+Aggregate preconnect-job counts are not destination-specific evidence.
+
+The inherited blocked-iframe limit remains open. No speculative flag/preference is
+changed without a destination-specific causal chain and native before/after proof.
+External CDP/user-Chrome launches remain under the user's control: request guards
+cannot promise zero TCP or SNI concealment there. Dedicated-worker WebSocket limits
+also remain unchanged. See the [experiment and hypotheses](../../../docs/reviews/upstream-import-2026-12-11-night16-browser-observation.md).
