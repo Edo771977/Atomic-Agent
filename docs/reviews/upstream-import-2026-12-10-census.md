@@ -415,3 +415,19 @@ Ogni sotto-PR ha obiettivo inferiore a 1200 righe, lasciando margine per i test 
 | #1905 | 1: lifecycle LSP con env/consenso/egress; 2: URI e operazioni read-only sotto read scope/input protection; 3: diagnostica/output/cancel; 4: registrazione/schema e worker policy insieme, con hash prompt deliberati. |
 | #2001 | 1: allowlist solo restrittiva CLI/runtime/Fusion; 2: stdin ed ephemeral con FIFO/privacy; 3: schema risposta; 4: accounting e output JSON mascherato. Ogni slice mantiene headless fail-closed. |
 | #2047 | 1: formato/store canonico versionato inerte; 2: list/read sotto scope e memory-disabled dove applicabile; 3: write/update/delete con consenso; 4: renderer isolato e rete separata; 5: catalogo e UI. HTML/JS non fidati e soglie approval invarianti. |
+
+## Stato verificato notte 14
+
+Attività reale 10 dicembre 2026. Main `2269cbfc`; upstream `898d119c` invariato prima/dopo. Questa tabella aggiorna lo stato operativo; le categorie di identità storiche sopra non sono un conteggio di sotto-wave complete. Nessuna PR è stata unita dall'attività.
+
+| Voce | Main verificato | Proposta e residui |
+|---|---|---|
+| #2001 | completa | nessun nuovo port |
+| #1756 | completa | #1867 rinviata |
+| #1827 senza MCP | implementazione completa | prova nativa macOS non eseguita |
+| #1905 | completa con limite #549 documentato | #556 restringe le letture Linux di entrambi i client; revisione/unione pendenti, limite legacy sulle altre piattaforme |
+| #2047 | sw1-sw3 e sola policy renderer | #554 renderer Linux isolato, #558 recupero app; sw5 catalogo/UI non avviata e renderer non esposto |
+| #1680 + #1691 | contratti, adapter Linux inerte con limiti, store/versione futura, replay #543 | #555 guard richieste con limite TCP iframe documentato, #557 regressione UA; restano replay screen, altri backend e recorder/UI |
+| #1855 / #1867 | rinviate | consenso persona congelato e nessuna riapertura |
+
+Dettagli, tipo delle prove, conteggi degli spia e CI effettiva nel [rapporto richiesto](upstream-import-2026-12-18.md) e nel [ledger con eredità esplicita](upstream-import-2026-12-10-night14-ledger.json).

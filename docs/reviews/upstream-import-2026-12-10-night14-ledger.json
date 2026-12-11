@@ -1,0 +1,282 @@
+{
+  "metadata": {
+    "actualDateRome": "2026-12-10",
+    "requestedReportFilename": "upstream-import-2026-12-18.md",
+    "snapshotUtc": "2026-12-10T21:18:12.818395+00:00",
+    "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+    "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+    "newSourceCommits": 0,
+    "previousLedger": "docs/reviews/upstream-import-2026-12-17-ledger.json",
+    "previousLedgerSha256": "0de20bc7ca9c72a444248ebe2780d4f31d14dc6cb74b06218f4638b439e82aa3",
+    "inheritedEntries": 355,
+    "updatedEntries": 7,
+    "unchangedEntries": 348,
+    "identityCategoriesUnchanged": true,
+    "identityCounts": {
+      "già-nel-fork": 186,
+      "dentro-tema-bloccata": 149,
+      "dentro-tema-importabile": 5
+    },
+    "excluded475": 15,
+    "personaConsumersRemainOff": [
+      1624,
+      1671,
+      1576,
+      1642,
+      1661,
+      1670,
+      1708,
+      1877,
+      2072
+    ],
+    "deferred": [
+      1855,
+      1867
+    ],
+    "proposedPrs": [
+      554,
+      555,
+      556,
+      557,
+      558
+    ],
+    "mergedByThisChat": false,
+    "evidence": "docs/reviews/upstream-import-2026-12-10-night14-evidence.json",
+    "openMeasuredLimits": {
+      "browserIframeTcp": {
+        "windows": {
+          "proof": "executed",
+          "repetitions": 20,
+          "observations": 40,
+          "tcp": 40,
+          "http": 0,
+          "bytes": 0,
+          "minTcpPerObservation": 1,
+          "maxTcpPerObservation": 1,
+          "processAttribution": null
+        },
+        "linux": {
+          "proof": "executed",
+          "repetitions": 20,
+          "observations": 40,
+          "tcp": 40,
+          "http": 0,
+          "bytes": 0,
+          "minTcpPerObservation": 1,
+          "maxTcpPerObservation": 1,
+          "processAttribution": null
+        }
+      },
+      "macOS1827": "not executed",
+      "workerWebSocket": {
+        "proof": "executed",
+        "repetitions": 20,
+        "connections": 20,
+        "httpRequests": 0,
+        "webSocketUpgrades": 20,
+        "bytes": 9700,
+        "sha256": "9b40655b257222b64ace3247623cc1a3919f8caa6cc2669c866f767db992db55"
+      },
+      "pythonReadBoundary": "Not narrowed on Linux: main diagnostic behavior retained; exact read boundary is TypeScript-only.",
+      "browserIframeTls": {
+        "observations": [
+          {
+            "platform": "browser-delivery-windows-repeat",
+            "attempt": "IDN TLS iframe",
+            "context": null,
+            "phase": null,
+            "mode": null,
+            "observations": 20,
+            "connections": 30,
+            "requests": 0,
+            "tlsNames": [
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de"
+            ]
+          },
+          {
+            "platform": "browser-delivery-linux-repeat",
+            "attempt": "IDN TLS iframe",
+            "context": null,
+            "phase": null,
+            "mode": null,
+            "observations": 20,
+            "connections": 20,
+            "requests": 0,
+            "tlsNames": [
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de",
+              "xn--bcher-kva.de"
+            ]
+          }
+        ],
+        "attribution": "Counts are phase-window observations after the positive control, without per-connection IDs. Positive-control preconnections/handshakes cannot be separated from iframe-triggered traffic. SNI names really reached the spy; no stronger attribution or zero-SNI claim.",
+        "window": "300 ms after iframe insertion; counters logged before browser shutdown. No claim about unobserved later traffic."
+      },
+      "historicalScope": "Existing first-correction network counts refer to d1d6695603; current counts and target outcomes are in thirdCorrectionEvidence."
+    },
+    "correctionEvidence": "docs/reviews/upstream-import-night14-correction.json",
+    "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
+    "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032",
+    "correctedHeads": {
+      "555": "251f635b55dad768e6386405e0573465f3d5da38",
+      "556": "d06831d6e8e60381b0dee0f73d9742b7896875d2"
+    },
+    "mergedOnMainBeforeCorrection": [
+      554,
+      557,
+      558
+    ],
+    "thirdCorrectionEvidence": "docs/reviews/upstream-import-night14-third-correction.json",
+    "thirdCorrectionSnapshotUtc": "2026-12-11T08:03:45.569638+00:00",
+    "thirdCorrectionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032"
+  },
+  "updates": [
+    {
+      "pr": 1680,
+      "state": "sw1 e sw2 Linux inerte con limiti su main; replay browser #543 unito",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [
+          555,
+          557
+        ],
+        "remaining": "Review #555: recursive paused activation; dedicated workers remain paused when interception and close are unsupported. Shared/service-worker universal ws/wss and TLS/SNI confinement are not attested. Screen replay #560 and other platform backends remain separate.",
+        "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
+        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032",
+        "thirdCorrectionSnapshotUtc": "2026-12-11T08:03:45.569638+00:00"
+      }
+    },
+    {
+      "pr": 1691,
+      "state": "sw3 store/versione futura e replay browser su main",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [
+          555,
+          557
+        ],
+        "remaining": "Review #555: recursive paused activation; dedicated workers remain paused when interception and close are unsupported. Shared/service-worker universal ws/wss and TLS/SNI confinement are not attested. Screen replay #560 and other platform backends remain separate.",
+        "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
+        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032",
+        "thirdCorrectionSnapshotUtc": "2026-12-11T08:03:45.569638+00:00"
+      }
+    },
+    {
+      "pr": 1756,
+      "state": "Completa su main",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [],
+        "remaining": "Nessun nuovo port; #1867 resta rinviata"
+      }
+    },
+    {
+      "pr": 1827,
+      "state": "Implementazione completa su main, senza MCP",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [],
+        "remaining": "Prova nativa macOS ancora non eseguita"
+      }
+    },
+    {
+      "pr": 1905,
+      "state": "Funzione completa su main; restrizione letture Linux proposta #556",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [
+          556
+        ],
+        "remaining": "Review #556: strict Linux TypeScript model tool; unresolved real-script diagnostics retain main unsandboxed behavior with a one-time warning. Python, other platforms and result provenance retain documented limitations.",
+        "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
+        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032",
+        "thirdCorrectionSnapshotUtc": "2026-12-11T08:03:45.569638+00:00"
+      }
+    },
+    {
+      "pr": 2001,
+      "state": "Completa su main",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [],
+        "remaining": "Nessun nuovo port"
+      }
+    },
+    {
+      "pr": 2047,
+      "state": "sw1-sw4 Linux and app recovery on main via #554/#558; renderer absent from catalog/UI",
+      "night14": {
+        "actualDateRome": "2026-12-10",
+        "main": "2269cbfc5bb13859aef29be93df45cca0a8c2ae0",
+        "proposed": [
+          554,
+          558
+        ],
+        "remaining": "sw4 on main; sw5 catalog/UI separately proposed in #564 and not verified here. macOS/Windows renderer still refuse without equivalent verified network isolation.",
+        "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
+        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032",
+        "thirdCorrectionSnapshotUtc": "2026-12-11T08:03:45.569638+00:00"
+      }
+    }
+  ]
+}
