@@ -321,6 +321,36 @@
       "left": "codex/night16-screen-windows",
       "right": "codex/night16-screen-input-contract",
       "exit": 0
+    },
+    {
+      "left": "codex/night16-report",
+      "right": "origin/main",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-report",
+      "right": "codex/night16-screen-only",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-report",
+      "right": "codex/night16-app-order",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-report",
+      "right": "codex/night16-browser-measure",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-report",
+      "right": "codex/night16-screen-windows",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-report",
+      "right": "codex/night16-screen-input-contract",
+      "exit": 0
     }
   ],
   "upstreamBeforeAfter": {
@@ -427,5 +457,10 @@
     "simulatedPassedPerHost": 920,
     "fullWindowsAndLinuxScreenPromptManifest": "648/0/0 on each",
     "historicalPrototypeMutationScope": "23 introduced/22 killed before final label refinement; not certification of final documentation-only diff"
+  },
+  "mergeSummary": {
+    "comparisons": 21,
+    "conflicts": 0,
+    "reportHeadRecordedByBranchName": "avoid self-referential commit hash"
   }
 }
