@@ -53,7 +53,9 @@ it.each(inventory)("$label: default catalog, sampled grammar and prefix contain 
 
 it("keeps host-only functions absent and admits only opted-in registered additions", () => {
   const enabled = filterToolDescriptorsByConfig(DEFAULT_TOOL_DESCRIPTORS, Object.assign({ ...gates }, { apps: { enabled: true } }));
-  for (const name of appNames.filter(registered)) expect(enabled.some(d => d.name === name), name).toBe(true);
+  expect(enabled.slice(-5).map(d => d.name)).toEqual(appNames);
+  expect(DEFAULT_TOOL_DESCRIPTORS[0]?.name).toBe("browser.navigate");
+  for (const name of appNames) expect(enabled.some(d => d.name === name), name).toBe(true);
   const descriptors = filterToolDescriptorsByConfig(DEFAULT_TOOL_DESCRIPTORS, { ...gates, lsp: { enabled: true }, screen: { enabled: true, point: true } });
   expect(descriptors.some(d => d.name === "os.code.lsp")).toBe(true);
   for (const row of inventory) for (const name of row.names.filter(n => !registered(n))) expect(descriptors.some(d => d.name === name), name).toBe(false);

@@ -364,6 +364,8 @@ describe("whole built-in tool catalog conformance", () => {
     }
     // 119 upstream + five project tools.
     expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(134);
+    expect(DEFAULT_TOOL_DESCRIPTORS[0]?.name).toBe("browser.navigate");
+    expect(DEFAULT_TOOL_DESCRIPTORS.slice(-5).map(entry => entry.name)).toEqual(["app.list", "app.read", "app.create", "app.update", "app.delete"]);
     expect(new Set(names(DEFAULT_TOOL_DESCRIPTORS)).size).toBe(DEFAULT_TOOL_DESCRIPTORS.length);
     expect(registry.list()).toHaveLength(registry.registrations.length);
     for (const definition of registry.registrations) {
@@ -376,7 +378,7 @@ describe("whole built-in tool catalog conformance", () => {
 
   it("fails independently for duplicate/missing/orphan facets, schema drift and invalid tiers", () => {
     const base = catalog();
-    const descriptor = base.descriptors[0]!;
+    const descriptor = base.descriptors.find(entry => entry.name === "browser.navigate")!;
     const definition = base.registrations.find((entry) => entry.name === descriptor.name)!;
     const mutations: Array<{ mutate: (input: Catalog) => Catalog; expected: string }> = [
       { mutate: (input) => ({ ...input, registrations: [...input.registrations, definition] }), expected: `duplicate registration: ${definition.name}` },

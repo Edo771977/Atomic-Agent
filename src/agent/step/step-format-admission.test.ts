@@ -46,6 +46,8 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
       "os.code.lsp", // Deliberate #1905 sw4 addition to the current catalog.
     ].sort();
     expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(134);
+    expect(DEFAULT_TOOL_DESCRIPTORS[0]?.name).toBe("browser.navigate");
+    expect(DEFAULT_TOOL_DESCRIPTORS.slice(-5).map(tool => tool.name)).toEqual(["app.list", "app.read", "app.create", "app.update", "app.delete"]);
     expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(134);
     expect(registry.list().map(tool => tool.name).sort()).toEqual(expectedNames);
     expect(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name).sort()).toEqual(expectedNames);
