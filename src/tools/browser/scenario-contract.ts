@@ -7,7 +7,7 @@ type WithoutRef<T> = T extends unknown ? Omit<T, "ref"> : never;
 export type ScenarioAction = WithoutRef<Exclude<PageActionInput, { action: "upload" }>>;
 type StepInfo = { url?: string; pageDigest?: string };
 export type ScenarioStep = StepInfo & (
-  { kind: "navigate"; url: string } | { kind: "search"; query: string; engine?: "google" | "duckduckgo" | "bing" } |
+  { kind: "screen" } | { kind: "navigate"; url: string } | { kind: "search"; query: string; engine?: "google" | "duckduckgo" | "bing" } |
   { kind: "click"; target: ScenarioTarget; button?: "left" | "right" | "middle"; modifiers?: ("Alt" | "Control" | "Meta" | "Shift")[] } |
   { kind: "type"; target: ScenarioTarget; text?: string; param?: string; pressEnter?: boolean; clearFirst?: boolean } |
   { kind: "act"; action: ScenarioAction; target?: ScenarioTarget });
@@ -45,6 +45,7 @@ function step(value: unknown, params: Set<string>): boolean {
   const s = object(value); if (!s || s.url !== undefined && !url(s.url) || s.pageDigest !== undefined && !text(s.pageDigest, 128)) return false;
   const base = ["kind", "url", "pageDigest"];
   switch (s.kind) {
+    case "screen": return keys(s, ["kind"]);
     case "navigate": return keys(s, base) && url(s.url);
     case "search": return keys(s, [...base, "query", "engine"]) && text(s.query, 2000) && s.query.length > 0 && (s.engine === undefined || ["google", "duckduckgo", "bing"].includes(String(s.engine)));
     case "click": return keys(s, [...base, "target", "button", "modifiers"]) && target(s.target) &&

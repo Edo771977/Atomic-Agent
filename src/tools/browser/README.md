@@ -3,7 +3,7 @@
 Status: current
 Owner: src/tools/browser/
 
-`browser.*` drives a Chromium-family browser through Playwright (`playwright-backend.ts`) behind the `BrowserBackend` interface, so tests run on a fake backend.
+`browser.*` drives a Chromium-family browser through Playwright (`playwright-backend.ts`) behind the `BrowserBackend` interface, so tests run on a fake backend. The host-only [Linux screen replay](scenario-replay-screen.md) has a separate opt-in contract.
 
 ## Approval gate
 

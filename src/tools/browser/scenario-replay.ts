@@ -1,6 +1,8 @@
 import { withApprovalPresentation } from "../../approval/approval-presentation.js";
+import { createLinuxScreenAdapter, type LinuxScreenDependencies } from "../os/screen/screen-linux-adapter.js";
+import { captureLinuxAtspi } from "../os/screen/screen-linux-atspi.js";
 import { withPrivateBrowserInput } from "./browser-private-input.js";
-/** #1691/#1680 sw4: host-only browser replay; never registered or checkpointed. */
+/** #1691/#1680 sw4: host-only browser/Linux accessibility replay; never registered or checkpointed. */
 import { knownSecretsFromEnv, maskSecrets } from "../../error-reporting/secret-detector.js";
 import type { DangerousToolOptions } from "../../approval/dangerous-tool.js";
 import { ToolRegistry, type ToolContext, type ToolRegistryOptions } from "../tool-registry.js";
@@ -18,6 +20,8 @@ import { currentBrowserScope, runInBrowserScope } from "./browser-run-scope.js";
 export const SCENARIO_REPLAY_LIMITS = Object.freeze({ steps: 200, totalMs: 60000, outputBytes: 16384, targetRefs: 500, parameterInputMs: 300000 });
 export interface ScenarioReplayDependencies {
   store: ReturnType<typeof createScenarioStore>;
+  /** Explicit host option; read-only Linux snapshots of the live host-selected window. */
+  screenLinux?: Omit<LinuxScreenDependencies, "approval">;
   backend: PlaywrightBackend;
   dangerous: DangerousToolOptions;
   policy: BrowserDomainPolicy;
@@ -110,15 +114,38 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
         try { initial = await deps.store.get(name, context); } catch { throw refusal(); }
         if (!initial.trusted) throw new ReplayRefusal("Scenario content needs a fresh trust approval.");
         if (initial.scenario.steps.length > SCENARIO_REPLAY_LIMITS.steps) throw refusal();
-        replay = await deps.backend.createScenarioReplaySession(controller.signal); controller.signal.throwIfAborted();
-        const downloadStart = replay.scenarioReplayDownloadAttempts();
-        const verifyDownloads = () => { if (replay!.scenarioReplayDownloadAttempts() !== downloadStart) throw new ReplayRefusal("Scenario download refused; downloads are unsupported."); };
+        const hasScreen = initial.scenario.steps.some(step => step.kind === "screen");
+        if (hasScreen && deps.screenLinux?.enabled !== true) throw new ReplayRefusal("Screen replay is disabled; enable the host Linux screen option explicitly.");
+        if (hasScreen && (deps.screenLinux?.platform?.() ?? process.platform) !== "linux") throw new ReplayRefusal("Screen replay is supported only on Linux with AT-SPI.");
+        if (!hasScreen || initial.scenario.steps.some(step => step.kind !== "screen")) replay = await deps.backend.createScenarioReplaySession(controller.signal);
+        controller.signal.throwIfAborted();
+        const downloadStart = replay?.scenarioReplayDownloadAttempts();
+        const verifyDownloads = () => { if (replay && replay.scenarioReplayDownloadAttempts() !== downloadStart) throw new ReplayRefusal("Scenario download refused; downloads are unsupported."); };
         const verify = async () => {
           controller.signal.throwIfAborted(); verifyDownloads();
           let current: typeof initial; try { current = await deps.store.get(name, context); } catch { throw refusal(); }
           controller.signal.throwIfAborted();
           if (!current.trusted || current.hash !== initial.hash) throw new ReplayRefusal("Scenario content changed; a fresh trust approval is required.");
         };
+        let screenText = "";
+        if (hasScreen) registry.register({ name: "screen.elements", description: "Read the host-selected Linux accessibility window", readonly: true,
+          untrustedOutput: "Linux accessibility window",
+          async run(_args, call) {
+            await verify();
+            const option = deps.screenLinux;
+            if (option?.enabled !== true) throw new ReplayRefusal("Screen replay is disabled.");
+            const adapter = createLinuxScreenAdapter({ ...option, approval: deps.dangerous, capture: async (target, signal) => {
+              // Consent is for the same trusted bytes: an edit while the human
+              // answers must not reach AT-SPI, even if the target is unchanged.
+              await verify(); return (option.capture ?? captureLinuxAtspi)(target, signal);
+            } });
+            let result: Awaited<ReturnType<typeof adapter.snapshot>>;
+            try { result = await adapter.snapshot(call); }
+            catch { await verify(); throw new ReplayRefusal("Linux screen replay refused; verify the selected window, AT-SPI and explicit screen_capture approval."); }
+            await verify();
+            const text = JSON.stringify(result, null, 2);
+            return { tool: "screen.elements", status: "ok", summary: text, details: { worldSnapshot: { text } }, truncated: result.truncated };
+          } });
         const invoke = async (tool: string, args: Record<string, unknown>, sensitive = false) => {
           await verify(); if (ctx.toolFilter && !ctx.toolFilter(tool)) throw refusal();
           const publicArgs = sensitive ? { ...args, text: "[redacted:scenario-parameter]" } : args;
@@ -148,6 +175,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
           // file://localhost is admitted only by the existing native file URL,
           // read-scope/input and browser_nonweb checks. No independent grant.
           switch (step.kind) {
+            case "screen": screenText = pageText(await invoke("screen.elements", {})); break;
             case "navigate": await invoke("browser.navigate", { url: step.url }); break;
             case "search": await invoke("browser.search", { query: step.query, engine: step.engine }); break;
             case "click": await invoke("browser.click", { ref: await resolveTarget(step.target), button: step.button, modifiers: step.modifiers }); break;
@@ -176,7 +204,7 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
           }
           controller.signal.throwIfAborted(); completed++;
         }
-        const text = pageText(await invoke("browser.read_aria", { mode: "full" }));
+        const text = initial.scenario.steps.at(-1)?.kind === "screen" || !replay ? screenText : pageText(await invoke("browser.read_aria", { mode: "full" }));
         return Object.freeze({ completed, hash: initial.hash, text: bounded(maskSecrets(text, [...knownSecretsFromEnv(), ...(replay?.scenarioReplaySecrets() ?? [])])), untrusted: true as const });
       }));
     } catch (error) { if (controller.signal.aborted) throw new ReplayRefusal("Scenario replay cancelled or time limit exceeded."); if (error instanceof ReplayRefusal) throw error; if (error instanceof ScenarioReplaySecretLimitError) throw new ReplayRefusal(error.message); throw refusal(); }
