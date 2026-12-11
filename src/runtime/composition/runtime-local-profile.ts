@@ -221,7 +221,7 @@ export async function connectRuntimeLocalProfile(
   } = local;
   let grammar = await buildGrammar(profile, config.paths.grammarsDir, {
     browserEnabled: config.browser.enabled,
-        appsEnabled: config.tools.apps?.enabled === true,
+    appsEnabled: config.tools.apps?.enabled === true,
     reasoningBudgetTokens: config.localModels.reasoningBudgetTokens,
   });
   const grammarViolations = checkProfileGrammarAligned(profile, grammar);
