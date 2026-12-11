@@ -14,6 +14,10 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const coreDirectories = ['src/tools/fusion', 'src/tools/verify', 'sdk/typescript/src'];
 /** Explicit runtime seams outside the directory-wide portability classification. */
 export const externalCriticalFiles = [
+  'src/tools/os/screen/screen-windows-adapter.test.ts',
+  'src/tools/os/screen/screen-windows-uia.test.ts',
+  'src/tools/os/screen/screen-windows-uia-tree.test.ts',
+  'src/tools/os/screen/screen-windows-native.test.ts',
   'src/tools/app/app-writer.test.ts',
   'src/tools/os/office/xlsx-dependency-security.test.ts',
   'src/tools/os/office/xlsx-tool.test.ts',
@@ -258,6 +262,10 @@ export const externalCriticalFiles = [
 /** Whole files the native Windows gate runs. */
 export const criticalFiles = [
   'src/tools/fusion/plan-checks.test.ts',
+  'src/tools/os/screen/screen-windows-adapter.test.ts',
+  'src/tools/os/screen/screen-windows-uia.test.ts',
+  'src/tools/os/screen/screen-windows-uia-tree.test.ts',
+  'src/tools/os/screen/screen-windows-native.test.ts',
   'src/tools/fusion/role-models-shared-provider.test.ts',
   // W5.1a: the credential verification seam is portable on Windows.
   'src/tools/verify/verify-credential-consent.test.ts',

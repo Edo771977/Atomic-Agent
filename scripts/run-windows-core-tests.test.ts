@@ -142,3 +142,11 @@ it("keeps inert patch-plan identity regressions whole-file critical", () => {
   expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
   expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
 });
+
+it("keeps all Windows UIA reader tests as whole-file critical native gate checks", () => {
+  for (const file of ["screen-windows-adapter", "screen-windows-uia", "screen-windows-uia-tree", "screen-windows-native"]) {
+    const path = `src/tools/os/screen/${file}.test.ts`;
+    expect(criticalFiles).toContain(path); expect(externalCriticalFiles).toContain(path);
+    expect(deferredFiles).not.toContain(path); expect(supplementalFiles).not.toContain(path);
+  }
+});

@@ -1,0 +1,230 @@
+{
+  "actualDateRome": "2026-12-11",
+  "base": "b0e84115a48c128752878ceda1b5cdc47be14035",
+  "default": "host-only enabled absent/false: inert; no registered tool/config/grammar/prefix/replay consumer",
+  "proofKinds": {
+    "adapterAndRecordedTree": "simulata",
+    "helperArgvTimeoutCancellation": "simulata",
+    "projectionTrees": "simulata, evaluated with real PowerShell over inert fake UIA trees",
+    "native": "eseguita: own WinForms plus UIA, simulated explicit approval answers"
+  },
+  "artifacts": {
+    "windows-screen-red.json": {
+      "sha256": "fddc2a0d62b84356061622f95b3093240fca25af4de788c93e4f43f5cb955f0f",
+      "counts": {
+        "numPassedTests": 0,
+        "numFailedTests": 0,
+        "numPendingTests": 0
+      }
+    },
+    "windows-screen-refinement-red.json": {
+      "sha256": "bfffaaee40e831f16ca49bdba4fe88a59e909b00c65db0f12d3f4758e31a2848",
+      "counts": {
+        "numPassedTests": 26,
+        "numFailedTests": 2,
+        "numPendingTests": 0
+      }
+    },
+    "windows-screen-refinement-green.json": {
+      "sha256": "89bca83d56481a3bf39e170bb53b760bb2bf1fe96b112124355969cb1872724c",
+      "counts": {
+        "numPassedTests": 28,
+        "numFailedTests": 0,
+        "numPendingTests": 0
+      }
+    },
+    "windows-screen-full-final.json": {
+      "sha256": "962c4fade54a1e7acd93c93be8340b847a01e3fe809aa16c163e478d04bebf34",
+      "counts": {
+        "numPassedTests": 654,
+        "numFailedTests": 0,
+        "numPendingTests": 0
+      }
+    },
+    "windows-screen-linux.json": {
+      "sha256": "7b7d77069e600aa6a4a750814c0a3147edcc78d62ae09a2c58d9b6ca5aca2792",
+      "counts": {
+        "numPassedTests": 647,
+        "numFailedTests": 0,
+        "numPendingTests": 7
+      }
+    },
+    "windows-screen-manifest-red.json": {
+      "sha256": "2c7586e57d3a8bbec067a581d596133bb7a57a9a49ca2c2e8631a74b9dcc600a",
+      "counts": {
+        "numPassedTests": 14,
+        "numFailedTests": 1,
+        "numPendingTests": 0
+      }
+    },
+    "windows-screen-manifest-green.json": {
+      "sha256": "81bbec3870b62b1c3e91e0e34be0532bee50567929a9fa7f05a39f69a927b815",
+      "counts": {
+        "numPassedTests": 15,
+        "numFailedTests": 0,
+        "numPendingTests": 0
+      }
+    }
+  },
+  "nativeRepetitions": {
+    "finalRuns": 20,
+    "matrixPassed": 640,
+    "failed": 0,
+    "skipped": 0,
+    "acquisitions": 20,
+    "consents": 20,
+    "cancelledHelpers": 20,
+    "remainingMatchingChildren": 0,
+    "sentinelOccurrences": 0,
+    "ordinaryFieldReadable": true,
+    "paths": [
+      "nested spaces Unicode",
+      "internal junction",
+      "native 8.3",
+      "non-C logical subst"
+    ],
+    "notPhysicalSecondVolume": true,
+    "earlierNativeMatrix": "20 more acquisitions/consents with the earlier fixture, before independent IsPassword/Unicode/cancellation strengthening; 420/0/0"
+  },
+  "finalBoundariesAndManifest": {
+    "repetitions": 20,
+    "passed": 560,
+    "failed": 0,
+    "skipped": 0,
+    "covers": "six UIA trees, seven helper cases and 15 manifest cases"
+  },
+  "mutations": {
+    "introduced": 22,
+    "killed": 21,
+    "survivors": [
+      "one-shot"
+    ],
+    "reason": "one-shot redundant with askEveryLevel; no grant escape, not counted killed",
+    "cases": [
+      {
+        "label": "disabled",
+        "killed": true,
+        "failed": 2
+      },
+      {
+        "label": "platform",
+        "killed": true,
+        "failed": 2
+      },
+      {
+        "label": "owner-secrets",
+        "killed": true,
+        "failed": 1
+      },
+      {
+        "label": "empty-identity",
+        "killed": true,
+        "failed": 1
+      },
+      {
+        "label": "host-identity",
+        "killed": true,
+        "failed": 3
+      },
+      {
+        "label": "process-identity",
+        "killed": true,
+        "failed": 2
+      },
+      {
+        "label": "after-capture",
+        "killed": true,
+        "failed": 2
+      },
+      {
+        "label": "every-level",
+        "killed": true,
+        "failed": 5
+      },
+      {
+        "label": "one-shot",
+        "killed": false,
+        "failed": 0
+      },
+      {
+        "label": "central-mask",
+        "killed": true,
+        "failed": 2
+      },
+      {
+        "label": "password",
+        "killed": true,
+        "failed": 2
+      },
+      {
+        "label": "sensitive",
+        "killed": true,
+        "failed": 2
+      },
+      {
+        "label": "elements",
+        "killed": true,
+        "failed": 1
+      },
+      {
+        "label": "depth",
+        "killed": true,
+        "failed": 1
+      },
+      {
+        "label": "visits",
+        "killed": true,
+        "failed": 1
+      },
+      {
+        "label": "value",
+        "killed": true,
+        "failed": 1
+      },
+      {
+        "label": "envelope",
+        "killed": true,
+        "failed": 1
+      },
+      {
+        "label": "transport",
+        "killed": true,
+        "failed": 1
+      },
+      {
+        "label": "timeout",
+        "killed": true,
+        "failed": 1
+      },
+      {
+        "label": "kill-tree",
+        "killed": true,
+        "failed": 1
+      },
+      {
+        "label": "helper-env",
+        "killed": true,
+        "failed": 1
+      },
+      {
+        "label": "shell",
+        "killed": true,
+        "failed": 1
+      }
+    ]
+  },
+  "notExecuted": [
+    "native UIA on Linux/macOS",
+    "Telegram delivery and actual human approval UI",
+    "Windows screen replay/input/recorder",
+    "physical non-C volume",
+    "universal dishonest same-account provider protection"
+  ],
+  "failuresPreserved": [
+    "Initial native fixture lacked state parent directory; fixed fixture only.",
+    "ControlView/implicit Show returned only the root; RawView and explicit own-form Show produce readable ordinary content.",
+    "Initial fake child reused an ended stdin; fresh child per invocation fixes the fixture.",
+    "Initial manifest inserted new first critical entry and broke two existing assumptions; original first entry preserved, assertions unchanged.",
+    "One new TS7053 fixture diagnostic fixed with a const tuple, no allowance added."
+  ]
+}

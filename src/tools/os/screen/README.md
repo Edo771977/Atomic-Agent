@@ -60,3 +60,66 @@ The host-only scenario replay can opt into this adapter through `screenLinux.ena
 Its closed `{kind: "screen"}` step reads elements only, with fresh one-shot consent
 and content-trust checks before every acquisition. It adds no input or screenshot
 authority. See the [replay contract](../../browser/scenario-replay-screen.md).
+
+## Host-only Windows UIA reader (first Windows slice)
+
+`createWindowsScreenAdapter({enabled:true, approval, target})` is a separate host API
+with the Linux adapter's one-shot read contract. Omitted/false is inert before any
+native access. It is not registered, adds no config key/tool/grammar/prefix, does
+not change SCREEN_ELEMENTS_CAPABILITY, and is not wired into scenario replay.
+The existing replay's screenLinux option remains Linux-only; its central masking
+boundary is unchanged. macOS refuses the Windows adapter clearly and asks the human
+to use a supported host. No input, screenshot, recorder or durable observation is
+added. Input/recorder design is a separate proposal.
+
+The host supplies an exact session/app/window generation plus PID and native HWND.
+The reader checks same Windows session and owner SID, process start time/executable,
+and UIA root ProcessId/NativeWindowHandle before consent, after consent and after
+capture. The helper independently verifies the same root around traversal. A changed
+host selection or recycled identity refuses with an instruction to select the
+ordinary window again. Known protected executable names refuse; this is not
+authentication against arbitrary same-account code or a dishonest UIA provider.
+Credential-bearing owner metadata and unverifiable identities refuse before native
+capture or approval payloads; a fresh ordinary selection is accepted.
+
+Every acquisition asks screen_capture with askEveryLevel and one-shot semantics.
+Category grants, low smart review and prior reads do not answer it. Deny stays
+binding for the turn. Password elements are skipped using IsPassword before their
+Name, ValuePattern or children are requested. Sensitive names/AutomationId values
+(password, token, card fields and similar) omit the entire element/subtree before
+value reads. Other process descendants are omitted. Full names/values then pass
+the shared parseScreenElementSnapshot detector with known environment secrets,
+whole-field masking and bounds before output. Values with detected credentials
+are omitted; ordinary text stays readable. Accessibility output is untrusted.
+
+The fixed built-in Windows PowerShell helper loads only installed UIAutomationClient,
+UIAutomationTypes and System.Management assemblies. There is no runtime download,
+external compilation or helper binary cache. The executable is an absolute system
+path; shell:false, a constant UTF-16 encoded script, UTF-8 stdin data and an explicit
+system-module environment prevent target interpolation and credential inheritance.
+No profile is loaded. Stdout is bounded at 64 KiB; stderr/native details are never
+forwarded. Each invocation has a five-second budget and cancellation kills its
+still-live process tree with taskkill /T /F; if taskkill itself fails, the fixed
+child is terminated directly (the helper creates no child processes). No helper
+is detached. The traversal visits at most 2,000 nodes, returns at most 200 elements
+and limits depth to 14. Oversized values are omitted whole; aggregate rows are
+removed whole to fit the envelope. Returned actions are empty.
+
+Proof types are explicit: screen-windows-adapter tests and the replay of
+fixtures/windows-uia-recording.json are simulated. The recording came only from
+our own disposable WinForms fixture. screen-windows-uia-tree tests evaluate the
+fixed projection body against a simulated UIA tree whose password-name and
+sensitive-value getters throw if read. Process/argv/timeout tests are simulated.
+screen-windows-native runs the real helper and own WinForms window on Windows,
+with simulated explicit approval answers. It verifies an ordinary field, password
+and sensitive-field sentinel omission from raw capture, approvals/sidecar payload,
+private dispatch trace/result and scenario store. It separately cancels a real
+helper and checks WMI for remaining matching children of the test process. This
+does not certify a user's desktop application, Telegram delivery or an approval UI.
+
+Run `npx vitest run src/tools/os/screen src/prompt` on Windows. The native test is
+not executed on other hosts. Twenty repeated native acquisitions use
+ATOMIC_AGENT_TEST_ITERATION=1 through 20 to alternate nested paths with spaces,
+an internal junction, native 8.3 spelling and a logical non-C subst drive. This is
+not a physical second-volume proof. Bounds inherited from #548 are shared, not
+raised. Unknown permissions/providers and timeout leave a human retry path.
