@@ -8,7 +8,7 @@ import type { BatchExecutionResult } from "../dispatch/batch-contract.js";
 import type { ToolCallPayload } from "../../llm/grammar/tool-call-grammar.js";
 import type { CompressedToolResult } from "../../compressor/result-compressor.js";
 import { compressToolResult, fullToolResult } from "../../compressor/result-compressor.js";
-import { knownSecretsFromEnv, maskSecretsDeep } from "../../error-reporting/secret-detector.js";
+import { knownSecretsFromEnv, maskSecretsDeep, type KnownSecret } from "../../error-reporting/secret-detector.js";
 import { processSecrets } from "../../error-reporting/process-secrets.js";
 import { evidenceMarks } from "./step-evidence.js";
 import type { SessionState } from "../../session/session-state.js";
@@ -202,6 +202,7 @@ export function commitStepBatch(args: StepCommitArgs): StepOutcome {
       : null;
 
   nextSession = appendBatchedTurns({
+    knownSecrets: deps.knownSecrets?.(),
     state: nextSession,
     calls: stepCalls,
     results: stepResults,
@@ -298,6 +299,7 @@ export function classifyTerminal(
 
 
 export interface AppendBatchedTurnsParams {
+  knownSecrets?: readonly KnownSecret[];
   modelMode?: "local" | "cloud";
   state: SessionState;
   calls: readonly ToolCallPayload[];
@@ -381,6 +383,7 @@ export function appendBatchedTurns(params: AppendBatchedTurnsParams): SessionSta
         next = recordTurn(
           next,
           assistantToolCallTurn({
+            knownSecrets: params.knownSecrets,
             tool: call.tool,
             args: call.args,
             ...(i === 0 && reasoning.length > 0 ? { reasoning } : {}),
@@ -448,6 +451,7 @@ export function appendBatchedTurns(params: AppendBatchedTurnsParams): SessionSta
     next = recordTurn(
       next,
       assistantToolCallTurn({
+        knownSecrets: params.knownSecrets,
         tool: call.tool,
         args: call.args,
         ...(i === 0 && reasoning.length > 0 ? { reasoning } : {}),

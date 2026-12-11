@@ -518,6 +518,16 @@ const MAX_MASK_DEPTH = 32;
  * writes it to disk).
  */
 export function maskSecretsDeep<T>(value: T, known: readonly KnownSecret[] = []): T {
+  return maskDeep(value, known, maskSecrets);
+}
+
+/** Mask declared known values only; never infer credentials from source syntax. */
+export function maskKnownSecretsDeep<T>(value: T, known: readonly KnownSecret[] = []): T {
+  const usable = usableKnownSecrets(known);
+  return usable.length === 0 ? value : maskDeep(value, usable, maskKnownValues);
+}
+
+function maskDeep<T>(value: T, known: readonly KnownSecret[], mask: (text: string, known: readonly KnownSecret[]) => string): T {
   const usable = usableKnownSecrets(known);
   // node -> its masked result, so a shared object is masked once and the
   // same copy is reused; `active` holds the ancestors being walked.
@@ -525,7 +535,7 @@ export function maskSecretsDeep<T>(value: T, known: readonly KnownSecret[] = [])
   const active = new Set<object>();
   const deepMatches = new WeakMap<object, boolean>();
   const walk = (node: unknown, depth: number): unknown => {
-    if (typeof node === "string") return maskSecrets(node, usable);
+    if (typeof node === "string") return mask(node, usable);
     if (node === null || typeof node !== "object") return node;
     if (depth >= MAX_MASK_DEPTH) {
       if (usable.length === 0) return node;
@@ -561,7 +571,7 @@ export function maskSecretsDeep<T>(value: T, known: readonly KnownSecret[] = [])
     let out: Record<string, unknown> | null = null;
     for (const [key, child] of Object.entries(node as Record<string, unknown>)) {
       const next = walk(child, depth + 1);
-      const maskedKey = maskSecrets(key, usable);
+      const maskedKey = mask(key, usable);
       if (next !== child || maskedKey !== key) {
         out ??= { ...(node as Record<string, unknown>) };
         let target = maskedKey;
