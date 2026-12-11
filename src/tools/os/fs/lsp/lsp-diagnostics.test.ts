@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LspReadIsolationError } from "./lsp-read-isolation.js";
 import type { DiagnosticsClient } from "./lsp-client.js";
 import type { LspDiagnostic } from "./lsp-delta.js";
 import {
@@ -434,4 +435,14 @@ describe("constrained folders (ATO-503, issue #33)", () => {
     expect(await lsp.diagnoseChange(change())).toBeNull();
     expect(starts).toEqual([]);
   });
+});
+
+it("explains isolation startup failure and accepts an ordinary retry after repair", async () => {
+  let attempts = 0;
+  const { lsp } = setup({ startClient: async () => { if (++attempts === 1) throw new LspReadIsolationError(); return new FakeClient(); } });
+  try {
+    expect(await lsp.diagnoseChange(change())).toContain("open-read fallback is disabled");
+    expect(await lsp.diagnoseChange(change())).toContain("new problem");
+    expect(attempts).toBe(2);
+  } finally { lsp.dispose(); }
 });

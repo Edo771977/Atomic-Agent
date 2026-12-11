@@ -22,7 +22,7 @@ for(let repetition=1;repetition<=20;repetition++) {
   try {
    const hover=ts.displayPartsToString(service.getQuickInfoAtPosition(source,text.indexOf('local'))?.displayParts);
    const diagnostics=service.getSemanticDiagnostics(source).map(d=>ts.flattenDiagnosticMessageText(d.messageText,' '));
-   results.push({repetition,compiler:'eseguita',serverAndDispatcher:'non eseguita',
+   results.push({repetition,compiler:'executed',serverAndDispatcher:'not executed',
     hoverContainsSentinel:hover.includes('sentinel'),diagnosticsContainSentinel:diagnostics.some(d=>d.includes('sentinel'))});
   }finally{service.dispose()}
  }finally{rmSync(root,{recursive:true,force:true})}

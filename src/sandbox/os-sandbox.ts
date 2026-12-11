@@ -59,6 +59,7 @@ export function prepareOsSandboxEnv(env: NodeJS.ProcessEnv, network = false, cwd
 }
 
 export interface OsSandboxPolicy {
+  readonly strictReadIsolation?: boolean;
   /** Folders the command may write under (working folders first). */
   writableRoots: readonly string[];
   workspaceRoots: readonly string[];
@@ -80,6 +81,8 @@ export interface OsSandboxPolicy {
 }
 
 export interface OsSandboxPolicyInput {
+  /** Host-owned exact runtime/package/library paths; suppress all general Linux system mounts. */
+  readonly readOnlyRuntimePaths?: readonly string[];
   /**
    * The trusted working folders: the session's working directory and
    * any other workspace roots. Never a model-supplied `cwd`: that
@@ -348,13 +351,16 @@ export function buildOsSandboxPolicy(
   const privateRoots = ["/tmp", "/var/tmp", "/run", home, ...maskedHomes];
   const npmDirectory = join(dirname(nodeDirectory), "lib", "node_modules", "npm");
   const declared = input.toolchainDirectories ?? (process.env.ATOMIC_AGENT_SANDBOX_TOOLCHAINS ?? "").split(delimiter);
-  const toolchainRoots = unique([
+  const toolchainRoots = input.readOnlyRuntimePaths === undefined ? unique([
     privateRoots.some(path => contains(nodeDirectory, path)) ? node : nodeDirectory,
     ...(process.platform === "linux" && isDirectory(npmDirectory) && real(npmDirectory) === npmDirectory ? [npmDirectory] : []),
     ...declared.filter(isAbsolute).map(real).filter(path => !privateRoots.some(root => contains(path, root))),
-  ]);
+  ]) : unique(input.readOnlyRuntimePaths.flatMap(path => {
+    if (!isAbsolute(path)) throw new Error("Runtime read paths must be absolute.");
+    return bothSpellings(path);
+  }));
   const readOnlyWorkspaceRoots = unique((input.readOnlyWorkspaceRoots ?? []).map(path => real(resolve(path))));
-  return { writableRoots, workspaceRoots: work, readOnlyGitRoots: [], gitMetadataWritable: input.gitMetadataWritable === true, readOnlyWorkspaceRoots, denyRead, network: input.network, stateDir: canonicalState, protectedParents, home, maskedHomes, toolchainRoots };
+  return { ...(input.readOnlyRuntimePaths === undefined ? {} : { strictReadIsolation: true }), writableRoots, workspaceRoots: work, readOnlyGitRoots: [], gitMetadataWritable: input.gitMetadataWritable === true, readOnlyWorkspaceRoots, denyRead, network: input.network, stateDir: canonicalState, protectedParents, home, maskedHomes, toolchainRoots };
 }
 
 export type OsSandboxWrap =
@@ -774,7 +780,7 @@ function bwrapArgs(
   seccomp = false,
 ): string[] {
   const out = ["--dev", "/dev", "--unshare-pid", "--unshare-ipc", "--unshare-user", "--cap-drop", "ALL"];
-  const systemMounts = linuxSystemMounts(out);
+  const systemMounts = policy.strictReadIsolation ? [] : linuxSystemMounts(out);
   if (disableUserns) out.push("--disable-userns");
   out.push("--tmpfs", policy.home, "--tmpfs", "/tmp", "--tmpfs", "/run", "--tmpfs", "/run/lock", "--tmpfs", "/var/tmp");
   if (real("/var/run") === "/run") out.push("--symlink", "../run", "/var/run");

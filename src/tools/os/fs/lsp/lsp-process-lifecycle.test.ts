@@ -1,14 +1,16 @@
+import { execFileSync } from "node:child_process";
+vi.mock("./lsp-read-isolation.js", async original => ({ ...await original<typeof import("./lsp-read-isolation.js")>(), collectLspRuntimeReadPaths: (binary: string) => [binary, ...(fixture.runtimePath ? [fixture.runtimePath] : [])] }));
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { existsSync, symlinkSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApprovalGate, type ApprovalRequest } from "../../../../approval/approval-gate.js";
 import { mergePolicySources } from "../../../../policy/policy-loader.js";
 import { parsePolicyFile } from "../../../../policy/policy-schema.js";
 
-const fixture = vi.hoisted(() => ({ platform: "linux", policy: undefined as unknown, wrapOk: true }));
+const fixture = vi.hoisted(() => ({ platform: "linux", policy: undefined as unknown, wrapOk: true, runtimePath: "" }));
 vi.mock("node:os", async original => ({ ...await original<typeof import("node:os")>(), platform: () => fixture.platform }));
 vi.mock("../../../../policy/policy-active.js", () => ({ activePolicy: () => fixture.policy }));
 vi.mock("../../../../sandbox/os-sandbox.js", async original => ({ ...await original<typeof import("../../../../sandbox/os-sandbox.js")>(),
@@ -22,7 +24,7 @@ const { wrapWithOsSandbox } = await import("../../../../sandbox/os-sandbox.js");
 let dir: string, binary: string;
 let child: EventEmitter & { stdin: PassThrough; stdout: PassThrough; stderr: PassThrough; pid: number; unref: ReturnType<typeof vi.fn> };
 beforeEach(() => {
-  vi.clearAllMocks(); fixture.platform = "linux"; fixture.wrapOk = true;
+  vi.clearAllMocks(); fixture.platform = "linux"; fixture.wrapOk = true; fixture.runtimePath = "";
   fixture.policy = mergePolicySources([]);
   dir = mkdtempSync(join(tmpdir(), "lsp-lifecycle-")); binary = join(dir, "server-fixture"); writeFileSync(binary, "inert binary fixture");
   child = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), pid: 12345, unref: vi.fn() });
@@ -154,4 +156,27 @@ it("keeps a denied LSP launch binding with smart approval enabled and a low revi
   await expect(startIsolatedLspProcess(input)).rejects.toThrow();
   await expect(startIsolatedLspProcess(input)).rejects.toThrow();
   expect(requests).toHaveLength(1); expect(review).not.toHaveBeenCalled(); expect(spawnAttestedCommand).not.toHaveBeenCalled();
+});
+
+it("refuses a runtime file replaced during approval and accepts a fresh ordinary launch", async () => {
+  fixture.runtimePath = join(dir, "runtime library with spaces"); writeFileSync(fixture.runtimePath, "initial runtime");
+  await expect(start({ onApproval: () => writeFileSync(fixture.runtimePath, "changed runtime content") })).rejects.toThrow("toolchain changed during approval");
+  expect(spawnAttestedCommand).not.toHaveBeenCalled();
+  const handle = await start(); handle.stop(); expect(spawnAttestedCommand).toHaveBeenCalledOnce();
+});
+
+it.runIf(process.platform === "win32")("accepts native Windows project aliases, short paths and another drive", async () => {
+  const launch = async (rootDir: string, executable: string) => {
+    const approvals = new ApprovalGate({ level: 5, emit: request => approvals.resolve({ approvalId: request.approvalId, approved: true }) });
+    const handle = await startIsolatedLspProcess({ rootDir, binary: executable, args: ["--stdio"], sessionId: "native-path-fixture", approvals, signal: new AbortController().signal }); handle.stop();
+  };
+  const alias = dir + " internal alias"; symlinkSync(dir, alias, "junction");
+  try { await launch(alias, join(alias, "server-fixture")); } finally { rmSync(alias); }
+  const vbs = join(dir, "short-path.vbs"); writeFileSync(vbs, 'WScript.Echo CreateObject("Scripting.FileSystemObject").GetFolder(WScript.Arguments(0)).ShortPath');
+  const short = execFileSync("cscript.exe", ["//Nologo", vbs, dir], { encoding: "utf8", windowsHide: true }).trim(); expect(short).toContain("~");
+  await launch(short, join(short, "server-fixture"));
+  const drive = ["X:", "Y:", "Z:"].find(name => !existsSync(name + "\\")); expect(drive).toBeDefined();
+  execFileSync("subst", [drive!, dirname(dir)], { windowsHide: true });
+  try { const mapped = join(drive! + "\\", basename(dir)); await launch(mapped, join(mapped, "server-fixture")); }
+  finally { execFileSync("subst", [drive!, "/d"], { windowsHide: true }); }
 });
