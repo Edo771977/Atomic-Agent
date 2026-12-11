@@ -3,6 +3,51 @@
 Status: current
 Owner: docs/reviews/
 
+## Prima correzione — 11 dicembre 2026
+
+Questa sezione prevale sullo snapshot originario per teste, dipendenze, test e CI. Main verificato: `1e19cdfacf`. Il proprietario ha unito #555/#556/#559 e #560/#561/#562; nessuna unione da questa chat. #562 è già unita al controllo finale, quindi non ne viene modificato il branch né rilanciata la CI della PR chiusa. Si correggono soltanto i rami esistenti #563/#564 e questo rapporto, **un commit di correzione per PR**, autore noreply e nessun identificativo di modello nel commit.
+
+| PR | Head dopo la correzione | Dipendenza e comportamento |
+|---|---|---|
+| [#563](https://github.com/Edo771977/Atomic-Agent/pull/563) | `78783b1a7f` | main; cronologia maschera solo valori noti, trace conserva forma + valori noti |
+| [#564](https://github.com/Edo771977/Atomic-Agent/pull/564) | `aac9fcdfaa` | dipende da #563 aggiornata; catalogo/config/TUI/ownership corretti |
+| rapporto #565 | head e CI nella descrizione dopo il push | nessuna dipendenza di codice; il file non si autoreferenzia col proprio hash |
+
+### #563 — sorgenti ordinarie conservate
+
+Sulla vecchia testa `1e2302c2fe`, i nuovi controlli danno **43 passati / 6 falliti / 0 skip**: il codice ordinario con `apiKey = "fixture…"`, compose password e DSN veniva cambiato nella cronologia; il catalogo host/config non raggiungeva il commit; il masker noto-only non era disponibile. Dopo: **49/0/0**. Il test è rinominato `src/session/conversation-history-secrets.test.ts`.
+
+`maskKnownSecretsDeep` riusa admission e walker dei valori noti, senza euristiche di forma. Il runtime passa esplicitamente `runtimeKnownSecrets(getConfig())` a loop → step → append → costruttore del turno, includendo env, chiavi inline, header segreti e credenziali emesse dai comandi. Argomenti effettivi non mutati; argomenti `finish`/`reply` lasciati intatti come UNMASKED_TOOLS. Reasoning del tool-call usa anch'esso solo valori noti. Trace sempre con il masker completo: nessuna riduzione della copertura env/config/host/processo. Prefisso stabile invariato.
+
+Prove **simulate con funzioni/gate reali e filesystem reale**: tre file ordinari riscritti dalla cronologia e poi modificati con `os.fs.edit`, senza marker o rifiuto falso; env + config inline + header mascherati in args/reasoning; trace ancora mascherato per forma. Nuovo seam verifica il callback dal loop al commit. **20 ripetizioni Windows e 20 Linux dei 49 casi: 980 + 980 passati, 0 fallimenti/skip**. Area history/detector/output/step/prompt/trace: Windows **1366/0/66**, Linux **1370/0/63**; i 63 W10.2 opt-in non sono successi e le tre permission POSIX non sono eseguite su Windows. Suite aggiuntiva detector-boundaries: **8/0/0**. Mutazioni nuove **7 introdotte, 7 uccise**. Il README documenta che valori env inferiti di 8–15 caratteri senza exact vengono già sostituiti come sottostringa, ora anche in cronologia.
+
+### #564 — regressioni esistenti e minori
+
+I sei file segnalati: **base #563 453/0/63 → vecchia #564 387/66/63 → corretti 453/0/63 sui casi esistenti (454/0/63 con il nuovo caso config)**; il gruppo con i minori aggiunti passa **484/0/63**. Pin intenzionali a 134 descriptor con i cinque nomi app; nessuna modifica al gate W10.2, alle soglie o ai timeout. Il catalogo esposto con apps off conserva la parity già verificata. `tools.apps` è una branch fissa del config; default attesi allineati; JSDoc di `apps.enabled`, `settings-docs.generated.ts` e `docs/user/settings-reference.md` rigenerati col comando richiesto. Il parsing esplicito già usava il corto circuito: le fixture ora passano anche apps esplicitamente e un test prova default app indipendenti e mutabili.
+
+`app_open` confronta l'id della sessione e il signal, non l'identità dell'oggetto active: il completamento di un turno nella stessa sessione non scarta una preview già approvata. Cambio di sessione e cancellazione restano rifiutati, normale richiesta successiva accettata. `/tools` passa il gate app al filtro condiviso. Per `trace replay` è scelta l'alternativa documentale richiesta: help, commento e README dichiarano che è diagnostico, ricostruisce il catalogo completo e **non esegue tool**; non attesta il catalogo runtime filtrato e può mostrare drift dovuto ai gate.
+
+Il comando ampio richiesto, con **tutte** le aree step/config/prompt/app/sidecar/TUI più trace e compatibilità SDK, è eseguito Windows: **8956/0/99**, nessun errore di suite. Skip espliciti: W10.2 opt-in 63, renderer nativo Linux 27, POSIX private file 3, terminale reale 4, persona/config 1, case-insensitive file mention 1; nessuno disabilitato. I test corretti route/TUI/config sono ripetuti **20 volte per piattaforma: 1380 + 1380 / 0 / 0**. Mutazioni nuove: **4 introdotte, 4 uccise**. Prove simulate, filesystem e console host reali quando usati; nessuna nuova certificazione di UI umana o rete. La prova renderer/spia originale resta separata e non viene chiamata rieseguita. Composizione con #563 aggiornata: **Windows 3222/0/91, Linux 3248/0/65 con i 27 casi renderer nativi abilitati (una matrice di regressione, non venti nuove sonde)**.
+
+Conservati i tentativi intermedi falliti: una sostituzione troppo ampia nei pin ha danneggiato le fixture conversation.history, corretta prima del commit ripartendo dagli stessi byte HEAD e limitando l'inserimento all'array. Quell'output parziale non è contato come verde. La fixture negativa della route cambiava session.id ma richiedeva ancora la chat precedente: la richiesta successiva è stata allineata al nuovo id, senza attenuare il rifiuto della sessione estranea. La prima fixture inline di #563 mancava di campi obbligatori TypeScript; completata senza cast e senza allowance nuove. I gate finali sono verdi: lint, imports:check (0 cicli/eccezioni), typecheck:tests (659 debiti invariati, nessun errore nuovo), docs:check. Tutta src/prompt eseguita; schemi/descriptor/parity app non modificati incidentalmente in questa correzione; nessun sidecar-event nuovo, mirror SDK verificato.
+
+### #560 su main e seguito dichiarato
+
+#560 è unita. Legge **solo elementi AT-SPI**: niente screenshot, niente input; al controllo su main nessun chiamante di produzione costruisce/abilita il replay screen. Le sonde/test non sono un consumer runtime. Resta come seguito il minore segnalato: uno scenario composto solo da passi screen viene ancora rifiutato quando `scenarioReplayAllowed()` è false o `userProfile` è impostato, anche se non avvia Chromium. Non viene corretto fuori dalle due PR assegnate.
+
+La [snapshot della prima correzione](upstream-import-2026-12-11-night15-first-correction.json) contiene head, contatori, skip e mutazioni con hash degli artefatti, ricerca sentinel negli output positivi e CI GitHub reale. Il [ledger](upstream-import-2026-12-11-night15-ledger.json) registra le unioni esterne e la correzione senza cambiare identità/esclusioni o riattivare consumer. Merge-tree contro main e tutte le PR aperte verificato prima del push: **10 coppie, 6 pulite; quattro confronti con #437 hanno soltanto gli stessi tre conflitti preesistenti di main**. La CI del rapporto è letta dopo il push e riportata nella descrizione; job in corso/skipped non contati superati.
+
+CI GitHub fotografata al 2026-12-11 15:40:44 UTC (UTC; Europe/Rome +01:00):
+
+| PR | Head | Stato reale |
+|---|---|---|
+| #563 | `78783b1a7f` | [Prompt regression](https://github.com/Edo771977/Atomic-Agent/actions/runs/48814337725): skipped; [Test](https://github.com/Edo771977/Atomic-Agent/actions/runs/48814337264): in_progress; [Self-host image](https://github.com/Edo771977/Atomic-Agent/actions/runs/48814337318): success; [LSP read isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/48814337294): success |
+| #564 | `aac9fcdfaa` | [Self-host image](https://github.com/Edo771977/Atomic-Agent/actions/runs/48815215061): success; [Bubblewrap isolation](https://github.com/Edo771977/Atomic-Agent/actions/runs/48815215349): success; Test non eseguito: base #563 |
+
+---
+
+
+
 Attività iniziata il **10 dicembre 2026**, conclusa l'11 dicembre, Europe/Rome. Il nome `upstream-import-2026-12-19.md` è quello richiesto per la sequenza delle notti: non indica la data delle prove. Prima del repository è stata attesa con `wait_threads` la conclusione della notte 14 (`01a26109-4a71-7d91-8ebd-fd3bf937f99b`) e letto il suo rapporto dal branch #559, non ancora unito. Letti AGENTS, census, rapporti 13/14, fork-scope, fork-differences e istruzioni/README delle aree modificate.
 
 ## Esito e ordine di revisione

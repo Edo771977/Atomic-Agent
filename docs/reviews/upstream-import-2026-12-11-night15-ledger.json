@@ -5,7 +5,7 @@
       "2026-12-11"
     ],
     "requestedReportFilename": "upstream-import-2026-12-19.md",
-    "main": "a7252b93a7919e224f1fcb0c691c67fec92f9032",
+    "main": "1e19cdfacff99d833672265e4a17e748adff81c6",
     "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
     "newSourceCommits": 0,
     "previousLedger": "docs/reviews/upstream-import-2026-12-10-night14-ledger.json",
@@ -39,9 +39,6 @@
       1867
     ],
     "proposedPrs": [
-      560,
-      561,
-      562,
       563,
       564
     ],
@@ -49,34 +46,43 @@
     "externallyMergedDuringActivity": [
       554,
       557,
-      558
-    ],
-    "openNight14": [
+      558,
       555,
       556,
-      559
+      559,
+      560,
+      561,
+      562
     ],
-    "evidence": "docs/reviews/upstream-import-2026-12-11-night15-evidence.json"
+    "openNight14": [],
+    "evidence": "docs/reviews/upstream-import-2026-12-11-night15-evidence.json",
+    "firstCorrection": {
+      "dateRome": "2026-12-11",
+      "heads": {
+        "563": "78783b1a7f20467d2feaf52fef903e69d95b4aa7",
+        "564": "aac9fcdfaa6457dccac760d42ea444478bf8aa5a"
+      },
+      "evidence": "upstream-import-2026-12-11-night15-first-correction.json",
+      "mergedByThisChat": false,
+      "oneCorrectionCommitPerBranch": true,
+      "screenOnlyRefusalFollowupOpen": true
+    }
   },
   "updates": [
     {
       "pr": 1680,
-      "state": "sw1/sw2 Linux read-only su main; screen replay proposto #560",
+      "state": "Store/replay browser e screen read-only Linux #560 su main; nessun chiamante runtime attivo",
       "night15": {
-        "proposed": [
-          560
-        ],
-        "remaining": "Altri backend, screen input e UI/recorder non completati"
+        "proposed": [],
+        "remaining": "Altri backend/input/recorder; seguito screen-only ancora bloccato dai prerequisiti browser"
       }
     },
     {
       "pr": 1691,
-      "state": "store e replay browser su main; replay screen read-only proposto #560",
+      "state": "Store/replay browser e screen read-only Linux #560 su main; nessun chiamante runtime attivo",
       "night15": {
-        "proposed": [
-          560
-        ],
-        "remaining": "Recorder/UI e backend input restano separati; guard #555 aperto con limite TCP dichiarato"
+        "proposed": [],
+        "remaining": "Altri backend/input/recorder; seguito screen-only ancora bloccato dai prerequisiti browser"
       }
     },
     {
@@ -97,13 +103,12 @@
     },
     {
       "pr": 1905,
-      "state": "Funzione completa su main; #556 ancora aperta",
+      "state": "Funzione e confine letture #556 uniti su main",
       "night15": {
         "proposed": [
-          556,
           563
         ],
-        "remaining": "Confine TS Linux proposto #556, Python/legacy e provenienza testo restano limitati; sink noti corretti in #563 proposta"
+        "remaining": "Limiti Python/legacy e provenienza testo dichiarati; sink noti corretti nella #563 proposta"
       }
     },
     {
@@ -122,7 +127,7 @@
           563,
           564
         ],
-        "remaining": "Preview raster Linux, non interattiva; Windows/macOS renderer non supportati senza isolamento verificabile"
+        "remaining": "sw5 corretta, dipende da #563 aggiornata; preview raster Linux, niente interattività; altre piattaforme non verificate"
       }
     }
   ]
