@@ -1,8 +1,9 @@
+import { createLspDiagnostics } from "./lsp-diagnostics.js";
 import { execFileSync } from "node:child_process";
 import Module from "node:module";
 import { collectLspRuntimeReadPaths } from "./lsp-read-isolation.js";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, realpathSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
@@ -147,5 +148,47 @@ describe.runIf(native)("native Linux LSP read boundary", () => {
     const messages = diagnostics!.map(d => d.message).join("\n"); expect(messages).toContain("notexisting_mod");
     expect(messages).not.toContain(`Import "${imported}" could not be resolved`);
   }, 60000);
+
+  it.each(["asdf", "volta"])("resolves the real server package without executing a %s server shim", async kind => {
+    const installed = realpathSync.native(binary), home = join(sibling,"manager home");
+    vi.stubEnv("HOME",home);
+    const packages = kind === "asdf" ? join(home,".asdf","installs","nodejs","25.9.0","lib","node_modules") : join(home,".volta","tools","image","packages","typescript-language-server","1.0.0","node_modules");
+    const pkg = join(packages,"typescript-language-server");
+    // Installed fixture package is copied as data; the fake manager is never executed.
+    cpSync(dirname(dirname(installed)), pkg, { recursive: true });
+    symlinkSync(join(dirname(dirname(dirname(installed))), "typescript"), join(packages,"typescript"), "dir");
+    const bin = join(sibling, kind + " manager"); mkdirSync(bin); binary = join(bin, "typescript-language-server");
+    if (kind === "asdf") { writeFileSync(binary, "#!/usr/bin/env bash\nexit 97\n"); chmodSync(binary, 0o755); }
+    else { const elf = join(bin, "volta-shim"); cpSync("/usr/bin/false", elf); symlinkSync(elf, binary); }
+    vi.stubEnv("PATH", bin + ":/usr/bin:/bin"); internal(); writeFileSync(source, ordinarySource);
+    const client = await startLspClient({ binary, serverId: "typescript", args: ["--stdio"], rootDir: root, initializeTimeoutMs: 20000, initializationOptions: { disableAutomaticTypingAcquisition: true } }); cleanup.push(() => client.dispose());
+    expect(JSON.stringify(await client.diagnose(source, "typescript", ordinarySource, 15000))).toContain("2322");
+    expect(JSON.stringify((await isolated(ordinarySource)).hover)).toContain("ordinary");
+    writeFileSync(source, siblingSource);
+    const denied = await client.diagnose(source, "typescript", siblingSource, 15000); expect(denied).not.toBeNull();
+    expect(JSON.stringify(denied)).toContain("2307"); expect(JSON.stringify(denied)).not.toContain(sentinel);
+    expect(JSON.stringify(await isolated(siblingSource))).not.toContain(sentinel);
+  }, 60000);
+  it("refuses an unresolved server shim in the model-callable lifecycle with the script option", async () => {
+    const shim = join(sibling, "typescript-language-server"); writeFileSync(shim, "#!/usr/bin/env bash\nexit 97\n"); chmodSync(shim, 0o755);
+    vi.stubEnv("HOME", join(sibling, "empty home"));
+    await expect(startIsolatedLspProcess({ binary: shim, serverId: "typescript", args: ["--stdio"], rootDir: root, sessionId: "missing-script", approvals: approvals(), signal: new AbortController().signal })).rejects.toThrow("ATOMIC_AGENT_LSP_TYPESCRIPT_SCRIPT");
+  }, 30000);
+
+  it("keeps unresolved-shim diagnostic compatibility with a one-time warning", async () => {
+    const installed = binary, shim = join(sibling,"typescript-language-server");
+    writeFileSync(shim, `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(installed)} "$@"\n`); chmodSync(shim,0o755);
+    vi.stubEnv("HOME",join(sibling,"empty home")); internal(); writeFileSync(source,ordinarySource);
+    const client = await startLspClient({binary:shim,serverId:"typescript",args:["--stdio"],rootDir:root,initializeTimeoutMs:20000,initializationOptions:{disableAutomaticTypingAcquisition:true}});cleanup.push(()=>client.dispose());
+    expect(JSON.stringify(await client.diagnose(source,"typescript",ordinarySource,15000))).toContain("2322");
+    expect(client.takeWarning?.()).toContain("ATOMIC_AGENT_LSP_TYPESCRIPT_SCRIPT");expect(client.takeWarning?.()).toBeNull();
+  },45000);
+
+  it("starts configured-script diagnostics when no server command is on PATH", async () => {
+    vi.stubEnv("ATOMIC_AGENT_LSP_TYPESCRIPT_SCRIPT",binary);vi.stubEnv("PATH","/usr/bin:/bin");internal();writeFileSync(source,ordinarySource);
+    const diagnostics=createLspDiagnostics({enabled:true,findRoot:()=>root,isTrustedProject:()=>true,startupWaitMs:20000,diagnosticsTimeoutMs:15000});cleanup.push(()=>diagnostics.dispose());
+    const result=await diagnostics.diagnoseChange({absolute:source,display:"nested/main.ts",change:"write",after:ordinarySource,scopeRoots:[root]});
+    expect(result).toContain("2322");expect(result).not.toContain("unsandboxed");
+  },45000);
 
 });

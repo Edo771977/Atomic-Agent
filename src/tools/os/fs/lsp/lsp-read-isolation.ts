@@ -1,7 +1,8 @@
+import { nodeServerScript, resolveLspServerScript } from "./lsp-server-script.js";
 import { buildCommandEnv } from "../../../../sandbox/command-env.js";
 /** Linux LSP runtime paths, never a project/parent-directory read grant. */
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync, readSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { buildOsSandboxEnv, buildOsSandboxPolicy, type OsSandboxPolicy } from "../../../../sandbox/os-sandbox.js";
 
@@ -28,13 +29,9 @@ function localPackage(name: string, from: string): string {
   throw new LspReadIsolationError();
 }
 /** Use the agent's real Node, not an env/PATH shim hidden by the read boundary. */
-export function lspNodeInvocation(binary: string, args: readonly string[]): { command: string; args: string[] } {
-  const file = realpathSync.native(binary), fd = openSync(file, "r");
-  let first = "";
-  try { const bytes = Buffer.alloc(512); first = bytes.subarray(0, readSync(fd, bytes)).toString("utf8").split(/\r?\n/, 1)[0]!; }
-  finally { closeSync(fd); }
-  return /^#!\s*(?:\/usr\/bin\/env\s+node|\/[^\s]+\/node)\s*$/.test(first)
-    ? { command: realpathSync.native(process.execPath), args: [file, ...args] } : { command: file, args: [...args] };
+export function lspNodeInvocation(binary: string, args: readonly string[], root?: string, serverId?: string): { command: string; args: string[] } {
+  const file = root && isTypeScriptLsp(binary, serverId) ? resolveLspServerScript(binary,root) : realpathSync.native(binary);
+  return nodeServerScript(file) ? { command: realpathSync.native(process.execPath), args: [file, ...args] } : { command: file, args: [...args] };
 }
 export function isTypeScriptLsp(binary: string, serverId?: string): boolean {
   if (serverId !== undefined) return serverId === "typescript";

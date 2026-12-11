@@ -56,18 +56,19 @@ export async function startIsolatedLspProcess(options: IsolatedLspStart): Promis
   // Neither can attest this lifecycle's closed-network contract yet.
   if (platform() !== "linux") throw new Error("Closed-network LSP confinement is unavailable on this platform.");
   const strict = options.serverId !== "pyright";
-  const runtimePaths = strict ? collectLspRuntimeReadPaths(binary, root) : [binary, process.execPath];
+  const invocation = lspNodeInvocation(namedBinary, args, root, options.serverId);
+  const runtimeBinary = invocation.command === realpathSync.native(process.execPath) ? invocation.args[0] ?? binary : binary;
+  const runtimePaths = strict ? collectLspRuntimeReadPaths(runtimeBinary, root) : [binary, process.execPath];
   const runtimeIdentity = runtimePaths.map(path => [path, identity(path)] as const);
-  const invocation = lspNodeInvocation(binary, args);
   const policy = strict ? lspReadPolicy(namedRoot, runtimePaths) : buildOsSandboxPolicy({ workspaceRoots: [root], network: false });
   const wrapped = wrapWithOsSandbox(invocation.command, invocation.args, policy, { cwd: root });
   if (!wrapped.ok) throw new Error(wrapped.reason);
-  const preview = maskSecrets(JSON.stringify([binary, ...args]), knownSecretsFromEnv());
+  const preview = maskSecrets(JSON.stringify([invocation.command, ...invocation.args]), knownSecretsFromEnv());
   if (Buffer.byteLength(preview) > 4096) throw new Error("LSP launch preview is too large.");
   await requireApproval({ approvals: options.approvals, approvalRequired: true }, {
     sessionId: options.sessionId, tool: "os.code.lsp.start", category: "trust_config", workdir: root,
     reason: strict ? "Start this LSP binary with a closed network and read-only access to the selected project and resolved runtime files." : "Start this LSP binary with a closed network and the standard OS sandbox read policy; exact TypeScript read isolation does not apply to this server.", preview,
-    affectedResources: [root, binary], commandArgv: [binary, ...args],
+    affectedResources: [...new Set([root, binary, runtimeBinary])], commandArgv: [invocation.command, ...invocation.args],
   }, options.signal, true);
   checkSignal(options.signal);
   policyCheck();

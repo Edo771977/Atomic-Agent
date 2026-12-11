@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { LspServerScriptError } from "./lsp-server-script.js";
 import { spawnAttestedCommand } from "../../../../sandbox/spawn-attested-command.js";
 import { isTypeScriptLsp, lspNodeInvocation, collectLspRuntimeReadPaths, lspReadPolicy, explainLspReadDiagnostic, LspReadIsolationError, lspChildEnv } from "./lsp-read-isolation.js";
 import { wrapWithOsSandbox } from "../../../../sandbox/os-sandbox.js";
@@ -52,6 +52,7 @@ export interface DiagnosticsClient {
     text: string,
     timeoutMs: number,
   ): Promise<LspDiagnostic[] | null>;
+  takeWarning?(): string | null;
   readonly alive: boolean;
   dispose(): void;
 }
@@ -101,11 +102,14 @@ export class LspConnectionClient implements DiagnosticsClient {
     private readonly connection: JsonRpcConnection,
     private readonly onDispose: () => void = () => {},
     private readonly readIsolated = false,
+    private warning: string | null = null,
   ) {
     connection.onNotification((method, params) => {
       if (method === "textDocument/publishDiagnostics") this.onPublish(params);
     });
   }
+
+  takeWarning(): string | null { const warning = this.warning; this.warning = null; return warning; }
 
   get alive(): boolean {
     return !this.connection.disposed;
@@ -261,8 +265,14 @@ export function uriKey(
 export async function startLspClient(
   options: StartLspClientOptions,
 ): Promise<DiagnosticsClient> {
-  const readIsolated = process.platform === "linux" && isTypeScriptLsp(options.binary, options.serverId);
-  const child = spawnServer(options);
+  let readIsolated = process.platform === "linux" && isTypeScriptLsp(options.binary, options.serverId);
+  let warning: string | null = null, child: ChildProcess;
+  try { child = spawnServer(options); } catch (error) {
+    if (!(error instanceof LspServerScriptError)) throw error;
+    readIsolated = false;
+    warning = "[LSP warning: diagnostics retain main's unsandboxed behavior because the real server script was not found. Set ATOMIC_AGENT_LSP_TYPESCRIPT_SCRIPT to enable TypeScript read isolation. os.code.lsp still refuses.]";
+    child = spawnServer(options, true);
+  }
   const kill = (): void => stopLspServerProcess(child);
   process.once("exit", kill);
   const forget = (): void => {
@@ -276,7 +286,7 @@ export async function startLspClient(
     throw new Error("LSP server started without stdio pipes");
   }
   const connection = createJsonRpcConnection(stdout, stdin);
-  const client = new LspConnectionClient(connection, forget, readIsolated);
+  const client = new LspConnectionClient(connection, forget, readIsolated, warning);
   const failed = new Promise<never>((_, reject) => {
     child.once("error", (err) => reject(err));
     child.once("exit", (code) => reject(new Error(`LSP server exited (${code})`)));
@@ -326,7 +336,7 @@ export function stopLspServerProcess(
   killProcessTree(child, options);
 }
 
-function spawnServer(options: StartLspClientOptions): ChildProcess {
+function spawnServer(options: StartLspClientOptions, legacyFallback = false): ChildProcess {
   // npm installs a `.cmd` shim on Windows, which only cmd.exe can run:
   // the same `cmd.exe /d /s /c "<line>"` route (system ComSpec, cmd
   // quoting) skill scripts use. The child is cmd.exe, so stopping the
@@ -338,10 +348,9 @@ function spawnServer(options: StartLspClientOptions): ChildProcess {
         [options.binary, ...options.args].map(quoteCmdArg).join(" "),
       )
     : { command: options.binary, args: [...options.args], windowsVerbatimArguments: false };
-  if (process.platform === "linux" && isTypeScriptLsp(options.binary, options.serverId)) {
-    const binary = realpathSync.native(options.binary);
-    const paths = collectLspRuntimeReadPaths(binary, options.rootDir);
-    const invocation = lspNodeInvocation(binary, options.args);
+  if (!legacyFallback && process.platform === "linux" && isTypeScriptLsp(options.binary, options.serverId)) {
+    const invocation = lspNodeInvocation(options.binary, options.args, options.rootDir, options.serverId);
+    const paths = collectLspRuntimeReadPaths(invocation.args[0]!, options.rootDir);
     const wrapped = wrapWithOsSandbox(invocation.command, invocation.args, lspReadPolicy(options.rootDir, paths), { cwd: options.rootDir });
     if (!wrapped.ok) throw new LspReadIsolationError();
     return spawnAttestedCommand(wrapped.command, [...wrapped.args], { cwd: options.rootDir, env: markAgentToolChild(lspChildEnv(options.rootDir)),

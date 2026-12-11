@@ -1,3 +1,4 @@
+import { LSP_SCRIPT_OPTION, resolveLspServerScript } from "./lsp-server-script.js";
 import { LspReadIsolationError } from "./lsp-read-isolation.js";
 /**
  * After-edit diagnostics from real language servers (ATO-503): after
@@ -177,7 +178,7 @@ const defaultStartClient: StartClient = (spec, binary, rootDir) =>
 export function createLspDiagnostics(
   options: LspDiagnosticsOptions,
 ): LspDiagnostics {
-  const findBinary = options.findBinary ?? ((command) => findOnPath(command));
+  const findBinary = options.findBinary ?? ((command) => findOnPath(command) ?? (command === "typescript-language-server" && process.env[LSP_SCRIPT_OPTION] ? resolveLspServerScript(process.execPath, "") : null));
   const findRoot = options.findRoot ?? ((dir) => findGitRoot(dir));
   const startClient = options.startClient ?? defaultStartClient;
   const timeoutMs = options.diagnosticsTimeoutMs ?? LSP_DIAGNOSTICS_TIMEOUT_MS;
@@ -345,24 +346,26 @@ export function createLspDiagnostics(
     const languageId = spec.languageId(input.absolute);
     entry.busy += 1;
     const job = entry.queue.then(async () => {
+      const warning = client.takeWarning?.();
       const before =
         input.before === undefined
           ? []
           : await client.diagnose(input.absolute, languageId, input.before, timeoutMs);
-      if (before === null) return null;
+      if (before === null) return warning ?? null;
       const after = await client.diagnose(
         input.absolute,
         languageId,
         input.after,
         timeoutMs,
       );
-      if (after === null) return null;
-      return formatNewErrors(
+      if (after === null) return warning ?? null;
+      const formatted = formatNewErrors(
         input.display,
         input.change,
         spec.id,
         newErrors(before, after),
       );
+      return warning ? [warning, formatted].filter(Boolean).join("\n") : formatted;
     });
     entry.queue = job.catch(() => null).finally(() => {
       entry.busy -= 1;

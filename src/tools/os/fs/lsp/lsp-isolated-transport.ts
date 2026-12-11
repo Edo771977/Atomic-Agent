@@ -1,3 +1,4 @@
+import { resolveLspServerScript } from "./lsp-server-script.js";
 import { explainLspReadDiagnostic } from "./lsp-read-isolation.js";
 import { pathToFileURL } from "node:url";
 import type { ApprovalGate } from "../../../../approval/approval-gate.js";
@@ -10,7 +11,7 @@ import type { LspToolOptions } from "./lsp-tool.js";
 /** A request owns its process; no server or consent is reused across turns. */
 export function isolatedLspTransport(approvals: ApprovalGate): LspToolOptions["openTransport"] {
   return async (root: string, source: string, ctx: ToolContext, recheck: () => void) => {
-    const spec = serverForPath(source), binary = spec && findOnPath(spec.command);
+    const spec = serverForPath(source), binary = spec && (findOnPath(spec.command) ?? (spec.id === "typescript" ? resolveLspServerScript(globalThis.process.execPath, root) : null));
     if (!spec || !binary) throw new Error("No installed language server supports this source.");
     const process = await startIsolatedLspProcess({ binary, serverId: spec.id, args: spec.args, rootDir: root, sessionId: ctx.sessionId, approvals, signal: ctx.signal, recheck });
     const rpc = createJsonRpcConnection(process.child.stdout, process.child.stdin);
