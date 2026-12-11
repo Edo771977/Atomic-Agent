@@ -165,20 +165,24 @@
         ],
         "attribution": "Counts are phase-window observations after the positive control, without per-connection IDs. Positive-control preconnections/handshakes cannot be separated from iframe-triggered traffic. SNI names really reached the spy; no stronger attribution or zero-SNI claim.",
         "window": "300 ms after iframe insertion; counters logged before browser shutdown. No claim about unobserved later traffic."
-      }
+      },
+      "historicalScope": "Existing first-correction network counts refer to d1d6695603; current counts and target outcomes are in thirdCorrectionEvidence."
     },
     "correctionEvidence": "docs/reviews/upstream-import-night14-correction.json",
     "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
     "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032",
     "correctedHeads": {
-      "555": "d1d6695603ea025261108837c4c651c46413a429",
-      "556": "680c344a4b48e1ec2441bf59f12d6e27fbf4583a"
+      "555": "251f635b55dad768e6386405e0573465f3d5da38",
+      "556": "d06831d6e8e60381b0dee0f73d9742b7896875d2"
     },
     "mergedOnMainBeforeCorrection": [
       554,
       557,
       558
-    ]
+    ],
+    "thirdCorrectionEvidence": "docs/reviews/upstream-import-night14-third-correction.json",
+    "thirdCorrectionSnapshotUtc": "2026-12-11T08:03:45.569638+00:00",
+    "thirdCorrectionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032"
   },
   "updates": [
     {
@@ -191,9 +195,10 @@
           555,
           557
         ],
-        "remaining": "Review #555; dedicated-worker WebSockets remain unblocked and iframe TCP/TLS metadata is outside the request boundary. Screen replay separately proposed in #560; other platform backends/recorder/UI remain.",
+        "remaining": "Review #555: recursive paused activation; dedicated workers remain paused when interception and close are unsupported. Shared/service-worker universal ws/wss and TLS/SNI confinement are not attested. Screen replay #560 and other platform backends remain separate.",
         "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
-        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032"
+        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032",
+        "thirdCorrectionSnapshotUtc": "2026-12-11T08:03:45.569638+00:00"
       }
     },
     {
@@ -206,9 +211,10 @@
           555,
           557
         ],
-        "remaining": "Review #555; dedicated-worker WebSockets remain unblocked and iframe TCP/TLS metadata is outside the request boundary. Screen replay separately proposed in #560; other platform backends/recorder/UI remain.",
+        "remaining": "Review #555: recursive paused activation; dedicated workers remain paused when interception and close are unsupported. Shared/service-worker universal ws/wss and TLS/SNI confinement are not attested. Screen replay #560 and other platform backends remain separate.",
         "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
-        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032"
+        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032",
+        "thirdCorrectionSnapshotUtc": "2026-12-11T08:03:45.569638+00:00"
       }
     },
     {
@@ -240,9 +246,10 @@
         "proposed": [
           556
         ],
-        "remaining": "Review #556: exact Linux read boundary is TypeScript-only. Python on Linux and legacy servers on other platforms retain the documented confidentiality limitation; authorized result prose has no proven provenance.",
+        "remaining": "Review #556: strict Linux TypeScript model tool; unresolved real-script diagnostics retain main unsandboxed behavior with a one-time warning. Python, other platforms and result provenance retain documented limitations.",
         "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
-        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032"
+        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032",
+        "thirdCorrectionSnapshotUtc": "2026-12-11T08:03:45.569638+00:00"
       }
     },
     {
@@ -265,9 +272,10 @@
           554,
           558
         ],
-        "remaining": "sw5 catalog/UI not started; macOS/Windows renderer still refuse without equivalent verified network isolation.",
+        "remaining": "sw4 on main; sw5 catalog/UI separately proposed in #564 and not verified here. macOS/Windows renderer still refuse without equivalent verified network isolation.",
         "correctionSnapshotUtc": "2026-12-10T23:14:50.704761+00:00",
-        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032"
+        "correctionMain": "a7252b93a7919e224f1fcb0c691c67fec92f9032",
+        "thirdCorrectionSnapshotUtc": "2026-12-11T08:03:45.569638+00:00"
       }
     }
   ]
