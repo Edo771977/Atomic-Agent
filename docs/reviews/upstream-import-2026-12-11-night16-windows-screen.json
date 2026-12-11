@@ -1,230 +1,100 @@
 {
   "actualDateRome": "2026-12-11",
   "base": "b0e84115a48c128752878ceda1b5cdc47be14035",
-  "default": "host-only enabled absent/false: inert; no registered tool/config/grammar/prefix/replay consumer",
-  "proofKinds": {
-    "adapterAndRecordedTree": "simulata",
-    "helperArgvTimeoutCancellation": "simulata",
-    "projectionTrees": "simulata, evaluated with real PowerShell over inert fake UIA trees",
-    "native": "eseguita: own WinForms plus UIA, simulated explicit approval answers"
-  },
-  "artifacts": {
-    "windows-screen-red.json": {
-      "sha256": "fddc2a0d62b84356061622f95b3093240fca25af4de788c93e4f43f5cb955f0f",
-      "counts": {
-        "numPassedTests": 0,
-        "numFailedTests": 0,
-        "numPendingTests": 0
-      }
-    },
-    "windows-screen-refinement-red.json": {
-      "sha256": "bfffaaee40e831f16ca49bdba4fe88a59e909b00c65db0f12d3f4758e31a2848",
-      "counts": {
-        "numPassedTests": 26,
-        "numFailedTests": 2,
-        "numPendingTests": 0
-      }
-    },
-    "windows-screen-refinement-green.json": {
-      "sha256": "89bca83d56481a3bf39e170bb53b760bb2bf1fe96b112124355969cb1872724c",
-      "counts": {
-        "numPassedTests": 28,
-        "numFailedTests": 0,
-        "numPendingTests": 0
-      }
-    },
-    "windows-screen-full-final.json": {
-      "sha256": "962c4fade54a1e7acd93c93be8340b847a01e3fe809aa16c163e478d04bebf34",
-      "counts": {
-        "numPassedTests": 654,
-        "numFailedTests": 0,
-        "numPendingTests": 0
-      }
-    },
-    "windows-screen-linux.json": {
-      "sha256": "7b7d77069e600aa6a4a750814c0a3147edcc78d62ae09a2c58d9b6ca5aca2792",
-      "counts": {
-        "numPassedTests": 647,
-        "numFailedTests": 0,
-        "numPendingTests": 7
-      }
-    },
-    "windows-screen-manifest-red.json": {
-      "sha256": "2c7586e57d3a8bbec067a581d596133bb7a57a9a49ca2c2e8631a74b9dcc600a",
-      "counts": {
-        "numPassedTests": 14,
-        "numFailedTests": 1,
-        "numPendingTests": 0
-      }
-    },
-    "windows-screen-manifest-green.json": {
-      "sha256": "81bbec3870b62b1c3e91e0e34be0532bee50567929a9fa7f05a39f69a927b815",
-      "counts": {
-        "numPassedTests": 15,
-        "numFailedTests": 0,
-        "numPendingTests": 0
-      }
-    }
-  },
-  "nativeRepetitions": {
-    "finalRuns": 20,
-    "matrixPassed": 640,
-    "failed": 0,
-    "skipped": 0,
-    "acquisitions": 20,
-    "consents": 20,
-    "cancelledHelpers": 20,
-    "remainingMatchingChildren": 0,
-    "sentinelOccurrences": 0,
-    "ordinaryFieldReadable": true,
-    "paths": [
-      "nested spaces Unicode",
-      "internal junction",
-      "native 8.3",
-      "non-C logical subst"
+  "finalScope": "contract and simulated tests only; production reader/helper withdrawn after failed native stability gate",
+  "nativeLatest": {
+    "type": "eseguita, own WinForms; human approval responses simulated",
+    "successfulAcquisitions": 19,
+    "failedRepetitions": [
+      20
     ],
-    "notPhysicalSecondVolume": true,
-    "earlierNativeMatrix": "20 more acquisitions/consents with the earlier fixture, before independent IsPassword/Unicode/cancellation strengthening; 420/0/0"
+    "testPassed": 839,
+    "testFailed": 1,
+    "notExecuted": 0,
+    "error": "Windows UIA snapshot refused or cancelled; exact phase/cause not attributed",
+    "stableTwentyGatePassed": false
   },
-  "finalBoundariesAndManifest": {
-    "repetitions": 20,
-    "passed": 560,
-    "failed": 0,
-    "skipped": 0,
-    "covers": "six UIA trees, seven helper cases and 15 manifest cases"
-  },
-  "mutations": {
-    "introduced": 22,
-    "killed": 21,
-    "survivors": [
-      "one-shot"
-    ],
-    "reason": "one-shot redundant with askEveryLevel; no grant escape, not counted killed",
-    "cases": [
+  "historicalPrototype": {
+    "earlierMatrices": [
       {
-        "label": "disabled",
-        "killed": true,
-        "failed": 2
-      },
-      {
-        "label": "platform",
-        "killed": true,
-        "failed": 2
-      },
-      {
-        "label": "owner-secrets",
-        "killed": true,
-        "failed": 1
-      },
-      {
-        "label": "empty-identity",
-        "killed": true,
-        "failed": 1
-      },
-      {
-        "label": "host-identity",
-        "killed": true,
-        "failed": 3
-      },
-      {
-        "label": "process-identity",
-        "killed": true,
-        "failed": 2
-      },
-      {
-        "label": "after-capture",
-        "killed": true,
-        "failed": 2
-      },
-      {
-        "label": "every-level",
-        "killed": true,
-        "failed": 5
-      },
-      {
-        "label": "one-shot",
-        "killed": false,
+        "passed": 420,
         "failed": 0
       },
       {
-        "label": "central-mask",
-        "killed": true,
-        "failed": 2
+        "passed": 640,
+        "failed": 0
       },
       {
-        "label": "password",
-        "killed": true,
-        "failed": 2
-      },
-      {
-        "label": "sensitive",
-        "killed": true,
-        "failed": 2
-      },
-      {
-        "label": "elements",
-        "killed": true,
-        "failed": 1
-      },
-      {
-        "label": "depth",
-        "killed": true,
-        "failed": 1
-      },
-      {
-        "label": "visits",
-        "killed": true,
-        "failed": 1
-      },
-      {
-        "label": "value",
-        "killed": true,
-        "failed": 1
-      },
-      {
-        "label": "envelope",
-        "killed": true,
-        "failed": 1
-      },
-      {
-        "label": "transport",
-        "killed": true,
-        "failed": 1
-      },
-      {
-        "label": "timeout",
-        "killed": true,
-        "failed": 1
-      },
-      {
-        "label": "kill-tree",
-        "killed": true,
-        "failed": 1
-      },
-      {
-        "label": "helper-env",
-        "killed": true,
-        "failed": 1
-      },
-      {
-        "label": "shell",
-        "killed": true,
-        "failed": 1
+        "passed": 780,
+        "failed": 0
       }
-    ]
+    ],
+    "fullLatest": {
+      "passed": 1128,
+      "failed": 0,
+      "notExecuted": 1,
+      "notExecutedName": "denies a real hook on a pseudo-terminal before presentation"
+    },
+    "mutationsMeasuredBeforeFinalLabelRefinement": {
+      "introduced": 23,
+      "killed": 22,
+      "survived": [
+        "one-shot redundant with askEveryLevel"
+      ]
+    },
+    "patchSha256": "92b0ecf4fb4b90a34f66f74df06183a6df3990d72ffb9f50dd371cb5e0e53c3a",
+    "patchLocation": "local night16-assets/windows-screen-prototype-2026-12-11.patch; earlier prototype commit remains in PR history"
+  },
+  "finalTests": {
+    "kind": "simulata, fixture identity/capture and UIA tree; real ApprovalGate and pure shared parser",
+    "file": "src/tools/os/screen/screen-windows-contract.test.ts",
+    "notNativeProof": true,
+    "windowsRepetitions": 20,
+    "linuxRepetitions": 20,
+    "passedPerPlatform": 920,
+    "failed": 0,
+    "notExecuted": 0,
+    "fullWindowsScreenPromptManifest": {
+      "passed": 648,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "checks": "lint, imports:check, typecheck:tests: 659 unchanged debt/no new errors, docs:check passed"
   },
   "notExecuted": [
-    "native UIA on Linux/macOS",
-    "Telegram delivery and actual human approval UI",
-    "Windows screen replay/input/recorder",
+    "native stable twenty-round acceptance on final production code (no production code supplied)",
+    "macOS UIA",
+    "Windows replay/input/recorder",
     "physical non-C volume",
-    "universal dishonest same-account provider protection"
+    "true file symlink: EPERM",
+    "human approval UI",
+    "Telegram delivery"
   ],
-  "failuresPreserved": [
-    "Initial native fixture lacked state parent directory; fixed fixture only.",
-    "ControlView/implicit Show returned only the root; RawView and explicit own-form Show produce readable ordinary content.",
-    "Initial fake child reused an ended stdin; fresh child per invocation fixes the fixture.",
-    "Initial manifest inserted new first critical entry and broke two existing assumptions; original first entry preserved, assertions unchanged.",
-    "One new TS7053 fixture diagnostic fixed with a const tuple, no allowance added."
-  ]
+  "policy": "No existing main test disabled or quarantined. Unmerged new prototype code withdrawn under the user-requested fallback, preserving failure evidence.",
+  "artifacts": {
+    "windows-screen-presentation-red.json": {
+      "sha256": "18a441067f04d4cf3551b3c19ac9f8f8d8fe24c4103af67438d363ebb6ea764f",
+      "passed": 24,
+      "failed": 1,
+      "notExecuted": 0
+    },
+    "windows-screen-presentation-green.json": {
+      "sha256": "eccf3bcdda2d0fcaef5536741cd26c42374e5595772614538709e4e411a4d9a5",
+      "passed": 25,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "windows-screen-api-key-red.json": {
+      "sha256": "9bbaded31f0e675e397c22d5f3fa1b8e4f65cb3cfd7014783576e93135e5448b",
+      "passed": 6,
+      "failed": 1,
+      "notExecuted": 0
+    },
+    "windows-screen-complete-repeat/run-20.json": {
+      "sha256": "dab589d817e46c1233244c7108e6964d5286c7d532147164f9bba9a9b0f15a59",
+      "passed": 41,
+      "failed": 1,
+      "notExecuted": 0
+    }
+  }
 }
