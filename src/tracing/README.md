@@ -42,3 +42,5 @@ Read docs/traces.md for event/trace/replay changes; ../error-reporting/README.md
 ## Validation
 
 `npx vitest run src/tracing`; `npm run lint`; `npm run docs:check`. The production typecheck excludes tests; see [development checks](../../docs/development.md).
+
+TraceRecorder also masks current environment/configured masking-only values and the host-supplied known-secret catalog before every emitted record, including raw completions, invocation arguments and metadata keys. This extends the active-serve-key guarantee to known credentials; arbitrary unrecognized sensitive prose can still remain in local traces.

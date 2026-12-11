@@ -1,3 +1,4 @@
+import { knownSecretsFromEnv, maskKnownSecretsDeep, type KnownSecret } from "../error-reporting/secret-detector.js";
 import { splitMentionedFiles } from "../mentions/mention-block.js";
 import { typedArgsOfRendered } from "./rendered-command-texts.js";
 import type { ToolApprovalRecord } from "../approval/approval-ledger.js";
@@ -186,20 +187,25 @@ function namedPathsField(text: string): { namedPathsText?: string } {
 }
 
 export function assistantToolCallTurn(params: {
+  /** Live host catalog; omitted embedders retain the shared environment catalog. */
+  knownSecrets?: readonly KnownSecret[];
   tool: string;
   args: Record<string, unknown>;
   reasoning?: string;
   thoughtSignature?: string;
   at?: number;
 }): ConversationTurn {
+  const known = params.knownSecrets ?? knownSecretsFromEnv();
+  // Match UNMASKED_TOOLS: terminal arguments are the model’s words to the person.
+  const terminal = params.tool === "finish" || params.tool === "reply";
   let turn: ConversationTurn = {
     kind: "assistant_tool_call",
     tool: params.tool,
-    args: params.args,
+    args: terminal ? params.args : maskKnownSecretsDeep(params.args, known),
     at: params.at ?? Date.now(),
   };
   if (params.reasoning !== undefined && params.reasoning.length > 0) {
-    turn = { ...turn, reasoning: params.reasoning };
+    turn = { ...turn, reasoning: maskKnownSecretsDeep(params.reasoning, known) };
   }
   if (params.thoughtSignature !== undefined && params.thoughtSignature.length > 0) {
     turn = { ...turn, thoughtSignature: params.thoughtSignature };

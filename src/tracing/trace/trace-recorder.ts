@@ -255,9 +255,9 @@ export function createTraceRecorder(
 
   const nextSeq = (): number => seq++;
   const push = (event: TraceEvent): void => {
-    const held = processSecrets();
-    // All emitted fields, including prompt/completion text and tool arguments.
-    options.emit(held.length > 0 ? maskSecretsDeep(event, held) : event);
+    const held = [...knownSecretsFromEnv(), ...knownSecrets(), ...processSecrets()];
+    // Mask complete fields before every sink, including raw completions and args.
+    options.emit(maskSecretsDeep(event, held));
   };
 
   const onStepEvent = (inner: StepEvent): void => {

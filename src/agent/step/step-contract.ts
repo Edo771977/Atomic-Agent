@@ -178,6 +178,8 @@ export type LlmCompleteStream = (
 
 
 export interface StepDependencies {
+  /** Read live known values at transcript commit, without heuristic source rewriting. */
+  knownSecrets?: () => readonly import("../../error-reporting/secret-detector.js").KnownSecret[];
   officePublicationScope?: import("../../tools/os/office/office-publication.js").OfficePublicationScope;
   prepareWorkspace?: (session: SessionState, cloud: boolean, signal?: AbortSignal, options?: import("../../session/workspace-context.js").WorkspacePrepareOptions) => import("../../session/workspace-context.js").SessionWorkspace;
   /** Publish completed cloud tool pairs even if the batch then cancels. */
