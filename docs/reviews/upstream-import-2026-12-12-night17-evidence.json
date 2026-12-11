@@ -1,0 +1,210 @@
+{
+  "actualDatesRome": [
+    "2026-12-11",
+    "2026-12-12"
+  ],
+  "upstreamStatus": {
+    "before": {
+      "fork": "9fb46d040406d40d2e873d79ba0541a0e01d8e4e",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      },
+      "sha256": "ceec865631221c01182d23a58f511a29268c4154981aff7809eefc4fbcc39a6b"
+    },
+    "after": {
+      "fork": "9fb46d040406d40d2e873d79ba0541a0e01d8e4e",
+      "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+      "total": 1034,
+      "counts": {
+        "identical": 119,
+        "presente": 21,
+        "pulito": 66,
+        "conflitto": 828
+      },
+      "sha256": "ceec865631221c01182d23a58f511a29268c4154981aff7809eefc4fbcc39a6b"
+    },
+    "newSourceCommits": 0,
+    "newSubwaves": []
+  },
+  "positiveSentinelScan": {
+    "files": 98,
+    "bytes": 7116393,
+    "sentinels": 5,
+    "occurrences": 0,
+    "excluded": "source/fixtures, RED and deliberate mutation failures; no personal history or Telegram route claimed"
+  },
+  "gates": {
+    "uia": [
+      {
+        "exit": 0,
+        "check": "lint"
+      },
+      {
+        "exit": 0,
+        "check": "imports:check"
+      },
+      {
+        "exit": 0,
+        "check": "typecheck:tests"
+      },
+      {
+        "exit": 0,
+        "check": "docs:check"
+      }
+    ],
+    "linux": [
+      {
+        "check": "lint",
+        "exit": 0
+      },
+      {
+        "check": "imports:check",
+        "exit": 0
+      },
+      {
+        "check": "typecheck:tests",
+        "exit": 0
+      },
+      {
+        "check": "docs:check",
+        "exit": 0
+      }
+    ],
+    "browser": [
+      {
+        "exit": 0,
+        "check": "lint"
+      },
+      {
+        "exit": 0,
+        "check": "imports:check"
+      },
+      {
+        "exit": 0,
+        "check": "typecheck:tests"
+      },
+      {
+        "exit": 0,
+        "check": "docs:check"
+      }
+    ],
+    "lsp": [
+      {
+        "check": "lint",
+        "exit": 0
+      },
+      {
+        "check": "imports:check",
+        "exit": 0
+      },
+      {
+        "check": "typecheck:tests",
+        "exit": 0
+      },
+      {
+        "check": "docs:check",
+        "exit": 0
+      }
+    ]
+  },
+  "windowsPaths": {
+    "uia": {
+      "type": "executed",
+      "iterations": 20,
+      "files": [
+        "docs/reviews/upstream-import-2026-12-12-night17-uia.json",
+        "docs/reviews/upstream-import-2026-12-12-night17-uia.md",
+        "scripts/prove-windows-uia-hypotheses.mjs",
+        "scripts/test-fixtures/windows-uia/diagnostic-reader.ps1",
+        "scripts/test-fixtures/windows-uia/ordinary-form.ps1",
+        "scripts/windows-uia-diagnostics.d.mts",
+        "scripts/windows-uia-diagnostics.mjs",
+        "scripts/windows-uia-diagnostics.test.ts",
+        "scripts/windows-uia-native-proof.mjs",
+        "docs/plans/windows-screen-read-contract.md",
+        "src/tools/os/screen/README.md"
+      ],
+      "comparisons": 660,
+      "differences": 0,
+      "aliases": [
+        "junction-spaces-unicode",
+        "8.3",
+        "non-C-subst"
+      ],
+      "fileSymlink": "EPERM",
+      "physicalNonC": "not executed"
+    },
+    "linux": {
+      "type": "executed",
+      "iterations": 20,
+      "files": [
+        "src/tools/os/screen/README.md",
+        "docs/reviews/upstream-import-2026-12-12-night17-linux-control.json",
+        "scripts/prove-linux-screen-control.mjs",
+        "src/tools/os/screen/screen-linux-control-atspi.ts",
+        "src/tools/os/screen/screen-linux-control.test.ts",
+        "src/tools/os/screen/screen-linux-control.ts"
+      ],
+      "comparisons": 360,
+      "differences": 0,
+      "aliases": [
+        "junction-spaces-unicode",
+        "8.3",
+        "non-C-subst"
+      ],
+      "fileSymlink": "EPERM",
+      "physicalNonC": "not executed"
+    },
+    "browser": {
+      "type": "executed",
+      "iterations": 20,
+      "files": [
+        "src/tools/browser/README.md",
+        "docs/reviews/upstream-import-2026-12-12-night17-browser.json",
+        "docs/reviews/upstream-import-2026-12-12-night17-browser.md",
+        "scripts/netlog-destination-chain.d.mts",
+        "scripts/netlog-destination-chain.mjs",
+        "scripts/netlog-destination-chain.test.ts",
+        "src/tools/browser/browser-network-causality.test.ts"
+      ],
+      "comparisons": 420,
+      "differences": 0,
+      "aliases": [
+        "junction-spaces-unicode",
+        "8.3",
+        "non-C-subst"
+      ],
+      "fileSymlink": "EPERM",
+      "physicalNonC": "not executed"
+    },
+    "lsp": {
+      "type": "executed",
+      "iterations": 20,
+      "files": [
+        "docs/plans/windows-lsp-read-feasibility-2026-12-12.json",
+        "docs/plans/windows-lsp-read-feasibility-2026-12-12.md",
+        "scripts/prove-windows-lsp-boundaries.ps1"
+      ],
+      "comparisons": 180,
+      "differences": 0,
+      "aliases": [
+        "junction-spaces-unicode",
+        "8.3",
+        "non-C-subst"
+      ],
+      "fileSymlink": "EPERM",
+      "physicalNonC": "not executed"
+    }
+  },
+  "macOS1827": {
+    "type": "not executed",
+    "reason": "No real macOS host available",
+    "command": "20 times npx vitest run src/sandbox/sandbox-cache-mount-proof.test.ts -t \"macOS native cache mount isolation\""
+  },
+  "mergeTreeSnapshot": "merge-four-themes.json; final current reserved heads checked separately"
+}
