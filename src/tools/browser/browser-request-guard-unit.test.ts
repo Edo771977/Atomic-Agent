@@ -20,13 +20,13 @@ it("keeps absent and empty policies free from any request interception", async (
   await guard.install(f.context as unknown as BrowserContext); await guard.bind(f.page);
   expect(f.context.route).not.toHaveBeenCalled(); expect(f.context.routeWebSocket).not.toHaveBeenCalled(); expect(f.context.newCDPSession).not.toHaveBeenCalled();
 });
-it("limits CDP patterns to normalized blocked hosts and configures Fetch once per policy", async () => {
+it("uses one normalized host decision and configures Fetch once per policy", async () => {
   const f = fixture(), guard = new BrowserRequestGuard(() => true);
   guard.update({ policy: { blockedDomains: ["b\u00fccher.de"], allowedDomains: [] }, reader });
   await guard.install(f.context as unknown as BrowserContext); await guard.bind(f.page); await guard.bind(f.page);
   const calls = f.cdp.send.mock.calls as unknown as [string, { patterns?: { urlPattern: string }[] }][];
   const fetch = calls.filter(([method]) => method === "Fetch.enable"); expect(fetch).toHaveLength(1);
-  expect(fetch[0]![1].patterns?.map(p => p.urlPattern)).toContain("*://xn--bcher-kva.de/*");
+  expect(fetch[0]![1].patterns?.map(p => p.urlPattern)).toContain("http:*");
   expect(JSON.stringify(fetch)).not.toContain('"urlPattern":"*"'); expect(f.context.route).not.toHaveBeenCalled();
   f.paused("https://xn--bcher-kva.de/asset"); expect(f.cdp.send).toHaveBeenLastCalledWith("Fetch.failRequest", { requestId: "r", errorReason: "BlockedByClient" });
   f.paused("https://ordinary.invalid/asset"); expect(f.cdp.send).toHaveBeenLastCalledWith("Fetch.continueRequest", { requestId: "r" });

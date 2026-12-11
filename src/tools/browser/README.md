@@ -277,37 +277,47 @@ the bounded five-minute-per-wait ceiling. No mutable global emitter is installed
 
 ## Persistent request guards
 
-Each owned page binds its caller's read roots independently. HTTP context.route is
-never installed, including in the user's Chrome: it disables Chromium's HTTP cache.
-CDP Fetch patterns match only blocked hosts (normalized with domainToASCII) and
-file: when a local-read policy applies. CDP Network blocking and owned-page
-WebSocket routes complement them. Empty domain/no-file policies install no request
-interception. Unchanged bindings do not repeat Fetch.enable or Page.getFrameTree.
+Each owned page keeps its caller's read roots. Empty domain/no-file policies install
+no request interception. HTTP context.route is never installed, including in the
+user's Chrome: cache remains enabled (one max-age resource download across four
+navigations). The request guard intercepts HTTP(S)/file requests on owned targets
+and decides with one URL/checkBrowserHost path, including userinfo, IDN, IP spelling
+and trailing dots. URL globs are not a second host-policy decision.
 
-Automatic file navigations and out-of-scope file subresources are refused before
-reading; this includes clicks, location, popup, redirect and meta refresh. The exact
-initial file admitted by an explicit browser.navigate may load only during that
-operation. Use browser.navigate for fresh human read/non-web approval after refusal.
-No page event grants scope. A refused child frame leaves the allowed parent readable.
+New page, OOPIF, dedicated/shared worker and service-worker targets auto-attach with
+flatten and waitForDebuggerOnStart. Owned descendants recursively install request
+protection and auto-attach before Runtime.runIfWaitingForDebugger. Fetch is used
+where available; Network interception is tried on worker targets without Fetch.
+Activation failure or timeout attempts to close the target and never resumes it.
+If Chromium refuses Target.closeTarget, the debugger pause remains until context
+closure. On this Chromium, dedicated workers reject both interception methods and
+closing; they stay paused while policy is active. The diagnostic outcome label
+closed denotes the close attempt, not an acknowledged close. This is an explicit
+functionality cost, not network enforcement inside a running worker. Ordinary workers with no active
+policy remain unchanged. Shared/service workers and OOPIF are separately measured.
 
-New Chromium page targets briefly pause for opener classification. Only an owned
-opener receives a bootstrap Fetch guard, before popup navigation starts; the owned
-page's persistent CDP session takes over when ready. Unrelated/personal targets
-resume without Fetch, HTTP routes or request data interception. Personal pages keep
-their HTTP cache. Target classification itself is browser-wide metadata handling.
-This is required because a page event alone arrives after the popup's first request.
+Flattened child routing uses a checked, narrow in-process Playwright 1.59.1 bridge;
+public CDPSession cannot address those session IDs. An incompatible driver refuses
+protection rather than silently dropping it. No browser-internal module is imported.
+The session is per browser instance and ownership is rebound after reconnection.
+Already completed traffic before attachment cannot be retroactively prevented.
 
-These are request guards, not a system network sandbox. Cross-process iframe probes can
-still reach TCP before interception; TLS/SNI may reveal the blocked host
-even when zero HTTP content requests are sent. Dedicated-worker WebSockets are
-not blocked: the native controlled probe sent an upgrade (485 bytes) to its local
-spy despite worker CDP Network.setBlockedURLs; Fetch.enable is unavailable on the
-worker target. This remains an explicit limitation, not an isolation guarantee.
-The correction report records the measured counts and reproduction.
-Only the separate renderer has a closed network namespace.
+Personal pages never receive Fetch/Network request guards. Browser-wide target
+metadata is used only to classify new targets; unrelated targets resume and detach
+even if their activation channel errors. A shared user-Chrome context is never
+claimed wholesale. Only isolated agent/replay contexts provide a context owner for
+background targets; parent/opener ownership takes precedence where available.
 
-Native Chromium tests exercise cache, zero personal HTTP interceptions, host/file
-blocks, approval escape, ordinary downloads/reads, aliases and independent readers.
-Unit seams verify the empty-policy path, specific IDN patterns and single Fetch
-configuration. No descriptor, prompt prefix, replay cookie state or default-off
-runtime registration changes.
+Popup file navigation keeps the same read-scope decision before scripts execute.
+Automatic out-of-scope file documents/subresources refuse; use browser.navigate
+for fresh human consent to the exact initial file. Allowed files, navigation,
+clicks and downloads remain usable. A child refusal does not poison its parent.
+
+These are request guards, not a closed OS network namespace. TCP and TLS/SNI may
+be observed even when HTTP content requests are denied. Page WebSocket routes
+use the same host decision; background-target interception APIs do not establish
+universal ws/wss coverage. No zero-WebSocket or hostname-concealment claim is made
+for shared/service workers. A dedicated worker held before execution is not a
+proof of filtering a running worker's WebSocket. The previous native measurements
+remain in #559; the third-correction evidence records current activation outcomes
+and local-spy counters without operational bypass demonstrations.

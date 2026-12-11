@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 /**
  * Operator domain lists for the browser tools (`browser.blockedDomains`,
  * `browser.allowedDomains` in config.json). A blocked host is refused at
@@ -71,6 +72,7 @@ export function normalizeDomainEntry(raw: string): string | null {
   entry = entry.split(/[/?#]/, 1)[0] ?? "";
   const at = entry.lastIndexOf("@");
   if (at >= 0) entry = entry.slice(at + 1);
+  if (isIP(entry) === 6) entry = "[" + entry + "]";
   entry = entry.replace(/:\d*$/, "");
   entry = entry.replace(/^(\*\.)+/, "").replace(/^\.+/, "").replace(/\.+$/, "");
   return domainToASCII(entry) || null;
@@ -78,7 +80,8 @@ export function normalizeDomainEntry(raw: string): string | null {
 
 /** Lowercased host without a trailing dot. */
 function normalizeHost(host: string): string {
-  return domainToASCII(host.trim().toLowerCase().replace(/\.+$/, ""));
+  const value = host.trim().toLowerCase().replace(/\.+$/, "");
+  return domainToASCII(isIP(value) === 6 ? "[" + value + "]" : value);
 }
 
 /** `host` equals `entry` or is a subdomain of it. `entry` is normalised. */
@@ -115,6 +118,12 @@ export type DomainVerdict =
  * Where a navigation to `url` stands. Non-web URLs have no host here and
  * come back `ok`: their own gate (`browser_nonweb`) handles them.
  */
+/** One host decision for HTTP and WebSocket requests; URL handles userinfo, IDN and IP spelling. */
+export function checkBrowserRequest(url: string, policy: BrowserDomainPolicy): DomainVerdict {
+  try { const parsed = new URL(url);
+    return ["http:", "https:", "ws:", "wss:"].includes(parsed.protocol) ? checkBrowserHost(parsed.hostname, policy) : { kind: "ok", host: null };
+  } catch { return { kind: "ok", host: null }; }
+}
 export function checkBrowserUrl(url: string, policy: BrowserDomainPolicy): DomainVerdict {
   const host = webHostOf(url);
   if (host === null) return { kind: "ok", host: null };

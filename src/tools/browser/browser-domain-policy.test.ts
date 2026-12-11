@@ -96,3 +96,15 @@ it("normalizes Unicode domains in entries and direct host checks", () => {
     expect(checkBrowserHost(host, { blockedDomains: ["b\u00fccher.de"], allowedDomains: [] }).kind).toBe("blocked");
   expect(checkBrowserHost("ordinary.test", { blockedDomains: ["b\u00fccher.de"], allowedDomains: [] }).kind).toBe("ok");
 });
+
+it("keeps request normalization, userinfo, IDN and IP decisions identical to checkBrowserHost", async () => {
+  const { checkBrowserRequest, checkBrowserHost } = await import("./browser-domain-policy.js");
+  const policy = { blockedDomains: ["localhost", "127.0.0.1", "[::1]", "b\u00fccher.de"], allowedDomains: [] };
+  for (const url of ["http://LOCALHOST.:9/x", "https://user:pass@localhost:9/", "http://127.1/", "http://2130706433/", "http://[::1]/", "https://xn--bcher-kva.de/", "wss://b\u00fccher.de/"]) {
+    expect(checkBrowserRequest(url, policy)).toEqual(checkBrowserHost(new URL(url).hostname, policy));
+    expect(checkBrowserRequest(url, policy).kind).toBe("blocked");
+  }
+  expect(checkBrowserRequest("http://localhost@ordinary.invalid/", policy).kind).toBe("ok");
+  expect(checkBrowserRequest("http://[::1]/", { blockedDomains: ["::1"], allowedDomains: [] }).kind).toBe("blocked");
+  expect(checkBrowserHost("::1", { blockedDomains: ["::1"], allowedDomains: [] }).kind).toBe("blocked");
+});

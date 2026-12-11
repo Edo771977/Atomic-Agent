@@ -1,0 +1,56 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { createServer, type Server } from "node:http";
+import { chromium, type Browser } from "playwright-core";
+import { BrowserRequestGuard } from "./browser-request-guard.js";
+import { findChromeExecutable } from "./find-chrome-executable.js";
+let browser: Browser | undefined; const servers: Server[] = [];
+afterEach(async () => { await browser?.close(); vi.restoreAllMocks(); for (const server of servers.splice(0)) { server.closeAllConnections(); await new Promise<void>(r => server.close(() => r())); } },30000);
+it.each(["agent", "replay"])("covers inert page, OOPIF and worker target activation in the %s context", async kind => {
+  let connections=0, requests=0; const outcomes: {type:string;state:string}[]=[];
+  const spy=createServer((_q,r)=>{requests++;r.end("inert");});servers.push(spy);spy.on("connection",()=>connections++);
+  await new Promise<void>(r=>spy.listen(0,"127.0.0.1",r));const blocked=`http://blocked.test:${(spy.address() as {port:number}).port}/inert`;
+  const site=createServer((q,r)=>{r.setHeader("Content-Type",q.url?.endsWith(".js")?"text/javascript":"text/html");
+    if(q.url==="/ordinary-worker.js")r.end("postMessage('ordinary');");
+    else if(q.url==="/worker.js")r.end(`postMessage('ordinary');fetch(${JSON.stringify(blocked)}).catch(()=>{});`);
+    else if(q.url==="/shared.js")r.end(`onconnect=e=>{e.ports[0].postMessage('ordinary');fetch(${JSON.stringify(blocked)}).catch(()=>{});};`);
+    else if(q.url==="/sw.js")r.end(`self.addEventListener('install',()=>{fetch(${JSON.stringify(blocked)}).catch(()=>{});});`);
+    else if(q.url==="/frame")r.end(`<p>ordinary frame</p><script>fetch(${JSON.stringify(blocked)}).catch(()=>{});</script>`);
+    else r.end('<p>ordinary</p><a href="/next">Next</a>');});servers.push(site);
+  await new Promise<void>(r=>site.listen(0,"127.0.0.1",r));const url=`http://127.0.0.1:${(site.address() as {port:number}).port}`;
+  const executablePath=process.env.ATOMIC_AGENT_BROWSER_EXECUTABLE_PATH??findChromeExecutable({channel:"chrome"})?.path;if(!executablePath)throw Error("Native Chromium required.");
+  browser=await chromium.launch({executablePath,headless:true,chromiumSandbox:process.env.ATOMIC_AGENT_TEST_CHROME_NO_SANDBOX!=="1",args:["--site-per-process","--no-proxy-server","--host-resolver-rules=MAP blocked.test 127.0.0.1"]});
+  const rejectedMethods: string[]=[];
+  const instrumented=new WeakSet<object>();
+  const instrument=(session:any)=>{if(instrumented.has(session))return;instrumented.add(session);const create=session.createChildSession.bind(session);session.createChildSession=(id:string)=>{const child=create(id);instrument(child);const original=child.send.bind(child);child.send=(method:string,params?:unknown)=>original(method,params).catch((error:unknown)=>{rejectedMethods.push(method);throw error;});return child;};};
+  const originalBrowserSession=browser.newBrowserCDPSession.bind(browser);
+  vi.spyOn(browser,"newBrowserCDPSession").mockImplementation(async()=>{const cdp=await originalBrowserSession();instrument((cdp as any)._connection.toImpl(cdp)._session);return cdp;});
+  const instrumentContext=(context:any)=>{const original=context.newCDPSession.bind(context);vi.spyOn(context,"newCDPSession").mockImplementation(async(target:any)=>{const cdp=await original(target);instrument(cdp._connection.toImpl(cdp)._session);return cdp;});};
+  if (kind === "replay") {
+    const agentContext=await browser.newContext(), agentPage=await agentContext.newPage();instrumentContext(agentContext);
+    const agentGuard=new BrowserRequestGuard(page=>page.context()===agentContext);
+    agentGuard.update({policy:{blockedDomains:["blocked.test"],allowedDomains:[]},reader:{sessionId:"main-agent",workingDir:process.cwd()}});
+    await agentGuard.install(agentContext);await agentGuard.bind(agentPage);await agentPage.goto(url);
+  }
+  const context=await browser.newContext(),page=await context.newPage();instrumentContext(context);
+  const emptyGuard=new BrowserRequestGuard(()=>true);emptyGuard.update({policy:{blockedDomains:[],allowedDomains:[]},reader:{sessionId:"empty",workingDir:process.cwd()}});await emptyGuard.install(context);await emptyGuard.bind(page);await page.goto(url);
+  const ordinaryWorker=await page.evaluate(address=>new Promise(resolve=>{const worker=new (globalThis as any).Worker(address+"/ordinary-worker.js");worker.onmessage=(event:{data:unknown})=>{worker.terminate();resolve(event.data);};}),url);expect(ordinaryWorker).toBe("ordinary");
+  await page.waitForTimeout(100);
+  const guard=new BrowserRequestGuard(()=>true,()=>true,(type,state)=>outcomes.push({type,state}));
+  guard.update({policy:{blockedDomains:["blocked.test"],allowedDomains:[]},reader:{sessionId:kind,workingDir:process.cwd()}});await guard.install(context);await guard.bind(page);await page.goto(url);
+  await page.evaluate(async address=>{
+    const g=globalThis as any, frame=g.document.createElement("iframe");frame.src=address.replace("127.0.0.1","localhost")+"/frame";g.document.body.append(frame);
+    g.workerMessages=[];g.sharedMessages=[];
+    const worker=new g.Worker(address+"/worker.js");worker.onmessage=(event:{data:unknown})=>g.workerMessages.push(event.data);
+    const shared=new g.SharedWorker(address+"/shared.js");shared.port.onmessage=(event:{data:unknown})=>g.sharedMessages.push(event.data);shared.port.start();
+    g.serviceWorkerRegistered=await g.navigator.serviceWorker.register(address+"/sw.js").then(()=>true,()=>false);
+  },url);
+  await page.waitForTimeout(500);expect(await page.locator("p").innerText()).toBe("ordinary");
+  expect(await page.frameLocator("iframe").locator("p").innerText()).toBe("ordinary frame");
+  const messages=await page.evaluate(()=>{const g=globalThis as any;return {dedicated:g.workerMessages.length,shared:g.sharedMessages.length,serviceWorkerRegistered:g.serviceWorkerRegistered};});
+  if(outcomes.some(result=>result.type==="worker"&&result.state==="closed"))expect(messages.dedicated).toBe(0);
+  expect(messages.shared).toBeGreaterThan(0);expect(messages.serviceWorkerRegistered).toBe(true);
+  await page.getByText("Next",{exact:true}).click();expect(page.url()).toBe(url+"/next");
+  await browser.close();expect(requests).toBe(0);
+  for(const type of ["iframe","worker","shared_worker","service_worker"])expect(outcomes.some(result=>result.type===type)).toBe(true);
+  console.info(JSON.stringify({proof:"executed",kind,connections,requests,outcomes,messages,rejectedMethods,ordinaryWorker}));
+},30000);

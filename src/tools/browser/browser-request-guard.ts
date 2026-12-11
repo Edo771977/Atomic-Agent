@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import type { BrowserContext, CDPSession, Page } from "playwright-core";
 import { invalidLocalFileUrlReason, localFileOfUrl } from "../read-scope/read-scope-targets.js";
-import { checkBrowserHost, normalizeDomainEntry, type BrowserDomainPolicy, type LocalPageReader } from "./browser-domain-policy.js";
+import { checkBrowserRequest, normalizeDomainEntry, type BrowserDomainPolicy, type LocalPageReader } from "./browser-domain-policy.js";
 
 import { BrowserChildTargetGuard } from "./browser-child-target-guard.js";
 
@@ -9,7 +9,7 @@ interface PageGuard { cdp: CDPSession; mainFrameId: string; signature: string; h
 export interface BrowserRequestBinding { policy: BrowserDomainPolicy; reader: LocalPageReader }
 /** Host-only persistent guards. Bound readers belong to pages, not ambient event callbacks. */
 export class BrowserRequestGuard {
-  private readonly children = new BrowserChildTargetGuard();
+  private readonly children: BrowserChildTargetGuard;
   private readonly bindings = new WeakMap<Page, BrowserRequestBinding>();
   private readonly contexts = new WeakMap<BrowserContext, Promise<void>>();
   private readonly sessions = new WeakMap<Page, Promise<PageGuard>>();
@@ -28,13 +28,11 @@ export class BrowserRequestGuard {
     try { return await operation(); } finally { this.approvedNavigation.delete(page); }
   }
   private latest: BrowserRequestBinding | undefined;
-  constructor(private readonly owns: (page: Page) => boolean, private readonly ownsUnattributedRequests = () => true) {}
+  constructor(private readonly owns: (page: Page) => boolean, private readonly ownsUnattributedRequests = () => true, onActivation?: (type: string, state: string) => void) { this.children = new BrowserChildTargetGuard(onActivation); }
   update(binding: BrowserRequestBinding): void { this.latest = binding; }
   private blocked(url: string, binding = this.latest): boolean {
     if (!binding) return false;
-    try { const parsed = new URL(url);
-      return ["http:", "https:", "ws:", "wss:"].includes(parsed.protocol) && checkBrowserHost(parsed.hostname, binding.policy).kind === "blocked";
-    } catch { return false; }
+    return checkBrowserRequest(url, binding.policy).kind === "blocked";
   }
   private async binding(page: Page): Promise<BrowserRequestBinding | undefined> {
     const known = this.bindings.get(page); if (known) return known;
@@ -104,13 +102,9 @@ export class BrowserRequestGuard {
     const state = await session;
     const operation = state.queue.then(async () => {
       if (state.signature === signature && !refresh) return;
-      const urls = hosts.flatMap(host => [`*://${host}/*`, `*://${host}:*/*`, `*://*.${host}/*`, `*://*.${host}:*/*`]);
-      const hostSignature = JSON.stringify(hosts);
-      if (state.hosts !== hostSignature) {
-        await state.cdp.send("Network.setBlockedURLs", { urls }); state.hosts = hostSignature;
-      }
+      // Intercept all request URLs on owned targets; decide only after URL host normalization.
       const patterns = [...(fileGuard ? [{ urlPattern: "file:*", requestStage: "Request" as const }] : []),
-        ...urls.map(urlPattern => ({ urlPattern, requestStage: "Request" as const }))];
+        ...(hosts.length ? ["http:*", "https:*"].map(urlPattern => ({ urlPattern, requestStage: "Request" as const })) : [])];
       if (patterns.length) { await state.cdp.send("Fetch.enable", { patterns }); state.fetch = true; }
       else if (state.fetch) { await state.cdp.send("Fetch.disable"); state.fetch = false; }
       if (hosts.length && !state.websocket) {
@@ -120,8 +114,8 @@ export class BrowserRequestGuard {
         state.websocket = true;
       }
       if (fileGuard || hosts.length) await this.children.bind(page, state.cdp, patterns.map(pattern => pattern.urlPattern), url => {
-        const current = this.bindings.get(page); return this.blocked(url, current) || this.localRefused(undefined, url, current);
-      });
+        const current = this.bindings.get(page); return this.blocked(url, current) || this.localRefused(page, url, current);
+      }, this.ownsUnattributedRequests() && !binding.policy.userProfile);
       state.signature = signature;
     });
     state.queue = operation.catch(() => undefined);
