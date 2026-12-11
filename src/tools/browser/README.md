@@ -274,3 +274,50 @@ denial also survives scope exit. Scoped denied paths retain only digests, masked
 labels and ancestor digests; native aliases and the existing target rules still apply.
 Human approval waits, like parameter prompts, pause the execution budget and share
 the bounded five-minute-per-wait ceiling. No mutable global emitter is installed.
+
+## Persistent request guards
+
+Each owned page keeps its caller's read roots. Empty domain/no-file policies install
+no request interception. HTTP context.route is never installed, including in the
+user's Chrome: cache remains enabled (one max-age resource download across four
+navigations). The request guard intercepts HTTP(S)/file requests on owned targets
+and decides with one URL/checkBrowserHost path, including userinfo, IDN, IP spelling
+and trailing dots. URL globs are not a second host-policy decision.
+
+New page, OOPIF, dedicated/shared worker and service-worker targets auto-attach with
+flatten and waitForDebuggerOnStart. Owned descendants recursively install request
+protection and auto-attach before Runtime.runIfWaitingForDebugger. Fetch is used
+where available; Network interception is tried on worker targets without Fetch.
+Activation failure or timeout attempts to close the target and never resumes it.
+If Chromium refuses Target.closeTarget, the debugger pause remains until context
+closure. On this Chromium, dedicated workers reject both interception methods and
+closing; they stay paused while policy is active. The diagnostic outcome label
+closed denotes the close attempt, not an acknowledged close. This is an explicit
+functionality cost, not network enforcement inside a running worker. Ordinary workers with no active
+policy remain unchanged. Shared/service workers and OOPIF are separately measured.
+
+Flattened child routing uses a checked, narrow in-process Playwright 1.59.1 bridge;
+public CDPSession cannot address those session IDs. An incompatible driver refuses
+protection rather than silently dropping it. No browser-internal module is imported.
+The session is per browser instance and ownership is rebound after reconnection.
+Already completed traffic before attachment cannot be retroactively prevented.
+
+Personal pages never receive Fetch/Network request guards. Browser-wide target
+metadata is used only to classify new targets; unrelated targets resume and detach
+even if their activation channel errors. A shared user-Chrome context is never
+claimed wholesale. Only isolated agent/replay contexts provide a context owner for
+background targets; parent/opener ownership takes precedence where available.
+
+Popup file navigation keeps the same read-scope decision before scripts execute.
+Automatic out-of-scope file documents/subresources refuse; use browser.navigate
+for fresh human consent to the exact initial file. Allowed files, navigation,
+clicks and downloads remain usable. A child refusal does not poison its parent.
+
+These are request guards, not a closed OS network namespace. TCP and TLS/SNI may
+be observed even when HTTP content requests are denied. Page WebSocket routes
+use the same host decision; background-target interception APIs do not establish
+universal ws/wss coverage. No zero-WebSocket or hostname-concealment claim is made
+for shared/service workers. A dedicated worker held before execution is not a
+proof of filtering a running worker's WebSocket. The previous native measurements
+remain in #559; the third-correction evidence records current activation outcomes
+and local-spy counters without operational bypass demonstrations.

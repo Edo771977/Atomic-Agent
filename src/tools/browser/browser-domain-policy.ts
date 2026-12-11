@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 /**
  * Operator domain lists for the browser tools (`browser.blockedDomains`,
  * `browser.allowedDomains` in config.json). A blocked host is refused at
@@ -5,6 +6,7 @@
  * asks first (`browser_offsite`). Matching is by host: an entry matches
  * itself and every subdomain, case-insensitively.
  */
+import { domainToASCII } from "node:url";
 import type { ToolContext } from "../tool-registry.js";
 import type { UserSiteApprovals } from "./user-profile-sites.js";
 import type { UrlDataGuardMode, UrlSendSites } from "../os/web/url-data-guard.js";
@@ -70,14 +72,16 @@ export function normalizeDomainEntry(raw: string): string | null {
   entry = entry.split(/[/?#]/, 1)[0] ?? "";
   const at = entry.lastIndexOf("@");
   if (at >= 0) entry = entry.slice(at + 1);
+  if (isIP(entry) === 6) entry = "[" + entry + "]";
   entry = entry.replace(/:\d*$/, "");
   entry = entry.replace(/^(\*\.)+/, "").replace(/^\.+/, "").replace(/\.+$/, "");
-  return entry.length > 0 ? entry : null;
+  return domainToASCII(entry) || null;
 }
 
 /** Lowercased host without a trailing dot. */
 function normalizeHost(host: string): string {
-  return host.trim().toLowerCase().replace(/\.+$/, "");
+  const value = host.trim().toLowerCase().replace(/\.+$/, "");
+  return domainToASCII(isIP(value) === 6 ? "[" + value + "]" : value);
 }
 
 /** `host` equals `entry` or is a subdomain of it. `entry` is normalised. */
@@ -114,6 +118,12 @@ export type DomainVerdict =
  * Where a navigation to `url` stands. Non-web URLs have no host here and
  * come back `ok`: their own gate (`browser_nonweb`) handles them.
  */
+/** One host decision for HTTP and WebSocket requests; URL handles userinfo, IDN and IP spelling. */
+export function checkBrowserRequest(url: string, policy: BrowserDomainPolicy): DomainVerdict {
+  try { const parsed = new URL(url);
+    return ["http:", "https:", "ws:", "wss:"].includes(parsed.protocol) ? checkBrowserHost(parsed.hostname, policy) : { kind: "ok", host: null };
+  } catch { return { kind: "ok", host: null }; }
+}
 export function checkBrowserUrl(url: string, policy: BrowserDomainPolicy): DomainVerdict {
   const host = webHostOf(url);
   if (host === null) return { kind: "ok", host: null };
@@ -139,6 +149,7 @@ export function blockedHostOfPage(
 }
 
 export function checkBrowserHost(host: string, policy: BrowserDomainPolicy): DomainVerdict {
+  host = normalizeHost(host);
   if (hostMatchesAny(host, policy.blockedDomains)) return { kind: "blocked", host };
   const allowed = policy.allowedDomains.filter((d) => normalizeDomainEntry(d) !== null);
   if (allowed.length > 0 && !hostMatchesAny(host, allowed)) return { kind: "offsite", host };

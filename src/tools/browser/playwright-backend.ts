@@ -1,3 +1,5 @@
+import { BrowserRequestGuard, type BrowserRequestBinding } from "./browser-request-guard.js";
+import type { BrowserDomainPolicy, LocalPageReader } from "./browser-domain-policy.js";
 import { knownSecretsFromEnv, maskSecrets, type KnownSecret } from "../../error-reporting/secret-detector.js";
 import type { ChildProcess } from "node:child_process";
 import type { Browser as PwBrowser, BrowserContext as PwBrowserContext, Page } from "playwright-core";
@@ -212,6 +214,18 @@ export class PlaywrightBackend implements BrowserBackend {
   private readonly replaySecretCatalog = () => this.replaySecretOwners.size ? [...knownSecretsFromEnv(), ...this.scenarioReplaySecrets()] : [];
   private readonly debug = new PageDebugLog(Date.now, this.replaySecretCatalog);
 
+  private readonly requestGuards = new BrowserRequestGuard(page => !this.userProfile || this.ownedPages.has(page), () => !this.userProfile);
+  private readonly requestBindings = new Map<string, BrowserRequestBinding>();
+  private latestRequestBinding: BrowserRequestBinding | undefined;
+  async setRequestPolicy(policy: BrowserDomainPolicy, reader: LocalPageReader): Promise<void> {
+    const binding = { policy, reader: { sessionId: reader.sessionId, workingDir: reader.workingDir, readRoots: reader.readRoots } }; this.latestRequestBinding = binding;
+    this.requestBindings.set(reader.sessionId, binding); this.requestGuards.update(binding);
+    while (this.requestBindings.size > 256) this.requestBindings.delete(this.requestBindings.keys().next().value!);
+    if (this.context) await this.requestGuards.install(this.context);
+  }
+  private requestBinding(): BrowserRequestBinding | undefined {
+    return this.requestBindings.get(currentBrowserScope()?.sessionId ?? "") ?? this.latestRequestBinding;
+  }
   constructor(private readonly options: PlaywrightBackendOptions) {}
 
   /** Host-only replay never attaches to an externally owned or user browser. */
@@ -347,6 +361,7 @@ export class PlaywrightBackend implements BrowserBackend {
 
   async snapshot(options: { depth?: number; full?: boolean } = {}): Promise<AriaSnapshot> {
     const page = await this.requireActivePage();
+    this.requestGuards.throwIfRefused(page);
     const bodyLocator = page.locator("body");
     const raw = await bodyLocator.ariaSnapshot({
       mode: "ai",
@@ -372,20 +387,25 @@ export class PlaywrightBackend implements BrowserBackend {
     input: NavigateInput,
   ): Promise<{ url: string; title: string }> {
     const page = await this.requireActivePage();
-    await gotoWithRedirectGuard(page, input.url, {
+    this.requestGuards.resetRefusal(page);
+    await this.requestGuards.navigate(page, input.url, () => gotoWithRedirectGuard(page, input.url, {
       waitUntil: input.waitUntil ?? "domcontentloaded",
       timeout: input.timeoutMs ?? 30_000,
-    }, input.redirectGuard);
+    }, input.redirectGuard));
+    await this.requestGuards.bind(page, this.requestBinding(), input.redirectGuard !== undefined);
+    this.requestGuards.throwIfRefused(page);
     return { url: page.url(), title: await page.title().catch(() => "") };
   }
 
   async click(input: ClickInput): Promise<{ clickedRef: string }> {
     const page = await this.requireActivePage();
+    this.requestGuards.resetRefusal(page);
     const locator = page.locator(`aria-ref=${input.ref}`);
     await locator.click({
       button: input.button ?? "left",
       modifiers: input.modifiers,
     });
+    this.requestGuards.throwIfRefused(page);
     return { clickedRef: input.ref };
   }
 
@@ -570,7 +590,8 @@ export class PlaywrightBackend implements BrowserBackend {
       case "new": {
         const page = await this.openTab(context);
         if (input.url) {
-          await gotoWithRedirectGuard(page, input.url, undefined, input.redirectGuard, true);
+          await this.requestGuards.navigate(page, input.url, () => gotoWithRedirectGuard(page, input.url!, undefined, input.redirectGuard, true));
+          await this.requestGuards.bind(page, this.requestBinding(), input.redirectGuard !== undefined);
         }
         return { tabs: await enumerateTabs(this.visiblePages(context)) };
       }
@@ -630,6 +651,7 @@ export class PlaywrightBackend implements BrowserBackend {
     const browser = await this.connectOverCdp(cdpUrl, this.options.launchTimeoutMs);
     const contexts = browser.contexts();
     this.context = contexts[0] ?? (await browser.newContext());
+    await this.requestGuards.install(this.context);
     // WebMCP: record the tools pages declare (ATO-521).
     await installSiteToolCapture(this.context);
     this.watchDebug(this.context);
@@ -726,8 +748,10 @@ export class PlaywrightBackend implements BrowserBackend {
     const max = this.options.maxTabs ?? DEFAULT_BROWSER_MAX_TABS;
     const open = this.openTabCount();
     if (open >= max) throw new BrowserTabLimitError(open, max);
+    await this.requestGuards.install(context);
     const page = await context.newPage();
     this.adopt(page);
+    await this.requestGuards.bind(page, this.requestBinding());
     const owner = callerWorkerId();
     if (owner !== undefined && context === this.context) this.claim(page, owner);
     return page;
@@ -896,9 +920,10 @@ export class PlaywrightBackend implements BrowserBackend {
 
   private async requireActivePage(): Promise<Page> {
     const context = await this.callerContext();
+    await this.requestGuards.install(context);
     const pages = this.visiblePages(context);
     const active = pages[pages.length - 1];
-    if (active) return active;
+    if (active) { await this.requestGuards.bind(active, this.requestBinding()); return active; }
     return this.openTab(context);
   }
 }

@@ -196,5 +196,8 @@ export function buildBrowserTools(
     buildBrowserSiteToolsTool(backend, dangerous, policy),
     buildBrowserDebugTool(backend, policy),
     buildBrowserAnnotateTool(backend, policy, dangerous),
-  ];
+  ].map<ToolDefinition>(tool => ({ ...tool, run: async (args, ctx) => {
+    await backend.setRequestPolicy?.(policy, ctx);
+    return tool.run(args, ctx);
+  } }));
 }
