@@ -1,0 +1,134 @@
+{
+  "metadata": {
+    "actualDatesRome": [
+      "2026-12-10",
+      "2026-12-11"
+    ],
+    "requestedReportFilename": "upstream-import-2026-12-19.md",
+    "main": "1e19cdfacff99d833672265e4a17e748adff81c6",
+    "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+    "newSourceCommits": 0,
+    "previousLedger": "docs/reviews/upstream-import-2026-12-10-night14-ledger.json",
+    "previousLedgerGitRef": "f68ad37dd45f89af220b0134b4b738b35b78ff08",
+    "previousLedgerSha256": "295e0b550a50634a8f33d21afca99305ced0f8c8b922f3b20cbb9eef10c80bad",
+    "previousBaseLedger": "docs/reviews/upstream-import-2026-12-17-ledger.json",
+    "previousBaseLedgerSha256": "0de20bc7ca9c72a444248ebe2780d4f31d14dc6cb74b06218f4638b439e82aa3",
+    "inheritedEntries": 355,
+    "updatedEntries": 7,
+    "unchangedEntries": 348,
+    "identityCategoriesUnchanged": true,
+    "identityCounts": {
+      "già-nel-fork": 186,
+      "dentro-tema-bloccata": 149,
+      "dentro-tema-importabile": 5
+    },
+    "excluded475": 15,
+    "personaConsumersRemainOff": [
+      1624,
+      1671,
+      1576,
+      1642,
+      1661,
+      1670,
+      1708,
+      1877,
+      2072
+    ],
+    "deferred": [
+      1855,
+      1867
+    ],
+    "proposedPrs": [
+      563,
+      564
+    ],
+    "mergedByThisChat": false,
+    "externallyMergedDuringActivity": [
+      554,
+      557,
+      558,
+      555,
+      556,
+      559,
+      560,
+      561,
+      562
+    ],
+    "openNight14": [],
+    "evidence": "docs/reviews/upstream-import-2026-12-11-night15-evidence.json",
+    "firstCorrection": {
+      "dateRome": "2026-12-11",
+      "heads": {
+        "563": "78783b1a7f20467d2feaf52fef903e69d95b4aa7",
+        "564": "aac9fcdfaa6457dccac760d42ea444478bf8aa5a"
+      },
+      "evidence": "upstream-import-2026-12-11-night15-first-correction.json",
+      "mergedByThisChat": false,
+      "oneCorrectionCommitPerBranch": true,
+      "screenOnlyRefusalFollowupOpen": true
+    }
+  },
+  "updates": [
+    {
+      "pr": 1680,
+      "state": "Store/replay browser e screen read-only Linux #560 su main; nessun chiamante runtime attivo",
+      "night15": {
+        "proposed": [],
+        "remaining": "Altri backend/input/recorder; seguito screen-only ancora bloccato dai prerequisiti browser"
+      }
+    },
+    {
+      "pr": 1691,
+      "state": "Store/replay browser e screen read-only Linux #560 su main; nessun chiamante runtime attivo",
+      "night15": {
+        "proposed": [],
+        "remaining": "Altri backend/input/recorder; seguito screen-only ancora bloccato dai prerequisiti browser"
+      }
+    },
+    {
+      "pr": 1756,
+      "state": "Completa su main",
+      "night15": {
+        "proposed": [],
+        "remaining": "#1867 resta rinviata"
+      }
+    },
+    {
+      "pr": 1827,
+      "state": "Implementazione completa su main senza MCP",
+      "night15": {
+        "proposed": [],
+        "remaining": "Prova nativa macOS non eseguita"
+      }
+    },
+    {
+      "pr": 1905,
+      "state": "Funzione e confine letture #556 uniti su main",
+      "night15": {
+        "proposed": [
+          563
+        ],
+        "remaining": "Limiti Python/legacy e provenienza testo dichiarati; sink noti corretti nella #563 proposta"
+      }
+    },
+    {
+      "pr": 2001,
+      "state": "Completa su main",
+      "night15": {
+        "proposed": [],
+        "remaining": "Nessun nuovo port"
+      }
+    },
+    {
+      "pr": 2047,
+      "state": "sw1–sw4 su main (#554 e #558 unite esternamente); sw5 proposta #564",
+      "night15": {
+        "proposed": [
+          563,
+          564
+        ],
+        "remaining": "sw5 corretta, dipende da #563 aggiornata; preview raster Linux, niente interattività; altre piattaforme non verificate"
+      }
+    }
+  ]
+}

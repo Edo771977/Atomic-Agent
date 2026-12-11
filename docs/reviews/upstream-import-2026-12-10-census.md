@@ -3,6 +3,11 @@
 Status: current
 Owner: docs/reviews/
 
+## Stato verificato notte 15
+
+Attività reale 10–11 dicembre 2026; [rapporto richiesto notte 15](upstream-import-2026-12-19.md), [prove/CI](upstream-import-2026-12-11-night15-evidence.json) e [ledger ereditato con digest](upstream-import-2026-12-11-night15-ledger.json). Main a7252b93a7: #554/#557/#558 unite esternamente, nessuna unione da questa chat. Replay screen #560 e sw5 app #564 (dipende da #563) restano proposte, inventario #561 e guida main #562 separati. Upstream invariato 898d119caf: 1034 commit, 119 identical/21 presente/66 pulito/828 conflitto; zero nuovi sorgenti da classificare. Conservate 355 identità, categorie storiche 186/149/5 e 15 esclusioni #475; persona congelata. Piano di chiusura cloud/host reale e limiti misurati nel rapporto.
+
+
 Il filtro applica fork-scope.md della #476. Non è un nuovo audit di equivalenza del codice storico. Le proposte fuori tema sono decise: esclusioni del proprietario #475, 8/12/2026. Le 340 voci non interamente escluse sono tutte classificate; le 15 esclusioni integrali #475 rimangono nel ledger e fuori dalla coda. Cinque PR miste conservano gli scope esclusi separati.
 
 Upstream fissato `20efc58611c5ac31827acd0c250da9e239e68332`; precedente limite `4557b66ebc9795f47041322a4cbf31c23e278185`. Il fetch della notte 6 non sposta upstream/main rispetto alla notte 5. Fra il limite precedente e quello corrente ci sono 14 commit sorgente senza merge: sono elencati sotto, non sommati di nuovo alle voci ereditate. Main iniziale `d04936f0fcecf4bfce64499a9df1bfb2549c72b7`, successivamente avanzato dal proprietario a `02e474a61dc47f7e86e2c6e8d37fd4556f31b641`.
