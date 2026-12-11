@@ -67,7 +67,6 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
   let running = false;
   return { async run(name: string, context: ToolContext) {
     if (running) throw Error("Scenario replay is already running.");
-    if (!deps.backend.scenarioReplayAllowed() || deps.policy.userProfile) throw Error("Scenario replay requires the agent-owned browser.");
     context.signal.throwIfAborted(); running = true;
     const controller = new AbortController();
     let replay: PlaywrightBackend | undefined;
@@ -115,9 +114,11 @@ export function createScenarioReplay(deps: ScenarioReplayDependencies) {
         if (!initial.trusted) throw new ReplayRefusal("Scenario content needs a fresh trust approval.");
         if (initial.scenario.steps.length > SCENARIO_REPLAY_LIMITS.steps) throw refusal();
         const hasScreen = initial.scenario.steps.some(step => step.kind === "screen");
+        const hasBrowser = initial.scenario.steps.some(step => step.kind !== "screen");
+        if (hasBrowser && (!deps.backend.scenarioReplayAllowed() || deps.policy.userProfile)) throw new ReplayRefusal("Scenario replay requires the agent-owned browser.");
         if (hasScreen && deps.screenLinux?.enabled !== true) throw new ReplayRefusal("Screen replay is disabled; enable the host Linux screen option explicitly.");
         if (hasScreen && (deps.screenLinux?.platform?.() ?? process.platform) !== "linux") throw new ReplayRefusal("Screen replay is supported only on Linux with AT-SPI.");
-        if (!hasScreen || initial.scenario.steps.some(step => step.kind !== "screen")) replay = await deps.backend.createScenarioReplaySession(controller.signal);
+        if (!hasScreen || hasBrowser) replay = await deps.backend.createScenarioReplaySession(controller.signal);
         controller.signal.throwIfAborted();
         const downloadStart = replay?.scenarioReplayDownloadAttempts();
         const verifyDownloads = () => { if (replay && replay.scenarioReplayDownloadAttempts() !== downloadStart) throw new ReplayRefusal("Scenario download refused; downloads are unsupported."); };

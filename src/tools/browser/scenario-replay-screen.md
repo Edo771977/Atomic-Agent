@@ -8,7 +8,9 @@ accepts the closed data step `{kind: "screen"}`. This reads the current host-sel
 Linux AT-SPI window through `createLinuxScreenAdapter`; it performs no mouse/keyboard
 input and captures no image. A scenario cannot supply PID, app, window or consent.
 The host option defaults off. Disabled or non-Linux use refuses before desktop or
-browser startup; an all-screen replay does not start Chromium. No runtime config
+browser startup; an all-screen replay does not start Chromium. Browser ownership
+and user-profile restrictions apply only when at least one browser step exists.
+Screen-only content still needs trust, the Linux host gate and per-capture consent. No runtime config
 key, tool catalog entry, grammar, prefix, recorder or UI is added.
 
 Every acquisition requires an explicit one-shot `screen_capture` decision at every

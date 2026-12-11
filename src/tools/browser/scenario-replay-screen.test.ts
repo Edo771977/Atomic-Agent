@@ -94,3 +94,31 @@ it("preserves live dispatch denial and cancellation before desktop access", asyn
   deps.dispatchGuard = () => null; ctx.signal = AbortSignal.abort(); await expect(run()).rejects.toThrow(); expect(screen.capture).not.toHaveBeenCalled();
   ctx.signal = new AbortController().signal; expect((await run()).completed).toBe(1);
 });
+it.each(["disabled browser replay", "user profile", "both"])("accepts screen-only with %s without querying or starting Chromium", async restriction => {
+  await trusted();
+  deps.backend.scenarioReplayAllowed = vi.fn(() => restriction === "user profile");
+  if (restriction !== "disabled browser replay") deps.policy = { ...deps.policy, userProfile: true };
+  const result = await run();
+  expect(result.completed).toBe(1); expect(result.text).toContain("Ordinary city");
+  expect(screen.capture).toHaveBeenCalledTimes(1); expect(requests).toHaveLength(1);
+  expect(deps.backend.scenarioReplayAllowed).not.toHaveBeenCalled();
+  expect(deps.backend.createScenarioReplaySession).not.toHaveBeenCalled();
+});
+it.each(["disabled browser replay", "user profile", "both"])("keeps mixed scenarios refused with %s before screen capture or Chromium startup", async restriction => {
+  await trusted([{ kind: "screen" }, { kind: "navigate", url: "https://example.test/" }]);
+  deps.backend.scenarioReplayAllowed = vi.fn(() => restriction === "user profile");
+  if (restriction !== "disabled browser replay") deps.policy = { ...deps.policy, userProfile: true };
+  await expect(run()).rejects.toThrow(/agent-owned browser/);
+  expect(screen.capture).not.toHaveBeenCalled(); expect(requests).toEqual([]);
+  expect(deps.backend.createScenarioReplaySession).not.toHaveBeenCalled();
+});
+it("keeps screen gate and content trust enforced when browser replay is unavailable", async () => {
+  await trusted(); deps.backend.scenarioReplayAllowed = () => false; deps.policy = { ...deps.policy, userProfile: true };
+  screen.enabled = false; await expect(run()).rejects.toThrow(/screen.*disabled/i);
+  expect(screen.capture).not.toHaveBeenCalled(); expect(requests).toEqual([]);
+  screen.enabled = true; expect((await run()).completed).toBe(1);
+  await deps.store.save(JSON.stringify(scenario([{ kind: "screen" }, { kind: "screen" }])), ctx);
+  await expect(run()).rejects.toThrow(/trust/); expect(screen.capture).toHaveBeenCalledTimes(1);
+  await deps.store.trust("ordinary", ctx); expect((await run()).completed).toBe(2);
+  expect(deps.backend.createScenarioReplaySession).not.toHaveBeenCalled();
+});
