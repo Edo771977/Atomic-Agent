@@ -124,8 +124,8 @@ export class AgentLoop {
     session: SessionState,
     options: RunTurnOptions,
   ): Promise<RunTurnResult> {
-    if (this.deps.toolDescriptors?.some(d => d.name === "os.code.lsp") === true && options.userMessageOrigin === "runtime" && !options.lspHumanInput) {
-      options = { ...options, toolFilter: runtimeLspToolFilter(options.toolFilter, this.deps.toolDescriptors?.map(d => d.name)) };
+    if (options.userMessageOrigin === "runtime" && this.deps.toolDescriptors?.some(d => this.deps.appToolsEnabled === true && d.name.startsWith("app.") || d.name === "os.code.lsp" && !options.lspHumanInput) === true) {
+      options = { ...options, toolFilter: runtimeLspToolFilter(options.toolFilter, this.deps.toolDescriptors?.map(d => d.name), options.lspHumanInput === true) };
     }
     this.deps.steeringInbox?.open(session.id);
     this.deps.compaction?.open(session.id, options.signal);

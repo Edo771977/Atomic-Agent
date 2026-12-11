@@ -5,6 +5,9 @@ import { isDirectEntry } from "./direct-entry.js";
 
 import { approvalRequestPayload, resolveApprovalResponse } from "./approval-payload.js";
 import { SidecarRequestError } from "./request-error.js";
+import { maskSecrets } from "../error-reporting/secret-detector.js";
+import { runtimeKnownSecrets } from "../runtime/runtime-known-secrets.js";
+import { appCallArgs, registerAppUiRoute } from "./app-ui-route.js";
 import { MessageRouter } from "./message-router.js";
 import { StdioProtocol } from "./stdio-protocol.js";
 import { TurnCancelScope } from "./turn-cancel-scope.js";
@@ -150,7 +153,7 @@ export async function bootstrapSidecar(): Promise<{
               sessionId,
               stepIndex: -1,
               tool: inner.call.tool,
-              args: inner.call.args,
+              args: appCallArgs(inner.call.tool, inner.call.args, text => maskSecrets(text, runtimeKnownSecrets(getConfig()))),
               ...(inner.batchSize > 1
                 ? {
                     batchIndex: inner.batchIndex,
@@ -313,6 +316,7 @@ export async function bootstrapSidecar(): Promise<{
     });
   };
 
+  if (config.tools.apps?.enabled === true) registerAppUiRoute(router, () => active);
   router.register("ping", () => ({
     ok: true,
     llamaUrl: config.localModels.url,

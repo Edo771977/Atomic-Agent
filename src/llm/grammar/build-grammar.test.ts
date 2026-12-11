@@ -1150,7 +1150,8 @@ describe("the base grammar's vocabulary", () => {
     const missing = DEFAULT_TOOL_DESCRIPTORS.map((d) => d.name).filter(
       (name) => !NOT_YET_IN_GRAMMAR.has(name) && !admits(grammar, name),
     );
-    expect(missing.sort()).toEqual(["tasks.block", "tasks.comment", "tasks.request_review"]);
+    // App names are injected only by appsEnabled; the static default file stays byte-identical.
+    expect(missing.sort()).toEqual(["app.create", "app.delete", "app.list", "app.read", "app.update", "tasks.block", "tasks.comment", "tasks.request_review"]);
   });
 
   it("admits the plan, project and screen tools through the generic branch", async () => {

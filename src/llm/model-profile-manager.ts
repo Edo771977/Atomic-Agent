@@ -29,6 +29,7 @@ export interface ModelProfileManagerOptions {
    * `browser.*` into the `tool-name` rule. Default `true`.
    */
   browserEnabled?: boolean;
+  appsEnabled?: boolean;
   /**
    * Mirrors `config.localModels.reasoningBudgetTokens`. Threaded into
    * every grammar rebuild on hot-swap so the think prelude of the new
@@ -121,6 +122,7 @@ export class ModelProfileManager {
   private readonly llama: LlamaServerClient;
   private readonly grammarsDir: string | undefined;
   private readonly browserEnabled: boolean;
+  private readonly appsEnabled: boolean;
   private readonly reasoningBudgetTokens: number | undefined;
   private readonly onTotalSlots: ((totalSlots: number) => void) | undefined;
   private readonly readThroughput: (() => number | null) | undefined;
@@ -137,6 +139,7 @@ export class ModelProfileManager {
     this.llama = options.llama;
     this.grammarsDir = options.grammarsDir;
     this.browserEnabled = options.browserEnabled ?? true;
+    this.appsEnabled = options.appsEnabled === true;
     this.reasoningBudgetTokens = options.reasoningBudgetTokens;
     this.onTotalSlots = options.onTotalSlots;
     this.readThroughput = options.readThroughput;
@@ -294,6 +297,7 @@ export class ModelProfileManager {
       if (profileChanged) {
         const nextGrammar = await buildGrammar(nextProfile, this.grammarsDir, {
           browserEnabled: this.browserEnabled,
+          appsEnabled: this.appsEnabled,
           mcpToolNameRule: this.mcpToolNameRule,
           mcpNativeTools: this.mcpNativeTools,
           ...(this.reasoningBudgetTokens !== undefined

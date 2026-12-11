@@ -67,3 +67,22 @@ What a host's project list draws, additive to the requests above; every answer c
 - `forget_project` `{folder}` (absolute) → `{schema, folder, forgotten}`: off the list only; the folder's files stay.
 - `resume_project` `{folder}` (absolute, one the list names) → `{schema, ok: true, folder, name, sessionId, created, view}`: the newest chat on the folder's project, or a new one bound to it, becomes the active session with the project flow on (`session_started` follows, as for `start_session`); `view` is its gate. `{schema, ok: false, folder, error: {code, message}}` with `not-listed` or `project-unavailable` leaves the active session as it was.
 - `get_project_problem` `{sessionId}` → `{sessionId, problem}`: why the session's project did not open (damaged, unsupported, an unusable record), `null` when it opened or there is none; `get_project` answers `view: null` for such a session.
+
+
+## Local app raster preview (#2047)
+
+With `tools.apps.enabled`, `app_open` takes exactly `{sessionId,id}` for the active
+owning session. It returns `{mimeType:"image/jpeg",base64}` only after live read
+admission and human one-shot approval of the page hash. Concurrent opens, cancellation
+or session replacement cannot deliver a stale result. The preview is Linux-only,
+bounded to 512 KiB JPEG and closes its isolated renderer before returning; it has no
+interactive bridge. `app_preview_unavailable`, `app_content_changed` and
+`app_preview_declined` provide fixed actionable errors. This request is absent when
+disabled. The TypeScript SDK mirrors the request/result and errors.
+
+App `tool_start` arguments omit HTML/name and present only a bounded masked id;
+execution still receives the original input. Raw completion trace and conversation
+history use the central known-secret mask before retention.
+
+
+`app_open` binds completion to the owning session id and cancellation signal, not to the identity of the mutable `active` record. Completing a turn can replace that record for the same session without discarding an approved preview; switching session or aborting still suppresses delivery.

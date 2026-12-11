@@ -58,6 +58,7 @@ import { buildProjectTools } from "./fusion/project-tools.js";
 import { buildProjectBacklogTool } from "./fusion/project-backlog-tool.js";
 import { TOOL_ROLES, descriptorsForRole, partitionByRole, roleAdmits } from "./tool-roles.js";
 import { confineReads } from "./read-scope/confine-reads.js";
+import { buildAppTools, APP_TOOL_DESCRIPTORS } from "./app/app-tools.js";
 import { READ_TOOL_TARGETS } from "./read-scope/read-scope-targets.js";
 
 import { OS_FS_READ_CONTRACT } from "./os/fs/fs-read-contract.js";
@@ -268,6 +269,7 @@ const gates: ToolGateConfig = {
   image: { available: true },
   video: { available: true },
   lsp: { enabled: true },
+  apps: { enabled: true },
   screen: { enabled: true, point: true },
 };
 
@@ -303,6 +305,7 @@ beforeAll(() => {
   registerOsScreenTools(registry, { ...dangerous, enabled: true, point: true, platform: "darwin" });
   registerVerifyTools(registry, { ...dangerous, config: { browser: { enabled: true, channel: "chromium", headless: true, cdpUrl: null, connect: "agent", userChromeDataDir: null, executablePath: null, noSandbox: false, launchTimeoutMs: 1000, blockedDomains: [], allowedDomains: [] } } });
   registerGithubTools(registry, dangerous);
+  for (const tool of buildAppTools({ enabled: () => true, reader: {} as never, writer: {} as never, approval: dangerous, executablePath: () => null })) registry.register(tool);
   registerSkillTools(registry, new SkillRegistry({ globalDir: join(directory, "skills"), projectDir: null }), dangerous);
   registry.register(buildToolViewTool());
   registry.register(planUpdateTool);
@@ -346,7 +349,7 @@ function sessionOptions(enabled: boolean) {
   return { ...dangerous, sessionStore: { listSummaryPage: () => [], listChatLines: () => [], load: () => null }, taskStore, taskRunner, createSession: unexpected, defaultMaxAttempts: 1, enabled };
 }
 function catalog(): Catalog {
-  return { descriptors: DEFAULT_TOOL_DESCRIPTORS, registrations: registry.registrations, schemaNames: schemaInventory(join(sourceRoot, "prompt/default-tool-args-schemas.ts"), "DEFAULT_TOOL_ARGS_SCHEMAS"), classes: new Map(Object.entries(listKnownToolResourceClasses())) };
+  return { descriptors: DEFAULT_TOOL_DESCRIPTORS, registrations: registry.registrations, schemaNames: schemaInventory(join(sourceRoot, "prompt/default-tool-args-schemas.ts"), "DEFAULT_TOOL_ARGS_SCHEMAS").concat(APP_TOOL_DESCRIPTORS.map(d => d.name)), classes: new Map(Object.entries(listKnownToolResourceClasses())) };
 }
 
 describe("whole built-in tool catalog conformance", () => {
@@ -360,7 +363,7 @@ describe("whole built-in tool catalog conformance", () => {
       expect(resourceClassFor(name)).toBe("terminal");
     }
     // 119 upstream + five project tools.
-    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(129);
+    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(134);
     expect(new Set(names(DEFAULT_TOOL_DESCRIPTORS)).size).toBe(DEFAULT_TOOL_DESCRIPTORS.length);
     expect(registry.list()).toHaveLength(registry.registrations.length);
     for (const definition of registry.registrations) {

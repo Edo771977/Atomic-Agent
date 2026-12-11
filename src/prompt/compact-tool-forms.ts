@@ -28,6 +28,9 @@ const GATE_AUTHORING =
   'Read, measure, assert success-only. Absence: negative. exit 0 + stdout not contains "Tests: 0 passed".';
 
 const FORMS: Record<string, CompactToolForm> = {
+  "app.list": { summary: "List local apps." }, "app.read": { summary: "Read app text." },
+  "app.create": { summary: "Store app bytes; approval required." }, "app.update": { summary: "Store app bytes; approval required." },
+  "app.delete": { summary: "Trash app; approval required." },
   "browser.navigate": {
     summary:
       "Open a URL in the browser. Last resort: to read a page use os.web.fetch, to search use os.web.search.",

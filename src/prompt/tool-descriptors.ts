@@ -1,3 +1,4 @@
+import { APP_TOOL_DESCRIPTORS } from "../tools/app/app-tool-contract.js";
 import type { ToolDescriptor } from "./stable-prefix.js";
 import { DEFAULT_TOOL_DESCRIPTORS_A } from "./default-tool-descriptors-a.js";
 import { DEFAULT_TOOL_DESCRIPTORS_B } from "./default-tool-descriptors-b.js";
@@ -28,6 +29,7 @@ function attachCompactForm(descriptor: ToolDescriptor): ToolDescriptor {
  * to load the full schema into `### loaded-tools`.
  */
 export const DEFAULT_TOOL_DESCRIPTORS: readonly ToolDescriptor[] = [
+  ...APP_TOOL_DESCRIPTORS,
   ...DEFAULT_TOOL_DESCRIPTORS_A,
   ...DEFAULT_TOOL_DESCRIPTORS_B,
 ]

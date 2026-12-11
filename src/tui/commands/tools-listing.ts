@@ -73,7 +73,7 @@ export interface ToolGateSourceConfig {
   };
   readonly mcp: { readonly servers: readonly unknown[] };
   /** `tools.screen.enabled`; optional so hand-built test configs need not name it. */
-  readonly tools?: { readonly screen?: { readonly enabled: boolean; readonly point?: boolean }; readonly lsp?: { readonly enabled?: boolean } };
+  readonly tools?: { readonly apps?: { readonly enabled?: boolean }; readonly screen?: { readonly enabled: boolean; readonly point?: boolean }; readonly lsp?: { readonly enabled?: boolean } };
   readonly llm?: {
     readonly runMode?: { readonly mode?: string };
     readonly providers?: readonly { readonly kind: string; readonly apiKey?: string; readonly baseUrl?: string }[];
@@ -102,6 +102,7 @@ export function effectiveToolDescriptors(
   platform: NodeJS.Platform = process.platform,
 ): readonly ToolDescriptor[] {
   return filterToolDescriptorsByConfig(DEFAULT_TOOL_DESCRIPTORS, {
+    apps: { enabled: config.tools?.apps?.enabled === true },
     browser: { enabled: config.browser.enabled },
     web: { search: { enabled: config.web.search.enabled } },
     vision: {

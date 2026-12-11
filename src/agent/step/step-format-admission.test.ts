@@ -37,6 +37,7 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
     // Check the current catalog against the frozen inventory plus its shipped additions.
     const expectedNames = [
       ...PRE_W16_W18_TOOL_DESCRIPTORS.map(tool => tool.name),
+    "app.list", "app.read", "app.create", "app.update", "app.delete", // Intentional opt-in #2047 additions.
       "conversation.history",
       "tasks.block",
       "tasks.comment",
@@ -44,8 +45,8 @@ function fixture(responses: CompletionResult[], profile: ModelProfile = PLAIN_IN
       "research.deep",
       "os.code.lsp", // Deliberate #1905 sw4 addition to the current catalog.
     ].sort();
-    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(129);
-    expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(129);
+    expect(DEFAULT_TOOL_DESCRIPTORS).toHaveLength(134);
+    expect(new Set(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name)).size).toBe(134);
     expect(registry.list().map(tool => tool.name).sort()).toEqual(expectedNames);
     expect(DEFAULT_TOOL_DESCRIPTORS.map(tool => tool.name).sort()).toEqual(expectedNames);
   }

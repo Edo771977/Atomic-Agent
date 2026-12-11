@@ -12,6 +12,7 @@ import type { ProjectEdits, ProjectGate, ProjectVerdict } from "../session/sessi
 import type { ProjectRow } from "../cli/projects-command.js";
 
 export type HostRequestType =
+  | "app_open"
   | "start_session"
   | "run_step"
   | "send_message"
@@ -589,3 +590,7 @@ export interface GetProjectProblemResult {
   sessionId: string;
   problem: string | null;
 }
+
+/** Explicit local UI preview; no HTML/JS or persistent image path. */
+export interface AppOpenPayload { sessionId: string; id: string }
+export interface AppOpenResult { mimeType: "image/jpeg"; base64: string }

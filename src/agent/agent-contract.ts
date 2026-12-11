@@ -129,6 +129,8 @@ export interface LocalOutOfMemoryPort {
 }
 
 export interface AgentLoopDependencies {
+  /** Boot-time app registration; no filter is composed while disabled. */
+  appToolsEnabled?: boolean;
   /** Read live known values at transcript commit, without heuristic source rewriting. */
   knownSecrets?: () => readonly import("../error-reporting/secret-detector.js").KnownSecret[];
   prepareWorkspace?: (session: SessionState, cloud: boolean, signal?: AbortSignal, options?: import("../session/workspace-context.js").WorkspacePrepareOptions) => import("../session/workspace-context.js").SessionWorkspace;

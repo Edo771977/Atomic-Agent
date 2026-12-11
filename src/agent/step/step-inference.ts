@@ -22,7 +22,7 @@ import type { ToolDescriptor } from "../../prompt/stable-prefix.js";
 import { refusedToolNames } from "../policies/fusion-orchestrator-mode.js";
 import { hasReasoningPrelude, withoutReasoningPrelude, withReasoningBudget, withUnboundedReasoningPrelude } from "../../llm/grammar/reasoning-prelude.js";
 import { buildGrammarForTools } from "../../llm/grammar/build-grammar.js";
-import { isPromptOnlyToolFilter, restrictsRuntimeLsp, runtimeLspGrammarNames } from "./prompt-only-tool-filter.js";
+import { isPromptOnlyToolFilter, restrictsRuntimeLsp, runtimeLspGrammarNames, runtimeProcessToolAdmits } from "./prompt-only-tool-filter.js";
 import { applyStrictToolArgs } from "../../llm/grammar/strict-tool-args.js";
 import { getDefaultArgsJsonSchema } from "../../prompt/default-tool-args-schemas.js";
 import type { PromptMessages, ToolCallTransport } from "../../llm/provider/completion-types.js";
@@ -95,7 +95,7 @@ export function prepareStepPrompt(ctx: StepContext, deps: StepDependencies) {
   // the parser (the adapter memoises on identity), and the batch gate
   // gets the same names — see `step-tool-set.ts`.
   const wireDescriptors = restrictsRuntimeLsp(ctx.toolFilter)
-    ? roleToolDescriptors.filter(d => d.name !== "os.code.lsp") : roleToolDescriptors;
+    ? roleToolDescriptors.filter(d => runtimeProcessToolAdmits(ctx.toolFilter, d.name)) : roleToolDescriptors;
   const stepDescriptors =
     ctx.toolSet !== undefined
       ? narrowDescriptorsToToolSet(wireDescriptors, ctx.toolSet)
@@ -648,7 +648,7 @@ export function stepGrammarToolNames(
     restricted = true;
   }
   if (restrictsRuntimeLsp(ctx.toolFilter)) {
-    names = names.filter(name => name !== "os.code.lsp"); restricted = true;
+    names = names.filter(name => runtimeProcessToolAdmits(ctx.toolFilter, name)); restricted = true;
   }
   return restricted ? names : null;
 }

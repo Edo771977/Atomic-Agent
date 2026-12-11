@@ -8,6 +8,7 @@ import {
 } from "./filter-disabled-tools.js";
 
 const ALL_OPEN: ToolGateConfig = {
+  apps: { enabled: true },
   browser: { enabled: true },
   web: { search: { enabled: true } },
   vision: { enabled: true, providerAvailable: true },

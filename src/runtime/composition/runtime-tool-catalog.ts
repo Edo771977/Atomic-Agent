@@ -94,6 +94,8 @@ import { createPluginMcpLiveStop } from "../../plugins/plugin-mcp-live.js";
 import { listPluginSubagents } from "../../plugins/plugin-subagents.js";
 import { loadAgentProfiles, normaliseProfileName, readSettingsAgentProfiles, type AgentProfile, type AgentProfileBatch } from "../../agent-profiles/index.js";
 import type { ToolDescriptor } from "../../prompt/stable-prefix.js";
+import { runtimeAppAccess } from "../runtime-app-access.js";
+import { buildAppTools } from "../../tools/app/app-tools.js";
 import { isolatedLspTransport } from "../../tools/os/fs/lsp/lsp-isolated-transport.js";
 import { filterToolDescriptorsByConfig } from "../filter-disabled-tools.js";
 import { readAtomicMailApiKey } from "../../atomic-mail/index.js";
@@ -243,6 +245,7 @@ export function registerRuntimeCoreTools(input: {
     shellJobs, skillRegistry, profileStore, notesStore, lessonStore, procedureStore, logger,
     webSearchKeyHelp, canAskUser, crossSession, webFetchEgressRefusal } = input;
 
+  if (config.tools.apps?.enabled === true) for (const tool of buildAppTools(runtimeAppAccess(config, dangerous))) toolRegistry.register(tool);
   const osTools = registerOsTools(toolRegistry, {
     ...dangerous,
     config: {
@@ -771,6 +774,7 @@ export async function connectRuntimeMcpCatalog(input: {
       // Boot-time, like the registration above: the tools exist only when
       // they were switched on before start and the host is a Mac.
       lsp: { enabled: getConfig().tools.lsp?.enabled === true },
+      apps: { enabled: config.tools.apps?.enabled === true && getConfig().tools.apps?.enabled === true },
       screen: {
         enabled: config.tools.screen.enabled && process.platform === "darwin",
         point: config.tools.screen.point && process.platform === "darwin",
