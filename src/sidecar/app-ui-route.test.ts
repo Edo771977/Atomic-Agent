@@ -29,8 +29,8 @@ it("requires a live owning session and returns only a bounded raster response", 
 it("keeps one UI opening active, retires old-session output, then permits a new request", async () => {
   let release!: () => void; open.mockImplementationOnce(async () => { await new Promise<void>(r => { release = r; }); return image; });
   const running = request(); await Promise.resolve(); await expect(request()).rejects.toHaveProperty("code", "session_busy");
-  owner = { ...owner!, session: { id: "apps", workingDir: "/replacement" } }; release(); await expect(running).rejects.toHaveProperty("code", "session_busy");
-  expect(await request()).toEqual(image);
+  owner = { ...owner!, session: { id: "other-session", workingDir: "/replacement" } }; release(); await expect(running).rejects.toHaveProperty("code", "session_busy");
+  expect(await request({ sessionId: "other-session", id: "ordinary" })).toEqual(image);
 });
 it("suppresses a cancelled response and allows the fresh cancellation scope", async () => {
   open.mockImplementationOnce(async () => { controller.abort(); return image; }); await expect(request()).rejects.toHaveProperty("code", "session_busy");
@@ -48,4 +48,12 @@ it("omits complete app HTML, masks id and bounds malformed tool-start arguments"
   const payload = appCallArgs("app.create", { id: secret, name: secret, html: secret.repeat(100000) }, mask);
   expect(JSON.stringify(payload)).not.toContain(secret); expect(JSON.stringify(payload).length).toBeLessThan(400);
   expect(appCallArgs("os.fs.read", { path: "ordinary" }, mask)).toEqual({ path: "ordinary" });
+});
+
+it("keeps an approved preview when turn completion replaces active with the same session id", async () => {
+  let release!: () => void;
+  open.mockImplementationOnce(async () => { await new Promise<void>(resolve => { release = resolve; }); return image; });
+  const pending = request(); await Promise.resolve();
+  owner = { ...owner!, session: { ...owner!.session } };
+  release(); expect(await pending).toEqual(image);
 });

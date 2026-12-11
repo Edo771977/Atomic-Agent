@@ -36,7 +36,8 @@ const HELP =
     "  export <sessionId>        Dump raw trace as NDJSON (default) or JSON",
     "       [--format ndjson|json]",
     "  replay <sessionId>        Compare recorded stable-prefix hashes to",
-    "                            the ones produced by the current runtime.",
+    "                            the current full diagnostic catalog (not runtime gates).",
+    "                            Diagnostic only: replay never executes tools.",
     "                            Drift means tools/capabilities/skills changed.",
     "",
     "Examples:",
@@ -161,7 +162,8 @@ async function handleReplay(args: string[]): Promise<number> {
     emailAddress: agentEmailAddress(config.atomicMail),
   });
 
-  // The full catalog, `tool.search` included: the replay derives the
+  // Diagnostic only: full catalog, including gated tools; never dispatches them.
+  // Gate differences can therefore report drift. `tool.search` included: replay derives the
   // search-mode-off and -on prompts from it itself (ATO-1335).
   const report = await replaySession({
     path,

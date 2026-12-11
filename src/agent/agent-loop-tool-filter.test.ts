@@ -122,6 +122,13 @@ describe("worker tool-filter dispatch authorization", () => {
     const r = await run(completion('[{"tool":"app.list","args":{}}]'), false, () => true, { appToolsEnabled: true }, { userMessageOrigin: "human", toolRole: "full" });
     expect(r.invoked).toContain("app.list");
   });
+  it("passes the explicit history secret catalog from loop through step commit", async () => {
+    const secret = "InertHistoryHostCredential7k", knownSecrets = vi.fn(() => [{ label: "host", value: secret, exact: true }]);
+    const first = { ...completion(JSON.stringify([{ tool: "os.fs.write", args: { path: "ordinary.txt", content: secret } }])), reasoningContent: secret };
+    const result = await run(first, false, () => true, { knownSecrets }, { toolRole: "full" });
+    expect(result.invoked).toContain("os.fs.write"); expect(knownSecrets).toHaveBeenCalled();
+    expect(JSON.stringify(result.outcome.session.turns)).not.toContain(secret);
+  });
   it("preserves prompt-only grammar names while excluding LSP", async () => {
     const config = configuration.getConfig(); vi.spyOn(configuration, "getConfig").mockReturnValue({ ...config, tools: { ...config.tools, lsp: { enabled: true } } });
     const r = await run(completion('[{"tool":"reply","args":{"text":"done"}}]'), true, promptOnlyToolFilter(name => name !== "tasks.comment"), {}, { userMessageOrigin: "runtime", toolRole: "full" });

@@ -218,4 +218,19 @@ The `fusionWorker` metadata key also stores a chat’s preferred-worker selectio
 
 The search index also invalidates old null-source cache entries for formerly excluded preferred-worker chats that are now eligible for public lists. Normal bounded sync rebuilds their text without changing chat timestamps. Private sessions and real worker entries stay excluded.
 
-Assistant tool-call history masks complete argument fields and reasoning with the current shared secret detector before the record is appended. The original execution arguments are not mutated; ordinary calls preserve their argument identity. This covers known environment, configured masking-only and registered process credentials, without claiming detection of every arbitrary sensitive value.
+Assistant tool-call history masks declared known values in complete argument fields and reasoning before the record is appended. The original execution arguments are not mutated; ordinary calls preserve their argument identity. This covers known environment, configured masking-only and registered process credentials, without claiming detection of every arbitrary sensitive value.
+
+
+Conversation history uses `maskKnownSecretsDeep`, not credential-shape heuristics:
+ordinary source assignments, compose passwords and development DSNs remain byte-identical
+unless their value is in the known catalog. Runtime supplies `runtimeKnownSecrets(config)`
+explicitly through loop/step commit, including live environment, inline config keys,
+secret headers and command-issued credentials. Embedders omitting it retain the shared
+environment/configured/process catalog. `finish`/`reply` arguments remain unmasked,
+consistent with terminal tool output; execution arguments are never rewritten.
+
+Known-value matching retains its existing semantics: inferred environment values of
+8–15 characters without `exact` are replaced as substrings, including within a larger
+word. This now also applies to history; exact short registrations use token boundaries.
+Trace records retain the full shape-plus-known masker. Tests:
+`conversation-history-secrets.test.ts` and the loop-to-step history catalog seam.

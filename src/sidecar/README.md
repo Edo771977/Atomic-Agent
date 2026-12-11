@@ -83,3 +83,6 @@ disabled. The TypeScript SDK mirrors the request/result and errors.
 App `tool_start` arguments omit HTML/name and present only a bounded masked id;
 execution still receives the original input. Raw completion trace and conversation
 history use the central known-secret mask before retention.
+
+
+`app_open` binds completion to the owning session id and cancellation signal, not to the identity of the mutable `active` record. Completing a turn can replace that record for the same session without discarding an approved preview; switching session or aborting still suppresses delivery.

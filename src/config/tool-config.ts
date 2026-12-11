@@ -125,7 +125,10 @@ export interface RuntimeToolsConfig {
 }
 
 export interface UserToolsConfig {
-  apps?: { enabled: boolean };
+  apps?: {
+    /** Register local app tools and the Linux isolated raster preview route. Off by default; restart to rebuild the catalog. Enabling grants neither read scope nor execution approval. */
+    enabled: boolean;
+  };
   shell: {
     /**
      * Wall-clock wait, in milliseconds, for an `os.shell.run` call

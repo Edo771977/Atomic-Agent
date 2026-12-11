@@ -650,6 +650,7 @@ export class AgentLoop {
         const contextSlice = contextProviderId && (initialMode?.mode === "cloud" || modelMode?.mode === "cloud")
           ? this.deps.resolveLlmSlice?.(contextProviderId) ?? pinnedSlice : pinnedSlice;
         const stepDeps: StepDependencies = {
+            knownSecrets: this.deps.knownSecrets,
             prepareWorkspace: this.deps.prepareWorkspace,
             registry: this.deps.registry,
             compactPromptLatch: this.compactPromptLatch,

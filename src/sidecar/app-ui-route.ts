@@ -21,7 +21,7 @@ export function registerAppUiRoute(router: MessageRouter, current: () => { runti
     try {
       const result = await createAppUiOpener(runtimeAppAccess(owner.runtime.config, { approvals: owner.runtime.approvals, approvalRequired: true }))(payload.id,
         { sessionId: owner.session.id, workingDir: owner.session.workingDir, stepIndex: 0, signal, incognito: owner.session.incognito !== undefined });
-      if (current() !== owner || signal.aborted) throw new SidecarRequestError("session_busy"); return result;
+      if (current()?.session.id !== owner.session.id || signal.aborted) throw new SidecarRequestError("session_busy"); return result;
     } catch (error) {
       if (error instanceof SidecarRequestError) throw error;
       if (error instanceof AppContentChangedError) throw new SidecarRequestError("app_content_changed");

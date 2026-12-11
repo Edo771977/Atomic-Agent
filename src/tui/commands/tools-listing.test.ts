@@ -28,7 +28,7 @@ const ALL_ENABLED: ToolGateSourceConfig = {
   tasks: { enabled: true, agentToolsEnabled: true, sessionToolsEnabled: true },
   mcp: { servers: [{}] },
   llm: { runMode: { mode: "fusion" } },
-  tools: { screen: { enabled: true, point: true }, lsp: { enabled: true } },
+  tools: { screen: { enabled: true, point: true }, lsp: { enabled: true }, apps: { enabled: true } },
 };
 
 /** The env the GitHub gate reads; a token means `github.*` is listed. */
@@ -212,4 +212,12 @@ describe("renderToolsSearch", () => {
 it("lists LSP only after its explicit configuration gate", () => {
   expect(effectiveToolDescriptors({ ...ALL_ENABLED, tools: { lsp: { enabled: false } } }, {}, "linux").some(d => d.name === "os.code.lsp")).toBe(false);
   expect(effectiveToolDescriptors({ ...ALL_ENABLED, tools: { lsp: { enabled: true } } }, {}, "linux").some(d => d.name === "os.code.lsp")).toBe(true);
+});
+
+it("lists app tools only when their explicit TUI catalog gate is enabled", () => {
+  const off = effectiveToolDescriptors({ ...ALL_ENABLED, tools: { ...ALL_ENABLED.tools, apps: { enabled: false } } }, WITH_GITHUB).map(d => d.name);
+  const on = effectiveToolDescriptors({ ...ALL_ENABLED, tools: { ...ALL_ENABLED.tools, apps: { enabled: true } } }, WITH_GITHUB).map(d => d.name);
+  expect(off.some(name => name.startsWith("app."))).toBe(false);
+  expect(on.filter(name => name.startsWith("app."))).toEqual(["app.list", "app.read", "app.create", "app.update", "app.delete"]);
+  expect(on.filter(name => !name.startsWith("app."))).toEqual(off);
 });

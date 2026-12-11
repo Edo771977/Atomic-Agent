@@ -296,3 +296,6 @@ Protected input basenames include extensionless files. Case variants are masked 
 Output schemas alone have the 2000-node/24-depth complexity bound. Answers accept up to 4 MiB and depth 256, checked iteratively before validation. An interrupted schema run exits 1. User-supplied patterns run in the JavaScript regex engine without a timeout; use trusted schemas and avoid nested quantifiers such as `^(a+)+$` (ReDoS risk).
 
 Protected state directories enter JSON masking only as complete path spellings; common directory words are never standalone mask entries. A protected file contributes its basename only when it has a dot and is not a generic filename. Merely naming a path or ~ in the prompt does not add it to the protected inventory. Output-schema validation uses the original answer; if safe output projection changes a conforming value, the run warns and publishes the masked value without turning that change into a schema failure.
+
+
+`trace replay` is diagnostic only: it reconstructs the full tool catalog, including currently gated entries, to compare prompt hashes and never executes those tools. It does not attest the currently advertised runtime catalog; gate differences can appear as prompt drift. The command help states this limitation.

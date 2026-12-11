@@ -184,6 +184,7 @@ In the TUI, `/settings <words>` searches the same list. The desktop app shows it
 | `tools.verify.maxCopyBytes` | `number` | `2147483648` | Largest tree, in bytes, `verify.run` copies into its throwaway workspace off macOS (the linked build/dependency directories do not count). A bigger tree is refused, never run in place. Default 2 GiB. A positive integer, at most 1 TiB. |
 | `tools.verify.maxGitObjectBytes` | `number` | `2147483648` | Fusion Git metadata inspection/import ceiling, independent of payload copies. Default 2 GiB, maximum 1 TiB. |
 | `tools.lsp.enabled` | `boolean` | `false` | Enables the model-callable read-only `os.code.lsp` tool with explicit server consent and isolated lifecycle, and after-edit diagnostics from language servers (ATO-503): after `os.fs.write` / `edit` / `patch` change a TypeScript, JavaScript or Python file inside a git repository, the result lists the compiler and type errors the change added. |
+| `tools.apps.enabled` | `boolean` | `false` | Register local app tools and the Linux isolated raster preview route. Off by default; restart to rebuild the catalog. Enabling grants neither read scope nor execution approval. |
 
 ## browser
 
