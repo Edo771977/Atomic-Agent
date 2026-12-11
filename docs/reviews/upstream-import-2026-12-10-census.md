@@ -3,6 +3,11 @@
 Status: current
 Owner: docs/reviews/
 
+
+## Stato verificato notte 16 — 11 dicembre 2026
+
+Main aggiornato b0e84115a4: #560–#565 unite esternamente prima dell'incarico; solo #437 aperta all'inizio. Nessuna unione da questa chat. Proposte indipendenti da main: #566 [sicurezza] screen-only, #567 [normale] ordine app, #568 [doc/test] misure browser consentite, #570 [doc/test] solo contratto e fixture UIA Windows, #569 [doc/test] contratto input/recorder. Il [rapporto richiesto notte 16](upstream-import-2026-12-20.md) distingue prove eseguite, simulate e non eseguite; [ledger ereditato con digest](upstream-import-2026-12-11-night16-ledger.json). UIA: ultimo gate nativo 19/20, backend ritirato dalla proposta; restano contratto e test simulati, nessuna lettura Windows abilitata; macOS #1827 non eseguita. Causa dei TCP #555 ancora non attribuita, nessuna correzione speculativa. Upstream prima/dopo 898d119caf: 1034 commit, 119 identical/21 presente/66 pulito/828 conflitto; zero nuovi sorgenti e nessuna nuova sotto-wave. Conservate 355 identità, categorie 186/149/5 e 15 esclusioni #475; persona/broker/consumer congelati. Lo snapshot notte 15 sotto rimane storico, non è lo stato attuale.
+
 ## Stato verificato notte 15
 
 Attività reale 10–11 dicembre 2026; [rapporto richiesto notte 15](upstream-import-2026-12-19.md), [prove/CI](upstream-import-2026-12-11-night15-evidence.json) e [ledger ereditato con digest](upstream-import-2026-12-11-night15-ledger.json). Main a7252b93a7: #554/#557/#558 unite esternamente, nessuna unione da questa chat. Replay screen #560 e sw5 app #564 (dipende da #563) restano proposte, inventario #561 e guida main #562 separati. Upstream invariato 898d119caf: 1034 commit, 119 identical/21 presente/66 pulito/828 conflitto; zero nuovi sorgenti da classificare. Conservate 355 identità, categorie storiche 186/149/5 e 15 esclusioni #475; persona congelata. Piano di chiusura cloud/host reale e limiti misurati nel rapporto.

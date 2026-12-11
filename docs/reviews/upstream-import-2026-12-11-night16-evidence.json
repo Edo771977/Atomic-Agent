@@ -1,0 +1,431 @@
+{
+  "actualDateRome": "2026-12-11",
+  "base": "b0e84115a48c128752878ceda1b5cdc47be14035",
+  "ci": {
+    "capturedUtc": "2026-12-11 20:32:27 UTC",
+    "prs": [
+      {
+        "number": 566,
+        "head": "ea56849c6296d5aafd2e91ddcf6619b6aff373a2",
+        "base": "main",
+        "workflows": [
+          {
+            "name": "Bubblewrap isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48854387368"
+          },
+          {
+            "name": "Self-host image",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48854387613"
+          },
+          {
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48854387396"
+          },
+          {
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48854387235"
+          }
+        ]
+      },
+      {
+        "number": 567,
+        "head": "4716f2c3c9a1c69e8b5c827fcd26784c9756de42",
+        "base": "main",
+        "workflows": [
+          {
+            "name": "Prompt regression",
+            "status": "completed",
+            "conclusion": "skipped",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48855710226"
+          },
+          {
+            "name": "Bubblewrap isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48855710330"
+          },
+          {
+            "name": "Self-host image",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48855710036"
+          },
+          {
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48855709976"
+          },
+          {
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48855710243"
+          }
+        ]
+      },
+      {
+        "number": 568,
+        "head": "49453b38f596d1f15fc2e5428f1fb9e5aba12572",
+        "base": "main",
+        "workflows": [
+          {
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48857784242"
+          },
+          {
+            "name": "Self-host image",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48857784218"
+          },
+          {
+            "name": "Bubblewrap isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48857784273"
+          },
+          {
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48857784137"
+          }
+        ]
+      },
+      {
+        "number": 569,
+        "head": "f5e4e8c9517fe7551341e0982723ec6eb47e730d",
+        "base": "main",
+        "workflows": [
+          {
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48859046536"
+          },
+          {
+            "name": "Test",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48859046482"
+          }
+        ]
+      },
+      {
+        "number": 570,
+        "head": "7d94e248ed130558e87c96ddfe0a5fc6ced24b34",
+        "base": "main",
+        "workflows": [
+          {
+            "name": "Prompt regression",
+            "status": "completed",
+            "conclusion": "skipped",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48868820085"
+          },
+          {
+            "name": "Test",
+            "status": "in_progress",
+            "conclusion": null,
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48868820045"
+          },
+          {
+            "name": "Self-host image",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48868820131"
+          },
+          {
+            "name": "LSP read isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48868820116"
+          },
+          {
+            "name": "Bubblewrap isolation",
+            "status": "completed",
+            "conclusion": "success",
+            "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48868820127"
+          }
+        ]
+      }
+    ]
+  },
+  "ciRendererFirstFailure": {
+    "pr": 567,
+    "job": 150232792766,
+    "result": "27 passed / 1 timeout at 15000ms; normal executable alias with spaces",
+    "url": "https://github.com/Edo771977/Atomic-Agent/actions/runs/48855710330",
+    "nativeMain": "1/0/27 filtered",
+    "nativeCandidate": "1/0/27 filtered",
+    "sameFailureReproducedOnMain": false,
+    "retry": "one failed job only; success; no timeout/test change"
+  },
+  "sentinelScan": {
+    "kind": "eseguita sui log/JSON positivi locali; le verifiche di sink in-app sono nei singoli test",
+    "files": 330,
+    "sentinels": 5,
+    "occurrences": 0,
+    "hits": [],
+    "excluded": "fixture/source, RED, mutazioni e tentativi ambientali falliti"
+  },
+  "windowsAliasGate": {
+    "type": "eseguita: lettura dei file toccati tramite spelling nativo, junction con spazi e 8.3; symlink vero dichiarato separatamente",
+    "rows": [
+      {
+        "checkout": "night16-screen-only",
+        "files": 4,
+        "junction": "executed",
+        "shortPath": "executed",
+        "shortContainsTilde": true,
+        "byteMismatches": [],
+        "trueFileSymlink": "not executed",
+        "code": "EPERM"
+      },
+      {
+        "checkout": "night16-app-order",
+        "files": 8,
+        "junction": "executed",
+        "shortPath": "executed",
+        "shortContainsTilde": true,
+        "byteMismatches": [],
+        "trueFileSymlink": "not executed",
+        "code": "EPERM"
+      },
+      {
+        "checkout": "night16-browser-measure",
+        "files": 4,
+        "junction": "executed",
+        "shortPath": "executed",
+        "shortContainsTilde": true,
+        "byteMismatches": [],
+        "trueFileSymlink": "not executed",
+        "code": "EPERM"
+      },
+      {
+        "checkout": "night16-screen-input-contract",
+        "files": 1,
+        "junction": "executed",
+        "shortPath": "executed",
+        "shortContainsTilde": true,
+        "byteMismatches": [],
+        "trueFileSymlink": "not executed",
+        "code": "EPERM"
+      },
+      {
+        "checkout": "night16-screen-windows",
+        "files": 7,
+        "junction": "executed",
+        "shortPath": "executed",
+        "shortContainsTilde": true,
+        "byteMismatches": [],
+        "trueFileSymlink": "not executed",
+        "code": "EPERM"
+      },
+      {
+        "checkout": "night16-report",
+        "files": 5,
+        "junction": "executed",
+        "shortPath": "executed",
+        "shortContainsTilde": true,
+        "byteMismatches": [],
+        "trueFileSymlink": "not executed",
+        "code": "EPERM"
+      }
+    ],
+    "repetitions": 20,
+    "finalFilesPerRound": 29
+  },
+  "mergeAudit": [
+    {
+      "left": "origin/main",
+      "right": "codex/night16-screen-only",
+      "exit": 0
+    },
+    {
+      "left": "origin/main",
+      "right": "codex/night16-app-order",
+      "exit": 0
+    },
+    {
+      "left": "origin/main",
+      "right": "codex/night16-browser-measure",
+      "exit": 0
+    },
+    {
+      "left": "origin/main",
+      "right": "codex/night16-screen-windows",
+      "exit": 0
+    },
+    {
+      "left": "origin/main",
+      "right": "codex/night16-screen-input-contract",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-screen-only",
+      "right": "codex/night16-app-order",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-screen-only",
+      "right": "codex/night16-browser-measure",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-screen-only",
+      "right": "codex/night16-screen-windows",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-screen-only",
+      "right": "codex/night16-screen-input-contract",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-app-order",
+      "right": "codex/night16-browser-measure",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-app-order",
+      "right": "codex/night16-screen-windows",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-app-order",
+      "right": "codex/night16-screen-input-contract",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-browser-measure",
+      "right": "codex/night16-screen-windows",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-browser-measure",
+      "right": "codex/night16-screen-input-contract",
+      "exit": 0
+    },
+    {
+      "left": "codex/night16-screen-windows",
+      "right": "codex/night16-screen-input-contract",
+      "exit": 0
+    }
+  ],
+  "upstreamBeforeAfter": {
+    "identicalSha256": "6518a155d0c6b804aafefe7143eb5953b487e5c6ec0f90259a202ba7d18de124",
+    "command": "npm run --silent upstream:status -- --format json",
+    "upstream": "898d119cafc5a4fb3c793fa15f67524debc98ea8",
+    "fork": "b0e84115a48c128752878ceda1b5cdc47be14035",
+    "total": 1034,
+    "counts": {
+      "identical": 119,
+      "presente": 21,
+      "pulito": 66,
+      "conflitto": 828
+    },
+    "newSourceCommits": 0,
+    "finalRemoteRefRecheck": "origin/main and upstream/main fetched again after fallback; both unchanged"
+  },
+  "ownReportCi": "Read after push and recorded in PR body; no self-referential head hash",
+  "notExecuted": [
+    "macOS native cache mount proof",
+    "true Windows file symlink: EPERM; junction and native 8.3 executed",
+    "physical non-C volume",
+    "human approval UI",
+    "Telegram delivery",
+    "blocked iframe/OOPIF/preconnect before/after any fix",
+    "screen input/recorder",
+    "Windows screen replay",
+    "renderer Windows/macOS"
+  ],
+  "selectedTestCounts": {
+    "screen-red.json": {
+      "passed": 19,
+      "failed": 4,
+      "notExecuted": 0
+    },
+    "screen-green.json": {
+      "passed": 625,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "screen-browser-windows.json": {
+      "passed": 90,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "screen-linux-corrected.json": {
+      "passed": 553,
+      "failed": 0,
+      "notExecuted": 1
+    },
+    "app-order-corrected.json": {
+      "passed": 1099,
+      "failed": 0,
+      "notExecuted": 63
+    },
+    "windows-screen-full-final.json": {
+      "passed": 654,
+      "failed": 0,
+      "notExecuted": 0,
+      "scope": "historical retired prototype"
+    },
+    "windows-screen-linux.json": {
+      "passed": 647,
+      "failed": 0,
+      "notExecuted": 7,
+      "scope": "historical retired prototype"
+    },
+    "browser-prompt.json": {
+      "passed": 464,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "contract-prompt.json": {
+      "passed": 464,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "windows-screen-contract-full.json": {
+      "scope": "final contract/main report",
+      "passed": 648,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "windows-contract-full-linux.json": {
+      "scope": "final contract/main report",
+      "passed": 648,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "report-prompt.json": {
+      "scope": "final contract/main report",
+      "passed": 464,
+      "failed": 0,
+      "notExecuted": 0
+    }
+  },
+  "windowsScopeFinal": {
+    "pr": 570,
+    "level": "doc/test",
+    "productionReaderSupplied": false,
+    "nativeLatest": "19 acquisitions succeeded, repetition 20 failed; 839 passed/1 failed/0 skipped; cause not attributed",
+    "fallback": "contract and simulated tests only",
+    "simulatedRepetitionsPerHost": 20,
+    "simulatedPassedPerHost": 920,
+    "fullWindowsAndLinuxScreenPromptManifest": "648/0/0 on each",
+    "historicalPrototypeMutationScope": "23 introduced/22 killed before final label refinement; not certification of final documentation-only diff"
+  }
+}
