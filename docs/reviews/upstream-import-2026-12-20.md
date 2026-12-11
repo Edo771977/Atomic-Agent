@@ -17,7 +17,7 @@ Tutte partono direttamente da main, senza dipendenze impilate. Ordine suggerito:
 
 | PR | Livello | Scopo | CI GitHub osservata, 20:32 UTC |
 |---|---|---|---|
-| [#566](https://github.com/Edo771977/Atomic-Agent/pull/566) | [sicurezza] | Replay screen-only senza prerequisiti browser | Test, Bubblewrap, Self-host e LSP: success |
+| [#566](https://github.com/Edo771977/Atomic-Agent/pull/566) | [sicurezza] | Replay screen-only senza prerequisiti browser | `1719174928` · al controllo dopo il push 15 job in corso, promptfoo saltato |
 | [#567](https://github.com/Edo771977/Atomic-Agent/pull/567) | [normale] | App in coda, pin espliciti, indentazione | Test/Self-host/LSP: success; Bubblewrap success dopo un retry dichiarato; Prompt regression skipped |
 | [#568](https://github.com/Edo771977/Atomic-Agent/pull/568) | [doc/test] | Strumentazione e misure consentite, causa TCP aperta | Test/Bubblewrap/Self-host/LSP success |
 | [#570](https://github.com/Edo771977/Atomic-Agent/pull/570) | [doc/test] | UIA contratto/test, backend ritirato dopo 19/20 | Test in_progress; Self-host/Bubblewrap/LSP success; Prompt regression skipped |
@@ -31,13 +31,15 @@ per evitare auto-riferimenti al suo stesso hash. #437 resta estranea e intatta.
 ## A — seguiti minori
 
 #566 legge il contenuto fidato prima di decidere se applicare i due controlli
-browser. Solo scenari con almeno un passo browser richiedono scenarioReplayAllowed
-ed escludono userProfile. Screen-only non interroga il gate browser e non crea una
-sessione Chromium. Restano gate screenLinux.enabled, Linux, trust, masking,
+browser. Solo una sequenza non vuota di passi screen evita il controllo browser.
+Anche uno scenario vuoto richiede il browser dell’agente. Con replay disabilitato
+o profilo personale il rifiuto precede la creazione della sessione Chromium. Restano gate screenLinux.enabled, Linux, trust, masking,
 consenso screen_capture per acquisizione e filtro del turno.
 
 | Prova | Tipo | Risultato |
 |---|---|---|
+| #566 scenari vuoti, `ea56849c62` → `1719174928` | due rifiuti simulati e caso consentito con Chromium reale | 1 passato e 2 falliti → 3 passati. Il caso consentito apre una sessione e completa zero passi |
+| #566 browser, screen, approval e prompt su Windows | eseguita con Chromium e fixture simulate | 1752 passati, 0 falliti, 7 saltati. Lint e docs:check superati |
 | Test-first screen-only su main | simulata | 19 passati, 4 falliti, 0 skip |
 | Screen/adapter/prompt Windows | simulata, filesystem reale | 625/0/0 |
 | Screen-only + store, venti giri Windows | simulata, filesystem reale | 980/0/0; spazi, sottocartelle, junction, 8.3 e unità subst non C: |
