@@ -142,3 +142,9 @@ it("keeps inert patch-plan identity regressions whole-file critical", () => {
   expect(criticalFiles).toContain(file); expect(externalCriticalFiles).toContain(file);
   expect(deferredFiles).not.toContain(file); expect(supplementalFiles).not.toContain(file);
 });
+
+it("keeps the simulated Windows UIA contract as a whole-file critical check", () => {
+  const path = "src/tools/os/screen/screen-windows-contract.test.ts";
+  expect(criticalFiles).toContain(path); expect(externalCriticalFiles).toContain(path);
+  expect(deferredFiles).not.toContain(path); expect(supplementalFiles).not.toContain(path);
+});

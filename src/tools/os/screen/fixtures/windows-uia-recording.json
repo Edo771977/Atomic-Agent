@@ -1,0 +1,40 @@
+{
+  "source": "Own WinForms fixture, native Windows UIA RawView; password and sensitive elements omitted by the helper",
+  "recordedAt": "2026-12-11",
+  "type": "eseguita recording; its replay is simulata",
+  "payload": {
+    "snapshot": {
+      "generation": "own-window:1",
+      "version": 1,
+      "appId": "fixture.Ordinary città",
+      "sessionId": "native-uia",
+      "elements": [
+        {
+          "y": 78,
+          "height": 220,
+          "path": [],
+          "x": 78,
+          "actions": [],
+          "role": "ControlType.Window",
+          "name": "Atomic inert UIA fixture",
+          "width": 420,
+          "enabled": true
+        },
+        {
+          "y": 129,
+          "height": 20,
+          "path": [
+            0
+          ],
+          "x": 106,
+          "actions": [],
+          "role": "ControlType.Pane",
+          "name": "Ordinary city",
+          "width": 200,
+          "enabled": true
+        }
+      ]
+    },
+    "truncated": false
+  }
+}

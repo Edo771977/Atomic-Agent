@@ -60,3 +60,13 @@ The host-only scenario replay can opt into this adapter through `screenLinux.ena
 Its closed `{kind: "screen"}` step reads elements only, with fresh one-shot consent
 and content-trust checks before every acquisition. It adds no input or screenshot
 authority. See the [replay contract](../../browser/scenario-replay-screen.md).
+
+## Windows UIA remains a contract, not a backend
+
+The [Windows read contract](../../../../docs/plans/windows-screen-read-contract.md)
+records an unstable own-WinForms prototype and the contract/test-only fallback.
+The last native series ended 19/20; no Windows production adapter/helper is shipped.
+screen-windows-contract.test.ts is simulated, has no native defaults and changes
+no runtime/config/catalog/grammar/prefix. macOS UIA is not enabled. The recorded
+fixture contains only our disposable application; passing its replay is not native
+accessibility proof. Reopening requires the documented twenty-round native gate.

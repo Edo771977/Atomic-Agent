@@ -1,0 +1,100 @@
+{
+  "actualDateRome": "2026-12-11",
+  "base": "b0e84115a48c128752878ceda1b5cdc47be14035",
+  "finalScope": "contract and simulated tests only; production reader/helper withdrawn after failed native stability gate",
+  "nativeLatest": {
+    "type": "eseguita, own WinForms; human approval responses simulated",
+    "successfulAcquisitions": 19,
+    "failedRepetitions": [
+      20
+    ],
+    "testPassed": 839,
+    "testFailed": 1,
+    "notExecuted": 0,
+    "error": "Windows UIA snapshot refused or cancelled; exact phase/cause not attributed",
+    "stableTwentyGatePassed": false
+  },
+  "historicalPrototype": {
+    "earlierMatrices": [
+      {
+        "passed": 420,
+        "failed": 0
+      },
+      {
+        "passed": 640,
+        "failed": 0
+      },
+      {
+        "passed": 780,
+        "failed": 0
+      }
+    ],
+    "fullLatest": {
+      "passed": 1128,
+      "failed": 0,
+      "notExecuted": 1,
+      "notExecutedName": "denies a real hook on a pseudo-terminal before presentation"
+    },
+    "mutationsMeasuredBeforeFinalLabelRefinement": {
+      "introduced": 23,
+      "killed": 22,
+      "survived": [
+        "one-shot redundant with askEveryLevel"
+      ]
+    },
+    "patchSha256": "92b0ecf4fb4b90a34f66f74df06183a6df3990d72ffb9f50dd371cb5e0e53c3a",
+    "patchLocation": "local night16-assets/windows-screen-prototype-2026-12-11.patch; earlier prototype commit remains in PR history"
+  },
+  "finalTests": {
+    "kind": "simulata, fixture identity/capture and UIA tree; real ApprovalGate and pure shared parser",
+    "file": "src/tools/os/screen/screen-windows-contract.test.ts",
+    "notNativeProof": true,
+    "windowsRepetitions": 20,
+    "linuxRepetitions": 20,
+    "passedPerPlatform": 920,
+    "failed": 0,
+    "notExecuted": 0,
+    "fullWindowsScreenPromptManifest": {
+      "passed": 648,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "checks": "lint, imports:check, typecheck:tests: 659 unchanged debt/no new errors, docs:check passed"
+  },
+  "notExecuted": [
+    "native stable twenty-round acceptance on final production code (no production code supplied)",
+    "macOS UIA",
+    "Windows replay/input/recorder",
+    "physical non-C volume",
+    "true file symlink: EPERM",
+    "human approval UI",
+    "Telegram delivery"
+  ],
+  "policy": "No existing main test disabled or quarantined. Unmerged new prototype code withdrawn under the user-requested fallback, preserving failure evidence.",
+  "artifacts": {
+    "windows-screen-presentation-red.json": {
+      "sha256": "18a441067f04d4cf3551b3c19ac9f8f8d8fe24c4103af67438d363ebb6ea764f",
+      "passed": 24,
+      "failed": 1,
+      "notExecuted": 0
+    },
+    "windows-screen-presentation-green.json": {
+      "sha256": "eccf3bcdda2d0fcaef5536741cd26c42374e5595772614538709e4e411a4d9a5",
+      "passed": 25,
+      "failed": 0,
+      "notExecuted": 0
+    },
+    "windows-screen-api-key-red.json": {
+      "sha256": "9bbaded31f0e675e397c22d5f3fa1b8e4f65cb3cfd7014783576e93135e5448b",
+      "passed": 6,
+      "failed": 1,
+      "notExecuted": 0
+    },
+    "windows-screen-complete-repeat/run-20.json": {
+      "sha256": "dab589d817e46c1233244c7108e6964d5286c7d532147164f9bba9a9b0f15a59",
+      "passed": 41,
+      "failed": 1,
+      "notExecuted": 0
+    }
+  }
+}
