@@ -77,3 +77,41 @@ legacy limits remain documented and unchanged.
 [Compact measurements, every attempt and cleanup digest](windows-lsp-read-feasibility-2026-12-12.json).
 No test is skipped, disabled or quarantined. No failed study probe is claimed as a
 matching production failure on main. Native macOS is not executed in this study.
+
+## Night 18: resolved runtime ACL preflight (12 December 2026)
+
+**Executed**, without elevation, on main 179e99ea02: twenty fresh no-capability
+AppContainer profiles, twenty attempts to add only that profile SID's RX ACE to
+the resolved `C:\Program Files\nodejs\node.exe`, twenty access-denied refusals.
+The installed binary is owned by SYSTEM. Original security descriptors were
+byte-identical before and after **20/20** attempts; profile deletion returned 0
+**20/20**. No server process was started by this preflight. Existing ACLs were
+never replaced with a saved descriptor and no privilege was enabled.
+
+Run explicitly with `ATOMIC_AGENT_REQUIRE_WINDOWS_APPCONTAINER=1` and
+`pwsh -File scripts/prove-windows-lsp-acl-preflight.ps1 -Evidence <absolute.json>`.
+The script is outside the default suite and refuses before profile/ACL access
+without the variable. [Every attempt](windows-lsp-acl-preflight-2026-12-12.json).
+This checks the resolved file only: it is not evidence that every installation
+requires administration, nor that an AppContainer could never execute that file
+through existing Windows permissions. No such bypass or alternate-runtime
+selection policy was proved. Copying Node would change the resolved-runtime
+contract and is not promoted as a production solution.
+
+An exploratory full-protocol fixture using an owned copied Node was also
+**executed** once per mode: baseline initialize/shutdown completed but its expected
+hover/diagnostic positive control failed; AppContainer timed out at the fixture's
+18-second bound without a result. Both are invalid evidence of LSP isolation;
+no blocked-read success is inferred. Five granted root/file descriptors compared
+byte-identical after cleanup and the profile was deleted. The exploratory
+harness is not shipped. Its initial native-ACL attempt and harness exception-type
+corrections are excluded from the final twenty preflight attempts.
+
+The production option, server lifecycle, native project/sibling/real-home probes,
+normal/error/cancel ACL restoration, symlink/8.3/non-C matrix and descendant job
+audit are **not executed** for a production launcher. No production code, option,
+fallback warning, tool descriptor, grammar or prefix is changed. Main's existing
+Windows behavior remains. This sub-wave therefore takes the owner's **doc/test**
+fallback; #1905 Windows remains **in progress**, estimated 2–3 further nights for
+a user-owned resolved-runtime contract, the complete lifecycle and the native
+matrix. Renderer #2047 Windows follows it and is not attempted here.
