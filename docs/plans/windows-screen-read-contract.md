@@ -1,6 +1,6 @@
 # Windows UIA read-only contract and native evidence
 
-Status: planned
+Status: current
 Owner: docs/plans/
 
 11 December 2026. This is the #1680 first Windows read contract, not an enabled
@@ -8,6 +8,22 @@ backend. The final proposal contains only this document, inert recorded data and
 simulated tests. No production adapter, native helper, runtime option, tool,
 screenshot, input, replay or recorder is supplied. Existing main behavior and
 catalog/grammar/prefix bytes remain unchanged.
+
+## Owner closure after the final attempt — 12 December 2026
+
+#1680 Windows is **closed with the known limit by owner decision**: the final
+native three-series matrix was **0/20, 0/20, 0/20**, below the required 60/60.
+The production backend remains absent; this document is a contract, not an enabled
+reader. [Phase measurements and test types](../reviews/upstream-import-2026-12-12-night18-uia.md)
+separate helper ready, UIA work, exit and parent reception. Startup is separately
+bounded at 15 s in the diagnostic script, UIA work stays 5 s, and exit/close has a
+5 s diagnostic bound; no other existing timeout is increased. This separation did
+not establish stability or attribute the historical failure. Twenty separate
+native cancellations have zero matching readers in every global audit.
+
+The older reopening criteria below are historical design requirements, **not an
+authorized work queue**. Reopening requires a new owner decision. macOS is deferred
+to a real macOS host. No Windows option, consumer, input or recorder is supplied.
 
 ## Why the native implementation is withheld
 

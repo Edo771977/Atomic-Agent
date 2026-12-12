@@ -13,6 +13,7 @@ import { createScenarioStore } from '../src/tools/browser/scenario-store.ts';
 import { ToolRegistry } from '../src/tools/tool-registry.ts';
 import { runDiagnostic, executable, diagnosticEnvironment, helperSource } from './windows-uia-diagnostics.mjs';
 
+if (process.env.ATOMIC_AGENT_REQUIRE_WINDOWS_UIA !== '1') throw Error('Set ATOMIC_AGENT_REQUIRE_WINDOWS_UIA=1 for the own-window native experiment.');
 if (process.platform !== 'win32') throw Error('A real Windows host is required.');
 const [output, series = '1', count = '20'] = process.argv.slice(2);
 if (!output) throw Error('Provide an evidence file.');

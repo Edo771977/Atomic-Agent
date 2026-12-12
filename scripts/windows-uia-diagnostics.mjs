@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { win32 } from 'node:path';
 import { tmpdir } from 'node:os';
 
-const phases = new Set(['startup', 'window', 'identity', 'tree', 'serialization', 'exit']);
+const phases = new Set(['startup', 'ready', 'window', 'identity', 'tree', 'serialization', 'exit']);
 const reasons = new Set(['none', 'invalid-target', 'window-unavailable', 'identity-refused', 'tree-refused', 'serialization-refused', 'helper-refused']);
 export function parseDiagnostic(line) {
   try {
@@ -38,7 +38,21 @@ export async function runDiagnostic(target, { signal = new AbortController().sig
       execFile(win32.join(diagnosticEnvironment().SystemRoot, 'System32', 'taskkill.exe'), ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, timeout: 2000 }, error => { if (error) child.kill(); });
     };
     const cancel = () => stop('cancelled');
-    const timer = setTimeout(() => stop('timeout'), 5000);
+    let timer = setTimeout(() => stop('startup-timeout'), 15000), readyMs, lastHelperMs = -1;
+    const budget = row => {
+      if (row.elapsedMs < lastHelperMs) { stop('invalid-diagnostic'); return; }
+      lastHelperMs = row.elapsedMs;
+      if (row.phase === 'ready') {
+        if (readyMs !== undefined) { stop('invalid-diagnostic'); return; }
+        readyMs = row.elapsedMs; clearTimeout(timer); timer = setTimeout(() => stop('timeout'), 5000);
+      }
+      if (row.phase === 'exit') {
+        if (readyMs === undefined) { stop('invalid-diagnostic'); return; }
+        if (row.elapsedMs - readyMs > 5000) stop('timeout');
+        clearTimeout(timer); timer = setTimeout(() => stop('exit-timeout'), 5000);
+      }
+    };
+    hostPhase('spawn-called'); child.once('spawn', () => hostPhase('spawned'));
     signal.addEventListener('abort', cancel, { once: true });
     child.stdout.on('data', chunk => { size += chunk.length; if (size > 65536) stop('output-bound'); else chunks.push(chunk); });
     child.stderr.on('data', chunk => {
@@ -47,7 +61,7 @@ export async function runDiagnostic(target, { signal = new AbortController().sig
       while (pending.includes('\n')) {
         const index = pending.indexOf('\n'), line = pending.slice(0, index).trim(); pending = pending.slice(index + 1);
         const row = parseDiagnostic(line);
-        if (row && events.length < 32) { firstDiagnosticMs ??= Math.round(performance.now() - started); events.push(row); onPhase?.(row.phase); }
+        if (row && events.length < 32) { firstDiagnosticMs ??= Math.round(performance.now() - started); events.push(row); budget(row); hostPhase('received-' + row.phase); onPhase?.(row.phase); }
         else stop('invalid-diagnostic');
       }
     });

@@ -5,6 +5,7 @@ $clock=[Diagnostics.Stopwatch]::StartNew(); $phase='startup'; $reason='none'
 function Phase([string]$name) {
   $script:phase=$name
   [Console]::Error.WriteLine((ConvertTo-Json -Compress @{phase=$name;elapsedMs=[long]$clock.ElapsedMilliseconds;reason=$script:reason}))
+  [Console]::Error.Flush()
 }
 Phase 'startup'
 try {
@@ -13,6 +14,7 @@ try {
   Add-Type -AssemblyName System.Management
   [Console]::InputEncoding=[Text.UTF8Encoding]::new($false)
   $t=ConvertFrom-Json ([Console]::In.ReadToEnd())
+  Phase 'ready'
   $reason='invalid-target'
   if ($t.mode -notin @('identity','capture') -or $t.pid -lt 1 -or $t.window -lt 1) { throw 'Invalid target' }
   function Identity {
